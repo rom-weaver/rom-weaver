@@ -173,6 +173,45 @@ describe("ExtractForm", () => {
     view.unmount();
   });
 
+  it("frees the page when a CIA package replaces a running extraction", async () => {
+    runtime.extract.mockReturnValue(new Promise(() => undefined));
+    const view = render(<ExtractForm />);
+    addFile(new File(["zip"], "game.zip"));
+    await waitFor(() => expect(getWorkbenchActivity("extract")?.state).toBe("running"));
+
+    view.rerender(<ExtractForm pageDrop={{ files: [new File(["cia"], "game.cia")], id: 1 }} />);
+
+    await waitFor(() => expect(getWorkbenchActivity("extract")?.state).toBe("idle"));
+    expect((screen.getByLabelText("Drop an archive or disc image to extract it") as HTMLInputElement).disabled).toBe(
+      false,
+    );
+    view.unmount();
+  });
+
+  it("clears the last file's error when a CIA package replaces it", async () => {
+    runtime.extract.mockRejectedValue(new Error("damaged archive"));
+    const view = render(<ExtractForm />);
+    addFile(new File(["zip"], "game.zip"));
+    expect(await screen.findByText("damaged archive")).toBeTruthy();
+
+    addFile(new File(["cia"], "game.cia"), "Replace the file");
+
+    expect(screen.queryByText("damaged archive")).toBeNull();
+    expect(getAgentWorkflow("extract")?.getState().error).toContain("game.cia is a Nintendo 3DS package");
+    view.unmount();
+  });
+
+  it("names the files dropped together with a CIA package", () => {
+    const view = render(
+      <ExtractForm pageDrop={{ files: [new File(["cia"], "game.cia"), new File(["zip"], "discs.zip")], id: 1 }} />,
+    );
+
+    expect(
+      screen.getByText("Extract opens one archive per run: only game.cia was used; discs.zip was skipped."),
+    ).toBeTruthy();
+    view.unmount();
+  });
+
   it("extracts an archive added after a CIA package", async () => {
     runtime.extract.mockResolvedValue({ outputs: [output("game.nds")] });
     const view = render(<ExtractForm onUseFilesInConvert={vi.fn()} />);
@@ -181,6 +220,20 @@ describe("ExtractForm", () => {
 
     expect(await screen.findByText("game.nds")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open in Convert" })).toBeNull();
+    view.unmount();
+  });
+
+  it("shows the warnings of a finished extraction until another file replaces it", async () => {
+    runtime.extract.mockResolvedValueOnce({ outputs: [output("game.iso")], warnings: ["partition 0 is damaged"] });
+    runtime.extract.mockResolvedValueOnce({ outputs: [output("other.iso")] });
+    const view = render(<ExtractForm />);
+
+    addFile(new File(["rvz"], "game.rvz"));
+    expect(await screen.findByText("partition 0 is damaged")).toBeTruthy();
+
+    addFile(new File(["rvz"], "other.rvz"), "Replace the file");
+    expect(await screen.findByText("other.iso")).toBeTruthy();
+    expect(screen.queryByText("partition 0 is damaged")).toBeNull();
     view.unmount();
   });
 

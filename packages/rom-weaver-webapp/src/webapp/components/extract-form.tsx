@@ -24,6 +24,7 @@ import {
   zipName,
 } from "../extract-service.ts";
 import { useExtractSession } from "../use-extract-session.ts";
+import { CiaNotice, useCiaHandoff } from "./cia-handoff.tsx";
 import { ExtractSplitModal } from "./extract-split-modal.tsx";
 
 type ExtractFormProps = {
@@ -49,9 +50,10 @@ const toSelectionItem = (output: PublicOutput): SelectionItem => {
 const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
   const localizer = useUiLocalizer();
   const [source, setSource] = useState<File | null>(null);
-  const [ciaFile, setCiaFile] = useState<File | null>(null);
   const [companionFiles, setCompanionFiles] = useState<File[]>([]);
   const [skipped, setSkipped] = useState<string[]>([]);
+  const cia = useCiaHandoff(onUseFilesInConvert);
+  const { setFile: setCiaFile } = cia;
   const session = useExtractSession(localizer);
   const { busy, downloadBusy, error, outputs, progress, reset, setError, splitPrompt, startExtract, writtenZip } =
     session;
@@ -66,19 +68,18 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
         return;
       }
       reset();
+      setSkipped(selection.skipped);
       if (isCiaFile(selection.file)) {
         setCiaFile(selection.file);
         setSource(null);
-        setSkipped([]);
         return;
       }
       setCiaFile(null);
       setSource(selection.file);
       setCompanionFiles(selection.companions);
-      setSkipped(selection.skipped);
       void startExtract(selection.file, selection.companions);
     },
-    [downloadBusy, localizer, reset, setError, startExtract],
+    [downloadBusy, localizer, reset, setCiaFile, setError, startExtract],
   );
 
   useEffect(() => {
@@ -97,13 +98,7 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
   const download = (ids: string[]) => (source ? session.download(ids, { zip: zipName(source) }) : undefined);
   const downloadZip = () => (source ? session.downloadZip(zipName(source)) : undefined);
 
-  const ciaNotice = ciaFile ? localizer.message("ui.extract.ciaUseConvert", { name: ciaFile.name }) : "";
-  const openInConvert = () => {
-    if (!ciaFile) return;
-    setCiaFile(null);
-    onUseFilesInConvert?.([ciaFile]);
-  };
-
+  const usedFile = source ?? cia.file;
   const canRetry = !(busy || outputs.length || splitPrompt);
   const totalBytes = outputs.reduce((sum, output) => sum + output.size, 0);
   useAgentWorkflow("extract", {
@@ -114,7 +109,7 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
       progress,
       downloadProgress: session.zipProgress,
       zipReady: !!writtenZip,
-      error: error || ciaNotice || null,
+      error: error || cia.message || null,
       skippedFiles: skipped,
       splitChoiceRequired: !!splitPrompt,
       outputs: outputs.map((output) => ({
@@ -251,21 +246,17 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
       ) : (
         <GhostSteps steps={[{ num: "2", title: localizer.message("ui.file.files") }]} />
       )}
-      {ciaFile ? (
-        <Notice level="info" onDismiss={() => setCiaFile(null)}>
-          {ciaNotice}{" "}
-          {onUseFilesInConvert ? (
-            <button className="btn" onClick={openInConvert} type="button">
-              {localizer.message("ui.extract.openInConvert")}
-            </button>
-          ) : null}
-        </Notice>
-      ) : null}
-      {source && skipped.length ? (
+      <CiaNotice handoff={cia} />
+      {usedFile && skipped.length ? (
         <Notice level="warn" onDismiss={() => setSkipped([])}>
-          {skippedNotice(localizer, source, skipped)}
+          {skippedNotice(localizer, usedFile, skipped)}
         </Notice>
       ) : null}
+      {session.warnings.map((warning) => (
+        <Notice key={warning} level="warn">
+          {warning}
+        </Notice>
+      ))}
       {error ? (
         <Notice
           level="error"

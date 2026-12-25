@@ -50,6 +50,7 @@ const useExtractSession = (localizer: Localizer) => {
   const [zipProgress, setZipProgress] = useState<ExtractProgress | null>(null);
   const [splitPrompt, setSplitPrompt] = useState<File | null>(null);
   const [error, setError] = useState("");
+  const [warnings, setWarnings] = useState<string[]>([]);
   const outputRef = useRef<PublicOutput[]>([]);
   const abortRef = useRef<AbortController | null>(null);
   const { disposeZip, keptZip, saveKeptZip, writeZip, zipAbortRef } = useKeptZip();
@@ -61,6 +62,7 @@ const useExtractSession = (localizer: Localizer) => {
     const old = outputRef.current;
     outputRef.current = [];
     setOutputs([]);
+    setWarnings([]);
     void Promise.all(old.map((output) => output.dispose()));
   }, [disposeZip]);
 
@@ -102,6 +104,7 @@ const useExtractSession = (localizer: Localizer) => {
         }
         outputRef.current = result.outputs;
         setOutputs(result.outputs);
+        setWarnings(result.warnings ?? []);
       } catch (cause) {
         if (!abort.signal.aborted && runId === runIdRef.current) setError(extractErrorMessage(localizer, cause, file));
       } finally {
@@ -154,12 +157,14 @@ const useExtractSession = (localizer: Localizer) => {
     [extract, localizer],
   );
 
-  /** Drops the current run, its prompt, and its outputs before another source is staged. */
+  /** Drops the current run, its prompt, its error, and its outputs before another source is staged. */
   const reset = useCallback(() => {
     runIdRef.current += 1;
     abortRef.current?.abort();
     clearOutputs();
     setSplitPrompt(null);
+    setBusy(false);
+    setError("");
     setProgress(null);
   }, [clearOutputs]);
 
@@ -263,6 +268,7 @@ const useExtractSession = (localizer: Localizer) => {
     setError,
     splitPrompt,
     startExtract,
+    warnings,
     writtenZip,
     zipProgress,
   };

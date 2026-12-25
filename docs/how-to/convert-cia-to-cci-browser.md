@@ -20,7 +20,7 @@ Convert a decrypted Nintendo 3DS `.cia` package to a `.cci` cartridge image in y
 4. Select **Convert**.
 5. When the `.cci` file is ready, select **Download**.
 
-To store the `.cia` itself in a smaller file, pick **Z3DS** instead. That does not make a cartridge image.
+To store the `.cia` itself in a smaller file, pick **.zcia** instead. That does not make a cartridge image.
 
 Keep the page open until the conversion and the download finish. To stop the conversion, use the cancel control on the progress bar.
 
@@ -45,6 +45,8 @@ Convert writes `practice-package.cci` at 18,944 bytes. Its SHA-1 in [Checksum fi
 ## Check the result
 
 Open the `.cci` in your emulator. Keep the `.cia` until you check it.
+
+If Convert warns that content **does not match its SHA-256**, the CIA may be damaged. Some decryption tools keep the old hash, which causes the same warning in a good file.
 
 The new cartridge header is unsigned. Two homebrew packages, converted with the command-line build, started in Azahar 2127.1.1. The conversion was not tested on a console or a flash cart, or with a real game that has save data.
 

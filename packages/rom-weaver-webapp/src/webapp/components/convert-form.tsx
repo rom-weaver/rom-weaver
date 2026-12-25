@@ -357,6 +357,11 @@ const ConvertForm = ({ pageDrop, onSessionChange }: ConvertFormProps) => {
           {skippedNotice(localizer, extractSelection.file, skipped)}
         </Notice>
       ) : null}
+      {extractSession.warnings.map((warning) => (
+        <Notice key={warning} level="warn">
+          {warning}
+        </Notice>
+      ))}
       {error ? (
         <Notice level="error" onDismiss={clearErrors} onRetry={() => void run()}>
           {error}
