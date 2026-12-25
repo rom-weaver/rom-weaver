@@ -506,6 +506,16 @@ pub const SAVE_FILES: &[Ps2SaveFile] = &[
         "save0.bin",
         &FOUR_SAVE_FILES,
     ),
+    // Persona 3, Persona 3 FES, and Persona 4.
+    same_name("persona-3-ps2-europe-usa", "BESLES-55018Save"),
+    same_name("persona-3-ps2-europe-usa", "BASLUS-21569Save"),
+    same_name("persona-3-ps2-japan-korea", "BISLPM-66445Save"),
+    same_name("persona-3-ps2-japan-korea", "BKSCKA-20099Save"),
+    same_name("persona-3-fes-ps2-europe-usa", "BESLES-55354Save"),
+    same_name("persona-3-fes-ps2-europe-usa", "BASLUS-21621Save"),
+    same_name("persona-3-fes-ps2-japan-korea", "BISLPM-66690Save"),
+    same_name("persona-3-fes-ps2-japan-korea", "BKSCKA-20109Save"),
+    same_name("persona-4-ps2", "BASLUS-21782Save"),
 ];
 
 const fn same_name(game: &'static str, directory_prefix: &'static str) -> Ps2SaveFile {

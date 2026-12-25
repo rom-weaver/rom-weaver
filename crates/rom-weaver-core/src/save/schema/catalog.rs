@@ -833,6 +833,7 @@ pub(in crate::save) mod pokemon_trading_card_game;
 pub(in crate::save) mod pokemon_xd;
 #[cfg(test)]
 mod ps1_action_support;
+pub(in crate::save) mod ps1_breath_of_fire;
 pub(in crate::save) mod ps1_chrono_cross;
 pub(in crate::save) mod ps1_crash_bandicoot_2;
 pub(in crate::save) mod ps1_final_fantasy;
@@ -858,6 +859,9 @@ pub(in crate::save) mod ps2_jak;
 pub(in crate::save) mod ps2_kingdom_hearts;
 pub(in crate::save) mod ps2_kingdom_hearts_ii;
 pub(in crate::save) mod ps2_ratchet_and_clank;
+mod persona_records;
+pub(in crate::save) mod ps2_persona_3;
+pub(in crate::save) mod ps2_persona_4;
 pub(in crate::save) mod ps2_shin_megami_tensei_lucifer_s_call;
 mod ps2_slots;
 pub(in crate::save) mod ps2_soulcalibur_ii;
@@ -1107,6 +1111,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(ps1_final_fantasy_tactics::schemas());
             games.extend(ps1_kagero_deception_ii::schemas());
             games.extend(ps1_resident_evil::schemas());
+            games.extend(ps1_breath_of_fire::schemas());
             games.extend(ps1_silent_hill::schemas());
             games.extend(tactics_ogre_the_knight_of_lodis::schemas());
             games.extend(tales_of_phantasia::schemas());
@@ -1166,6 +1171,8 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(ps2_kingdom_hearts::schemas());
             games.extend(ps2_kingdom_hearts_ii::schemas());
             games.extend(ps2_shin_megami_tensei_lucifer_s_call::schemas());
+            games.extend(ps2_persona_3::schemas());
+            games.extend(ps2_persona_4::schemas());
             games.extend(ps2_soulcalibur_ii::schemas());
             games.extend(ps2_the_bouncer::schemas());
             games.extend(ps2_timesplitters_2::schemas());
