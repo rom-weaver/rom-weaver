@@ -1,9 +1,10 @@
 use super::*;
+use rom_weaver_checksum::parallel_hashing_pays_off;
 use rom_weaver_core::{
     IoOp, IoResultExt, bounded_items_for_threads, parallel_heap_reserve, reserve_parallel_heap,
 };
 use std::ops::Range;
-use tracing::debug;
+use tracing::{debug, trace};
 
 pub(crate) struct Z3dsContainerHandler;
 
@@ -285,6 +286,83 @@ impl Z3dsFrameDecoder {
         self.source.seek(SeekFrom::Start(offset))?;
         self.source.read_exact(bytes)?;
         Ok((bytes, &mut self.decompressor))
+    }
+}
+
+/// What every extract task of one archive reads and shares.
+struct Z3dsExtractInput<'a> {
+    source: &'a Path,
+    header: Z3dsFileHeader,
+    seek_table: &'a ZeekstdSeekTable,
+    buffers: &'a IoBufferPool,
+}
+
+/// One create worker: its zstd context is built on the first frame, so its workspace is allocated
+/// once per worker instead of once per frame.
+struct Z3dsFrameCompressor<'a> {
+    level: i32,
+    buffers: &'a IoBufferPool,
+    context: Option<ZstdCompressor<'static>>,
+}
+
+impl<'a> Z3dsFrameCompressor<'a> {
+    fn new(buffers: &'a IoBufferPool, level: i32) -> Self {
+        Self {
+            level,
+            buffers,
+            context: None,
+        }
+    }
+
+    fn compress(&mut self, index: usize, data: Vec<u8>) -> Result<Z3dsCompressedFrame> {
+        let context = match &mut self.context {
+            Some(context) => context,
+            None => self
+                .context
+                .insert(ZstdCompressor::new(self.level).map_err(|error| {
+                    RomWeaverError::Validation(format!("z3ds compressor init failed: {error}"))
+                })?),
+        };
+        let mut compressed = self
+            .buffers
+            .take_empty(zstd::zstd_safe::compress_bound(data.len()));
+        context
+            .compress_to_buffer(&data, &mut compressed)
+            .map_err(|error| RomWeaverError::Validation(format!("z3ds create failed: {error}")))?;
+        let compressed_size = u32::try_from(compressed.len()).map_err(|_| {
+            RomWeaverError::Validation("z3ds compressed chunk exceeded 4 GiB".into())
+        })?;
+        let decompressed_size = u32::try_from(data.len()).map_err(|_| {
+            RomWeaverError::Validation("z3ds frame exceeded seekable format limits".into())
+        })?;
+        self.buffers.recycle(data);
+
+        Ok(Z3dsCompressedFrame {
+            index,
+            decompressed_size,
+            compressed_size,
+            compressed,
+        })
+    }
+}
+
+/// How an extract splits its thread budget. One hash thread hashes on the writer's own thread.
+#[derive(Debug, PartialEq, Eq)]
+struct Z3dsExtractThreads {
+    decode: usize,
+    hash: usize,
+}
+
+impl Z3dsExtractThreads {
+    /// A `shared_worker_pool` host serves decoders and hash workers from one pool that cannot grow.
+    fn split(decode: usize, hash: usize, algorithms: usize, shared_worker_pool: bool) -> Self {
+        let hash_workers = if hash > 1 { algorithms.min(hash) } else { 0 };
+        let decode = if shared_worker_pool {
+            shared_pool_decode_threads(decode, hash_workers)
+        } else {
+            decode
+        };
+        Self { decode, hash }
     }
 }
 
@@ -604,9 +682,15 @@ impl Z3dsContainerHandler {
                 .map_err(|error| self.map_zstd_error("extract frame start", error))?;
             let mut end = offset;
             while frame < frame_count {
-                end = seek_table
+                let frame_end = seek_table
                     .frame_end_decomp(frame)
                     .map_err(|error| self.map_zstd_error("extract frame end", error))?;
+                let passes_limit =
+                    frame_end.saturating_sub(offset) > Z3DS_EXTRACT_MAX_CHUNK_BYTES as u64;
+                if passes_limit && frame > first_frame {
+                    break;
+                }
+                end = frame_end;
                 frame += 1;
                 if end.saturating_sub(offset) >= target {
                     break;
@@ -677,38 +761,50 @@ impl Z3dsContainerHandler {
         })
     }
 
-    /// Decode one task into a buffer from `buffers`. `worker` starts empty and is filled by the
+    /// Decode one task into a pooled buffer. `worker` starts empty and is filled by the
     /// first task, since opening the archive can fail.
     fn extract_chunk_task(
         &self,
         worker: &mut Option<Z3dsFrameDecoder>,
-        buffers: &IoBufferPool,
-        source: &Path,
-        header: Z3dsFileHeader,
-        seek_table: &ZeekstdSeekTable,
+        input: &Z3dsExtractInput<'_>,
         task: &Z3dsExtractTask,
     ) -> Result<Z3dsDecodedExtractChunk> {
-        let decoder = match worker.take() {
+        let decoder = match worker {
             Some(decoder) => decoder,
-            None => Z3dsFrameDecoder::open(source)?,
+            None => worker.insert(Z3dsFrameDecoder::open(input.source)?),
         };
-        let decoder = worker.insert(decoder);
-        let payload_start = header.payload_offset();
         // Other writers use frames of 32 MiB and more. Streaming those holds zstd's window instead
         // of the whole compressed frame.
         let mut stream = task.len > Z3DS_EXTRACT_MAX_CHUNK_BYTES as u64;
         for frame in task.frames.clone() {
-            let frame_len = seek_table
+            let frame_len = input
+                .seek_table
                 .frame_size_comp(frame)
                 .map_err(|error| self.map_zstd_error("extract frame size", error))?;
             stream |= frame_len > Z3DS_EXTRACT_READ_BYTES as u64;
         }
+        trace!(
+            task = task.index,
+            offset = task.offset,
+            len = task.len,
+            frames = ?task.frames,
+            stream,
+            "z3ds extract task"
+        );
         if stream {
-            let payload_reader =
-                Z3dsPayloadReader::new(&mut decoder.source, payload_start, header.compressed_size)?;
-            return self.extract_chunk_from_reader(payload_reader, seek_table, task, buffers);
+            let payload_reader = Z3dsPayloadReader::new(
+                &mut decoder.source,
+                input.header.payload_offset(),
+                input.header.compressed_size,
+            )?;
+            return self.extract_chunk_from_reader(
+                payload_reader,
+                input.seek_table,
+                task,
+                input.buffers,
+            );
         }
-        self.extract_whole_frames(decoder, buffers, payload_start, seek_table, task)
+        self.extract_whole_frames(decoder, input, task)
     }
 
     /// Decode a task whose compressed frames fit in memory: read a run of whole frames, then
@@ -717,17 +813,17 @@ impl Z3dsContainerHandler {
     fn extract_whole_frames(
         &self,
         decoder: &mut Z3dsFrameDecoder,
-        buffers: &IoBufferPool,
-        payload_start: u64,
-        seek_table: &ZeekstdSeekTable,
+        input: &Z3dsExtractInput<'_>,
         task: &Z3dsExtractTask,
     ) -> Result<Z3dsDecodedExtractChunk> {
+        let seek_table = input.seek_table;
+        let payload_start = input.header.payload_offset();
         let table_error = |error| self.map_zstd_error("extract frame offset", error);
         let too_large = || {
             RomWeaverError::Validation("z3ds extract chunk size exceeded supported range".into())
         };
         let capacity = usize::try_from(task.len).map_err(|_| too_large())?;
-        let mut output = io::Cursor::new(buffers.take_empty(capacity));
+        let mut output = io::Cursor::new(input.buffers.take_empty(capacity));
         let mut next_frame = task.frames.start;
         while next_frame < task.frames.end {
             let run_start = seek_table
@@ -776,6 +872,34 @@ impl Z3dsContainerHandler {
         })
     }
 
+    fn plan_extract_threads(
+        context: &OperationContext,
+        execution: &ThreadExecution,
+        total_bytes: u64,
+        largest_task: u64,
+    ) -> Result<Z3dsExtractThreads> {
+        let algorithms =
+            StreamingChecksum::requested_algorithm_count(context.extract_checksum_algorithms())?;
+        // Chunks queued for a lone hash worker would add several large frames to the peak.
+        let lone_hash_of_large_frames =
+            algorithms == 1 && largest_task > Z3DS_EXTRACT_MAX_CHUNK_BYTES as u64;
+        let hash = if parallel_hashing_pays_off(total_bytes) && !lone_hash_of_large_frames {
+            context
+                .plan_threads(ThreadCapability::parallel(None))
+                .effective_threads
+        } else {
+            1
+        };
+        let threads = Z3dsExtractThreads::split(
+            execution.effective_threads,
+            hash,
+            algorithms,
+            cfg!(target_family = "wasm"),
+        );
+        debug!(algorithms, ?threads, "z3ds extract thread split");
+        Ok(threads)
+    }
+
     fn extract_pipeline_messages() -> OrderedStreamingMessages {
         OrderedStreamingMessages {
             worker_closed: "z3ds extract workers ended before all chunks were consumed",
@@ -808,43 +932,6 @@ impl Z3dsContainerHandler {
         Ok(data)
     }
 
-    /// Compress one frame with the worker's zstd context, built on its first frame so its
-    /// workspace is allocated once per worker instead of once per frame.
-    fn compress_frame_bytes(
-        &self,
-        compressor: &mut Option<ZstdCompressor<'static>>,
-        buffers: &IoBufferPool,
-        level: i32,
-        index: usize,
-        data: Vec<u8>,
-    ) -> Result<Z3dsCompressedFrame> {
-        let ready = match compressor.take() {
-            Some(ready) => ready,
-            None => ZstdCompressor::new(level).map_err(|error| {
-                RomWeaverError::Validation(format!("z3ds compressor init failed: {error}"))
-            })?,
-        };
-        let mut compressed = buffers.take_empty(zstd::zstd_safe::compress_bound(data.len()));
-        compressor
-            .insert(ready)
-            .compress_to_buffer(&data, &mut compressed)
-            .map_err(|error| RomWeaverError::Validation(format!("z3ds create failed: {error}")))?;
-        let compressed_size = u32::try_from(compressed.len()).map_err(|_| {
-            RomWeaverError::Validation("z3ds compressed chunk exceeded 4 GiB".into())
-        })?;
-        let decompressed_size = u32::try_from(data.len()).map_err(|_| {
-            RomWeaverError::Validation("z3ds frame exceeded seekable format limits".into())
-        })?;
-        buffers.recycle(data);
-
-        Ok(Z3dsCompressedFrame {
-            index,
-            decompressed_size,
-            compressed_size,
-            compressed,
-        })
-    }
-
     /// Stream one finished frame straight to the output and record it in the running seek table,
     /// updating the running totals. Frames must arrive in `index` order (the streaming pipeline and
     /// the sequential path both deliver them ordered), which lets create avoid buffering the entire
@@ -854,8 +941,7 @@ impl Z3dsContainerHandler {
         output: &mut BufWriter<File>,
         seek_table: &mut ZeekstdSeekTable,
         totals: &mut Z3dsCreateTotals,
-        buffers: &IoBufferPool,
-        frame: Z3dsCompressedFrame,
+        frame: &Z3dsCompressedFrame,
     ) -> Result<()> {
         if frame.index != totals.frame_count {
             return Err(RomWeaverError::Validation(format!(
@@ -881,7 +967,6 @@ impl Z3dsContainerHandler {
             .uncompressed_bytes
             .saturating_add(u64::from(frame.decompressed_size));
         totals.frame_count += 1;
-        buffers.recycle(frame.compressed);
         Ok(())
     }
 
@@ -1049,9 +1134,15 @@ impl ContainerHandlerOperations for Z3dsContainerHandler {
         // Decoded chunks cycle between the workers and the writer, so the run allocates only as many
         // as are ever in flight. A task that is one larger frame allocates and frees its own.
         let largest_task = tasks.iter().map(|task| task.len).max().unwrap_or(0);
+        let threads = Self::plan_extract_threads(
+            context,
+            &execution,
+            header.uncompressed_size,
+            largest_task,
+        )?;
         let output_buffers = Arc::new(IoBufferPool::new(
             largest_task.min(Z3DS_EXTRACT_MAX_CHUNK_BYTES as u64) as usize,
-            bounded_items_for_threads(execution.effective_threads),
+            bounded_items_for_threads(threads.decode),
         ));
         // Hash the decompressed output as it is written so a requested `--checksum` is computed
         // during extract (overlapping the work) instead of forcing the caller into a second full
@@ -1063,29 +1154,27 @@ impl ContainerHandlerOperations for Z3dsContainerHandler {
             header.uncompressed_size,
             &output_path,
             request.overwrite,
-            Some(output_buffers.clone()),
+            Some(SharedExtractBuffers {
+                pool: output_buffers.clone(),
+                hash_threads: threads.hash,
+            }),
         )?;
-        let source = request.source.clone();
+        let input = Z3dsExtractInput {
+            source: &request.source,
+            header,
+            seek_table: &seek_table,
+            buffers: &output_buffers,
+        };
 
         let decode_result: Result<()> = if execution.used_parallelism {
             // Workers decode bounded, frame-aligned windows independently, keeping peak memory to
             // one task per worker instead of the full image.
             decode_tasks_ordered(
                 &tasks,
-                execution.effective_threads,
+                threads.decode,
                 Self::extract_pipeline_messages(),
                 |task: &Z3dsExtractTask| task.len,
-                || None,
-                |worker, task| {
-                    self.extract_chunk_task(
-                        worker,
-                        &output_buffers,
-                        &source,
-                        header,
-                        &seek_table,
-                        &task,
-                    )
-                },
+                |worker, task| self.extract_chunk_task(worker, &input, &task),
                 |chunk: Z3dsDecodedExtractChunk, task_len| {
                     extract_writer.write(chunk.index, chunk.data, task_len)
                 },
@@ -1093,14 +1182,7 @@ impl ContainerHandlerOperations for Z3dsContainerHandler {
         } else {
             let mut worker = None;
             tasks.iter().try_for_each(|task| {
-                let chunk = self.extract_chunk_task(
-                    &mut worker,
-                    &output_buffers,
-                    &source,
-                    header,
-                    &seek_table,
-                    task,
-                )?;
+                let chunk = self.extract_chunk_task(&mut worker, &input, task)?;
                 extract_writer.write(chunk.index, chunk.data, task.len)
             })
         };
@@ -1261,35 +1343,23 @@ impl ContainerHandlerOperations for Z3dsContainerHandler {
                         report_chunk_progress(frame_len as u64);
                         Ok(data)
                     },
-                    || None,
-                    |compressor, index, data| {
-                        self.compress_frame_bytes(compressor, &buffers, level, index, data)
-                    },
+                    || Z3dsFrameCompressor::new(&buffers, level),
+                    |compressor, index, data| compressor.compress(index, data),
                     |_, frame| {
-                        self.write_create_frame(
-                            &mut output,
-                            &mut seek_table,
-                            &mut totals,
-                            &buffers,
-                            frame,
-                        )
+                        self.write_create_frame(&mut output, &mut seek_table, &mut totals, &frame)?;
+                        buffers.recycle(frame.compressed);
+                        Ok(())
                     },
                 )?;
             } else {
-                let mut compressor = None;
+                let mut compressor = Z3dsFrameCompressor::new(&buffers, level);
                 for (index, &frame_len) in frame_lengths.iter().enumerate() {
                     context.cancel().check()?;
                     let data = Self::read_create_frame(&mut input, &buffers, frame_len)?;
-                    let frame =
-                        self.compress_frame_bytes(&mut compressor, &buffers, level, index, data)?;
+                    let frame = compressor.compress(index, data)?;
                     report_chunk_progress(frame_len as u64);
-                    self.write_create_frame(
-                        &mut output,
-                        &mut seek_table,
-                        &mut totals,
-                        &buffers,
-                        frame,
-                    )?;
+                    self.write_create_frame(&mut output, &mut seek_table, &mut totals, &frame)?;
+                    buffers.recycle(frame.compressed);
                 }
             }
 
@@ -1375,4 +1445,56 @@ pub(crate) fn looks_like_3ds(head: &[u8]) -> bool {
     table_magic
         || at(0) == Some([0x20, 0x20, 0, 0].as_slice())
         || matches!(at(NCSD_MAGIC_OFFSET), Some(b"NCSD" | b"NCCH"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extract_threads_fit_the_shared_pool_with_hash_workers() {
+        for (budget, algorithms, shared_pool, decode) in [
+            (20, 1, true, 15),
+            (20, 3, true, 13),
+            (20, 0, true, 16),
+            (4, 3, true, 4),
+            (1, 3, true, 1),
+            (20, 3, false, 20),
+        ] {
+            assert_eq!(
+                Z3dsExtractThreads::split(budget, budget, algorithms, shared_pool),
+                Z3dsExtractThreads {
+                    decode,
+                    hash: budget
+                },
+                "budget={budget} algorithms={algorithms} shared_pool={shared_pool}"
+            );
+        }
+    }
+
+    #[test]
+    fn extract_tasks_stay_within_the_chunk_limit_unless_one_frame_exceeds_it() {
+        const KIB: u32 = 1024;
+        for (frame_len, frames, task_lens) in [
+            (
+                768 * KIB,
+                15,
+                [vec![1536 * KIB; 7], vec![768 * KIB]].concat(),
+            ),
+            (1024 * KIB, 8, vec![2048 * KIB; 4]),
+            (3072 * KIB, 4, vec![3072 * KIB; 4]),
+        ] {
+            let mut seek_table = ZeekstdSeekTable::new();
+            for _ in 0..frames {
+                seek_table.log_frame(1, frame_len).expect("log frame");
+            }
+            let tasks = Z3dsContainerHandler
+                .build_extract_tasks(&seek_table, 1)
+                .expect("extract tasks");
+            let lens = tasks.iter().map(|task| task.len).collect::<Vec<_>>();
+            let expected = task_lens.into_iter().map(u64::from).collect::<Vec<_>>();
+            assert_eq!(lens, expected, "frame_len={frame_len}");
+            assert_eq!(tasks.last().map(|task| task.frames.end), Some(frames));
+        }
+    }
 }

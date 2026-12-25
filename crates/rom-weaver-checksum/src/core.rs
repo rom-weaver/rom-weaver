@@ -299,35 +299,23 @@ impl StreamingChecksum {
     /// its already-negotiated budget on hashing even when the extract itself decodes single-threaded.
     /// Falls back to the synchronous fan-out when `max_threads <= 1` or on the non-threaded wasm build.
     pub fn new_parallel(algorithms: &[String], max_threads: usize) -> Result<Option<Self>> {
-        let algorithms = resolve_algorithms(algorithms)?;
-        if algorithms.is_empty() {
-            return Ok(None);
-        }
-        #[cfg(all(target_family = "wasm", not(rom_weaver_wasi_threads)))]
-        {
-            let _ = max_threads;
-            Ok(Some(Self::from_algorithms_sync(algorithms)))
-        }
-
-        #[cfg(any(not(target_family = "wasm"), rom_weaver_wasi_threads))]
-        {
-            if max_threads > 1
-                && let Some(checksum) =
-                    Self::try_from_algorithms_async(algorithms.clone(), max_threads)
-            {
-                return Ok(Some(checksum));
-            }
-            Ok(Some(Self::from_algorithms_sync(algorithms)))
-        }
+        Self::with_thread_budget(algorithms, max_threads, None)
     }
 
-    /// Hashing for a producer that hands over every chunk with [`update_owned`](Self::update_owned)
-    /// and wants the buffers back through `recycler`. Any thread budget above one hashes on worker
-    /// threads, even for a single algorithm, because the producer has other work to overlap.
+    /// Like [`new_parallel`](Self::new_parallel) for a producer that hands over every chunk with
+    /// [`update_owned`](Self::update_owned) and wants the buffers back through `recycler`.
     pub fn new_recycling(
         algorithms: &[String],
         max_threads: usize,
         recycler: ChunkRecycler,
+    ) -> Result<Option<Self>> {
+        Self::with_thread_budget(algorithms, max_threads, Some(recycler))
+    }
+
+    fn with_thread_budget(
+        algorithms: &[String],
+        max_threads: usize,
+        recycler: Option<ChunkRecycler>,
     ) -> Result<Option<Self>> {
         let algorithms = resolve_algorithms(algorithms)?;
         if algorithms.is_empty() {
@@ -336,7 +324,7 @@ impl StreamingChecksum {
         #[cfg(any(not(target_family = "wasm"), rom_weaver_wasi_threads))]
         if max_threads > 1
             && let Some(checksum) =
-                Self::spawn_workers(algorithms.clone(), max_threads, Some(recycler.clone()))
+                Self::spawn_workers(algorithms.clone(), max_threads, recycler.clone())
         {
             return Ok(Some(checksum));
         }
@@ -345,7 +333,7 @@ impl StreamingChecksum {
         Ok(Some(Self {
             inner: StreamingChecksumInner::Sync {
                 batch: HasherBatch::new(algorithms),
-                recycler: Some(recycler),
+                recycler,
             },
         }))
     }

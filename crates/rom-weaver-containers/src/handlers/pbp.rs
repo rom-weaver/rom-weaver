@@ -1101,7 +1101,6 @@ impl ContainerHandlerOperations for PbpContainerHandler {
                         execution.effective_threads,
                         Self::extract_pipeline_messages(),
                         |task: &PbpDiscExtractTask| task.expected_len,
-                        || (),
                         |(), task| self.decode_disc_extract_task(&source, disc, &task),
                         |chunk: PbpDiscDecodedChunk, task_len| {
                             progress_context.cancel().check()?;

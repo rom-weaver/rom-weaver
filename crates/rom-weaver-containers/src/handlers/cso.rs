@@ -643,7 +643,6 @@ impl ContainerHandlerOperations for CsoContainerHandler {
                 execution.effective_threads,
                 Self::extract_pipeline_messages(),
                 |task: &CsoExtractTask| task.len,
-                || (),
                 |(), task| self.decode_extract_task(&source, &layout, &task),
                 |chunk: CsoDecodedExtractChunk, task_len| {
                     extract_writer.write(chunk.index, chunk.data, task_len)

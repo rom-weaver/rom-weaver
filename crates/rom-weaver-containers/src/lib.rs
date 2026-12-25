@@ -79,10 +79,10 @@ use constants::{
 };
 use extract_support::{
     ContainerProgressContext, ExtractChunkWriter, ExtractHasher, ExtractedFileChecksum,
-    IoBufferPool, attach_extract_checksum_details, copy_chunks_with_progress,
+    IoBufferPool, SharedExtractBuffers, attach_extract_checksum_details, copy_chunks_with_progress,
     create_extract_checksum, decode_tasks_ordered, emit_container_indeterminate_progress,
     emit_container_step_progress, ensure_extract_output_available, hash_extracted_file,
-    stream_extract_identity,
+    shared_pool_decode_threads, stream_extract_identity,
 };
 #[cfg(test)]
 use formats::SEVEN_Z;

@@ -6,10 +6,8 @@ pub(super) fn split_checksum_thread_budget(operation_threads: usize, output_coun
     (operation_threads / output_count.max(1)).max(1)
 }
 
-/// Most threads a shared-pool CHD extract uses for decode plus checksum workers. The browser
-/// WASI pool is capped at 20 workers (`MAX_BROWSER_THREAD_POOL_SIZE`); 16 leaves slots for the
-/// coordinating thread and parked workers, and is the budget the browser GD-ROM repro passes at.
-pub(super) const SHARED_POOL_DISC_THREAD_LIMIT: usize = 16;
+pub(super) use crate::extract_support::SHARED_POOL_DISC_THREAD_LIMIT;
+use crate::extract_support::shared_pool_decode_threads;
 
 /// How a CHD extract spends its thread budget on the decode wave and the per-output checksum
 /// workers that run beside it.
@@ -56,9 +54,7 @@ pub(super) fn split_disc_threads(
         let per_output = algorithm_count.min(operation_threads).max(1);
         let checksum_workers = if per_output > 1 { per_output } else { 0 };
         return DiscThreadSplit {
-            decode_threads: operation_threads
-                .min(SHARED_POOL_DISC_THREAD_LIMIT.saturating_sub(checksum_workers))
-                .max(1),
+            decode_threads: shared_pool_decode_threads(operation_threads, checksum_workers),
             checksum_threads: Some(per_output),
         };
     }

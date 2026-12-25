@@ -15,11 +15,10 @@ use rom_weaver_checksum::{
 };
 use rom_weaver_core::{
     ContainerByteProgress, OperationContext, OperationFamily, OperationReport, OperationStatus,
-    OrderedStreamingMessages, ProgressEvent, Result, RomWeaverError, ThreadCapability,
-    ThreadExecution, build_known_emitted_file_detail, create_extract_output_file,
-    detect_disc_sheet, emit_container_running_progress, ensure_output_available,
-    is_rom_filter_candidate_name, maybe_emit_container_byte_progress, operation_report_details,
-    ordered_streaming_compress,
+    OrderedStreamingMessages, ProgressEvent, Result, RomWeaverError, ThreadExecution,
+    build_known_emitted_file_detail, create_extract_output_file, detect_disc_sheet,
+    emit_container_running_progress, ensure_output_available, is_rom_filter_candidate_name,
+    maybe_emit_container_byte_progress, operation_report_details, ordered_streaming_compress,
 };
 use serde_json::{Map, Value, json};
 use tracing::trace;
@@ -732,25 +731,35 @@ fn build_extract_checksum_emitted_file_detail(
     Some(Value::Object(entry))
 }
 
+/// Most threads a shared-pool disc extract uses for decode plus checksum workers. The browser
+/// WASI pool is capped at 20 workers (`MAX_BROWSER_THREAD_POOL_SIZE`); 16 leaves slots for the
+/// coordinating thread and parked workers, and is the budget the browser GD-ROM repro passes at.
+pub(crate) const SHARED_POOL_DISC_THREAD_LIMIT: usize = 16;
+
+/// Decode threads that fit in the shared browser pool beside `checksum_workers`.
+pub(crate) fn shared_pool_decode_threads(decode_threads: usize, checksum_workers: usize) -> usize {
+    decode_threads
+        .min(SHARED_POOL_DISC_THREAD_LIMIT.saturating_sub(checksum_workers))
+        .max(1)
+}
+
+/// Buffers an extract's decoders and writer share, and the threads that may hash beside them. One
+/// hash thread hashes on the writer's own thread.
+pub(crate) struct SharedExtractBuffers {
+    pub(crate) pool: Arc<IoBufferPool>,
+    pub(crate) hash_threads: usize,
+}
+
 /// Run an ordered, threaded extract over `tasks`: decode each on a worker and hand finished chunks
 /// to `write_chunk` in strict ascending task order. Shared by the seekable single-file extract
 /// handlers (cso, z3ds); pairing each chunk with `task_len` lets `write_chunk` validate the
-/// decoded size without re-deriving it. Each worker keeps one `make_worker_state` value for all of
-/// its tasks, so handles and decode buffers can be reused instead of rebuilt per task.
-pub(crate) fn decode_tasks_ordered<
-    TTask,
-    TChunk,
-    TWorkerState,
-    TaskLen,
-    MakeWorkerState,
-    Decode,
-    WriteChunk,
->(
+/// decoded size without re-deriving it. Each worker keeps one `TWorkerState`, which starts at its
+/// default, so handles and decode buffers can be reused instead of rebuilt per task.
+pub(crate) fn decode_tasks_ordered<TTask, TChunk, TWorkerState, TaskLen, Decode, WriteChunk>(
     tasks: &[TTask],
     effective_threads: usize,
     messages: OrderedStreamingMessages,
     task_len: TaskLen,
-    make_worker_state: MakeWorkerState,
     decode: Decode,
     mut write_chunk: WriteChunk,
 ) -> Result<()>
@@ -758,7 +767,7 @@ where
     TTask: Clone + Send,
     TChunk: Send,
     TaskLen: Fn(&TTask) -> u64 + Sync,
-    MakeWorkerState: Fn() -> TWorkerState + Sync,
+    TWorkerState: Default,
     Decode: Fn(&mut TWorkerState, TTask) -> Result<TChunk> + Sync,
     WriteChunk: FnMut(TChunk, u64) -> Result<()>,
 {
@@ -767,7 +776,7 @@ where
         effective_threads,
         messages,
         |_, task: &TTask| Ok(task.clone()),
-        make_worker_state,
+        TWorkerState::default,
         |state, _, task: TTask| {
             let len = task_len(&task);
             decode(state, task).map(|chunk| (len, chunk))
@@ -812,27 +821,19 @@ impl<'a> ExtractChunkWriter<'a> {
         total_bytes: u64,
         output_path: &Path,
         overwrite: bool,
-        buffers: Option<Arc<IoBufferPool>>,
+        shared: Option<SharedExtractBuffers>,
     ) -> Result<Self> {
         let writer = BufWriter::new(create_extract_output_file(output_path, overwrite)?);
-        let parallel_hashing = parallel_hashing_pays_off(total_bytes);
-        let checksum = match &buffers {
-            Some(buffers) => {
-                let hash_threads = if parallel_hashing {
-                    context
-                        .plan_threads(ThreadCapability::parallel(None))
-                        .effective_threads
-                } else {
-                    1
-                };
-                let buffers = buffers.clone();
+        let checksum = match &shared {
+            Some(shared) => {
+                let pool = shared.pool.clone();
                 StreamingChecksum::new_recycling(
                     context.extract_checksum_algorithms(),
-                    hash_threads,
-                    Arc::new(move |buffer| buffers.recycle(buffer)),
+                    shared.hash_threads,
+                    Arc::new(move |buffer| pool.recycle(buffer)),
                 )?
             }
-            None => create_extract_checksum(context, parallel_hashing)?,
+            None => create_extract_checksum(context, parallel_hashing_pays_off(total_bytes))?,
         };
         Ok(Self {
             context,
@@ -843,7 +844,7 @@ impl<'a> ExtractChunkWriter<'a> {
             writer,
             next_chunk_index: 0,
             checksum,
-            buffers,
+            buffers: shared.map(|shared| shared.pool),
             identity: IdentityPrefix::new(),
             identity_extension: output_extension(output_path),
             identity_emitted: false,
@@ -1400,7 +1401,10 @@ mod tests {
                 32,
                 &temp.child("game.nes"),
                 true,
-                Some(buffers.clone()),
+                Some(SharedExtractBuffers {
+                    pool: buffers.clone(),
+                    hash_threads: 1,
+                }),
             )
             .expect("chunk writer");
 
@@ -1474,7 +1478,6 @@ mod tests {
             effective_threads,
             messages,
             |_task: &usize| CHUNK_LEN as u64,
-            || (),
             |(), task| Ok::<(usize, Vec<u8>), RomWeaverError>((task, vec![task as u8; CHUNK_LEN])),
             |(index, data): (usize, Vec<u8>), _task_len| {
                 let chunk_index = u64::try_from(index).expect("chunk index fits u64");
