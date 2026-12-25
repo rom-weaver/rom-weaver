@@ -363,3 +363,30 @@ test("a phone's settings page has a Close button in the top right of its head", 
   await close.click();
   await expect.element(settings()).not.toBeInTheDocument();
 });
+
+for (const width of [320, 740, 1280]) {
+  test(`the compression slider is a full touch target, clear of its help, at ${width}px`, async () => {
+    await page.viewport(width, width === 740 ? 430 : 900);
+    root.render(createElement(SettingsPanelHarness));
+    const help = page.getByRole("button", { name: "About Compression level", exact: true });
+    await expect.element(help).toBeVisible();
+    // A replaced hover transition rejects `finished`, which would fail `Promise.all`.
+    await Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+        .map((animation) => animation.finished),
+    );
+    const slider = document.getElementById("settings-compression-profile");
+    slider.scrollIntoView({ block: "center" });
+    const rect = slider.getBoundingClientRect();
+    // Checked directly: the axe rule passes a short slider when the system font keeps the help button off its center.
+    expect(rect.height).toBeGreaterThanOrEqual(24);
+    const helpRect = help.element().getBoundingClientRect();
+    expect(helpRect.bottom).toBeLessThanOrEqual(rect.top);
+    const helpCenter = helpRect.left + helpRect.width / 2;
+    for (const x of [rect.left + 2, helpCenter, rect.right - 2]) {
+      for (const y of [rect.top + 1, rect.bottom - 1]) expect.soft(document.elementFromPoint(x, y)).toBe(slider);
+    }
+  });
+}

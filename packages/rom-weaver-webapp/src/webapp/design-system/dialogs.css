@@ -1006,6 +1006,9 @@
   color: var(--thread-text);
 }
 .rw-app .srange > input[type="range"] {
+  display: block;
+  /* Browsers draw the bar about 16px tall, below the 24px minimum touch target. */
+  height: 24px;
   /* Native range controls add a 2px margin, shifting the bar from its scale. */
   margin: 0;
 }
