@@ -4,6 +4,7 @@ import {
   assertRunJsonSucceeded,
   joinGuestPath,
   readGuestFile,
+  sha1Hex,
   withTempFixture,
   writeGuestFile,
 } from "./test-helpers.mjs";
@@ -18,11 +19,6 @@ function buildImage() {
   for (let offset = 0; offset < image.length; offset += 1) image[offset] = (offset >>> 8) & 0xff;
   image.set([0x4e, 0x43, 0x53, 0x44], 0x100);
   return image;
-}
-
-async function sha1Hex(bytes) {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-1", bytes));
-  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 it(
