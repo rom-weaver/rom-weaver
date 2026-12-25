@@ -73,6 +73,19 @@ pub(super) fn crc16_ccitt(init: u16, bytes: impl IntoIterator<Item = u8>) -> u16
     })
 }
 
+/// CRC-16/MCRF4XX: reflected poly `0x1021`, initial value `0xffff`, no final inversion.
+/// Its inverse is CRC-16/IBM-SDLC.
+pub(super) fn crc16_mcrf4xx(bytes: &[u8]) -> u16 {
+    bytes.iter().fold(0xffff, |mut crc, &byte| {
+        crc ^= u16::from(byte);
+        for _ in 0..8 {
+            let carry = if crc & 1 == 0 { 0 } else { 0x8408 };
+            crc = (crc >> 1) ^ carry;
+        }
+        crc
+    })
+}
+
 /// CRC-32/BZIP2 (init and xorout `0xffffffff`, poly `0x04c11db7`, no reflection).
 fn crc32_bzip2(bytes: impl IntoIterator<Item = u8>) -> u32 {
     !bytes.into_iter().fold(0xffff_ffffu32, |mut crc, byte| {
@@ -467,14 +480,14 @@ struct FieldSchema {
     editable: bool,
     inverted: bool,
     copies: Vec<usize>,
-    choices: Vec<Choice>,
+    choices: Arc<[Choice]>,
     mask: Option<u32>,
-    behavior: field::FieldBehavior,
+    behavior: field::StoredBehavior,
     codec: Option<Arc<text::TextCodec>>,
     array_guards: Vec<field::ArrayGuard>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct Choice {
     name: String,
     value: i64,
@@ -542,6 +555,7 @@ impl GameSchema {
         }
         let mut field_ids = HashSet::new();
         let mut fields = Vec::with_capacity(raw.fields.len());
+        let mut choice_lists = HashSet::new();
         for field in raw.fields {
             if !field_ids.insert(field.id.clone()) {
                 return Err(invalid("schema field IDs must be unique per game"));
@@ -555,11 +569,13 @@ impl GameSchema {
             {
                 return Err(invalid("a field references an unknown layout group"));
             }
-            fields.push(FieldSchema::build(field, logical_size)?);
+            let mut field = FieldSchema::build(field, logical_size)?;
+            field.share_choices(&mut choice_lists);
+            fields.push(field);
         }
         let mut storage_fields = Vec::new();
         for field in &fields {
-            if field.behavior.format.is_some() {
+            if field.behavior.format().is_some() {
                 continue;
             }
             if storage_fields.len() + field.copies.len() + 1 > MAX_FIELDS {
@@ -1119,10 +1135,18 @@ impl FieldSchema {
                 })
                 .collect(),
             mask: raw.mask,
-            behavior: raw.behavior,
+            behavior: raw.behavior.into(),
             codec: None,
             array_guards: raw.array_guards,
         })
+    }
+    /// Uses the equal list in `lists` when there is one. Hundreds of fields can offer the same items.
+    fn share_choices(&mut self, lists: &mut HashSet<Arc<[Choice]>>) {
+        if let Some(list) = lists.get(&self.choices) {
+            self.choices = Arc::clone(list);
+        } else {
+            lists.insert(Arc::clone(&self.choices));
+        }
     }
     fn span(&self) -> (usize, usize) {
         (self.offset, self.offset + self.length)
@@ -1210,7 +1234,7 @@ impl FieldSchema {
             step: Some(1),
             encoding: matches!(self.storage, Storage::Ascii).then(|| "ascii".into()),
         };
-        if let Some(presentation) = &self.behavior.presentation {
+        if let Some(presentation) = self.behavior.presentation() {
             output.section_id = presentation.section_id;
             output.offset = presentation.offset;
             if let Some(kind) = &presentation.kind {
@@ -1235,7 +1259,7 @@ impl FieldSchema {
         {
             output.editable = false;
         }
-        if let Some(override_) = &self.behavior.value_override
+        if let Some(override_) = self.behavior.value_override()
             && override_.when.test(bytes)?
         {
             if override_.read_only {
@@ -1248,7 +1272,7 @@ impl FieldSchema {
                 output.warnings = warnings.clone();
             }
         }
-        if let Some(unknown) = &self.behavior.unknown_choice
+        if let Some(unknown) = self.behavior.unknown_choice()
             && output.value == SaveValue::Enum(unknown.value.clone())
         {
             output.editable = false;
@@ -1260,7 +1284,7 @@ impl FieldSchema {
         if let Some(value) = self.behavior.formatted(bytes)? {
             return Ok(value);
         }
-        if let Some(override_) = &self.behavior.value_override
+        if let Some(override_) = self.behavior.value_override()
             && override_.when.test(bytes)?
         {
             return Ok(override_.value.clone());
@@ -1354,7 +1378,7 @@ impl FieldSchema {
                 .find(|choice| choice.value == numeric)
                 .map_or_else(
                     || {
-                        self.behavior.unknown_choice.as_ref().map_or_else(
+                        self.behavior.unknown_choice().map_or_else(
                             || format!("raw:{numeric}"),
                             |unknown| unknown.value.clone(),
                         )

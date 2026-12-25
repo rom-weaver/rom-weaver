@@ -346,7 +346,7 @@ msgstr "{file} no coincide con esta partida. Elegirás otra ROM a continuación.
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.pausedGame.title"
-msgstr "{fileName} está en pausa en Probar."
+msgstr "{fileName} está en pausa en el emulador."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1261,7 +1261,7 @@ msgstr "Volver a los resultados"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.pausedGame.open"
-msgstr "Volver a Probar"
+msgstr "Volver al emulador"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1321,12 +1321,12 @@ msgstr "Arranca"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.hint"
-msgstr "Arranca el resultado en un emulador oculto después de aplicar. Solo se comprueban los sistemas que la pestaña Prueba puede ejecutar."
+msgstr "Arranca el resultado en un emulador oculto después de aplicar. Solo se comprueban los sistemas que el emulador integrado puede ejecutar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.verifyBootAfterApplyHelp"
-msgstr "Arranca el resultado en un emulador oculto después de aplicar. Solo se comprueban los sistemas que la pestaña Prueba puede ejecutar."
+msgstr "Arranca el resultado en un emulador oculto después de aplicar. Solo se comprueban los sistemas que el emulador integrado puede ejecutar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1956,7 +1956,7 @@ msgstr "Elige si la descarga se ejecuta automáticamente y si su botón permanec
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.suggestion.postApplyTest"
-msgstr "Elige si la prueba se abre automáticamente y si su botón permanece visible."
+msgstr "Elige si el emulador se abre automáticamente y si su botón permanece visible."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3050,6 +3050,11 @@ msgstr "Añade una ROM compatible, sin comprimir o en un archivo comprimido, par
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.related.testTool"
+msgstr "Emulador"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.supported.wrappers"
 msgstr "Contenedores de emulador y tarjeta de memoria"
 
@@ -3941,7 +3946,7 @@ msgstr "Conserva esta selección"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.title"
-msgstr "ROMs de pruebas guardadas"
+msgstr "ROMs guardadas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4451,7 +4456,7 @@ msgstr "Aún no hay partidas del emulador"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.noEmulatorSaves"
-msgstr "Aún no hay partidas del emulador. Guarda un juego en Prueba para abrir aquí su SRAM."
+msgstr "Aún no hay partidas del emulador. Guarda un juego en el emulador para abrir aquí su SRAM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4511,7 +4516,12 @@ msgstr "Ningún ROM en los datos de identificación tiene esta suma de verificac
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.testNone"
-msgstr "No hay ninguna ROM cargada en Prueba. Elegirás una a continuación."
+msgstr "No hay ninguna ROM cargada en el emulador. Elegirás una a continuación."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.keptRoms.empty"
+msgstr "No hay ROMs guardadas en este dispositivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4522,11 +4532,6 @@ msgstr "No hay archivos seleccionables en este origen"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.noProfiles"
 msgstr "Ningún perfil compatible coincide con este tamaño de partida."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.keptRoms.empty"
-msgstr "No hay ROMs de pruebas guardadas en este dispositivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4810,11 +4815,6 @@ msgstr "Abre Opciones para cambiar el códec o el nivel de compresión. Para vol
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.apply.postTest"
-msgstr "Prueba después de aplicar"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.openProfile"
 msgstr "Abrir perfil"
 
@@ -4830,8 +4830,13 @@ msgstr "Código abierto para siempre"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.postTest"
+msgstr "Abrir el emulador después de aplicar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.postApplyTestBehavior"
-msgstr "Prueba después de aplicar"
+msgstr "Abrir el emulador después de aplicar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5116,7 +5121,7 @@ msgstr "Nombre del archivo de parche"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteApplyFirst"
-msgstr "Parchea primero y luego pulsa Probar en el resultado."
+msgstr "Parchea primero y luego juega el resultado."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5311,12 +5316,12 @@ msgstr "Jugar ejemplo"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.emptyBody"
-msgstr "Juega una ROM en Prueba o importa una partida de rom-weaver."
+msgstr "Juega una ROM en el emulador o importa una partida de rom-weaver."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.testBody1"
-msgstr "Juega una ROM en tu navegador con EmulatorJS para comprobar que un juego o un parche nuevo funciona. Probar ejecuta juegos de NES, SNES, Game Boy, Game Boy Advance, Nintendo 64, Nintendo DS, PlayStation y otros sistemas compatibles."
+msgstr "Juega una ROM en tu navegador con EmulatorJS para comprobar que un juego o un parche nuevo funciona. El emulador ejecuta juegos de NES, SNES, Game Boy, Game Boy Advance, Nintendo 64, Nintendo DS, PlayStation y otros sistemas compatibles."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5342,11 +5347,6 @@ msgstr "Juega a los juegos compatibles en esta pestaña antes de guardar nada."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteTestUnpatched"
 msgstr "Juega la ROM sin parchear. Los parches se quedan fuera."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.related.testTool"
-msgstr "Herramienta Probar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6795,11 +6795,6 @@ msgstr "Prueba"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.applyBeforeTestBody"
-msgstr "Probar ejecuta una ROM tal como está. Aplica primero los parches y luego pulsa Probar en el resultado parcheado."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.file.test"
 msgstr "Probar ROM"
 
@@ -6876,7 +6871,7 @@ msgstr "La base de datos de trucos no está disponible. El acceso sin conexión 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.timeout"
-msgstr "La comprobación se detuvo tras {seconds} s sin resultado. Ábrelo en la pestaña Prueba para comprobarlo."
+msgstr "La comprobación se detuvo tras {seconds} s sin resultado. Ábrelo en el emulador para comprobarlo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6937,6 +6932,11 @@ msgstr "La salida de la partida editada ya no está disponible."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.failedToStart"
 msgstr "El emulador no pudo iniciar esta ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.applyBeforeTestBody"
+msgstr "El emulador ejecuta una ROM tal como está. Aplica primero los parches y luego juega el resultado parcheado."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

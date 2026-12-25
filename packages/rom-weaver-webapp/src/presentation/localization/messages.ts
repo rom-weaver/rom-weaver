@@ -815,7 +815,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.outputOptions.output": msg({ id: "ui.apply.outputOptions.output", message: "Output" }),
   "ui.apply.outputOptions.title": msg({ id: "ui.apply.outputOptions.title", message: "Output options" }),
   "ui.apply.postDownload": msg({ id: "ui.apply.postDownload", message: "Download after patching" }),
-  "ui.apply.postTest": msg({ id: "ui.apply.postTest", message: "Open Play after patching" }),
+  "ui.apply.postTest": msg({ id: "ui.apply.postTest", message: "Open the Emulator after patching" }),
   "ui.apply.tutorial.addFiles.body": msg({
     id: "ui.apply.tutorial.addFiles.body",
     message:
@@ -1656,7 +1656,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "settings.keepTestedRomsEnabled",
     message: "Keep tested ROMs on this device",
   }),
-  "ui.keptRoms.title": msg({ id: "ui.keptRoms.title", message: "Kept Test ROMs" }),
+  "ui.keptRoms.title": msg({ id: "ui.keptRoms.title", message: "Kept ROMs" }),
   "ui.keptRoms.description": msg({
     id: "ui.keptRoms.description",
     message: "Only tested ROMs are kept when the setting is on. Turning it off keeps existing files.",
@@ -1675,7 +1675,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.keptRoms.play": msg({ id: "ui.keptRoms.play", message: "Play" }),
   "ui.keptRoms.remove": msg({ id: "ui.keptRoms.remove", message: "Remove" }),
   "ui.keptRoms.delete": msg({ id: "ui.keptRoms.delete", message: "Delete" }),
-  "ui.keptRoms.empty": msg({ id: "ui.keptRoms.empty", message: "No Test ROMs are kept on this device." }),
+  "ui.keptRoms.empty": msg({ id: "ui.keptRoms.empty", message: "No ROMs are kept on this device." }),
   "ui.keptRoms.keepFailed": msg({
     id: "ui.keptRoms.keepFailed",
     message: "The game started, but its ROM could not be kept. Free space in Saves & storage and try again.",
@@ -1683,7 +1683,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.emulator.exportAll": msg({ id: "ui.saves.emulator.exportAll", message: "Export all saves" }),
   "ui.storageFull.keptUsage": msg({
     id: "ui.storageFull.keptUsage",
-    message: "Browser storage is full. Kept Test ROMs use {size}. Delete kept ROMs to free space.",
+    message: "Browser storage is full. Kept ROMs use {size}. Delete kept ROMs to free space.",
   }),
   "ui.storageFull.openStorage": msg({ id: "ui.storageFull.openStorage", message: "Open Saves & storage" }),
   "ui.storageFull.tryAgain": msg({ id: "ui.storageFull.tryAgain", message: "Try again" }),
@@ -1718,7 +1718,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "settings.postApplyTestBehavior": msg({
     id: "settings.postApplyTestBehavior",
-    message: "Open Test after patching",
+    message: "Open the Emulator after patching",
   }),
   "ui.apply.verifyBoot.blank": msg({ id: "ui.apply.verifyBoot.blank", message: "Blank or crashed" }),
   "ui.apply.verifyBoot.boots": msg({ id: "ui.apply.verifyBoot.boots", message: "Boots" }),
@@ -1733,13 +1733,14 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.apply.verifyBoot.hint": msg({
     id: "ui.apply.verifyBoot.hint",
-    message: "Boots the result in a hidden emulator after Apply. Only systems that the Test tab can play are checked.",
+    message:
+      "Boots the result in a hidden emulator after Apply. Only systems that the built-in Emulator can play are checked.",
   }),
   "ui.apply.verifyBoot.label": msg({ id: "ui.apply.verifyBoot.label", message: "Verify boot after Apply" }),
   "ui.apply.verifyBoot.timedOut": msg({ id: "ui.apply.verifyBoot.timedOut", message: "Timed out" }),
   "ui.apply.verifyBoot.timeout": msg({
     id: "ui.apply.verifyBoot.timeout",
-    message: "The check stopped after {seconds} s without a result. Open it in the Test tab to check.",
+    message: "The check stopped after {seconds} s without a result. Open it in the Emulator to check.",
   }),
   "settings.verifyBootAfterApply": msg({
     id: "settings.verifyBootAfterApply",
@@ -1747,7 +1748,8 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "settings.verifyBootAfterApplyHelp": msg({
     id: "settings.verifyBootAfterApplyHelp",
-    message: "Boots the result in a hidden emulator after Apply. Only systems that the Test tab can play are checked.",
+    message:
+      "Boots the result in a hidden emulator after Apply. Only systems that the built-in Emulator can play are checked.",
   }),
   "settings.requireInputChecksumMatch": msg({
     id: "settings.requireInputChecksumMatch",
@@ -1853,7 +1855,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.drop.applyBeforeTestBody": msg({
     id: "ui.drop.applyBeforeTestBody",
-    message: "Test plays a ROM as it is. Apply the patches first, then press Test on the patched result.",
+    message: "The Emulator plays a ROM as it is. Apply the patches first, then play the patched result.",
   }),
   "ui.drop.applyBeforeTestTitle": msg({ id: "ui.drop.applyBeforeTestTitle", message: "Apply the patch first?" }),
   "ui.drop.homeChoose": msg({ id: "ui.drop.homeChoose", message: "Choose files" }),
@@ -1861,7 +1863,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.drop.noteApplyFiles": msg({ id: "ui.drop.noteApplyFiles", message: "Open these files in Apply." }),
   "ui.drop.noteApplyFirst": msg({
     id: "ui.drop.noteApplyFirst",
-    message: "Patch first, then press Test on the result.",
+    message: "Patch first, then play the result.",
   }),
   "ui.drop.noteApplyMixed": msg({ id: "ui.drop.noteApplyMixed", message: "Uses one ROM and asks which to keep." }),
   "ui.drop.noteApplyWeave": msg({ id: "ui.drop.noteApplyWeave", message: "Apply the weave's patches to a ROM." }),
@@ -2514,7 +2516,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.testBody1": msg({
     id: "ui.about.testBody1",
     message:
-      "Play a ROM in your browser with EmulatorJS to check that a game or a fresh patch works. Test runs NES, SNES, Game Boy, Game Boy Advance, Nintendo 64, Nintendo DS, PlayStation, and other supported games.",
+      "Play a ROM in your browser with EmulatorJS to check that a game or a fresh patch works. The Emulator runs NES, SNES, Game Boy, Game Boy Advance, Nintendo 64, Nintendo DS, PlayStation, and other supported games.",
   }),
   "ui.about.testBody2": msg({
     id: "ui.about.testBody2",
@@ -2720,7 +2722,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.related.hintTool": msg({ id: "ui.related.hintTool", message: "Switches tab" }),
   "ui.related.kindGuide": msg({ id: "ui.related.kindGuide", message: "Guide" }),
   "ui.related.kindTool": msg({ id: "ui.related.kindTool", message: "Tool" }),
-  "ui.related.testTool": msg({ id: "ui.related.testTool", message: "Play tool" }),
+  "ui.related.testTool": msg({ id: "ui.related.testTool", message: "Emulator" }),
   "ui.related.useRomInApply": msg({ id: "ui.related.useRomInApply", message: "Use this ROM in Apply" }),
   "ui.result.download": msg({ id: "ui.result.download", message: "Download" }),
   "ui.rom.baseConflict": msg({
@@ -2901,13 +2903,13 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.urlSession.error": msg({ id: "ui.urlSession.error", message: "Couldn't download the files from this link" }),
   "ui.urlSession.loading": msg({ id: "ui.urlSession.loading", message: "Loading shared session…" }),
-  "ui.pausedGame.title": msg({ id: "ui.pausedGame.title", message: "{fileName} is paused in Test." }),
+  "ui.pausedGame.title": msg({ id: "ui.pausedGame.title", message: "{fileName} is paused in the Emulator." }),
   "ui.pausedGame.detail": msg({
     id: "ui.pausedGame.detail",
     message:
       "Starting another action, or adding more than 1 GiB of files, closes it to free memory. Progress since its last in-game save is lost.",
   }),
-  "ui.pausedGame.open": msg({ id: "ui.pausedGame.open", message: "Back to Test" }),
+  "ui.pausedGame.open": msg({ id: "ui.pausedGame.open", message: "Back to the Emulator" }),
   "ui.settings.section.webapp": msg({ id: "ui.settings.section.webapp", message: "Webapp" }),
   "ui.settings.section.behavior": msg({ id: "ui.settings.section.behavior", message: "Behavior" }),
   "ui.settings.section.compression": msg({ id: "ui.settings.section.compression", message: "Compression" }),
@@ -2983,7 +2985,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.settings.suggestion.postApplyTest": msg({
     id: "ui.settings.suggestion.postApplyTest",
-    message: "Choose whether Test opens automatically and whether its button stays visible.",
+    message: "Choose whether the Emulator opens automatically and whether its button stays visible.",
   }),
   "ui.settings.suggestion.codecValuesLevels": msg({
     id: "ui.settings.suggestion.codecValuesLevels",
@@ -3236,7 +3238,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.emulator.emptyTitle": msg({ id: "ui.saves.emulator.emptyTitle", message: "No emulator saves yet" }),
   "ui.saves.emulator.emptyBody": msg({
     id: "ui.saves.emulator.emptyBody",
-    message: "Play a ROM in Test, or import a rom-weaver save.",
+    message: "Play a ROM in the Emulator, or import a rom-weaver save.",
   }),
   "ui.saves.emulator.fingerprint": msg({
     id: "ui.saves.emulator.fingerprint",
@@ -3324,7 +3326,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.saves.editor.testNone": msg({
     id: "ui.saves.editor.testNone",
-    message: "No ROM is loaded in Test. You choose one next.",
+    message: "No ROM is loaded in the Emulator. You choose one next.",
   }),
   "ui.saves.editor.testReady": msg({
     id: "ui.saves.editor.testReady",
@@ -3385,7 +3387,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.editor.chooseGameProfile": msg({ id: "ui.saves.editor.chooseGameProfile", message: "Choose game profile" }),
   "ui.saves.editor.noEmulatorSaves": msg({
     id: "ui.saves.editor.noEmulatorSaves",
-    message: "No emulator saves yet. Save a game in Test to open its in-game save here.",
+    message: "No emulator saves yet. Save a game in the Emulator to open its in-game save here.",
   }),
   "ui.saves.editor.replaceSave": msg({ id: "ui.saves.editor.replaceSave", message: "Replace the save" }),
   "ui.saves.editor.heroLabel": msg({ id: "ui.saves.editor.heroLabel", message: "Drop a game save to edit it" }),

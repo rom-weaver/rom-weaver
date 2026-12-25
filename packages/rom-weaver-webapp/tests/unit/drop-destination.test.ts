@@ -22,6 +22,7 @@ describe("classifyDropEntry", () => {
     expect(classifyDropEntry({ name: "game.sfc" })).toBe("rom");
     expect(classifyDropEntry({ name: "game.sav" })).toBe("save");
     expect(classifyDropEntry({ name: "game.ssm" })).toBe("save");
+    expect(classifyDropEntry({ name: "game.brm" })).toBe("save");
     expect(classifyDropEntry({ name: "readme.txt" })).toBe("unknown");
   });
 
