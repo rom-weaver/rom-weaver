@@ -125,6 +125,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.home.routeDisc"
+#~ msgstr "Comprimir una imagen de disco"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.routeDiscBody"
+#~ msgstr "Vuelve a comprimir una imagen de disco en otro formato, como CHD o RVZ."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", una extensión de salida. El selector de formato agrega la extensión; elimínala para evitar un nombre duplicado."
 
@@ -2125,6 +2135,11 @@ msgstr "Componentes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.goCompress"
+msgstr "Comprimir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.compress.run"
 msgstr "Comprimir"
 
@@ -2132,11 +2147,6 @@ msgstr "Comprimir"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.compress"
 msgstr "Comprimir"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeDisc"
-msgstr "Comprimir una imagen de disco"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2252,6 +2262,11 @@ msgstr "Convertir"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeConvert"
 msgstr "Convertir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.routeConvert"
+msgstr "Convertir un archivo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5065,6 +5080,11 @@ msgstr "SOLAPAMIENTO"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.routesCompressBefore"
+msgstr "¿Vas a empaquetar archivos en un ZIP o 7z? Abre"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.log.viewLabel"
 msgstr "Registro mostrado"
 
@@ -5762,11 +5782,6 @@ msgstr "Comprobación previa superada"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightPassedUncompared"
 msgstr "Comprobación previa superada, nada comparado"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeDiscBody"
-msgstr "Vuelve a comprimir una imagen de disco en otro formato, como CHD o RVZ."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7557,6 +7572,11 @@ msgstr "Probar el parche"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.trySample"
 msgstr "Probar con archivos de ejemplo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.routeConvertBody"
+msgstr "Pasa una imagen de disco o una ROM a otro formato, como CHD, RVZ, ISO o ZIP."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

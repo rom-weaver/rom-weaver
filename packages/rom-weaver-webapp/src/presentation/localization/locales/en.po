@@ -125,6 +125,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.home.routeDisc"
+#~ msgstr "Compress a disc image"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.routeDiscBody"
+#~ msgstr "Recompress a disc image into another format, such as CHD or RVZ."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", an output extension. The format selector adds the extension; remove it to avoid a doubled name."
 
@@ -2125,6 +2135,11 @@ msgstr "Components"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.goCompress"
+msgstr "Compress"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.compress.run"
 msgstr "Compress"
 
@@ -2132,11 +2147,6 @@ msgstr "Compress"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.compress"
 msgstr "Compress"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeDisc"
-msgstr "Compress a disc image"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2252,6 +2262,11 @@ msgstr "Convert"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeConvert"
 msgstr "Convert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.routeConvert"
+msgstr "Convert a file"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5065,6 +5080,11 @@ msgstr "OVERLAP"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.routesCompressBefore"
+msgstr "Packing files into a ZIP or 7z? Open"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.log.viewLabel"
 msgstr "Page logs"
 
@@ -5762,11 +5782,6 @@ msgstr "Ready to apply"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightPassedUncompared"
 msgstr "Ready to apply, nothing compared"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeDiscBody"
-msgstr "Recompress a disc image into another format, such as CHD or RVZ."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7557,6 +7572,11 @@ msgstr "Try the patch"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.trySample"
 msgstr "Try with sample files"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.routeConvertBody"
+msgstr "Turn a disc image or ROM into another format, such as CHD, RVZ, ISO, or ZIP."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
