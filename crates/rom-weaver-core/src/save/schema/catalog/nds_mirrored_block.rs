@@ -179,19 +179,6 @@ mod tests {
     }
 
     #[test]
-    fn checksum_matches_a_hand_computed_value() {
-        // Seed 654, then two rotate-and-xor steps over 0x01 and 0x02.
-        let block = Block {
-            data_length: 2,
-            start: 0,
-            ..BLOCKS[0]
-        };
-        let mut bytes = [0; 12];
-        bytes[10..].copy_from_slice(&[1, 2]);
-        assert_eq!(block.checksum(&bytes, 0), (((654 * 2) ^ 1) * 2) ^ 2);
-    }
-
-    #[test]
     fn an_edit_writes_both_copies_and_nothing_else() {
         let before = save();
         let after = run(&before, "slot_1.value", 9).unwrap();

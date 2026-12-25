@@ -23,6 +23,7 @@ pub use playstation2::{
     MEMORY_CARD_ECC_SIZE, MEMORY_CARD_MAGIC, MEMORY_CARD_RAW_SIZE, Ps2FileName, Ps2SaveFile,
     SAVE_FILES,
 };
+pub(crate) use sega::{SEGA_CD_JOINED_SIZE, is_sega_cd_backup_ram};
 pub use snes::SNES_SRAM_8K;
 
 /// One physical save layout an emulator or dumper writes to disk. `signature`

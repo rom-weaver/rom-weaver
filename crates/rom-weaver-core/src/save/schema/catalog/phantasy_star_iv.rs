@@ -1,29 +1,10 @@
 use super::super::rules::{Check, Condition, ReadValue, Scalar, Store};
-use super::genesis_sram::Lane;
+use super::genesis_sram::{Lane, points_within_maximum, sram_group};
 use super::*;
 
 // Layout, checksum, and limits: https://github.com/squidfeatures/ps4disasm/blob/8a658314850904c6888969f90177779845133a7e/ps4.asm
 // (SaveGame, TransferToSRAM, loc_64EE4, UpdateCharModStats) and ps4.constants.asm (RAM map, character record).
 // BlastEm writes only the used SRAM lane: https://github.com/libretro/blastem/blob/ef8917cf581954fe19ced558a0fa4f7dc17665d6/romdb.c
-
-/// Refuses an edit that leaves `current` above `maximum`, but not a pair the save already held.
-pub(super) fn within_maximum(current: Scalar, maximum: Scalar) -> Store {
-    Store {
-        when: None,
-        destination: current.clone(),
-        value: ReadValue::with_original(move |original, bytes| {
-            let after = (current.read(bytes)?, maximum.read(bytes)?);
-            let before = (current.read(original)?, maximum.read(original)?);
-            if after.0 > after.1 && after != before {
-                return Err(RomWeaverError::ValidationCode(
-                    crate::ValidationCodeError::new("phantasy_star_current_above_maximum")
-                        .with_message("current HP or TP cannot be more than its maximum"),
-                ));
-            }
-            Ok(after.0)
-        }),
-    }
-}
 
 const SIGNATURE: &[u8] = b"PHANTASY STAR 4";
 const HEADER_SIZE: usize = 0x100;
@@ -139,11 +120,11 @@ fn character_fields(slot: usize, index: usize) -> Vec<FieldDefinition> {
 
 fn character_stores(base: usize) -> Vec<Store> {
     let mut stores = vec![
-        within_maximum(
+        points_within_maximum(
             scalar(base + 0x0e, Storage::U16Be),
             scalar(base + 0x10, Storage::U16Be),
         ),
-        within_maximum(
+        points_within_maximum(
             scalar(base + 0x12, Storage::U16Be),
             scalar(base + 0x14, Storage::U16Be),
         ),
@@ -171,24 +152,6 @@ fn character_stores(base: usize) -> Vec<Store> {
     stores
 }
 
-fn layout_group(id: String, offset: usize, length: usize, lane: Lane) -> layout::Group {
-    layout::Group {
-        id,
-        logical_offset: offset,
-        logical_length: length,
-        copies: layout::Copies::Fixed {
-            candidates: vec![layout::Candidate {
-                spans: lane.spans(offset, offset, length),
-                ..Default::default()
-            }],
-        },
-        selection: layout::Selection::FirstValid,
-        write: layout::WritePolicy::Selected,
-        empty: Vec::new(),
-        empty_if_no_signature: false,
-    }
-}
-
 fn definition((size, lane): (usize, Lane)) -> GameDefinition {
     let capacity = match lane {
         Lane::Odd => size / 2,
@@ -199,15 +162,22 @@ fn definition((size, lane): (usize, Lane)) -> GameDefinition {
         .filter(|slot| slot_base(*slot) + SLOT_SIZE <= capacity)
         .count();
     let logical_size = slot_base(slots);
-    let mut groups = vec![layout_group("header".into(), 0, HEADER_SIZE, lane)];
+    let mut groups = vec![sram_group(
+        "header".into(),
+        0,
+        HEADER_SIZE,
+        lane,
+        Vec::new(),
+    )];
     let mut fields = Vec::new();
     let mut stores = Vec::new();
     for slot in 0..slots {
-        groups.push(layout_group(
+        groups.push(sram_group(
             format!("block_{}", slot + 1),
             slot_base(slot),
             SLOT_SIZE,
             lane,
+            Vec::new(),
         ));
         fields.push(
             FieldDefinition::new(

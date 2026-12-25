@@ -311,6 +311,42 @@ fn byte_store(
 
 // Like `byte_store`, but the value also reads the save as it was before any edit, as
 // `(original, edited)`.
+/// Refuses an edit that leaves `current` above `maximum`, but not a pair the save already held.
+fn within_maximum(
+    current: rules::Scalar,
+    maximum: rules::Scalar,
+    code: &'static str,
+    message: &'static str,
+) -> rules::Store {
+    rules::Store {
+        when: None,
+        destination: current.clone(),
+        value: rules::ReadValue::with_original(move |original, bytes| {
+            let after = (current.read(bytes)?, maximum.read(bytes)?);
+            let before = (current.read(original)?, maximum.read(original)?);
+            if after.0 > after.1 && after != before {
+                return Err(validation(code, message));
+            }
+            Ok(after.0)
+        }),
+    }
+}
+
+/// Refuses an edit that leaves only `blank` bytes in the name at `name`.
+fn refuse_blank_name(
+    name: std::ops::Range<usize>,
+    blank: &'static [u8],
+    code: &'static str,
+) -> rules::Store {
+    byte_store_from_original(name.start, None, move |original, bytes| {
+        let edited = &bytes[name.clone()];
+        if *edited != original[name.clone()] && edited.iter().all(|byte| blank.contains(byte)) {
+            return Err(validation(code, "the name cannot be blank"));
+        }
+        Ok(edited[0].into())
+    })
+}
+
 fn byte_store_from_original(
     offset: usize,
     mask: Option<u32>,

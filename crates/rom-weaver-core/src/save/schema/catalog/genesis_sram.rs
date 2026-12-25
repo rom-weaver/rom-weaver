@@ -42,3 +42,55 @@ impl Lane {
         }
     }
 }
+
+/// Maps cartridge SRAM bytes to the file.
+pub(super) fn sram_layout(logical_length: usize, lane: Lane) -> layout::Layout {
+    // A candidate holds at most 4096 spans.
+    const GROUP_LENGTH: usize = 0x1000;
+    let groups = (0..logical_length)
+        .step_by(GROUP_LENGTH)
+        .map(|start| {
+            let length = (logical_length - start).min(GROUP_LENGTH);
+            sram_group(format!("data_{start:x}"), start, length, lane, vec![0xff])
+        })
+        .collect();
+    layout::Layout { groups }
+}
+
+/// Keeps a Phantasy Star character's current HP or TP at or below its maximum.
+pub(super) fn points_within_maximum(
+    current: rules::Scalar,
+    maximum: rules::Scalar,
+) -> rules::Store {
+    within_maximum(
+        current,
+        maximum,
+        "phantasy_star_current_above_maximum",
+        "current HP or TP cannot be more than its maximum",
+    )
+}
+
+/// Maps one range of cartridge SRAM. A save filled with an `empty` byte counts as unused.
+pub(super) fn sram_group(
+    id: String,
+    start: usize,
+    length: usize,
+    lane: Lane,
+    empty: Vec<u8>,
+) -> layout::Group {
+    layout::Group {
+        id,
+        logical_offset: start,
+        logical_length: length,
+        copies: layout::Copies::Fixed {
+            candidates: vec![layout::Candidate {
+                spans: lane.spans(start, start, length),
+                ..Default::default()
+            }],
+        },
+        selection: layout::Selection::FirstValid,
+        write: layout::WritePolicy::Selected,
+        empty,
+        empty_if_no_signature: false,
+    }
+}

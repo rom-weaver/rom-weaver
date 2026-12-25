@@ -178,19 +178,6 @@ fn slot_fields(slot: Slot) -> Vec<FieldDefinition> {
     fields
 }
 
-fn refuse_blank_name(slot: Slot) -> rules::Store {
-    let name = slot.loaded() + NAME;
-    byte_store_from_original(name, None, move |original, bytes| {
-        let range = name..name + NAME_LENGTH;
-        if bytes[range.clone()] != original[range.clone()]
-            && bytes[range].iter().all(|byte| *byte == BLANK)
-        {
-            return Err(validation("zelda_ii_name", "the name cannot be blank"));
-        }
-        Ok(bytes[name].into())
-    })
-}
-
 // The game sets this flag when the seventh magic container is picked up.
 fn follow_magic_containers(slot: Slot) -> rules::Store {
     let containers = slot.loaded() + MAGIC_CONTAINERS;
@@ -244,9 +231,16 @@ fn definition() -> GameDefinition {
     runtime.after_edit = slots
         .clone()
         .flat_map(|slot| {
-            [refuse_blank_name(slot), follow_magic_containers(slot)]
-                .into_iter()
-                .chain(update_second_copy(slot))
+            [
+                refuse_blank_name(
+                    slot.loaded() + NAME..slot.loaded() + NAME + NAME_LENGTH,
+                    &[BLANK],
+                    "zelda_ii_name",
+                ),
+                follow_magic_containers(slot),
+            ]
+            .into_iter()
+            .chain(update_second_copy(slot))
         })
         .collect();
     GameDefinition {

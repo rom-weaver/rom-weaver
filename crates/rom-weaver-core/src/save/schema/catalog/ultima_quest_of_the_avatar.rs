@@ -17,6 +17,7 @@ const SUM_XORS: [u8; 8] = [0x55, 0xaa, 0x33, 0xcc, 0xa5, 0x5a, 0xbb, 0x99];
 // Offsets inside a slot.
 const NAME: usize = 0x02;
 const NAME_LENGTH: usize = 5;
+const SPACE: u8 = 0xbc;
 // The sixth byte belongs to the six-letter name of the built-in mage.
 const NAME_END: usize = NAME + NAME_LENGTH;
 const VIRTUES: usize = 0x0c;
@@ -164,7 +165,7 @@ fn name_codec() -> TextCodec {
         &glyph_runs(&[
             (0x90, "!"),
             (0x91, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
-            (0xbc, " "),
+            (SPACE.into(), " "),
             (0xd0, "-"),
             (0xd1, "abcdefghijklmnopqrstuvwxyz"),
         ]),
@@ -304,20 +305,6 @@ fn slot_fields(slot: Slot) -> Vec<FieldDefinition> {
     fields
 }
 
-fn refuse_blank_name(slot: Slot) -> Store {
-    let name = slot.start() + NAME;
-    byte_store_from_original(name, None, move |original, bytes| {
-        let range = name..name + NAME_LENGTH;
-        if bytes[range.clone()] != original[range.clone()] && bytes[name] == 0 {
-            return Err(validation(
-                "ultima_quest_of_the_avatar_name",
-                "the name cannot be blank",
-            ));
-        }
-        Ok(bytes[name].into())
-    })
-}
-
 // Keeps a shorter name from running into a sixth letter.
 fn end_name(slot: Slot) -> Store {
     let name = slot.start() + NAME;
@@ -393,20 +380,6 @@ fn follow_level(slot: Slot, index: usize) -> [Store; 2] {
     [set_maximum, limit_current]
 }
 
-fn refuse_mp_above_maximum(slot: Slot, index: usize) -> Store {
-    let current = slot.start() + MP + index;
-    let maximum = slot.start() + MAX_MP + index;
-    byte_store_from_original(current, None, move |original, bytes| {
-        if bytes[current] != original[current] && bytes[current] > bytes[maximum] {
-            return Err(validation(
-                "ultima_quest_of_the_avatar_mp",
-                "MP cannot exceed the character's maximum MP",
-            ));
-        }
-        Ok(bytes[current].into())
-    })
-}
-
 // Writes the sum and its copies for a slot with a changed byte.
 fn repair_checks(slot: Slot) -> impl Iterator<Item = Store> {
     slot.checks().map(move |(offset, xor)| {
@@ -424,11 +397,23 @@ fn repair_checks(slot: Slot) -> impl Iterator<Item = Store> {
 }
 
 fn slot_stores(slot: Slot) -> Vec<Store> {
-    let mut stores = vec![refuse_blank_name(slot), end_name(slot)];
+    let mut stores = vec![
+        refuse_blank_name(
+            slot.start() + NAME..slot.start() + NAME_END,
+            &[0, SPACE],
+            "ultima_quest_of_the_avatar_name",
+        ),
+        end_name(slot),
+    ];
     stores.extend((0..8).map(|bit| follow_virtue(slot, bit)));
     for index in 0..CLASSES.len() {
         stores.extend(follow_level(slot, index));
-        stores.push(refuse_mp_above_maximum(slot, index));
+        stores.push(within_maximum(
+            scalar(slot.start() + MP + index, Storage::U8),
+            scalar(slot.start() + MAX_MP + index, Storage::U8),
+            "ultima_quest_of_the_avatar_mp",
+            "MP cannot exceed the character's maximum MP",
+        ));
     }
     stores.extend(repair_checks(slot));
     stores
@@ -796,6 +781,7 @@ mod tests {
             ("hero.name", text("A?"), "save_name_charset"),
             ("hero.name", text("A\u{fffd}"), "save_name_charset"),
             ("hero.name", text(""), "ultima_quest_of_the_avatar_name"),
+            ("hero.name", text("  "), "ultima_quest_of_the_avatar_name"),
         ] {
             let result = run(&save(), &[(&format!("slot_1.{id}"), value.clone())]);
             assert_eq!(test_error_code(result), code, "{id} {value:?}");

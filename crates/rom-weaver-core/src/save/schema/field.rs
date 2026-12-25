@@ -20,6 +20,53 @@ pub struct FieldBehavior {
     pub unknown_choice: Option<UnknownChoice>,
 }
 
+/// A field's behavior as the catalog keeps it. The catalog holds hundreds of thousands of fields,
+/// so the settings that few of them use share one optional allocation.
+#[derive(Clone, Debug)]
+pub struct StoredBehavior {
+    pub group: Option<String>,
+    pub present_when: Option<Condition>,
+    pub editable_when: Option<Condition>,
+    pub read: Option<ReadValue>,
+    pub xor: Option<ReadValue>,
+    pub text_codec: Option<String>,
+    pub on_edit: Vec<Store>,
+    rare: Option<Box<RareBehavior>>,
+}
+
+#[derive(Clone, Debug)]
+struct RareBehavior {
+    format: Option<Vec<FormatPart>>,
+    presentation: Option<Presentation>,
+    value_override: Option<ValueOverride>,
+    unknown_choice: Option<UnknownChoice>,
+}
+
+impl From<FieldBehavior> for StoredBehavior {
+    fn from(behavior: FieldBehavior) -> Self {
+        let rare = RareBehavior {
+            format: behavior.format,
+            presentation: behavior.presentation,
+            value_override: behavior.value_override,
+            unknown_choice: behavior.unknown_choice,
+        };
+        let is_used = rare.format.is_some()
+            || rare.presentation.is_some()
+            || rare.value_override.is_some()
+            || rare.unknown_choice.is_some();
+        Self {
+            group: behavior.group,
+            present_when: behavior.present_when,
+            editable_when: behavior.editable_when,
+            read: behavior.read,
+            xor: behavior.xor,
+            text_codec: behavior.text_codec,
+            on_edit: behavior.on_edit,
+            rare: is_used.then(|| Box::new(rare)),
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct UnknownChoice {
     pub value: String,
@@ -138,9 +185,27 @@ impl FieldBehavior {
         }
         Ok(())
     }
+}
+
+impl StoredBehavior {
+    pub fn format(&self) -> Option<&[FormatPart]> {
+        self.rare.as_ref()?.format.as_deref()
+    }
+
+    pub fn presentation(&self) -> Option<&Presentation> {
+        self.rare.as_ref()?.presentation.as_ref()
+    }
+
+    pub fn value_override(&self) -> Option<&ValueOverride> {
+        self.rare.as_ref()?.value_override.as_ref()
+    }
+
+    pub fn unknown_choice(&self) -> Option<&UnknownChoice> {
+        self.rare.as_ref()?.unknown_choice.as_ref()
+    }
 
     pub fn formatted(&self, bytes: &[u8]) -> Result<Option<SaveValue>> {
-        let Some(parts) = &self.format else {
+        let Some(parts) = self.format() else {
             return Ok(None);
         };
         let mut output = String::new();

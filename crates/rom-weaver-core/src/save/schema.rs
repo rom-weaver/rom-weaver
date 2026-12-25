@@ -469,7 +469,7 @@ struct FieldSchema {
     copies: Vec<usize>,
     choices: Vec<Choice>,
     mask: Option<u32>,
-    behavior: field::FieldBehavior,
+    behavior: field::StoredBehavior,
     codec: Option<Arc<text::TextCodec>>,
     array_guards: Vec<field::ArrayGuard>,
 }
@@ -559,7 +559,7 @@ impl GameSchema {
         }
         let mut storage_fields = Vec::new();
         for field in &fields {
-            if field.behavior.format.is_some() {
+            if field.behavior.format().is_some() {
                 continue;
             }
             if storage_fields.len() + field.copies.len() + 1 > MAX_FIELDS {
@@ -1119,7 +1119,7 @@ impl FieldSchema {
                 })
                 .collect(),
             mask: raw.mask,
-            behavior: raw.behavior,
+            behavior: raw.behavior.into(),
             codec: None,
             array_guards: raw.array_guards,
         })
@@ -1210,7 +1210,7 @@ impl FieldSchema {
             step: Some(1),
             encoding: matches!(self.storage, Storage::Ascii).then(|| "ascii".into()),
         };
-        if let Some(presentation) = &self.behavior.presentation {
+        if let Some(presentation) = self.behavior.presentation() {
             output.section_id = presentation.section_id;
             output.offset = presentation.offset;
             if let Some(kind) = &presentation.kind {
@@ -1235,7 +1235,7 @@ impl FieldSchema {
         {
             output.editable = false;
         }
-        if let Some(override_) = &self.behavior.value_override
+        if let Some(override_) = self.behavior.value_override()
             && override_.when.test(bytes)?
         {
             if override_.read_only {
@@ -1248,7 +1248,7 @@ impl FieldSchema {
                 output.warnings = warnings.clone();
             }
         }
-        if let Some(unknown) = &self.behavior.unknown_choice
+        if let Some(unknown) = self.behavior.unknown_choice()
             && output.value == SaveValue::Enum(unknown.value.clone())
         {
             output.editable = false;
@@ -1260,7 +1260,7 @@ impl FieldSchema {
         if let Some(value) = self.behavior.formatted(bytes)? {
             return Ok(value);
         }
-        if let Some(override_) = &self.behavior.value_override
+        if let Some(override_) = self.behavior.value_override()
             && override_.when.test(bytes)?
         {
             return Ok(override_.value.clone());
@@ -1354,7 +1354,7 @@ impl FieldSchema {
                 .find(|choice| choice.value == numeric)
                 .map_or_else(
                     || {
-                        self.behavior.unknown_choice.as_ref().map_or_else(
+                        self.behavior.unknown_choice().map_or_else(
                             || format!("raw:{numeric}"),
                             |unknown| unknown.value.clone(),
                         )

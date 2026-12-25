@@ -13,7 +13,7 @@
 //! Genesis Plus GX writes 64 KiB files:
 //! <https://github.com/libretro/Genesis-Plus-GX/blob/51348f65738b0c75f4b8b4488fbc67645e3769af/sdl/sdl2/main.c>.
 
-use super::genesis_sram::Lane;
+use super::genesis_sram::{Lane, sram_layout};
 use super::*;
 use tracing::debug;
 
@@ -303,33 +303,6 @@ struct Stat {
     current_mask: u8,
 }
 
-fn sram_layout(logical_length: usize, lane: Lane) -> layout::Layout {
-    // A candidate holds at most 4096 spans.
-    const GROUP_LENGTH: usize = 0x1000;
-    let groups = (0..logical_length)
-        .step_by(GROUP_LENGTH)
-        .map(|start| {
-            let length = (logical_length - start).min(GROUP_LENGTH);
-            layout::Group {
-                id: format!("data_{start:x}"),
-                logical_offset: start,
-                logical_length: length,
-                copies: layout::Copies::Fixed {
-                    candidates: vec![layout::Candidate {
-                        spans: lane.spans(start, start, length),
-                        ..Default::default()
-                    }],
-                },
-                selection: layout::Selection::FirstValid,
-                write: layout::WritePolicy::Selected,
-                empty: vec![0xff],
-                empty_if_no_signature: false,
-            }
-        })
-        .collect();
-    layout::Layout { groups }
-}
-
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     let mut codec = ascii_name_codec(NAME_SET, NAME_CHARACTERS, 0, true, "character name");
     codec.decode_invalid = text::DecodeInvalid::Replacement {
@@ -454,8 +427,8 @@ fn character_fields(slot: Slot, ally: &str, record: usize) -> Vec<FieldDefinitio
 fn character_stores(record: usize) -> Vec<rules::Store> {
     let mut stores = vec![
         level_store(record),
-        points_store(record + MAX_HEALTH, record + CURRENT_HEALTH, 2),
-        points_store(record + MAX_MAGIC, record + CURRENT_MAGIC, 1),
+        points_store(record + MAX_HEALTH, record + CURRENT_HEALTH, Storage::U16Be),
+        points_store(record + MAX_MAGIC, record + CURRENT_MAGIC, Storage::U8),
         name_store(record),
     ];
     stores.extend(STATS.iter().map(|stat| equipped_stat_store(record, *stat)));
@@ -477,25 +450,13 @@ fn level_store(record: usize) -> rules::Store {
     })
 }
 
-// Refuses a changed pair whose current points pass the maximum. Both are `width` bytes.
-fn points_store(maximum: usize, current: usize, width: usize) -> rules::Store {
-    byte_store_from_original(current, None, move |original, bytes| {
-        let read = |bytes: &[u8], offset: usize| {
-            bytes[offset..offset + width]
-                .iter()
-                .fold(0u32, |value, byte| value << 8 | u32::from(*byte))
-        };
-        let changed = [maximum, current]
-            .into_iter()
-            .any(|offset| read(bytes, offset) != read(original, offset));
-        if changed && read(bytes, current) > read(bytes, maximum) {
-            return Err(validation(
-                "shining_force_ii_points",
-                "current health and magic cannot be above their maximums",
-            ));
-        }
-        Ok(i64::from(bytes[current]))
-    })
+fn points_store(maximum: usize, current: usize, storage: Storage) -> rules::Store {
+    within_maximum(
+        scalar(current, storage),
+        scalar(maximum, storage),
+        "shining_force_ii_points",
+        "current health and magic cannot be above their maximums",
+    )
 }
 
 fn name_store(name: usize) -> rules::Store {
@@ -760,48 +721,56 @@ mod tests {
         ),
     ];
 
+    /// Checks that an edit stores `value` and changes only the field, its equipped copy, and the checksum.
+    fn check_number(bytes: &[u8], id: &str, bytes_of_field: std::ops::Range<usize>, value: u32) {
+        let stride = bytes.len() / 0x2000;
+        let output = run(bytes, &[(id, number(value))]).unwrap();
+        let lane = output.iter().skip(stride - 1).step_by(stride);
+        let decoded: Vec<u8> = lane.copied().collect();
+        let stored = decoded[bytes_of_field.clone()]
+            .iter()
+            .fold(0u32, |sum, byte| sum << 8 | u32::from(*byte));
+        assert_eq!(stored, value, "{id}");
+        let sum = decoded[0x58..0x1008]
+            .iter()
+            .fold(0u8, |sum, byte| sum.wrapping_add(*byte));
+        assert_eq!(decoded[0x101b], sum, "{id}");
+        for changed in changed_offsets(bytes, &output) {
+            let at = changed / stride;
+            let expected =
+                (bytes_of_field.start..=bytes_of_field.end).contains(&at) || at == 0x101b;
+            assert!(expected && changed % stride == stride - 1, "{id} {at:#x}");
+        }
+    }
+
     #[test]
     fn numbers_write_their_bytes_and_keep_the_rest() {
         let logical = sram(|_| {});
-        for bytes in [odd(&logical), logical.clone()] {
-            let stride = bytes.len() / 0x2000;
-            for (id, offset, width, minimum, maximum, over_code) in NUMBERS {
-                for value in [minimum, maximum] {
-                    let output = run(&bytes, &[(id, number(value))]).unwrap();
-                    let decoded: Vec<u8> = output
-                        .iter()
-                        .skip(stride - 1)
-                        .step_by(stride)
-                        .copied()
-                        .collect();
-                    let stored = decoded[offset..offset + width]
-                        .iter()
-                        .fold(0u32, |sum, byte| sum << 8 | u32::from(*byte));
-                    assert_eq!(stored, value, "{id}");
-                    let sum = decoded[0x58..0x1008]
-                        .iter()
-                        .fold(0u8, |s, b| s.wrapping_add(*b));
-                    assert_eq!(decoded[0x101b], sum, "{id}");
-                    for changed in changed_offsets(&bytes, &output) {
-                        let at = changed / stride;
-                        // The field, its equipped copy, or the checksum.
-                        let expected = (offset..=offset + width).contains(&at) || at == 0x101b;
-                        assert!(expected && changed % stride == stride - 1, "{id} {at:#x}");
-                    }
-                }
-                let over = run(&bytes, &[(id, number(maximum + 1))]);
-                assert_eq!(test_error_code(over), over_code, "{id}");
-                if let Some(under) = minimum.checked_sub(1) {
-                    let under = run(&bytes, &[(id, number(under))]);
-                    // A maximum below the current points breaks the pair rule instead.
-                    let expected = if minimum > 1 {
-                        "shining_force_ii_points"
-                    } else {
-                        "save_value_range"
-                    };
-                    assert_eq!(test_error_code(under), expected, "{id}");
-                }
+        for (id, offset, width, minimum, maximum, _) in NUMBERS {
+            for value in [minimum, maximum] {
+                check_number(&odd(&logical), id, offset..offset + width, value);
+                check_number(&logical, id, offset..offset + width, value);
             }
+        }
+    }
+
+    #[test]
+    fn numbers_outside_their_limits_are_refused() {
+        let bytes = odd(&sram(|_| {}));
+        for (id, _, _, minimum, maximum, over_code) in NUMBERS {
+            let over = run(&bytes, &[(id, number(maximum + 1))]);
+            assert_eq!(test_error_code(over), over_code, "{id}");
+            let Some(under) = minimum.checked_sub(1) else {
+                continue;
+            };
+            // A maximum below the current points breaks the pair rule instead.
+            let expected = if minimum > 1 {
+                "shining_force_ii_points"
+            } else {
+                "save_value_range"
+            };
+            let under = run(&bytes, &[(id, number(under))]);
+            assert_eq!(test_error_code(under), expected, "{id}");
         }
     }
 

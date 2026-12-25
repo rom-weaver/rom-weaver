@@ -1,6 +1,5 @@
 use super::super::rules::{Check, Condition, ReadValue, Store};
-use super::genesis_sram::Lane;
-use super::phantasy_star_iv::within_maximum;
+use super::genesis_sram::{Lane, points_within_maximum};
 use super::*;
 
 // Layout, checksum, backup rule, and limits: https://github.com/jon13doe/SEGA_ps2_disasm/blob/9a83e6afd4e0592a310392fde9c0d43724c7485a/ps2.asm
@@ -112,11 +111,11 @@ fn character_fields(slot: usize, index: usize) -> Vec<FieldDefinition> {
 
 fn character_stores(base: usize) -> [Store; 2] {
     [
-        within_maximum(
+        points_within_maximum(
             scalar(base + 0x02, Storage::U16Be),
             scalar(base + 0x04, Storage::U16Be),
         ),
-        within_maximum(
+        points_within_maximum(
             scalar(base + 0x06, Storage::U16Be),
             scalar(base + 0x08, Storage::U16Be),
         ),

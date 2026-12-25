@@ -31,7 +31,7 @@ const fn sega_cd(
 }
 
 /// The last 32 bytes of a volume start with this text.
-fn is_sega_cd_backup_ram(bytes: &[u8]) -> bool {
+pub(crate) fn is_sega_cd_backup_ram(bytes: &[u8]) -> bool {
     const INTERNAL_SIZE: usize = 8 * 1024;
     let volume = if bytes.len() == SEGA_CD_JOINED_SIZE {
         &bytes[..INTERNAL_SIZE]
@@ -45,7 +45,7 @@ fn is_sega_cd_backup_ram(bytes: &[u8]) -> bool {
 }
 
 /// Internal backup RAM followed by a 64 KiB RAM cartridge.
-const SEGA_CD_JOINED_SIZE: usize = 72 * 1024;
+pub(crate) const SEGA_CD_JOINED_SIZE: usize = 72 * 1024;
 
 const fn sms(
     id: &'static str,

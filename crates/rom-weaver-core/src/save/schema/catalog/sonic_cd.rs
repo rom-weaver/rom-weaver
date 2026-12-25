@@ -9,6 +9,7 @@
 //! <https://github.com/euan-forrester/save-file-converter/blob/cbb550b59068227c7b53bb055e3c1e2d5b0531d2/frontend/src/save-formats/SegaCd/SegaCd.js>.
 
 use super::*;
+use crate::save::formats::{SEGA_CD_JOINED_SIZE, is_sega_cd_backup_ram};
 use tracing::debug;
 
 const BLOCK_SIZE: usize = 0x40;
@@ -19,11 +20,7 @@ const ENTRY_SIZE: usize = 16;
 const ENCODED_ENTRY_SIZE: usize = 0x20;
 /// The last block holds the volume name, the file count, and this signature.
 const FOOTER_SIZE: usize = BLOCK_SIZE;
-const SIGNATURE: &[u8] = b"SEGA_CD_ROM";
-const SIGNATURE_OFFSET: usize = 0x20;
 const FILE_COUNT_OFFSET: usize = 0x18;
-/// Start blocks tried, the most a layout group allows. It covers every block of internal RAM.
-const START_BLOCKS: usize = 128;
 
 const TITLE_OPTIONS: usize = 0x2a8;
 /// The game treats a save with only this title option as empty.
@@ -41,7 +38,7 @@ const INITIALS: usize = 0x150;
 const INITIALS_CODEC: &str = "sonic_cd_initials";
 const INITIALS_LENGTH: u8 = 3;
 /// The game stores a character as its position in this list.
-const INITIAL_CHARACTERS: &str = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const INITIAL_CHARACTERS: &str = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'";
 
 const ROUNDS: [&str; 7] = [
     "Palmtree Panic",
@@ -67,9 +64,6 @@ const VOLUMES: [(&str, &str, usize); 2] = [
     ),
 ];
 
-/// Internal backup RAM followed by a 64 KiB RAM cartridge in one file.
-const JOINED_VOLUMES_SIZE: usize = 0x12000;
-
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     let base = ascii_name_codec("", usize::from(INITIALS_LENGTH), 0, false, "initials");
     let mut codec = with_glyphs(base, &glyph_runs(&[(0, INITIAL_CHARACTERS)]));
@@ -85,7 +79,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         .map(|&(id, name, size)| definition(id, name, size, fields.clone()))
         .collect();
     // The save in a joined file is in the internal half.
-    games[0].padded_sizes = vec![JOINED_VOLUMES_SIZE];
+    games[0].padded_sizes = vec![SEGA_CD_JOINED_SIZE];
     build(
         games,
         BTreeMap::from([(INITIALS_CODEC.into(), codec)]),
@@ -105,7 +99,7 @@ fn definition(id: &str, name: &str, size: usize, fields: Vec<FieldDefinition>) -
         recognition.reasons = vec![SaveRecognitionReason::SignatureValid];
     }
     runtime.logical_size = Some(FILE_SIZE);
-    runtime.layout = Some(file_layout(size));
+    runtime.layout = Some(file_layout());
     GameDefinition {
         fields,
         runtime,
@@ -117,29 +111,26 @@ fn definition(id: &str, name: &str, size: usize, fields: Vec<FieldDefinition>) -
     }
 }
 
-/// One candidate per start block; the directory selects it.
-fn file_layout(volume_size: usize) -> layout::Layout {
-    let candidates = (1..=START_BLOCKS)
-        .filter(|block| block * BLOCK_SIZE + FILE_SIZE <= volume_size - FOOTER_SIZE)
-        .map(|block| layout::Candidate {
-            spans: vec![layout::Span {
-                logical_offset: 0,
-                physical_offset: block * BLOCK_SIZE,
-                length: FILE_SIZE,
-            }],
-            predicates: vec![rules::Condition::new(move |save| {
-                Ok(start_block(save) == Some(block))
-            })],
-            ..Default::default()
-        })
-        .collect();
-    single_file_layout(FILE_SIZE, candidates)
+/// The file is where the directory says it is.
+fn file_layout() -> layout::Layout {
+    layout::Layout {
+        groups: vec![layout::Group {
+            id: "file".into(),
+            logical_offset: 0,
+            logical_length: FILE_SIZE,
+            copies: layout::Copies::Located(layout::Locator::new(file_offset)),
+            selection: layout::Selection::FirstValid,
+            write: layout::WritePolicy::Selected,
+            empty: Vec::new(),
+            empty_if_no_signature: false,
+        }],
+    }
 }
 
-/// The first block of the Sonic CD file, from a directory entry whose CRC matches.
-fn start_block(volume: &[u8]) -> Option<usize> {
+/// The offset of the Sonic CD file, from a directory entry whose CRC matches.
+fn file_offset(volume: &[u8]) -> Option<usize> {
     let footer = volume.len().checked_sub(FOOTER_SIZE)?;
-    if !volume[footer + SIGNATURE_OFFSET..].starts_with(SIGNATURE) {
+    if !is_sega_cd_backup_ram(volume) {
         return None;
     }
     let count = footer + FILE_COUNT_OFFSET;
@@ -150,7 +141,10 @@ fn start_block(volume: &[u8]) -> Option<usize> {
     })?;
     // Byte 11 marks an encoded file; bytes 12 to 16 are the start block and block count.
     let word = |offset: usize| usize::from(u16::from_be_bytes([entry[offset], entry[offset + 1]]));
-    (entry[11] == 0 && word(14) * BLOCK_SIZE == FILE_SIZE).then(|| word(12))
+    let start = word(12) * BLOCK_SIZE;
+    let is_plain = entry[11] == 0 && word(14) * BLOCK_SIZE == FILE_SIZE;
+    let is_inside = start >= BLOCK_SIZE && start + FILE_SIZE <= footer;
+    (is_plain && is_inside).then_some(start)
 }
 
 /// Decodes the entry at `offset`. An encoded block keeps 36 bytes in the top six bits of its first
@@ -408,7 +402,12 @@ mod tests {
 
     #[test]
     fn every_field_writes_only_its_bytes_in_the_file_the_directory_names() {
-        for (index, size, start) in [(0, 0x2000, 3), (0, 0x2000, 115), (1, 0x80000, 128)] {
+        for (index, size, start) in [
+            (0, 0x2000, 3),
+            (0, 0x2000, 115),
+            (1, 0x80000, 129),
+            (1, 0x80000, 8179),
+        ] {
             let editor = Editor::new(index);
             let bytes = volume(size, start);
             let file = usize::from(start) * 64;
@@ -496,17 +495,22 @@ mod tests {
             bytes[offset] = value;
             bytes
         };
-        let mut encoded = good.clone();
-        encoded[footer - 64..footer].copy_from_slice(&directory_block([
-            (FILE_NAME, 0xff, 3, 11),
-            (b"OTHER_GAME_", 0, 1, 2),
-        ]));
+        let listed = |encoded: u8, start: u16| {
+            let mut bytes = good.clone();
+            let entries = [(FILE_NAME, encoded, start, 11), (b"OTHER_GAME_", 0, 1, 2)];
+            bytes[footer - 64..footer].copy_from_slice(&directory_block(entries));
+            bytes
+        };
         for bytes in [
             changed(footer + 0x20, b'X'),
             changed(footer + 0x19, 0),
             // Damage to the other entry fails the CRC of the block that holds both.
             changed(footer - 64 + 30, good[footer - 64 + 30] ^ 0x80),
-            encoded,
+            listed(0xff, 3),
+            // Starts before the first block, in the footer, and past the end.
+            listed(0, 0),
+            listed(0, 117),
+            listed(0, u16::MAX),
         ] {
             let edit = editor.edit(&bytes, ROUND_ID, round());
             assert_eq!(test_error_code(edit), "save_integrity_invalid");
