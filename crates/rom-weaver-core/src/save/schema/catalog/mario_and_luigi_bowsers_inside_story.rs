@@ -89,18 +89,11 @@ fn has_valid_copy(bytes: &[u8]) -> bool {
 
 /// MUST run after every other store. It leaves a slot without a valid copy as it is.
 fn checksum_store(start: usize) -> rules::Store {
-    let stored = scalar(start + CHECKSUM, Storage::U16Le);
-    rules::Store {
-        when: None,
-        destination: stored.clone(),
-        value: rules::ReadValue::with_original(move |original, bytes| {
-            if is_valid(original, start) {
-                Ok(i64::from(checksum(bytes, start)))
-            } else {
-                stored.read(bytes)
-            }
-        }),
-    }
+    valid_block_checksum_store(
+        scalar(start + CHECKSUM, Storage::U16Le),
+        move |original| is_valid(original, start),
+        move |bytes| checksum(bytes, start).into(),
+    )
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {

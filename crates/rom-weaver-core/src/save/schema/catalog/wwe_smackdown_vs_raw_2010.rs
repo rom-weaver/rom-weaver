@@ -69,18 +69,11 @@ impl Checked {
 
     /// Recomputes a valid checksum. A block that was not valid stays as it is.
     fn store(self) -> rules::Store {
-        let stored = scalar(self.checksum, Storage::U32Le);
-        rules::Store {
-            when: None,
-            destination: stored.clone(),
-            value: rules::ReadValue::with_original(move |original, bytes| {
-                if self.is_valid(original) {
-                    Ok(i64::from(self.crc(bytes)))
-                } else {
-                    stored.read(bytes)
-                }
-            }),
-        }
+        valid_block_checksum_store(
+            scalar(self.checksum, Storage::U32Le),
+            move |original| self.is_valid(original),
+            move |bytes| self.crc(bytes).into(),
+        )
     }
 }
 
@@ -303,7 +296,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         runtime,
         ..GameDefinition::new(
             "wwe-smackdown-vs-raw-2010-ds".into(),
-            "WWE SmackDown vs. Raw 2010".into(),
+            "WWE SmackDown vs. Raw 2010 (Nintendo DS)".into(),
             "nintendo-ds".into(),
             SAVE_SIZE,
         )

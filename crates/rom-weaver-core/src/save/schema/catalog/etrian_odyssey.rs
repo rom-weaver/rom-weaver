@@ -69,18 +69,11 @@ fn is_valid(bytes: &[u8], start: usize, length: usize) -> bool {
 
 /// MUST run after every other store.
 fn checksum_store(start: usize, length: usize) -> rules::Store {
-    let stored = scalar(start, Storage::U32Le);
-    rules::Store {
-        when: None,
-        destination: stored.clone(),
-        value: rules::ReadValue::with_original(move |original, bytes| {
-            if is_valid(original, start, length) {
-                Ok(i64::from(signed_sum(&bytes[start + 4..start + 4 + length])))
-            } else {
-                stored.read(bytes)
-            }
-        }),
-    }
+    valid_block_checksum_store(
+        scalar(start, Storage::U32Le),
+        move |original| is_valid(original, start, length),
+        move |bytes| signed_sum(&bytes[start + 4..start + 4 + length]).into(),
+    )
 }
 
 fn runtime(

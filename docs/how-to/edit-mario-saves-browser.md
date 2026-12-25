@@ -34,6 +34,7 @@ Download an edited copy with its checksums repaired. Files stay on your device.
 | Mario Party 6 | GameCube, USA | `.gci` | Star Bank stars, board play counts, and rumble in each file |
 | Super Mario 64 DS | Nintendo DS | 8 KiB raw save | Unlocked characters, and the stars, coin record, and cannon of each main course |
 | New Super Mario Bros. | Nintendo DS | 8 KiB raw save | Lives, coins, power-up, stored item, and Star Coins spent |
+| Mario & Luigi: Bowser's Inside Story | Nintendo DS | 8 KiB raw save | Coins, item counts, and the stats, level, and experience of Mario, Luigi, and Bowser |
 | Mario Kart DS | Nintendo DS | 256 KiB raw save | Nickname, unlocks, Grand Prix ranks, and mission ranks |
 | Wario Land: Super Mario Land 3 | Game Boy | 8 KiB SRAM | Gold, lives, and hearts as raw stored values in three slots |
 
@@ -51,6 +52,7 @@ The [schema catalog](../../data/save-schemas/README.md) lists every field and om
    - Super Mario World
    - Super Mario 64 DS
    - New Super Mario Bros.
+   - Mario & Luigi: Bowser's Inside Story
    - Mario Kart DS
    - Mario Kart: Double Dash!!
    - Mario Party 4

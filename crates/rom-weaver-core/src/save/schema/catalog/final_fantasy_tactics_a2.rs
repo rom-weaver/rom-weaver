@@ -146,20 +146,11 @@ fn record_start(bytes: &[u8], slot: usize) -> Option<usize> {
 
 /// MUST run after every other store. It writes the checksum of the record at its slot position.
 fn checksum_store(start: usize) -> rules::Store {
-    let stored = scalar(start, Storage::U32Le);
-    rules::Store {
-        when: None,
-        destination: stored.clone(),
-        value: rules::ReadValue::with_original(move |original, bytes| {
-            if is_summed(original, start, RECORD_LENGTH) {
-                Ok(i64::from(weighted_sum(
-                    &bytes[start..start + RECORD_LENGTH],
-                )))
-            } else {
-                stored.read(bytes)
-            }
-        }),
-    }
+    valid_block_checksum_store(
+        scalar(start, Storage::U32Le),
+        move |original| is_summed(original, start, RECORD_LENGTH),
+        move |bytes| weighted_sum(&bytes[start..start + RECORD_LENGTH]).into(),
+    )
 }
 
 fn slot_start(slot: usize) -> usize {
@@ -295,7 +286,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     let games = vec![
         definition(
             "final-fantasy-tactics-a2",
-            "Final Fantasy Tactics A2 (64 KiB save)",
+            "Final Fantasy Tactics A2: Grimoire of the Rift",
             ByteCodec {
                 region: 0..BANK_SIZE,
                 decode: decrypt,
@@ -305,7 +296,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         ),
         definition(
             "final-fantasy-tactics-a2-512k",
-            "Final Fantasy Tactics A2 (512 KiB save)",
+            "Final Fantasy Tactics A2: Grimoire of the Rift (512 KiB save)",
             ByteCodec {
                 region: 0..MIRRORED_SIZE,
                 decode: decrypt_mirrored,

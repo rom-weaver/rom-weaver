@@ -39,18 +39,12 @@ const BANK_GOLD_MAXIMUM: i64 = 9_999_999;
 const EXPERIENCE_MAXIMUM: i64 = 9_999_999;
 const STATUS_MAXIMUM: i64 = 999;
 
-fn word_sum(bytes: &[u8]) -> u32 {
-    bytes.chunks_exact(4).fold(0, |sum, word| {
-        sum.wrapping_add(u32::from_le_bytes([word[0], word[1], word[2], word[3]]))
-    })
-}
-
 fn data_sum(bytes: &[u8], start: usize) -> u32 {
-    word_sum(&bytes[start + DATA..start + DATA + DATA_LENGTH])
+    le_word_sum(&bytes[start + DATA..start + DATA + DATA_LENGTH])
 }
 
 fn header_sum(bytes: &[u8], start: usize) -> u32 {
-    word_sum(&bytes[start..start + HEADER_SUM])
+    le_word_sum(&bytes[start..start + HEADER_SUM])
 }
 
 fn is_valid(bytes: &[u8], start: usize) -> bool {

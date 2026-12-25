@@ -83,11 +83,7 @@ fn word(bytes: &[u8], offset: usize) -> u32 {
 }
 
 fn checksum(bytes: &[u8], start: usize) -> u32 {
-    bytes[start + BODY..start + BLOCK_LENGTH]
-        .chunks_exact(4)
-        .fold(0, |sum, word| {
-            sum.wrapping_add(u32::from_le_bytes([word[0], word[1], word[2], word[3]]))
-        })
+    le_word_sum(&bytes[start + BODY..start + BLOCK_LENGTH])
 }
 
 fn is_valid(bytes: &[u8], start: usize) -> bool {
@@ -282,20 +278,14 @@ fn lowered_with(current: usize, maximum: usize) -> rules::Store {
 
 /// Recomputes the sum of a monster that had a valid one. MUST run after its other stores.
 fn monster_checksum_store(start: usize) -> rules::Store {
-    let stored = scalar(start + MONSTER_CHECKSUM, Storage::U32Le);
-    rules::Store {
-        when: None,
-        destination: stored.clone(),
-        value: rules::ReadValue::with_original(move |original, bytes| {
-            if layout::read_u32(original, start + MONSTER_CHECKSUM)
+    valid_block_checksum_store(
+        scalar(start + MONSTER_CHECKSUM, Storage::U32Le),
+        move |original| {
+            layout::read_u32(original, start + MONSTER_CHECKSUM)
                 == monster_checksum(original, start)
-            {
-                Ok(i64::from(monster_checksum(bytes, start)))
-            } else {
-                stored.read(bytes)
-            }
-        }),
-    }
+        },
+        move |bytes| monster_checksum(bytes, start).into(),
+    )
 }
 
 /// MUST run after every other store.

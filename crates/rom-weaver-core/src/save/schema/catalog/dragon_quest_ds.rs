@@ -78,18 +78,11 @@ impl Record {
 
     /// Recomputes the checksum of a valid bank. MUST run after every other store.
     fn checksum_store(self, start: usize) -> rules::Store {
-        let stored = scalar(start + CHECKSUM, Storage::U32Le);
-        rules::Store {
-            when: None,
-            destination: stored.clone(),
-            value: rules::ReadValue::with_original(move |original, bytes| {
-                if self.is_valid(original, start) {
-                    Ok(i64::from(self.checksum(bytes, start)))
-                } else {
-                    stored.read(bytes)
-                }
-            }),
-        }
+        valid_block_checksum_store(
+            scalar(start + CHECKSUM, Storage::U32Le),
+            move |original| self.is_valid(original, start),
+            move |bytes| self.checksum(bytes, start).into(),
+        )
     }
 }
 
@@ -101,13 +94,13 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     let games = vec![
         fourth(
             "dragon-quest-iv-ds",
-            "Dragon Quest IV (DS, US and Europe)",
+            "Dragon Quest IV: Chapters of the Chosen",
             FOURTH_WESTERN,
             FOURTH_WESTERN_LAYOUT,
         ),
         fourth(
             "dragon-quest-iv-ds-japan",
-            "Dragon Quest IV (DS, Japan)",
+            "Dragon Quest IV: Chapters of the Chosen (Japan)",
             FOURTH_JAPAN,
             FOURTH_JAPAN_LAYOUT,
         ),
@@ -143,7 +136,9 @@ fn game(id: &str, name: &str, record: Record, description: &str) -> GameDefiniti
     ));
     runtime.verifies_checksums = true;
     runtime.layout = Some(layout::Layout { groups });
-    runtime.recovery = Some(backed_up_recovery("Bank {slot}"));
+    runtime.recovery = Some(backed_up_recovery(
+        "Save area {slot} (1 to 3 are the logs, 4 is the quick save)",
+    ));
     GameDefinition {
         description: description.into(),
         padded_sizes: vec![PADDED_SIZE],
@@ -388,7 +383,7 @@ const FIFTH_CHARACTERS: [(usize, &str); 13] = [
 fn fifth() -> GameDefinition {
     let mut game = game(
         "dragon-quest-v-ds",
-        "Dragon Quest V (DS)",
+        "Dragon Quest V: Hand of the Heavenly Bride",
         FIFTH,
         "Edits gold, banked gold, casino coins, and each story character's experience, HP, MP, \
             and attributes in the three adventure logs and the quick save. Monsters, items, \
