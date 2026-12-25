@@ -497,6 +497,13 @@ const useLocalApplyPatchFormSession = ({
 
   const cancelActiveOperation = abortActiveOperation;
 
+  // Retire a finished output, or stop the run that is making one. Without the cancel, a run for a
+  // replaced ROM finishes later and its output downloads as if it belonged to the current ROM.
+  const retireOutput = useCallback(() => {
+    cancelActiveOperation();
+    invalidateCompletedOutputState();
+  }, [cancelActiveOperation, invalidateCompletedOutputState]);
+
   useEffect(
     () => () => {
       cancelActiveOperation();
@@ -829,7 +836,7 @@ const useLocalApplyPatchFormSession = ({
   const updateInputs = useCallback(
     (nextInputs: BinarySource[]) => {
       setChecksumOverrideChecked(false);
-      invalidateCompletedOutputState();
+      retireOutput();
       setPatchInfoByKey((current) =>
         Object.fromEntries(
           Object.entries(current).map(([key, info]) => [
@@ -893,9 +900,9 @@ const useLocalApplyPatchFormSession = ({
       effectiveInputs.length,
       getInputKey,
       inputStageMachine,
-      invalidateCompletedOutputState,
       inputs,
       onInputsChange,
+      retireOutput,
       setInputStaging,
       setPatchInfoByKey,
       setProgress,
@@ -1291,7 +1298,7 @@ const useLocalApplyPatchFormSession = ({
     actions: {
       clearDismissibleErrors,
       emitSessionTrace,
-      invalidateCompletedOutputState,
+      invalidateCompletedOutputState: retireOutput,
       invalidatePatchStage: patchStageMachine.invalidateStage,
       setChecksumOverrideChecked,
       setErrorMessage,
