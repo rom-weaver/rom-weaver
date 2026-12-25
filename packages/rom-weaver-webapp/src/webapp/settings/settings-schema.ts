@@ -579,8 +579,9 @@ const restoreStoredCompressionSettings = (settings: SettingsState, loadedSetting
     settings.threads = normalizeStoredThreads(threads, resolveThreadsNumericFallback(settings.threads));
 };
 
-const loadSettings = (storage?: StorageLike): SettingsState => {
-  const settings = getDefaultSettings();
+/** The saved settings over `defaults`, which are the server-seeded defaults unless a caller passes others. */
+const loadSettings = (storage?: StorageLike, defaults?: SettingsState): SettingsState => {
+  const settings = defaults ? copyObject(defaults) : getDefaultSettings();
   const storageObject =
     storage === undefined
       ? (() => {
