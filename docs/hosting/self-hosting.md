@@ -12,6 +12,7 @@ Do not mount rom-weaver at the root of an origin that also serves other apps. At
 - [Docker](#docker)
   - [Run the published image](#run-the-published-image)
   - [Run with Compose](#run-with-compose)
+  - [Seed default settings](#seed-default-settings)
 - [Static files](#static-files)
   - [Download a release ZIP](#download-a-release-zip)
   - [Build static files from source](#build-static-files-from-source)
@@ -121,6 +122,33 @@ Useful lifecycle commands:
 docker compose logs --follow webapp
 docker compose down
 ```
+
+### Seed default settings
+
+Each visitor's preferences live in their own browser, but the container can choose the values that visitors start from. Set a `ROM_WEAVER_DEFAULT_` variable for each preference, named like the CLI's `ROM_WEAVER_` variables:
+
+```bash
+docker run --detach --name rom-weaver-webapp \
+  --publish 8080:8080 \
+  --env ROM_WEAVER_DEFAULT_LANGUAGE=de \
+  --env ROM_WEAVER_DEFAULT_BYTE_UNITS=binary \
+  --env ROM_WEAVER_DEFAULT_ONBOARDING_ENABLED=false \
+  --env ROM_WEAVER_DEFAULT_ZIP_CODEC=zstd:19 \
+  ghcr.io/rom-weaver/rom-weaver-webapp:latest
+```
+
+With Compose, put the same lines in a `rom-weaver.env` file beside `docker-compose.yml`, then run `docker compose up --detach` again:
+
+```text
+ROM_WEAVER_DEFAULT_LANGUAGE=de
+ROM_WEAVER_DEFAULT_BYTE_UNITS=binary
+```
+
+[Webapp container defaults](env-vars.md#webapp-container-defaults) lists every variable and its values. The container logs the defaults it applies when it starts, and refuses to start on a name it does not know or a boolean it cannot read.
+
+The defaults apply to every preference a visitor has not changed. A visitor's saved choice still wins, and **Defaults** in Settings returns to the container's values. A browser keeps the last defaults it loaded, so offline visits use them too. Theme is not a setting and always starts from the visitor's system preference.
+
+The container writes the defaults to `/srv/host-config/settings.js`. With `--read-only`, add `--tmpfs /srv/host-config` so it can. A static host can edit that file in its copy of the build instead; keep its `globalThis.ROM_WEAVER_HOST_SETTINGS = {...};` form and use the setting names from the app, such as `{"byteUnits":"binary","onboardingEnabled":false}`.
 
 ## Static files
 
