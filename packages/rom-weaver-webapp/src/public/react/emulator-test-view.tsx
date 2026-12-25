@@ -987,7 +987,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       {sampleTutorialActive ? (
         <SampleTutorial
           download={{ href: resolveAssetUrl(assetBaseUrl, TEST_SAMPLE_ASSET), name: TEST_SAMPLE_ASSET }}
-          loadingBody="RomWeaver is loading a tiny homebrew NES ROM for the Test guide."
+          loadingBody="rom-weaver is loading a tiny homebrew NES ROM for the practice run."
           onClose={closeTestSample}
           ready={sampleTutorialReady}
           steps={getTestSampleTutorialSteps(localizer)}

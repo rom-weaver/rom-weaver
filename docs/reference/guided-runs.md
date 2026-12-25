@@ -59,8 +59,8 @@ All of these feed **Inputs**, which puts each file on its card.
 | ------------------ | -------------------------------------------------------- | ---------------------------------------- |
 | `first-weave.zip`  | `hello-world.nes`, two IPS patches, and a weave manifest | **Download a test weave** (Apply, Weave) |
 | `first-create.zip` | `hello-world.nes` and `modified-world.nes`               | **Download samples** (Create)            |
-| `hello-world.nes`  | Homebrew NES ROM that shows `HELLO WORLD`                | **Download the sample ROM** (Test)       |
+| `hello-world.nes`  | Homebrew NES ROM that shows `HELLO WORLD`                | **Download the sample ROM** (Emulator)   |
 
-The first step of every run offers its practice files as one download on the guide card: `first-weave.zip` for Apply and Weave, `first-create.zip` for Create, and `hello-world.nes` for Test and both cheat runs.
+The first step of every run offers its practice files as one download on the guide card: `first-weave.zip` for Apply and Weave, `first-create.zip` for Create, and `hello-world.nes` for the Emulator and both cheat runs.
 
 The practice cheat catalog unlocks only for `hello-world.nes`, matched by checksum.

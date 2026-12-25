@@ -264,18 +264,13 @@ msgstr "{name} e suas partes são maiores do que o cabeçalho WBFS indica. Remov
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.ciaUnsupportedTitle"
-msgstr "{name} é uma atualização, conteúdo para download ou um título do sistema. Só jogos, demos e homebrew podem ser convertidos para CCI."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaUseConvert"
 msgstr "{name} é um pacote de Nintendo 3DS, não um arquivo compactado. O Converter transforma o pacote em uma imagem de cartucho CCI."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.openInConvert"
-msgstr "Abrir no Converter"
+msgid "ui.extract.ciaUnsupportedTitle"
+msgstr "{name} é uma atualização, conteúdo para download ou um título do sistema. Só jogos, demos e homebrew podem ser convertidos para CCI."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1195,7 +1190,7 @@ msgstr "Inicia"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.hint"
-msgstr "Inicia o resultado em um emulador oculto depois de aplicar. Só são verificados os sistemas que a aba Testar consegue executar."
+msgstr "Inicia o resultado em um emulador oculto depois de aplicar. Só são verificados os sistemas que o emulador integrado consegue executar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2914,6 +2909,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.related.testTool"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.supported.wrappers"
 msgstr ""
 
@@ -4349,17 +4349,17 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.keptRoms.empty"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.select.noSelectableFiles"
 msgstr "Nenhum arquivo selecionável nesta origem"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.noProfiles"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.keptRoms.empty"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -4624,6 +4624,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.extract.openInConvert"
+msgstr "Abrir no Converter"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.convert.patchAction"
 msgstr "Abrir em Criar"
 
@@ -4649,11 +4654,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.apply.postTest"
-msgstr "Abrir o Jogar depois de aplicar"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.openProfile"
 msgstr ""
 
@@ -4666,6 +4666,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.home.openSource"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.postTest"
+msgstr "Abrir o emulador depois de aplicar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4955,7 +4960,7 @@ msgstr "Nome do arquivo de patch"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteApplyFirst"
-msgstr "Aplique o patch primeiro e depois pressione Testar no resultado."
+msgstr "Aplique o patch primeiro e depois jogue o resultado."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5186,11 +5191,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteTestUnpatched"
 msgstr "Jogue a ROM sem modificações. Os patches ficam de fora."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.related.testTool"
-msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6624,11 +6624,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.applyBeforeTestBody"
-msgstr "O Testar executa a ROM como ela está. Aplique os patches primeiro e depois pressione Testar no resultado."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.file.test"
 msgstr "Testar ROM"
 
@@ -6705,7 +6700,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.timeout"
-msgstr "A verificação parou após {seconds} s sem resultado. Abra na aba Testar para conferir."
+msgstr "A verificação parou após {seconds} s sem resultado. Abra no emulador para conferir."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6766,6 +6761,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.failedToStart"
 msgstr "O emulador não conseguiu iniciar esta ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.applyBeforeTestBody"
+msgstr "O emulador executa a ROM como ela está. Aplique os patches primeiro e depois jogue o resultado."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
