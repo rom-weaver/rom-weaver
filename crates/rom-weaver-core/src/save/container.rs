@@ -21,6 +21,8 @@ const GSV_FOOTER_OFFSET: usize = 0x42c;
 const GSV_FOOTER: &[u8] = b"xV4\x12";
 const GSV_SAVE_SIZE: usize = 128 * 1024;
 const GSV_TYPE_OFFSET: usize = 0x1c;
+const GBA_EEPROM_MAX_SIZE: usize = 8 * 1024;
+const GBA_EEPROM_BLOCK_SIZE: usize = 8;
 
 // DeSmuME appends a footer after the padded raw save: an 0x52-byte notice, six
 // little-endian u32 fields (actual size, padded size, type, address size,
@@ -225,8 +227,19 @@ impl SaveContainer {
                 &self.outer[PSV_PRODUCT_OFFSET..][..PSV_PRODUCT_SIZE],
             )
         } else {
-            payload.to_vec()
+            let mut save = payload.to_vec();
+            if self.has_reversed_eeprom() {
+                reverse_eeprom_blocks(&mut save);
+            }
+            save
         }
+    }
+
+    /// A `.gsv` stores each EEPROM block in the opposite byte order to a raw save. EEPROM is the only
+    /// save type that small.
+    fn has_reversed_eeprom(&self) -> bool {
+        self.kind == SaveContainerKind::GameSharkSpSnapshot
+            && self.inner.len() <= GBA_EEPROM_MAX_SIZE
     }
 
     /// A `.psv` holds one save; `inner` is its payload and the editor sees a
@@ -271,6 +284,9 @@ impl SaveContainer {
         match &self.ps2 {
             Some(ps2) => ps2.write(&mut outer, payload),
             None => outer[self.inner.clone()].copy_from_slice(payload),
+        }
+        if self.has_reversed_eeprom() {
+            reverse_eeprom_blocks(&mut outer[self.inner.clone()]);
         }
         if let Some(signature) = self.signature {
             let hash = ps1_signature(&outer, signature);
@@ -395,13 +411,20 @@ fn parse_gsv(bytes: &[u8]) -> Option<SaveContainer> {
 }
 
 /// Save type codes from mGBA's reader:
-/// <https://github.com/mgba-emu/mgba/blob/0.10.5/src/gba/sharkport.c>. The EEPROM codes, 3 and 4, are
-/// left out because mGBA reverses the bytes of those saves and VBA-M does not.
+/// <https://github.com/mgba-emu/mgba/blob/0.10.5/src/gba/sharkport.c>.
 fn gsv_type_size(code: u32) -> Option<usize> {
     match code {
         2 => Some(32 * 1024),
+        3 => Some(512),
+        4 => Some(GBA_EEPROM_MAX_SIZE),
         5 => Some(64 * 1024),
         _ => None,
+    }
+}
+
+fn reverse_eeprom_blocks(save: &mut [u8]) {
+    for block in save.chunks_exact_mut(GBA_EEPROM_BLOCK_SIZE) {
+        block.reverse();
     }
 }
 
@@ -823,17 +846,36 @@ mod tests {
             wrapped.resize(GSV_HEADER_SIZE + payload, 0x22);
             wrapped
         };
-        for (type_code, size) in [(2, 0x8000), (5, 0x10000)] {
+        for (type_code, size) in [(2, 0x8000), (3, 0x200), (4, 0x2000), (5, 0x10000)] {
             let wrapped = snapshot(type_code, size);
             let (container, inner) = unwrap_save_container(&wrapped).expect("gsv");
             assert_eq!(inner, vec![0x22; size]);
             assert_eq!(container.wrap(&inner).unwrap(), wrapped);
             assert!(unwrap_save_container(&snapshot(type_code, size - 1)).is_none());
         }
-        for eeprom in [3, 4] {
-            assert!(unwrap_save_container(&snapshot(eeprom, 0x2000)).is_none());
-        }
         assert!(unwrap_save_container(&snapshot(0, 0x8000)).is_none());
+    }
+
+    #[test]
+    fn a_gsv_reverses_only_eeprom_blocks() {
+        for (type_code, size, first_blocks) in [
+            (2, 0x8000, *b"ABCDEFGHIJKLMNOP"),
+            (3, 0x200, *b"HGFEDCBAPONMLKJI"),
+            (4, 0x2000, *b"HGFEDCBAPONMLKJI"),
+        ] {
+            let mut wrapped = vec![0u8; GSV_HEADER_SIZE + size];
+            wrapped[GSV_TYPE_OFFSET] = type_code;
+            wrapped[GSV_FOOTER_OFFSET..GSV_HEADER_SIZE].copy_from_slice(GSV_FOOTER);
+            wrapped[GSV_HEADER_SIZE..][..16].copy_from_slice(b"ABCDEFGHIJKLMNOP");
+            let (container, mut inner) = unwrap_save_container(&wrapped).expect("gsv");
+            assert_eq!(inner[..16], first_blocks);
+            assert_eq!(container.wrap(&inner).unwrap(), wrapped);
+
+            let edited = inner.iter().position(|&byte| byte == b'A').unwrap();
+            inner[edited] = b'!';
+            wrapped[GSV_HEADER_SIZE] = b'!';
+            assert_eq!(container.wrap(&inner).unwrap(), wrapped);
+        }
     }
 
     #[test]

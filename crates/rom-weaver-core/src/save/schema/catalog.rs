@@ -128,8 +128,8 @@ fn single_file_layout(logical_length: usize, candidates: Vec<layout::Candidate>)
 /// SharkPort exports store the 32 KiB of GBA SRAM in a 64 KiB payload.
 const PADDED_GBA_SRAM_SIZE: usize = 0x10000;
 
-/// A record stored `copies.len()` times. The first copy `is_valid` accepts is read, and an edit
-/// writes every copy. Fields use the offsets of the first copy.
+/// Reads the first copy that `is_valid` accepts and writes edits to every copy. Fields use the
+/// offsets of `copies[0]`.
 fn backed_up_group(
     id: String,
     copies: &[usize],

@@ -40,7 +40,15 @@ A save that matches a supported size is not editable unless its game is listed.
 ## Edit the save
 
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
-2. Add the save file. Pokémon Emerald, Pokémon Mystery Dungeon: Red Rescue Team, Final Fantasy Tactics Advance, Fire Emblem: The Sacred Stones, Kirby & The Amazing Mirror, Metroid Fusion, Metroid: Zero Mission, and Tactics Ogre: The Knight of Lodis open without a game choice. Ruby and Sapphire share a layout and ask which game, as do FireRed and LeafGreen.
+2. Add the save file. Ruby and Sapphire share a layout and ask which game, as do FireRed and LeafGreen. These games open without a game choice:
+   - Final Fantasy Tactics Advance
+   - Fire Emblem: The Sacred Stones
+   - Kirby & The Amazing Mirror
+   - Metroid Fusion
+   - Metroid: Zero Mission
+   - Pokémon Emerald
+   - Pokémon Mystery Dungeon: Red Rescue Team
+   - Tactics Ogre: The Knight of Lodis
 3. For other games, select **Choose game profile**, pick the game and file slot, then select **Open profile**.
 4. Check the integrity result. If checks block editing, restore a known-good backup.
 5. Use **Find a property** to find a field, change it, then select **Preview changes**.

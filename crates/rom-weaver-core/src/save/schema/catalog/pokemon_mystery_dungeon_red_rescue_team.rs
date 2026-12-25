@@ -1,7 +1,8 @@
 //! Pokémon Mystery Dungeon: Red Rescue Team, USA.
 //!
 //! The save starts with two copies of one record. Each record starts with the sum of its other
-//! 32-bit words, and holds the game's signature. The game loads the first copy whose sum matches.
+//! 32-bit words. It also holds the game's signature. The game loads the first copy whose sum
+//! matches.
 //! Values are packed as bit streams, least significant bit first.
 //!
 //! Layout and rules, facts only:
@@ -20,8 +21,12 @@ const GROUP: &str = "save";
 const SIGNATURE: (usize, &[u8]) = (0x404, b"POKE_DUNGEON__05");
 const SAVE_WRITTEN: (usize, u32) = (0x414, 0x0507_1412);
 
-// The inventory stream: 20 toolbox slots of 23 bits, the storage counts, 12 shop items of 15 bits,
-// the carried money, and the deposited money.
+// The inventory stream holds, in order:
+// - 20 toolbox slots of 23 bits
+// - the storage counts
+// - 12 shop items of 15 bits
+// - the carried money
+// - the deposited money
 const INVENTORY: usize = 0x4cf0;
 const STORAGE_BIT: usize = 20 * 23;
 const STORAGE_COUNT_BITS: usize = 10;

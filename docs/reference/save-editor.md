@@ -178,9 +178,13 @@ Final Fantasy Tactics Advance covers the USA and Europe versions; the Japanese v
 
 These three games keep a suspended battle or chapter in a separate copy. An edit changes the save slots only, so a resumed battle keeps its earlier values.
 
-Metroid Fusion, Metroid: Zero Mission, and Kirby & The Amazing Mirror cover Europe, USA, and Japan. Each file has a backup copy, and an edit writes both. When one copy is damaged, the editor reads the other. A file that holds no progress is not shown. Story events, doors, rooms, and collected tanks or chests stay unchanged. In Zero Mission, Plasma Beam, Space Jump, and Gravity Suit stay inactive until Samus is fully powered, as in the game.
+Metroid Fusion, Metroid: Zero Mission, and Kirby & The Amazing Mirror cover Europe, USA, and Japan. Each file has a backup copy, and an edit writes both. When one copy is damaged, the editor reads the other. A file that holds no progress is not shown.
 
-Pokémon Mystery Dungeon: Red Rescue Team covers the USA version. The Japanese version uses another save layout and is not recognized. The European version is untested. The game keeps two copies of its save, and an edit writes both. Recruited Pokémon, the toolbox, jobs, and story progress stay unchanged.
+Story events, doors, rooms, and collected tanks or chests stay unchanged. In Zero Mission, three items stay inactive until Samus is fully powered. They are Plasma Beam, Space Jump, and Gravity Suit.
+
+Pokémon Mystery Dungeon: Red Rescue Team covers the USA version. The Japanese version uses another save layout and is not recognized. The European version is untested.
+
+The game keeps two copies of its save, and an edit writes both. Recruited Pokémon, the toolbox, jobs, and story progress stay unchanged.
 
 ### Nintendo 64
 
@@ -528,7 +532,7 @@ The editor removes these wrappers before recognition and puts them back on outpu
 | Container                         | Extensions     | Layout                                                      | Checksum             |
 | --------------------------------- | -------------- | ----------------------------------------------------------- | -------------------- |
 | GameShark SP save (SharkPortSave) | `.sps`, `.xps` | Length-prefixed strings, a 28-byte game block, the raw save | Recomputed on output |
-| GameShark SP snapshot             | `.gsv`         | 1072-byte header, then the raw save: 128 KiB, or 32 KiB SRAM or 64 KiB flash in a shorter file | None                 |
+| GameShark SP snapshot             | `.gsv`         | 1072-byte header, then the raw save: 128 KiB, or the size its save type gives in a shorter file. EEPROM saves have each 8 bytes reversed | None                 |
 | DeSmuME save                      | `.dsv`         | Raw save, then a 122-byte footer                            | None                 |
 | DexDrive memory card              | `.gme`         | 3904-byte header, 128 KiB raw card                          | None                 |
 | Virtual Game Station memory card  | `.mem`, `.vgs` | 64-byte header, 128 KiB raw card                            | None                 |

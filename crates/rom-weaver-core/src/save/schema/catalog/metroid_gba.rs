@@ -1,8 +1,8 @@
 //! Metroid Fusion and Metroid: Zero Mission.
 //!
-//! Both games keep three files and a backup copy of each. A record starts with a 16-byte marker,
-//! the 32-bit sum of all its words, and the complement of that sum. The game loads the first copy
-//! and falls back to the backup when the marker or the sum is wrong.
+//! Both games keep three files and a backup copy of each. A record starts with a 16-byte marker.
+//! The 32-bit sum of all its words and the complement of that sum follow. The game loads the backup
+//! when the first copy's marker or sum is wrong.
 //!
 //! Layout and rules, facts only:
 //! - Fusion: <https://github.com/metroidret/mf/tree/0a550c45e963108982a7a277fed301ed3d9b94ba>
@@ -376,8 +376,8 @@ impl Slot {
         field
     }
 
-    /// Adds the current and maximum fields. An edit cannot leave more than the maximum, or raise the
-    /// maximum above the tanks in the game; `limit` returns a lower limit when the save has one.
+    /// Adds the current and maximum fields, capped by the tanks in the game. `limit` returns a
+    /// lower cap when the save has one.
     fn add_supply(
         &self,
         game: &mut GameDefinition,
@@ -460,8 +460,8 @@ impl Slot {
             }));
     }
 
-    /// Runs after every other store of the file. A record that was damaged before the edit keeps its
-    /// bytes, so an edit of another file cannot make it look valid.
+    /// MUST run after every other store of the file. A record that was already damaged keeps its
+    /// bytes, so it never starts to look valid.
     fn add_checksum(&self, game: &mut GameDefinition) {
         let (base, records) = (self.base, self.records);
         for (offset, mask) in [(CHECKSUM, 0), (COMPLEMENT, u32::MAX)] {

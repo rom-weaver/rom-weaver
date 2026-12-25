@@ -1,8 +1,8 @@
 //! Kirby & The Amazing Mirror.
 //!
-//! The save holds two copies of a settings record, then two copies of each of three game files. Each
-//! record starts with four 16-bit words: the sum of its data words, that sum's complement, its
-//! negative, and zero. The game loads the first copy whose words match and falls back to the second.
+//! The save holds two copies of a settings record. Two copies of each of three game files follow.
+//! Each record starts with four 16-bit words. They are the sum of its data words, that sum's
+//! complement, its negative, and zero. The game loads the first copy whose words match.
 //!
 //! Layout and rules, facts only:
 //! <https://github.com/jiangzhengwenjz/katam/tree/f88eeeec5425c9d356f4374737670aefa4ac9559>
@@ -148,8 +148,8 @@ fn is_valid(bytes: &[u8], start: usize, length: usize) -> bool {
         .eq(header(bytes, start, length))
 }
 
-/// A file that was damaged before the edit keeps its header, so an edit of another file cannot make
-/// it look valid.
+/// A file that was already damaged keeps its header. An edit of another file MUST NOT make it look
+/// valid.
 fn checksum_stores(file: usize) -> impl Iterator<Item = rules::Store> {
     let start = file_start(file, 0);
     (0..HEADER_LENGTH / 2).map(move |index| {
