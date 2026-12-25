@@ -55,7 +55,10 @@ describe("CompressForm", () => {
       target: { value: "low" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
-    fireEvent.click(await screen.findByRole("button", { name: /Download release.zip/ }));
+    // The run saves by itself. Its tap is too old for an iOS share sheet, so this save is not interactive (#1893).
+    expect(await screen.findByText("Done. release.zip is in your downloads.")).toBeTruthy();
+    expect(output.saveAs.mock.calls).toEqual([[{ fileName: "release.zip" }]]);
+    fireEvent.click(screen.getByRole("button", { name: "Download release.zip again" }));
     await waitFor(() => expect(output.saveAs).toHaveBeenCalledWith({ fileName: "release.zip", interactive: true }));
     expect(service.compressFiles).toHaveBeenCalledWith(
       expect.arrayContaining([expect.objectContaining({ name: "fix.bps" })]),

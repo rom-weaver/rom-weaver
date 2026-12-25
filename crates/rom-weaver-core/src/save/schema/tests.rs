@@ -52,6 +52,17 @@ fn padded_sizes_cannot_expand_the_editable_payload() {
 }
 
 #[test]
+fn a_behavior_keeps_the_settings_made_before_it() {
+    let built = field("name", 0, Storage::U8)
+        .text_codec("letters")
+        .presentation(field::Presentation::new(3, 7))
+        .behavior(field::FieldBehavior::default());
+    assert_eq!(built.behavior.text_codec.as_deref(), Some("letters"));
+    let presentation = built.behavior.presentation.unwrap();
+    assert_eq!((presentation.section_id, presentation.offset), (3, 7));
+}
+
+#[test]
 fn fields_with_equal_choices_share_one_list() {
     let item = |id: &str, offset: usize, names: [&str; 2]| {
         let choices = names.into_iter().zip(0..).map(|(name, value)| FieldChoice {

@@ -62,7 +62,7 @@ When the author gives a CRC32, MD5, or SHA-1, let Apply compare it:
 2. Next to **Input**, open **Add** and choose the checksum type.
 3. Paste the author's value and press Enter.
 
-The right ROM shows **Matches the ROM**. A wrong ROM shows **Checks failed** and blocks **Apply & download**. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) lists the causes; a fresh ROM dropped into **Inputs** replaces the wrong one.
+The right ROM shows **Matches the ROM**. A wrong ROM shows **This patch needs a different ROM** and blocks **Apply & download**. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) lists the causes; a fresh ROM dropped into **Inputs** replaces the wrong one.
 
 When the author gives no checksum, match the region and revision by their notes. Then [test the result](#test-the-patched-rom) before you rely on it.
 
@@ -87,7 +87,7 @@ The game's message changes from `HELLO WORLD` to `ROM WORLD`. The patched ROM is
 
 ## Test the patched ROM
 
-After Apply finishes, choose **Open in the Test tab** to play the result in the browser. [Test an Apply result](test-roms-in-browser.md#test-an-apply-result) explains what that test does and does not prove.
+After Apply finishes, choose **Play it** to play the result in the browser. [Test an Apply result](test-roms-in-browser.md#test-an-apply-result) explains what that test does and does not prove.
 
 ## Related
 

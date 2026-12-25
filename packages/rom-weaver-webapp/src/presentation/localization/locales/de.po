@@ -120,6 +120,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.emulator.openTest"
+#~ msgstr "Im Test-Tab öffnen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", eine Ausgabe-Endung. Die Formatauswahl fügt die Endung hinzu; entferne sie, um einen doppelten Namen zu vermeiden."
 
@@ -241,7 +246,7 @@ msgstr "{count, plural, one {# deaktiviert} other {# deaktiviert}}"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.offCount"
-msgstr "{count, plural, one {# Patch ist aus - ankreuzen zum Einschließen} other {# Patches sind aus - ankreuzen zum Einschließen}}"
+msgstr "{count, plural, one {# Patch ist aus - zum Einschließen einschalten} other {# Patches sind aus - zum Einschließen einschalten}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -455,6 +460,16 @@ msgstr "Eine .zip enthält die Playlist und Kopien der Discs, nach dem Spiel ben
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.sizeOnly"
+msgstr "eine ROM mit {size}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.sizeAndCrc"
+msgstr "eine ROM mit {size} und CRC32 {crc32}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.lpl.badDbName"
 msgstr "Ein Datenbankname ist ein Dateiname: Lass / und \\ weg."
 
@@ -542,6 +557,11 @@ msgstr "Ein ROM- und Patch-Toolkit"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.flowApplyBring"
 msgstr "Eine ROM und einen oder mehrere Patches, in der Reihenfolge deiner Wahl."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.crcOnly"
+msgstr "eine ROM mit CRC32 {crc32}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -875,6 +895,11 @@ msgstr "Füge deine Patch-Dateien hinzu"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.onboardingHelp"
+msgstr "Zeigt unter leeren Ablageflächen einen Link für einen geführten Übungslauf mit Dateien, die rom-weaver mitliefert."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.detailedSummary"
 msgstr "Ergänzt Schubladen für Dateien, Identifizieren und Disc-Sheets sowie Zeitangaben."
 
@@ -885,8 +910,18 @@ msgstr "Fügt jeder Dateikarte die Bereiche Dateien, Identifizieren und Disc-Bla
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.alphaToolsHelp"
+msgstr "Fügt dem Emulator unfertige Systeme hinzu: PlayStation 2 und Nintendo 3DS. Manche Spiele laufen möglicherweise nicht."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.console.advanced"
 msgstr "Erweitert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.fixChecksumHelp"
+msgstr "Korrigiert nach dem Patchen die Prüfsumme in der Spieldatei, sofern das System eine hat. Manche Konsolen und Emulatoren lehnen eine ROM mit falscher Prüfsumme ab."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1805,6 +1840,11 @@ msgstr "Anderes ROM wählen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.choose"
+msgstr "Andere ROM wählen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.createBody2"
 msgstr "Wähle BPS, IPS, IPS32, UPS, xdelta, VCDIFF, PPF oder ein anderes unterstütztes Format. BPS speichert die Prüfsummen der Original- und der gepatchten ROM, sodass man erkennt, ob man die richtige Datei hat."
 
@@ -2695,6 +2735,16 @@ msgstr "Bearbeiten der Patch-Details beenden"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.finished.saved"
+msgstr "Fertig. {fileName} ist in deinen Downloads."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.ready"
+msgstr "Fertig. {fileName} steht zum Herunterladen bereit."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.common.download"
 msgstr "Herunterladen"
 
@@ -2772,6 +2822,11 @@ msgstr "Download nach Anwenden"
 #: src/presentation/localization/messages.ts
 msgid "settings.postApplyDownloadBehavior"
 msgstr "Download nach Anwenden"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.downloadAgain"
+msgstr "Erneut herunterladen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3495,6 +3550,11 @@ msgstr "Hat geklappt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.goBack"
+msgstr "Zurück"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.find.kindGuide"
 msgstr "Anleitung"
 
@@ -3572,6 +3632,11 @@ msgstr "Eingabeverarbeitung"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.inputHandling.title"
 msgstr "Eingabeverarbeitung"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.help"
+msgstr "So findest du die richtige ROM (öffnet in einem neuen Tab)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3820,6 +3885,11 @@ msgstr "Meist ist es die falsche Region oder Revision, sie hat einen Header oder
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.needs"
+msgstr "Gebraucht"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.headerMode.keep"
 msgstr "behalten"
 
@@ -3896,12 +3966,17 @@ msgstr "Die ROMs hier behalten. Die Patches werden ignoriert."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.identifyPacksNote"
-msgstr "Diese offline vorhalten. Nicht angehakte Datenbanken werden weiterhin bei Bedarf geladen, wenn ein ROM sie braucht; das Abwählen entfernt die zwischengespeicherte Kopie."
+msgstr "Diese offline vorhalten. Ausgeschaltete Datenbanken werden weiterhin geladen, wenn ein ROM sie braucht. Das Ausschalten entfernt die zwischengespeicherte Kopie."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.titleEmphasis"
 msgstr "Deine Dateien bleiben auf deinem Gerät."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.keepTestedRomsHelp"
+msgstr "Behält eine Kopie jeder ROM, die du im Emulator spielst, damit du sie ohne erneutes Hinzufügen öffnen kannst. Beim Ausschalten bleiben vorhandene Kopien erhalten."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4700,11 +4775,6 @@ msgstr "Eingabe-Übereinstimmung erzwingen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.keptRoms.description"
-msgstr "Bei aktivierter Einstellung werden getestete ROMs gespeichert. Ausschalten behält vorhandene Dateien."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.open"
 msgstr "Öffnen"
 
@@ -4762,11 +4832,6 @@ msgstr "In „Umwandeln“ öffnen"
 #: src/presentation/localization/messages.ts
 msgid "ui.convert.patchAction"
 msgstr "In „Erstellen“ öffnen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.emulator.openTest"
-msgstr "Im Test-Tab öffnen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5110,6 +5175,11 @@ msgstr "GameCube- und Wii-Spiele patchen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.anyway"
+msgstr "Trotzdem patchen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.routeRomBody"
 msgstr "Patche es oder spiele es so, wie es ist."
 
@@ -5307,6 +5377,11 @@ msgstr "Spiele eine ROM mit EmulatorJS im Browser, um zu prüfen, ob ein Spiel o
 #: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.title"
 msgstr "Spiel es"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.finished.play"
+msgstr "Spielen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6145,6 +6220,11 @@ msgstr "ROMs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.keptRoms.description"
+msgstr "Bei aktivierter Einstellung werden getestete ROMs gespeichert. Ausschalten behält vorhandene Dateien."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.rvzCodec"
 msgstr "RVZ"
 
@@ -6475,6 +6555,11 @@ msgstr "Schnellstart-Links mit Beispielen anzeigen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.supportPromptHelp"
+msgstr "Zeigt unter dem Download eine kleine Karte mit Links, um einen Kaffee zu spendieren oder dem Projekt einen Stern zu geben."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simple"
 msgstr "Einfach"
 
@@ -6597,6 +6682,11 @@ msgstr "Schritte zur Behebung (öffnet in einem neuen Tab)"
 #: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.unload"
 msgstr "Stoppen und entladen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.requireInputChecksumMatchHelp"
+msgstr "Hält das Anwenden an, wenn ein Patch für eine andere ROM erstellt wurde. Du kannst ihn trotzdem anwenden."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6945,6 +7035,11 @@ msgstr "Das Spiel konnte nicht identifiziert werden."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.anywayRisk"
+msgstr "Das Spiel startet vielleicht nicht oder geht später kaputt."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.body"
 msgstr "Das Spiel läuft in deinem Browser. Das Player-Menü enthält Steuerung, Speicherstände und Spielstände."
 
@@ -7087,6 +7182,11 @@ msgstr "Der erforderliche Index rom-weaver-weave.json enthält die Schemaversion
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.missingChecksum"
 msgstr "Das gespeicherte ROM hat keine SHA-1-Prüfsumme."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.needsUnknown"
+msgstr "die ROM, die auf der Download-Seite des Patches genannt wird"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7262,6 +7362,11 @@ msgstr "Diese Seite wurde nicht geladen"
 #: src/presentation/localization/messages.ts
 msgid "error.PATCH_PARSE_FAILED"
 msgstr "Das Parsen des Patches ist fehlgeschlagen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.title"
+msgstr "Dieser Patch braucht eine andere ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7445,6 +7550,11 @@ msgstr "Probier es aus"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.finished.tryPatch"
+msgstr "Patch ausprobieren"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.trySample"
 msgstr "Mit Beispieldateien ausprobieren"
 
@@ -7487,6 +7597,11 @@ msgstr "Codes eingeben"
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.unchanged"
 msgstr "Unverändert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.undo"
+msgstr "Rückgängig"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7677,6 +7792,11 @@ msgstr "Quelltext auf GitHub"
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.waitForDownload"
 msgstr "Warte, bis der Download abgeschlossen ist, und füge die Datei dann erneut hinzu."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.output.waitingForRom"
+msgstr "Wartet auf eine passende ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7935,6 +8055,11 @@ msgstr "Ja. ROMs und Patches in ZIP, 7z, RAR und verschachtelten Archiven öffne
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.added"
+msgstr "Hinzugefügt"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.routeMixedBody"
 msgstr "Du hast mehr als ein ROM und dazu Patches hinzugefügt. Jede Seite verwendet nur einen Teil davon."
 
@@ -7957,6 +8082,11 @@ msgstr "Du kannst fortfahren, aber das Ergebnis kann von der Absicht des Autors 
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.choseByHand"
 msgstr "Du hast {platform} von Hand gewählt."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.anywayOn"
+msgstr "Du hast dich entschieden, trotzdem zu patchen. Das Spiel startet vielleicht nicht oder geht später kaputt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

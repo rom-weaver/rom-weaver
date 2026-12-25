@@ -17,6 +17,12 @@ const isIosStandalonePwa = (): boolean => {
   return typeof window !== "undefined" && !!window.matchMedia?.("(display-mode: standalone)").matches;
 };
 
+/**
+ * Whether a finished file reaches the device's downloads without a tap. An installed iOS app saves
+ * only from a fresh tap on the share sheet, so a form there MUST NOT say that the file was saved.
+ */
+const savesWithoutTap = (): boolean => !isIosStandalonePwa();
+
 // The share sheet was dismissed by the user - not a failure.
 const isShareCancellation = (error: unknown): boolean =>
   typeof DOMException !== "undefined" && error instanceof DOMException && error.name === "AbortError";
@@ -110,4 +116,4 @@ const triggerBrowserDownload = async (
   triggerAnchorDownload(blob, fileName);
 };
 
-export { triggerBrowserDownload };
+export { savesWithoutTap, triggerBrowserDownload };

@@ -567,8 +567,9 @@ export const runCompressExtractRoundtrip = async (createContext, baseUrl) => {
     await picker.setInputFiles([inputFile("original.bin", original), inputFile("modified.bin", modified)]);
     const container = page.locator("#compress-container");
     await container.getByRole("combobox").first().selectOption("zip");
-    await container.getByRole("button", { name: /^Compress$/ }).click();
-    const archive = await downloadedBytes(page, () => container.getByRole("button", { name: /^Download/ }).click());
+    // The finished file downloads by itself, and its button offers another copy.
+    const archive = await downloadedBytes(page, () => container.getByRole("button", { name: /^Compress$/ }).click());
+    await container.getByRole("button", { name: /^Download .+ again$/ }).waitFor();
     requireJourney(archive.name.endsWith(".zip"), `Compress: expected ZIP, received ${archive.name}`);
     const extractPicker = await openWorkflow(page, baseUrl, "extract-files", "extract-input-picker");
     const extraction = page.locator("#extract-container");

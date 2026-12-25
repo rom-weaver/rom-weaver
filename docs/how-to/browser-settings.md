@@ -22,7 +22,7 @@ Change preferences, prepare offline assets, back up game saves, and manage local
 
 Open **Settings** from navigation, or **Menu** → **Settings** at the bottom-right on a phone. Change preferences, then select **Save**.
 
-Settings covers language, byte units, output defaults, compression, and the practice-run links. **Show practice-run links** adds links such as **Patch a practice ROM** below empty drop zones for [practice runs](../reference/guided-runs.md). **Ask for support after a run** shows a small card under the download after a successful run, with links to buy a coffee or star the project; turning it off, or choosing **Don’t ask** on the card, stops it. **Advanced** exposes worker threads, codecs, and RVZ block size. Keep automatic thread selection unless limiting resources.
+Settings covers language, byte units, output defaults, compression, and the practice-run links. Select the information button beside a setting to read what it does. **Show practice-run links** adds links such as **Patch a practice ROM** below empty drop zones for [practice runs](../reference/guided-runs.md). **Ask for support after a run** shows a small card under the download after a successful run, with links to buy a coffee or star the project; turning it off, or choosing **Don’t ask** on the card, stops it. **Advanced** exposes worker threads, codecs, and RVZ block size. Keep automatic thread selection unless limiting resources.
 
 A self-hosted copy can choose other starting values; your saved changes still apply there, and **Defaults** returns to that copy's values.
 

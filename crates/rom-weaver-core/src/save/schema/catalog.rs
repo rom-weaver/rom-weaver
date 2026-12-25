@@ -178,6 +178,32 @@ fn backed_up_group(
     }
 }
 
+/// Recomputes `stored` only for a block that was valid before the edit.
+fn valid_block_checksum_store(
+    stored: rules::Scalar,
+    is_valid: impl Fn(&[u8]) -> bool + Send + Sync + 'static,
+    checksum: impl Fn(&[u8]) -> i64 + Send + Sync + 'static,
+) -> rules::Store {
+    rules::Store {
+        when: None,
+        destination: stored.clone(),
+        value: rules::ReadValue::with_original(move |original, bytes| {
+            if is_valid(original) {
+                Ok(checksum(bytes))
+            } else {
+                stored.read(bytes)
+            }
+        }),
+    }
+}
+
+/// The wrapping sum of the little-endian words.
+fn le_word_sum(bytes: &[u8]) -> u32 {
+    bytes.chunks_exact(4).fold(0, |sum, word| {
+        sum.wrapping_add(u32::from_le_bytes([word[0], word[1], word[2], word[3]]))
+    })
+}
+
 /// Warnings for a save made of `backed_up_group`s. `file` names one; `{slot}` becomes its number.
 fn backed_up_recovery(file: &str) -> runtime::Recovery {
     let warning = |text: &str| {
@@ -634,6 +660,7 @@ pub(in crate::save) mod actraiser;
 pub(in crate::save) mod advance_wars;
 pub(in crate::save) mod agent_under_fire_gamecube;
 pub(in crate::save) mod animal_crossing;
+pub(in crate::save) mod animal_crossing_wild_world;
 pub(in crate::save) mod azure_dreams;
 pub(in crate::save) mod banjo_kazooie;
 pub(in crate::save) mod banjo_tooie;
@@ -654,6 +681,7 @@ pub(in crate::save) mod castlevania_ds;
 pub(in crate::save) mod castlevania_harmony_of_dissonance;
 mod checked_file;
 pub(in crate::save) mod chrono_trigger;
+pub(in crate::save) mod chrono_trigger_ds;
 pub(in crate::save) mod crash_bandicoot;
 pub(in crate::save) mod ctr_crash_team_racing;
 pub(in crate::save) mod diddy_kong_racing;
@@ -664,12 +692,15 @@ pub(in crate::save) mod donkey_kong_country_2_diddy_s_kong_quest;
 pub(in crate::save) mod donkey_kong_country_3_dixie_kong_s_double_trouble;
 pub(in crate::save) mod donkey_kong_land;
 pub(in crate::save) mod dragon_ball_z_budokai_tenkaichi_2_wii;
+pub(in crate::save) mod dragon_quest_ix;
 pub(in crate::save) mod dragon_warrior;
 pub(in crate::save) mod earthbound;
 pub(in crate::save) mod f_zero;
 pub(in crate::save) mod f_zero_maximum_velocity;
 pub(in crate::save) mod f_zero_x;
 pub(in crate::save) mod final_fantasy_crystal_chronicles;
+pub(in crate::save) mod final_fantasy_iii_ds;
+pub(in crate::save) mod final_fantasy_iv_ds;
 pub(in crate::save) mod final_fantasy_nes;
 pub(in crate::save) mod final_fantasy_tactics_advance;
 pub(in crate::save) mod final_fantasy_vi;
@@ -702,10 +733,12 @@ pub(in crate::save) mod luigi_s_mansion;
 pub(in crate::save) mod lylat_wars;
 pub(in crate::save) mod mario_kart_64;
 pub(in crate::save) mod mario_kart_double_dash;
+pub(in crate::save) mod mario_kart_ds;
 pub(in crate::save) mod mario_party;
 pub(in crate::save) mod mario_party_2;
 pub(in crate::save) mod mario_party_gamecube;
 pub(in crate::save) mod marvel_vs_capcom_2_new_age_of_heroes;
+mod matrix_software_ds;
 pub(in crate::save) mod mega_man_battle_network;
 pub(in crate::save) mod metroid_gba;
 pub(in crate::save) mod micro_machines_64_turbo;
@@ -732,7 +765,9 @@ pub(in crate::save) mod pokemon_colosseum;
 mod pokemon_gamecube;
 pub(in crate::save) mod pokemon_generation_i;
 pub(in crate::save) mod pokemon_generation_ii;
-pub(in crate::save) mod pokemon_mystery_dungeon_red_rescue_team;
+pub(in crate::save) mod pokemon_mystery_dungeon_explorers;
+pub(in crate::save) mod pokemon_mystery_dungeon_rescue_team;
+mod pokemon_mystery_dungeon_team_name;
 pub(in crate::save) mod pokemon_snap;
 pub(in crate::save) mod pokemon_trading_card_game;
 pub(in crate::save) mod pokemon_xd;
@@ -828,6 +863,7 @@ pub(in crate::save) mod zelda_minish_cap;
 pub(in crate::save) mod zelda_ocarina_of_time;
 pub(in crate::save) mod zelda_oracle_of_ages;
 pub(in crate::save) mod zelda_oracle_of_seasons;
+pub(in crate::save) mod zelda_spirit_tracks;
 pub(in crate::save) mod zelda_twilight_princess_gamecube;
 pub(in crate::save) mod zelda_wind_waker;
 pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
@@ -934,6 +970,10 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(castlevania_ds::schemas());
             games.extend(super_mario_64_ds::schemas());
             games.extend(new_super_mario_bros::schemas());
+            games.extend(mario_kart_ds::schemas());
+            games.extend(final_fantasy_iii_ds::schemas());
+            games.extend(final_fantasy_iv_ds::schemas());
+            games.extend(chrono_trigger_ds::schemas());
             games.extend(game_boy_camera::schemas());
             games.extend(kingdom_hearts_chain_of_memories::schemas());
             games.extend(banjo_kazooie::schemas());
@@ -943,7 +983,9 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(metroid_gba::schemas());
             games.extend(kirby_and_the_amazing_mirror::schemas());
             games.extend(mega_man_battle_network::schemas());
-            games.extend(pokemon_mystery_dungeon_red_rescue_team::schemas());
+            games.extend(pokemon_mystery_dungeon_rescue_team::schemas());
+            games.extend(pokemon_mystery_dungeon_explorers::schemas());
+            games.extend(dragon_quest_ix::schemas());
             games.extend(fire_emblem_the_sacred_stones::schemas());
             games.extend(azure_dreams::schemas());
             games.extend(crash_bandicoot::schemas());
@@ -995,6 +1037,8 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(zelda_twilight_princess_gamecube::schemas());
             games.extend(final_fantasy_crystal_chronicles::schemas());
             games.extend(animal_crossing::schemas());
+            games.extend(animal_crossing_wild_world::schemas());
+            games.extend(zelda_spirit_tracks::schemas());
             games.extend(fire_emblem_path_of_radiance::schemas());
             games.extend(paper_mario_the_thousand_year_door::schemas());
             games.extend(marvel_vs_capcom_2_new_age_of_heroes::schemas());

@@ -7,7 +7,14 @@ import {
 } from "./components/ds/check-fields.ts";
 
 /** A ROM's computed identity values, used to verify user-entered input checks. */
-export type RomCheckActuals = { crc32?: string; md5?: string; sha1?: string; bytes?: number };
+export type RomCheckActuals = {
+  crc32?: string;
+  md5?: string;
+  sha1?: string;
+  bytes?: number;
+  /** The name the ROM's own card shows. */
+  name?: string;
+};
 
 /** Compare a committed (already-valid) input check to the real ROM value.
  * Returns undefined when there is nothing to compare against (the ROM value has

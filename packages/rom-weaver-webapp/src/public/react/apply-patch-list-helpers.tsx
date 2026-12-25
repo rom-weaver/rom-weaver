@@ -77,7 +77,7 @@ export const getPatchVerificationRows = (item: PatchStackItemState) => {
 
 /* The dry-run's "validation failed: " lead-in duplicates the well's title -
    strip it and re-capitalize what remains so the detail reads as a sentence. */
-const toFaultDetail = (message: string, localizer: Localizer): string => {
+export const toFaultDetail = (message: string, localizer: Localizer): string => {
   const detail = message.replace(/^\s*validation failed:?\s*/i, "").trim();
   if (!detail) return localizer.message("ui.patch.validationMismatch");
   return detail.charAt(0).toUpperCase() + detail.slice(1);
