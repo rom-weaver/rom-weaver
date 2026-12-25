@@ -111,9 +111,8 @@ fn character_stores(base: usize) -> [Store; 2] {
     ]
 }
 
-fn definition((size, lane): (usize, Lane)) -> GameDefinition {
+fn fields() -> Vec<FieldDefinition> {
     let mut fields = Vec::new();
-    let mut stores = Vec::new();
     for slot in 0..SLOTS {
         fields.push(
             FieldDefinition::new(
@@ -131,6 +130,15 @@ fn definition((size, lane): (usize, Lane)) -> GameDefinition {
         );
         for index in 0..NAMES.len() {
             fields.extend(character_fields(slot, index));
+        }
+    }
+    fields
+}
+
+fn definition((size, lane): (usize, Lane)) -> GameDefinition {
+    let mut stores = Vec::new();
+    for slot in 0..SLOTS {
+        for index in 0..NAMES.len() {
             stores.extend(character_stores(slot * BLOCK_SIZE + index * CHARACTER_SIZE));
         }
     }
@@ -150,7 +158,6 @@ fn definition((size, lane): (usize, Lane)) -> GameDefinition {
     runtime.recovery = Some(backed_up_recovery("Slot {slot}"));
     runtime.after_edit = stores;
     GameDefinition {
-        fields,
         description: "Edits meseta and character values in Phantasy Star II cartridge SRAM, and writes each edited slot and its backup with a new checksum. Level, names, equipment, items, attack, and defense are not edited. Requires a game-made save.".into(),
         runtime,
         ..GameDefinition::new(
@@ -163,13 +170,14 @@ fn definition((size, lane): (usize, Lane)) -> GameDefinition {
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    build(
+    build_shared_fields(
         [(8192, Lane::Packed), (16384, Lane::Odd), (65536, Lane::Odd)]
             .into_iter()
             .map(definition)
             .collect(),
         BTreeMap::new(),
         false,
+        &|_| fields(),
     )
 }
 

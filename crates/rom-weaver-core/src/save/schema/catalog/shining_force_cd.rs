@@ -309,7 +309,6 @@ fn definition(size: usize) -> GameDefinition {
         _ => "shining-force-cd-512k",
     };
     GameDefinition {
-        fields: (0..FILES.len()).flat_map(slot_fields).collect(),
         description: "Edits gold and each character's experience, HP, MP, and base stats in Shining Force CD backup RAM, and encodes each edited save file again. Names, level, class, items, spells, and story progress are not edited. Requires a game-made save.".into(),
         runtime,
         ..GameDefinition::new(id.into(), "Shining Force CD".into(), "sega-cd".into(), size)
@@ -330,13 +329,14 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         };
         codec
     };
-    build(
+    build_shared_fields(
         [INTERNAL_SIZE, SEGA_CD_JOINED_SIZE, CARTRIDGE_SIZE]
             .into_iter()
             .map(definition)
             .collect(),
         BTreeMap::from([(NAME_CODEC.to_string(), codec)]),
         false,
+        &|_| (0..FILES.len()).flat_map(slot_fields).collect(),
     )
 }
 

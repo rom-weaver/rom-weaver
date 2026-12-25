@@ -239,14 +239,17 @@ fn checksum_store(slot: usize) -> rules::Store {
     })
 }
 
+fn fields() -> Vec<FieldDefinition> {
+    (0..SLOTS)
+        .flat_map(|slot| stat_fields(slot).chain(item_fields(slot).map(|(_, field)| field)))
+        .collect()
+}
+
 fn definition((size, lane): (usize, Lane)) -> GameDefinition {
-    let mut fields = Vec::new();
     let mut decode = Vec::new();
     let mut stores = Vec::new();
     for slot in 0..SLOTS {
-        fields.extend(stat_fields(slot));
-        for (nibble, field) in item_fields(slot) {
-            fields.push(field);
+        for (nibble, _) in item_fields(slot) {
             decode.push(nibble.decode_store());
             stores.push(nibble.encode_store());
         }
@@ -275,7 +278,6 @@ fn definition((size, lane): (usize, Lane)) -> GameDefinition {
     runtime.before_edit = decode;
     runtime.after_edit = stores;
     GameDefinition {
-        fields,
         description: "Edits gold, health, item counts, and equipment in Landstalker cartridge SRAM, and repairs the checksum of each edited slot. Attack, defense, the worn equipment, position, and story progress are not edited. Requires a game-made save.".into(),
         runtime,
         ..GameDefinition::new(
@@ -288,7 +290,7 @@ fn definition((size, lane): (usize, Lane)) -> GameDefinition {
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    build(
+    build_shared_fields(
         [
             (8192, Lane::Packed),
             (GENS_SIZE, Lane::Odd),
@@ -301,6 +303,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         .collect(),
         BTreeMap::new(),
         false,
+        &|_| fields(),
     )
 }
 

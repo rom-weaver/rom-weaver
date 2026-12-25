@@ -144,6 +144,17 @@ impl SchemaSaveHandler {
         Arc::make_mut(&mut self.game).fields = Arc::clone(&other.game.fields);
     }
 
+    /// Panics unless both field lists hold equal data. Closures are not compared.
+    #[cfg(test)]
+    fn assert_same_fields(&self, own: &Self) {
+        assert_eq!(
+            format!("{:?}", own.game.fields),
+            format!("{:?}", self.game.fields),
+            "{} cannot share this field list",
+            own.game.id
+        );
+    }
+
     pub fn definitions(&self) -> Vec<SaveGameDefinition> {
         vec![self.game.definition()]
     }
@@ -487,6 +498,43 @@ struct FieldSchema {
     array_guards: Vec<field::ArrayGuard>,
 }
 
+/// One place a field is stored. The overlap checks need no more of the field than this.
+struct StoredSpan {
+    offset: usize,
+    length: usize,
+    storage: Storage,
+    bit: Option<u8>,
+    mask: Option<u32>,
+    editable: bool,
+}
+
+impl StoredSpan {
+    fn span(&self) -> (usize, usize) {
+        (self.offset, self.offset + self.length)
+    }
+    fn byte_mask(&self, absolute_offset: usize) -> u8 {
+        if absolute_offset < self.offset || absolute_offset >= self.offset + self.length {
+            return 0;
+        }
+        if matches!(self.storage, Storage::Bit) {
+            return 1 << self.bit.expect("validated bit");
+        }
+        let Some(mask) = self.mask else {
+            return u8::MAX;
+        };
+        let byte_index = absolute_offset - self.offset;
+        let shift = if matches!(
+            self.storage,
+            Storage::U16Be | Storage::U24Be | Storage::U32Be
+        ) {
+            (self.length - 1 - byte_index) * 8
+        } else {
+            byte_index * 8
+        };
+        (mask >> shift) as u8
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct Choice {
     name: String,
@@ -584,10 +632,7 @@ impl GameSchema {
                 ));
             }
             for offset in std::iter::once(&field.offset).chain(&field.copies) {
-                let mut stored = field.clone();
-                stored.offset = *offset;
-                stored.copies.clear();
-                storage_fields.push(stored);
+                storage_fields.push(field.stored_at(*offset));
             }
         }
         validate_field_overlaps(&storage_fields)?;
@@ -1148,29 +1193,15 @@ impl FieldSchema {
             lists.insert(Arc::clone(&self.choices));
         }
     }
-    fn span(&self) -> (usize, usize) {
-        (self.offset, self.offset + self.length)
-    }
-    fn byte_mask(&self, absolute_offset: usize) -> u8 {
-        if absolute_offset < self.offset || absolute_offset >= self.offset + self.length {
-            return 0;
+    fn stored_at(&self, offset: usize) -> StoredSpan {
+        StoredSpan {
+            offset,
+            length: self.length,
+            storage: self.storage,
+            bit: self.bit,
+            mask: self.mask,
+            editable: self.editable,
         }
-        if matches!(self.storage, Storage::Bit) {
-            return 1 << self.bit.expect("validated bit");
-        }
-        let Some(mask) = self.mask else {
-            return u8::MAX;
-        };
-        let byte_index = absolute_offset - self.offset;
-        let shift = if matches!(
-            self.storage,
-            Storage::U16Be | Storage::U24Be | Storage::U32Be
-        ) {
-            (self.length - 1 - byte_index) * 8
-        } else {
-            byte_index * 8
-        };
-        (mask >> shift) as u8
     }
     fn to_field(&self, bytes: &[u8]) -> Result<SaveField> {
         let value = self.read(bytes)?;
@@ -1867,7 +1898,7 @@ impl Mirror {
         })
     }
 }
-fn validate_field_overlaps(fields: &[FieldSchema]) -> Result<()> {
+fn validate_field_overlaps(fields: &[StoredSpan]) -> Result<()> {
     let mut sorted = fields.iter().collect::<Vec<_>>();
     sorted.sort_unstable_by_key(|field| field.offset);
     let editable = sorted
@@ -1893,7 +1924,7 @@ fn validate_field_overlaps(fields: &[FieldSchema]) -> Result<()> {
     Ok(())
 }
 fn validate_reserved_overlaps(
-    fields: &[FieldSchema],
+    fields: &[StoredSpan],
     signatures: &[SpanBytes],
     checksums: &[Checksum],
     mirrors: &[Mirror],

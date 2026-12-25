@@ -66,22 +66,25 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     codec.decode_invalid = text::DecodeInvalid::Replacement {
         character: char::REPLACEMENT_CHARACTER,
     };
-    let fields = fields();
-    debug!(fields = fields.len(), "built Sonic CD save schema");
     let mut games: Vec<_> = VOLUMES
         .iter()
-        .map(|&(id, name, size)| definition(id, name, size, fields.clone()))
+        .map(|&(id, name, size)| definition(id, name, size))
         .collect();
     // The save in a joined file is in the internal half.
     games[0].padded_sizes = vec![SEGA_CD_JOINED_SIZE];
-    build(
+    build_shared_fields(
         games,
         BTreeMap::from([(INITIALS_CODEC.into(), codec)]),
         false,
+        &|_| {
+            let fields = fields();
+            debug!(fields = fields.len(), "built Sonic CD save schema");
+            fields
+        },
     )
 }
 
-fn definition(id: &str, name: &str, size: usize, fields: Vec<FieldDefinition>) -> GameDefinition {
+fn definition(id: &str, name: &str, size: usize) -> GameDefinition {
     // The file has no checksum. The cyclic redundancy check (CRC) of its directory entry locates it.
     let check = rules::Check::new(
         "sonic_cd_empty",
@@ -96,7 +99,6 @@ fn definition(id: &str, name: &str, size: usize, fields: Vec<FieldDefinition>) -
     let copies = layout::Copies::Located(layout::Locator::new(file_offset));
     runtime.layout = Some(file_layout(FILE_SIZE, copies));
     GameDefinition {
-        fields,
         runtime,
         description: "Edits the Time Attack records, the current round, unlocked zones, good \
             futures, Time Stones, and the next special stage. Finds the save through the backup \

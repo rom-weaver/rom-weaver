@@ -48,12 +48,59 @@ fn build(
         .collect()
 }
 
+/// Builds one profile per game. Games with the same key share one field list.
+///
+/// `games` MUST have no fields. `fields` receives a game's index and returns its list. Every save
+/// command builds the whole catalog, so only the first game of a key is asked. Tests ask for every
+/// game and compare the lists. They cannot compare the closures inside a field.
+fn build_keyed_fields(
+    games: Vec<(usize, GameDefinition)>,
+    codecs: BTreeMap<String, TextCodec>,
+    require_selection: bool,
+    fields: &dyn Fn(usize) -> Vec<FieldDefinition>,
+) -> Vec<SchemaSaveHandler> {
+    let (keys, mut games): (Vec<_>, Vec<_>) = games.into_iter().unzip();
+    let sources: Vec<usize> = keys
+        .iter()
+        .enumerate()
+        .map(|(index, key)| keys.iter().position(|other| other == key).unwrap_or(index))
+        .collect();
+    debug_assert!(games.iter().all(|game| game.fields.is_empty()));
+    #[cfg(test)]
+    let variants = games.clone();
+    for (index, game) in games.iter_mut().enumerate() {
+        if sources[index] == index {
+            game.fields = fields(index);
+        }
+    }
+    let mut handlers = build(games, codecs.clone(), require_selection);
+    for (index, &source) in sources.iter().enumerate() {
+        let shared = handlers[source].clone();
+        handlers[index].share_fields_of(&shared);
+    }
+    #[cfg(test)]
+    for (index, mut game) in variants.into_iter().enumerate() {
+        game.fields = fields(index);
+        let own = build(vec![game], codecs.clone(), require_selection);
+        handlers[index].assert_same_fields(&own[0]);
+    }
+    handlers
+}
+
+/// Like [`build_keyed_fields`], but every game shares one list.
+fn build_shared_fields(
+    games: Vec<GameDefinition>,
+    codecs: BTreeMap<String, TextCodec>,
+    require_selection: bool,
+    fields: &dyn Fn(usize) -> Vec<FieldDefinition>,
+) -> Vec<SchemaSaveHandler> {
+    let games = games.into_iter().map(|game| (0, game)).collect();
+    build_keyed_fields(games, codecs, require_selection, fields)
+}
+
 /// Builds one profile per memory card block and release of a PS1 game whose releases share a
 /// layout. Releases are `(region, product)` pairs. `fields` receives a block, and `profile`
 /// receives block, region, and product and leaves the fields empty.
-///
-/// Only the first release of a block builds its fields, because every save command builds the whole
-/// catalog. The other releases share that list.
 fn build_block_releases(
     releases: &[(&str, &'static str)],
     codecs: BTreeMap<String, TextCodec>,
@@ -62,22 +109,11 @@ fn build_block_releases(
 ) -> Vec<SchemaSaveHandler> {
     (1..=playstation_card::BLOCKS)
         .flat_map(|block| {
-            let mut block_fields = fields(block);
             let games = releases
                 .iter()
-                .map(|(region, product)| {
-                    let mut game = profile(block, region, product);
-                    game.fields = std::mem::take(&mut block_fields);
-                    game
-                })
+                .map(|(region, product)| profile(block, region, product))
                 .collect();
-            let mut handlers = build(games, codecs.clone(), true);
-            if let Some((first, rest)) = handlers.split_first_mut() {
-                for handler in rest {
-                    handler.share_fields_of(first);
-                }
-            }
-            handlers
+            build_shared_fields(games, codecs.clone(), true, &|_| fields(block))
         })
         .collect()
 }

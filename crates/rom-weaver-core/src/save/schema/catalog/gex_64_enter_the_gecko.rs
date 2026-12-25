@@ -182,16 +182,27 @@ fn slot_fields(slot: OccupiedSlot, remotes: &[(usize, String, String)]) -> Vec<F
     std::iter::once(lives).chain(flags).collect()
 }
 
-fn game(region: &(&str, &str, &str)) -> GameDefinition {
-    let (id, name, serial) = region;
-    let remotes = remotes();
-    let slots: Vec<OccupiedSlot> = (0..SLOTS)
+fn slots() -> Vec<OccupiedSlot> {
+    (0..SLOTS)
         .map(|index| OccupiedSlot {
             base: index * NOTE_SIZE,
             number: index + 1,
             size: NOTE_SIZE,
         })
-        .collect();
+        .collect()
+}
+
+fn fields() -> Vec<FieldDefinition> {
+    let remotes = remotes();
+    slots()
+        .into_iter()
+        .flat_map(|slot| slot_fields(slot, &remotes))
+        .collect()
+}
+
+fn game(region: &(&str, &str, &str)) -> GameDefinition {
+    let (id, name, serial) = region;
+    let slots = slots();
     let mut checks: Vec<Check> = slots.iter().map(|slot| key_check(slot.base)).collect();
     checks.push(Check::new(
         "save_slots_empty",
@@ -199,10 +210,6 @@ fn game(region: &(&str, &str, &str)) -> GameDefinition {
         |bytes| bytes.iter().any(|byte| *byte != 0),
     ));
     GameDefinition {
-        fields: slots
-            .iter()
-            .flat_map(|slot| slot_fields(*slot, &remotes))
-            .collect(),
         description: "Edits the lives and the red, silver, and gold remotes of each save note in a Controller Pak or a raw note image, and repairs the password checksum. Slots are the notes of the game in note table order. The game derives remote totals and unlocked levels from the flags. Requires a game-made template.".into(),
         runtime: runtime::Runtime {
             codec: Some(runtime::ByteCodec {
@@ -240,7 +247,12 @@ fn game(region: &(&str, &str, &str)) -> GameDefinition {
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     // The region note serial identifies the game, so a pak is recognized unselected.
-    build(REGIONS.iter().map(game).collect(), BTreeMap::new(), false)
+    build_shared_fields(
+        REGIONS.iter().map(game).collect(),
+        BTreeMap::new(),
+        false,
+        &|_| fields(),
+    )
 }
 
 #[cfg(test)]
