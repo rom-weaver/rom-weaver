@@ -32,7 +32,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 ## Check platform support
 
 1. Check [browser emulator support](../reference/formats.md#browser-emulator-support) for your game's platform and the bundled core limitations.
-2. For Wii, Nintendo 3DS, Dreamcast, or PlayStation 2 games, use an emulator for that platform. Converting, patching, or identifying a ROM in rom-weaver does not mean the browser player supports it.
+2. For Wii, Dreamcast, or PlayStation 2 games, use an emulator for that platform. Converting, patching, or identifying a ROM in rom-weaver does not mean the browser player supports it.
 3. Keep the original ROM and use a copy when testing a patch.
 
 ## Load a ROM
@@ -50,7 +50,7 @@ A CHD for any other platform, including Saturn, is extracted first. A `.chd` ins
 
 A GameCube game runs on the Dolphin core. Add its disc image or DOL file; [Browser emulator support](../reference/formats.md#browser-emulator-support) lists the accepted formats and limits.
 
-PlayStation 2 support is an unfinished alpha feature and is off by default. To try it, open **Settings** and turn on **Enable alpha tools**. With it off, PlayStation 2 discs and `.ps2` memory cards do not load on Test.
+Nintendo 3DS and PlayStation 2 support are unfinished alpha features and are off by default. To try them, open **Settings** and turn on **Enable alpha tools**. With it off, 3DS games, PlayStation 2 discs, and `.ps2` memory cards do not load on Test.
 
 PlayStation 2 games run on the bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) BIOS and share one memory card, as on the console. The card is kept with your other emulator saves. Save states are not available for PlayStation 2.
 

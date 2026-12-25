@@ -8,7 +8,7 @@ import {
   isRomFileName,
   isWeaveFileName,
 } from "./file-classification.ts";
-import { isPs2CardName, isPs2Enabled } from "./components/emulatorjs.ts";
+import { isPs2CardName, areAlphaToolsEnabled } from "./components/emulatorjs.ts";
 
 /**
  * Pure routing for drops that pick a workflow: the landing page sends files to
@@ -80,7 +80,7 @@ const baseName = (name: string) => name.split(/[\\/]/).pop() || name;
 /** `translation.bps.zip` → true: the archive's own name says what it carries. */
 const isPatchArchiveName = (name: string) => isPatchFileName(baseName(name).replace(/\.[^.]+$/, ""));
 
-const isSaveFileName = (name: string) => SAVE_NAME.test(name) || (isPs2Enabled() && isPs2CardName(name));
+const isSaveFileName = (name: string) => SAVE_NAME.test(name) || (areAlphaToolsEnabled() && isPs2CardName(name));
 
 const isEmulatorSaveExportName = (name: string) => EMULATOR_SAVE_EXPORT_NAME.test(name);
 

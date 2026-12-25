@@ -1799,6 +1799,9 @@ jobs:
       # the published runtime skips both darwin legs. The nightly and the
       # release pull request still run them.
       skip-macos-when-reused: ${{ needs.changes.outputs.full_native != 'true' }}
+      # A pull request that changes the runtime builds it without the Intel Mac leg.
+      # The main push after the merge builds all four, before anything is published.
+      skip-intel-mac: ${{ github.event_name == 'pull_request' && needs.changes.outputs.full_native != 'true' }}
       release-pr: ${{ needs.changes.outputs.release_pr == 'true' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'main' }}
 
   # Signs the runtimes `emulator-runtime` built or reused on the release pull request, as

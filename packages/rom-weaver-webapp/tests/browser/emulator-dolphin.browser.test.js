@@ -66,14 +66,18 @@ test(
     expect(player.EJS_dolphinBootFailure).toBeUndefined();
     expect(player.EJS_emulator.gameManager.FS.readdir("/home/web_user/retroarch/system/")).toContain("dolphin-emu");
     expect(errors).toEqual([]);
-    const controlNames = [...player.EJS_emulator.controlMenu.querySelectorAll("[data-label]")].map((row) =>
+    const controlNames = [...player.EJS_emulator.frontend.controlMenu.querySelectorAll("[data-label]")].map((row) =>
       row.getAttribute("data-label"),
     );
     expect(controlNames).toEqual(expect.arrayContaining(["Z", "L", "R", "STICK UP", "C-STICK UP"]));
     expect(controlNames).not.toContain("L2");
-    const touchButtons = [...player.EJS_emulator.virtualGamepad.querySelectorAll(".ejs_virtualGamepad_button")].map(
-      (button) => button.textContent,
-    );
+    const { controlMenu, controlPopup } = player.EJS_emulator.frontend;
+    controlMenu.querySelector('[data-id="12"]').dispatchEvent(new player.MouseEvent("mousedown", { bubbles: true }));
+    expect(controlPopup.textContent).toContain("[ L ]");
+    controlPopup.parentElement.parentElement.setAttribute("hidden", "");
+    const touchButtons = [
+      ...player.EJS_emulator.frontend.virtualGamepad.querySelectorAll(".ejs_virtualGamepad_button"),
+    ].map((button) => button.textContent);
     expect(touchButtons).toEqual(expect.arrayContaining(["A", "B", "X", "Y", "L", "R", "Z", "Start"]));
     // EmulatorJS parks its hidden menu bar below the player; the player must not scroll to it, or the
     // top touch buttons move off screen. This page has none of the app styles that show the player's
@@ -91,6 +95,14 @@ test(
 
     await expect.poll(() => perfLines.length, { timeout: 20_000 }).toBeGreaterThan(0);
     expect(perfLines[0]).toMatch(/^\[dolphin-perf\] game speed \d+%/);
+
+    const { gameManager } = player.EJS_emulator;
+    const state = gameManager.getState();
+    expect(state.byteLength).toBeGreaterThan(1024 * 1024);
+    gameManager.loadState(state);
+    const framesAtLoad = gameManager.getFrameNum();
+    await expect.poll(() => gameManager.getFrameNum(), { timeout: 20_000 }).toBeGreaterThan(framesAtLoad + 30);
+    expect(errors).toEqual([]);
   },
   CASE_TIMEOUT_MS,
 );

@@ -1,17 +1,24 @@
 /** TabStationToo: PCSX2 in WebAssembly, packed as an EmulatorJS core by rom-weaver/TabStationToo. */
 const PS2_CORE = "tabstationtoo";
 
+/** Azahar, by the system name EmulatorJS gives it. */
+const N3DS_CORE = "3ds";
+
+/** Cores that are alpha features: they play only while alpha tools are on in Settings. */
+const ALPHA_CORES: ReadonlySet<string> = new Set([N3DS_CORE, PS2_CORE]);
+
 /**
- * PlayStation 2 is an alpha feature: it plays only while alpha tools are on in Settings. The page keeps that setting
- * on its root element from boot. With it off, a PS2 disc or memory card is handled like any file no core plays.
+ * The page keeps the alpha tools setting on its root element from boot. With it off, a 3DS game, a PS2 disc or a PS2
+ * memory card is handled like any file no core plays.
  */
-const isPs2Enabled = (): boolean =>
+const areAlphaToolsEnabled = (): boolean =>
   typeof document !== "undefined" && document.documentElement.dataset.alphaToolsEnabled === "true";
 
 const enabledCore = (core: string | undefined): string | undefined =>
-  core === PS2_CORE && !isPs2Enabled() ? undefined : core;
+  core && ALPHA_CORES.has(core) && !areAlphaToolsEnabled() ? undefined : core;
 
 const PLATFORM_CORES: Readonly<Record<string, string>> = {
+  "3ds": N3DS_CORE,
   "game-boy": "gb",
   "game-boy-color": "gb",
   gba: "gba",
@@ -19,6 +26,7 @@ const PLATFORM_CORES: Readonly<Record<string, string>> = {
   snes: "snes",
   "Atari 7800": "atari7800",
   "Atari Lynx": "lynx",
+  "Nintendo 3DS": N3DS_CORE,
   "Nintendo 64": "n64",
   "Nintendo DS": "nds",
   "Nintendo Entertainment System": "nes",
@@ -36,7 +44,11 @@ const PLATFORM_CORES: Readonly<Record<string, string>> = {
 };
 
 const EXTENSION_CORES: Readonly<Record<string, string>> = {
+  ".3ds": N3DS_CORE,
+  ".3dsx": N3DS_CORE,
   ".a78": "atari7800",
+  ".cci": N3DS_CORE,
+  ".cxi": N3DS_CORE,
   ".dol": "dolphin",
   ".fds": "nes",
   ".gb": "gb",
@@ -53,14 +65,25 @@ const EXTENSION_CORES: Readonly<Record<string, string>> = {
   ".smd": "segaMD",
   ".smc": "snes",
   ".sms": "segaMS",
+  ".z3dsx": N3DS_CORE,
   ".z64": "n64",
+  ".zcci": N3DS_CORE,
+  ".zcxi": N3DS_CORE,
 };
 
 /**
+ * A CIA is an install package, not a bootable image: Azahar's libretro core
+ * lists no `cia` extension and its loader cannot identify one, so a CIA (or a
+ * compressed `.zcia`) gets no core even when its platform names the 3DS.
+ */
+const UNBOOTABLE_EXTENSIONS: ReadonlySet<string> = new Set([".cia", ".zcia"]);
+
+/**
  * Size the player to the display ratio so touch controls stay near the video.
- * Ratios can differ from framebuffer dimensions; the DS stacks its two screens.
+ * Ratios can differ from framebuffer dimensions; the DS and 3DS stack their two screens.
  */
 const CORE_ASPECT_RATIOS: Readonly<Record<string, string>> = {
+  "3ds": "5 / 6",
   gb: "10 / 9",
   gba: "3 / 2",
   lynx: "80 / 51",
@@ -100,14 +123,32 @@ const DOLPHIN_DIRECT_DISC_PATTERN = /\.(?:iso|gcm|rvz|wia|gcz|ciso)$/i;
 
 const isDolphinDirectDiscName = (fileName: string): boolean => DOLPHIN_DIRECT_DISC_PATTERN.test(fileName.trim());
 
+/**
+ * Azahar opens a Z3DS file itself: its loader reads the Z3DS header, finds the
+ * cartridge image, NCCH or 3DSX inside by its magic and decompresses only the
+ * frames the game reads. Its libretro `valid_extensions` lists `zcci`, `zcxi`
+ * and `z3dsx`, so the player can take those files as they are.
+ */
+const Z3DS_DIRECT_EXTENSIONS: ReadonlySet<string> = new Set([".z3dsx", ".zcci", ".zcxi"]);
+
+const coreReadsZ3ds = (core: string | undefined, fileName: string): boolean =>
+  core === N3DS_CORE &&
+  Z3DS_DIRECT_EXTENSIONS.has(
+    fileName
+      .trim()
+      .toLowerCase()
+      .match(/\.[^./]+$/)?.[0] ?? "",
+  );
+
 const getEmulatorJsCore = (platform?: string, fileName?: string): string | undefined => {
-  const normalizedPlatform = platform?.trim();
-  if (normalizedPlatform) return enabledCore(PLATFORM_CORES[normalizedPlatform]);
-  const match = fileName
+  const extension = fileName
     ?.trim()
     .toLowerCase()
-    .match(/\.[^./]+$/);
-  return match ? EXTENSION_CORES[match[0]] : undefined;
+    .match(/\.[^./]+$/)?.[0];
+  if (extension && UNBOOTABLE_EXTENSIONS.has(extension)) return undefined;
+  const normalizedPlatform = platform?.trim();
+  if (normalizedPlatform) return enabledCore(PLATFORM_CORES[normalizedPlatform]);
+  return extension ? enabledCore(EXTENSION_CORES[extension]) : undefined;
 };
 
 /** Save extensions only one system writes; `.sav` and `.srm` are shared by many, so they name no core. */
@@ -217,6 +258,7 @@ const emulatorSystemZipUrl = (core: string): string | undefined =>
 export {
   PS2_CORE,
   coreReadsChd,
+  coreReadsZ3ds,
   emulatorAssetUrl,
   emulatorBiosUrl,
   emulatorSystemZipUrl,
@@ -229,6 +271,6 @@ export {
   isDolphinDirectDiscName,
   isFdsGame,
   isPs2CardName,
-  isPs2Enabled,
+  areAlphaToolsEnabled,
   isWiiPlatform,
 };
