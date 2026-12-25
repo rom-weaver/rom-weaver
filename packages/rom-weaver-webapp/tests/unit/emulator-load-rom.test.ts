@@ -290,7 +290,10 @@ describe("CHD disc images", () => {
 
     await expect(loadEmulatorRom(new Blob(["zip"]), "game.zip")).resolves.toMatchObject({ fileName: "game.nes" });
     expect(workflowMocks.ingestRom).toHaveBeenCalledTimes(2);
-    expect(workflowMocks.ingestRom.mock.calls[1]?.[2]).toMatchObject({ preserveNestedFormats: ["pbp"] });
+    expect(workflowMocks.ingestRom.mock.calls[1]?.[2]).toMatchObject({
+      preserveNestedFormats: ["pbp"],
+      splitBin: false,
+    });
     expect(workflowMocks.outputDispose).toHaveBeenCalled();
   });
 

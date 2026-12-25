@@ -273,6 +273,7 @@ describe("EmulatorTestView", () => {
       drop(new File(["ROM"], "game.nes"));
 
       await screen.findByTitle("EmulatorJS test for game.nes");
+      expect(await screen.findByText(/game\.nes does not match card\.ps2/)).toBeTruthy();
       expect(pendingSaveMocks.loadDroppedSram).not.toHaveBeenCalled();
       expect(pendingSaveMocks.clearPendingTestSave).not.toHaveBeenCalled();
     });

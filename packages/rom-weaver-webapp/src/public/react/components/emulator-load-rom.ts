@@ -254,6 +254,8 @@ const loadEmulatorRom = async (
   const { outputs, result } = await ingestRom(blob, fileName, {
     identify: false,
     preserveNestedFormats: isChdFileName(fileName) ? ["pbp"] : ["pbp", "chd"],
+    // Saves of an archived disc are stored under the SHA-1 of all its tracks in one BIN.
+    ...(options.archivedChd ? { splitBin: false } : {}),
     onProgress,
     signal: options.signal,
   });

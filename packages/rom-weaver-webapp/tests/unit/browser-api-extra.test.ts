@@ -78,6 +78,7 @@ describe("browser ingest and identify API", () => {
       identifyAllRomEntries: true,
       interactiveSelectionEnabled: false,
       preserveNestedFormats: ["pbp"],
+      splitBin: false,
       onProgress,
       signal,
     });
@@ -88,6 +89,7 @@ describe("browser ingest and identify API", () => {
       identifyAllRomEntries: true,
       interactiveSelectionEnabled: false,
       preserveNestedFormats: ["pbp"],
+      splitBin: false,
       onProgress,
       signal,
       source: expect.any(File),

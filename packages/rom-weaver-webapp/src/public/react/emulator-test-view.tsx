@@ -160,20 +160,24 @@ const routeDroppedSave = async (
 };
 
 /**
- * A held save names its system by platform (Save editor) or, for a raw drop, by file extension. One that names neither
- * yields to a save dropped with this ROM and to the guided sample (`acceptsUnnamed` is false).
+ * The system a held save names, by platform (Save editor) or, for a raw drop, by file extension. A memory card is
+ * known by name, because turning alpha tools off MUST NOT turn it into a save for any system.
  */
+const heldSaveCore = (held: PendingTestSave): string | undefined => {
+  if (held.platform) return getEmulatorJsCore(held.platform);
+  return isPs2CardName(held.fileName) ? PS2_CORE : getSaveFileCore(held.fileName);
+};
+
+/** `acceptsUnnamed` lets in a save whose name fits any system. */
 const heldSaveFits = (
   held: PendingTestSave,
   rom: { acceptsUnnamed: boolean; checksum: string; core: string },
 ): boolean => {
   if (held.romSha1 && held.romSha1.toLowerCase() !== rom.checksum.toLowerCase()) return false;
-  if (held.platform) return getEmulatorJsCore(held.platform) === rom.core;
-  // Checked by name, because turning alpha tools off MUST NOT turn a held card into a save for any system.
-  if (isPs2CardName(held.fileName)) return rom.core === PS2_CORE;
-  if (rom.core === PS2_CORE) return false;
-  const heldCore = getSaveFileCore(held.fileName);
-  return heldCore ? heldCore === rom.core : rom.acceptsUnnamed;
+  const heldCore = heldSaveCore(held);
+  if (heldCore) return heldCore === rom.core;
+  if (held.platform || rom.core === PS2_CORE) return false;
+  return rom.acceptsUnnamed;
 };
 
 /** Clears the held save that went into the game, unless `heldDrop` has already replaced it in the same slot. */
@@ -618,7 +622,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         const matched = romSave
           ? undefined
           : held.find((candidate) =>
-              heldSaveFits(candidate, { acceptsUnnamed: !(romSave || keepHeldSave), checksum: loaded.checksum, core }),
+              heldSaveFits(candidate, { acceptsUnnamed: !keepHeldSave, checksum: loaded.checksum, core }),
             );
         // A save the visitor dropped is theirs to keep, so it is stored. The Save editor's copy stays a
         // preview: it is a test of an edit, not a replacement. The file is read before anything changes, so
@@ -646,9 +650,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         const remaining = heldDrop ?? held.find((candidate) => candidate !== matched);
         setPendingSave(remaining);
         const shown = held[0];
-        const shownCore = shown?.platform
-          ? getEmulatorJsCore(shown.platform)
-          : shown && getSaveFileCore(shown.fileName);
+        const shownCore = shown && heldSaveCore(shown);
         if (shown && shown !== matched && shownCore && !save) {
           setError({
             detail: shown.romSha1
