@@ -228,6 +228,11 @@
 .rw-app a:active {
   color: var(--thread-text);
 }
+/* Browsers size these from the text or a 16px bar, below the 24px minimum touch target.
+   Zero specificity lets a component ask for more. */
+:where(.rw-app) :where(input[type="range"], summary) {
+  min-block-size: 24px;
+}
 .sr-only {
   position: absolute;
   width: 1px;

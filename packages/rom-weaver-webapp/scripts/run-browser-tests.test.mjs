@@ -6,6 +6,7 @@ import test from "node:test";
 import durations from "./browser-test-durations.json" with { type: "json" };
 import {
   assertTestFilesSelected,
+  didRetryPass,
   discoverTestFiles,
   narrowedRetryArgs,
   orderSlowestFirst,
@@ -301,7 +302,7 @@ test("planFileOrder: the smallest file warms up alone and every other file is po
   );
 });
 
-test("narrowedRetryArgs: reruns only the failed tests, joining suite and test names", () => {
+test("narrowedRetryArgs: reruns only the failed tests, matching the full name Vitest prints", () => {
   const output = [
     " \u001b[31mFAIL\u001b[39m  chromium  tests/browser/a.browser.test.js > Home (cancels) routing [x]",
     " FAIL   chromium  tests/browser/a.browser.test.js > suite > nested test",
@@ -309,8 +310,22 @@ test("narrowedRetryArgs: reruns only the failed tests, joining suite and test na
   ].join("\n");
   assert.deepEqual(narrowedRetryArgs(output), [
     "-t",
-    "(?:Home \\(cancels\\) routing \\[x\\]|suite nested test|nested test)",
+    "(?:Home \\(cancels\\) routing \\[x\\]|suite > nested test|nested test)",
   ]);
+});
+
+test("didRetryPass: every test that failed has to pass, not be skipped", () => {
+  const initial = "      Tests  2 failed | 19 passed (21)";
+  const retry = (code, tests) => didRetryPass(initial, { code, output: `      Tests  ${tests}` });
+  assert.equal(retry(0, "21 skipped (21)"), false);
+  assert.equal(retry(0, "1 passed | 20 skipped (21)"), false);
+  assert.equal(retry(0, "2 passed | 19 skipped (21)"), true);
+  assert.equal(retry(1, "1 failed | 2 passed (21)"), false);
+});
+
+test("narrowedRetryArgs: drops the count Vitest adds for repeated errors", () => {
+  const output = " FAIL   chromium  tests/browser/a.browser.test.js > suite > slider (2 times)";
+  assert.deepEqual(narrowedRetryArgs(output), ["-t", "(?:suite > slider)"]);
 });
 
 test("narrowedRetryArgs: falls back to the whole file without a named failure or with a name filter", () => {
