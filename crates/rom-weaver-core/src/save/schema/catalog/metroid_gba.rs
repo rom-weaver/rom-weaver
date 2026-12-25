@@ -16,8 +16,6 @@ use super::*;
 use tracing::debug;
 
 const SAVE_SIZE: usize = 0x8000;
-// SharkPort exports store the 32 KiB of SRAM in a 64 KiB payload.
-const PADDED_SIZE: usize = 0x10000;
 const MARKER_LENGTH: usize = 16;
 const CHECKSUM: usize = 0x10;
 const COMPLEMENT: usize = 0x14;
@@ -58,41 +56,37 @@ struct Supply {
     highest: i64,
 }
 
-const fn supply(
-    (id, label): (&'static str, &'static str),
-    (current, maximum, storage): (usize, usize, Storage),
-    (lowest, highest): (i64, i64),
-) -> Supply {
-    Supply {
-        id,
-        label,
-        current,
-        maximum,
-        storage,
-        lowest,
-        highest,
-    }
-}
-
 type Ability = (&'static str, &'static str, u8);
 
 const FUSION_TIME: usize = 0xe4;
 const FUSION_SUPPLIES: [Supply; 3] = [
-    supply(
-        ("energy", "energy"),
-        (0xc4, 0xc6, Storage::U16Le),
-        (STARTING_ENERGY, 2099),
-    ),
-    supply(
-        ("missiles", "missiles"),
-        (0xc8, 0xca, Storage::U16Le),
-        (0, 255),
-    ),
-    supply(
-        ("power_bombs", "power bombs"),
-        (0xcc, 0xcd, Storage::U8),
-        (0, 254),
-    ),
+    Supply {
+        id: "energy",
+        label: "energy",
+        current: 0xc4,
+        maximum: 0xc6,
+        storage: Storage::U16Le,
+        lowest: STARTING_ENERGY,
+        highest: 2099,
+    },
+    Supply {
+        id: "missiles",
+        label: "missiles",
+        current: 0xc8,
+        maximum: 0xca,
+        storage: Storage::U16Le,
+        lowest: 0,
+        highest: 255,
+    },
+    Supply {
+        id: "power_bombs",
+        label: "power bombs",
+        current: 0xcc,
+        maximum: 0xcd,
+        storage: Storage::U8,
+        lowest: 0,
+        highest: 254,
+    },
 ];
 const FUSION_ABILITIES: [(usize, &[Ability]); 3] = [
     (
@@ -144,26 +138,42 @@ const ZERO_SUIT_ITEMS_ACTIVE: usize = 0x1ab;
 const ZERO_UNKNOWN_BEAMS: u8 = 1 << 3;
 const ZERO_UNKNOWN_SUIT_ITEMS: u8 = (1 << 2) | (1 << 5);
 const ZERO_SUPPLIES: [Supply; 4] = [
-    supply(
-        ("energy", "energy"),
-        (0x1a2, 0x19c, Storage::U16Le),
-        (STARTING_ENERGY, 1299),
-    ),
-    supply(
-        ("missiles", "missiles"),
-        (0x1a4, 0x19e, Storage::U16Le),
-        (0, 250),
-    ),
-    supply(
-        ("super_missiles", "super missiles"),
-        (0x1a6, 0x1a0, Storage::U8),
-        (0, 30),
-    ),
-    supply(
-        ("power_bombs", "power bombs"),
-        (0x1a7, 0x1a1, Storage::U8),
-        (0, 18),
-    ),
+    Supply {
+        id: "energy",
+        label: "energy",
+        current: 0x1a2,
+        maximum: 0x19c,
+        storage: Storage::U16Le,
+        lowest: STARTING_ENERGY,
+        highest: 1299,
+    },
+    Supply {
+        id: "missiles",
+        label: "missiles",
+        current: 0x1a4,
+        maximum: 0x19e,
+        storage: Storage::U16Le,
+        lowest: 0,
+        highest: 250,
+    },
+    Supply {
+        id: "super_missiles",
+        label: "super missiles",
+        current: 0x1a6,
+        maximum: 0x1a0,
+        storage: Storage::U8,
+        lowest: 0,
+        highest: 30,
+    },
+    Supply {
+        id: "power_bombs",
+        label: "power bombs",
+        current: 0x1a7,
+        maximum: 0x1a1,
+        storage: Storage::U8,
+        lowest: 0,
+        highest: 18,
+    },
 ];
 // Maximums in Hard, where each tank holds less, in the order of `ZERO_SUPPLIES`.
 const ZERO_HARD_LIMITS: [i64; 4] = [699, 100, 15, 9];
@@ -288,7 +298,7 @@ fn game((id, name): (&str, &str), records: Records, description: &str) -> GameDe
         },
     ));
     runtime.verifies_checksums = true;
-    runtime.recovery = Some(backed_up_recovery("File {slot}"));
+    runtime.recovery = Some(backed_up_recovery("Slot {slot}"));
     runtime.layout = Some(layout::Layout {
         groups: (0..records.files.len())
             .map(|file| Slot::new(records, file).group())
@@ -296,7 +306,7 @@ fn game((id, name): (&str, &str), records: Records, description: &str) -> GameDe
     });
     GameDefinition {
         description: format!("{description} Requires a game-made template."),
-        padded_sizes: vec![PADDED_SIZE],
+        padded_sizes: vec![PADDED_GBA_SRAM_SIZE],
         runtime,
         ..GameDefinition::new(id.into(), name.into(), "gba".into(), SAVE_SIZE)
     }
@@ -337,7 +347,7 @@ impl Slot {
     }
 
     fn group_id(&self) -> String {
-        format!("file_{}", self.number)
+        format!("slot_{}", self.number)
     }
 
     fn group(&self) -> layout::Group {
@@ -352,8 +362,8 @@ impl Slot {
 
     fn field(&self, id: &str, label: &str, offset: usize, storage: Storage) -> FieldDefinition {
         let mut field = catalog_field(
-            &format!("file_{}.{id}", self.number),
-            &format!("File {} {label}", self.number),
+            &format!("slot_{}.{id}", self.number),
+            &format!("Slot {}: {label}", self.number),
             self.base + offset,
             storage,
         );
@@ -541,53 +551,38 @@ mod tests {
         )
     }
 
-    fn input(bytes: &[u8]) -> SaveDetectionInput {
-        SaveDetectionInput {
-            bytes: bytes.to_vec(),
-            selected_game: None,
-            rom_sha1: None,
-        }
-    }
-
     fn edit(game: usize, bytes: &[u8], edits: &[(&str, SaveValue)]) -> Result<Vec<u8>> {
-        test_run(schemas, game, &input(bytes), edits)
+        test_run(schemas, game, &test_input(bytes), edits)
     }
 
     fn values(game: usize, bytes: &[u8]) -> BTreeMap<String, SaveValue> {
-        let (handler, identity) = test_handler(schemas, game);
-        handler
-            .parse(&input(bytes), &identity)
-            .unwrap()
-            .fields
-            .into_iter()
-            .map(|field| (field.id, field.value))
-            .collect()
+        test_values(schemas, game, bytes)
     }
 
     #[test]
     fn reads_both_games_from_their_own_layouts() {
         let fusion = values(FUSION_GAME, &fusion_save());
         for (id, value) in [
-            ("file_1.energy.current", 1299),
-            ("file_1.energy.maximum", 1399),
-            ("file_1.missiles.current", 160),
-            ("file_1.power_bombs.maximum", 26),
-            ("file_2.time.minutes", 47),
+            ("slot_1.energy.current", 1299),
+            ("slot_1.energy.maximum", 1399),
+            ("slot_1.missiles.current", 160),
+            ("slot_1.power_bombs.maximum", 26),
+            ("slot_2.time.minutes", 47),
         ] {
             assert_eq!(fusion[id], SaveValue::U32(value), "{id}");
         }
-        assert_eq!(fusion["file_1.ability.wave_beam"], SaveValue::Bool(true));
-        assert_eq!(fusion["file_1.ability.ice_beam"], SaveValue::Bool(false));
-        assert!(!fusion.keys().any(|id| id.starts_with("file_3")));
+        assert_eq!(fusion["slot_1.ability.wave_beam"], SaveValue::Bool(true));
+        assert_eq!(fusion["slot_1.ability.ice_beam"], SaveValue::Bool(false));
+        assert!(!fusion.keys().any(|id| id.starts_with("slot_3")));
 
         let zero = values(ZERO_GAME, &zero_save(1, 0));
         for (id, value) in [
-            ("file_1.energy.current", 499),
-            ("file_1.energy.maximum", 599),
-            ("file_1.missiles.current", 70),
-            ("file_1.super_missiles.maximum", 8),
-            ("file_2.power_bombs.current", 2),
-            ("file_2.time.hours", 1),
+            ("slot_1.energy.current", 499),
+            ("slot_1.energy.maximum", 599),
+            ("slot_1.missiles.current", 70),
+            ("slot_1.super_missiles.maximum", 8),
+            ("slot_2.power_bombs.current", 2),
+            ("slot_2.time.hours", 1),
         ] {
             assert_eq!(zero[id], SaveValue::U32(value), "{id}");
         }
@@ -599,8 +594,8 @@ mod tests {
         save[0x80 + 0x1c] = 0;
         seal(&mut save[0x80..0x80 + 0x1220]);
         let values = values(ZERO_GAME, &save);
-        assert!(!values.contains_key("file_1.energy.current"));
-        assert!(values.contains_key("file_2.energy.current"));
+        assert!(!values.contains_key("slot_1.energy.current"));
+        assert!(values.contains_key("slot_2.energy.current"));
     }
 
     #[test]
@@ -612,7 +607,7 @@ mod tests {
             let edited = edit(
                 game,
                 &save,
-                &[("file_1.energy.current", SaveValue::U32(98))],
+                &[("slot_1.energy.current", SaveValue::U32(98))],
             )
             .unwrap();
             let length = if game == FUSION_GAME { 0x1200 } else { 0x1220 };
@@ -630,16 +625,16 @@ mod tests {
         let mut save = fusion_save();
         save[0x200 + 0xc4] ^= 1;
         assert_eq!(
-            values(FUSION_GAME, &save)["file_1.energy.current"],
+            values(FUSION_GAME, &save)["slot_1.energy.current"],
             SaveValue::U32(1299)
         );
 
         save[0x1400 + 0xc4] ^= 1;
-        assert!(!values(FUSION_GAME, &save).contains_key("file_1.energy.current"));
+        assert!(!values(FUSION_GAME, &save).contains_key("slot_1.energy.current"));
         let edited = edit(
             FUSION_GAME,
             &save,
-            &[("file_2.time.hours", SaveValue::U32(9))],
+            &[("slot_2.time.hours", SaveValue::U32(9))],
         )
         .unwrap();
         assert_eq!(edited[..0x2600], save[..0x2600]);
@@ -658,19 +653,19 @@ mod tests {
         }
         for save in [other_marker, other_complement] {
             let values = values(FUSION_GAME, &save);
-            assert!(!values.contains_key("file_1.energy.current"));
-            assert!(values.contains_key("file_2.energy.current"));
+            assert!(!values.contains_key("slot_1.energy.current"));
+            assert!(values.contains_key("slot_2.energy.current"));
         }
     }
 
     #[test]
     fn rejects_amounts_above_the_maximum_and_maximums_above_the_tanks() {
-        let above = [("file_1.missiles.current", SaveValue::U32(170))];
+        let above = [("slot_1.missiles.current", SaveValue::U32(170))];
         assert_eq!(
             test_error_code(edit(FUSION_GAME, &fusion_save(), &above)),
             "save_supply_above_maximum"
         );
-        let more_missiles = [("file_1.missiles.maximum", SaveValue::U32(105))];
+        let more_missiles = [("slot_1.missiles.maximum", SaveValue::U32(105))];
         assert!(edit(ZERO_GAME, &zero_save(1, 0), &more_missiles).is_ok());
         assert_eq!(
             test_error_code(edit(ZERO_GAME, &zero_save(2, 0), &more_missiles)),
@@ -690,10 +685,10 @@ mod tests {
                 ZERO_GAME,
                 &zero_save(1, suit),
                 &[
-                    ("file_1.ability.wave_beam", SaveValue::Bool(true)),
-                    ("file_1.ability.plasma_beam", SaveValue::Bool(true)),
-                    ("file_1.ability.space_jump", SaveValue::Bool(true)),
-                    ("file_1.ability.gravity_suit", SaveValue::Bool(true)),
+                    ("slot_1.ability.wave_beam", SaveValue::Bool(true)),
+                    ("slot_1.ability.plasma_beam", SaveValue::Bool(true)),
+                    ("slot_1.ability.space_jump", SaveValue::Bool(true)),
+                    ("slot_1.ability.gravity_suit", SaveValue::Bool(true)),
                 ],
             )
             .unwrap();
@@ -702,7 +697,7 @@ mod tests {
         let removed = edit(
             ZERO_GAME,
             &zero_save(1, 0),
-            &[("file_1.ability.long_beam", SaveValue::Bool(false))],
+            &[("slot_1.ability.long_beam", SaveValue::Bool(false))],
         )
         .unwrap();
         assert_eq!(removed[0x80 + 0x1a8..][..2], [0x10, 0x00]);

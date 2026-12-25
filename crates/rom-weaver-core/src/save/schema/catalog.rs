@@ -125,6 +125,9 @@ fn single_file_layout(logical_length: usize, candidates: Vec<layout::Candidate>)
     }
 }
 
+/// SharkPort exports store the 32 KiB of GBA SRAM in a 64 KiB payload.
+const PADDED_GBA_SRAM_SIZE: usize = 0x10000;
+
 /// A record stored `copies.len()` times. The first copy `is_valid` accepts is read, and an edit
 /// writes every copy. Fields use the offsets of the first copy.
 fn backed_up_group(
@@ -220,6 +223,32 @@ fn test_handler(
     let handler = schemas().remove(index);
     let identity = handler.definitions().remove(0).identity;
     (handler, identity)
+}
+
+#[cfg(test)]
+fn test_input(bytes: &[u8]) -> SaveDetectionInput {
+    SaveDetectionInput {
+        bytes: bytes.to_vec(),
+        selected_game: None,
+        rom_sha1: None,
+    }
+}
+
+// The fields the handler at `index` shows, by ID.
+#[cfg(test)]
+fn test_values(
+    schemas: fn() -> Vec<SchemaSaveHandler>,
+    index: usize,
+    bytes: &[u8],
+) -> BTreeMap<String, SaveValue> {
+    let (handler, identity) = test_handler(schemas, index);
+    handler
+        .parse(&test_input(bytes), &identity)
+        .unwrap()
+        .fields
+        .into_iter()
+        .map(|field| (field.id, field.value))
+        .collect()
 }
 
 // Applies named edits to the handler at `index`; an unchanged save returns its input bytes.

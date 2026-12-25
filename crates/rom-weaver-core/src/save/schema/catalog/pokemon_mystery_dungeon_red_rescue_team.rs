@@ -496,25 +496,13 @@ mod tests {
         bytes
     }
 
-    fn input(bytes: &[u8]) -> SaveDetectionInput {
-        SaveDetectionInput {
-            bytes: bytes.to_vec(),
-            selected_game: None,
-            rom_sha1: None,
-        }
-    }
-
     fn parse(bytes: &[u8]) -> Result<SaveDocument> {
         let (handler, identity) = test_handler(schemas, 0);
-        handler.parse(&input(bytes), &identity)
+        handler.parse(&test_input(bytes), &identity)
     }
 
     fn values(bytes: &[u8]) -> BTreeMap<String, SaveValue> {
-        let fields = parse(bytes).unwrap().fields;
-        fields
-            .into_iter()
-            .map(|field| (field.id, field.value))
-            .collect()
+        test_values(schemas, 0, bytes)
     }
 
     #[test]
@@ -544,7 +532,7 @@ mod tests {
         let after = test_run(
             schemas,
             0,
-            &input(&before),
+            &test_input(&before),
             &[
                 ("storage.geo_pebble", SaveValue::U32(999)),
                 ("friend_area.final_island", SaveValue::Bool(true)),

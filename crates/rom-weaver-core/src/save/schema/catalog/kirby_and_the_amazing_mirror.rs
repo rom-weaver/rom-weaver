@@ -13,8 +13,6 @@ use super::*;
 use tracing::debug;
 
 const SAVE_SIZE: usize = 0x8000;
-// SharkPort exports store the 32 KiB of SRAM in a 64 KiB payload.
-const PADDED_SIZE: usize = 0x10000;
 const HEADER_LENGTH: usize = 8;
 const SETTINGS: [usize; 2] = [0, 0xc];
 const SETTINGS_LENGTH: usize = 0xc;
@@ -110,7 +108,7 @@ fn game() -> GameDefinition {
             Requires a game-made template."
             .into(),
         fields: (0..FILE_COUNT).flat_map(file_fields).collect(),
-        padded_sizes: vec![PADDED_SIZE],
+        padded_sizes: vec![PADDED_GBA_SRAM_SIZE],
         runtime,
         ..GameDefinition::new(
             "kirby-and-the-amazing-mirror".into(),
@@ -258,23 +256,8 @@ mod tests {
         bytes
     }
 
-    fn input(bytes: &[u8]) -> SaveDetectionInput {
-        SaveDetectionInput {
-            bytes: bytes.to_vec(),
-            selected_game: None,
-            rom_sha1: None,
-        }
-    }
-
     fn values(bytes: &[u8]) -> BTreeMap<String, SaveValue> {
-        let (handler, identity) = test_handler(schemas, 0);
-        handler
-            .parse(&input(bytes), &identity)
-            .unwrap()
-            .fields
-            .into_iter()
-            .map(|field| (field.id, field.value))
-            .collect()
+        test_values(schemas, 0, bytes)
     }
 
     #[test]
@@ -296,7 +279,7 @@ mod tests {
         let edited = test_run(
             schemas,
             0,
-            &input(&save),
+            &test_input(&save),
             &[
                 ("slot_1.shard.dark_meta_knight", SaveValue::Bool(true)),
                 ("slot_1.map.candy_constellation", SaveValue::Bool(true)),
@@ -328,7 +311,7 @@ mod tests {
         save[0x18 + COPY_STRIDE + 0x2f6] ^= 4;
         assert!(!values(&save).contains_key("slot_1.shard.kracko"));
         let edits = [("slot_3.shard.wiz", SaveValue::Bool(true))];
-        let edited = test_run(schemas, 0, &input(&save), &edits).unwrap();
+        let edited = test_run(schemas, 0, &test_input(&save), &edits).unwrap();
         assert_eq!(edited[..0xc68], save[..0xc68]);
         assert_eq!(edited[0xc68 + 0x2f6], 0b0001_0011);
     }
@@ -338,12 +321,12 @@ mod tests {
         let (handler, _) = test_handler(schemas, 0);
         let mut save = save();
         assert!(matches!(
-            handler.recognize(&input(&save)).outcome,
+            handler.recognize(&test_input(&save)).outcome,
             SaveRecognitionOutcome::Recognized { .. }
         ));
         save[..0x18].fill(0);
         assert!(matches!(
-            handler.recognize(&input(&save)).outcome,
+            handler.recognize(&test_input(&save)).outcome,
             SaveRecognitionOutcome::Unsupported { .. }
         ));
     }
