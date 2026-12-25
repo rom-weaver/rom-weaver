@@ -2,7 +2,7 @@
 
 The application defines its save layouts and editing rules as typed Rust under [`crates/rom-weaver-core/src/save/schema/catalog/`](../../crates/rom-weaver-core/src/save/schema/catalog). This directory keeps the source attribution and license for those definitions. It does not contain runtime schema packs.
 
-The default registry includes 1877 profiles: the original seven game-family definitions and 1855 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
+The default registry includes 1894 profiles: the original seven game-family definitions and 1872 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
 
 | Original catalog module | Games |
 | --- | --- |
@@ -110,6 +110,7 @@ These profiles require a game-made template. These games are recognized without 
 - Dragon Warrior
 - Dragon Warrior III
 - Dragon Warrior IV
+- Dragon Warrior Monsters
 - EarthBound Beginnings / Mother
 - Etrian Odyssey
 - Etrian Odyssey II: Heroes of Lagaard
@@ -117,34 +118,46 @@ These profiles require a game-made template. These games are recognized without 
 - Final Fantasy III (Famicom)
 - Final Fantasy III (Nintendo DS)
 - Final Fantasy IV (Nintendo DS)
+- Final Fantasy IV / Final Fantasy II (SNES)
 - Final Fantasy Tactics A2: Grimoire of the Rift
 - Final Fantasy Tactics Advance
+- Final Fantasy V (SNES)
 - Fire Emblem: The Sacred Stones
 - Gex 64: Enter the Gecko
 - Golden Axe Warrior
 - Holy Magic Century
 - Kirby & The Amazing Mirror
+- Kirby 64: The Crystal Shards
 - Knuckles' Chaotix
 - Landstalker: The Treasures of King Nole
+- Lufia & The Fortress of Doom
 - Majora's Mask
 - Mario & Luigi: Bowser's Inside Story
 - Mario Kart DS
 - Mega Man Battle Network
 - Mega Man Battle Network 2
 - Mega Man Battle Network 3
+- Mega Man Battle Network 4
+- Mega Man Battle Network 5
+- Mega Man Battle Network 6
 - Metroid Fusion
+- Metroid II: Return of Samus
 - Metroid: Zero Mission
 - Micro Machines 64 Turbo
 - Mystical Ninja 2
 - New Super Mario Bros.
 - Ogre Battle 64
+- Perfect Dark
 - Phantasy Star II
 - Phantasy Star IV
 - Pokémon Mystery Dungeon: Blue Rescue Team
 - Pokémon Mystery Dungeon: Explorers of Sky
 - Pokémon Mystery Dungeon: Explorers of Time / Darkness
 - Pokémon Mystery Dungeon: Red Rescue Team
+- Pokémon Pinball
+- Pokémon Pinball: Ruby & Sapphire
 - Rayman 2
+- Seiken Densetsu 3 / Trials of Mana (SNES)
 - Shining Force CD
 - Shining Force II
 - Shining Force III
@@ -153,6 +166,7 @@ These profiles require a game-made template. These games are recognized without 
 - Sonic the Hedgehog CD
 - Stranded Kids
 - Super Mario 64 DS
+- Super Mario World 2: Yoshi's Island
 - Sword of Vermilion
 - Tactics Ogre: The Knight of Lodis
 - Tekken 2
@@ -194,6 +208,8 @@ Every other profile here requires explicit game selection. They expose only the 
 | Mystical Ninja 2 Starring Goemon, Japan | 4 | Canonical 32 KiB N64 SRAM | Sound in the options record; location, character roster, powers, costumes, and per-player stats in each occupied slot; CRC repair per record |
 | Mystical Ninja 2 Starring Goemon, Europe/USA | 8 | Controller Pak note (raw 0x700 or 0x800 bytes, or 32 KiB pak) | Sound and, in Europe, language in the options record; the Japan slot fields in each occupied slot; CRC repair per record |
 | Blast Corps, Controller Pak | 8 | Four Controller Pak notes, one per slot, Europe/USA or Japan | Name, money, time attack, current level, scientists, vehicles, level medals, and communication points; derived progression and the level's flag words rewritten; per-level times not exposed |
+| Kirby 64: The Crystal Shards | 1 | Three files in a 512-byte or 2 KiB N64 EEPROM | Crystal shards; file checksum |
+| Perfect Dark | 4 | 2 KiB N64 EEPROM, or a Controller Pak note for Europe, USA, or Japan | Agent names and best mission times; file checksums |
 | Castlevania (Nintendo 64) | 8 | Game note (nine pages, ND3E/ND3P) in a 32 KiB Controller Pak, Europe/USA; no EEPROM exists | Difficulty, character, costume, time, location, health, jewels, gold, endings, unlockables, and items in each of four slots; slot checksums repaired; Japan not supported |
 | The Legend of Zelda: Majora's Mask | 2 | 128 KiB N64 FlashRAM, Europe/USA, canonical or word-swapped dumps | Core fields in two files: rupees, health, magic, equipment, items, masks, bottles, songs, owl statues, and Bombers' Notebook; checksum repaired in the selected main or owl area |
 | Holy Magic Century | 5 | Controller Pak notes (raw 8 KiB or 32 KiB pak), Europe/USA/Japan/France/Germany | Playtime, stats, elements, experience, location, inventory, and defeated bosses in each of 16 note slots; spirit and chest flags not exposed; no checksum |
@@ -219,8 +235,16 @@ Every other profile here requires explicit game selection. They expose only the 
 | Chrono Cross | 30 | Single-block save in a raw 128 KiB PS1 card | Gold and playtime with their previews; each character's HP, max HP, and stats with the linked copies; byte-sum checksum |
 | Yu-Gi-Oh! Forbidden Memories | 105 | Single-block save in a raw 128 KiB PS1 card | Starchips, 40 deck slots, and trunk card counts in both save copies; CRC-16 seals |
 | EarthBound | 3 | US slots in a raw 8 KiB SNES save | Money; pet and food names; names, levels, HP, PP, stats, and unequipped items of the four heroes; stored items; and options; both checksums of each slot copy |
+| Final Fantasy IV / Final Fantasy II (SNES) | 1 | Four slots in a raw 8 KiB SNES save | Gil, and each party member's level, HP, MP, experience, and base stats; slot checksum |
+| Final Fantasy V (SNES) | 1 | Four slots in a raw 8 KiB SNES save | Gil, and each character's level, experience, HP, and MP; slot checksum |
+| Lufia & The Fortress of Doom | 1 | Three files in a raw 8 KiB SNES save | Gold, and each party member's level, HP, and MP; file checksum |
+| Seiken Densetsu 3 / Trials of Mana (SNES) | 1 | Three slots in a raw 8 KiB SNES save | Luc, and each party member's level, HP, and MP; slot checksum |
+| Super Mario World 2: Yoshi's Island | 1 | Three files, each with a backup copy, in a raw 32 KiB or 64 KiB SNES save | Lives and the high score of each open stage; file checksums |
 | Secret of Evermore | 8 | US and Europe slots in a raw 8 KiB SNES save | Names, HP, levels, money, weapons, alchemy, charms, ingredients, items, armor, ammunition, and trade goods; slot checksum |
 | Stranded Kids | 6 | Europe/USA and Japan slots in a raw 32 KiB Game Boy Color save | Names, day, life, hunger, water, fatigue, carried items, and visited areas; slot checksum and menu preview |
+| Dragon Warrior Monsters | 1 | One save in a raw 8 KiB Game Boy Color save | Gold, bank gold, and each farm monster's nickname, level, experience, HP, MP, and stats; save checksum |
+| Pokémon Pinball | 1 | One save with backup copies, in a raw 8 KiB Game Boy Color save | The Pokédex state of each Pokémon; block checksums |
+| Metroid II: Return of Samus | 1 | Three slots in a raw 8 KiB Game Boy save | Health, energy tanks, missiles, beam, items, and play time; no checksum |
 | Gex 64: Enter the Gecko | 2 | Europe and USA notes in a Controller Pak | Lives and 74 remotes in up to 16 saves; password key |
 | Phantasy Star | 10 | Export and Japan slots in a raw Master System save of 8188, 8192, or 32768 bytes | Save name, mesetas, inventory, and the level, experience, HP, MP, and equipment of living party members; no checksum |
 | Golden Axe Warrior | 1 | Three slots in a raw Master System save of 8191, 8192, or 32768 bytes | Name, health, magic, horns, keys, weapons, armor, items, and crystals; no checksum |
@@ -239,6 +263,10 @@ Every other profile here requires explicit game selection. They expose only the 
 | Mega Man Battle Network | 1 | Europe/USA/Japan: one save in raw 32 KiB GBA SRAM, or a 64 KiB dump of it | HP, maximum HP, zenny, and Mega Buster upgrades; save checksum |
 | Mega Man Battle Network 2 | 1 | Europe/USA/Japan: one save in raw 32 KiB GBA SRAM, or a 64 KiB dump of it | HP, maximum HP, zenny, Mega Buster upgrades, Regular Memory, and subchips; save checksum |
 | Mega Man Battle Network 3 | 1 | Europe/USA/Japan: one White Version or Blue Version save in raw 32 KiB GBA SRAM, or a 64 KiB dump of it | HP, zenny, BugFrags, and subchips; save checksum |
+| Mega Man Battle Network 4 | 1 | Europe/USA/Japan: one save in raw 32 KiB GBA SRAM, or a 64 KiB dump of it | HP, zenny, BugFrags, and Regular Memory; save checksum |
+| Mega Man Battle Network 5 | 1 | Europe/USA/Japan: one save in raw 32 KiB GBA SRAM, or a 64 KiB dump of it | HP, zenny, BugFrags, and Regular Memory; save checksum |
+| Mega Man Battle Network 6 | 1 | Europe/USA/Japan: one save in raw 32 KiB GBA SRAM, or a 64 KiB dump of it | HP, zenny, BugFrags, and Regular Memory; save checksum |
+| Pokémon Pinball: Ruby & Sapphire | 1 | One save with a backup copy, in raw 32 KiB GBA SRAM or a 64 KiB dump of it | The Pokédex state of each Pokémon; save checksum |
 | Pokémon Mystery Dungeon: Red Rescue Team | 1 | USA: one save, stored twice, in raw 128 KiB GBA flash | Money, money in the bank, rescue rank points, storage item counts, and friend areas; save checksum |
 | Zelda II: The Adventure of Link | 1 | USA: three slots, each stored twice, in a raw 8 KiB NES save | Name, levels, spells, techniques, containers, items, and keys; no checksum |
 | Ultima: Quest of the Avatar | 1 | USA: three slots in a raw 8 KiB NES save | Name, virtues, runes, stones, spells, herbs, gold, supplies, quest items, and each character's level, HP, MP, stats, and experience; four check bytes for each slot, one in the slot and three in a shared table |

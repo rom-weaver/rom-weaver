@@ -144,6 +144,26 @@ Mario Kart DS follows facts from [mkds-re](https://github.com/XorTroll/mkds-re/t
 
 For Nintendo DS, Final Fantasy III follows facts from [Thundaga](https://github.com/ff3saveedit/Thundaga/tree/f1c105734a8d0708b3eb2778c7959d150ce482d5). Final Fantasy IV follows [Final-Fantasy-4-DS-Save-Editor](https://github.com/KFenole/Final-Fantasy-4-DS-Save-Editor/tree/06bf0e0a02c0aef4619bb534409e2ea25e1fd51d). Chrono Trigger follows [ChronoTrigger](https://github.com/turtle-insect/ChronoTrigger/tree/c8330043ff458b2722a545db6d705729c5d86aaa). No code is copied.
 
+Mega Man Battle Network 4 to 6 follow facts from [tango](https://github.com/tangobattle/tango/tree/b387dc3ec9e8b3d9d4f01d423afda70a78607dbe), [MMBNSaveEditor](https://github.com/vgperson/MMBNSaveEditor/tree/3611239b68a4d9bf7f34ec10655df981bb7ab299), and [exe6edit-mod](https://github.com/Prof9/exe6edit-mod/tree/5b39c4938aece3392712cf482f82e4b0367ba3e7). No code is copied.
+
+Pokémon Pinball and Pokémon Pinball: Ruby & Sapphire follow facts from [pokepinball](https://github.com/pret/pokepinball/tree/9b67d9afaba83e02d5d238c29868db4142b3037d) and [pokepinballrs](https://github.com/pret/pokepinballrs/tree/eefd21836d6ca8fa74edd40c45b318f6e06d24af). No code is copied.
+
+Final Fantasy IV and V follow facts from [ff4](https://github.com/everything8215/ff4/tree/a360e2ea7ddc0dc5223bea1db74ebd1a9967280b) and [ff5](https://github.com/everything8215/ff5/tree/997c87d1d8fdff2c142d91050fe400b6cb293905). No code is copied.
+
+Seiken Densetsu 3 follows facts from [snessum](https://github.com/mikearnos/snessum/tree/5c2d71fcfc989b407f79c01eccdbae6034436824) and [sd3save_editor](https://github.com/rrooij/sd3save_editor/tree/aa100500a325bc1db4d82c27b0cd2c388545a889). No code is copied.
+
+Lufia & The Fortress of Doom follows facts from [SNES-SRM-Checksum-Fix](https://github.com/mogue/SNES-SRM-Checksum-Fix/tree/202ac478c6bd04de176f4973da0a3df47e31bcff) and [Super Famicom Development Wiki](https://wiki.superfamicom.org/lufia-and-the-fortress-of-doom). No code is copied.
+
+Yoshi's Island follows facts from [yoshisisland-disassembly](https://github.com/brunovalads/yoshisisland-disassembly/tree/fb79f7994fb19146de35c02fb98fee8af5877372). No code is copied.
+
+Metroid II follows facts from [M2RoS](https://github.com/alex-west/M2RoS/tree/031aea34cb1a6c6aae0f27b55dd2a6fe7c36b810). No code is copied.
+
+Dragon Warrior Monsters follows facts from [DWM_RE](https://github.com/jbperr/DWM_RE/tree/d39d073d3127ed4c06bc5bd3989ef9f8adb44d58). No code is copied.
+
+Perfect Dark follows facts from [perfect_dark](https://github.com/n64decomp/perfect_dark/tree/169ed48bdcbfb3b568b028bd5bebb27680073514). No code is copied.
+
+Kirby 64 follows facts from [kirby64](https://github.com/farisawan-2000/kirby64/tree/2844ceae4b9e61c56176851038bdb90fd26513e7), [kirby64_decomp](https://github.com/JR3DFUL/kirby64_decomp/tree/ea8acdc001187851a574135358843292117b7fe1), and [k64cs-project](https://github.com/shygoo/k64cs-project/tree/f81346f08d84e17021bc7871f408666891a18807). No code is copied.
+
 Knuckles' Chaotix follows the game code as disassembled in [chaotix](https://github.com/sonicretro/chaotix/tree/46300f42849ba83f440d4d7e06e70e5c88bb0674). Act and time-of-day names also follow [chaotix-save-editor](https://github.com/jcfieldsdev/chaotix-save-editor/tree/08326f7f3bf7d3e9e571f9448831d24d60353700). No code is copied from either project.
 
 Final Fantasy Crystal Chronicles uses the save layout and artifact names of [ffcc-gci](https://github.com/ailequal/ffcc-gci/tree/c729209f03de86bec95cf11b01bb2a830347b491). That project is copyright 2026 Elia Pari and uses the [MIT License](LICENSE-FFCC-GCI).
