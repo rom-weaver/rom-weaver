@@ -126,19 +126,26 @@ function WebappRootHarness({
   stateOverrides,
   updateReady = false,
   onCloseSettings = () => undefined,
+  onDetailedViewEnabledChange = () => undefined,
   onReloadUpdate,
 } = {}) {
   const [currentView, setCurrentView] = useState(initialView);
   selectExternalView = setCurrentView;
   const props = useMemo(
     () => ({
-      actions: { ...createNoopActions(), onCloseSettings, onSelectView: setCurrentView, onReloadUpdate },
+      actions: {
+        ...createNoopActions(),
+        onCloseSettings,
+        onDetailedViewEnabledChange,
+        onSelectView: setCurrentView,
+        onReloadUpdate,
+      },
       confirmationDialog: createEmptyConfirmationDialogState(),
       pageUpdate: { ...createEmptyPageUpdateState(), ready: updateReady },
       serviceWorkerCache: createServiceWorkerCacheState(),
       state: createWebappState(settings, currentView, stateOverrides),
     }),
-    [currentView, onCloseSettings, settings, stateOverrides, updateReady, onReloadUpdate],
+    [currentView, onCloseSettings, onDetailedViewEnabledChange, settings, stateOverrides, updateReady, onReloadUpdate],
   );
   return createElement(WebappRoot, { ...props, docsSlug });
 }
@@ -893,13 +900,38 @@ test("the workflow heading sheds labels only when they would cover the step titl
       await expect.poll(clearance, { timeout: 2000 }).toBeGreaterThanOrEqual(8);
     }
   }
-  // English fits its switch label at a common phone width, so it keeps it.
+  // English fits both switch words at a common phone width, so it keeps them.
   mountWebappRoot({ settings: { ...getDefaultSettings(), language: "en", threads: 16 } });
   await page.viewport(390, 844);
   await expect.poll(clearance, { timeout: 2000 }).toBeGreaterThanOrEqual(8);
-  const toggleLabel = document.querySelector("#panel-patcher .panel-view-toggle span");
-  expect(getComputedStyle(toggleLabel).display).not.toBe("none");
+  const toggleLabels = [...document.querySelectorAll("#panel-patcher .panel-view-toggle span")];
+  expect(toggleLabels.map((label) => label.textContent)).toEqual(["Simple", "Detailed"]);
+  for (const label of toggleLabels) expect(getComputedStyle(label).display).not.toBe("none");
   await page.viewport(1280, 900);
+});
+
+test("each view word picks its own view, and pressing the current word changes nothing", async () => {
+  await page.viewport(1280, 900);
+  const onDetailedViewEnabledChange = vi.fn();
+  mountWebappRoot({
+    onDetailedViewEnabledChange,
+    settings: { ...getDefaultSettings(), detailedViewEnabled: false, language: "en" },
+  });
+  await expect.poll(() => document.querySelector("#panel-patcher .view-switch")).toBeTruthy();
+  const word = (name) =>
+    [...document.querySelectorAll("#panel-patcher .view-switch span")].find((span) => span.textContent === name);
+  const press = (name) => {
+    const rect = word(name).getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    document
+      .elementFromPoint(x, y)
+      .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+  };
+  press("Simple");
+  expect(onDetailedViewEnabledChange).not.toHaveBeenCalled();
+  press("Detailed");
+  expect(onDetailedViewEnabledChange).toHaveBeenCalledExactlyOnceWith(true);
 });
 
 test("the hero help links wrap instead of overflowing in a long locale", async () => {
