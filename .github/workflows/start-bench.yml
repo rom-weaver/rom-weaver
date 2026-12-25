@@ -1,0 +1,74 @@
+name: Emulator start bench (temporary)
+on:
+  push:
+    branches: [bench/unify-save-ids]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  files:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash bench/make.sh
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.29.2 -p rom-weaver-linux-x64-gnu.tar.gz -D cli
+          tar xzf cli/rom-weaver-linux-x64-gnu.tar.gz -C cli
+          RW=$(find "$PWD/cli" -name rom-weaver -type f | head -1)
+          cd bench/files
+          for n in small big; do "$RW" compress -i "$n.cue" -o "$n.chd"; done
+          "$RW" compress -i gcbig.iso -o gcbig.rvz
+          for p in small.gba:small-gba.zip "small merged.bin:small-bin.zip" small.chd:small-chd.zip "big merged.bin:big-bin.zip" big.chd:big-chd.zip gcbig.rvz:gc-rvz.zip; do zip -q -1 "${p#*:}" "${p%%:*}"; done
+          ls -la
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bench-files
+          compression-level: 0
+          retention-days: 1
+          path: |
+            bench/files/*.chd
+            bench/files/*.rvz
+            bench/files/*.zip
+  bench:
+    needs: files
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chromium, os: ubuntu-24.04 }
+          - { browser: firefox, os: ubuntu-24.04 }
+          - { browser: webkit, os: macos-15 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build-env
+        with:
+          tools: node
+          cargo-cache: "false"
+          cache-save: "false"
+          webapp-deps: "true"
+          playwright: "true"
+          playwright-browsers: ${{ matrix.browser }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: wasm-prod
+          path: packages/rom-weaver-webapp/src/wasm
+          run-id: "51744273119"
+          github-token: ${{ github.token }}
+      - run: bash bench/make.sh
+      - uses: actions/download-artifact@v8
+        with:
+          name: bench-files
+          path: bench/files
+      - env:
+          ROM_WEAVER_BROWSER: ${{ matrix.browser }}
+          ROM_WEAVER_SYSTEM_CHROME: "1"
+        working-directory: packages/rom-weaver-webapp
+        run: |
+          npm run accents:generate && npm run icons:channels
+          npx vitest --config ./vitest.browser.config.mjs run tests/browser/start-bench.browser.test.js 2>&1 | tee bench.log
+          grep "BENCH|" bench.log

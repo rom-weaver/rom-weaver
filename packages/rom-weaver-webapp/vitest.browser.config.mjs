@@ -32,6 +32,7 @@ const VIRTUAL_PWA_REGISTER_STUB = fileURLToPath(
 const BROWSER_INSTANCES_BY_NAME = {
   chromium: { browser: "chromium" },
   webkit: { browser: "webkit" },
+  firefox: { browser: "firefox" },
 };
 const firstSampleAssetFiles = createFirstSampleAssetFiles();
 const testIdentifyAssetFiles = new Map([
@@ -132,7 +133,7 @@ const createBrowserInstances = () => {
     return {
       ...instance,
       provider: playwright(
-        process.env.ROM_WEAVER_SYSTEM_CHROME === "1" ? { launchOptions: { channel: "chrome" } } : undefined,
+        process.env.ROM_WEAVER_SYSTEM_CHROME === "1" && name === "chromium" ? { launchOptions: { channel: "chrome" } } : undefined,
       ),
     };
   });
@@ -195,6 +196,10 @@ export default mergeConfig(baseConfig, {
     },
     browser: {
       commands: {
+        async benchFile(context, selector, name) {
+          const frame = await context.frame();
+          await frame.setInputFiles(selector, join(REPO_ROOT, "bench/files", name));
+        },
         async clickAndReadDownload(context, selector, options) {
           const frame = await context.frame();
           const [download] = await Promise.all([
