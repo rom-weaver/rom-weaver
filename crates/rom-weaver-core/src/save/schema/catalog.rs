@@ -698,6 +698,9 @@ pub(in crate::save) mod dragon_quest_ix;
 pub(in crate::save) mod dragon_quest_monsters_joker;
 pub(in crate::save) mod dragon_quest_monsters_joker_2_professional;
 pub(in crate::save) mod dragon_warrior;
+pub(in crate::save) mod dragon_warrior_iii;
+pub(in crate::save) mod dragon_warrior_iv;
+mod dragon_warrior_log;
 pub(in crate::save) mod earthbound;
 pub(in crate::save) mod etrian_odyssey;
 pub(in crate::save) mod earthbound_beginnings;
@@ -918,6 +921,8 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(zelda_a_link_to_the_past::schemas());
             games.extend(kirbys_adventure::schemas());
             games.extend(dragon_warrior::schemas());
+            games.extend(dragon_warrior_iii::schemas());
+            games.extend(dragon_warrior_iv::schemas());
             games.extend(knuckles_chaotix::schemas());
             games.extend(f_zero::schemas());
             games.extend(game_and_watch_gallery_3::schemas());
