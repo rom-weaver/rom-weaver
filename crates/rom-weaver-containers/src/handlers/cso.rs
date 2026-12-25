@@ -631,12 +631,14 @@ impl ContainerHandlerOperations for CsoContainerHandler {
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
         }
-        let decode_threads = plan_ordered_extract(
+        let decode_threads = reserve_ordered_extract(
             context,
             &execution,
-            parallel_hashing_pays_off(logical_bytes),
-            tasks.len(),
-            CSO_EXTRACT_TASK_BYTES.min(logical_bytes),
+            OrderedExtract {
+                parallel_hashing: parallel_hashing_pays_off(logical_bytes),
+                task_count: tasks.len(),
+                largest_task_bytes: CSO_EXTRACT_TASK_BYTES.min(logical_bytes),
+            },
         )?;
         // Hash the decompressed output as it is written so a requested `--checksum` is computed
         // during extract instead of forcing the caller into a second full read of the output,

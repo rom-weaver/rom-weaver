@@ -149,6 +149,50 @@ export function assertRunJsonSucceeded(result, options = {}) {
   return terminal;
 }
 
+export async function sha1Hex(bytes) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-1", bytes));
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+// Matches `MAX_BROWSER_THREAD_POOL_SIZE`: this many requested threads size the browser WASI pool to its cap.
+export const MAX_POOL_THREADS = 20;
+const SPAWN_REQUEST_TRACE = /thread spawn requested/;
+// The spawner traces before it waits on a busy worker and before it refuses a spawn; each refusal
+// costs a 250 ms wait.
+const SATURATED_POOL_TRACE = /thread spawn (waiting for idle pooled worker|no idle pooled worker)/;
+
+/**
+ * Extract with three checksums at the largest pool size, check that the workers fit in the pool, and
+ * return the terminal event. The extract MUST run one decode wave and one set of checksum workers, so
+ * that its spawn count is the most pool workers it can hold at once.
+ */
+export async function extractWithinThreadPool(worker, { input, label, output }) {
+  let spawnRequests = 0;
+  const saturationTraces = [];
+  const result = await worker.runJson(
+    createRomWeaverCommand("extract", {
+      checksum: ["crc32", "md5", "sha1"],
+      force: true,
+      input,
+      output,
+      threads: MAX_POOL_THREADS,
+    }),
+    {
+      onTraceNonJsonLine: (line) => {
+        const text = String(line);
+        if (SPAWN_REQUEST_TRACE.test(text)) spawnRequests += 1;
+        if (SATURATED_POOL_TRACE.test(text)) saturationTraces.push(text);
+      },
+    },
+  );
+  const terminal = assertRunJsonSucceeded(result, { command: "extract" });
+  // A threaded decode wave ran at all, so the bound below is not met trivially.
+  expect(spawnRequests, label).toBeGreaterThan(MAX_POOL_THREADS / 2);
+  expect(spawnRequests, label).toBeLessThanOrEqual(MAX_POOL_THREADS);
+  expect(saturationTraces, label).toEqual([]);
+  return terminal;
+}
+
 function commandArgsToRunRequest(args) {
   const { command, index: commandIndex, subcommand } = locateCommand(args);
   const parsed = parseCommandTokens(args, commandIndex);

@@ -215,7 +215,7 @@ impl ContainerHandlerOperations for ChdContainerHandler {
         output_file.set_len(chd.header().logical_bytes)?;
         let mut output = BufWriter::new(output_file);
         let allow_parallel_checksums = request.containing_archive.is_none();
-        let split = disc_extract::extract_thread_split(
+        let split = crate::extract_support::extract_thread_split(
             context,
             execution.effective_threads,
             1,

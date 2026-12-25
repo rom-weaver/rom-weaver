@@ -1090,16 +1090,18 @@ impl ContainerHandlerOperations for PbpContainerHandler {
                 if let Some(parent) = bin_path.parent() {
                     fs::create_dir_all(parent)?;
                 }
-                let decode_threads = plan_ordered_extract(
+                let decode_threads = reserve_ordered_extract(
                     context,
                     &execution,
-                    true,
-                    tasks.len(),
-                    tasks
-                        .iter()
-                        .map(|task| task.expected_len)
-                        .max()
-                        .unwrap_or(0),
+                    OrderedExtract {
+                        parallel_hashing: true,
+                        task_count: tasks.len(),
+                        largest_task_bytes: tasks
+                            .iter()
+                            .map(|task| task.expected_len)
+                            .max()
+                            .unwrap_or(0),
+                    },
                 )?;
                 let mut bin_hasher = ExtractHasher::new(context, None, &bin_path, 1)?;
                 let mut ordered_writer = OrderedChunkWriter::new(

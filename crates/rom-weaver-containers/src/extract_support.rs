@@ -15,12 +15,11 @@ use rom_weaver_checksum::{
 };
 use rom_weaver_core::{
     ContainerByteProgress, OperationContext, OperationFamily, OperationReport, OperationStatus,
-    OrderedStreamingMessages, ProgressEvent, Result, RomWeaverError, ThreadCapability,
-    ThreadExecution, bounded_items_for_threads, build_known_emitted_file_detail,
-    create_extract_output_file, detect_disc_sheet, emit_container_running_progress,
-    ensure_output_available, is_rom_filter_candidate_name, maybe_emit_container_byte_progress,
-    operation_report_details, ordered_streaming_compress, parallel_heap_reserve,
-    reserve_parallel_heap,
+    OrderedStreamingMessages, ProgressEvent, Result, RomWeaverError, ThreadExecution,
+    bounded_items_for_threads, build_known_emitted_file_detail, create_extract_output_file,
+    detect_disc_sheet, emit_container_running_progress, ensure_output_available,
+    is_rom_filter_candidate_name, maybe_emit_container_byte_progress, operation_report_details,
+    ordered_streaming_compress, parallel_heap_reserve, reserve_parallel_heap,
 };
 use serde_json::{Map, Value, json};
 use tracing::{debug, trace};
@@ -742,69 +741,149 @@ pub(crate) fn shared_pool_decode_threads(decode_threads: usize, checksum_workers
         .max(1)
 }
 
-/// Prepare a threaded extract whose output hashes through [`create_extract_checksum`], which starts
-/// one worker per algorithm when `parallel_hashing` allows it and more than one is requested.
-/// Returns the decode threads to use. Callers MUST call this before they create the checksum or
-/// spawn a decoder, because it reserves the heap those threads share.
-pub(crate) fn plan_ordered_extract(
+/// How a disc extract spends its thread budget on the decode wave and the per-output checksum
+/// workers that run beside it.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct DiscThreadSplit {
+    /// Threads for the decode wave.
+    pub(crate) decode_threads: usize,
+    /// Worker threads for each output's checksum; `None` keeps the caller's own per-output
+    /// default (an unbounded host has no pool to overflow).
+    pub(crate) checksum_threads: Option<usize>,
+}
+
+/// Fit the decode wave and the per-output checksum workers into the shared pool.
+///
+/// A `shared_worker_pool` host (browser WASI threads) serves every spawn from one bounded
+/// pool that cannot grow, and the checksum workers stay alive for the whole extract while the
+/// decode wave runs, so together they MUST NOT exceed [`SHARED_POOL_EXTRACT_THREAD_LIMIT`]: the
+/// pool holds at most 20 workers however many threads are requested (an "auto" budget follows
+/// the reported core count). A one-thread checksum share hashes inline and takes no pool slot.
+///
+/// A single output keeps its default checksum workers (one per algorithm, at most the
+/// budget) and the full decode budget, and gives up decode threads only past the limit:
+/// shrinking the wave below the requested count costs more than the few checksum workers
+/// save (a 128 MiB CD extract ran about 50% slower at 4 threads on a 2 + 2 split).
+///
+/// Multiple outputs multiply the checksum workers, so they fit inside `operation_threads`
+/// as well: checksum workers get at most half the budget, divided across outputs, and the
+/// decode wave gets what they leave.
+pub(crate) fn split_disc_threads(
+    operation_threads: usize,
+    output_count: usize,
+    algorithm_count: usize,
+    shared_worker_pool: bool,
+) -> DiscThreadSplit {
+    let operation_threads = operation_threads.max(1);
+    if !shared_worker_pool {
+        return DiscThreadSplit {
+            decode_threads: operation_threads,
+            checksum_threads: None,
+        };
+    }
+    let output_count = output_count.max(1);
+    if output_count == 1 {
+        let per_output = algorithm_count.min(operation_threads).max(1);
+        let checksum_workers = if per_output > 1 { per_output } else { 0 };
+        return DiscThreadSplit {
+            decode_threads: shared_pool_decode_threads(operation_threads, checksum_workers),
+            checksum_threads: Some(per_output),
+        };
+    }
+    let operation_threads = operation_threads.min(SHARED_POOL_EXTRACT_THREAD_LIMIT);
+    let per_output = (operation_threads / 2 / output_count)
+        .min(algorithm_count)
+        .max(1);
+    let checksum_workers = if per_output > 1 {
+        per_output * output_count
+    } else {
+        0
+    };
+    DiscThreadSplit {
+        decode_threads: operation_threads.saturating_sub(checksum_workers).max(1),
+        checksum_threads: Some(per_output),
+    }
+}
+
+/// [`split_disc_threads`] for a disc extract with `output_count` checksummed outputs. Every wasm
+/// extract shares the bounded browser pool, so single-output extracts fit their decode wave too.
+pub(crate) fn extract_thread_split(
+    context: &OperationContext,
+    operation_threads: usize,
+    output_count: usize,
+    allow_parallel_checksums: bool,
+) -> Result<DiscThreadSplit> {
+    let algorithm_count = if allow_parallel_checksums {
+        StreamingChecksum::requested_algorithm_count(context.extract_checksum_algorithms())?
+    } else {
+        1
+    };
+    let split = split_disc_threads(
+        operation_threads,
+        output_count,
+        algorithm_count,
+        cfg!(target_family = "wasm"),
+    );
+    debug!(
+        operation_threads,
+        output_count,
+        algorithm_count,
+        decode_threads = split.decode_threads,
+        checksum_threads = ?split.checksum_threads,
+        "disc extract thread split"
+    );
+    Ok(split)
+}
+
+/// What an ordered extract decodes and hashes, which sizes its threads and heap.
+pub(crate) struct OrderedExtract {
+    /// Whether the output may hash on worker threads through [`create_extract_checksum`].
+    pub(crate) parallel_hashing: bool,
+    pub(crate) task_count: usize,
+    pub(crate) largest_task_bytes: u64,
+}
+
+/// Reserve the heap a threaded extract's workers share and return the decode threads to use.
+/// Callers MUST call this before they create the checksum or spawn a decoder.
+pub(crate) fn reserve_ordered_extract(
     context: &OperationContext,
     execution: &ThreadExecution,
-    parallel_hashing: bool,
-    task_count: usize,
-    largest_task: u64,
+    extract: OrderedExtract,
 ) -> Result<usize> {
-    let threads = decode_threads_beside_checksum(
+    let threads = extract_thread_split(
         context,
-        execution,
-        parallel_hashing,
-        cfg!(target_family = "wasm"),
-    )?;
+        execution.effective_threads,
+        1,
+        extract.parallel_hashing,
+    )?
+    .decode_threads;
     if execution.used_parallelism {
         reserve_parallel_heap(ordered_extract_heap_reserve(
             threads,
-            task_count,
-            largest_task,
+            extract.task_count,
+            extract.largest_task_bytes,
         ));
     }
-    debug!(threads, task_count, largest_task, "ordered extract plan");
+    debug!(
+        threads,
+        task_count = extract.task_count,
+        largest_task_bytes = extract.largest_task_bytes,
+        "ordered extract reserved"
+    );
     Ok(threads)
 }
 
 /// Heap for `threads` decoders and the decoded tasks in flight. Decoders allocate a whole task at a
 /// time, so without this they grow a WASM heap while their siblings run.
-fn ordered_extract_heap_reserve(threads: usize, task_count: usize, largest_task: u64) -> usize {
+fn ordered_extract_heap_reserve(
+    threads: usize,
+    task_count: usize,
+    largest_task_bytes: u64,
+) -> usize {
     bounded_items_for_threads(threads)
         .min(task_count)
-        .saturating_mul(usize::try_from(largest_task).unwrap_or(usize::MAX))
+        .saturating_mul(usize::try_from(largest_task_bytes).unwrap_or(usize::MAX))
         .saturating_add(parallel_heap_reserve(threads))
-}
-
-/// Decode threads that leave room for the checksum workers.
-///
-/// A `shared_worker_pool` host (browser WASI threads) serves decoders and checksum workers from one
-/// pool that cannot grow, so together they MUST NOT exceed [`SHARED_POOL_EXTRACT_THREAD_LIMIT`].
-/// Other hosts keep the full budget.
-fn decode_threads_beside_checksum(
-    context: &OperationContext,
-    execution: &ThreadExecution,
-    parallel_hashing: bool,
-    shared_worker_pool: bool,
-) -> Result<usize> {
-    if !shared_worker_pool {
-        return Ok(execution.effective_threads);
-    }
-    let algorithms =
-        StreamingChecksum::requested_algorithm_count(context.extract_checksum_algorithms())?;
-    let hashing = context.plan_threads(ThreadCapability::parallel(Some(algorithms.max(1))));
-    let checksum_workers = if parallel_hashing && hashing.used_parallelism {
-        hashing.effective_threads
-    } else {
-        0
-    };
-    Ok(shared_pool_decode_threads(
-        execution.effective_threads,
-        checksum_workers,
-    ))
 }
 
 /// Buffers an extract's decoders and writer share, and the threads that may hash beside them. One
@@ -1488,37 +1567,6 @@ mod tests {
                     .to_string()
                     .contains("chunk 2 arrived out of order (expected 1)"),
                 "unexpected error: {error}"
-            );
-        }
-    }
-
-    #[test]
-    fn decode_threads_leave_shared_pool_room_for_checksum_workers() {
-        let temp = TestDir::new("decode-threads-beside-checksum");
-        for (budget, algorithms, parallel_hashing, shared_pool, decode) in [
-            (20, &["crc32", "md5", "sha1"][..], true, true, 13),
-            (20, &["crc32", "sha1"][..], true, true, 14),
-            // One algorithm, or a small output, hashes on the writer's own thread.
-            (20, &["sha1"][..], true, true, 16),
-            (20, &["crc32", "md5", "sha1"][..], false, true, 16),
-            (20, &[][..], true, true, 16),
-            (4, &["crc32", "md5", "sha1"][..], true, true, 4),
-            (1, &["crc32", "md5", "sha1"][..], true, true, 1),
-            (20, &["crc32", "md5", "sha1"][..], true, false, 20),
-        ] {
-            let context = OperationContext::new(
-                ThreadBudget::Fixed(budget),
-                temp.path.clone(),
-                Arc::new(RecordingProgressSink::default()),
-                CancellationToken::new(),
-            )
-            .with_extract_checksum_algorithms(algorithms.iter().map(ToString::to_string).collect());
-            let execution = context.plan_threads(ThreadCapability::parallel(None));
-            assert_eq!(
-                decode_threads_beside_checksum(&context, &execution, parallel_hashing, shared_pool)
-                    .expect("decode threads"),
-                decode,
-                "budget={budget} algorithms={algorithms:?} parallel_hashing={parallel_hashing} shared_pool={shared_pool}"
             );
         }
     }
