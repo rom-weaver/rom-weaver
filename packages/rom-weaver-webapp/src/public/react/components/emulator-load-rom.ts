@@ -81,8 +81,8 @@ const cookedBinIsoName = async (
  * or the probe named no platform at all, leaving the caller to extract the
  * disc as it did before.
  *
- * An archived CHD plays as-is only on PlayStation 2. Saves of other archived discs are stored under the extracted
- * disc's SHA-1, so those MUST still be extracted or their saves are lost.
+ * An archived CHD plays as-is only on PlayStation 2. Other archived discs keep their saves under the extracted
+ * disc's SHA-1. They MUST still be extracted, or those saves are lost.
  */
 const loadEmulatorChd = async (blob: Blob, fileName: string, probeRom: ProbeRom, options: LoadEmulatorRomOptions) => {
   let sequence = 0;
