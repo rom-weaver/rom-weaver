@@ -725,6 +725,7 @@ const createBrowserArchiveRuntime = (workerIo: RuntimeWorkerIo): Partial<Workflo
           knownInputPaths,
           splitBin: workflowInput.options?.chdSplitBin,
           trimMembers: workflowInput.options?.trimMembers,
+          discId: workflowInput.options?.discId,
         },
         forwardArchiveProgress("input", workflowInput.options?.onProgress, `Reading ${archive.fileName}...`),
         workflowInput.options?.onLog,

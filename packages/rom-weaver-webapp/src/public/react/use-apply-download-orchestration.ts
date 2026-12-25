@@ -441,6 +441,7 @@ const runPostApplyActions = async ({
       entry = {
         blob: loaded.blob,
         checksum: loaded.checksum,
+        saveIds: loaded.saveIds,
         core,
         fileName: renameRomToOutput(outputFileName, loaded.fileName),
         id: playableOutput.id || `apply-${fileName}`,

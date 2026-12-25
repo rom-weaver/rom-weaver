@@ -1250,6 +1250,47 @@ impl ChdContainerHandler {
         Ok(layout)
     }
 
+    /// The disc ID of a CD CHD from the CRCs in its hunk map, or `None` when the CHD cannot give
+    /// one; see [`rom_weaver_checksum::disc_id`].
+    pub(crate) fn read_disc_id(&self, source: &Path) -> Result<Option<String>> {
+        let chd = ChdReadSession::open(source, None)?;
+        if chd.media_kind() != ChdMediaKind::CdRom
+            || chd.header().hunk_bytes != disc_id::DISC_ID_HUNK_BYTES
+        {
+            return Ok(None);
+        }
+        let layout = self.read_disc_tracks(&chd, DiscKind::CdRom)?;
+        let track = &layout.tracks[0];
+        let is_raw_data = matches!(
+            track.mode,
+            DiscTrackMode::Mode1Raw | DiscTrackMode::Mode2Raw
+        );
+        if !is_raw_data || track.has_subcode {
+            debug!(mode = ?track.mode, "no chd disc id: the first track is not raw data");
+            return Ok(None);
+        }
+        let track_sectors = track.frames.saturating_sub(track.pad_frames);
+        // Too short a track to hold a volume descriptor also has no ID.
+        if disc_id::disc_id_hunks(track_sectors, None).is_none() {
+            return Ok(None);
+        }
+        let descriptor_hunk =
+            chd.read_hunk(disc_id::DISC_ID_VOLUME_SECTOR / disc_id::DISC_ID_HUNK_SECTORS)?;
+        let volume = disc_id::raw_volume_sectors(&descriptor_hunk);
+        let Some(crcs) = disc_id::disc_id_hunks(track_sectors, volume)
+            .and_then(|hunks| chd.stored_hunk_crc16s(hunks))
+        else {
+            debug!("no chd disc id: its map does not hold every hunk CRC");
+            return Ok(None);
+        };
+        trace!(
+            hunks = crcs.len(),
+            ?volume,
+            "chd disc id read from the hunk map"
+        );
+        Ok(Some(disc_id::disc_id_from_hunk_crcs(crcs)))
+    }
+
     pub(super) fn track_output_name(&self, stem: &str, track_number: u32) -> String {
         format!("{stem} (Track {track_number}).bin")
     }

@@ -143,9 +143,9 @@ A paused game larger than 128 MiB, such as a disc image, closes when another act
 
 Use the emulator menu to create a save state or save the game's SRAM. rom-weaver stores the save bytes in this browser.
 
-Each save uses the ROM's SHA-1 checksum as its identity. The record also stores the file name as a display name. Thus, the same ROM finds its save after you rename the file.
+Each save uses the ROM's SHA-1 checksum as its identity. The record also stores the file name as a display name. Thus, the same ROM finds its save after you rename the file. A PlayStation, Saturn, or GameCube disc also finds its save after you compress or extract it, for example from BIN to CHD or from ISO to RVZ. See [Browser save IDs](../reference/formats.md#browser-save-ids) for the formats that share a save.
 
-The panel above EmulatorJS shows the current file name and complete SHA-1. **Saves & storage** shows the same value as a ROM fingerprint. You only need these values when you troubleshoot a save mismatch.
+The panel above EmulatorJS shows the current file name and complete SHA-1, or the save ID of a disc. **Saves & storage** shows the same value as a ROM fingerprint. You only need these values when you troubleshoot a save mismatch.
 
 Use the fullscreen button above the player to enter or leave fullscreen. On iPhone and iPad, the button uses a full-viewport player because Safari does not offer fullscreen for this type of content.
 
@@ -182,7 +182,7 @@ To import a raw SRAM or save-state file:
 2. Select **Import save**.
 3. Choose the file exported by the emulator settings.
 4. Select **SRAM** or **Save state**.
-5. Enter the ROM's 40-character SHA-1.
+5. Enter the ROM's 40-character SHA-1, or the save ID that Test shows for a disc.
 6. Select **Import**.
 
 The import merges with any other save part for the same SHA-1. You can select **Delete** before the import if you want to test the complete restore process.
@@ -229,8 +229,8 @@ Use the **Delete** action in **Saves & storage** to remove one game. Use your br
 - **No emulator core for this system:** check [browser emulator support](../reference/formats.md#browser-emulator-support).
 - **WebGL 2 is required:** enable hardware acceleration or use a browser that supports WebGL 2.
 - **An archive does not load:** extract it yourself, then add the ROM file. See [This archive is damaged or unsupported](browser-settings.md#this-archive-is-damaged-or-unsupported).
-- **A save does not appear:** load the same ROM bytes. rom-weaver uses the ROM's SHA-1 checksum to find its saves. See [A save won't load or doesn't appear](browser-settings.md#a-save-wont-load-or-doesnt-appear).
-- **An imported save does not load:** confirm that its SHA-1 matches the ROM shown in **Saves & storage**.
+- **A save does not appear:** load the same ROM. rom-weaver uses the ROM's SHA-1 checksum, or a disc's save ID, to find its saves. See [A save won't load or doesn't appear](browser-settings.md#a-save-wont-load-or-doesnt-appear).
+- **An imported save does not load:** confirm that its value matches the ROM shown in **Saves & storage**.
 - **The player has no sound on iPhone or iPad:** start the game inside the player. Safari requires that direct tap before it enables audio.
 
 The emulator and its cores download from rom-weaver's own origin. With **Keep an offline copy** on, the offline download includes every core, so [offline use](browser-settings.md#prepare-for-offline-use) needs no per-system step.

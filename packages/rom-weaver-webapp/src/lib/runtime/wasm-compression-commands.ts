@@ -230,6 +230,7 @@ const runRomWeaverProbeWorker = async (
     knownInputPaths?: string[];
     splitBin?: boolean;
     trimMembers?: boolean;
+    discId?: boolean;
     signal?: AbortSignal;
   },
   onProgress?: (progress: { label?: string; message?: string; percent?: number | null }) => void,
@@ -243,6 +244,7 @@ const runRomWeaverProbeWorker = async (
     input: sourcePath,
     ...(typeof input.splitBin === "boolean" ? { split_bin: input.splitBin } : {}),
     ...(input.trimMembers ? { trim_members: true } : {}),
+    ...(input.discId ? { disc_id: true } : {}),
   });
   emitRuntimeTrace({ logLevel: input.logLevel, onLog }, "runJson probe dispatch", {
     command,
@@ -265,6 +267,7 @@ const runRomWeaverProbeWorker = async (
   const details = asRecord(terminal ? getRomWeaverRunEventDetails(terminal) : null);
   const platform = typeof details?.platform === "string" ? details.platform.trim() : "";
   const gameId = typeof details?.game_id === "string" ? details.game_id.trim() : "";
+  const discId = typeof details?.disc_id === "string" ? details.disc_id.trim() : "";
   const chd = getChdProbeDetails(details?.chd);
   const pbp = getPbpProbeDetails(details?.pbp);
   const container = asRecord(details?.container);
@@ -282,6 +285,7 @@ const runRomWeaverProbeWorker = async (
     ...(discFormat ? { discFormat } : {}),
     ...(recommendedFormat ? { recommendedFormat } : {}),
     ...(gameId ? { gameId } : {}),
+    ...(discId ? { discId } : {}),
     ...(chd ? { chd } : {}),
     ...(pbp ? { pbp } : {}),
   };

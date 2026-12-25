@@ -6793,6 +6793,11 @@ msgstr "A entrada corresponde àquela para a qual este patch foi feito."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveId"
+msgstr "ID do save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.msu1.readFailed"
 msgstr ""
 

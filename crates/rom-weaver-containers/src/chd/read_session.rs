@@ -131,6 +131,38 @@ impl ChdReadSession {
         self.media_kind
     }
 
+    /// See [`ChdReaderMetadata::stored_hunk_crc16s`](crate::chd_rs::map::ChdReaderMetadata).
+    pub(super) fn stored_hunk_crc16s(&self, count: u32) -> Option<Vec<u16>> {
+        let ChdReadBackend::Rust {
+            reader_metadata, ..
+        } = &self.backend;
+        reader_metadata.stored_hunk_crc16s(count)
+    }
+
+    /// Decodes one hunk.
+    pub(super) fn read_hunk(&self, hunk_index: u32) -> Result<Vec<u8>> {
+        let ChdReadBackend::Rust {
+            reader_metadata, ..
+        } = &self.backend;
+        let read = || {
+            let mut chd = Self::open_rust_chd_with_metadata(
+                &self.source,
+                self.parent_source.as_deref(),
+                reader_metadata,
+            )?;
+            let mut hunk = chd.get_hunksized_buffer();
+            Self::decode_hunk_into(
+                &mut chd,
+                hunk_index,
+                &self.source,
+                &mut Vec::new(),
+                &mut hunk,
+            )?;
+            Ok(hunk)
+        };
+        read().map_err(RomWeaverError::Validation)
+    }
+
     pub(super) fn read_metadata(&self, tag: u32, index: u32) -> Result<Option<Vec<u8>>> {
         match &self.backend {
             ChdReadBackend::Rust {

@@ -351,7 +351,10 @@ impl CliApp {
         let invalid = algo.iter().find(|algo| {
             !supported_algorithms()
                 .iter()
-                .chain([&rom_weaver_checksum::RA_ALGORITHM])
+                .chain([
+                    &rom_weaver_checksum::RA_ALGORITHM,
+                    &rom_weaver_checksum::DISC_ID_ALGORITHM,
+                ])
                 .any(|supported| supported.eq_ignore_ascii_case(algo))
         })?;
         Some(OperationReport::failed(

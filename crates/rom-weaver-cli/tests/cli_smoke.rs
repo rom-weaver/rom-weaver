@@ -41,6 +41,9 @@ mod weave_unicode;
 #[path = "cli_smoke/compress.rs"]
 mod compress;
 
+#[path = "cli_smoke/disc_id.rs"]
+mod disc_id;
+
 #[path = "cli_smoke/chd.rs"]
 mod chd;
 

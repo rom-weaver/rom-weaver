@@ -81,11 +81,11 @@ If the error keeps coming back for the same file, use the [native CLI](../tutori
 
 ### A save won't load or doesn't appear
 
-rom-weaver finds a save by the ROM's SHA-1 checksum, not its file name. A patched, trimmed, or differently dumped ROM has another SHA-1, so it does not find the original ROM's save.
+rom-weaver finds a save by the ROM's SHA-1 checksum, not its file name. A patched, trimmed, or differently dumped ROM has another SHA-1, so it does not find the original ROM's save. PlayStation, Saturn, and GameCube discs use a save ID instead, which [most formats of a disc share](../reference/formats.md#browser-save-ids).
 
-1. Load the ROM on Test. The panel above the player shows its file name and SHA-1.
-2. Open **Settings**, then **Saves & storage**, and compare that SHA-1 with each save's ROM fingerprint.
-3. If no fingerprint matches, load the exact ROM you played before, or [import the save](test-roms-in-browser.md#export-and-restore-a-save) with the SHA-1 of the ROM you load now.
+1. Load the ROM on Test. The panel above the player shows its file name and SHA-1, or its save ID for a disc.
+2. Open **Settings**, then **Saves & storage**, and compare that value with each save's ROM fingerprint.
+3. If no fingerprint matches, load the exact ROM you played before, or [import the save](test-roms-in-browser.md#export-and-restore-a-save) with the value shown for the ROM you load now.
 
 New saves are not stored while **Store emulator saves on this device** is off. A save dropped without its ROM waits on Test until you add a ROM for the same system.
 

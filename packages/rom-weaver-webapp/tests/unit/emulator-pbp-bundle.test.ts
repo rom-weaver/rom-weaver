@@ -107,7 +107,7 @@ describe("stored-block PBP emulator preparation", () => {
     });
     expect(state.checksum).toHaveBeenCalledWith(
       expect.objectContaining({
-        algorithms: ["sha1"],
+        algorithms: count === 1 ? ["sha1", "disc-id"] : ["sha1"],
         autoExtract: false,
         signal,
         sourcePath: count === 1 ? files[1]?.filePath : "/work/input.pbp",

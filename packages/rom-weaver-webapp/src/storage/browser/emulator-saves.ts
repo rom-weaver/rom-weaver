@@ -372,6 +372,46 @@ const readEmulatorSave = async (gameId: string): Promise<EmulatorSaveRecord | un
   });
 };
 
+/** The SHA-1 IDs that have a save, without reading the saves. */
+const listEmulatorSaveSha1s = async (): Promise<string[]> => {
+  const keys = (await readTransaction<IDBValidKey[]>((store) => store.getAllKeys())) ?? [];
+  const ids = keys.flatMap((key) => (typeof key === "string" && key.match(/^([a-f0-9]{40})(?:\.chd)?$/)?.[1]) || []);
+  return [...new Set(ids)];
+};
+
+/**
+ * Moves a disc's earlier save from an ID of its own to the ID that every format of the disc shares, and returns
+ * the ID to use. `ownIds` MUST be IDs that have a save. With several, or when another format already has a save
+ * under `sharedId`, nothing moves and the first own ID stays in use, so no save replaces another.
+ */
+const adoptEmulatorSave = async (sharedId: string, ownIds: readonly string[]): Promise<string> => {
+  const [ownId] = ownIds;
+  if (!ownId) return sharedId;
+  if (ownIds.length > 1) return ownId;
+  // Also brings an even older `.chd` record to this ID.
+  if (!(await readEmulatorSave(ownId))) return sharedId;
+  let moved = false;
+  await runTransaction("readwrite", (store) => {
+    const shared = store.getKey(sharedId);
+    shared.onsuccess = () => {
+      if (shared.result !== undefined) return;
+      const own = store.get(ownId);
+      own.onsuccess = () => {
+        const record = normalizeRecord(own.result);
+        if (!record) return;
+        store.put(copyRecord({ ...record, gameId: sharedId, gameName: sharedId }), sharedId);
+        store.delete(ownId);
+        moved = true;
+      };
+    };
+  });
+  logger.debug(moved ? "moved an emulator save to its shared ID" : "kept a separate emulator save", {
+    ownId,
+    sharedId,
+  });
+  return moved ? sharedId : ownId;
+};
+
 type UpdatePartResult = { record: EmulatorSaveRecord; written: boolean };
 
 /** `keepExisting` leaves a part that is already stored alone, decided inside the writing transaction. */
@@ -1017,6 +1057,7 @@ const configureEmulatorSaveStorage = (enabled: boolean) => {
 
 export type { EmulatorSaveRecord, PendingTestSave };
 export {
+  adoptEmulatorSave,
   assertPs2MemoryCard,
   PS2_MEMORY_CARD_ID,
   clearPendingTestSave,
@@ -1028,6 +1069,7 @@ export {
   importEmulatorSave,
   importEmulatorSavePart,
   importPs2MemoryCard,
+  listEmulatorSaveSha1s,
   listEmulatorSaves,
   loadDroppedSram,
   parseEmulatorSaveFile,

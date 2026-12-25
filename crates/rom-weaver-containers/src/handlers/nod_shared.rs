@@ -1,4 +1,5 @@
 use super::*;
+use crate::nod::io::block::BlockReader;
 use rom_weaver_checksum::{ChunkHashWorkers, ChunkHasher, round_robin_groups};
 use rom_weaver_core::{
     CancellationToken, IoOp, IoResultExt, VALIDATION_CODE_WBFS_SIZE_MISMATCH, ValidationCodeError,
@@ -63,6 +64,19 @@ pub(crate) fn write_disc_header_details(
             serde_json::Value::Array(partitions),
         );
     }
+}
+
+/// Opens the blocks of any disc image that nod reads, whatever its name or container.
+pub(crate) fn open_disc_blocks(
+    source: &Path,
+) -> std::result::Result<Box<dyn BlockReader>, crate::nod::Error> {
+    // A cloned reader MUST reopen the path on its own thread; see `open_disc_detailed`.
+    #[cfg(target_family = "wasm")]
+    if let Ok(blocks) = crate::nod::io::block::new(Box::new(ReopenablePathDiscStream::new(source)))
+    {
+        return Ok(blocks);
+    }
+    crate::nod::io::block::open(source)
 }
 
 /// Like [write_disc_header_details], but reads the header at the start of an uncompressed
