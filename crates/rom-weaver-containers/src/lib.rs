@@ -82,7 +82,7 @@ use extract_support::{
     IoBufferPool, SharedExtractBuffers, attach_extract_checksum_details, copy_chunks_with_progress,
     create_extract_checksum, decode_tasks_ordered, emit_container_indeterminate_progress,
     emit_container_step_progress, ensure_extract_output_available, hash_extracted_file,
-    shared_pool_decode_threads, stream_extract_identity,
+    plan_ordered_extract, shared_pool_decode_threads, stream_extract_identity,
 };
 #[cfg(test)]
 use formats::SEVEN_Z;

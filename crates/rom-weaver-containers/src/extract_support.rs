@@ -15,13 +15,15 @@ use rom_weaver_checksum::{
 };
 use rom_weaver_core::{
     ContainerByteProgress, OperationContext, OperationFamily, OperationReport, OperationStatus,
-    OrderedStreamingMessages, ProgressEvent, Result, RomWeaverError, ThreadExecution,
-    build_known_emitted_file_detail, create_extract_output_file, detect_disc_sheet,
-    emit_container_running_progress, ensure_output_available, is_rom_filter_candidate_name,
-    maybe_emit_container_byte_progress, operation_report_details, ordered_streaming_compress,
+    OrderedStreamingMessages, ProgressEvent, Result, RomWeaverError, ThreadCapability,
+    ThreadExecution, bounded_items_for_threads, build_known_emitted_file_detail,
+    create_extract_output_file, detect_disc_sheet, emit_container_running_progress,
+    ensure_output_available, is_rom_filter_candidate_name, maybe_emit_container_byte_progress,
+    operation_report_details, ordered_streaming_compress, parallel_heap_reserve,
+    reserve_parallel_heap,
 };
 use serde_json::{Map, Value, json};
-use tracing::trace;
+use tracing::{debug, trace};
 
 use crate::constants::copy_progress_buffer_size;
 
@@ -740,6 +742,71 @@ pub(crate) fn shared_pool_decode_threads(decode_threads: usize, checksum_workers
         .max(1)
 }
 
+/// Prepare a threaded extract whose output hashes through [`create_extract_checksum`], which starts
+/// one worker per algorithm when `parallel_hashing` allows it and more than one is requested.
+/// Returns the decode threads to use. Callers MUST call this before they create the checksum or
+/// spawn a decoder, because it reserves the heap those threads share.
+pub(crate) fn plan_ordered_extract(
+    context: &OperationContext,
+    execution: &ThreadExecution,
+    parallel_hashing: bool,
+    task_count: usize,
+    largest_task: u64,
+) -> Result<usize> {
+    let threads = decode_threads_beside_checksum(
+        context,
+        execution,
+        parallel_hashing,
+        cfg!(target_family = "wasm"),
+    )?;
+    if execution.used_parallelism {
+        reserve_parallel_heap(ordered_extract_heap_reserve(
+            threads,
+            task_count,
+            largest_task,
+        ));
+    }
+    debug!(threads, task_count, largest_task, "ordered extract plan");
+    Ok(threads)
+}
+
+/// Heap for `threads` decoders and the decoded tasks in flight. Decoders allocate a whole task at a
+/// time, so without this they grow a WASM heap while their siblings run.
+fn ordered_extract_heap_reserve(threads: usize, task_count: usize, largest_task: u64) -> usize {
+    bounded_items_for_threads(threads)
+        .min(task_count)
+        .saturating_mul(usize::try_from(largest_task).unwrap_or(usize::MAX))
+        .saturating_add(parallel_heap_reserve(threads))
+}
+
+/// Decode threads that leave room for the checksum workers.
+///
+/// A `shared_worker_pool` host (browser WASI threads) serves decoders and checksum workers from one
+/// pool that cannot grow, so together they MUST NOT exceed [`SHARED_POOL_EXTRACT_THREAD_LIMIT`].
+/// Other hosts keep the full budget.
+fn decode_threads_beside_checksum(
+    context: &OperationContext,
+    execution: &ThreadExecution,
+    parallel_hashing: bool,
+    shared_worker_pool: bool,
+) -> Result<usize> {
+    if !shared_worker_pool {
+        return Ok(execution.effective_threads);
+    }
+    let algorithms =
+        StreamingChecksum::requested_algorithm_count(context.extract_checksum_algorithms())?;
+    let hashing = context.plan_threads(ThreadCapability::parallel(Some(algorithms.max(1))));
+    let checksum_workers = if parallel_hashing && hashing.used_parallelism {
+        hashing.effective_threads
+    } else {
+        0
+    };
+    Ok(shared_pool_decode_threads(
+        execution.effective_threads,
+        checksum_workers,
+    ))
+}
+
 /// Buffers an extract's decoders and writer share, and the threads that may hash beside them. One
 /// hash thread hashes on the writer's own thread.
 pub(crate) struct SharedExtractBuffers {
@@ -945,8 +1012,7 @@ mod tests {
     use std::sync::Arc;
 
     use rom_weaver_core::{
-        CancellationToken, OperationFamily, OrderedChunkWriter, RecordingProgressSink,
-        ThreadBudget, bounded_items_for_threads,
+        CancellationToken, OperationFamily, OrderedChunkWriter, RecordingProgressSink, ThreadBudget,
     };
 
     struct TestDir {
@@ -1422,6 +1488,49 @@ mod tests {
                     .to_string()
                     .contains("chunk 2 arrived out of order (expected 1)"),
                 "unexpected error: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn decode_threads_leave_shared_pool_room_for_checksum_workers() {
+        let temp = TestDir::new("decode-threads-beside-checksum");
+        for (budget, algorithms, parallel_hashing, shared_pool, decode) in [
+            (20, &["crc32", "md5", "sha1"][..], true, true, 13),
+            (20, &["crc32", "sha1"][..], true, true, 14),
+            // One algorithm, or a small output, hashes on the writer's own thread.
+            (20, &["sha1"][..], true, true, 16),
+            (20, &["crc32", "md5", "sha1"][..], false, true, 16),
+            (20, &[][..], true, true, 16),
+            (4, &["crc32", "md5", "sha1"][..], true, true, 4),
+            (1, &["crc32", "md5", "sha1"][..], true, true, 1),
+            (20, &["crc32", "md5", "sha1"][..], true, false, 20),
+        ] {
+            let context = OperationContext::new(
+                ThreadBudget::Fixed(budget),
+                temp.path.clone(),
+                Arc::new(RecordingProgressSink::default()),
+                CancellationToken::new(),
+            )
+            .with_extract_checksum_algorithms(algorithms.iter().map(ToString::to_string).collect());
+            let execution = context.plan_threads(ThreadCapability::parallel(None));
+            assert_eq!(
+                decode_threads_beside_checksum(&context, &execution, parallel_hashing, shared_pool)
+                    .expect("decode threads"),
+                decode,
+                "budget={budget} algorithms={algorithms:?} parallel_hashing={parallel_hashing} shared_pool={shared_pool}"
+            );
+        }
+    }
+
+    #[test]
+    fn ordered_extract_reserves_the_decoded_tasks_in_flight() {
+        const MIB: usize = 1024 * 1024;
+        // Eight tasks are in flight for four threads, or every task when there are fewer.
+        for (task_count, tasks_in_flight) in [(100, 8), (3, 3)] {
+            assert_eq!(
+                ordered_extract_heap_reserve(4, task_count, 8 * MIB as u64),
+                tasks_in_flight * 8 * MIB + parallel_heap_reserve(4)
             );
         }
     }

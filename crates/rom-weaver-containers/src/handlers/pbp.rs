@@ -77,7 +77,9 @@ impl PbpContainerHandler {
     const ISO_SECTOR_BYTES: usize = 0x930;
     const ISO_BLOCK_SECTORS: usize = 16;
     const ISO_BLOCK_BYTES: usize = Self::ISO_SECTOR_BYTES * Self::ISO_BLOCK_SECTORS;
-    const PBP_EXTRACT_TASK_BLOCKS: usize = 128;
+    /// Decoded blocks per extract task (2.3 MiB). Twice as many decoded tasks as threads are in
+    /// flight, so this sets the extract's peak memory.
+    const PBP_EXTRACT_TASK_BLOCKS: usize = 64;
     const MULTI_DISC_SLOT_COUNT: usize = 5;
     const MULTI_DISC_MAGIC: [u8; 16] = *b"PSTITLEIMG000000";
     const SINGLE_DISC_MAGIC: [u8; 12] = *b"PSISOIMG0000";
@@ -655,18 +657,24 @@ impl PbpContainerHandler {
         Ok(tasks)
     }
 
+    /// Decode one task. `source_file` starts empty and is filled by a worker's first task, since
+    /// opening the source can fail.
     fn decode_disc_extract_task(
         &self,
+        source_file: &mut Option<File>,
         source: &Path,
         disc: &PbpDiscEntry,
         task: &PbpDiscExtractTask,
     ) -> Result<PbpDiscDecodedChunk> {
-        let mut source_file = File::open(source).map_err(|error| {
-            RomWeaverError::Validation(format!(
-                "failed to open pbp source `{}`: {error}",
-                source.display()
-            ))
-        })?;
+        let source_file = match source_file {
+            Some(file) => file,
+            None => source_file.insert(File::open(source).map_err(|error| {
+                RomWeaverError::Validation(format!(
+                    "failed to open pbp source `{}`: {error}",
+                    source.display()
+                ))
+            })?),
+        };
         let expected_len = usize::try_from(task.expected_len).map_err(|_| {
             RomWeaverError::Validation("pbp extract chunk length overflowed usize".into())
         })?;
@@ -682,7 +690,7 @@ impl PbpContainerHandler {
             let block_index = task.start_block + block_offset;
             let decoded = self.read_iso_block(
                 source,
-                &mut source_file,
+                source_file,
                 disc.psar_offset,
                 &disc.iso_indexes,
                 block_index,
@@ -1082,6 +1090,17 @@ impl ContainerHandlerOperations for PbpContainerHandler {
                 if let Some(parent) = bin_path.parent() {
                     fs::create_dir_all(parent)?;
                 }
+                let decode_threads = plan_ordered_extract(
+                    context,
+                    &execution,
+                    true,
+                    tasks.len(),
+                    tasks
+                        .iter()
+                        .map(|task| task.expected_len)
+                        .max()
+                        .unwrap_or(0),
+                )?;
                 let mut bin_hasher = ExtractHasher::new(context, None, &bin_path, 1)?;
                 let mut ordered_writer = OrderedChunkWriter::new(
                     BufWriter::new(create_extract_output_file(&bin_path, request.overwrite)?),
@@ -1098,10 +1117,12 @@ impl ContainerHandlerOperations for PbpContainerHandler {
                     // the writer's small reorder window; feeding them in order keeps the window at one.
                     decode_tasks_ordered(
                         &tasks,
-                        execution.effective_threads,
+                        decode_threads,
                         Self::extract_pipeline_messages(),
                         |task: &PbpDiscExtractTask| task.expected_len,
-                        |(), task| self.decode_disc_extract_task(&source, disc, &task),
+                        |source_file, task| {
+                            self.decode_disc_extract_task(source_file, &source, disc, &task)
+                        },
                         |chunk: PbpDiscDecodedChunk, task_len| {
                             progress_context.cancel().check()?;
                             let chunk_len = u64::try_from(chunk.data.len()).map_err(|_| {
@@ -1151,9 +1172,11 @@ impl ContainerHandlerOperations for PbpContainerHandler {
                         },
                     )
                 } else {
+                    let mut source_file = None;
                     tasks.iter().try_for_each(|task| {
                         context.cancel().check()?;
-                        let chunk = self.decode_disc_extract_task(&source, disc, task)?;
+                        let chunk =
+                            self.decode_disc_extract_task(&mut source_file, &source, disc, task)?;
                         let chunk_len = u64::try_from(chunk.data.len()).map_err(|_| {
                             RomWeaverError::Validation("pbp extract chunk length overflowed".into())
                         })?;
