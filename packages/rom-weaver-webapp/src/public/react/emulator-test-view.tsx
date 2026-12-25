@@ -1256,9 +1256,13 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
               {canPlay && currentGame && currentCore && gameUrl && currentIdentity ? (
                 <dialog className="emulator-fullscreen-dialog" ref={fullscreenDialogRef}>
                   <div
-                    className={
-                      pseudoFullscreen ? "emulator-player-frame is-pseudo-fullscreen" : "emulator-player-frame"
-                    }
+                    className={[
+                      "emulator-player-frame",
+                      pseudoFullscreen ? "is-pseudo-fullscreen" : "",
+                      currentCore === PS2_CORE ? "has-two-sticks" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
                     ref={playerFrameRef}
                     style={{ "--emulator-aspect": getEmulatorJsAspectRatio(currentCore) } as CSSProperties}
                   >
