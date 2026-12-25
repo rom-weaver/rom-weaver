@@ -21,7 +21,7 @@ use super::source_resolution::ConvertPayloadOptions;
 use super::weave_load::is_stream_codec_format_name;
 use super::*;
 
-const COMMAND: &str = "convert";
+pub(super) const COMMAND: &str = "convert";
 
 /// What the output extension or `--format` asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -142,7 +142,7 @@ fn is_gamecube_or_wii(path: &Path) -> bool {
     matches!(identity.platform, Some(platform::GAMECUBE | platform::WII))
 }
 
-fn validation(message: impl Into<String>) -> RomWeaverError {
+pub(super) fn validation(message: impl Into<String>) -> RomWeaverError {
     RomWeaverError::Validation(message.into())
 }
 
@@ -158,8 +158,12 @@ impl CliApp {
             split_bin = args.split_bin,
             force = args.force,
             threads = %args.threads,
+            original = ?args.original,
             "starting convert command"
         );
+        if let Some(original) = &args.original {
+            return self.run_convert_patch(&args, original);
+        }
         let context = self.context(args.threads);
         let run = match self.prepare_convert(&args, &context) {
             Ok(run) => run,
@@ -203,6 +207,9 @@ impl CliApp {
         &self,
         args: &ConvertCommand,
     ) -> std::result::Result<ConvertPlan, Box<OperationReport>> {
+        if let Some(original) = &args.original {
+            return self.plan_convert_patch(args, original);
+        }
         let context = self.context(args.threads);
         let run = self.prepare_convert(args, &context)?;
         self.plan_convert_run(&run).map_err(|error| {
@@ -477,7 +484,7 @@ impl CliApp {
         })
     }
 
-    fn refuse_select_without_archive(args: &ConvertCommand) -> Result<()> {
+    pub(super) fn refuse_select_without_archive(args: &ConvertCommand) -> Result<()> {
         if args.select.is_empty() {
             return Ok(());
         }
@@ -846,7 +853,7 @@ impl CliApp {
         Ok(RawStep::Copy)
     }
 
-    fn same_format(path: &Path, target: &str) -> RomWeaverError {
+    pub(super) fn same_format(path: &Path, target: &str) -> RomWeaverError {
         validation(format!(
             "`{}` is already a .{target} file, so there is nothing to convert",
             path.display()
@@ -858,7 +865,7 @@ impl CliApp {
         let name = playlist::file_name_of(path);
         if self.is_patch_payload(path) {
             return validation(format!(
-                "`{name}` is a patch, and changing a patch's format needs its ROM: run `patch apply`, then `patch create` with the format you want"
+                "`{name}` is a patch, and changing its format needs the ROM it was made for: pass that ROM with --original"
             ));
         }
         validation(format!(

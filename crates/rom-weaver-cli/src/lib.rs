@@ -294,9 +294,9 @@ for when you want to override that."
     #[cfg(not(target_arch = "wasm32"))]
     #[cfg_attr(feature = "typescript-types", ts(skip))]
     #[command(
-        about = "Turn a ROM, disc image, or archive into another format",
+        about = "Turn a ROM, disc image, archive, or patch into another format",
         long_about = "\
-Turn a ROM, disc image, or archive into another format in one step.
+Turn a ROM, disc image, archive, or patch into another format in one step.
 
 The format comes from the --output extension:
 
@@ -313,6 +313,10 @@ Formats that can be written: zip, 7z, chd, rvz, z3ds, and the uncompressed form
 of what is inside, such as .iso, .gcm, .cue, .gdi, .cci, .z64, or .xiso. A
 conversion that makes no sense, such as a cartridge ROM to .chd or .iso, stops
 with the formats that file can become.
+
+A patch converts to another patch format when you pass the ROM it was made for:
+
+  rom-weaver convert hack.ips --original game.sfc -o hack.bps
 
 --codec, --level, and --rvz-block-size work as they do for `compress`."
     )]
@@ -1853,6 +1857,8 @@ mod compress_trim_batch;
 mod convert_command;
 #[cfg(not(target_arch = "wasm32"))]
 mod convert_iso;
+#[cfg(not(target_arch = "wasm32"))]
+mod convert_patch;
 
 // Pure planning (no threads/fs), so it compiles on wasm too - the browser calls `plan-extract-batch`
 // to schedule its multi-worker pool with the same Rust policy the native executor uses.

@@ -17,6 +17,20 @@ pub struct ConvertCommand {
     )]
     pub output: PathBuf,
     #[arg(
+        long,
+        value_name = "ROM",
+        help = "The ROM a patch was made for. Needed to convert a patch to another patch format",
+        long_help = "\
+The ROM a patch was made for. Needed to convert a patch to another patch format:
+
+  rom-weaver convert hack.ips --original game.sfc --output hack.bps
+
+The new patch fits this file as you supplied it, header and N64 byte order
+included. To merge several patches into one, use `patch create --patch`."
+    )]
+    #[serde(default)]
+    pub original: Option<PathBuf>,
+    #[arg(
         short = 'f',
         long,
         value_name = "FORMAT",

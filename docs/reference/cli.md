@@ -56,7 +56,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 | `checksum` | Hash a file, a byte range, or a ROM inside an archive. |
 | `formats` | List the formats this build supports, and what it can do with each, or show one named format. |
 | `compress` | Pack files into an archive, disc image, or ROM-specific compressed format. |
-| `convert` | Turn a ROM, disc image, or archive into another format. |
+| `convert` | Turn a ROM, disc image, archive, or patch into another format. |
 | `trim` | Cut the padding off a ROM, or put it back. |
 | `test` | Start a ROM for a fixed frame count and hash the captured final frame. |
 | `emulator install` | Install the optional native ROM test runtime. |
@@ -266,8 +266,10 @@ These conversions are refused, with the formats the input can become:
 
 - Between unrelated systems or media, such as a cartridge ROM to `.iso`.
 - To a format rom-weaver reads but cannot write, such as CSO, WBFS, GCZ, RAR, or TAR.
-- From one patch format to another, because that needs the ROM. Use `patch apply`, then `patch create`.
+- From one patch format to another without `--original`, because that needs the ROM.
 - To the format the file already has. Containers are the exception: `game.chd` to another `.chd` packs it again, for example with a different `--codec`.
+
+`--original ROM` converts a patch to any patch format that [rom-weaver can create](formats.md#patch-formats): `convert hack.ips --original game.sfc --output hack.bps`. It runs the same code as [`patch create --patch`](#patch-creation-metadata) and reports it as `convert`, so the new patch fits the `--original` file as supplied, and the same inputs are refused. The patch can be inside an archive, where `--select` picks one; the ROM cannot. `--codec`, `--level`, `--rvz-block-size`, and `--split-bin` are refused with it. Use `patch create` to merge patches or to set options such as `--ignore-checksum-validation`.
 
 `--codec`, `--level`, and `--rvz-block-size` have the meaning they have on `compress` and apply only to a compressed output. The compressed bytes match `compress` run on the unpacked input. When an archive holds more than one ROM or disc, `convert` needs `--select`, or asks on a terminal.
 

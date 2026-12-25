@@ -296,6 +296,41 @@ game assets, and the patch tends to get compressed again downstream anyway."
     pub force: bool,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+impl PatchCreateCommand {
+    /// A `patch create` run that rewrites `patch` in the format of `output`, with every other
+    /// option at its default.
+    pub(crate) fn from_patch(original: PathBuf, patch: PathBuf, output: PathBuf) -> Self {
+        Self {
+            original,
+            modified: None,
+            patches: vec![patch],
+            format: None,
+            output: Some(output),
+            plan: false,
+            ignore_checksum_validation: false,
+            checksum_name: false,
+            assume_in: Vec::new(),
+            codes: Vec::new(),
+            code_system: None,
+            code_kind: default_code_kind(),
+            cheat_selection: CheatSelectionArgs::default(),
+            threads: ThreadBudget::default(),
+            solid_system: None,
+            solid_game: None,
+            solid_hack: None,
+            solid_version: None,
+            solid_author: None,
+            solid_contact: None,
+            solid_comment: None,
+            solid_extended: false,
+            ppf_undo: false,
+            xdelta_secondary: default_xdelta_secondary(),
+            force: false,
+        }
+    }
+}
+
 fn default_xdelta_secondary() -> String {
     // No in-patch secondary compression by default (this also matches xdelta3, which only compresses
     // when you pass `-S`). The patch's literal sections are frequently already-compressed disc assets
