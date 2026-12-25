@@ -376,8 +376,8 @@ impl Slot {
         field
     }
 
-    /// Adds the current and maximum fields, capped by the tanks in the game. `limit` returns a
-    /// lower cap when the save has one.
+    /// Adds the current and maximum fields. An edit cannot leave the current amount above the
+    /// maximum. It cannot raise the maximum above `limit`.
     fn add_supply(
         &self,
         game: &mut GameDefinition,
