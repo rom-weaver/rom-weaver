@@ -15,6 +15,9 @@ afterEach(() => {
 
 const currentPlayer = () => document.querySelector("#emulator-test-player iframe")?.contentWindow;
 
+// A player that is replaced while it takes a screenshot never answers, so the poll MUST move on to the next player.
+const SCREENSHOT_TIMEOUT_MS = 2000;
+
 /** The color that the ROM shows, or how far the player got, which a failed test then reports. */
 const backdrop = async () => {
   const player = currentPlayer();
@@ -22,7 +25,11 @@ const backdrop = async () => {
     const page = player ? player.document.body?.innerText : document.querySelector("#emulator-test-player")?.innerText;
     return `${player ? "not started" : "no player"}: ${page?.trim().slice(0, 400)}`;
   }
-  const png = await player.EJS_emulator.gameManager.screenshot();
+  const png = await Promise.race([
+    player.EJS_emulator.gameManager.screenshot(),
+    new Promise((resolve) => setTimeout(resolve, SCREENSHOT_TIMEOUT_MS)),
+  ]);
+  if (!png) return "no screenshot";
   const bitmap = await createImageBitmap(new Blob([png], { type: "image/png" }));
   const canvas = document.createElement("canvas");
   canvas.width = bitmap.width;
