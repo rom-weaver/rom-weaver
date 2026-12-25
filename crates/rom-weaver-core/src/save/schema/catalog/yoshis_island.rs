@@ -275,8 +275,19 @@ mod tests {
             bad[record(slot)] ^= 1;
             bad[BACKUPS + slot * RECORD_SIZE] ^= 1;
         }
+        // One matching checksum per file is not enough to recognize a save.
+        let mut single = save();
+        for slot in 0..SLOT_COUNT {
+            single[checksum_words(slot)[1]] ^= 1;
+        }
         let (handler, identity) = test_handler(schemas, 0);
-        for bytes in [bad, vec![0; SIZE], vec![0xff; SIZE], vec![0xa5; SIZE]] {
+        for bytes in [
+            bad,
+            single,
+            vec![0; SIZE],
+            vec![0xff; SIZE],
+            vec![0xa5; SIZE],
+        ] {
             assert!(handler.parse(&test_input(&bytes), &identity).is_err());
         }
     }
