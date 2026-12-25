@@ -45,8 +45,9 @@ use rom_weaver_core::{
     SaveConstraint, SaveContainerKind, SaveDocument, SaveEdit, SaveEditResult, SaveField,
     SaveFieldChange, SaveFieldKind, SaveGameCandidate, SaveGameDefinition, SaveGameFile,
     SaveGameIdentity, SaveGameVariant, SaveIntegrity, SaveIntegrityIssue, SaveIntegrityState,
-    SaveRecognition, SaveRecognitionConfidence, SaveRecognitionOutcome, SaveRecognitionReason,
-    SaveSection, SaveValue, ThreadBudget, ThreadExecution, ThreadMode, WorkflowErrorCode,
+    SaveLayout, SaveRecognition, SaveRecognitionConfidence, SaveRecognitionOutcome,
+    SaveRecognitionReason, SaveSection, SaveValue, ThreadBudget, ThreadExecution, ThreadMode,
+    WorkflowErrorCode,
 };
 use rom_weaver_patches::PatchRegistry;
 use serde_json::{Map, Value, json};
@@ -311,6 +312,8 @@ fn render_types() -> String {
         export_decl::<SaveGetCommand>(&config),
         export_decl::<SaveSetCommand>(&config),
         export_decl::<SaveExportSchemaCommand>(&config),
+        export_decl::<SaveLayout>(&config),
+        export_decl::<SaveConvertCommand>(&config),
         export_decl::<SaveCommands>(&config),
         export_decl::<WeaveChecks>(&config),
         export_decl::<WeaveCheckState>(&config),
