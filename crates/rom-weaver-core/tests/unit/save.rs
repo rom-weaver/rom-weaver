@@ -185,6 +185,9 @@ fn registry_lists_every_game_with_format_metadata() {
         "mario-party-canonical-eeprom",
         "mario-party-4",
         "mario-party-5",
+        "mario-party-6",
+        "wave-race-blue-storm",
+        "zelda-four-swords-adventures",
         "pokemon-red-schema",
         "pokemon-blue-schema",
         "pokemon-yellow-schema",
@@ -319,6 +322,7 @@ fn registry_lists_every_game_with_format_metadata() {
         "phantasy-star-iv-packed-8192",
         "phantasy-star-iv-16384",
         "phantasy-star-iv-65536",
+        "phantasy-star-online-episode-i-and-ii",
         "pikmin",
         "pikmin-2",
         "castlevania-aria-of-sorrow",
@@ -500,6 +504,14 @@ fn registry_lists_every_game_with_format_metadata() {
         ["europe-usa-australia", "japan"]
             .map(|region| format!("pokemon-snap-canonical-flashram-{region}")),
     );
+    expected.extend(
+        [
+            "pokemon-colosseum",
+            "pokemon-xd",
+            "pokemon-box-ruby-sapphire",
+        ]
+        .map(String::from),
+    );
     for (game, regions) in [
         (
             "final-fantasy-ix",
@@ -588,6 +600,7 @@ fn registry_lists_every_game_with_format_metadata() {
             "skies-of-arcadia-legends",
             "legend-of-zelda-the-wind-waker",
             "luigi-s-mansion",
+            "super-monkey-ball",
             "super-mario-sunshine",
             "resident-evil-zero-europe",
             "resident-evil-zero-usa",
@@ -595,6 +608,9 @@ fn registry_lists_every_game_with_format_metadata() {
             "sonic-adventure-2-battle",
             "sonic-cd",
             "sonic-cd-ram-cartridge",
+            "sonic-adventure-dx",
+            "sonic-adventure",
+            "star-fox-adventures",
             "soulcalibur-ii-gamecube-europe",
             "soulcalibur-ii-gamecube-usa",
             "soulcalibur-ii-gamecube-japan",

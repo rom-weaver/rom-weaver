@@ -31,6 +31,7 @@ Download an edited copy with its checksums repaired. Files stay on your device.
 | Majora's Mask | Nintendo 64 | 128 KiB FlashRAM, Europe and USA | Rupees, health, magic, equipment, items, masks, bottles, songs, owl statues, and the Bombers' Notebook |
 | Ocarina of Time, Ocarina of Time Master Quest | GameCube | `.gci` | Death count and rupees |
 | Majora's Mask | GameCube, Collector's Edition | `.gci` | The same fields as the Nintendo 64 version |
+| Four Swords Adventures | GameCube | `.gci` | Levels cleared and stored fairies in each file |
 
 The Oracle games do not expose item slots, seed counts, names, or location. [Save Editor support](../reference/save-editor.md#unsupported-data) lists the limits for each game.
 
@@ -49,6 +50,7 @@ The Oracle games do not expose item slots, seed counts, names, or location. [Sav
    - A Link to the Past
    - Majora's Mask
    - Ocarina of Time and Majora's Mask on GameCube
+   - Four Swords Adventures
 
    When a save holds several used files, pick the one to edit.
 3. For the other games, select **Choose game profile**. Pick the game and the slot you saved in, such as **The Legend of Zelda: Oracle of Ages — Slot 1**. Then select **Open profile**.

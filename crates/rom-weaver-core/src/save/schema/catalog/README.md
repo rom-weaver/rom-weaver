@@ -86,6 +86,16 @@ Mario Party 4 follows facts from [marioparty4](https://github.com/mariopartyrd/m
 
 Tales of Symphonia follows facts from [SymphoniaSaveEdit](https://github.com/Meth962/SymphoniaSaveEdit/tree/476214d31bdc610ebf77ea443e0c6cb1eb40aeb0), and Animal Crossing from [ac-decomp](https://github.com/ACreTeam/ac-decomp/tree/986dce2514c2d4a2ba5fefb75360fa3e4f3a04c0). No code is copied.
 
+Mario Party 6 follows facts from [marioparty6](https://github.com/mariopartyrd/marioparty6/tree/a56adea71eb0d6f5b16ee7cef80a9111adec9636), and Super Monkey Ball from [smb-decomp](https://github.com/camthesaxman/smb-decomp/tree/5cd6ffccf3f8508231c7cd9cce5b722be4465a2b). No code is copied.
+
+Pokémon Colosseum, Pokémon XD, and Pokémon Box follow facts from [PKHeX](https://github.com/kwsch/PKHeX/tree/393742353e7f679f5be8838b30acfd362e05bf98). No code is copied.
+
+Sonic Adventure and Sonic Adventure DX follow [Robert Hart's format notes](https://rnhart.net/articles/sa-savefile.htm), [mcrecover](https://github.com/GerbilSoft/mcrecover/tree/6d87d5fc626d62dfa80bf4f5319a7c581348db32), and [SASave](https://github.com/sonicretro/sa_tools/tree/38d0c72d205d189d7978da57d7fbb005b4b363a3). No code is copied.
+
+Star Fox Adventures follows facts from [SFA-Decomp](https://github.com/zcanann/SFA-Decomp/tree/0c78175e0e339e2acf0ee2c9631c93c745075c6a), and Wave Race: Blue Storm from [wrbs-decomp](https://github.com/stuffed9/wrbs-decomp/tree/ea9b3586b5e47b93be7570286ebd75f8e097d625). No code is copied.
+
+The Legend of Zelda: Four Swords Adventures follows facts from [fsa](https://github.com/sh1ftmaker/fsa/tree/149e2d9990acaa898074eb3afae0f925060b040e), and Phantasy Star Online from [newserv](https://github.com/fuzziqersoftware/newserv/tree/4443ae975a291571f0cb8c5a99912eeaa2381d42). No code is copied.
+
 Knuckles' Chaotix follows the game code as disassembled in [chaotix](https://github.com/sonicretro/chaotix/tree/46300f42849ba83f440d4d7e06e70e5c88bb0674). Act and time-of-day names also follow [chaotix-save-editor](https://github.com/jcfieldsdev/chaotix-save-editor/tree/08326f7f3bf7d3e9e571f9448831d24d60353700). No code is copied from either project.
 
 Final Fantasy Crystal Chronicles uses the save layout and artifact names of [ffcc-gci](https://github.com/ailequal/ffcc-gci/tree/c729209f03de86bec95cf11b01bb2a830347b491). That project is copyright 2026 Elia Pari and uses the [MIT License](LICENSE-FFCC-GCI).

@@ -73,6 +73,19 @@ pub(super) fn crc16_ccitt(init: u16, bytes: impl IntoIterator<Item = u8>) -> u16
     })
 }
 
+/// CRC-16/MCRF4XX: reflected poly `0x1021`, initial value `0xffff`, no final inversion.
+/// Its inverse is CRC-16/IBM-SDLC.
+pub(super) fn crc16_mcrf4xx(bytes: &[u8]) -> u16 {
+    bytes.iter().fold(0xffff, |mut crc, &byte| {
+        crc ^= u16::from(byte);
+        for _ in 0..8 {
+            let carry = if crc & 1 == 0 { 0 } else { 0x8408 };
+            crc = (crc >> 1) ^ carry;
+        }
+        crc
+    })
+}
+
 /// CRC-32/BZIP2 (init and xorout `0xffffffff`, poly `0x04c11db7`, no reflection).
 fn crc32_bzip2(bytes: impl IntoIterator<Item = u8>) -> u32 {
     !bytes.into_iter().fold(0xffff_ffffu32, |mut crc, byte| {
