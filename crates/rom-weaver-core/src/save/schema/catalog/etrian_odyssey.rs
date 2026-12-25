@@ -1,7 +1,7 @@
 //! Etrian Odyssey and Etrian Odyssey II: Heroes of Lagaard.
 //!
 //! A checksum is the sum of the covered bytes, each read as a signed value. Both games keep the
-//! main data twice and read the second copy only when the first is invalid. Etrian Odyssey II
+//! main data twice. They read the second copy only when the first is invalid. Etrian Odyssey II
 //! packs its main data as a bit stream. Only its money starts on a byte boundary among the fields.
 //!
 //! Facts only, from `EOHDConverter_v1.5.py`, release V1.5 of
@@ -46,7 +46,7 @@ const SECOND_MONEY: usize = 0x204 + 0x14d0;
 const SECTION_SUM: usize = 4;
 const SECTION_FLAGS: std::ops::Range<usize> = 8..41;
 const MAIN_FLAG: usize = 9;
-/// Set while the game has a suspended dungeon run, which it loads instead of the save.
+/// Set while a dungeon run is suspended. The game loads that run instead of the save.
 const SUSPEND_FLAG: usize = 41;
 
 const NAME_CODEC: &str = "etrian_odyssey_name";

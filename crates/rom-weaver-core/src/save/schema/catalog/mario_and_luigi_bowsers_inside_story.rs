@@ -1,7 +1,7 @@
 //! Mario & Luigi: Bowser's Inside Story.
 //!
-//! Each of the two files keeps two copies of 0x5F4 bytes, 0x7EC apart. The last two bytes of a
-//! copy are the ones' complement of the 16-bit word sum of the other bytes.
+//! Each of the two files keeps two copies of 0x5F4 bytes, 0x7EC apart. Each copy ends with a
+//! checksum. It is the ones' complement of the 16-bit word sum of the other bytes.
 //!
 //! Facts only, from `window.py` and `constants.py` in
 //! <https://github.com/MnL-Modding/Cheatoglobin/tree/daa427311f50995b6cc2cff5fa96cf867157fb9a>.

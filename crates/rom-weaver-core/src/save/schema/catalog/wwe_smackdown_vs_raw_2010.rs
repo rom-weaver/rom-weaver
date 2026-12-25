@@ -1,6 +1,6 @@
 //! WWE SmackDown vs. Raw 2010, Nintendo DS.
 //!
-//! The header holds a CRC-32 of the card block and of each used record, then its own CRC-32.
+//! The header holds a CRC-32 of the card block and of each used record. Its own CRC-32 follows.
 //!
 //! Facts only, from `lib/svr_save.py` in
 //! <https://github.com/lynchreborn/svr2010-nds-save-editor/tree/7579b2a7dfe1bf57ce3dd79799b13474917c00b7>.
@@ -33,7 +33,7 @@ const CARDS: Checked = Checked {
     length: 0x100,
     used: None,
 };
-/// Original 1 to 3, the three Story CAWs, and three records the game never uses.
+/// Original 1 to 3, the three Story Create-A-Wrestlers (CAWs), and three unused records.
 const CAW_RECORDS: usize = 9;
 const CAW_LENGTH: usize = 0x180;
 const STORY_RECORDS: usize = 3;

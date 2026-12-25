@@ -100,7 +100,7 @@ The Pokémon Mystery Dungeon: Explorers games follow facts from [SkyEditor](http
 
 Dragon Quest IX follows facts from the [DQIX editor](https://github.com/DQIX/editor/tree/890f35e) and [dq9-rust](https://github.com/FabLrc/dq9-rust/tree/c0feeb2). No code is copied.
 
-Etrian Odyssey and Etrian Odyssey II follow facts from the [Etrian Odyssey save converter](https://github.com/Herdemus/etrian-odyssey-ds-to-hd/releases/tag/V1.5), release V1.5. No code is copied.
+Etrian Odyssey and Etrian Odyssey II follow facts from the [Etrian Odyssey save converter](https://github.com/Herdemus/etrian-odyssey-ds-to-hd/releases/tag/V1.5). No code is copied.
 
 Mario & Luigi: Bowser's Inside Story follows facts from [Cheatoglobin](https://github.com/MnL-Modding/Cheatoglobin/tree/daa427311f50995b6cc2cff5fa96cf867157fb9a). No code is copied.
 
@@ -110,7 +110,7 @@ Tomodachi Collection follows facts from [tomocolle](https://github.com/manta8964
 
 Final Fantasy Tactics A2 follows facts from [ffta2-tool](https://github.com/izaac/ffta2-tool/tree/defcc7d2f873bf83e9635f2370059b13a32ff4b9). No code is copied.
 
-The Nintendo DS versions of Dragon Quest IV and V follow facts from [DQIV-DECOMP](https://github.com/GoldieLeGenie/DQIV-DECOMP/tree/ab3676c), [DQV-DECOMP](https://github.com/GoldieLeGenie/DQV-DECOMP/tree/16e6a94), and [dq4-immigrant-editor](https://github.com/IvanFerrel/dq4-immigrant-editor/tree/b097c49). No code is copied.
+Dragon Quest IV and V (Nintendo DS) follow facts from [DQIV-DECOMP](https://github.com/GoldieLeGenie/DQIV-DECOMP/tree/ab3676c), [DQV-DECOMP](https://github.com/GoldieLeGenie/DQV-DECOMP/tree/16e6a94), and [dq4-immigrant-editor](https://github.com/IvanFerrel/dq4-immigrant-editor/tree/b097c49). No code is copied.
 
 Dragon Quest Monsters: Joker follows facts from [dqmjse](https://github.com/axx1611/dqmjse/tree/0ee8f84e9f43740e644bfa9315b6a76315a3d981), [dqmj1_save_editor](https://github.com/ExcaliburZero/dqmj1_save_editor/tree/013b80f), and [dqmj1_rom_editor](https://github.com/ExcaliburZero/dqmj1_rom_editor/tree/f5b4710). No code is copied.
 

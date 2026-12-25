@@ -14,7 +14,7 @@
 //!   <https://almarsguides.com/retro/walkthroughs/nds/games/dragonquestivchaptersofthechosen/actionreplay/>.
 //!   `BasePartyStatus.cpp` confirms IDs 3, 4, and 7.
 //! - The Japanese Dragon Quest IV layout has no published source. A real save gave its record
-//!   length and the 0x200-byte shift of the chapter and character data.
+//!   length. The chapter and character data shift by 0x200 bytes.
 
 use super::*;
 use tracing::debug;
@@ -488,7 +488,7 @@ mod tests {
         bytes
     }
 
-    /// Characters 1 and 3 of each release's layout in log 1, at level 7 with 20 of 30 HP.
+    /// Characters 1 and 3 of each release's layout in log 1. Both have level 7 and 20 of 30 HP.
     fn fourth_save(game: usize, extra: &[(usize, &[u8])]) -> Vec<u8> {
         let (length, version, characters) =
             [(0x3300, 0x0bf7_ff5c, 0xdf0), (0x35c8, 0x0bf6_97de, 0xff0)][game];
@@ -505,7 +505,7 @@ mod tests {
 
     fn fifth_save(extra: &[(usize, &[u8])]) -> Vec<u8> {
         let mut edits: Vec<(usize, &[u8])> = Vec::new();
-        // The hero in record 0 and the daughter in record 13, at level 7 with 20 of 30 HP.
+        // The hero (record 0) and the daughter (record 13). Both have level 7 and 20 of 30 HP.
         for (base, id) in [(0x400 + 0x430, &[1]), (0x400 + 0x430 + 13 * 0x44, &[14])] {
             edits.push((base + 4, &[20, 0, 30, 0, 5, 0, 9, 0]));
             edits.push((base + 0x27, id));

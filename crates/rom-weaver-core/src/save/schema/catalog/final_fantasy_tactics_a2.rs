@@ -1,7 +1,7 @@
 //! Final Fantasy Tactics A2: Grimoire of the Rift.
 //!
 //! A bank starts with two copies of a slot table. Four records follow it. A table entry names the
-//! record that holds a load-screen slot, so a slot moves to another record on each save. Each
+//! record that holds a load-screen slot. On each save, a slot moves to another record. Each
 //! record is encrypted with a byte stream seeded from its header. A 512 KiB save holds the bank
 //! twice, at 0 and 0x40000.
 //!
@@ -112,7 +112,7 @@ fn encrypt_mirrored(save: &mut [u8]) {
     compare_banks(save);
 }
 
-/// The table the game reads: the valid one, or of two valid ones the one with the higher counter.
+/// The table the game reads. When both are valid, the one with the higher counter counts.
 fn current_table(bytes: &[u8]) -> Option<usize> {
     let [first, second] =
         TABLES.map(|start| is_summed(bytes, start, TABLE_LENGTH).then_some(start));
@@ -134,7 +134,7 @@ fn record_start(bytes: &[u8], slot: usize) -> Option<usize> {
     let table = current_table(bytes)?;
     let position = (0..RECORDS).find(|&position| {
         let entry = &bytes[table + ENTRIES + position * ENTRY_LENGTH..][..ENTRY_LENGTH];
-        // Offset 4 is set on a used entry, 5 on a replaced one, and 6 names the slot.
+        // Offset 4 is set on a used entry and 5 on a replaced one. Offset 6 names the slot.
         entry.starts_with(&ENTRY_MAGIC)
             && entry[4] != 0
             && entry[5] == 0

@@ -4,7 +4,7 @@
 //! the quick save's magic after resuming it. A word sum covers each, and each monster has a value
 //! sum.
 //!
-//! Japanese and other releases share this layout but not the name table, and no known save value
+//! Japanese and other releases share this layout but not the name table. No known save value
 //! tells them apart. The names pick the profile. Both match when the names do not decide.
 //!
 //! Facts only:
@@ -324,7 +324,7 @@ fn monster_stores(index: usize) -> Vec<rules::Store> {
     stores
 }
 
-/// Moves the base value by as much as the shown value moved, so the bonus stays.
+/// Moves the base value by the shown change, so the bonus stays.
 fn base_store(shown: usize, base: usize) -> rules::Store {
     let shown = scalar(shown, Storage::U16Le);
     let base = scalar(base, Storage::U16Le);
@@ -412,7 +412,7 @@ mod tests {
         put_u32(bytes, start + 0x0c, sum);
     }
 
-    /// Species 6, sex 1, level 7, base HP 40 shown as 55, and 5 skill points.
+    /// Species 6, sex 1, level 7, and 5 skill points. Base HP is 40, shown as 55.
     const SUM: u32 = 6 + 1 + 7 + 40 + 55 + 5;
 
     /// `Slime` in the English table and `スライム` in the Japanese one.

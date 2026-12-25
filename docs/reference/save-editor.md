@@ -290,7 +290,7 @@ Automatically recognized games, except Pokémon Generation IV and V, accept raw 
 
 Action Replay `.duc` and `.dst` files are not supported.
 
-Animal Crossing: Wild World and Blue Rescue Team cover the USA and Europe versions. Japanese Final Fantasy IV and Animal Crossing: Wild World saves use other layouts. They are not recognized. Dragon Quest IV has a profile for the USA and Europe versions, and one for the Japanese version. Dragon Quest Monsters: Joker also has two such profiles. The monster names tell them apart. When the names fit both, both profiles are offered. Joker 2 Professional and Tomodachi Collection were sold only in Japan. The Japanese versions of the other games are untested, except Dragon Quest V.
+Animal Crossing: Wild World and Blue Rescue Team cover the USA and Europe versions. Japanese Final Fantasy IV and Animal Crossing: Wild World saves use other layouts. They are not recognized. Dragon Quest IV has two profiles: one for USA and Europe, and one for Japan. Dragon Quest Monsters: Joker also has two such profiles. The monster names tell them apart. When the names fit both, both profiles are offered. Joker 2 Professional and Tomodachi Collection were sold only in Japan. The Japanese versions of the other games are untested, except Dragon Quest V.
 
 ### Nintendo GameCube
 

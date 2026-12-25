@@ -1,7 +1,7 @@
 //! Dragon Quest Monsters: Joker 2 Professional, Japan.
 //!
-//! The game writes two copies 0x7100 bytes apart. One word sum covers the data and a second one
-//! covers the header, the first sum included.
+//! The game writes two copies 0x7100 bytes apart. One word sum covers the data. A second sum
+//! covers the header, including the first sum.
 //!
 //! Facts only:
 //! - `save_converter.py` in

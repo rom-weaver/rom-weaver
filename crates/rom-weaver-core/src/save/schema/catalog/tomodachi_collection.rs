@@ -1,6 +1,6 @@
 //! Tomodachi Collection, Nintendo DS, Japan.
 //!
-//! The save has two halves of 0x40000 bytes. Each block starts with a 16-byte text and ends with
+//! The save has two halves of 0x40000 bytes. Each block starts with a 16-byte text. It ends with
 //! the complement of the sum of its other 32-bit words. The islanders are 100 such blocks. The
 //! halves can hold different saves. Each header has the time of its save. The later half is shown.
 //! An edit writes each changed byte to both halves.
