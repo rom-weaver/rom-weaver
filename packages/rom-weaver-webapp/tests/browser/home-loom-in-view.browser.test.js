@@ -24,7 +24,7 @@ const playStates = () =>
     (node) => getComputedStyle(node).animationPlayState,
   );
 
-/** Scrolls until `ratio` of the figure shows above the bottom edge, then lets the observer report. */
+/** Scrolls until `ratio` of the figure shows above the bottom edge. Then lets the observer report. */
 const reveal = async (ratio) => {
   const box = host.querySelector(".home-loom").getBoundingClientRect();
   window.scrollBy({ behavior: "instant", top: box.top + box.height * ratio - window.innerHeight });
