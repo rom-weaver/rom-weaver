@@ -746,54 +746,85 @@ const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDo
 
 /**
  * Unpack 7z cores with the WebAssembly decoder; EmulatorJS's asm.js one is several times slower.
- * The script MUST run before `loader.js`.
+ * The nightly loads as a module, so its extractor cannot be patched. It fetches
+ * `compression/extract7z.js` through the player's `downloadFile` and starts it as a
+ * worker with no error handling. The player answers that fetch with the decoder,
+ * and the next worker it starts is wrapped so that a decoder that fails hands the
+ * archive to the stock extractor. The script MUST run after `PREPARE_EMULATORJS`
+ * and before `loader.js`.
  */
 const createFast7zScript = () => `
       (() => {
         const source = ${toScriptString(EMULATOR_7Z_WORKER_SOURCE)};
-        let Compression;
-        Object.defineProperty(window, 'EJS_COMPRESSION', {
+        const NativeWorker = window.Worker;
+        let downloadStock = null;
+        let fastNext = false;
+        class FastWorker {
+          constructor(url, options) {
+            this.onmessage = null;
+            this.failed = false;
+            this.worker = new NativeWorker(url, options);
+            this.worker.onmessage = (event) => {
+              if (event.data && event.data.t === 0) this.fallBack(event.data.error);
+              else this.deliver(event);
+            };
+            this.worker.onerror = (event) => {
+              event.preventDefault();
+              this.fallBack(event.message);
+            };
+          }
+          deliver(event) {
+            if (typeof this.onmessage === 'function') this.onmessage(event);
+          }
+          postMessage(data) {
+            this.data = data;
+            this.worker.postMessage(data);
+          }
+          terminate() {
+            this.worker.terminate();
+            if (this.stock) this.stock.terminate();
+          }
+          fallBack(reason) {
+            if (this.failed) return;
+            this.failed = true;
+            this.worker.terminate();
+            console.warn('Fast 7z decoder failed, using the EmulatorJS extractor: ' + reason);
+            Promise.resolve(downloadStock()).then((response) => {
+              const file = response && response.data && response.data.files && response.data.files[0];
+              if (!file) {
+                console.error('Could not download the EmulatorJS 7z extractor');
+                return;
+              }
+              this.stock = new NativeWorker(URL.createObjectURL(new Blob([file.bytes], { type: 'application/javascript' })));
+              this.stock.onmessage = (event) => this.deliver(event);
+              this.stock.postMessage(this.data);
+            });
+          }
+        }
+        window.Worker = function (url, options) {
+          if (!fastNext) return new NativeWorker(url, options);
+          fastNext = false;
+          return new FastWorker(url, options);
+        };
+        window.Worker.prototype = NativeWorker.prototype;
+        let emulator;
+        const previous = Object.getOwnPropertyDescriptor(window, 'EJS_emulator');
+        Object.defineProperty(window, 'EJS_emulator', {
           configurable: true,
-          get: () => Compression,
+          get: () => emulator,
           set: (value) => {
-            Compression = value;
-            const stock = value?.prototype?.decompressFile;
-            if (typeof stock !== 'function') return;
-            value.prototype.decompressFile = function (type, data, onStatus, onFile) {
-              if (type !== '7z') return stock.call(this, type, data, onStatus, onFile);
-              return new Promise((resolve) => {
-                const url = URL.createObjectURL(new Blob([source], { type: 'application/javascript' }));
-                const files = {};
-                let worker;
-                const finish = (result) => {
-                  worker?.terminate();
-                  URL.revokeObjectURL(url);
-                  resolve(result);
-                };
-                const fallBack = (reason) => {
-                  console.warn('Fast 7z decoder failed, using the EmulatorJS extractor: ' + reason);
-                  finish(stock.call(this, type, data, onStatus, onFile));
-                };
-                try {
-                  worker = new Worker(url);
-                  worker.onerror = (event) => {
-                    event.preventDefault();
-                    fallBack(event.message);
-                  };
-                  worker.onmessage = ({ data: message }) => {
-                    if (message.t === 0) fallBack(message.error);
-                    else if (message.t === 1) finish(files);
-                    else if (message.t === 2) {
-                      if (typeof onFile === 'function') onFile(message.file, message.data);
-                      files[message.file] = typeof onFile === 'function' ? true : message.data;
-                    } else if (message.t === 4 && message.total)
-                      onStatus(' ' + Math.floor((message.current / message.total) * 100) + '%', true);
-                  };
-                  worker.postMessage(data);
-                } catch (error) {
-                  fallBack(error);
-                }
-              });
+            emulator = value;
+            if (previous && previous.set) previous.set(value);
+            const download = value && value.downloadFile;
+            if (typeof download !== 'function') return;
+            value.downloadFile = function (path) {
+              if (path !== 'compression/extract7z.js') return download.apply(this, arguments);
+              const self = this;
+              const args = arguments;
+              downloadStock = () => download.apply(self, args);
+              fastNext = true;
+              const bytes = new Blob([source], { type: 'application/javascript' });
+              return Promise.resolve({ headers: {}, data: { files: [{ filename: 'extract7z.js', bytes }] } });
             };
           },
         });
