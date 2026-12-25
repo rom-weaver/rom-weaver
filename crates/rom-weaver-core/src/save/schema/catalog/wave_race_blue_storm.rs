@@ -293,7 +293,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 
 #[cfg(test)]
 mod tests {
-    use super::gamecube_card::testing::{blank, put};
+    use super::gamecube_card::testing::{blank, put, recognized};
     use super::*;
 
     const SLOT_STARTS: [usize; 3] = [0x6040, 0xa040, 0xe040];
@@ -500,28 +500,19 @@ mod tests {
 
     #[test]
     fn recognition_needs_the_game_and_the_header_checksum() {
-        let recognized = |bytes: &[u8]| {
-            matches!(
-                test_handler(schemas, 0)
-                    .0
-                    .recognize(&test_input(bytes))
-                    .outcome,
-                SaveRecognitionOutcome::Recognized { .. }
-            )
-        };
         let valid = save();
-        assert!(recognized(&valid));
+        assert!(recognized(schemas, GAME.id, &valid));
         for offset in [3, 0x40, 0x603f] {
             let mut bytes = valid.clone();
             bytes[offset] ^= 1;
-            assert!(!recognized(&bytes), "byte {offset:#x}");
+            assert!(!recognized(schemas, GAME.id, &bytes), "byte {offset:#x}");
         }
-        assert!(!recognized(&valid[..valid.len() - 1]));
+        assert!(!recognized(schemas, GAME.id, &valid[..valid.len() - 1]));
         for fill in [0x00, 0xff, 0xa5] {
             let mut bytes = valid.clone();
             bytes[0x40..].fill(fill);
-            assert!(!recognized(&bytes), "fill {fill:#x}");
-            assert!(!recognized(&vec![fill; valid.len()]));
+            assert!(!recognized(schemas, GAME.id, &bytes), "fill {fill:#x}");
+            assert!(!recognized(schemas, GAME.id, &vec![fill; valid.len()]));
         }
     }
 }

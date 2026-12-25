@@ -10,6 +10,7 @@ use crate::{Result, RomWeaverError, ValidationCodeError};
 
 mod dreamcast;
 use dreamcast::DreamcastFile;
+pub(super) use dreamcast::{VMS_CRC_OFFSET, vms_crc};
 
 // SharkPortSave (.sps) and GameShark SP snapshot (.gsv) layouts follow VBA-M's
 // CPUReadGSASnapshot / CPUWriteGSASnapshot / CPUReadGSASPSnapshot:

@@ -24,7 +24,7 @@ const NAME_OFFSET: usize = 4;
 const NAME_LENGTH: usize = 12;
 const DCI_BLOCKS_OFFSET: usize = 0x18;
 const FAT_ENTRY_LAST: u16 = 0xfffa;
-const VMS_CRC_OFFSET: usize = 0x46;
+pub(in crate::save) const VMS_CRC_OFFSET: usize = 0x46;
 
 /// Directory names of the game files the catalog edits, one list per game.
 /// A card with files of two games opens the first game listed.
@@ -201,7 +201,6 @@ impl DreamcastFile {
         }
         let mut file = edited.to_vec();
         let size = self.vms_size(&file)?;
-        file[VMS_CRC_OFFSET..VMS_CRC_OFFSET + 2].fill(0);
         let crc = vms_crc(&file[..size]);
         file[VMS_CRC_OFFSET..VMS_CRC_OFFSET + 2].copy_from_slice(&crc.to_le_bytes());
         trace!(crc, "refreshed the VMS file CRC");
@@ -229,9 +228,12 @@ fn vms_total(icons: usize, eyecatch_size: usize, data: u32) -> Option<usize> {
     usize::try_from(sum).ok()
 }
 
-/// CRC-16/XMODEM (poly `0x1021`, init 0) over the file with its CRC field zeroed.
-fn vms_crc(bytes: &[u8]) -> u16 {
-    crc16_ccitt(0, bytes.iter().copied())
+/// The VMS header CRC: CRC-16/XMODEM over `file`, with the CRC field read as zero.
+/// `file` MUST include the whole header.
+pub(in crate::save) fn vms_crc(file: &[u8]) -> u16 {
+    let before = file[..VMS_CRC_OFFSET].iter().copied();
+    let after = file[VMS_CRC_OFFSET + 2..].iter().copied();
+    crc16_ccitt(0, before.chain([0, 0]).chain(after))
 }
 
 #[cfg(test)]

@@ -31,6 +31,8 @@ const CURRENT_BOX: usize = 4;
 /// The blocks that hold an editable field.
 const EDITED_BLOCKS: [usize; 2] = [0, NAMES / BLOCK_DATA_LENGTH];
 const CODEC: &str = "pokemon_box_english";
+/// A stored name that starts with one of these bytes is the default name.
+const DEFAULT_NAME_STARTS: [u8; 2] = [0x00, 0xff];
 
 static SPEC: gamecube_card::Spec = gamecube_card::Spec {
     id: "pokemon-box-ruby-sapphire",
@@ -105,6 +107,66 @@ fn block_group(number: usize) -> layout::Group {
     }
 }
 
+/// The logical offset of box `index`'s name.
+const fn name_start(index: usize) -> usize {
+    storage(NAMES + index * NAME_LENGTH as usize)
+}
+
+/// Shows a default name as empty, whatever bytes follow its first one.
+fn default_name_reads_empty(start: usize) -> field::FieldBehavior {
+    field::FieldBehavior {
+        value_override: Some(field::ValueOverride {
+            when: rules::Condition::new(move |bytes| {
+                Ok(DEFAULT_NAME_STARTS.contains(&bytes[start]))
+            }),
+            value: SaveValue::Text(String::new()),
+            read_only: false,
+            description: None,
+            warnings: None,
+        }),
+        ..Default::default()
+    }
+}
+
+/// The byte to store at `offset` of the name at `start`.
+///
+/// The codec writes an empty name as 0xff bytes. A default name keeps its bytes, and a cleared
+/// name becomes zeros. A leading space would read back as the default name, so it is refused.
+fn stored_name_byte(original: &[u8], bytes: &[u8], start: usize, offset: usize) -> Result<i64> {
+    let name = start..start + usize::from(NAME_LENGTH);
+    if bytes[start] == 0 && bytes[name.clone()] != original[name] {
+        return Err(validation(
+            "save_name_start",
+            "a box name cannot start with a space",
+        ));
+    }
+    let byte = if bytes[start] != 0xff {
+        bytes[offset]
+    } else if DEFAULT_NAME_STARTS.contains(&original[start]) {
+        original[offset]
+    } else {
+        0
+    };
+    Ok(byte.into())
+}
+
+fn empty_name_stores() -> Vec<rules::Store> {
+    let store = |start, offset| {
+        byte_store_from_original(offset, None, move |original, bytes| {
+            stored_name_byte(original, bytes, start, offset)
+        })
+    };
+    // The first byte goes last, because every store of this name reads it.
+    (0..BOXES)
+        .map(name_start)
+        .flat_map(|start| {
+            (0..usize::from(NAME_LENGTH))
+                .rev()
+                .map(move |index| store(start, start + index))
+        })
+        .collect()
+}
+
 fn fields() -> Vec<FieldDefinition> {
     let box_names: Vec<String> = (1..=BOXES).map(|number| format!("Box {number}")).collect();
     let open_box: Vec<(&str, i64)> = box_names.iter().map(String::as_str).zip(0..).collect();
@@ -122,9 +184,10 @@ fn fields() -> Vec<FieldDefinition> {
         let name = catalog_field(
             &format!("box_{number}.name"),
             &format!("{box_name} name"),
-            storage(NAMES + index * usize::from(NAME_LENGTH)),
+            name_start(index),
             Storage::Ascii,
         )
+        .behavior(default_name_reads_empty(name_start(index)))
         .description("Up to 8 characters. An empty name shows the default name.".into());
         fields.push(name_text(name, NAME_LENGTH, NAME_LENGTH - 1, CODEC));
         fields.push(
@@ -162,6 +225,8 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     game.runtime.layout = Some(layout::Layout {
         groups: EDITED_BLOCKS.map(block_group).into(),
     });
+    // These MUST run before the checksum repairs.
+    game.runtime.after_edit = empty_name_stores();
     for number in EDITED_BLOCKS {
         let start = block_start(number);
         gamecube_card::integrity(
@@ -304,6 +369,49 @@ mod tests {
         assert_eq!(name("").expect("default name"), bytes);
         assert_eq!(test_error_code(name("ABCDEFGHI")), "save_name_length");
         assert!(name("Ü").is_err());
+    }
+
+    #[test]
+    fn a_name_starting_with_zero_or_ff_is_the_default_name() {
+        let start = at(1, BLOCK_15) + 0x0c + 0xd28;
+        for stored in [[0; 9], [0, 0xbb, 0xff, 0, 0, 0, 0, 0, 0]] {
+            let mut bytes = input();
+            bytes[start..start + 9].copy_from_slice(&stored);
+            seal(&mut bytes, at(1, BLOCK_15));
+            let handler = gamecube_card::testing::handler(schemas, ID);
+            let edits = pokemon_gamecube::testing::current_values(&handler, &bytes);
+            let name = edits.iter().find(|edit| edit.field == "box_1.name");
+            assert_eq!(name.unwrap().value, SaveValue::Text(String::new()));
+            assert_eq!(apply(schemas, ID, &bytes, &edits).expect("no-op"), bytes);
+            // Another change writes the empty name back beside it.
+            let mut changed = edits.clone();
+            changed.retain(|edit| edit.field != "storage.current_box");
+            changed.push(open_box("Box 2"));
+            let output = apply(schemas, ID, &bytes, &changed).expect("edit");
+            assert_eq!(output[start..start + 9], stored);
+        }
+    }
+
+    #[test]
+    fn a_name_cannot_start_with_a_space() {
+        let edit = SaveEdit {
+            field: "box_1.name".into(),
+            value: SaveValue::Text(" Ab".into()),
+        };
+        let refused = apply(schemas, ID, &input(), &[edit]);
+        assert_eq!(test_error_code(refused), "save_name_start");
+    }
+
+    #[test]
+    fn clearing_a_name_writes_zeros() {
+        let start = at(1, BLOCK_15) + 0x0c + 0xd28;
+        let name = |value: &str| SaveEdit {
+            field: "box_1.name".into(),
+            value: SaveValue::Text(value.into()),
+        };
+        let named = apply(schemas, ID, &input(), &[name("Ab")]).expect("name");
+        let cleared = apply(schemas, ID, &named, &[name("")]).expect("clear");
+        assert_eq!(cleared[start..start + 9], [0; 9]);
     }
 
     #[test]

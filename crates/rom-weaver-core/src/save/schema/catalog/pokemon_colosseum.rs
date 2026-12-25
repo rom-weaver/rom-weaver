@@ -6,7 +6,7 @@
 //! and [`SAV3Colosseum.cs`](https://github.com/kwsch/PKHeX/blob/393742353e7f679f5be8838b30acfd362e05bf98/PKHeX.Core/Saves/SAV3Colosseum.cs).
 
 use super::gamecube_card::{self, Region, be32};
-use super::pokemon_gamecube::{self, Pouch, Record, SCRATCH, Slots, Title};
+use super::pokemon_gamecube::{self, Pouch, Record, Slots, Title};
 use super::*;
 use sha1::{Digest, Sha1};
 
@@ -159,23 +159,18 @@ fn slot_valid(slot: &[u8]) -> bool {
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     let mut game = gamecube_card::definition(&SPEC, pokemon_gamecube::fields(&TITLE));
-    game.runtime.codec = Some(runtime::ByteCodec {
-        region: SLOTS_START..SIZE,
-        decode,
-        encode,
-    });
-    game.runtime.logical_size = Some(SIZE + SCRATCH);
-    game.runtime.layout = Some(layout::Layout {
-        groups: vec![pokemon_gamecube::newest_slot(
-            &Slots {
-                first: SLOTS_START,
-                length: SLOT_LENGTH,
-                count: SLOT_COUNT,
-            },
-            slot_valid,
-        )],
-    });
-    game.runtime.after_edit = pokemon_gamecube::edit_stores(&TITLE);
+    pokemon_gamecube::use_newest_slot(
+        &mut game,
+        &TITLE,
+        &Slots {
+            first: SLOTS_START,
+            length: SLOT_LENGTH,
+            count: SLOT_COUNT,
+            decode,
+            encode,
+            valid: slot_valid,
+        },
+    );
     let stored = STORED.map(|offset| (SLOTS_START + offset, Storage::U32Be));
     gamecube_card::integrity(
         &mut game,

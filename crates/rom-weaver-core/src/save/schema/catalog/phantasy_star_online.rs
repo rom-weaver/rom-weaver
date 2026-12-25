@@ -298,7 +298,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 
 #[cfg(test)]
 mod tests {
-    use super::gamecube_card::testing::put;
+    use super::gamecube_card::testing::{put, recognized};
     use super::*;
 
     const SEED: u32 = 0x2c74_afc4;
@@ -357,16 +357,6 @@ mod tests {
 
     fn run(bytes: &[u8], edits: &[(&str, SaveValue)]) -> Result<Vec<u8>> {
         test_run(schemas, 0, &test_input(bytes), edits)
-    }
-
-    fn recognized(bytes: &[u8]) -> bool {
-        matches!(
-            test_handler(schemas, 0)
-                .0
-                .recognize(&test_input(bytes))
-                .outcome,
-            SaveRecognitionOutcome::Recognized { .. }
-        )
     }
 
     #[test]
@@ -464,22 +454,25 @@ mod tests {
     #[test]
     fn unproven_files_are_refused() {
         let valid = input();
-        assert!(recognized(&valid));
+        assert!(recognized(schemas, SPEC.id, &valid));
         for offset in [3, 8, 0x100, 0x2083, 0x2084, 0x2088, 0x135f3, 0x1603f] {
             let mut bytes = valid.clone();
             bytes[offset] ^= 1;
-            assert!(!recognized(&bytes), "byte {offset:#x}");
+            assert!(!recognized(schemas, SPEC.id, &bytes), "byte {offset:#x}");
         }
         // A file that is already decrypted is not a card save.
         let mut plain = valid.clone();
         plain[0x2088..0x2088 + 0x1156c].copy_from_slice(&plain_data());
-        assert!(!recognized(&plain));
-        assert!(!recognized(&valid[..valid.len() - 1]));
+        assert!(!recognized(schemas, SPEC.id, &plain));
+        assert!(!recognized(schemas, SPEC.id, &valid[..valid.len() - 1]));
         for fill in [0x00, 0xff, 0xa5] {
-            assert!(!recognized(&vec![fill; valid.len()]), "{fill:#x}");
+            assert!(
+                !recognized(schemas, SPEC.id, &vec![fill; valid.len()]),
+                "{fill:#x}"
+            );
             let mut bytes = valid.clone();
             bytes[0x40..].fill(fill);
-            assert!(!recognized(&bytes), "body {fill:#x}");
+            assert!(!recognized(schemas, SPEC.id, &bytes), "body {fill:#x}");
         }
     }
 }

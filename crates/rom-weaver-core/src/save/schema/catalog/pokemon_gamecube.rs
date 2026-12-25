@@ -5,7 +5,7 @@
 //! and `Resources/text/items/gen3`.
 
 use super::*;
-use rules::{Condition, ReadValue, Scalar, Store};
+use rules::{Condition, ReadValue, Store};
 use std::sync::Arc;
 
 const PARTY_SIZE: usize = 6;
@@ -23,7 +23,7 @@ const MAX_MONEY: i64 = 9_999_999;
 /// A bag entry is a u16 item ID then a u16 count, both big endian.
 const ENTRY_BYTES: usize = 4;
 /// Zeroed room past the save for the requested item counts and the planned pouches.
-pub(super) const SCRATCH: usize = 2048;
+const SCRATCH: usize = 2048;
 
 /// Where one game keeps a party Pokémon's fields, relative to its record.
 /// The species is the u16 at offset 0, and 0 marks an empty place.
@@ -268,23 +268,12 @@ fn items(title: &Title) -> Vec<Item> {
     list
 }
 
+/// The item's field ID part. An apostrophe does not split a word.
 fn slug(label: &str) -> String {
-    label
-        .to_lowercase()
-        .replace('é', "e")
-        .replace(['\'', '.'], "")
-        .replace([' ', '-'], "_")
+    id_part(&label.replace('\'', ""))
 }
 
-fn word(offset: usize, storage: Storage) -> Scalar {
-    Scalar {
-        offset,
-        storage,
-        mask: None,
-    }
-}
-
-fn u16_at(bytes: &[u8], offset: usize) -> u16 {
+pub(super) fn u16_at(bytes: &[u8], offset: usize) -> u16 {
     u16::from_be_bytes([bytes[offset], bytes[offset + 1]])
 }
 
@@ -337,29 +326,29 @@ impl Bag {
 
     /// One pouch after the requested counts apply.
     /// A count of 0 removes every entry of the item and moves the later entries down.
+    /// Removals come first, so one edit can swap items in a full pouch.
     fn planned(&self, bytes: &[u8], pouch_index: usize) -> Result<Vec<(u16, u16)>> {
         let pouch = &self.title.pouches[pouch_index];
         let mut list = self.entries(bytes, pouch);
-        for (index, item) in self.items.iter().enumerate() {
-            if item.pouch != pouch_index || bytes[self.flag(index)] == 0 {
-                continue;
-            }
-            let count = u16_at(bytes, self.request(index));
-            if i64::from(count) == self.owned(bytes, item) {
-                continue;
-            }
-            if count == 0 {
-                list.retain(|(id, _)| *id != item.id);
-                list.resize(pouch.entries, (0, 0));
-                continue;
-            }
-            if let Some(entry) = list.iter().position(|(id, _)| *id == item.id) {
+        let changes: Vec<(u16, u16)> = self
+            .items
+            .iter()
+            .enumerate()
+            .filter(|(index, item)| item.pouch == pouch_index && bytes[self.flag(*index)] != 0)
+            .map(|(index, item)| (item, u16_at(bytes, self.request(index))))
+            .filter(|(item, count)| i64::from(*count) != self.owned(bytes, item))
+            .map(|(item, count)| (item.id, count))
+            .collect();
+        list.retain(|(id, _)| !changes.contains(&(*id, 0)));
+        list.resize(pouch.entries, (0, 0));
+        for &(id, count) in changes.iter().filter(|(_, count)| *count != 0) {
+            if let Some(entry) = list.iter().position(|(entry_id, _)| *entry_id == id) {
                 list[entry].1 = count;
             } else {
                 let free = list.iter().position(|(id, _)| *id == 0).ok_or_else(|| {
                     validation("save_item_pouch_full", "the bag pouch has no free place")
                 })?;
-                list[free] = (item.id, count);
+                list[free] = (id, count);
             }
         }
         Ok(list)
@@ -381,7 +370,7 @@ impl Bag {
                 let source = planned;
                 plans.push(Store {
                     when: Some(when.clone()),
-                    destination: word(source, Storage::U32Be),
+                    destination: scalar(source, Storage::U32Be),
                     value: ReadValue::new(move |bytes| {
                         let (id, count) = bag.planned(bytes, pouch_index)?[index];
                         Ok(i64::from(u32::from(id) << 16 | u32::from(count)))
@@ -390,14 +379,14 @@ impl Bag {
                 let target = self.pouch_start(pouch) + index * ENTRY_BYTES;
                 copies.push(Store {
                     when: Some(when),
-                    destination: word(target, Storage::U32Be),
-                    value: ReadValue::new(move |bytes| word(source, Storage::U32Be).read(bytes)),
+                    destination: scalar(target, Storage::U32Be),
+                    value: ReadValue::new(move |bytes| scalar(source, Storage::U32Be).read(bytes)),
                 });
                 planned += ENTRY_BYTES;
             }
         }
         let clears = (self.title.scratch..planned)
-            .map(|offset| Store::new(word(offset, Storage::U8), |_| Ok(0)));
+            .map(|offset| Store::new(scalar(offset, Storage::U8), |_| Ok(0)));
         plans.into_iter().chain(copies).chain(clears).collect()
     }
 
@@ -423,7 +412,7 @@ impl Bag {
                     Ok(bag.owned(bytes, &bag.items[index]))
                 }));
                 field.behavior.on_edit =
-                    vec![Store::new(word(self.flag(index), Storage::U8), |_| Ok(1))];
+                    vec![Store::new(scalar(self.flag(index), Storage::U8), |_| Ok(1))];
                 field
             })
             .collect()
@@ -437,12 +426,12 @@ fn party_fields(title: &Title) -> Vec<FieldDefinition> {
         let start = title.party + place * record.size;
         let present = Condition::new(move |bytes| Ok(u16_at(bytes, start) != 0));
         let number = place + 1;
-        let mut push = |id: &str, label: &str, offset: usize, storage: Storage, max: i64| {
+        let mut push = |id: &str, label: &str, at: rules::Scalar, max: i64| {
             let mut field = catalog_field(
                 &format!("party_{number}.{id}"),
                 &format!("Party Pokémon {number} {label}"),
-                start + offset,
-                storage,
+                start + at.offset,
+                at.storage,
             )
             .min(0)
             .max(max);
@@ -450,19 +439,13 @@ fn party_fields(title: &Title) -> Vec<FieldDefinition> {
             field.behavior.editable_when = Some(present.clone());
             fields.push(field);
         };
-        push(
-            "friendship",
-            "friendship",
-            record.friendship,
-            Storage::U16Be,
-            255,
-        );
+        let friendship = scalar(record.friendship, Storage::U16Be);
+        push("friendship", "friendship", friendship, 255);
         for (index, (stat, name)) in STATS.iter().enumerate() {
             push(
                 &format!("ev_{stat}"),
                 &format!("{name} effort value"),
-                record.evs + index * 2,
-                Storage::U16Be,
+                scalar(record.evs + index * 2, Storage::U16Be),
                 MAX_EV,
             );
         }
@@ -475,8 +458,7 @@ fn party_fields(title: &Title) -> Vec<FieldDefinition> {
             push(
                 &format!("iv_{stat}"),
                 &format!("{name} individual value"),
-                record.ivs + index * width,
-                record.iv,
+                scalar(record.ivs + index * width, record.iv),
                 31,
             );
         }
@@ -530,27 +512,48 @@ fn bag(title: &'static Title) -> Arc<Bag> {
 }
 
 /// The stores that apply an edit of `title`. They MUST run before the checksum repairs.
-pub(super) fn edit_stores(title: &'static Title) -> Vec<Store> {
+fn edit_stores(title: &'static Title) -> Vec<Store> {
     let mut stores = bag(title).stores();
     stores.extend(effort_stores(title));
     stores
 }
 
 /// The save slots of a game: `count` slots of `length` bytes from `first`, each with a
-/// big-endian save counter at offset 4.
+/// big-endian save counter at offset 4. The codec works on all slots at once.
 pub(super) struct Slots {
     pub first: usize,
     pub length: usize,
     pub count: usize,
+    pub decode: fn(&mut [u8]),
+    pub encode: fn(&mut [u8]),
+    /// Whether a decoded slot is intact.
+    pub valid: fn(&[u8]) -> bool,
+}
+
+/// Sets up the slot codec, the newest-slot view, and the edit stores of `title`.
+/// Callers MUST add the checksum repairs afterwards.
+pub(super) fn use_newest_slot(game: &mut GameDefinition, title: &'static Title, slots: &Slots) {
+    game.runtime.codec = Some(runtime::ByteCodec {
+        region: slots.first..title.scratch,
+        decode: slots.decode,
+        encode: slots.encode,
+    });
+    game.runtime.logical_size = Some(title.scratch + SCRATCH);
+    game.runtime.layout = Some(layout::Layout {
+        groups: vec![newest_slot(slots)],
+    });
+    game.runtime.after_edit = edit_stores(title);
 }
 
 /// A group that shows the valid slot with the highest counter at the first slot's place.
 /// Edits go to that slot only.
-pub(super) fn newest_slot(slots: &Slots, valid: fn(&[u8]) -> bool) -> layout::Group {
+fn newest_slot(slots: &Slots) -> layout::Group {
     let Slots {
         first,
         length,
         count,
+        valid,
+        ..
     } = *slots;
     let candidates = (0..count)
         .map(|slot| {
@@ -564,7 +567,7 @@ pub(super) fn newest_slot(slots: &Slots, valid: fn(&[u8]) -> bool) -> layout::Gr
                 predicates: vec![Condition::new(move |save| {
                     Ok(valid(&save[start..start + length]))
                 })],
-                counter: Some(word(start + 4, Storage::U32Be)),
+                counter: Some(scalar(start + 4, Storage::U32Be)),
                 ..Default::default()
             }
         })
@@ -706,6 +709,14 @@ pub(super) mod testing {
                 test_error_code(self.apply(&full, &[edit("items.potion", 1)])),
                 "save_item_pouch_full"
             );
+
+            // Potion is item 13, and Antidote is item 14.
+            let swap = [edit("items.antidote", 0), edit("items.potion", 1)];
+            let swapped = self.apply(&full, &swap).expect("swap in a full pouch");
+            let mut expected = full.clone();
+            expected[items..items + title.pouches[0].entries * 4].fill(0);
+            put(&mut expected, items, 4, 13 << 16 | 1);
+            assert_eq!(swapped, (self.build)(&expected));
 
             // The last entry of every other pouch, by hand: item ID and field.
             let ids = [

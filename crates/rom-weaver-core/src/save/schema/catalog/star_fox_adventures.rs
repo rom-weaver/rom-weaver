@@ -188,14 +188,6 @@ fn cheat_fields() -> impl Iterator<Item = FieldDefinition> {
     })
 }
 
-fn byte(offset: usize) -> Scalar {
-    Scalar {
-        offset,
-        storage: Storage::U8,
-        mask: None,
-    }
-}
-
 /// Refuses an edit that leaves `current` above `cap`. A pair the edit does not change passes.
 fn capped(current: Scalar, cap: Scalar) -> Store {
     let held = current.clone();
@@ -247,7 +239,7 @@ fn scarab_bits(slot: usize) -> Store {
 fn disable_locked_cheats() -> Store {
     Store {
         when: None,
-        destination: byte(ENABLED_CHEATS),
+        destination: scalar(ENABLED_CHEATS, Storage::U8),
         value: ReadValue::with_original(|original, bytes| {
             let locked = original[UNLOCKED_CHEATS] & !bytes[UNLOCKED_CHEATS];
             Ok(i64::from(bytes[ENABLED_CHEATS] & !locked))
@@ -264,11 +256,14 @@ fn linked_stores() -> Vec<Store> {
             storage: Storage::U16Be,
             mask: None,
         };
-        stores.push(capped(byte(base + HEALTH), byte(base + MAX_HEALTH)));
+        stores.push(capped(
+            scalar(base + HEALTH, Storage::U8),
+            scalar(base + MAX_HEALTH, Storage::U8),
+        ));
         stores.push(capped(word(MAGIC), word(MAX_MAGIC)));
         stores.push(capped(
-            byte(base + BAFOMDADS),
-            byte(base + BAFOMDAD_CAPACITY),
+            scalar(base + BAFOMDADS, Storage::U8),
+            scalar(base + BAFOMDAD_CAPACITY, Storage::U8),
         ));
         stores.push(scarab_bits(slot));
     }

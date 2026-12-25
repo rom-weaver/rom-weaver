@@ -88,19 +88,19 @@ fn file_fields(file: usize) -> [FieldDefinition; 2] {
         let played = bytes[start + LAST_PLAYED..start + LEVELS] != [0; 8];
         played && bytes[start + ADVENTURE_FLAGS] & ADVENTURE_STARTED == ADVENTURE_STARTED
     });
-    behavior.group = Some(format!("file_{number}"));
+    behavior.group = Some(format!("slot_{number}"));
     [
         catalog_field(
-            &format!("file_{number}.levels_cleared"),
-            &format!("File {number} levels cleared"),
+            &format!("slot_{number}.levels_cleared"),
+            &format!("Slot {number} levels cleared"),
             start + LEVELS,
             Storage::U32Be,
         )
         .choices(level_choices())
         .behavior(behavior.clone()),
         catalog_field(
-            &format!("file_{number}.fairies"),
-            &format!("File {number} stored fairies"),
+            &format!("slot_{number}.fairies"),
+            &format!("Slot {number} stored fairies"),
             start + FAIRIES,
             Storage::U8,
         )
@@ -176,7 +176,7 @@ fn file_group(file: usize) -> layout::Group {
         })
         .collect();
     layout::Group {
-        id: format!("file_{}", file + 1),
+        id: format!("slot_{}", file + 1),
         logical_offset: logical,
         logical_length: FILE_LENGTH,
         copies: layout::Copies::Fixed { candidates },
@@ -205,7 +205,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 #[cfg(test)]
 mod tests {
     use super::gamecube_card::testing::reference_word_sum_pair;
-    use super::gamecube_card::testing::{fixture, put, reference_byte_sum_pair};
+    use super::gamecube_card::testing::{fixture, put, recognized, reference_byte_sum_pair};
     use super::*;
 
     const SECTOR_STARTS: [usize; 2] = [0x2040, 0x4040];
@@ -260,10 +260,10 @@ mod tests {
         let number = SaveValue::U32;
         let levels = |name: &str| SaveValue::Enum(name.into());
         for (id, value, file, offset, width, stored) in [
-            ("file_1.fairies", number(99), 0, 0x20b0, 1, 99),
-            ("file_3.fairies", number(0), 2, 0x2240, 1, 0),
+            ("slot_1.fairies", number(99), 0, 0x20b0, 1, 99),
+            ("slot_3.fairies", number(0), 2, 0x2240, 1, 0),
             (
-                "file_1.levels_cleared",
+                "slot_1.levels_cleared",
                 levels("1 level"),
                 0,
                 0x2052,
@@ -272,7 +272,7 @@ mod tests {
             ),
             // Four levels, as a real save stores them.
             (
-                "file_3.levels_cleared",
+                "slot_3.levels_cleared",
                 levels("4 levels"),
                 2,
                 0x21e2,
@@ -280,7 +280,7 @@ mod tests {
                 0x2444_445f,
             ),
             (
-                "file_1.levels_cleared",
+                "slot_1.levels_cleared",
                 levels("All 24 levels"),
                 0,
                 0x2052,
@@ -301,9 +301,9 @@ mod tests {
     fn invalid_values_are_refused() {
         let input = save();
         for (id, value) in [
-            ("file_1.fairies", SaveValue::U32(100)),
-            ("file_1.levels_cleared", SaveValue::Enum("25 levels".into())),
-            ("file_2.fairies", SaveValue::U32(1)),
+            ("slot_1.fairies", SaveValue::U32(100)),
+            ("slot_1.levels_cleared", SaveValue::Enum("25 levels".into())),
+            ("slot_2.fairies", SaveValue::U32(1)),
         ] {
             assert!(run(&input, &[(id, value)]).is_err(), "{id}");
         }
@@ -316,8 +316,8 @@ mod tests {
             input[FILE_STARTS[0] + 0x65] = flags;
             commit(&mut input, 0);
             let values = test_values(schemas, 0, &input);
-            assert!(!values.contains_key("file_1.fairies"), "{flags}");
-            assert!(values.contains_key("file_3.fairies"), "{flags}");
+            assert!(!values.contains_key("slot_1.fairies"), "{flags}");
+            assert!(values.contains_key("slot_3.fairies"), "{flags}");
         }
     }
 
@@ -325,7 +325,7 @@ mod tests {
     fn a_damaged_first_copy_falls_back_to_the_second() {
         let mut input = save();
         input[FILE_STARTS[0] + 0x30] ^= 0x55;
-        let output = run(&input, &[("file_1.fairies", SaveValue::U32(5))]).unwrap();
+        let output = run(&input, &[("slot_1.fairies", SaveValue::U32(5))]).unwrap();
         let mut expected = save();
         expected[0x20b0] = 5;
         commit(&mut expected, 0);
@@ -337,8 +337,8 @@ mod tests {
         let mut input = save();
         input[FILE_STARTS[0] + 0x30] ^= 0x55;
         input[FILE_STARTS[0] + 0x2030] ^= 0x55;
-        assert!(run(&input, &[("file_1.fairies", SaveValue::U32(5))]).is_err());
-        let output = run(&input, &[("file_3.fairies", SaveValue::U32(5))]).unwrap();
+        assert!(run(&input, &[("slot_1.fairies", SaveValue::U32(5))]).is_err());
+        let output = run(&input, &[("slot_3.fairies", SaveValue::U32(5))]).unwrap();
         for start in [FILE_STARTS[0], FILE_STARTS[0] + 0x2000] {
             assert_eq!(output[start..start + 0xc8], input[start..start + 0xc8]);
         }
@@ -348,33 +348,24 @@ mod tests {
 
     #[test]
     fn recognition_needs_the_game_the_name_and_a_checksum() {
-        let recognized = |bytes: &[u8]| {
-            matches!(
-                test_handler(schemas, 0)
-                    .0
-                    .recognize(&test_input(bytes))
-                    .outcome,
-                SaveRecognitionOutcome::Recognized { .. }
-            )
-        };
         let valid = save();
-        assert!(recognized(&valid));
+        assert!(recognized(schemas, GAME.id, &valid));
         for offset in [3, 8] {
             let mut bytes = valid.clone();
             bytes[offset] ^= 1;
-            assert!(!recognized(&bytes), "byte {offset:#x}");
+            assert!(!recognized(schemas, GAME.id, &bytes), "byte {offset:#x}");
         }
         for region in [b"G4SP01", b"G4SJ01"] {
             let mut bytes = valid.clone();
             bytes[..6].copy_from_slice(region);
-            assert!(recognized(&bytes));
+            assert!(recognized(schemas, GAME.id, &bytes));
         }
-        assert!(!recognized(&valid[..valid.len() - 1]));
+        assert!(!recognized(schemas, GAME.id, &valid[..valid.len() - 1]));
         for fill in [0x00, 0xff, 0xa5] {
             let mut bytes = valid.clone();
             bytes[0x40..].fill(fill);
-            assert!(!recognized(&bytes), "fill {fill:#x}");
-            assert!(!recognized(&vec![fill; valid.len()]));
+            assert!(!recognized(schemas, GAME.id, &bytes), "fill {fill:#x}");
+            assert!(!recognized(schemas, GAME.id, &vec![fill; valid.len()]));
         }
     }
 }

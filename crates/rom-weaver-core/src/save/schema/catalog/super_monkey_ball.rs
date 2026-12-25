@@ -233,7 +233,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 
 #[cfg(test)]
 mod tests {
-    use super::gamecube_card::testing::{fixture, put};
+    use super::gamecube_card::testing::{fixture, put, recognized};
     use super::*;
 
     const SIZE: usize = 0x6040;
@@ -278,16 +278,6 @@ mod tests {
 
     fn run(bytes: &[u8], edits: &[(&str, SaveValue)]) -> Result<Vec<u8>> {
         test_run(schemas, 0, &test_input(bytes), edits)
-    }
-
-    fn recognized(bytes: &[u8]) -> bool {
-        matches!(
-            test_handler(schemas, 0)
-                .0
-                .recognize(&test_input(bytes))
-                .outcome,
-            SaveRecognitionOutcome::Recognized { .. }
-        )
     }
 
     #[test]
@@ -419,27 +409,30 @@ mod tests {
     #[test]
     fn recognition_needs_the_game_name_version_and_checksum() {
         let valid = input();
-        assert!(recognized(&valid));
+        assert!(recognized(schemas, SPEC.id, &valid));
         let mut japan = valid.clone();
         japan[3] = b'J';
-        assert!(recognized(&japan));
+        assert!(recognized(schemas, SPEC.id, &japan));
         for offset in [3, 8, 0x100, 0x5c43] {
             let mut bytes = valid.clone();
             bytes[offset] ^= 1;
-            assert!(!recognized(&bytes), "byte {offset:#x}");
+            assert!(!recognized(schemas, SPEC.id, &bytes), "byte {offset:#x}");
         }
         for (offset, value) in [(3, b'P'), (8, b'x'), (0x43, 0x15)] {
             let mut bytes = valid.clone();
             bytes[offset] = value;
             seal(&mut bytes);
-            assert!(!recognized(&bytes), "byte {offset:#x}");
+            assert!(!recognized(schemas, SPEC.id, &bytes), "byte {offset:#x}");
         }
-        assert!(!recognized(&valid[..SIZE - 1]));
+        assert!(!recognized(schemas, SPEC.id, &valid[..SIZE - 1]));
         for fill in [0x00, 0xff, 0xa5] {
-            assert!(!recognized(&vec![fill; SIZE]), "{fill:#x}");
+            assert!(
+                !recognized(schemas, SPEC.id, &vec![fill; SIZE]),
+                "{fill:#x}"
+            );
             let mut bytes = valid.clone();
             bytes[0x40..].fill(fill);
-            assert!(!recognized(&bytes), "body {fill:#x}");
+            assert!(!recognized(schemas, SPEC.id, &bytes), "body {fill:#x}");
         }
     }
 }

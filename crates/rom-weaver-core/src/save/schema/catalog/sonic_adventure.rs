@@ -8,8 +8,10 @@
 //! DX layout and CRC range: [mcrecover `sa_defs.h`](https://github.com/GerbilSoft/mcrecover/blob/6d87d5fc626d62dfa80bf4f5319a7c581348db32/src/libsaveedit/SonicAdventure/sa_defs.h).
 //! Stage indexes and the lives limit: [SASave](https://github.com/sonicretro/sa_tools/blob/38d0c72d205d189d7978da57d7fbb005b4b363a3/SA1Tools/SASave/MainForm.cs).
 
+use super::super::crc16_mcrf4xx;
 use super::gamecube_card;
 use super::*;
+use crate::save::container::{VMS_CRC_OFFSET, vms_crc};
 use rules::{Check, Condition, ReadValue, Scalar, Store};
 
 const DX_ID: &str = "sonic-adventure-dx";
@@ -23,7 +25,6 @@ const DC_SIZE: usize = 0x1400;
 const DC_SLOTS: [usize; 3] = [0x480, 0x920, 0xdc0];
 const DC_DESCRIPTION: &[u8] = b"SONIC ADVENTURE / Main Save File";
 const DC_DESCRIPTION_OFFSET: usize = 0x10;
-const VMS_CRC: usize = 0x46;
 
 const LIVES: usize = 0x252;
 const PLAY_TIME: usize = 0x4;
@@ -261,19 +262,6 @@ impl Record {
     }
 }
 
-/// CRC-16/IBM-SDLC: reflected 0x1021, initial and final value 0xffff.
-fn crc16(bytes: &[u8]) -> u16 {
-    let mut crc = 0xffff_u16;
-    for &byte in bytes {
-        crc ^= u16::from(byte);
-        for _ in 0..8 {
-            let carry = if crc & 1 == 0 { 0 } else { 0x8408 };
-            crc = (crc >> 1) ^ carry;
-        }
-    }
-    !crc
-}
-
 fn dx_game() -> GameDefinition {
     let record = Record {
         id_prefix: String::new(),
@@ -293,7 +281,11 @@ fn dx_game() -> GameDefinition {
             stored: &[(DX_SLOT, Storage::U32Be)],
         },
         |_| true,
-        |bytes| vec![u32::from(crc16(&bytes[DX_SLOT + 4..DX_SLOT + DX_RECORD]))],
+        |bytes| {
+            vec![u32::from(!crc16_mcrf4xx(
+                &bytes[DX_SLOT + 4..DX_SLOT + DX_RECORD],
+            ))]
+        },
     );
     game
 }
@@ -303,7 +295,7 @@ fn le32(bytes: &[u8], offset: usize) -> u32 {
 }
 
 fn dc_slot_valid(bytes: &[u8], base: usize) -> bool {
-    u32::from(crc16(&bytes[base + 4..base + RECORD])) == le32(bytes, base)
+    u32::from(!crc16_mcrf4xx(&bytes[base + 4..base + RECORD])) == le32(bytes, base)
 }
 
 /// A never-saved slot has a valid checksum and no play time.
@@ -313,13 +305,6 @@ fn dc_slot_used(bytes: &[u8], base: usize) -> bool {
 
 fn dc_signature(bytes: &[u8]) -> bool {
     bytes.len() == DC_SIZE && bytes[DC_DESCRIPTION_OFFSET..].starts_with(DC_DESCRIPTION)
-}
-
-/// The VMS header CRC, taken with its own two bytes as zero.
-fn vms_crc(bytes: &[u8]) -> u16 {
-    let before = bytes[..VMS_CRC].iter().copied();
-    let after = bytes[VMS_CRC + 2..DC_SIZE].iter().copied();
-    crc16_ccitt(0, before.chain([0, 0]).chain(after))
 }
 
 fn dc_fields() -> Vec<FieldDefinition> {
@@ -362,7 +347,7 @@ fn dc_checksum_stores() -> Vec<Store> {
             },
             value: ReadValue::with_original(move |original, bytes| {
                 Ok(i64::from(if dc_slot_valid(original, base) {
-                    u32::from(crc16(&bytes[base + 4..base + RECORD]))
+                    u32::from(!crc16_mcrf4xx(&bytes[base + 4..base + RECORD]))
                 } else {
                     le32(bytes, base)
                 }))
@@ -372,11 +357,11 @@ fn dc_checksum_stores() -> Vec<Store> {
     stores.push(Store {
         when: None,
         destination: Scalar {
-            offset: VMS_CRC,
+            offset: VMS_CRC_OFFSET,
             storage: Storage::U16Le,
             mask: None,
         },
-        value: ReadValue::new(|bytes| Ok(i64::from(vms_crc(bytes)))),
+        value: ReadValue::new(|bytes| Ok(i64::from(vms_crc(&bytes[..DC_SIZE])))),
     });
     stores
 }

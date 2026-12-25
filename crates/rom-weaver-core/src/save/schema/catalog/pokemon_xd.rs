@@ -10,7 +10,7 @@
 //! The Japanese header checksum offset comes from a real save, not from PKHeX.
 
 use super::gamecube_card::{self, Region, be32};
-use super::pokemon_gamecube::{self, Pouch, Record, SCRATCH, Slots, Title};
+use super::pokemon_gamecube::{self, Pouch, Record, Slots, Title, u16_at};
 use super::*;
 
 const SIZE: usize = gamecube_card::file_size(43);
@@ -36,9 +36,9 @@ const SECTION_GAP: usize = 0x10;
 const SHOWN_ORDER: [usize; SECTION_COUNT] = [1, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 const TRAINER_SECTION: usize = 1;
 const TRAINER_LENGTH: u16 = 0x978;
-/// The strategy memo section number, and its length in a Japanese save.
-const MEMO_SECTION: usize = 7;
-const JAPANESE_MEMO_LENGTH: usize = 0x1e00;
+/// The Shadow Pokémon table section number, and its length in a Japanese save.
+const SHADOW_SECTION: usize = 7;
+const JAPANESE_SHADOW_LENGTH: usize = 0x1e00;
 /// Where the trainer section starts as the codec shows it.
 const TRAINER: usize = SLOTS_START + SECTIONS_START;
 /// Where the configuration section starts as the codec shows it, after the trainer section.
@@ -103,10 +103,6 @@ static TITLE: Title = Title {
     joy_scent: 513,
     scratch: SIZE,
 };
-
-fn u16_at(bytes: &[u8], offset: usize) -> u16 {
-    u16::from_be_bytes([bytes[offset], bytes[offset + 1]])
-}
 
 /// Each section's offset and length with its gap, when the 16 sections fill one run without overlap.
 fn sections(slot: &[u8]) -> Option<[(usize, usize); SECTION_COUNT]> {
@@ -197,8 +193,8 @@ fn encode(slots: &mut [u8]) {
 
 /// The header checksum's offset in a decrypted slot.
 fn header_checksum_offset(slot: &[u8]) -> usize {
-    let memo_length = usize::from(u16_at(slot, SECTION_LENGTHS + MEMO_SECTION * 2));
-    let in_configuration = if memo_length == JAPANESE_MEMO_LENGTH {
+    let shadow_length = usize::from(u16_at(slot, SECTION_LENGTHS + SHADOW_SECTION * 2));
+    let in_configuration = if shadow_length == JAPANESE_SHADOW_LENGTH {
         0x34
     } else {
         0x38
@@ -248,23 +244,18 @@ fn newest(bytes: &[u8]) -> &[u8] {
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     let mut game = gamecube_card::definition(&SPEC, pokemon_gamecube::fields(&TITLE));
-    game.runtime.codec = Some(runtime::ByteCodec {
-        region: SLOTS_START..SIZE,
-        decode,
-        encode,
-    });
-    game.runtime.logical_size = Some(SIZE + SCRATCH);
-    game.runtime.layout = Some(layout::Layout {
-        groups: vec![pokemon_gamecube::newest_slot(
-            &Slots {
-                first: SLOTS_START,
-                length: SLOT_LENGTH,
-                count: SLOT_COUNT,
-            },
-            slot_valid,
-        )],
-    });
-    game.runtime.after_edit = pokemon_gamecube::edit_stores(&TITLE);
+    pokemon_gamecube::use_newest_slot(
+        &mut game,
+        &TITLE,
+        &Slots {
+            first: SLOTS_START,
+            length: SLOT_LENGTH,
+            count: SLOT_COUNT,
+            decode,
+            encode,
+            valid: slot_valid,
+        },
+    );
     // The header checksum lies inside the summed body, so it is repaired first.
     for offset in [CONFIGURATION + 0x38, CONFIGURATION + 0x34] {
         gamecube_card::integrity(
