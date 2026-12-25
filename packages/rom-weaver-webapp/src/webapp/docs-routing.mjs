@@ -268,6 +268,12 @@ const DOC_SOURCES = Object.freeze([
   }),
   Object.freeze({
     audience: "browser",
+    file: "how-to/convert-game-saves-browser.md",
+    label: "Convert game saves (browser)",
+    slug: "docs/convert-game-saves-browser",
+  }),
+  Object.freeze({
+    audience: "browser",
     file: "how-to/edit-pokemon-saves-browser.md",
     label: "Edit Pokémon saves (browser)",
     slug: "docs/pokemon-save-editor",
@@ -307,6 +313,12 @@ const DOC_SOURCES = Object.freeze([
     file: "how-to/create-game-saves-cli.md",
     label: "Create game saves (CLI)",
     slug: "docs/create-game-saves-cli",
+  }),
+  Object.freeze({
+    audience: "cli",
+    file: "how-to/convert-game-saves-cli.md",
+    label: "Convert game saves (CLI)",
+    slug: "docs/convert-game-saves-cli",
   }),
   Object.freeze({ audience: "cli", file: "how-to/install-cli.md", label: "Install the CLI", slug: "docs/install" }),
   Object.freeze({
@@ -637,6 +649,8 @@ const HOW_TO_NAVIGATION_GROUPS = Object.freeze({
   "docs/cli-trim": "ROM checks",
   "docs/convert-patch-format": "Patching & weaves",
   "docs/convert-files-browser": "Conversion & files",
+  "docs/convert-game-saves-browser": "Conversion & files",
+  "docs/convert-game-saves-cli": "Conversion & files",
   "docs/convert-roms-browser": "Conversion & files",
   "docs/convert-rvz-to-iso": "Disc images & playlists",
   "docs/convert-to-chd": "Disc images & playlists",

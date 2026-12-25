@@ -85,6 +85,7 @@
     "docs/man/rom-weaver-playlist.1",
     "docs/man/rom-weaver-probe.1",
     "docs/man/rom-weaver-save.1",
+    "docs/man/rom-weaver-save-convert.1",
     "docs/man/rom-weaver-save-create.1",
     "docs/man/rom-weaver-save-export-schema.1",
     "docs/man/rom-weaver-save-get.1",

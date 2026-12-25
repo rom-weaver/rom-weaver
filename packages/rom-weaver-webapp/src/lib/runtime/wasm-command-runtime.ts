@@ -29,5 +29,6 @@ export {
   invokeRomWeaverSaveInspectWorker,
   invokeRomWeaverSaveSetWorker,
 } from "./wasm-save-commands.ts";
+export { invokeRomWeaverSaveConvertWorker } from "./wasm-save-convert-command.ts";
 
 export { invokeRomWeaverBundleCreateWorker, invokeRomWeaverBundleParseWorker } from "./wasm-bundle-commands.ts";

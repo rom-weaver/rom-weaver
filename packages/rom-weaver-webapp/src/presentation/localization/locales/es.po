@@ -1245,6 +1245,11 @@ msgstr "big endian (.z64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.compressBinCueGuide"
+msgstr "Guía de BIN/CUE a CHD"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.option.byteUnits.binary"
 msgstr "Binario (KiB, MiB, GiB)"
 
@@ -1477,6 +1482,11 @@ msgstr "CD"
 #: src/presentation/localization/messages.ts
 msgid "settings.chdCreateCdCodecs"
 msgstr "Códecs CD"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.saveConvertDescription"
+msgstr "Cambia el formato o el tamaño de una partida, y une o divide partidas de Nintendo 64."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1792,6 +1802,11 @@ msgstr "Elige los códigos que se integrarán en la ROM en su lugar de la lista.
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.suggestion.byteUnits"
 msgstr "Elige unidades decimales o binarias para los tamaños de archivo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.chooseFile"
+msgstr "Elegir archivo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2175,6 +2190,11 @@ msgstr "Convertir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.saveConvertThesis"
+msgstr "Convierte partidas guardadas entre emuladores y flashcarts."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.compressBody2"
 msgstr "Convierte imágenes ISO de GameCube y Wii a RVZ, el formato comprimido que usa Dolphin, y empaqueta ROM de Nintendo 3DS como Z3DS. ZIP y 7z sirven para cualquier conjunto de archivos."
 
@@ -2200,8 +2220,18 @@ msgstr "Convierte ROMs e imágenes de disco en un solo paso."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.target"
+msgstr "Convertir a"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.guidesConverting"
 msgstr "Guías de conversión"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.info"
+msgstr "La conversión nunca cambia los archivos que añades. Añade varios archivos solo para partidas de Nintendo 64. Los estados guardados del emulador no se pueden convertir."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2410,6 +2440,11 @@ msgstr "Nivel personalizado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.truncate"
+msgstr "Cortar los datos que no quepan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.theme.dark"
 msgstr "Oscuro"
 
@@ -2515,6 +2550,11 @@ msgstr "Descripción"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.dsv"
+msgstr "DeSmuME (.dsv)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.view.detailed"
 msgstr "Detallada"
 
@@ -2547,6 +2587,11 @@ msgstr "Detectado: {system} · {type}"
 #: src/presentation/localization/messages.ts
 msgid "ui.channel.dev"
 msgstr "Compilación de desarrollo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.gme"
+msgstr "Tarjeta de memoria DexDrive (.gme)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2835,6 +2880,11 @@ msgstr "Soltar una partida"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.drop"
+msgstr "Suelta una partida para convertirla"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.drop"
 msgstr "Suelta un archivo comprimido o una imagen de disco para extraerlo"
 
@@ -3087,6 +3137,16 @@ msgstr "Coincidencia exacta"
 #: src/presentation/localization/messages.ts
 msgid "ui.find.exactMatch"
 msgstr "Coincidencia exacta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.template"
+msgstr "Partida existente en este formato"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.templateOptional"
+msgstr "Partida existente en este formato (opcional)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3370,6 +3430,11 @@ msgstr "tabla completa"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.rom"
+msgstr "ROM de Game Boy Advance"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.gameFolder"
 msgstr "Carpeta del juego"
 
@@ -3402,6 +3467,16 @@ msgstr "Perfil de juego"
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.searchPlaceholder"
 msgstr "Juego, sistema o suma de verificación"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.sps"
+msgstr "Partida de GameShark SP (.sps)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.gsv"
+msgstr "Instantánea de GameShark SP (.gsv)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3745,11 +3820,6 @@ msgstr "¿Es gratis rom-weaver?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.hero.compressBinCueGuide"
-msgstr "Guía de BIN/CUE a CHD"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.hero.compressChdGuide"
 msgstr "Guía de ISO a CHD"
 
@@ -3822,6 +3892,11 @@ msgstr "Usa rom-weaver sin conexión a la red."
 #: src/presentation/localization/messages.ts
 msgid "settings.keepTestedRomsEnabled"
 msgstr "ROMs de pruebas en este dispositivo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.keepSize"
+msgstr "Mantener el tamaño actual"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4227,6 +4302,11 @@ msgstr "Paquete MSU-1 añadido"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.multipleValues"
 msgstr "Varios valores"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.n64Srm"
+msgstr "Partida combinada de Mupen64Plus (.srm)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5410,6 +5490,11 @@ msgstr "Tarjeta de memoria de PS2"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.vmp"
+msgstr "Tarjeta de PSP o PS Vita (.vmp)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.status.pullRequest"
 msgstr "Pull request"
 
@@ -5447,6 +5532,11 @@ msgstr "Los archivos sin comprimir se comprimen al formato que elijas. Los archi
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.supported.raw"
 msgstr "Partidas sin procesar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.raw"
+msgstr "Partida sin formato"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5512,6 +5602,11 @@ msgstr "Lee la guía de listas de discos"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.ppfUndoGuide"
 msgstr "Lee la guía de PPF undo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.saveConvertGuide"
+msgstr "Leer la guía para convertir partidas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6110,8 +6205,18 @@ msgstr "Archivos de partida"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout"
+msgstr "Formato de la partida"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.saveToFolder"
 msgstr "Guardar la lista en la carpeta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.size"
+msgstr "Tamaño de la partida"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6302,6 +6407,11 @@ msgstr "Juego seleccionado: {title}."
 #: src/presentation/localization/messages.ts
 msgid "ui.home.selfHostingGuide"
 msgstr "Guía de alojamiento propio"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.n64Files"
+msgstr "Archivos separados de Nintendo 64"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6580,6 +6690,11 @@ msgstr "Intercambiar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.swapWords"
+msgstr "Cambiar el orden de bytes entre flashcart y emulador"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.patches.tryIt"
 msgstr "Desactiva un parche o abre su menú para añadir un truco de práctica."
 
@@ -6642,6 +6757,11 @@ msgstr "Toca para añadir una ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.convert.tap"
 msgstr "Toca para añadir una ROM o una imagen de disco que convertir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.tap"
+msgstr "Toca para añadir una partida y convertirla"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7570,6 +7690,11 @@ msgstr "Ver el código en GitHub"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.vgs"
+msgstr "Tarjeta de Virtual Game Station (.mem)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.waitForDownload"
 msgstr "Espera a que termine la descarga y vuelve a añadir el archivo."
 
@@ -7782,6 +7907,11 @@ msgstr "Escritura"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.writeEdited"
 msgstr "Escribir copia editada"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.splitPaks"
+msgstr "Escribir un archivo por Controller Pak"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

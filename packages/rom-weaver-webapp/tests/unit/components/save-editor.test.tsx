@@ -1269,4 +1269,23 @@ describe("SaveEditor in German", () => {
     expect(screen.queryByRole("button", { name: "Find & browse" })).toBeNull();
     view.unmount();
   });
+
+  it("sends page drops to the converter while its tab shows", async () => {
+    const tree = (pageDrop = null) => (
+      <RomWeaverSettingsProvider initialSettings={{}}>
+        <SaveEditor onSessionChange={onSessionChange} pageDrop={pageDrop} />
+      </RomWeaverSettingsProvider>
+    );
+    const onSessionChange = vi.fn();
+    const view = render(tree());
+    fireEvent.click(screen.getByRole("button", { name: "Convert" }));
+    expect(screen.getByRole("heading", { level: 1, name: /between emulators and flashcarts/ })).toBeTruthy();
+    view.rerender(tree({ files: [new File(["save"], "game.dsv")], id: 7, onConsumed: vi.fn() }));
+    expect(await screen.findByText("game.dsv")).toBeTruthy();
+    expect(identifySave).not.toHaveBeenCalled();
+    expect(onSessionChange).toHaveBeenLastCalledWith(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Drop a save" }));
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
 });

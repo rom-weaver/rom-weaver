@@ -21,6 +21,7 @@ impl CliApp {
             SaveCommands::Get(args) => self.run_save_get(args),
             SaveCommands::Set(args) => self.run_save_set(args),
             SaveCommands::ExportSchema(args) => self.run_save_export_schema(args),
+            SaveCommands::Convert(args) => self.run_save_convert(args),
         }
     }
 
@@ -454,12 +455,11 @@ impl CliApp {
         )
     }
 
-    fn load_save_input(
+    /// Reads a whole save file, up to the editor's size limit.
+    pub(super) fn read_save_file(
         &self,
         path: &Path,
-        selected_game: Option<String>,
-        rom_sha1: Option<String>,
-    ) -> std::result::Result<SaveDetectionInput, Box<OperationReport>> {
+    ) -> std::result::Result<Vec<u8>, Box<OperationReport>> {
         if let Some(report) = self.require_readable_file(OperationFamily::Save, None, path, None) {
             return Err(Box::new(report));
         }
@@ -492,6 +492,16 @@ impl CliApp {
             .check()
             .map_err(|error| Box::new(save_error_report("read", error)))?;
         trace!(path = %path.display(), save_size = bytes.len(), "loaded save editor input");
+        Ok(bytes)
+    }
+
+    fn load_save_input(
+        &self,
+        path: &Path,
+        selected_game: Option<String>,
+        rom_sha1: Option<String>,
+    ) -> std::result::Result<SaveDetectionInput, Box<OperationReport>> {
+        let bytes = self.read_save_file(path)?;
         let rom_sha1 = match rom_sha1 {
             Some(value)
                 if value.len() == 40 && value.bytes().all(|byte| byte.is_ascii_hexdigit()) =>
@@ -684,7 +694,7 @@ fn parse_save_value(field: &SaveField, raw: &str) -> Result<SaveValue> {
     }
 }
 
-fn save_report(
+pub(super) fn save_report(
     status: OperationStatus,
     stage: &str,
     label: String,
@@ -718,7 +728,7 @@ fn save_report(
     report
 }
 
-fn save_error_report(stage: &str, error: RomWeaverError) -> OperationReport {
+pub(super) fn save_error_report(stage: &str, error: RomWeaverError) -> OperationReport {
     let structured = match &error {
         RomWeaverError::ValidationCode(error) => json!({
             "code": error.code(),
@@ -797,7 +807,7 @@ fn resolve_save_output(input: &Path, requested: Option<&Path>) -> Result<PathBuf
 }
 
 #[cfg(target_arch = "wasm32")]
-fn write_save_output(path: &Path, bytes: &[u8], force: bool) -> Result<()> {
+pub(super) fn write_save_output(path: &Path, bytes: &[u8], force: bool) -> Result<()> {
     if let Some(parent) = path.parent()
         && !parent.as_os_str().is_empty()
     {
@@ -821,7 +831,7 @@ fn write_save_output(path: &Path, bytes: &[u8], force: bool) -> Result<()> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn write_save_output(path: &Path, bytes: &[u8], force: bool) -> Result<()> {
+pub(super) fn write_save_output(path: &Path, bytes: &[u8], force: bool) -> Result<()> {
     if let Some(parent) = path.parent()
         && !parent.as_os_str().is_empty()
     {
