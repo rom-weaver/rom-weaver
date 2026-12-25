@@ -356,10 +356,13 @@ test("jobs that read the release pull request flag get it from the classifier", 
   }
 });
 
-test("only an ordinary pull request builds the module with parallel codegen units", () => {
-  const units = step(ci.jobs.wasm, "Build production WASM").env.ROM_WEAVER_WASM_CODEGEN_UNITS;
+test("only an ordinary pull request builds the module in the quick way", () => {
+  const { ROM_WEAVER_WASM_CODEGEN_UNITS: units, BROTLI_QUALITY: quality } = step(ci.jobs.wasm, "Build production WASM").env;
   assert.equal(units, "${{ github.event_name == 'pull_request' && env.RELEASE_PR_WASM != 'true' && '16' || '' }}");
-  // Nothing else may set it: every other build is one that ships or is compared with one.
-  for (const [name, text] of [["ci.yml", read("ci.yml")], ["release.yml", read("release.yml")]])
-    assert.equal(text.split("ROM_WEAVER_WASM_CODEGEN_UNITS").length - 1, name === "ci.yml" ? 1 : 0, name);
+  assert.equal(quality, "${{ github.event_name == 'pull_request' && env.RELEASE_PR_WASM != 'true' && '9' || '' }}");
+  // Nothing else may set them: every other build is one that ships or is compared with one.
+  for (const name of ["ROM_WEAVER_WASM_CODEGEN_UNITS", "BROTLI_QUALITY"]) {
+    assert.equal(read("ci.yml").split(name).length - 1, 1, name);
+    assert.equal(read("release.yml").split(name).length - 1, 0, name);
+  }
 });

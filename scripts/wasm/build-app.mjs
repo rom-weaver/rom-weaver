@@ -95,18 +95,17 @@ export function targetRustflagsArgs({ cargoHome, sysroot, target, extraFlags = [
   return ["--config", `target.${target}.rustflags=${JSON.stringify([...flags, ...extraFlags])}`];
 }
 
-// The crates the module links. A profile override for a package outside the build only prints a warning.
-export const WORKSPACE_CRATES = ["rom-weaver-checksum", "rom-weaver-cli", "rom-weaver-containers", "rom-weaver-core", "rom-weaver-patches"];
-
 /**
- * Splits each workspace crate into `units` pieces that compile in parallel. The module works the
- * same, but its bytes differ from the shipped one. Only pull request CI sets this. Dependencies
- * keep the profile's setting, so a restored target directory still serves them.
+ * Splits `rom-weaver-cli`, the largest crate, into `units` pieces that compile in parallel. The
+ * module works the same, but its bytes differ from the shipped one. Only pull request CI sets this.
+ * No crate depends on `rom-weaver-cli`, so every other crate still comes from a restored target
+ * directory. The override MUST NOT cover `rom-weaver-containers`: a new profile reruns its build
+ * script, which compiles the vendored C for more than three minutes.
  */
 export function codegenUnitsArgs(units = "") {
   if (!units) return [];
   if (!/^[1-9]\d*$/.test(units)) throw new Error(`ROM_WEAVER_WASM_CODEGEN_UNITS MUST be a positive integer, got '${units}'`);
-  return WORKSPACE_CRATES.flatMap((name) => ["--config", `profile.wasm-release.package.${name}.codegen-units=${units}`]);
+  return ["--config", `profile.wasm-release.package.rom-weaver-cli.codegen-units=${units}`];
 }
 
 const isPinnedWorkspaceFile = (path) => path === "Cargo.toml" || path === "Cargo.lock" || path.startsWith("crates/");

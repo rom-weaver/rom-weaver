@@ -1137,11 +1137,12 @@ jobs:
         if: steps.wasm-cache.outputs.cache-hit != 'true' && steps.tag-wasm.outputs.verified != 'true' && steps.main-wasm.outputs.verified != 'true'
         env:
           CARGO_LOG: cargo::core::compiler::fingerprint=info
-          # An ordinary pull request waits on this build for its preview and its browser
-          # tests, and ships nothing from it, so its workspace crates compile in parallel.
-          # The release pull request and every other event build the bytes that ship. The
-          # cache key is the same for both: a pull request's cache is never visible to main.
+          # An ordinary pull request waits on this build for its preview and its browser tests,
+          # and ships nothing from it. So it compiles the largest crate in parallel and writes a
+          # quick Brotli sidecar. The release pull request and every other event build the bytes
+          # that ship. The cache key is the same for both: main never sees a pull request's cache.
           ROM_WEAVER_WASM_CODEGEN_UNITS: ${{ github.event_name == 'pull_request' && env.RELEASE_PR_WASM != 'true' && '16' || '' }}
+          BROTLI_QUALITY: ${{ github.event_name == 'pull_request' && env.RELEASE_PR_WASM != 'true' && '9' || '' }}
         run: /usr/bin/time -v mise run build-wasm-prod
 
       - name: Save WASM target artifacts

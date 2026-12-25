@@ -6,7 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { buildFlagEnv, codegenUnitsArgs, WORKSPACE_CRATES } from "./build-app.mjs";
+import { buildFlagEnv, codegenUnitsArgs } from "./build-app.mjs";
 import { createWasmSourceFingerprint } from "./wasm-source-fingerprint.mjs";
 import { PINNED_CRATE_VERSION } from "./wasm-version-pin.mjs";
 
@@ -216,9 +216,12 @@ test("cargo builds from a copy of the WASM sources with pinned versions", { skip
   }
 });
 
-test("codegen units apply to every workspace crate and to no dependency", { skip }, () => {
-  const members = [...fs.readFileSync(new URL("../../Cargo.toml", import.meta.url), "utf8").match(/^members = \[([^\]]*)\]/m)[1].matchAll(/"crates\/([^"]+)"/g)].map(([, name]) => name);
-  assert.deepEqual([...WORKSPACE_CRATES].sort(), members.sort());
+test("codegen units apply only to the crate no other crate depends on", { skip }, () => {
+  const crates = new URL("../../crates/", import.meta.url);
+  for (const name of fs.readdirSync(crates)) {
+    const manifest = new URL(`${name}/Cargo.toml`, crates);
+    if (fs.existsSync(manifest)) assert.doesNotMatch(fs.readFileSync(manifest, "utf8"), /^rom-weaver-cli\b.*=/m, `${name} must not depend on rom-weaver-cli`);
+  }
 
   const project = createProject();
   try {
@@ -228,10 +231,7 @@ test("codegen units apply to every workspace crate and to no dependency", { skip
     const [unset, empty, parallel] = project.cargoCalls();
     assert.doesNotMatch(unset, /codegen-units/);
     assert.equal(empty, unset, "an empty value builds what ships");
-    assert.deepEqual(
-      [...parallel.matchAll(/--config (profile\S*)/g)].map(([, setting]) => setting),
-      WORKSPACE_CRATES.map((name) => `profile.wasm-release.package.${name}.codegen-units=16`),
-    );
+    assert.deepEqual([...parallel.matchAll(/--config (profile\S*)/g)].map(([, setting]) => setting), ["profile.wasm-release.package.rom-weaver-cli.codegen-units=16"]);
   } finally {
     fs.rmSync(project.dir, { recursive: true, force: true });
   }
