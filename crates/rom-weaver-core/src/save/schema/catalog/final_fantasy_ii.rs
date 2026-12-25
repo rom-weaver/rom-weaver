@@ -8,7 +8,7 @@ use super::*;
 // It has no licence, so only facts are used. ram-map.txt lists the layout.
 // ff2j.asm writes and checks a slot at 0F/DA9E and 0F/DAC1.
 // https://github.com/everything8215/ff2/tree/8d26190877e02151c57fd9124a7831377ab0d57b
-// The weapon skill order and the HP, MP and level caps come from SaveForge (facts only).
+// Weapon skill order and the HP, MP, and level caps come from SaveForge (facts only).
 // https://github.com/Noxxionmurph/SaveForge
 // The combined English Final Fantasy I & II cartridge:
 // https://github.com/topcatromhacking-lgtm/FFI-II-Famicom-English-Restoration

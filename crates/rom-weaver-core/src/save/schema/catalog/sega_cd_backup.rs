@@ -1,7 +1,7 @@
 //! Sega CD backup RAM blocks and directory, shared by the games that save there.
 //!
 //! A directory at the volume's end names each file and its first 64-byte block. An encoded block
-//! holds 32 data bytes with two CRCs and two layers of Reed-Solomon parity.
+//! holds 32 data bytes, two CRCs, and two layers of Reed-Solomon parity.
 //!
 //! Encoding, ported from Ian Karlsson's MIT-licensed buram (see `LICENSE-BURAM`):
 //! <https://github.com/superctr/buram/blob/98c27a650be9c8f8e35271f44f5d127ba450edb6/buram.c>.

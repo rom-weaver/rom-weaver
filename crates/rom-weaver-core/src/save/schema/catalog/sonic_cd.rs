@@ -108,7 +108,7 @@ fn definition(id: &str, name: &str, size: usize) -> GameDefinition {
     }
 }
 
-/// The offset of the Sonic CD file, when it is plain and has its full size.
+/// The offset of the Sonic CD file, when it is plain and full size.
 fn file_offset(volume: &[u8]) -> Option<usize> {
     let file = find_file(volume, FILE_NAME)?;
     (!file.is_encoded && file.length() == FILE_SIZE).then_some(file.start)

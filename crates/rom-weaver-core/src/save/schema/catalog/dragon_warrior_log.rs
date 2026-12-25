@@ -45,7 +45,7 @@ impl Log {
     }
 }
 
-/// The parts of a game that differ: its two owner string offsets, its logs, and its used test.
+/// What differs per game: the two owner string offsets, the logs, and the used test.
 pub(super) struct LogBook {
     pub(super) owners: [usize; 2],
     pub(super) log: fn(usize) -> Log,

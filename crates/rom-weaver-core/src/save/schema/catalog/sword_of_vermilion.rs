@@ -50,7 +50,7 @@ fn word(copy: &[u8], offset: usize) -> u16 {
     u16::from_be_bytes([copy[offset], copy[offset + 1]])
 }
 
-// The checksum alone is 16 bits, so the lists and the level MUST also be possible.
+// The checksum has only 16 bits. The lists and the level MUST also be possible.
 fn is_valid_copy(copy: &[u8]) -> bool {
     let is_named = copy[NAME_START].iter().any(|&byte| byte != 0);
     let has_possible_lists = LIST_LENGTHS

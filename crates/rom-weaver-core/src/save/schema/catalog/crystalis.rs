@@ -2,8 +2,8 @@ use super::super::rules::{Condition, Store};
 use super::*;
 
 // Offsets and the slot check come from two disassemblies. Neither has a licence.
-// Only facts are used. crystalisdisassembly: prg_0xB copies and stamps a save,
-// prg_0xF compares both copies at reset, and prg_0xD shows money and experience.
+// Only facts are used. crystalisdisassembly: prg_0xB copies and stamps a save. prg_0xF compares
+// both copies at reset. prg_0xD shows money and experience.
 // https://github.com/crystalisdisassembly/crystalisdisassembly/tree/b049e8be6238b6b790dd0ffdae41dd1d6048b9b2
 // crystalis-randomizer: notes/save and notes/ram agree on the layout.
 // https://github.com/crystalis-randomizer/crystalis-randomizer/tree/497731dfe666fd51f6e6335d8dcd67385c0b696b

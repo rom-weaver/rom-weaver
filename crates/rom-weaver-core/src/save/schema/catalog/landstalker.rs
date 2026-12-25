@@ -118,7 +118,7 @@ impl Nibble {
         if self.owned_only { count.min(1) } else { count }
     }
 
-    // Field writes work on the shown value, so every nibble holds it until the stores below.
+    // Field writes work on the shown value. Every nibble holds it until the stores below.
     fn decode_store(self) -> rules::Store {
         byte_store(self.offset, Some(self.mask().into()), move |bytes| {
             self.shown(bytes).into()

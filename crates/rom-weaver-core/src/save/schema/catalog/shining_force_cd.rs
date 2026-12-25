@@ -1,7 +1,7 @@
 //! Shining Force CD (Sega CD backup RAM).
 //!
-//! Each save is an encoded 99-block file, `SFCD_DAT_00` in internal memory and `SFCD_DAT_01` to
-//! `04` on a RAM cartridge. The file holds 3168 bytes and the game adds no checksum of its own.
+//! Each save is an encoded 99-block file. Internal memory holds `SFCD_DAT_00`. A RAM cartridge
+//! holds `SFCD_DAT_01` to `04`. The file holds 3168 bytes and the game adds no checksum of its own.
 //! The block CRCs and parity cover it.
 //!
 //! Character, gold, and book offsets, facts only:
@@ -367,7 +367,7 @@ mod tests {
         data[0xb60..0xb64].copy_from_slice(&500u32.to_be_bytes());
         data[0xbc9] = 1;
         data[0x500] = 0x5a;
-        // In an internal volume this byte sits where slot 1's book would be in the raw save.
+        // In an internal volume, this byte sits where a raw save has slot 1's book.
         data[0xb49] = 1;
         data
     }
@@ -527,7 +527,7 @@ mod tests {
     fn shows_no_slot_for_a_missing_file_inside_another_file() {
         let mut file = volume(8192, &[]);
         file.extend(volume(65536, &[(b"SFCD_DAT_01", 100)]));
-        // The internal save's book would be at byte 0x449 of this file in the raw save.
+        // In a raw save, the internal save's book is at byte 0x449 of this file.
         let mut inside = data();
         inside[0x449] = 1;
         put(&mut file, 8192, 100, &inside);

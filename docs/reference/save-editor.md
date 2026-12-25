@@ -98,7 +98,7 @@ Dragon Warrior does not store the level or the base stats. The game computes the
 
 The Dragon Warrior III and IV profiles cover the USA cartridges. The Famicom versions are not recognized.
 
-The Famicom Final Fantasy games and EarthBound Beginnings also keep a working copy of the current game. The editor changes only the save slots. An edit shows after that slot is loaded.
+The Famicom Final Fantasy games and EarthBound Beginnings also keep a working copy. The editor changes only the save slots. An edit shows after that slot is loaded.
 
 Crystalis and EarthBound Beginnings are untested with a real save.
 
@@ -405,7 +405,7 @@ The editor refuses a file whose empty end was cut off. The 8,240-byte Landstalke
 | Shining Force CD | 3 | Yes |
 | Sonic the Hedgehog CD | 2 | Yes |
 
-The editor finds the Sonic CD and Shining Force CD saves in the backup RAM directory. Saves from other games in the same file do not change.
+The editor finds Sonic CD and Shining Force CD saves in the backup RAM directory. Saves from other games in the same file do not change.
 
 ### Sega 32X
 

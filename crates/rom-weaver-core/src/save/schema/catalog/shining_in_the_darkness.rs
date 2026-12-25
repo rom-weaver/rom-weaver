@@ -1,7 +1,7 @@
 //! Shining in the Darkness (Sega Genesis).
 //!
-//! Battery RAM holds three slots. Each copies 0xA00 bytes of work RAM and has a one-byte
-//! additive checksum outside the slot.
+//! Battery RAM holds three slots. Each copies 0xA00 bytes of work RAM. Its one-byte additive
+//! checksum is outside the slot.
 //!
 //! Layout and checksum, facts only:
 //! <https://github.com/ShiningForceCentral/SITDDISASM/blob/d790e3c8ac2d9c723266140ea9c6cdabf4a602df/disasm/sitd-01.asm>.
