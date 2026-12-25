@@ -696,7 +696,7 @@ mod tests {
         assert_eq!(resolved_name("game.zcia"), Some("z3ds"));
         // Extract-only containers still resolve; the create capability is the caller's concern.
         assert_eq!(resolved_name("disc.cso"), Some("cso"));
-        // A CIA is a ROM that only an explicit extract converts, so the output name picks nothing.
+        // Only an explicit extract converts a CIA, so the output name picks nothing.
         assert_eq!(resolved_name("game.cia"), None);
         // Unknown / non-container extensions and extensionless names resolve to nothing.
         assert_eq!(resolved_name("rom.gba"), None);

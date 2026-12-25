@@ -157,7 +157,7 @@ const useExtractSession = (localizer: Localizer) => {
     [extract, localizer],
   );
 
-  /** Drops the current run, its prompt, its error, and its outputs before another source is staged. */
+  /** Drops the current run, prompt, error, and outputs before another source is staged. */
   const reset = useCallback(() => {
     runIdRef.current += 1;
     abortRef.current?.abort();

@@ -128,7 +128,7 @@ pub const ERROR_CODE_CONTAINER_NOT_3DS: &str = "container.not_3ds";
 /// A CIA or a partition in it is encrypted, and no console keys are available.
 pub const ERROR_CODE_CIA_ENCRYPTED: &str = "cia.encrypted";
 
-/// A CIA holds a title with no cartridge image form, such as an update or downloadable content.
+/// A CIA holds an update, downloadable content, or another title with no cartridge form.
 /// Carries `title_id`.
 pub const ERROR_CODE_CIA_UNSUPPORTED_TITLE: &str = "cia.unsupported_title";
 

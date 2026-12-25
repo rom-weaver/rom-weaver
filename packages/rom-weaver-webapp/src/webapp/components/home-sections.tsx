@@ -37,7 +37,7 @@ const APPLY_FORMATS = ROM_WEAVER_PATCH_FORMATS.filter((format) => format.capabil
 const EXTRACT_FORMATS = ROM_WEAVER_CONTAINER_FORMATS.filter((format) => format.capabilities.extract);
 /** Matches the algorithm list in docs/reference/formats.md#checksum-support. */
 const CHECKSUM_ALGORITHMS = ROM_WEAVER_CHECKSUM_ALGORITHMS.map((algorithm) => algorithm.id);
-/** Each extract guide beside its compress counterpart, in the shared guides' order, then the Convert ones. */
+/** Each extract guide beside its compress counterpart, in the shared guides' order. The Convert guides come last. */
 const DISC_GUIDES = [
   ...EXTRACT_FORMAT_GUIDES.flatMap((extract, index) => {
     const compress = COMPRESS_FORMAT_GUIDES[index];

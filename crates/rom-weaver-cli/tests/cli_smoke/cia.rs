@@ -29,7 +29,7 @@ fn u64_at(bytes: &[u8], offset: usize) -> u64 {
 fn cia_extract_writes_a_cartridge_image_with_the_same_partitions() {
     let temp = setup_temp_dir();
     let mut cia = game();
-    // A download play child sits in partition 2, and its odd size is padded to a media unit.
+    // A download play child sits in partition 2. Its odd size is padded to a media unit.
     let mut child = content(2, 0x600, 0x33);
     child.data.extend_from_slice(&[0x44; 5]);
     cia.contents.push(child);

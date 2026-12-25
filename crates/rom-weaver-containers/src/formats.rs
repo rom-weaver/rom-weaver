@@ -745,8 +745,8 @@ pub struct ContainerRegistry {
 }
 
 /// Whether `handler` converts a file that is itself a ROM. Patching, checksums, compression, and
-/// archive descent MUST see such a file as it is, so only an explicit extract of that very file
-/// reaches the handler, through [`ContainerRegistry::probe_for_extract`].
+/// archive descent MUST see such a file as it is. Only an explicit extract reaches the handler,
+/// through [`ContainerRegistry::probe_for_extract`].
 fn converts_rom_on_request(handler: &dyn ContainerHandler) -> bool {
     handler.descriptor().name == CIA.name
 }
@@ -782,8 +782,7 @@ impl ContainerRegistry {
         &self.handlers
     }
 
-    /// The handler for a file the user asked to extract: [`Self::probe`], plus the formats that
-    /// convert a ROM only on request.
+    /// Like [`Self::probe`], but also returns the formats that convert a ROM only on request.
     pub fn probe_for_extract(&self, path: &Path) -> Option<Arc<dyn ContainerHandler>> {
         let mut conversions = self
             .handlers

@@ -1,12 +1,4 @@
-//! Nintendo 3DS CIA packages, converted to CCI cartridge images.
-//!
-//! A CIA is an install package: certificates, a ticket, title metadata (TMD), then one NCCH
-//! partition per content. A CCI holds the same NCCH partitions behind an NCSD header at fixed
-//! cartridge offsets, so the conversion copies the partitions byte for byte and writes new
-//! headers. Layouts: <https://www.3dbrew.org/wiki/CIA>, <https://www.3dbrew.org/wiki/TMD>,
-//! <https://www.3dbrew.org/wiki/NCSD>, <https://www.3dbrew.org/wiki/NCCH>.
-//!
-//! rom-weaver ships no console keys, so only decrypted packages convert.
+//! Converts decrypted Nintendo 3DS `.cia` packages to `.cci` cartridge images.
 
 use super::*;
 use rom_weaver_core::{
@@ -17,17 +9,18 @@ use std::ops::Range;
 use tracing::debug;
 
 /// A CIA starts with its little-endian header size, 0x2020.
+/// Layout: <https://www.3dbrew.org/wiki/CIA>.
 pub(crate) const CIA_HEADER_SIZE_BYTES: [u8; 4] = [0x20, 0x20, 0, 0];
 const CIA_HEADER_SIZE: usize = 0x2020;
 const CIA_CONTENT_INDEX_OFFSET: usize = 0x20;
 /// Each CIA section starts on a 64-byte boundary.
 const CIA_SECTION_ALIGNMENT: u64 = 64;
 
+/// Title metadata (TMD) layout: <https://www.3dbrew.org/wiki/TMD>.
 const TMD_HEADER_SIZE: usize = 0xC4;
 const TMD_CONTENT_INFO_SIZE: usize = 64 * 0x24;
 const TMD_CONTENT_RECORD_SIZE: usize = 0x30;
 const TMD_CONTENT_ENCRYPTED: u16 = 0x0001;
-/// Signature, header, content info records, and 65,535 content records fit well within this.
 const TMD_MAX_SIZE: u64 = 4 * 1024 * 1024;
 
 const MEDIA_UNIT: u64 = 0x200;
@@ -164,7 +157,8 @@ pub fn three_ds_media_unit(header: &[u8; NCCH_HEADER_SIZE]) -> Result<u64> {
     Ok(MEDIA_UNIT << shift)
 }
 
-/// The bytes an NCCH partition says it holds, and proof that it is readable without keys.
+/// Checks that a content is a decrypted partition that fits its size.
+/// Layout: <https://www.3dbrew.org/wiki/NCCH>.
 fn check_ncch_header(index: u16, header: &[u8; NCCH_HEADER_SIZE], size: u64) -> Result<()> {
     // An encrypted content has a clear flag in neither place, so its magic is noise.
     if &header[0x100..0x104] != b"NCCH" {
@@ -339,6 +333,7 @@ impl CiaPackage {
         })
     }
 
+    /// Layout: <https://www.3dbrew.org/wiki/NCSD>.
     fn cci_header(&self, layout: &CciLayout) -> Result<Vec<u8>> {
         let mut header = vec![0_u8; CCI_HEADER_SIZE];
         let mut put = |offset: usize, bytes: &[u8]| {
@@ -413,8 +408,8 @@ impl CiaContainerHandler {
 }
 
 impl CciPlan {
-    /// Writes the CCI in one forward pass and returns a warning for each content whose bytes do
-    /// not match the hash in the title metadata.
+    /// Writes the CCI in one forward pass. Returns a warning for each content whose hash does not
+    /// match the title metadata.
     fn write_cci(
         &mut self,
         progress: &ContainerProgressContext<'_>,

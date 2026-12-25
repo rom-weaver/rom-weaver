@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Notice } from "../../public/react/components/ds/feedback.tsx";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 
-/** Holds a CIA package, which is a ROM rather than an archive, until Convert takes it. */
+/** Holds a CIA package until Convert takes it. */
 const useCiaHandoff = (onUseFilesInConvert?: (files: File[]) => void) => {
   const localizer = useUiLocalizer();
   const [file, setFile] = useState<File | null>(null);

@@ -15,7 +15,7 @@ Convert a decrypted Nintendo 3DS `.cia` package to a `.cci` cartridge image in y
 ## Convert the CIA
 
 1. Open [Convert](https://rom-weaver.com/convert-files).
-2. Add one `.cia` file, or choose it with **Choose a CIA file** on this page, or drop it here to open Convert with it.
+2. Add one `.cia` file. You can also drop it here, or use **Choose a CIA file** on this page.
 3. In **Output**, keep **CCI**. Change the filename if you want.
 4. Select **Convert**.
 5. When the `.cci` file is ready, select **Download**.
@@ -24,7 +24,7 @@ To store the `.cia` itself in a smaller file, pick **.zcia** instead. That does 
 
 Keep the page open until the conversion and the download finish. To stop the conversion, use the cancel control on the progress bar.
 
-Renaming a `.cia` to `.cci` does not convert it. A `.cci` and a cartridge `.3ds` are the same format, so you can rename the result to `.3ds`.
+Renaming a `.cia` to `.cci` does not convert it. A `.cci` and a cartridge `.3ds` are the same format. You can rename the result to `.3ds`.
 
 If your file is a `.zcia`, [decompress it first](extract-z3ds-browser.md). If it is inside a ZIP or 7z, extract that archive first. Then add the `.cia` itself.
 
@@ -38,7 +38,7 @@ Convert writes `practice-package.cci` at 18,944 bytes. Its SHA-1 in [Checksum fi
 
 | What you see | What to do |
 | --- | --- |
-| The file **is encrypted** | rom-weaver has no console keys. Decrypt the CIA with a tool that uses the keys from your own console, then convert the decrypted copy. |
+| The file **is encrypted** | rom-weaver has no console keys. Decrypt the CIA with a tool that uses keys from your own console. Then convert the decrypted copy. |
 | The file **is an update, downloadable content, or a system title** | These have no cartridge form. Install the CIA in your emulator or on your console instead. |
 | The file is **cut short** | The file is incomplete. Compare its size with the source, then copy or download it again. |
 
@@ -46,8 +46,8 @@ Convert writes `practice-package.cci` at 18,944 bytes. Its SHA-1 in [Checksum fi
 
 Open the `.cci` in your emulator. Keep the `.cia` until you check it.
 
-If Convert warns that content **does not match its SHA-256**, the CIA may be damaged. Some decryption tools keep the old hash, which causes the same warning in a good file.
+If Convert warns that content **does not match its SHA-256**, the CIA may be damaged. Some decryption tools keep the old hash, so a good file can also show this.
 
-The new cartridge header is unsigned. Two homebrew packages, converted with the command-line build, started in Azahar 2127.1.1. The conversion was not tested on a console or a flash cart, or with a real game that has save data.
+The new cartridge header is unsigned. The conversion is untested on a console or a flash cart. Real games with save data are also untested.
 
 To make the result smaller, [compress it to ZCCI](convert-to-z3ds-browser.md). To convert in a terminal, use the [CLI archive guide](work-with-archives.md#convert-a-3ds-cia-to-cci). The [format reference](../reference/formats.md#cia-to-cci) lists what the new header holds.
