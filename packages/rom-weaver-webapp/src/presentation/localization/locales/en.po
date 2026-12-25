@@ -1995,6 +1995,11 @@ msgstr "Clear and start over"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.resetTitle"
+msgstr "Clear everything?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.clearExpectedRom"
 msgstr "Clear the expected ROM"
 
@@ -2662,6 +2667,16 @@ msgstr "Disc files"
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.condition.unsupported_media_profile"
 msgstr "Disc layout can't be matched"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.discardConfirm"
+msgstr "Discard changes"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.discardTitle"
+msgstr "Discard settings changes?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3895,6 +3910,11 @@ msgstr "keep current ({order})"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.discardCancel"
+msgstr "Keep editing"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.header.keepInfo"
 msgstr "Keep header: the patched output carries the ROM header."
 
@@ -3980,6 +4000,11 @@ msgstr "layout differs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.leaveTitle"
+msgstr "Leave and lose work?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.exit"
 msgstr "Leave the guide"
 
@@ -3992,6 +4017,16 @@ msgstr "Leave the ROM out for a patch-only release, so each player supplies thei
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkSelectionUnchanged"
 msgstr "Leave unchanged"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.reloadPlaylist"
+msgstr "Leaving Make playlist now can leave discs half renamed or lose its ZIP. Leave anyway?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.leaveBody"
+msgstr "Leaving the app may lose your added files and finished output. Open the link anyway?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4807,6 +4842,11 @@ msgstr "Open in Create"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.openTest"
 msgstr "Open in the Test tab"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.leaveConfirm"
+msgstr "Open link"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5750,6 +5790,16 @@ msgstr "Reload"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.reloadTitle"
+msgstr "Reload and lose changes?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.reloadConfirm"
+msgstr "Reload now"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.update.reloadNow"
 msgstr "Reload now"
 
@@ -6590,6 +6640,11 @@ msgstr "Status"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.stay"
+msgstr "Stay here"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.romChoice.replaceNote"
 msgstr "Stay in Patches & cheats with this ROM as the original."
 
@@ -7295,8 +7350,18 @@ msgstr "This patch was made for a different ROM. Choose the ROM it expects."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.confirm.resetBody"
+msgstr "This removes the files and results in every tool. Your saved settings are kept."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.workflow.startOverBody"
 msgstr "This removes the files and results on this page. Your saved settings and other tabs are kept."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.reloadWork"
+msgstr "This removes the files, changes, and results you have open. Your saved settings are kept."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7997,6 +8062,16 @@ msgstr "You can still continue, but the result may not be what you expect."
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.choseByHand"
 msgstr "You chose {platform} by hand."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.discardBody"
+msgstr "You have unsaved settings changes. Close settings and discard them?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.confirm.reloadSettings"
+msgstr "You have unsaved settings changes. Reload and lose them?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
