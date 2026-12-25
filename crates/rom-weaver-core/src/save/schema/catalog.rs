@@ -655,6 +655,8 @@ pub(in crate::save) mod ogre_battle_64;
 pub(in crate::save) mod paper_mario;
 pub(in crate::save) mod paper_mario_the_thousand_year_door;
 pub(in crate::save) mod phantasy_star;
+pub(in crate::save) mod phantasy_star_ii;
+pub(in crate::save) mod phantasy_star_iv;
 pub(in crate::save) mod playstation_card;
 pub(in crate::save) mod pokemon_generation_i;
 pub(in crate::save) mod pokemon_generation_ii;
@@ -807,6 +809,8 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(shining_force::schemas());
             games.extend(soleil::schemas());
             games.extend(phantasy_star::schemas());
+            games.extend(phantasy_star_ii::schemas());
+            games.extend(phantasy_star_iv::schemas());
             games.extend(castlevania_aria_of_sorrow::schemas());
             games.extend(castlevania_circle_of_the_moon::schemas());
             games.extend(snowboarding_1080::schemas());
