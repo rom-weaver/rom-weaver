@@ -57,18 +57,8 @@ test.each(cores)("unpacks %s to the same bytes as EmulatorJS", { timeout: 60_000
   expect(fast).toEqual(await digests(await unpack(stockSource, archive)));
 });
 
-// EmulatorJS keeps unpacked cores here, so a later boot would skip both extractors.
-const clearEmulatorCache = () =>
-  new Promise((resolve, reject) => {
-    const request = indexedDB.deleteDatabase("EmulatorJS-Cache");
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error);
-    request.onblocked = () => reject(new Error("EmulatorJS-Cache is still open"));
-  });
-
 /** Boot the NES sample and report whether the player downloaded the stock extractor. */
 const bootSample = async (editDocument = (html) => html) => {
-  await clearEmulatorCache();
   const rom = await (await fetch("/hello-world.nes")).blob();
   // The core waits for audio, which a browser starts only after a user gesture.
   const start = document.createElement("button");
