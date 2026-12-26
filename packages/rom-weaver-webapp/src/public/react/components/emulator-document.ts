@@ -255,8 +255,37 @@ const PREPARE_EMULATORJS = `
                   .join('');
               };
             }
+            // EmulatorJS asks for a tap until it sees a running OpenAL source, so its prompt can stay over a game that
+            // already plays, and its button does nothing. This one shows only while the audio context is suspended.
+            if (value && typeof value.checkStarted === 'function') value.checkStarted = askForAudioTap;
           },
         });
+        function askForAudioTap() {
+          const audio = () => {
+            const al = this.Module && this.Module.AL;
+            return al && al.currentCtx && al.currentCtx.audioCtx;
+          };
+          const suspended = () => {
+            const context = audio();
+            return !!context && context.state === 'suspended';
+          };
+          if (!suspended()) return;
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = (this.frontend || this).localization('Click to resume Emulator');
+          button.style.cssText = 'position:absolute;inset:0;margin:auto;width:70%;height:64px;z-index:10000;' +
+            'border:0;border-radius:8px;background:#1aafff;color:#000;font:600 18px sans-serif';
+          button.addEventListener('click', () => {
+            const context = audio();
+            if (context) context.resume().catch((error) => console.warn('Could not resume the emulator audio', error));
+          });
+          document.body.appendChild(button);
+          const timer = setInterval(() => {
+            if (suspended()) return;
+            clearInterval(timer);
+            button.remove();
+          }, 100);
+        }
       })();`;
 
 /** The game URL ends in a `#` part that carries the file name; the Blob is stored under the URL without it. */
@@ -636,13 +665,29 @@ const createEmulatorAudioContextBridgeScript = (gameName: string) => `
         if (!bridge || !NativeAudioContext) return;
         function RomWeaverAudioContext(options) {
           const prepared = bridge.takePrepared(${toScriptString(gameName)}, options);
-          if (prepared) return prepared;
+          if (prepared) {
+            // The page owns this context. The player closes the one it makes to read the sample rate, and that
+            // MUST NOT close the context that the tap unlocked.
+            if (!prepared.romWeaverClose) {
+              prepared.romWeaverClose = prepared.close;
+              prepared.close = () => Promise.resolve();
+            }
+            return prepared;
+          }
           return arguments.length ? new NativeAudioContext(options) : new NativeAudioContext();
         }
         RomWeaverAudioContext.prototype = NativeAudioContext.prototype;
         Object.setPrototypeOf(RomWeaverAudioContext, NativeAudioContext);
         window.AudioContext = RomWeaverAudioContext;
         window.webkitAudioContext = RomWeaverAudioContext;
+        // The core creates its audio only after it downloads, which can be long after the tap on the start button.
+        // The page creates the context during the tap, and the core takes it later.
+        document.addEventListener("click", (event) => {
+          const target = event.target;
+          if (target && typeof target.closest === "function" && target.closest(".ejs_start_button")) {
+            bridge.prepare(${toScriptString(gameName)});
+          }
+        }, true);
       })();`;
 
 const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId: string) => `

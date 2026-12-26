@@ -405,6 +405,100 @@ describe("createEmulatorDocument", () => {
     expect(document).toContain("EJS_ready");
   });
 
+  it("asks the page for audio during a tap on the start button", () => {
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes");
+    const script = document.split("<script>").find((part) => part.includes("bridge.takePrepared"));
+    const prepare = vi.fn();
+    let onClick: ((event: { target: unknown }) => void) | undefined;
+    const window: Record<string, unknown> = {
+      AudioContext: class {},
+      parent: { __romWeaverEmulatorAudio: { prepare, takePrepared: () => null } },
+    };
+    runInNewContext(script?.split("</script>")[0] ?? "", {
+      document: {
+        addEventListener: (type: string, listener: (event: { target: unknown }) => void) => {
+          if (type === "click") onClick = listener;
+        },
+      },
+      window,
+    });
+
+    onClick?.({ target: { closest: () => null } });
+    expect(prepare).not.toHaveBeenCalled();
+    onClick?.({ target: { closest: (selector: string) => (selector === ".ejs_start_button" ? {} : null) } });
+    expect(prepare).toHaveBeenCalledWith("game.nes");
+  });
+
+  it("keeps the borrowed audio context open when the player closes it", async () => {
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes");
+    const script = document.split("<script>").find((part) => part.includes("bridge.takePrepared"));
+    const close = vi.fn(async () => undefined);
+    const lent = { close, sampleRate: 48_000 };
+    const window: Record<string, unknown> = {
+      AudioContext: class {},
+      parent: { __romWeaverEmulatorAudio: { prepare: vi.fn(), takePrepared: () => lent } },
+    };
+    runInNewContext(script?.split("</script>")[0] ?? "", { document: { addEventListener: () => undefined }, window });
+
+    // EmulatorJS reads the sample rate from a context that it closes at once.
+    const Context = window.AudioContext as new () => typeof lent;
+    await new Context().close();
+    await new Context().close();
+
+    expect(close).not.toHaveBeenCalled();
+    expect((lent as typeof lent & { romWeaverClose?: () => Promise<void> }).romWeaverClose).toBe(close);
+  });
+
+  it("asks for a tap only while the audio context is suspended", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes");
+    const script = document.split("<script>").find((part) => part.includes("askForAudioTap"));
+    const audio = { resume: vi.fn(async () => undefined), state: "running" };
+    const shown: object[] = [];
+    let onClick: (() => void) | undefined;
+    const button = {
+      addEventListener: (_type: string, listener: () => void) => {
+        onClick = listener;
+      },
+      remove: () => {
+        shown.length = 0;
+      },
+      style: {},
+    };
+    const window: { EJS_emulator?: unknown; fetch: () => void } = { fetch: () => undefined };
+    runInNewContext(script?.split("</script>")[0] ?? "", {
+      clearInterval,
+      console,
+      document: { body: { appendChild: (child: object) => shown.push(child) }, createElement: () => button },
+      setInterval,
+      window,
+    });
+    const emulator = {
+      checkStarted: () => undefined,
+      localization: (text: string) => text,
+      Module: { AL: { currentCtx: null as { audioCtx: typeof audio } | null } },
+    };
+    window.EJS_emulator = emulator;
+
+    // A core without an OpenAL context, and one whose audio runs, have nothing to ask for.
+    emulator.checkStarted();
+    emulator.Module.AL.currentCtx = { audioCtx: audio };
+    emulator.checkStarted();
+    expect(shown).toHaveLength(0);
+
+    audio.state = "suspended";
+    emulator.checkStarted();
+    expect(shown).toEqual([button]);
+    onClick?.();
+    expect(audio.resume).toHaveBeenCalledOnce();
+    audio.state = "running";
+    vi.advanceTimersByTime(100);
+    expect(shown).toHaveLength(0);
+  });
+
   it("builds a silent headless player without the save and audio bridges", () => {
     const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes", { headless: true });
 

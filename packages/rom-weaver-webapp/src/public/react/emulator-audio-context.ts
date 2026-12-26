@@ -11,6 +11,7 @@ type PreparedAudioContext = {
 };
 type EmulatorAudioBridge = {
   hasPrepared: (gameName: string) => boolean;
+  prepare: (gameName: string) => boolean;
   takePrepared: (gameName: string, options?: AudioContextOptions) => AudioContext | null;
 };
 type EmulatorAudioWindow = Window &
@@ -18,6 +19,8 @@ type EmulatorAudioWindow = Window &
     __romWeaverEmulatorAudio?: EmulatorAudioBridge;
     webkitAudioContext?: AudioContextConstructor;
   };
+// The player document replaces `close` on a context it borrows and keeps the real one here.
+type LentAudioContext = AudioContext & { romWeaverClose?: () => Promise<void> };
 type NavigatorWithAudioSession = Navigator & {
   audioSession?: { type: string };
 };
@@ -25,10 +28,14 @@ type NavigatorWithAudioSession = Navigator & {
 let activeContexts = new Map<string, AudioContext>();
 let pendingContext: PreparedAudioContext | null = null;
 let startRequestHandler: ((gameName?: string) => boolean) | null = null;
+// Contexts that were created or resumed during a user action, which WebKit lets run.
+const unlockedContexts = new WeakSet<AudioContext>();
 
 const closeContext = (context: AudioContext, gameName?: string) => {
   if (context.state === "closed") return;
-  void context.close().catch((error) => {
+  const lent = context as LentAudioContext;
+  const closing = lent.romWeaverClose ? lent.romWeaverClose.call(context) : context.close();
+  void closing.catch((error) => {
     logger.warn("Emulator audio context cleanup failed", {
       gameName,
       message: error instanceof Error ? error.message : String(error || ""),
@@ -48,6 +55,12 @@ const isAppleMobileRuntime = (windowObject: Window) =>
     platform: windowObject.navigator.platform,
     userAgent: windowObject.navigator.userAgent,
   });
+
+// WebKit keeps a tap's activation for a few seconds, so a slow ROM read can outlive it.
+// A browser without `userActivation` cannot say, so it is trusted.
+const noteUserAction = (context: AudioContext, windowObject: Window) => {
+  if (windowObject.navigator.userActivation?.isActive ?? true) unlockedContexts.add(context);
+};
 
 const getAudioContextConstructor = (windowObject: Window): AudioContextConstructor | null => {
   const audioWindow = windowObject as EmulatorAudioWindow;
@@ -103,6 +116,7 @@ const prepareEmulatorAudioContext = (gameName?: string): boolean => {
     const active = activeContexts.get(gameName);
     if (active && active.state !== "closed") {
       closePendingContext();
+      noteUserAction(active, window);
       resumeContext(active, gameName);
       return true;
     }
@@ -118,6 +132,7 @@ const prepareEmulatorAudioContext = (gameName?: string): boolean => {
     if (!pendingContext.gameName) canReuse = true;
     if (canReuse) {
       if (gameName) pendingContext.gameName = gameName;
+      noteUserAction(pendingContext.context, window);
       resumeContext(pendingContext.context, pendingContext.gameName);
       return true;
     }
@@ -132,6 +147,7 @@ const prepareEmulatorAudioContext = (gameName?: string): boolean => {
     // https://github.com/WebKit/WebKit/blob/main/Source/WebCore/Modules/webaudio/AudioContext.cpp
     const context = new AudioContextClass({ latencyHint: "interactive", sampleRate: EMULATOR_AUDIO_SAMPLE_RATE });
     pendingContext = { context, gameName };
+    noteUserAction(context, window);
     resumeContext(context, gameName);
     logger.trace("Prepared parent-owned EmulatorJS audio context", {
       gameName,
@@ -148,10 +164,20 @@ const prepareEmulatorAudioContext = (gameName?: string): boolean => {
   }
 };
 
-const hasPreparedEmulatorAudioContext = (gameName: string): boolean =>
-  Boolean(pendingContext && (!pendingContext.gameName || pendingContext.gameName === gameName));
+/** True when the game can start by itself with sound. Otherwise the player MUST wait for a tap on its start button. */
+const hasPreparedEmulatorAudioContext = (gameName: string): boolean => {
+  if (!pendingContext || (pendingContext.gameName && pendingContext.gameName !== gameName)) return false;
+  const { context } = pendingContext;
+  return context.state === "running" || unlockedContexts.has(context);
+};
 
 const takePreparedEmulatorAudioContext = (gameName: string, options?: AudioContextOptions): AudioContext | null => {
+  // A player asks more than once: EmulatorJS first makes a context only to read its sample rate, and a core can
+  // restart its audio. A context made then, long after the tap, stays suspended on WebKit.
+  const active = activeContexts.get(gameName);
+  if (active && active.state !== "closed") {
+    return !options?.sampleRate || active.sampleRate === options.sampleRate ? active : null;
+  }
   if (!pendingContext || (pendingContext.gameName && pendingContext.gameName !== gameName)) return null;
   const { context } = pendingContext;
   if (options?.sampleRate && context.sampleRate !== options.sampleRate) {
@@ -171,6 +197,17 @@ const takePreparedEmulatorAudioContext = (gameName: string, options?: AudioConte
     sampleRate: context.sampleRate,
   });
   return context;
+};
+
+/** Take the context back from a player that is being removed, so the next player of the same game can use it. */
+const releaseEmulatorAudioContext = (gameName: string) => {
+  const active = activeContexts.get(gameName);
+  if (!active) return;
+  activeContexts.delete(gameName);
+  if (active.state === "closed") return;
+  // A newer pending context came from a later user action, so it wins.
+  if (pendingContext) closeContext(active, gameName);
+  else pendingContext = { context: active, gameName };
 };
 
 const disposeEmulatorAudioContext = (gameName: string) => {
@@ -201,6 +238,7 @@ if (typeof window !== "undefined") {
   const audioWindow = window as EmulatorAudioWindow;
   audioWindow.__romWeaverEmulatorAudio = {
     hasPrepared: hasPreparedEmulatorAudioContext,
+    prepare: prepareEmulatorAudioContext,
     takePrepared: takePreparedEmulatorAudioContext,
   };
   window.addEventListener("pagehide", disposeAllEmulatorAudioContexts, { once: true });
@@ -211,5 +249,6 @@ export {
   disposeEmulatorAudioContext,
   prepareEmulatorAudioContext,
   registerEmulatorStartRequestHandler,
+  releaseEmulatorAudioContext,
   requestEmulatorStartFromUserAction,
 };
