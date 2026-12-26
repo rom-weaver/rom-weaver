@@ -217,6 +217,26 @@ describe("a stored save when a player is removed", () => {
     expect(await stored()).toEqual([7, 8]);
   });
 
+  it("stays when save storage is turned on while a game that opened without it runs", async () => {
+    await openGame(false);
+    const { player } = await play();
+    expect(player.memory()).toEqual(new Uint8Array(BLANK));
+    configureEmulatorSaveStorage(true);
+    player.gameManager.saveSaveFiles();
+    await settle();
+    expect(await stored()).toEqual([7, 8]);
+    player.saveInGame([2, 3]);
+    player.gameManager.saveSaveFiles();
+    await settle();
+    player.saveInGame([3, 4]);
+    stop();
+    await settle();
+    expect([await stored(), await stored(`${SHA1}-conflict`)]).toEqual([
+      [7, 8],
+      [3, 4],
+    ]);
+  });
+
   it("stays when it could not be read, and the visitor is told until the game opens again with it", async () => {
     await openGame();
     const player = attachPlayer(await findFrame(), BLANK);

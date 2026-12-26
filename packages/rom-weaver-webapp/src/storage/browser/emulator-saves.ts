@@ -950,7 +950,7 @@ type EmulatorSaveSession = {
   events: EmulatorSaveBridgeEvents;
   /**
    * The stored SRAM as this player last read or wrote it. Unset while it plays a save that is not stored, and
-   * empty when the stored save could not be read, which keeps this player's saves off it.
+   * empty when the stored save was not read, which keeps this player's saves off it.
    */
   stored?: { sram?: Uint8Array };
   /** Where this player's saves go once something else has changed the game's stored save. */
@@ -1048,7 +1048,9 @@ const answerSaveRequest = async (session: EmulatorSaveSession, kind: "load-sram"
   const { gameId } = session;
   const reply = (data: Uint8Array | null) => postToSession(session, { data, gameId, kind, source: MESSAGE_SOURCE });
   if (kind === "load-sram") {
-    if (!saveStorageEnabled || savePreviews.has(gameId)) session.stored = undefined;
+    if (savePreviews.has(gameId)) session.stored = undefined;
+    // Save storage can be turned on while the game runs, and the game does not hold the save stored before that.
+    else if (!saveStorageEnabled) session.stored = {};
     if (gameId === PS2_MEMORY_CARD_ID) {
       reply(await readPs2MemoryCard(session));
       return;
