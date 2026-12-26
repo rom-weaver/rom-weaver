@@ -405,6 +405,30 @@ describe("createEmulatorDocument", () => {
     expect(document).toContain("EJS_ready");
   });
 
+  it("asks the page for audio during a tap on the start button", () => {
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes");
+    const script = document.split("<script>").find((part) => part.includes("bridge.takePrepared"));
+    const prepare = vi.fn();
+    let onClick: ((event: { target: unknown }) => void) | undefined;
+    const window: Record<string, unknown> = {
+      AudioContext: class {},
+      parent: { __romWeaverEmulatorAudio: { prepare, takePrepared: () => null } },
+    };
+    runInNewContext(script?.split("</script>")[0] ?? "", {
+      document: {
+        addEventListener: (type: string, listener: (event: { target: unknown }) => void) => {
+          if (type === "click") onClick = listener;
+        },
+      },
+      window,
+    });
+
+    onClick?.({ target: { closest: () => null } });
+    expect(prepare).not.toHaveBeenCalled();
+    onClick?.({ target: { closest: (selector: string) => (selector === ".ejs_start_button" ? {} : null) } });
+    expect(prepare).toHaveBeenCalledWith("game.nes");
+  });
+
   it("builds a silent headless player without the save and audio bridges", () => {
     const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes", { headless: true });
 

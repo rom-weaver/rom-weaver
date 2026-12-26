@@ -597,6 +597,14 @@ const createEmulatorAudioContextBridgeScript = (gameName: string) => `
         Object.setPrototypeOf(RomWeaverAudioContext, NativeAudioContext);
         window.AudioContext = RomWeaverAudioContext;
         window.webkitAudioContext = RomWeaverAudioContext;
+        // The core creates its audio only after it downloads, which can be long after the tap on the start button.
+        // The page creates the context during the tap, and the core takes it later.
+        document.addEventListener("click", (event) => {
+          const target = event.target;
+          if (target && typeof target.closest === "function" && target.closest(".ejs_start_button")) {
+            bridge.prepare(${toScriptString(gameName)});
+          }
+        }, true);
       })();`;
 
 const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId: string) => `
