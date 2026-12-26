@@ -5980,7 +5980,11 @@ fn patch_apply_repair_checksum_writes_no_snes_checksum_into_another_system() {
         ),
         (
             "game.smd",
-            rom_with_snes_titles(0x2_0200, &[(8, &[0xAA, 0xBB, 0x06])]),
+            // SNES repair reads past a 512-byte copier header, so the title sits 512 bytes later.
+            rom_with_snes_titles(
+                0x2_0200,
+                &[(8, &[0xAA, 0xBB, 0x06]), (0x81C0, b"NOT A SNES ROM TITLE ")],
+            ),
         ),
         ("game.pce", rom_with_snes_titles(0x2_0000, &[])),
         ("game.vb", rom_with_snes_titles(0x2_0000, &[])),
@@ -6012,7 +6016,7 @@ fn patch_apply_repair_checksum_writes_no_snes_checksum_into_another_system() {
         .chain(headers_only)
     {
         let (repaired, _) = repair_with_empty_patch(&temp, &name, &rom);
-        let touched = [0x7FDC, 0xFFDC]
+        let touched = [0x7FDC, 0x81DC, 0xFFDC]
             .iter()
             .any(|&offset| rom.get(offset..offset + 4) != repaired.get(offset..offset + 4));
         if touched && repaired.len() == rom.len() {
