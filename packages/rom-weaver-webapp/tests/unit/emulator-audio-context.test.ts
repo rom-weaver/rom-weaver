@@ -162,6 +162,30 @@ describe("emulator audio context", () => {
     expect(bridge().takePrepared("game-a")).toBe(contexts[1]);
   });
 
+  it("gives the same context to each request from one player", () => {
+    prepareEmulatorAudioContext("game-a");
+
+    const probe = bridge().takePrepared("game-a");
+    const core = bridge().takePrepared("game-a", { sampleRate: 48_000 });
+
+    expect(core).toBe(probe);
+    expect(bridge().takePrepared("game-a", { sampleRate: 44_100 })).toBeNull();
+    expect(bridge().takePrepared("game-b")).toBeNull();
+    expect(contexts).toHaveLength(1);
+  });
+
+  it("closes a borrowed context whose close the player replaced", () => {
+    prepareEmulatorAudioContext("game-a");
+    const lent = bridge().takePrepared("game-a") as AudioContext & { romWeaverClose?: AudioContext["close"] };
+    const close = contexts[0].close;
+    lent.romWeaverClose = lent.close;
+    lent.close = async () => undefined;
+
+    disposeEmulatorAudioContext("game-a");
+
+    expect(close).toHaveBeenCalledOnce();
+  });
+
   it("routes a Test gesture to the mounted emulator", () => {
     const handler = vi.fn(() => true);
     const unregister = registerEmulatorStartRequestHandler(handler);

@@ -665,7 +665,15 @@ const createEmulatorAudioContextBridgeScript = (gameName: string) => `
         if (!bridge || !NativeAudioContext) return;
         function RomWeaverAudioContext(options) {
           const prepared = bridge.takePrepared(${toScriptString(gameName)}, options);
-          if (prepared) return prepared;
+          if (prepared) {
+            // The page owns this context. The player closes the one it makes to read the sample rate, and that
+            // MUST NOT close the context that the tap unlocked.
+            if (!prepared.romWeaverClose) {
+              prepared.romWeaverClose = prepared.close;
+              prepared.close = () => Promise.resolve();
+            }
+            return prepared;
+          }
           return arguments.length ? new NativeAudioContext(options) : new NativeAudioContext();
         }
         RomWeaverAudioContext.prototype = NativeAudioContext.prototype;

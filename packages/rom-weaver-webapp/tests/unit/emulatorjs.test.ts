@@ -429,6 +429,26 @@ describe("createEmulatorDocument", () => {
     expect(prepare).toHaveBeenCalledWith("game.nes");
   });
 
+  it("keeps the borrowed audio context open when the player closes it", async () => {
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes");
+    const script = document.split("<script>").find((part) => part.includes("bridge.takePrepared"));
+    const close = vi.fn(async () => undefined);
+    const lent = { close, sampleRate: 48_000 };
+    const window: Record<string, unknown> = {
+      AudioContext: class {},
+      parent: { __romWeaverEmulatorAudio: { prepare: vi.fn(), takePrepared: () => lent } },
+    };
+    runInNewContext(script?.split("</script>")[0] ?? "", { document: { addEventListener: () => undefined }, window });
+
+    // EmulatorJS reads the sample rate from a context that it closes at once.
+    const Context = window.AudioContext as new () => typeof lent;
+    await new Context().close();
+    await new Context().close();
+
+    expect(close).not.toHaveBeenCalled();
+    expect((lent as typeof lent & { romWeaverClose?: () => Promise<void> }).romWeaverClose).toBe(close);
+  });
+
   it("asks for a tap only while the audio context is suspended", () => {
     vi.useFakeTimers();
     onTestFinished(() => {

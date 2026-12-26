@@ -19,6 +19,8 @@ type EmulatorAudioWindow = Window &
     __romWeaverEmulatorAudio?: EmulatorAudioBridge;
     webkitAudioContext?: AudioContextConstructor;
   };
+// The player document replaces `close` on a context it borrows and keeps the real one here.
+type LentAudioContext = AudioContext & { romWeaverClose?: AudioContext["close"] };
 type NavigatorWithAudioSession = Navigator & {
   audioSession?: { type: string };
 };
@@ -31,7 +33,8 @@ const unlockedContexts = new WeakSet<AudioContext>();
 
 const closeContext = (context: AudioContext, gameName?: string) => {
   if (context.state === "closed") return;
-  void context.close().catch((error) => {
+  const close = (context as LentAudioContext).romWeaverClose ?? context.close;
+  void close.call(context).catch((error) => {
     logger.warn("Emulator audio context cleanup failed", {
       gameName,
       message: error instanceof Error ? error.message : String(error || ""),
@@ -168,6 +171,12 @@ const hasPreparedEmulatorAudioContext = (gameName: string): boolean => {
 };
 
 const takePreparedEmulatorAudioContext = (gameName: string, options?: AudioContextOptions): AudioContext | null => {
+  // A player asks more than once: EmulatorJS first makes a context only to read its sample rate, and a core can
+  // restart its audio. A context made then, long after the tap, stays suspended on WebKit.
+  const active = activeContexts.get(gameName);
+  if (active && active.state !== "closed") {
+    return !options?.sampleRate || active.sampleRate === options.sampleRate ? active : null;
+  }
   if (!pendingContext || (pendingContext.gameName && pendingContext.gameName !== gameName)) return null;
   const { context } = pendingContext;
   if (options?.sampleRate && context.sampleRate !== options.sampleRate) {
