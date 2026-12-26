@@ -317,6 +317,10 @@ fn run_staged(
     let payload = out_dir.join("payload");
     let mut fallback = None;
     let mut unchanged_save = None;
+    let reports_repair_warnings = matches!(
+        &command,
+        Commands::Patch(PatchCommands::Apply(args)) if args.repair_checksum
+    );
     match &mut command {
         Commands::Extract(args) => args.output = out_dir.clone(),
         Commands::Compress(args) => args.output = payload.clone(),
@@ -351,6 +355,24 @@ fn run_staged(
         return Ok(ExitCode::from(outcome.exit_code));
     }
     let terminal = terminal.lock().unwrap_or_else(|error| error.into_inner());
+    // The success report is withheld to keep stdout for the ROM, so its warnings go to stderr.
+    if reports_repair_warnings {
+        let warnings = terminal
+            .as_ref()
+            .and_then(|event: &ProgressEvent| event.details.as_ref())
+            .and_then(|details| details.get("warnings"))
+            .and_then(serde_json::Value::as_array);
+        for warning in warnings
+            .into_iter()
+            .flatten()
+            .filter_map(serde_json::Value::as_str)
+        {
+            crate::render::write_stderr(format_args!(
+                "warning: {}\n",
+                crate::render::display_text(warning)
+            ));
+        }
+    }
     if let Some(input) = unchanged_save
         && terminal
             .as_ref()

@@ -17,16 +17,6 @@ impl CliApp {
             return Ok(HeaderRepairStatus::NotMatched);
         }
 
-        // Complete Game Boy/GBA boot logos MUST take precedence over a printable SNES title.
-        // https://github.com/devkitPro/gba-tools/blob/master/src/gbafix.c
-        let prefix = read_vec_at(file, 0, 0x150)?;
-        let is_gba = header_has_gba_boot_signature(&prefix);
-        let is_game_boy = prefix[0x104..0x134] == GAME_BOY_NINTENDO_LOGO;
-        if is_gba || is_game_boy {
-            debug!("recognized handheld header; skipping SNES title-based checksum repair");
-            return Ok(HeaderRepairStatus::NotMatched);
-        }
-
         let copier_offset =
             if file_len as u64 % SNES_COPIER_HEADER_MODULUS == ROM_HEADER_BYTES as u64 {
                 ROM_HEADER_BYTES
@@ -311,6 +301,19 @@ impl CliApp {
             return Ok(HeaderRepairStatus::NotMatched);
         };
 
+        // The seed and rounds below are CIC-6102's. Unrecognised boot code (homebrew) keeps
+        // that default.
+        let boot = read_vec_at(file, 0, 0x1000)?;
+        if let Some(cic) = detect_n64_cic(&boot, order)
+            && !cic.uses_6102_algorithm()
+        {
+            debug!(
+                cic = cic.label(),
+                "N64 checksum not repaired: unsupported boot chip"
+            );
+            return Ok(HeaderRepairStatus::UnsupportedN64Cic(cic));
+        }
+
         let old_crc1 = Self::read_n64_word_normalized(file, 0x10, order)?;
         let old_crc2 = Self::read_n64_word_normalized(file, 0x14, order)?;
 
@@ -413,29 +416,19 @@ impl CliApp {
         }
     }
 
-    pub(super) fn repair_neo_geo_pocket_header_file(
+    /// A Neo Geo Pocket header carries no checksum, and its bytes `0x24..0x30` are the title.
+    pub(super) fn validate_neo_geo_pocket_header_file(
         file: &mut File,
         file_len: usize,
     ) -> Result<HeaderRepairStatus> {
         if file_len < 0x30 {
             return Ok(HeaderRepairStatus::NotMatched);
         }
-        let mut header = read_vec_at(file, 0, 0x30)?;
-        if header[..NGP_COPYRIGHT_MAGIC.len()] != NGP_COPYRIGHT_MAGIC {
-            return Ok(HeaderRepairStatus::NotMatched);
-        }
-        let mut changed = false;
-        for value in &mut header[0x24..0x30] {
-            if *value != 0 {
-                *value = 0;
-                changed = true;
-            }
-        }
-        if changed {
-            write_all_at(file, 0x24, &header[0x24..0x30])?;
-            Ok(HeaderRepairStatus::Repaired)
-        } else {
+        let magic = read_vec_at(file, 0, NGP_COPYRIGHT_MAGIC.len())?;
+        if magic == NGP_COPYRIGHT_MAGIC {
             Ok(HeaderRepairStatus::MatchedNoChange)
+        } else {
+            Ok(HeaderRepairStatus::NotMatched)
         }
     }
 

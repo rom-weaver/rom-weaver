@@ -16,6 +16,13 @@ pub(super) struct PatchApplyReportDecoration<'a> {
     pub(super) context: &'a OperationContext,
 }
 
+/// The repair note for a run whose only change dropped a PC Engine copier header, which is no
+/// checksum fix.
+fn pce_header_removal_note(repaired_profiles: &[&str]) -> Option<String> {
+    (repaired_profiles == ["pce-tg16"])
+        .then(|| format!("removed {ROM_HEADER_BYTES}-byte copier header (pce-tg16)"))
+}
+
 impl CliApp {
     pub(super) fn decorate_patch_apply_report(
         &self,
@@ -122,7 +129,9 @@ impl CliApp {
         report: &mut OperationReport,
         finalized: PatchApplyFinalizeResult,
     ) {
-        if finalized.repaired_profiles.len() == 1 {
+        if let Some(note) = pce_header_removal_note(&finalized.repaired_profiles) {
+            report.label = format!("{}; {note}", report.label);
+        } else if finalized.repaired_profiles.len() == 1 {
             report.label = format!(
                 "{}; repaired checksum ({})",
                 report.label, finalized.repaired_profiles[0]
