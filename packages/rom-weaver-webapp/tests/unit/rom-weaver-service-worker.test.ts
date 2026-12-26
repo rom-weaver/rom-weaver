@@ -52,6 +52,7 @@ type WarmupStub = {
   installIdentifyGroup: (groupId: string) => Promise<{ id: string; installed: boolean }>;
   runNextUnit: (onInterim?: (interim: { bytes: number }) => void) => Promise<{ bytes: number; files: number }>;
   reset: () => void;
+  removeOutdatedIdentifyPacks: () => Promise<void>;
   serveOptionalIdentifyPack: (request: Request) => Promise<Response>;
   setIdentifyGroupWanted: (groupId: string, wanted: boolean) => Promise<Array<{ id: string }>>;
   installProgress: ReturnType<typeof createOfflineInstallProgressTracker>;
@@ -273,6 +274,7 @@ const createWarmupStub = (): WarmupStub => ({
   installIdentifyGroup: vi.fn(async (groupId: string) => ({ id: groupId, installed: true })),
   runNextUnit: vi.fn(async () => ({ bytes: 12, files: 1 })),
   reset: vi.fn(),
+  removeOutdatedIdentifyPacks: vi.fn(async () => undefined),
   serveOptionalIdentifyPack: vi.fn(async () => new Response("pack-bytes")),
   setIdentifyGroupWanted: vi.fn(async () => [{ id: "computers" }]),
   installProgress: createOfflineInstallProgressTracker({
@@ -2179,6 +2181,38 @@ describe("EmulatorJS route", () => {
     expect(harness.fetchStub.stub).not.toHaveBeenCalled();
   });
 
+  it("serves the offline copy of a core that EmulatorJS requests with a version query", async () => {
+    const coreUrl = `${APP_ORIGIN}/emulatorjs/data/cores/fceumm-thread-wasm.data`;
+    const harness = await loadWorker({
+      emulatorJsFiles: { "cores/fceumm-thread-wasm.data": "nes-hash" },
+      seedCaches: async (cacheStorage) => {
+        const cache = await cacheStorage.open(EMULATORJS_CACHE_NAME);
+        await cache.put(
+          new Request(coreUrl),
+          new Response("offline-core", { headers: { "x-rom-weaver-emulatorjs-sha256": "nes-hash" }, status: 200 }),
+        );
+      },
+    });
+
+    const response = await routed(harness, harness.emulatorJsRoute, new Request(`${coreUrl}?v=1798152362575`));
+
+    await expect(response.text()).resolves.toBe("offline-core");
+    expect(harness.fetchStub.stub).not.toHaveBeenCalled();
+  });
+
+  it("stores one copy of a core whatever version query it is requested with", async () => {
+    const coreUrl = `${APP_ORIGIN}/emulatorjs/data/cores/fceumm-thread-wasm.data`;
+    const harness = await loadWorker({ emulatorJsFiles: { "cores/fceumm-thread-wasm.data": "nes-hash" } });
+    harness.fetchStub.handlers.set(`${coreUrl}?v=1`, () => new Response("core", { status: 200 }));
+
+    await routed(harness, harness.emulatorJsRoute, new Request(`${coreUrl}?v=1`));
+    const second = await routed(harness, harness.emulatorJsRoute, new Request(`${coreUrl}?v=2`));
+
+    await expect(second.text()).resolves.toBe("core");
+    expect(harness.fetchStub.stub).toHaveBeenCalledTimes(1);
+    expect([...(harness.cacheStorage.caches.get(EMULATORJS_CACHE_NAME)?.entries.keys() ?? [])]).toEqual([coreUrl]);
+  });
+
   it("serves a downloaded EmulatorJS asset when storage is full", async () => {
     const harness = await loadWorker();
     await failCacheWrites(harness, EMULATORJS_CACHE_NAME);
@@ -2284,6 +2318,26 @@ describe("EmulatorJS route", () => {
     expect(await cache?.match(`${APP_ORIGIN}/emulatorjs/data/cores/fceumm-thread-wasm.data`)).toBeDefined();
     expect(await cache?.match(`${APP_ORIGIN}/emulatorjs/data/cores/snes9x-thread-wasm.data`)).toBeUndefined();
     expect(await cache?.match(`${APP_ORIGIN}/emulatorjs/data/cores/removed-wasm.data`)).toBeUndefined();
+  });
+
+  it("removes a second copy of a core stored under a version query on activate", async () => {
+    const coreUrl = `${APP_ORIGIN}/emulatorjs/data/cores/fceumm-thread-wasm.data`;
+    const harness = await loadWorker({
+      emulatorJsFiles: { "cores/fceumm-thread-wasm.data": "nes-hash" },
+      seedCaches: async (cacheStorage) => {
+        const cache = await cacheStorage.open(EMULATORJS_CACHE_NAME);
+        for (const url of [coreUrl, `${coreUrl}?v=1`]) {
+          await cache.put(
+            new Request(url),
+            new Response("core", { headers: { "x-rom-weaver-emulatorjs-sha256": "nes-hash" }, status: 200 }),
+          );
+        }
+      },
+    });
+
+    await dispatch(harness.scope, "activate");
+
+    expect([...(harness.cacheStorage.caches.get(EMULATORJS_CACHE_NAME)?.entries.keys() ?? [])]).toEqual([coreUrl]);
   });
 });
 
@@ -2915,12 +2969,14 @@ describe("outgoing build files", () => {
 
       await vi.advanceTimersByTimeAsync(500);
       expect(keptUrls(harness)).toEqual([OLD_CHUNK_URL]);
+      expect(harness.warmup.removeOutdatedIdentifyPacks).not.toHaveBeenCalled();
 
       harness.scope.clientList.splice(0, 1, tab("new"));
       await vi.advanceTimersByTimeAsync(250);
       await Promise.all(pending);
 
       expect(keptUrls(harness)).toEqual([]);
+      expect(harness.warmup.removeOutdatedIdentifyPacks).toHaveBeenCalledTimes(1);
     });
 
     it("removes the files at once when no tab is open", async () => {
