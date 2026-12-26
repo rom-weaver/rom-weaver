@@ -82,6 +82,17 @@ describe("createDocsRouteHtml", () => {
     ]);
   });
 
+  it("marks a translated guide's page language and keeps the shell's language apart", () => {
+    const shell = SHELL.replace("<html>", '<html data-channel="prod" lang="en" translate="no">');
+    const spanish = createDocsRouteHtml(shell, route({ locale: "es", slug: "docs/es/extract-chd" }), "prod", "");
+    expect(spanish).toContain('<html data-channel="prod" lang="es" data-shell-language="en" translate="no">');
+    expect(findGraphEntity(spanish, "TechArticle").inLanguage).toBe("es");
+
+    const english = createDocsRouteHtml(shell, route(), "prod", "");
+    expect(english).toContain('<html data-channel="prod" lang="en" translate="no">');
+    expect(findGraphEntity(english, "TechArticle").inLanguage).toBe("en");
+  });
+
   it("dates the page only when its last change is known", () => {
     const dated = createDocsRouteHtml(SHELL, route(), "prod", "", "2026-10-01T12:00:00.000Z");
     expect(findGraphEntity(dated, "TechArticle").dateModified).toBe("2026-10-01T12:00:00.000Z");

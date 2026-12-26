@@ -104,6 +104,7 @@ const createDocsRouteHtml = (html, route, channel, channelLabel, dateModified) =
         ...(dateModified ? { dateModified } : {}),
         description: route.description,
         headline: route.title,
+        inLanguage: route.locale ?? "en",
         publisher: { "@type": "Organization", name: SITE_NAME, url: SITE_ORIGIN },
         url: canonicalUrl,
       },
@@ -113,7 +114,12 @@ const createDocsRouteHtml = (html, route, channel, channelLabel, dateModified) =
       },
     ],
   };
-  let routeHtml = replaceBetween(html, /(<title>)[^<]*(<\/title>)/, title);
+  // The guide's language is the page language. The shell around it is prerendered in English, and
+  // hydration must render that same language, so it is recorded apart from `lang`.
+  const languageHtml = route.locale
+    ? html.replace(/(<html\b[^>]*\s)lang="([^"]*)"/, `$1lang="${route.locale}" data-shell-language="$2"`)
+    : html;
+  let routeHtml = replaceBetween(languageHtml, /(<title>)[^<]*(<\/title>)/, title);
   routeHtml = replaceBetween(routeHtml, /(<link\s+rel="canonical"\s+href=")[^"]*(")/, canonicalUrl);
   routeHtml = routeHtml.replace(/(<meta\s+property="og:type"\s+content=")[^"]*(")/, "$1article$2");
   for (const [attribute, name, content] of metadata) {
