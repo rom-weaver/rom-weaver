@@ -776,7 +776,7 @@ A Sega CD image is not read as a Mega Drive cartridge.
 | `checksum` | The header checksum `header repair` can repair: `stored`, `valid`, and `expected` when it is wrong. Absent for systems that have none. |
 | `fields` | Further header fields as `name` and `value` pairs, such as SNES map mode or N64 CIC-6102 checksum words. |
 
-N64 checksums are checked with the CIC-6102 seed only. For other boot chips, `fields` holds a `Checksum (not checked)` entry instead of `checksum`.
+N64 checksums are checked for CIC-6101, 6102, and 7102 only. For other boot chips, `fields` holds a `Checksum (not checked)` entry instead of `checksum`.
 
 ### Header commands
 
@@ -803,7 +803,7 @@ The output is always the raw ROM. Each command lists it under `details.emitted_f
 
 It fails when the input is empty or already has a header. It also refuses to add a copier header to a file whose size is 512 bytes over a whole number of KiB.
 
-`header repair` repairs the internal checksums that `patch apply --repair-checksum` repairs. A copier header stays in place. When no repair matches, the output is an unchanged copy and the command warns.
+`header repair` repairs the internal checksums that `patch apply --repair-checksum` repairs. A copier header stays in place. When no repair matches, the output is an unchanged copy and the command warns; with `--output -`, the warning goes to stderr. An N64 ROM built for CIC-6103, 6105, or 6106 fails, and nothing is written. When the only change is dropping a PC Engine copier header, the report says so.
 
 To change the byte order of an N64 ROM, use [`convert`](#convert) with a `.z64`, `.v64`, or `.n64` output.
 

@@ -326,10 +326,11 @@ fn run_staged(
     let payload = out_dir.join("payload");
     let mut fallback = None;
     let mut unchanged_save = None;
-    let reports_repair_warnings = matches!(
-        &command,
-        Commands::Patch(PatchCommands::Apply(args)) if args.repair_checksum
-    );
+    let reports_repair_warnings = match &command {
+        Commands::Header(HeaderCommands::Repair(_)) => true,
+        Commands::Patch(PatchCommands::Apply(args)) => args.repair_checksum,
+        _ => false,
+    };
     match &mut command {
         Commands::Extract(args) => args.output = out_dir.clone(),
         Commands::Compress(args) => args.output = payload.clone(),

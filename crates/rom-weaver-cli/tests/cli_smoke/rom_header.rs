@@ -695,3 +695,74 @@ fn probe_leaves_a_disc_image_inside_an_archive_packed() {
     // Probed where it lies in the extraction, not unpacked.
     assert!(events.contains("failed to open chd"), "{events}");
 }
+
+#[test]
+fn streamed_header_repair_warns_on_stderr_when_nothing_matched() {
+    let temp = setup_temp_dir();
+    let plain = vec![0x11_u8; 0x4000];
+    let input = write_fixture(&temp, "plain.bin", &plain);
+    let output = Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .args([
+            "header",
+            "repair",
+            "--input",
+            path_str(&input),
+            "--output",
+            "-",
+        ])
+        .assert()
+        .code(0)
+        .get_output()
+        .clone();
+    assert!(output.stdout == plain);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("warning: no supported header repair profile matched"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn header_repair_says_it_removed_a_pc_engine_copier_header() {
+    let temp = setup_temp_dir();
+    let input = write_fixture(
+        &temp,
+        "game.pce",
+        &[vec![0_u8; 512], vec![0x11; 0x2000]].concat(),
+    );
+    let output = temp.child("fixed.pce").path().to_path_buf();
+    let json = run_tool(&[
+        "header",
+        "repair",
+        "--input",
+        path_str(&input),
+        "--output",
+        path_str(&output),
+    ]);
+    let label = json["label"].as_str().expect("label");
+    assert!(label.contains("removed 512-byte copier header"), "{label}");
+    assert_eq!(fs::metadata(&output).expect("output").len(), 0x2000);
+}
+
+#[test]
+fn header_repair_fails_for_an_unsupported_n64_boot_chip() {
+    let temp = setup_temp_dir();
+    let mut rom = n64_z64();
+    // The checksum covers 1 MiB from 0x1000.
+    rom.resize(0x10_1000, 0);
+    // Trailer bytes that give the boot code the CRC32 of CIC-6105.
+    rom[0x0FFC..0x1000].copy_from_slice(&[0x8F, 0xE6, 0x5E, 0x21]);
+    let input = write_fixture(&temp, "game.z64", &rom);
+    let output = temp.child("fixed.z64").path().to_path_buf();
+    let label = failure_label(&[
+        "header",
+        "repair",
+        "--input",
+        path_str(&input),
+        "--output",
+        path_str(&output),
+    ]);
+    assert!(label.contains("CIC-6105"), "{label}");
+    assert!(!output.exists());
+}

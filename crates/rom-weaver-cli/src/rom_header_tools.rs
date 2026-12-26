@@ -12,6 +12,7 @@ use super::rom_header_info::{
     parse_rom_header,
 };
 use super::*;
+use crate::header_detection_and_finalize::pce_header_removal_note;
 use rom_weaver_core::ERROR_CODE_NO_ROM_HEADER;
 
 const HEADER_REMOVE_COMMAND: &str = "header-remove";
@@ -644,8 +645,19 @@ impl CliApp {
         self.run_header_tool(&request, &[], |input, staged| {
             Self::copy_with_optional_header(input, staged, None)?;
             let outcome = Self::repair_checksum_file_in_place(staged, Some(input))?;
+            if let Some(cic) = outcome.unsupported_n64_cic
+                && outcome.repaired_profiles.is_empty()
+            {
+                return Err(RomWeaverError::Validation(format!(
+                    "`{}` uses the N64 CIC-{} boot chip, whose checksum cannot be repaired; nothing written",
+                    input.display(),
+                    cic.label()
+                )));
+            }
             let mut warnings = Vec::new();
-            let label = if !outcome.repaired_profiles.is_empty() {
+            let label = if let Some(note) = pce_header_removal_note(&outcome.repaired_profiles) {
+                note
+            } else if !outcome.repaired_profiles.is_empty() {
                 format!(
                     "repaired internal checksum ({})",
                     outcome.repaired_profiles.join(", ")

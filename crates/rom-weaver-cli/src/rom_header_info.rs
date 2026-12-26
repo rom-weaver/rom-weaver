@@ -195,7 +195,7 @@ impl RomHeaderInfo {
         self.fields
             .iter()
             .find(|field| field.name == "CIC")
-            .is_none_or(|field| matches!(field.value.as_str(), "6101" | "6102" | "7101"))
+            .is_none_or(|field| matches!(field.value.as_str(), "6101" | "6102" | "7102"))
     }
 
     /// The checksum as stored, before it is compared with the repaired copy.
@@ -616,20 +616,6 @@ fn parse_atari_lynx(prefix: &[u8]) -> Option<RomHeaderInfo> {
     Some(info)
 }
 
-/// The CIC boot chip an N64 ROM's boot code (0x40..0x1000) was built for, by CRC32.
-/// chksum64 / n64crc: <https://github.com/ARM9/n64crc>
-fn n64_cic(boot_code_crc32: u32) -> Option<&'static str> {
-    Some(match boot_code_crc32 {
-        0x6170_A4A1 => "6101",
-        0x90BB_6CB5 => "6102",
-        0x0B05_0EE0 => "6103",
-        0x98BC_2C86 => "6105",
-        0xACC8_580A => "6106",
-        0x009E_9EA3 => "7102",
-        _ => return None,
-    })
-}
-
 fn parse_n64(prefix: &[u8]) -> Option<RomHeaderInfo> {
     let order = N64ByteOrder::detect(slice(prefix, 0, 4)?)?;
     let mut header = slice(prefix, 0, 0x40)?.to_vec();
@@ -659,14 +645,8 @@ fn parse_n64(prefix: &[u8]) -> Option<RomHeaderInfo> {
         }
         .to_string(),
     );
-    if let Some(boot) = slice(prefix, 0x40, 0x1000 - 0x40) {
-        let mut boot = boot.to_vec();
-        for word in boot.chunks_exact_mut(4) {
-            order.transform_word(word.try_into().ok()?);
-        }
-        if let Some(cic) = n64_cic(crc32fast::hash(&boot)) {
-            info.field("CIC", cic);
-        }
+    if let Some(cic) = detect_n64_cic(prefix, order) {
+        info.field("CIC", cic.label());
     }
     info.field("Entry point", hex8(u32_be(&header, 0x08)?));
     info.field(
