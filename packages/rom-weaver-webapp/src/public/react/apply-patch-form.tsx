@@ -2234,6 +2234,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         onDraftValidityChange={onDraftValidityChange}
         applyValidationError={applyValidationError}
         onWeaveMetaBulkChange={updateWeaveMetaForIdsImmediately}
+        onAlwaysPatchAnyway={props.onAlwaysPatchAnyway}
         onSelectTab={props.onSelectTab}
         onSelectView={props.onSelectView}
         onTestOriginal={(index: number) => {

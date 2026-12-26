@@ -389,7 +389,7 @@ const PanelViewToggle = ({ detailed, onChange }: { detailed: boolean; onChange: 
   };
   // The switch keeps one accessible name; its checked state carries on/off.
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: The input inside takes the keys; this only filters pointer presses.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: quality-reason: The input inside takes the keys; this only filters pointer presses.
     <label className="panel-view-toggle view-switch" onClick={keepCurrentSide}>
       <input
         aria-checked={detailed}
@@ -1327,6 +1327,7 @@ function WebappRoot({
                     <ApplyPatchRoute
                       cheatsPage={workflowEntry === "apply-cheats"}
                       weaveSession={weaveSession}
+                      onAlwaysPatchAnyway={actions.onAlwaysPatchAnyway}
                       onWeavePackageChange={actions.onPatcherWeavePackageChange}
                       onInputsChange={actions.onPatcherInputsChange}
                       onPatchesChange={actions.onPatcherPatchesChange}
@@ -1343,6 +1344,7 @@ function WebappRoot({
                     <WeaveRoute
                       mode="weave"
                       weaveSession={weaveSession}
+                      onAlwaysPatchAnyway={actions.onAlwaysPatchAnyway}
                       onWeavePackageChange={actions.onPatcherWeavePackageChange}
                       onInputsChange={actions.onPatcherInputsChange}
                       onPatchesChange={actions.onPatcherPatchesChange}

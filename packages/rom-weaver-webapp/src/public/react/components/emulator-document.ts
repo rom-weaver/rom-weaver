@@ -610,10 +610,13 @@ const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId:
           if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength));
           return null;
         };
-        const send = (kind, data) => {
+        const saveMessage = (kind, data) => {
           const bytes = toBytes(data);
-          if (!bytes) return;
-          window.parent.postMessage({ source, kind, gameId, gameName, gameLabel, data: bytes }, "*");
+          return bytes && { source, kind, gameId, gameName, gameLabel, data: bytes };
+        };
+        const send = (kind, data) => {
+          const message = saveMessage(kind, data);
+          if (message) window.parent.postMessage(message, "*");
         };
         const request = (kind) => window.parent.postMessage({ source, kind, gameId, gameName }, "*");
         EJS_onSaveState = (payload) => send("save-state", payload && payload.state);
@@ -631,13 +634,31 @@ const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId:
           window.__romWeaverGameStarted = true;
           request("game-started");
           const emulator = window.EJS_emulator;
-          if (emulator && typeof emulator.on === "function") emulator.on("saveSaveFiles", (data) => send("save-sram", data));
+          if (emulator && typeof emulator.on === "function") emulator.on("saveSaveFiles", (data) => onSram(data));
           // The core opens its menu bar as part of starting and leaves it up for
           // three seconds. Closing it here means the game is the first thing on
           // screen; the menu button still opens it on demand.
           if (emulator && emulator.menu && typeof emulator.menu.close === "function") emulator.menu.close();
           request("request-load-sram");
           if (window.__romWeaverViewHidden) pauseWhileHidden(emulator);
+        };
+        const sendSram = (data) => send("save-sram", data);
+        let onSram = sendSram;
+        // Until the core holds the stored save, its memory is blank and MUST NOT replace that save.
+        let saveLoaded = false;
+        // The page calls this as it removes the player, because a message sent then would never arrive.
+        window.__romWeaverTakeSave = () => {
+          if (!saveLoaded) return null;
+          let message = null;
+          onSram = (data) => {
+            message = saveMessage("save-sram", data);
+          };
+          try {
+            window.EJS_emulator.gameManager.saveSaveFiles();
+          } finally {
+            onSram = sendSram;
+          }
+          return message;
         };
         window.__romWeaverVisibilityPaused = false;
         window.__romWeaverHiddenSaveWritten = false;
@@ -672,6 +693,7 @@ const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId:
             return;
           }
           const bytes = toBytes(event.data.data);
+          if (event.data.kind === "load-sram") saveLoaded = !bytes;
           if (!bytes || !emulator.gameManager) return;
           if (event.data.kind === "load-state") {
             emulator.gameManager.loadState(bytes);
@@ -691,6 +713,7 @@ const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId:
               emulator.gameManager.loadSaveFiles();
               // EmulatorJS starts the core before it asks us for SRAM. The game MUST reset so its boot menu reads the imported save.
               emulator.gameManager.restart();
+              saveLoaded = true;
               request("sram-loaded");
             } catch (error) {
               console.error("Could not load SRAM into EmulatorJS", error);
