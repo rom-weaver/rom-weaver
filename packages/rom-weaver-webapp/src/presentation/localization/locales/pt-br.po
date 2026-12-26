@@ -944,6 +944,11 @@ msgstr "é aplicado depois do patch {n}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.patch.runsOnLabel"
+msgstr "Se aplica a"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.zipOnly"
 msgstr ""
 
@@ -1179,8 +1184,18 @@ msgstr "O automático compara o checksum de origem do patch com as três ordens 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.patch.headerAuto"
+msgstr "Automático"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patchInputs.auto"
 msgstr "Automático"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.patch.headerAutoResolved"
+msgstr "Automático ({mode})"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1191,6 +1206,11 @@ msgstr "Detecção automática"
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.offlineDisabledDetail"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.patch.n64Auto"
+msgstr "Automática: {order}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1245,7 +1265,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64Order.big-endian"
-msgstr "big endian (.z64)"
+msgstr "Big endian (.z64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1349,13 +1369,13 @@ msgstr "pelo weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.patch.n64Auto"
-msgstr "ordem de bytes automática ({order})"
+msgid "ui.patch.n64Label"
+msgstr "Ordem de bytes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64Order.byte-swapped"
-msgstr "bytes trocados (.v64)"
+msgstr "Bytes trocados (.v64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3544,16 +3564,6 @@ msgstr "cabeçalho"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.patch.headerAuto"
-msgstr "cabeçalho automático"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.patch.headerAutoResolved"
-msgstr "cabeçalho automático ({mode})"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.header"
 msgstr "Opções de cabeçalho"
 
@@ -3860,7 +3870,7 @@ msgstr "manter"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.keepHeader"
-msgstr "manter {header}"
+msgstr "Manter {header}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3880,7 +3890,7 @@ msgstr "manter a atual"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64KeepCurrent"
-msgstr "manter a atual ({order})"
+msgstr "Manter a atual: {order}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4055,7 +4065,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64Order.little-endian"
-msgstr "little endian (.n64)"
+msgstr "Little endian (.n64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5735,7 +5745,12 @@ msgstr "Pronto para aplicar"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightPassedUncompared"
-msgstr "Pronto para aplicar, sem nada comparado"
+msgstr "Pronto para aplicar, não verificado"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.patch.preflightUncomparedShort"
+msgstr "Pronto, não verificado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6076,6 +6091,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.testThesis"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.patch.headerLabel"
+msgstr "Cabeçalho da ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6720,7 +6740,7 @@ msgstr "remover"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.stripHeader"
-msgstr "remover {header}"
+msgstr "Remover {header}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

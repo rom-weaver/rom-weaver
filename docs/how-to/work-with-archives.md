@@ -11,6 +11,7 @@ For the browser, use [Extract files](extract-files-browser.md) or [Compress](con
 - [Convert one archive format to another](#convert-one-archive-format-to-another)
 - [Use an archive pipeline](#use-an-archive-pipeline)
 - [Create a ZIP or 7z](#create-a-zip-or-7z)
+- [Convert a ROM or disc image](#convert-a-rom-or-disc-image)
 - [Compress a ROM or disc image instead](#compress-a-rom-or-disc-image-instead)
   - [Create a CHD from a CUE/BIN set](#create-a-chd-from-a-cuebin-set)
   - [Extract a CHD](#extract-a-chd)
@@ -30,14 +31,11 @@ Gzip, Bzip2, XZ, Zstandard, and LZ4 inputs each contain one compressed stream. r
 
 ## Convert one archive format to another
 
-There is no single convert command. Extract, then compress the directory:
-
 ```sh
-rom-weaver extract --input patches.7z --output extracted-patches
-rom-weaver compress --input extracted-patches --output patches.zip
+rom-weaver convert patches.rar --output patches.7z
 ```
 
-The new ZIP contains `extracted-patches/` as its top-level directory, because `compress` archives the paths you give it. It does not unpack an archive input on your behalf: pass `patches.7z` directly and the new archive will contain the `patches.7z` file itself.
+The new archive holds every file the old one did, under the same paths. To convert into a disc or ROM format instead, see [Convert a ROM or disc image](#convert-a-rom-or-disc-image).
 
 ## Use an archive pipeline
 
@@ -78,7 +76,31 @@ rom-weaver compress --input my-release --output my-release.zip
 
 ZIP accepts `store`, `deflate`, or `zstd`; 7z uses LZMA2. Pass `--codec` to choose, or leave it out for the default.
 
-Those two are the only general-purpose archive formats rom-weaver can create. ZIPX, RAR, TAR and its variants, Gzip, Bzip2, XZ, Zstandard, and LZ4 can be opened but not written, so converting *into* one of them is not possible - extract and use a different container.
+Those two are the only general-purpose archive formats rom-weaver can create. ZIPX, RAR, TAR and its variants, Gzip, Bzip2, XZ, Zstandard, and LZ4 can be opened but not written, so converting *into* one of them is not possible.
+
+## Convert a ROM or disc image
+
+Name the file you have and the file you want. The output extension sets the format:
+
+```sh
+rom-weaver convert game.cso --output game.chd
+```
+
+The input can be compressed, or inside an archive. rom-weaver unpacks it to a temporary directory, writes the new format, and leaves the input as it was. More examples:
+
+```sh
+rom-weaver convert game.wbfs --output game.rvz
+rom-weaver convert game.chd --output game.cue
+rom-weaver convert game.v64 --output game.z64
+```
+
+If an archive holds more than one ROM, pick one with `--select`:
+
+```sh
+rom-weaver convert collection.7z --select 'Game (USA).cue' --output game.chd
+```
+
+A conversion that makes no sense stops and lists the formats the file can become. The [convert reference](../reference/cli.md#convert) has every output and what it accepts.
 
 ## Compress a ROM or disc image instead
 
@@ -124,23 +146,23 @@ To check either command, extract the [practice disc](../samples/compressed-disc/
 
 ### Extract an ISO from RVZ
 
-Extract the RVZ to a new directory. rom-weaver writes the disc image there with an `.iso` extension:
+Convert the RVZ to an ISO:
 
 ```sh
-rom-weaver extract --input game.rvz --output game-iso
+rom-weaver convert game.rvz --output game.iso
 ```
 
-For `game.rvz`, the extracted file is `game-iso/game.iso`. Use RVZ for Dolphin-compatible GameCube and Wii libraries; use the ISO when another tool requires an uncompressed disc image.
+Use RVZ for Dolphin-compatible GameCube and Wii libraries; use the ISO when another tool requires an uncompressed disc image.
 
 ### Convert a 3DS CIA to CCI
 
-Extract a decrypted `.cia` package to write a `.cci` cartridge image:
+Convert a decrypted `.cia` package to a `.cci` cartridge image:
 
 ```sh
-rom-weaver extract --input game.cia --output game-cci
+rom-weaver convert game.cia --output game.cci
 ```
 
-The result is `game-cci/game.cci`. Encrypted packages, updates, and downloadable content fail with an error that names the reason. The [format reference](../reference/formats.md#cia-to-cci) lists the limits.
+Encrypted packages, updates, and downloadable content fail with an error that names the reason. The [format reference](../reference/formats.md#cia-to-cci) lists the limits.
 
 See [Choosing a compression format](../explanation/compression-formats.md) for which container fits which platform and when trimming beats compressing.
 

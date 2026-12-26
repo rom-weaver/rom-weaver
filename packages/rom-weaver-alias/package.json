@@ -61,6 +61,7 @@
     "docs/man/rom-weaver-checksum.1",
     "docs/man/rom-weaver-completions.1",
     "docs/man/rom-weaver-compress.1",
+    "docs/man/rom-weaver-convert.1",
     "docs/man/rom-weaver-emulator.1",
     "docs/man/rom-weaver-emulator-info.1",
     "docs/man/rom-weaver-emulator-install.1",

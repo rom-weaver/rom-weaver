@@ -8,24 +8,24 @@ import { formatHeaderAutoLabel } from "../../src/public/react/patcher-view-model
  */
 describe("formatHeaderAutoLabel", () => {
   it("names the outcome when a checksum decided it", () => {
-    expect(formatHeaderAutoLabel(true, "strip")).toBe("header auto (strip)");
-    expect(formatHeaderAutoLabel(true, "keep")).toBe("header auto (keep)");
+    expect(formatHeaderAutoLabel(true, "strip")).toBe("Automatic (strip)");
+    expect(formatHeaderAutoLabel(true, "keep")).toBe("Automatic (keep)");
   });
 
   it("names no outcome when nothing decided it", () => {
     // An IPS patch has no source checksum, so the engine may still strip. The
     // old label claimed "keep" here and could be contradicted by the run.
-    expect(formatHeaderAutoLabel(false, undefined)).toBe("header auto");
-    expect(formatHeaderAutoLabel(false, "keep")).toBe("header auto");
+    expect(formatHeaderAutoLabel(false, undefined)).toBe("Automatic");
+    expect(formatHeaderAutoLabel(false, "keep")).toBe("Automatic");
   });
 
   it("falls back to keep only when a decided mode is missing", () => {
-    expect(formatHeaderAutoLabel(true, undefined)).toBe("header auto (keep)");
+    expect(formatHeaderAutoLabel(true, undefined)).toBe("Automatic (keep)");
   });
 });
 
 describe("formatHeaderAutoLabel with a missing decided flag", () => {
   it("treats undefined as undecided", () => {
-    expect(formatHeaderAutoLabel(undefined, "strip")).toBe("header auto");
+    expect(formatHeaderAutoLabel(undefined, "strip")).toBe("Automatic");
   });
 });
