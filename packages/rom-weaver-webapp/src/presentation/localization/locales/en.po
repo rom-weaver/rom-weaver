@@ -1036,7 +1036,7 @@ msgstr "The stored save could not be read, so the game started without it."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.test.saveUnread.detail"
-msgstr "Any stored save is unchanged. If there is one, what you save now is kept beside it in Saves & storage. Load the game again to retry."
+msgstr "Any stored save is unchanged. If there is one, an in-game save you make now is kept beside it in Saves & storage. Load the game again to retry."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

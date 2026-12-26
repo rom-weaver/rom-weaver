@@ -936,11 +936,15 @@ const isSaveMessage = (value: unknown): value is EmulatorSaveMessage => {
   return message.source === MESSAGE_SOURCE && typeof message.kind === "string" && typeof message.gameId === "string";
 };
 
+type PlayerSaveKind = "save-sram" | "save-state";
+
 type EmulatorSaveBridgeEvents = {
   /** This player runs without its stored save, because that save could not be read. */
   onReadFailed?: () => void;
   /** A save this player made was not stored, for example because the storage is full. */
-  onWriteFailed?: (error: unknown) => void;
+  onWriteFailed?: (error: unknown, kind: PlayerSaveKind) => void;
+  /** Storage holds this player's latest save of this kind. */
+  onWriteStored?: (kind: PlayerSaveKind) => void;
 };
 
 type EmulatorSaveSession = {
@@ -958,7 +962,7 @@ type EmulatorSaveSession = {
   /** Where this player's saves go once something else has changed the game's stored save. */
   conflictId?: string;
   /** The player's latest write, which can still be running when the player is removed. */
-  write?: Promise<void>;
+  write?: Promise<boolean>;
 };
 
 /** Settles once the save of the last removed player is stored. A new player MUST NOT read its save before that. */
@@ -1141,9 +1145,10 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
   session.stored = { sram: data };
 };
 
-const storePlayerSave = async (message: EmulatorSaveMessage, session: EmulatorSaveSession) => {
+/** Resolves to false for a save that is not meant to be stored. */
+const storePlayerSave = async (message: EmulatorSaveMessage, session: EmulatorSaveSession): Promise<boolean> => {
   const data = copyBytes(message.data);
-  if (!(saveStorageEnabled && data)) return;
+  if (!(saveStorageEnabled && data)) return false;
   const { gameId } = message;
   // A preview is a test of a save, so the game's writes MUST NOT replace the stored one.
   const isPreview = savePreviews.has(gameId);
@@ -1152,20 +1157,33 @@ const storePlayerSave = async (message: EmulatorSaveMessage, session: EmulatorSa
   if (message.kind === "save-state") {
     const gameName = message.gameName || gameId;
     await saveEmulatorState({ data, gameId, gameName, label: message.gameLabel || gameName });
-    return;
+    return true;
   }
-  if (!isPreview) await storePlayerSram(message, data, session);
+  if (isPreview) return false;
+  await storePlayerSram(message, data, session);
+  return true;
 };
 
 /** Stores a removed player's save, unless the player holds only what it read or wrote. */
-const storeFinalSave = async (message: EmulatorSaveMessage, session: EmulatorSaveSession) => {
+const storeFinalSave = async (message: EmulatorSaveMessage, session: EmulatorSaveSession): Promise<boolean> => {
   const data = copyBytes(message.data);
   // Blank memory MUST NOT replace or stand in for a real save.
-  if (!data || isBlankSram(data)) return;
+  if (!data || isBlankSram(data)) return false;
   await Promise.allSettled([finalSave, session.write]);
-  if (!session.stored) return;
+  if (!session.stored) return false;
   const { sram } = session.stored;
   if (!(sram && bytesEqual(sram, data))) await storePlayerSram(message, data, session);
+  return true;
+};
+
+/** Tells the page how a player's write ended. */
+const reportWrite = async (session: EmulatorSaveSession, kind: PlayerSaveKind, write: Promise<boolean>) => {
+  try {
+    if (await write) session.events.onWriteStored?.(kind);
+  } catch (error) {
+    session.events.onWriteFailed?.(error, kind);
+    throw error;
+  }
 };
 
 /**
@@ -1179,12 +1197,7 @@ const takeFinalSave = (session: EmulatorSaveSession) => {
   try {
     const player = session.source as Window & { __romWeaverTakeSave?: () => EmulatorSaveMessage | null };
     const message = player.__romWeaverTakeSave?.();
-    if (message) {
-      finalSave = storeFinalSave(message, session).catch((error: unknown) => {
-        warn(error);
-        session.events.onWriteFailed?.(error);
-      });
-    }
+    if (message) finalSave = reportWrite(session, "save-sram", storeFinalSave(message, session)).catch(warn);
   } catch (error) {
     warn(error);
   }
@@ -1195,12 +1208,7 @@ const handleSaveMessage = async (event: MessageEvent<unknown>, session: Emulator
   const { kind } = event.data;
   if (kind === "save-state" || kind === "save-sram") {
     session.write = storePlayerSave(event.data, session);
-    try {
-      await session.write;
-    } catch (error) {
-      session.events.onWriteFailed?.(error);
-      throw error;
-    }
+    await reportWrite(session, kind, session.write);
   }
   if (kind === "request-load-sram") await answerSaveRequest(session, "load-sram");
   if (kind === "request-load-state") await answerSaveRequest(session, "load-state");

@@ -1036,7 +1036,7 @@ msgstr "No se pudo leer la partida guardada, así que el juego empezó sin ella.
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.test.saveUnread.detail"
-msgstr "La partida guardada no cambia. Lo que guardes ahora se conserva junto a ella en Partidas y almacenamiento. Vuelve a cargar el juego para intentarlo de nuevo."
+msgstr "La partida guardada no cambia. Lo que guardes ahora en el juego se conserva junto a ella en Partidas y almacenamiento. Vuelve a cargar el juego para intentarlo de nuevo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

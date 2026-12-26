@@ -115,7 +115,14 @@ const createLocalEntryId = (fileName: string) => {
   return `local-${Date.now()}-${localEntryCounter}-${fileName}`;
 };
 
-type EmulatorError = { blocksPlayer?: boolean; code?: string; detail: string; summary: string };
+type EmulatorError = {
+  blocksPlayer?: boolean;
+  code?: string;
+  detail: string;
+  /** The game and kind of save that could not be stored. Loading a ROM again MUST NOT be offered for it. */
+  failedSave?: string;
+  summary: string;
+};
 
 const errorFields = (reason: unknown, fallback: string) => ({
   code: getErrorCode(reason),
@@ -333,11 +340,14 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       setUnreadSaveId(undefined);
       const unregister = registerEmulatorSaveBridge(frame, saveId, {
         onReadFailed: () => setUnreadSaveId(saveId),
-        onWriteFailed: (reason) =>
+        onWriteFailed: (reason, kind) =>
           setError({
             ...errorFields(reason, localizerRef.current.message("ui.test.saveNotStored.detail")),
+            failedSave: `${saveId} ${kind}`,
             summary: localizerRef.current.message("ui.test.saveNotStored.summary"),
           }),
+        // By kind, because hiding the game writes its in-game save, which does not make up for a lost save state.
+        onWriteStored: (kind) => setError((current) => (current?.failedSave === `${saveId} ${kind}` ? null : current)),
       });
       return () => {
         unregister();
@@ -1103,7 +1113,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                     code={error.code}
                     message={error.detail}
                     onRetry={
-                      lastPickedRomRef.current
+                      lastPickedRomRef.current && !error.failedSave
                         ? () => {
                             const file = lastPickedRomRef.current;
                             if (file) void handleFiles([file]);

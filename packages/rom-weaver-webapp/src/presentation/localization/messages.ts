@@ -1026,7 +1026,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.test.saveUnread.detail": msg({
     id: "ui.test.saveUnread.detail",
     message:
-      "Any stored save is unchanged. If there is one, what you save now is kept beside it in Saves & storage. Load the game again to retry.",
+      "Any stored save is unchanged. If there is one, an in-game save you make now is kept beside it in Saves & storage. Load the game again to retry.",
   }),
   "ui.test.saveNotStored.summary": msg({
     id: "ui.test.saveNotStored.summary",

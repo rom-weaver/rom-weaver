@@ -1036,7 +1036,7 @@ msgstr "Der gespeicherte Spielstand konnte nicht gelesen werden, daher wurde das
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.test.saveUnread.detail"
-msgstr "Ein vorhandener Spielstand bleibt unverändert. Was du jetzt speicherst, wird daneben unter „Spielstände & Speicher“ abgelegt. Lade das Spiel erneut, um es noch einmal zu versuchen."
+msgstr "Ein vorhandener Spielstand bleibt unverändert. Was du jetzt im Spiel speicherst, wird daneben unter „Spielstände & Speicher“ abgelegt. Lade das Spiel erneut, um es noch einmal zu versuchen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

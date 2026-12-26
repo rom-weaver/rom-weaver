@@ -183,6 +183,28 @@ describe("a save that could not be stored", () => {
     expect(await stored()).toEqual([1, 1]);
   });
 
+  it.each([
+    { kind: "a save state", other: "an in-game save" },
+    { kind: "an in-game save", other: "a save state" },
+  ])("is reported until a later save is stored: $kind", async ({ kind, other }) => {
+    addEntry(entry());
+    openView();
+    const { frame, player } = await play();
+    const save = (what: string) => (what === "a save state" ? saveState(frame) : player.gameManager.saveSaveFiles());
+    player.saveInGame([2, 3]);
+    storage.failOpens(1);
+    save(kind);
+    expect(await screen.findByText(notice)).toBeTruthy();
+    // The other kind of save does not hold what was lost. Hiding the game stores its in-game save, for example.
+    save(other);
+    await settle();
+    expect(screen.queryByText(notice)).toBeTruthy();
+    save(kind);
+    await settle();
+    expect(screen.queryByText(notice)).toBeNull();
+    expect(await readEmulatorSave(SHA1)).toMatchObject({ sram: new Uint8Array([2, 3]), state: new Uint8Array([9]) });
+  });
+
   it("is not reported while saves are stored", async () => {
     addEntry(entry());
     openView();

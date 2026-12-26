@@ -178,7 +178,7 @@ An import replaces the stored save for that ROM. When one exists, the import for
 
 When a game saves after another tab or an import changed its stored save, rom-weaver keeps both. The changed save stays, and the game's own save is listed beside it as a **conflicting copy**. The next play uses the stored save. To use the copy instead, select **Export** beside it, then import that file. PlayStation 2 games share one memory card, so two of them open in two tabs can do this too.
 
-If the stored save cannot be read when a game starts, the page says so and the game starts without it. The stored save stays, and what the game saves goes to a conflicting copy.
+If the stored save cannot be read when a game starts, the page says so and the game starts without it. The stored save stays, and a new in-game save goes to a conflicting copy. A new save state still replaces the stored one.
 
 To import a raw SRAM or save-state file:
 
