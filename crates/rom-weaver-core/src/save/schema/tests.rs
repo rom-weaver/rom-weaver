@@ -653,6 +653,29 @@ fn rejects_invalid_checksum_ranges_and_copy_collisions() {
 }
 
 #[test]
+fn masked_fields_overlap_only_where_they_share_a_bit() {
+    let masked = |offset, storage, mask| field("masked", offset, storage).mask(mask);
+    let bit = || field("bit", 0, Storage::Bit).bit(3);
+    // A 16-bit mask of 0x0100 is the second byte in little-endian storage, and the first
+    // byte in big-endian storage.
+    for (first, other_offset, other_mask, overlaps) in [
+        (bit(), 0, 0x08, true),
+        (bit(), 0, 0x10, false),
+        (masked(0, Storage::U16Le, 0x0100), 1, 0x01, true),
+        (masked(0, Storage::U16Le, 0x0100), 0, 0x01, false),
+        (masked(0, Storage::U16Be, 0x0100), 0, 0x01, true),
+        (masked(0, Storage::U16Be, 0x0100), 1, 0x01, false),
+        (masked(0, Storage::U16Be, 0x0001), 1, 0x01, true),
+        (masked(0, Storage::U16Be, 0x0001), 0, 0x01, false),
+    ] {
+        let label = format!("{first:?} and byte {other_offset} mask {other_mask:#x}");
+        let other = field("other", other_offset, Storage::U8).mask(other_mask);
+        let built = GameSchema::build(game(vec![first, other], 16));
+        assert_eq!(built.is_err(), overlaps, "{label}");
+    }
+}
+
+#[test]
 fn overlapping_read_only_views_protect_editable_storage() {
     let mut view = field("view", 0, Storage::U16Le);
     view.editable = Some(false);
