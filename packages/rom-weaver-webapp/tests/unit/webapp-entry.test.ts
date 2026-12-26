@@ -310,6 +310,21 @@ describe("boot", () => {
     expect(mocks.renders[0]?.state.settings.language).toBe("en");
   });
 
+  it("hydrates a translated guide in the shell language, not the guide's", async () => {
+    const root = document.documentElement;
+    const servedLang = root.lang;
+    root.lang = "es";
+    root.dataset.shellLanguage = "en";
+    try {
+      await loadWebapp({ prerendered: true, url: "/docs/es/extract-chd" });
+
+      expect(mocks.renders[0]?.state.settings.language).toBe("en");
+    } finally {
+      root.lang = servedLang;
+      delete root.dataset.shellLanguage;
+    }
+  });
+
   it("flushes a render that was queued while hydration was still open", async () => {
     mocks.renderDuringHydration = true;
 

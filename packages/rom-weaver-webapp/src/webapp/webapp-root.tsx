@@ -709,9 +709,9 @@ function WebappRoot({
   useLayoutEffect(() => {
     document.documentElement.dataset.alphaToolsEnabled = state.settings.alphaToolsEnabled ? "true" : "false";
   }, [state.settings.alphaToolsEnabled]);
-  // Hydration reads the served lang as the language the prerender used, so the attribute only follows the
-  // active locale once the tree is mounted. A translated guide keeps its own language as the page language;
-  // the app shell below carries the interface language.
+  // Hydration reads the prerendered language from `data-shell-language`, or `lang` without it, so `lang` only
+  // follows the active locale once the tree is mounted. A translated guide keeps its own language as the page
+  // language; the app shell below carries the interface language.
   const guideLocale = state.currentView === "docs" ? docLocale(docsSlug) : undefined;
   useLayoutEffect(() => {
     document.documentElement.lang = guideLocale ?? state.settings.language;

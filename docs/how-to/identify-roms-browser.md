@@ -64,7 +64,7 @@ This view is for inspection. It includes checksum-only matches and candidates fo
 
 ## Read a ROM header or write a fixed copy
 
-Open **ROM header** below the results to read a ROM\'s own header. To change one, see [Add or remove a ROM header](edit-rom-headers-browser.md).
+Open **ROM header** below the results to read a ROM's own header. To change one, see [Add or remove a ROM header](edit-rom-headers-browser.md).
 
 ## Make a RetroArch playlist
 
