@@ -1,5 +1,203 @@
 # Changelog
 
+## [0.30.0](https://github.com/rom-weaver/rom-weaver/compare/v0.29.2...v0.30.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** stop rename from losing disc numbers and tracks ([#2330](https://github.com/rom-weaver/rom-weaver/issues/2330))
+* **cli:** write RetroArch playlists from playlist ([#2328](https://github.com/rom-weaver/rom-weaver/issues/2328))
+* **cli:** add rename and move playlist discs ([#2327](https://github.com/rom-weaver/rom-weaver/issues/2327))
+* **cli:** add verify and patch undo commands ([#2326](https://github.com/rom-weaver/rom-weaver/issues/2326))
+* **cli:** add database and group help by task ([#2309](https://github.com/rom-weaver/rom-weaver/issues/2309))
+
+### Features
+
+* **chd:** read and write differential chds and verify chds without extracting ([#2121](https://github.com/rom-weaver/rom-weaver/issues/2121)) ([287004d](https://github.com/rom-weaver/rom-weaver/commit/287004d7812c327eb08b0fba0a4dcd3ec955daab))
+* **cli:** add a convert command ([#2231](https://github.com/rom-weaver/rom-weaver/issues/2231)) ([18ab02a](https://github.com/rom-weaver/rom-weaver/commit/18ab02ae20a423d700f3c32b96f6cdd207aa4df3))
+* **cli:** add database and group help by task ([#2309](https://github.com/rom-weaver/rom-weaver/issues/2309)) ([d99aaa4](https://github.com/rom-weaver/rom-weaver/commit/d99aaa41c2a38ac773431a12b66682ec75232113))
+* **cli:** add rename and move playlist discs ([#2327](https://github.com/rom-weaver/rom-weaver/issues/2327)) ([b7bb4bb](https://github.com/rom-weaver/rom-weaver/commit/b7bb4bbdf1d0c39611401ac27d2be0e5b8277eba))
+* **cli:** add verify and patch undo commands ([#2326](https://github.com/rom-weaver/rom-weaver/issues/2326)) ([2b628df](https://github.com/rom-weaver/rom-weaver/commit/2b628df30a447ae3310845bc660011b847ea51ff))
+* **cli:** show one format with formats NAME ([#2227](https://github.com/rom-weaver/rom-weaver/issues/2227)) ([3cda9ff](https://github.com/rom-weaver/rom-weaver/commit/3cda9ffc2de8b5436bb728b3453524817771f88d))
+* **cli:** write RetroArch playlists from playlist ([#2328](https://github.com/rom-weaver/rom-weaver/issues/2328)) ([0ca53c8](https://github.com/rom-weaver/rom-weaver/commit/0ca53c8d328472168494df6c8cf29d1f91563a81))
+* convert Nintendo 3DS CIA files to CCI ([#2226](https://github.com/rom-weaver/rom-weaver/issues/2226)) ([e96dbd9](https://github.com/rom-weaver/rom-weaver/commit/e96dbd9d6985ad1508339b43951fc070521dc853))
+* convert patches between formats with patch create --patch ([#2241](https://github.com/rom-weaver/rom-weaver/issues/2241)) ([9d59a9b](https://github.com/rom-weaver/rom-weaver/commit/9d59a9b64fdd20f5be0acaf31cc607a713db9586))
+* **docker:** read seeded visitor settings from a settings.toml file ([#2265](https://github.com/rom-weaver/rom-weaver/issues/2265)) ([40e0d84](https://github.com/rom-weaver/rom-weaver/commit/40e0d84279e6f563a23614bd95a7fc16ecab87e6))
+* **docker:** seed visitor default settings from ROM_WEAVER_DEFAULT_* variables ([#2254](https://github.com/rom-weaver/rom-weaver/issues/2254)) ([9050746](https://github.com/rom-weaver/rom-weaver/commit/90507460ac48a7a7e0171c079c84887abe125d14))
+* **save:** edit EarthBound and Secret of Evermore saves ([#2204](https://github.com/rom-weaver/rom-weaver/issues/2204)) ([cdcde9c](https://github.com/rom-weaver/rom-weaver/commit/cdcde9c9835c148edcbbdee8d211332fd6865af3))
+* **save:** edit Final Fantasy Tactics Advance, Knight of Lodis, and Sacred Stones saves ([#2213](https://github.com/rom-weaver/rom-weaver/issues/2213)) ([f39bf0e](https://github.com/rom-weaver/rom-weaver/commit/f39bf0e4c8fa8003bac87f05f7b8d4f0fbd744c8))
+* **save:** edit Forbidden Memories, Tony Hawk's Pro Skater 2, and Chrono Cross saves ([#2203](https://github.com/rom-weaver/rom-weaver/issues/2203)) ([7628a98](https://github.com/rom-weaver/rom-weaver/commit/7628a98be355e87de2b42807a9565cf7b6ebda1a))
+* **save:** edit fourteen Super Nintendo, Game Boy, and Nintendo 64 games, including Final Fantasy IV and V ([#2292](https://github.com/rom-weaver/rom-weaver/issues/2292)) ([327095e](https://github.com/rom-weaver/rom-weaver/commit/327095e4394ccbbb5717dc823f31318104520e63))
+* **save:** edit GBA Metroid, Kirby, and Red Rescue Team saves ([#2245](https://github.com/rom-weaver/rom-weaver/issues/2245)) ([67066d6](https://github.com/rom-weaver/rom-weaver/commit/67066d6038573a231087d9b5876eb10b5bd9abf5))
+* **save:** edit Mega Man Battle Network 1 to 3 saves ([#2246](https://github.com/rom-weaver/rom-weaver/issues/2246)) ([3a2da7f](https://github.com/rom-weaver/rom-weaver/commit/3a2da7fe92ef5cf0ac8499c3b2e4ceaa35d49cc6))
+* **save:** edit nineteen more PlayStation, PlayStation 2, and Nintendo 3DS games ([#2293](https://github.com/rom-weaver/rom-weaver/issues/2293)) ([c08fc50](https://github.com/rom-weaver/rom-weaver/commit/c08fc504638c143be4d4f208b6ce74d64b5ba6e2))
+* **save:** edit Ogre Battle 64, Crystal Chronicles, and Knuckles' Chaotix saves ([#2208](https://github.com/rom-weaver/rom-weaver/issues/2208)) ([cbdb5a3](https://github.com/rom-weaver/rom-weaver/commit/cbdb5a36d6fe7ad1fa736312ed94818cd6bad969))
+* **save:** edit saves for Zelda II, Ultima IV, Phantasy Star II and IV, Shining Force II, Sonic CD, and two Mario DS games ([#2253](https://github.com/rom-weaver/rom-weaver/issues/2253)) ([2a5e103](https://github.com/rom-weaver/rom-weaver/commit/2a5e103b33be950e287eca1bd0ec892f414b405f))
+* **save:** edit Stranded Kids, Gex 64, Phantasy Star, and Golden Axe Warrior saves ([#2206](https://github.com/rom-weaver/rom-weaver/issues/2206)) ([60b62b3](https://github.com/rom-weaver/rom-weaver/commit/60b62b37741a68ba134777fe4ca960752a3dc0b9))
+* **save:** edit ten more GameCube games and Sonic Adventure, including Pokémon Colosseum and Pokémon XD ([#2260](https://github.com/rom-weaver/rom-weaver/issues/2260)) ([8bbff33](https://github.com/rom-weaver/rom-weaver/commit/8bbff33cdb3a9d535d38da26d2bc2c9e7c7ce1b0))
+* **save:** edit ten more GameCube games, including Pikmin, Mario Kart: Double Dash!!, and Animal Crossing ([#2257](https://github.com/rom-weaver/rom-weaver/issues/2257)) ([4fe68a4](https://github.com/rom-weaver/rom-weaver/commit/4fe68a4b1e5b15969608f9200aff668d64f2f3b6))
+* **save:** edit ten more Nintendo DS games, including Dragon Quest IV and V and Etrian Odyssey ([#2276](https://github.com/rom-weaver/rom-weaver/issues/2276)) ([0861e0c](https://github.com/rom-weaver/rom-weaver/commit/0861e0c5b384cee268b1d6137c2d234f25aabeba))
+* **save:** edit ten more Nintendo DS games, including Mario Kart DS and Dragon Quest IX ([#2267](https://github.com/rom-weaver/rom-weaver/issues/2267)) ([d40373f](https://github.com/rom-weaver/rom-weaver/commit/d40373f678aaa578aa5ef963d97b07eb7a74e7ce))
+* **save:** edit ten NES, Genesis, and Sega CD games, including Dragon Warrior III and IV ([#2291](https://github.com/rom-weaver/rom-weaver/issues/2291)) ([61f292a](https://github.com/rom-weaver/rom-weaver/commit/61f292afd321aef9a09bddde2f2e2673aeae6827))
+* **save:** edit The Legend of Zelda and Dragon Warrior saves ([#2212](https://github.com/rom-weaver/rom-weaver/issues/2212)) ([ee16dff](https://github.com/rom-weaver/rom-weaver/commit/ee16dffabbccafd5d85f66fe3c99dad126dcc23f))
+* show ROM headers in probe and edit them with header ([#2123](https://github.com/rom-weaver/rom-weaver/issues/2123)) ([522c8fa](https://github.com/rom-weaver/rom-weaver/commit/522c8fa185c2fe18315261c148ff088c8a36f4d8))
+* **webapp:** play Nintendo 3DS games on Test with alpha tools on ([#2091](https://github.com/rom-weaver/rom-weaver/issues/2091)) ([82a24af](https://github.com/rom-weaver/rom-weaver/commit/82a24af036c327744892723b0c3c671b23f4159d))
+* **webapp:** play PlayStation 2 discs on Test with alpha tools on ([#2051](https://github.com/rom-weaver/rom-weaver/issues/2051)) ([109df55](https://github.com/rom-weaver/rom-weaver/commit/109df552dc1536a3afdeaf6de455af8c8c4a4a27))
+* **webapp:** share saves between compressed and plain discs ([#2242](https://github.com/rom-weaver/rom-weaver/issues/2242)) ([30f2a82](https://github.com/rom-weaver/rom-weaver/commit/30f2a822fca7cd9ef5dbc65957ec6a254ad57aff))
+* **webapp:** test GameCube games with Dolphin ([#2089](https://github.com/rom-weaver/rom-weaver/issues/2089)) ([ace233f](https://github.com/rom-weaver/rom-weaver/commit/ace233fe95b0a43c407d9e57149ea1bd1e576442))
+
+
+### User Experience
+
+* **apply:** offer to always patch anyway ([#2305](https://github.com/rom-weaver/rom-weaver/issues/2305)) ([a449d81](https://github.com/rom-weaver/rom-weaver/commit/a449d81a593bedfa74569a473e5d8184f79eebe1))
+* **apply:** say which ROM a patch needs, on its card ([#2248](https://github.com/rom-weaver/rom-weaver/issues/2248)) ([4768380](https://github.com/rom-weaver/rom-weaver/commit/47683806247b19cef9bb3302fbb6c3e7deffc71c))
+* **drop:** ask where files go when a page can't use them ([#2275](https://github.com/rom-weaver/rom-weaver/issues/2275)) ([86a61e2](https://github.com/rom-weaver/rom-weaver/commit/86a61e2a61c14ac39a8f5e48d1bf00ed3d27b3a2))
+* **finish:** say where the finished file is and offer the next step ([#2250](https://github.com/rom-weaver/rom-weaver/issues/2250)) ([ec023d5](https://github.com/rom-weaver/rom-weaver/commit/ec023d56df73084805c800a6df7a23ddd32b68b6))
+* **home:** offer every job that works for a dropped file ([#2249](https://github.com/rom-weaver/rom-weaver/issues/2249)) ([067ad5f](https://github.com/rom-weaver/rom-weaver/commit/067ad5f11972d9ac5f7053404047839082e1d270))
+* **webapp:** call the emulator one name everywhere ([#2252](https://github.com/rom-weaver/rom-weaver/issues/2252)) ([0b09715](https://github.com/rom-weaver/rom-weaver/commit/0b097153ab5b48f9fabe1411aa8d990f139ea018))
+* **webapp:** close the phone console instantly ([#2210](https://github.com/rom-weaver/rom-weaver/issues/2210)) ([22ea346](https://github.com/rom-weaver/rom-weaver/commit/22ea346571a8ed6941bffa4159a919792df87a3c))
+* **webapp:** explain every on/off setting ([#2256](https://github.com/rom-weaver/rom-weaver/issues/2256)) ([e1df1bc](https://github.com/rom-weaver/rom-weaver/commit/e1df1bc9eed7f27c441f71da187d631d5de3c171))
+* **webapp:** fill every row of the home tool grid ([#2188](https://github.com/rom-weaver/rom-weaver/issues/2188)) ([1ca96e8](https://github.com/rom-weaver/rom-weaver/commit/1ca96e8a58890ebc1f0d2933387686e9f87c0b07))
+* **webapp:** label the menus on a patch card ([#2270](https://github.com/rom-weaver/rom-weaver/issues/2270)) ([59d0e3f](https://github.com/rom-weaver/rom-weaver/commit/59d0e3fbaade7851145ea332f3be8f420133d72b))
+* **webapp:** list the cheat tools in navigation ([#2190](https://github.com/rom-weaver/rom-weaver/issues/2190)) ([f2573a1](https://github.com/rom-weaver/rom-weaver/commit/f2573a11b8255bd7e5682871771740cb848d2848))
+* **webapp:** make buttons that lose work look risky and translate their questions ([#2255](https://github.com/rom-weaver/rom-weaver/issues/2255)) ([9a7b34a](https://github.com/rom-weaver/rom-weaver/commit/9a7b34a8c400bdcbbbd3760ad470c24d74315670))
+* **webapp:** name the Home install link and tidy the Settings dialog ([#2224](https://github.com/rom-weaver/rom-weaver/issues/2224)) ([2267f17](https://github.com/rom-weaver/rom-weaver/commit/2267f17b7581328de97ced270d5484198b3032b5))
+* **webapp:** offer Review output on desktop ([#2192](https://github.com/rom-weaver/rom-weaver/issues/2192)) ([e0c82f2](https://github.com/rom-weaver/rom-weaver/commit/e0c82f2dcc4e7e1343f93371fc9c27bb4b374674))
+* **webapp:** put Convert on the home page in place of Compress ([#2269](https://github.com/rom-weaver/rom-weaver/issues/2269)) ([320922f](https://github.com/rom-weaver/rom-weaver/commit/320922f756d4fc146dfa2676cf9146fe6add824c))
+* **webapp:** restore tools in the phone header ([#2199](https://github.com/rom-weaver/rom-weaver/issues/2199)) ([e5972c0](https://github.com/rom-weaver/rom-weaver/commit/e5972c011d10a2a52c6de7757a38ebf8156d6b25))
+* **webapp:** show both words on the Simple and Detailed switch ([#2271](https://github.com/rom-weaver/rom-weaver/issues/2271)) ([d01132f](https://github.com/rom-weaver/rom-weaver/commit/d01132fc473f5f1be82500f0c31873fa5f03e704))
+* **webapp:** show each tool's introduction ([#2191](https://github.com/rom-weaver/rom-weaver/issues/2191)) ([92185a9](https://github.com/rom-weaver/rom-weaver/commit/92185a930a2e388768940edf323f8b7ae5f08cca))
+* **webapp:** show only the current offline state ([#2268](https://github.com/rom-weaver/rom-weaver/issues/2268)) ([228dd6d](https://github.com/rom-weaver/rom-weaver/commit/228dd6d678be3088cb4a37a04b3c0eda1259c83e))
+
+
+### Bug Fixes
+
+* **chd:** name the missing parent of a chd over 4 gb in the browser ([#2363](https://github.com/rom-weaver/rom-weaver/issues/2363)) ([92e23fb](https://github.com/rom-weaver/rom-weaver/commit/92e23fb9e632d5e7ba493dad709c75d0f29f6b57))
+* **chd:** return errors instead of crashing on corrupt chd files ([#2324](https://github.com/rom-weaver/rom-weaver/issues/2324)) ([6f840d1](https://github.com/rom-weaver/rom-weaver/commit/6f840d19807fbdbcdbe562cd1280bab977088d3c))
+* **checksum:** report a file that is cut short while it is hashed ([#2362](https://github.com/rom-weaver/rom-weaver/issues/2362)) ([38d377c](https://github.com/rom-weaver/rom-weaver/commit/38d377cb7952cefa128f464f37999481ab4a9d52))
+* **cli:** end a download when the server stalls or ctrl-c is pressed ([#2360](https://github.com/rom-weaver/rom-weaver/issues/2360)) ([b74724b](https://github.com/rom-weaver/rom-weaver/commit/b74724bf9e371a39f307245a5651aec3870f5986))
+* **cli:** keep every original when ctrl-c stops a forced extract ([#2359](https://github.com/rom-weaver/rom-weaver/issues/2359)) ([230490f](https://github.com/rom-weaver/rom-weaver/commit/230490f3a1ee83c558898a9a5d451f54747c501d))
+* **cli:** leave no broken output behind when the disk fills up ([#2358](https://github.com/rom-weaver/rom-weaver/issues/2358)) ([e930f14](https://github.com/rom-weaver/rom-weaver/commit/e930f14603a5041f508be08d32c2c80d90d45af4))
+* **cli:** report selection and overwrite conflicts in dry runs ([#2225](https://github.com/rom-weaver/rom-weaver/issues/2225)) ([3af1de6](https://github.com/rom-weaver/rom-weaver/commit/3af1de6e609f7a911aa970ea312b45d7ad007f1d))
+* **cli:** stop rename from losing disc numbers and tracks ([#2330](https://github.com/rom-weaver/rom-weaver/issues/2330)) ([cbc09ce](https://github.com/rom-weaver/rom-weaver/commit/cbc09cee3163f616a75a0e8d86237fa64da50471))
+* **cli:** stop sooner on ctrl-c ([#2361](https://github.com/rom-weaver/rom-weaver/issues/2361)) ([8c22a77](https://github.com/rom-weaver/rom-weaver/commit/8c22a7724b139bf26700a3828e82d76ff4b9fa2e))
+* **containers:** reject z3ds size mismatches ([#2238](https://github.com/rom-weaver/rom-weaver/issues/2238)) ([5e967ce](https://github.com/rom-weaver/rom-weaver/commit/5e967ce2d4d7aca9bbba76824744760def5e7af9))
+* **containers:** reserve a spare frame for browser z3ds extracts ([#2312](https://github.com/rom-weaver/rom-weaver/issues/2312)) ([10165c7](https://github.com/rom-weaver/rom-weaver/commit/10165c7e7821cc27b21a49a8d55a337791b25d6c))
+* **containers:** reserve heap for z3ds extracts of large frames ([#2251](https://github.com/rom-weaver/rom-weaver/issues/2251)) ([5158bf2](https://github.com/rom-weaver/rom-weaver/commit/5158bf2e04510fbc956550d1065c934fc3f41b5d))
+* **containers:** stop browser CSO and PBP extracts from hanging ([#2244](https://github.com/rom-weaver/rom-weaver/issues/2244)) ([b6fdf3d](https://github.com/rom-weaver/rom-weaver/commit/b6fdf3dcb83163029f764d99681d24793d4bda25))
+* **containers:** stop browser z3ds extracts outgrowing reserved heap ([#2306](https://github.com/rom-weaver/rom-weaver/issues/2306)) ([caede2b](https://github.com/rom-weaver/rom-weaver/commit/caede2b686aba50c7d6c8a1489d19e5da4527a30))
+* **containers:** stop extract erasing its source ([#2243](https://github.com/rom-weaver/rom-weaver/issues/2243)) ([e05e0e5](https://github.com/rom-weaver/rom-weaver/commit/e05e0e5edf5a60fdfddd8b8cd1105ff43e2489f3))
+* **core:** keep the old file on macOS overwrites ([#2296](https://github.com/rom-weaver/rom-weaver/issues/2296)) ([f0904da](https://github.com/rom-weaver/rom-weaver/commit/f0904da0e90fb0a21e8551d4eddedb34a84875e1))
+* **core:** replace more macOS files safely with --force ([#2315](https://github.com/rom-weaver/rom-weaver/issues/2315)) ([6ded532](https://github.com/rom-weaver/rom-weaver/commit/6ded5325c00abe045197cd0410ac835d48a1188f))
+* **docker:** copy the emulator lock and notice into the wasm build ([#2214](https://github.com/rom-weaver/rom-weaver/issues/2214)) ([43ffa1f](https://github.com/rom-weaver/rom-weaver/commit/43ffa1f0e36153ae297386a14fce2961a1fbbbc4))
+* finish browser jobs with fewer workers when the thread pool runs out ([#2261](https://github.com/rom-weaver/rom-weaver/issues/2261)) ([4fbfa13](https://github.com/rom-weaver/rom-weaver/commit/4fbfa1300d9078ccd49622392b29223a1ef034b7))
+* name compressed .3ds files .zcci so Azahar lists them ([#2310](https://github.com/rom-weaver/rom-weaver/issues/2310)) ([cd78e21](https://github.com/rom-weaver/rom-weaver/commit/cd78e21a0b36c56055f8d9918e2640e24c7b9698))
+* **patch:** stop checksum repair from corrupting ROMs ([#2365](https://github.com/rom-weaver/rom-weaver/issues/2365)) ([cb268dd](https://github.com/rom-weaver/rom-weaver/commit/cb268dd6aad2323579e68d4b1566dab31e9aa40d))
+* **webapp:** ask which patches to use while the ROM still loads ([#2366](https://github.com/rom-weaver/rom-weaver/issues/2366)) ([fef48de](https://github.com/rom-weaver/rom-weaver/commit/fef48de9aa70be3ec64a44a52999d144c1bfbb0b))
+* **webapp:** clear files left behind by links ([#2311](https://github.com/rom-weaver/rom-weaver/issues/2311)) ([ee25fd0](https://github.com/rom-weaver/rom-weaver/commit/ee25fd0c8353c3c5e1610706f43b7ddd8d201c60))
+* **webapp:** clear replaced ROM databases and play from offline cores ([#2307](https://github.com/rom-weaver/rom-weaver/issues/2307)) ([f88851e](https://github.com/rom-weaver/rom-weaver/commit/f88851e7c36dbd80aac7e33316ad0940881fc53a))
+* **webapp:** clear up save editor errors and tabs ([#2295](https://github.com/rom-weaver/rom-weaver/issues/2295)) ([e820e17](https://github.com/rom-weaver/rom-weaver/commit/e820e1736b9e1f10edf020fc7aaee99c9952d99f))
+* **webapp:** delete the files a cancelled job leaves behind ([#2346](https://github.com/rom-weaver/rom-weaver/issues/2346)) ([dca47ab](https://github.com/rom-weaver/rom-weaver/commit/dca47abe5b9012dc67b94e6c39763b92ecf391b1))
+* **webapp:** export a weave once, and let Cancel stop its compression ([#2349](https://github.com/rom-weaver/rom-weaver/issues/2349)) ([a65159b](https://github.com/rom-weaver/rom-weaver/commit/a65159b7b3b1f65dea134aa4c4e406bc05261480))
+* **webapp:** fix the Ape Escape 2 black screen, FPS setting and touch controls on PlayStation 2 ([#2290](https://github.com/rom-weaver/rom-weaver/issues/2290)) ([95384d2](https://github.com/rom-weaver/rom-weaver/commit/95384d2526040f3424ebc761a4e2fabf646e4957))
+* **webapp:** handle slow and failed loads in the Emulator ([#2356](https://github.com/rom-weaver/rom-weaver/issues/2356)) ([a333c58](https://github.com/rom-weaver/rom-weaver/commit/a333c58e6395cbd72fa41ad0da1ed90166a944d1))
+* **webapp:** honor cancel while a job or the engine is starting ([#2322](https://github.com/rom-weaver/rom-weaver/issues/2322)) ([8cd5f47](https://github.com/rom-weaver/rom-weaver/commit/8cd5f4769bb5368218bbfd2e3ab0c13fbe07621e))
+* **webapp:** keep a game's saves when storage fails ([#2345](https://github.com/rom-weaver/rom-weaver/issues/2345)) ([ffd2649](https://github.com/rom-weaver/rom-weaver/commit/ffd26496fde2ed596c5958d206ac49fe50344cd9))
+* **webapp:** keep a job alive when the device sleeps during it ([#2323](https://github.com/rom-weaver/rom-weaver/issues/2323)) ([40c7912](https://github.com/rom-weaver/rom-weaver/commit/40c791245d10889fb2954d3d092c3395dedc7357))
+* **webapp:** keep a newer emulator save when an older tab of the game is hidden ([#2317](https://github.com/rom-weaver/rom-weaver/issues/2317)) ([078466d](https://github.com/rom-weaver/rom-weaver/commit/078466ddabfdee52e1cfe19c82262c83c8f97f35))
+* **webapp:** keep Create and Trim going and let them run again ([#2351](https://github.com/rom-weaver/rom-weaver/issues/2351)) ([e8335f6](https://github.com/rom-weaver/rom-weaver/commit/e8335f6b4dd1b5229b4045d665b029585adca646))
+* **webapp:** keep loading a ROM on Apply when the same ROM is added again ([#2319](https://github.com/rom-weaver/rom-weaver/issues/2319)) ([9e2322a](https://github.com/rom-weaver/rom-weaver/commit/9e2322a4d9bbb5eb34b5d65af014e764ff1b8760))
+* **webapp:** keep PlayStation saves and held memory cards ([#2233](https://github.com/rom-weaver/rom-weaver/issues/2233)) ([5573b24](https://github.com/rom-weaver/rom-weaver/commit/5573b24c2fe230e2c1d640de0176913c7b121034))
+* **webapp:** keep progress bars on phone screens ([#2216](https://github.com/rom-weaver/rom-weaver/issues/2216)) ([0b81fe3](https://github.com/rom-weaver/rom-weaver/commit/0b81fe3bce30471c247515321bd2a5315c2014a2))
+* **webapp:** keep startup, reset and the log from getting stuck ([#2357](https://github.com/rom-weaver/rom-weaver/issues/2357)) ([6c053fd](https://github.com/rom-weaver/rom-weaver/commit/6c053fd638dcd36649f90746685115385f116146))
+* **webapp:** keep the boot check's audio context when EmulatorJS probes the sample rate ([#2369](https://github.com/rom-weaver/rom-weaver/issues/2369)) ([328c19d](https://github.com/rom-weaver/rom-weaver/commit/328c19da1848ab54f7510246973ee2ec2624538d))
+* **webapp:** keep the game being played when an Apply run finishes ([#2347](https://github.com/rom-weaver/rom-weaver/issues/2347)) ([69e3315](https://github.com/rom-weaver/rom-weaver/commit/69e3315c5d8378cc628696d2af8c595dfe584162))
+* **webapp:** keep the one patch picked from an archive when the patch list changes ([#2318](https://github.com/rom-weaver/rom-weaver/issues/2318)) ([2ac4b39](https://github.com/rom-weaver/rom-weaver/commit/2ac4b395c585c04dcf6c4f960d4eaa67ef2c4ff0))
+* **webapp:** keep the page responsive with many files ([#2353](https://github.com/rom-weaver/rom-weaver/issues/2353)) ([82690ee](https://github.com/rom-weaver/rom-weaver/commit/82690eef5169ce4b062e42d0d8f8ef0618468752))
+* **webapp:** let Identify retry a stalled download after Cancel ([#2352](https://github.com/rom-weaver/rom-weaver/issues/2352)) ([dd0d7ff](https://github.com/rom-weaver/rom-weaver/commit/dd0d7ff266ba9657586353b425b54d9003c13277))
+* **webapp:** open the tool from search and settings on cheat pages ([#2196](https://github.com/rom-weaver/rom-weaver/issues/2196)) ([d840c6b](https://github.com/rom-weaver/rom-weaver/commit/d840c6b7a050a845b9220ffe249425b3b0a6e24c))
+* **webapp:** show one file picker on conversion guides ([#2221](https://github.com/rom-weaver/rom-weaver/issues/2221)) ([ee0e503](https://github.com/rom-weaver/rom-weaver/commit/ee0e5033ee0b2109105cbe3c3e116b1069290c23))
+* **webapp:** start the home page animation only once it is in view ([#2263](https://github.com/rom-weaver/rom-weaver/issues/2263)) ([27c607a](https://github.com/rom-weaver/rom-weaver/commit/27c607a7353060fca8220eb42fbe24abf229a15e))
+* **webapp:** stop a late load from replacing the game in the Emulator ([#2348](https://github.com/rom-weaver/rom-weaver/issues/2348)) ([6eca08b](https://github.com/rom-weaver/rom-weaver/commit/6eca08badabd689311e9b88c4c3480861a6eb88f))
+* **webapp:** stop a PPF Undo restore when its ROM or patch changes ([#2321](https://github.com/rom-weaver/rom-weaver/issues/2321)) ([037d64e](https://github.com/rom-weaver/rom-weaver/commit/037d64e7c335f89117e74d0a98d6db9a7db292e6))
+* **webapp:** stop Apply from checking and extracting files twice ([#2350](https://github.com/rom-weaver/rom-weaver/issues/2350)) ([92427ce](https://github.com/rom-weaver/rom-weaver/commit/92427ceecc52d86f1a738fddc5eaafbdbb7cd746))
+* **webapp:** stop Apply when it is cancelled while it prepares its files ([#2320](https://github.com/rom-weaver/rom-weaver/issues/2320)) ([615afae](https://github.com/rom-weaver/rom-weaver/commit/615afaeaede639225b493ba8264473aa91d1d29b))
+* **webapp:** stop ignoring files dropped during a run ([#2354](https://github.com/rom-weaver/rom-weaver/issues/2354)) ([44d9a62](https://github.com/rom-weaver/rom-weaver/commit/44d9a629de3a01cdbcb3cd63a55ed5d99c208064))
+* **webapp:** stop ios blurring installed app header ([#2211](https://github.com/rom-weaver/rom-weaver/issues/2211)) ([c4ba6d0](https://github.com/rom-weaver/rom-weaver/commit/c4ba6d0a6763e3034845fd2dbe02cb2714fb8041))
+* **webapp:** stop old saves from coming back ([#2355](https://github.com/rom-weaver/rom-weaver/issues/2355)) ([9f1f5f4](https://github.com/rom-weaver/rom-weaver/commit/9f1f5f48f134ebdeb0fef07148e35167eab17b4f))
+* **webapp:** stop work on a ROM that is replaced or removed on Apply ([#2264](https://github.com/rom-weaver/rom-weaver/issues/2264)) ([ffc00c7](https://github.com/rom-weaver/rom-weaver/commit/ffc00c7c566ee417fa487997fd256e1337f5d70b))
+* **webapp:** store the in-game save when a game is stopped or replaced ([#2262](https://github.com/rom-weaver/rom-weaver/issues/2262)) ([99fec0a](https://github.com/rom-weaver/rom-weaver/commit/99fec0a72352271e5108803ce4bfc99f8ad57a46))
+* **webapp:** turn off the EmulatorJS core cache ([#2303](https://github.com/rom-weaver/rom-weaver/issues/2303)) ([294f602](https://github.com/rom-weaver/rom-weaver/commit/294f6022267e73865388cdc939b4d3e33bace644))
+* **webapp:** unify emulator and offline caches ([#2183](https://github.com/rom-weaver/rom-weaver/issues/2183)) ([974532b](https://github.com/rom-weaver/rom-weaver/commit/974532bdaf8f6e7881f79bbbcdce31bce17a1706))
+* **webapp:** unlock iOS emulator audio during the tap that starts a game ([#2339](https://github.com/rom-weaver/rom-weaver/issues/2339)) ([aae500c](https://github.com/rom-weaver/rom-weaver/commit/aae500c4bd323552ba3eef694c29a7dd8f30a9e7))
+
+
+### Accessibility
+
+* **webapp:** give small controls a full 24px touch target ([#2277](https://github.com/rom-weaver/rom-weaver/issues/2277)) ([33745a5](https://github.com/rom-weaver/rom-weaver/commit/33745a55fbfdcd72691d7951727112492788f54c))
+* **webapp:** make the compression slider a full touch target ([#2239](https://github.com/rom-weaver/rom-weaver/issues/2239)) ([f7d5ff6](https://github.com/rom-weaver/rom-weaver/commit/f7d5ff600ae157cc4b373d12d61ecdb740fb76f1))
+
+
+### Performance Improvements
+
+* **containers:** cut z3ds extract memory for frames up to 1 MiB ([#2230](https://github.com/rom-weaver/rom-weaver/issues/2230)) ([3cf8dc0](https://github.com/rom-weaver/rom-weaver/commit/3cf8dc0bae7599b2ab20475f65641f6517fe3ce1))
+* **emulator:** run Nintendo 3DS games on a core that uses less memory ([#2294](https://github.com/rom-weaver/rom-weaver/issues/2294)) ([1b22245](https://github.com/rom-weaver/rom-weaver/commit/1b22245a331d7a156205fb8188ffdba9e8964076))
+* **emulator:** run Nintendo 3DS games on a core with faster CPU emulation ([#2259](https://github.com/rom-weaver/rom-weaver/issues/2259)) ([e36f504](https://github.com/rom-weaver/rom-weaver/commit/e36f504f34feca522bd5949df1d3d802e16ba558))
+* **patches:** inline the IPS per-byte record helpers ([#2184](https://github.com/rom-weaver/rom-weaver/issues/2184)) ([74764dd](https://github.com/rom-weaver/rom-weaver/commit/74764dd9928fa89bf05593f13bfee658a8e6413d))
+* **webapp:** serve pages without a function ([#2186](https://github.com/rom-weaver/rom-weaver/issues/2186)) ([d102a02](https://github.com/rom-weaver/rom-weaver/commit/d102a0219dd5f1b4fa753941e7497c03f3c79871))
+* **webapp:** skip the file listing when the offline app opens ([#2207](https://github.com/rom-weaver/rom-weaver/issues/2207)) ([8bd59fa](https://github.com/rom-weaver/rom-weaver/commit/8bd59fa320550cac7a14e8cb176a07a792fecf6f))
+* **webapp:** speed up vector and float math in the PlayStation 2 core ([#2266](https://github.com/rom-weaver/rom-weaver/issues/2266)) ([8258d87](https://github.com/rom-weaver/rom-weaver/commit/8258d878e0d53f9f3208e4afaa34690270b84ba1))
+* **webapp:** unpack emulator cores with webassembly ([#2217](https://github.com/rom-weaver/rom-weaver/issues/2217)) ([3a421bf](https://github.com/rom-weaver/rom-weaver/commit/3a421bf339ea84a088d7ee99ee47f15fe0a62716))
+
+
+### Documentation
+
+* add a terminal recipe for CHD extraction ([#2222](https://github.com/rom-weaver/rom-weaver/issues/2222)) ([a275b7a](https://github.com/rom-weaver/rom-weaver/commit/a275b7a235572ae37c4ae9c1aebc79c5fba94a97))
+* add Spanish guides and link disc guides ([#2219](https://github.com/rom-weaver/rom-weaver/issues/2219)) ([33e7e0b](https://github.com/rom-weaver/rom-weaver/commit/33e7e0bf126538f5ba07d79f60dac6fac219cd4b))
+* match guide titles to search terms ([#2187](https://github.com/rom-weaver/rom-weaver/issues/2187)) ([dc51f44](https://github.com/rom-weaver/rom-weaver/commit/dc51f441b326194973fda0933415910967430ec3))
+* **seo:** add ROM header and Spanish CHD guides ([#2371](https://github.com/rom-weaver/rom-weaver/issues/2371)) ([4bee391](https://github.com/rom-weaver/rom-weaver/commit/4bee391668193cb9e2f7bfc83cbfeedb2a9d27f6))
+* **seo:** keep page titles under 61 characters ([#2200](https://github.com/rom-weaver/rom-weaver/issues/2200)) ([0c14244](https://github.com/rom-weaver/rom-weaver/commit/0c14244507aa0fe6a2f2a9146ed85e9dc5fef116))
+
+
+### Dependencies
+
+* bump lzma-rust2 from 0.26.1 to 0.27.0 ([#2335](https://github.com/rom-weaver/rom-weaver/issues/2335)) ([31af2d8](https://github.com/rom-weaver/rom-weaver/commit/31af2d8731100412d77f056df8eb86fa17c2159e))
+* bump mimalloc from 0.1.52 to 3.7.3 ([#2337](https://github.com/rom-weaver/rom-weaver/issues/2337)) ([0562dbc](https://github.com/rom-weaver/rom-weaver/commit/0562dbcc50ebdcd4cbb202354a6360001ecf8160))
+* bump quick-xml from 0.42.0 to 0.43.0 ([#2336](https://github.com/rom-weaver/rom-weaver/issues/2336)) ([587fd43](https://github.com/rom-weaver/rom-weaver/commit/587fd4372eae8b819d3c77f89baa8f7254682c40))
+* bump the actions group across 2 directories with 1 update ([#2340](https://github.com/rom-weaver/rom-weaver/issues/2340)) ([ef55b95](https://github.com/rom-weaver/rom-weaver/commit/ef55b9519ba94b63229427a36dc75cb4d03e805d))
+* bump the build-toolchain group in /packages/rom-weaver-webapp with 2 updates ([#2332](https://github.com/rom-weaver/rom-weaver/issues/2332)) ([b206fc5](https://github.com/rom-weaver/rom-weaver/commit/b206fc576e4d896c3476fba05cc5c5a01ed9ee50))
+* bump the linting group in /packages/rom-weaver-webapp with 3 updates ([#2334](https://github.com/rom-weaver/rom-weaver/issues/2334)) ([a16f7bd](https://github.com/rom-weaver/rom-weaver/commit/a16f7bd8ed58fc35269d4b3f3e8f705d3bfa153f))
+* bump the other-webapp group in /packages/rom-weaver-webapp with 3 updates ([#2338](https://github.com/rom-weaver/rom-weaver/issues/2338)) ([1314df9](https://github.com/rom-weaver/rom-weaver/commit/1314df97edd10f9403046471343eee869614e4e7))
+* bump the root-npm group with 2 updates ([#2331](https://github.com/rom-weaver/rom-weaver/issues/2331)) ([b35f251](https://github.com/rom-weaver/rom-weaver/commit/b35f251922a7a6272f3adee8385274a74e4e54f4))
+* bump the rust-dependencies group with 4 updates ([#2333](https://github.com/rom-weaver/rom-weaver/issues/2333)) ([abc6b74](https://github.com/rom-weaver/rom-weaver/commit/abc6b74f3385212b6c624cc56eab66439ef6946c))
+
+
+### Internal
+
+* block release pull requests with outdated notes ([#2185](https://github.com/rom-weaver/rom-weaver/issues/2185)) ([e619fcd](https://github.com/rom-weaver/rom-weaver/commit/e619fcd18c66a123d9fd5a59d883d14f5ed508b7))
+* check release notes after a Dependabot merge ([#2198](https://github.com/rom-weaver/rom-weaver/issues/2198)) ([3652689](https://github.com/rom-weaver/rom-weaver/commit/365268930ecd78e762a600b9af3a5ac9ca447b28))
+* **cli:** prove cheats and nested archives fail safely ([#2302](https://github.com/rom-weaver/rom-weaver/issues/2302)) ([1205e74](https://github.com/rom-weaver/rom-weaver/commit/1205e7435f97227f456caed239e0cb89d56b8c76))
+* **cli:** prove save edits store the right value and never clobber ([#2299](https://github.com/rom-weaver/rom-weaver/issues/2299)) ([9c5fb14](https://github.com/rom-weaver/rom-weaver/commit/9c5fb14a4dac40bce23316a6bd49c710b4e33631))
+* **cli:** prove trims never cut game data or lose archive files ([#2298](https://github.com/rom-weaver/rom-weaver/issues/2298)) ([27af215](https://github.com/rom-weaver/rom-weaver/commit/27af2156c5acd4bdcddb26c17d281b429a7304f6))
+* **containers:** prove failed extracts and copies never lose files ([#2300](https://github.com/rom-weaver/rom-weaver/issues/2300)) ([498c7d6](https://github.com/rom-weaver/rom-weaver/commit/498c7d6b53dfc6bc51619cba5ebee2280a75e03b))
+* **core:** check overlaps of masked save fields ([#2304](https://github.com/rom-weaver/rom-weaver/issues/2304)) ([f60a7ac](https://github.com/rom-weaver/rom-weaver/commit/f60a7accb727f57e1cfe27b51c9df0ff29de1473))
+* fix the Windows and guardrail failures in the nightly run ([#2308](https://github.com/rom-weaver/rom-weaver/issues/2308)) ([838dd8f](https://github.com/rom-weaver/rom-weaver/commit/838dd8f5bfa5f50158ff236358a4088a9ecf22f4))
+* let pull requests merge when no Mac runner arrives ([#2274](https://github.com/rom-weaver/rom-weaver/issues/2274)) ([f4a68a3](https://github.com/rom-weaver/rom-weaver/commit/f4a68a30638e518f1ce719a12121833ed748d89c))
+* **quality:** widen weekly mutation testing to containers, CLI, saves, and webapp ([#2314](https://github.com/rom-weaver/rom-weaver/issues/2314)) ([8b5e8c6](https://github.com/rom-weaver/rom-weaver/commit/8b5e8c674f62536fdb42077240ec21d5b08edb30))
+* reduce macos runner shortage failures ([#2209](https://github.com/rom-weaver/rom-weaver/issues/2209)) ([2c21592](https://github.com/rom-weaver/rom-weaver/commit/2c21592eefc26ea553449277fa5569d5a56033f2))
+* **release:** fail a retry that would publish nothing ([#2197](https://github.com/rom-weaver/rom-weaver/issues/2197)) ([8eb9c29](https://github.com/rom-weaver/rom-weaver/commit/8eb9c29c9bee40f4adbd2e9ba36b66b983671849))
+* **release:** let Retry release rerun release pull request runs ([#2195](https://github.com/rom-weaver/rom-weaver/issues/2195)) ([5848808](https://github.com/rom-weaver/rom-weaver/commit/58488084942f4ee52f299935dd356d36061c64c0))
+* save main's WASM module right after a merge ([#2344](https://github.com/rom-weaver/rom-weaver/issues/2344)) ([ceb7e6a](https://github.com/rom-weaver/rom-weaver/commit/ceb7e6a4c237e9386f4f9838a0e972c8817e6e28))
+* skip the intel mac emulator build on pull requests ([#2232](https://github.com/rom-weaver/rom-weaver/issues/2232)) ([0e85354](https://github.com/rom-weaver/rom-weaver/commit/0e85354228311b2c1a6515ea3f4b247d7e7359bf))
+* speed up the typegen, checksum, and icon checks ([#2364](https://github.com/rom-weaver/rom-weaver/issues/2364)) ([b6cc43e](https://github.com/rom-weaver/rom-weaver/commit/b6cc43e5391c992890c40cefc4c093864bd3e2f7))
+* stop mislabeling copied WASM in worktrees ([#2194](https://github.com/rom-weaver/rom-weaver/issues/2194)) ([00c28d0](https://github.com/rom-weaver/rom-weaver/commit/00c28d0c60f1d5a5c2a79cb7c6305296b7192506))
+* **webapp:** clear cached cores before boot tests ([#2297](https://github.com/rom-weaver/rom-weaver/issues/2297)) ([9faa481](https://github.com/rom-weaver/rom-weaver/commit/9faa481866f638f85ecc64ee0bafb975dd4263b1))
+* **webapp:** cover save, MSU-1, and DCP engine calls ([#2301](https://github.com/rom-weaver/rom-weaver/issues/2301)) ([99ef077](https://github.com/rom-weaver/rom-weaver/commit/99ef0774b60f02badb095ab3eb82ad45cd7940b1))
+* **webapp:** give the reason for a lint exception where the guardrail reads it ([#2325](https://github.com/rom-weaver/rom-weaver/issues/2325)) ([4613e52](https://github.com/rom-weaver/rom-weaver/commit/4613e5239c1e350cb5d76c5b56f6bae2c64e9260))
+* **webapp:** parse each anchor link target once ([#2193](https://github.com/rom-weaver/rom-weaver/issues/2193)) ([ec0a356](https://github.com/rom-weaver/rom-weaver/commit/ec0a356358440c75419df5a9165b45c9f8be82e6))
+* **webapp:** prove loose discs, renamed files, and activity states load correctly ([#2341](https://github.com/rom-weaver/rom-weaver/issues/2341)) ([a928d24](https://github.com/rom-weaver/rom-weaver/commit/a928d2445a32f9b80780244fd132c58dbc9a4850))
+* **webapp:** share setup between browser test files ([#2343](https://github.com/rom-weaver/rom-weaver/issues/2343)) ([77a712f](https://github.com/rom-weaver/rom-weaver/commit/77a712f6d642b0355591d9098d4bbb0b6c0521ef))
+
 ## [0.29.2](https://github.com/rom-weaver/rom-weaver/releases/tag/v0.29.2) (2026-12-23)
 
 ### Highlights
