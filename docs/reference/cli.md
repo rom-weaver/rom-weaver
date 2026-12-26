@@ -802,14 +802,14 @@ Procedure: [Make an M3U playlist from the CLI](../how-to/cli-playlist.md).
 
 ### RetroArch playlists
 
-With an `--output` ending in `.lpl`, in any case, `playlist` writes a RetroArch playlist in the JSON `.lpl` format, version `1.5`. It uses two-space indentation and RetroArch's field order. It identifies each input as `identify` does and lists it under the name found.
+With an `--output` ending in `.lpl`, in any case, `playlist` writes a RetroArch playlist in the JSON `.lpl` format, version `1.5`. An existing folder with such a name is still a folder output. It uses two-space indentation and RetroArch's field order. It identifies each input as `identify` does and lists it under the name found.
 
 | Flag | Meaning |
 | --- | --- |
 | `-i`, `--input FILE` | Required, repeatable. A ROM, or an archive that holds one ROM. Positional `FILE` values work too, for this output only. |
 | `-o`, `--output FILE` | Required. The playlist to write. It must end in `.lpl`, and an existing file is never overwritten. |
 | `--db-name NAME` | The `db_name` of each entry: RetroArch's name for the system, such as `Nintendo - Super Nintendo Entertainment System`, with `.lpl` added when missing. Defaults to the output file name. A name with `/`, `\`, or a control character is rejected. |
-| `--path-prefix DIR` | The folder the files are in on the device that runs RetroArch. Each entry's `path` is `DIR` and the input's file name, joined with `\` when `DIR` holds `\` and no `/`, else with `/`. Defaults to each input's absolute path. |
+| `--path-prefix DIR` | The folder the files are in on the device that runs RetroArch. Each entry's `path` is `DIR` and the input's file name, joined with `\` when `DIR` holds `\` and no `/`, else with `/`. A separator `DIR` already ends in is not repeated. Defaults to each input's absolute path. |
 | `--allow-unidentified` | List a file Identify cannot name under its file name instead of failing. |
 | `-d`, `--database PACK`, `--system NAME`, `--database-dir DIR` | Choose the identify data, as in [Identify flags](#identify-flags). |
 | `-j`, `--threads auto\|N` | Threads for hashing. Default `auto`. |

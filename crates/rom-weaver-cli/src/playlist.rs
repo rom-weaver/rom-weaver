@@ -256,6 +256,15 @@ enum PlaylistOutput {
     Folder,
 }
 
+/// Whether `path` is an existing folder or ends in a separator.
+fn names_folder(path: &Path) -> bool {
+    path.is_dir()
+        || path
+            .as_os_str()
+            .to_string_lossy()
+            .ends_with(['/', std::path::MAIN_SEPARATOR])
+}
+
 impl PlaylistOutput {
     fn from_path(path: &Path) -> Result<Self> {
         if path == Path::new("-") {
@@ -264,8 +273,7 @@ impl PlaylistOutput {
                     .to_string(),
             ));
         }
-        let text = path.as_os_str().to_string_lossy();
-        if text.ends_with(['/', std::path::MAIN_SEPARATOR]) || path.is_dir() {
+        if names_folder(path) {
             return Ok(Self::Folder);
         }
         let extension = path
@@ -290,9 +298,7 @@ impl PlaylistCommand {
     pub(crate) fn writes_lpl(&self) -> bool {
         self.from_tools_lpl
             || self.output.as_deref().is_some_and(|output| {
-                let text = output.as_os_str().to_string_lossy();
-                !text.ends_with(['/', std::path::MAIN_SEPARATOR])
-                    && !output.is_dir()
+                !names_folder(output)
                     && output
                         .extension()
                         .is_some_and(|extension| extension.eq_ignore_ascii_case("lpl"))
