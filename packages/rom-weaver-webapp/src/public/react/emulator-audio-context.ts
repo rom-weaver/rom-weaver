@@ -20,7 +20,7 @@ type EmulatorAudioWindow = Window &
     webkitAudioContext?: AudioContextConstructor;
   };
 // The player document replaces `close` on a context it borrows and keeps the real one here.
-type LentAudioContext = AudioContext & { romWeaverClose?: AudioContext["close"] };
+type LentAudioContext = AudioContext & { romWeaverClose?: () => Promise<void> };
 type NavigatorWithAudioSession = Navigator & {
   audioSession?: { type: string };
 };
@@ -33,8 +33,9 @@ const unlockedContexts = new WeakSet<AudioContext>();
 
 const closeContext = (context: AudioContext, gameName?: string) => {
   if (context.state === "closed") return;
-  const close = (context as LentAudioContext).romWeaverClose ?? context.close;
-  void close.call(context).catch((error) => {
+  const lent = context as LentAudioContext;
+  const closing = lent.romWeaverClose ? lent.romWeaverClose.call(context) : context.close();
+  void closing.catch((error) => {
     logger.warn("Emulator audio context cleanup failed", {
       gameName,
       message: error instanceof Error ? error.message : String(error || ""),

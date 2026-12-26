@@ -176,14 +176,14 @@ describe("emulator audio context", () => {
 
   it("closes a borrowed context whose close the player replaced", () => {
     prepareEmulatorAudioContext("game-a");
-    const lent = bridge().takePrepared("game-a") as AudioContext & { romWeaverClose?: AudioContext["close"] };
-    const close = contexts[0].close;
-    lent.romWeaverClose = lent.close;
-    lent.close = async () => undefined;
+    const lent = bridge().takePrepared("game-a") as AudioContext & { romWeaverClose?: () => Promise<void> };
+    const romWeaverClose = vi.fn(async () => undefined);
+    lent.romWeaverClose = romWeaverClose;
 
     disposeEmulatorAudioContext("game-a");
 
-    expect(close).toHaveBeenCalledOnce();
+    expect(romWeaverClose).toHaveBeenCalledOnce();
+    expect(contexts[0].close).not.toHaveBeenCalled();
   });
 
   it("routes a Test gesture to the mounted emulator", () => {
