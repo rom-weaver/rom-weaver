@@ -1,6 +1,6 @@
 # Add or remove a ROM header online
 
-Remove a ROM's header, add a blank SNES copier header, or fix a header checksum in your browser. Nothing is uploaded.
+Remove a ROM's header, add a blank Super Nintendo (SNES) copier header, or fix its checksum. Everything runs in your browser, and nothing is uploaded.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -9,7 +9,7 @@ Remove a ROM's header, add a blank SNES copier header, or fix a header checksum 
 - [Remove a header from a ROM](#remove-a-header-from-a-rom)
 - [Add a header to a SNES ROM](#add-a-header-to-a-snes-rom)
 - [Fix a header checksum](#fix-a-header-checksum)
-- [Convert an N64 ROM between z64, v64, and n64](#convert-an-n64-rom-between-z64-v64-and-n64)
+- [Convert a Nintendo 64 ROM between z64, v64, and n64](#convert-a-nintendo-64-rom-between-z64-v64-and-n64)
 
 <!-- END doctoc -->
 
@@ -19,17 +19,17 @@ Remove a ROM's header, add a blank SNES copier header, or fix a header checksum 
 2. Add your ROM, or an archive that holds one ROM.
 3. Open **ROM header** below the results.
 
-The panel lists what the ROM's own header says, such as its title, region, and checksum. It offers only the changes that apply to that ROM. Each change downloads a new copy, and your file stays as it was.
+The panel shows the ROM's own header, such as its title, region, and checksum. It offers only the changes that apply to that ROM. Each change downloads a new copy, and your file stays as it was.
 
 If an archive holds several ROMs, [extract one first](extract-files-browser.md). The **ROM header** panel does not read compressed disc images, such as CHD or RVZ.
 
 ## Remove a header from a ROM
 
 1. Check **Copier header** in the list. It shows the header's kind and size.
-2. Select **Remove 512-byte header**. The button shows the size of your ROM's header.
+2. Select the **Remove** button. It names the header's size, such as **Remove 512-byte header**.
 3. If the copy does not save, select **Download**.
 
-A Super Nintendo (SNES) `.smc` file downloads as `.sfc`. Other files keep their extension and gain `(no header)` in the name.
+A SNES `.smc` file downloads as `.sfc`. Other files keep their extension and gain `(no header)` in the name.
 
 Keep the original of a Nintendo Entertainment System (NES) ROM. Emulators read its iNES header to run the game.
 
@@ -41,7 +41,7 @@ Some older SNES patches expect a ROM with a 512-byte copier header.
 2. Select **Add a blank copier header**.
 3. If the copy does not save, select **Download**.
 
-An `.sfc` file downloads as `.smc`. The button is missing when the ROM already has a copier header, or when its size suggests one.
+An `.sfc` file downloads as `.smc`. The button is missing when the ROM already has a copier header. It is also missing when the file size suggests one.
 
 You do not need this step to patch with rom-weaver. [Apply](apply-rom-patches.md) has [header controls](fix-checksum-errors.md#cartridge-header-differences) of its own.
 
@@ -53,7 +53,7 @@ You do not need this step to patch with rom-weaver. [Apply](apply-rom-patches.md
 
 The button appears only when the stored checksum is wrong. This changes the checksum inside the ROM. It does not turn a different revision into the one a patch needs. For that error, see [Fix a source ROM checksum mismatch](fix-checksum-errors.md).
 
-## Convert an N64 ROM between z64, v64, and n64
+## Convert a Nintendo 64 ROM between z64, v64, and n64
 
 Nintendo 64 (N64) dumps come in three byte orders. **Byte order** in the list shows which one yours uses.
 
