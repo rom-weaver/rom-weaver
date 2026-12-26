@@ -21,6 +21,8 @@ export type WrongRomRecovery = {
   /** A damaged patch is in the same run, and skipping the check uses it as is. */
   includesDamagedPatch: boolean;
   onAcceptedChange: (accepted: boolean) => void;
+  /** Turns the ROM check off in the saved settings. Left out when the host cannot save settings. */
+  onAlwaysPatchAnyway?: () => void;
   onChooseRom: () => void;
 };
 

@@ -543,6 +543,7 @@ function ApplyWorkflowFormView({
   onDraftValidityChange,
   applyValidationError,
   onWeaveMetaBulkChange,
+  onAlwaysPatchAnyway,
   onSelectTab,
   onSelectView,
   onTestOriginal,
@@ -597,6 +598,7 @@ function ApplyWorkflowFormView({
   onDraftValidityChange?: (id: string, error: string | null) => void;
   applyValidationError?: string;
   onWeaveMetaBulkChange?: (ids: readonly string[], updates: Partial<WeavePatchMeta>) => void;
+  onAlwaysPatchAnyway?: () => void;
   /** The nav's own tab-switch handler, threaded down for the result's related-links strip. */
   onSelectTab?: (id: string) => void;
   onSelectView?: (view: "test") => void;
@@ -921,6 +923,7 @@ function ApplyWorkflowFormView({
     disabled: uiState.checksumOverride.disabled,
     includesDamagedPatch: hasDamagedPatch(patches, disabledPatchFlags),
     onAcceptedChange: (accepted) => uiController.setChecksumOverride?.(accepted),
+    onAlwaysPatchAnyway,
     onChooseRom: openUnifiedPicker,
   };
   const patchesNeedsInput = (

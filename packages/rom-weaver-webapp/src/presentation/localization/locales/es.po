@@ -305,6 +305,11 @@ msgstr "{count, plural, one {# archivo renombrado y {fileName} guardado en {fold
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.wrongPageBody"
+msgstr "{count, plural, one {Esta página no puede usar este archivo.} other {Esta página no puede usar estos archivos.}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.msu1.summary"
 msgstr "{count} {count, plural, one {pista} other {pistas}} de {pack}, renombradas como {name}."
 
@@ -997,6 +1002,11 @@ msgstr "Alfa"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.alsoMore"
 msgstr "También puedes comprimir imágenes de disco, editar partidas guardadas, recortar ROMs, añadir trucos y más."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.always"
+msgstr "Parchear siempre de todos modos, con cualquier parche. Puedes cambiarlo en Ajustes."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4910,6 +4920,11 @@ msgstr "Abrir en Crear"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.noteStayAnyway"
+msgstr "Abrir aquí de todos modos."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.confirm.leaveConfirm"
 msgstr "Abrir enlace"
 
@@ -8312,13 +8327,3 @@ msgstr "Las descargas en ZIP no están disponibles en este navegador."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z y paquetes"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.wrongPageBody"
-msgstr "{count, plural, one {Esta página no puede usar este archivo.} other {Esta página no puede usar estos archivos.}}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.noteStayAnyway"
-msgstr "Abrir aquí de todos modos."

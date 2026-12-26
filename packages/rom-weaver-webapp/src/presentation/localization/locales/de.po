@@ -305,6 +305,11 @@ msgstr "{count, plural, one {# Datei umbenannt und {fileName} in {folder} gespei
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.wrongPageBody"
+msgstr "{count, plural, one {Diese Seite kann diese Datei nicht verwenden.} other {Diese Seite kann diese Dateien nicht verwenden.}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.msu1.summary"
 msgstr "{count} {count, plural, one {Titel} other {Titel}} aus {pack}, umbenannt in {name}."
 
@@ -997,6 +1002,11 @@ msgstr "Alpha"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.alsoMore"
 msgstr "Außerdem: Disc-Images komprimieren, Spielstände bearbeiten, ROMs trimmen, Cheats hinzufügen und mehr."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.always"
+msgstr "Immer trotzdem patchen, bei jedem Patch. Du kannst das in den Einstellungen ändern."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4910,6 +4920,11 @@ msgstr "In „Erstellen“ öffnen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.noteStayAnyway"
+msgstr "Trotzdem hier öffnen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.confirm.leaveConfirm"
 msgstr "Link öffnen"
 
@@ -8312,13 +8327,3 @@ msgstr "ZIP-Downloads sind in diesem Browser nicht verfügbar."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z und Weaves"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.wrongPageBody"
-msgstr "{count, plural, one {Diese Seite kann diese Datei nicht verwenden.} other {Diese Seite kann diese Dateien nicht verwenden.}}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.noteStayAnyway"
-msgstr "Trotzdem hier öffnen."

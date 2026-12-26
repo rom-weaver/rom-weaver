@@ -1527,6 +1527,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.wrongRom.anywayOn",
     message: "You chose to patch it anyway. The game may not start, or may break later.",
   }),
+  "ui.wrongRom.always": msg({
+    id: "ui.wrongRom.always",
+    message: "Always patch anyway, for every patch. You can change this in Settings.",
+  }),
   "ui.wrongRom.goBack": msg({ id: "ui.wrongRom.goBack", message: "Go back" }),
   "ui.wrongRom.undo": msg({ id: "ui.wrongRom.undo", message: "Undo" }),
   "ui.output.waitingForRom": msg({ id: "ui.output.waitingForRom", message: "Waiting for a matching ROM." }),

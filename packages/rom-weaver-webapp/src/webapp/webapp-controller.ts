@@ -473,6 +473,15 @@ const createWebappRootController = (options: ControllerOptions) => {
         draftSettings: { ...state.draftSettings, weavePackage: value },
       });
     },
+    setRequireInputChecksumMatch(requireInputChecksumMatch: boolean) {
+      const state = store.getState();
+      if (state.settings.requireInputChecksumMatch === requireInputChecksumMatch) return;
+      const nextSettings = { ...copySettings(state.settings), requireInputChecksumMatch };
+      persistSettings(nextSettings);
+      applyCommittedSettings(nextSettings, {
+        draftSettings: { ...state.draftSettings, requireInputChecksumMatch },
+      });
+    },
     setCreatorModifiedState(file: unknown) {
       updateCreatorSession({ modifiedFilePresent: !!file });
     },

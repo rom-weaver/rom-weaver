@@ -11,23 +11,36 @@ const WrongRomActions = ({ recovery }: { recovery: WrongRomRecovery }) => {
   const localizer = useUiLocalizer();
   const assetBaseUrl = useRomWeaverAssetBaseUrl();
   const [confirming, setConfirming] = useState(false);
+  const [always, setAlways] = useState(false);
   const phase: Phase = recovery.accepted ? "accepted" : confirming ? "confirming" : "idle";
   const focusAfterChangeRef = useRef(false);
   const anywayRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
+  const chooseRef = useRef<HTMLButtonElement>(null);
   // Each step replaces the button that was pressed, so focus moves to its successor.
   useEffect(() => {
     if (!focusAfterChangeRef.current) return;
     focusAfterChangeRef.current = false;
-    (phase === "idle" ? anywayRef : backRef).current?.focus();
-  }, [phase]);
+    // "Always" turns the check off, which removes the "Patch it anyway" button.
+    const idleRef = always ? chooseRef : anywayRef;
+    (phase === "idle" ? idleRef : backRef).current?.focus();
+  }, [always, phase]);
   const step = (change: () => void) => () => {
     focusAfterChangeRef.current = true;
     change();
   };
   const accept = (accepted: boolean) => {
     setConfirming(false);
+    setAlways(false);
     recovery.onAcceptedChange(accepted);
+  };
+  const confirm = () => {
+    if (!(always && recovery.onAlwaysPatchAnyway)) {
+      accept(true);
+      return;
+    }
+    setConfirming(false);
+    recovery.onAlwaysPatchAnyway();
   };
   return (
     <>
@@ -39,6 +52,18 @@ const WrongRomActions = ({ recovery }: { recovery: WrongRomRecovery }) => {
           ? ` ${localizer.message("ui.apply.validation.damagedPatchWarning")}`
           : ""}
       </p>
+      {phase === "confirming" && recovery.onAlwaysPatchAnyway ? (
+        <label className="checkrow">
+          <input
+            checked={always}
+            disabled={recovery.disabled}
+            id="rom-weaver-checkbox-always-patch-anyway"
+            onChange={(event) => setAlways(event.currentTarget.checked)}
+            type="checkbox"
+          />
+          <span>{localizer.message("ui.wrongRom.always")}</span>
+        </label>
+      ) : null}
       <div className="pfault-actions">
         {phase === "confirming" ? null : (
           <button
@@ -46,6 +71,7 @@ const WrongRomActions = ({ recovery }: { recovery: WrongRomRecovery }) => {
             disabled={recovery.disabled}
             id="rom-weaver-button-choose-another-rom"
             onClick={recovery.onChooseRom}
+            ref={chooseRef}
             type="button"
           >
             {localizer.message("ui.wrongRom.choose")}
@@ -56,7 +82,10 @@ const WrongRomActions = ({ recovery }: { recovery: WrongRomRecovery }) => {
             className="btn ghost"
             disabled={recovery.disabled}
             id="rom-weaver-button-patch-anyway"
-            onClick={step(() => setConfirming(true))}
+            onClick={step(() => {
+              setAlways(false);
+              setConfirming(true);
+            })}
             ref={anywayRef}
             type="button"
           >
@@ -82,7 +111,7 @@ const WrongRomActions = ({ recovery }: { recovery: WrongRomRecovery }) => {
             className="btn danger"
             disabled={recovery.disabled}
             id="rom-weaver-button-patch-anyway-confirm"
-            onClick={step(() => accept(true))}
+            onClick={step(confirm)}
             type="button"
           >
             {localizer.message("ui.wrongRom.anyway")}

@@ -100,11 +100,13 @@ const Harness = ({
   available = true,
   includesDamagedPatch = false,
   needs = "right.gba",
+  onAlwaysPatchAnyway,
   onChooseRom = () => undefined,
 }: {
   available?: boolean;
   includesDamagedPatch?: boolean;
   needs?: string;
+  onAlwaysPatchAnyway?: () => void;
   onChooseRom?: () => void;
 }) => {
   const [accepted, setAccepted] = useState(false);
@@ -120,6 +122,7 @@ const Harness = ({
           disabled: false,
           includesDamagedPatch,
           onAcceptedChange: setAccepted,
+          onAlwaysPatchAnyway,
           onChooseRom,
         }}
       />
@@ -160,6 +163,28 @@ describe("WrongRomWell", () => {
     fireEvent.click(button(container, "rom-weaver-button-patch-anyway-back") as HTMLElement);
     expect(accepted()).toBe("false");
     expect(button(container, "rom-weaver-button-patch-anyway")).not.toBeNull();
+  });
+
+  it("saves the choice for every patch only when Always is ticked and confirmed", () => {
+    const onAlwaysPatchAnyway = vi.fn();
+    const { container } = render(<Harness onAlwaysPatchAnyway={onAlwaysPatchAnyway} />);
+    const press = (id: string) => fireEvent.click(button(container, id) as HTMLElement);
+    const always = () => container.querySelector<HTMLInputElement>("#rom-weaver-checkbox-always-patch-anyway");
+    expect(always()).toBeNull();
+    press("rom-weaver-button-patch-anyway");
+    fireEvent.click(always() as HTMLElement);
+    press("rom-weaver-button-patch-anyway-back");
+    press("rom-weaver-button-patch-anyway");
+    // Going back forgets the tick, so a later one-time confirm stays one-time.
+    expect(always()?.checked).toBe(false);
+    press("rom-weaver-button-patch-anyway-confirm");
+    expect(onAlwaysPatchAnyway).not.toHaveBeenCalled();
+    press("rom-weaver-button-patch-anyway-back");
+    press("rom-weaver-button-patch-anyway");
+    fireEvent.click(always() as HTMLElement);
+    press("rom-weaver-button-patch-anyway-confirm");
+    expect(onAlwaysPatchAnyway).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(button(container, "rom-weaver-button-choose-another-rom"));
   });
 
   it("warns about a damaged patch that would run too", () => {
