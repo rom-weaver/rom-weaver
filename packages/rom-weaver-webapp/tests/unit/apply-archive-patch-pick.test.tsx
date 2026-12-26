@@ -218,6 +218,21 @@ describe("one patch picked from an archive", () => {
     expect(archiveStagings()).toBe(1);
   });
 
+  it("still applies when a patch added after it is removed", async () => {
+    const container = renderForm();
+    await drop(container, "rom.sfc");
+    await drop(container, "pack.zip");
+    await pick(["one.ips"]);
+    await waitForPatches(container, ["one.ips"]);
+    await drop(container, "last.ips");
+    await waitForPatches(container, ["one.ips", "last.ips"]);
+    await press(container, "patch-menu-remove-1");
+    await waitForPatches(container, ["one.ips"]);
+    await press(container, "button-apply");
+    await vi.waitFor(() => expect(appliedPatchNames()).toEqual([["one.ips"]]));
+    expect(archiveStagings()).toBe(1);
+  });
+
   it("is asked for again when the archive is removed and added again", async () => {
     const container = renderForm();
     const archive = file("pack.zip");
@@ -229,5 +244,19 @@ describe("one patch picked from an archive", () => {
     await drop(container, archive);
     await pick(["two.ips"]);
     await waitForPatches(container, ["two.ips"]);
+  });
+});
+
+describe("a patch removed before it starts to load", () => {
+  it("does not hold up Apply", async () => {
+    const container = renderForm();
+    await drop(container, "rom.sfc");
+    await drop(container, "one.ips");
+    await waitForPatches(container, ["one.ips"]);
+    await drop(container, "last.ips");
+    await press(container, "patch-menu-remove-1");
+    expect(patchNames(container)).toEqual(["one.ips"]);
+    await press(container, "button-apply");
+    await vi.waitFor(() => expect(appliedPatchNames()).toEqual([["one.ips"]]));
   });
 });
