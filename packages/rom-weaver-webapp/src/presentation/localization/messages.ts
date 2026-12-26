@@ -2496,6 +2496,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "The Save Editor support page lists every supported game, editable field, and integrity rule. Nothing is uploaded.",
   }),
+  "ui.playlist.waitToAdd": msg({
+    id: "ui.playlist.waitToAdd",
+    message: "Wait for this to finish, then add the files again.",
+  }),
   "ui.playlist.openFolder": msg({ id: "ui.playlist.openFolder", message: "Open game folder" }),
   "ui.playlist.gameFolder": msg({ id: "ui.playlist.gameFolder", message: "Game folder" }),
   "ui.playlist.closeFolder": msg({ id: "ui.playlist.closeFolder", message: "Close the folder" }),

@@ -57,6 +57,7 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const compressRun = useCompressRun(localizer);
   const { busy, clearOutput, download, downloadBusy, error, output, progress, saveStarted, setError } = compressRun;
+  const { cancel: cancelRun } = compressRun;
   const inputInfo = useValidatedInputs(files, {
     getFormats: getCompressFormats,
     unvalidatedFormats: UNVALIDATED_FORMATS,
@@ -104,13 +105,18 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
 
   const stageFiles = useCallback(
     (added: File[]) => {
-      if (!added.length || disabled) return;
+      if (!added.length) return;
+      if (downloadBusy) {
+        setError(localizer.message("ui.extract.waitForDownload"));
+        return;
+      }
+      cancelRun();
       clearOutput();
       setError("");
       addStaged(added.filter((file) => !isOpenableCompressInput(file)).map((file) => ({ file, id: nextId() })));
       for (const file of added.filter(isOpenableCompressInput)) void openArchive(file);
     },
-    [addStaged, clearOutput, disabled, nextId, openArchive, setError],
+    [addStaged, cancelRun, clearOutput, downloadBusy, localizer, nextId, openArchive, setError],
   );
 
   useEffect(() => {
@@ -127,10 +133,10 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
   useEffect(() => {
     if (!pageDrop || pageDrop.id === handledDropRef.current) return;
     handledDropRef.current = pageDrop.id;
-    if (pageDrop.requestedFormat && !disabled) setWantedFormat(pageDrop.requestedFormat);
+    if (pageDrop.requestedFormat && !downloadBusy) setWantedFormat(pageDrop.requestedFormat);
     stageFiles(pageDrop.files);
     pageDrop.onConsumed?.();
-  }, [disabled, pageDrop, stageFiles]);
+  }, [downloadBusy, pageDrop, stageFiles]);
 
   useEffect(() => {
     onSessionChange?.(files.length > 0 || opening || !!output);

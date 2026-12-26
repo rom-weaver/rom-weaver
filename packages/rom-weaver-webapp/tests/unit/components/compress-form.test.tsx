@@ -81,6 +81,51 @@ describe("CompressForm", () => {
     unmount();
   });
 
+  describe("files dropped on the page", () => {
+    const drop = (id: number, name: string) => ({ files: [new File([name], name)], id, onConsumed: vi.fn() });
+
+    it("stops a run and adds the file to the next one", async () => {
+      const late = makeOutput("late.zip");
+      let finish: (value: unknown) => void = () => undefined;
+      service.compressFiles.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+      const { rerender, unmount } = render(<CompressForm pageDrop={drop(1, "one.sfc")} />);
+      await ready();
+      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+      await waitFor(() => expect(service.compressFiles).toHaveBeenCalledOnce());
+      rerender(<CompressForm pageDrop={drop(2, "two.sfc")} />);
+      expect(service.compressFiles.mock.calls[0]?.[1].signal.aborted).toBe(true);
+      expect(await screen.findByText("two.sfc")).toBeTruthy();
+
+      await act(async () => finish(late));
+      expect(late.saveAs).not.toHaveBeenCalled();
+      expect(late.dispose).toHaveBeenCalledOnce();
+      service.compressFiles.mockResolvedValueOnce(makeOutput("both.zip"));
+      await ready();
+      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+      await screen.findByText("Done. both.zip is in your downloads.");
+      expect(service.compressFiles.mock.calls[1]?.[0].map((file: File) => file.name)).toEqual(["one.sfc", "two.sfc"]);
+      unmount();
+    });
+
+    it("keeps the output that is being saved, and says to add the file again", async () => {
+      const saving = makeOutput("one.zip");
+      service.compressFiles.mockResolvedValueOnce(saving);
+      const { rerender, unmount } = render(<CompressForm pageDrop={drop(1, "one.sfc")} />);
+      await ready();
+      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+      const again = await screen.findByRole("button", { name: "Download one.zip again" });
+      let saved: () => void = () => undefined;
+      saving.saveAs.mockReturnValueOnce(new Promise<undefined>((resolve) => (saved = () => resolve(undefined))));
+      fireEvent.click(again);
+      rerender(<CompressForm pageDrop={drop(2, "two.sfc")} />);
+      expect(await screen.findByText("Wait for the download to finish, then add the file again.")).toBeTruthy();
+      expect(screen.queryByText("two.sfc")).toBeNull();
+      expect(saving.dispose).not.toHaveBeenCalled();
+      await act(async () => saved());
+      unmount();
+    });
+  });
+
   it("does not offer Trim for a source that is not an Xbox image", async () => {
     const { unmount } = render(<CompressForm onUseFilesInTrim={vi.fn()} />);
     addFiles([new File(["rom"], "game.sfc")]);

@@ -54,6 +54,8 @@ const useCompressRun = (localizer: Localizer) => {
     [],
   );
 
+  const cancel = useCallback(() => abortRef.current?.abort(), []);
+
   const run = async ({ files, format, outputName, settings, validated }: CompressRunRequest) => {
     const runId = ++runIdRef.current;
     const abort = new AbortController();
@@ -127,7 +129,7 @@ const useCompressRun = (localizer: Localizer) => {
 
   return {
     busy,
-    cancel: () => abortRef.current?.abort(),
+    cancel,
     clearOutput,
     download,
     downloadBusy,

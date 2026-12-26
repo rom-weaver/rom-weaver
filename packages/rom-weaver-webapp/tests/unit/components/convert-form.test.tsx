@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConvertForm } from "../../../src/webapp/components/convert-form.tsx";
 
@@ -121,6 +121,51 @@ describe("ConvertForm", () => {
     await waitFor(() => expect(compressed.dispose).toHaveBeenCalledOnce());
     expect(screen.queryByRole("button", { name: /Download/ })).toBeNull();
     unmount();
+  });
+
+  describe("files dropped on the page", () => {
+    const drop = (id: number, name: string) => ({ files: [new File([name], name)], id, onConsumed: vi.fn() });
+
+    it("stops a run and adds the file to the next one", async () => {
+      const late = output("late.zip");
+      let finish: (value: unknown) => void = () => undefined;
+      service.compressFiles.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+      const { rerender, unmount } = render(<ConvertForm pageDrop={drop(1, "one.sfc")} />);
+      await ready();
+      fireEvent.click(runButton());
+      await waitFor(() => expect(service.compressFiles).toHaveBeenCalledOnce());
+      rerender(<ConvertForm pageDrop={drop(2, "two.sfc")} />);
+      expect(service.compressFiles.mock.calls[0]?.[1].signal.aborted).toBe(true);
+      expect(await screen.findByText("two.sfc")).toBeTruthy();
+
+      await act(async () => finish(late));
+      expect(late.saveAs).not.toHaveBeenCalled();
+      expect(late.dispose).toHaveBeenCalledOnce();
+      service.compressFiles.mockResolvedValueOnce(output("both.zip"));
+      await ready();
+      fireEvent.click(runButton());
+      await screen.findByText("Done. both.zip is in your downloads.");
+      expect(service.compressFiles.mock.calls[1]?.[0].map((file: File) => file.name)).toEqual(["one.sfc", "two.sfc"]);
+      unmount();
+    });
+
+    it("keeps the output that is being saved, and says to add the file again", async () => {
+      const saving = output("one.zip");
+      service.compressFiles.mockResolvedValueOnce(saving);
+      const { rerender, unmount } = render(<ConvertForm pageDrop={drop(1, "one.sfc")} />);
+      await ready();
+      fireEvent.click(runButton());
+      const again = await screen.findByRole("button", { name: "Download one.zip again" });
+      let saved: () => void = () => undefined;
+      saving.saveAs.mockReturnValueOnce(new Promise<undefined>((resolve) => (saved = () => resolve(undefined))));
+      fireEvent.click(again);
+      rerender(<ConvertForm pageDrop={drop(2, "two.sfc")} />);
+      expect(await screen.findByText("Wait for the download to finish, then add the file again.")).toBeTruthy();
+      expect(screen.queryByText("two.sfc")).toBeNull();
+      expect(saving.dispose).not.toHaveBeenCalled();
+      await act(async () => saved());
+      unmount();
+    });
   });
 
   it("offers Create for a staged patch, and still packs it", async () => {

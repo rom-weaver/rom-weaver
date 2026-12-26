@@ -7975,6 +7975,11 @@ msgstr "Espera a que termine la descarga y vuelve a añadir el archivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.waitToAdd"
+msgstr "Espera a que termine y vuelve a añadir los archivos."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.waitingForRom"
 msgstr "Esperando una ROM que coincida."
 
