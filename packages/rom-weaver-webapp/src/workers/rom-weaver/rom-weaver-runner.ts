@@ -502,6 +502,16 @@ const createRunnerAbortError = () => {
   return error;
 };
 
+// Stop waiting for the engine once the run is cancelled. The awaited work goes on, because other runs can share it.
+const waitUnlessAborted = <T>(pending: Promise<T>, signal: AbortSignal | undefined): Promise<T> => {
+  if (!signal) return pending;
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(createRunnerAbortError());
+    signal.addEventListener("abort", abort, { once: true });
+    void pending.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+  });
+};
+
 // Read the terminal event's WASM duration for the UI and compare it with round-trip time to expose browser overhead.
 const readWasmReportedElapsedMs = (result: RomWeaverRunnerRunJsonResult): number | undefined => {
   const events = Array.isArray(result?.events) ? result.events : [];
@@ -582,9 +592,22 @@ const runRomWeaverJson = async (commandOrRequest: RomWeaverRunInput, options?: R
   const dispatchRun = async (assignedThreads: number): Promise<RomWeaverRunnerRunJsonResult> => {
     if (signal?.aborted) throw createRunnerAbortError();
     // Wait for warmup to release its lease so the first operation can reuse that runner.
-    await runnerWarmupPromise?.catch(() => undefined);
+    if (runnerWarmupPromise)
+      await waitUnlessAborted(
+        runnerWarmupPromise.catch(() => undefined),
+        signal,
+      );
     if (signal?.aborted) throw createRunnerAbortError();
-    const lease = await getRunnerPool().acquire({ threads: runnerCreateThreads });
+    // Without a warm runner this loads the engine too.
+    const acquiring = getRunnerPool().acquire({ threads: runnerCreateThreads });
+    const lease = await waitUnlessAborted(acquiring, signal).catch((error: unknown) => {
+      if (signal?.aborted)
+        void acquiring.then(
+          (late) => late.terminate(),
+          () => undefined,
+        );
+      throw error;
+    });
     if (signal?.aborted) {
       lease.terminate();
       throw createRunnerAbortError();
@@ -631,6 +654,11 @@ const runRomWeaverJson = async (commandOrRequest: RomWeaverRunInput, options?: R
         if (signal) {
           signal.addEventListener("abort", abortRun, { once: true });
           removeAbortListener = () => signal.removeEventListener("abort", abortRun);
+          // A cancel while the scratch directory was created fired before this listener existed.
+          if (signal.aborted) {
+            abortRun();
+            return;
+          }
         }
         // Force the scheduler's per-operation allotment so concurrent WASI pools do not each claim the full budget.
         const forcedThreads = Math.max(1, Math.floor(assignedThreads));
