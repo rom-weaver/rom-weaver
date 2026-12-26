@@ -48,6 +48,8 @@ describe("isDiscSet", () => {
     expect(isDiscSet(["Moon (Disc 1).chd", "Moon (Disc 2).chd"])).toBe(true);
     expect(isDiscSet(["moon.disc01.cue", "moon.disc02.cue"])).toBe(true);
     expect(isDiscSet(["Moon CD1.iso", "Moon CD2.iso"])).toBe(true);
+    expect(isDiscSet(["Moon (CD32) (Disc 1).chd", "Moon (CD32) (Disc 2).chd"])).toBe(true);
+    expect(isDiscSet(["Moon (Sega CD 32X) (CD1).chd", "Moon (Sega CD 32X) (CD2).chd"])).toBe(true);
   });
 
   it("rejects one disc, another game's disc, a repeated number, and names with no disc number", () => {

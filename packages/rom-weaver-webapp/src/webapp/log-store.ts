@@ -38,9 +38,12 @@ const listeners = new Set<() => void>();
 // Boot moves currentLog to lastLog before the new session starts.
 const CURRENT_LOG_STORAGE_KEY = "currentLog";
 const LAST_LOG_STORAGE_KEY = "lastLog";
-// Bound the number of persisted entries, dropping the oldest first.
-// Entry sizes vary, so this count does not guarantee that the JSON fits the storage quota.
-const PERSIST_MAX_ENTRIES = 20000;
+// Bound the persisted JSON, dropping the oldest entries first. Browsers give a site about 5 million characters, which
+// two sessions' logs share with the settings.
+const PERSIST_MAX_CHARS = 1_500_000;
+// Each write stores the whole log again, on the main thread. The next one waits this many times as long as the last
+// one took, so a long log cannot take more than about a tenth of the page's time.
+const PERSIST_WAIT_FACTOR = 10;
 
 const readLocalStorage = (key: string): string | null => {
   try {
@@ -50,11 +53,13 @@ const readLocalStorage = (key: string): string | null => {
   }
 };
 
-const writeLocalStorage = (key: string, value: string) => {
+const writeLocalStorage = (key: string, value: string): boolean => {
   try {
     if (typeof localStorage !== "undefined") localStorage.setItem(key, value);
+    return true;
   } catch {
     // quota exceeded / disabled - the in-memory store still works, only crash-recovery is lost
+    return false;
   }
 };
 
@@ -94,10 +99,51 @@ const lastSessionEntries = promoteCurrentLogToLast();
 const getLastSessionEntries = (): readonly LogStoreEntry[] => lastSessionEntries;
 
 // Persist a larger bounded history than the on-screen ring buffer so saved logs can cover longer runs.
-const persistEntries: LogStoreEntry[] = [];
+// Each entry is kept as JSON, so a write only joins them.
+let persistLines: string[] = [];
+let persistChars = 0;
+let nextPersistAt = 0;
+let persistTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Logging MUST NOT throw into its caller, so details that JSON cannot hold are left out. */
+const toPersistLine = (entry: LogStoreEntry): string => {
+  try {
+    return JSON.stringify(entry);
+  } catch {
+    return JSON.stringify({ ...entry, details: undefined });
+  }
+};
+
+const dropOldestPersistLines = (fits: (droppedLines: number) => boolean) => {
+  let dropped = 0;
+  while (dropped < persistLines.length - 1 && !fits(dropped)) {
+    persistChars -= (persistLines[dropped]?.length ?? 0) + 1;
+    dropped += 1;
+  }
+  if (dropped) persistLines = persistLines.slice(dropped);
+};
+
+const isPersistSizeAllowed = () => persistChars <= PERSIST_MAX_CHARS;
 
 const persistCurrentLog = () => {
-  writeLocalStorage(CURRENT_LOG_STORAGE_KEY, JSON.stringify(persistEntries));
+  clearTimeout(persistTimer);
+  persistTimer = undefined;
+  const startedAt = performance.now();
+  dropOldestPersistLines(isPersistSizeAllowed);
+  if (!writeLocalStorage(CURRENT_LOG_STORAGE_KEY, `[${persistLines.join(",")}]`)) {
+    // Something else fills the storage. The newest entries matter most, so the older half makes room for them.
+    const half = Math.floor(persistLines.length / 2);
+    dropOldestPersistLines((dropped) => dropped >= half);
+    writeLocalStorage(CURRENT_LOG_STORAGE_KEY, `[${persistLines.join(",")}]`);
+  }
+  const endedAt = performance.now();
+  nextPersistAt = endedAt + (endedAt - startedAt) * PERSIST_WAIT_FACTOR;
+};
+
+const persistCurrentLogWhenDue = () => {
+  const waitMs = nextPersistAt - performance.now();
+  if (waitMs <= 0) persistCurrentLog();
+  else persistTimer ??= setTimeout(persistCurrentLog, waitMs);
 };
 
 const notify = () => {
@@ -120,7 +166,7 @@ const scheduleFlush = () => {
     flushScheduled = false;
     if (snapshotDirty) rebuildSnapshot();
     notify();
-    persistCurrentLog();
+    persistCurrentLogWhenDue();
   };
   if (typeof requestAnimationFrame === "function") requestAnimationFrame(flush);
   else setTimeout(flush, 0);
@@ -130,10 +176,11 @@ const push = (record: LogRecord) => {
   const entry = { ...record, id: nextId };
   buffer.push(entry);
   nextId += 1;
-  persistEntries.push(entry);
-  if (persistEntries.length > PERSIST_MAX_ENTRIES) {
-    persistEntries.splice(0, persistEntries.length - PERSIST_MAX_ENTRIES);
-  }
+  const line = toPersistLine(entry);
+  persistLines.push(line);
+  persistChars += line.length + 1;
+  // A hidden page flushes nothing, so the lines MUST be bounded here too. Trimming in bulk keeps the push cheap.
+  if (persistChars > PERSIST_MAX_CHARS * 2) dropOldestPersistLines(isPersistSizeAllowed);
   snapshotDirty = true;
   scheduleFlush();
 };

@@ -7,7 +7,7 @@ import {
 import { createBundleRuntime } from "../../lib/runtime/bundle-runtime.ts";
 import { invokeRomWeaverChecksumWorker } from "../../lib/runtime/wasm-checksum-command.ts";
 import { getPathBaseName } from "../../lib/path-utils.ts";
-import { boundIdentifyWait } from "./bounded-identify-wait.ts";
+import { boundIdentifyWait, waitForIdentifyDownload } from "./bounded-identify-wait.ts";
 import { isChecksummableInputAsset } from "../../lib/input/input-assets.ts";
 import { createLogger, emitTraceLog } from "../../lib/logging.ts";
 import { createRomWeaverOutputScope } from "../../lib/runtime/run-output-paths.ts";
@@ -227,7 +227,7 @@ const prepareIngestIdentify = async ({
     // Index, catalog, router, and pack downloads gate local checksumming and queued Apply, so the
     // wait is bounded; on timeout the lookup is skipped and the download keeps filling its cache.
     const bounded = async <T>(work: Promise<T>): Promise<T> => {
-      if (!identifyBounded) return work;
+      if (!identifyBounded) return waitForIdentifyDownload(work, signal);
       const result = await boundIdentifyWait<T, { timedOut: string }>(work, "ROM identify data", (timedOut) => ({
         timedOut,
       }));

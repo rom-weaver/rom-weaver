@@ -51,6 +51,12 @@ describe("playlist commands", () => {
     });
   });
 
+  it("sends no transfer mode, which the engine refuses for a lone .m3u", async () => {
+    runJson.mockResolvedValue(succeeded(PLAN));
+    await invokeRomWeaverPlaylistPlan({ inputs: input.inputs, knownPaths: input.knownPaths });
+    expect(runJson.mock.calls[0]?.[0].command.args).not.toHaveProperty("mode");
+  });
+
   it.each([
     { expected: 1, threads: 1 },
     { expected: 4, threads: "4" },
@@ -69,6 +75,11 @@ describe("playlist commands", () => {
   it("returns the plan's bundle", async () => {
     runJson.mockResolvedValue(succeeded(PLAN));
     expect((await invokeRomWeaverPlaylistPlan(input)).bundle).toEqual(PLAN.bundle);
+  });
+
+  it("rejects a plan whose disc number is not a number", async () => {
+    runJson.mockResolvedValue(succeeded({ ...PLAN, discs: [{ game: "G", number: "1", path: "a" }] }));
+    await expect(invokeRomWeaverPlaylistPlan(input)).rejects.toThrow("The playlist plan is missing or malformed.");
   });
 
   it.each([{ bundle: undefined }, { bundle: [{ source: "/g/a.cue" }] }, { bundle: [{ path: "a", source: 1 }] }])(

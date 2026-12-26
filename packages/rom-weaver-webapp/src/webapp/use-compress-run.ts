@@ -54,6 +54,8 @@ const useCompressRun = (localizer: Localizer) => {
     [],
   );
 
+  const cancel = useCallback(() => abortRef.current?.abort(), []);
+
   const run = async ({ files, format, outputName, settings, validated }: CompressRunRequest) => {
     const runId = ++runIdRef.current;
     const abort = new AbortController();
@@ -91,12 +93,16 @@ const useCompressRun = (localizer: Localizer) => {
       setOutput(result);
       // Prepare the download now so a later tap can open an iOS share sheet in time.
       void result.prepareDownload?.().catch(() => undefined);
+      // The forms MUST NOT release the output while it is being saved, by the run or by a download tap.
+      setDownloadBusy(true);
       try {
         // Not interactive: the run's tap is too old for a share sheet. The download tap opens one.
         await result.saveAs({ fileName: result.fileName });
         if (outputRef.current === result) setSaveStarted(true);
       } catch (cause) {
         logger.warn("Automatic download failed; the download button stays", { cause });
+      } finally {
+        if (runId === runIdRef.current) setDownloadBusy(false);
       }
     } catch (cause) {
       if (!abort.signal.aborted && runId === runIdRef.current) setError(compressErrorMessage(localizer, cause));
@@ -127,7 +133,7 @@ const useCompressRun = (localizer: Localizer) => {
 
   return {
     busy,
-    cancel: () => abortRef.current?.abort(),
+    cancel,
     clearOutput,
     download,
     downloadBusy,

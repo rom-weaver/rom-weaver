@@ -162,6 +162,8 @@ Use the repository's browser-test runner instead of invoking browser Vitest dire
 
 The runner runs the smallest file alone first, then starts the slowest files first. It orders by the durations recorded in `packages/rom-weaver-webapp/scripts/browser-test-durations.json` and estimates unrecorded files from size. Update that file when a test's runtime changes a lot. A stale or missing entry changes the order and which CI leg runs a file, never whether it runs.
 
+Files that cannot reach browser storage or workers are listed in `packages/rom-weaver-webapp/scripts/browser-test-storage-free-files.json`. A Chromium run gives them one shared Vitest process instead of one each, which saves a Vitest and Chrome start per file. A script test follows each listed file's imports and fails when one reaches storage or a worker. If the shared process fails or stalls, the runner runs its files alone, and only those results count.
+
 `tests/browser/verify-boot.browser.test.js` boots the patched NES sample in a hidden EmulatorJS player. It needs the pinned EmulatorJS files in `packages/rom-weaver-webapp/vendor/emulatorjs/data`. The `test:browser` scripts fetch them with `node scripts/ensure-emulatorjs.mjs`. Run that command yourself before you run the file alone:
 
 ```bash

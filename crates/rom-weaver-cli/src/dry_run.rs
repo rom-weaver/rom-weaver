@@ -3,6 +3,7 @@
 //! remote sources.
 
 use super::*;
+use crate::rom_header_tools::{refuse_disc_sheet, refuse_empty_input};
 
 /// What a dry-run plan reports beyond the command, family, and label.
 #[derive(Default)]
@@ -76,6 +77,24 @@ impl CliApp {
             }
             Commands::Patch(PatchCommands::Undo(args)) => Some(self.plan_ppf_undo_dry_run(args)),
             Commands::Tools(ToolsCommands::Msu1(args)) => Some(self.plan_msu1_dry_run(args)),
+            Commands::Header(HeaderCommands::Remove(args)) => {
+                let output = (args.output.as_path(), args.force);
+                Some(self.plan_header_tool_dry_run(command, &args.input, None, output))
+            }
+            Commands::Header(HeaderCommands::Add(args)) => Some(self.plan_header_tool_dry_run(
+                command,
+                &args.input,
+                args.from.as_deref(),
+                (args.output.as_path(), args.force),
+            )),
+            Commands::Header(HeaderCommands::Repair(args)) => {
+                let output = (args.output.as_path(), args.force);
+                Some(self.plan_header_tool_dry_run(command, &args.input, None, output))
+            }
+            Commands::Header(HeaderCommands::N64ByteOrder(args)) => {
+                let output = (args.output.as_path(), args.force);
+                Some(self.plan_header_tool_dry_run(command, &args.input, None, output))
+            }
             Commands::Setup(args) => Some(self.plan_setup_dry_run(args)),
             Commands::Identify(args) => Some(self.plan_identify_dry_run(args)),
             Commands::Database(command) => Some(self.plan_database_dry_run(command)),
@@ -637,7 +656,7 @@ impl CliApp {
                     "PPF undo output and source resolve to the same file; choose a different --output path");
             }
         }
-        if let Err(error) = Self::check_ppf_undo_output(&output, args.force) {
+        if let Err(error) = Self::check_tool_output_available(&output, args.force) {
             return self.plan_failed(command, OperationFamily::Patch, &error.to_string());
         }
         let mut report = OperationReport::succeeded(
@@ -799,6 +818,74 @@ impl CliApp {
                 "database contents and remote Redump data are not inspected during dry run"
                     .to_string(),
             ],
+        )
+    }
+
+    /// Plans a `header` run: the inputs must be readable, and the output must not be one of them
+    /// or be occupied. An input that needs no extraction is also refused if it is a disc sheet,
+    /// if `header add` or `header repair` finds it empty, or if `header remove` finds no header.
+    fn plan_header_tool_dry_run(
+        &self,
+        command: &Commands,
+        input: &Path,
+        extra: Option<&Path>,
+        (output, force): (&Path, bool),
+    ) -> AppRunOutcome {
+        let (no_extract, empty_outcome) = match command {
+            Commands::Header(HeaderCommands::Remove(args)) => (args.no_extract, None),
+            Commands::Header(HeaderCommands::Add(args)) => (args.no_extract, Some("added")),
+            Commands::Header(HeaderCommands::Repair(args)) => (args.no_extract, Some("repaired")),
+            Commands::Header(HeaderCommands::N64ByteOrder(args)) => (args.no_extract, None),
+            _ => (false, None),
+        };
+        let reads_input = no_extract || self.containers.probe(input).is_none();
+        let checks_header =
+            reads_input && matches!(command, Commands::Header(HeaderCommands::Remove(_)));
+        let command = Self::command_name(command);
+        for path in std::iter::once(input).chain(extra) {
+            if let Some(outcome) = self.plan_readable_file(command, OperationFamily::Command, path)
+            {
+                return outcome;
+            }
+            if rom_weaver_core::paths_refer_to_same_file(path, output) {
+                return self.plan_failed(
+                    command,
+                    OperationFamily::Command,
+                    "--output and an input resolve to the same file; choose a different --output path",
+                );
+            }
+        }
+        if let Err(error) = Self::check_tool_output_available(output, force) {
+            return self.plan_failed(command, OperationFamily::Command, &error.to_string());
+        }
+        if reads_input {
+            let checked = refuse_disc_sheet(input, || input.display().to_string()).and_then(|()| {
+                match empty_outcome {
+                    Some(outcome) => refuse_empty_input(input, outcome),
+                    None => Ok(()),
+                }
+            });
+            if let Err(error) = checked {
+                return self.plan_failed(command, OperationFamily::Command, &error.to_string());
+            }
+        }
+        if checks_header && let Err(error) = Self::detect_editable_rom_header(input) {
+            return self.plan_failed(command, OperationFamily::Command, &error.to_string());
+        }
+        let unchecked = if checks_header {
+            "destination access is not validated during dry run"
+        } else {
+            "archive members, the ROM header, and destination access are not validated during dry run"
+        };
+        self.plan_succeeded(
+            command,
+            OperationFamily::Command,
+            &format!(
+                "dry run: would write `{}`; nothing written",
+                output.display()
+            ),
+            vec![output.display().to_string()],
+            vec![unchecked.to_string()],
         )
     }
 

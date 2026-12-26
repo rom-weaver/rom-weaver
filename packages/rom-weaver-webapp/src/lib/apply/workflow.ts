@@ -692,12 +692,14 @@ const applyDcpPatchToDisc = async ({
   options,
   patchFiles,
   runtime,
+  workerOutputsById,
 }: {
   cheatRecords: PatchInput["cheatRecords"];
   inputAssets: InputAsset[];
   options: ApplyPatchOptions;
   patchFiles: PatchFileInstance[];
   runtime: WorkflowRuntime;
+  workerOutputsById: Map<string, AppliedWorkerOutput>;
 }) => {
   const [patchFile] = patchFiles;
   if (!patchFile || patchFiles.length !== 1) throw new RomWeaverError("INVALID_INPUT", DCP_PATCH_ALONE_MESSAGE);
@@ -747,6 +749,7 @@ const applyDcpPatchToDisc = async ({
       warnings,
     },
   });
+  workerOutputsById.set(target.id, workerOutput);
   const file = await createPatchFileFromPublicOutput(
     workerOutput as unknown as Parameters<typeof createPatchFile>[0],
     target.fileName,
@@ -765,7 +768,6 @@ const applyDcpPatchToDisc = async ({
     hasApplyTimeMs: false,
     patchedById,
     targets: [target],
-    workerOutputsById: new Map([[target.id, workerOutput]]),
   };
 };
 
@@ -784,6 +786,7 @@ const applyPreparedPatches = async ({
   rootMember,
   bareFileChecksums,
   runtime,
+  workerOutputsById,
 }: {
   assetCount: number;
   assets: InputAsset[];
@@ -799,10 +802,11 @@ const applyPreparedPatches = async ({
   rootMember?: string;
   bareFileChecksums?: Record<string, string>;
   runtime: WorkflowRuntime;
+  /** Filled as each output lands, so the caller can release them when a later step fails. */
+  workerOutputsById: Map<string, AppliedWorkerOutput>;
 }) => {
   const targets: InputAsset[] = [];
   const patchedById = new Map<string, PatchFileInstance>();
-  const workerOutputsById = new Map<string, AppliedWorkerOutput>();
   let applyTimeMs = 0;
   let hasApplyTimeMs = false;
   if (!(patches.length || cheatRecords?.length)) {
@@ -814,10 +818,10 @@ const applyPreparedPatches = async ({
       inputCount: inputAssets.length,
       reason: "no patches or ROM cheats provided",
     });
-    return { applyTimeMs, hasApplyTimeMs, patchedById, targets, workerOutputsById };
+    return { applyTimeMs, hasApplyTimeMs, patchedById, targets };
   }
   if (patchFiles.some((patchFile) => isDcpPatchName(patchFile.fileName)))
-    return applyDcpPatchToDisc({ cheatRecords, inputAssets, options, patchFiles, runtime });
+    return applyDcpPatchToDisc({ cheatRecords, inputAssets, options, patchFiles, runtime, workerOutputsById });
   reportProgress(options, { label: "Applying patch...", percent: null, stage: "apply" });
   const bareMemberRule = createRunBareMemberRule(patchOptions, rootMember, bareFileChecksums);
   if (patches.length) {
@@ -892,7 +896,7 @@ const applyPreparedPatches = async ({
     patchedById.set(asset.id, patched.file);
     workerOutputsById.set(asset.id, patched.output);
   }
-  return { applyTimeMs, hasApplyTimeMs, patchedById, targets, workerOutputsById };
+  return { applyTimeMs, hasApplyTimeMs, patchedById, targets };
 };
 
 const retainUncompressedWorkerOutputs = async ({
@@ -949,7 +953,15 @@ const retainUncompressedWorkerOutputs = async ({
   }
 };
 
-const runApplyWorkflow = async (input: PatchInput, runtime: WorkflowRuntime): Promise<ApplyWorkflowResult> => {
+const releaseWorkerOutputs = async (outputs: Iterable<AppliedWorkerOutput>): Promise<void> => {
+  await Promise.allSettled([...outputs].map(async (output) => output.dispose()));
+};
+
+const runApplyWorkflowSteps = async (
+  input: PatchInput,
+  runtime: WorkflowRuntime,
+  workerOutputsById: Map<string, AppliedWorkerOutput>,
+): Promise<ApplyWorkflowResult> => {
   const options = input.options || {};
   requireOutputName(options.output?.outputName);
   const { inputAssets, inputSources } = await prepareApplyInputAssets(input, runtime);
@@ -971,7 +983,7 @@ const runApplyWorkflow = async (input: PatchInput, runtime: WorkflowRuntime): Pr
   const patchSize = patchFiles.reduce((total, patchFile) => total + patchFile.fileSize, 0);
 
   const patchTargets = input.patchTargets || getApplyPatchTargets(options);
-  const { applyTimeMs, hasApplyTimeMs, patchedById, targets, workerOutputsById } = await applyPreparedPatches({
+  const { applyTimeMs, hasApplyTimeMs, patchedById, targets } = await applyPreparedPatches({
     assetCount: inputAssets.length,
     assets: inputAssets,
     cheatRecords: input.cheatRecords,
@@ -986,6 +998,7 @@ const runApplyWorkflow = async (input: PatchInput, runtime: WorkflowRuntime): Pr
     rootMember: input.rootMember,
     ...(input.bareFileChecksums ? { bareFileChecksums: input.bareFileChecksums } : {}),
     runtime,
+    workerOutputsById,
   });
   await retainUncompressedWorkerOutputs({ inputAssets, options, workerOutputsById });
 
@@ -1053,6 +1066,18 @@ const runApplyWorkflow = async (input: PatchInput, runtime: WorkflowRuntime): Pr
         }
       : undefined,
   };
+};
+
+const runApplyWorkflow = async (input: PatchInput, runtime: WorkflowRuntime): Promise<ApplyWorkflowResult> => {
+  const workerOutputsById = new Map<string, AppliedWorkerOutput>();
+  try {
+    return await runApplyWorkflowSteps(input, runtime, workerOutputsById);
+  } catch (error) {
+    // Compression releases the uncompressed patched ROM once it has finished. When it fails or is cancelled,
+    // nothing else holds that ROM, which is as large as the game.
+    await releaseWorkerOutputs(workerOutputsById.values());
+    throw error;
+  }
 };
 
 export {

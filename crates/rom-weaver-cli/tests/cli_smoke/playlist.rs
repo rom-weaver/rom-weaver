@@ -737,18 +737,22 @@ fn playlist_copies_an_sbi_by_its_exact_name_and_skips_discs_without_one() {
         sbi_names(renamed.path()),
         [
             "G (Disc 1).sbi".to_string(),
-            format!("G (Disc 2).{upper}"),
-            "G (Disc 4).sbi".to_string(),
+            "G (Disc 2).sbi".to_string(),
+            format!("G (Disc 3).{upper}"),
         ]
     );
     assert_eq!(
-        fs::read(renamed.child(format!("G (Disc 2).{upper}")).path()).expect("sbi"),
+        fs::read(renamed.child(format!("G (Disc 3).{upper}")).path()).expect("sbi"),
         b"libcrypt Loud (Disc 3)"
     );
-    // Numbered discs sort first, so `Game v1.2` becomes disc 4 and `Bare (Disc 4)` disc 3.
+    assert_eq!(
+        fs::read_to_string(renamed.child("G.m3u").path()).expect("m3u"),
+        "G (Disc 1).cue\nG (Disc 2).cue\nG (Disc 3).cue\nG (Disc 4).cue\n"
+    );
+    // Numbered discs keep their numbers, so `Game v1.2` takes the free disc 1.
     assert!(
-        renamed_files.contains(&"G (Disc 3).cue".to_string())
-            && !renamed_files.contains(&"G (Disc 3).sbi".to_string()),
+        renamed_files.contains(&"G (Disc 4).cue".to_string())
+            && !renamed_files.contains(&"G (Disc 4).sbi".to_string()),
         "a disc without an sbi gets none: {renamed_files:?}"
     );
 }

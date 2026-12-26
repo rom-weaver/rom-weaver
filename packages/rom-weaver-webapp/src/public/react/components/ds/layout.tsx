@@ -278,8 +278,12 @@ const DropZone = ({
       id={id}
       onDragLeave={() => setDragging(false)}
       onDragOver={(event) => {
-        if (disabled) return;
+        // The browser opens a dropped file, and leaves the page, unless something claims the drag.
         event.preventDefault();
+        if (disabled) {
+          event.dataTransfer.dropEffect = "none";
+          return;
+        }
         setDragging(true);
       }}
       onDrop={(event) => {

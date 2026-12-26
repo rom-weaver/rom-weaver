@@ -102,7 +102,7 @@ An emulator test does not prove that every part of a patch works. Keep the clean
 | --- | --- |
 | **Boots** | The game drew a picture. |
 | **Blank or crashed** | The game drew only a flat screen until the time ran out, or the emulator could not start it. For GameCube, the Dolphin core's own failure message appears under the result. |
-| **Timed out** | The check did not get a frame to judge within 15 seconds, or 45 seconds for GameCube. |
+| **Timed out** | The check did not get a frame to judge within 15 seconds, 45 seconds for GameCube, or 90 seconds for PlayStation 2 and Nintendo 3DS. Time that the page is hidden does not count. |
 
 The check starts the result in a hidden emulator and looks at its frames. It does not play sound or change your saves. For **Blank or crashed** or **Timed out**, open the result in the Emulator to look at it yourself.
 
@@ -181,6 +181,8 @@ You can also drop an exported ZIP or JSON file on any page. **Saves & storage** 
 An import replaces the stored save for that ROM. When one exists, the import form names it and when it last changed, so you can export it first.
 
 When a game saves after another tab or an import changed its stored save, rom-weaver keeps both. The changed save stays, and the game's own save is listed beside it as a **conflicting copy**. The next play uses the stored save. To use the copy instead, select **Export** beside it, then import that file. PlayStation 2 games share one memory card, so two of them open in two tabs can do this too.
+
+If the stored save cannot be read when a game starts, the page says so and the game starts without it. The stored save stays, and a new in-game save goes to a conflicting copy. A new save state still replaces the stored one.
 
 To import a raw SRAM or save-state file:
 

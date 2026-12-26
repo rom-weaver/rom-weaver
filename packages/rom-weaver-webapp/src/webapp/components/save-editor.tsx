@@ -739,11 +739,12 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   };
   const testSave = async () => {
     if (!(source && document && onSelectTab) || hasErrors) return;
+    const currentOutput = output ?? (assignments.length ? await writeEditedSave(false) : undefined);
+    if (assignments.length && !currentOutput) return;
+    const { request, signal } = startRequest();
     setBusy(true);
     setError("");
     try {
-      const currentOutput = output ?? (assignments.length ? await writeEditedSave(false) : undefined);
-      if (assignments.length && !currentOutput) return;
       const saveBlob = currentOutput ? await readRuntimeOutputBlob(currentOutput) : source;
       const { inspectSave } = await loadSaveApi();
       const { rawSave } = await inspectSave({
@@ -751,8 +752,10 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
         game: document.identity.id,
         rawSave: true,
         romSha1: sourceRomSha1,
+        signal,
         source: saveBlob,
       });
+      if (request !== requestRef.current) return;
       if (!rawSave) throw new Error(localizer.message("ui.saves.editor.rawDataMissing"));
       if (canTest && testGame?.checksum) {
         await clearPendingTestSave("handoff");
@@ -769,9 +772,9 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       }
       onSelectTab("test");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      if (request === requestRef.current) setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
-      setBusy(false);
+      if (request === requestRef.current) setBusy(false);
     }
   };
   /** Writes the save, or packs the one already written for Test. The download is a separate tap (#1893). */

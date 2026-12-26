@@ -38,8 +38,10 @@ import {
   disposeAllEntries,
   disposeEntry,
   finishMsu1Pack,
+  getApplyEntry,
   getClosedGameName,
   getEmulatorSessionState,
+  offerApplyEntry,
   prepareEntry,
   releaseLargeEntries,
   releaseLargeEntriesOnRunStart,
@@ -58,6 +60,30 @@ const entry = (overrides: Partial<EmulatorSessionEntry> = {}): EmulatorSessionEn
   source: "local",
   ...overrides,
 });
+
+/** The save a player that starts now gets from the page. */
+const askForSave = async (gameId: string) => {
+  const player = { postMessage: vi.fn() };
+  let ask: ((event: unknown) => void) | undefined;
+  const host = {
+    addEventListener: (_type: string, listener: (event: unknown) => void) => {
+      ask = listener;
+    },
+    origin: "https://app.test",
+    removeEventListener: () => undefined,
+  };
+  const frame = {
+    contentWindow: player,
+    hasAttribute: () => false,
+    isConnected: true,
+    ownerDocument: { defaultView: host },
+  } as unknown as HTMLIFrameElement;
+  onTestFinished(registerEmulatorSaveBridge(frame, gameId));
+  const data = { gameId, kind: "request-load-sram", source: "rom-weaver-emulator" };
+  ask?.({ data, origin: host.origin, source: player });
+  await vi.waitFor(() => expect(player.postMessage).toHaveBeenCalledOnce());
+  return player.postMessage.mock.calls[0]?.[0].data;
+};
 
 afterEach(() => {
   while (getEmulatorSessionState().entries.length) disposeEntry(getEmulatorSessionState().entries[0].id);
@@ -95,26 +121,7 @@ describe("emulator session store", () => {
     configureEmulatorSaveStorage(false);
     onTestFinished(() => configureEmulatorSaveStorage(true));
 
-    const player = { postMessage: vi.fn() };
-    let ask: ((event: unknown) => void) | undefined;
-    const host = {
-      addEventListener: (_type: string, listener: (event: unknown) => void) => {
-        ask = listener;
-      },
-      origin: "https://app.test",
-      removeEventListener: () => undefined,
-    };
-    const frame = {
-      contentWindow: player,
-      hasAttribute: () => false,
-      isConnected: true,
-      ownerDocument: { defaultView: host },
-    } as unknown as HTMLIFrameElement;
-    onTestFinished(registerEmulatorSaveBridge(frame, PS2_MEMORY_CARD_ID));
-    const data = { gameId: PS2_MEMORY_CARD_ID, kind: "request-load-sram", source: "rom-weaver-emulator" };
-    ask?.({ data, origin: host.origin, source: player });
-    await vi.waitFor(() => expect(player.postMessage).toHaveBeenCalledOnce());
-    expect(player.postMessage.mock.calls[0]?.[0].data.byteLength).toBe(16_384 * 528);
+    expect((await askForSave(PS2_MEMORY_CARD_ID)).byteLength).toBe(16_384 * 528);
   });
 
   it("adds and replaces an entry with the same id", () => {
@@ -345,6 +352,63 @@ describe("emulator session store", () => {
     clearApplyEntries();
 
     expect(getEmulatorSessionState()).toEqual({ currentGameId: null, entries: [] });
+  });
+
+  it("keeps the open game beside a finished Apply result until that result is opened", () => {
+    const disposals: string[] = [];
+    const offer = (fileName: string) =>
+      offerApplyEntry({
+        artifact: {
+          dispose: async () => void disposals.push(fileName),
+          getBlob: async () => new Blob(["patched"]),
+        },
+        checksum: "a".repeat(40),
+        core: "tabstationtoo",
+        fileName,
+        sizeBytes: 3,
+      });
+    addEntry(entry({ releaseRom: async () => void disposals.push("game") }));
+    offer("first.nes");
+    offer("second.nes");
+    expect(getEmulatorSessionState().currentGameId).toBe("game");
+    // Only the newest result is kept.
+    expect(getEmulatorSessionState().entries.map(({ fileName }) => fileName)).toEqual(["game.nes", "second.nes"]);
+    expect(disposals).toEqual(["first.nes"]);
+    expect(getApplyEntry("second.nes")).toBe(getApplyEntry());
+
+    setCurrentGame(getApplyEntry()?.id ?? "");
+    expect(getEmulatorSessionState().entries.map(({ fileName }) => fileName)).toEqual(["second.nes"]);
+    expect(disposals).toEqual(["first.nes", "game"]);
+
+    // Opened, it is the game being played, so the next result waits beside it.
+    offer("second.nes");
+    expect(getEmulatorSessionState().entries).toHaveLength(2);
+    expect(getEmulatorSessionState().currentGameId).not.toBe(getApplyEntry()?.id);
+    expect(disposals).toEqual(["first.nes", "game"]);
+  });
+
+  it("opens a finished Apply result when no game is open", () => {
+    offerApplyEntry({ core: "nes", fileName: "patched.nes", sizeBytes: 3 });
+    expect(getEmulatorSessionState().currentGameId).toBe(getApplyEntry()?.id);
+    offerApplyEntry({ core: "nes", fileName: "again.nes", sizeBytes: 3 });
+    expect(getEmulatorSessionState()).toMatchObject({
+      currentGameId: getApplyEntry("again.nes")?.id,
+      entries: [{ fileName: "again.nes" }],
+    });
+  });
+
+  it("keeps a preview playing when a waiting Apply result of the same game is dropped", async () => {
+    addEntry(entry({ checksum: "b".repeat(40) }));
+    setEmulatorSavePreview("b".repeat(40), new Uint8Array([1, 2]));
+    offerApplyEntry({ checksum: "b".repeat(40), core: "nes", fileName: "patched.nes", sizeBytes: 3 });
+    offerApplyEntry({ core: "nes", fileName: "again.nes", sizeBytes: 3 });
+    clearApplyEntries();
+
+    expect(await askForSave("b".repeat(40))).toEqual(new Uint8Array([1, 2]));
+    disposeEntry("game");
+    configureEmulatorSaveStorage(false);
+    onTestFinished(() => configureEmulatorSaveStorage(true));
+    expect(await askForSave("b".repeat(40))).toBeNull();
   });
 
   it("retains the current local entry when Apply entries are cleared", () => {

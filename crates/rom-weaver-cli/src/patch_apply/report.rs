@@ -1,6 +1,7 @@
 //! Report decoration for `patch apply`.
 
 use super::*;
+use crate::header_detection_and_finalize::pce_header_removal_note;
 
 pub(super) struct PatchApplyReportDecoration<'a> {
     pub(super) patch_count: usize,
@@ -122,7 +123,9 @@ impl CliApp {
         report: &mut OperationReport,
         finalized: PatchApplyFinalizeResult,
     ) {
-        if finalized.repaired_profiles.len() == 1 {
+        if let Some(note) = pce_header_removal_note(&finalized.repaired_profiles) {
+            report.label = format!("{}; {note}", report.label);
+        } else if finalized.repaired_profiles.len() == 1 {
             report.label = format!(
                 "{}; repaired checksum ({})",
                 report.label, finalized.repaired_profiles[0]

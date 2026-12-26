@@ -176,7 +176,8 @@ const EmulatorPlayerBar = ({
           ? localizer.message("ui.player.stateSaved", { slot: detail.slot })
           : localizer.message("ui.player.stateFailed"),
       );
-      void refreshSlots();
+      // A failed save leaves the slots as they were, and the page already reports why it failed.
+      if (detail.ok) void refreshSlots();
     };
     window.addEventListener(EMULATOR_STATES_CHANGED_EVENT, changed);
     return () => window.removeEventListener(EMULATOR_STATES_CHANGED_EVENT, changed);

@@ -15,6 +15,7 @@ const { load } = require("js-yaml");
 const read = (name) => readFileSync(new URL(`../../.github/workflows/${name}`, import.meta.url), "utf8");
 const ci = load(read("ci.yml"));
 const release = load(read("release.yml"));
+const mainCache = load(read("wasm-main-cache.yml"));
 const step = (job, name) => {
   const found = job.steps.find((candidate) => candidate.name === name);
   assert.ok(found, `step "${name}" exists`);
@@ -101,6 +102,37 @@ test("the signing job attests the manifest of the downloaded artifact, then publ
 
 test("the gate never checks the signing job: a missing signature only costs the release a rebuild", () => {
   assert.ok(!JSON.stringify(ci.jobs.gate.steps).includes("needs.wasm-attest."));
+});
+
+test("the early module build runs only for main pushes that change a module input, with a read-only token", () => {
+  assert.deepEqual(Object.keys(mainCache.on), ["push"], "a pull request MUST NOT reach a job that writes main's caches");
+  assert.deepEqual(mainCache.on.push.branches, ["main"]);
+  assert.deepEqual(mainCache.permissions, { contents: "read" });
+  assert.equal(mainCache.jobs.wasm.permissions, undefined);
+  // Each path that wasm-cache-basis.sh hashes into the key MUST start the build.
+  const basis = readFileSync(new URL("../wasm/wasm-cache-basis.sh", import.meta.url), "utf8");
+  const [, listed] = basis.match(/git ls-tree -r "\$commit" -- \\\n([\s\S]*?) \|\n/u);
+  const inputs = [...listed.split(/[\s\\]+/u).filter(Boolean), ".config/mise.toml"];
+  assert.ok(inputs.includes("crates"), "the basis paths were read");
+  for (const input of inputs)
+    assert.ok(mainCache.on.push.paths.some((path) => path === input || path === `${input}/**`), `${input} starts the build`);
+});
+
+test("the early module build matches ci.yml's, so both write the same caches", () => {
+  // The compiler cache keys contain the job id.
+  assert.deepEqual(Object.keys(mainCache.jobs), ["wasm"]);
+  const early = mainCache.jobs.wasm;
+  assert.equal(early["runs-on"], ci.jobs.wasm["runs-on"]);
+  for (const name of ["Resolve the Rust version", "Restore WASM target artifacts", "Save verified WASM module", "Save WASM target artifacts"]) {
+    const { if: _early, ...copy } = step(early, name);
+    const { if: _ci, ...original } = step(ci.jobs.wasm, name);
+    assert.deepEqual(copy, original, name);
+  }
+  const { "identify-data-cache": _packs, ...copySetup } = step(early, "Set up WASM build environment").with;
+  const { "emulatorjs-cache": _cores, "cache-restore": _restore, ...originalSetup } = step(ci.jobs.wasm, "Set up WASM build environment").with;
+  assert.deepEqual(copySetup, originalSetup);
+  const names = early.steps.map(({ name }) => name);
+  assert.ok(names.indexOf("Verify wasm artifact") < names.indexOf("Save verified WASM module"), "only a verified module is saved");
 });
 
 const releaseJob = release.jobs.release;

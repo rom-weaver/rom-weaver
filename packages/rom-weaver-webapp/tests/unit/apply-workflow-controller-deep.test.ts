@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApplyWorkflowController } from "../../src/lib/workflow/apply-workflow-controller.ts";
+import { RomWeaverError } from "../../src/lib/errors.ts";
 
 type Source = { name: string };
 type Probe = {
@@ -648,6 +649,31 @@ describe("apply controller ownership and lifecycle", () => {
     await expect(controller.setInput({ name: "late.sfc" })).rejects.toMatchObject({ code: "CANCELLED" });
     await disposing;
     expect(controller.stageInputSession).not.toHaveBeenCalled();
+  });
+
+  it("does not start a ROM that waits behind the cancelled one when a workflow is disposed", async () => {
+    const controller = new ApplyWorkflowController<Source, unknown>(
+      { name: "browser", workerIo: {} } as never,
+      {} as never,
+    ) as unknown as Probe & { abortController: AbortController };
+    const staged: string[] = [];
+    controller.stageInputSession = vi.fn(async (sources: Source[]) => {
+      staged.push(sources[0]?.name ?? "");
+      const { signal } = controller.abortController;
+      if (staged.length === 1)
+        await new Promise((_resolve, reject) => {
+          signal.addEventListener("abort", () => reject(new RomWeaverError("CANCELLED", "cancelled")), { once: true });
+        });
+      return undefined;
+    }) as never;
+    const first = controller.setInput({ name: "first.sfc" });
+    const queued = controller.setInput({ name: "queued.sfc" });
+    await vi.waitFor(() => expect(staged).toEqual(["first.sfc"]));
+    const disposing = controller.dispose();
+    await expect(first).rejects.toMatchObject({ code: "CANCELLED" });
+    await expect(queued).rejects.toMatchObject({ code: "CANCELLED" });
+    await disposing;
+    expect(staged).toEqual(["first.sfc"]);
   });
 
   it("disposes input and patch ownership only once", async () => {

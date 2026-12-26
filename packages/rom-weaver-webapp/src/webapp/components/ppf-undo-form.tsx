@@ -232,7 +232,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
     pageDrop.onConsumed?.();
   }, [pageDrop, stageFiles]);
 
-  const canRun = !!(rom && patch && outputName.trim()) && !busy && !opening && !error && !output;
+  const canRun = !!(rom && patch && outputName.trim()) && !busy && !opening && !output;
   const restore = async () => {
     if (!(canRun && rom && patch)) return;
     clearOutput();
@@ -289,6 +289,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
 
   const download = async () => {
     if (!output) return;
+    setError("");
     try {
       await output.saveAs({ fileName: output.fileName, interactive: true });
       if (outputRef.current === output) setSaveStarted(true);
@@ -296,6 +297,8 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
   };
+
+  const runOrDownload = () => void (output ? download() : run());
 
   useAgentWorkflow("ppf-undo", {
     getState: () => ({
@@ -421,14 +424,14 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
                   }
                   finished={output ? { fileName: output.fileName, saveStarted } : undefined}
                   icon={<ActionIcon aria-hidden="true" />}
-                  onClick={() => void (output ? download() : run())}
+                  onClick={runOrDownload}
                 >
                   {busy ? "Restoring ROM…" : "Restore original ROM"}
                 </OutputRunAction>
               }
             />
             {error ? (
-              <Notice level="error" onDismiss={() => setError("")} onRetry={run}>
+              <Notice level="error" onDismiss={() => setError("")} onRetry={runOrDownload}>
                 {error}
               </Notice>
             ) : null}

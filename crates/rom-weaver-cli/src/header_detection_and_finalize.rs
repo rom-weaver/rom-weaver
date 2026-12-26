@@ -150,7 +150,12 @@ impl CliApp {
         if repair_checksum {
             let repair_outcome =
                 Self::repair_checksum_file_in_place(final_output, repair_hint_path)?;
-            let repair_warning = if repair_outcome.repaired_profiles.is_empty() {
+            let repair_warning = if let Some(cic) = repair_outcome.unsupported_n64_cic {
+                Some(format!(
+                    "N64 CIC-{} checksum is not supported; output left unchanged",
+                    cic.label()
+                ))
+            } else if repair_outcome.repaired_profiles.is_empty() {
                 if repair_outcome.matched_without_changes.is_empty() {
                     Some(
                         "no supported header repair profile matched; output left unchanged"
@@ -220,6 +225,14 @@ impl CliApp {
             HeaderRepairStatus::NotMatched => {}
             HeaderRepairStatus::MatchedNoChange => outcome.matched_without_changes.push(profile),
             HeaderRepairStatus::Repaired => outcome.repaired_profiles.push(profile),
+            HeaderRepairStatus::UnsupportedN64Cic(cic) => outcome.unsupported_n64_cic = Some(cic),
         }
     }
+}
+
+/// The repair note for a run whose only change dropped a PC Engine copier header, which is no
+/// checksum fix.
+pub(super) fn pce_header_removal_note(repaired_profiles: &[&str]) -> Option<String> {
+    (repaired_profiles == ["pce-tg16"])
+        .then(|| format!("removed {ROM_HEADER_BYTES}-byte copier header (pce-tg16)"))
 }

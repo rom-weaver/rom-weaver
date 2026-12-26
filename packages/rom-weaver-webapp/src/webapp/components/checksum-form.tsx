@@ -1,5 +1,5 @@
 import { Hash } from "lucide-react";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getBaseFileName } from "../../lib/input/path-utils.ts";
 import type {
   ChecksumWorkflowFile,
@@ -486,6 +486,9 @@ const ChecksumSourceEntry = ({
   );
 };
 
+// Progress on one file re-renders the form. The other files' cards stay as they are.
+const MemoChecksumSourceEntry = memo(ChecksumSourceEntry);
+
 const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
   const localizer = useUiLocalizer();
   const { candidateSelectionDialog, selectFile } = useCandidateSelection({
@@ -770,7 +773,7 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
           ) : null}
           <div className="cards workflow-file-list">
             {sources.map((entry) => (
-              <ChecksumSourceEntry
+              <MemoChecksumSourceEntry
                 algorithms={algorithms}
                 autoExtract={autoExtract}
                 compare={compare}

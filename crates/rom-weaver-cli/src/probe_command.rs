@@ -1,3 +1,5 @@
+use super::rom_header_tools::{RomInfoSource, archive_member_path};
+use super::selection_resolution::SoleArchiveRom;
 use super::*;
 use rom_weaver_checksum::platform_detection::platform;
 
@@ -43,6 +45,7 @@ impl CliApp {
             split_bin,
             trim_members,
             disc_id,
+            rom_info,
             parent,
         } = args;
         // Trim members are reported for the input itself, so it must not be extracted first.
@@ -58,6 +61,7 @@ impl CliApp {
             split_bin,
             trim_members,
             disc_id,
+            rom_info,
             parent = ?parent.as_ref().map(|path| path.display().to_string()),
             "starting probe command"
         );
@@ -70,30 +74,55 @@ impl CliApp {
             }
         }
 
+        // A `--filter` already says what to pick, so the listing is judged without one only.
+        let reads_listing = rom_info && !kind_filter.enabled();
+        let mut sole_rom = None;
         let ResolvedChecksumSource {
             source: probe_source,
             extracted_archives,
-            cleanup_paths,
-        } = match self.resolve_probe_source(
-            &source,
-            &select,
-            &context,
-            no_extract,
-            no_ignore,
-            kind_filter,
-        ) {
+            mut cleanup_paths,
+        } = match self
+            .require_one_rom_for_header(
+                &source,
+                &select,
+                no_extract || !reads_listing,
+                no_ignore,
+                &context,
+            )
+            .and_then(|found| {
+                sole_rom = found;
+                // Saves and patches beside the one ROM do not make the archive ambiguous.
+                // `--no-ignore` asks for every file to count, so the ambiguity stands.
+                let resolve_filter = if sole_rom == Some(SoleArchiveRom::Cartridge) && !no_ignore {
+                    Self::archive_entry_kind_filter(true, false)
+                } else {
+                    kind_filter
+                };
+                self.resolve_probe_source(
+                    &source,
+                    &select,
+                    &context,
+                    no_extract,
+                    no_ignore,
+                    resolve_filter,
+                )
+            }) {
             Ok(resolved) => resolved,
             Err(error) => {
-                return self.finish(
-                    "probe",
-                    OperationReport::failed_with_error(
-                        OperationFamily::Command,
-                        None,
-                        "prepare",
-                        error,
-                        context.single_thread_execution(),
-                    ),
+                let mut report = OperationReport::failed_with_error(
+                    OperationFamily::Command,
+                    None,
+                    "prepare",
+                    error,
+                    context.single_thread_execution(),
                 );
+                if sole_rom == Some(SoleArchiveRom::Disc)
+                    && report.error_code.as_deref()
+                        == Some(rom_weaver_core::ERROR_CODE_EXTRACT_AMBIGUOUS_ENTRIES)
+                {
+                    report.error_code = Some(rom_weaver_core::ERROR_CODE_NO_ROM_HEADER.to_string());
+                }
+                return self.finish("probe", report);
             }
         };
         let probe_recommendation = self.probe_compress_recommendation(&probe_source);
@@ -125,6 +154,21 @@ impl CliApp {
         );
         if disc_id {
             Self::attach_disc_id_details(&mut report, &probe_source);
+        }
+        if rom_info {
+            let is_stream_codec = self.is_stream_codec(&source);
+            let rom = RomInfoSource {
+                file: &probe_source,
+                extracted_name: (extracted_archives > 0)
+                    .then(|| probe_source.file_name())
+                    .flatten()
+                    .map(|name| name.to_string_lossy().into_owned()),
+                extracted_path: cleanup_paths
+                    .last()
+                    .filter(|_| extracted_archives == 1 && !is_stream_codec)
+                    .and_then(|dir| archive_member_path(&probe_source, dir)),
+            };
+            Self::attach_rom_info(&mut report, rom, &context, &mut cleanup_paths);
         }
         if report.status == OperationStatus::Failed && (from_stdin || probe_source != source) {
             // Name what the user passed, not the private staging path it was resolved to.

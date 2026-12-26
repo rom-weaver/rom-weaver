@@ -193,15 +193,30 @@ const openDatabase = (): Promise<IDBDatabase> => {
   });
 };
 
-const deleteBuiltinRecords = async (gameName: string): Promise<void> => {
+/**
+ * RetroArch's own save folder. The file system behind it names its database after the folder and each key after the
+ * file's whole path. A game started without an app save loads its file here, named after the game's SHA-1.
+ */
+const RETROARCH_SAVE_FOLDER = "/data/saves";
+
+const isBuiltinRecord = (databaseName: string, key: IDBValidKey, { gameId, gameName }: EmulatorSaveRecord): boolean => {
+  if (databaseName === "EmulatorJS-states") return key === `${gameName}.state`;
+  if (typeof key !== "string") return false;
+  // This folder holds every game's save, so only a file with this game's exact name may go.
+  if (databaseName === RETROARCH_SAVE_FOLDER) return key.slice(key.lastIndexOf("/") + 1).startsWith(`${gameId}.`);
+  return key.includes(gameName);
+};
+
+const deleteBuiltinRecords = async (record: EmulatorSaveRecord): Promise<void> => {
   const factory = assertStorage();
   const databaseNames = new Set<string>(["EmulatorJS-states"]);
   const databases = (factory as IDBFactory & { databases?: () => Promise<IDBDatabaseInfo[]> }).databases;
   if (databases) {
     for (const database of await databases.call(factory)) {
-      if (database.name?.startsWith("EM_FS_")) databaseNames.add(database.name);
+      if (database.name === RETROARCH_SAVE_FOLDER || database.name?.startsWith("EM_FS_"))
+        databaseNames.add(database.name);
     }
-  }
+  } else databaseNames.add(RETROARCH_SAVE_FOLDER);
   const currentPath = typeof location === "undefined" ? "/" : location.pathname;
   databaseNames.add(`EM_FS_${currentPath}`);
   await Promise.all(
@@ -224,10 +239,7 @@ const deleteBuiltinRecords = async (gameName: string): Promise<void> => {
             const keysRequest = store.getAllKeys();
             keysRequest.onerror = () => reject(requestError(keysRequest));
             keysRequest.onsuccess = () => {
-              const keys = keysRequest.result.filter((key) => {
-                if (databaseName === "EmulatorJS-states") return key === `${gameName}.state`;
-                return typeof key === "string" && key.includes(gameName);
-              });
+              const keys = keysRequest.result.filter((key) => isBuiltinRecord(databaseName, key, record));
               for (const key of keys) store.delete(key);
               if (databaseName === "EmulatorJS-states") {
                 const bookkeepingRequest = store.get("?EJS_KEYS!");
@@ -650,7 +662,7 @@ const deleteEmulatorSave = async (gameId: string): Promise<void> => {
   await runTransaction("readwrite", (store) => store.delete(gameId));
   await releaseStateBlobs(slotKeys(previous)).catch(warnStateCleanup);
   if (previous) {
-    await deleteBuiltinRecords(previous.gameName).catch((error) => {
+    await deleteBuiltinRecords(previous).catch((error) => {
       logger.warn("EmulatorJS built-in save cleanup failed", {
         message: error instanceof Error ? error.message : String(error),
       });
@@ -1275,18 +1287,33 @@ const isSaveMessage = (value: unknown): value is EmulatorSaveMessage => {
   return message.source === MESSAGE_SOURCE && typeof message.kind === "string" && typeof message.gameId === "string";
 };
 
+type PlayerSaveKind = "save-sram" | "save-state";
+
+type EmulatorSaveBridgeEvents = {
+  /** This player runs without its stored save, because that save could not be read. */
+  onReadFailed?: () => void;
+  /** A save this player made was not stored, for example because the storage is full. */
+  onWriteFailed?: (error: unknown, kind: PlayerSaveKind) => void;
+  /** Storage holds this player's latest save of this kind. */
+  onWriteStored?: (kind: PlayerSaveKind) => void;
+};
+
 type EmulatorSaveSession = {
   frame: HTMLIFrameElement;
   source: Window;
   gameId: string;
   origin: string;
   active: boolean;
-  /** The stored SRAM as this player last read or wrote it. Unset while it plays a save that is not stored. */
+  events: EmulatorSaveBridgeEvents;
+  /**
+   * The stored SRAM as this player last read or wrote it. Unset while it plays a save that is not stored, and
+   * empty when the stored save was not read, which keeps this player's saves off it.
+   */
   stored?: { sram?: Uint8Array };
   /** Where this player's saves go once something else has changed the game's stored save. */
   conflictId?: string;
   /** The player's latest write, which can still be running when the player is removed. */
-  write?: Promise<void>;
+  write?: Promise<boolean>;
 };
 
 /** Settles once the save of the last removed player is stored. A new player MUST NOT read its save before that. */
@@ -1302,10 +1329,36 @@ const postToSession = (session: EmulatorSaveSession, message: unknown) => {
   session.source.postMessage(message, session.origin === "null" ? "*" : session.origin);
 };
 
+/** WebKit can lose its database connection, and only the next open makes a new one, so a failed read is retried. */
+const PLAYER_READ_RETRY_DELAYS_MS = [100, 500];
+
+const readPlayerSave = async (gameId: string): Promise<EmulatorSaveRecord | undefined> => {
+  for (const delayMs of PLAYER_READ_RETRY_DELAYS_MS) {
+    try {
+      return await readEmulatorSave(gameId);
+    } catch (error) {
+      logger.warn("could not read a stored save for its game; trying again", {
+        gameId,
+        message: error instanceof Error ? error.message : String(error),
+      });
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+  return readEmulatorSave(gameId);
+};
+
+const reportFailedRead = (session: EmulatorSaveSession, error: unknown) => {
+  logger.warn("could not read the stored save; the game's own saves go beside it", {
+    gameId: session.gameId,
+    message: error instanceof Error ? error.message : String(error),
+  });
+  if (isCurrentSession(session)) session.events.onReadFailed?.();
+};
+
 /**
  * The card a PS2 game boots with: a dropped card playing as a preview, else the stored card, else an erased one,
- * which the game offers to format. A stored card that cannot be read plays as an erased preview, so the game's
- * saves never replace it.
+ * which the game offers to format. A stored card of the wrong size plays as an erased preview, so the game's saves
+ * never replace it. After a failed read the game's saves go beside the stored card, never over it.
  */
 const readPs2MemoryCard = async (session: EmulatorSaveSession): Promise<Uint8Array<ArrayBuffer>> => {
   const preview = savePreviews.get(PS2_MEMORY_CARD_ID);
@@ -1315,7 +1368,15 @@ const readPs2MemoryCard = async (session: EmulatorSaveSession): Promise<Uint8Arr
   try {
     if (finalSave) await finalSave;
     if (session.write) await Promise.allSettled([session.write]);
-    const stored = (await readEmulatorSave(PS2_MEMORY_CARD_ID))?.sram;
+    let stored: Uint8Array | undefined;
+    try {
+      stored = (await readPlayerSave(PS2_MEMORY_CARD_ID))?.sram;
+    } catch (error) {
+      reportFailedRead(session, error);
+      session.stored = {};
+      session.conflictId = undefined;
+      return erased;
+    }
     if (stored) assertPs2MemoryCard(stored);
     session.stored = { sram: stored };
     session.conflictId = undefined;
@@ -1345,7 +1406,9 @@ const answerSaveRequest = async (session: EmulatorSaveSession, kind: "load-sram"
   const reply = (data: Uint8Array | null) =>
     postToSession(session, { data, gameId, kind, source: MESSAGE_SOURCE, ...(slot ? { slot } : {}) });
   if (kind === "load-sram") {
-    if (!saveStorageEnabled || savePreviews.has(gameId)) session.stored = undefined;
+    if (savePreviews.has(gameId)) session.stored = undefined;
+    // Save storage can be turned on while the game runs, and the game does not hold the save stored before that.
+    else if (!saveStorageEnabled) session.stored = {};
     if (gameId === PS2_MEMORY_CARD_ID) {
       reply(await readPs2MemoryCard(session));
       return;
@@ -1362,7 +1425,17 @@ const answerSaveRequest = async (session: EmulatorSaveSession, kind: "load-sram"
   }
   if (finalSave) await finalSave;
   if (session.write) await Promise.allSettled([session.write]);
-  const record = await readEmulatorSave(gameId);
+  let record: EmulatorSaveRecord | undefined;
+  try {
+    record = await readPlayerSave(gameId);
+  } catch (error) {
+    // A player that already holds a save keeps it.
+    if (kind === "load-state" || session.stored) throw error;
+    reportFailedRead(session, error);
+    session.stored = {};
+    reply(null);
+    return;
+  }
   if (kind === "load-sram") {
     session.stored = { sram: record?.sram };
     session.conflictId = undefined;
@@ -1443,9 +1516,10 @@ const storePlayerState = async (message: EmulatorSaveMessage, data: Uint8Array, 
   }
 };
 
-const storePlayerSave = async (message: EmulatorSaveMessage, session: EmulatorSaveSession) => {
+/** Resolves to false for a save that is not meant to be stored. */
+const storePlayerSave = async (message: EmulatorSaveMessage, session: EmulatorSaveSession): Promise<boolean> => {
   const data = copyBytes(message.data);
-  if (!(saveStorageEnabled && data)) return;
+  if (!(saveStorageEnabled && data)) return false;
   const { gameId } = message;
   // A preview is a test of a save, so the game's writes MUST NOT replace the stored one.
   const isPreview = savePreviews.has(gameId);
@@ -1453,20 +1527,33 @@ const storePlayerSave = async (message: EmulatorSaveMessage, session: EmulatorSa
   await Promise.allSettled([session.write]);
   if (message.kind === "save-state") {
     await storePlayerState(message, data, session);
-    return;
+    return true;
   }
-  if (!isPreview) await storePlayerSram(message, data, session);
+  if (isPreview) return false;
+  await storePlayerSram(message, data, session);
+  return true;
 };
 
 /** Stores a removed player's save, unless the player holds only what it read or wrote. */
-const storeFinalSave = async (message: EmulatorSaveMessage, session: EmulatorSaveSession) => {
+const storeFinalSave = async (message: EmulatorSaveMessage, session: EmulatorSaveSession): Promise<boolean> => {
   const data = copyBytes(message.data);
   // Blank memory MUST NOT replace or stand in for a real save.
-  if (!data || isBlankSram(data)) return;
+  if (!data || isBlankSram(data)) return false;
   await Promise.allSettled([finalSave, session.write]);
-  if (!session.stored) return;
+  if (!session.stored) return false;
   const { sram } = session.stored;
   if (!(sram && bytesEqual(sram, data))) await storePlayerSram(message, data, session);
+  return true;
+};
+
+/** Tells the page how a player's write ended. */
+const reportWrite = async (session: EmulatorSaveSession, kind: PlayerSaveKind, write: Promise<boolean>) => {
+  try {
+    if (await write) session.events.onWriteStored?.(kind);
+  } catch (error) {
+    session.events.onWriteFailed?.(error, kind);
+    throw error;
+  }
 };
 
 /**
@@ -1480,7 +1567,7 @@ const takeFinalSave = (session: EmulatorSaveSession) => {
   try {
     const player = session.source as Window & { __romWeaverTakeSave?: () => EmulatorSaveMessage | null };
     const message = player.__romWeaverTakeSave?.();
-    if (message) finalSave = storeFinalSave(message, session).catch(warn);
+    if (message) finalSave = reportWrite(session, "save-sram", storeFinalSave(message, session)).catch(warn);
   } catch (error) {
     warn(error);
   }
@@ -1491,7 +1578,7 @@ const handleSaveMessage = async (event: MessageEvent<unknown>, session: Emulator
   const { kind } = event.data;
   if (kind === "save-state" || kind === "save-sram") {
     session.write = storePlayerSave(event.data, session);
-    await session.write;
+    await reportWrite(session, kind, session.write);
   }
   if (kind === "request-load-sram") await answerSaveRequest(session, "load-sram");
   if (kind === "request-load-state") {
@@ -1500,7 +1587,11 @@ const handleSaveMessage = async (event: MessageEvent<unknown>, session: Emulator
 };
 
 /** Register only the mounted srcdoc player; disposing it revokes pending replies. */
-const registerEmulatorSaveBridge = (frame: HTMLIFrameElement, gameId: string): (() => void) => {
+const registerEmulatorSaveBridge = (
+  frame: HTMLIFrameElement,
+  gameId: string,
+  events: EmulatorSaveBridgeEvents = {},
+): (() => void) => {
   const host = frame.ownerDocument.defaultView;
   const source = frame.contentWindow;
   if (!(host && source)) return () => undefined;
@@ -1510,6 +1601,7 @@ const registerEmulatorSaveBridge = (frame: HTMLIFrameElement, gameId: string): (
     gameId,
     origin: frame.hasAttribute("sandbox") && !frame.sandbox.contains("allow-same-origin") ? "null" : host.origin,
     active: true,
+    events,
   };
   const listener = (event: MessageEvent<unknown>) => {
     void handleSaveMessage(event, session).catch((error) => {

@@ -150,6 +150,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
 > {
   private readonly ownedSourceRefCounts = new Map<unknown, number>();
   private readonly retainUncompressedOutput: ApplyWorkflowOptions["retainUncompressedOutput"];
+  private disposing = false;
   private readonly pendingOwnedSourceReleases = new Map<unknown, ReturnType<typeof setTimeout>>();
   /** Latest verification plan per target chain, refreshed by each plan-mode validate pass. The
    * form reads it for chain verdict chips, order suggestions, and output enforceability. */
@@ -1014,13 +1015,18 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
         if (verdict?.status === "unavailable")
           throw new RomWeaverError("WORKER_FAILED", verdict.message || "The weave's ROM could not be verified");
       }
-      const result = await withAbortSignal(
-        runApplyWorkflow(
-          this.createPatchInput((progress) => this.emitApplyWorkerProgress(progress)),
-          this.runtime,
-        ),
-        this.abortController.signal,
+      const applying = runApplyWorkflow(
+        this.createPatchInput((progress) => this.emitApplyWorkerProgress(progress)),
+        this.runtime,
       );
+      const result = await withAbortSignal(applying, this.abortController.signal).catch((error: unknown) => {
+        // A cancel does not wait for the run. If the run still finishes, nobody else holds its files.
+        void applying.then(
+          (late) => Promise.allSettled(late.outputs.map(async (output) => output.dispose())),
+          () => undefined,
+        );
+        throw error;
+      });
       const outputs = result.outputs.map((output, index) =>
         wrapPublicOutput<TDestination>(output, this.runtime, index),
       );
@@ -1211,6 +1217,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
   async dispose(): Promise<void> {
     if (this.disposed) return;
     // The `abort` override ignores a cancel while idle, but work that starts from here on MUST be rejected.
+    this.disposing = true;
     super.abort();
     // Abort does not unwind an operation that is already running, and the
     // releases below only cover what this workflow owns right now. Anything an
@@ -1225,6 +1232,11 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     this.patches = [];
     this.clearListeners();
     this.disposed = true;
+  }
+
+  /** Disposal keeps its cancel: operations still queued behind the cancelled one MUST NOT start. */
+  protected override rearmAbortController(operationSignal: AbortSignal): void {
+    if (!this.disposing) super.rearmAbortController(operationSignal);
   }
 
   private preloadRuntimeCapability(capability: "checksum" | "compression" | "patch"): void {

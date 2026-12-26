@@ -313,6 +313,19 @@ const getEntryBaseName = (path: string): string => path.split("/").filter(Boolea
 
 const normalizeEntryPath = (path: string): string => path.replace(/\\/g, "/").replace(/^(\.\/|\/)+/, "");
 
+/** Every folder that holds one of `paths`, at any depth. */
+const getParentFolders = (paths: readonly string[]): Set<string> => {
+  const folders = new Set<string>();
+  for (const path of paths) {
+    for (let end = path.lastIndexOf("/"); end > 0; end = path.lastIndexOf("/", end - 1)) {
+      const folder = path.slice(0, end);
+      if (folders.has(folder)) break;
+      folders.add(folder);
+    }
+  }
+  return folders;
+};
+
 const disposeOpenedOutputs = async (outputs: PublicOutput[]) => {
   await Promise.all(
     outputs.map((output) =>
@@ -433,11 +446,12 @@ const listCompressInput = async (
     const result = await probe({ source: file, options });
     // Some formats (7z) list a folder as a plain entry, so a path that is another entry's parent is a folder.
     const paths = result.entries.map((entry) => normalizeEntryPath(entry.filename || ""));
+    const folders = getParentFolders(paths);
     const entries = result.entries
       .filter((entry, index) => {
         const path = paths[index] ?? "";
         if (!path || entry.filename.endsWith("/") || entry.fileType === "directory") return false;
-        return !paths.some((other) => other.startsWith(`${path}/`));
+        return !folders.has(path);
       })
       .map((entry) => ({ path: entry.filename, ...(typeof entry.size === "number" ? { size: entry.size } : {}) }));
     logger.trace("list.done", { entryCount: entries.length, fileName: file.name });
