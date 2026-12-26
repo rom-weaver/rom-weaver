@@ -402,7 +402,7 @@ const COMMAND_GROUPS: &[(&str, &[&str])] = &[
 ];
 
 /// Lists the root help's commands under [`COMMAND_GROUPS`]; clap has no subcommand headings.
-/// The result is only fit for rendering help: it hides every root subcommand from clap's own list.
+/// Use it only to render help. It hides every root subcommand from clap's own list.
 #[cfg(not(target_arch = "wasm32"))]
 fn group_root_help(mut command: clap::Command) -> clap::Command {
     command.build();
@@ -1053,8 +1053,7 @@ fn pin_piped_help_layout(command: clap::Command, probe: &mut clap::Command) -> c
     command
 }
 
-/// Parses `args`. Help parses again to group the root commands and, when piped, pin the layout;
-/// other runs skip that cost.
+/// Parses `args`. Help parses again to group the root commands and pin the piped layout.
 #[cfg(not(target_arch = "wasm32"))]
 fn parse_with_help_layout(
     args: &[std::ffi::OsString],

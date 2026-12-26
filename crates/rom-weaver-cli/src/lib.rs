@@ -208,7 +208,7 @@ data directory. Repeating setup reports the existing per-user copy;
         not(target_arch = "wasm32"),
         command(subcommand, about = "Manage the installed identify database packs")
     )]
-    // Native only, like `setup`; the browser stages packs separately.
+    // The browser stages packs separately.
     #[cfg_attr(feature = "typescript-types", ts(skip))]
     Database(IdentifyDatabaseCommands),
 
