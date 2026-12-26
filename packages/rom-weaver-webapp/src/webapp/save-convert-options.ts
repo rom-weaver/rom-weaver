@@ -211,6 +211,13 @@ const NO_SAVE_CHOICES: SaveConvertChoices = {
   truncate: false,
 };
 
+const takesRom = (layout: SaveLayoutOption, system: SaveSystem | null): boolean =>
+  layout.rom !== undefined || isRomSystem(system);
+const takesTemplate = (layout: SaveLayoutOption, system: SaveSystem | null): boolean =>
+  layout.template !== undefined || isTemplateSystem(system);
+const takesSwapWords = (layout: SaveLayoutOption, system: SaveSystem | null): boolean =>
+  layout.swapWords === true || system === "n64";
+
 /** Only the options the layout takes, because the converter rejects any other. */
 const toConvertArgs = (layout: SaveLayoutOption, choices: SaveConvertChoices) => {
   const args: Pick<SaveConvertCommand, "format" | "size" | "split_paks" | "swap_words" | "system" | "truncate"> & {
@@ -221,15 +228,13 @@ const toConvertArgs = (layout: SaveLayoutOption, choices: SaveConvertChoices) =>
     args.size = choices.size;
     args.truncate = choices.truncate;
   }
-  if (layout.swapWords) args.swap_words = choices.swapWords;
   if (layout.splitPaks) args.split_paks = choices.splitPaks;
-  const { rom, system, template } = choices;
-  if (layout.system && system) {
-    args.system = system;
-    if (system === "n64") args.swap_words = choices.swapWords;
-  }
-  if (rom && (layout.rom || (layout.system && isRomSystem(system)))) args.rom = rom;
-  if (template && (layout.template || (layout.system && isTemplateSystem(system)))) args.template = template;
+  const { rom, template } = choices;
+  const system = layout.system ? choices.system : null;
+  if (system) args.system = system;
+  if (takesSwapWords(layout, system)) args.swap_words = choices.swapWords;
+  if (rom && takesRom(layout, system)) args.rom = rom;
+  if (template && takesTemplate(layout, system)) args.template = template;
   return args;
 };
 
@@ -245,7 +250,6 @@ export {
   getSaveLayout,
   isMissingChoice,
   isRomSystem,
-  isTemplateSystem,
   layoutExtension,
   NO_SAVE_CHOICES,
   SAVE_LAYOUTS,
@@ -253,5 +257,7 @@ export {
   SAVE_SYSTEMS,
   saveBaseName,
   suggestSaveLayout,
+  takesSwapWords,
+  takesTemplate,
   toConvertArgs,
 };

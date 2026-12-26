@@ -96,43 +96,14 @@ pub(super) fn combine(
         }
         return Ok((SaveLayout::N64Srm.display_name().into(), combined));
     }
-    let template = template.map(|bytes| match unwrap_save_container(bytes) {
-        Some((container, inner)) if container.kind() == SaveContainerKind::RetroArchCompressed => {
-            inner
-        }
-        _ => bytes.to_vec(),
-    });
-    let mut combined = match template {
-        None => blank_combined(),
-        Some(template) if is_combined(&template) => template,
-        Some(_) => {
-            return Err(convert_error(
-                "save_convert_template_invalid",
-                "the template is not a 296,960-byte Mupen64Plus combined save",
-            ));
-        }
-    };
+    let mut combined = combined_to_fill(template)?;
     if inputs.is_empty() {
         return Err(convert_error(
             "save_convert_input_count",
             "this target needs at least one save file",
         ));
     }
-    let mut parts = Vec::new();
-    for input in inputs {
-        let part = classify(input)?;
-        let slot = match part {
-            N64Part::Paks(1) => pak_slot(input.name),
-            _ => None,
-        };
-        trace!(
-            name = input.name,
-            ?part,
-            ?slot,
-            "classified an N64 save file"
-        );
-        parts.push((input, part, slot));
-    }
+    let mut parts = classify_all(inputs)?;
     let mut names: Vec<_> = parts.iter().map(|(_, part, _)| part.name()).collect();
     // A pak whose name has its number goes there, and the others fill the slots that are left.
     parts.sort_by_key(|(_, _, slot)| slot.is_none());
@@ -161,6 +132,46 @@ pub(super) fn combine(
     }
     names.dedup();
     Ok((format!("Nintendo 64 {}", names.join(", ")), combined))
+}
+
+/// The combined save that separate files are put into: the template, or one with every device blank.
+fn combined_to_fill(template: Option<&[u8]>) -> Result<Vec<u8>> {
+    let template = template.map(|bytes| match unwrap_save_container(bytes) {
+        Some((container, inner)) if container.kind() == SaveContainerKind::RetroArchCompressed => {
+            inner
+        }
+        _ => bytes.to_vec(),
+    });
+    match template {
+        None => Ok(blank_combined()),
+        Some(template) if is_combined(&template) => Ok(template),
+        Some(_) => Err(convert_error(
+            "save_convert_template_invalid",
+            "the template is not a 296,960-byte Mupen64Plus combined save",
+        )),
+    }
+}
+
+/// Each file with the device it holds and, for one pak, the slot that its name gives.
+fn classify_all<'a, 'b>(
+    inputs: &'a [SaveConvertInput<'b>],
+) -> Result<Vec<(&'a SaveConvertInput<'b>, N64Part, Option<usize>)>> {
+    let mut parts = Vec::new();
+    for input in inputs {
+        let part = classify(input)?;
+        let slot = match part {
+            N64Part::Paks(1) => pak_slot(input.name),
+            _ => None,
+        };
+        trace!(
+            name = input.name,
+            ?part,
+            ?slot,
+            "classified an N64 save file"
+        );
+        parts.push((input, part, slot));
+    }
+    Ok(parts)
 }
 
 impl N64Part {

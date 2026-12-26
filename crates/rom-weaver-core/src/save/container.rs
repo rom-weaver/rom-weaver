@@ -53,8 +53,13 @@ const DEXDRIVE_HEADER_SIZE: usize = 0xF40;
 const VGS_MAGIC: &[u8] = b"VgsM";
 const VGS_HEADER_SIZE: usize = 0x40;
 const MEMORY_CARD_SIZE: usize = 128 * 1024;
-const MEMORY_CARD_BLOCK_SIZE: usize = 0x2000;
-const MEMORY_CARD_FRAME_SIZE: usize = 0x80;
+pub(super) const MEMORY_CARD_BLOCK_SIZE: usize = 0x2000;
+/// One entry of a card's directory, and the header of a `.mcs`.
+pub(super) const MEMORY_CARD_FRAME_SIZE: usize = 0x80;
+/// The blocks that hold saves, which leaves out the directory's.
+pub(super) const MEMORY_CARD_SAVE_BLOCKS: usize = 15;
+/// The first byte of the directory frame of a save's first block.
+pub(super) const MEMORY_CARD_FIRST_BLOCK: u8 = 0x51;
 
 // PS3 `.psv` and PSP `.vmp` PlayStation exports carry a salted HMAC-SHA1
 // signature. The key derivation and the signed ranges follow
@@ -475,18 +480,18 @@ pub fn unwrap_save_container_for(
 pub(super) fn is_damaged_container(bytes: &[u8]) -> bool {
     let opens_like = |magic: &[u8]| bytes.starts_with(magic);
     let footer = &bytes[bytes.len().saturating_sub(DESMUME_FOOTER_SIZE)..];
-    ps2_archive::is_export(bytes)
-        || ps2_container::is_container(bytes)
-        || bytes.get(GSV_FOOTER_OFFSET..GSV_HEADER_SIZE) == Some(GSV_FOOTER)
-        || footer
-            .windows(DESMUME_NOTICE_START)
-            .any(|window| window == &DESMUME_NOTICE[..DESMUME_NOTICE_START])
-        || headers::is_cut_ps1_save(bytes)
-        || [DEXDRIVE_MAGIC, VGS_MAGIC, PSV_MAGIC, VMP_MAGIC]
-            .into_iter()
-            .chain(headers::MAGICS)
-            .chain(recoded::MAGICS)
-            .any(opens_like)
+    let has_desmume_notice = footer
+        .windows(DESMUME_NOTICE_START)
+        .any(|window| window == &DESMUME_NOTICE[..DESMUME_NOTICE_START]);
+    let has_footer =
+        has_desmume_notice || bytes.get(GSV_FOOTER_OFFSET..GSV_HEADER_SIZE) == Some(GSV_FOOTER);
+    let has_magic = [DEXDRIVE_MAGIC, VGS_MAGIC, PSV_MAGIC, VMP_MAGIC]
+        .into_iter()
+        .chain(headers::MAGICS)
+        .chain(recoded::MAGICS)
+        .any(opens_like);
+    let is_ps2 = ps2_archive::is_export(bytes) || ps2_container::is_container(bytes);
+    has_magic || has_footer || is_ps2 || headers::is_cut_ps1_save(bytes)
 }
 
 fn parse_shark_port(bytes: &[u8]) -> Option<SaveContainer> {

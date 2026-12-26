@@ -3,6 +3,10 @@
 
 use tracing::trace;
 
+use super::container::{
+    MEMORY_CARD_BLOCK_SIZE, MEMORY_CARD_FIRST_BLOCK, MEMORY_CARD_FRAME_SIZE,
+    MEMORY_CARD_SAVE_BLOCKS,
+};
 use super::container::{SaveContainerKind, build_ps3_psv, unwrap_save_container};
 use super::convert::{ConvertedSave, SaveConversion, SaveConvertInput, SaveLayout, convert_error};
 use super::formats::{MEMORY_CARD_ECC_SIZE, is_backup_ram, is_gci, is_interleaved_backup_ram};
@@ -12,10 +16,6 @@ use super::ps2_writer::write_directories;
 use super::{gamecube_card, raw_extension};
 use crate::{Result, RomWeaverError, ValidationCodeError};
 
-const PS1_BLOCK_SIZE: usize = 0x2000;
-const PS1_FRAME_SIZE: usize = 0x80;
-const PS1_BLOCKS: usize = 15;
-const PS1_FIRST_BLOCK: u8 = 0x51;
 const PS1_LINK: usize = 8;
 const PS1_PRODUCT: std::ops::Range<usize> = 0x0a..0x1e;
 
@@ -106,10 +106,10 @@ pub(super) fn split_ps1_card(
     target: SaveLayout,
     warnings: &mut Vec<String>,
 ) -> Result<Vec<ConvertedSave>> {
-    let starts = (1..=PS1_BLOCKS)
-        .filter(|block| card[block * PS1_FRAME_SIZE] == PS1_FIRST_BLOCK)
+    let starts = (1..=MEMORY_CARD_SAVE_BLOCKS)
+        .filter(|block| card[block * MEMORY_CARD_FRAME_SIZE] == MEMORY_CARD_FIRST_BLOCK)
         .count();
-    let saves: Vec<CardSave> = (1..=PS1_BLOCKS)
+    let saves: Vec<CardSave> = (1..=MEMORY_CARD_SAVE_BLOCKS)
         .filter_map(|block| ps1_save(card, block))
         .map(|(frame, data)| {
             let product = &frame[PS1_PRODUCT];
@@ -136,21 +136,23 @@ pub(super) fn split_ps1_card(
 
 /// The directory frame and the data of the save that starts in `block`.
 fn ps1_save(card: &[u8], first: usize) -> Option<(&[u8], Vec<u8>)> {
-    let frame = |block: usize| &card[block * PS1_FRAME_SIZE..][..PS1_FRAME_SIZE];
-    if frame(first)[0] != PS1_FIRST_BLOCK {
+    let frame = |block: usize| &card[block * MEMORY_CARD_FRAME_SIZE..][..MEMORY_CARD_FRAME_SIZE];
+    if frame(first)[0] != MEMORY_CARD_FIRST_BLOCK {
         return None;
     }
     let mut data = Vec::new();
     let mut block = first;
     loop {
-        data.extend_from_slice(&card[block * PS1_BLOCK_SIZE..][..PS1_BLOCK_SIZE]);
+        data.extend_from_slice(&card[block * MEMORY_CARD_BLOCK_SIZE..][..MEMORY_CARD_BLOCK_SIZE]);
         let link = u16::from_le_bytes([frame(block)[PS1_LINK], frame(block)[PS1_LINK + 1]]);
         // A link is the next block counted from 0, and 0xffff ends the save.
         let next = usize::from(link).checked_add(1)?;
         if link == u16::MAX {
             return Some((frame(first), data));
         }
-        if next > PS1_BLOCKS || data.len() >= PS1_BLOCKS * PS1_BLOCK_SIZE {
+        if next > MEMORY_CARD_SAVE_BLOCKS
+            || data.len() >= MEMORY_CARD_SAVE_BLOCKS * MEMORY_CARD_BLOCK_SIZE
+        {
             trace!(first, link, "a PlayStation save has a damaged block chain");
             return None;
         }

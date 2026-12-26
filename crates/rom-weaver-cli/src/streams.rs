@@ -200,6 +200,10 @@ fn invalid(message: &str) -> RomWeaverError {
     RomWeaverError::Validation(message.to_string())
 }
 
+fn is_missing_format(format: Option<&str>) -> bool {
+    format.is_none_or(|format| format.trim().is_empty())
+}
+
 fn validate(command: &Commands, options: &RunCommandOptions, name: Option<&str>) -> Result<()> {
     let inputs = stdin_count(command);
     if inputs > 1 {
@@ -232,20 +236,12 @@ fn validate(command: &Commands, options: &RunCommandOptions, name: Option<&str>)
         ));
     }
     if let Commands::Compress(args) = command
-        && args
-            .format
-            .as_ref()
-            .is_none_or(|format| format.trim().is_empty())
+        && is_missing_format(args.format.as_deref())
     {
         return Err(invalid("compress output - requires --format FORMAT"));
     }
     match command {
-        Commands::Convert(args)
-            if args
-                .format
-                .as_ref()
-                .is_none_or(|format| format.trim().is_empty()) =>
-        {
+        Commands::Convert(args) if is_missing_format(args.format.as_deref()) => {
             return Err(invalid("convert output - requires --format FORMAT"));
         }
         Commands::Patch(PatchCommands::Create(args)) => {
@@ -254,11 +250,7 @@ fn validate(command: &Commands, options: &RunCommandOptions, name: Option<&str>)
                     "patch create output - cannot use --plan or --checksum-name",
                 ));
             }
-            if args
-                .format
-                .as_ref()
-                .is_none_or(|format| format.trim().is_empty())
-            {
+            if is_missing_format(args.format.as_deref()) {
                 return Err(invalid("patch create output - requires --format FORMAT"));
             }
         }

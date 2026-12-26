@@ -707,6 +707,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   });
   const assignments = pendingChanges.map(({ field, next }) => formatAssignment(field, saveValueToText(next)));
   const hasErrors = Object.values(errors).some(Boolean);
+  const isWriteBlocked = busy || hasErrors || missingLayoutFile;
   const hasNothingToWrite = !((pendingChanges.length || generated) && document);
   /** A wrapped save keeps its container extension; a raw save may take any raw save extension. */
   const extensionChoices = containerName
@@ -1027,13 +1028,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       },
       write: {
         description: "Write and download an edited save.",
-        enabled:
-          !!document &&
-          (pendingChanges.length > 0 || generated) &&
-          !busy &&
-          !hasErrors &&
-          !missingLayoutFile &&
-          !output,
+        enabled: !!document && !output && !hasNothingToWrite && !isWriteBlocked,
         execute: () => void writeEditedSave(),
       },
       download: {
@@ -1527,7 +1522,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
                 onTest={() => void testSave()}
                 onWrite={() => void prepareEditedSave()}
                 testDisabled={!document || busy || hasErrors}
-                writeDisabled={hasNothingToWrite || busy || hasErrors || missingLayoutFile}
+                writeDisabled={hasNothingToWrite || isWriteBlocked}
               />
             }
             compress={{

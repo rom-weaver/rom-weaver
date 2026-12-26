@@ -10,19 +10,19 @@ use std::ops::Range;
 
 use tracing::{debug, trace};
 
-use super::{DEXDRIVE_MAGIC, MEMORY_CARD_BLOCK_SIZE, SaveContainer, SaveContainerKind};
+use super::{
+    DEXDRIVE_MAGIC, MEMORY_CARD_BLOCK_SIZE, MEMORY_CARD_FIRST_BLOCK, MEMORY_CARD_FRAME_SIZE,
+    MEMORY_CARD_SAVE_BLOCKS, SaveContainer, SaveContainerKind,
+};
 use crate::save::formats::{BLOCK_SIZE, HEADER_SIZE, directory_entry_fits};
 use crate::save::n64_container::{PAK_SET_SIZE, PAK_SIZE};
 
-/// The card directory frame a `.mcs` starts with.
-const PS1_DIRECTORY_FRAME_SIZE: usize = 0x80;
 const PS1_DIRECTORY_SIZE: Range<usize> = 4..8;
 const PS1_DIRECTORY_PRODUCT: usize = 0x0a;
 /// First block of a save, in use.
-const PS1_DIRECTORY_FIRST_BLOCK: &[u8] = &[0x51, 0, 0, 0];
+const PS1_DIRECTORY_FIRST_BLOCK: &[u8] = &[MEMORY_CARD_FIRST_BLOCK, 0, 0, 0];
 const PS1_ACTION_REPLAY_HEADER_SIZE: usize = 54;
 const PS1_SAVE_MAGIC: &[u8] = b"SC";
-const PS1_CARD_BLOCKS: usize = 15;
 
 const ARDS_V1_MAGIC: &[u8] = b"ARDS000000000001";
 const ARDS_V1_HEADER_SIZE: usize = 500;
@@ -123,12 +123,12 @@ pub(super) fn parse(bytes: &[u8]) -> Option<SaveContainer> {
 fn is_ps1_save(payload: &[u8]) -> bool {
     let blocks = payload.len() / MEMORY_CARD_BLOCK_SIZE;
     payload.len().is_multiple_of(MEMORY_CARD_BLOCK_SIZE)
-        && (1..=PS1_CARD_BLOCKS).contains(&blocks)
+        && (1..=MEMORY_CARD_SAVE_BLOCKS).contains(&blocks)
         && payload.starts_with(PS1_SAVE_MAGIC)
 }
 
 fn parse_ps1_single(bytes: &[u8]) -> Option<SaveContainer> {
-    let payload = bytes.get(PS1_DIRECTORY_FRAME_SIZE..)?;
+    let payload = bytes.get(MEMORY_CARD_FRAME_SIZE..)?;
     if !bytes.starts_with(PS1_DIRECTORY_FIRST_BLOCK) || !is_ps1_save(payload) {
         return None;
     }
@@ -146,7 +146,7 @@ fn parse_ps1_single(bytes: &[u8]) -> Option<SaveContainer> {
         ..SaveContainer::plain(
             SaveContainerKind::Ps1SingleSave,
             bytes,
-            PS1_DIRECTORY_FRAME_SIZE..bytes.len(),
+            MEMORY_CARD_FRAME_SIZE..bytes.len(),
         )
     })
 }
@@ -160,7 +160,7 @@ pub(super) fn is_cut_ps1_save(bytes: &[u8]) -> bool {
     };
     // A product code, such as `BASLUS-01234`.
     let has_product = bytes.first() == Some(&b'B') && bytes.get(6) == Some(&b'-');
-    (bytes.starts_with(PS1_DIRECTORY_FIRST_BLOCK) && holds_save_at(PS1_DIRECTORY_FRAME_SIZE))
+    (bytes.starts_with(PS1_DIRECTORY_FIRST_BLOCK) && holds_save_at(MEMORY_CARD_FRAME_SIZE))
         || (has_product && holds_save_at(PS1_ACTION_REPLAY_HEADER_SIZE))
 }
 

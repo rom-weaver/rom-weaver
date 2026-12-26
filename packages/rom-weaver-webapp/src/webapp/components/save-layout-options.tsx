@@ -6,9 +6,10 @@ import { OutputField } from "../../public/react/components/ds/output-card.tsx";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import {
   isRomSystem,
-  isTemplateSystem,
   SAVE_SIZES,
   SAVE_SYSTEMS,
+  takesSwapWords,
+  takesTemplate,
   type SaveConvertChoices,
   type SaveLayoutOption,
 } from "../save-convert-options.ts";
@@ -85,6 +86,65 @@ const CheckOption = ({
   </label>
 );
 
+type ChoiceFieldProps = {
+  choices: SaveConvertChoices;
+  disabled: boolean;
+  onChange: (update: Partial<SaveConvertChoices>) => void;
+};
+
+const SystemField = ({ choices, disabled, onChange }: ChoiceFieldProps) => {
+  const localizer = useUiLocalizer();
+  const systemLabel = localizer.message("ui.saves.convert.system");
+  return (
+    <OutputField label={systemLabel}>
+      <DropdownSelect
+        aria-label={systemLabel}
+        className="select"
+        disabled={disabled}
+        // A companion file belongs to one system.
+        onChange={(event) =>
+          onChange({
+            rom: null,
+            system: SAVE_SYSTEMS.find((option) => option.id === event.currentTarget.value)?.id ?? null,
+            template: null,
+          })
+        }
+        value={choices.system ?? ""}
+      >
+        <option value="">{localizer.message("ui.saves.convert.chooseSystem")}</option>
+        {SAVE_SYSTEMS.map((option) => (
+          <option key={option.id} value={option.id}>
+            {localizer.message(option.labelId)}
+          </option>
+        ))}
+      </DropdownSelect>
+    </OutputField>
+  );
+};
+
+const SizeField = ({ choices, disabled, onChange }: ChoiceFieldProps) => {
+  const localizer = useUiLocalizer();
+  const sizeLabel = localizer.message("ui.saves.convert.size");
+  return (
+    <OutputField label={sizeLabel}>
+      <DropdownSelect
+        aria-label={sizeLabel}
+        className="select"
+        disabled={disabled}
+        onChange={(event) => onChange({ size: Number(event.currentTarget.value) || null })}
+        value={choices.size ?? ""}
+      >
+        <option value="">{localizer.message("ui.saves.convert.keepSize")}</option>
+        {SAVE_SIZES.map((size) => (
+          <option key={size} value={size}>
+            {formatByteSize(size, "binary")}
+          </option>
+        ))}
+      </DropdownSelect>
+    </OutputField>
+  );
+};
+
 /** The options the chosen layout takes, shared by the converter and the editor's output step. */
 export const SaveLayoutOptions = ({
   choices,
@@ -92,63 +152,17 @@ export const SaveLayoutOptions = ({
   idPrefix,
   layout,
   onChange,
-}: {
-  choices: SaveConvertChoices;
-  disabled: boolean;
+}: ChoiceFieldProps & {
   /** Tells the file inputs of two mounted forms apart. */
   idPrefix: string;
   layout: SaveLayoutOption;
-  onChange: (update: Partial<SaveConvertChoices>) => void;
 }) => {
   const localizer = useUiLocalizer();
-  const sizeLabel = localizer.message("ui.saves.convert.size");
-  const systemLabel = localizer.message("ui.saves.convert.system");
   const system = layout.system ? choices.system : null;
   return (
     <>
-      {layout.system ? (
-        <OutputField label={systemLabel}>
-          <DropdownSelect
-            aria-label={systemLabel}
-            className="select"
-            disabled={disabled}
-            // A companion file belongs to one system.
-            onChange={(event) =>
-              onChange({
-                rom: null,
-                system: SAVE_SYSTEMS.find((option) => option.id === event.currentTarget.value)?.id ?? null,
-                template: null,
-              })
-            }
-            value={choices.system ?? ""}
-          >
-            <option value="">{localizer.message("ui.saves.convert.chooseSystem")}</option>
-            {SAVE_SYSTEMS.map((option) => (
-              <option key={option.id} value={option.id}>
-                {localizer.message(option.labelId)}
-              </option>
-            ))}
-          </DropdownSelect>
-        </OutputField>
-      ) : null}
-      {layout.size ? (
-        <OutputField label={sizeLabel}>
-          <DropdownSelect
-            aria-label={sizeLabel}
-            className="select"
-            disabled={disabled}
-            onChange={(event) => onChange({ size: Number(event.currentTarget.value) || null })}
-            value={choices.size ?? ""}
-          >
-            <option value="">{localizer.message("ui.saves.convert.keepSize")}</option>
-            {SAVE_SIZES.map((size) => (
-              <option key={size} value={size}>
-                {formatByteSize(size, "binary")}
-              </option>
-            ))}
-          </DropdownSelect>
-        </OutputField>
-      ) : null}
+      {layout.system ? <SystemField choices={choices} disabled={disabled} onChange={onChange} /> : null}
+      {layout.size ? <SizeField choices={choices} disabled={disabled} onChange={onChange} /> : null}
       {layout.size && choices.size !== null ? (
         <CheckOption
           checked={choices.truncate}
@@ -177,7 +191,7 @@ export const SaveLayoutOptions = ({
           onChange={(rom) => onChange({ rom })}
         />
       ) : null}
-      {layout.template || isTemplateSystem(system) ? (
+      {takesTemplate(layout, system) ? (
         <CompanionField
           disabled={disabled}
           file={choices.template}
@@ -188,7 +202,7 @@ export const SaveLayoutOptions = ({
           onChange={(template) => onChange({ template })}
         />
       ) : null}
-      {layout.swapWords || system === "n64" ? (
+      {takesSwapWords(layout, system) ? (
         <CheckOption
           checked={choices.swapWords}
           disabled={disabled}
