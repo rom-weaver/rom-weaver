@@ -277,6 +277,25 @@ impl PatchHandler for DpsPatchHandler {
         request: &PatchCreateRequest,
         context: &OperationContext,
     ) -> Result<OperationReport> {
+        self.create_with_options(request, None, context)
+    }
+
+    fn create_with_options(
+        &self,
+        request: &PatchCreateRequest,
+        options: Option<&rom_weaver_core::PatchCreateFormatOptions>,
+        context: &OperationContext,
+    ) -> Result<OperationReport> {
+        let final_path = match options {
+            Some(rom_weaver_core::PatchCreateFormatOptions::DpsFinalPath(path)) => path,
+            Some(_) => {
+                return Err(RomWeaverError::Validation(format!(
+                    "{} patch create does not accept format-specific options",
+                    self.descriptor.name
+                )));
+            }
+            None => &request.output,
+        };
         let source_len = fs::metadata(&request.original)?.len();
         let source_size = u32::try_from(source_len).map_err(|_| {
             RomWeaverError::ValidationCode(
@@ -309,8 +328,7 @@ impl PatchHandler for DpsPatchHandler {
             &pool,
             execution.used_parallelism,
         )?;
-        let patch_name = request
-            .output
+        let patch_name = final_path
             .file_name()
             .and_then(|value| value.to_str())
             .unwrap_or("rom-weaver.dps");

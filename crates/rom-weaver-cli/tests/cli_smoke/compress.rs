@@ -2471,3 +2471,78 @@ fn a_forced_patch_create_stores_the_name_of_the_final_file() {
         );
     }
 }
+
+/// A forced `patch create` over a file that a rename would change writes it in place: the hard
+/// link, its mode, and the name that SOLID and DPS store all stay.
+#[cfg(unix)]
+#[test]
+fn a_forced_patch_create_keeps_the_links_and_mode_of_the_old_patch() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let temp = setup_temp_dir();
+    let path = |name: &str| temp.child(name).path().to_str().expect("path").to_string();
+    fs::write(path("a.bin"), pseudo_random_bytes(4096, 1)).expect("original");
+    fs::write(path("b.bin"), pseudo_random_bytes(4096, 2)).expect("modified");
+    let (a, b) = (path("a.bin"), path("b.bin"));
+    fs::create_dir(path("links")).expect("links folder");
+    for name in ["p.bps", "p.ips", "p.solid", "p.dps"] {
+        let output = path(name);
+        let args = [
+            "patch",
+            "create",
+            "--force",
+            "--original",
+            &a,
+            "--modified",
+            &b,
+            "--output",
+            &output,
+            "--json",
+        ];
+        isolated_json_event(&temp, &args, 0);
+        let expected = fs::read(&output).expect("new patch");
+        let link = path(&format!("links/{name}"));
+        fs::write(&output, b"old").expect("existing patch");
+        fs::set_permissions(&output, fs::Permissions::from_mode(0o600)).expect("private patch");
+        fs::hard_link(&output, &link).expect("hard link");
+
+        isolated_json_event(&temp, &args, 0);
+
+        for file in [&output, &link] {
+            assert_eq!(fs::read(file).expect("replaced patch"), expected, "{file}");
+            let mode = fs::metadata(file).expect("metadata").permissions().mode();
+            assert_eq!(mode & 0o777, 0o600, "{file}");
+        }
+    }
+}
+
+/// A forced `patch create` needs no temporary folder, so it works from a folder that takes no
+/// new files. A file stands in for that folder, because root may write to a read-only one.
+#[test]
+fn a_forced_patch_create_works_where_no_temporary_folder_can_be_made() {
+    let temp = setup_temp_dir();
+    let path = |name: &str| temp.child(name).path().to_str().expect("path").to_string();
+    fs::write(path("a.bin"), pseudo_random_bytes(4096, 1)).expect("original");
+    fs::write(path("b.bin"), pseudo_random_bytes(4096, 2)).expect("modified");
+    let (a, b) = (path("a.bin"), path("b.bin"));
+    for name in ["p.bps", "p.ips", "p.gdiff", "p.ppf", "p.rup", "p.dps"] {
+        let output = path(name);
+        fs::write(&output, b"old").expect("existing patch");
+        let args = [
+            "patch",
+            "create",
+            "--force",
+            "--original",
+            &a,
+            "--modified",
+            &b,
+            "--output",
+            &output,
+            "--json",
+        ];
+
+        command_stdout_with_env(&args, &[("PWD", &a)], 0);
+
+        assert_ne!(fs::read(&output).expect("replaced patch"), b"old", "{name}");
+    }
+}

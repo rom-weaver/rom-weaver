@@ -95,15 +95,19 @@ pub fn complete_in_progress_output(path: &std::path::Path) {
 /// Delete one registered output after its writer failed, so no broken file keeps the final
 /// name. A path that is not registered existed before the run, so it stays.
 pub fn discard_in_progress_output(path: &std::path::Path) {
-    let Ok(mut paths) = in_progress_outputs().lock() else {
-        return;
+    let result = {
+        let Ok(mut paths) = in_progress_outputs().lock() else {
+            return;
+        };
+        let registered = paths.len();
+        paths.retain(|registered| registered != path);
+        if paths.len() == registered {
+            return;
+        }
+        std::fs::remove_file(path)
     };
-    let registered = paths.len();
-    paths.retain(|registered| registered != path);
-    if paths.len() != registered {
-        let result = std::fs::remove_file(path);
-        tracing::debug!(path = %path.display(), ?result, "failed output cleanup result");
-    }
+    // Logging can block on a stalled reader, and a forced exit needs the lock.
+    tracing::debug!(path = %path.display(), ?result, "failed output cleanup result");
 }
 
 /// Delete every registered output that made it to disk, newest first. Called when a

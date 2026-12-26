@@ -444,6 +444,9 @@ pub enum PatchCreateFormatOptions {
     Solid(SolidPatchMetadata),
     /// PPF3: store the original bytes of each record so `patch undo` can revert it.
     PpfUndo,
+    /// DPS: the final path of a patch that is written under another name first. DPS stores
+    /// the file name.
+    DpsFinalPath(PathBuf),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
