@@ -18,7 +18,7 @@ const SNES_HIROM_HEADER: (usize, &[u8]) = (0xFFC0, &[0x1, 0x5, 0xA]);
 const SNES_EXHIROM_HEADER: (usize, &[u8]) = (0x40_FFC0, &[0x5]);
 
 const SNES_SPC7110_MAP_MODE: u8 = 0x3A;
-const SNES_SPC7110_5_MIB: usize = 0x50_0000;
+const SNES_SPC7110_3_MIB: usize = 0x30_0000;
 /// A complement of `0xFFFF` and a checksum of zero.
 const SNES_CHECKSUM_PLACEHOLDER: [u8; 4] = [0xFF, 0xFF, 0x00, 0x00];
 
@@ -41,17 +41,26 @@ pub(super) fn snes_header_is_plausible(header: &[u8]) -> bool {
     (0x20..=0x3F).contains(&header[0x15]) && (0x07..=0x0D).contains(&header[0x17])
 }
 
+/// Whether an iNES header has text such as "DiskDude!" over all of bytes 7 to 15, which leaves no
+/// upper mapper number. Shorter stamps start later and keep the one in byte 7.
+pub(super) fn nes_header_has_text_from_byte_7(header: &[u8]) -> bool {
+    header[7..16]
+        .iter()
+        .all(|value| (0x20..=0x7E).contains(value))
+}
+
 struct SnesHeaderCandidate {
     offset: usize,
     score: u8,
+    /// The title is printable, or all the evidence fits, as with a Japanese title.
+    recognized: bool,
     plausible: bool,
     /// The stored complement and checksum are both nonzero and add up to 0xFFFF.
     has_checksum_pair: bool,
 }
 
 impl SnesHeaderCandidate {
-    /// `None` unless the title is printable, or the map mode, ROM size byte, and checksum pair all
-    /// fit, as with a Japanese title.
+    /// `None` unless the title is printable, or at least the map mode and ROM size byte fit.
     fn new(offset: usize, mapping_nibbles: &[u8], header: &[u8]) -> Option<Self> {
         let map_mode = header[0x15];
         let complement = u16::from_le_bytes([header[0x1C], header[0x1D]]);
@@ -64,9 +73,11 @@ impl SnesHeaderCandidate {
         let score = evidence.into_iter().map(u8::from).sum();
         let title = header[..21].iter();
         let has_title = title.filter(|value| (0x20..=0x7E).contains(*value)).count() >= 10;
-        (has_title || usize::from(score) == evidence.len()).then(|| Self {
+        let recognized = has_title || usize::from(score) == evidence.len();
+        (recognized || (evidence[0] && evidence[1])).then(|| Self {
             offset,
             score,
+            recognized,
             plausible: snes_header_is_plausible(header),
             has_checksum_pair: complement == !checksum && complement != 0 && checksum != 0,
         })
@@ -95,6 +106,18 @@ pub(super) fn snes_header_offset(
     let hirom = candidate(SNES_HIROM_HEADER)?;
     let lorom = candidate(SNES_LOROM_HEADER)?;
     let exhirom = candidate(SNES_EXHIROM_HEADER)?;
+    // Without a printable title, a fitting map mode and ROM size only count against printable data
+    // that has no evidence of being a header.
+    let only_text = {
+        let mut recognized = [&hirom, &lorom, &exhirom]
+            .into_iter()
+            .flatten()
+            .filter(|header| header.recognized)
+            .peekable();
+        recognized.peek().is_some() && recognized.all(|header| header.score == 0)
+    };
+    let [hirom, lorom, exhirom] = [hirom, lorom, exhirom]
+        .map(|header| header.filter(|header| header.recognized || only_text));
     let low = match (lorom, hirom) {
         (Some(lorom), Some(hirom)) => Some(if lorom.outranks(&hirom) { lorom } else { hirom }),
         (lorom, hirom) => hirom.or(lorom),
@@ -149,8 +172,8 @@ impl CliApp {
         let Some(mapped_size) = rom_size.checked_next_power_of_two() else {
             return Ok(HeaderRepairStatus::NotMatched);
         };
-        let is_plain_sum = rom_size == SNES_SPC7110_5_MIB
-            && read_vec_at(file, (header_offset + 0x15) as u64, 1)?[0] == SNES_SPC7110_MAP_MODE;
+        let is_spc7110 =
+            read_vec_at(file, (header_offset + 0x15) as u64, 1)?[0] == SNES_SPC7110_MAP_MODE;
         // Sum with a placeholder pair, which adds the same 0x1FE as any real pair. A mirrored
         // ExHiROM header is then counted once for each copy of it.
         write_all_at(
@@ -158,8 +181,11 @@ impl CliApp {
             checksum_complement_offset as u64,
             &SNES_CHECKSUM_PLACEHOLDER,
         )?;
-        let sum = if is_plain_sum {
-            sum_range_with_zeroed(file, copier_offset, file_len, &[])?
+        let sum = if is_spc7110 {
+            // This board sums its ROM without mirroring, and a 3 MiB one twice.
+            let sum = sum_range_with_zeroed(file, copier_offset, file_len, &[])?;
+            let passes = if rom_size == SNES_SPC7110_3_MIB { 2 } else { 1 };
+            sum.wrapping_mul(passes)
         } else {
             sum_snes_mirrored_file(file, copier_offset, rom_size, mapped_size)?
         };
@@ -195,9 +221,11 @@ impl CliApp {
             return Ok(HeaderRepairStatus::MatchedNoChange);
         }
 
-        // Bytes 12 to 15 are zero in a clean header. Text there, such as "DiskDude!", starts at
-        // byte 7 and would otherwise be read as the upper mapper number.
-        let start = if header[12..16] == [0; 4] { 11 } else { 7 };
+        let start = if nes_header_has_text_from_byte_7(&header) {
+            7
+        } else {
+            11
+        };
         let mut changed = false;
         for value in &mut header[start..16] {
             if *value != 0 {

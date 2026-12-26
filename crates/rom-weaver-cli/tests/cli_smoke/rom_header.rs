@@ -1210,6 +1210,60 @@ fn snes_spc7110_5_mib_checksum_is_a_plain_sum() {
     assert_eq!(stored_checksum(&repaired, 0xFFC0), expected);
 }
 
+/// The 3 MiB SPC7110 board sums its ROM twice, without mirroring.
+#[test]
+fn snes_spc7110_3_mib_checksum_is_twice_the_plain_sum() {
+    let temp = setup_temp_dir();
+    let mut rom = vec![0x01_u8; 3 * MIB];
+    rom[0] = 0x05;
+    write_katakana_header(&mut rom, 0xFFC0, 0x3A, 0x0C);
+    rom[0xFFC0..0xFFD5].copy_from_slice(b"SPC7110 TEST CART    ");
+    let repaired = repaired_bytes(&temp, "spc3.sfc", &rom);
+    let sum = rom
+        .iter()
+        .fold(0_u32, |sum, byte| sum.wrapping_add(u32::from(*byte)));
+    assert_eq!(stored_checksum(&repaired, 0xFFC0), (sum * 2) as u16);
+}
+
+#[test]
+fn snes_lorom_with_a_katakana_title_and_a_stale_pair_beats_text_with_no_evidence() {
+    let temp = setup_temp_dir();
+    let mut rom = snes_lorom_with_text_at_hirom_offset();
+    write_katakana_header(&mut rom, 0x7FC0, 0x20, 0x09);
+    rom[0x7FDC..0x7FE0].copy_from_slice(&[0x11, 0x22, 0x33, 0x44]);
+    let repaired = repaired_bytes(&temp, "stale.sfc", &rom);
+    assert_eq!(&repaired[0xFFC0..0xFFF0], &rom[0xFFC0..0xFFF0]);
+    assert_ne!(&repaired[0x7FDC..0x7FE0], &rom[0x7FDC..0x7FE0]);
+}
+
+#[test]
+fn satellaview_dump_checksum_is_not_checked_or_written() {
+    let temp = setup_temp_dir();
+    let mut rom = vec![0x01_u8; MIB];
+    write_katakana_header(&mut rom, 0x7FC0, 0x20, 0x0A);
+    rom[0x7FC0..0x7FD5].copy_from_slice(b"BS TEST DUMP         ");
+    assert_eq!(repaired_bytes(&temp, "dump.bs", &rom), rom);
+    assert_ne!(repaired_bytes(&temp, "dump.sfc", &rom), rom);
+    let input = write_fixture(&temp, "probe.bs", &rom);
+    let event = run_tool(&["probe", "--input", path_str(&input)]);
+    assert!(event["details"]["rom_info"]["checksum"].is_null());
+}
+
+/// A stamp over bytes 10 to 15 leaves the upper mapper number in byte 7.
+#[test]
+fn nes_repair_of_a_short_text_stamp_keeps_the_upper_mapper_nibble() {
+    let temp = setup_temp_dir();
+    let mut rom = vec![0x5A_u8; 16 + 0x4000];
+    rom[..16].copy_from_slice(b"NES\x1a\x01\x00\x20\x40\x00\x00Ni0330");
+    let input = write_fixture(&temp, "stamp.nes", &rom);
+    let event = run_tool(&["probe", "--input", path_str(&input)]);
+    let cartridge = event["details"]["rom_info"]["cartridge_type"].to_string();
+    assert!(cartridge.contains("Mapper 66"), "{cartridge}");
+    let repaired = repaired_bytes(&temp, "stamp.nes", &rom);
+    assert_eq!(&repaired[..11], &rom[..11]);
+    assert_eq!(&repaired[11..16], &[0; 5]);
+}
+
 #[test]
 fn nes_repair_of_a_diskdude_header_keeps_the_mapper() {
     let temp = setup_temp_dir();

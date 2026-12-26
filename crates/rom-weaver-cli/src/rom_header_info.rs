@@ -10,8 +10,8 @@
 
 use super::header_repair::SNES_EXTENSIONS;
 use super::header_repair_systems::{
-    SNES_HEADER_BYTES, snes_copier_offset, snes_exhirom_header_offset, snes_header_is_plausible,
-    snes_header_offset,
+    SNES_HEADER_BYTES, nes_header_has_text_from_byte_7, snes_copier_offset,
+    snes_exhirom_header_offset, snes_header_is_plausible, snes_header_offset,
 };
 use super::*;
 
@@ -433,8 +433,7 @@ fn parse_nes(prefix: &[u8]) -> Option<RomHeaderInfo> {
     }
     let nes2 = header[7] & 0x0C == 0x08;
     let mut info = RomHeaderInfo::new("nes", "Nintendo Entertainment System", 0);
-    // Old tools wrote text such as "DiskDude!" over bytes 7-15, which leaves no high nibble.
-    let has_overwritten_tail = !nes2 && header[12..16] != [0; 4];
+    let has_overwritten_tail = !nes2 && nes_header_has_text_from_byte_7(header);
     let mut mapper = u16::from(header[6] >> 4);
     if !has_overwritten_tail {
         mapper |= u16::from(header[7] & 0xF0);

@@ -77,7 +77,8 @@ impl CliApp {
             is_msx, "checked which system the ROM belongs to"
         );
         Ok(WeakRepairGate {
-            snes: !is_other_system && !is_msx,
+            // A Satellaview dump leaves its header out of the sum, unlike a cartridge.
+            snes: !is_other_system && !is_msx && !is_one_of(&["bs"]),
             msx: !is_other_system && !is_one_of(SNES_EXTENSIONS),
             mega_drive: !is_disc,
         })
