@@ -761,7 +761,7 @@ Recipe and output-path fields retain their bundle aliases. Command identifiers a
 
 In JSON, the fields are under `details.rom_info`. A field that the header does not carry is left out, and `rom_info` is absent for any other file. A WASM host gets it only when it sends `rom_info: true` with `probe`, because checking the checksum reads the whole ROM. A file with no readable header fails with `probe.no_rom_header`.
 
-In an archive, saves and patches beside a single ROM do not stop `probe` reading that ROM. An archive with several ROMs fails from its listing unless `--select` or `--filter` chooses. A zipped disc (a `.cue` or `.gdi` with its tracks) has no cartridge header: the command fails with `probe.no_rom_header`, and its message lists the files `--select` can pick.
+In an archive, saves and patches beside a single ROM do not stop `probe` reading that ROM, unless `--no-ignore` is set, which counts every file. An archive with several ROMs fails from its listing unless `--select` or `--filter` chooses. A zipped disc (a `.cue` or `.gdi` with its tracks) has no cartridge header: the command fails with `probe.no_rom_header`, and its message lists the files `--select` can pick.
 
 A Sega CD image is not read as a Mega Drive cartridge.
 

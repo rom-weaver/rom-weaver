@@ -606,7 +606,7 @@ impl CliApp {
         let select = options.select;
         let all_candidates = self.collect_checksum_extract_candidates(out_dir)?;
         let all_candidates = if options.group_disc_payloads {
-            Self::group_disc_extract_candidates(all_candidates)?
+            Self::group_disc_extract_candidates(all_candidates, options.no_ignore)?
         } else {
             all_candidates
         };
@@ -795,10 +795,12 @@ impl CliApp {
 
     fn group_disc_extract_candidates(
         candidates: Vec<ChecksumExtractCandidate>,
+        no_ignore: bool,
     ) -> Result<Vec<ChecksumExtractCandidate>> {
         let mut companions = BTreeSet::new();
         for candidate in &candidates {
-            if detect_disc_sheet(&candidate.source).is_none() {
+            // An ignored sheet, such as macOS metadata, is dropped later and need not parse.
+            if (candidate.ignored && !no_ignore) || detect_disc_sheet(&candidate.source).is_none() {
                 continue;
             }
             let parent = candidate.source.parent().unwrap_or_else(|| Path::new("."));

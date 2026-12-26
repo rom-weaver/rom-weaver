@@ -1054,3 +1054,82 @@ fn header_repair_refuses_an_empty_file() {
     assert!(label.contains("is empty"), "{label}");
     assert!(!output.exists());
 }
+
+#[test]
+fn probe_counts_every_cartridge_extension_in_an_archive() {
+    let temp = setup_temp_dir();
+    let rom = snes_lorom();
+    for extension in ["bs", "fig", "swc", "gd3", "gd7", "smd", "32x"] {
+        let member = format!("other.{extension}");
+        let pair = zip_fixture(
+            &temp,
+            &format!("two-{extension}.zip"),
+            &[("game.sfc", &rom), (&member, &rom)],
+        );
+        let label = failure_label(&["probe", "--input", path_str(&pair)]);
+        assert!(label.contains("ambiguous"), "{extension}: {label}");
+
+        let saved = zip_fixture(
+            &temp,
+            &format!("saved-{extension}.zip"),
+            &[(&member, &rom), ("game.srm", &[0; 2048])],
+        );
+        let event = run_tool(&["probe", "--input", path_str(&saved)]);
+        let info = &event["details"]["rom_info"];
+        assert_eq!(info["extracted_path"], member, "{extension}: {event}");
+    }
+}
+
+#[test]
+fn a_mac_metadata_sheet_is_not_a_second_disc() {
+    let temp = setup_temp_dir();
+    let track = "FILE \"track01.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\nFILE \"track02.bin\" BINARY\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n";
+    let sheet = write_fixture(&temp, "game.cue", track.as_bytes());
+    let first = write_fixture(&temp, "track01.bin", &[0; 2352 * 16]);
+    let second = write_fixture(&temp, "track02.bin", &[0; 2352 * 16]);
+    // `compress` leaves macOS metadata out, so store it under a stand-in name and rename it.
+    let (stored, renamed) = (b"aaMACOSX/aagame.cue", b"__MACOSX/o_game.cue");
+    let metadata = temp.child("aaMACOSX").path().to_path_buf();
+    fs::create_dir(&metadata).expect("metadata dir");
+    write_fixture(&temp, "aaMACOSX/aagame.cue", &[0; 16]);
+    let archive = temp.child("mac-disc.zip").path().to_path_buf();
+    command_stdout(
+        &[
+            "compress",
+            "--output",
+            path_str(&archive),
+            "--input",
+            path_str(&sheet),
+            "--input",
+            path_str(&first),
+            "--input",
+            path_str(&second),
+            "--input",
+            path_str(&metadata),
+        ],
+        0,
+    );
+    let mut bytes = fs::read(&archive).expect("archive");
+    let names = (0..bytes.len() - stored.len())
+        .filter(|&at| bytes[at..].starts_with(stored))
+        .collect::<Vec<_>>();
+    assert_eq!(names.len(), 2, "a local and a central header name");
+    for at in names {
+        bytes[at..at + renamed.len()].copy_from_slice(renamed);
+    }
+    fs::write(&archive, bytes).expect("renamed archive");
+
+    let output = temp.child("out.bin").path().to_path_buf();
+    let repair = [
+        "header",
+        "repair",
+        "--input",
+        path_str(&archive),
+        "--output",
+        path_str(&output),
+    ];
+    let label = failure_label(&repair);
+    assert!(label.contains("disc sheet"), "{label}");
+    let label = failure_label(&[&repair[..], &["--no-ignore"]].concat());
+    assert!(label.contains("ambiguous"), "{label}");
+}

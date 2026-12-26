@@ -517,6 +517,10 @@ impl CliApp {
                 let lower = entry.path.to_ascii_lowercase();
                 lower.ends_with(".cue") || lower.ends_with(".gdi")
             })
+            .filter(|entry| {
+                !(ignore_common_files
+                    && rom_weaver_core::should_ignore_common_container_file(&entry.path))
+            })
             .map(|entry| normalize_archive_name(&entry.path))
             .filter(|name| !name.is_empty())
             .collect();
