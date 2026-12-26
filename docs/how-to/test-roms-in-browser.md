@@ -176,6 +176,8 @@ You can also drop an exported ZIP or JSON file on any page. **Saves & storage** 
 
 An import replaces the stored save for that ROM. When one exists, the import form names it and when it last changed, so you can export it first.
 
+When a game saves after another tab or an import changed its stored save, rom-weaver keeps both. The changed save stays, and the game's own save is listed beside it as a **conflicting copy**. The next play uses the stored save. To use the copy instead, select **Export** beside it, then import that file. PlayStation 2 games share one memory card, so two of them open in two tabs can do this too.
+
 To import a raw SRAM or save-state file:
 
 1. Open **Settings**, then select **Saves & storage**.

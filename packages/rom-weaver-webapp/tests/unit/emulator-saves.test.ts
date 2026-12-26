@@ -508,6 +508,18 @@ describe("emulator saves", () => {
     expect(imported.sram).toEqual(record.sram);
   });
 
+  it("exports a conflicting copy as its game's own save, so an import puts it in place", async () => {
+    await writeEmulatorSave({ ...record, gameId: sha1, gameName: sha1 });
+    for (const [index, suffix] of ["-conflict", "-conflict-1", ".chd-conflict"].entries()) {
+      const gameId = `${sha1}${suffix}`;
+      const { blob } = createEmulatorSaveExport({ ...record, gameId, gameName: gameId, sram: new Uint8Array([index]) });
+      expect(await importEmulatorSave(blob)).toMatchObject({ gameId: sha1, gameName: sha1 });
+      expect((await listEmulatorSaves()).map(({ gameId: id, sram }) => [id, sram])).toEqual([
+        [sha1, new Uint8Array([index])],
+      ]);
+    }
+  });
+
   it("stores display metadata beside the derived key", async () => {
     await writeEmulatorSave(record);
     const [stored] = await listEmulatorSaves();
