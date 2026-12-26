@@ -112,7 +112,7 @@ xxhash-rust = { version = "0.8", features = ["xxh64"] }
 zerocopy = { version = "0.8", features = ["alloc", "derive"] }
 zeekstd = "0.6.2"
 zstd-sys = { version = "2.0.16", default-features = false }
-zstd = "0.14.0"
+zstd = "0.14.5"
 
 # Full debuginfo is most of a dev/test target/ and its link time. Line tables keep
 # file:line in panics and test backtraces. For a debugger session, pass

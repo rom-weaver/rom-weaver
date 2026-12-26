@@ -1,6 +1,6 @@
 # How to edit Pokémon saves online
 
-Edit a Pokémon save from Generation I to V with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Change trainer details, money, and badges, then download an edited copy.
+Edit a Pokémon save from Generation I to VI with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Generations I to V edit trainer details, money, and badges. Generation VI edits money, Battle Points, and Poké Miles only.
 
 Items and Pokédex flags depend on the generation. Files stay on your device.
 
@@ -22,16 +22,18 @@ Items and Pokédex flags depend on the generation. Files stay on your device.
 - Game Boy Color: Gold, Silver, and Crystal.
 - Game Boy Advance: Ruby, Sapphire, Emerald, FireRed, and LeafGreen.
 - Nintendo DS: Diamond, Pearl, Platinum, HeartGold, SoulSilver, Black, White, Black 2, and White 2.
+- Nintendo 3DS: X, Y, Omega Ruby, and Alpha Sapphire.
 
-For these games, the editor reads the English retail layouts. It cannot change their party Pokémon or box contents. [Editable fields](../reference/save-editor.md#editable-fields) lists what each generation exposes; Generation IV has no Pokédex or inventory fields.
+For these games, the editor reads the English retail layouts. It cannot change their party Pokémon or box contents. [Editable fields](../reference/save-editor.md#editable-fields) lists what each generation exposes. Generation IV has no Pokédex or inventory fields. Generation VI has money, Battle Points, and Poké Miles only.
 
-Pokémon Trading Card Game and Pokémon Snap have their own profiles. So do the GameCube games Pokémon Colosseum, Pokémon XD, and Pokémon Box. See [Games by platform](../reference/save-editor.md#games-by-platform).
+The Mystery Dungeon games, Pokémon Trading Card Game, and Pokémon Snap have their own profiles. So do the GameCube games Pokémon Colosseum, Pokémon XD, and Pokémon Box. See [Games by platform](../reference/save-editor.md#games-by-platform).
 
 ## What do you need?
 
 - The game's battery save, usually a `.sav` or `.srm` file from your emulator. An emulator save state does not work.
 - For Nintendo DS games, the raw 512 KiB save or a DeSmuME `.dsv`.
 - For Game Boy Advance games, a GameShark SP export (`.sps`, `.xps`, or `.gsv`) also opens. The edited copy keeps that wrapper.
+- For Nintendo 3DS games, the decrypted `main` save file. X and Y use 415,232 bytes. Omega Ruby and Alpha Sapphire use 483,328 bytes.
 
 ## Edit the save
 

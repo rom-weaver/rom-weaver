@@ -5,6 +5,7 @@ import { trackSelectionDelivery } from "../lib/input/selection-delivery.ts";
 import {
   Archive,
   BookOpen,
+  Cpu,
   FileDiff,
   FilePlus,
   Gamepad,
@@ -60,6 +61,7 @@ import {
   type GuideFiles,
   countDropEntries,
   isEmulatorSaveExportName,
+  isWrongPageDrop,
   planDropRedirect,
   planRoutedDrop,
 } from "../public/react/drop-destination.ts";
@@ -78,6 +80,7 @@ import { LoadErrorBoundary } from "./components/load-error-boundary.tsx";
 import { PausedGameBanner } from "./components/paused-game-banner.tsx";
 import { RelatedStrip } from "./components/related-strip.tsx";
 import { Masthead } from "./components/shell.tsx";
+import { type ClaimFiles, FileClaimContext } from "../public/react/components/ds/file-claim-context.tsx";
 import { HeroDetailsContext } from "../public/react/components/ds/hero-details-context.tsx";
 import { WorkflowAbout } from "./components/workflow-about.tsx";
 import type { WorkflowTab } from "./components/shell.tsx";
@@ -374,9 +377,20 @@ const PanelViewToggle = ({ detailed, onChange }: { detailed: boolean; onChange: 
   const localizer = useUiLocalizer();
   const simpleLabel = localizer.message("ui.view.simple");
   const detailedLabel = localizer.message("ui.view.detailed");
+  // A label click flips its switch, so a press on the word that is already on is stopped here.
+  const keepCurrentSide = (event: React.MouseEvent<HTMLLabelElement>) => {
+    // A scripted click, such as one replayed after hydration, has no position to read.
+    if (event.detail === 0 || event.target instanceof HTMLInputElement) return;
+    const detailedSide = event.currentTarget.querySelector("span:last-child")?.getBoundingClientRect();
+    // The compact switch hides one word, and then a press anywhere flips it.
+    const simpleSide = event.currentTarget.querySelector("span")?.getBoundingClientRect();
+    if (!(simpleSide?.width && detailedSide?.width)) return;
+    if (event.clientX >= detailedSide.left === detailed) event.preventDefault();
+  };
   // The switch keeps one accessible name; its checked state carries on/off.
   return (
-    <label className="panel-view-toggle">
+    // biome-ignore lint/a11y/useKeyWithClickEvents: The input inside takes the keys; this only filters pointer presses.
+    <label className="panel-view-toggle view-switch" onClick={keepCurrentSide}>
       <input
         aria-checked={detailed}
         aria-label={`${simpleLabel} / ${detailedLabel}`}
@@ -385,7 +399,8 @@ const PanelViewToggle = ({ detailed, onChange }: { detailed: boolean; onChange: 
         role="switch"
         type="checkbox"
       />
-      <span>{detailed ? detailedLabel : simpleLabel}</span>
+      <span data-current={detailed ? undefined : ""}>{simpleLabel}</span>
+      <span data-current={detailed ? "" : undefined}>{detailedLabel}</span>
     </label>
   );
 };
@@ -414,6 +429,7 @@ const PanelThreadCount = ({
       onPointerEnter={onPreloadSettings}
       type="button"
     >
+      <Cpu aria-hidden="true" className="panel-threads-icon" />
       <span className="panel-threads-text">
         <span className="panel-threads-count">{count}</span>{" "}
         <span className="panel-threads-word">{count === 1 ? singular : plural}</span>
@@ -877,7 +893,12 @@ function WebappRoot({
     }) => {
       const routed = await planRoutedDrop(files, guideDestination, guideFiles);
       if (generation !== routingGenerationRef.current) return;
-      if (routed.openView) {
+      const wrongPage = isWrongPageDrop(
+        from,
+        files.map((file) => ({ name: file.name })),
+      );
+      // Someone already on a tool is asked before it changes, even when only one other tool fits.
+      if (routed.openView && !wrongPage) {
         const view = routed.openView;
         routeVeil({ phase: "opening", view });
         await preloadWorkflowRoute(view).catch(() => undefined);
@@ -896,6 +917,7 @@ function WebappRoot({
         files,
         from,
         id: pageDropIdRef.current,
+        wrongPage,
       });
       await new Promise<void>((resolve) => {
         routeChoiceRef.current = resolve;
@@ -1020,6 +1042,45 @@ function WebappRoot({
     setApplyRomLookupRequest({ id: applyRomLookupIdRef.current, result });
   }, []);
 
+  // How the shell takes files off the current workflow: `ask` offers every job for them, `redirect`
+  // offers the one that suits, and `backup` imports the save backups and leaves the rest here.
+  const planFileClaim = useCallback(
+    (names: readonly { name: string }[]): "ask" | "backup" | "redirect" | null => {
+      const view = state.currentView;
+      if (notFound) return null;
+      const redirect = planDropRedirect(view, countDropEntries(names));
+      const kinds = names.map(classifyDropEntry);
+      const hasBackup = kinds.includes("backup");
+      const needsDestination =
+        isWrongPageDrop(view, names) ||
+        (view === "save-editor" && kinds.some((kind) => kind === "rom" || kind === "patch"));
+      if (needsDestination || (hasBackup && redirect)) return "ask";
+      if (hasBackup) return "backup";
+      return redirect ? "redirect" : null;
+    },
+    [notFound, state.currentView],
+  );
+  const runFileClaim = useCallback(
+    (claim: "ask" | "backup" | "redirect", files: File[], from: WebappView) => {
+      if (claim === "ask") void routeFiles(files);
+      // Any workflow can receive a backup: it is imported, and the rest stays with this workflow.
+      else if (claim === "backup") void routeFiles(files, from);
+      else {
+        pageDropIdRef.current += 1;
+        setDropRoute({ files, from, id: pageDropIdRef.current });
+      }
+    },
+    [routeFiles],
+  );
+  // Files picked with a button, the only way in on a phone, get the same treatment as dropped ones.
+  const claimFiles = useCallback<ClaimFiles>(
+    (files) => {
+      const claim = files.length ? planFileClaim(files.map((file) => ({ name: file.name }))) : null;
+      if (claim) runFileClaim(claim, files, state.currentView);
+      return !!claim;
+    },
+    [planFileClaim, runFileClaim, state.currentView],
+  );
   const pageDragging = usePageDragging();
   // Page-level drag: dropping a file anywhere on the page (outside a dropzone
   // box) forwards it to the active tab's unified drop handler via `pageDrop`.
@@ -1069,29 +1130,13 @@ function WebappRoot({
       if (notFound) return;
       if (!(event.dataTransfer && isFileDragTransfer(event.dataTransfer))) return;
       if (logOpen || state.settingsDialogOpen || confirmationDialog.open || agentApprovalDialog?.state.open) return;
-      const names = Array.from(event.dataTransfer.files, (file) => ({ name: file.name }));
-      const needsDestination =
-        state.currentView === "save-editor" &&
-        names.some((entry) => ["rom", "patch"].includes(classifyDropEntry(entry)));
-      const redirect = planDropRedirect(state.currentView, countDropEntries(names));
-      const hasBackup = names.some((entry) => classifyDropEntry(entry) === "backup");
-      if (!(needsDestination || redirect || hasBackup)) return;
+      const claim = planFileClaim(Array.from(event.dataTransfer.files, (file) => ({ name: file.name })));
+      if (!claim) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       const fromView = state.currentView;
       void readDataTransferFiles(event.dataTransfer).then((files) => {
-        if (!files.length || currentViewRef.current !== fromView) return;
-        if (needsDestination || (hasBackup && redirect)) {
-          void routeFiles(files);
-          return;
-        }
-        if (hasBackup) {
-          // Any workflow can receive a backup: it is imported, and the rest stays with this workflow.
-          void routeFiles(files, fromView);
-          return;
-        }
-        pageDropIdRef.current += 1;
-        setDropRoute({ files, from: fromView, id: pageDropIdRef.current });
+        if (files.length && currentViewRef.current === fromView) runFileClaim(claim, files, fromView);
       });
     };
     document.addEventListener("dragover", handlePageDragOver);
@@ -1108,7 +1153,9 @@ function WebappRoot({
     docsSlug,
     logOpen,
     notFound,
+    planFileClaim,
     routeFiles,
+    runFileClaim,
     state.currentView,
     state.settingsDialogOpen,
   ]);
@@ -1176,7 +1223,7 @@ function WebappRoot({
                 }
               >
                 <StartOverProvider key={viewResetKeys[view] ?? 0} onStartOver={() => handleStartOverView(view)}>
-                  {form}
+                  <FileClaimContext.Provider value={claimFiles}>{form}</FileClaimContext.Provider>
                 </StartOverProvider>
               </Suspense>
             </LoadErrorBoundary>
@@ -1315,6 +1362,12 @@ function WebappRoot({
                       onPatchTypeChange={actions.onCreatorPatchTypeChange}
                       onSelectTab={handleSelectTab}
                       onSettingsChange={actions.onCreatorSettingsChange}
+                      onTryPatch={
+                        // Apply adds to the files it holds, so a patch is only tried on an empty bench.
+                        state.patcherSession.romFilePresent || state.patcherSession.patchCount
+                          ? undefined
+                          : (files) => void deliverDrop("patcher", files)
+                      }
                       pageDrop={pageDropFor("creator")}
                     />,
                   )}
@@ -1492,6 +1545,8 @@ function WebappRoot({
           body={confirmationDialog.message}
           cancelLabel={confirmationDialog.cancelLabel}
           confirmLabel={confirmationDialog.confirmLabel}
+          danger
+          leaving={confirmationDialog.level === "leave"}
           onCancel={actions.onCancelConfirmation}
           onConfirm={actions.onConfirmConfirmation}
           open={confirmationDialog.open}

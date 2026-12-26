@@ -112,6 +112,8 @@ The browser reads both ROMs and creates the patch locally. None of those files a
 
 ## Test the downloaded patch
 
+For a quick first check, select **Try the patch** when Create finishes. It opens Apply with your Original and the new patch. The button is hidden while Apply holds other files.
+
 Your Modified file working does not prove the downloaded patch works. Test the artifact another person will receive:
 
 1. Open a fresh [Apply](https://rom-weaver.com/apply-rom-patches) page.

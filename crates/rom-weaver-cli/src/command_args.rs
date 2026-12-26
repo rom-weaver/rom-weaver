@@ -21,9 +21,12 @@ macro_rules! filter_accessors {
 }
 
 mod archive_selection;
+mod chd_verify;
 mod cheat;
 mod checksum;
 mod compress;
+#[cfg(not(target_arch = "wasm32"))]
+mod convert;
 mod extract;
 #[cfg(not(target_arch = "wasm32"))]
 mod help_text;
@@ -47,9 +50,12 @@ mod weave_create;
 mod weave_parse;
 
 pub use archive_selection::*;
+pub use chd_verify::*;
 pub use cheat::*;
 pub use checksum::*;
 pub use compress::*;
+#[cfg(not(target_arch = "wasm32"))]
+pub use convert::*;
 pub use extract::*;
 #[cfg(not(target_arch = "wasm32"))]
 pub use help_text::*;

@@ -3,6 +3,8 @@ import { expect, vi } from "vitest";
 import { browserRuntime } from "../../src/platform/browser/workflow-runtime.ts";
 import { ApplyPatchForm } from "../../src/public/react/index.tsx";
 import {
+  acceptChecksumOverride,
+  getChecksumOverride,
   clickApplyButton,
   getOutputFileNameValue,
   loadFixtureFile,
@@ -100,11 +102,6 @@ export const loadWrongSampleRom = async () => {
   const bytes = new Uint8Array(await (await loadFixtureFile(SAMPLE_ROM)).arrayBuffer());
   bytes[0x2000] ^= 0xff;
   return new File([bytes], "hello-world.nes", { type: "application/octet-stream" });
-};
-
-export const getChecksumOverride = () => {
-  const checkbox = document.getElementById("rom-weaver-checkbox-checksum-override");
-  return checkbox instanceof HTMLInputElement ? checkbox : null;
 };
 
 // Mounts the apply form with the input-checksum match requirement on and `files` dropped in.
@@ -319,11 +316,11 @@ export const expectStrictApply = async (files, { outputName, romMatches }) => {
       await waitForApplyButtonEnabled();
       expect(getChecksumOverride()).toBeNull();
     } else {
-      const override = await waitForState(getChecksumOverride, 60000);
+      await waitForState(getChecksumOverride, 60000);
       // The weave's output-name defaults land after staging and reset the override, so let them settle.
       await expect.poll(() => getOutputFileNameValue(), { timeout: 30000 }).toContain(outputName);
       expect(applySpy).not.toHaveBeenCalled();
-      override.click();
+      await acceptChecksumOverride();
       await waitForApplyButtonEnabled();
     }
     await clickApplyButton();

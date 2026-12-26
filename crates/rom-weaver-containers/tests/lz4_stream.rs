@@ -80,6 +80,7 @@ fn lz4_stream_extracts_exact_payload() {
             let probe = ContainerProbeRequest {
                 source: request.source.clone(),
                 split_bin: false,
+                parent: None,
             };
             assert_eq!(
                 handler.list_entries(&probe, &scratch.context()).unwrap(),

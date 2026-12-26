@@ -82,7 +82,7 @@ To test a patched ROM online, send the Apply result directly to the browser play
 
 1. Load your ROM and patches on the [Apply Patches page](https://rom-weaver.com/apply-rom-patches).
 2. Under **Options**, keep **Open the Emulator after patching** on **With a button** (or choose **Automatically**), then apply the patches.
-3. Select **Open in the Test tab** after Apply finishes. If the button is disabled because the platform cannot be tested, use another emulator or the target hardware.
+3. Select **Play it** after Apply finishes. If the button is disabled because the platform cannot be tested, use another emulator or the target hardware.
 4. Play far enough to exercise the patched content.
 5. Return to Apply and download the result if you have not downloaded it.
 
@@ -189,7 +189,7 @@ The import merges with any other save part for the same SHA-1. You can select **
 
 To load a raw SRAM file without its SHA-1:
 
-1. Drop the `.sav`, `.srm`, `.sra`, `.eep`, `.fla`, `.mpk`, `.mcr`, or `.mcd` file on the home page or in the Emulator. You can drop its ROM with it.
+1. Drop the `.sav`, `.srm`, `.sra`, `.eep`, `.fla`, `.mpk`, `.mcr`, or `.mcd` file in the Emulator, or on the home page and select **Play with it**. You can drop its ROM with it; the home page then opens the Emulator without asking.
 2. If you dropped the save alone, add the ROM for that game in the Emulator, unless the game is already loaded.
 
 The game restarts with the save. rom-weaver stores the save for that ROM if the ROM has no stored SRAM. Otherwise the save plays as a preview: the Emulator says so, and progress in it is not stored. Import it in **Saves & storage** to replace the stored save.

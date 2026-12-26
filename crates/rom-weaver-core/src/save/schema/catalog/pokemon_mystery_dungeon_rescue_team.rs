@@ -1,25 +1,34 @@
-//! Pokémon Mystery Dungeon: Red Rescue Team, USA.
+//! Pokémon Mystery Dungeon: Red Rescue Team (GBA, USA) and Blue Rescue Team (DS, USA and
+//! Europe).
 //!
 //! The save starts with two copies of one record. Each record starts with the sum of its other
 //! 32-bit words. It also holds the game's signature. The game loads the first copy whose sum
 //! matches.
+//!
+//! Blue Rescue Team in the USA has Red's layout in a larger save. The European release stores
+//! the sum minus one. It keeps these values four bytes later.
 //! Values are packed as bit streams, least significant bit first.
 //!
 //! Layout and rules, facts only:
 //! <https://github.com/pret/pmd-red/tree/b75098a56b72cf6f9cfb5f544269ab2557170501>
 //! (`src/save.c`, `src/items.c`, `src/data_serializer.c`, `src/rescue_team_info.c`,
 //! `src/friend_area.c`, `include/constants/item.h`).
+//!
+//! The Blue Rescue Team differences, facts only, from `RBSave.cs` and `RBSaveEU.cs` in
+//! <https://github.com/evandixon/SkyEditor.SaveEditor/tree/b351a59>.
 
+use super::pokemon_mystery_dungeon_team_name as team_name;
 use super::*;
 use tracing::debug;
 
-const SAVE_SIZE: usize = 0x20000;
 const COPIES: [usize; 2] = [0, 0x6000];
 const RECORD_LENGTH: usize = 0x57d4;
 const GROUP: &str = "save";
 
-const SIGNATURE: (usize, &[u8]) = (0x404, b"POKE_DUNGEON__05");
-const SAVE_WRITTEN: (usize, u32) = (0x414, 0x0507_1412);
+const SIGNATURE_OFFSET: usize = 0x404;
+const WRITTEN_OFFSET: usize = 0x414;
+const USA_WRITTEN: u32 = 0x0507_1412;
+const TEAM_NAME: usize = 0x4ec8;
 
 // The inventory stream holds, in order:
 // - 20 toolbox slots of 23 bits
@@ -348,15 +357,85 @@ const FRIEND_AREA_NAMES: [&str; 58] = [
     "Final Island",
 ];
 
-pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    build(vec![game()], BTreeMap::new(), false)
+struct Release {
+    id: &'static str,
+    name: &'static str,
+    platform: &'static str,
+    save_size: usize,
+    padded_sizes: &'static [usize],
+    /// The game and region, for the two releases of Blue Rescue Team.
+    blue_region: Option<&'static str>,
+    signature: &'static [u8],
+    written_marker: Option<u32>,
+    /// How far the values sit behind their USA offsets.
+    shift: usize,
+    /// The amount the stored sum is below the true sum.
+    sum_deficit: u32,
 }
 
-fn game() -> GameDefinition {
+const RED: Release = Release {
+    id: "pokemon-mystery-dungeon-red-rescue-team",
+    name: "Pokémon Mystery Dungeon: Red Rescue Team",
+    platform: "gba",
+    save_size: 0x20000,
+    padded_sizes: &[],
+    blue_region: None,
+    signature: b"POKE_DUNGEON__05",
+    written_marker: Some(USA_WRITTEN),
+    shift: 0,
+    sum_deficit: 0,
+};
+
+const BLUE_USA: Release = Release {
+    id: "pokemon-mystery-dungeon-blue-rescue-team",
+    name: "Pokémon Mystery Dungeon: Blue Rescue Team",
+    platform: "nintendo-ds",
+    save_size: 0x40000,
+    padded_sizes: &[0x80000],
+    blue_region: Some("USA"),
+    ..RED
+};
+
+const BLUE_EUROPE: Release = Release {
+    id: "pokemon-mystery-dungeon-blue-rescue-team-europe",
+    name: "Pokémon Mystery Dungeon: Blue Rescue Team (Europe)",
+    blue_region: Some("Europe"),
+    signature: b"POKE_DUNGEON_E01",
+    written_marker: None,
+    shift: 4,
+    sum_deficit: 1,
+    ..BLUE_USA
+};
+
+const RELEASES: [Release; 3] = [RED, BLUE_USA, BLUE_EUROPE];
+
+pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
+    build(
+        RELEASES.iter().map(game).collect(),
+        team_name::codecs(),
+        false,
+    )
+}
+
+impl Release {
+    fn stored_sum(&self, bytes: &[u8], start: usize) -> u32 {
+        le_word_sum(&bytes[start + 4..start + RECORD_LENGTH]).wrapping_sub(self.sum_deficit)
+    }
+
+    fn is_valid(&self, bytes: &[u8], start: usize) -> bool {
+        bytes[start + SIGNATURE_OFFSET..].starts_with(self.signature)
+            && self
+                .written_marker
+                .is_none_or(|marker| layout::read_u32(bytes, start + WRITTEN_OFFSET) == marker)
+            && layout::read_u32(bytes, start) == self.stored_sum(bytes, start)
+    }
+}
+
+fn game(release: &'static Release) -> GameDefinition {
     let mut runtime = recognized_runtime(rules::Check::new(
         "pokemon_mystery_dungeon_save",
         "the save has no valid signature and checksum",
-        |bytes| is_valid(bytes, COPIES[0]),
+        |bytes| COPIES.iter().any(|&start| release.is_valid(bytes, start)),
     ));
     runtime.verifies_checksums = true;
     runtime.recovery = Some(backed_up_recovery("The save"));
@@ -365,64 +444,69 @@ fn game() -> GameDefinition {
             GROUP.into(),
             &COPIES,
             RECORD_LENGTH,
-            is_valid,
+            |bytes, start| release.is_valid(bytes, start),
         )],
     });
-    runtime.after_edit = vec![rules::Store {
-        when: None,
-        destination: rules::Scalar {
-            offset: COPIES[0],
-            storage: Storage::U32Le,
-            mask: None,
-        },
-        value: rules::ReadValue::new(|bytes| Ok(i64::from(word_sum(bytes, COPIES[0])))),
-    }];
-    let game = GameDefinition {
-        description: "Edits the team's money, rank points, storage, and friend areas. An edit \
+    runtime.after_edit = vec![rules::Store::new(
+        scalar(COPIES[0], Storage::U32Le),
+        |bytes| Ok(i64::from(release.stored_sum(bytes, COPIES[0]))),
+    )];
+    let mut fields = fields(release.shift);
+    let description = match release.blue_region {
+        None => {
+            "Edits the team's money, rank points, storage, and friend areas. An edit \
             writes both copies of the save. Recruited Pokémon, the toolbox, jobs, and story \
             progress stay unchanged. Requires a game-made template."
-            .into(),
-        fields: fields(),
+        }
+        Some(_) => {
+            let name = TEAM_NAME + release.shift;
+            let mut team_name = team_name::field(name);
+            team_name.behavior.group = Some(GROUP.into());
+            fields.insert(0, team_name);
+            runtime.after_edit.insert(0, team_name::refuse_blank(name));
+            "Edits the team's name, money, rank points, storage, and friend areas. An edit \
+            writes both copies of the save. Recruited Pokémon, the toolbox, jobs, and story \
+            progress stay unchanged. Requires a game-made template."
+        }
+    };
+    let game = GameDefinition {
+        description: description.into(),
+        fields,
+        padded_sizes: release.padded_sizes.to_vec(),
+        variant: release.blue_region.map(|region| SaveGameVariant {
+            game: BLUE_USA.name.into(),
+            label: region.into(),
+        }),
         runtime,
         ..GameDefinition::new(
-            "pokemon-mystery-dungeon-red-rescue-team".into(),
-            "Pokémon Mystery Dungeon: Red Rescue Team".into(),
-            "gba".into(),
-            SAVE_SIZE,
+            release.id.into(),
+            release.name.into(),
+            release.platform.into(),
+            release.save_size,
         )
     };
     debug!(
+        id = release.id,
         fields = game.fields.len(),
-        "built Pokémon Mystery Dungeon: Red Rescue Team save schema"
+        "built Pokémon Mystery Dungeon Rescue Team save schema"
     );
     game
 }
 
-fn word_sum(bytes: &[u8], start: usize) -> u32 {
-    (start + 4..start + RECORD_LENGTH)
-        .step_by(4)
-        .fold(0_u32, |sum, offset| {
-            sum.wrapping_add(layout::read_u32(bytes, offset))
-        })
-}
-
-fn is_valid(bytes: &[u8], start: usize) -> bool {
-    let (signature, expected) = SIGNATURE;
-    let (written, marker) = SAVE_WRITTEN;
-    bytes[start + signature..].starts_with(expected)
-        && layout::read_u32(bytes, start + written) == marker
-        && layout::read_u32(bytes, start) == word_sum(bytes, start)
-}
-
-fn fields() -> Vec<FieldDefinition> {
+fn fields(shift: usize) -> Vec<FieldDefinition> {
     let mut fields = vec![
-        catalog_field("team.money", "Money", MONEY, Storage::U24Le).max(MONEY_MAXIMUM),
-        catalog_field("team.savings", "Money in the bank", SAVINGS, Storage::U24Le)
-            .max(SAVINGS_MAXIMUM),
+        catalog_field("team.money", "Money", MONEY + shift, Storage::U24Le).max(MONEY_MAXIMUM),
+        catalog_field(
+            "team.savings",
+            "Money in the bank",
+            SAVINGS + shift,
+            Storage::U24Le,
+        )
+        .max(SAVINGS_MAXIMUM),
         catalog_field(
             "team.rank_points",
             "Rescue rank points",
-            RANK_POINTS,
+            RANK_POINTS + shift,
             Storage::U32Le,
         )
         .max(RANK_POINTS_MAXIMUM),
@@ -436,7 +520,7 @@ fn fields() -> Vec<FieldDefinition> {
                 catalog_field(
                     &format!("friend_area.{}", id_part(name)),
                     &format!("Friend area, {name}"),
-                    FRIEND_AREAS + area / 8,
+                    FRIEND_AREAS + shift + area / 8,
                     Storage::Bit,
                 )
                 .bit((area % 8) as u8)
@@ -447,7 +531,7 @@ fn fields() -> Vec<FieldDefinition> {
             .iter()
             .enumerate()
             .filter(|(_, name)| !UNLISTED_ITEMS.contains(name))
-            .map(|(item, name)| storage_field(item, name)),
+            .map(|(item, name)| storage_field(shift, item, name)),
     );
     for field in &mut fields {
         field.behavior.group = Some(GROUP.into());
@@ -455,12 +539,12 @@ fn fields() -> Vec<FieldDefinition> {
     fields
 }
 
-fn storage_field(item: usize, name: &str) -> FieldDefinition {
+fn storage_field(shift: usize, item: usize, name: &str) -> FieldDefinition {
     let bit = STORAGE_BIT + item * STORAGE_COUNT_BITS;
     catalog_field(
         &format!("storage.{}", id_part(name)),
         &format!("Storage, {name}"),
-        INVENTORY + bit / 8,
+        INVENTORY + shift + bit / 8,
         Storage::U16Le,
     )
     .mask(((1 << STORAGE_COUNT_BITS) - 1) << (bit % 8))
@@ -508,6 +592,123 @@ mod tests {
 
     fn values(bytes: &[u8]) -> BTreeMap<String, SaveValue> {
         test_values(schemas, 0, bytes)
+    }
+
+    /// A Blue Rescue Team save holding Red's record, moved to its region's offsets.
+    fn blue_save(europe: bool, size: usize, edits: &[(usize, &[u8])]) -> Vec<u8> {
+        let mut record = save()[..0x57d4].to_vec();
+        if europe {
+            record.copy_within(0x4cf0..0x57d0, 0x4cf4);
+            record[0x404..0x414].copy_from_slice(b"POKE_DUNGEON_E01");
+            record[0x414..0x418].copy_from_slice(&[0x20, 0x13, 0x06, 0x06]);
+        }
+        let name = if europe { 0x4ecc } else { 0x4ec8 };
+        record[name..name + 10].copy_from_slice(b"Ab\0\0\0\0\0\0\0\0");
+        for &(offset, bytes) in edits {
+            record[offset..offset + bytes.len()].copy_from_slice(bytes);
+        }
+        seal(&mut record);
+        if europe {
+            let sum = u32::from_le_bytes(record[..4].try_into().unwrap());
+            record[..4].copy_from_slice(&sum.wrapping_sub(1).to_le_bytes());
+        }
+        let mut bytes = vec![0xff; size];
+        for start in [0, SECOND_COPY] {
+            bytes[start..start + record.len()].copy_from_slice(&record);
+        }
+        bytes
+    }
+
+    #[test]
+    fn blue_fields_write_their_literal_offsets_in_both_copies() {
+        for (profile, europe, shift, size) in [
+            (1, false, 0, 0x40000),
+            (1, false, 0, 0x80000),
+            (2, true, 4, 0x40000),
+            (2, true, 4, 0x80000),
+        ] {
+            let before = blue_save(europe, size, &[]);
+            let values = test_values(schemas, profile, &before);
+            assert_eq!(values["team.name"], SaveValue::Text("Ab".into()));
+            assert_eq!(values["team.money"], SaveValue::U32(11_546));
+            assert_eq!(values["storage.gravelerock"], SaveValue::U32(10));
+            assert_eq!(values["friend_area.mt_deepgreen"], SaveValue::Bool(true));
+            let unchanged: Vec<_> = values
+                .iter()
+                .map(|(id, value)| (id.as_str(), value.clone()))
+                .collect();
+            let run = |edits: &[(&str, SaveValue)]| {
+                test_run(schemas, profile, &test_input(&before), edits)
+            };
+            assert_eq!(run(&unchanged).unwrap(), before);
+            for (field, value, offset, stored) in [
+                (
+                    "team.name",
+                    SaveValue::Text("Z".into()),
+                    0x4ec8,
+                    &b"Z\0\0\0\0\0\0\0\0\0"[..],
+                ),
+                (
+                    "team.money",
+                    SaveValue::U32(99_999),
+                    0x4e6c,
+                    &[0x9f, 0x86, 1],
+                ),
+                (
+                    "team.savings",
+                    SaveValue::U32(9_999_999),
+                    0x4e6f,
+                    &[0x7f, 0x96, 0x98],
+                ),
+                (
+                    "team.rank_points",
+                    SaveValue::U32(99_999_999),
+                    0x4ed3,
+                    &[0xff, 0xe0, 0xf5, 0x05],
+                ),
+                (
+                    "friend_area.final_island",
+                    SaveValue::Bool(true),
+                    0x4edf,
+                    &[2],
+                ),
+                // Item 7 fills bits 530 to 539 of the stream.
+                ("storage.gravelerock", SaveValue::U32(0), 0x4d32, &[0]),
+            ] {
+                let after = run(&[(field, value)]).unwrap();
+                let mut expected = stored.to_vec();
+                if field == "friend_area.final_island" {
+                    expected[0] |= before[offset + shift];
+                }
+                let edits = [(offset + shift, expected.as_slice())];
+                assert_eq!(after, blue_save(europe, size, &edits), "{field}");
+            }
+            assert_eq!(
+                test_error_code(run(&[("team.name", SaveValue::Text(String::new()))])),
+                "pmd_team_name_blank"
+            );
+        }
+    }
+
+    #[test]
+    fn blue_recognition_separates_the_regions_and_red() {
+        let usa = blue_save(false, 0x40000, &[]);
+        let europe = blue_save(true, 0x40000, &[]);
+        let run =
+            |profile: usize, bytes: &[u8]| test_run(schemas, profile, &test_input(bytes), &[]);
+        for (profile, bytes) in [(0, &usa), (1, &europe), (2, &usa)] {
+            assert!(run(profile, bytes).is_err(), "profile {profile}");
+        }
+        for (profile, save) in [(1, usa), (2, europe)] {
+            for fill in [0x00, 0xff, 0xa5] {
+                assert!(run(profile, &vec![fill; 0x40000]).is_err());
+            }
+            let mut bytes = save.clone();
+            bytes[0] = bytes[0].wrapping_add(1);
+            assert!(run(profile, &bytes).is_ok(), "the second copy is intact");
+            bytes[SECOND_COPY] = bytes[SECOND_COPY].wrapping_add(1);
+            assert_eq!(test_error_code(run(profile, &bytes)), "save_checksum");
+        }
     }
 
     #[test]

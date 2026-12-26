@@ -406,6 +406,7 @@ impl CliApp {
                 overwrite: true,
                 source_label,
                 allow_multi_select: true,
+                parent: None,
             },
             context,
         )?;
@@ -457,6 +458,7 @@ impl CliApp {
                     &ContainerProbeRequest {
                         source: source.to_path_buf(),
                         split_bin,
+                        parent: None,
                     },
                     context,
                 )

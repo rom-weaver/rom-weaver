@@ -137,6 +137,11 @@ export function buildCases({ manifest }) {
           async configure(page) {
             const toggle = page.locator("#rom-weaver-checkbox-checksum-override");
             if (await toggle.count()) await toggle.evaluate((element) => element.click());
+            const anyway = page.locator("#rom-weaver-button-patch-anyway");
+            if (await anyway.count()) {
+              await anyway.evaluate((element) => element.click());
+              await page.locator("#rom-weaver-button-patch-anyway-confirm").evaluate((element) => element.click());
+            }
             await page.waitForTimeout(500);
           },
           shot: "override",

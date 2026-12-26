@@ -3,5 +3,6 @@
 //! `tests/*.rs` files here; `mise run quality-architecture` reports any that are not.
 
 mod disc_sheet_regressions;
+mod io_copy;
 mod no_full_buffer_guard;
 mod save_generation;

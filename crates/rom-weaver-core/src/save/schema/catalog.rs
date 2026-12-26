@@ -48,12 +48,59 @@ fn build(
         .collect()
 }
 
+/// Builds one profile per game. Games with the same key share one field list.
+///
+/// `games` MUST have no fields. `fields` receives a game's index and returns its list. Every save
+/// command builds the whole catalog. So only the first game of a key is asked. Tests ask for every
+/// game and compare the lists. They cannot compare the closures inside a field.
+fn build_keyed_fields(
+    games: Vec<(usize, GameDefinition)>,
+    codecs: BTreeMap<String, TextCodec>,
+    require_selection: bool,
+    fields: &dyn Fn(usize) -> Vec<FieldDefinition>,
+) -> Vec<SchemaSaveHandler> {
+    let (keys, mut games): (Vec<_>, Vec<_>) = games.into_iter().unzip();
+    let sources: Vec<usize> = keys
+        .iter()
+        .enumerate()
+        .map(|(index, key)| keys.iter().position(|other| other == key).unwrap_or(index))
+        .collect();
+    debug_assert!(games.iter().all(|game| game.fields.is_empty()));
+    #[cfg(test)]
+    let variants = games.clone();
+    for (index, game) in games.iter_mut().enumerate() {
+        if sources[index] == index {
+            game.fields = fields(index);
+        }
+    }
+    let mut handlers = build(games, codecs.clone(), require_selection);
+    for (index, &source) in sources.iter().enumerate() {
+        let shared = handlers[source].clone();
+        handlers[index].share_fields_of(&shared);
+    }
+    #[cfg(test)]
+    for (index, mut game) in variants.into_iter().enumerate() {
+        game.fields = fields(index);
+        let own = build(vec![game], codecs.clone(), require_selection);
+        handlers[index].assert_same_fields(&own[0]);
+    }
+    handlers
+}
+
+/// Like [`build_keyed_fields`], but every game shares one list.
+fn build_shared_fields(
+    games: Vec<GameDefinition>,
+    codecs: BTreeMap<String, TextCodec>,
+    require_selection: bool,
+    fields: &dyn Fn(usize) -> Vec<FieldDefinition>,
+) -> Vec<SchemaSaveHandler> {
+    let games = games.into_iter().map(|game| (0, game)).collect();
+    build_keyed_fields(games, codecs, require_selection, fields)
+}
+
 /// Builds one profile per memory card block and release of a PS1 game whose releases share a
 /// layout. Releases are `(region, product)` pairs. `fields` receives a block, and `profile`
 /// receives block, region, and product and leaves the fields empty.
-///
-/// Only the first release of a block builds its fields, because every save command builds the whole
-/// catalog. The other releases share that list.
 fn build_block_releases(
     releases: &[(&str, &'static str)],
     codecs: BTreeMap<String, TextCodec>,
@@ -62,22 +109,11 @@ fn build_block_releases(
 ) -> Vec<SchemaSaveHandler> {
     (1..=playstation_card::BLOCKS)
         .flat_map(|block| {
-            let mut block_fields = fields(block);
             let games = releases
                 .iter()
-                .map(|(region, product)| {
-                    let mut game = profile(block, region, product);
-                    game.fields = std::mem::take(&mut block_fields);
-                    game
-                })
+                .map(|(region, product)| profile(block, region, product))
                 .collect();
-            let mut handlers = build(games, codecs.clone(), true);
-            if let Some((first, rest)) = handlers.split_first_mut() {
-                for handler in rest {
-                    handler.share_fields_of(first);
-                }
-            }
-            handlers
+            build_shared_fields(games, codecs.clone(), true, &|_| fields(block))
         })
         .collect()
 }
@@ -176,6 +212,32 @@ fn backed_up_group(
         empty: vec![0, 0xff],
         empty_if_no_signature: false,
     }
+}
+
+/// Recomputes `stored` only for a block that was valid before the edit.
+fn valid_block_checksum_store(
+    stored: rules::Scalar,
+    is_valid: impl Fn(&[u8]) -> bool + Send + Sync + 'static,
+    checksum: impl Fn(&[u8]) -> i64 + Send + Sync + 'static,
+) -> rules::Store {
+    rules::Store {
+        when: None,
+        destination: stored.clone(),
+        value: rules::ReadValue::with_original(move |original, bytes| {
+            if is_valid(original) {
+                Ok(checksum(bytes))
+            } else {
+                stored.read(bytes)
+            }
+        }),
+    }
+}
+
+/// The wrapping sum of the little-endian words.
+fn le_word_sum(bytes: &[u8]) -> u32 {
+    bytes.chunks_exact(4).fold(0, |sum, word| {
+        sum.wrapping_add(u32::from_le_bytes([word[0], word[1], word[2], word[3]]))
+    })
 }
 
 /// Warnings for a save made of `backed_up_group`s. `file` names one; `{slot}` becomes its number.
@@ -634,6 +696,8 @@ pub(in crate::save) mod actraiser;
 pub(in crate::save) mod advance_wars;
 pub(in crate::save) mod agent_under_fire_gamecube;
 pub(in crate::save) mod animal_crossing;
+pub(in crate::save) mod animal_crossing_new_leaf;
+pub(in crate::save) mod animal_crossing_wild_world;
 pub(in crate::save) mod azure_dreams;
 pub(in crate::save) mod banjo_kazooie;
 pub(in crate::save) mod banjo_tooie;
@@ -654,7 +718,9 @@ pub(in crate::save) mod castlevania_ds;
 pub(in crate::save) mod castlevania_harmony_of_dissonance;
 mod checked_file;
 pub(in crate::save) mod chrono_trigger;
+pub(in crate::save) mod chrono_trigger_ds;
 pub(in crate::save) mod crash_bandicoot;
+pub(in crate::save) mod crystalis;
 pub(in crate::save) mod ctr_crash_team_racing;
 pub(in crate::save) mod diddy_kong_racing;
 pub(in crate::save) mod dissidia_012_duodecim_final_fantasy;
@@ -664,14 +730,34 @@ pub(in crate::save) mod donkey_kong_country_2_diddy_s_kong_quest;
 pub(in crate::save) mod donkey_kong_country_3_dixie_kong_s_double_trouble;
 pub(in crate::save) mod donkey_kong_land;
 pub(in crate::save) mod dragon_ball_z_budokai_tenkaichi_2_wii;
+pub(in crate::save) mod dragon_quest_ds;
+pub(in crate::save) mod dragon_quest_ix;
+pub(in crate::save) mod dragon_quest_monsters_joker;
+pub(in crate::save) mod dragon_quest_monsters_joker_2_professional;
+pub(in crate::save) mod dragon_quest_vii;
 pub(in crate::save) mod dragon_warrior;
+pub(in crate::save) mod dragon_warrior_iii;
+pub(in crate::save) mod dragon_warrior_iv;
+mod dragon_warrior_log;
+pub(in crate::save) mod dragon_warrior_monsters;
 pub(in crate::save) mod earthbound;
+pub(in crate::save) mod earthbound_beginnings;
+pub(in crate::save) mod etrian_odyssey;
 pub(in crate::save) mod f_zero;
 pub(in crate::save) mod f_zero_maximum_velocity;
 pub(in crate::save) mod f_zero_x;
+pub(in crate::save) mod famicom_final_fantasy;
 pub(in crate::save) mod final_fantasy_crystal_chronicles;
+pub(in crate::save) mod final_fantasy_explorers;
+pub(in crate::save) mod final_fantasy_ii;
+pub(in crate::save) mod final_fantasy_iii;
+pub(in crate::save) mod final_fantasy_iii_ds;
+pub(in crate::save) mod final_fantasy_iv_ds;
+pub(in crate::save) mod final_fantasy_iv_snes;
 pub(in crate::save) mod final_fantasy_nes;
+pub(in crate::save) mod final_fantasy_tactics_a2;
 pub(in crate::save) mod final_fantasy_tactics_advance;
+pub(in crate::save) mod final_fantasy_v;
 pub(in crate::save) mod final_fantasy_vi;
 pub(in crate::save) mod fire_emblem_path_of_radiance;
 pub(in crate::save) mod fire_emblem_the_blazing_blade;
@@ -690,24 +776,36 @@ pub(in crate::save) mod gran_turismo;
 mod gtc_real_saves;
 pub(in crate::save) mod half_minute_hero;
 pub(in crate::save) mod holy_magic_century;
+pub(in crate::save) mod kid_icarus_uprising;
 pub(in crate::save) mod kingdom_hearts_chain_of_memories;
+pub(in crate::save) mod kirby_64;
 pub(in crate::save) mod kirby_and_the_amazing_mirror;
 pub(in crate::save) mod kirbys_adventure;
+pub(in crate::save) mod kirbys_blowout_blast;
 pub(in crate::save) mod knuckles_chaotix;
 pub(in crate::save) mod konami_krazy_racers;
 pub(in crate::save) mod kurukuru_kururin;
+pub(in crate::save) mod landstalker;
+pub(in crate::save) mod legend_of_zelda_a_link_between_worlds;
 pub(in crate::save) mod legend_of_zelda_nes;
 pub(in crate::save) mod legend_of_zelda_the_twilight_princess_wii;
+pub(in crate::save) mod lufia;
 pub(in crate::save) mod luigi_s_mansion;
 pub(in crate::save) mod lylat_wars;
+pub(in crate::save) mod mario_and_luigi_bowsers_inside_story;
 pub(in crate::save) mod mario_kart_64;
+pub(in crate::save) mod mario_kart_7;
 pub(in crate::save) mod mario_kart_double_dash;
+pub(in crate::save) mod mario_kart_ds;
 pub(in crate::save) mod mario_party;
 pub(in crate::save) mod mario_party_2;
 pub(in crate::save) mod mario_party_gamecube;
+mod marked_slots;
 pub(in crate::save) mod marvel_vs_capcom_2_new_age_of_heroes;
+mod matrix_software_ds;
 pub(in crate::save) mod mega_man_battle_network;
 pub(in crate::save) mod metroid_gba;
+pub(in crate::save) mod metroid_ii;
 pub(in crate::save) mod micro_machines_64_turbo;
 pub(in crate::save) mod mission_impossible;
 pub(in crate::save) mod muramasa_the_demon_blade;
@@ -719,6 +817,8 @@ pub(in crate::save) mod new_super_mario_bros;
 pub(in crate::save) mod ogre_battle_64;
 pub(in crate::save) mod paper_mario;
 pub(in crate::save) mod paper_mario_the_thousand_year_door;
+pub(in crate::save) mod perfect_dark;
+mod persona_records;
 pub(in crate::save) mod phantasy_star;
 pub(in crate::save) mod phantasy_star_ii;
 pub(in crate::save) mod phantasy_star_iv;
@@ -727,18 +827,24 @@ pub(in crate::save) mod pikmin;
 pub(in crate::save) mod pikmin_2;
 mod pikmin_slots;
 pub(in crate::save) mod playstation_card;
+pub(in crate::save) mod pokemon_3ds;
 pub(in crate::save) mod pokemon_box;
 pub(in crate::save) mod pokemon_colosseum;
 mod pokemon_gamecube;
 pub(in crate::save) mod pokemon_generation_i;
 pub(in crate::save) mod pokemon_generation_ii;
-pub(in crate::save) mod pokemon_mystery_dungeon_red_rescue_team;
+pub(in crate::save) mod pokemon_mystery_dungeon_explorers;
+pub(in crate::save) mod pokemon_mystery_dungeon_rescue_team;
+mod pokemon_mystery_dungeon_team_name;
+pub(in crate::save) mod pokemon_pinball;
 pub(in crate::save) mod pokemon_snap;
 pub(in crate::save) mod pokemon_trading_card_game;
 pub(in crate::save) mod pokemon_xd;
 #[cfg(test)]
 mod ps1_action_support;
+pub(in crate::save) mod ps1_breath_of_fire;
 pub(in crate::save) mod ps1_chrono_cross;
+pub(in crate::save) mod ps1_crash_bandicoot_2;
 pub(in crate::save) mod ps1_final_fantasy;
 pub(in crate::save) mod ps1_final_fantasy_ix;
 pub(in crate::save) mod ps1_final_fantasy_tactics;
@@ -758,22 +864,32 @@ pub(in crate::save) mod ps2_dragon_ball_z_budokai_tenkaichi_2;
 pub(in crate::save) mod ps2_dragon_quest_the_journey_of_the_cursed_king;
 pub(in crate::save) mod ps2_final_fantasy_x;
 pub(in crate::save) mod ps2_grandia_ii;
+pub(in crate::save) mod ps2_jak;
 pub(in crate::save) mod ps2_kingdom_hearts;
 pub(in crate::save) mod ps2_kingdom_hearts_ii;
+pub(in crate::save) mod ps2_persona_3;
+pub(in crate::save) mod ps2_persona_4;
+pub(in crate::save) mod ps2_ratchet_and_clank;
 pub(in crate::save) mod ps2_shin_megami_tensei_lucifer_s_call;
+mod ps2_slots;
 pub(in crate::save) mod ps2_soulcalibur_ii;
 pub(in crate::save) mod ps2_the_bouncer;
 pub(in crate::save) mod ps2_timesplitters_2;
 pub(in crate::save) mod rare_eeprom;
 pub(in crate::save) mod rayman_2_the_great_escape;
 pub(in crate::save) mod resident_evil_zero;
+pub(in crate::save) mod rhythm_heaven_megamix;
 pub(in crate::save) mod rogue_legacy;
 pub(in crate::save) mod rondo_of_blood;
 pub(in crate::save) mod secret_of_evermore;
 pub(in crate::save) mod secret_of_mana;
+mod sega_cd_backup;
+pub(in crate::save) mod seiken_densetsu_3;
 pub(in crate::save) mod shining_force;
 pub(in crate::save) mod shining_force_3;
+pub(in crate::save) mod shining_force_cd;
 pub(in crate::save) mod shining_force_ii;
+pub(in crate::save) mod shining_in_the_darkness;
 pub(in crate::save) mod shining_the_holy_ark;
 pub(in crate::save) mod skies_of_arcadia_legends;
 pub(in crate::save) mod snowboarding_1080;
@@ -802,6 +918,7 @@ pub(in crate::save) mod super_punch_out;
 pub(in crate::save) mod super_smash_bros;
 pub(in crate::save) mod super_smash_bros_brawl;
 pub(in crate::save) mod super_smash_bros_melee;
+pub(in crate::save) mod sword_of_vermilion;
 pub(in crate::save) mod tactics_ogre_the_knight_of_lodis;
 pub(in crate::save) mod tales_of_phantasia;
 pub(in crate::save) mod tales_of_symphonia;
@@ -809,6 +926,7 @@ pub(in crate::save) mod theatrhythm_final_fantasy_curtain_call;
 mod timesplitters_2_counters;
 pub(in crate::save) mod timesplitters_2_gamecube;
 pub(in crate::save) mod tomb_raider_ii_starring_lara_croft;
+pub(in crate::save) mod tomodachi_collection;
 pub(in crate::save) mod tony_hawk_s_skateboarding;
 pub(in crate::save) mod ultima_quest_of_the_avatar;
 pub(in crate::save) mod wario_land_3;
@@ -817,6 +935,8 @@ pub(in crate::save) mod wario_land_ii;
 pub(in crate::save) mod wario_land_super_mario_land_3;
 pub(in crate::save) mod warioware_inc;
 pub(in crate::save) mod wave_race_blue_storm;
+pub(in crate::save) mod wwe_smackdown_vs_raw_2010;
+pub(in crate::save) mod yoshis_island;
 pub(in crate::save) mod yoshis_story;
 pub(in crate::save) mod zelda_a_link_to_the_past;
 pub(in crate::save) mod zelda_four_swords_adventures;
@@ -828,12 +948,14 @@ pub(in crate::save) mod zelda_minish_cap;
 pub(in crate::save) mod zelda_ocarina_of_time;
 pub(in crate::save) mod zelda_oracle_of_ages;
 pub(in crate::save) mod zelda_oracle_of_seasons;
+pub(in crate::save) mod zelda_spirit_tracks;
 pub(in crate::save) mod zelda_twilight_princess_gamecube;
 pub(in crate::save) mod zelda_wind_waker;
 pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
     static CATALOG: std::sync::OnceLock<Vec<SchemaSaveHandler>> = std::sync::OnceLock::new();
     CATALOG
         .get_or_init(|| {
+            let _shared_data = super::SharedData::start_catalog();
             let mut games = Vec::new();
             games.extend(builtin_pokemon_gen2::schemas());
             games.extend(builtin_pokemon_gen3::schemas());
@@ -869,6 +991,9 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(zelda_a_link_to_the_past::schemas());
             games.extend(kirbys_adventure::schemas());
             games.extend(dragon_warrior::schemas());
+            games.extend(dragon_warrior_iii::schemas());
+            games.extend(dragon_warrior_iv::schemas());
+            games.extend(dragon_warrior_monsters::schemas());
             games.extend(knuckles_chaotix::schemas());
             games.extend(f_zero::schemas());
             games.extend(game_and_watch_gallery_3::schemas());
@@ -878,6 +1003,11 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(lylat_wars::schemas());
             games.extend(mission_impossible::schemas());
             games.extend(final_fantasy_vi::schemas());
+            games.extend(final_fantasy_iv_snes::schemas());
+            games.extend(final_fantasy_v::schemas());
+            games.extend(lufia::schemas());
+            games.extend(seiken_densetsu_3::schemas());
+            games.extend(yoshis_island::schemas());
             games.extend(mystic_quest_legend::schemas());
             games.extend(donkey_kong_land::schemas());
             games.extend(f_zero_maximum_velocity::schemas());
@@ -891,15 +1021,21 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(actraiser::schemas());
             games.extend(chrono_trigger::schemas());
             games.extend(earthbound::schemas());
+            games.extend(earthbound_beginnings::schemas());
             games.extend(super_punch_out::schemas());
             games.extend(sonic_3::schemas());
             games.extend(shining_force::schemas());
             games.extend(shining_force_ii::schemas());
             games.extend(soleil::schemas());
+            games.extend(landstalker::schemas());
+            games.extend(shining_in_the_darkness::schemas());
+            games.extend(shining_force_cd::schemas());
+            games.extend(sword_of_vermilion::schemas());
             games.extend(phantasy_star::schemas());
             games.extend(phantasy_star_ii::schemas());
             games.extend(phantasy_star_iv::schemas());
             games.extend(phantasy_star_online::schemas());
+            games.extend(perfect_dark::schemas());
             games.extend(pikmin::schemas());
             games.extend(pikmin_2::schemas());
             games.extend(castlevania_aria_of_sorrow::schemas());
@@ -932,8 +1068,20 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(zelda_minish_cap::schemas());
             games.extend(sonic_rush::schemas());
             games.extend(castlevania_ds::schemas());
+            games.extend(etrian_odyssey::schemas());
+            games.extend(mario_and_luigi_bowsers_inside_story::schemas());
+            games.extend(wwe_smackdown_vs_raw_2010::schemas());
+            games.extend(tomodachi_collection::schemas());
+            games.extend(final_fantasy_tactics_a2::schemas());
             games.extend(super_mario_64_ds::schemas());
             games.extend(new_super_mario_bros::schemas());
+            games.extend(mario_kart_ds::schemas());
+            games.extend(final_fantasy_iii_ds::schemas());
+            games.extend(final_fantasy_iv_ds::schemas());
+            games.extend(chrono_trigger_ds::schemas());
+            games.extend(dragon_quest_ds::schemas());
+            games.extend(dragon_quest_monsters_joker::schemas());
+            games.extend(dragon_quest_monsters_joker_2_professional::schemas());
             games.extend(game_boy_camera::schemas());
             games.extend(kingdom_hearts_chain_of_memories::schemas());
             games.extend(banjo_kazooie::schemas());
@@ -941,12 +1089,19 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(ps1_final_fantasy::schemas());
             games.extend(fire_emblem_the_blazing_blade::schemas());
             games.extend(metroid_gba::schemas());
+            games.extend(metroid_ii::schemas());
             games.extend(kirby_and_the_amazing_mirror::schemas());
+            games.extend(kirby_64::schemas());
             games.extend(mega_man_battle_network::schemas());
-            games.extend(pokemon_mystery_dungeon_red_rescue_team::schemas());
+            games.extend(pokemon_pinball::schemas());
+            games.extend(pokemon_mystery_dungeon_rescue_team::schemas());
+            games.extend(pokemon_mystery_dungeon_explorers::schemas());
+            games.extend(dragon_quest_ix::schemas());
             games.extend(fire_emblem_the_sacred_stones::schemas());
             games.extend(azure_dreams::schemas());
             games.extend(crash_bandicoot::schemas());
+            games.extend(ps1_crash_bandicoot_2::schemas());
+            games.extend(crystalis::schemas());
             games.extend(ctr_crash_team_racing::schemas());
             games.extend(gran_turismo::schemas());
             games.extend(tomb_raider_ii_starring_lara_croft::schemas());
@@ -965,6 +1120,7 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(ps1_final_fantasy_tactics::schemas());
             games.extend(ps1_kagero_deception_ii::schemas());
             games.extend(ps1_resident_evil::schemas());
+            games.extend(ps1_breath_of_fire::schemas());
             games.extend(ps1_silent_hill::schemas());
             games.extend(tactics_ogre_the_knight_of_lodis::schemas());
             games.extend(tales_of_phantasia::schemas());
@@ -994,7 +1150,11 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(agent_under_fire_gamecube::schemas());
             games.extend(zelda_twilight_princess_gamecube::schemas());
             games.extend(final_fantasy_crystal_chronicles::schemas());
+            games.extend(final_fantasy_iii::schemas());
+            games.extend(final_fantasy_ii::schemas());
             games.extend(animal_crossing::schemas());
+            games.extend(animal_crossing_wild_world::schemas());
+            games.extend(zelda_spirit_tracks::schemas());
             games.extend(fire_emblem_path_of_radiance::schemas());
             games.extend(paper_mario_the_thousand_year_door::schemas());
             games.extend(marvel_vs_capcom_2_new_age_of_heroes::schemas());
@@ -1004,12 +1164,23 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(half_minute_hero::schemas());
             games.extend(dissidia_012_duodecim_final_fantasy::schemas());
             games.extend(theatrhythm_final_fantasy_curtain_call::schemas());
+            games.extend(animal_crossing_new_leaf::schemas());
+            games.extend(dragon_quest_vii::schemas());
+            games.extend(final_fantasy_explorers::schemas());
+            games.extend(kid_icarus_uprising::schemas());
+            games.extend(kirbys_blowout_blast::schemas());
+            games.extend(legend_of_zelda_a_link_between_worlds::schemas());
+            games.extend(mario_kart_7::schemas());
+            games.extend(rhythm_heaven_megamix::schemas());
+            games.extend(pokemon_3ds::schemas());
             games.extend(super_smash_bros_brawl::schemas());
             games.extend(muramasa_the_demon_blade::schemas());
             games.extend(legend_of_zelda_the_twilight_princess_wii::schemas());
             games.extend(ps2_007_agent_under_fire::schemas());
             games.extend(ps2_dead_or_alive_2::schemas());
             games.extend(ps2_devil_may_cry::schemas());
+            games.extend(ps2_jak::schemas());
+            games.extend(ps2_ratchet_and_clank::schemas());
             games.extend(ps2_dot_hack::schemas());
             games.extend(ps2_dragon_ball_z_budokai_tenkaichi_2::schemas());
             games.extend(ps2_dragon_quest_the_journey_of_the_cursed_king::schemas());
@@ -1018,6 +1189,8 @@ pub(in crate::save) fn all() -> Vec<SchemaSaveHandler> {
             games.extend(ps2_kingdom_hearts::schemas());
             games.extend(ps2_kingdom_hearts_ii::schemas());
             games.extend(ps2_shin_megami_tensei_lucifer_s_call::schemas());
+            games.extend(ps2_persona_3::schemas());
+            games.extend(ps2_persona_4::schemas());
             games.extend(ps2_soulcalibur_ii::schemas());
             games.extend(ps2_the_bouncer::schemas());
             games.extend(ps2_timesplitters_2::schemas());
@@ -1129,6 +1302,19 @@ fn with_glyphs(mut codec: text::TextCodec, extra: &[(char, u32)]) -> text::TextC
         glyphs.extend(extra.iter().copied());
     }
     codec
+}
+
+/// Shows and allows editing `fields` only while `present` holds.
+fn present_while(
+    mut fields: Vec<FieldDefinition>,
+    present: impl Fn(&[u8]) -> bool + Clone + Send + Sync + 'static,
+) -> Vec<FieldDefinition> {
+    let condition = rules::Condition::new(move |bytes| Ok(present(bytes)));
+    for field in &mut fields {
+        field.behavior.present_when = Some(condition.clone());
+        field.behavior.editable_when = Some(condition.clone());
+    }
+    fields
 }
 
 /// Edit check that rejects an edited save when any `(current, maximum)` pair has the current value above the maximum.

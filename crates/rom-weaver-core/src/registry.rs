@@ -234,6 +234,10 @@ pub struct ContainerProbeRequest {
     /// For container `list`, request split CUE + per-track BIN entries instead of a single BIN.
     /// Only CHD CD listing honors this; other containers ignore it. Probe ignores it entirely.
     pub split_bin: bool,
+    /// Parent CHD of a differential (parented) CHD source, as on [`ContainerExtractRequest`].
+    /// Only the CHD probe reads it, to decode the hunks the child shares with its parent; listing
+    /// needs only the header and metadata, so other callers leave it `None`.
+    pub parent: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -594,6 +598,7 @@ pub trait ContainerHandlerOperations: Send + Sync {
             &ContainerProbeRequest {
                 source: request.source.clone(),
                 split_bin: request.split_bin,
+                parent: request.parent.clone(),
             },
             context,
         )?;

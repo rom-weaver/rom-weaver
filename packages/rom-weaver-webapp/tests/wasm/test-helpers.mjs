@@ -1,4 +1,5 @@
 import { expect } from "vitest";
+import { MAX_BROWSER_THREAD_POOL_SIZE } from "../../src/wasm/browser-wasi-thread-sizing.ts";
 import { runBrowserFullFormatMatrixCore } from "../../src/wasm/browser-format-matrix.ts";
 import { createRomWeaverCommand } from "../../src/wasm/rom-weaver-command.ts";
 import { createBrowserWorkerClient } from "../../src/wasm/workers/browser-worker-client.ts";
@@ -146,6 +147,47 @@ export function assertRunJsonSucceeded(result, options = {}) {
   if (typeof command === "string") {
     expect(terminal.command).toBe(command);
   }
+  return terminal;
+}
+
+export async function sha1Hex(bytes) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-1", bytes));
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+const SPAWN_REQUEST_TRACE = /thread spawn requested/;
+// The spawner traces before waiting on a busy worker or refusing a spawn. Each refusal costs a
+// 250 ms wait.
+const SATURATED_POOL_TRACE = /thread spawn (waiting for idle pooled worker|no idle pooled worker)/;
+
+/**
+ * Run a three-checksum extract at the largest pool size and return its terminal event. The extract
+ * MUST run one decode wave, so that its spawn count is its peak worker count.
+ */
+export async function extractWithinThreadPool(worker, { input, label, output }) {
+  let spawnRequests = 0;
+  const saturationTraces = [];
+  const result = await worker.runJson(
+    createRomWeaverCommand("extract", {
+      checksum: ["crc32", "md5", "sha1"],
+      force: true,
+      input,
+      output,
+      threads: MAX_BROWSER_THREAD_POOL_SIZE,
+    }),
+    {
+      onTraceNonJsonLine: (line) => {
+        const text = String(line);
+        if (SPAWN_REQUEST_TRACE.test(text)) spawnRequests += 1;
+        if (SATURATED_POOL_TRACE.test(text)) saturationTraces.push(text);
+      },
+    },
+  );
+  const terminal = assertRunJsonSucceeded(result, { command: "extract" });
+  // A threaded decode wave ran at all, so the bound below is not met trivially.
+  expect(spawnRequests, label).toBeGreaterThan(MAX_BROWSER_THREAD_POOL_SIZE / 2);
+  expect(spawnRequests, label).toBeLessThanOrEqual(MAX_BROWSER_THREAD_POOL_SIZE);
+  expect(saturationTraces, label).toEqual([]);
   return terminal;
 }
 

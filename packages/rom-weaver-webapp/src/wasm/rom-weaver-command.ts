@@ -128,6 +128,7 @@ export function createRomWeaverCommand<TType extends RomWeaverCommandLabel>(
     case "bundle-create":
     case "weave-create":
     case "tools-ppf-undo":
+    case "tools-chd-verify":
     case "tools-msu1":
     case "tools-lpl":
     case "save-identify":
@@ -272,6 +273,9 @@ export function collectRomWeaverRunInputPaths(
       if (command.type !== "ingest" || !command.args.sidecar_only) {
         pushPathValue(paths, command.args.input);
       }
+      if (command.type === "probe" || command.type === "extract") {
+        pushPathValue(paths, command.args.parent);
+      }
       if (command.type === "identify" || command.type === "ingest") {
         pushPathValues(paths, command.args.database);
       }
@@ -282,6 +286,7 @@ export function collectRomWeaverRunInputPaths(
     case "compress":
     case "playlist":
       pushPathValues(paths, command.args.input);
+      if (command.type === "compress") pushPathValue(paths, command.args.parent);
       break;
     case "trim":
       pushPathValues(paths, command.args.input);
@@ -297,6 +302,11 @@ export function collectRomWeaverRunInputPaths(
       if (command.args.type === "lpl") {
         pushPathValues(paths, command.args.args.input);
         pushPathValues(paths, command.args.args.database);
+        break;
+      }
+      if (command.args.type === "chd-verify") {
+        pushPathValue(paths, command.args.args.input);
+        pushPathValue(paths, command.args.args.parent);
         break;
       }
       pushPathValue(paths, command.args.args.rom);

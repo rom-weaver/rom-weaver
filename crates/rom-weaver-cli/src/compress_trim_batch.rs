@@ -29,15 +29,19 @@ struct TrimBatchState {
     emitted_outputs: Vec<PathBuf>,
 }
 
-/// The resolved output format, codec, level, and handler for one `compress` run.
-struct CompressPlan {
-    handler: Arc<dyn ContainerHandler>,
-    resolved_format: String,
-    format_warning: Option<String>,
-    archive_names: Option<Vec<String>>,
-    codec: Option<String>,
-    level: Option<i32>,
-    rvz_block_size: Option<u32>,
+/// The resolved output format, codec, level, and handler for one `compress` or `convert` run.
+pub(super) struct CompressPlan {
+    /// The command whose progress events the create step reports.
+    pub(super) command: &'static str,
+    pub(super) handler: Arc<dyn ContainerHandler>,
+    pub(super) resolved_format: String,
+    pub(super) format_warning: Option<String>,
+    pub(super) archive_names: Option<Vec<String>>,
+    pub(super) codec: Option<String>,
+    pub(super) level: Option<i32>,
+    pub(super) rvz_block_size: Option<u32>,
+    /// Parent CHD for a differential CHD (`compress --parent`).
+    pub(super) parent: Option<PathBuf>,
     create_threads: Option<ThreadExecution>,
 }
 
@@ -68,6 +72,7 @@ impl CliApp {
             codec = ?args.codec,
             level = ?args.level,
             rvz_block_size = ?args.rvz_block_size,
+            parent = ?args.parent.as_ref().map(|path| path.display().to_string()),
             threads = %args.threads,
             "starting compress command"
         );
@@ -79,6 +84,7 @@ impl CliApp {
             output,
             codec,
             level: level_profile,
+            parent,
             force,
             dry_run,
             threads,
@@ -155,6 +161,33 @@ impl CliApp {
         };
         let mut plan = plan;
         plan.rvz_block_size = rvz_block_size;
+        if let Some(parent) = parent {
+            let refusal = self
+                .require_readable_file(
+                    OperationFamily::Container,
+                    Some(plan.resolved_format.clone()),
+                    &parent,
+                    probe_threads.clone(),
+                )
+                .or_else(|| {
+                    (!plan.handler.descriptor().matches_name("chd")).then(|| {
+                        OperationReport::failed(
+                            OperationFamily::Container,
+                            Some(plan.resolved_format.clone()),
+                            "validate",
+                            format!(
+                                "--parent writes a differential CHD, so it needs CHD output; the output format is {}",
+                                plan.resolved_format
+                            ),
+                            probe_threads.clone(),
+                        )
+                    })
+                });
+            if let Some(report) = refusal {
+                return self.finish("compress", report);
+            }
+            plan.parent = Some(parent);
+        }
         if let Err(error) = ensure_split_wbfs_inputs_complete(&input, &plan.resolved_format)
             .and_then(|()| ensure_compress_preserves_inputs(&input, &output, &plan.resolved_format))
         {
@@ -303,7 +336,7 @@ impl CliApp {
     }
 
     /// Resolves the output format, codec, level, and create-capable handler for `compress`.
-    fn plan_compress(
+    pub(super) fn plan_compress(
         &self,
         requested_format: Option<String>,
         output: &Path,
@@ -379,6 +412,7 @@ impl CliApp {
         }
         let create_threads = Some(context.plan_threads(capabilities.create_threads.clone()));
         Ok(CompressPlan {
+            command: "compress",
             handler,
             resolved_format,
             format_warning,
@@ -386,6 +420,7 @@ impl CliApp {
             codec,
             level,
             rvz_block_size: None,
+            parent: None,
             create_threads,
         })
     }
@@ -405,7 +440,7 @@ impl CliApp {
             format: plan.resolved_format.clone(),
             codec: plan.codec.clone(),
             level: plan.level,
-            parent: None,
+            parent: plan.parent.clone(),
         };
         // The real run's create fails on a bad codec, level, entry name, or input medium; a
         // dry run must fail the same way instead of promising a write that cannot happen.
@@ -451,7 +486,7 @@ impl CliApp {
         report
     }
 
-    fn compress_create(
+    pub(super) fn compress_create(
         &self,
         plan: CompressPlan,
         input: Vec<PathBuf>,
@@ -459,6 +494,7 @@ impl CliApp {
         context: &OperationContext,
     ) -> OperationReport {
         let CompressPlan {
+            command,
             rvz_block_size,
             handler,
             resolved_format,
@@ -466,11 +502,12 @@ impl CliApp {
             archive_names,
             codec,
             level,
+            parent,
             create_threads,
         } = plan;
         self.emit_running(
             OperationLabel {
-                command: "compress",
+                command,
                 family: OperationFamily::Container,
                 format: Some(handler.descriptor().name),
             },
@@ -485,7 +522,7 @@ impl CliApp {
         );
         self.emit_running(
             OperationLabel {
-                command: "compress",
+                command,
                 family: OperationFamily::Container,
                 format: Some(handler.descriptor().name),
             },
@@ -519,7 +556,7 @@ impl CliApp {
             format: resolved_format.clone(),
             codec,
             level,
-            parent: None,
+            parent,
         };
         let mut report = handler
             .create(&request, context)
@@ -552,7 +589,7 @@ impl CliApp {
             };
             self.emit_running(
                 OperationLabel {
-                    command: "compress",
+                    command,
                     family: OperationFamily::Container,
                     format: Some(handler.descriptor().name),
                 },
@@ -1630,7 +1667,11 @@ fn rename_reported_path(mut report: OperationReport, from: &Path, to: &Path) -> 
     report
 }
 
-fn ensure_compress_preserves_inputs(inputs: &[PathBuf], output: &Path, format: &str) -> Result<()> {
+pub(super) fn ensure_compress_preserves_inputs(
+    inputs: &[PathBuf],
+    output: &Path,
+    format: &str,
+) -> Result<()> {
     if !output.exists() {
         return Ok(());
     }
@@ -1678,7 +1719,7 @@ fn ensure_compress_preserves_inputs(inputs: &[PathBuf], output: &Path, format: &
 }
 
 /// Whether `path` is an XDVDFS image, judged by content. Misnamed or unreadable files are not.
-fn is_xdvdfs_image(path: &Path) -> bool {
+pub(super) fn is_xdvdfs_image(path: &Path) -> bool {
     File::open(path).is_ok_and(|file| XdvdfsOffsetWrapper::new(BufReader::new(file)).is_ok())
 }
 
