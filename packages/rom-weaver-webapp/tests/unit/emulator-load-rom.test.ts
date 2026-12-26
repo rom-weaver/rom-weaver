@@ -22,6 +22,9 @@ const workflowMocks = vi.hoisted(() => ({
   readIngestOutputRange: vi.fn(async (_output: unknown, _offset: number, _length: number) => new Uint8Array(0)),
 }));
 
+const resolveSaveId = vi.hoisted(() => vi.fn());
+vi.mock("../../src/public/react/components/emulator-save-id.ts", () => ({ resolveEmulatorSaveId: resolveSaveId }));
+
 vi.mock("../../src/platform/browser/browser-api.ts", () => ({
   ChecksumWorkflow: class {
     constructor(options: unknown) {
@@ -45,6 +48,7 @@ type ArchiveOutput = Parameters<typeof pickEmulatorRomOutput>[0][number];
 const output = (fileName: string): ArchiveOutput => ({ fileName }) as ArchiveOutput;
 
 beforeEach(() => {
+  resolveSaveId.mockReset().mockImplementation(async (sharedId: string) => sharedId);
   workflowMocks.getIngestOutputBlob.mockClear();
   workflowMocks.getIngestOutputFile.mockClear();
   workflowMocks.ingestRom.mockReset();
@@ -812,5 +816,144 @@ describe("GameCube and Wii discs", () => {
     workflowMocks.probeRom.mockResolvedValue({ entries: [] });
     await loadEmulatorRom(new Blob(["disc"]), "unknown.rvz");
     expect(workflowMocks.ingestRom).toHaveBeenCalledOnce();
+  });
+});
+
+describe("one save for every format of a disc", () => {
+  const DISC_ID = "9".repeat(40);
+  const saveIdsOf = async (blob: Blob, name: string) => {
+    const loaded = await loadEmulatorRom(blob, name);
+    return { ids: await loaded.saveIds?.(), saveId: loaded.checksum };
+  };
+  const bareBin = (platform: string) =>
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [],
+      result: {
+        assets: [{ checksums: { "disc-id": DISC_ID, sha1: "b".repeat(40) }, copiedInPlace: true, platform }],
+      },
+    });
+  const chd = (platform: string) =>
+    workflowMocks.probeRom.mockResolvedValueOnce({
+      chd: { rawSha1: "c".repeat(40) },
+      discId: DISC_ID,
+      entries: [],
+      platform,
+    });
+
+  it("names a PlayStation BIN and CHD alike", async () => {
+    bareBin("Sony PlayStation");
+    await expect(saveIdsOf(new Blob(["bin"]), "game.bin")).resolves.toEqual({
+      ids: ["b".repeat(40), DISC_ID],
+      saveId: DISC_ID,
+    });
+    expect(workflowMocks.ingestRom.mock.calls[0]?.[2]).toMatchObject({ checksumAlgorithms: ["sha1", "disc-id"] });
+    chd("Sony PlayStation");
+    await expect(saveIdsOf(new Blob(["chd"]), "game.chd")).resolves.toEqual({
+      ids: ["c".repeat(40), DISC_ID],
+      saveId: DISC_ID,
+    });
+    expect(workflowMocks.probeRom.mock.calls[0]?.[2]).toMatchObject({ discId: true });
+  });
+
+  it.each(["game.nes", "game.z3ds", "game.zcci"])("hashes %s as before, because it cannot hold a CD", async (name) => {
+    await loadEmulatorRom(new Blob(["game"]), name);
+    expect(workflowMocks.ingestRom.mock.calls[0]?.[2]).toMatchObject({ checksumAlgorithms: ["sha1"] });
+  });
+
+  it("takes an extracted Saturn CHD's ID from the CHD, and hashes nothing more for it", async () => {
+    chd("Sega Saturn");
+    await expect(saveIdsOf(new Blob(["chd"]), "game.chd")).resolves.toEqual({
+      ids: ["a".repeat(40), DISC_ID],
+      saveId: DISC_ID,
+    });
+    expect(workflowMocks.ingestRom.mock.calls[0]?.[2]).toMatchObject({ checksumAlgorithms: ["sha1"] });
+  });
+
+  it("knows both IDs that an archived CHD has had", async () => {
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [{ checksums: { sha1: "e".repeat(40) }, dispose: workflowMocks.outputDispose, fileName: "Game.chd" }],
+      result: { assets: [] },
+    });
+    chd("Sony PlayStation");
+    await expect(saveIdsOf(new Blob(["zip"]), "game.zip")).resolves.toEqual({
+      ids: ["a".repeat(40), "c".repeat(40), DISC_ID],
+      saveId: DISC_ID,
+    });
+  });
+
+  it("names a one-disc PBP like the disc's BIN", async () => {
+    workflowMocks.probeRom.mockResolvedValue({
+      entries: [],
+      pbp: { discCount: 1, hasIndexEndOffsets: true, storedBlockCount: 0 },
+    });
+    workflowMocks.prepareEmulatorPbp.mockResolvedValue({
+      blob: new Blob(["bundle"]),
+      checksum: "b".repeat(40),
+      discId: DISC_ID,
+      expandedSizeBytes: 1,
+    });
+    await expect(saveIdsOf(new Blob(["pbp"]), "Game.pbp")).resolves.toEqual({
+      ids: ["b".repeat(40), DISC_ID],
+      saveId: DISC_ID,
+    });
+  });
+
+  it("keeps a PlayStation 2 disc's own SHA-1, because its save is the shared memory card", async () => {
+    vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: "true" } } });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    chd("Sony PlayStation 2");
+    await expect(saveIdsOf(new Blob(["chd"]), "game.chd")).resolves.toEqual({
+      ids: undefined,
+      saveId: "c".repeat(40),
+    });
+    expect(resolveSaveId).not.toHaveBeenCalled();
+  });
+
+  it("names a GameCube disc by its decoded contents and reads the old ID only when asked", async () => {
+    workflowMocks.probeRom.mockResolvedValue({ entries: [], gameId: "GXTE01", platform: "Nintendo GameCube" });
+    const oldId = (await loadEmulatorRom(new Blob(["disc"]), "game.rvz")).checksum;
+    workflowMocks.probeRom.mockResolvedValue({
+      discId: DISC_ID,
+      entries: [],
+      gameId: "GXTE01",
+      platform: "Nintendo GameCube",
+    });
+    const blob = new Blob(["disc"]);
+    const read = vi.spyOn(blob, "slice");
+    const loaded = await loadEmulatorRom(blob, "game.rvz");
+    expect(loaded.checksum).toBe(DISC_ID);
+    expect(read).not.toHaveBeenCalled();
+    await expect(loaded.saveIds?.()).resolves.toEqual([oldId, DISC_ID]);
+    await loaded.saveIds?.();
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("names a GameCube disc out of an archive like the loose disc", async () => {
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [
+        {
+          checksums: { "disc-id": DISC_ID, sha1: "e".repeat(40) },
+          dispose: workflowMocks.outputDispose,
+          fileName: "Game.iso",
+          romType: { platform: "Nintendo GameCube" },
+        },
+      ],
+      result: { assets: [] },
+    });
+    await expect(saveIdsOf(new Blob(["zip"]), "game.zip")).resolves.toEqual({
+      ids: ["e".repeat(40), DISC_ID],
+      saveId: DISC_ID,
+    });
+  });
+
+  it("plays under the ID that the save lookup returns", async () => {
+    chd("Sony PlayStation");
+    resolveSaveId.mockImplementationOnce(async (_sharedId: string, readIds: () => Promise<string[]>) => {
+      const [own] = await readIds();
+      return own;
+    });
+    await expect(saveIdsOf(new Blob(["chd"]), "game.chd")).resolves.toMatchObject({ saveId: "c".repeat(40) });
   });
 });

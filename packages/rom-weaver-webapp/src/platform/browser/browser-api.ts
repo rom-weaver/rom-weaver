@@ -149,11 +149,14 @@ const prepareEmulatorPbp = async (
   return preparePbpEmulatorBundle(browserRuntime.workerIo, source, fileName, discCount, options);
 };
 
-type BrowserProbeRomOptions = Partial<Pick<NonNullable<CompressionProbeInput["options"]>, "onProgress" | "signal">>;
+type BrowserProbeRomOptions = Partial<
+  Pick<NonNullable<CompressionProbeInput["options"]>, "discId" | "onProgress" | "signal">
+>;
 
 /**
  * Metadata-only look at one input: its entries, the platform decoded from its
- * bytes, and a CHD's header digests. Nothing is extracted.
+ * bytes, and a CHD's header digests. `discId` adds the ID that every container
+ * of the same disc shares. Nothing is extracted.
  */
 const probeRom = async (source: Blob, fileName: string, options: BrowserProbeRomOptions = {}) => {
   const probe = browserRuntime.compression.probe;

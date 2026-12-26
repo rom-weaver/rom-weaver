@@ -26,6 +26,7 @@
   "emulator-ps2.browser.test.js": 20,
   "emulator-save-session.browser.test.js": 4.2,
   "emulator-saves.browser.test.js": 3.6,
+  "emulator-shared-saves.browser.test.js": 10,
   "expected-rom-card.browser.test.js": 7.7,
   "extraction-tree.browser.test.js": 4.1,
   "file-classification.browser.test.js": 3,

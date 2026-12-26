@@ -411,6 +411,7 @@ impl CliApp {
         if let Some(invalid) = algorithms.iter().find(|algorithm| {
             !supported_algorithms()
                 .iter()
+                .chain([&rom_weaver_checksum::DISC_ID_ALGORITHM])
                 .any(|supported| supported.eq_ignore_ascii_case(algorithm))
         }) {
             return self.finish(

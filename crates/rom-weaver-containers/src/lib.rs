@@ -19,6 +19,7 @@ pub mod cd_sector;
 pub mod chd;
 pub mod chd_rs;
 mod constants;
+mod disc_id;
 mod ecm;
 mod extract_support;
 mod formats;
@@ -65,6 +66,8 @@ use rom_weaver_core::{
 use serde_json::{Map, Value, json};
 use zeekstd::{DecodeOptions as ZeekstdDecodeOptions, SeekTable as ZeekstdSeekTable};
 use zstd::bulk::{Compressor as ZstdCompressor, Decompressor as ZstdDecompressor};
+
+pub use disc_id::read_disc_id;
 
 use archive_entries::{ArchiveInputEntry, collect_create_entries, sum_input_file_bytes};
 pub use archive_formats::{
