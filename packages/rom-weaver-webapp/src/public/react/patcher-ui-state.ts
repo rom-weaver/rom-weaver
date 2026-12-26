@@ -91,7 +91,7 @@ type PatcherUiState = {
     label: string;
     /** Every mismatching patch failed its own file CRC: the row blames the patch, not the ROM. */
     namesDamagedPatch: boolean;
-    /** The last run spent the override, and nothing has changed since. */
+    /** The run in progress, or the output it left, used the override. */
     used: boolean;
   };
 };

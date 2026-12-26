@@ -64,14 +64,17 @@ import { clearApplyEntries } from "./emulator-session-store.ts";
 // chosen weave format) back to the defaults.
 const withoutWeavePackage = ({ weavePackage: _weave, bundlePackage: _bundle, ...rest }: Record<string, unknown> = {}) =>
   rest;
+// The app's flat settings hold requireInputChecksumMatch at the top level and under validation.
+// The wrong-ROM card saves it mid-job, so the session copies it over on its own.
+const withoutRequireMatch = ({ requireInputChecksumMatch: _match, ...rest }: Record<string, unknown> = {}) => rest;
 const createSettingsIdentityKey = (settings: ApplyPatchFormSettings) => {
   const output = withoutWeavePackage(settings.output);
-  // The wrong-ROM card saves requireInputChecksumMatch mid-job. The session copies it over on its own.
-  const validation = { ...settings.validation, requireInputChecksumMatch: undefined };
-  return JSON.stringify(
-    { ...withoutWeavePackage(settings), output: Object.keys(output).length ? output : undefined, validation },
-    (_key, value) => (typeof value === "function" ? "[function]" : value),
-  );
+  const identity = {
+    ...withoutRequireMatch(withoutWeavePackage(settings)),
+    output: Object.keys(output).length ? output : undefined,
+    validation: withoutRequireMatch(settings.validation),
+  };
+  return JSON.stringify(identity, (_key, value) => (typeof value === "function" ? "[function]" : value));
 };
 
 const sameStringSet = (left: ReadonlySet<string>, right: ReadonlySet<string>): boolean =>

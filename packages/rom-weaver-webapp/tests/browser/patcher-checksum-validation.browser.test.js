@@ -237,7 +237,7 @@ const mountWithSavedSettings = async () => {
     const [requireInputChecksumMatch, setRequireInputChecksumMatch] = useState(true);
     return createElement(
       RomWeaverSettingsProvider,
-      { settings: { validation: { requireInputChecksumMatch } } },
+      { settings: { requireInputChecksumMatch } },
       createElement(ApplyPatchForm, { onAlwaysPatchAnyway: () => setRequireInputChecksumMatch(false) }),
     );
   };
