@@ -343,8 +343,12 @@ description = "Verify feature-gated and browser test target selection"
 run = "node {{ config_root }}/scripts/quality-test-selection.mjs"
 
 [tasks.quality-mutation]
-description = "Mutation evidence: broad, diff BASE, or list"
+description = "Mutation evidence: broad, wide, diff BASE, or list"
 run = "node {{ config_root }}/scripts/quality-mutation.mjs"
+
+[tasks.quality-mutation-webapp]
+description = "Webapp unit-test mutation evidence for one shard (pass I/N)"
+run = "node {{ config_root }}/scripts/quality-mutation-webapp.mjs"
 
 [tasks.quality-fuzz]
 description = "Bounded owned-parser fuzzing: smoke or deep"
