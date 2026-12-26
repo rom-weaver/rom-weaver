@@ -47,7 +47,7 @@ import {
   type EmulatorSessionEntry,
 } from "./emulator-session-store.ts";
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
-import { loadEmulatorRom, renameRomToOutput } from "./components/emulator-load-rom.ts";
+import { loadEmulatorRom, releaseLoadedEmulatorRom, renameRomToOutput } from "./components/emulator-load-rom.ts";
 import { useRomWeaverSettings } from "./settings-context.tsx";
 import { useLatestRef } from "./use-latest-ref.ts";
 import { createIndeterminateWorkflowProgress } from "./workflow-run-hooks.ts";
@@ -361,6 +361,8 @@ type PostApplyActionsOptions = {
   downloadBehavior: PostApplyActionBehavior;
   fileName: string;
   focusDownload: () => void;
+  /** False once the output was discarded, such as by a patch change while its download waits for the user. */
+  isCurrent?: () => boolean;
   loadRom?: typeof loadEmulatorRom;
   onAutomaticActionFailed?: (action: "download" | "test") => void;
   onSelectTestView?: () => void;
@@ -398,6 +400,7 @@ const runPostApplyActions = async ({
   downloadBehavior,
   fileName,
   focusDownload,
+  isCurrent = () => true,
   loadRom = loadEmulatorRom,
   onAutomaticActionFailed,
   onSelectTestView,
@@ -417,6 +420,7 @@ const runPostApplyActions = async ({
       await Promise.resolve(download());
       downloaded = true;
     } catch {
+      if (!isCurrent()) return { downloaded, tested: false };
       onAutomaticActionFailed?.("download");
       // Browsers can reject a download started after the Run gesture expired. The pending
       // button remains available, and focusing it gives the user a direct recovery path.
@@ -424,7 +428,7 @@ const runPostApplyActions = async ({
     }
   }
 
-  if (!shouldTest) return { downloaded, tested: false };
+  if (!(shouldTest && isCurrent())) return { downloaded, tested: false };
   if (!core) return { downloaded, tested: false };
 
   let entry = retainedEntry || null;
@@ -433,12 +437,17 @@ const runPostApplyActions = async ({
       const playableOutput = output.output as EmulatorPlayableOutput;
       releaseLargeGames();
       const blob = await playableOutput.getBlob?.();
+      if (!isCurrent()) return { downloaded, tested: false };
       if (!blob) {
         onAutomaticActionFailed?.("test");
         return { downloaded, tested: false };
       }
       const outputFileName = playableOutput.fileName || fileName;
       const loaded = await loadRom(blob, outputFileName);
+      if (!isCurrent()) {
+        releaseLoadedEmulatorRom(loaded);
+        return { downloaded, tested: false };
+      }
       entry = {
         blob: loaded.blob,
         checksum: loaded.checksum,
@@ -454,7 +463,7 @@ const runPostApplyActions = async ({
       };
       addSessionEntry(entry);
     } catch {
-      onAutomaticActionFailed?.("test");
+      if (isCurrent()) onAutomaticActionFailed?.("test");
       return { downloaded, tested: false };
     }
   }
@@ -835,6 +844,8 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
             ...(activePatchOptions ? { patchOptions: activePatchOptions } : {}),
           });
           const initialDownloadFileName = recordApplyCompletion(currentContext, result);
+          // Any change that retires the output also clears the pending result.
+          const isCurrent = () => pendingDownloadResultRef.current === result;
           if (claimPostApplyRun(postApplyResultRef, result)) {
             const { core, fileName, platform, retainedEntry } = describePostApplyEmulator(
               session,
@@ -848,6 +859,7 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
               downloadBehavior: postApplyDownloadBehaviorRef.current,
               fileName,
               focusDownload: focusPendingDownload,
+              isCurrent,
               onAutomaticActionFailed: () => {
                 setPostApplyDownloadBehaviorOverride(
                   postApplyDownloadBehaviorWithFallback(postApplyDownloadBehaviorRef.current),
@@ -861,7 +873,7 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
               testBehavior: postApplyTestBehaviorRef.current,
             });
           }
-          onApplyComplete?.(result);
+          if (isCurrent()) onApplyComplete?.(result);
         } catch (error) {
           const normalizedError = toError(error);
           // No output will come from this run, so no boot check will use the context.

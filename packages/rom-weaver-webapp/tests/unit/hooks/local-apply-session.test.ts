@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { LocalApplyPatchFormSessionOptions } from "../../../src/public/react/apply-session-types.ts";
+import { addEntry, getEmulatorSessionState } from "../../../src/public/react/emulator-session-store.ts";
 import { getBinarySourceListStableIds } from "../../../src/public/react/input-session-helpers.ts";
 import type { BinarySource } from "../../../src/public/react/patcher-form.ts";
 import { useLocalApplyPatchFormSession } from "../../../src/public/react/patcher-form-session.ts";
@@ -20,7 +21,10 @@ const applyResult = (): ApplyWorkflowResult =>
   }) as unknown as ApplyWorkflowResult;
 
 // Drive the real orchestration hook without staging stubs to check its observable controller contract.
-const renderSession = (overrides: Partial<LocalApplyPatchFormSessionOptions> = {}) => {
+const renderSession = (
+  overrides: Partial<LocalApplyPatchFormSessionOptions> = {},
+  settings: Record<string, unknown> = {},
+) => {
   const applyPatches = vi.fn(async () => applyResult());
   const downloadOutput = vi.fn();
   const onSettingsChange = vi.fn();
@@ -37,7 +41,7 @@ const renderSession = (overrides: Partial<LocalApplyPatchFormSessionOptions> = {
   const wrapper = ({ children }: { children?: ReactNode }) =>
     createElement(
       RomWeaverSettingsProvider,
-      { settings: { postApplyDownloadBehavior: "auto-show", postApplyTestBehavior: "show" } },
+      { settings: { postApplyDownloadBehavior: "auto-show", postApplyTestBehavior: "show", ...settings } },
       children,
     );
   const utils = renderHook((props: LocalApplyPatchFormSessionOptions) => useLocalApplyPatchFormSession(props), {
@@ -514,6 +518,47 @@ describe("useLocalApplyPatchFormSession apply flow", () => {
     });
     expect(applyPatches).toHaveBeenCalledTimes(5);
     expect(downloadOutput).toHaveBeenCalledTimes(5);
+  });
+
+  it("does not open Test or report the run when its output is discarded while the download waits", async () => {
+    let finishDownload: () => void = () => undefined;
+    const downloadOutput = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishDownload = resolve;
+        }),
+    );
+    const onApplyComplete = vi.fn();
+    const onSelectView = vi.fn();
+    const patches = [source("a.sfc.ips"), source("b.ips")];
+    const inputs = [source("rom.sfc")];
+    const { result } = renderSession(
+      { downloadOutput, inputs, onApplyComplete, onSelectView, patches },
+      { postApplyTestBehavior: "auto-show" },
+    );
+    addEntry({
+      artifact: { dispose: async () => undefined, getBlob: async () => new Blob(["x"]) },
+      core: "snes9x",
+      fileName: "rom.sfc",
+      id: "apply-rom",
+      sizeBytes: 1,
+      source: "apply",
+    } as never);
+
+    let run: Promise<void> | undefined;
+    act(() => {
+      run = Promise.resolve(result.current.localOutputController.runPrimaryAction());
+    });
+    await waitFor(() => expect(downloadOutput).toHaveBeenCalledOnce());
+    // The save dialog is open, and the patch list changes behind it.
+    act(() => result.current.localUiController.providePatchInputFiles?.([source("c.ips")]));
+    finishDownload();
+    await act(async () => run);
+
+    expect(getEmulatorSessionState().entries).toEqual([]);
+    expect(onSelectView).not.toHaveBeenCalled();
+    expect(onApplyComplete).not.toHaveBeenCalled();
+    expect(result.current.localOutputController.getState().pendingDownloadFileName).toBeNull();
   });
 
   it("starts only one workflow for concurrent run requests", async () => {

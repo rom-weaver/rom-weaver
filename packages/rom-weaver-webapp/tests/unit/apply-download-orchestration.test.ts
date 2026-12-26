@@ -176,6 +176,57 @@ describe("runPostApplyActions", () => {
     expect(outcome).toEqual({ downloaded: false, tested: true });
     expect(preparedEntry).toMatchObject({ sizeBytes: 4, expandedSizeBytes });
   });
+
+  describe("when the output is discarded", () => {
+    const discardDuring = async (step: "download" | "failed download" | "read" | "failed read" | "load") => {
+      const calls: string[] = [];
+      let current = true;
+      const pass = (name: string) => {
+        if (step === name) current = false;
+        if (step !== `failed ${name}`) return;
+        current = false;
+        throw new Error("the file is gone");
+      };
+      const output = result();
+      Object.assign(output.output, {
+        getBlob: async () => {
+          pass("read");
+          return new Blob(["rom"]);
+        },
+      });
+      const outcome = await runPostApplyActions({
+        addSessionEntry: () => calls.push("add"),
+        core: "snes",
+        download: async () => pass("download"),
+        downloadBehavior: "auto-show",
+        fileName: "patched.sfc",
+        focusDownload: () => calls.push("focus"),
+        isCurrent: () => current,
+        loadRom: async (blob, fileName) => {
+          pass("load");
+          return { blob, checksum: "a".repeat(40), fileName, release: async () => void calls.push("release") };
+        },
+        onAutomaticActionFailed: (action) => calls.push(`fallback:${action}`),
+        onSelectTestView: () => calls.push("navigate"),
+        output,
+        platform: "snes",
+        releaseLargeGames: () => undefined,
+        setCurrentGame: () => calls.push("current"),
+        testBehavior: "auto-show",
+      });
+      return { calls, tested: outcome.tested };
+    };
+
+    it.each([
+      ["download", []],
+      ["failed download", []],
+      ["read", []],
+      ["failed read", []],
+      ["load", ["release"]],
+    ] as const)("stops at the %s", async (step, calls) => {
+      expect(await discardDuring(step)).toEqual({ calls, tested: false });
+    });
+  });
 });
 
 describe("claimPostApplyRun", () => {
