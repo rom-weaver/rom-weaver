@@ -938,8 +938,8 @@ const expectedEmulatorJsStamp = (pathname: string): string | undefined => {
   return relativePath ? EMULATORJS_FILES[relativePath] : undefined;
 };
 
-// EmulatorJS adds a `?v=` query to core and report URLs, and the offline download uses the bare URL. A listed
-// file is checked by its SHA-256, so one entry at the bare URL serves both.
+// EmulatorJS adds a `?v=` query to core and report URLs. The offline download uses the bare URL.
+// A listed file's SHA-256 is checked, so one bare-URL entry serves both URLs.
 const emulatorJsCacheUrl = (url: URL): string =>
   expectedEmulatorJsStamp(url.pathname) ? `${url.origin}${url.pathname}` : url.href;
 
@@ -974,7 +974,7 @@ const serveEmulatorJsAsset = async ({ request, url }: { request: Request; url: U
   return withCrossOriginIsolationHeaders(fetchedResponse, credentialless) || fetchedResponse;
 };
 
-/** Keep one current entry for a listed EmulatorJS file, at its bare URL. Returns whether `request` was removed. */
+/** Keep each listed file's current entry at its bare URL; return whether `request` was removed. */
 const settleEmulatorJsEntry = async (cache: Cache, request: Request, expectedSha256: string | undefined) => {
   const isCurrent = (response: Response | undefined) =>
     Boolean(expectedSha256) && response?.headers.get(EMULATORJS_SHA256_HEADER) === expectedSha256;
@@ -990,7 +990,7 @@ const settleEmulatorJsEntry = async (cache: Cache, request: Request, expectedSha
   return true;
 };
 
-/** Remove outdated or unlisted EmulatorJS cache entries, and keep each file only at its bare URL. */
+/** Remove outdated or unlisted EmulatorJS cache entries; keep each file only at its bare URL. */
 const cleanEmulatorJsCache = async () => {
   if (Object.keys(EMULATORJS_FILES).length === 0) return;
   const cache = await caches.open(EMULATORJS_CACHE_NAME);
