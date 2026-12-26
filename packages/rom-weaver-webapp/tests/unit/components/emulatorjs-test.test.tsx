@@ -22,6 +22,7 @@ const emulatorAudioMocks = vi.hoisted(() => ({
   disposeEmulatorAudioContext: vi.fn(),
   prepareEmulatorAudioContext: vi.fn(() => true),
   registerEmulatorStartRequestHandler: vi.fn(() => () => undefined),
+  releaseEmulatorAudioContext: vi.fn(),
   requestEmulatorStartFromUserAction: vi.fn(() => true),
 }));
 
