@@ -404,6 +404,19 @@ describe("compress service", () => {
       expect(extract).not.toHaveBeenCalled();
     });
 
+    it("lists an archive with tens of thousands of files without freezing the tab", async () => {
+      const folders = Array.from({ length: 100 }, (_, index) => `set/part-${index}`);
+      const files = Array.from({ length: 20_000 }, (_, index) => `${folders[index % 100]}/file-${index}.bin`);
+      const probe = async () => ({ entries: ["set", ...folders, ...files].map((filename) => ({ filename })) });
+      const runtime = { compression: { probe } } as unknown as WorkflowRuntime;
+
+      const startedAt = performance.now();
+      const listing = await listCompressInput(file("set.7z"), runtime);
+      // Comparing every entry with every other one takes several seconds here; one pass takes milliseconds.
+      expect(performance.now() - startedAt).toBeLessThan(1500);
+      expect(listing.entries).toEqual(files.map((path) => ({ path })));
+    });
+
     it("falls back to extracting everything when a container cannot be listed", async () => {
       const probe = vi.fn(async () => {
         throw new Error("xiso probe is not supported yet");
