@@ -22,6 +22,7 @@ impl OutputSelection {
         let mut selection = Self::default();
         selection.explicit_output = match command {
             Commands::Compress(args) => Some(args.output.clone()),
+            Commands::Convert(args) => Some(args.output.clone()),
             Commands::Playlist(args) => args.output.clone(),
             Commands::Patch(PatchCommands::Apply(args)) => args.output.clone(),
             Commands::Patch(PatchCommands::Create(args)) => args.output.clone(),
@@ -101,8 +102,8 @@ pub(super) fn render_success(
         // A successful trim prints nothing on stdout. `render_verbose` (`-v`) and
         // `output_confirmation_lines` (explicit `-o` on a terminal) report written files on stderr.
         "trim" => {}
-        "extract" | "compress" | "playlist" | "patch-apply" | "bundle-create" | "save-convert"
-        | "tools-ppf-undo" | "tools-msu1" | "tools-lpl" => {
+        "extract" | "compress" | "convert" | "playlist" | "patch-apply" | "bundle-create"
+        | "save-convert" | "tools-ppf-undo" | "tools-msu1" | "tools-lpl" => {
             render_emitted_files(surface, event, selection);
         }
         "patch-create" => {
@@ -148,10 +149,10 @@ fn wrote_lines(event: &ProgressEvent, include: impl Fn(&Value) -> bool) -> Vec<S
     else {
         return Vec::new();
     };
-    // Only `compress` and `patch-create` set `format` to the written format. Elsewhere it names an
+    // Only `compress`, `convert`, and `patch-create` set `format` to the written format. Elsewhere it names an
     // input or the command. Trim reports `output_format` only when the input is an Xbox ISO (XISO).
     let output_format = match event.command.as_str() {
-        "compress" | "patch-create" => event.format.as_deref(),
+        "compress" | "convert" | "patch-create" => event.format.as_deref(),
         "trim" => event
             .details
             .as_ref()
@@ -184,6 +185,7 @@ const CONFIRMED_OUTPUT_COMMANDS: &[&str] = &[
     "patch-apply",
     "patch-create",
     "compress",
+    "convert",
     "playlist",
     "bundle-create",
     "save-convert",

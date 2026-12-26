@@ -291,6 +291,33 @@ for when you want to override that."
         )
     )]
     Compress(CompressCommand),
+    // Native-only: the browser's Convert page composes `extract` and `compress` itself.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    #[command(
+        about = "Turn a ROM, disc image, or archive into another format",
+        long_about = "\
+Turn a ROM, disc image, or archive into another format in one step.
+
+The format comes from the --output extension:
+
+  rom-weaver convert game.cso -o game.chd
+  rom-weaver convert game.rvz -o game.iso
+  rom-weaver convert game.cia -o game.cci
+  rom-weaver convert roms.rar -o roms.7z
+
+A compressed or archived input is unpacked first, up to eight levels deep, so a
+disc inside a .zip converts straight to .chd. Pass --select when an archive
+holds more than one ROM. An archive converted to .zip or .7z keeps every file.
+
+Formats that can be written: zip, 7z, chd, rvz, z3ds, and the uncompressed form
+of what is inside, such as .iso, .gcm, .cue, .gdi, .cci, .z64, or .xiso. A
+conversion that makes no sense, such as a cartridge ROM to .chd or .iso, stops
+with the formats that file can become.
+
+--codec, --level, and --rvz-block-size work as they do for `compress`."
+    )]
+    Convert(ConvertCommand),
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
@@ -1859,6 +1886,11 @@ pub use extract_progress::{ExtractStepDetails, ExtractedFileEntry};
 #[path = "compress_trim_batch.rs"]
 mod compress_trim_batch;
 
+#[cfg(not(target_arch = "wasm32"))]
+mod convert_command;
+#[cfg(not(target_arch = "wasm32"))]
+mod convert_iso;
+
 // Pure planning (no threads/fs), so it compiles on wasm too - the browser calls `plan-extract-batch`
 // to schedule its multi-worker pool with the same Rust policy the native executor uses.
 #[path = "extract_batch_plan.rs"]
@@ -1953,6 +1985,8 @@ pub use self::{
 pub use parse_weave_for_fuzzing as parse_bundle_for_fuzzing;
 
 mod command_args;
+#[cfg(not(target_arch = "wasm32"))]
+pub use command_args::ConvertCommand;
 pub use command_args::{
     ArchiveSelectionArgs, ChdVerifyCommand, CheatAction, CheatCommand, CheatSelectionArgs,
     ChecksumCommand, CompressCommand, ExtractCommand, IdentifyCommand, IdentifyDatabaseCommands,

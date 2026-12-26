@@ -1045,6 +1045,11 @@ msgstr "se aplica después del parche {n}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.patch.runsOnLabel"
+msgstr "Se aplica a"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.zipOnly"
 msgstr "Se aplica a un .zip. En la carpeta, los discos se quedan donde están y en su formato."
 
@@ -1280,8 +1285,18 @@ msgstr "Auto compara la suma de comprobación de origen del parche con los tres 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.patch.headerAuto"
+msgstr "Automática"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patchInputs.auto"
 msgstr "Automático"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.patch.headerAutoResolved"
+msgstr "Automática ({mode})"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1292,6 +1307,11 @@ msgstr "Detección automática"
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.offlineDisabledDetail"
 msgstr "Las descargas automáticas sin conexión están desactivadas."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.patch.n64Auto"
+msgstr "Automático: {order}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1346,7 +1366,7 @@ msgstr "Compilación beta"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64Order.big-endian"
-msgstr "big endian (.z64)"
+msgstr "Big endian (.z64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1450,13 +1470,13 @@ msgstr "por el paquete"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.patch.n64Auto"
-msgstr "orden de bytes automático ({order})"
+msgid "ui.patch.n64Label"
+msgstr "Orden de bytes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64Order.byte-swapped"
-msgstr "bytes intercambiados (.v64)"
+msgstr "Bytes intercambiados (.v64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3725,16 +3745,6 @@ msgstr "cabecera"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.patch.headerAuto"
-msgstr "cabecera automática"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.patch.headerAutoResolved"
-msgstr "cabecera automática ({mode})"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.header"
 msgstr "Opciones de encabezado"
 
@@ -4046,7 +4056,7 @@ msgstr "conservar"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.keepHeader"
-msgstr "conservar {header}"
+msgstr "Conservar {header}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4066,7 +4076,7 @@ msgstr "mantener actual"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64KeepCurrent"
-msgstr "mantener actual ({order})"
+msgstr "Mantener actual: {order}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4246,7 +4256,7 @@ msgstr "Reúne todos los discos de un juego multidisco en una lista .m3u para qu
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64Order.little-endian"
-msgstr "little endian (.n64)"
+msgstr "Little endian (.n64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5946,7 +5956,12 @@ msgstr "Comprobación previa superada"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightPassedUncompared"
-msgstr "Comprobación previa superada, nada comparado"
+msgstr "Listo para aplicar, sin comprobar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.patch.preflightUncomparedShort"
+msgstr "Listo, sin comprobar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6287,6 +6302,11 @@ msgstr "Base de datos ROM: {name}"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.testThesis"
 msgstr "Prueba tu ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.patch.headerLabel"
+msgstr "Cabecera de la ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6810,6 +6830,11 @@ msgstr "Saltar al contenido principal"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.slot"
+msgstr "Ranura {n}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.slotIndex"
 msgstr "ranura {slot} · índice {index}"
 
@@ -6951,7 +6976,7 @@ msgstr "quitar"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.stripHeader"
-msgstr "quitar {header}"
+msgstr "Quitar {header}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8482,3 +8507,13 @@ msgstr "Las descargas en ZIP no están disponibles en este navegador."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z y paquetes"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.wrongPageBody"
+msgstr "{count, plural, one {Esta página no puede usar este archivo.} other {Esta página no puede usar estos archivos.}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.noteStayAnyway"
+msgstr "Abrir aquí de todos modos."

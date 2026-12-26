@@ -3,6 +3,7 @@ import {
   classifyDropEntry,
   countDropEntries,
   isEmulatorSaveExportName,
+  isWrongPageDrop,
   isUsableDropFile,
   planDropDestinations,
   planConversionDestination,
@@ -139,6 +140,70 @@ describe("planDropRedirect", () => {
   it("never redirects from workflows that take any file", () => {
     expect(planDropRedirect("identify", counts("game.sfc", "hack.ips"))).toBeNull();
     expect(planDropRedirect("home", counts("game.sfc", "hack.ips"))).toBeNull();
+  });
+});
+
+describe("isWrongPageDrop", () => {
+  const wrong = (view: string, ...names: string[]) =>
+    isWrongPageDrop(
+      view,
+      names.map((name) => ({ name })),
+    );
+
+  it.each([
+    ["extract", "game.gba"],
+    ["extract", "hack.ips"],
+    ["identify", "hack.bps"],
+    ["identify", "game.sav"],
+    ["patcher", "game.sav"],
+    ["weave", "game.srm"],
+    ["playlist", "game.sfc"],
+    ["ppf-undo", "hack.ips"],
+    ["save-editor", "game.gba"],
+    ["save-editor", "hack.ips"],
+    ["test", "game.wbfs"],
+    ["test", "game.pce"],
+    ["trim", "game.sfc"],
+    ["trim", "game.rvz"],
+  ])("asks on %s for %s", (view, name) => {
+    expect(wrong(view, name)).toBe(true);
+  });
+
+  it.each([
+    ["checksum", "hack.ips"],
+    ["compress", "game.sav"],
+    ["convert", "hack.ips"],
+    ["creator", "game.sav"],
+    ["extract", "game.iso"],
+    ["extract", "game.zip"],
+    ["extract", "game.cia"],
+    ["home", "game.sav"],
+    ["identify", "game.sfc"],
+    ["patcher", "game.sfc"],
+    ["patcher", "notes.txt"],
+    ["playlist", "Game (Disc 1).chd"],
+    ["ppf-undo", "undo.ppf"],
+    ["save-editor", "game.sav"],
+    ["test", "game.sfc"],
+    ["test", "game.sav"],
+    ["test", "game.zip"],
+    ["trim", "game.bin"],
+    ["trim", "game.gba"],
+    ["trim", "game.zcci"],
+    ["trim", "game.zip"],
+  ])("leaves %s alone with %s", (view, name) => {
+    expect(wrong(view, name)).toBe(false);
+  });
+
+  it("asks only when the page can use none of the files", () => {
+    expect(wrong("identify", "game.sfc", "hack.ips")).toBe(false);
+    expect(wrong("identify", "hack.ips", "fix.bps")).toBe(true);
+    expect(wrong("identify")).toBe(false);
+  });
+
+  it("judges a disc by its sheet, not by its tracks", () => {
+    expect(wrong("extract", "game.cue", "game.bin")).toBe(true);
+    expect(wrong("playlist", "game.cue", "game.bin")).toBe(false);
   });
 });
 

@@ -1058,7 +1058,12 @@ const runAccessibilityAudit = async (createContext, baseUrl) => {
       { buffer: romFixture, mimeType: "application/octet-stream", name: "alpha.bin" },
       { buffer: romFixture, mimeType: "application/octet-stream", name: "beta.bin" },
     ]);
-    const selectionDialog = page.locator(".rw-modal.select-modal");
+    // Two ROMs with no patch: the page first asks whether they make a patch, and staying asks which one to use.
+    const routeDialog = page.locator(".rw-modal.route-modal");
+    await routeDialog.waitFor({ state: "visible", timeout: 60_000 });
+    await scanVariants(page, "drop destination");
+    await routeDialog.getByRole("button", { name: /^Stay on/ }).click();
+    const selectionDialog = page.locator(".rw-modal.select-modal:not(.route-modal)");
     await selectionDialog.waitFor({ state: "visible", timeout: 60_000 });
     await scanVariants(page, "candidate selection");
     await selectionDialog.locator("button.dlg-x").click();
@@ -1558,6 +1563,10 @@ const runPpfUndoJourney = async (createContext, baseUrl) => {
     if (compressed.suggestedFilename() !== "patched-restored.zip")
       throw new Error("PPF Undo: unexpected ZIP output name");
     await picker.setInputFiles(patchFile(Buffer.from("PATCHEOF"), "unsupported.ips"));
+    // The page asks where a patch it can't undo belongs; staying keeps the file here, where the form explains itself.
+    const routeDialog = page.locator(".rw-modal.route-modal");
+    await routeDialog.getByRole("button", { name: /^Apply Patches/ }).waitFor();
+    await routeDialog.getByRole("button", { name: /^Stay on/ }).click();
     await page.locator("#ppf-undo-container").getByRole("alert").filter({ hasText: "No valid PPF patch" }).waitFor();
     if (!(await restore.isDisabled())) throw new Error("PPF Undo: unsupported patch left the prior patch runnable");
     await picker.setInputFiles(patchFile(validPatch, "replacement.ppf"));
