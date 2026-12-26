@@ -3,7 +3,7 @@
 //! [`check`] refuses a plan before anything changes. [`apply`] journals each change and undoes
 //! them all on failure. An original or replaced file is deleted only after every change worked.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
@@ -26,6 +26,8 @@ pub(super) struct FileOp {
     pub(super) source: Option<PathBuf>,
     pub(super) target: PathBuf,
     pub(super) content: OpContent,
+    /// Set by [`check`]: the file now at `target` may be replaced.
+    pub(super) replaces: bool,
 }
 
 /// The filesystem calls a test can make fail.
@@ -33,6 +35,8 @@ pub(super) struct FileCalls<'a> {
     pub(super) rename: &'a dyn Fn(&Path, &Path) -> io::Result<()>,
     pub(super) hard_link: &'a dyn Fn(&Path, &Path) -> io::Result<()>,
     pub(super) write: &'a dyn Fn(&mut fs::File, &[u8]) -> io::Result<()>,
+    /// Flushes a written file to disk.
+    pub(super) sync: &'a dyn Fn(&fs::File) -> io::Result<()>,
     /// Deletes an original a move has finished with.
     pub(super) remove: &'a dyn Fn(&Path) -> io::Result<()>,
 }
@@ -49,6 +53,10 @@ fn write_bytes(file: &mut fs::File, bytes: &[u8]) -> io::Result<()> {
     file.write_all(bytes)
 }
 
+fn sync_file(file: &fs::File) -> io::Result<()> {
+    file.sync_all()
+}
+
 fn remove_original(path: &Path) -> io::Result<()> {
     fs::remove_file(path)
 }
@@ -57,11 +65,17 @@ pub(super) const NATIVE_FILE_CALLS: FileCalls<'static> = FileCalls {
     rename: &rename_file,
     hard_link: &link_file,
     write: &write_bytes,
+    sync: &sync_file,
     remove: &remove_original,
 };
 
 fn path_key(path: &Path) -> Result<PathBuf> {
     playlist::absolute_normalized(path)
+}
+
+/// `path` as a case-insensitive filesystem compares it.
+fn folded_key(path: &Path) -> Result<String> {
+    Ok(path_key(path)?.to_string_lossy().to_lowercase())
 }
 
 /// Whether `op` leaves its target as it is: it is already the source, or a copy or link of it.
@@ -91,8 +105,7 @@ fn changes(ops: &[FileOp], mode: TransferMode) -> Result<Vec<&FileOp>> {
 fn check_targets_are_unique(ops: &[FileOp]) -> Result<()> {
     let mut targets = HashSet::new();
     for op in ops {
-        let folded = path_key(&op.target)?.to_string_lossy().to_lowercase();
-        if !targets.insert(folded) {
+        if !targets.insert(folded_key(&op.target)?) {
             return Err(RomWeaverError::Validation(format!(
                 "two files would both be written as `{}`; rename one of them",
                 op.target.display()
@@ -160,19 +173,29 @@ fn check_sheet_is_not_a_link(source: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Refuse to move a file out of a folder it cannot be deleted from.
+/// Refuse to move a file out of a folder it cannot be deleted from. A dry run calls this, so it
+/// asks without creating a file. Elsewhere the rename itself fails and the run is undone.
+#[cfg(unix)]
 fn check_can_be_removed(source: &Path) -> Result<()> {
-    path_access::check_writable_dir(&weave_apply::parent_dir(source)).map_err(|error| {
-        RomWeaverError::Validation(format!(
-            "`{}` cannot be moved: {error}; use --mode copy",
-            source.display()
-        ))
-    })
+    use std::os::unix::ffi::OsStrExt;
+    let folder = weave_apply::parent_dir(source);
+    let name = std::ffi::CString::new(folder.as_os_str().as_bytes())
+        .map_err(|error| RomWeaverError::Validation(format!("`{}`: {error}", folder.display())))?;
+    // SAFETY: `name` is a NUL-terminated string that outlives the call.
+    if unsafe { libc::access(name.as_ptr(), libc::W_OK | libc::X_OK) } == 0 {
+        return Ok(());
+    }
+    Err(RomWeaverError::Validation(format!(
+        "`{}` cannot be moved: `{}` is not writable: {}; use --mode copy",
+        source.display(),
+        folder.display(),
+        io::Error::last_os_error()
+    )))
 }
 
-/// Refuse a plan that would lose a file, before anything changes. `force` is `None` for a command
-/// without `--force`.
-pub(super) fn check(ops: &[FileOp], mode: TransferMode, force: Option<bool>) -> Result<()> {
+/// Refuse a plan that would lose a file, before anything changes, and mark the targets [`apply`]
+/// may replace. `force` is `None` for a command without `--force`.
+pub(super) fn check(ops: &mut [FileOp], mode: TransferMode, force: Option<bool>) -> Result<()> {
     check_targets_are_unique(ops)?;
     let changes = changes(ops, mode)?;
     let sources: Vec<&Path> = changes
@@ -190,11 +213,16 @@ pub(super) fn check(ops: &[FileOp], mode: TransferMode, force: Option<bool>) -> 
         check_each_file_moves_once(ops)?;
         for source in &sources {
             check_sheet_is_not_a_link(source)?;
+            #[cfg(unix)]
             check_can_be_removed(source)?;
         }
         for op in &changes {
             check_relative_link_still_resolves(op)?;
         }
+    }
+    // Every existing target passed `check_target`.
+    for op in ops {
+        op.replaces = fs::symlink_metadata(&op.target).is_ok();
     }
     Ok(())
 }
@@ -280,6 +308,7 @@ enum Kept<'a> {
 }
 
 impl Kept<'_> {
+    /// Recreate the deleted `path`. A partial file MUST NOT be left to pass for the original.
     fn restore(&self, path: &Path) -> Result<()> {
         match self {
             Self::Copy(copy) => {
@@ -288,25 +317,40 @@ impl Kept<'_> {
                 let mut made = Vec::new();
                 let result = msu1::copy_to_new_file(copy, path, &token, &mut made)
                     .and_then(|()| verify_copy(copy, path, &token));
+                if result.is_err() {
+                    for file in &made {
+                        let _ = fs::remove_file(file);
+                    }
+                }
                 rom_weaver_core::complete_in_progress_output(path);
                 result
             }
-            Self::Bytes(bytes) => fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(path)
-                .and_then(|mut file| file.write_all(bytes).and_then(|()| file.sync_all()))
-                .io_op(IoOp::Write, path),
+            Self::Bytes(bytes) => {
+                let mut file = fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(path)
+                    .io_op(IoOp::Create, path)?;
+                file.write_all(bytes)
+                    .and_then(|()| file.sync_all())
+                    .inspect_err(|_| {
+                        let _ = fs::remove_file(path);
+                    })
+                    .io_op(IoOp::Write, path)
+            }
         }
     }
 }
+
+/// How much of a file's name its set-aside name keeps.
+const ASIDE_NAME_BYTES: usize = 32;
 
 struct Transaction<'a> {
     calls: &'a FileCalls<'a>,
     token: CancellationToken,
     journal: Vec<Step>,
-    /// Every path a file has been set aside to.
-    asides: HashSet<PathBuf>,
+    /// Every path a file has been set aside to, with the path it had.
+    asides: HashMap<PathBuf, PathBuf>,
     originals: Vec<Original>,
     /// Files `--force` replaced, to delete once every original is gone.
     replaced: Vec<PathBuf>,
@@ -315,22 +359,24 @@ struct Transaction<'a> {
 impl Transaction<'_> {
     /// Rename `path` out of the way, beside itself.
     fn set_aside(&mut self, path: &Path) -> Result<PathBuf> {
+        // Cut short, so that a name near the filesystem's limit can still be set aside.
         let name = playlist::file_name_of(path);
+        let start = &name[..name.floor_char_boundary(ASIDE_NAME_BYTES)];
         let aside = (0_u32..)
-            .map(|number| path.with_file_name(format!("{name}.rw-aside-{number}")))
+            .map(|number| path.with_file_name(format!("{start}.rw-aside-{number}")))
             .find(|aside| fs::symlink_metadata(aside).is_err())
             .ok_or_else(|| {
                 RomWeaverError::Validation(format!("cannot set `{}` aside", path.display()))
             })?;
         self.rename(path, &aside).io_op(IoOp::Write, path)?;
-        self.asides.insert(aside.clone());
+        self.asides.insert(aside.clone(), path.to_path_buf());
         Ok(aside)
     }
 
     /// Schedule `source` for deletion. It is renamed first, which fails wherever deleting it
     /// would, while a rollback can still undo everything.
     fn retire(&mut self, source: &Path, copy: Option<&Path>) -> Result<()> {
-        let aside = if self.asides.contains(source) {
+        let aside = if self.asides.contains_key(source) {
             source.to_path_buf()
         } else {
             self.set_aside(source)?
@@ -366,8 +412,12 @@ impl Transaction<'_> {
             .collect();
         // Outermost first, so a rollback removes the innermost first.
         for dir in missing.iter().rev() {
-            fs::create_dir(dir).io_op(IoOp::CreateDir, dir)?;
-            self.journal.push(Step::MadeDir(dir.clone()));
+            match fs::create_dir(dir) {
+                Ok(()) => self.journal.push(Step::MadeDir(dir.clone())),
+                // Such as `new/..`, which exists once `new` does.
+                Err(_) if dir.is_dir() => {}
+                Err(error) => return Err(RomWeaverError::io_path(IoOp::CreateDir, dir, error)),
+            }
         }
         Ok(())
     }
@@ -437,10 +487,10 @@ impl Transaction<'_> {
         if mode == TransferMode::Move {
             self.free_taken_names(ops, &mut sources)?;
         }
-        // Only a target that exists now was checked, so one that appears later is not replaced.
+        // Only a target `check` saw may be replaced. One that appears later stops the run.
         let existing: Vec<bool> = changes
             .iter()
-            .map(|op| fs::symlink_metadata(&op.target).is_ok())
+            .map(|op| op.replaces && fs::symlink_metadata(&op.target).is_ok())
             .collect();
         for ((op, source), exists) in changes.iter().zip(&sources).zip(existing) {
             self.token.check()?;
@@ -465,6 +515,7 @@ impl Transaction<'_> {
         // A forced second Ctrl-C deletes the registered outputs, and only follows a cancel. So a
         // run not cancelled by now still has them all.
         self.token.check()?;
+        rom_weaver_core::mark_changes_committed();
         self.delete_originals()?;
         let mut warnings = Vec::new();
         for path in &self.replaced {
@@ -506,26 +557,60 @@ impl Transaction<'_> {
             .filter(|(aside, _)| fs::symlink_metadata(aside).is_err())
             .filter_map(|(aside, data)| {
                 let error = data.restore(aside).err()?;
-                Some(format!("`{}`: {error}", aside.display()))
+                let original = self.asides.get(*aside).map_or(*aside, PathBuf::as_path);
+                Some(format!("`{}`: {error}", original.display()))
             })
             .collect();
         if lost.is_empty() {
             return Err(error);
         }
         // The new files are then the only good copies, so none of them is removed.
+        let stranded = self.restore_set_aside_files();
         self.journal.clear();
-        Err(RomWeaverError::Validation(format!(
+        let mut message = format!(
             "{error}; the new files are kept, because these originals could not be put back: {}",
             lost.join(", ")
-        )))
+        );
+        if !stranded.is_empty() {
+            message = format!(
+                "{message}; these files are left under temporary names: {}",
+                stranded.join(", ")
+            );
+        }
+        Err(RomWeaverError::Validation(message))
+    }
+
+    /// Give each set-aside file its own name back where that is free. Returns those left.
+    fn restore_set_aside_files(&self) -> Vec<String> {
+        let mut stranded: Vec<String> = self
+            .asides
+            .iter()
+            .filter(|(aside, _)| fs::symlink_metadata(aside).is_ok())
+            .filter_map(|(aside, original)| {
+                rename_to_free_name(self.calls, aside, original).err()?;
+                Some(format!(
+                    "`{}` (was `{}`)",
+                    aside.display(),
+                    original.display()
+                ))
+            })
+            .collect();
+        stranded.sort();
+        stranded
     }
 
     /// Sources that hold a new name leave it first, so swapped and case-only names work.
     fn free_taken_names(&mut self, ops: &[FileOp], sources: &mut [Option<PathBuf>]) -> Result<()> {
+        let target_names = ops
+            .iter()
+            .map(|op| folded_key(&op.target))
+            .collect::<Result<HashSet<_>>>()?;
         for path in sources.iter_mut().flatten() {
-            let is_taken = ops
-                .iter()
-                .any(|op| paths_refer_to_same_file(path, &op.target));
+            // Names that differ only by case can be one file, whatever its inode numbers say.
+            let is_taken = target_names.contains(&folded_key(path)?)
+                || ops
+                    .iter()
+                    .any(|op| paths_refer_to_same_file(path, &op.target));
             if is_taken {
                 *path = self.set_aside(path)?;
             }
@@ -551,7 +636,9 @@ impl Transaction<'_> {
             }
             OpContent::Text(text) => {
                 let mut file = self.claim(target)?;
-                (self.calls.write)(&mut file, text.as_bytes()).io_op(IoOp::Write, target)?;
+                (self.calls.write)(&mut file, text.as_bytes())
+                    .and_then(|()| (self.calls.sync)(&file))
+                    .io_op(IoOp::Write, target)?;
                 if mode == TransferMode::Move
                     && let Some(source) = source
                 {
@@ -635,7 +722,7 @@ pub(super) fn apply(
         calls,
         token: rom_weaver_core::process_cancellation_token(),
         journal: Vec::new(),
-        asides: HashSet::new(),
+        asides: HashMap::new(),
         originals: Vec::new(),
         replaced: Vec::new(),
     };

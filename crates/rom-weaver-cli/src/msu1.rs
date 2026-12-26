@@ -253,7 +253,7 @@ fn check_pack_name(name: &str) -> Result<()> {
     let has_unsafe_char = name
         .chars()
         .any(|ch| ch == '/' || ch == '\\' || ch.is_control());
-    if is_blank || has_unsafe_char {
+    if is_blank || has_unsafe_char || playlist::opens_a_stream(name) {
         return Err(RomWeaverError::Validation(format!(
             "`{name}` cannot name an MSU-1 pack; use a name that is not blank, `.`, or `..`, with no folder separators or control characters"
         )));
@@ -448,6 +448,7 @@ pub(super) fn plan_pack_rename(
             source: Some(file.path.clone()),
             target: output.unwrap_or(&file.folder).join(&planned.name),
             content: relocate::OpContent::Source,
+            replaces: false,
         })
         .collect();
     Ok((plan, ops))

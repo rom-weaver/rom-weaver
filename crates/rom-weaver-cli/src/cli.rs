@@ -1367,14 +1367,26 @@ fn print_native_dry_run_plan(command: &str, writes: Vec<String>, mode: OutputMod
 /// unwinding, so leave immediately after removing what was written.
 #[cfg(not(target_arch = "wasm32"))]
 fn install_cancel_handler(mode: OutputMode) {
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicU32, Ordering};
 
-    static SIGNALLED: AtomicBool = AtomicBool::new(false);
+    static SIGNALS: AtomicU32 = AtomicU32::new(0);
     let token = process_cancellation_token();
     #[cfg(unix)]
     let ignored_signals = ignored_cancel_signals();
     let result = ctrlc::set_handler(move || {
-        if SIGNALLED.swap(true, Ordering::SeqCst) {
+        let earlier_signals = SIGNALS.fetch_add(1, Ordering::SeqCst);
+        // Once the changes are made, the second signal waits for their report; a third stops.
+        if rom_weaver_core::changes_committed() && earlier_signals < 2 {
+            token.cancel();
+            native_output::diagnostic(
+                mode.is_json(),
+                "INFO",
+                "cli",
+                "the files are already changed; finishing to list them",
+            );
+            return;
+        }
+        if earlier_signals > 0 {
             // process::exit skips Drop, so the temp allocators cannot clean up on their own.
             rom_weaver_core::remove_live_temp_dirs();
             remove_in_progress_outputs();

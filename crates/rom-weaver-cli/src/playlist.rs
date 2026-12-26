@@ -107,6 +107,12 @@ pub(crate) fn game_name(file_name: &str) -> String {
     format!("{before}{after}").trim().to_string()
 }
 
+/// Whether writing `name` would fill an alternate data stream of another file, as `:` does on
+/// Windows.
+pub(super) fn opens_a_stream(name: &str) -> bool {
+    cfg!(windows) && name.contains(':')
+}
+
 /// `name` when it can name a file and folder of its own, trimmed. A sheet quotes its file
 /// names, so a game name MUST NOT contain `"`.
 fn checked_game_name(name: &str) -> Option<String> {
@@ -114,7 +120,8 @@ fn checked_game_name(name: &str) -> Option<String> {
     let valid = !matches!(name, "" | "." | "..")
         && !name
             .chars()
-            .any(|c| c.is_control() || matches!(c, '/' | '\\' | '"'));
+            .any(|c| c.is_control() || matches!(c, '/' | '\\' | '"'))
+        && !opens_a_stream(name);
     valid.then(|| name.to_string())
 }
 
@@ -894,6 +901,26 @@ fn check_inputs_are_files(command: &str, inputs: &[PathBuf]) -> Result<()> {
     Ok(())
 }
 
+/// Refuse an MSU-1 file, which would be moved or copied without the rest of its pack. A `.zip`
+/// may hold a disc.
+fn check_no_input_is_msu1(inputs: &[PathBuf]) -> Result<()> {
+    let is_zip = |input: &Path| {
+        input
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("zip"))
+    };
+    match inputs
+        .iter()
+        .find(|input| !is_zip(input) && rename::is_msu1_input(input))
+    {
+        Some(input) => Err(RomWeaverError::Validation(format!(
+            "`{}` is part of an MSU-1 pack, which `playlist` would break apart; use `rename` for the pack",
+            input.display()
+        ))),
+        None => Ok(()),
+    }
+}
+
 /// The game's name: `--name`, else the `.m3u`/`.zip` output's stem, else the first disc's name
 /// without its disc number.
 fn resolve_game_name(
@@ -936,6 +963,7 @@ fn plan_rename_in_place(args: &PlaylistCommand) -> Result<PlaylistJob> {
         ));
     }
     check_inputs_are_files("playlist", &args.input)?;
+    check_no_input_is_msu1(&args.input)?;
     let discs = plan_playlist(&args.input, !args.no_sort, true, &args.staged_paths)?;
     let folder = discs[0]
         .path
@@ -1161,6 +1189,10 @@ pub(super) fn plan_job(
     let mode = checked_mode(args, kind)?;
     check_inputs_are_files("playlist", &args.input)?;
     let renames_in_place = kind == PlaylistOutput::M3u && args.rename;
+    // A lone playlist leaves its files where they are.
+    if kind != PlaylistOutput::M3u || args.rename {
+        check_no_input_is_msu1(&args.input)?;
+    }
     let discs = plan_playlist(
         &args.input,
         !args.no_sort,
@@ -1208,16 +1240,17 @@ pub(super) fn plan_job(
         check_output_folder(&output)?;
     }
     check_entries_are_readable(&entries)?;
-    let ops = match kind {
+    let mut ops = match kind {
         PlaylistOutput::M3u => vec![FileOp {
             source: None,
             target: output.clone(),
             content: OpContent::Text(render_m3u(&lines)),
+            replaces: false,
         }],
         PlaylistOutput::Folder => entry_ops(&entries, Some(&output))?,
         PlaylistOutput::Zip => Vec::new(),
     };
-    relocate::check(&ops, mode, None)?;
+    relocate::check(&mut ops, mode, None)?;
     debug!(
         ?kind,
         ?mode,
@@ -1289,6 +1322,7 @@ fn entry_ops(entries: &[BundleEntry], destination: Option<&Path>) -> Result<Vec<
             source,
             target,
             content,
+            replaces: false,
         });
     }
     Ok(ops)
@@ -1419,9 +1453,10 @@ fn plan_disc_rename(request: DiscRename) -> Result<PlaylistJob> {
             source: None,
             target: path.clone(),
             content: OpContent::Text(render_m3u(&lines)),
+            replaces: false,
         });
     }
-    relocate::check(&ops, mode, force)?;
+    relocate::check(&mut ops, mode, force)?;
     debug!(
         discs = discs.len(),
         files = ops.len(),

@@ -658,3 +658,333 @@ fn a_ctrl_c_during_a_forced_copy_keeps_the_file_being_replaced() {
     assert_eq!(fs::metadata(&source).expect("source").len(), SOURCE_BYTES);
     assert_eq!(fs::read_dir(temp.path()).expect("list").count(), 2);
 }
+
+const BOM_TRACKS: [&str; 3] = ["one", "two", "three"];
+
+fn bom_cue(names: [&str; 3]) -> String {
+    let [one, two, three] = names;
+    format!(
+        "\u{feff}FILE \"{one}\"{SHEET_TAIL}FILE \"{two}\"{SHEET_TAIL}FILE \"{three}\"{SHEET_TAIL}"
+    )
+}
+
+fn bom_gdi(names: [&str; 3]) -> String {
+    let [one, two, three] = names;
+    format!(
+        "\u{feff}3\n1 0 4 2352 \"{one}\" 0\n2 600 0 2352 \"{two}\" 0\n3 900 4 2352 \"{three}\" 0\n"
+    )
+}
+
+/// Every track is in `dir`, and its sheet names them in order and keeps every other byte.
+fn assert_tracks_and_sheet(dir: &Path, extension: &str, sheet_text: fn([&str; 3]) -> String) {
+    let files: Vec<(String, String)> = tree(dir)
+        .into_iter()
+        .filter(|(name, _)| !name.ends_with(".m3u"))
+        .collect();
+    let names = BOM_TRACKS.map(|data| {
+        let track = files.iter().find(|(_, text)| text == data);
+        track
+            .unwrap_or_else(|| panic!("`{data}` is gone: {files:?}"))
+            .0
+            .as_str()
+    });
+    let written = files.iter().find(|(name, _)| name.ends_with(extension));
+    assert_eq!(written.expect("sheet").1, sheet_text(names), "{extension}");
+}
+
+#[test]
+fn a_byte_order_mark_does_not_hide_the_first_track() {
+    type SheetText = fn([&str; 3]) -> String;
+    let sheets: [(&str, SheetText); 2] = [("cue", bom_cue), ("gdi", bom_gdi)];
+    for ((extension, sheet_text), command) in sheets
+        .into_iter()
+        .flat_map(|sheet| ["rename", "playlist"].map(|command| (sheet, command)))
+    {
+        let temp = setup_temp_dir();
+        let dir = temp.path().join("disc");
+        fs::create_dir(&dir).expect("disc folder");
+        let old = [
+            "Game (Track 1).bin",
+            "Game (Track 2).bin",
+            "Game (Track 3).bin",
+        ];
+        for (name, data) in old.iter().zip(BOM_TRACKS) {
+            fs::write(dir.join(name), data).expect("track");
+        }
+        let sheet = dir.join(format!("Game (Disc 1).{extension}"));
+        fs::write(&sheet, sheet_text(old)).expect("sheet");
+        let sheet = sheet.to_str().expect("utf-8");
+        let out = temp.path().join("out");
+        let out_arg = format!("{}/", out.display());
+
+        if command == "rename" {
+            run(&["rename", "-i", sheet, "--name", "Game", "--force"], 0);
+            assert_tracks_and_sheet(&dir, extension, sheet_text);
+        } else {
+            run(&["playlist", "-i", sheet, "-o", &out_arg], 0);
+            assert_tracks_and_sheet(&out, extension, sheet_text);
+            assert_eq!(
+                tree(&dir),
+                Vec::new(),
+                "{extension}: a track was left behind"
+            );
+        }
+    }
+}
+
+#[test]
+fn playlist_moves_zipped_discs() {
+    let temp = setup_temp_dir();
+    let discs = ["Game (Disc 1).zip", "Game (Disc 2).zip"].map(|name| {
+        let path = temp.path().join(name);
+        super::msu1::write_zip(&path, &[("disc.iso", b"disc")]);
+        path
+    });
+    let out = temp.path().join("out");
+    fs::create_dir(&out).expect("output folder");
+
+    command_stdout(
+        &[
+            "playlist",
+            "-i",
+            discs[0].to_str().expect("utf-8"),
+            "-i",
+            discs[1].to_str().expect("utf-8"),
+            "-o",
+            out.to_str().expect("utf-8"),
+        ],
+        0,
+    );
+
+    for disc in &discs {
+        assert!(!disc.exists());
+        assert!(out.join(disc.file_name().expect("file name")).is_file());
+    }
+}
+
+#[test]
+fn playlist_refuses_to_move_or_copy_an_msu1_file_out_of_its_pack() {
+    let temp = setup_temp_dir();
+    let discs = temp.path().join("discs");
+    let two = write_disc(&discs, "d2");
+    let pack = temp.path().join("pack");
+    fs::create_dir(&pack).expect("pack");
+    for name in ["Old.msu", "Old-1.pcm", "Old-2.pcm"] {
+        fs::write(pack.join(name), name).expect("pack file");
+    }
+    let msu = pack.join("Old.msu").to_str().expect("utf-8").to_string();
+    let pcm = pack.join("Old-1.pcm").to_str().expect("utf-8").to_string();
+    let before = tree(temp.path());
+    let out = temp.path().join("out");
+    let m3u = format!("{}/X.m3u", out.display());
+    let folder = format!("{}/", out.display());
+    let zip = format!("{}/X.zip", temp.path().display());
+
+    for (member, extra) in [
+        (&msu, vec!["-o", &m3u, "--rename"]),
+        (&msu, vec!["-o", &folder]),
+        (&pcm, vec!["-o", &folder, "--mode", "copy"]),
+        (&msu, vec!["-o", &folder, "--mode", "hardlink"]),
+        (&pcm, vec!["-o", &zip]),
+    ] {
+        let mut args = vec!["playlist", "-i", &two, "-i", member];
+        args.extend(extra);
+
+        let json = run(&args, 1);
+
+        let text = json.to_string();
+        let name = Path::new(member).file_name().expect("name");
+        assert!(text.contains(name.to_str().expect("utf-8")), "{json}");
+        assert!(text.contains("`rename`"), "{args:?}: {json}");
+        assert_eq!(tree(temp.path()), before, "{args:?}");
+    }
+}
+
+#[test]
+fn rename_reports_a_playlist_only_when_it_writes_one() {
+    let temp = setup_temp_dir();
+    let dir = temp.path().join("discs");
+    let one = write_disc(&dir, "d1");
+    let args = ["rename", "-i", &one, "--name", "FF7"];
+    let mut dry = args.to_vec();
+    dry.push("--dry-run");
+
+    for json in [run(&dry, 0), run(&args, 0)] {
+        assert!(json["details"]["playlist"].is_null(), "{json}");
+        assert!(!json.to_string().contains(".m3u"), "{json}");
+    }
+}
+
+#[test]
+fn an_output_that_steps_out_of_a_missing_folder_is_accepted() {
+    let temp = setup_temp_dir();
+    let one = write_disc(&temp.path().join("discs"), "d1");
+    let out = format!("{}/new/../out/", temp.path().display());
+
+    run(&["playlist", "-i", &one, "-o", &out, "--mode", "copy"], 0);
+
+    assert_eq!(text(&temp.path().join("out/d1.bin")), "d1");
+}
+
+#[test]
+fn a_name_near_the_length_limit_can_be_rewritten_and_replaced() {
+    let temp = setup_temp_dir();
+    let dir = temp.path().join("discs");
+    let long = "a".repeat(246);
+    let cue = write_disc(&dir, &long);
+
+    run(&["rename", "-i", &cue, "--name", "X"], 0);
+
+    assert_eq!(text(&dir.join("X (Disc 1).bin")), long);
+
+    // Replacing a long name sets it aside too.
+    let name = "b".repeat(240);
+    let replaced = dir.join(format!("{name} (Disc 1).cue"));
+    fs::write(&replaced, "old").expect("existing");
+    let other = write_disc(&temp.path().join("other"), "d1");
+    let out = dir.to_str().expect("utf-8");
+    run(
+        &[
+            "rename", "-i", &other, "--name", &name, "-o", out, "--force",
+        ],
+        0,
+    );
+
+    assert_eq!(text(&replaced), sheet(&format!("{name} (Disc 1).bin")));
+    assert!(!tree(&dir).iter().any(|(name, _)| name.contains("rw-aside")));
+}
+
+/// Creating and removing a file still changes its folder's modification time.
+#[cfg(unix)]
+#[test]
+fn a_move_dry_run_creates_no_file() {
+    let temp = setup_temp_dir();
+    let dir = temp.path().join("discs");
+    let one = write_disc(&dir, "d1");
+    let old = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000);
+    let out = format!("{}/out/", temp.path().display());
+    for args in [
+        vec!["rename", "-i", &one, "--name", "X", "--playlist"],
+        vec!["playlist", "-i", &one, "-o", &out],
+    ] {
+        for folder in [temp.path(), &dir] {
+            File::open(folder)
+                .and_then(|folder| folder.set_modified(old))
+                .expect("set time");
+        }
+        let mut args = args;
+        args.push("--dry-run");
+
+        run(&args, 0);
+
+        for folder in [temp.path(), &dir] {
+            let modified = fs::metadata(folder).and_then(|metadata| metadata.modified());
+            assert_eq!(
+                modified.expect("time"),
+                old,
+                "{args:?}: {}",
+                folder.display()
+            );
+        }
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn a_name_with_a_colon_is_refused_before_anything_changes() {
+    let temp = setup_temp_dir();
+    let dir = temp.path().join("discs");
+    let one = write_disc(&dir, "d1");
+    let pack = temp.path().join("pack");
+    fs::create_dir(&pack).expect("pack");
+    fs::write(pack.join("Old.msu"), "data").expect("msu");
+    fs::write(pack.join("Old-1.pcm"), "MSU1\0\0\0\0\0\0\0\0").expect("pcm");
+    let pack = pack.to_str().expect("utf-8");
+    let out = format!("{}/out/", temp.path().display());
+    let before = tree(temp.path());
+    for args in [
+        ["rename", "-i", &one, "--name", "a:b"].to_vec(),
+        ["rename", "-i", pack, "--name", "a:b"].to_vec(),
+        ["playlist", "-i", &one, "-o", &out, "--name", "a:b"].to_vec(),
+    ] {
+        let json = run(&args, 1);
+
+        assert!(json.to_string().contains("a:b"), "{json}");
+        assert_eq!(tree(temp.path()), before, "{args:?}");
+    }
+}
+
+/// A full stdout pipe holds the run after its last change, so both Ctrl-C arrive late.
+#[cfg(unix)]
+#[test]
+fn a_second_ctrl_c_after_the_changes_still_lists_the_files() {
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::os::fd::{FromRawFd, OwnedFd};
+    use std::os::unix::process::CommandExt;
+    use std::time::{Duration, Instant};
+    let temp = setup_temp_dir();
+    let source = temp.path().join("d1.chd");
+    fs::write(&source, "disc").expect("source");
+    let target = temp.path().join("X (Disc 1).chd");
+
+    let mut ends = [0; 2];
+    // SAFETY: `ends` holds the two descriptors pipe() writes.
+    assert_eq!(unsafe { libc::pipe(ends.as_mut_ptr()) }, 0);
+    // SAFETY: both descriptors are open and owned by nothing else.
+    let (read_end, write_end) =
+        unsafe { (OwnedFd::from_raw_fd(ends[0]), OwnedFd::from_raw_fd(ends[1])) };
+    let mut reader = File::from(read_end);
+    let mut writer = File::from(write_end);
+    let set_flags = |flags: libc::c_int| {
+        // SAFETY: the write end stays open for the whole test.
+        assert!(unsafe { libc::fcntl(ends[1], libc::F_SETFL, flags) } >= 0);
+    };
+    set_flags(libc::O_NONBLOCK);
+    for size in [4096, 1] {
+        while writer.write(&vec![b' '; size]).is_ok() {}
+    }
+    set_flags(0);
+
+    let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin("rom-weaver"));
+    command
+        .args(["rename", "--name", "X", "-i"])
+        .arg(&source)
+        .stdout(std::process::Stdio::from(OwnedFd::from(writer)))
+        .stderr(std::process::Stdio::piped());
+    // The runner can start tests with SIGINT ignored.
+    // SAFETY: only async-signal-safe signal() runs between fork and exec.
+    unsafe {
+        command.pre_exec(|| {
+            libc::signal(libc::SIGINT, libc::SIG_DFL);
+            Ok(())
+        });
+    }
+    let mut child = command.spawn().expect("spawn rename");
+    // The command also holds the write end, which would keep the pipe from ending.
+    drop(command);
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while source.exists() || !target.exists() {
+        assert!(Instant::now() < deadline, "the move never happened");
+        assert!(child.try_wait().expect("status").is_none(), "ended early");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let mut errors = BufReader::new(child.stderr.take().expect("stderr"));
+    let mut said = String::new();
+    for _ in 0..2 {
+        // SAFETY: the child is alive and SIGINT is a valid signal.
+        assert_eq!(unsafe { libc::kill(child.id() as i32, libc::SIGINT) }, 0);
+        errors.read_line(&mut said).expect("notice");
+    }
+
+    let mut output = String::new();
+    reader.read_to_string(&mut output).expect("stdout");
+    let status = child.wait().expect("wait");
+
+    assert_eq!(status.code(), Some(130), "{status:?}: {said}");
+    assert!(
+        output.contains("X (Disc 1).chd"),
+        "{said}: {}",
+        output.trim()
+    );
+    assert!(said.contains("already"), "{said}");
+}

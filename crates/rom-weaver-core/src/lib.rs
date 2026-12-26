@@ -29,10 +29,10 @@ mod threads;
 
 pub use access::{access_advice, effective_ids, in_container};
 pub use cancel::{
-    CancellationToken, clear_in_progress_outputs, complete_in_progress_output,
-    process_cancellation_token, register_in_progress_output, register_live_temp_dir,
-    remove_in_progress_outputs, remove_live_temp_dirs, unregister_live_temp_dir,
-    with_output_creation,
+    CancellationToken, changes_committed, clear_in_progress_outputs, complete_in_progress_output,
+    mark_changes_committed, process_cancellation_token, register_in_progress_output,
+    register_live_temp_dir, remove_in_progress_outputs, remove_live_temp_dirs,
+    unregister_live_temp_dir, with_output_creation,
 };
 pub use common_files::{
     ArchiveEntryKindFilter, COMMON_CONTAINER_FILE_EXTENSIONS, CONTAINER_FILTER_FILE_EXTENSIONS,
@@ -53,7 +53,7 @@ pub use context::{
 pub use disc_sheet::{
     DiscSheetKind, DiscSheetRefs, detect_disc_sheet, enumerate_disc_sheet_file_names,
     enumerate_disc_sheet_refs, enumerate_gdi_file_offsets, parse_disc_sheet_refs_from_text,
-    sibling_gdi_path,
+    sibling_gdi_path, split_byte_order_mark,
 };
 pub use env::{app_version, env_u64, env_u64_opt};
 pub use error::{

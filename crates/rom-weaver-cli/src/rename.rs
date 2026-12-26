@@ -15,8 +15,8 @@ struct RenamePlan {
     /// Each old and new name.
     changes: Vec<(PathBuf, PathBuf)>,
     warnings: Vec<String>,
-    /// The report's `msu1` or `playlist` details.
-    details: (&'static str, Value),
+    /// The report's `msu1` or `playlist` details; `None` when discs get no playlist.
+    details: Option<(&'static str, Value)>,
     /// Holds an archive's extracted files until they are copied.
     _pack: Option<msu1::Msu1Pack>,
 }
@@ -34,7 +34,7 @@ pub(super) fn change_lines(changes: impl IntoIterator<Item = (PathBuf, PathBuf)>
         .collect()
 }
 
-fn is_msu1_input(input: &Path) -> bool {
+pub(super) fn is_msu1_input(input: &Path) -> bool {
     let extension = input
         .extension()
         .and_then(|extension| extension.to_str())
@@ -93,8 +93,8 @@ fn plan_pack_rename(args: &RenameCommand, mode: TransferMode) -> Result<RenamePl
         )));
     }
     let pack = msu1::read_pack(&args.input)?;
-    let (plan, ops) = msu1::plan_pack_rename(&pack, &new_name(args)?, args.output.as_deref())?;
-    relocate::check(&ops, mode, Some(args.force))?;
+    let (plan, mut ops) = msu1::plan_pack_rename(&pack, &new_name(args)?, args.output.as_deref())?;
+    relocate::check(&mut ops, mode, Some(args.force))?;
     let changes = plan
         .files
         .iter()
@@ -109,7 +109,7 @@ fn plan_pack_rename(args: &RenameCommand, mode: TransferMode) -> Result<RenamePl
         mode,
         changes,
         warnings,
-        details: ("msu1", json!(plan)),
+        details: Some(("msu1", json!(plan))),
         _pack: Some(pack),
     })
 }
@@ -117,7 +117,9 @@ fn plan_pack_rename(args: &RenameCommand, mode: TransferMode) -> Result<RenamePl
 fn plan_disc_rename(args: &RenameCommand, mode: TransferMode) -> Result<RenamePlan> {
     let job = playlist::plan_rename_command(args, &new_name(args)?, mode)?;
     let changes = job.changes();
-    let details = ("playlist", json!(job.dry_run_plan()));
+    let details = args
+        .playlist
+        .then(|| ("playlist", json!(job.dry_run_plan())));
     Ok(RenamePlan {
         ops: job.ops,
         mode,
@@ -147,6 +149,15 @@ fn plan_rename(args: &RenameCommand) -> Result<RenamePlan> {
     } else {
         plan_disc_rename(args, mode)
     }
+}
+
+fn rename_list(changes: &[(PathBuf, PathBuf)]) -> Vec<Value> {
+    changes
+        .iter()
+        .map(|(old, new)| {
+            json!({ "from": old.display().to_string(), "to": new.display().to_string() })
+        })
+        .collect()
 }
 
 fn rename_failure(error: RomWeaverError) -> OperationReport {
@@ -193,15 +204,11 @@ impl CliApp {
             Some(100.0),
             None,
         );
-        let (key, value) = plan.details;
-        let renames: Vec<Value> = plan
-            .changes
-            .iter()
-            .map(|(old, new)| {
-                json!({ "from": old.display().to_string(), "to": new.display().to_string() })
-            })
-            .collect();
-        report.details = Some(json!({ key: value, "rename": renames }));
+        let mut details = json!({ "rename": rename_list(&plan.changes) });
+        if let Some((key, value)) = plan.details {
+            details[key] = value;
+        }
+        report.details = Some(details);
         Self::append_report_warnings(&mut report, warnings);
         let written = plan.ops.iter().map(|op| op.target.clone()).collect();
         Ok(Self::attach_emitted_files_details(report, written, None))
@@ -210,6 +217,9 @@ impl CliApp {
     pub(super) fn plan_rename_dry_run(&self, args: &RenameCommand) -> AppRunOutcome {
         match plan_rename(args) {
             Ok(plan) => {
+                let details = plan
+                    .details
+                    .unwrap_or_else(|| ("rename", json!(rename_list(&plan.changes))));
                 let lines = change_lines(plan.changes);
                 self.plan_report(
                     RENAME_COMMAND,
@@ -222,7 +232,7 @@ impl CliApp {
                             .map(|op| op.target.display().to_string())
                             .collect(),
                         warnings: plan.warnings,
-                        command_details: Some(plan.details),
+                        command_details: Some(details),
                         ..dry_run::PlanReportOptions::default()
                     },
                 )
