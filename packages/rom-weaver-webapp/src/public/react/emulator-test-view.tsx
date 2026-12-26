@@ -836,7 +836,12 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       if (turn !== dropTurnRef.current) return true;
       const outcome = save.bytes ? await loadDroppedSram(identity.saveId, save.bytes, game.fileName) : undefined;
       if (loadedGameRef.current?.game.id !== game.id) return true;
-      if (save.cardFiles) stageEmulatorCardFiles(identity.saveId, save.cardFiles, false);
+      if (save.cardFiles) {
+        stageEmulatorCardFiles(identity.saveId, save.cardFiles, false);
+        // The new files take the place of a held save that the player had not put on the card yet.
+        if (heldCardSaveRef.current) setPendingSave(heldCardSaveRef.current);
+        heldCardSaveRef.current = undefined;
+      }
       setPreviewOnlyGameId(outcome === "preview" ? game.id : undefined);
       const revision = (loadedGameRef.current.game.savePreviewRevision ?? 0) + 1;
       setSaveWarnings({ gameId: game.id, list: save.warnings, revision });

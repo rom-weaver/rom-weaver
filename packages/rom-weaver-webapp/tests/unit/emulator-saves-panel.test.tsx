@@ -76,6 +76,7 @@ const selectFile = (file: File) => {
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
   mocks.listEmulatorSaves.mockResolvedValue([SAVE]);
+  mocks.readRawSave.mockResolvedValue({ bytes: new Uint8Array([1]), warnings: [] });
   mocks.createEmulatorSaveExport.mockReturnValue(EXPORT_BLOB);
   mocks.compressEmulatorSaveExport.mockResolvedValue(EXPORT_BLOB);
   mocks.exportAllEmulatorSaves.mockResolvedValue(EXPORT_BLOB);
@@ -406,7 +407,7 @@ describe("EmulatorSavesPanel import", () => {
     render(<EmulatorSavesPanel />);
     await screen.findByText("Sample Game");
     const file = new File(["wrapped"], "game.sps");
-    mocks.readRawSave.mockResolvedValueOnce(new Uint8Array([3]));
+    mocks.readRawSave.mockResolvedValueOnce({ bytes: new Uint8Array([3]), warnings: ["its byte order is unknown"] });
     selectFile(file);
     fireEvent.change(await screen.findByLabelText("ROM SHA-1"), { target: { value: "abc123" } });
     submitImportForm();
@@ -418,6 +419,7 @@ describe("EmulatorSavesPanel import", () => {
       }),
     );
     expect(mocks.readRawSave).toHaveBeenCalledWith(file);
+    expect(await screen.findByText(/its byte order is unknown/)).toBeTruthy();
   });
 
   it("adds a PS2 export to the stored card and says what it replaces there", async () => {

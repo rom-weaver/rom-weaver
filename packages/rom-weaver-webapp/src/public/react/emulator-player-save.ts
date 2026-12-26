@@ -8,6 +8,7 @@ import {
 } from "../../storage/browser/emulator-saves.ts";
 import type { SaveSystem } from "../../wasm/generated/rom-weaver-rust-types.d.ts";
 import { getSaveFileCore, PS2_CORE } from "./components/emulatorjs.ts";
+import { N64_COMBINED_SAVE_BYTES } from "../../webapp/components/save-platform.ts";
 
 const logger = createLogger("emulator-player-save");
 
@@ -35,8 +36,6 @@ const NO_SAVE_CORES = ["atari7800", "lynx"];
 
 /** The Genesis header's save chip entry ends before this. */
 const GENESIS_HEADER_BYTES = 0x200;
-/** The four devices of a Mupen64Plus save, which no other `.srm` or `.sav` is as large as. */
-const N64_COMBINED_SAVE_BYTES = 296_960;
 const N64_PART_NAME = /\.(?:eep|fla|mpk|sra)$/i;
 
 const GCI_CODE = [0, 4] as const;
@@ -65,8 +64,22 @@ type PlayerGame = {
 
 /** Whether one save file can hold a save of `core`. */
 const hasSaveFile = (core: string): boolean => core in CORE_SAVE_SYSTEMS;
+/** RetroArch's compressed save: `#RZIPv`, a version byte, `#`, a u32 chunk size, and the save's size as a u64. */
+const RZIP_MAGIC = "#RZIPv";
+const RZIP_SIZE_OFFSET = 12;
+const RZIP_HEADER_BYTES = 20;
+
+const isRetroArchCompressed = (bytes: Uint8Array): boolean =>
+  bytes.byteLength >= RZIP_HEADER_BYTES && String.fromCharCode(...bytes.subarray(0, RZIP_MAGIC.length)) === RZIP_MAGIC;
+
+/** Whether `bytes` are a Mupen64Plus save, as it is or compressed by RetroArch. */
+const isN64CombinedSave = (bytes: Uint8Array): boolean => {
+  if (!isRetroArchCompressed(bytes)) return bytes.byteLength === N64_COMBINED_SAVE_BYTES;
+  const header = new DataView(bytes.buffer, bytes.byteOffset, RZIP_HEADER_BYTES);
+  return header.getBigUint64(RZIP_SIZE_OFFSET, true) === BigInt(N64_COMBINED_SAVE_BYTES);
+};
+
 const isN64SavePart = (fileName: string): boolean => N64_PART_NAME.test(fileName.trim());
-const isN64CombinedSave = (bytes: Uint8Array): boolean => bytes.byteLength === N64_COMBINED_SAVE_BYTES;
 
 const readText = (gci: Uint8Array, [start, end]: readonly [number, number]): string =>
   String.fromCharCode(...gci.subarray(start, end)).replace(/\0.*$/s, "");
@@ -139,13 +152,15 @@ const joinSaveParts = async (files: readonly File[]): Promise<{ save?: File; war
 };
 
 /** The raw save in a file whose name does not say its system, as every one-file core reads it. */
-const readRawSave = async (file: File): Promise<Uint8Array> => {
+const readRawSave = async (file: File): Promise<PlayerSave> => {
   const stored = await readImportBytes(file);
-  if (isN64CombinedSave(stored)) return stored;
+  if (stored.byteLength === N64_COMBINED_SAVE_BYTES) return { bytes: stored, warnings: [] };
+  if (isN64CombinedSave(stored)) return convertPlayerSave([file], { core: "n64" });
   const { convertSaves } = await import("../../platform/browser/browser-save-convert-api.ts");
-  const [raw] = (await convertSaves({ baseName: "save", files: [file], format: "raw" })).files;
+  const { files, warnings } = await convertSaves({ baseName: "save", files: [file], format: "raw" });
+  const [raw] = files;
   if (raw && getSaveFileCore(raw.name) === GAMECUBE_CORE) throw new Error(MEMORY_CARD_SAVE_ERROR);
-  return readImportBytes(raw);
+  return { bytes: await readImportBytes(raw), warnings };
 };
 
 export type { PlayerSave };

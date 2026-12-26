@@ -142,6 +142,19 @@ describe("GameCube card saves", () => {
     expect(unstored.mounts).toEqual(["memory"]);
   });
 
+  it("keeps a stored save whose name gives the same file name", () => {
+    const fs = new FakeFs();
+    const path = `${CARD_DIR}/01-GALE-melee.gci`;
+    const stored = gci("mel:e", 1);
+    fs.dirs = new Set([...fs.dirs, CARD_DIR]);
+    fs.files.set(path, stored);
+    const added = gci("melee", 2);
+    stage(added);
+    expect(startPlayer(fs)?.[0]?.preview).toBe(false);
+    expect(fs.files.get(path)).toBe(stored);
+    expect(fs.files.get(`${CARD_DIR}/01-GALE-melee-2.gci`)).toEqual(added);
+  });
+
   it("reports a card it cannot write instead of stopping the game", () => {
     const fs = new FakeFs();
     vi.spyOn(console, "error").mockImplementation(() => undefined);

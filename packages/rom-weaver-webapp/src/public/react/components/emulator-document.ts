@@ -933,7 +933,11 @@ const createGameCubeCardScript = (saveId: string) => `
           }
           for (const { bytes, path } of placed) {
             makeDir(folderOf(path));
-            FS.writeFile(path, bytes);
+            // Another save can have the same file name, which leaves out characters that a card allows.
+            let freePath = path;
+            for (let copy = 2; FS.analyzePath(freePath).exists; copy += 1)
+              freePath = path.replace(/\\.gci$/, '-' + copy + '.gci');
+            FS.writeFile(freePath, bytes);
           }
           if (!preview) host.stored(gameId);
           return preview;

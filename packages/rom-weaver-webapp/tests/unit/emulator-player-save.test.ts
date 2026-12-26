@@ -132,14 +132,23 @@ describe("joinSaveParts", () => {
 describe("readRawSave", () => {
   it("takes the raw save out of its wrapper", async () => {
     const save = file("a.sps");
-    expect(await readRawSave(save)).toEqual(new Uint8Array([9]));
+    expect(await readRawSave(save)).toEqual({ bytes: new Uint8Array([9]), warnings: ["the clock is gone"] });
     expect(convertSaves).toHaveBeenCalledWith({ baseName: "save", files: [save], format: "raw" });
   });
 
   it("keeps a combined Nintendo 64 save, which has no raw form", async () => {
     const combined = new Uint8Array(296_960).fill(4);
-    expect(await readRawSave(file("a.srm", combined))).toEqual(combined);
+    expect(await readRawSave(file("a.srm", combined))).toEqual({ bytes: combined, warnings: [] });
     expect(convertSaves).not.toHaveBeenCalled();
+  });
+
+  it("unpacks a combined Nintendo 64 save that RetroArch compressed", async () => {
+    const compressed = new Uint8Array(24);
+    compressed.set(new TextEncoder().encode("#RZIPv\x01#"));
+    new DataView(compressed.buffer).setBigUint64(12, 296_960n, true);
+    const save = file("a.srm", compressed);
+    expect((await readRawSave(save)).bytes).toEqual(new Uint8Array([9]));
+    expect(convertSaves).toHaveBeenCalledWith({ baseName: "a", files: [save], format: "retroarch", system: "n64" });
   });
 
   it("refuses a GameCube save, which belongs on a memory card", async () => {

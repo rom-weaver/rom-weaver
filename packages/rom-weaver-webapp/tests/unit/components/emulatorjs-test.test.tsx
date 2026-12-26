@@ -691,6 +691,25 @@ describe("EmulatorTestView", () => {
       await waitFor(() => expect(pendingSaveMocks.clearPendingTestSave).toHaveBeenCalledWith("dropped"));
     });
 
+    it("keeps a held GameCube save that a newer drop replaced before it was on the card", async () => {
+      loadsAs("Nintendo GameCube");
+      const held = { bytes: new Uint8Array([4]), fileName: "held.gcs", slot: "dropped", updatedAt: 1 };
+      pendingSaveMocks.readPendingTestSave.mockResolvedValue(held);
+      convertSavesMock.mockResolvedValue({ files: [new File([new Uint8Array(0x40)], "a.gci")], warnings: [] });
+      const view = drop(new File(["disc"], "game.iso"));
+      await screen.findByTitle("EmulatorJS test for game.iso");
+      expect(screen.queryByText("held.gcs")).toBeNull();
+      view.rerender(withSettings(<EmulatorTestView pageDrop={{ files: [save("newer.gcs")], id: 2 }} />));
+      expect(await screen.findByText("held.gcs")).toBeTruthy();
+      const frame = (await screen.findByTitle("EmulatorJS test for game.iso")) as HTMLIFrameElement;
+      const report = { gameId: "b".repeat(40), kind: "sram-loaded", preview: false, source: "rom-weaver-emulator" };
+      act(() => {
+        window.dispatchEvent(new MessageEvent("message", { data: report, source: frame.contentWindow }));
+      });
+      await act(async () => undefined);
+      expect(pendingSaveMocks.clearPendingTestSave).not.toHaveBeenCalled();
+    });
+
     it("holds a save for the next ROM when the game stops during its conversion", async () => {
       loadsAs();
       addEntry(entry());

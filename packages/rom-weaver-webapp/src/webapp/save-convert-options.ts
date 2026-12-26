@@ -2,7 +2,7 @@ import type { MessageId } from "../presentation/localization/catalog.ts";
 import { getFileNameExtension, getFileNameParts } from "../lib/path-utils.ts";
 import type { SaveConvertCommand, SaveLayout, SaveSystem } from "../wasm/generated/rom-weaver-rust-types.d.ts";
 import { ROM_WEAVER_SAVE_FILE_EXTENSIONS } from "../wasm/generated/rom-weaver-format-metadata.ts";
-import { canonicalPlatform } from "./components/save-platform.ts";
+import { canonicalPlatform, N64_COMBINED_SAVE_BYTES } from "./components/save-platform.ts";
 
 /** What a layout's step offers. A `required` file or a system blocks the run until it is picked. */
 type SaveLayoutOption = {
@@ -152,7 +152,6 @@ const SAVE_SIZES: readonly number[] = [
 
 const PS2_EXTENSIONS = ["cbs", "max", "psu"];
 const N64_EXTENSIONS = ["eep", "fla", "mpk", "sra"];
-const N64_COMBINED_SIZE = 296_960;
 const MEMORY_CARD_EXTENSIONS = ["gme", "mcs", "mem", "ps1", "psv", "psx", "vgs", "vmp"];
 
 const getSaveLayout = (id: string): SaveLayoutOption =>
@@ -168,7 +167,7 @@ const suggestSaveLayout = (files: readonly File[]): SaveLayout => {
   if (PS2_EXTENSIONS.includes(extension)) return "ps2";
   if (extension === "ps2") return "psu";
   if (["gcp", "gcs", "raw"].includes(extension)) return "gci";
-  return files[0]?.size === N64_COMBINED_SIZE ? "n64-files" : "raw";
+  return files[0]?.size === N64_COMBINED_SAVE_BYTES ? "n64-files" : "raw";
 };
 
 /** A raw save keeps its own extension. One taken out of a wrapper gets its system's usual one. */

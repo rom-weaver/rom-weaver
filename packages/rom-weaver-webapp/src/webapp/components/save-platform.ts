@@ -33,8 +33,9 @@ export const platformLabel = (platform: string) => PLATFORM_LABELS[platform] ?? 
 const GAMECUBE_CARD_SIZES = [4, 8, 16, 32, 64, 128].map((megabits) => megabits * 0x2_0000);
 const N64_CONTROLLER_PAK_FORMAT = "n64_controller_pak_32k";
 /** Backup-device sizes a game edits inside a combined libretro `.srm`: EEPROM 512/2048, SRAM, FlashRAM. */
+/** The four devices of a Mupen64Plus save, which no other `.srm` or `.sav` is as large as. */
+export const N64_COMBINED_SAVE_BYTES = 296_960;
 const N64_COMBINED_DEVICE_SIZES = [512, 2048, 32768, 131072];
-const N64_COMBINED_SRM_SIZE = 296960;
 const N64_PAK_SET_SIZE = 131072;
 
 /** Whether a profile can open a save file of this size.
@@ -46,6 +47,6 @@ export const profileFitsSaveSize = (game: SaveGameDefinition, size: number) => {
   const isPak = game.save_format === N64_CONTROLLER_PAK_FORMAT;
   if (size === N64_PAK_SET_SIZE) return isPak;
   return (
-    size === N64_COMBINED_SRM_SIZE && (isPak || N64_COMBINED_DEVICE_SIZES.includes(game.supported_save_sizes[0] ?? 0))
+    size === N64_COMBINED_SAVE_BYTES && (isPak || N64_COMBINED_DEVICE_SIZES.includes(game.supported_save_sizes[0] ?? 0))
   );
 };

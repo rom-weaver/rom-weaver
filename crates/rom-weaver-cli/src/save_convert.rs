@@ -156,7 +156,11 @@ fn convert_output_paths(
     // `n64-files` always names a folder, so a script gets the same paths for every save.
     let is_folder = args.format == SaveLayout::N64Files
         || conversion.outputs.len() > 1
-        || (args.format.writes_several_files() && args.output.as_deref().is_some_and(names_folder));
+        || (args.format.writes_several_files()
+            && args
+                .output
+                .as_deref()
+                .is_some_and(crate::playlist::names_folder));
     let paths: Vec<PathBuf> = match &args.output {
         output if is_folder => {
             let folder = output.as_deref().unwrap_or(parent);
@@ -186,16 +190,6 @@ fn convert_output_paths(
         check_output_available(path, args.force)?;
     }
     Ok(paths)
-}
-
-/// An existing folder, or a path that ends in a separator.
-fn names_folder(path: &Path) -> bool {
-    path.is_dir()
-        || path
-            .as_os_str()
-            .as_encoded_bytes()
-            .last()
-            .is_some_and(|byte| std::path::is_separator(char::from(*byte)))
 }
 
 /// `game.dsv`, or `game-converted.dsv` and so on when that name is taken.
