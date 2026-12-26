@@ -38,7 +38,11 @@ const NAV_GROUP_TITLES: Record<NavGroup, MessageId> = {
 };
 
 /** A page that opens a workflow view at its own URL. Its nav row is a plain link. */
-type WorkflowEntryLink = Pick<WorkflowTab, "href" | "icon" | "label"> & { id: keyof typeof WORKFLOW_ENTRY_ROUTES };
+type WorkflowEntryLink = Pick<WorkflowTab, "href" | "icon" | "label"> & {
+  /** The tab whose row this one follows. Without it the row sits under Cheats. */
+  after?: string;
+  id: keyof typeof WORKFLOW_ENTRY_ROUTES;
+};
 
 /** One rendered nav row, shared by the desktop sidebar and the phone menu. */
 type NavEntry = {
@@ -337,5 +341,5 @@ const MenuSheet = ({
   );
 };
 
-export type { NavGroup, NavSectionData, WorkflowEntryLink, WorkflowTab };
+export type { NavEntry, NavGroup, NavSectionData, WorkflowEntryLink, WorkflowTab };
 export { activateOnClick, MenuSheet, NAV_GROUP_TITLES, PhoneDock, SideNav, fullNameFor };

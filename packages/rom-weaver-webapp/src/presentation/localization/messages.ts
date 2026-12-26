@@ -97,6 +97,9 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "Compress ISO, BIN/CUE, or GDI to CHD, GameCube or Wii ISO to RVZ, and 3DS ROMs to Z3DS. Turn CHD, RVZ, Z3DS, and archives back into raw files.",
   }),
+  "ui.convert.modeLabel": msg({ id: "ui.convert.modeLabel", message: "What to convert" }),
+  "ui.convert.modeFiles": msg({ id: "ui.convert.modeFiles", message: "ROMs and files" }),
+  "ui.convert.modeSaves": msg({ id: "ui.convert.modeSaves", message: "Saves" }),
   "ui.convert.drop": msg({ id: "ui.convert.drop", message: "Drop a ROM or disc image to convert it" }),
   "ui.convert.tap": msg({ id: "ui.convert.tap", message: "Tap to add a ROM or disc image to convert" }),
   "ui.convert.local": msg({
@@ -2230,6 +2233,15 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.hero.ppfUndoGuide": msg({ id: "ui.hero.ppfUndoGuide", message: "Read the PPF undo guide" }),
   "ui.hero.playlistGuide": msg({ id: "ui.hero.playlistGuide", message: "Read the playlist guide" }),
   "ui.hero.saveGuide": msg({ id: "ui.hero.saveGuide", message: "Read the Save Editor guide" }),
+  "ui.hero.saveConvertGuide": msg({ id: "ui.hero.saveConvertGuide", message: "Read the save conversion guide" }),
+  "ui.hero.saveConvertThesis": msg({
+    id: "ui.hero.saveConvertThesis",
+    message: "Convert game saves between emulators and flashcarts.",
+  }),
+  "ui.hero.saveConvertDescription": msg({
+    id: "ui.hero.saveConvertDescription",
+    message: "Change a save's file format or size, and join or split Nintendo 64 saves.",
+  }),
   "ui.hero.searchChecksumGuide": msg({ id: "ui.hero.searchChecksumGuide", message: "Search by checksum" }),
   "ui.hero.testGuide": msg({ id: "ui.hero.testGuide", message: "Read the Emulator guide" }),
   "ui.hero.trimGuide": msg({ id: "ui.hero.trimGuide", message: "Read the Trim guide" }),
@@ -2385,7 +2397,23 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.convertBody3": msg({
     id: "ui.about.convertBody3",
     message:
-      "Everything runs locally in your browser with no uploads. For multi-file archiving or archive entry filtering, use Compress or Extract.",
+      "Everything runs locally in your browser with no uploads. For multi-file archiving or archive entry filtering, use Compress or Extract. To convert game saves, choose Saves above the drop area.",
+  }),
+  "ui.about.convertSaveTitle": msg({ id: "ui.about.convertSaveTitle", message: "About converting game saves" }),
+  "ui.about.convertSaveBody1": msg({
+    id: "ui.about.convertSaveBody1",
+    message:
+      "Emulators and flashcarts store the same save in different file formats. This tool changes the format or size, so a save you made in one can load in another.",
+  }),
+  "ui.about.convertSaveBody2": msg({
+    id: "ui.about.convertSaveBody2",
+    message:
+      "Turn a DeSmuME DSV or GameShark SP save into a raw SAV and back, join separate Nintendo 64 saves into one Mupen64Plus SRM, or move a PlayStation memory card between DexDrive, PSP, and raw files.",
+  }),
+  "ui.about.convertSaveBody3": msg({
+    id: "ui.about.convertSaveBody3",
+    message:
+      "It works for any game on the supported systems and keeps the save's contents. To change what is inside a save, use the Save Editor. Emulator save states can't be converted.",
   }),
   "ui.about.compressBody1": msg({
     id: "ui.about.compressBody1",
@@ -2821,6 +2849,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.docs.toolChecksum": msg({ id: "ui.docs.toolChecksum", message: "Calculate ROM checksums" }),
   "ui.docs.toolCompress": msg({ id: "ui.docs.toolCompress", message: "Compress and convert ROMs" }),
   "ui.docs.toolConvert": msg({ id: "ui.docs.toolConvert", message: "Convert ROMs and disc images" }),
+  "ui.docs.toolConvertSave": msg({ id: "ui.docs.toolConvertSave", message: "Convert a game save" }),
   "ui.docs.toolExtract": msg({ id: "ui.docs.toolExtract", message: "Extract and convert ROMs" }),
   "ui.docs.toolIdentify": msg({ id: "ui.docs.toolIdentify", message: "Identify ROMs" }),
   "ui.docs.toolTest": msg({ id: "ui.docs.toolTest", message: "Play ROMs" }),
@@ -3378,6 +3407,48 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.browse.system": msg({ id: "ui.saves.browse.system", message: "System" }),
   "ui.saves.browse.allSystems": msg({ id: "ui.saves.browse.allSystems", message: "All systems" }),
   "ui.saves.browse.back": msg({ id: "ui.saves.browse.back", message: "Back to results" }),
+  "ui.saves.convert.drop": msg({ id: "ui.saves.convert.drop", message: "Drop a save to convert it" }),
+  "ui.saves.convert.tap": msg({ id: "ui.saves.convert.tap", message: "Tap to add a save to convert" }),
+  "ui.saves.convert.info": msg({
+    id: "ui.saves.convert.info",
+    message:
+      "Converting never changes the files you add. Add several files only for Nintendo 64 saves. Emulator save states can't be converted.",
+  }),
+  "ui.saves.convert.target": msg({ id: "ui.saves.convert.target", message: "Convert to" }),
+  "ui.saves.convert.layout": msg({ id: "ui.saves.convert.layout", message: "Save format" }),
+  "ui.saves.convert.layout.raw": msg({ id: "ui.saves.convert.layout.raw", message: "Raw save" }),
+  "ui.saves.convert.layout.dsv": msg({ id: "ui.saves.convert.layout.dsv", message: "DeSmuME (.dsv)" }),
+  "ui.saves.convert.layout.sps": msg({ id: "ui.saves.convert.layout.sps", message: "GameShark SP save (.sps)" }),
+  "ui.saves.convert.layout.gsv": msg({ id: "ui.saves.convert.layout.gsv", message: "GameShark SP snapshot (.gsv)" }),
+  "ui.saves.convert.layout.gme": msg({ id: "ui.saves.convert.layout.gme", message: "DexDrive memory card (.gme)" }),
+  "ui.saves.convert.layout.vgs": msg({
+    id: "ui.saves.convert.layout.vgs",
+    message: "Virtual Game Station card (.mem)",
+  }),
+  "ui.saves.convert.layout.vmp": msg({ id: "ui.saves.convert.layout.vmp", message: "PSP or PS Vita card (.vmp)" }),
+  "ui.saves.convert.layout.n64Srm": msg({
+    id: "ui.saves.convert.layout.n64Srm",
+    message: "Mupen64Plus combined save (.srm)",
+  }),
+  "ui.saves.convert.layout.n64Files": msg({
+    id: "ui.saves.convert.layout.n64Files",
+    message: "Separate Nintendo 64 files",
+  }),
+  "ui.saves.convert.size": msg({ id: "ui.saves.convert.size", message: "Save size" }),
+  "ui.saves.convert.keepSize": msg({ id: "ui.saves.convert.keepSize", message: "Keep the current size" }),
+  "ui.saves.convert.truncate": msg({ id: "ui.saves.convert.truncate", message: "Cut data that doesn't fit" }),
+  "ui.saves.convert.rom": msg({ id: "ui.saves.convert.rom", message: "Game Boy Advance ROM" }),
+  "ui.saves.convert.template": msg({ id: "ui.saves.convert.template", message: "Existing save in this format" }),
+  "ui.saves.convert.templateOptional": msg({
+    id: "ui.saves.convert.templateOptional",
+    message: "Existing save in this format (optional)",
+  }),
+  "ui.saves.convert.chooseFile": msg({ id: "ui.saves.convert.chooseFile", message: "Choose file" }),
+  "ui.saves.convert.swapWords": msg({
+    id: "ui.saves.convert.swapWords",
+    message: "Swap byte order between flashcart and emulator",
+  }),
+  "ui.saves.convert.splitPaks": msg({ id: "ui.saves.convert.splitPaks", message: "Write one file per Controller Pak" }),
   "ui.saves.editor.selectAll": msg({ id: "ui.saves.editor.selectAll", message: "Select all" }),
   "ui.saves.editor.clearAll": msg({ id: "ui.saves.editor.clearAll", message: "Clear" }),
   "ui.saves.browse.retry": msg({ id: "ui.saves.browse.retry", message: "Retry loading games" }),

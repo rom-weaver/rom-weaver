@@ -32,6 +32,7 @@ const ROUTE_SLUG_TO_VIEW: Record<string, WebappView> = {
   "compress-files": "compress",
   "convert-files": "convert",
   "convert-rom": "convert",
+  "convert-save": "convert",
   "extract-files": "extract",
   "rom-emulator": "test",
   "play-rom": "test",

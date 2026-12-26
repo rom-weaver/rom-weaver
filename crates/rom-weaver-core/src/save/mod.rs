@@ -1,6 +1,8 @@
 mod container;
+mod convert;
 pub mod formats;
 mod n64_container;
+mod n64_convert;
 #[cfg(test)]
 #[path = "../../tests/unit/n64_save_container.rs"]
 mod n64_save_container;
@@ -32,6 +34,9 @@ mod ps2_fixtures;
 #[cfg(test)]
 #[path = "../../tests/unit/ps2_save_container.rs"]
 mod ps2_save_container;
+#[cfg(test)]
+#[path = "../../tests/unit/save_convert.rs"]
+mod save_convert;
 pub mod schema;
 #[cfg(test)]
 #[path = "../../tests/unit/super_mario_world.rs"]
@@ -54,6 +59,10 @@ use crate::{Result, RomWeaverError, ValidationCodeError};
 pub use container::{
     RAW_SAVE_FILE_EXTENSIONS, SaveContainer, SaveContainerKind, unwrap_save_container,
     unwrap_save_container_for,
+};
+pub use convert::{
+    ConvertedSave, DEFAULT_SAVE_FILL, MAX_CONVERTED_SAVE_SIZE, SaveConversion, SaveConvertInput,
+    SaveConvertOptions, SaveLayout, convert_save,
 };
 pub use formats::{
     SaveFormatCandidate, SaveFormatDefinition, all_save_formats, candidate_save_formats,

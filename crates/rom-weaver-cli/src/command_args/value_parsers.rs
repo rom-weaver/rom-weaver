@@ -107,3 +107,40 @@ pub(super) fn checksum_command_algorithm_parser() -> clap::builder::PossibleValu
             .chain([rom_weaver_checksum::RA_ALGORITHM]),
     )
 }
+
+/// Accepts the ids of [`SaveLayout`] and lists them, each with its name, in help and completions.
+pub(super) fn save_layout_parser() -> impl clap::builder::TypedValueParser<Value = SaveLayout> {
+    use clap::builder::{PossibleValue, PossibleValuesParser, TypedValueParser as _};
+    PossibleValuesParser::new(
+        SaveLayout::ALL.map(|layout| PossibleValue::new(layout.id()).help(layout.display_name())),
+    )
+    .try_map(|id| {
+        SaveLayout::ALL
+            .into_iter()
+            .find(|layout| layout.id() == id)
+            .ok_or("unknown save layout")
+    })
+}
+
+/// A save size in bytes, or with a `K` (1024) or `M` (1024 × 1024) suffix.
+pub(super) fn parse_save_size(raw: &str) -> std::result::Result<u32, String> {
+    let text = raw.trim();
+    let (digits, unit) = match text.char_indices().last() {
+        Some((index, 'k' | 'K')) => (&text[..index], 1024),
+        Some((index, 'm' | 'M')) => (&text[..index], 1024 * 1024),
+        _ => (text, 1),
+    };
+    digits
+        .parse::<u32>()
+        .ok()
+        .and_then(|value| value.checked_mul(unit))
+        .filter(|size| *size > 0)
+        .ok_or_else(|| format!("`{raw}` is invalid; expected a size such as 512, 32K, or 1M"))
+}
+
+/// One hexadecimal byte, with or without `0x`.
+pub(super) fn parse_fill_byte(raw: &str) -> std::result::Result<u8, String> {
+    let digits = raw.trim().to_ascii_lowercase();
+    u8::from_str_radix(digits.trim_start_matches("0x"), 16)
+        .map_err(|_| format!("`{raw}` is invalid; expected one hexadecimal byte, such as ff or 00"))
+}

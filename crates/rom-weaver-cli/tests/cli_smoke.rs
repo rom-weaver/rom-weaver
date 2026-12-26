@@ -114,6 +114,9 @@ mod playlist;
 #[path = "cli_smoke/save.rs"]
 mod save;
 
+#[path = "cli_smoke/save_convert.rs"]
+mod save_convert;
+
 #[path = "cli_smoke/report_output.rs"]
 mod report_output;
 

@@ -412,7 +412,7 @@ Both rules match a request when `text/markdown` comes first in `Accept`, or when
 The path condition covers only pages that have a `.md` copy, because any other rewritten path returns 404. Add a new tool page here and in the dashboard; until then it serves HTML. `scripts/markdown-rewrite-rule.test.mjs` in the webapp checks this list.
 
 ```text
-((starts_with(http.request.uri.path, "/docs/") and not http.request.uri.path contains "." and not ends_with(http.request.uri.path, "/")) or http.request.uri.path in {"/docs" "/weave-rom-patches" "/create-rom-patch" "/file-checksum" "/compress-files" "/convert-files" "/extract-files" "/identify-rom" "/apply-rom-patches" "/trim-rom" "/ppf-undo" "/create-m3u-playlist" "/rom-save-editor" "/rom-emulator" "/apply-cheats" "/create-rom-cheat-patch"})
+((starts_with(http.request.uri.path, "/docs/") and not http.request.uri.path contains "." and not ends_with(http.request.uri.path, "/")) or http.request.uri.path in {"/docs" "/weave-rom-patches" "/create-rom-patch" "/file-checksum" "/compress-files" "/convert-files" "/extract-files" "/identify-rom" "/apply-rom-patches" "/trim-rom" "/ppf-undo" "/create-m3u-playlist" "/rom-save-editor" "/rom-emulator" "/apply-cheats" "/create-rom-cheat-patch" "/convert-save"})
 ```
 
 The `Accept` condition is:

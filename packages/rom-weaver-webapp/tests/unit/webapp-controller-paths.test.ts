@@ -266,6 +266,7 @@ describe("task entry routes", () => {
   it.each([
     ["apply-cheats", "patcher"],
     ["create-rom-cheat-patch", "creator"],
+    ["convert-save", "convert"],
   ] as const)("keeps %s on initialization and selecting its view", (slug, view) => {
     window.history.replaceState({}, "", `/roms/${slug}/index.html`);
     const controller = createController({});
@@ -280,6 +281,7 @@ describe("task entry routes", () => {
   it.each([
     ["apply-cheats", "patcher", "apply-rom-patches"],
     ["create-rom-cheat-patch", "creator", "create-rom-patch"],
+    ["convert-save", "convert", "convert-files"],
   ] as const)("leaves %s for its tool page before the render that reads the URL", (slug, view, toolSlug) => {
     window.history.replaceState({}, "", `/roms/${slug}#console-settings`);
     const controller = createController({});

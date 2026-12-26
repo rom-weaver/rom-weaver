@@ -19,13 +19,13 @@ use rom_weaver_app::{
     PatchValidationPlan, PlanExtractBatchCommand, PlaylistBundleFile, PlaylistCommand,
     PlaylistDryRunPlan, PlaylistLayout, PlaylistPlannedDisc, PlaylistRename, PpfUndoCommand,
     ProbeCommand, RetroArchPlaylist, RetroArchPlaylistItem, RomWeaverRunOutputOptions,
-    RomWeaverRunRequest, RomWeaverWeave, SaveCommands, SaveCreateCommand, SaveExportSchemaCommand,
-    SaveGetCommand, SaveIdentifyCommand, SaveInspectCommand, SaveListGamesCommand, SaveSetCommand,
-    ToolsCommands, TransferMode, TrimCommand, WEAVE_BASE_FILE_NAME, WeaveCheatEntry,
-    WeaveCheckState, WeaveChecks, WeaveCommands, WeaveCreateCommand, WeaveCreateResult,
-    WeaveOutput, WeaveParseCommand, WeaveParseResult, WeavePatchEntry, WeavePatchInput,
-    WeavePatchSource, WeaveRom, WeaveSourceKind, WeaveSourceRef, cli_command, compression_metadata,
-    patch_create_format_policy_metadata, trim_input_extensions,
+    RomWeaverRunRequest, RomWeaverWeave, SaveCommands, SaveConvertCommand, SaveCreateCommand,
+    SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand, SaveInspectCommand,
+    SaveListGamesCommand, SaveSetCommand, ToolsCommands, TransferMode, TrimCommand,
+    WEAVE_BASE_FILE_NAME, WeaveCheatEntry, WeaveCheckState, WeaveChecks, WeaveCommands,
+    WeaveCreateCommand, WeaveCreateResult, WeaveOutput, WeaveParseCommand, WeaveParseResult,
+    WeavePatchEntry, WeavePatchInput, WeavePatchSource, WeaveRom, WeaveSourceKind, WeaveSourceRef,
+    cli_command, compression_metadata, patch_create_format_policy_metadata, trim_input_extensions,
 };
 use rom_weaver_checksum::identify_catalog::{
     CARTRIDGE_EXTENSION_PACK_SLUGS, NINTENDO_3DS_PACK_SLUG, PLATFORM_SIBLING_PACK_SLUGS,
@@ -45,8 +45,9 @@ use rom_weaver_core::{
     SaveConstraint, SaveContainerKind, SaveDocument, SaveEdit, SaveEditResult, SaveField,
     SaveFieldChange, SaveFieldKind, SaveGameCandidate, SaveGameDefinition, SaveGameFile,
     SaveGameIdentity, SaveGameVariant, SaveIntegrity, SaveIntegrityIssue, SaveIntegrityState,
-    SaveRecognition, SaveRecognitionConfidence, SaveRecognitionOutcome, SaveRecognitionReason,
-    SaveSection, SaveValue, ThreadBudget, ThreadExecution, ThreadMode, WorkflowErrorCode,
+    SaveLayout, SaveRecognition, SaveRecognitionConfidence, SaveRecognitionOutcome,
+    SaveRecognitionReason, SaveSection, SaveValue, ThreadBudget, ThreadExecution, ThreadMode,
+    WorkflowErrorCode,
 };
 use rom_weaver_patches::PatchRegistry;
 use serde_json::{Map, Value, json};
@@ -312,6 +313,8 @@ fn render_types() -> String {
         export_decl::<SaveGetCommand>(&config),
         export_decl::<SaveSetCommand>(&config),
         export_decl::<SaveExportSchemaCommand>(&config),
+        export_decl::<SaveLayout>(&config),
+        export_decl::<SaveConvertCommand>(&config),
         export_decl::<SaveCommands>(&config),
         export_decl::<WeaveChecks>(&config),
         export_decl::<WeaveCheckState>(&config),

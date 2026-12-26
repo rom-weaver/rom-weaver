@@ -690,6 +690,11 @@ msgstr "About compressing ROMs and disc images"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveTitle"
+msgstr "About converting game saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.convertTitle"
 msgstr "About converting ROMs and disc images"
 
@@ -1610,6 +1615,11 @@ msgstr "CD codecs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.saveConvertDescription"
+msgstr "Change a save's file format or size, and join or split Nintendo 64 saves."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.noteEditSave"
 msgstr "Change names, money, items, and more."
 
@@ -1942,6 +1952,11 @@ msgstr "Choose codes to write into the ROM at their place in the list."
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.suggestion.byteUnits"
 msgstr "Choose decimal or binary units for file sizes."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.chooseFile"
+msgstr "Choose file"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2340,6 +2355,16 @@ msgstr "Convert a file"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.docs.toolConvertSave"
+msgstr "Convert a game save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.saveConvertThesis"
+msgstr "Convert game saves between emulators and flashcarts."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.compressBody2"
 msgstr "Convert GameCube and Wii ISO images to RVZ, the compressed format Dolphin uses, and pack Nintendo 3DS ROMs as Z3DS. ZIP and 7z work for any set of files."
 
@@ -2360,8 +2385,18 @@ msgstr "Convert ROMs and disc images in one step."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.target"
+msgstr "Convert to"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.guidesConverting"
 msgstr "Converting guides"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.info"
+msgstr "Converting never changes the files you add. Add several files only for Nintendo 64 saves. Emulator save states can't be converted."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2570,6 +2605,11 @@ msgstr "Custom compression level"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.truncate"
+msgstr "Cut data that doesn't fit"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.theme.dark"
 msgstr "Dark"
 
@@ -2675,6 +2715,11 @@ msgstr "Description"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.dsv"
+msgstr "DeSmuME (.dsv)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.view.detailed"
 msgstr "Detailed"
 
@@ -2707,6 +2752,11 @@ msgstr "Detected {system}, {type}"
 #: src/presentation/localization/messages.ts
 msgid "ui.channel.dev"
 msgstr "Dev build"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.gme"
+msgstr "DexDrive memory card (.gme)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3025,6 +3075,11 @@ msgstr "Drop a save"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.drop"
+msgstr "Drop a save to convert it"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.drop"
 msgstr "Drop an archive or disc image to extract it"
 
@@ -3215,6 +3270,11 @@ msgstr "EmulatorJS: {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveBody1"
+msgstr "Emulators and flashcarts store the same save in different file formats. This tool changes the format or size, so a save you made in one can load in another."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsEnabled"
 msgstr "Enable alpha tools"
 
@@ -3276,7 +3336,7 @@ msgstr "Every result is a new file."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.convertBody3"
-msgstr "Everything runs locally in your browser with no uploads. For multi-file archiving or archive entry filtering, use Compress or Extract."
+msgstr "Everything runs locally in your browser with no uploads. For multi-file archiving or archive entry filtering, use Compress or Extract. To convert game saves, choose Saves above the drop area."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3292,6 +3352,16 @@ msgstr "Exact match"
 #: src/presentation/localization/messages.ts
 msgid "ui.find.exactMatch"
 msgstr "Exact match"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.template"
+msgstr "Existing save in this format"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.templateOptional"
+msgstr "Existing save in this format (optional)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3580,6 +3650,11 @@ msgstr "full table"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.rom"
+msgstr "Game Boy Advance ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.gameFolder"
 msgstr "Game folder"
 
@@ -3612,6 +3687,16 @@ msgstr "Game profile"
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.searchPlaceholder"
 msgstr "Game, system, or checksum"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.sps"
+msgstr "GameShark SP save (.sps)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.gsv"
+msgstr "GameShark SP snapshot (.gsv)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3965,6 +4050,11 @@ msgstr "It needs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveBody3"
+msgstr "It works for any game on the supported systems and keeps the save's contents. To change what is inside a save, use the Save Editor. Emulator save states can't be converted."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.headerMode.keep"
 msgstr "keep"
 
@@ -4022,6 +4112,11 @@ msgstr "Keep rom-weaver working without a network."
 #: src/presentation/localization/messages.ts
 msgid "settings.keepTestedRomsEnabled"
 msgstr "Keep tested ROMs on this device"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.keepSize"
+msgstr "Keep the current size"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4477,6 +4572,11 @@ msgstr "MSU-1 pack attached"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.multipleValues"
 msgstr "Multiple values"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.n64Srm"
+msgstr "Mupen64Plus combined save (.srm)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5670,6 +5770,11 @@ msgstr "PS2 memory card"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.vmp"
+msgstr "PSP or PS Vita card (.vmp)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.status.pullRequest"
 msgstr "Pull request"
 
@@ -5707,6 +5812,11 @@ msgstr "Raw files compress to the format you pick. Compressed files and archives
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.supported.raw"
 msgstr "Raw game saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.raw"
+msgstr "Raw save"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5772,6 +5882,11 @@ msgstr "Read the playlist guide"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.ppfUndoGuide"
 msgstr "Read the PPF undo guide"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.saveConvertGuide"
+msgstr "Read the save conversion guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6340,6 +6455,11 @@ msgstr "ROMs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.modeFiles"
+msgstr "ROMs and files"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.description"
 msgstr "ROMs you play are kept only while “Keep tested ROMs on this device” is on. Turning it off keeps existing files."
 
@@ -6400,8 +6520,18 @@ msgstr "Save files"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout"
+msgstr "Save format"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.saveToFolder"
 msgstr "Save playlist into folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.size"
+msgstr "Save size"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6437,6 +6567,11 @@ msgstr "Saved {fileName} in {folder}"
 #: src/presentation/localization/messages.ts
 msgid "ui.output.savedSize"
 msgstr "saved {size}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.modeSaves"
+msgstr "Saves"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6612,6 +6747,11 @@ msgstr "Selected game: {title}."
 #: src/presentation/localization/messages.ts
 msgid "ui.home.selfHostingGuide"
 msgstr "Self-hosting guide"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.n64Files"
+msgstr "Separate Nintendo 64 files"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6910,6 +7050,11 @@ msgstr "Swap"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.swapWords"
+msgstr "Swap byte order between flashcart and emulator"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.patches.tryIt"
 msgstr "Switch a patch off, or open its menu to add a practice cheat."
 
@@ -6977,6 +7122,11 @@ msgstr "Tap to add a ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.convert.tap"
 msgstr "Tap to add a ROM or disc image to convert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.tap"
+msgstr "Tap to add a save to convert"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7720,6 +7870,11 @@ msgstr "Try with sample files"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveBody2"
+msgstr "Turn a DeSmuME DSV or GameShark SP save into a raw SAV and back, join separate Nintendo 64 saves into one Mupen64Plus SRM, or move a PlayStation memory card between DexDrive, PSP, and raw files."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.routeConvertBody"
 msgstr "Turn a disc image or ROM into another format, such as CHD, RVZ, ISO, or ZIP."
 
@@ -7965,6 +8120,11 @@ msgstr "View source on GitHub"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.vgs"
+msgstr "Virtual Game Station card (.mem)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.waitForDownload"
 msgstr "Wait for the download to finish, then add the file again."
 
@@ -8115,6 +8275,11 @@ msgstr "What this patch changes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.modeLabel"
+msgstr "What to convert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.update.whatsNew"
 msgstr "What’s new"
 
@@ -8197,6 +8362,11 @@ msgstr "Write"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.writeEdited"
 msgstr "Write edited copy"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.splitPaks"
+msgstr "Write one file per Controller Pak"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

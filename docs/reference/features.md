@@ -54,6 +54,7 @@ The [format reference](formats.md) owns the complete container, codec, checksum,
 | Store and export emulator saves | Keep progress in this browser and download a backup for another device. | [Browser only](../how-to/test-roms-in-browser.md#export-and-restore-a-save) |
 | Edit a game save | Change supported properties in the game's saved progress, then download a separate copy. | [Browser](../how-to/edit-gen3-saves.md) and [CLI](../how-to/cli-save.md) |
 | Create a game save | Make a fresh supported save, or use an existing save as a template. | [Browser](../how-to/create-game-saves-browser.md) and [CLI](../how-to/create-game-saves-cli.md) |
+| Convert a game save | Move a save between emulator and flashcart layouts, join or split Nintendo 64 saves, and pad or trim a save. | [Browser](../how-to/convert-game-saves-browser.md) and [CLI](../how-to/convert-game-saves-cli.md) |
 
 The [Save Editor reference](save-editor.md) lists the exact games, layouts, fields, and generation limits. A game save and an emulator save state are different files. The editor does not edit save states.
 

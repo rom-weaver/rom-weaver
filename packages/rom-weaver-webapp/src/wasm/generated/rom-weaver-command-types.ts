@@ -112,7 +112,8 @@ export const KNOWN_SAVE_COMMAND_TYPES = [
   "inspect",
   "get",
   "set",
-  "export-schema"
+  "export-schema",
+  "convert"
 ] as const;
 
 export type KnownRomWeaverSaveCommandType = typeof KNOWN_SAVE_COMMAND_TYPES[number];

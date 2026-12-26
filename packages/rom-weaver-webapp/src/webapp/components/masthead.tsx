@@ -22,7 +22,7 @@ import type { RomLookupSelection } from "../../public/react/use-rom-lookup.ts";
 import { useRomWeaverSettings, useUiLocalizer } from "../../public/react/settings-context.tsx";
 import type { ServiceWorkerStatus } from "../pwa/service-worker-cache-state.ts";
 import { Github } from "./shell-common.tsx";
-import type { NavGroup, NavSectionData, WorkflowEntryLink, WorkflowTab } from "./shell-nav.tsx";
+import type { NavEntry, NavGroup, NavSectionData, WorkflowEntryLink, WorkflowTab } from "./shell-nav.tsx";
 import { MenuSheet, NAV_GROUP_TITLES, PhoneDock, SideNav, fullNameFor } from "./shell-nav.tsx";
 import { AccentTile, ProjectTiles, SettingsTile, ThemeTile } from "./menu-tools.tsx";
 import type { OfflineWarmupDisplayProgress, RuntimeState } from "./runtime-status.tsx";
@@ -56,18 +56,19 @@ const tabRouting = (currentTab: string, currentEntry: string | null) => {
   return { linkOnlyTab: currentTab === "docs" ? currentTab : undefined, pageTab: currentTab };
 };
 
+const entryRow = ({ href, icon, id, label }: WorkflowEntryLink, currentEntry: string | null): NavEntry => {
+  const current = id === currentEntry;
+  // Following the current page's own link would add a duplicate history entry.
+  return { current, href, icon, id, label, onSelect: current ? () => undefined : undefined };
+};
+
 const cheatSections = (
   entryLinks: readonly WorkflowEntryLink[],
   currentEntry: string | null,
   localizer: Localizer,
 ): NavSectionData[] => {
-  if (!entryLinks.length) return [];
-  const entries = entryLinks.map((link) => {
-    const current = link.id === currentEntry;
-    // Following the current page's own link would add a duplicate history entry.
-    return { ...link, current, onSelect: current ? () => undefined : undefined };
-  });
-  return [{ entries, id: "cheats", title: localizer.message(NAV_GROUP_TITLES.cheats) }];
+  const entries = entryLinks.filter((link) => !link.after).map((link) => entryRow(link, currentEntry));
+  return entries.length ? [{ entries, id: "cheats", title: localizer.message(NAV_GROUP_TITLES.cheats) }] : [];
 };
 
 const Masthead = ({
@@ -379,18 +380,21 @@ const Masthead = ({
       entries: tabs
         // Keep the current alpha page in the nav while the setting is off.
         .filter((tab) => tab.group === group && (!tab.alpha || alphaVisible || tab.id === currentTab))
-        .map((tab) => ({
-          alpha: tab.alpha,
-          beta: tab.beta,
-          current: tab.id === pageTab && (tab.id !== "docs" || docsSlug === "docs"),
-          href: tab.href,
-          icon: tab.icon,
-          id: tab.id,
-          label: tab.railLabel ?? tab.label,
-          // Docs, and an entry page's view, change the URL by following the link.
-          onSelect: tab.id === linkOnlyTab ? undefined : () => onSelectTab(tab.id),
-          title: fullNameFor(tab),
-        })),
+        .flatMap((tab) => [
+          {
+            alpha: tab.alpha,
+            beta: tab.beta,
+            current: tab.id === pageTab && (tab.id !== "docs" || docsSlug === "docs"),
+            href: tab.href,
+            icon: tab.icon,
+            id: tab.id,
+            label: tab.railLabel ?? tab.label,
+            // Docs, and an entry page's view, change the URL by following the link.
+            onSelect: tab.id === linkOnlyTab ? undefined : () => onSelectTab(tab.id),
+            title: fullNameFor(tab),
+          },
+          ...entryLinks.filter((link) => link.after === tab.id).map((link) => entryRow(link, currentEntry)),
+        ]),
       id: group,
       title: localizer.message(NAV_GROUP_TITLES[group]),
     });

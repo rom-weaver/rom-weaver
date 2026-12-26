@@ -129,6 +129,7 @@ impl CliApp {
             Commands::Save(SaveCommands::Get(_)) => "save-get",
             Commands::Save(SaveCommands::Set(_)) => "save-set",
             Commands::Save(SaveCommands::ExportSchema(_)) => "save-export-schema",
+            Commands::Save(SaveCommands::Convert(_)) => "save-convert",
             Commands::Patch(PatchCommands::Undo(_))
             | Commands::Tools(ToolsCommands::PpfUndo(_)) => "patch-undo",
             Commands::Verify(_) | Commands::Tools(ToolsCommands::ChdVerify(_)) => "verify",
