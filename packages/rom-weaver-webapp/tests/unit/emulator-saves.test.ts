@@ -78,10 +78,6 @@ class FakeObjectStore {
     return this.finish(() => [...this.values.values()]);
   }
 
-  getAllKeys(): FakeRequest {
-    return this.finish(() => [...this.values.keys()]);
-  }
-
   put(value: unknown, key: string): FakeRequest {
     return this.finish(() => {
       this.values.set(key, value);
