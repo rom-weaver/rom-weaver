@@ -21,6 +21,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
   - [`database` subcommands](#database-subcommands)
   - [Identify result](#identify-result)
 - [Checksum](#checksum)
+- [Verify](#verify)
 - [Save Editor](#save-editor)
 - [Cheats](#cheats)
 - [Patching](#patching)
@@ -33,6 +34,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
   - [Extras](#extras)
   - [Device codes](#device-codes)
   - [Validation](#validation)
+  - [Undo a PPF3 patch](#undo-a-ppf3-patch)
 - [Patch creation metadata](#patch-creation-metadata)
 - [Weaves](#weaves)
   - [Weave cheats](#weave-cheats)
@@ -54,6 +56,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 | `extract` | Unpack an archive or single-payload compressed format. |
 | `identify` | Match a ROM checksum, or a game name, to an exact dump name in local title data. |
 | `checksum` | Hash a file, a byte range, or a ROM inside an archive. |
+| `verify` | Check that a CHD's data matches the SHA-1 checksums stored in its header, without writing anything. |
 | `formats` | List the formats this build supports, and what it can do with each, or show one named format. |
 | `compress` | Pack files into an archive, disc image, or ROM-specific compressed format. |
 | `convert` | Turn a ROM, disc image, or archive into another format. |
@@ -65,6 +68,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 | `patch apply` | Apply one or more patches to a ROM, in order. |
 | `patch create` | Build a patch from an original ROM and a changed one, or convert a patch to another format. |
 | `patch validate` | Check patch application without keeping an output ROM. |
+| `patch undo` | Undo a PPF3 patch, using the undo data stored inside it. |
 | `weave create` | Write a `rom-weaver-weave.json` recipe from local files. |
 | `weave parse` | Read a weave recipe and report what it points at. |
 | `weave schema` | Print the `rom-weaver-weave.json` JSON Schema to stdout. |
@@ -76,8 +80,6 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 | `save list-games` | List supported games, stable game IDs, and fresh-generation support. |
 | `save create` | Write a fresh supported save or a checked copy of an existing template. |
 | `playlist` | Write an `.m3u` disc-change playlist for a multi-disc game. |
-| `tools ppf-undo` | Undo a PPF3 patch, using the undo data stored inside it. |
-| `tools chd-verify` | Check that a CHD's data matches the SHA-1 checksums stored in its header, without writing anything. |
 | `tools msu1` | Rename an MSU-1 audio pack to match a ROM, and check its tracks. |
 | `tools lpl` | Write a RetroArch `.lpl` playlist that lists each file under the name Identify finds. |
 | `setup` | Install the offline identify and cheat databases. |
@@ -153,15 +155,15 @@ List-valued flags (`--algo`, `--checksum`, `--checksum-rom`, `--filter`, `--code
 
 `-n`/`--dry-run` is available on every command, before or after the command name. It reports planned changes without writing destination files, changing installed databases, or downloading inputs. Read-only commands report a read-only plan instead of running the operation, and a dry run rejects a missing, unreadable, or directory input as the real run does. Dry runs do not ask interactive questions.
 
-A dry run refuses an existing output as the real run does, and `--force` lifts the refusal. This covers `compress`, `convert`, `extract`, `trim`, `patch apply`, `patch create`, `weave create`, and `tools ppf-undo`. `patch create --checksum-name` is the exception: the final file name depends on a checksum, so its dry run does not check it. An `extract` dry run also reads the archive listing. It fails when no container matches the input, a `--select` pattern matches no entry, or the filters leave nothing to extract. It checks only the files that the first level of extraction would write, not the contents of nested archives.
+A dry run refuses an existing output as the real run does, and `--force` lifts the refusal. This covers `compress`, `convert`, `extract`, `trim`, `patch apply`, `patch create`, `weave create`, and `patch undo`. `patch create --checksum-name` is the exception: the final file name depends on a checksum, so its dry run does not check it. An `extract` dry run also reads the archive listing. It fails when no container matches the input, a `--select` pattern matches no entry, or the filters leave nothing to extract. It checks only the files that the first level of extraction would write, not the contents of nested archives.
 
-Compression, trimming, and explicit patch application retain their detailed plans. A `compress` dry run runs the same codec, level, entry-name, and input checks as the real run for every output format (ZIP, 7z, CHD, RVZ, Z3DS), so a request that would fail, such as `--codec bogus`, `--codec zstd:99`, or a non-GameCube/Wii input to RVZ or a non-3DS input to Z3DS, fails the same way with the same error and exit code. A `patch apply` or `tools ppf-undo` dry run with a Z3DS output applies the same 3DS check to a plain input file. Explicit patch application needs `--output` for its dry-run plan. For a plain ROM, the matching output extension selects raw bytes during planning as it does during application; an explicit compression option overrides that selection. For archive members and disc payloads whose raw extension is not yet known, the plan reports an unresolved format instead of rejecting the requested extension.
+Compression, trimming, and explicit patch application retain their detailed plans. A `compress` dry run runs the same codec, level, entry-name, and input checks as the real run for every output format (ZIP, 7z, CHD, RVZ, Z3DS), so a request that would fail, such as `--codec bogus`, `--codec zstd:99`, or a non-GameCube/Wii input to RVZ or a non-3DS input to Z3DS, fails the same way with the same error and exit code. A `patch apply` or `patch undo` dry run with a Z3DS output applies the same 3DS check to a plain input file. Explicit patch application needs `--output` for its dry-run plan. For a plain ROM, the matching output extension selects raw bytes during planning as it does during application; an explicit compression option overrides that selection. For archive members and disc payloads whose raw extension is not yet known, the plan reports an unresolved format instead of rejecting the requested extension.
 
 Other commands report the requested destinations and any unresolved work. Outside `extract`, archive member selection can remain unvalidated, as can remote weave contents, checksums, and destination write access; the plan names these limits. A successful dry run means the plan completed, not that the later operation is guaranteed to succeed. Trimming an archive can use temporary extraction files, which are removed after planning.
 
 In human output, a dry run shows the plan and a no-write notice. JSON plans carry `details.dry_run`, `writes`, `downloads`, and `read_only`; `writes` and `downloads` describe planned actions, not completed actions. Existing detailed plan fields remain available.
 
-`--force` overwrites an output that already exists on commands that support it. Without it, a command that would overwrite stops before writing anything. On commands that write a file (`compress`, `convert`, `trim`, `patch apply`, `patch create`, `weave create`, `save`, and `tools ppf-undo`), an output path that is a directory is refused with and without `--force`, in the form ``output `PATH` is a directory; choose a different --output path``. `extract`, `weave parse`, and a `playlist` folder layout write into a directory by design. `-y`/`--yes` answers confirmations with yes; it does not choose between candidates.
+`--force` overwrites an output that already exists on commands that support it. Without it, a command that would overwrite stops before writing anything. On commands that write a file (`compress`, `convert`, `trim`, `patch apply`, `patch create`, `weave create`, `save`, and `patch undo`), an output path that is a directory is refused with and without `--force`, in the form ``output `PATH` is a directory; choose a different --output path``. `extract`, `weave parse`, and a `playlist` folder layout write into a directory by design. `-y`/`--yes` answers confirmations with yes; it does not choose between candidates.
 
 rom-weaver only asks interactive questions when stdin and stderr are both terminals and neither JSON mode is active. Otherwise, it decides on its own or fails.
 
@@ -184,7 +186,7 @@ With `--json`, the catalog object keeps `containers`, `patches`, and `codecs`, n
 
 ## Binary pipelines
 
-Native `extract`, `compress`, and `convert` accept `-` as an input path or as `--output`. Native `patch create`, `patch apply` (including the legacy `weave --input` and `patch weave` spellings), `trim`, `save set`, and `tools ppf-undo` also accept `--output -`. `./-` names a literal file called `-`. These conventions do not change the JSON/WASM command schema. Other commands keep their existing output behavior.
+Native `extract`, `compress`, and `convert` accept `-` as an input path or as `--output`. Native `patch create`, `patch apply` (including the legacy `weave --input` and `patch weave` spellings), `trim`, `save set`, and `patch undo` also accept `--output -`. `./-` names a literal file called `-`. These conventions do not change the JSON/WASM command schema. Other commands keep their existing output behavior.
 
 | Option or condition | Behavior |
 | --- | --- |
@@ -197,7 +199,7 @@ Native `extract`, `compress`, and `convert` accept `-` as an input path or as `-
 | `patch apply --output -` | Requires `--no-compress` for raw bytes or `--compress-format` for compressed output. Conflicts with `--tui`, `--emit-weave`, and `--msu1`. Requires one final regular file; disc sheets with companion files cannot be streamed. |
 | `trim --output -` | Requires exactly one trim-eligible source. Conflicts with `--in-place` and `--extension`. Writes the trimmed or restored file. |
 | `save set --output -` | Writes the edited save, or the original bytes when the validated edits make no change. |
-| `tools ppf-undo --output -` | Requires `--no-compress` for raw bytes or `--compress-format` for compressed output. Requires one final regular file; a raw disc sheet with companion tracks cannot be streamed. |
+| `patch undo --output -` | Requires `--no-compress` for raw bytes or `--compress-format` for compressed output. Requires one final regular file; a raw disc sheet with companion tracks cannot be streamed. |
 | Binary stdout | Refuses terminal output and conflicts with `--json`, `--jsonl`, and `--dry-run`, regardless of flag order. Success summaries are suppressed; progress and errors use stderr. Interactive selection is disabled. |
 | Stdin with `--dry-run` | `compress`, `convert`, and `extract` fail before reading stdin; their dry runs require an input file. Read-only commands (`identify`, `checksum`, `probe`) do not read stdin during a dry run and report a read-only plan. |
 
@@ -214,7 +216,7 @@ Examples are in [Use an archive pipeline](../how-to/work-with-archives.md#use-an
 `probe`, `extract`, `convert`, `identify`, `checksum`, `trim`, `weave parse`, and the patching commands open archives automatically. Five flags control archive selection:
 
 - `-s`/`--select` picks which file to use, by exact name, folder, or glob. On `patch apply` and `patch validate` it applies to the input and to every `--patch` archive alike.
-- `--patch-select` picks the file inside the `--patch` archive it follows, overriding `--select` for that patch. `patch apply`, `patch validate`, and `tools ppf-undo` accept it (`patch apply` and `patch validate` repeat it once per `--patch`, in order). It is the only way to pick different files from an archive input and an archive patch in one command. When a patch archive without its own `--patch-select` lacks the `--select` name, the error suggests `--patch-select` for that patch.
+- `--patch-select` picks the file inside the `--patch` archive it follows, overriding `--select` for that patch. `patch apply`, `patch validate`, and `patch undo` accept it (`patch apply` and `patch validate` repeat it once per `--patch`, in order). It is the only way to pick different files from an archive input and an archive patch in one command. When a patch archive without its own `--patch-select` lacks the `--select` name, the error suggests `--patch-select` for that patch.
 - `--filter rom` selects ROM candidates; `--filter patch` selects patches. Known extensions determine candidates; stream wrappers use their inferred payload names. The flag accepts repeated or comma-separated values (`--filter rom,patch`).
 - `--no-ignore` also considers the files normally skipped: text documents with extensions such as `.txt`, `.nfo`, and `.markdown`, documentation files such as `README`, `LICENSE`, and `README.md`, images, checksum sidecars, and OS clutter such as `.DS_Store`.
 - `--no-extract` skips all of this and works on the file itself.
@@ -235,7 +237,7 @@ Valid gzip, bzip2, xz, zstd, and LZ4 streams with empty payloads produce empty f
 
 Archive symbolic links and hard links are unsupported and skipped with a warning. Multi-volume RAR5 archives are also unsupported and cause an error.
 
-Split 7z volume sets (`.7z.001`, `.7z.002`, and later volumes) are unsupported and cause an error during extraction or automatic extraction. This includes `checksum`, `probe`, `patch apply`, `patch validate`, patch sources, and `tools ppf-undo`. The `.7z` suffix is case-insensitive; volume numbers have at least three decimal digits.
+Split 7z volume sets (`.7z.001`, `.7z.002`, and later volumes) are unsupported and cause an error during extraction or automatic extraction. This includes `checksum`, `probe`, `patch apply`, `patch validate`, patch sources, and `patch undo`. The `.7z` suffix is case-insensitive; volume numbers have at least three decimal digits.
 
 Joined archives extract normally, including complete archives with volume-like names. `--no-extract` bypasses automatic extraction and uses the individual volume's raw bytes.
 
@@ -448,6 +450,18 @@ Native `checksum --digest --algo ALGO` prints only the primary checksum in lower
 
 `--digest` retains the normal input semantics: archives open automatically, `--no-extract` hashes the archive bytes, and `--start`/`--length` select a byte range. It is not a checksum-file verification mode.
 
+## Verify
+
+`verify` checks CHD files only. It decodes every hunk of a CHD and compares the result with the checksums in its header: the data SHA-1 and, for CHD v4 and later, the overall SHA-1 that also covers the checksummed metadata. It writes no output file.
+
+| Flag | Meaning |
+| --- | --- |
+| `-i`, `--input CHD` | Required. The CHD to check. |
+| `--parent CHD` | The parent of a differential CHD. Required for a differential CHD, refused for any other. |
+| `-j`, `--threads auto\|N` | Threads for decoding. Default `auto`. |
+
+The command fails, with exit code 1, when a hunk cannot be read or decoded (the error names the hunk) or when a computed SHA-1 differs from the stored one (the error gives both). A CHD whose header stores no SHA-1 passes with a warning, because there is nothing to compare. `details.chd` holds `hunks`, `logical_bytes`, `computed_raw_sha1`, `raw_sha1`, `sha1`, `parent_sha1`, and `sha1_verified`.
+
 ## Save Editor
 
 `save identify`, `inspect`, `get`, `set`, and `export-schema` take a save path. `identify`, `inspect`, `get`, and `export-schema` do not write a file. `get` also takes one field ID.
@@ -616,6 +630,20 @@ With `--dry-run`, `patch validate` validates no patches. It only checks that the
 
 Under `--plan` and `--independent`, structural parser failures set `unreadable: true` in `details.patch_validation.per_patch`. Messages retain the parser diagnostic. A ROM mismatch does not mark the patch unreadable.
 
+### Undo a PPF3 patch
+
+`patch undo` restores saved bytes from a PPF3 patch with undo data. Any other patch, or a PPF3 patch without undo data, is an error. Required flags: `--input` (patched ROM), `--patch`, and `--output`. Output paths must differ from both inputs. An existing output stops the command unless `--force` is given.
+
+Invalid undo data is rejected before writing; failed undo or compression preserves existing outputs. It cannot reverse unrelated later edits.
+
+Inputs support automatic extraction. `--select` chooses the ROM member; `--patch-select` chooses the patch. `--no-extract` disables extraction; `--no-ignore` includes ignored members.
+
+For disc sheets, `--target` selects a track when ambiguous. Raw `.cue`/`.gdi` output includes companion tracks; compression preserves unchanged tracks.
+
+Compression flags and aliases follow [Apply's output policy](#output-and-compression). `.bin` requires `--no-compress` or an explicit format; extension/format disagreement warns. `--threads` controls extraction and compression.
+
+Procedures: [Undo PPF in the browser](../how-to/undo-ppf-browser.md) and [Undo PPF from the CLI](../how-to/cli-apply.md#undo-a-ppf-patch).
+
 ## Patch creation metadata
 
 `patch create --patch PATH` takes the place of `--modified`. It applies the patch to a temporary copy of `--original`, as `patch apply` does, then writes the difference in the output format. Repeated `--patch` flags apply in order and become one patch. The new patch fits the `--original` file as supplied, with its copier header and N64 byte order. `--ignore-checksum-validation` also covers the source patch's own checks. The flag cannot be combined with `--modified`, `--code`, `--cheat`, or `--plan`. It rejects an archive, compressed container, or disc sheet as `--original`, and a DCP patch. [Convert a patch to another format](../how-to/cli-create.md#convert-a-patch-to-another-format) has the recipe.
@@ -632,7 +660,7 @@ IPS32 creation rejects targets shorter than the original, including empty target
 
 SOLID output accepts `--solid-system`, `--solid-game`, and `--solid-hack` for its three-string header. Any of `--solid-version`, `--solid-author`, `--solid-contact`, or `--solid-comment` selects the seven-string extended header. `--solid-extended` selects the extended header with empty extra fields. When `--code` supplies the changes and the extended header has no `--solid-comment`, the comment records the codes. These options require SOLID output and cannot be combined with `--plan`.
 
-`--ppf-undo` writes PPF3 undo data (the original bytes under every record) so `tools ppf-undo` can revert the patch. It requires PPF output. Bytes the modified file adds past the original's end are restored as zeros, because PPF cannot shrink a file.
+`--ppf-undo` writes PPF3 undo data (the original bytes under every record) so `patch undo` can revert the patch. It requires PPF output. Bytes the modified file adds past the original's end are restored as zeros, because PPF cannot shrink a file.
 
 `--xdelta-secondary none|lzma|djw|fgk|auto` compresses an xdelta patch's own contents with one of xdelta3's secondary compressors. The default is `none`; `auto` keeps whichever of `djw` and `lzma` is smaller. `fgk` is explicit only: xdelta3 3.2 and later leave the FGK decoder out by default, so `auto` never picks it. It applies to xdelta output only: with `--format vcdiff` or any other format, a value other than `none` is an error, because plain VCDIFF has no secondary compression.
 
@@ -699,28 +727,6 @@ Recipe and output-path fields retain their bundle aliases. Command identifiers a
 `weave parse` accepts archive selection options for packaged weaves. A plain JSON recipe references paths and has no archive members to unpack. [Weaves from the CLI](../how-to/cli-bundles.md) gives creation, parsing, and apply examples.
 
 ## Tools
-
-`tools ppf-undo` restores saved bytes from a PPF3 patch with undo data. Required flags: `--input` (patched ROM), `--patch`, and `--output`. Output paths must differ from both inputs. An existing output stops the command unless `--force` is given.
-
-Invalid undo data is rejected before writing; failed undo or compression preserves existing outputs. It cannot reverse unrelated later edits.
-
-Inputs support automatic extraction. `--select` chooses the ROM member; `--patch-select` chooses the patch. `--no-extract` disables extraction; `--no-ignore` includes ignored members.
-
-For disc sheets, `--target` selects a track when ambiguous. Raw `.cue`/`.gdi` output includes companion tracks; compression preserves unchanged tracks.
-
-Compression flags and aliases follow [Apply's output policy](#output-and-compression). `.bin` requires `--no-compress` or an explicit format; extension/format disagreement warns. `--threads` controls extraction and compression.
-
-Procedures: [Undo PPF in the browser](../how-to/undo-ppf-browser.md) and [Undo PPF from the CLI](../how-to/cli-apply.md#undo-a-ppf-patch).
-
-`tools chd-verify` decodes every hunk of a CHD and compares the result with the checksums in its header: the data SHA-1 and, for CHD v4 and later, the overall SHA-1 that also covers the checksummed metadata. It writes no output file.
-
-| Flag | Meaning |
-| --- | --- |
-| `-i`, `--input CHD` | Required. The CHD to check. |
-| `--parent CHD` | The parent of a differential CHD. Required for a differential CHD, refused for any other. |
-| `-j`, `--threads auto\|N` | Threads for decoding. Default `auto`. |
-
-The command fails, with exit code 1, when a hunk cannot be read or decoded (the error names the hunk) or when a computed SHA-1 differs from the stored one (the error gives both). A CHD whose header stores no SHA-1 passes with a warning, because there is nothing to compare. `details.chd` holds `hunks`, `logical_bytes`, `computed_raw_sha1`, `raw_sha1`, `sha1`, `parent_sha1`, and `sha1_verified`.
 
 `tools msu1` copies an MSU-1 audio pack under the names a ROM needs: `<name>.msu` for the data file and `<name>-N.pcm` for each track, where `<name>` is the ROM's file name without its extension. For a ROM in a `.zip`, `.zipx`, or `.7z` file, `<name>` drops both extensions, so `Game (Hack).sfc.zip` gives `Game (Hack)`. The source files stay as they are.
 

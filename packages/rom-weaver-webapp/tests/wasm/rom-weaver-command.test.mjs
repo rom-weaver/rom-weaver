@@ -20,6 +20,7 @@ describe("rom-weaver command boundary helpers", () => {
       "identify",
       "ingest",
       "playlist",
+      "verify",
       "cheat",
       "compress",
       "trim",
@@ -30,7 +31,7 @@ describe("rom-weaver command boundary helpers", () => {
       "plan-extract-batch",
       "bundle",
     ]);
-    expect(KNOWN_PATCH_COMMAND_TYPES).toEqual(["apply", "validate", "create"]);
+    expect(KNOWN_PATCH_COMMAND_TYPES).toEqual(["apply", "validate", "create", "undo"]);
   });
 
   it("collects the ROM and identify database paths", () => {
@@ -72,12 +73,25 @@ describe("rom-weaver command boundary helpers", () => {
     });
     expect(collectRomWeaverRunInputPaths(compress)).toEqual(["/work/hack.cue", "/work/game.chd"]);
 
-    const verify = createRomWeaverCommand("tools-chd-verify", {
-      input: "/work/hack.chd",
-      parent: "/work/game.chd",
-    });
-    expect(getRomWeaverCommandLabel(verify)).toBe("tools-chd-verify");
-    expect(collectRomWeaverRunInputPaths(verify)).toEqual(["/work/hack.chd", "/work/game.chd"]);
+    // The old `tools` spellings report the new labels, as Rust does.
+    for (const type of ["verify", "tools-chd-verify"]) {
+      const verify = createRomWeaverCommand(type, {
+        input: "/work/hack.chd",
+        parent: "/work/game.chd",
+      });
+      expect(getRomWeaverCommandLabel(verify)).toBe("verify");
+      expect(collectRomWeaverRunInputPaths(verify)).toEqual(["/work/hack.chd", "/work/game.chd"]);
+    }
+
+    for (const type of ["patch-undo", "tools-ppf-undo"]) {
+      const undo = createRomWeaverCommand(type, {
+        output: "/work/restored.bin",
+        patch: "/work/hack.ppf",
+        rom: "/work/hack.bin",
+      });
+      expect(getRomWeaverCommandLabel(undo)).toBe("patch-undo");
+      expect(collectRomWeaverRunInputPaths(undo)).toEqual(["/work/hack.bin", "/work/hack.ppf"]);
+    }
   });
 
   it("builds generated save command branches", () => {

@@ -2736,8 +2736,8 @@ fn ppf_undo_checks_a_z3ds_output_input_for_3ds_content_before_undoing() {
     for dry_run in [true, false] {
         let output = temp.child("restored.z3ds");
         let mut args = vec![
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--input",
             rom.path().to_str().expect("path"),
             "--patch",

@@ -283,7 +283,7 @@ describe("command readers", () => {
       "weave-create",
     );
     expect(getRomWeaverCommandLabel(asCommand({ args: { args: {}, type: "ppf-undo" }, type: "tools" }))).toBe(
-      "tools-ppf-undo",
+      "patch-undo",
     );
   });
 
