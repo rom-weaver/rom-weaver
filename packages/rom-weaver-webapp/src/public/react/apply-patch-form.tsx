@@ -79,7 +79,7 @@ import {
   useUiLocalizer,
 } from "./settings-context.tsx";
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
-import { addEntry } from "./emulator-session-store.ts";
+import { offerApplyEntry } from "./emulator-session-store.ts";
 import { shouldRetainEmulatorOutput } from "./emulator-retention-policy.ts";
 import { useCombinedPatch } from "./use-combined-patch.tsx";
 import { countDropEntries, readDropEntries } from "./drop-destination.ts";
@@ -733,14 +733,12 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     await waitForBrowserOpfsBootCleanup().catch(() => undefined);
     const artifact = await request.retain();
     try {
-      addEntry({
+      offerApplyEntry({
         artifact,
         core,
         fileName: request.fileName,
-        id: `apply-${request.fileName}`,
         platform: request.platform,
         sizeBytes: artifact.size,
-        source: "apply",
       });
     } catch (error) {
       await artifact.dispose().catch(() => undefined);
