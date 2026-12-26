@@ -368,6 +368,8 @@ type PostApplyActionsOptions = {
   releaseLargeGames?: () => void;
   retainedEntry?: EmulatorSessionEntry | null;
   setCurrentGame: (id: string) => void;
+  /** SHA-1 of the ROM that the patches were applied to. */
+  sourceSha1?: string;
   testBehavior: PostApplyActionBehavior;
 };
 
@@ -405,6 +407,7 @@ const runPostApplyActions = async ({
   releaseLargeGames = releaseLargeEntries,
   retainedEntry,
   setCurrentGame: selectCurrentGame,
+  sourceSha1,
   testBehavior,
 }: PostApplyActionsOptions): Promise<PostApplyActionsResult> => {
   const shouldDownload = postApplyDownloadBehaviorOption(downloadBehavior).automatic;
@@ -442,6 +445,8 @@ const runPostApplyActions = async ({
         blob: loaded.blob,
         checksum: loaded.checksum,
         saveIds: loaded.saveIds,
+        gameCode: loaded.gameCode,
+        sourceSha1,
         core,
         fileName: renameRomToOutput(outputFileName, loaded.fileName),
         id: playableOutput.id || `apply-${fileName}`,
@@ -649,7 +654,7 @@ const describePostApplyEmulator = (
   const platform = romInput?.info.romType?.platform;
   const core = getEmulatorJsCore(platform, fileName);
   const retainedEntry = core ? getApplyEntry(fileName) || getApplyEntry() : null;
-  return { core, fileName, platform, retainedEntry };
+  return { core, fileName, platform, retainedEntry, sourceSha1: romInput?.info.sha1 };
 };
 
 // Owns the apply-and-download workflow for the patcher session: queueing/cancellation gating, the
@@ -835,7 +840,7 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
           });
           const initialDownloadFileName = recordApplyCompletion(currentContext, result);
           if (claimPostApplyRun(postApplyResultRef, result)) {
-            const { core, fileName, platform, retainedEntry } = describePostApplyEmulator(
+            const { core, fileName, platform, retainedEntry, sourceSha1 } = describePostApplyEmulator(
               session,
               result,
               initialDownloadFileName,
@@ -857,6 +862,7 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
               platform,
               retainedEntry,
               setCurrentGame,
+              sourceSha1,
               testBehavior: postApplyTestBehaviorRef.current,
             });
           }

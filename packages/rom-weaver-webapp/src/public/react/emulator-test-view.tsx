@@ -50,6 +50,7 @@ import {
   useGuidedSampleStart,
 } from "./components/ds/sample-tutorial.tsx";
 import { UnifiedDropZone } from "./components/ds/unified-drop-zone.tsx";
+import { EmulatorSaveOffer } from "./components/emulator-save-offer.tsx";
 import { type LoadedEmulatorRom, loadEmulatorRom, releaseLoadedEmulatorRom } from "./components/emulator-load-rom.ts";
 import {
   getEmulatorJsAspectRatio,
@@ -621,6 +622,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           blob: loaded.blob,
           checksum: loaded.checksum,
           saveIds: loaded.saveIds,
+          gameCode: loaded.gameCode,
           core,
           fileName: loaded.fileName,
           id: createLocalEntryId(loaded.fileName),
@@ -1259,6 +1261,21 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                   ) : null}
                 </>
               ) : null}
+              <EmulatorSaveOffer
+                disabled={busy || preparing}
+                game={currentGame}
+                onCopied={(entryId) => {
+                  setPreviewOnlyGameId(undefined);
+                  restartCurrentGameWithSave(entryId);
+                }}
+                onFailed={(reason) =>
+                  setError({
+                    ...errorFields(reason, localizer.message("ui.test.saveOffer.failed")),
+                    summary: localizer.message("ui.test.saveOffer.failed"),
+                  })
+                }
+                saveId={saveId}
+              />
               {currentGame?.savePreviewRevision ? (
                 <p
                   className={join(

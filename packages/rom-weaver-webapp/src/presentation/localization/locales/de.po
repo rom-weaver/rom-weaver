@@ -2380,8 +2380,23 @@ msgstr "Alles kopieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.detail"
+msgstr "Kopiere ihn, um dort weiterzuspielen. Das Spiel startet neu, und der andere Spielstand bleibt unverändert. Die Kopie funktioniert eventuell nicht, wenn die Versionen Spielstände unterschiedlich speichern."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.copyName"
 msgstr "Name {name} kopieren"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.copy"
+msgstr "Spielstand kopieren"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.copyNamed"
+msgstr "Spielstand von {fileName} kopieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2392,6 +2407,11 @@ msgstr "Das MSU-1-Paket konnte nicht hinzugefügt werden."
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.identifyPacksFailed"
 msgstr "{label} konnte nicht geändert werden."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.failed"
+msgstr "Der Spielstand konnte nicht kopiert werden."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4032,6 +4052,11 @@ msgstr "Die ROMs hier behalten. Die Patches werden ignoriert."
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.identifyPacksNote"
 msgstr "Diese offline vorhalten. Ausgeschaltete Datenbanken werden weiterhin geladen, wenn ein ROM sie braucht. Das Ausschalten entfernt die zwischengespeicherte Kopie."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.keep"
+msgstr "Spielstand behalten"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6065,6 +6090,11 @@ msgstr "Patch ersetzen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.replace"
+msgstr "Spielstand ersetzen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.replaceFile"
 msgstr "Datei ersetzen"
 
@@ -6092,6 +6122,11 @@ msgstr "Ausgewähltes SRAM ersetzen"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.replacementInput"
 msgstr "Ersatz-Patch-Datei oder Archiv"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.detail"
+msgstr "Wenn du ihn durch den Spielstand von {fileName} ersetzt, wird er gelöscht."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6375,6 +6410,11 @@ msgstr "Spielstand-Dateien"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveId"
+msgstr "Spielstand-ID"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.saveToFolder"
 msgstr "Playlist im Ordner speichern"
 
@@ -6402,6 +6442,11 @@ msgstr "Savestate: {state} · SRAM: {sram}"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routeWeaveBody"
 msgstr "Lege Patch-Reihenfolge und Prüfsummen in einem Weave fest, das jemand nachspielen kann."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.savedAt"
+msgstr "gespeichert am {date}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7200,11 +7245,6 @@ msgstr "Die Eingabe entspricht dem, wofür dieser Patch erstellt wurde."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.test.saveId"
-msgstr "Spielstand-ID"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.test.msu1.readFailed"
 msgstr "Das MSU-1-Paket konnte nicht gelesen werden."
 
@@ -7467,6 +7507,16 @@ msgstr "Dieses CHD enthält eine CD mit mehr als einem Track. Wähle, wie die Tr
 #: src/presentation/localization/messages.ts
 msgid "error.CHECKSUM_MISMATCH"
 msgstr "Die Prüfsummen-Validierung ist fehlgeschlagen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.summary"
+msgstr "Dieses Spiel hat noch keinen Spielstand, aber eine andere Version davon hat einen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.summary"
+msgstr "Dieses Spiel hat seit dem Öffnen einen Spielstand gespeichert."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

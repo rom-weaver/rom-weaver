@@ -24,6 +24,10 @@ type EmulatorSessionEntry = {
   sizeBytes: number;
   expandedSizeBytes?: number;
   savePreviewRevision?: number;
+  /** See `LoadedEmulatorRom.gameCode`. */
+  gameCode?: string;
+  /** SHA-1 of the ROM that Apply patched to make this one. */
+  sourceSha1?: string;
   pendingMsu1Files?: File[];
   msu1Pack?: BrowserMsu1Plan;
   /**
@@ -141,6 +145,7 @@ const prepareEntry = async (id: string): Promise<Blob | null> => {
               blob: preparedBlob,
               checksum: loaded.checksum,
               saveIds: loaded.saveIds,
+              gameCode: loaded.gameCode,
               ...(usesLoaded && loaded.release ? { releaseRom: loaded.release } : {}),
               ...(loaded.expandedSizeBytes === undefined
                 ? {}

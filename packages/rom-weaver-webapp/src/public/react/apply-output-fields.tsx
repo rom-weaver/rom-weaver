@@ -319,6 +319,7 @@ export const ApplyOutputAction = ({
   emulatorFileName,
   emulatorPlatform,
   emulatorOutput,
+  emulatorSourceSha1,
   errorNotice,
   localizer,
   noticeController,
@@ -341,6 +342,7 @@ export const ApplyOutputAction = ({
   emulatorFileName?: string;
   emulatorPlatform?: string;
   emulatorOutput?: BrowserApplyResult["output"] | null;
+  emulatorSourceSha1?: string;
   onSelectView?: (view: "test") => void;
   errorNotice: NoticeState | null;
   localizer: ReturnType<typeof useUiLocalizer>;
@@ -395,6 +397,7 @@ export const ApplyOutputAction = ({
         output={completedOutput}
         platform={emulatorPlatform}
         shown={postApplyTestOption.visible}
+        sourceSha1={emulatorSourceSha1}
       />
       <BootCheckStatus
         core={emulatorCore}

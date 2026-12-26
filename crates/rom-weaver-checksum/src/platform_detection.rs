@@ -210,15 +210,7 @@ fn detect_from_sector0(sector0: &[u8]) -> Option<&'static str> {
 /// `BOOT2`/`BOOT` line in `SYSTEM.CNF`). Returns the platform and the root
 /// directory entry that decided it.
 fn detect_iso9660_platform_entry(source: &dyn DiscSectorSource) -> Option<(&'static str, String)> {
-    let pvd = source.read_sectors(PVD_LBA, 1).ok()?;
-    // Primary Volume Descriptor: type byte 1, standard identifier "CD001".
-    if pvd.len() < 190 || pvd[0] != 1 || &pvd[1..6] != b"CD001" {
-        return None;
-    }
-    // Root directory record lives at offset 156 of the PVD.
-    let root_lba = read_le32(&pvd, 156 + 2)? as u64;
-    let root_len = read_le32(&pvd, 156 + 10)?;
-    let entries = read_directory(source, root_lba, root_len)?;
+    let entries = read_root_directory(source)?;
 
     let mut system_cnf: Option<(u64, u32)> = None;
     for entry in &entries {
@@ -232,9 +224,7 @@ fn detect_iso9660_platform_entry(source: &dyn DiscSectorSource) -> Option<(&'sta
     }
 
     let (lba, len) = system_cnf?;
-    let sectors = len.div_ceil(SECTOR_BYTES as u32).max(1);
-    let data = source.read_sectors(lba, sectors).ok()?;
-    let text = &data[..(len as usize).min(data.len())];
+    let text = &read_file(source, lba, len)?;
     // Check BOOT2 before BOOT: the PS2 token contains the PS1 token.
     if contains(text, b"BOOT2") {
         return Some((platform::PS2, "SYSTEM.CNF".to_string()));
@@ -243,6 +233,54 @@ fn detect_iso9660_platform_entry(source: &dyn DiscSectorSource) -> Option<(&'sta
         return Some((platform::PS1, "SYSTEM.CNF".to_string()));
     }
     None
+}
+
+/// Reads the root directory of an ISO 9660 volume, or `None` for a disc without one.
+fn read_root_directory(source: &dyn DiscSectorSource) -> Option<Vec<DirEntry>> {
+    let pvd = source.read_sectors(PVD_LBA, 1).ok()?;
+    // Primary Volume Descriptor: type byte 1, standard identifier "CD001".
+    if pvd.len() < 190 || pvd[0] != 1 || &pvd[1..6] != b"CD001" {
+        return None;
+    }
+    // Root directory record lives at offset 156 of the PVD.
+    let root_lba = read_le32(&pvd, 156 + 2)? as u64;
+    let root_len = read_le32(&pvd, 156 + 10)?;
+    read_directory(source, root_lba, root_len)
+}
+
+/// Reads a file from its extent, or as much of it as `source` holds.
+fn read_file(source: &dyn DiscSectorSource, lba: u64, len: u32) -> Option<Vec<u8>> {
+    let sectors = len.div_ceil(SECTOR_BYTES as u32).max(1);
+    let mut data = source.read_sectors(lba, sectors).ok()?;
+    data.truncate(len as usize);
+    Some(data)
+}
+
+/// The product code of a PlayStation or PlayStation 2 disc, such as `SLUS-00594`, from the name of
+/// the program that `SYSTEM.CNF` starts. `None` when that name holds no code.
+pub fn playstation_disc_code(source: &dyn DiscSectorSource) -> Option<String> {
+    let entries = read_root_directory(source)?;
+    let config = entries
+        .iter()
+        .find(|entry| entry.upper_name().starts_with("SYSTEM.CNF"))?;
+    let text = read_file(source, config.lba, config.len)?;
+    let text = String::from_utf8_lossy(&text).to_ascii_uppercase();
+    let path = text
+        .lines()
+        .filter_map(|line| line.split_once('='))
+        .find_map(|(key, value)| key.trim().starts_with("BOOT").then_some(value.trim()))?;
+    let program = path.rsplit(['\\', '/', ':']).next()?;
+    let program = program.split(';').next()?;
+    let letters = program.get(..4)?;
+    let digits = program
+        .get(4..)?
+        .chars()
+        .filter(|character| !matches!(character, '_' | '-' | '.'))
+        .collect::<String>();
+    let is_code = letters.bytes().all(|byte| byte.is_ascii_uppercase())
+        && digits.len() == 5
+        && digits.bytes().all(|byte| byte.is_ascii_digit());
+    is_code.then(|| format!("{letters}-{digits}"))
 }
 
 pub(crate) struct DirEntry {
@@ -373,6 +411,39 @@ mod tests {
             offset += entry.len();
         }
         disc
+    }
+
+    #[test]
+    fn reads_the_product_code_of_a_playstation_disc() {
+        let code = |config: &[u8]| {
+            let entry = dir_record(b"SYSTEM.CNF;1", 20, config.len() as u32);
+            let mut disc = iso_with_root(&[entry]);
+            disc.write(20, 0, config);
+            playstation_disc_code(&disc)
+        };
+        assert_eq!(
+            code(b"BOOT = cdrom:\\SLUS_005.94;1\r\nTCB = 4\r\n"),
+            Some("SLUS-00594".to_string())
+        );
+        assert_eq!(
+            code(b"TCB = 4\nboot=cdrom:\\EXE\\scps_100.31;1\n"),
+            Some("SCPS-10031".to_string())
+        );
+        assert_eq!(
+            code(b"BOOT2 = cdrom0:\\SLES_503.30;1\r\n"),
+            Some("SLES-50330".to_string())
+        );
+        for other in [
+            &b"BOOT = cdrom:\\PSX.EXE;1\r\n"[..],
+            b"BOOT = cdrom:\\SLUS_005.9;1\r\n",
+            b"BOOT = cdrom:\\\xc3\xa9;1\r\n",
+            b"TCB = 4\r\n",
+            b"",
+        ] {
+            assert_eq!(code(other), None, "{}", String::from_utf8_lossy(other));
+        }
+        assert_eq!(playstation_disc_code(&iso_with_root(&[])), None);
+        assert_eq!(playstation_disc_code(&MemoryDisc::with_sectors(1)), None);
     }
 
     #[test]

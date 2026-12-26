@@ -2380,8 +2380,23 @@ msgstr "Copiar todo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.detail"
+msgstr "Cópiala para empezar desde ahí. El juego se reinicia y la otra partida no cambia. La copia puede no funcionar si las versiones guardan las partidas de forma distinta."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.copyName"
 msgstr "Copiar nombre {name}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.copy"
+msgstr "Copiar partida"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.copyNamed"
+msgstr "Copiar partida de {fileName}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2392,6 +2407,11 @@ msgstr "No se pudo añadir el paquete MSU-1."
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.identifyPacksFailed"
 msgstr "No se pudo cambiar {label}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.failed"
+msgstr "No se pudo copiar la partida."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4032,6 +4052,11 @@ msgstr "Conserva las ROMs aquí. Los parches se ignoran."
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.identifyPacksNote"
 msgstr "Mantener sin conexión. Las bases de datos desactivadas se descargan cuando una ROM las necesita. Desactivar una elimina su copia en caché."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.keep"
+msgstr "Conservar esta partida"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6065,6 +6090,11 @@ msgstr "Reemplazar parche"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.replace"
+msgstr "Reemplazar partida"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.replaceFile"
 msgstr "Reemplazar el archivo"
 
@@ -6092,6 +6122,11 @@ msgstr "Reemplazar la SRAM seleccionada"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.replacementInput"
 msgstr "Archivo de parche o archivo comprimido de reemplazo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.detail"
+msgstr "Si la reemplazas por la partida de {fileName}, se elimina."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6375,6 +6410,11 @@ msgstr "Archivos de partida"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveId"
+msgstr "ID de la partida guardada"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.saveToFolder"
 msgstr "Guardar la lista en la carpeta"
 
@@ -6402,6 +6442,11 @@ msgstr "Estado: {state} · SRAM: {sram}"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routeWeaveBody"
 msgstr "Fija el orden de los parches y las sumas en un paquete que otra persona pueda repetir."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.savedAt"
+msgstr "guardada el {date}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7200,11 +7245,6 @@ msgstr "La entrada coincide con aquella para la que se creó este parche."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.test.saveId"
-msgstr "ID de la partida guardada"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.test.msu1.readFailed"
 msgstr "No se pudo leer el paquete MSU-1."
 
@@ -7467,6 +7507,16 @@ msgstr "Este CHD contiene un CD con más de una pista. Elige cómo escribir las 
 #: src/presentation/localization/messages.ts
 msgid "error.CHECKSUM_MISMATCH"
 msgstr "La validación de la suma de comprobación falló."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.summary"
+msgstr "Este juego aún no tiene partida guardada, pero otra versión sí."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.summary"
+msgstr "Este juego ha guardado una partida desde que lo abriste."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

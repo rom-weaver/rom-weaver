@@ -30,7 +30,7 @@ pub use ra_dispatch::{
     ra_hash_for,
 };
 pub use rom_identity::{
-    DETECT_PREFIX_BYTES, DiscFormat, IdentityPrefix, RomIdentity, detect_rom_identity,
-    detect_rom_identity_for_path,
+    DETECT_PREFIX_BYTES, DiscFormat, IdentityPrefix, RomIdentity, detect_disc_game_code,
+    detect_rom_identity, detect_rom_identity_for_path,
 };
 pub use variants::*;

@@ -220,6 +220,7 @@ const playableChd = (probe: RomProbe, blob: Blob, fileName: string, archived: bo
     blob,
     ...sharedSaveIdentity(core, probe.discId, payloadSha1),
     fileName,
+    ...(probe.gameId ? { gameCode: probe.gameId } : {}),
     ...(probe.platform ? { platform: probe.platform } : {}),
   };
 };
@@ -274,7 +275,7 @@ const loadEmulatorDirectDisc = async (
   const identity = discId
     ? discSaveIdentity(discId, async () => [await directDiscChecksum(blob, gameId)])
     : { checksum: await directDiscChecksum(blob, gameId) };
-  return { blob, ...identity, fileName, platform };
+  return { blob, ...identity, fileName, gameCode: gameId, platform };
 };
 
 type LoadedEmulatorRom = {
@@ -287,6 +288,8 @@ type LoadedEmulatorRom = {
    */
   saveIds?: () => Promise<string[]>;
   fileName: string;
+  /** The product code that the engine read from a disc the player cannot read directly, such as a CHD. */
+  gameCode?: string;
   platform?: string;
   expandedSizeBytes?: number;
   /**
