@@ -1584,6 +1584,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.cheats"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.nav.groupCheats"
 msgstr "Trapaças"
 
@@ -1994,8 +1999,18 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.close"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.common.close"
 msgstr "Fechar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.closeSettings"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2221,6 +2236,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.continue"
 msgstr "Continuar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.controls"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2569,6 +2589,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteSlot"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.weaveTutorial.patches.title"
 msgstr ""
 
@@ -2636,6 +2661,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.disc"
 msgstr "Disco"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.disc"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3059,6 +3089,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.emptySlot"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.routeTest"
 msgstr "Emular"
 
@@ -3110,6 +3145,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.console.storageDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.settings"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -3196,6 +3236,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.find.exactMatch"
 msgstr "Correspondência exata"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.exitFullscreen"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3331,6 +3376,16 @@ msgstr "Extração cancelada. Escolha Extrair novamente para definir como as tri
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.unavailable"
 msgstr "A extração não está disponível neste navegador."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.fastForward"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.speed"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4079,7 +4134,22 @@ msgstr "Little endian (.n64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.load"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.loadTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.msu1.snesRequired"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.loadState"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -4319,6 +4389,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.more"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.more"
 msgstr "Mais"
 
@@ -4381,6 +4456,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.multipleValues"
 msgstr "Vários valores"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.mute"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4590,6 +4670,11 @@ msgstr "Não. Os arquivos são lidos e gravados no seu dispositivo. Nenhum servi
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.none"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.filterNone"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -5304,6 +5389,11 @@ msgstr "Guias de patches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.pause"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.pdsUnsupported"
 msgstr "Patches PDS e patches de diretório HDIFF19 não são compatíveis."
 
@@ -5355,6 +5445,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.platformCandidates"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.play"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -5415,6 +5510,11 @@ msgstr "Jogar com ele"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.group.player"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.toolbar"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -6059,6 +6159,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.restart"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.restartConfirm"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.toolsDescription"
 msgstr ""
 
@@ -6095,6 +6205,11 @@ msgstr "Revisar a saída"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.revision"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.rewind"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -6274,6 +6389,11 @@ msgstr "Guia de RVZ para ISO"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.save"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.save"
 msgstr ""
 
@@ -6304,6 +6424,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveId"
+msgstr "ID do save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.saveToFolder"
 msgstr ""
 
@@ -6319,6 +6444,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.saveState"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.kindState"
 msgstr ""
 
@@ -6329,7 +6459,17 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.storageOff"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.routeWeaveBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.saveTitle"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -6341,6 +6481,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.output.savedSize"
 msgstr "economia de {size}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stateSaved"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6375,6 +6520,16 @@ msgstr "Salvando o app: {percent}%"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.saving"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.filter"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.screenshot"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -6619,12 +6774,27 @@ msgstr "Ir para o conteúdo principal"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.slotLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.slot"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.slot"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.slotIndex"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.slot"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -6745,6 +6915,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.emulatorSaveStorageEnabled"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.storeSave"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -7129,11 +7304,6 @@ msgstr "A entrada corresponde àquela para a qual este patch foi feito."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.test.saveId"
-msgstr "ID do save"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.test.msu1.readFailed"
 msgstr ""
 
@@ -7265,6 +7435,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.saveEditorBody3"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stateFailed"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -7639,6 +7814,16 @@ msgstr "Ativar todos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.rewindOff"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.rewindOn"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.createCheatsBody1"
 msgstr ""
 
@@ -7711,6 +7896,16 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.unknownPatchOutput"
 msgstr "Saída de patch desconhecida ({patch})"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.unlimited"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.unmute"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7870,6 +8065,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tools.github"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.volume"
 msgstr ""
 
 #. js-lingui-explicit-id

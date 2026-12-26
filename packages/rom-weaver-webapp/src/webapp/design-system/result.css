@@ -192,6 +192,14 @@
 /**
  * The core aspect ratio determines player width at the bounded viewport-relative height.
  */
+/* The player and its control bar, which is also the element that goes fullscreen. */
+.rw-app .emulator-player-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  background: #000;
+}
 .rw-app .emulator-player-frame {
   position: relative;
   box-sizing: content-box;
@@ -224,11 +232,6 @@
     --emulator-controls-band: 300px;
   }
 }
-.rw-app .emulator-player-frame:fullscreen {
-  block-size: 100%;
-  aspect-ratio: auto;
-  padding-block-end: 0;
-}
 /**
  * The dialog provides a viewport-filling fallback when native element fullscreen is unavailable.
  * It includes an exit control because the normal header sits behind it.
@@ -252,10 +255,31 @@
 .rw-app .emulator-fullscreen-dialog::backdrop {
   background: #000;
 }
-.rw-app .emulator-player-frame.is-pseudo-fullscreen {
+.rw-app .emulator-player-shell:fullscreen {
+  block-size: 100%;
+}
+.rw-app .emulator-player-shell.is-pseudo-fullscreen {
   box-sizing: border-box;
   width: 100%;
   height: 100%;
+}
+.rw-app .emulator-player-shell:fullscreen .emulator-player-frame,
+.rw-app .emulator-player-shell:fullscreen .emulator-player-frame.has-two-sticks {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  width: 100%;
+  block-size: auto;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: auto;
+  padding-block-end: 0;
+}
+/* A separate rule: a browser without `:fullscreen` would drop a selector list that names it. */
+.rw-app .emulator-player-shell.is-pseudo-fullscreen .emulator-player-frame {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  width: 100%;
+  block-size: auto;
   min-height: 0;
   max-height: none;
   aspect-ratio: auto;
@@ -283,6 +307,213 @@
   width: 100%;
   height: 100%;
   border: 0;
+}
+.rw-app .emulator-bar {
+  position: relative;
+  display: flex;
+  gap: var(--sp-xs);
+  align-items: center;
+  min-inline-size: 0;
+  padding: var(--sp-xs) var(--sp-s);
+  color: var(--ink);
+  background: var(--plate-2);
+}
+/* On touch the bar sits above the picture, away from the thumbs on the virtual gamepad. */
+@media (pointer: coarse) {
+  .rw-app .emulator-bar {
+    order: -1;
+  }
+}
+.rw-app .emulator-player-shell.is-pseudo-fullscreen .emulator-bar {
+  padding-block-start: max(var(--sp-xs), env(safe-area-inset-top));
+  padding-block-end: max(var(--sp-xs), env(safe-area-inset-bottom));
+  padding-inline: max(46px, env(safe-area-inset-left)) max(var(--sp-s), env(safe-area-inset-right));
+}
+.rw-app .emulator-bar-btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: var(--sp-s);
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--ctl);
+  block-size: var(--ctl);
+  padding-inline: var(--sp-s);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--ink);
+  appearance: none;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--r-s);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+@media (hover: hover) {
+  .rw-app .emulator-bar-btn:hover {
+    border-color: var(--seam-strong);
+  }
+}
+.rw-app .emulator-bar-btn:active {
+  border-color: var(--seam-strong);
+  transform: scale(0.97);
+}
+.rw-app .emulator-bar-btn svg {
+  width: 17px;
+  height: 17px;
+}
+.rw-app .emulator-bar-btn.is-main {
+  color: var(--thread-ink);
+  background: var(--thread-fill);
+}
+.rw-app .emulator-bar-btn[aria-pressed="true"] {
+  color: var(--thread-text);
+  background: color-mix(in srgb, var(--thread) 20%, transparent);
+}
+.rw-app .emulator-bar-btn:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.rw-app .emulator-bar-space {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.75rem;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.rw-app .emulator-bar-volume {
+  inline-size: 72px;
+  accent-color: var(--thread);
+}
+.rw-app .emulator-bar-panel {
+  position: absolute;
+  inset-block-end: calc(100% + var(--sp-s));
+  inset-inline: var(--sp-s);
+  z-index: 2;
+  max-block-size: min(56svh, 420px);
+  padding: var(--sp-m);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--plate);
+  border: 1px solid var(--seam-strong);
+  border-radius: var(--r-m);
+  box-shadow: var(--overlay-shadow);
+}
+@media (pointer: coarse) {
+  .rw-app .emulator-bar-panel {
+    inset-block: calc(100% + var(--sp-s)) auto;
+  }
+}
+.rw-app .emulator-bar-panel-head {
+  display: flex;
+  gap: var(--sp-s);
+  align-items: center;
+  justify-content: space-between;
+  margin-block-end: var(--sp-s);
+}
+.rw-app .emulator-bar-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2xs);
+}
+.rw-app .emulator-bar-menu button,
+.rw-app .emulator-bar-menu label {
+  display: flex;
+  gap: var(--sp-s);
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: var(--ctl);
+  padding-inline: var(--sp-s);
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--ink);
+  text-align: start;
+}
+.rw-app .emulator-bar-menu button {
+  appearance: none;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-s);
+}
+@media (hover: hover) {
+  .rw-app .emulator-bar-menu button:hover {
+    background: var(--well);
+  }
+}
+.rw-app .emulator-bar-menu button:active {
+  background: var(--well);
+}
+.rw-app .emulator-bar-narrow {
+  display: none;
+}
+.rw-app .emulator-bar-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-s);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.rw-app .emulator-bar-slots button {
+  display: grid;
+  gap: var(--sp-2xs);
+  width: 100%;
+  padding: var(--sp-xs);
+  font: inherit;
+  font-size: 0.72rem;
+  color: var(--ink-2);
+  text-align: start;
+  appearance: none;
+  cursor: pointer;
+  background: var(--plate-2);
+  border: 1px solid var(--seam);
+  border-radius: var(--r-s);
+}
+.rw-app .emulator-bar-slots strong {
+  color: var(--ink);
+}
+@media (hover: hover) {
+  .rw-app .emulator-bar-slots button:hover:enabled {
+    border-color: var(--thread);
+  }
+}
+.rw-app .emulator-bar-slots button:active:enabled {
+  border-color: var(--thread);
+}
+.rw-app .emulator-bar-slots button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.rw-app .emulator-bar-thumb {
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--well);
+  border-radius: 4px;
+}
+.rw-app .emulator-bar-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+@media (max-width: 860px) {
+  .rw-app .emulator-bar-text {
+    display: none;
+  }
+}
+/* A phone's bar keeps play, speed, states and More; the rest moves into More. */
+@media (max-width: 560px) {
+  .rw-app .emulator-bar > .is-wide {
+    display: none;
+  }
+  .rw-app .emulator-bar-narrow {
+    display: contents;
+  }
 }
 .rw-app .emulator-player-loading {
   min-height: 116px;

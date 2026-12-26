@@ -9,10 +9,12 @@ import { isPs2CardName, areAlphaToolsEnabled } from "../../public/react/componen
 import {
   createEmulatorSaveExport,
   deleteEmulatorSave,
+  deleteEmulatorStateSlot,
   importEmulatorSave,
   importEmulatorSavePart,
   importPs2MemoryCard,
   listEmulatorSaves,
+  loadEmulatorSaveSlots,
   parseEmulatorSaveFile,
   PS2_MEMORY_CARD_ID,
   readEmulatorSave,
@@ -23,6 +25,7 @@ import {
   exportAllEmulatorSaves,
   extractEmulatorSaveExport,
 } from "../../storage/browser/emulator-save-export.ts";
+import { EMULATOR_STATE_SLOTS } from "../../storage/browser/emulator-state-slots.ts";
 
 const formatSaveSize = (value: Uint8Array | undefined, localizer: Localizer) =>
   value ? formatByteSize(value.byteLength) : localizer.message("ui.saves.emulator.none");
@@ -41,6 +44,15 @@ type EmulatorSaveImportRequest = {
 
 type ImportKind = "combined" | "ps2Card" | "sram" | "state";
 
+const STATE_SLOTS = Array.from({ length: EMULATOR_STATE_SLOTS }, (_, index) => index + 1);
+
+/** Slot 1 shows as the save's `state`, so only the later slots are listed. */
+const extraSlots = (save: EmulatorSaveRecord) => save.slots?.filter((meta) => meta.slot > 1) ?? [];
+
+/** Export needs the bytes of the later slots, which the list does not read. */
+const readForExport = async (save: EmulatorSaveRecord) =>
+  extraSlots(save).length ? loadEmulatorSaveSlots(save) : save;
+
 /** Raw SRAM and save states belong to one ROM, named by its SHA-1. */
 const needsRomSha1 = (kind: ImportKind) => kind === "sram" || kind === "state";
 
@@ -58,12 +70,15 @@ const readSaveBackup = async (file: File) => (isZipFile(file) ? extractEmulatorS
 const importSaveBackup = async (file: File) => importEmulatorSave(await readSaveBackup(file));
 
 /** The stored save an import would overwrite, so the form can say what is lost before it happens. */
-const findReplacedSave = async ({ file, kind }: PendingImport, sha1: string) => {
+const findReplacedSave = async ({ file, kind }: PendingImport, sha1: string, slot: number) => {
   if (kind === "combined") return readEmulatorSave((await parseEmulatorSaveFile(await readSaveBackup(file))).gameId);
   if (kind === "ps2Card") return readEmulatorSave(PS2_MEMORY_CARD_ID);
   const gameId = sha1.trim().toLowerCase();
   if (!isSha1(gameId)) return undefined;
   const existing = await readEmulatorSave(gameId);
+  if (kind === "state" && slot > 1) {
+    return existing && extraSlots(existing).some((meta) => meta.slot === slot) ? existing : undefined;
+  }
   return existing?.[kind] ? existing : undefined;
 };
 
@@ -92,6 +107,7 @@ const EmulatorSavesPanel = ({
   const [pendingImports, setPendingImports] = useState<PendingImport[]>([]);
   const pendingImport = pendingImports[0];
   const [importSha1, setImportSha1] = useState("");
+  const [importSlot, setImportSlot] = useState(1);
   const [replacedSave, setReplacedSave] = useState<EmulatorSaveRecord>();
   const refresh = useCallback(async () => {
     setAllExport(null);
@@ -120,7 +136,7 @@ const EmulatorSavesPanel = ({
     if (!pendingImport) return;
     let current = true;
     // A file that cannot be read shows its error on Import, so the lookup stays quiet here.
-    void findReplacedSave(pendingImport, importSha1)
+    void findReplacedSave(pendingImport, importSha1, importSlot)
       .then((existing) => {
         if (current) setReplacedSave(existing);
       })
@@ -128,7 +144,7 @@ const EmulatorSavesPanel = ({
     return () => {
       current = false;
     };
-  }, [pendingImport, importSha1]);
+  }, [pendingImport, importSha1, importSlot]);
 
   const reportActionError = (reason: unknown) => {
     setError(reason instanceof Error ? reason.message : String(reason));
@@ -139,7 +155,8 @@ const EmulatorSavesPanel = ({
     setError("");
     const cached = readyExport?.gameId === save.gameId ? readyExport : undefined;
     try {
-      const exported = cached || (await compressEmulatorSaveExport(createEmulatorSaveExport(save)));
+      const exported =
+        cached || (await compressEmulatorSaveExport(createEmulatorSaveExport(await readForExport(save))));
       try {
         await triggerBrowserDownload(exported.blob, exported.fileName, { interactive: true });
         setReadyExport(null);
@@ -199,7 +216,12 @@ const EmulatorSavesPanel = ({
       } else if (pendingImport.kind === "ps2Card") {
         await importPs2MemoryCard(pendingImport.file);
       } else {
-        await importEmulatorSavePart({ data: pendingImport.file, part: pendingImport.kind, sha1: importSha1 });
+        await importEmulatorSavePart({
+          data: pendingImport.file,
+          part: pendingImport.kind,
+          sha1: importSha1,
+          ...(pendingImport.kind === "state" && importSlot > 1 ? { slot: importSlot } : {}),
+        });
       }
       finishPendingImport(pendingImport);
       await refresh();
@@ -306,6 +328,24 @@ const EmulatorSavesPanel = ({
               />
             </>
           ) : null}
+          {pendingImport.kind === "state" ? (
+            <>
+              <label htmlFor="emulator-save-import-slot">{localizer.message("ui.saves.emulator.slotLabel")}</label>
+              <DropdownSelect
+                className="select"
+                disabled={importing}
+                id="emulator-save-import-slot"
+                onChange={(event) => setImportSlot(Number(event.currentTarget.value))}
+                value={String(importSlot)}
+              >
+                {STATE_SLOTS.map((slot) => (
+                  <option key={slot} value={slot}>
+                    {localizer.message("ui.player.slot", { slot })}
+                  </option>
+                ))}
+              </DropdownSelect>
+            </>
+          ) : null}
           {replacedSave ? (
             <p className="emulator-saves-error">
               {localizer.message("ui.saves.emulator.importReplaces", {
@@ -358,6 +398,25 @@ const EmulatorSavesPanel = ({
                     state: formatSaveSize(save.state, localizer),
                   })}
                 </span>
+                {extraSlots(save).map((meta) => (
+                  <span className="emulator-save-slot" key={meta.slot}>
+                    {localizer.message("ui.saves.emulator.slot", {
+                      date: new Date(meta.savedAt).toLocaleString(localizer.locale),
+                      size: formatByteSize(meta.size),
+                      slot: meta.slot,
+                    })}
+                    <button
+                      aria-label={localizer.message("ui.saves.emulator.deleteSlot", { slot: meta.slot })}
+                      className="btn slim ghost"
+                      onClick={() =>
+                        void deleteEmulatorStateSlot(save.gameId, meta.slot).then(refresh).catch(reportActionError)
+                      }
+                      type="button"
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </button>
+                  </span>
+                ))}
               </div>
               <div className="emulator-save-actions">
                 <button

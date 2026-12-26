@@ -1,5 +1,6 @@
 import { EMULATOR_7Z_WORKER_SOURCE } from "../../../wasm/generated/emulator-7z-worker.ts";
 import { PS2_MEMORY_CARD_ID } from "../../../storage/browser/emulator-saves.ts";
+import { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, createPlayerControlsScript } from "./emulator-player-controls.ts";
 import { PS2_CORE } from "./emulatorjs.ts";
 
 const toScriptString = (value: string) => JSON.stringify(value).replace(/</g, "\\u003c");
@@ -639,6 +640,7 @@ const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId:
           // three seconds. Closing it here means the game is the first thing on
           // screen; the menu button still opens it on demand.
           if (emulator && emulator.menu && typeof emulator.menu.close === "function") emulator.menu.close();
+          if (emulator && window.__romWeaverStartControls) window.__romWeaverStartControls(emulator);
           request("request-load-sram");
           if (window.__romWeaverViewHidden) pauseWhileHidden(emulator);
         };
@@ -732,7 +734,7 @@ const playerConfigScript = (gameName: string) => `
       // EmulatorJS creates its own context after the activation has expired.
       const romWeaverAudioBridge = window.parent !== window ? window.parent.__romWeaverEmulatorAudio : null;
       const romWeaverHasPreparedAudio = !!romWeaverAudioBridge && romWeaverAudioBridge.hasPrepared(${toScriptString(gameName)});
-      EJS_startOnLoaded = !(navigator.maxTouchPoints > 0) || romWeaverHasPreparedAudio;`;
+      EJS_startOnLoaded = !(navigator.maxTouchPoints > 0) || romWeaverHasPreparedAudio;${HIDE_PLAYER_BUTTONS}`;
 
 const HEADLESS_CONFIG = `
       // A boot check MUST NOT touch the saved EmulatorJS settings, take focus
@@ -869,7 +871,8 @@ const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDo
         : `
     <script>${createMigrateBareSettings(options.gameId ?? hashString(gameName), options.saveId || gameName, gameName, core)}</script>
     <script>${CLEAR_HIDDEN_SETTINGS}</script>
-    <script>${createEmulatorBridgeScript(gameName, options.gameLabel || gameName, options.saveId || gameName)}</script>`
+    <script>${createEmulatorBridgeScript(gameName, options.gameLabel || gameName, options.saveId || gameName)}</script>
+    <script>${createPlayerControlsScript(toScriptString(options.saveId || gameName), toScriptString(options.gameLabel || gameName))}</script>`
     }`;
 
 /**
@@ -994,7 +997,7 @@ const createEmulatorDocument = (
 <html lang="en">
   <head>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <style>html,body,#game{width:100%;height:100%;margin:0;background:#000;overflow:hidden}#game{display:block;overflow:clip}${core === PS2_CORE ? PS2_CONTROLS_STYLE : ""}</style>
+    <style>html,body,#game{width:100%;height:100%;margin:0;background:#000;overflow:hidden}#game{display:block;overflow:clip}${core === PS2_CORE ? PS2_CONTROLS_STYLE : ""}${options.headless ? "" : PLAYER_CONTROLS_STYLE}</style>
   </head>
   <body>
     <div id="game"></div>
