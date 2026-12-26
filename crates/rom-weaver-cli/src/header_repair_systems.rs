@@ -11,10 +11,30 @@ use super::*;
 /// The bytes of an SNES internal header, from the title to the vectors the repair checks for.
 pub(super) const SNES_HEADER_BYTES: usize = 0x30;
 
-/// Where a LoROM and a HiROM image keep the internal header, and the low nibbles of the map mode
-/// byte that each mapping uses.
-const SNES_LOROM_HEADER: (usize, [u8; 3]) = (0x7FC0, [0x0, 0x2, 0x3]);
-const SNES_HIROM_HEADER: (usize, [u8; 3]) = (0xFFC0, [0x1, 0x5, 0xA]);
+/// Where a LoROM, a HiROM, and an ExHiROM image keep the internal header, and the low nibbles of
+/// the map mode byte that each mapping uses.
+const SNES_LOROM_HEADER: (usize, &[u8]) = (0x7FC0, &[0x0, 0x2, 0x3]);
+const SNES_HIROM_HEADER: (usize, &[u8]) = (0xFFC0, &[0x1, 0x5, 0xA]);
+const SNES_EXHIROM_HEADER: (usize, &[u8]) = (0x40_FFC0, &[0x5]);
+
+const SNES_SPC7110_MAP_MODE: u8 = 0x3A;
+const SNES_SPC7110_5_MIB: usize = 0x50_0000;
+/// A complement of `0xFFFF` and a checksum of zero.
+const SNES_CHECKSUM_PLACEHOLDER: [u8; 4] = [0xFF, 0xFF, 0x00, 0x00];
+
+/// Where the internal header of an ExHiROM image of `file_len` bytes would be.
+pub(super) fn snes_exhirom_header_offset(file_len: u64) -> usize {
+    snes_copier_offset(file_len) + SNES_EXHIROM_HEADER.0
+}
+
+/// The bytes of copier header in front of an SNES image of `file_len` bytes.
+pub(super) fn snes_copier_offset(file_len: u64) -> usize {
+    if file_len % SNES_COPIER_HEADER_MODULUS == ROM_HEADER_BYTES as u64 {
+        ROM_HEADER_BYTES
+    } else {
+        0
+    }
+}
 
 /// Whether the map mode and ROM size bytes hold values an SNES header can have.
 pub(super) fn snes_header_is_plausible(header: &[u8]) -> bool {
@@ -25,51 +45,67 @@ struct SnesHeaderCandidate {
     offset: usize,
     score: u8,
     plausible: bool,
+    /// The stored complement and checksum are both nonzero and add up to 0xFFFF.
+    has_checksum_pair: bool,
 }
 
 impl SnesHeaderCandidate {
-    fn new(offset: usize, mapping_nibbles: [u8; 3], header: &[u8]) -> Self {
+    /// `None` unless the title is printable, or the map mode, ROM size byte, and checksum pair all
+    /// fit, as with a Japanese title.
+    fn new(offset: usize, mapping_nibbles: &[u8], header: &[u8]) -> Option<Self> {
         let map_mode = header[0x15];
+        let complement = u16::from_le_bytes([header[0x1C], header[0x1D]]);
+        let checksum = u16::from_le_bytes([header[0x1E], header[0x1F]]);
         let evidence = [
             (0x20..=0x3F).contains(&map_mode) && mapping_nibbles.contains(&(map_mode & 0x0F)),
             (0x07..=0x0D).contains(&header[0x17]),
-            // The stored complement and checksum add up to 0xFFFF.
-            u16::from_le_bytes([header[0x1C], header[0x1D]])
-                == !u16::from_le_bytes([header[0x1E], header[0x1F]]),
+            complement == !checksum,
         ];
-        Self {
+        let score = evidence.into_iter().map(u8::from).sum();
+        let title = header[..21].iter();
+        let has_title = title.filter(|value| (0x20..=0x7E).contains(*value)).count() >= 10;
+        (has_title || usize::from(score) == evidence.len()).then(|| Self {
             offset,
-            score: evidence.into_iter().map(u8::from).sum(),
+            score,
             plausible: snes_header_is_plausible(header),
-        }
+            has_checksum_pair: complement == !checksum && complement != 0 && checksum != 0,
+        })
+    }
+
+    /// Whether this header has better evidence than `other`. One stray matching byte, such as a
+    /// space read as a map mode, is not enough, but a checksum pair beats no evidence at all.
+    fn outranks(&self, other: &Self) -> bool {
+        self.score > other.score
+            && (self.score >= 2 || self.plausible || (other.score == 0 && self.has_checksum_pair))
     }
 }
 
-/// The file offset of an SNES image's internal header: the HiROM place unless the LoROM place has
-/// better evidence, or `None` when neither holds a printable title. `read` returns the
+/// The file offset of an SNES image's internal header: the HiROM place unless the LoROM or ExHiROM
+/// place has better evidence, or `None` when none holds a header. `read` returns the
 /// [`SNES_HEADER_BYTES`] at an offset, or `None` past the end of the file.
 pub(super) fn snes_header_offset(
     copier_offset: usize,
     mut read: impl FnMut(usize) -> Result<Option<Vec<u8>>>,
 ) -> Result<Option<usize>> {
-    let mut candidate = |(offset, mapping_nibbles): (usize, [u8; 3])| -> Result<_> {
+    let mut candidate = |(offset, mapping_nibbles): (usize, &[u8])| -> Result<_> {
         let offset = copier_offset.saturating_add(offset);
         Ok(read(offset)?
-            .filter(|header| {
-                let title = header[..21].iter();
-                title.filter(|value| (0x20..=0x7E).contains(*value)).count() >= 10
-            })
-            .map(|header| SnesHeaderCandidate::new(offset, mapping_nibbles, &header)))
+            .and_then(|header| SnesHeaderCandidate::new(offset, mapping_nibbles, &header)))
     };
     let hirom = candidate(SNES_HIROM_HEADER)?;
     let lorom = candidate(SNES_LOROM_HEADER)?;
-    let chosen = match (lorom, hirom) {
-        (Some(lorom), Some(hirom)) => {
-            // One stray matching byte, such as a space read as a map mode, is not enough.
-            let lorom_wins = lorom.score > hirom.score && (lorom.score >= 2 || lorom.plausible);
-            Some(if lorom_wins { lorom } else { hirom })
-        }
+    let exhirom = candidate(SNES_EXHIROM_HEADER)?;
+    let low = match (lorom, hirom) {
+        (Some(lorom), Some(hirom)) => Some(if lorom.outranks(&hirom) { lorom } else { hirom }),
         (lorom, hirom) => hirom.or(lorom),
+    };
+    let chosen = match (exhirom, low) {
+        // The console reads an image past 4 MiB at the ExHiROM place, so it also wins a tie.
+        (Some(exhirom), Some(low)) => {
+            let wins = exhirom.score >= 2 && exhirom.score >= low.score;
+            Some(if wins { exhirom } else { low })
+        }
+        (exhirom, low) => low.or(exhirom.filter(|header| header.score >= 2)),
     };
     Ok(chosen.map(|candidate| candidate.offset))
 }
@@ -83,12 +119,7 @@ impl CliApp {
             return Ok(HeaderRepairStatus::NotMatched);
         }
 
-        let copier_offset =
-            if file_len as u64 % SNES_COPIER_HEADER_MODULUS == ROM_HEADER_BYTES as u64 {
-                ROM_HEADER_BYTES
-            } else {
-                0
-            };
+        let copier_offset = snes_copier_offset(file_len as u64);
         let rom_size = file_len.saturating_sub(copier_offset);
         if rom_size == 0 {
             return Ok(HeaderRepairStatus::NotMatched);
@@ -115,19 +146,24 @@ impl CliApp {
         let old_complement = u16::from_le_bytes([old_complement_bytes[0], old_complement_bytes[1]]);
         let old_checksum = u16::from_le_bytes([old_checksum_bytes[0], old_checksum_bytes[1]]);
 
-        let zeroed_ranges = [
-            (checksum_complement_offset, checksum_complement_offset + 2),
-            (checksum_offset, checksum_offset + 2),
-        ];
-
         let Some(mapped_size) = rom_size.checked_next_power_of_two() else {
             return Ok(HeaderRepairStatus::NotMatched);
         };
-        let sum =
-            sum_snes_mirrored_file(file, copier_offset, rom_size, mapped_size, &zeroed_ranges)?;
-
-        // The checksum/complement pair MUST contribute 0x1FE to the byte sum.
-        let new_checksum = (sum.wrapping_add(0x1FE) & 0xFFFF) as u16;
+        let is_plain_sum = rom_size == SNES_SPC7110_5_MIB
+            && read_vec_at(file, (header_offset + 0x15) as u64, 1)?[0] == SNES_SPC7110_MAP_MODE;
+        // Sum with a placeholder pair, which adds the same 0x1FE as any real pair. A mirrored
+        // ExHiROM header is then counted once for each copy of it.
+        write_all_at(
+            file,
+            checksum_complement_offset as u64,
+            &SNES_CHECKSUM_PLACEHOLDER,
+        )?;
+        let sum = if is_plain_sum {
+            sum_range_with_zeroed(file, copier_offset, file_len, &[])?
+        } else {
+            sum_snes_mirrored_file(file, copier_offset, rom_size, mapped_size)?
+        };
+        let new_checksum = (sum & 0xFFFF) as u16;
         let new_complement = new_checksum ^ 0xFFFF;
         write_all_at(
             file,
@@ -159,15 +195,18 @@ impl CliApp {
             return Ok(HeaderRepairStatus::MatchedNoChange);
         }
 
+        // Bytes 12 to 15 are zero in a clean header. Text there, such as "DiskDude!", starts at
+        // byte 7 and would otherwise be read as the upper mapper number.
+        let start = if header[12..16] == [0; 4] { 11 } else { 7 };
         let mut changed = false;
-        for value in &mut header[11..16] {
+        for value in &mut header[start..16] {
             if *value != 0 {
                 *value = 0;
                 changed = true;
             }
         }
         if changed {
-            write_all_at(file, 11, &header[11..16])?;
+            write_all_at(file, start as u64, &header[start..16])?;
             Ok(HeaderRepairStatus::Repaired)
         } else {
             Ok(HeaderRepairStatus::MatchedNoChange)
@@ -640,21 +679,14 @@ fn sum_snes_mirrored_file(
     start: usize,
     physical_len: usize,
     mapped_len: usize,
-    zeroed_ranges: &[(usize, usize)],
 ) -> Result<u32> {
     if physical_len == mapped_len {
-        return sum_range_with_zeroed(file, start, start + physical_len, zeroed_ranges);
+        return sum_range_with_zeroed(file, start, start + physical_len, &[]);
     }
     let base_len = mapped_len / 2;
     let tail_len = physical_len - base_len;
     let tail_mapped_len = tail_len.next_power_of_two();
-    let base_sum = sum_range_with_zeroed(file, start, start + base_len, zeroed_ranges)?;
-    let tail_sum = sum_snes_mirrored_file(
-        file,
-        start + base_len,
-        tail_len,
-        tail_mapped_len,
-        zeroed_ranges,
-    )?;
+    let base_sum = sum_range_with_zeroed(file, start, start + base_len, &[])?;
+    let tail_sum = sum_snes_mirrored_file(file, start + base_len, tail_len, tail_mapped_len)?;
     Ok(base_sum.wrapping_add(tail_sum.wrapping_mul((base_len / tail_mapped_len) as u32)))
 }

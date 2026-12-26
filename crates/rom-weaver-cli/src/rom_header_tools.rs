@@ -13,6 +13,7 @@ use super::rom_header_info::{
 };
 use super::*;
 use crate::header_detection_and_finalize::pce_header_removal_note;
+use crate::header_repair_systems::{SNES_HEADER_BYTES, snes_exhirom_header_offset};
 use rom_weaver_core::ERROR_CODE_NO_ROM_HEADER;
 
 const HEADER_REMOVE_COMMAND: &str = "header-remove";
@@ -24,7 +25,20 @@ const N64_BYTE_ORDER_COMMAND: &str = "header-n64-byte-order";
 const ROM_INFO_DETAILS_KEY: &str = "rom_info";
 
 /// Repair profiles that only check or clean a header, which stores no checksum.
-const CHECKSUMLESS_PROFILES: [&str; 4] = ["nes", "fds", "neo-geo-pocket", "msx"];
+const CHECKSUMLESS_PROFILES: [&str; 12] = [
+    "atari-7800",
+    "atari-jaguar",
+    "atari-lynx",
+    "colecovision",
+    "fds",
+    "intellivision",
+    "msx",
+    "neo-geo-pocket",
+    "nes",
+    "pce-tg16",
+    "virtual-boy",
+    "watara-supervision",
+];
 
 /// GBA ROMs larger than this are not scanned for a save library name.
 const GBA_SAVE_SCAN_LIMIT: u64 = 64 * 1024 * 1024;
@@ -60,6 +74,40 @@ pub(super) struct RomInfoSource<'a> {
 }
 
 /// `path` relative to the directory it was extracted into, `/`-separated.
+/// Fails when `source` is a disc sheet. `shown` names it the way the user passed it.
+pub(super) fn refuse_disc_sheet(source: &Path, shown: impl FnOnce() -> String) -> Result<()> {
+    if rom_weaver_core::detect_disc_sheet(source).is_none() {
+        return Ok(());
+    }
+    Err(RomWeaverError::Validation(format!(
+        "`{}` is a disc sheet, not a cartridge ROM; header commands do not change discs",
+        shown()
+    )))
+}
+
+/// Fails when `input` is an empty file. `outcome` says what was not done, such as `added`.
+pub(super) fn refuse_empty_input(input: &Path, outcome: &str) -> Result<()> {
+    if fs::metadata(input).io_op(IoOp::Inspect, input)?.len() > 0 {
+        return Ok(());
+    }
+    Err(RomWeaverError::Validation(format!(
+        "`{}` is empty; nothing {outcome}",
+        input.display()
+    )))
+}
+
+/// The `header repair` result line, from the repaired profiles that have no checksum and those
+/// that do.
+fn repaired_label((headers, checksums): (Vec<&str>, Vec<&str>)) -> String {
+    let checksum = format!("repaired internal checksum ({})", checksums.join(", "));
+    let header = format!("header ({})", headers.join(", "));
+    match (checksums.is_empty(), headers.is_empty()) {
+        (true, _) => format!("repaired {header}"),
+        (false, true) => checksum,
+        (false, false) => format!("{checksum} and {header}"),
+    }
+}
+
 pub(super) fn archive_member_path(path: &Path, extract_dir: &Path) -> Option<String> {
     let member = path.strip_prefix(extract_dir).ok()?;
     let parts: Vec<_> = member.iter().map(|part| part.to_string_lossy()).collect();
@@ -233,6 +281,13 @@ impl CliApp {
             } else {
                 None
             };
+        let exhirom_offset = snes_exhirom_header_offset(len);
+        let snes_exhirom_header = if len >= (exhirom_offset + SNES_HEADER_BYTES) as u64 {
+            file.seek(SeekFrom::Start(exhirom_offset as u64))?;
+            Some(rom_weaver_core::read_up_to(&mut file, SNES_HEADER_BYTES)?)
+        } else {
+            None
+        };
         let extension = Self::dotted_extension(path);
         Ok(parse_rom_header(&RomHeaderSource {
             prefix: &prefix,
@@ -240,6 +295,7 @@ impl CliApp {
             len,
             extension: extension.as_deref(),
             gba_save_marker,
+            snes_exhirom_header: snes_exhirom_header.as_deref(),
         }))
     }
 
@@ -456,15 +512,12 @@ impl CliApp {
             .last()
             .and_then(|dir| archive_member_path(&resolved.source, dir));
         temp_paths.extend(resolved.cleanup_paths);
-        if rom_weaver_core::detect_disc_sheet(&resolved.source).is_some() {
-            return Err(RomWeaverError::Validation(format!(
-                "`{}` is a disc sheet, not a cartridge ROM; header commands do not change discs",
-                member.as_deref().map_or_else(
-                    || input.display().to_string(),
-                    |member| format!("{member}` in `{}", input.display())
-                )
-            )));
-        }
+        refuse_disc_sheet(&resolved.source, || {
+            member.as_deref().map_or_else(
+                || input.display().to_string(),
+                |member| format!("{member}` in `{}", input.display()),
+            )
+        })?;
         let mut notes = Vec::new();
         if resolved.extracted_archives > 0 {
             notes.push(format!(
@@ -569,13 +622,8 @@ impl CliApp {
                     ));
                 }
             };
+            refuse_empty_input(input, "added")?;
             let input_len = fs::metadata(input).io_op(IoOp::Inspect, input)?.len();
-            if input_len == 0 {
-                return Err(RomWeaverError::Validation(format!(
-                    "`{}` is empty; nothing added",
-                    input.display()
-                )));
-            }
             // A file this shape already starts with a copier header, recognised or not.
             if header.len() == ROM_HEADER_BYTES && has_copier_header_size(input_len) {
                 return Err(RomWeaverError::Validation(format!(
@@ -652,12 +700,7 @@ impl CliApp {
             force: args.force,
         };
         self.run_header_tool(&request, &[], |input, staged| {
-            if fs::metadata(input).io_op(IoOp::Inspect, input)?.len() == 0 {
-                return Err(RomWeaverError::Validation(format!(
-                    "`{}` is empty; nothing repaired",
-                    input.display()
-                )));
-            }
+            refuse_empty_input(input, "repaired")?;
             Self::copy_with_optional_header(input, staged, None)?;
             let outcome = Self::repair_checksum_file_in_place(staged, Some(input))?;
             if let Some(cic) = outcome.unsupported_n64_cic
@@ -669,19 +712,19 @@ impl CliApp {
                     cic.label()
                 )));
             }
-            let (without_checksum, already_valid): (Vec<_>, Vec<_>) = outcome
-                .matched_without_changes
-                .iter()
-                .copied()
-                .partition(|profile| CHECKSUMLESS_PROFILES.contains(profile));
+            let split_by_checksum = |profiles: &[&'static str]| -> (Vec<_>, Vec<_>) {
+                profiles
+                    .iter()
+                    .copied()
+                    .partition(|profile| CHECKSUMLESS_PROFILES.contains(profile))
+            };
+            let (without_checksum, already_valid) =
+                split_by_checksum(&outcome.matched_without_changes);
             let mut warnings = Vec::new();
             let label = if let Some(note) = pce_header_removal_note(&outcome.repaired_profiles) {
                 note
             } else if !outcome.repaired_profiles.is_empty() {
-                format!(
-                    "repaired internal checksum ({})",
-                    outcome.repaired_profiles.join(", ")
-                )
+                repaired_label(split_by_checksum(&outcome.repaired_profiles))
             } else if !already_valid.is_empty() {
                 format!(
                     "internal checksum already valid ({}); copied unchanged",
@@ -712,3 +755,7 @@ impl CliApp {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/rom_header_tools.rs"]
+mod tests;

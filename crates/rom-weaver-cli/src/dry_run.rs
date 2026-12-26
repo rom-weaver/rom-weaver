@@ -3,6 +3,7 @@
 //! remote sources.
 
 use super::*;
+use crate::rom_header_tools::{refuse_disc_sheet, refuse_empty_input};
 
 /// What a dry-run plan reports beyond the command, family, and label.
 #[derive(Default)]
@@ -820,9 +821,9 @@ impl CliApp {
         )
     }
 
-    /// Plans a `header` run: the inputs must be
-    /// readable, and the output must not be one of them or be occupied. Only `header remove` of
-    /// an input that needs no extraction reads the header.
+    /// Plans a `header` run: the inputs must be readable, and the output must not be one of them
+    /// or be occupied. An input that needs no extraction is also refused if it is a disc sheet,
+    /// if `header add` or `header repair` finds it empty, or if `header remove` finds no header.
     fn plan_header_tool_dry_run(
         &self,
         command: &Commands,
@@ -830,11 +831,16 @@ impl CliApp {
         extra: Option<&Path>,
         (output, force): (&Path, bool),
     ) -> AppRunOutcome {
-        let checks_header = matches!(
-            command,
-            Commands::Header(HeaderCommands::Remove(args))
-                if args.no_extract || self.containers.probe(input).is_none()
-        );
+        let (no_extract, empty_outcome) = match command {
+            Commands::Header(HeaderCommands::Remove(args)) => (args.no_extract, None),
+            Commands::Header(HeaderCommands::Add(args)) => (args.no_extract, Some("added")),
+            Commands::Header(HeaderCommands::Repair(args)) => (args.no_extract, Some("repaired")),
+            Commands::Header(HeaderCommands::N64ByteOrder(args)) => (args.no_extract, None),
+            _ => (false, None),
+        };
+        let reads_input = no_extract || self.containers.probe(input).is_none();
+        let checks_header =
+            reads_input && matches!(command, Commands::Header(HeaderCommands::Remove(_)));
         let command = Self::command_name(command);
         for path in std::iter::once(input).chain(extra) {
             if let Some(outcome) = self.plan_readable_file(command, OperationFamily::Command, path)
@@ -851,6 +857,17 @@ impl CliApp {
         }
         if let Err(error) = Self::check_tool_output_available(output, force) {
             return self.plan_failed(command, OperationFamily::Command, &error.to_string());
+        }
+        if reads_input {
+            let checked = refuse_disc_sheet(input, || input.display().to_string()).and_then(|()| {
+                match empty_outcome {
+                    Some(outcome) => refuse_empty_input(input, outcome),
+                    None => Ok(()),
+                }
+            });
+            if let Err(error) = checked {
+                return self.plan_failed(command, OperationFamily::Command, &error.to_string());
+            }
         }
         if checks_header && let Err(error) = Self::detect_editable_rom_header(input) {
             return self.plan_failed(command, OperationFamily::Command, &error.to_string());

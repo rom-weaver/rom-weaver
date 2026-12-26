@@ -1055,6 +1055,251 @@ fn header_repair_refuses_an_empty_file() {
     assert!(!output.exists());
 }
 
+/// Writes a header at `offset` with a half-width katakana title and a consistent checksum pair.
+fn write_katakana_header(rom: &mut [u8], offset: usize, map_mode: u8, rom_size: u8) {
+    rom[offset..offset + 0x30].fill(0);
+    rom[offset..offset + 21].fill(0xB1);
+    rom[offset + 0x15] = map_mode;
+    rom[offset + 0x17] = rom_size;
+    rom[offset + 0x1C..offset + 0x20].copy_from_slice(&[0xFF, 0xFF, 0x00, 0x00]);
+}
+
+/// Runs `header repair` on `rom` as `name` and returns the bytes written.
+fn repaired_bytes(temp: &TempDir, name: &str, rom: &[u8]) -> Vec<u8> {
+    let input = write_fixture(temp, name, rom);
+    let output = temp.child(format!("fixed-{name}")).path().to_path_buf();
+    run_tool(&[
+        "header",
+        "repair",
+        "--input",
+        path_str(&input),
+        "--output",
+        path_str(&output),
+    ]);
+    fs::read(&output).expect("repaired")
+}
+
+#[test]
+fn snes_lorom_with_a_katakana_title_is_not_read_as_hirom() {
+    let temp = setup_temp_dir();
+    let mut rom = snes_lorom_with_text_at_hirom_offset();
+    write_katakana_header(&mut rom, 0x7FC0, 0x20, 0x09);
+    let input = write_fixture(&temp, "kana.sfc", &rom);
+    let event = run_tool(&["probe", "--input", path_str(&input)]);
+    assert_eq!(event["details"]["rom_info"]["header_offset"], 0x7FC0);
+
+    let repaired = repaired_bytes(&temp, "kana.sfc", &rom);
+    assert_eq!(&repaired[0xFFC0..0xFFF0], &rom[0xFFC0..0xFFF0]);
+    assert_ne!(&repaired[0x7FDC..0x7FE0], &rom[0x7FDC..0x7FE0]);
+}
+
+#[test]
+fn snes_lorom_with_only_a_checksum_pair_beats_a_hirom_offset_with_no_evidence() {
+    let temp = setup_temp_dir();
+    let mut rom = snes_lorom_with_text_at_hirom_offset();
+    rom[0x7FD5] = 0;
+    rom[0x7FD7] = 0;
+    rom[0x7FDC..0x7FE0].copy_from_slice(&[0xCB, 0xED, 0x34, 0x12]);
+
+    let repaired = repaired_bytes(&temp, "pair.sfc", &rom);
+    assert_eq!(&repaired[0xFFC0..0xFFF0], &rom[0xFFC0..0xFFF0]);
+    assert_ne!(&repaired[0x7FDC..0x7FE0], &rom[0x7FDC..0x7FE0]);
+}
+
+const MIB: usize = 0x10_0000;
+
+/// The checksum of an image whose part past 4 MiB repeats until it fills another 4 MiB, with the
+/// stored pair counted as `FF FF 00 00`.
+fn mirrored_snes_checksum(rom: &[u8], header: usize) -> u16 {
+    let mut rom = rom.to_vec();
+    rom[header + 0x1C..header + 0x20].copy_from_slice(&[0xFF, 0xFF, 0x00, 0x00]);
+    let sum = |bytes: &[u8]| {
+        bytes
+            .iter()
+            .fold(0_u32, |sum, byte| sum.wrapping_add(u32::from(*byte)))
+    };
+    let (base, rest) = rom.split_at(4 * MIB);
+    let copies = (4 * MIB / rest.len()) as u32;
+    sum(base).wrapping_add(sum(rest).wrapping_mul(copies)) as u16
+}
+
+fn stored_checksum(rom: &[u8], header: usize) -> u16 {
+    u16::from_le_bytes([rom[header + 0x1E], rom[header + 0x1F]])
+}
+
+/// An ExHiROM image whose header is at `0x40FFC0`, with printable data where a HiROM and a LoROM
+/// header would be.
+fn snes_exhirom(len: usize, katakana: bool) -> Vec<u8> {
+    let mut rom = (0..len).map(|index| (index % 7) as u8).collect::<Vec<_>>();
+    rom[0x7FC0..0x7FF0].fill(b'A');
+    rom[0xFFC0..0xFFF0].fill(b'A');
+    write_katakana_header(&mut rom, 0x40_FFC0, 0x35, 0x0D);
+    if !katakana {
+        rom[0x40_FFC0..0x40_FFD5].copy_from_slice(b"EXHIROM TEST CART    ");
+    }
+    rom
+}
+
+#[test]
+fn snes_exhirom_header_is_read_and_repaired_past_4_mib() {
+    let temp = setup_temp_dir();
+    for (len, copier, katakana) in [
+        (5 * MIB, 0, false),
+        (6 * MIB, 512, false),
+        (6 * MIB, 0, true),
+    ] {
+        let rom = snes_exhirom(len, katakana);
+        let headered = [vec![0_u8; copier], rom.clone()].concat();
+        let name = format!("ex-{len}-{copier}-{katakana}.sfc");
+        let input = write_fixture(&temp, &name, &headered);
+        let event = run_tool(&["probe", "--input", path_str(&input)]);
+        let info = &event["details"]["rom_info"];
+        assert_eq!(info["header_offset"], copier + 0x40_FFC0, "{name}: {info}");
+
+        let repaired = repaired_bytes(&temp, &name, &headered);
+        let repaired = &repaired[copier..];
+        assert_eq!(repaired[..0x40_FFDC], rom[..0x40_FFDC], "{name}");
+        assert_eq!(repaired[0x40_FFE0..], rom[0x40_FFE0..], "{name}");
+        assert_eq!(
+            stored_checksum(repaired, 0x40_FFC0),
+            mirrored_snes_checksum(&rom, 0x40_FFC0),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn snes_exhirom_header_wins_a_tie_with_a_copy_at_the_hirom_offset() {
+    let temp = setup_temp_dir();
+    let mut rom = snes_exhirom(6 * MIB, false);
+    rom.copy_within(0x40_FFC0..0x40_FFF0, 0xFFC0);
+    let repaired = repaired_bytes(&temp, "copy.sfc", &rom);
+    assert_eq!(&repaired[0xFFC0..0xFFF0], &rom[0xFFC0..0xFFF0]);
+    assert_eq!(
+        stored_checksum(&repaired, 0x40_FFC0),
+        mirrored_snes_checksum(&rom, 0x40_FFC0)
+    );
+}
+
+#[test]
+fn snes_lorom_past_4_mib_keeps_its_low_header() {
+    let temp = setup_temp_dir();
+    let mut rom = vec![0xA5_u8; 6 * MIB];
+    rom[..0x8_0000].copy_from_slice(&snes_lorom());
+    rom[0x40_FFC0..0x40_FFF0].fill(b'A');
+    let repaired = repaired_bytes(&temp, "big.sfc", &rom);
+    assert_eq!(&repaired[0x40_FFC0..0x40_FFF0], &rom[0x40_FFC0..0x40_FFF0]);
+    assert_eq!(
+        stored_checksum(&repaired, 0x7FC0),
+        mirrored_snes_checksum(&rom, 0x7FC0)
+    );
+}
+
+/// The 5 MiB SPC7110 board sums its ROM once, without mirroring.
+#[test]
+fn snes_spc7110_5_mib_checksum_is_a_plain_sum() {
+    let temp = setup_temp_dir();
+    let mut rom = vec![0x01_u8; 5 * MIB];
+    rom[4 * MIB] = 0x05;
+    write_katakana_header(&mut rom, 0xFFC0, 0x3A, 0x0D);
+    rom[0xFFC0..0xFFD5].copy_from_slice(b"SPC7110 TEST CART    ");
+    let repaired = repaired_bytes(&temp, "spc.sfc", &rom);
+    let expected = rom
+        .iter()
+        .fold(0_u32, |sum, byte| sum.wrapping_add(u32::from(*byte))) as u16;
+    assert_eq!(stored_checksum(&repaired, 0xFFC0), expected);
+}
+
+#[test]
+fn nes_repair_of_a_diskdude_header_keeps_the_mapper() {
+    let temp = setup_temp_dir();
+    let mut rom = vec![0x5A_u8; 16 + 0x4000];
+    rom[..7].copy_from_slice(b"NES\x1a\x01\x00\x10");
+    rom[7..16].copy_from_slice(b"DiskDude!");
+    let repaired = repaired_bytes(&temp, "diskdude.nes", &rom);
+    assert_eq!(&repaired[..7], &rom[..7]);
+    assert_eq!(&repaired[7..16], &[0; 9]);
+    assert_eq!(&repaired[16..], &rom[16..]);
+
+    // With bytes 12 to 15 clear, byte 7 is the header's own upper mapper nibble.
+    rom[7..16].copy_from_slice(&[0x40, 0, 0, 0, 0x21, 0, 0, 0, 0]);
+    let repaired = repaired_bytes(&temp, "clean.nes", &rom);
+    assert_eq!(&repaired[7..16], &[0x40, 0, 0, 0, 0, 0, 0, 0, 0]);
+}
+
+#[test]
+fn header_repair_claims_no_checksum_for_systems_without_one() {
+    let temp = setup_temp_dir();
+    let zeros = |len: usize| vec![0_u8; len];
+    let with_prefix = |len: usize, prefix: &[u8]| {
+        let mut rom = zeros(len);
+        rom[..prefix.len()].copy_from_slice(prefix);
+        rom
+    };
+    let mut dirty_a78 = with_prefix(0x4000, b"\x01ATARI7800");
+    dirty_a78[0x70] = 1;
+    let mut dirty_vb = zeros(0x1000);
+    dirty_vb[0x1000 - 0x220 + 0x14] = 1;
+    let mut dirty_nes = with_prefix(0x4010, b"NES\x1a\x01");
+    dirty_nes[11] = 1;
+    let cases = [
+        ("game.a78", with_prefix(0x4000, b"\x01ATARI7800")),
+        ("dirty.a78", dirty_a78),
+        ("game.lnx", with_prefix(0x4000, b"LYNX\x00\x01")),
+        ("dirty.lnx", with_prefix(0x4000, b"LYNX")),
+        ("game.vb", zeros(0x1000)),
+        ("dirty.vb", dirty_vb),
+        ("game.j64", zeros(0x2000)),
+        ("game.col", with_prefix(0x2000, &[0xAA, 0x55])),
+        ("game.sv", zeros(0x4000)),
+        ("game.int", zeros(0x2000)),
+        ("game.pce", zeros(0x4000)),
+        ("dirty.nes", dirty_nes),
+    ];
+    for (name, rom) in cases {
+        let input = write_fixture(&temp, name, &rom);
+        let output = temp.child(format!("fixed-{name}")).path().to_path_buf();
+        let event = run_tool(&[
+            "header",
+            "repair",
+            "--input",
+            path_str(&input),
+            "--output",
+            path_str(&output),
+        ]);
+        let label = event["label"].as_str().expect("label");
+        assert!(!label.contains("internal checksum"), "{name}: {label}");
+    }
+}
+
+#[test]
+fn header_dry_runs_refuse_what_the_real_run_refuses() {
+    let temp = setup_temp_dir();
+    let empty = write_fixture(&temp, "empty.sfc", b"");
+    let sheet = write_fixture(
+        &temp,
+        "game.cue",
+        b"FILE \"game.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n",
+    );
+    write_fixture(&temp, "game.bin", &[0; 2352 * 16]);
+    let output = temp.child("out.sfc").path().to_path_buf();
+    let cases: [(&[&str], &Path); 4] = [
+        (&["repair"], &empty),
+        (&["add", "--blank", "snes"], &empty),
+        (&["repair"], &sheet),
+        (&["add", "--blank", "snes"], &sheet),
+    ];
+    for (command, input) in cases {
+        let mut args = vec!["header"];
+        args.extend_from_slice(command);
+        args.extend_from_slice(&["--input", path_str(input), "--output", path_str(&output)]);
+        let real = failure_label(&args);
+        args.push("--dry-run");
+        assert_eq!(failure_label(&args), real, "{command:?}");
+    }
+    assert!(!output.exists());
+}
+
 #[test]
 fn probe_counts_every_cartridge_extension_in_an_archive() {
     let temp = setup_temp_dir();

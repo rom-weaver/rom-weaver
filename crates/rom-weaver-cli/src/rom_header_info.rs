@@ -10,7 +10,8 @@
 
 use super::header_repair::SNES_EXTENSIONS;
 use super::header_repair_systems::{
-    SNES_HEADER_BYTES, snes_header_is_plausible, snes_header_offset,
+    SNES_HEADER_BYTES, snes_copier_offset, snes_exhirom_header_offset, snes_header_is_plausible,
+    snes_header_offset,
 };
 use super::*;
 
@@ -39,6 +40,8 @@ pub(super) struct RomHeaderSource<'a> {
     pub extension: Option<&'a str>,
     /// Index into [`GBA_SAVE_MARKERS`] of the save library found in the file, if any.
     pub gba_save_marker: Option<usize>,
+    /// The bytes where an ExHiROM image keeps its header, past `prefix`, for a file that long.
+    pub snes_exhirom_header: Option<&'a [u8]>,
 }
 
 /// A removable header in front of the ROM data: a copier header (SNES, PCE) or a format header
@@ -1075,8 +1078,7 @@ fn parse_snes(
     removable: Option<&RomRemovableHeader>,
 ) -> Option<RomHeaderInfo> {
     let prefix = source.prefix;
-    let len = usize::try_from(source.len).ok()?;
-    if len <= ROM_HEADER_BYTES {
+    if source.len <= ROM_HEADER_BYTES as u64 {
         return None;
     }
     let snes_extension = source
@@ -1088,21 +1090,24 @@ fn parse_snes(
                 .any(|candidate| value.eq_ignore_ascii_case(candidate))
         });
     // The same copier offset rule the checksum repair uses, so both read one header.
-    let copier = if len as u64 % SNES_COPIER_HEADER_MODULUS == ROM_HEADER_BYTES as u64 {
-        ROM_HEADER_BYTES
-    } else {
-        0
-    };
+    let copier = snes_copier_offset(source.len);
     if removable.is_some_and(|header| header.kind == "pce-copier") {
         return None;
     }
-    let header_offset = snes_header_offset(copier, |offset| {
-        Ok((offset + SNES_HEADER_BYTES <= len)
-            .then(|| slice(prefix, offset, SNES_HEADER_BYTES).map(<[u8]>::to_vec))
-            .flatten())
-    })
-    .ok()??;
-    let header = slice(prefix, header_offset, SNES_HEADER_BYTES)?;
+    let header_bytes = |offset: usize| {
+        if offset == snes_exhirom_header_offset(source.len) {
+            source.snes_exhirom_header
+        } else {
+            slice(prefix, offset, SNES_HEADER_BYTES)
+        }
+    };
+    let header_offset =
+        snes_header_offset(
+            copier,
+            |offset| Ok(header_bytes(offset).map(<[u8]>::to_vec)),
+        )
+        .ok()??;
+    let header = header_bytes(header_offset)?;
     let map_mode = header[0x15];
     let rom_size = header[0x17];
     // A printable run alone is weak evidence in a non-SNES file, so require an SNES extension or

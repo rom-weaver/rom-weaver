@@ -794,7 +794,7 @@ N64 checksums are checked for CIC-6101, 6102, and 7102 only. For other boot chip
 | `-j`, `--threads auto\|N` | Threads for extraction. Default `auto`. |
 | `--force` | Replace an existing output. Without it, an existing output stops the command before it writes. |
 
-The output is always the raw ROM. The commands refuse a disc sheet, also one inside an archive. Each command lists it under `details.emitted_files`. A dry run plans the output and writes nothing. It fails when the real run would refuse the output path. `header remove` also fails a dry run for a ROM with no removable header, unless the input is an archive.
+The output is always the raw ROM. The commands refuse a disc sheet, also one inside an archive. Each command lists it under `details.emitted_files`. A dry run plans the output and writes nothing. It fails when the real run would refuse the output path. For an input that is not an archive, a dry run also fails for a disc sheet, for an empty file given to `header add` or `header repair`, and for a ROM with no removable header given to `header remove`.
 
 `header remove` removes the copier or format header that `probe` reports, as `patch apply --output-header strip` does. It fails when the input has no removable header. A file that only starts with 512 zero bytes counts as having one only when its size is 512 bytes over a whole number of KiB. `details.header` holds the `kind` and `bytes` removed.
 

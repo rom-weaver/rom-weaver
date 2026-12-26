@@ -17,6 +17,7 @@ fn parse_with(
         len: bytes.len() as u64,
         extension,
         gba_save_marker,
+        snes_exhirom_header: None,
     })
     .expect("header should parse")
 }
@@ -484,6 +485,7 @@ fn unknown_bytes_have_no_header() {
         len: bytes.len() as u64,
         extension: Some(".bin"),
         gba_save_marker: None,
+        snes_exhirom_header: None,
     };
     assert!(parse_rom_header(&source).is_none());
 }
