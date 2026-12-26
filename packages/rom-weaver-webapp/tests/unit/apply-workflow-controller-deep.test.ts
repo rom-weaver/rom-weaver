@@ -638,6 +638,18 @@ describe("apply controller ownership and lifecycle", () => {
     ).rejects.toThrow("Patch 1 was not found");
   });
 
+  it("rejects a ROM that arrives while an idle workflow is disposed", async () => {
+    const controller = new ApplyWorkflowController<Source, unknown>(
+      { name: "browser", workerIo: {} } as never,
+      {} as never,
+    ) as unknown as Probe;
+    controller.stageInputSession = vi.fn();
+    const disposing = controller.dispose();
+    await expect(controller.setInput({ name: "late.sfc" })).rejects.toMatchObject({ code: "CANCELLED" });
+    await disposing;
+    expect(controller.stageInputSession).not.toHaveBeenCalled();
+  });
+
   it("disposes input and patch ownership only once", async () => {
     const releaseOwnedSources = vi.fn(async () => undefined);
     const releaseSources = vi.fn(async () => undefined);

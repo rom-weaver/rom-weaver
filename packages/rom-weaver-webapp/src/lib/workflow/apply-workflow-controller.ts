@@ -1204,7 +1204,8 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
 
   async dispose(): Promise<void> {
     if (this.disposed) return;
-    this.abort();
+    // The `abort` override ignores a cancel while idle, but work that starts from here on MUST be rejected.
+    super.abort();
     // Abort does not unwind an operation that is already running, and the
     // releases below only cover what this workflow owns right now. Anything an
     // in-flight operation stages after them is left with no owner.
