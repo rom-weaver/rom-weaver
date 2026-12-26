@@ -350,7 +350,10 @@ test("planProcesses: storage-free files share one process and every file runs on
 });
 
 test("planProcesses: a lone storage-free file keeps its own process", () => {
-  assert.deepEqual(planProcesses(["a.js", "b.js"], ["b.js"], { "a.js": 2, "b.js": 1 }, () => 1), [["a.js"], ["b.js"]]);
+  assert.deepEqual(
+    planProcesses(["a.js", "b.js"], ["b.js"], { "a.js": 2, "b.js": 1 }, () => 1),
+    [["a.js"], ["b.js"]],
+  );
 });
 
 test("canShareProcess: only a plain Chromium run shares a process", () => {
