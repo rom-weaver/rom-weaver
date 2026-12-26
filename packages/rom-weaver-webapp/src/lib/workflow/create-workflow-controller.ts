@@ -248,10 +248,12 @@ class CreateWorkflowController<TSource, TDestination> extends BaseWorkflowContro
       this.getOutputCompression();
       const outputName = this.outputName.trim();
       if (!outputName) throw new RomWeaverError("INVALID_SETTINGS", "Output name is required");
-      const result = await withAbortSignal(
-        runCreateWorkflow(this.createPatchInput(), this.runtime),
-        this.abortController.signal,
-      );
+      const creating = runCreateWorkflow(this.createPatchInput(), this.runtime);
+      const result = await withAbortSignal(creating, this.abortController.signal).catch((error: unknown) => {
+        // A cancel does not wait for the run. If the run still finishes, nobody else holds its file.
+        void creating.then((late) => late.output.dispose()).catch(() => undefined);
+        throw error;
+      });
       const output = wrapPublicOutput<TDestination>(result.output, this.runtime, 0);
       const rawSize = result.sizeSummary?.rawSize ?? result.sizeSummary?.outputSize ?? result.output.size;
       return {
@@ -385,6 +387,7 @@ class CreateWorkflowController<TSource, TDestination> extends BaseWorkflowContro
             : `${this.id}:${stage.state.id}:${assetIndex}`,
           role: stage.state.role,
           runtime: this.runtime,
+          signal: this.abortController.signal,
           state: getAssetChecksumState(asset, stage, assetIndex),
           workflow: "create",
         });
