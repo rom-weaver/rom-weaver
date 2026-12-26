@@ -1202,6 +1202,7 @@ fn snes_spc7110_5_mib_checksum_is_a_plain_sum() {
     let mut rom = vec![0x01_u8; 5 * MIB];
     rom[4 * MIB] = 0x05;
     write_katakana_header(&mut rom, 0xFFC0, 0x3A, 0x0D);
+    rom[0xFFD6] = 0xF9;
     rom[0xFFC0..0xFFD5].copy_from_slice(b"SPC7110 TEST CART    ");
     let repaired = repaired_bytes(&temp, "spc.sfc", &rom);
     let expected = rom
@@ -1217,6 +1218,7 @@ fn snes_spc7110_3_mib_checksum_is_twice_the_plain_sum() {
     let mut rom = vec![0x01_u8; 3 * MIB];
     rom[0] = 0x05;
     write_katakana_header(&mut rom, 0xFFC0, 0x3A, 0x0C);
+    rom[0xFFD6] = 0xF5;
     rom[0xFFC0..0xFFD5].copy_from_slice(b"SPC7110 TEST CART    ");
     let repaired = repaired_bytes(&temp, "spc3.sfc", &rom);
     let sum = rom
@@ -1232,6 +1234,18 @@ fn snes_lorom_with_a_katakana_title_and_a_stale_pair_beats_text_with_no_evidence
     write_katakana_header(&mut rom, 0x7FC0, 0x20, 0x09);
     rom[0x7FDC..0x7FE0].copy_from_slice(&[0x11, 0x22, 0x33, 0x44]);
     let repaired = repaired_bytes(&temp, "stale.sfc", &rom);
+    assert_eq!(&repaired[0xFFC0..0xFFF0], &rom[0xFFC0..0xFFF0]);
+    assert_ne!(&repaired[0x7FDC..0x7FE0], &rom[0x7FDC..0x7FE0]);
+}
+
+#[test]
+fn snes_homebrew_with_a_blank_header_is_not_outranked_by_stray_bytes() {
+    let temp = setup_temp_dir();
+    let mut rom = vec![0_u8; 0x2_0000];
+    rom[0x7FC0..0x7FD5].copy_from_slice(b"HOMEBREW DEMO        ");
+    rom[0xFFD5] = 0x21;
+    rom[0xFFD7] = 0x08;
+    let repaired = repaired_bytes(&temp, "homebrew.sfc", &rom);
     assert_eq!(&repaired[0xFFC0..0xFFF0], &rom[0xFFC0..0xFFF0]);
     assert_ne!(&repaired[0x7FDC..0x7FE0], &rom[0x7FDC..0x7FE0]);
 }

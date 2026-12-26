@@ -17,7 +17,8 @@ const SNES_LOROM_HEADER: (usize, &[u8]) = (0x7FC0, &[0x0, 0x2, 0x3]);
 const SNES_HIROM_HEADER: (usize, &[u8]) = (0xFFC0, &[0x1, 0x5, 0xA]);
 const SNES_EXHIROM_HEADER: (usize, &[u8]) = (0x40_FFC0, &[0x5]);
 
-const SNES_SPC7110_MAP_MODE: u8 = 0x3A;
+/// The map mode and chipset bytes of an SPC7110 cartridge, without and with a clock chip.
+const SNES_SPC7110_IDS: [[u8; 2]; 2] = [[0x3A, 0xF5], [0x3A, 0xF9]];
 const SNES_SPC7110_3_MIB: usize = 0x30_0000;
 /// A complement of `0xFFFF` and a checksum of zero.
 const SNES_CHECKSUM_PLACEHOLDER: [u8; 4] = [0xFF, 0xFF, 0x00, 0x00];
@@ -60,7 +61,8 @@ struct SnesHeaderCandidate {
 }
 
 impl SnesHeaderCandidate {
-    /// `None` unless the title is printable, or at least the map mode and ROM size byte fit.
+    /// `None` unless the title is printable, or the map mode and ROM size byte fit a
+    /// title in Japanese characters.
     fn new(offset: usize, mapping_nibbles: &[u8], header: &[u8]) -> Option<Self> {
         let map_mode = header[0x15];
         let complement = u16::from_le_bytes([header[0x1C], header[0x1D]]);
@@ -74,7 +76,11 @@ impl SnesHeaderCandidate {
         let title = header[..21].iter();
         let has_title = title.filter(|value| (0x20..=0x7E).contains(*value)).count() >= 10;
         let recognized = has_title || usize::from(score) == evidence.len();
-        (recognized || (evidence[0] && evidence[1])).then(|| Self {
+        // ASCII and half-width katakana, the characters a title can hold.
+        let is_title_text = header[..21]
+            .iter()
+            .all(|value| matches!(value, 0x20..=0x7E | 0xA1..=0xDF));
+        (recognized || (is_title_text && evidence[0] && evidence[1])).then(|| Self {
             offset,
             score,
             recognized,
@@ -172,8 +178,8 @@ impl CliApp {
         let Some(mapped_size) = rom_size.checked_next_power_of_two() else {
             return Ok(HeaderRepairStatus::NotMatched);
         };
-        let is_spc7110 =
-            read_vec_at(file, (header_offset + 0x15) as u64, 1)?[0] == SNES_SPC7110_MAP_MODE;
+        let board_id = read_vec_at(file, (header_offset + 0x15) as u64, 2)?;
+        let is_spc7110 = SNES_SPC7110_IDS.iter().any(|id| board_id == id);
         // Sum with a placeholder pair, which adds the same 0x1FE as any real pair. A mirrored
         // ExHiROM header is then counted once for each copy of it.
         write_all_at(
