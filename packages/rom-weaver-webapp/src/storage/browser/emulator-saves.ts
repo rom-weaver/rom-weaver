@@ -54,6 +54,8 @@ type EmulatorSaveRecord = {
   label: string;
   state?: Uint8Array;
   sram?: Uint8Array;
+  /** Names the game that the ROM is a version of, so another version can offer a copy of this save. */
+  gameKey?: string;
   updatedAt: number;
 };
 
@@ -291,6 +293,7 @@ const copyRecord = (record: EmulatorSaveRecord): EmulatorSaveRecord => ({
   label: record.label,
   ...(record.state ? { state: copyBytes(record.state) } : {}),
   ...(record.sram ? { sram: copyBytes(record.sram) } : {}),
+  ...(record.gameKey ? { gameKey: record.gameKey } : {}),
   updatedAt: record.updatedAt,
 });
 
@@ -312,6 +315,7 @@ const normalizeRecord = (value: unknown): EmulatorSaveRecord | undefined => {
     label: normalizeLabel(record.label, record.gameName),
     ...(state ? { state } : {}),
     ...(sram ? { sram } : {}),
+    ...(typeof record.gameKey === "string" && record.gameKey ? { gameKey: record.gameKey } : {}),
     updatedAt: typeof record.updatedAt === "number" ? record.updatedAt : 0,
   };
 };
@@ -412,6 +416,101 @@ const adoptEmulatorSave = async (sharedId: string, ownIds: readonly string[]): P
   return moved ? sharedId : ownId;
 };
 
+/** The keys of the games that this page loaded, by save ID. A save stored for one of them gets its key. */
+const gameKeys = new Map<string, string>();
+
+/** Records which game a ROM is a version of, also in a save that the ROM already has. */
+const rememberEmulatorGameKey = async (gameId: string, gameKey: string): Promise<void> => {
+  gameKeys.set(gameId, gameKey);
+  await runTransaction("readwrite", (store) => {
+    const request = store.get(gameId);
+    request.onsuccess = () => {
+      const record = normalizeRecord(request.result);
+      if (record && record.gameKey !== gameKey) store.put(copyRecord({ ...record, gameKey }), gameId);
+    };
+  });
+};
+
+const PSX_CARD_BYTES = 128 * 1024;
+const PSX_CARD_FRAME_BYTES = 128;
+const PSX_CARD_BLOCKS = 15;
+const PSX_CARD_FIRST_BLOCK_USED = 0x51;
+
+/** SRAM that no game has saved to: erased memory, or a PlayStation memory card that holds no save. */
+const isEmptySram = (sram: Uint8Array): boolean => {
+  const [fill] = sram;
+  if ((fill === 0 || fill === 0xff) && sram.every((byte) => byte === fill)) return true;
+  if (sram.byteLength !== PSX_CARD_BYTES || sram[0] !== 0x4d || sram[1] !== 0x43) return false;
+  // The first block is a directory with one frame for each block after it.
+  return Array.from({ length: PSX_CARD_BLOCKS }, (_, block) => sram[(block + 1) * PSX_CARD_FRAME_BYTES]).every(
+    (state) => state !== PSX_CARD_FIRST_BLOCK_USED,
+  );
+};
+
+type EmulatorSaveSource = Pick<EmulatorSaveRecord, "gameId" | "label" | "updatedAt">;
+
+/**
+ * The in-game saves of other versions of a game, newest first, or none when the game has a save of its own.
+ * `sourceId` is the ID of the ROM that a patched ROM was made from, which counts as a version without a key.
+ */
+const findSavesOfOtherVersions = async (game: {
+  gameId: string;
+  gameKey?: string;
+  sourceId?: string;
+}): Promise<EmulatorSaveSource[]> => {
+  const { gameId, gameKey, sourceId } = game;
+  if (!(saveStorageEnabled && (gameKey || sourceId))) return [];
+  if (!(await listEmulatorSaveSha1s()).some((id) => id !== gameId)) return [];
+  const own = await readEmulatorSave(gameId);
+  if (own?.sram && !isEmptySram(own.sram)) return [];
+  return (await listEmulatorSaves())
+    .filter(
+      (record) =>
+        record.gameId !== gameId &&
+        /^[a-f0-9]{40}$/.test(record.gameId) &&
+        (record.gameId === sourceId || (gameKey !== undefined && record.gameKey === gameKey)) &&
+        record.sram &&
+        !isEmptySram(record.sram),
+    )
+    .map((record) => ({ gameId: record.gameId, label: record.label, updatedAt: record.updatedAt }));
+};
+
+/**
+ * Copies the in-game save of one ROM to another. The source stays as it is, and its save state is not copied,
+ * because a state holds the memory of the exact ROM that made it. `exists` means that the target has a save of its
+ * own, which only `replace` overwrites. One transaction decides and writes, so no save arrives in between.
+ */
+const copyEmulatorSaveSram = async (
+  copy: { from: string; label: string; to: string },
+  { replace = false }: { replace?: boolean } = {},
+): Promise<"copied" | "exists"> => {
+  const { from, label, to } = copy;
+  let outcome: "copied" | "exists" | undefined;
+  await runTransaction("readwrite", (store) => {
+    const source = store.get(from);
+    source.onsuccess = () => {
+      const sram = normalizeRecord(source.result)?.sram;
+      if (!sram) return;
+      const target = store.get(to);
+      target.onsuccess = () => {
+        const previous = normalizeRecord(target.result);
+        if (!replace && previous?.sram && !isEmptySram(previous.sram)) {
+          outcome = "exists";
+          return;
+        }
+        const gameKey = gameKeys.get(to) ?? previous?.gameKey;
+        const next = { ...previous, gameId: to, gameName: to, label, sram, ...(gameKey ? { gameKey } : {}) };
+        store.put(copyRecord({ ...next, updatedAt: Date.now() }), to);
+        outcome = "copied";
+      };
+    };
+  });
+  if (!outcome) throw new Error("The save to copy no longer exists.");
+  if (outcome === "copied") clearEmulatorSavePreview(to);
+  logger.debug("copied SRAM from another version of the game", { from, outcome, replace, to });
+  return outcome;
+};
+
 type UpdatePartResult = { record: EmulatorSaveRecord; written: boolean };
 
 /** `keepExisting` leaves a part that is already stored alone, decided inside the writing transaction. */
@@ -442,6 +541,7 @@ const updatePartResult = async (
             return;
           }
           written = true;
+          const gameKey = gameKeys.get(update.gameId) ?? previous?.gameKey;
           next = {
             gameId: update.gameId,
             gameName: preserveMetadata && previous ? previous.gameName : update.gameName,
@@ -449,6 +549,7 @@ const updatePartResult = async (
             ...(previous?.state ? { state: previous.state } : {}),
             ...(previous?.sram ? { sram: previous.sram } : {}),
             [kind]: copyBytes(update.data),
+            ...(gameKey ? { gameKey } : {}),
             updatedAt: Date.now(),
           };
           store.put(copyRecord(next), update.gameId);
@@ -1055,16 +1156,18 @@ const configureEmulatorSaveStorage = (enabled: boolean) => {
   saveStorageEnabled = enabled;
 };
 
-export type { EmulatorSaveRecord, PendingTestSave };
+export type { EmulatorSaveRecord, EmulatorSaveSource, PendingTestSave };
 export {
   adoptEmulatorSave,
   assertPs2MemoryCard,
   PS2_MEMORY_CARD_ID,
   clearPendingTestSave,
   clearEmulatorSavePreview,
+  copyEmulatorSaveSram,
   createEmulatorSaveExport,
   configureEmulatorSaveStorage,
   deleteEmulatorSave,
+  findSavesOfOtherVersions,
   registerEmulatorSaveBridge,
   importEmulatorSave,
   importEmulatorSavePart,
@@ -1078,6 +1181,7 @@ export {
   readEmulatorSave,
   readPendingTestSave,
   readPendingTestSaves,
+  rememberEmulatorGameKey,
   replaceEmulatorSaveSram,
   setEmulatorSavePreview,
   stagePendingTestSave,

@@ -167,6 +167,33 @@
   padding: var(--sp-s) var(--sp-m);
   border-block-end: 1px solid var(--seam-soft);
 }
+.rw-app .emulator-save-offer {
+  margin: var(--sp-s);
+}
+.rw-app .emulator-save-offer ul {
+  display: grid;
+  gap: var(--sp-s);
+  padding: 0;
+  margin: var(--sp-s) 0 0;
+  list-style: none;
+}
+.rw-app .emulator-save-offer li,
+.rw-app .emulator-save-offer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-s);
+  align-items: center;
+}
+.rw-app .emulator-save-offer li {
+  justify-content: space-between;
+}
+.rw-app .emulator-save-offer li > span {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.rw-app .emulator-save-offer-actions {
+  margin-block-start: var(--sp-s);
+}
 .rw-app .emulator-player-copy {
   overflow: hidden;
   border-block-end: 1px solid var(--seam);

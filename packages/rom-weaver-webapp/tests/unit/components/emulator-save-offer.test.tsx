@@ -1,0 +1,113 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { EmulatorSaveOffer } from "../../../src/public/react/components/emulator-save-offer.tsx";
+import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
+
+const saves = vi.hoisted(() => ({ copy: vi.fn(), find: vi.fn(), remember: vi.fn() }));
+
+vi.mock("../../../src/storage/browser/emulator-saves.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../src/storage/browser/emulator-saves.ts")>()),
+  copyEmulatorSaveSram: saves.copy,
+  findSavesOfOtherVersions: saves.find,
+  rememberEmulatorGameKey: saves.remember,
+}));
+
+const original = "a".repeat(40);
+const hack = "b".repeat(40);
+const gbaRom = (code: string) => {
+  const bytes = new Uint8Array(0x200);
+  bytes.set(new TextEncoder().encode(code), 0xac);
+  return new Blob([bytes]);
+};
+const game = { blob: gbaRom("AXVE"), core: "gba", fileName: "hack.gba", id: "entry" };
+const source = { gameId: original, label: "original.gba", updatedAt: 1 };
+const onCopied = vi.fn();
+const onFailed = vi.fn();
+
+const offerFor = (overrides: Partial<Parameters<typeof EmulatorSaveOffer>[0]["game"]> = {}) => (
+  <RomWeaverSettingsProvider settings={{}}>
+    <EmulatorSaveOffer
+      disabled={false}
+      game={{ ...game, ...overrides }}
+      onCopied={onCopied}
+      onFailed={onFailed}
+      saveId={hack}
+    />
+  </RomWeaverSettingsProvider>
+);
+
+const copyButton = () => screen.findByRole("button", { name: "Copy save from original.gba" });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  saves.copy.mockResolvedValue("copied");
+  saves.find.mockResolvedValue([source]);
+  saves.remember.mockResolvedValue(undefined);
+});
+
+afterEach(cleanup);
+
+it("copies the save that the visitor picks and restarts the game", async () => {
+  render(offerFor({ sourceSha1: original.toUpperCase() }));
+  fireEvent.click(await copyButton());
+  await waitFor(() => expect(onCopied).toHaveBeenCalledExactlyOnceWith("entry"));
+  expect(saves.remember).toHaveBeenCalledExactlyOnceWith(hack, "gba:AXV");
+  expect(saves.find).toHaveBeenCalledExactlyOnceWith({ gameId: hack, gameKey: "gba:AXV", sourceId: original });
+  expect(saves.copy).toHaveBeenCalledExactlyOnceWith(
+    { from: original, label: "hack.gba", to: hack },
+    { replace: false },
+  );
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("asks before it replaces a save that the game stored after the offer appeared", async () => {
+  saves.copy.mockResolvedValueOnce("exists");
+  render(offerFor());
+  fireEvent.click(await copyButton());
+  const replace = await screen.findByRole("button", { name: "Replace save" });
+  expect(onCopied).not.toHaveBeenCalled();
+  fireEvent.click(replace);
+  await waitFor(() => expect(onCopied).toHaveBeenCalledOnce());
+  expect(saves.copy).toHaveBeenLastCalledWith(expect.anything(), { replace: true });
+});
+
+it("keeps the game's own save when the visitor says so", async () => {
+  saves.copy.mockResolvedValueOnce("exists");
+  render(offerFor());
+  fireEvent.click(await copyButton());
+  fireEvent.click(await screen.findByRole("button", { name: "Keep this save" }));
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(saves.copy).toHaveBeenCalledOnce();
+});
+
+it("reports a failed copy and leaves the offer up", async () => {
+  const reason = new Error("gone");
+  saves.copy.mockRejectedValueOnce(reason);
+  render(offerFor());
+  fireEvent.click(await copyButton());
+  await waitFor(() => expect(onFailed).toHaveBeenCalledExactlyOnceWith(reason));
+  await copyButton();
+});
+
+it("offers nothing for a game that came with a save, and none on PlayStation 2", async () => {
+  const { rerender } = render(offerFor({ savePreviewRevision: 1 }));
+  await waitFor(() => expect(saves.remember).toHaveBeenCalledOnce());
+  rerender(offerFor({ blob: gbaRom("AXVE"), core: "tabstationtoo", id: "disc" }));
+  await Promise.resolve();
+  expect(saves.find).not.toHaveBeenCalled();
+  expect(saves.remember).toHaveBeenCalledOnce();
+});
+
+it("drops an offer that arrives after another game was loaded", async () => {
+  let answer: (found: (typeof source)[]) => void = () => undefined;
+  saves.find.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+  const { rerender } = render(offerFor());
+  await waitFor(() => expect(saves.find).toHaveBeenCalledOnce());
+  saves.find.mockResolvedValue([]);
+  rerender(offerFor({ blob: gbaRom("BPEE"), id: "next" }));
+  await waitFor(() => expect(saves.find).toHaveBeenCalledTimes(2));
+  answer([source]);
+  await Promise.resolve();
+  expect(screen.queryByRole("status")).toBeNull();
+});

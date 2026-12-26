@@ -2214,8 +2214,23 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.detail"
+msgstr "Copie-o para começar dali. O jogo reinicia, e o outro save não muda. A cópia pode não funcionar se as versões armazenarem saves de formas diferentes."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.copyName"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.copy"
+msgstr "Copiar save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.copyNamed"
+msgstr "Copiar save de {fileName}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2226,6 +2241,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.identifyPacksFailed"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.failed"
+msgstr "Não foi possível copiar o save."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3871,6 +3891,11 @@ msgstr "Mantenha as ROMs aqui. Os patches são ignorados."
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.identifyPacksNote"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.keep"
+msgstr "Manter este save"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5884,6 +5909,11 @@ msgstr "Substituir patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.replace"
+msgstr "Substituir save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.replaceFile"
 msgstr "Substituir o arquivo"
 
@@ -5911,6 +5941,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.replacementInput"
 msgstr "Arquivo de patch ou arquivo compactado substituto"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.detail"
+msgstr "Se você o substituir pelo save de {fileName}, ele será excluído."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6184,6 +6219,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveId"
+msgstr "ID do save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.saveToFolder"
 msgstr ""
 
@@ -6211,6 +6251,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routeWeaveBody"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.savedAt"
+msgstr "salvo em {date}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6979,11 +7024,6 @@ msgstr "A entrada corresponde àquela para a qual este patch foi feito."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.test.saveId"
-msgstr "ID do save"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.test.msu1.readFailed"
 msgstr ""
 
@@ -7241,6 +7281,16 @@ msgstr "Este CHD contém um CD com mais de uma trilha. Escolha como gravar as tr
 #: src/presentation/localization/messages.ts
 msgid "error.CHECKSUM_MISMATCH"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.summary"
+msgstr "Este jogo ainda não tem save, mas outra versão dele tem."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.summary"
+msgstr "Este jogo armazenou um save desde que você o abriu."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

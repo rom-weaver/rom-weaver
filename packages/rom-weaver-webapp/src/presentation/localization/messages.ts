@@ -1016,6 +1016,47 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "Another action started, or more than 1 GiB of files was added, while it was paused. Its in-game save is kept, so load it again to continue.",
   }),
+  "ui.test.saveOffer.summary": msg({
+    id: "ui.test.saveOffer.summary",
+    message: "This game has no save yet, but another version of it does.",
+  }),
+  "ui.test.saveOffer.detail": msg({
+    id: "ui.test.saveOffer.detail",
+    message:
+      "Copy it to start from there. The game restarts, and the other save stays as it is. The copy may not work if the versions store saves differently.",
+  }),
+  "ui.test.saveOffer.savedAt": msg({
+    id: "ui.test.saveOffer.savedAt",
+    message: "saved {date}",
+  }),
+  "ui.test.saveOffer.copy": msg({
+    id: "ui.test.saveOffer.copy",
+    message: "Copy save",
+  }),
+  "ui.test.saveOffer.copyNamed": msg({
+    id: "ui.test.saveOffer.copyNamed",
+    message: "Copy save from {fileName}",
+  }),
+  "ui.test.saveOffer.exists.summary": msg({
+    id: "ui.test.saveOffer.exists.summary",
+    message: "This game has stored a save since you opened it.",
+  }),
+  "ui.test.saveOffer.exists.detail": msg({
+    id: "ui.test.saveOffer.exists.detail",
+    message: "Replacing it with the save from {fileName} deletes it.",
+  }),
+  "ui.test.saveOffer.exists.replace": msg({
+    id: "ui.test.saveOffer.exists.replace",
+    message: "Replace save",
+  }),
+  "ui.test.saveOffer.exists.keep": msg({
+    id: "ui.test.saveOffer.exists.keep",
+    message: "Keep this save",
+  }),
+  "ui.test.saveOffer.failed": msg({
+    id: "ui.test.saveOffer.failed",
+    message: "Could not copy the save.",
+  }),
   "ui.test.tutorial.load.title": msg({ id: "ui.test.tutorial.load.title", message: "A game is loaded" }),
   "ui.test.tutorial.load.body": msg({
     id: "ui.test.tutorial.load.body",

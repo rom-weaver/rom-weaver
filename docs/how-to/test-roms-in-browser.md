@@ -22,6 +22,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 - [Play with an MSU-1 audio pack](#play-with-an-msu-1-audio-pack)
 - [Switch games or stop](#switch-games-or-stop)
 - [Use saves and fullscreen](#use-saves-and-fullscreen)
+  - [Start a hack with the original game's save](#start-a-hack-with-the-original-games-save)
 - [Export and restore a save](#export-and-restore-a-save)
 - [Keep tested ROMs across visits](#keep-tested-roms-across-visits)
 - [Disable save storage](#disable-save-storage)
@@ -148,6 +149,17 @@ Each save uses the ROM's SHA-1 checksum as its identity. The record also stores 
 The panel above EmulatorJS shows the current file name and complete SHA-1, or the save ID of a disc. **Saves & storage** shows the same value as a ROM fingerprint. You only need these values when you troubleshoot a save mismatch.
 
 Use the fullscreen button above the player to enter or leave fullscreen. On iPhone and iPad, the button uses a full-viewport player because Safari does not offer fullscreen for this type of content.
+
+### Start a hack with the original game's save
+
+A hack, another revision, or another region of a game is a different ROM, so it has a save of its own. When you load a ROM that has no in-game save and another version of the game has one, the Emulator offers to copy it:
+
+1. Load the hack or the other version in the Emulator.
+2. Select **Copy save** beside the save that you want to start with. The game restarts with the copy.
+
+The save that you copy from stays as it is, and later progress in one version does not change the other. A copy may not work when the versions store their saves differently, so check the game's Continue menu. Save states are not copied, because a state fits only the ROM that made it.
+
+If the game stored a save after you opened it, the Emulator asks before it replaces that save. See [Versions of a game](../reference/formats.md#versions-of-a-game) for how rom-weaver recognizes them.
 
 ## Export and restore a save
 

@@ -23,6 +23,7 @@ export const EmulatorJsAction = ({
   output,
   platform,
   shown,
+  sourceSha1,
 }: {
   core: string | undefined;
   fileName?: string;
@@ -31,6 +32,8 @@ export const EmulatorJsAction = ({
   output?: BrowserApplyResult["output"] | null;
   platform?: string;
   shown: boolean;
+  /** SHA-1 of the ROM that the patches were applied to. */
+  sourceSha1?: string;
 }) => {
   const localizer = useUiLocalizer();
   const [loading, setLoading] = useState(false);
@@ -81,6 +84,8 @@ export const EmulatorJsAction = ({
         blob: loaded.blob,
         checksum: loaded.checksum,
         saveIds: loaded.saveIds,
+        gameCode: loaded.gameCode,
+        sourceSha1,
         core,
         fileName: renameRomToOutput(output.fileName, loaded.fileName),
         id: output.id,
