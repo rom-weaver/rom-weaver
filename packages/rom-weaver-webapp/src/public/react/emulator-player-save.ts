@@ -159,7 +159,10 @@ const readRawSave = async (file: File): Promise<PlayerSave> => {
   const { convertSaves } = await import("../../platform/browser/browser-save-convert-api.ts");
   const { files, warnings } = await convertSaves({ baseName: "save", files: [file], format: "raw" });
   const [raw] = files;
-  if (raw && getSaveFileCore(raw.name) === GAMECUBE_CORE) throw new Error(MEMORY_CARD_SAVE_ERROR);
+  const core = raw && getSaveFileCore(raw.name);
+  if (core === GAMECUBE_CORE) throw new Error(MEMORY_CARD_SAVE_ERROR);
+  // A DexDrive `.n64` holds a Controller Pak, which has its own place in the save that the core reads.
+  if (core === "n64") return convertPlayerSave([file], { core });
   return { bytes: await readImportBytes(raw), warnings };
 };
 

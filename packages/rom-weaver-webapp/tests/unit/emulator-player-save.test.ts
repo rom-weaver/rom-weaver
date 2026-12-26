@@ -151,6 +151,20 @@ describe("readRawSave", () => {
     expect(convertSaves).toHaveBeenCalledWith({ baseName: "a", files: [save], format: "retroarch", system: "n64" });
   });
 
+  it("puts the Controller Pak of a DexDrive .n64 in its place in a combined save", async () => {
+    const combined = new Uint8Array([7, 7]);
+    convertSaves.mockResolvedValueOnce({ files: [file("save.mpk")], warnings: [] });
+    convertSaves.mockResolvedValueOnce({ files: [file("a.srm", combined)], warnings: ["check the pak"] });
+    const save = file("a.n64");
+    expect(await readRawSave(save)).toEqual({ bytes: combined, warnings: ["check the pak"] });
+    expect(convertSaves).toHaveBeenLastCalledWith({
+      baseName: "a",
+      files: [save],
+      format: "retroarch",
+      system: "n64",
+    });
+  });
+
   it("refuses a GameCube save, which belongs on a memory card", async () => {
     convertSaves.mockResolvedValue({ files: [gci("GALE", "01", "melee")].map((save) => file("save.gci", save)) });
     await expect(readRawSave(file("a.sav"))).rejects.toThrow(/memory card/);
