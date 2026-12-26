@@ -30,7 +30,7 @@ const getNumberedDiscs = (plan: BrowserPlaylistPlan | null, outputPlan: BrowserP
   const newNumbers = new Map((outputPlan?.discs ?? []).map((disc) => [disc.path, disc.number]));
   const renames = discs.every((disc) => typeof newNumbers.get(disc.path) === "number");
   return discs
-    .map(({ path }, index) => ({ number: (renames && newNumbers.get(path)) || index + 1, path }))
+    .map(({ path }, index) => ({ number: (renames ? newNumbers.get(path) : undefined) ?? index + 1, path }))
     .sort((left, right) => left.number - right.number);
 };
 

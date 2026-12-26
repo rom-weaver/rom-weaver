@@ -80,7 +80,7 @@ pub struct RenameCommand {
         not(target_arch = "wasm32"),
         arg(
             long = "force",
-            help = "Replace files that already have the new names (without this, the command stops instead). A file named like one of the disc's tracks but not in its sheet is never replaced by a track"
+            help = "Replace files that already have the new names (without this, the command stops instead). A file with the disc's current name that its sheet does not list is never replaced by a track"
         )
     )]
     #[serde(default)]

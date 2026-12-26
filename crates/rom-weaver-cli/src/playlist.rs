@@ -34,8 +34,8 @@ fn stem_of(file_name: &str) -> &str {
 /// Recognizes `Disc 1`, `(Disc 2)`, `[Disk 3]`, `CD1`, `Disc_4`, and the
 /// `.disc02` suffix rom-weaver writes when it extracts a multi-disc PBP. The
 /// keyword must start a word, so `Abcd1` is not a disc. A `Disc` or `Disk`
-/// marker wins over a `CD` one, and the platform tags `CD32` and `CD 32X` are
-/// not markers.
+/// marker wins over a `CD` one, and a `CD` followed by 32, as in the
+/// platform tags `CD32`, `CD-32`, and `CD 32X`, is not a marker.
 fn disc_marker(stem: &str) -> Option<(Range<usize>, u32)> {
     let lowered = stem.to_ascii_lowercase();
     let bytes = lowered.as_bytes();
@@ -60,9 +60,8 @@ fn disc_marker(stem: &str) -> Option<(Range<usize>, u32)> {
             if digits == 0 {
                 continue;
             }
-            let is_platform_tag = keyword == "cd"
-                && &lowered[digits_at..digits_at + digits] == "32"
-                && (digits_at == end || bytes.get(digits_at + digits) == Some(&b'x'));
+            let is_platform_tag =
+                keyword == "cd" && &lowered[digits_at..digits_at + digits] == "32";
             if is_platform_tag {
                 continue;
             }

@@ -249,7 +249,7 @@ beside the first disc, where the game is the disc name without its number.
 A .zip --output holds the playlist and its discs, with the files each .cue,
 .gdi, .ccd, or .mds needs, and a same-named LibCrypt .sbi. A folder --output
 (ending in `/`, or without an extension) holds the same files, and the discs
-move into it unless --mode copy or hardlink is given. --layout
+move into it unless --compress, --mode copy, or --mode hardlink is given. --layout
 arranges both for a frontend, --rename names the discs `<game> (Disc N)` keeping
 each disc's number, and --compress compresses each disc, to RVZ for GameCube and Wii and to CHD for
 other discs:
