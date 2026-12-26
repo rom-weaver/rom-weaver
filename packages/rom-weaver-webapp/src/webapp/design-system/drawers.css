@@ -968,6 +968,20 @@
   height: 15px;
   animation: pverdict-mark 0.34s var(--ease) both;
 }
+.rw-app .pfault.is-allowed {
+  background: color-mix(in oklab, var(--care) 9%, var(--well));
+  border-color: color-mix(in oklab, var(--care) 45%, var(--seam-soft));
+}
+.rw-app .pfault.is-allowed .pfault-title {
+  color: var(--care-text);
+}
+.rw-app .pfault.is-brief {
+  padding: var(--sp-s) var(--sp-m);
+}
+.rw-app .pfault.is-brief .pfault-title {
+  font-size: 0.8rem;
+  font-weight: 500;
+}
 .rw-app .pfault-detail {
   margin: 0;
   font-size: 0.8rem;

@@ -96,6 +96,7 @@ describe("stored-block PBP emulator preparation", () => {
         input: files.filter((entry) => entry.fileName.endsWith(".cue")).map((entry) => entry.filePath),
         output: `/work/operations/pbp-1/${"a".repeat(40)}.zip`,
         layout: "flat",
+        mode: "copy",
         staged_paths: Object.fromEntries(files.map((entry) => [entry.filePath, entry.filePath])),
       },
     });

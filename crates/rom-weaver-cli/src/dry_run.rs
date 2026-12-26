@@ -6,14 +6,14 @@ use super::*;
 
 /// What a dry-run plan reports beyond the command, family, and label.
 #[derive(Default)]
-struct PlanReportOptions {
-    writes: Vec<String>,
-    downloads: Vec<String>,
-    notes: Vec<String>,
-    read_only: bool,
+pub(super) struct PlanReportOptions {
+    pub(super) writes: Vec<String>,
+    pub(super) downloads: Vec<String>,
+    pub(super) notes: Vec<String>,
+    pub(super) read_only: bool,
     /// An extra `details` entry keyed by the command name.
-    command_details: Option<(&'static str, Value)>,
-    warnings: Vec<String>,
+    pub(super) command_details: Option<(&'static str, Value)>,
+    pub(super) warnings: Vec<String>,
 }
 
 impl CliApp {
@@ -74,12 +74,13 @@ impl CliApp {
             Commands::Bundle(WeaveCommands::Parse(args)) => {
                 Some(self.plan_weave_parse_dry_run(args))
             }
-            Commands::Tools(ToolsCommands::PpfUndo(args)) => Some(self.plan_ppf_undo_dry_run(args)),
+            Commands::Patch(PatchCommands::Undo(args)) => Some(self.plan_ppf_undo_dry_run(args)),
             Commands::Tools(ToolsCommands::Msu1(args)) => Some(self.plan_msu1_dry_run(args)),
-            Commands::Tools(ToolsCommands::Lpl(args)) => Some(self.plan_lpl_dry_run(args)),
             Commands::Setup(args) => Some(self.plan_setup_dry_run(args)),
             Commands::Identify(args) => Some(self.plan_identify_dry_run(args)),
+            Commands::Database(command) => Some(self.plan_database_dry_run(command)),
             Commands::Playlist(args) => Some(self.plan_playlist_dry_run(args)),
+            Commands::Rename(args) => Some(self.plan_rename_dry_run(args)),
             _ => Some(self.read_only_dry_run(Self::command_name(command))),
         }
     }
@@ -328,6 +329,11 @@ impl CliApp {
 
     fn plan_playlist_dry_run(&self, args: &PlaylistCommand) -> AppRunOutcome {
         let command = "playlist";
+        match args.lpl_job() {
+            Ok(Some(job)) => return self.plan_lpl_dry_run(&job),
+            Ok(None) => {}
+            Err(error) => return self.finish(command, super::playlist::playlist_failure(error)),
+        }
         for input in &args.input {
             if let Some(outcome) = self.plan_readable_file(command, OperationFamily::Command, input)
             {
@@ -344,10 +350,12 @@ impl CliApp {
         match planned {
             Ok(job) => {
                 let plan = json!(job.dry_run_plan());
+                let mut label = "dry run: would write the playlist; nothing written".to_string();
+                label.push_str(&super::rename::change_lines(job.changes()));
                 self.plan_report(
                     command,
                     OperationFamily::Command,
-                    "dry run: would write the playlist; nothing written",
+                    &label,
                     PlanReportOptions {
                         writes: job
                             .writes()
@@ -610,7 +618,7 @@ impl CliApp {
     }
 
     fn plan_ppf_undo_dry_run(&self, args: &PpfUndoCommand) -> AppRunOutcome {
-        let command = "tools-ppf-undo";
+        let command = "patch-undo";
         for path in [&args.rom, &args.patch] {
             if let Some(outcome) = self.plan_readable_file(command, OperationFamily::Patch, path) {
                 return outcome;
@@ -699,10 +707,14 @@ impl CliApp {
                 .map(|input| self.plan_read_only_input("identify", OperationFamily::Command, input))
                 .unwrap_or_else(|| self.read_only_dry_run("identify"));
         };
+        self.plan_database_dry_run(command)
+    }
+
+    fn plan_database_dry_run(&self, command: &IdentifyDatabaseCommands) -> AppRunOutcome {
         #[cfg(not(target_arch = "wasm32"))]
         if let Err(error) = super::identify_database::validate_identify_database_args(command) {
             return self.finish(
-                "identify-database",
+                "database",
                 OperationReport::failed_with_error(
                     OperationFamily::Command,
                     None,
@@ -714,16 +726,16 @@ impl CliApp {
         }
         if let Some(input) = super::identify_database::identify_database_input(command)
             && let Some(outcome) =
-                self.plan_readable_file("identify-database", OperationFamily::Command, input)
+                self.plan_readable_file("database", OperationFamily::Command, input)
         {
             return outcome;
         }
         match command {
             IdentifyDatabaseCommands::List(_)
             | IdentifyDatabaseCommands::Status(_)
-            | IdentifyDatabaseCommands::Path(_) => self.read_only_dry_run("identify-database"),
+            | IdentifyDatabaseCommands::Path(_) => self.read_only_dry_run("database"),
             IdentifyDatabaseCommands::Remove(args) => self.plan_succeeded(
-                "identify-database",
+                "database",
                 OperationFamily::Command,
                 "dry run: would remove the installed identify pack; nothing written",
                 vec![
@@ -774,7 +786,7 @@ impl CliApp {
         download: Option<String>,
     ) -> AppRunOutcome {
         self.plan_succeeded_with_downloads(
-            "identify-database",
+            "database",
             OperationFamily::Command,
             &format!("dry run: would {action}; nothing written or downloaded"),
             vec![
@@ -914,7 +926,7 @@ impl CliApp {
         )
     }
 
-    fn plan_report(
+    pub(super) fn plan_report(
         &self,
         command: &str,
         family: OperationFamily,

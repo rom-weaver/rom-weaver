@@ -409,6 +409,18 @@ describe("pooled thread spawner", () => {
     expect(trace.some((line) => line.includes("thread wait done command=42"))).toBe(true);
   });
 
+  it("reports whether a dispatched thread is still running", () => {
+    const { command, slots } = makePooledCommand(1);
+    const { spawner } = pooledSpawner(command);
+    expect(spawner.hasRunningWorkers()).toBe(false);
+
+    spawner.spawn(0);
+    expect(spawner.hasRunningWorkers()).toBe(true);
+
+    Atomics.store(firstSlot(slots).control, THREAD_SLOT_STATE_INDEX, THREAD_SLOT_STATE_IDLE);
+    expect(spawner.hasRunningWorkers()).toBe(false);
+  });
+
   it("surfaces a slot that failed after start", async () => {
     const { command, slots } = makePooledCommand(1);
     const slot = firstSlot(slots);

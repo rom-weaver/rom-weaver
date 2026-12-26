@@ -249,22 +249,22 @@ export const register = () => {
     ctx.ok(ctx.apply(source, ctx.fx("patches/ind/v3-undo.ppf"), patched), "apply undoable ppf");
     ctx.same(patched, ctx.fx("rom/same.bin"), "patched");
     const restored = ctx.tmp("restored.gb");
-    ctx.ok(ctx.run(["tools", "ppf-undo", "--input", patched, "--patch", ctx.fx("patches/ind/v3-undo.ppf"), "--output", restored]), "ppf-undo");
+    ctx.ok(ctx.run(["patch", "undo", "--input", patched, "--patch", ctx.fx("patches/ind/v3-undo.ppf"), "--output", restored]), "ppf-undo");
     ctx.same(restored, ctx.fx("rom/base.bin"), "restored ROM");
   });
   add("ppf-undo.requires-undo-data", ["ppf", "tools", "negative"], (ctx) => {
     const input = ctx.write("same.gb", fs.readFileSync(ctx.fx("rom/same.bin")));
-    ctx.failed(ctx.run(["tools", "ppf-undo", "--input", input, "--patch", ctx.fx("patches/ind/same.ppf"), "--output", ctx.tmp("restored.gb")]), { message: /undo/i, what: "ppf-undo without undo data" });
+    ctx.failed(ctx.run(["patch", "undo", "--input", input, "--patch", ctx.fx("patches/ind/same.ppf"), "--output", ctx.tmp("restored.gb")]), { message: /undo/i, what: "ppf-undo without undo data" });
   });
 
   add("ppf-undo.wrong-rom-warns", ["ppf", "tools"], (ctx) => {
     // The restore still runs (a deliberately modified ROM can be undone) but the mismatch is reported.
     const input = ctx.write("never-patched.gb", fs.readFileSync(ctx.fx("rom/base.bin")));
     const restored = ctx.tmp("restored.gb");
-    const result = ctx.ok(ctx.run(["tools", "ppf-undo", "--input", input, "--patch", ctx.fx("patches/ind/v3-undo.ppf"), "--output", restored, "--no-compress", "--json"]), "ppf-undo on an unpatched ROM");
+    const result = ctx.ok(ctx.run(["patch", "undo", "--input", input, "--patch", ctx.fx("patches/ind/v3-undo.ppf"), "--output", restored, "--no-compress", "--json"]), "ppf-undo on an unpatched ROM");
     const doc = ctx.json(result);
     check(Array.isArray(doc.warnings) && doc.warnings.some((warning) => /does not match the patched data/.test(warning)), () => `no mismatch warning in ${JSON.stringify(doc.warnings)}`);
-    const human = ctx.ok(ctx.run(["tools", "ppf-undo", "--input", input, "--patch", ctx.fx("patches/ind/v3-undo.ppf"), "--output", ctx.tmp("restored-human.gb"), "--no-compress"]), "ppf-undo human output");
+    const human = ctx.ok(ctx.run(["patch", "undo", "--input", input, "--patch", ctx.fx("patches/ind/v3-undo.ppf"), "--output", ctx.tmp("restored-human.gb"), "--no-compress"]), "ppf-undo human output");
     check(/does not match the patched data/.test(human.all), () => `human output hides the warning: ${ctx.describe(human)}`);
   });
 

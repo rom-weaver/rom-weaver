@@ -16,6 +16,7 @@ mod checksum_output;
 mod cli;
 #[cfg(not(target_arch = "wasm32"))]
 mod cli_inputs;
+mod display_text;
 #[cfg(not(target_arch = "wasm32"))]
 mod emulator_runtime;
 #[cfg(not(target_arch = "wasm32"))]
@@ -176,7 +177,7 @@ Identify a ROM title from its checksums and local RWFP1 database packs.
 
 Archives are opened automatically. The command checks the raw ROM and its
 common header and byte-order variants. Repeat --database to search more than
-one system pack, or install packs with `identify database` and let the
+one system pack, or install packs with `database` and let the
 detected platform pick the pack. Nothing is uploaded."
         )
     )]
@@ -198,12 +199,19 @@ no setup. Running setup still installs a separate per-user copy.
 
 The download comes from this version's GitHub release and lands in the per-user
 data directory. Repeating setup reports the existing per-user copy;
-`identify database install-group` adds the optional packs."
+`database install-group` adds the optional packs."
         )
     )]
     // Database installation uses native data directories; the browser stages packs separately.
     #[cfg_attr(feature = "typescript-types", ts(skip))]
     Setup(SetupCommand),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(subcommand, about = "Manage the installed identify database packs")
+    )]
+    // The browser stages packs separately.
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    Database(IdentifyDatabaseCommands),
 
     #[cfg_attr(
         not(target_arch = "wasm32"),
@@ -248,10 +256,67 @@ other discs:
   rom-weaver playlist -i 'FF7 (Disc 1).cue' -i 'FF7 (Disc 2).cue' \\
     -o roms/psx --layout folder
 
+A .lpl --output instead writes a RetroArch playlist that lists each game under
+the name Identify finds, with its CRC32. It only reads the games, and takes the
+RetroArch .lpl options and --threads. Name the playlist after the RetroArch
+database the games belong to, or give that name with --db-name, so RetroArch
+finds their thumbnails. --path-prefix sets the folder the games are in on the
+device that runs RetroArch; without it, each entry is the file's full path on
+this computer. A file Identify cannot name stops the command, and nothing is
+written; --allow-unidentified lists it under its file name instead.
+
+  rom-weaver playlist roms/snes/*.sfc \\
+    -o 'Nintendo - Super Nintendo Entertainment System.lpl' \\
+    --path-prefix /storage/roms/snes
+
 An existing file is never overwritten."
         )
     )]
     Playlist(PlaylistCommand),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
+            about = "Rename discs or an MSU-1 audio pack to a new name",
+            long_about = "\
+Rename the discs of a game, or an MSU-1 audio pack, where they are.
+
+Discs become `<name> (Disc N)` in disc order. Their track files and a LibCrypt
+.sbi follow, and the names inside each .cue and .gdi change to match:
+
+  rom-weaver rename -i d1.cue -i d2.cue --name 'FF7' --playlist
+
+An MSU-1 pack takes the ROM's name: `Game.msu`, `Game-1.pcm`, and so on:
+
+  rom-weaver rename -i 'Pack/' --rom 'Game (Hack).sfc' -o roms/snes
+
+The originals move. --mode copy or hardlink leaves them, and a ZIP or .msu1
+input needs --mode copy. -o puts the files in another folder. --dry-run lists
+each old and new name. A file that already has a new name stops the command
+without --force, and a failed run puts every file back."
+        )
+    )]
+    // Renaming originals uses native filesystem moves; the browser renames its own files.
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    Rename(RenameCommand),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
+            about = "Check a CHD's stored checksums without extracting it",
+            long_about = "\
+Check a CHD's integrity without extracting it, like `chdman verify`. Only CHD
+files are supported.
+
+Every hunk is decoded, which checks each compressed hunk's CRC, and the data is
+hashed and compared with the SHA-1s stored in the CHD header: the data SHA-1 and
+the overall SHA-1, which also covers the metadata. Nothing is written.
+
+  rom-weaver verify --input 'Game.chd'
+
+A differential CHD needs its parent: add --parent 'Parent.chd'. The command
+fails on the first hunk that does not decode or on a SHA-1 that does not match."
+        )
+    )]
+    Verify(ChdVerifyCommand),
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
@@ -362,7 +427,7 @@ footer recording what was cut."
     Save(SaveCommands),
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(subcommand, about = "One-off recovery tools")
+        command(subcommand, hide = true, about = "One-off recovery tools")
     )]
     Tools(ToolsCommands),
     #[cfg_attr(
@@ -374,6 +439,19 @@ footer recording what was cut."
         )
     )]
     PlanExtractBatch(PlanExtractBatchCommand),
+}
+
+impl Commands {
+    /// Turns an old `tools` spelling into the command that replaced it, so everything
+    /// downstream sees exactly one command shape.
+    #[must_use]
+    pub fn with_current_name(self) -> Self {
+        match self {
+            Self::Tools(ToolsCommands::PpfUndo(args)) => Self::Patch(PatchCommands::Undo(args)),
+            Self::Tools(ToolsCommands::ChdVerify(args)) => Self::Verify(args),
+            other => other,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -388,7 +466,7 @@ pub enum PatchCommands {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
-            visible_alias = "weave",
+            alias = "weave",
             about = PATCH_APPLY_ABOUT,
             long_about = PATCH_APPLY_LONG_ABOUT,
             after_help = PATCH_APPLY_AFTER_HELP,
@@ -454,6 +532,18 @@ Replay codes."
         )
     )]
     Create(Box<PatchCreateCommand>),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
+            about = "Undo a PPF3 patch, using the undo data stored inside it",
+            long_about = "\
+Undo a PPF3 patch, turning a patched ROM back into the original.
+
+Only works when the patch was written with undo data, which is optional in the
+PPF3 format. Without it there is nothing to reverse from."
+        )
+    )]
+    Undo(Box<PpfUndoCommand>),
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -538,37 +628,18 @@ weave with the checksums filled in."
 pub enum ToolsCommands {
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(
-            about = "Undo a PPF3 patch, using the undo data stored inside it",
-            long_about = "\
-Undo a PPF3 patch, turning a patched ROM back into the original.
-
-Only works when the patch was written with undo data, which is optional in the
-PPF3 format. Without it there is nothing to reverse from."
-        )
+        command(hide = true, about = "Old spelling of `patch undo`")
     )]
-    PpfUndo(PpfUndoCommand),
+    PpfUndo(Box<PpfUndoCommand>),
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(
-            about = "Check a CHD's stored checksums without extracting it",
-            long_about = "\
-Check a CHD's integrity without extracting it, like `chdman verify`.
-
-Every hunk is decoded, which checks each compressed hunk's CRC, and the data is
-hashed and compared with the SHA-1s stored in the CHD header: the data SHA-1 and
-the overall SHA-1, which also covers the metadata. Nothing is written.
-
-  rom-weaver tools chd-verify --input 'Game.chd'
-
-A differential CHD needs its parent: add --parent 'Parent.chd'. The command
-fails on the first hunk that does not decode or on a SHA-1 that does not match."
-        )
+        command(hide = true, about = "Old spelling of `verify`")
     )]
     ChdVerify(ChdVerifyCommand),
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
+            hide = true,
             about = "Rename an MSU-1 audio pack to match a ROM, and check its tracks",
             long_about = "\
 Copy an MSU-1 audio pack under the names a ROM needs, and check each track.
@@ -588,25 +659,7 @@ incomplete audio frames and loop points outside the track.
     Msu1(Msu1Command),
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(
-            about = "Write a RetroArch .lpl playlist that lists games by the names Identify finds",
-            long_about = "\
-Write a RetroArch .lpl playlist that lists each game by the name Identify finds.
-
-Each entry holds the game's database name as its label and its CRC32. Name the
-playlist after the RetroArch database the games belong to, or give that name
-with --db-name, so RetroArch finds their thumbnails. --path-prefix sets the
-folder the games are in on the device that runs RetroArch; without it, each
-entry is the file's full path on this computer.
-
-  rom-weaver tools lpl roms/snes/*.sfc \\
-    -o 'Nintendo - Super Nintendo Entertainment System.lpl' \\
-    --path-prefix /storage/roms/snes
-
-A file Identify cannot name stops the command, and nothing is written.
---allow-unidentified lists it under its file name instead. An existing file is
-never overwritten."
-        )
+        command(hide = true, about = "Old spelling of `playlist` with a `.lpl` output")
     )]
     Lpl(LplCommand),
 }
@@ -752,8 +805,13 @@ impl RomWeaverApp {
         prompter: Arc<dyn SelectionPrompter>,
     ) -> AppRunOutcome {
         let reporter = Arc::new(TimingProgressSink::new(reporter));
-        // `tools lpl` lists a multi-ROM archive as unidentified instead of asking which ROM to use.
-        let prompts_allowed = !matches!(command, Commands::Tools(ToolsCommands::Lpl(_)));
+        // The hidden `tools lpl` spelling runs as `playlist`.
+        let command = match command {
+            Commands::Tools(ToolsCommands::Lpl(args)) => Commands::Playlist(args.into()),
+            command => command,
+        };
+        // A .lpl playlist lists a multi-ROM archive as unidentified instead of asking which ROM to use.
+        let prompts_allowed = !matches!(&command, Commands::Playlist(args) if args.writes_lpl());
         let app = CliApp::new_with_dry_run(
             reporter,
             prompter,
@@ -1022,7 +1080,7 @@ pub fn run_request(request: RomWeaverRunRequest, stdout_is_tty: bool) -> ExitCod
     #[cfg(not(target_arch = "wasm32"))]
     let prompter: Arc<dyn SelectionPrompter> = Arc::new(rom_weaver_core::NoninteractivePrompter);
     run_command(
-        request.command,
+        request.command.with_current_name(),
         RunCommandOptions {
             dry_run,
             ..RunCommandOptions::from_output(output, stdout_is_tty)
@@ -1829,6 +1887,10 @@ mod playlist;
 
 #[path = "msu1.rs"]
 mod msu1;
+#[path = "relocate.rs"]
+mod relocate;
+#[path = "rename.rs"]
+mod rename;
 pub use msu1::{Msu1PackPlan, Msu1PlannedFile, Msu1TrackProblem};
 
 #[path = "lpl.rs"]
@@ -1973,13 +2035,13 @@ pub use command_args::{
     ChecksumCommand, CompressCommand, ExtractCommand, IdentifyCommand, IdentifyDatabaseCommands,
     IdentifyDatabaseDirCommand, IdentifyDatabaseGroupCommand, IdentifyDatabaseImportCommand,
     IdentifyDatabaseInstallCommand, IdentifyDatabaseSystemCommand, IdentifyDatabaseUpdateCommand,
-    IdentifySubcommands, IngestCommand, LplCommand, Msu1Command, PATCH_APPLY_ABOUT,
+    IdentifySubcommands, IngestCommand, LplCommand, LplOptions, Msu1Command, PATCH_APPLY_ABOUT,
     PATCH_APPLY_AFTER_HELP, PATCH_APPLY_AFTER_LONG_HELP, PATCH_APPLY_HELP_TEMPLATE,
     PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCreateCommand, PatchValidateCommand,
-    PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand, SaveCreateCommand,
-    SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand, SaveInspectCommand,
-    SaveListGamesCommand, SaveSetCommand, SetupCommand, TrimCommand, WeaveCreateCommand,
-    WeaveCreatePatchSpec, WeaveParseCommand,
+    PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand, RenameCommand,
+    SaveCreateCommand, SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand,
+    SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, SetupCommand, TransferMode,
+    TrimCommand, WeaveCreateCommand, WeaveCreatePatchSpec, WeaveParseCommand,
 };
 
 mod expect_tokens;

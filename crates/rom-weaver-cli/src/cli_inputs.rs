@@ -26,6 +26,11 @@ pub(crate) fn decorate(command: Command) -> Command {
         .mut_subcommand("convert", decorate_scalar)
         .mut_subcommand("trim", decorate_many)
         .mut_subcommand("tools", |tools| tools.mut_subcommand("lpl", decorate_many))
+        .mut_subcommand("playlist", |playlist| {
+            decorate_many(playlist).mut_arg(FILE, |file| {
+                file.help("A game file; an alternative to -i, --input for a .lpl --output")
+            })
+        })
         // Patches stay behind --patch so their order reads clearly; only the ROM
         // gets the positional form.
         .mut_subcommand("patch", |patch| {
@@ -77,6 +82,15 @@ pub(crate) fn resolve(command: &mut Commands, matches: &ArgMatches) -> Result<()
             Some((_, lpl_matches)) => resolve_many(&mut args.input, lpl_matches),
             None => Ok(()),
         },
+        Commands::Playlist(args) => {
+            if command_matches.contains_id(FILE) && !args.writes_lpl() {
+                return Err(Error::raw(
+                    ErrorKind::ArgumentConflict,
+                    "FILE is only for a .lpl --output; give discs with -i, --input",
+                ));
+            }
+            resolve_many(&mut args.input, command_matches)
+        }
         Commands::Patch(PatchCommands::Apply(args)) => match command_matches.subcommand() {
             Some((_, apply_matches)) => resolve_scalar(&mut args.input, apply_matches),
             None => Ok(()),

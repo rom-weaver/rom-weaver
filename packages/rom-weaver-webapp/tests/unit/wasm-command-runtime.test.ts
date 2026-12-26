@@ -821,9 +821,9 @@ describe("output-producing runtime workers", () => {
           patch: "/patch.ppf",
           rom: "/game.sfc",
         },
-        type: "ppf-undo",
+        type: "undo",
       },
-      type: "tools",
+      type: "patch",
     });
   });
 

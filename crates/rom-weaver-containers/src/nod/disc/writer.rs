@@ -98,7 +98,7 @@ pub fn read_block(reader: &mut DiscReader, block_size: usize) -> io::Result<(Byt
 /// Process blocks in parallel, ensuring that they are written in order.
 #[cfg_attr(not(feature = "threading"), inline)]
 pub(crate) fn par_process<P, T>(
-    mut processor: P,
+    processor: P,
     block_count: u32,
     #[cfg(feature = "threading")] num_threads: usize,
     mut callback: impl FnMut(BlockResult<T>) -> Result<()>,
@@ -125,11 +125,12 @@ where
             let (result_tx, result_rx) = crossbeam_channel::bounded(num_threads);
 
             // Spawn threads to process blocks
-            for _ in 0..num_threads - 1 {
+            let mut started = 0;
+            for index in 0..num_threads {
                 let block_rx = block_rx.clone();
                 let result_tx = result_tx.clone();
                 let mut processor = processor.clone();
-                s.spawn(move || {
+                let worker = move || {
                     while let Ok(block_idx) = block_rx.recv() {
                         let result = processor
                             .process_block(block_idx)
@@ -139,21 +140,20 @@ where
                             break;
                         }
                     }
-                });
-            }
-
-            // Last iteration moves instead of cloning
-            s.spawn(move || {
-                while let Ok(block_idx) = block_rx.recv() {
-                    let result = processor
-                        .process_block(block_idx)
-                        .with_context(|| format!("Failed to process block {block_idx}"));
-                    let failed = result.is_err(); // Stop processing if an error occurs
-                    if result_tx.send(result).is_err() || failed {
-                        break;
-                    }
+                };
+                if let Err(error) = rom_weaver_core::worker_builder(index)
+                    .and_then(|builder| builder.spawn_scoped(s, worker))
+                {
+                    tracing::debug!(started, num_threads, %error, "block processor thread refused");
+                    break;
                 }
-            });
+                started += 1;
+            }
+            if started == 0 {
+                return process_serially(processor, block_count, callback);
+            }
+            // Only the threads may hold these, or the loop below never sees the channel close.
+            drop((processor, block_rx, result_tx));
 
             // Main thread processes results
             let mut current_block = 0;
@@ -185,6 +185,14 @@ where
     }
 
     // Fall back to single-threaded processing
+    process_serially(processor, block_count, callback)
+}
+
+fn process_serially<P: BlockProcessor>(
+    mut processor: P,
+    block_count: u32,
+    mut callback: impl FnMut(BlockResult<P::BlockMeta>) -> Result<()>,
+) -> Result<()> {
     for block_idx in 0..block_count {
         let block = processor
             .process_block(block_idx)
@@ -365,5 +373,37 @@ mod tests {
         let partition = partition_info();
         let result = run_check_block(&junk_sector(OUTER_ID), &partition);
         assert!(matches!(result, CheckBlockResult::Normal));
+    }
+
+    #[cfg(feature = "threading")]
+    #[derive(Clone)]
+    struct EchoProcessor;
+
+    #[cfg(feature = "threading")]
+    impl BlockProcessor for EchoProcessor {
+        type BlockMeta = ();
+
+        fn process_block(&mut self, block_idx: u32) -> io::Result<BlockResult<()>> {
+            Ok(BlockResult {
+                block_idx,
+                ..Default::default()
+            })
+        }
+    }
+
+    #[cfg(feature = "threading")]
+    #[test]
+    fn par_process_finishes_with_the_threads_the_host_allowed() {
+        for limit in [0, 1, 2] {
+            rom_weaver_core::set_test_worker_limit(Some(limit));
+            let mut written = Vec::new();
+            let result = par_process(EchoProcessor, 32, 4, |block| {
+                written.push(block.block_idx);
+                Ok(())
+            });
+            rom_weaver_core::set_test_worker_limit(None);
+            result.unwrap();
+            assert_eq!(written, (0..32).collect::<Vec<_>>(), "limit {limit}");
+        }
     }
 }

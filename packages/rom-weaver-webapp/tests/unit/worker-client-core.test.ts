@@ -383,4 +383,36 @@ describe("browser worker transport", () => {
     await expect(pending).resolves.toEqual({ ok: true });
     expect(channel.closed).toBe(true);
   });
+
+  it.each([
+    ["with", { onNonJsonLine: () => undefined }],
+    ["without", {}],
+  ])(
+    "rejects a run %s stream handlers whose engine thread trapped, though the runner never answers",
+    async (_, handlers) => {
+      const channels: Array<{ closed: boolean; onmessage: ((event: { data: unknown }) => void) | null }> = [];
+      vi.stubGlobal(
+        "BroadcastChannel",
+        class {
+          onmessage = null;
+          closed = false;
+          constructor() {
+            channels.push(this);
+          }
+          close() {
+            this.closed = true;
+          }
+        },
+      );
+      const pending = core.runJson(runRequest, handlers);
+      const error = { message: "rom-weaver engine crashed in thread 7: unreachable", name: "Error" };
+      channels[0]?.onmessage?.({ data: { error, requestId: 2, type: "error" } });
+      channels[0]?.onmessage?.({ data: { error, requestId: 1, tid: 7, type: "error" } });
+
+      await expect(Promise.race([pending, new Promise((resolve) => setTimeout(resolve, 50, "hung"))])).rejects.toThrow(
+        "rom-weaver engine crashed in thread 7: unreachable",
+      );
+      expect(channels[0]?.closed).toBe(true);
+    },
+  );
 });

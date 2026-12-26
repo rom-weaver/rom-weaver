@@ -178,17 +178,18 @@ The browser's Z3DS output option selects the compressed extension from the sourc
 
 | Source extension | Compressed extension | Extracted extension |
 | --- | --- | --- |
-| `.3ds` | `.z3ds` | Payload-dependent; `.3ds` if unrecognized |
-| `.cci` | `.zcci` | `.cci` |
+| `.3ds`, `.cci` | `.zcci` | `.cci` |
 | `.cxi`, `.app` | `.zcxi` | `.cxi` |
 | `.cia` | `.zcia` | `.cia` |
 | `.3dsx` | `.z3dsx` | `.3dsx` |
 
-For `.z3ds`, the payload signature determines the extracted extension: NCSD becomes `.cci`, NCCH becomes `.cxi`, CIA becomes `.cia`, and 3DSX becomes `.3dsx`.
+A `.3ds` compresses to `.zcci` because Azahar 2127.1.1 leaves `.z3ds` out of its game list and **Load File** dialog. Earlier rom-weaver releases wrote `.z3ds`; a cartridge image with that name works in Azahar once renamed to `.zcci`.
+
+`.z3ds` files still extract. The payload signature determines the extracted extension: NCSD becomes `.cci`, NCCH becomes `.cxi`, CIA becomes `.cia`, and 3DSX becomes `.3dsx`; an unrecognized payload becomes `.3ds`.
 
 Compression writes the payload type into the Z3DS header as `NCSD`, `NCCH`, `CIA\0`, or `3DSX`, as Azahar does, recognizing NCSD and NCCH at offset `0x100` and a CIA by its `0x2020` header size. A `.z3ds` written by an earlier rom-weaver release stored the payload's first four bytes instead, so only its CIA payloads still extract as `.cia`; NCSD and NCCH payloads extract as `.3ds`.
 
-Z3DS compression accepts an input only when it has `NCSD` or `NCCH` at offset `0x100`, or at offset 0 has the `NCSD`, `NCCH`, `CIA\0`, or `3DSX` magic or the CIA header size `0x2020`. Any other input fails with the `container.not_3ds` error before anything is written, whether it comes from `compress`, `patch apply`, or `tools ppf-undo` with a Z3DS output; a dry run reports the same error for a plain input file, while an archive or disc input is checked only when the real run resolves it. Z3DS compression and extraction preserve the payload bytes. They do not decrypt files or convert between cartridge images, CIA packages, and homebrew executables. [A CIA converts to a CCI separately](#cia-to-cci).
+Z3DS compression accepts an input only when it has `NCSD` or `NCCH` at offset `0x100`, or at offset 0 has the `NCSD`, `NCCH`, `CIA\0`, or `3DSX` magic or the CIA header size `0x2020`. Any other input fails with the `container.not_3ds` error before anything is written, whether it comes from `compress`, `patch apply`, or `patch undo` with a Z3DS output; a dry run reports the same error for a plain input file, while an archive or disc input is checked only when the real run resolves it. Z3DS compression and extraction preserve the payload bytes. They do not decrypt files or convert between cartridge images, CIA packages, and homebrew executables. [A CIA converts to a CCI separately](#cia-to-cci).
 
 Browser procedures: [compress Nintendo 3DS files](../how-to/convert-to-z3ds-browser.md) and [extract Z3DS files](../how-to/extract-z3ds-browser.md).
 

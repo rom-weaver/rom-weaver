@@ -255,7 +255,9 @@ fn bare_invocation_prints_full_help() {
     let assert = command.assert().code(2);
     let stderr = String::from_utf8_lossy(&assert.get_output().stderr).into_owned();
     // Full help, not the one-line usage error: the subcommand list is present.
-    assert!(stderr.contains("Commands:"), "{stderr}");
+    for group in ["Inspect", "Convert", "Patch", "Organize", "Setup"] {
+        assert!(stderr.contains(&format!("{group}:")), "{stderr}");
+    }
     assert!(stderr.contains("compress"), "{stderr}");
 }
 

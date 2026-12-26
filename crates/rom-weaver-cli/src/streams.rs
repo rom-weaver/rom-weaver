@@ -17,7 +17,7 @@ use tracing::trace;
 
 use crate::{
     Commands, PatchCommands, Result, RomWeaverError, RunCommandOptions, SaveCommands,
-    ToolsCommands, run_command_outcome,
+    run_command_outcome,
 };
 
 pub(crate) fn decorate(command: clap::Command) -> clap::Command {
@@ -47,6 +47,7 @@ pub(crate) fn decorate(command: clap::Command) -> clap::Command {
             command
                 .mut_subcommand("apply", decorate_output)
                 .mut_subcommand("create", decorate_output)
+                .mut_subcommand("undo", decorate_output)
         })
         .mut_subcommand("save", |command| {
             command.mut_subcommand("set", decorate_output)
@@ -88,7 +89,7 @@ fn stdout_requested(command: &Commands) -> bool {
         }
         Commands::Trim(args) => args.output.as_deref() == Some(Path::new("-")),
         Commands::Save(SaveCommands::Set(args)) => args.output.as_deref() == Some(Path::new("-")),
-        Commands::Tools(ToolsCommands::PpfUndo(args)) => args.output == Path::new("-"),
+        Commands::Patch(PatchCommands::Undo(args)) => args.output == Path::new("-"),
         _ => false,
     }
 }
@@ -247,7 +248,7 @@ fn validate(command: &Commands, options: &RunCommandOptions, name: Option<&str>)
                 ));
             }
         }
-        Commands::Tools(ToolsCommands::PpfUndo(args)) => {
+        Commands::Patch(PatchCommands::Undo(args)) => {
             if !args.no_compress && args.compress_format.is_none() {
                 return Err(invalid(
                     "PPF undo output - requires --no-compress or --compress-format FORMAT",
@@ -334,7 +335,7 @@ fn run_staged(
             args.output = Some(payload.clone());
             fallback = Some(payload.clone());
         }
-        Commands::Tools(ToolsCommands::PpfUndo(args)) => {
+        Commands::Patch(PatchCommands::Undo(args)) => {
             args.output = payload.clone();
             fallback = Some(payload.clone());
         }
@@ -522,7 +523,7 @@ impl ProgressSink for BinaryProgressSink {
                     | "patch-create"
                     | "trim"
                     | "save-set"
-                    | "tools-ppf-undo"
+                    | "patch-undo"
             ) {
                 *self
                     .terminal

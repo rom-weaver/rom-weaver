@@ -2235,7 +2235,7 @@ fn patch_apply_compresses_with_explicit_format_and_appends_extension() {
 fn patch_apply_z3ds_compression_uses_matching_container_suffix() {
     let temp = setup_temp_dir();
     let cases = [
-        ("3ds", "z3ds"),
+        ("3ds", "zcci"),
         ("cci", "zcci"),
         ("cia", "zcia"),
         ("cxi", "zcxi"),
@@ -2736,8 +2736,8 @@ fn ppf_undo_checks_a_z3ds_output_input_for_3ds_content_before_undoing() {
     for dry_run in [true, false] {
         let output = temp.child("restored.z3ds");
         let mut args = vec![
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--input",
             rom.path().to_str().expect("path"),
             "--patch",

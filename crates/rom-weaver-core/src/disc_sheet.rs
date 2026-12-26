@@ -31,6 +31,12 @@ pub struct DiscSheetRefs {
     pub referenced_files: Vec<String>,
 }
 
+/// Split `text` into its leading byte order mark, if it has one, and the rest.
+pub fn split_byte_order_mark(text: &str) -> (&str, &str) {
+    let rest = text.strip_prefix('\u{feff}').unwrap_or(text);
+    text.split_at(text.len() - rest.len())
+}
+
 /// Classify `path` as a disc sheet by its extension. Returns `None` for any
 /// other input (a plain ROM, an archive, ...).
 pub fn detect_disc_sheet(path: &Path) -> Option<DiscSheetKind> {
@@ -130,7 +136,7 @@ fn enumerate_cue_refs_with(
     collect: fn(&mut Vec<String>, &str),
 ) -> Result<Vec<String>> {
     let mut files = Vec::new();
-    for raw_line in text.lines() {
+    for raw_line in split_byte_order_mark(text).1.lines() {
         let line = raw_line.trim();
         if line.is_empty() {
             continue;
@@ -193,7 +199,7 @@ struct GdiTrackEntry<'a> {
 fn gdi_track_entries<'a>(text: &'a str, path: &Path) -> Result<Vec<GdiTrackEntry<'a>>> {
     let mut entries = Vec::new();
     let mut saw_header = false;
-    for raw_line in text.lines() {
+    for raw_line in split_byte_order_mark(text).1.lines() {
         let line = raw_line.trim();
         if line.is_empty() {
             continue;

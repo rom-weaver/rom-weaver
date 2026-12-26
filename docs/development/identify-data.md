@@ -106,7 +106,7 @@ Release archives, npm platform packages, Homebrew, Scoop, and container images i
 
 The default `bundled-identify-data` feature enables the packaged default data. Builds without it ignore packaged packs.
 
-`identify database install-group` downloads or imports one optional group. It merges the group into the local database. It does not remove other installed groups.
+`database install-group` downloads or imports one optional group. It merges the group into the local database. It does not remove other installed groups.
 
 ## Cheat shards
 
@@ -120,7 +120,7 @@ The file stores each record once, without the values a reader derives (`id`, `sy
 
 The webapp stages `assets/identify-cheats-<slug>.json` and its `.br` sidecar. Each shard belongs to its platform's identify pack group.
 
-The CLI release tree stores shards under `cheats/<slug>.json.br`. The `identify database install-group` command installs them beside the packs. The `identify database remove` command deletes them with the packs.
+The CLI release tree stores shards under `cheats/<slug>.json.br`. The `database install-group` command installs them beside the packs. The `database remove` command deletes them with the packs.
 
 To add a platform, add a `CHEAT_PLATFORMS` entry whose key is an identify platform name and whose `cheatSystem` is a Rust `CheatSystem` identifier. Every cheat platform needs a Rust `CheatSystem` decoder.
 

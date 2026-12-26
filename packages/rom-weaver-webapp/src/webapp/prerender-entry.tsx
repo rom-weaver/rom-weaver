@@ -39,6 +39,7 @@ const createPrerenderActions = (): WebappRootProps["actions"] => ({
   onLogLevelChange: noop,
   onOfflineCopyEnabledChange: noop,
   onOpenSettings: noop,
+  onAlwaysPatchAnyway: noop,
   onPatcherWeavePackageChange: noop,
   onPatcherInputsChange: noop,
   onPatcherPatchesChange: noop,

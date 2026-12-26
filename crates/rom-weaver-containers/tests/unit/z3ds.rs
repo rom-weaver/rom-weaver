@@ -57,14 +57,15 @@ fn extract_heap_reserve_covers_the_frames_in_flight() {
         hash_workers,
     };
     // Four decoders hold eight 8 MiB frames, their stacks and scratch, and a 2 MiB window each.
+    // One more frame covers fragmentation.
     assert_eq!(
         z3ds_extract_heap_reserve(&threads(4, 0), 100, 8 * MIB, 2 * MIB),
-        (8 * 8 + 4 * (3 + 2) + 8) * MIB
+        (9 * 8 + 4 * (3 + 2) + 8) * MIB
     );
     // Checksum workers hold three more frames and their own stacks.
     assert_eq!(
         z3ds_extract_heap_reserve(&threads(4, 3), 100, 8 * MIB, 2 * MIB),
-        (11 * 8 + 4 * (3 + 2) + 3 * 2 + 8) * MIB
+        (12 * 8 + 4 * (3 + 2) + 3 * 2 + 8) * MIB
     );
     // An image with fewer frames never holds more than it has.
     assert_eq!(

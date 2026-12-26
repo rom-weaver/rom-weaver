@@ -28,7 +28,7 @@ import {
   PatchRunsOnSelect,
 } from "./apply-patch-selects.tsx";
 import { PatchChecksDrawer } from "./apply-patch-checks-drawer.tsx";
-import { describeWrongRom, isWrongRomPatch, type WrongRomRecovery } from "./apply-wrong-rom.ts";
+import { describeWrongRom, isWrongRomPatch, type WrongRomAllowance, type WrongRomRecovery } from "./apply-wrong-rom.ts";
 import { WrongRomWell } from "./apply-wrong-rom-well.tsx";
 
 const getPatchCardVerdict = (validationState: string | undefined, isDisabled: boolean): "bad" | "ok" | undefined => {
@@ -70,6 +70,7 @@ const PatchCard = ({
   sharedRomChecks,
   stripDisabled,
   total,
+  wrongRomAllowance,
   wrongRomRecovery,
 }: {
   basisChoice: PatchInputBasis;
@@ -112,6 +113,7 @@ const PatchCard = ({
   total: number;
   /** Set on the one card that offers the way past a wrong ROM. */
   wrongRomRecovery?: WrongRomRecovery;
+  wrongRomAllowance?: WrongRomAllowance;
 }) => {
   // Pencil edit state: the name and description editors open/close together.
   const [metaEditing, setMetaEditing] = useState(false);
@@ -150,6 +152,8 @@ const PatchCard = ({
   // A disabled patch is out of the run: its (stale) verification verdict
   // stays off the card; the Checks drawer stays editable (metadata only).
   const verdict = getPatchCardVerdict(item.validationState, isDisabled);
+  const needsAnotherRom = verdict === "bad" && isWrongRomPatch(item);
+  const cardState = needsAnotherRom && wrongRomAllowance ? "warn" : verdict;
   // Verification is the second phase: once the ROM is ready, the deferred dry-run runs while
   // the card already shows its full body (Extract + Checks). A top-edge bar carries
   // that async work - a later phase following the "Reading…" staging bar.
@@ -287,12 +291,12 @@ const PatchCard = ({
       }
       patch
       stageBar={stageBarValue(staging, percent)}
-      state={staging ? undefined : verdict}
+      state={staging ? undefined : cardState}
       verifyBar={verifying}
     >
       <div className="patch-body">
         <div className="patch-body-inner">
-          {verdict === "bad" && isWrongRomPatch(item) ? (
+          {needsAnotherRom ? (
             <WrongRomWell
               {...describeWrongRom({
                 actuals: romActuals,
@@ -302,6 +306,7 @@ const PatchCard = ({
                 sharedChecks: sharedRomChecks,
               })}
               detail={toFaultDetail(item.validationMessage, localizer)}
+              allowance={wrongRomAllowance}
               recovery={wrongRomRecovery}
             />
           ) : verdict === "bad" ? (

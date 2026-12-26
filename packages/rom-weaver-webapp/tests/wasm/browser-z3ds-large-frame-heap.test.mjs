@@ -104,4 +104,4 @@ it("z3ds extract of 32 MiB frames does not grow the heap beside running workers"
     expect(terminal.details.emitted_files[0].checksums.sha1).toBe(IMAGE_SHA1);
     expect(heapGrowth).toEqual([0]);
   });
-}, 180_000);
+});

@@ -14,25 +14,36 @@ type PreparedUndoInput = {
   metadata?: SourceMetadata;
 };
 
+const runNow = (task: () => void) => task();
+
+/** `afterRun` delays deleting an input's extracted files until the restore that may read them settles. */
 const usePpfUndoInputs = (
   onInputs: (rom?: File | null, patch?: File | null) => void,
   onError: (message: string) => void,
+  afterRun: (task: () => void) => void = runNow,
 ) => {
   const { candidateSelectionDialog, selectFile } = useCandidateSelection();
   const [opening, setOpening] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
   const owned = useRef(new Map<File, PreparedUndoInput>());
   const abortRef = useRef<AbortController | null>(null);
+  const release = useCallback(
+    (file: File | null) => {
+      const entry = file && owned.current.get(file);
+      if (!entry) return;
+      owned.current.delete(file);
+      afterRun(() => {
+        for (const output of [entry.output, ...(entry.companions || [])]) void output?.dispose();
+      });
+    },
+    [afterRun],
+  );
   useEffect(
     () => () => {
       abortRef.current?.abort();
-      const entries = [...owned.current.values()];
-      owned.current.clear();
-      for (const entry of entries) {
-        for (const output of [entry.output, ...(entry.companions || [])]) void output?.dispose();
-      }
+      for (const file of owned.current.keys()) release(file);
     },
-    [],
+    [release],
   );
 
   const stage = useCallback(
@@ -190,12 +201,6 @@ const usePpfUndoInputs = (
     },
     [onError, onInputs, selectFile],
   );
-  const release = useCallback((file: File | null) => {
-    if (!file) return;
-    const entry = owned.current.get(file);
-    owned.current.delete(file);
-    for (const output of [entry?.output, ...(entry?.companions || [])]) void output?.dispose();
-  }, []);
   const getPrepared = useCallback((file: File | null) => (file ? owned.current.get(file) : undefined), []);
   return { stage, opening, warnings, release, getPrepared, dialog: candidateSelectionDialog };
 };

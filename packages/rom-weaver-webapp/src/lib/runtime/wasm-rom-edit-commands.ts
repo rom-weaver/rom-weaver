@@ -146,7 +146,7 @@ const invokeRomWeaverPpfUndoWorker = async (input: {
     outputFileName,
     [input.romFilePath, input.patchFilePath],
     async (outputPath) => {
-      const command = createRomWeaverCommand("tools-ppf-undo", {
+      const command = createRomWeaverCommand("patch-undo", {
         ...(input.target ? { target: input.target } : {}),
         no_extract: true,
         no_compress: true,
@@ -155,7 +155,7 @@ const invokeRomWeaverPpfUndoWorker = async (input: {
         patch: input.patchFilePath,
         rom: input.romFilePath,
       });
-      emitRuntimeTrace({ logLevel: input.logLevel }, "runJson tools-ppf-undo dispatch", {
+      emitRuntimeTrace({ logLevel: input.logLevel }, "runJson patch-undo dispatch", {
         command,
         outputPath,
         patchFilePath: input.patchFilePath,

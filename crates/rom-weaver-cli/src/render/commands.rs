@@ -18,7 +18,7 @@ pub(super) struct OutputSelection {
 
 impl OutputSelection {
     pub(super) fn for_command(command: &crate::Commands) -> Self {
-        use crate::{Commands, PatchCommands, SaveCommands, ToolsCommands, WeaveCommands};
+        use crate::{Commands, PatchCommands, SaveCommands, WeaveCommands};
         let mut selection = Self::default();
         selection.explicit_output = match command {
             Commands::Compress(args) => Some(args.output.clone()),
@@ -29,7 +29,7 @@ impl OutputSelection {
             Commands::Bundle(WeaveCommands::Create(args)) => Some(args.output.clone()),
             Commands::Save(SaveCommands::Create(args)) => args.output.clone(),
             Commands::Save(SaveCommands::Set(args)) => args.output.clone(),
-            Commands::Tools(ToolsCommands::PpfUndo(args)) => Some(args.output.clone()),
+            Commands::Patch(PatchCommands::Undo(args)) => Some(args.output.clone()),
             Commands::Trim(args) => {
                 selection.suppress_files = args.in_place;
                 args.output.clone()
@@ -101,7 +101,7 @@ pub(super) fn render_success(
         // `output_confirmation_lines` (explicit `-o` on a terminal) report written files on stderr.
         "trim" => {}
         "extract" | "compress" | "convert" | "playlist" | "patch-apply" | "bundle-create"
-        | "tools-ppf-undo" | "tools-msu1" | "tools-lpl" => {
+        | "patch-undo" | "rename" => {
             render_emitted_files(surface, event, selection);
         }
         "patch-create" => {
@@ -119,9 +119,7 @@ pub(super) fn render_success(
         "patch-validate" => label_line(surface, event),
         "bundle-parse" => render_weave_parse(surface, event),
         "checksum" => render_checksum(surface, event, selection),
-        "identify" if event.format.as_deref() == Some("identify-database") => {
-            render_database(surface, event);
-        }
+        "database" => render_database(surface, event),
         "identify" => render_identify(surface, event),
         "setup" => label_line(&surface.diagnostics(), event),
         "cheat" => render_cheat_list(surface, event),
@@ -188,7 +186,7 @@ const CONFIRMED_OUTPUT_COMMANDS: &[&str] = &[
     "bundle-create",
     "save-create",
     "save-set",
-    "tools-ppf-undo",
+    "patch-undo",
 ];
 
 /// `wrote PATH (size, codec)` lines for `-o/--output` files that `shows_file` hides from stdout.
@@ -719,7 +717,19 @@ fn emitted_file_row(file: &Value, probe: bool) -> Vec<String> {
 /// that planned files were written. Existing detailed plans retain their fields, and common plans
 /// use `writes`/`downloads` to make every side effect explicit.
 fn render_dry_run(surface: &Surface, event: &ProgressEvent) {
-    label_line(surface, event);
+    let command = event
+        .details
+        .as_ref()
+        .and_then(|details| details.get("command"))
+        .and_then(Value::as_str);
+    // These labels list one rename per line, each path already escaped.
+    if matches!(command, Some("rename" | "playlist")) {
+        for line in event.label.lines() {
+            surface.line(line);
+        }
+    } else {
+        label_line(surface, event);
+    }
     let Some(details) = event.details.as_ref().and_then(Value::as_object) else {
         surface.note("no files written");
         return;

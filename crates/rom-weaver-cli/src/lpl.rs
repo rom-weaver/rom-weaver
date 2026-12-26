@@ -1,4 +1,4 @@
-//! `tools lpl` writes a RetroArch playlist (`.lpl`) that lists each game under its Identify title.
+//! `playlist -o X.lpl` writes a RetroArch playlist (`.lpl`) that lists each game under its Identify title.
 //! The format is RetroArch's `playlist_write_file`, version 1.5:
 //! <https://github.com/libretro/RetroArch/blob/master/playlist.c>.
 
@@ -12,7 +12,7 @@ use super::*;
 use rom_weaver_core::{IoOp, IoResultExt};
 
 const LPL_FORMAT: &str = "lpl";
-pub(super) const LPL_COMMAND: &str = "tools-lpl";
+pub(super) const LPL_COMMAND: &str = "playlist";
 const LPL_SUFFIX: &str = ".lpl";
 const PLAYLIST_VERSION: &str = "1.5";
 /// The core RetroArch's own scanner writes for a game with no core chosen.
@@ -51,7 +51,7 @@ pub struct RetroArchPlaylistItem {
     pub db_name: String,
 }
 
-/// What `tools lpl` writes, or would write in a dry run.
+/// What a `.lpl` playlist run writes, or would write in a dry run.
 #[derive(Debug, Serialize)]
 pub(super) struct LplPlan {
     #[serde(skip)]
@@ -87,7 +87,7 @@ struct LplInput {
     file_name: String,
 }
 
-/// The checked arguments of a `tools lpl` run.
+/// The checked arguments of a `.lpl` playlist run.
 struct LplRequest {
     output: PathBuf,
     db_name: String,
@@ -106,8 +106,8 @@ impl LplRequest {
             )));
         }
         super::playlist::check_file_output_is_free(&args.input, output)?;
-        let db_name = db_name_field(args.db_name.as_deref().unwrap_or(&output_name))?;
-        let prefix = args.path_prefix.as_deref().map(str::trim);
+        let db_name = db_name_field(args.lpl.db_name.as_deref().unwrap_or(&output_name))?;
+        let prefix = args.lpl.path_prefix.as_deref().map(str::trim);
         if prefix == Some("") {
             return Err(RomWeaverError::Validation(
                 "--path-prefix is empty; give the folder that holds the games on the device"
@@ -133,7 +133,7 @@ impl LplRequest {
             })
             .collect::<Result<Vec<_>>>()?;
         check_paths_are_unique(inputs.iter().map(|input| input.path.as_str()))?;
-        trace!(output = %output.display(), %db_name, ?prefix, inputs = inputs.len(), "tools lpl request");
+        trace!(output = %output.display(), %db_name, ?prefix, inputs = inputs.len(), "lpl playlist request");
         Ok(Self {
             output: output.clone(),
             db_name,
@@ -378,9 +378,9 @@ impl CliApp {
         }
         let request = LplRequest::from_args(args).map_err(|error| Box::new(lpl_failure(error)))?;
         let packs = IdentifyPackSources::open(IdentifyPackRequest {
-            database: args.database.clone(),
-            system: args.system.clone(),
-            database_dir: args.database_dir.clone(),
+            database: args.lpl.database.clone(),
+            system: args.lpl.system.clone(),
+            database_dir: args.lpl.database_dir.clone(),
             exhaustive_database_search: false,
         })?;
         packs
@@ -390,12 +390,12 @@ impl CliApp {
             .identify_lpl_inputs(&request.inputs, &packs, args.threads)
             .map_err(|error| Box::new(lpl_failure(error)))?;
         let (playlist, unidentified) =
-            build_playlist(&sources, &request.db_name, args.allow_unidentified)
+            build_playlist(&sources, &request.db_name, args.lpl.allow_unidentified)
                 .map_err(|error| Box::new(lpl_failure(error)))?;
         debug!(
             games = playlist.items.len(),
             unidentified = unidentified.len(),
-            "tools lpl planned"
+            "lpl playlist planned"
         );
         Ok(LplPlan {
             output: request.output.display().to_string(),

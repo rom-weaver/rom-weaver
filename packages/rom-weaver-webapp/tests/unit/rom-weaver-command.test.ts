@@ -283,7 +283,7 @@ describe("command readers", () => {
       "weave-create",
     );
     expect(getRomWeaverCommandLabel(asCommand({ args: { args: {}, type: "ppf-undo" }, type: "tools" }))).toBe(
-      "tools-ppf-undo",
+      "patch-undo",
     );
   });
 
@@ -393,6 +393,17 @@ describe("collectRomWeaverRunInputPaths", () => {
         }),
       ),
     ).toEqual(["/a.sfc", "/b.sfc", "/snes.pack"]);
+  });
+
+  it("collects the inputs and database packs of a playlist", () => {
+    expect(
+      collectRomWeaverRunInputPaths(
+        asCommand({
+          args: { database: ["/snes.pack"], input: ["/a.sfc"], output: "/snes.lpl" },
+          type: "playlist",
+        }),
+      ),
+    ).toEqual(["/a.sfc", "/snes.pack"]);
   });
 
   it("reads no paths from a pure planning command", () => {

@@ -116,6 +116,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
   const [busy, setBusy] = useState(false);
   const outputRef = useRef<PublicOutput | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const runRef = useRef<Promise<void> | null>(null);
   const handledDropRef = useRef(0);
   const workflowEmpty = !(rom || patch);
 
@@ -141,7 +142,13 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
     else setWorkbenchActivity(PPF_UNDO_ACTIVITY_KEY, { state: "idle" });
   }, [busy, error, output, patch, rom]);
 
+  const afterRun = useCallback((task: () => void) => {
+    if (runRef.current) void runRef.current.then(task);
+    else task();
+  }, []);
+  // Every input change comes through here, so a run for the previous inputs stops with it.
   const clearOutput = useCallback(() => {
+    abortRef.current?.abort();
     const previous = outputRef.current;
     outputRef.current = null;
     setOutput(null);
@@ -174,7 +181,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
     },
     [selectPatch, selectRom],
   );
-  const { stage, opening, warnings, dialog, release, getPrepared } = usePpfUndoInputs(acceptInputs, setError);
+  const { stage, opening, warnings, dialog, release, getPrepared } = usePpfUndoInputs(acceptInputs, setError, afterRun);
   useEffect(() => () => release(rom), [release, rom]);
   useEffect(() => () => release(patch), [release, patch]);
   const stageFiles = useCallback(
@@ -226,7 +233,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
   }, [pageDrop, stageFiles]);
 
   const canRun = !!(rom && patch && outputName.trim()) && !busy && !opening && !error && !output;
-  const run = async () => {
+  const restore = async () => {
     if (!(canRun && rom && patch)) return;
     clearOutput();
     const abort = new AbortController();
@@ -239,7 +246,9 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
           sanitizeTypedOutputName(outputName) || sanitizeFileNamePart(restoredFileName(rom.name), "restored-rom"),
           restoredExtension,
         ),
-        onWarning: (message) => setRuntimeWarnings((previous) => [...previous, message]),
+        onWarning: (message) => {
+          if (!abort.signal.aborted) setRuntimeWarnings((previous) => [...previous, message]);
+        },
         compression,
         metadata: prepared?.metadata,
         // PPF undo keeps the shared Type setting as saved; only Apply and Create read its default as bare.
@@ -255,6 +264,10 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
         preparedPatch: getPrepared(patch)?.output,
         signal: abort.signal,
       });
+      if (abort.signal.aborted) {
+        await restored.dispose();
+        return;
+      }
       outputRef.current = restored;
       setOutput(restored);
       await restored.saveAs();
@@ -266,8 +279,12 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
         );
     } finally {
       abortRef.current = null;
+      runRef.current = null;
       setBusy(false);
     }
+  };
+  const run = () => {
+    if (canRun) runRef.current = restore();
   };
 
   const download = async () => {
@@ -294,7 +311,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
       run: {
         description: "Restore the original ROM from the PPF undo data.",
         enabled: canRun,
-        execute: () => void run(),
+        execute: run,
       },
       download: {
         description: "Download the restored ROM again.",
@@ -411,7 +428,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
               }
             />
             {error ? (
-              <Notice level="error" onDismiss={() => setError("")} onRetry={() => void run()}>
+              <Notice level="error" onDismiss={() => setError("")} onRetry={run}>
                 {error}
               </Notice>
             ) : null}

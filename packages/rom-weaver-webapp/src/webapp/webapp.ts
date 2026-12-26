@@ -667,6 +667,7 @@ const renderWebappRoot = (): undefined => {
       onLogLevelChange: (level) => webappController.setLogLevel(level),
       onOfflineCopyEnabledChange: (enabled) => webappController.setOfflineCopyEnabled(enabled),
       onOpenSettings: () => webappController.openSettings(),
+      onAlwaysPatchAnyway: () => webappController.setRequireInputChecksumMatch(false),
       onPatcherWeavePackageChange: (value) => webappController.setWeavePackage(value),
       onPatcherInputsChange: (inputs) => webappController.setPatcherInputState(inputs),
       onPatcherPatchesChange: (patches) => webappController.setPatcherPatchState(patches),

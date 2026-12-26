@@ -255,7 +255,7 @@ apply and verifies the input, as long as the file name survives."
         not(target_arch = "wasm32"),
         arg(
             long = "ppf-undo",
-            help = "PPF patches only: store the original bytes in each record so `tools ppf-undo` can revert the patch"
+            help = "PPF patches only: store the original bytes in each record so `patch undo` can revert the patch"
         )
     )]
     #[serde(default)]

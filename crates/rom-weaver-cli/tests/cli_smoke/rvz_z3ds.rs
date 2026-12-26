@@ -609,6 +609,70 @@ fn z3ds_extract_reports_parallel_threads_for_large_file() {
     );
 }
 
+/// The browser serves threads from a fixed pool, so a nested extract can find it full.
+#[test]
+fn refused_worker_threads_leave_the_output_unchanged() {
+    let temp = setup_temp_dir();
+    // Noise keeps the compressed ROM large enough for the outer zip to extract in parallel too.
+    let mut state = 1_u32;
+    let mut rom = std::iter::repeat_with(|| {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (state >> 24) as u8
+    })
+    .take(10 * 1024 * 1024)
+    .collect::<Vec<_>>();
+    rom[0x100..0x104].copy_from_slice(b"NCSD");
+    let iso = build_test_gamecube_iso(4 * 1024 * 1024);
+    fs::write(temp.child("rom.cci").path(), &rom).expect("rom fixture");
+    fs::write(temp.child("disc.iso").path(), &iso).expect("iso fixture");
+    let run = |limit: Option<usize>, args: &[&str]| {
+        let mut command = Command::cargo_bin("rom-weaver").expect("binary");
+        if let Some(limit) = limit {
+            command.env("ROM_WEAVER_TEST_WORKER_LIMIT", limit.to_string());
+        }
+        command
+            .current_dir(temp.path())
+            .args(args)
+            .args(["--threads", "8"])
+            .assert()
+            .success();
+    };
+    let read = |path: &str| fs::read(temp.child(path).path()).expect(path);
+
+    run(
+        None,
+        &["compress", "--input", "rom.cci", "--output", "rom.zcci"],
+    );
+    run(
+        None,
+        &["compress", "--input", "disc.iso", "--output", "disc.rvz"],
+    );
+    for inner in ["rom.zcci", "disc.rvz"] {
+        let zip = format!("{inner}.zip");
+        run(None, &["compress", "--input", inner, "--output", &zip]);
+    }
+    for limit in [0, 1] {
+        for (source, compressed) in [("rom.cci", "rom.zcci"), ("disc.iso", "disc.rvz")] {
+            let created = format!("{limit}-{compressed}");
+            run(
+                Some(limit),
+                &["compress", "--input", source, "--output", &created],
+            );
+            assert_eq!(read(&created), read(compressed), "{created}");
+
+            let zip = format!("{compressed}.zip");
+            let out = format!("out-{limit}-{compressed}");
+            run(Some(limit), &["ingest", "--input", &zip, "--output", &out]);
+            let (stem, _) = source.split_once('.').expect("extension");
+            assert_eq!(
+                read(&format!("{out}/{stem}/{source}")),
+                read(source),
+                "{out}"
+            );
+        }
+    }
+}
+
 #[test]
 fn z3ds_extract_supports_single_output_selection() {
     let temp = setup_temp_dir();

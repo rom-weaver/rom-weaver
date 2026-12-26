@@ -8,7 +8,8 @@ import {
   OpfsProxyError,
   resolveProxyPoisonFailure,
 } from "../../src/wasm/browser-opfs-proxy-client.ts";
-import { annotateThreadWorkerError } from "../../src/wasm/browser-wasi-thread-errors.ts";
+import { annotateThreadWorkerError, createEngineCrashError } from "../../src/wasm/browser-wasi-thread-errors.ts";
+import { toRomWeaverError } from "../../src/lib/errors.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerRomWeaverShutdown } from "../../src/wasm/browser-opfs-shutdown.ts";
 
@@ -17,6 +18,7 @@ const state = vi.hoisted(() => ({
   clients: [] as Array<Record<string, unknown>>,
   createScratch: vi.fn(),
   disposeAll: vi.fn(async () => undefined),
+  engineLoad: Promise.resolve() as Promise<void>,
   forced: vi.fn((request: unknown, threads: number) => ({ ...(request as object), forcedThreads: threads })),
   initOptions: [] as unknown[],
   markStale: vi.fn(),
@@ -30,7 +32,8 @@ const state = vi.hoisted(() => ({
   virtualFiles: [] as Array<{ path: string; source?: unknown; useProxyHandle?: boolean }>,
 }));
 
-vi.mock("../../src/lib/errors.ts", () => ({
+vi.mock("../../src/lib/errors.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/lib/errors.ts")>()),
   OUT_OF_MEMORY_MESSAGE_REGEX: /out of memory|cannot enlarge memory|ENOMEM/i,
 }));
 vi.mock("../../src/lib/logging.ts", () => ({
@@ -66,6 +69,7 @@ vi.mock("../../src/wasm/workers/browser-worker-client.ts", () => ({
       dispose: vi.fn(async () => undefined),
       init: vi.fn(async (options: unknown) => {
         state.initOptions.push(options);
+        await state.engineLoad;
         return { mode: "browser-opfs", threaded: true, wasmUrl: "/worker.wasm" };
       }),
       runJson: state.run,
@@ -403,6 +407,74 @@ describe("runRomWeaverJson", () => {
     rejectRun(new Error("late result"));
   });
 
+  it("does not start a compress cancelled while its scratch directory is created", async () => {
+    await warmupRomWeaverRunner();
+    const controller = new AbortController();
+    state.createScratch.mockImplementation(async () => {
+      controller.abort();
+      return {};
+    });
+    await expect(runRomWeaverJson(command("compress"), { signal: controller.signal })).rejects.toMatchObject({
+      code: "CANCELLED",
+      name: "AbortError",
+    });
+    expect(state.run).not.toHaveBeenCalled();
+    expect(state.removeScratch).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/work\/rw-tmp-/),
+      undefined,
+      expect.objectContaining({ ignoreErrors: false }),
+    );
+    await expect(runRomWeaverJson(command("probe"))).resolves.toEqual(success());
+  });
+
+  describe("cancelled while the engine loads", () => {
+    let finishLoad: () => void = () => undefined;
+
+    beforeEach(() => {
+      state.engineLoad = new Promise((resolve) => {
+        finishLoad = resolve;
+      });
+    });
+
+    afterEach(() => {
+      finishLoad();
+      state.engineLoad = Promise.resolve();
+    });
+
+    const cancelDuringLoad = async () => {
+      const controller = new AbortController();
+      const settled = vi.fn();
+      void runRomWeaverJson(command("probe"), { signal: controller.signal }).then(settled, settled);
+      await vi.waitFor(() => expect(state.clients[0]?.init).toHaveBeenCalled());
+      controller.abort();
+      await vi.waitFor(() =>
+        expect(settled).toHaveBeenCalledWith(expect.objectContaining({ code: "CANCELLED", name: "AbortError" })),
+      );
+    };
+
+    it("settles the run at once and leaves the shared warmup to other runs", async () => {
+      const warmup = warmupRomWeaverRunner();
+      const other = runRomWeaverJson(command("probe", "/work/other.bin"), { signal: new AbortController().signal });
+      await cancelDuringLoad();
+
+      finishLoad();
+      await expect(warmup).resolves.toMatchObject({ mode: "browser-opfs" });
+      await expect(other).resolves.toEqual(success());
+      expect(state.run).toHaveBeenCalledOnce();
+      expect(state.clients).toHaveLength(1);
+      expect(state.clients[0]?.terminate).not.toHaveBeenCalled();
+    });
+
+    it("settles a run that loads its own engine, and ends that engine when it arrives", async () => {
+      await cancelDuringLoad();
+
+      finishLoad();
+      await vi.waitFor(() => expect(state.clients[0]?.terminate).toHaveBeenCalledOnce());
+      expect(state.run).not.toHaveBeenCalled();
+      await expect(runRomWeaverJson(command("probe"))).resolves.toEqual(success());
+    });
+  });
+
   it.each(["OPFS proxy request timed out", "OPFS proxy is poisoned", "OPFS proxy died mid-request"])(
     "discards a runner after a resolved poisoned failure: %s",
     async (message) => {
@@ -459,6 +531,16 @@ describe("runRomWeaverJson", () => {
     await expect(runRomWeaverJson(command("compress"))).resolves.toBe(failed);
     expect(state.clients[0]?.terminate).toHaveBeenCalledOnce();
     await runRomWeaverJson(command("compress"));
+    expect(state.clients).toHaveLength(2);
+  });
+
+  it("discards a runner whose engine crashed, with its blocked threads", async () => {
+    const error = createEngineCrashError(new WebAssembly.RuntimeError("unreachable"), 7);
+    state.run.mockRejectedValueOnce(error);
+    await expect(runRomWeaverJson(command("compress"))).rejects.toBe(error);
+    expect(toRomWeaverError(error).code).toBe("WORKER_FAILED");
+    expect(state.clients[0]?.terminate).toHaveBeenCalledOnce();
+    await expect(runRomWeaverJson(command("compress"))).resolves.toEqual(success());
     expect(state.clients).toHaveLength(2);
   });
 

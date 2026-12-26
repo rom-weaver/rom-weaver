@@ -31,7 +31,9 @@ pub struct Z3dsSubtypeMetadata {
 }
 
 /// The generic `.z3ds` subtype carries no distinguishing magic; its payload type is
-/// resolved from the underlying magic at extract time (else this row's default).
+/// resolved from the underlying magic at extract time (else this row's default). It
+/// comes last because its `3ds` extension is also a CCI alias, and the first match
+/// names a compressed output.
 pub(crate) const Z3DS_SUBTYPES: &[Z3dsSubtypeMetadata] = &[
     Z3dsSubtypeMetadata {
         underlying_extension: "cia",
@@ -41,7 +43,9 @@ pub(crate) const Z3DS_SUBTYPES: &[Z3dsSubtypeMetadata] = &[
     },
     Z3dsSubtypeMetadata {
         underlying_extension: "cci",
-        underlying_aliases: &[],
+        // Azahar lists and offers to open `.zcci` but not `.z3ds`, so a `.3ds` cartridge
+        // image compresses under the CCI name.
+        underlying_aliases: &["3ds"],
         compressed_extension: "zcci",
         underlying_magic: Some(*b"NCSD"),
     },
@@ -512,6 +516,8 @@ fn z3ds_extract_heap_reserve(
     const DECODER_SCRATCH_BYTES: usize = MIB;
     /// Chunks the writer has handed to the checksum workers: the queued ones and one being hashed.
     const HASH_QUEUE_CHUNKS: usize = STREAMING_CHECKSUM_QUEUE_CHUNKS + 1;
+    /// Room for a frame when decoder windows have split the block that an earlier frame freed.
+    const FRAGMENTATION_CHUNKS: usize = 1;
     /// Below `parallel_heap_reserve`'s margin, because these frames set the peak.
     const MARGIN_BYTES: usize = 8 * MIB;
     let queued_chunks = if threads.hash_workers > 0 {
@@ -521,6 +527,7 @@ fn z3ds_extract_heap_reserve(
     };
     let chunks = bounded_items_for_threads(threads.decode)
         .saturating_add(queued_chunks)
+        .saturating_add(FRAGMENTATION_CHUNKS)
         .min(task_count);
     let decoder_bytes = THREAD_STACK_BYTES
         .saturating_add(DECODER_SCRATCH_BYTES)

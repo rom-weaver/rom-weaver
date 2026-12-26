@@ -2307,7 +2307,9 @@ export const ROM_WEAVER_Z3DS_SUBTYPES = [
   },
   {
     "compressedExtension": "zcci",
-    "underlyingAliases": [],
+    "underlyingAliases": [
+      "3ds"
+    ],
     "underlyingExtension": "cci",
     "underlyingMagic": [
       78,
@@ -2599,12 +2601,14 @@ export const ROM_WEAVER_THREADED_COMMANDS = [
   "ingest",
   "patch/apply",
   "patch/create",
+  "patch/undo",
   "patch/validate",
   "playlist",
   "tools/chd-verify",
   "tools/lpl",
   "tools/ppf-undo",
   "trim",
+  "verify",
   "weave/create",
   "weave/parse"
 ] as const;

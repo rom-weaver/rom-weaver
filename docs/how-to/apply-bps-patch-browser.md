@@ -68,7 +68,7 @@ With the wrong ROM, the patch card says **This patch needs a different ROM**. It
 
 The usual causes are the wrong region or revision, or a copy that is already patched. Tap **Choose another ROM** and pick the right one; it replaces the wrong one. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) covers each cause in order.
 
-**Patch it anyway** skips the check. It does not repair the ROM, so the result may not work.
+**Patch it anyway** skips the check. It does not repair the ROM, so the result may not work. Turn on **Always patch anyway** before you confirm to skip it for every patch. To check again, turn on **Only patch ROMs whose checksum matches** in Settings.
 
 If the card shows **Patch file is damaged**, download the patch again. Then open the card's **Patch actions** menu and choose **Replace patch**. Apply cannot check the ROM against a damaged patch.
 

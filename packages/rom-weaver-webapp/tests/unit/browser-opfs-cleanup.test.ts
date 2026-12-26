@@ -269,6 +269,20 @@ describe("browser OPFS cleanup", () => {
     expect(removed).toEqual(["/work/libarchive_AbC123", "/work/rw-tmp-abc"]);
   });
 
+  it("sweeps files left by links at boot and never touches kept ROMs or imports", async () => {
+    vi.stubGlobal("navigator", {});
+    vi.resetModules();
+    const fresh = await import("../../src/storage/browser/browser-opfs-cleanup.ts");
+    await fresh.startBrowserOpfsBootCleanup();
+    const removed = requestBrowserOpfsStorage.mock.calls
+      .map(([request]) => request)
+      .filter((request) => request?.action === "remove")
+      .map((request) => request?.filePath);
+    expect(removed).toContain("/work/remote-fetch");
+    expect(removed).not.toContain("/work");
+    expect(removed.filter((path) => /rom-weaver-(?:kept-roms|imports)/u.test(path ?? ""))).toEqual([]);
+  });
+
   it("sweeps emulator retention only for the boot cleanup", async () => {
     await startBrowserOpfsBootCleanup();
     expect(requestBrowserOpfsStorage).toHaveBeenCalledWith({

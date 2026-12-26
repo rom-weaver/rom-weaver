@@ -1,6 +1,6 @@
 # Native CLI apply matrix
 
-Black-box matrix for every `rom-weaver patch apply` path (plus the apply-adjacent input/output pipeline: `patch validate`, `weave`/`patch weave`, `tools ppf-undo`, `--code`). Node 20+ only, no network, no npm dependencies. It drives the real binary and compares output bytes with independently computed expectations.
+Black-box matrix for every `rom-weaver patch apply` path (plus the apply-adjacent input/output pipeline: `patch validate`, `weave`/`patch weave`, `patch undo`, `--code`). Node 20+ only, no network, no npm dependencies. It drives the real binary and compares output bytes with independently computed expectations.
 
 ```sh
 cargo build -p rom-weaver-cli --release            # once

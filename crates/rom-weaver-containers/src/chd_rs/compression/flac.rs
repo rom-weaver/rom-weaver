@@ -147,7 +147,8 @@ impl<T: ByteOrder, const MAX_BLOCK_SIZE: u32, const CHANNELS: usize> CodecImplem
         while samples_written < sample_len {
             // Loop through all blocks until we have enough samples written.
             match frame_read.read_next_or_eof(block_buf) {
-                Ok(Some(block)) => {
+                // claxon's stereo_samples panics if there are not 2 channels.
+                Ok(Some(block)) if block.channels() == 2 => {
                     // We assume 2 channels (by default), so we can use claxon's stereo_samples
                     // iterator for slightly better performance.
                     for (l, r) in block.stereo_samples() {
@@ -237,9 +238,9 @@ impl CodecImplementation for RawFlacCodec {
     }
 
     fn decompress(&mut self, input: &[u8], output: &mut [u8]) -> Result<DecompressResult> {
-        match input[0] {
-            b'L' => self.le.decompress(&input[1..], output),
-            b'B' => self.be.decompress(&input[1..], output),
+        match input.split_first() {
+            Some((b'L', input)) => self.le.decompress(input, output),
+            Some((b'B', input)) => self.be.decompress(input, output),
             _ => Err(Error::DecompressionError),
         }
     }

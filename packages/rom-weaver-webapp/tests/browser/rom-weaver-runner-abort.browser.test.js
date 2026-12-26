@@ -122,6 +122,39 @@ test("aborting a runner run terminates the active worker and recycles the next r
   expect(workerClientState.initCalls).toBe(2);
 });
 
+test("cancelling while a compress creates its scratch directory never starts the engine", async () => {
+  requireSharedMemory();
+
+  const controller = new AbortController();
+  let scratchDirectoryName;
+  const { value: getFileHandle } = Object.getOwnPropertyDescriptor(
+    FileSystemDirectoryHandle.prototype,
+    "getFileHandle",
+  );
+  const spy = vi
+    .spyOn(FileSystemDirectoryHandle.prototype, "getFileHandle")
+    .mockImplementation(async function (name, options) {
+      const handle = await getFileHandle.call(this, name, options);
+      if (name === ".keep") {
+        scratchDirectoryName = this.name;
+        controller.abort();
+      }
+      return handle;
+    });
+  try {
+    await expect(
+      runRomWeaverJson({ args: { input: "/work/input.bin" }, type: "compress" }, { signal: controller.signal }),
+    ).rejects.toMatchObject({ code: "CANCELLED", name: "AbortError" });
+  } finally {
+    spy.mockRestore();
+  }
+  expect(workerClientState.runCalls).toBe(0);
+  expect(workerClientState.terminateCalls).toBe(1);
+  expect(scratchDirectoryName).toMatch(/^rw-tmp-/);
+  const root = await navigator.storage.getDirectory();
+  await expect(root.getDirectoryHandle(scratchDirectoryName)).rejects.toMatchObject({ name: "NotFoundError" });
+});
+
 test("terminates a newly-created client when runner initialization fails", async () => {
   requireSharedMemory();
 
