@@ -206,8 +206,11 @@ pub(super) fn check(ops: &mut [FileOp], mode: TransferMode, force: Option<bool>)
         check_link_target_is_kept(source, &changes)?;
         fs::File::open(source).io_op(IoOp::Open, *source)?;
     }
+    let mut replaced = HashSet::new();
     for op in &changes {
-        check_target(&op.target, &sources, mode, force)?;
+        if check_target(&op.target, &sources, mode, force)? {
+            replaced.insert(op.target.clone());
+        }
     }
     if mode == TransferMode::Move {
         check_each_file_moves_once(ops)?;
@@ -220,19 +223,19 @@ pub(super) fn check(ops: &mut [FileOp], mode: TransferMode, force: Option<bool>)
             check_relative_link_still_resolves(op)?;
         }
     }
-    // Every existing target passed `check_target`.
     for op in ops {
-        op.replaces = fs::symlink_metadata(&op.target).is_ok();
+        op.replaces = replaced.contains(&op.target);
     }
     Ok(())
 }
 
+/// Whether a file that this run may replace is at `target`.
 fn check_target(
     target: &Path,
     sources: &[&Path],
     mode: TransferMode,
     force: Option<bool>,
-) -> Result<()> {
+) -> Result<bool> {
     if let Some(file) = target
         .ancestors()
         .skip(1)
@@ -246,7 +249,7 @@ fn check_target(
         )));
     }
     let Ok(metadata) = fs::symlink_metadata(target) else {
-        return Ok(());
+        return Ok(false);
     };
     if metadata.is_dir() {
         return Err(RomWeaverError::Validation(format!(
@@ -265,7 +268,7 @@ fn check_target(
     }
     // A moved file leaves its name free.
     if (is_source && !metadata.is_symlink()) || force == Some(true) {
-        return Ok(());
+        return Ok(true);
     }
     Err(match force {
         Some(_) => rom_weaver_core::overwrite_refusal(target),
@@ -342,8 +345,22 @@ impl Kept<'_> {
     }
 }
 
-/// How much of a file's name its set-aside name keeps.
-const ASIDE_NAME_BYTES: usize = 32;
+/// The longest file name common filesystems take.
+const MAX_NAME_BYTES: usize = 255;
+
+/// `name` with a suffix that marks it as set aside. The process ID keeps two runs in one folder
+/// apart. A name too long for the suffix loses its middle, never its track number or extension.
+fn aside_name(name: &str, number: u32) -> String {
+    let suffix = format!(".rw-aside-{}-{number}", std::process::id());
+    let room = MAX_NAME_BYTES - suffix.len();
+    if name.len() <= room {
+        return format!("{name}{suffix}");
+    }
+    let half = room / 2;
+    let start = &name[..name.floor_char_boundary(half)];
+    let end = &name[name.ceil_char_boundary(name.len() - half)..];
+    format!("{start}{end}{suffix}")
+}
 
 struct Transaction<'a> {
     calls: &'a FileCalls<'a>,
@@ -359,11 +376,9 @@ struct Transaction<'a> {
 impl Transaction<'_> {
     /// Rename `path` out of the way, beside itself.
     fn set_aside(&mut self, path: &Path) -> Result<PathBuf> {
-        // Cut short, so that a name near the filesystem's limit can still be set aside.
         let name = playlist::file_name_of(path);
-        let start = &name[..name.floor_char_boundary(ASIDE_NAME_BYTES)];
         let aside = (0_u32..)
-            .map(|number| path.with_file_name(format!("{start}.rw-aside-{number}")))
+            .map(|number| path.with_file_name(aside_name(&name, number)))
             .find(|aside| fs::symlink_metadata(aside).is_err())
             .ok_or_else(|| {
                 RomWeaverError::Validation(format!("cannot set `{}` aside", path.display()))

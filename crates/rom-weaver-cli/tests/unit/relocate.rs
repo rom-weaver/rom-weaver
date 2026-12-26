@@ -718,3 +718,16 @@ fn a_restore_that_fails_still_restores_the_rest_and_names_temporary_files() {
     assert_eq!(left[0].1, b"replaced");
     assert!(error.contains(&left[0].0.display().to_string()), "{error}");
 }
+
+#[test]
+fn a_set_aside_name_still_tells_the_tracks_of_a_disc_apart() {
+    let title = "Shin Megami Tensei - Persona (USA)";
+    let long_title = "\u{e9}".repeat(118);
+    for title in [title, &long_title] {
+        let [one, two] = [1, 2].map(|track| aside_name(&format!("{title} (Track {track}).bin"), 0));
+
+        assert_ne!(one, two);
+        assert!(one.contains(" (Track 1).bin.rw-aside-"), "{one}");
+        assert!(one.len() <= MAX_NAME_BYTES, "{one}");
+    }
+}

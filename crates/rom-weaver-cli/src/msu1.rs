@@ -255,7 +255,7 @@ fn check_pack_name(name: &str) -> Result<()> {
         .any(|ch| ch == '/' || ch == '\\' || ch.is_control());
     if is_blank || has_unsafe_char || playlist::opens_a_stream(name) {
         return Err(RomWeaverError::Validation(format!(
-            "`{name}` cannot name an MSU-1 pack; use a name that is not blank, `.`, or `..`, with no folder separators or control characters"
+            "`{name}` cannot name an MSU-1 pack; use a name that is not blank, `.`, or `..`, with no folder separators, control characters, or, on Windows, `:`"
         )));
     }
     Ok(())

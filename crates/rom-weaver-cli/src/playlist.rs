@@ -931,14 +931,20 @@ fn resolve_game_name(
     match (&args.name, &args.output) {
         (Some(name), _) => checked_game_name(name).ok_or_else(|| {
             RomWeaverError::Validation(format!(
-                "--name `{name}` cannot name a file; leave out `/`, `\\`, and `\"`"
+                "--name `{name}` cannot name a file; leave out `/`, `\\`, `\"`, and on Windows `:`"
             ))
         }),
         (None, Some(output)) if kind != PlaylistOutput::Folder => {
-            Ok(output.file_stem().map_or_else(
+            let name = output.file_stem().map_or_else(
                 || "playlist".to_string(),
                 |stem| stem.to_string_lossy().into_owned(),
-            ))
+            );
+            if opens_a_stream(&name) {
+                return Err(RomWeaverError::Validation(format!(
+                    "output name `{name}` cannot name a file on Windows; leave out `:`"
+                )));
+            }
+            Ok(name)
         }
         _ => {
             let first = file_name_of(&discs[0].path);
@@ -1356,7 +1362,7 @@ pub(super) fn plan_rename_command(
 ) -> Result<PlaylistJob> {
     let game = checked_game_name(game).ok_or_else(|| {
         RomWeaverError::Validation(format!(
-            "`{game}` cannot name a file; leave out `/`, `\\`, and `\"`"
+            "`{game}` cannot name a file; leave out `/`, `\\`, `\"`, and on Windows `:`"
         ))
     })?;
     check_inputs_are_files("rename", &args.input)?;
