@@ -3360,6 +3360,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.editor.group.resources": msg({ id: "ui.saves.editor.group.resources", message: "Resources" }),
   "ui.saves.editor.group.trainer": msg({ id: "ui.saves.editor.group.trainer", message: "Trainer" }),
   "ui.saves.editor.file": msg({ id: "ui.saves.editor.file", message: "File {n}" }),
+  "ui.saves.editor.slot": msg({ id: "ui.saves.editor.slot", message: "Slot {n}" }),
   "ui.saves.editor.countMixed": msg({
     id: "ui.saves.editor.countMixed",
     message: "{editable} editable, {readOnly} read-only",

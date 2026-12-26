@@ -196,7 +196,13 @@ const groupTitle = (group: FieldGroup, localizer: Localizer) =>
     : group.title;
 const slotTitle = (slot: FieldSlot, localizer: Localizer) => {
   const match = /^slot_(\d+)$/.exec(slot.id);
-  return match ? localizer.message("ui.saves.editor.file", { n: match[1] }) : slot.title;
+  if (!match) return slot.title;
+  /* Games name their saves "Slot 1" or "File 1" in the field labels; the tab uses the same word. */
+  const label = `Slot ${match[1]}`;
+  const saysSlot = slot.groups.some((group) =>
+    group.fields.some((field) => field.label.startsWith(label) && !/^\d/.test(field.label.slice(label.length))),
+  );
+  return localizer.message(saysSlot ? "ui.saves.editor.slot" : "ui.saves.editor.file", { n: match[1] });
 };
 
 /**
