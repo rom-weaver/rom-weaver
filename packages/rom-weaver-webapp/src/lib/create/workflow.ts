@@ -165,7 +165,14 @@ const runCreateWorkflow = async (input: CreatePatchInput, runtime: WorkflowRunti
       materializeBlob: false,
       preferExternalFilePath: true,
     });
-    const output = await createCompressedPatchOutput(patchFile);
+    let output: Awaited<ReturnType<typeof createCompressedPatchOutput>>;
+    try {
+      output = await createCompressedPatchOutput(patchFile);
+    } catch (error) {
+      // Compression deletes the uncompressed patch only once it has finished, and nothing else holds that file.
+      await Promise.resolve(result.output.dispose?.()).catch(() => undefined);
+      throw error;
+    }
     const compressionTimeMs = roundElapsedMs(output?.timing);
     return {
       format,

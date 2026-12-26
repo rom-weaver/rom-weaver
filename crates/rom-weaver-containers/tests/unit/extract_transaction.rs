@@ -191,3 +191,140 @@ fn an_extract_never_replaces_a_folder_with_a_file_or_a_file_with_a_folder() {
         }
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn an_original_keeps_its_name_until_its_replacement_is_installed() {
+    let root = temp_dir();
+    let original = root.join("a.bin");
+    let backup = root.join("backup.bin");
+    fs::write(&original, b"old").expect("existing file");
+
+    super::backup_extract_output(&original, &backup).expect("back up");
+
+    assert_eq!(fs::read(&original).expect("read original"), b"old");
+    assert_eq!(fs::read(&backup).expect("read backup"), b"old");
+    super::restore_extract_backup(&backup, &original).expect("restore over itself");
+    assert_eq!(fs::read(&original).expect("read restored"), b"old");
+}
+
+/// The cleanup a forced second Ctrl-C runs right before the process ends. It closes the
+/// process-wide registry, so each case runs in its own process.
+mod forced_exit {
+    use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant};
+
+    use rom_weaver_core::{
+        kept_originals_dirs, register_originals_dir, remove_in_progress_outputs,
+        remove_live_temp_dirs,
+    };
+
+    use super::*;
+
+    const CHILD: &str = "ROM_WEAVER_EXTRACT_FORCED_EXIT_CHILD";
+
+    /// Whether this is the child process. The parent runs `test` in one and checks it.
+    fn is_child(test: &str) -> bool {
+        if std::env::var_os(CHILD).is_some() {
+            return true;
+        }
+        let name = format!(
+            "{}::{test}",
+            module_path!().split_once("::").expect("module path").1
+        );
+        let output = Command::new(std::env::current_exe().expect("test executable"))
+            .args(["--exact", &name, "--nocapture"])
+            .env(CHILD, "1")
+            .stdin(Stdio::null())
+            .output()
+            .expect("run the forced exit case");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{stdout}\n{stderr}");
+        assert!(stdout.contains("1 passed; 0 failed"), "{stdout}");
+        false
+    }
+
+    #[test]
+    fn while_decoding_removes_the_staging_folder() {
+        if !is_child("while_decoding_removes_the_staging_folder") {
+            return;
+        }
+        let root = temp_dir();
+        fs::write(root.join("a.bin"), b"old").expect("existing file");
+        let transaction =
+            LibarchiveExtractTransaction::new(&root, true, "zip").expect("transaction");
+        stage(&transaction, &["a.bin", "b.bin"], &[]);
+
+        remove_live_temp_dirs();
+        remove_in_progress_outputs();
+
+        assert_eq!(tree(&root), ["a.bin"]);
+        assert_eq!(fs::read(root.join("a.bin")).expect("read"), b"old");
+        assert_eq!(kept_originals_dirs(), Vec::<PathBuf>::new());
+        std::mem::forget(transaction);
+    }
+
+    #[test]
+    fn while_replacing_files_waits_until_none_is_missing() {
+        if !is_child("while_replacing_files_waits_until_none_is_missing") {
+            return;
+        }
+        const FILES: usize = 300;
+        let root = temp_dir();
+        let names = (0..FILES)
+            .map(|index| format!("{index}.bin"))
+            .collect::<Vec<_>>();
+        for name in &names {
+            fs::write(root.join(name), b"old").expect("existing file");
+        }
+        let names = names.iter().map(String::as_str).collect::<Vec<_>>();
+        let mut transaction =
+            LibarchiveExtractTransaction::new(&root, true, "zip").expect("transaction");
+        let staged = stage(&transaction, &names, &[]);
+        let backup_dir = transaction.backup_dir.clone();
+
+        std::thread::scope(|scope| {
+            let commit = scope.spawn(|| transaction.commit(&staged));
+            let deadline = Instant::now() + Duration::from_secs(30);
+            while !fs::read_dir(&backup_dir).is_ok_and(|mut entries| entries.next().is_some()) {
+                assert!(Instant::now() < deadline, "the commit never started");
+            }
+
+            remove_live_temp_dirs();
+            remove_in_progress_outputs();
+
+            let left = tree(&root);
+            assert_eq!(left.len(), FILES, "{:?}", left.first());
+            for name in &names {
+                assert_eq!(fs::read(root.join(name)).expect(name), b"new", "{name}");
+            }
+            assert_eq!(kept_originals_dirs(), Vec::<PathBuf>::new());
+            commit.join().expect("commit thread").expect("commit");
+        });
+    }
+
+    #[test]
+    fn never_removes_originals_and_says_where_they_are() {
+        if !is_child("never_removes_originals_and_says_where_they_are") {
+            return;
+        }
+        let root = temp_dir();
+        fs::write(root.join("a.bin"), b"the only copy").expect("existing file");
+        let mut transaction =
+            LibarchiveExtractTransaction::new(&root, true, "zip").expect("transaction");
+        let staged = stage(&transaction, &["a.bin", "b.bin"], &[]);
+        transaction.commit_file(&staged[0]).expect("replace");
+        // Tracked too, but it holds nothing, so there is nothing to report.
+        register_originals_dir(&root.join("missing"));
+
+        remove_live_temp_dirs();
+        remove_in_progress_outputs();
+
+        let backup = transaction.backup_dir.join("0");
+        assert_eq!(fs::read(backup).expect("read original"), b"the only copy");
+        assert!(!transaction.staged_outputs_dir.exists());
+        assert_eq!(kept_originals_dirs(), [transaction.backup_dir.clone()]);
+        std::mem::forget(transaction);
+    }
+}

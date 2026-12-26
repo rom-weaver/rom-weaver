@@ -743,6 +743,22 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.test.msu1.attached": msg({ id: "ui.test.msu1.attached", message: "MSU-1 pack attached" }),
   "ui.test.msu1.failed": msg({ id: "ui.test.msu1.failed", message: "Could not attach the MSU-1 pack." }),
   "ui.test.saveId": msg({ id: "ui.test.saveId", message: "Save ID" }),
+  "ui.test.playerFailed.summary": msg({
+    id: "ui.test.playerFailed.summary",
+    message: "The emulator could not be loaded.",
+  }),
+  "ui.test.playerFailed.detail": msg({
+    id: "ui.test.playerFailed.detail",
+    message: "Check your connection, then select Stop and load the game again.",
+  }),
+  "ui.test.playerSlow.summary": msg({
+    id: "ui.test.playerSlow.summary",
+    message: "The emulator is taking a long time to load.",
+  }),
+  "ui.test.playerSlow.detail": msg({
+    id: "ui.test.playerSlow.detail",
+    message: "Check your connection. The game starts as soon as it has loaded.",
+  }),
   "ui.test.msu1.readFailed": msg({ id: "ui.test.msu1.readFailed", message: "The MSU-1 pack could not be read." }),
   "ui.test.msu1.snesRequired": msg({
     id: "ui.test.msu1.snesRequired",

@@ -13,8 +13,13 @@ export function registerRomWeaverShutdown(shutdown: Promise<void>): void {
   );
 }
 
+// Rejects when a runner failed to close a file, but only after every other runner has closed its own.
 export async function waitForRomWeaverShutdown(): Promise<void> {
-  while (pendingShutdowns.size > 0) await Promise.all(pendingShutdowns);
+  while (pendingShutdowns.size > 0) {
+    const results = await Promise.allSettled(pendingShutdowns);
+    const failure = results.find((result) => result.status === "rejected");
+    if (failure) throw failure.reason;
+  }
 }
 
 export function requestOpfsShutdown(control: Int32Array): void {

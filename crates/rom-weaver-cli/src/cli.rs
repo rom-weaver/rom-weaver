@@ -1444,6 +1444,34 @@ fn print_native_dry_run_plan(command: &str, writes: Vec<String>, mode: OutputMod
     ExitCode::SUCCESS
 }
 
+/// How long the signal handler waits for its message to be written. A reader that stopped reading
+/// blocks every write, and the run may hold the output lock while it is blocked itself.
+#[cfg(not(target_arch = "wasm32"))]
+const SIGNAL_OUTPUT_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// Write a signal's message without keeping the handler from the next signal when that blocks.
+#[cfg(not(target_arch = "wasm32"))]
+fn report_signal(write: impl FnOnce() + Send + 'static) {
+    let (done, written) = std::sync::mpsc::channel();
+    let writer = std::thread::Builder::new().spawn(move || {
+        write();
+        let _ = done.send(());
+    });
+    if writer.is_ok() {
+        let _ = written.recv_timeout(SIGNAL_OUTPUT_WAIT);
+    }
+}
+
+/// End the process soon even when the last message before its exit cannot be written.
+#[cfg(not(target_arch = "wasm32"))]
+fn exit_when_output_stalls(code: i32) {
+    // Without the thread the exit waits for the reader.
+    let _ = std::thread::Builder::new().spawn(move || {
+        std::thread::sleep(SIGNAL_OUTPUT_WAIT);
+        std::process::exit(code);
+    });
+}
+
 /// Trip the process cancellation token on Ctrl-C (and SIGTERM/SIGHUP on unix, via ctrlc's
 /// `termination` feature) so running work unwinds and
 /// the partial output is cleaned up. A second Ctrl-C means the operation is not
@@ -1461,41 +1489,53 @@ fn install_cancel_handler(mode: OutputMode) {
         // Once the changes are made, the second signal waits for their report; a third stops.
         if rom_weaver_core::changes_committed() && earlier_signals < 2 {
             token.cancel();
-            native_output::diagnostic(
-                mode.is_json(),
-                "INFO",
-                "cli",
-                "the files are already changed; finishing to list them",
-            );
+            report_signal(move || {
+                native_output::diagnostic(
+                    mode.is_json(),
+                    "INFO",
+                    "cli",
+                    "the files are already changed; finishing to list them",
+                );
+            });
             return;
         }
         if earlier_signals > 0 {
             // process::exit skips Drop, so the temp allocators cannot clean up on their own.
-            rom_weaver_core::remove_live_temp_dirs();
-            remove_in_progress_outputs();
+            // Logging the cleanup could block it when the reader of stderr stopped reading.
+            tracing::subscriber::with_default(tracing::subscriber::NoSubscriber::default(), || {
+                rom_weaver_core::remove_live_temp_dirs();
+                remove_in_progress_outputs();
+            });
+            exit_when_output_stalls(130);
             crate::render::clear_progress();
+            let message = cancelled_message(&rom_weaver_core::kept_originals_dirs());
             if mode.is_json() {
                 native_output::print_error(
                     mode,
                     "cli",
                     "cancel",
                     "operation.cancelled",
-                    "cancelled",
+                    &message,
                     130,
                 );
             } else {
-                crate::render::write_stderr(format_args!("cancelled\n"));
+                crate::render::write_stderr(format_args!(
+                    "{}\n",
+                    crate::render::display_text(&message)
+                ));
             }
             std::process::exit(130);
         }
         token.cancel();
-        crate::render::clear_progress();
-        native_output::diagnostic(
-            mode.is_json(),
-            "INFO",
-            "cli",
-            "cancelling; press Ctrl-C again to stop immediately",
-        );
+        report_signal(move || {
+            crate::render::clear_progress();
+            native_output::diagnostic(
+                mode.is_json(),
+                "INFO",
+                "cli",
+                "cancelling; press Ctrl-C again to stop immediately",
+            );
+        });
     });
     // ctrlc overwrites an inherited SIG_IGN (`nohup`, or a shell's background job ignoring
     // SIGINT); put it back so a run started that way keeps ignoring that signal.
@@ -1515,6 +1555,21 @@ fn install_cancel_handler(mode: OutputMode) {
             &format!("could not install the Ctrl-C handler ({error})"),
         );
     }
+}
+
+/// The message of a forced exit. It names the folders with originals that a run was replacing and
+/// did not put back in time.
+#[cfg(not(target_arch = "wasm32"))]
+fn cancelled_message(kept_originals: &[std::path::PathBuf]) -> String {
+    if kept_originals.is_empty() {
+        return "cancelled".to_string();
+    }
+    let folders = kept_originals
+        .iter()
+        .map(|path| format!("`{}`", path.display()))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("cancelled while replacing files; the original files are in {folders}")
 }
 
 /// SIGINT/SIGHUP/SIGTERM dispositions that were SIG_IGN when the process started.
@@ -1592,7 +1647,7 @@ fn run_apply_tui(
 #[cfg(test)]
 mod tests {
     use super::{
-        COMMAND_GROUPS, Cli, cli_command, color_override, default_progress,
+        COMMAND_GROUPS, Cli, cancelled_message, cli_command, color_override, default_progress,
         normalize_legacy_weave_args, progress_override,
     };
     use crate::native_output::OutputMode;
@@ -2128,6 +2183,15 @@ mod tests {
             "crc32",
         ]);
         assert!(matches.is_ok());
+    }
+
+    #[test]
+    fn a_forced_exit_names_the_folders_that_still_hold_originals() {
+        assert_eq!(cancelled_message(&[]), "cancelled");
+        assert_eq!(
+            cancelled_message(&["out/old".into()]),
+            "cancelled while replacing files; the original files are in `out/old`"
+        );
     }
 
     #[test]
