@@ -654,19 +654,18 @@ fn rejects_invalid_checksum_ranges_and_copy_collisions() {
 
 #[test]
 fn masked_fields_overlap_only_where_they_share_a_bit() {
-    let masked = |offset, storage, mask| field("masked", offset, storage).mask(mask);
-    let bit = || field("bit", 0, Storage::Bit).bit(3);
-    // A 16-bit mask of 0x0100 is the second byte in little-endian storage, and the first
-    // byte in big-endian storage.
+    let masked = |storage, mask| field("masked", 4, storage).mask(mask);
+    let bit = || field("bit", 4, Storage::Bit).bit(3);
+    // For 16-bit storage, mask 0x0100 selects byte 1 in little-endian and byte 0 in big-endian.
     for (first, other_offset, other_mask, overlaps) in [
-        (bit(), 0, 0x08, true),
-        (bit(), 0, 0x10, false),
-        (masked(0, Storage::U16Le, 0x0100), 1, 0x01, true),
-        (masked(0, Storage::U16Le, 0x0100), 0, 0x01, false),
-        (masked(0, Storage::U16Be, 0x0100), 0, 0x01, true),
-        (masked(0, Storage::U16Be, 0x0100), 1, 0x01, false),
-        (masked(0, Storage::U16Be, 0x0001), 1, 0x01, true),
-        (masked(0, Storage::U16Be, 0x0001), 0, 0x01, false),
+        (bit(), 4, 0x08, true),
+        (bit(), 4, 0x10, false),
+        (masked(Storage::U16Le, 0x0100), 5, 0x01, true),
+        (masked(Storage::U16Le, 0x0100), 4, 0x01, false),
+        (masked(Storage::U16Be, 0x0100), 4, 0x01, true),
+        (masked(Storage::U16Be, 0x0100), 5, 0x01, false),
+        (masked(Storage::U16Be, 0x0001), 5, 0x01, true),
+        (masked(Storage::U16Be, 0x0001), 4, 0x01, false),
     ] {
         let label = format!("{first:?} and byte {other_offset} mask {other_mask:#x}");
         let other = field("other", other_offset, Storage::U8).mask(other_mask);
