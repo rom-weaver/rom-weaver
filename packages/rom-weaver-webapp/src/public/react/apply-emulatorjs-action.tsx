@@ -114,7 +114,7 @@ export const EmulatorJsAction = ({
       >
         <Gamepad aria-hidden="true" />
         <span className="play-label">
-          {loading ? localizer.message("ui.apply.emulator.preparing") : localizer.message("ui.apply.emulator.openTest")}
+          {loading ? localizer.message("ui.apply.emulator.preparing") : localizer.message("ui.finished.play")}
         </span>
         <span className="play-core mono">{core}</span>
       </button>

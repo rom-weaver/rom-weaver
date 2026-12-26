@@ -43,7 +43,10 @@ describe("ConvertForm", () => {
       target: { value: "mine" },
     });
     fireEvent.click(runButton());
-    fireEvent.click(await screen.findByRole("button", { name: /Download mine\.iso/ }));
+    // The run saves by itself. Its tap is too old for an iOS share sheet, so this save is not interactive (#1893).
+    expect(await screen.findByText("Done. mine.iso is in your downloads.")).toBeTruthy();
+    expect(extracted.saveAs.mock.calls).toEqual([[{ fileName: "mine.iso", interactive: false }]]);
+    fireEvent.click(screen.getByRole("button", { name: "Download mine.iso again" }));
 
     await waitFor(() => expect(extracted.saveAs).toHaveBeenCalledWith({ fileName: "mine.iso", interactive: true }));
     expect(runtime.extract).toHaveBeenCalledWith(
@@ -101,7 +104,8 @@ describe("ConvertForm", () => {
       target: { value: "release" },
     });
     fireEvent.click(runButton());
-    await screen.findByRole("button", { name: /Download release\.7z/ });
+    await screen.findByRole("button", { name: "Download release.7z again" });
+    expect(compressed.saveAs.mock.calls).toEqual([[{ fileName: "release.7z" }]]);
 
     expect(service.compressFiles).toHaveBeenCalledWith(
       [expect.objectContaining({ name: "game.sfc" })],

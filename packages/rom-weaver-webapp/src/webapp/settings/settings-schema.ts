@@ -14,6 +14,7 @@ import {
   parseIntegerInRange,
   parseRvzBlockSize,
 } from "./settings-compression.ts";
+import { type HostSettingsSource, type HostSettingsStorage, readHostSettingsSource } from "./host-settings.ts";
 import type {
   SettingsDraft,
   SettingsDraftState,
@@ -23,6 +24,7 @@ import type {
   StorageLike,
 } from "./settings-metadata.ts";
 import {
+  getBuiltInDefaultSettings,
   getDefaultSettings,
   getDefaultThreads,
   getSettingsChoiceValues,
@@ -34,6 +36,7 @@ import {
   LOCAL_STORAGE_SETTINGS_ID,
   normalizeChoiceSetting,
   SETTINGS_FIELD_ORDER,
+  setHostDefaultSettings,
 } from "./settings-metadata.ts";
 
 const logger = createLogger("settings");
@@ -576,8 +579,9 @@ const restoreStoredCompressionSettings = (settings: SettingsState, loadedSetting
     settings.threads = normalizeStoredThreads(threads, resolveThreadsNumericFallback(settings.threads));
 };
 
-const loadSettings = (storage?: StorageLike): SettingsState => {
-  const settings = getDefaultSettings();
+/** The saved settings over `defaults`, which are the server-seeded defaults unless a caller passes others. */
+const loadSettings = (storage?: StorageLike, defaults?: SettingsState): SettingsState => {
+  const settings = defaults ? copyObject(defaults) : getDefaultSettings();
   const storageObject =
     storage === undefined
       ? (() => {
@@ -619,6 +623,77 @@ const loadSettings = (storage?: StorageLike): SettingsState => {
     resetStoredSettings(storageObject, message);
   }
 
+  return settings;
+};
+
+const HOST_BOOLEAN_FIELDS = new Set<SettingsFieldKey>([...BOOLEAN_SETTINGS_FIELDS, "requireInputChecksumMatch"]);
+
+// The container passes every value through as text, so "true" and "false" spell the booleans.
+const coerceHostSettingValue = (fieldKey: SettingsFieldKey, value: unknown): unknown => {
+  if (!HOST_BOOLEAN_FIELDS.has(fieldKey) || typeof value !== "string") return value;
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "true") return true;
+  if (normalized === "false") return false;
+  return value;
+};
+
+const isSettingsFieldKey = (key: string): key is SettingsFieldKey =>
+  (SETTINGS_FIELD_ORDER as readonly string[]).includes(key);
+
+const formatHostSettingValue = (value: unknown): string =>
+  typeof value === "string" ? value.trim().toLowerCase() : String(value);
+
+/**
+ * Validates the defaults a server seeds, with the same rules as saved settings. A field
+ * the server leaves out, or sets to a value those rules reject, keeps its built-in default.
+ */
+const resolveHostDefaultSettings = (
+  source: HostSettingsSource,
+): { ignored: string[]; settings: Partial<SettingsState> } => {
+  const builtIn = getBuiltInDefaultSettings();
+  const resolved = getBuiltInDefaultSettings();
+  const provided: Record<string, unknown> = {};
+  const ignored: string[] = [];
+  for (const [key, value] of Object.entries(source)) {
+    if (!isSettingsFieldKey(key)) {
+      ignored.push(key);
+      continue;
+    }
+    provided[key] = coerceHostSettingValue(key, value);
+  }
+  restoreStoredCommonChoices(resolved, provided);
+  restoreStoredPostApplyBehavior(resolved, provided, SETTINGS_STORAGE_VERSION);
+  restoreStoredApplySettings(resolved, provided);
+  restoreStoredCompressionSettings(resolved, provided);
+  // Saved settings only clamp the block size, but the dialog requires a power of two; so does a server default.
+  if ("rvzBlockSize" in provided) {
+    try {
+      if (parseRvzBlockSize(provided.rvzBlockSize as string | number | null | undefined) === null)
+        throw new Error("RVZ block size is required.");
+    } catch {
+      delete provided.rvzBlockSize;
+      ignored.push("rvzBlockSize");
+    }
+  }
+  const settings: Partial<SettingsState> = {};
+  for (const key of Object.keys(provided) as SettingsFieldKey[]) {
+    const value = resolved[key];
+    // A rejected value falls back to the built-in default; a value that spells the default is kept.
+    if (value === builtIn[key] && formatHostSettingValue(provided[key]) !== formatHostSettingValue(builtIn[key])) {
+      ignored.push(key);
+      continue;
+    }
+    (settings as Record<string, unknown>)[key] = value;
+  }
+  return { ignored, settings };
+};
+
+/** Reads the server's seeded defaults and makes them the defaults every later settings read starts from. */
+const applyHostDefaultSettings = (storage?: HostSettingsStorage, global?: unknown): Partial<SettingsState> => {
+  const { ignored, settings } = resolveHostDefaultSettings(readHostSettingsSource(storage, global));
+  if (ignored.length) logger.warn("Ignoring server defaults that are unknown or invalid", { fields: ignored });
+  if (Object.keys(settings).length) logger.info("Using server defaults", { fields: Object.keys(settings) });
+  setHostDefaultSettings(settings);
   return settings;
 };
 
@@ -758,8 +833,10 @@ const validateSettingsDraft = (rawDraft: SettingsDraft, currentSettings?: Settin
 };
 
 export {
+  applyHostDefaultSettings,
   getDefaultSettings,
   loadSettings,
+  resolveHostDefaultSettings,
   SETTINGS_STORAGE_VERSION,
   serializeSettingsForStorage,
   validateSettingsDraft,

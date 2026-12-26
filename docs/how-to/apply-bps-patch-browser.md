@@ -64,11 +64,11 @@ Apply compares the patched ROM last, and stops with an error if it differs.
 
 ## If the checks fail
 
-With the wrong ROM, the patch card shows **Checks failed** (**Input checks do not match the ROM**). **Apply & download** stays blocked. Open **Checks** on the ROM card, or **Input** under **Checks** on the patch card. Compare your ROM's **Computed** CRC32 with the **Expected** CRC32.
+With the wrong ROM, the patch card says **This patch needs a different ROM**. It names the ROM the patch needs and the one you added. **Apply & download** stays blocked. To compare the values yourself, open **Checks** on the ROM card: **Computed** is your ROM, and **Expected** is what the patch wants.
 
-The usual causes are the wrong region or revision, or a copy that is already patched. Find the ROM with the expected CRC32 and drop it into **Inputs**; it replaces the wrong one. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) covers each cause in order.
+The usual causes are the wrong region or revision, or a copy that is already patched. Tap **Choose another ROM** and pick the right one; it replaces the wrong one. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) covers each cause in order.
 
-**Apply anyway despite patch and ROM check mismatch** skips the check. It does not repair the ROM, so the result may not work.
+**Patch it anyway** skips the check. It does not repair the ROM, so the result may not work.
 
 If the card shows **Patch file is damaged**, download the patch again. Then open the card's **Patch actions** menu and choose **Replace patch**. Apply cannot check the ROM against a damaged patch.
 
@@ -83,7 +83,7 @@ The game's message changes from `HELLO WORLD` to `ROM WORLD`. The patched ROM is
 
 ## Test the patched ROM
 
-After Apply finishes, choose **Open in the Test tab** to play the result in the browser. [Test an Apply result](test-roms-in-browser.md#test-an-apply-result) explains what that test does and does not prove.
+After Apply finishes, choose **Play it** to play the result in the browser. [Test an Apply result](test-roms-in-browser.md#test-an-apply-result) explains what that test does and does not prove.
 
 ## Related
 

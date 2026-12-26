@@ -192,6 +192,32 @@ const hasStagingProgress = () =>
     "[id^='rom-weaver-progress-rom'], [id^='rom-weaver-progress-checksum'], [id^='rom-weaver-progress-patch']",
   );
 
+const getById = (id) => document.getElementById(id);
+
+/** The control that skips a failed check: step 4's box, or "Patch it anyway" on a wrong-ROM card. */
+export const getChecksumOverride = () =>
+  getById("rom-weaver-checkbox-checksum-override") ||
+  getById("rom-weaver-button-patch-anyway") ||
+  getById("rom-weaver-button-patch-anyway-back");
+
+export const isChecksumOverrideOn = () =>
+  getById("rom-weaver-checkbox-checksum-override")?.checked === true ||
+  (!!getById("rom-weaver-button-patch-anyway-back") && !getById("rom-weaver-button-patch-anyway-confirm"));
+
+/** Skip the failed check the way a person does, on whichever control the form offers. */
+export const acceptChecksumOverride = async () => {
+  await expect
+    .poll(
+      () => {
+        if (isChecksumOverrideOn()) return true;
+        (getById("rom-weaver-button-patch-anyway-confirm") || getChecksumOverride())?.click();
+        return isChecksumOverrideOn();
+      },
+      { timeout: 60000 },
+    )
+    .toBe(true);
+};
+
 export const waitForApplyButtonEnabled = async () => {
   try {
     await expect

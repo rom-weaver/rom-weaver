@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { getLocalizedEngineErrorMessage } from "../../presentation/errors.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
-import { Notice, RunButton } from "../../public/react/components/ds/feedback.tsx";
+import { Notice } from "../../public/react/components/ds/feedback.tsx";
+import { OutputRunAction } from "../../public/react/components/ds/workflow-output-step.tsx";
 import { FileCard } from "../../public/react/components/ds/file-card.tsx";
 import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
 import { NeedsInput, StepSection } from "../../public/react/components/ds/layout.tsx";
@@ -109,6 +110,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
   const [patch, setPatch] = useState<File | null>(null);
   const [outputName, setOutputName] = useState("restored-rom");
   const [output, setOutput] = useState<PublicOutput | null>(null);
+  const [saveStarted, setSaveStarted] = useState(false);
   const [error, setError] = useState("");
   const [runtimeWarnings, setRuntimeWarnings] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -143,6 +145,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
     const previous = outputRef.current;
     outputRef.current = null;
     setOutput(null);
+    setSaveStarted(false);
     setError("");
     setRuntimeWarnings([]);
     if (previous) void previous.dispose();
@@ -255,6 +258,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
       outputRef.current = restored;
       setOutput(restored);
       await restored.saveAs();
+      if (outputRef.current === restored) setSaveStarted(true);
     } catch (cause) {
       if (!abort.signal.aborted)
         setError(
@@ -270,6 +274,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
     if (!output) return;
     try {
       await output.saveAs({ fileName: output.fileName, interactive: true });
+      if (outputRef.current === output) setSaveStarted(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
@@ -392,17 +397,17 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
                 },
               })}
               action={
-                <RunButton
+                <OutputRunAction
                   disabled={busy || !(output || canRun)}
-                  ariaLabel={output ? `Download ${output.fileName}` : undefined}
                   download={
                     output ? { format: "ROM", name: output.fileName, size: formatByteSize(output.size) } : undefined
                   }
+                  finished={output ? { fileName: output.fileName, saveStarted } : undefined}
                   icon={<ActionIcon aria-hidden="true" />}
                   onClick={() => void (output ? download() : run())}
                 >
                   {busy ? "Restoring ROM…" : "Restore original ROM"}
-                </RunButton>
+                </OutputRunAction>
               }
             />
             {error ? (

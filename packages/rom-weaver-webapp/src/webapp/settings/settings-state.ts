@@ -8,6 +8,7 @@ export type {
 export {
   ADVANCED_SETTINGS_FIELDS,
   copySettings,
+  getBuiltInDefaultSettings,
   getCompressionProfileFromIndex,
   getDefaultThreads,
   getSettingsFieldDefaultValue,
@@ -29,6 +30,7 @@ export {
   settingsGroupId,
 } from "./settings-metadata.ts";
 export {
+  applyHostDefaultSettings,
   getDefaultSettings,
   loadSettings,
   SETTINGS_STORAGE_VERSION,

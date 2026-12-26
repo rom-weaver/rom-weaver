@@ -79,9 +79,10 @@ use constants::{
 };
 use extract_support::{
     ContainerProgressContext, ExtractChunkWriter, ExtractHasher, ExtractedFileChecksum,
-    IoBufferPool, SharedExtractBuffers, attach_extract_checksum_details, copy_chunks_with_progress,
-    create_extract_checksum, decode_tasks_ordered, emit_container_indeterminate_progress,
-    emit_container_step_progress, ensure_extract_output_available, hash_extracted_file,
+    IoBufferPool, OrderedExtract, SharedExtractBuffers, attach_extract_checksum_details,
+    copy_chunks_with_progress, create_extract_checksum, decode_tasks_ordered,
+    emit_container_indeterminate_progress, emit_container_step_progress,
+    ensure_extract_output_available, hash_extracted_file, reserve_ordered_extract,
     shared_pool_decode_threads, stream_extract_identity,
 };
 #[cfg(test)]
@@ -106,7 +107,7 @@ use libarchive_support::{
     read_regular_archive_entry_prefixes_with_libarchive,
     validate_regular_archive_extract_with_libarchive, write_archive_with_libarchive,
 };
-pub use z3ds::{Z3dsSubtypeMetadata, z3ds_subtype_metadata};
+pub use z3ds::{Z3dsSubtypeMetadata, three_ds_image_extension, z3ds_subtype_metadata};
 
 const GZIP_SIGNATURE: [u8; 2] = [0x1F, 0x8B];
 const BZIP2_SIGNATURE: [u8; 3] = *b"BZh";

@@ -4,6 +4,7 @@ import { commands } from "vitest/browser";
 import { browserRuntime } from "../../src/platform/browser/workflow-runtime.ts";
 import { ApplyPatchForm } from "../../src/public/react/index.tsx";
 import {
+  acceptChecksumOverride,
   clickApplyButton,
   getInputStackRows,
   installPatcherTestHooks,
@@ -136,18 +137,17 @@ for (const format of ["bps", "ups"]) {
       }),
     );
     const row = () => document.querySelector("#rom-weaver-list-patch-stack .file.bad");
-    await expect
-      .poll(() => row()?.textContent, { timeout: 60000 })
-      .toContain("Choose the ROM that this patch was made for");
+    await expect.poll(() => row()?.textContent, { timeout: 60000 }).toContain("This patch needs a different ROM");
     setFormControlValue(document.getElementById("rom-weaver-select-patch-target-1"), "rom");
     await expect.poll(() => row()?.textContent).toContain("expected a different ROM");
     expect(row().textContent).not.toContain("Patch file is damaged");
     expect(document.getElementById("rom-weaver-button-apply").getAttribute("aria-disabled")).toBe("true");
-    expect(document.body.textContent).toContain("Compare the expected ROM before bypassing checks");
-    expect(document.getElementById("rom-weaver-checkbox-checksum-override").closest("label").textContent).toContain(
-      "Apply anyway despite patch and ROM check mismatch",
-    );
-    document.getElementById("rom-weaver-checkbox-checksum-override").click();
+    // The card says which ROM is needed and offers the way on, so step 4 repeats none of it.
+    expect(row().textContent).toContain("wrong.bin");
+    expect(document.getElementById("rom-weaver-button-choose-another-rom")).not.toBeNull();
+    expect(document.getElementById("rom-weaver-checkbox-checksum-override")).toBeNull();
+    expect(document.getElementById("rom-weaver-apply-blocked-reason").textContent).toBe("Waiting for a matching ROM.");
+    await acceptChecksumOverride();
     await waitForApplyButtonEnabled();
     await clickApplyButton();
     expect((await waitForApplyOutcome()).kind).toBe("download");
@@ -180,9 +180,14 @@ test("a damaged patch and a real source-ROM mismatch together keep the ROM wordi
       .map((row) => row.textContent)
       .join(" "),
   ).toContain("Patch file is damaged");
-  const label = document.getElementById("rom-weaver-checkbox-checksum-override").closest("label").textContent;
-  expect(label).toContain("patch and ROM check mismatch");
-  expect(label).not.toContain("damaged patch file's checksum");
+  const button = () => document.getElementById("rom-weaver-button-patch-anyway");
+  await expect.poll(() => button(), { timeout: 60000 }).not.toBeNull();
+  expect(document.getElementById("rom-weaver-checkbox-checksum-override")).toBeNull();
+  // Skipping the check also uses the damaged patch, so the warning says so before the person confirms.
+  button().click();
+  await expect
+    .poll(() => document.getElementById("rom-weaver-patch-anyway-risk")?.textContent)
+    .toContain("uses the damaged patch as is");
 });
 
 test("a damaged patch later in a chain says the patch is damaged when Apply runs", async () => {

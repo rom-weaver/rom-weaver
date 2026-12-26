@@ -24,7 +24,7 @@ Find the cause, then fix the input. An override skips the check; it does not rep
 
 ## What does the warning mean?
 
-Apply reports it as **Not the expected ROM**. Other patchers word it differently: RomPatcher.js shows `Source ROM checksum mismatch`, and xdelta3 shows `target window checksum mismatch`. Each usually means the wrong starting file.
+Apply reports it as **This patch needs a different ROM**, and names the ROM the patch needs when its database lists it. Other patchers word it differently: RomPatcher.js shows `Source ROM checksum mismatch`, and xdelta3 shows `target window checksum mismatch`. Each usually means the wrong starting file.
 
 The checked bytes differ from the expected file. Compare the same algorithm in [Checksum file](https://rom-weaver.com/file-checksum). BPS/UPS carry checks; for IPS, use the author's notes. [Checksums versus filenames](../explanation/how-patching-works.md#what-a-checksum-proves-and-what-a-filename-does-not) explains the evidence.
 
@@ -36,7 +36,7 @@ A BPS or UPS patch records the CRC32 of the ROM it was made from. Look that valu
 2. Open **Checks** on the ROM card, or **Input** under **Checks** on the patch card. Compare the **Expected** CRC32 with your ROM's **Computed** CRC32.
 3. Open a fresh [Identify page](https://rom-weaver.com/identify-rom).
 4. Paste the expected CRC32 into **Identify by checksum or game name**, then select the release.
-5. Return to [Apply](https://rom-weaver.com/apply-rom-patches) and drop your own copy of that release into **Inputs**. It replaces the wrong ROM.
+5. Return to [Apply](https://rom-weaver.com/apply-rom-patches), tap **Choose another ROM** on the patch card, and pick your own copy of that release. It replaces the wrong ROM.
 
 For example, Identify names CRC32 `DD88761C` as `Pokemon - Fire Red Version (U) (V1.0) [!]`. It names `84EE4776` as `Pokemon - Fire Red Version (U) (V1.1) [!]`. A patch made from one fails on the other.
 

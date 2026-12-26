@@ -382,6 +382,36 @@
   padding-inline-end: 14px;
   border-bottom: 1px dashed color-mix(in oklab, currentcolor 45%, transparent);
 }
+/* A patch card's menus sit under their names, in a box that reads as a field.
+   They share the row evenly, and wrap only where one would be too narrow to read. */
+.rw-app .labeled-grp {
+  flex: 1 1 7.25rem;
+  flex-direction: column;
+  gap: 3px;
+  align-items: stretch;
+  min-width: 0;
+  max-width: 14rem;
+}
+.rw-app .target-lab {
+  font-size: 0.7rem;
+  line-height: 1.2;
+  color: var(--ink-3);
+}
+.rw-app .labeled-grp > .dropdown-select > select.meta-target-select {
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  padding-inline: 8px 24px;
+  text-overflow: ellipsis;
+  background: var(--plate);
+  border: 1px solid var(--seam-strong);
+  border-radius: var(--r-s);
+}
+.rw-app .card-meta:has(.labeled-grp) {
+  row-gap: var(--sp-m);
+  align-items: flex-end;
+  width: 100%;
+}
 .rw-app .ptgt-chev {
   flex: none;
   width: 12px;
@@ -402,7 +432,7 @@
   color: var(--ink-4);
   content: "·";
 }
-.rw-app .card-meta :is(.fsize, .meta-fmt) + .target-grp::before {
+.rw-app .card-meta :is(.fsize, .meta-fmt) + .target-grp:not(.labeled-grp)::before {
   color: var(--ink-4);
   content: "·";
 }

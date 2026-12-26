@@ -1291,6 +1291,32 @@ fn staged_output_writes_in_place_when_a_rename_would_lose_something() {
         }
     }
 
+    // macOS keeps ACLs and flags apart from the extended attributes it lists.
+    #[cfg(target_os = "macos")]
+    for (name, program, args) in [
+        ("tagged.zip", "xattr", &["-w", "rom-weaver.test", "1"][..]),
+        ("acl.zip", "chmod", &["+a", "everyone deny delete"][..]),
+        ("hidden.zip", "chflags", &["hidden"][..]),
+    ] {
+        let output = root.join(name);
+        fs::write(&output, b"old").expect("seed output");
+        let status = std::process::Command::new(program)
+            .args(args)
+            .arg(&output)
+            .status()
+            .expect("run");
+        assert!(status.success(), "{program}");
+        assert!(
+            !StagedOutput::new(&output).expect("stage").is_staged(),
+            "{name}"
+        );
+        // The deny entry would also stop the cleanup below.
+        let _ = std::process::Command::new("chmod")
+            .arg("-N")
+            .arg(&output)
+            .status();
+    }
+
     fs::remove_dir_all(&root).expect("cleanup");
 }
 

@@ -8,6 +8,8 @@ import { ApplyPatchForm } from "../../src/public/react/index.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { loadWeaveUrlSession } from "../../src/webapp/url-session/weave-url-session.ts";
 import {
+  acceptChecksumOverride,
+  getChecksumOverride,
   clickApplyButton,
   getOutputFileNameValue,
   getPatchStackFileNames,
@@ -44,7 +46,6 @@ import {
   ipsFile,
   buildSampleWeave,
   loadWrongSampleRom,
-  getChecksumOverride,
   IPS_EOF,
   IPS_HEADER,
 } from "./weave-session-shared.js";
@@ -153,9 +154,10 @@ test("a failing patch keeps its own error under a weave ROM mismatch", async () 
     [new File([await wrongPatch.arrayBuffer()], "wrong-input.bps")],
   );
   mountStrict([weaveArchive, romFile]);
-  const detail = () => document.querySelector("#rom-weaver-list-patch-stack .pfault-detail")?.textContent || "";
-  await expect.poll(detail, { timeout: 60000 }).not.toBe("");
-  expect(detail()).not.toContain("a1cecd74");
+  // The card names the ROM the patch itself needs, not the one the weave expects.
+  const needs = () => document.querySelector("#rom-weaver-list-patch-stack .pfault-facts dd")?.textContent || "";
+  await expect.poll(needs, { timeout: 60000 }).toMatch(/CRC32 [0-9A-F]{8}/);
+  expect(needs()).not.toContain("A1CECD74");
 });
 
 test("archive whose index is named rw.json (not canonical) is content-probed and seeds enablement", async () => {
@@ -741,9 +743,9 @@ for (const romKind of ["matching", "wrong"]) {
         .poll(() => getPatchToggles().map((toggle) => toggle.checked), { timeout: 30000 })
         .toEqual([true, true]);
       if (romKind === "wrong") {
-        const override = await waitForState(getChecksumOverride, 60000);
+        await waitForState(getChecksumOverride, 60000);
         expect(applySpy).not.toHaveBeenCalled();
-        override.click();
+        await acceptChecksumOverride();
       }
       await waitForApplyButtonEnabled();
       if (romKind === "matching") expect(getChecksumOverride()).toBeNull();

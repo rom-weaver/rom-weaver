@@ -195,8 +195,17 @@ const groupTitle = (group: FieldGroup, localizer: Localizer) =>
     ? localizer.message(`ui.saves.editor.group.${group.id}` as MessageId)
     : group.title;
 const slotTitle = (slot: FieldSlot, localizer: Localizer) => {
-  const match = /^slot_(\d+)$/.exec(slot.id);
-  return match ? localizer.message("ui.saves.editor.file", { n: match[1] }) : slot.title;
+  const match = /^(Slot|File) (\d+)$/.exec(slot.title);
+  if (!match) return slot.title;
+  return localizer.message(match[1] === "Slot" ? "ui.saves.editor.slot" : "ui.saves.editor.file", { n: match[2] });
+};
+
+/** Field labels say "Slot 1" or "File 1", depending on the game. The title uses the same word. */
+const englishSlotTitle = (slotId: string, fields: readonly SaveField[]) => {
+  const number = /^slot_(\d+)$/.exec(slotId)?.[1];
+  if (!number) return slotId;
+  const slotLabel = new RegExp(`^Slot ${number}(?!\\d)`);
+  return fields.some((field) => slotLabel.test(field.label)) ? `Slot ${number}` : `File ${number}`;
 };
 
 /**
@@ -220,7 +229,7 @@ const groupFields = (fields: readonly SaveField[]): FieldSlot[] => {
   return Array.from(slots, ([slotId, groups]) => ({
     groups: Array.from(groups, ([id, members]) => ({ fields: members, id, title: titleFor(id) })),
     id: slotId,
-    title: slotId.replace(/^slot_(\d+)$/, "File $1"),
+    title: englishSlotTitle(slotId, [...groups.values()].flat()),
   }));
 };
 

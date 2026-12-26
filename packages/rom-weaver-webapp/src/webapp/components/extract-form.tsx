@@ -4,6 +4,7 @@ import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
 import { InlineProgress, Notice, RunButton } from "../../public/react/components/ds/feedback.tsx";
 import { StepSection } from "../../public/react/components/ds/layout.tsx";
+import { FinishedNote } from "../../public/react/components/ds/finished-note.tsx";
 import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
 import { SelectionCheckList, type SelectionItem } from "../../public/react/components/ds/selection.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
@@ -230,6 +231,7 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
                   </RunButton>
                 </>
               ) : null}
+              {session.savedName && !downloadBusy ? <FinishedNote fileName={session.savedName} saveStarted /> : null}
               <div className="support-prompt-slot" />
             </>
           ) : null}

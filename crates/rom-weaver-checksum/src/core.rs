@@ -225,6 +225,9 @@ pub struct StreamingChecksumTiming {
     pub workers: usize,
 }
 
+/// Chunks that each [`StreamingChecksum`] worker thread queues behind the one it is hashing.
+pub const STREAMING_CHECKSUM_QUEUE_CHUNKS: usize = 2;
+
 pub struct StreamingChecksum {
     inner: StreamingChecksumInner,
 }
@@ -361,7 +364,7 @@ impl StreamingChecksum {
             "rom-weaver-streaming-checksum",
             "streaming checksum",
             batches,
-            2,
+            STREAMING_CHECKSUM_QUEUE_CHUNKS,
             move |chunk: SharedChunk| {
                 if let Some(recycler) = &recycler
                     && let Some(buffer) = Arc::into_inner(chunk.0)

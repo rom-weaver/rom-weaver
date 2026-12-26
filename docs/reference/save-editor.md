@@ -69,7 +69,7 @@ The Save Editor changes persistent game save files across supported platforms an
 
 The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
 
-The default registry also includes 1808 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+The default registry also includes 2013 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
 
 ## Games by platform
 
@@ -79,7 +79,13 @@ Every title in the default registry, as reported by `save list-games`. A profile
 
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
+| Crystalis | 1 | Yes |
+| Dragon Warrior III | 1 | Yes |
+| Dragon Warrior IV | 1 | Yes |
 | Dragon Warrior | 1 | Yes |
+| EarthBound Beginnings / Mother | 1 | Yes |
+| Final Fantasy II (Famicom) | 2 | Yes |
+| Final Fantasy III (Famicom) | 1 | Yes |
 | Final Fantasy | 1 | No |
 | Kirby's Adventure | 9 | No |
 | The Legend of Zelda | 1 | Yes |
@@ -90,6 +96,12 @@ The Dragon Warrior and The Legend of Zelda profiles cover the USA cartridges. Ne
 
 Dragon Warrior does not store the level or the base stats. The game computes the level from the experience, and the stats from the level and the name, so a new name can change the stats.
 
+The Dragon Warrior III and IV profiles cover the USA cartridges. The Famicom versions are not recognized.
+
+The Famicom Final Fantasy games and EarthBound Beginnings also keep a working copy. The editor changes only the save slots. An edit shows after that slot is loaded.
+
+Crystalis and EarthBound Beginnings are untested with a real save.
+
 The Zelda II and Ultima profiles cover the USA cartridges. The Famicom Disk System version of Zelda II is not supported. Zelda II stores no checksum. After the game is finished, its containers, items, and keys are read-only. The game resets them when it loads the file.
 
 ### Super Nintendo
@@ -98,21 +110,30 @@ The Zelda II and Ultima profiles cover the USA cartridges. The Famicom Disk Syst
 | --- | ---: | --- |
 | ActRaiser | 3 | No |
 | Chrono Trigger | 3 | No |
-| Donkey Kong Country | 6 | No |
 | Donkey Kong Country 2: Diddy's Kong Quest | 3 | No |
 | Donkey Kong Country 3: Dixie Kong's Double Trouble! | 3 | No |
+| Donkey Kong Country | 6 | No |
 | EarthBound | 3 | No |
 | F-Zero | 1 | No |
+| Final Fantasy IV / Final Fantasy II (SNES) | 1 | Yes |
+| Final Fantasy V (SNES) | 1 | Yes |
 | Final Fantasy VI | 3 | No |
+| Lufia & The Fortress of Doom | 1 | Yes |
 | Mystic Quest Legend | 3 | No |
 | Secret of Evermore | 8 | No |
 | Secret of Mana | 4 | No |
+| Seiken Densetsu 3 / Trials of Mana (SNES) | 1 | Yes |
 | Super Mario Kart | 1 | No |
 | Super Mario RPG: Legend of the Seven Stars | 4 | No |
+| Super Mario World 2: Yoshi's Island | 1 | Yes |
 | Super Mario World | 4 | Yes |
 | Super Metroid | 6 | No |
 | Super Punch-Out!! | 8 | No |
 | The Legend of Zelda: A Link to the Past | 4 | Yes |
+
+Final Fantasy IV covers the Japanese version and the USA version, which is titled Final Fantasy II. The USA version is untested.
+
+The Final Fantasy IV, Final Fantasy V, Lufia, Seiken Densetsu 3, and Yoshi's Island profiles hold every slot of a save. A new level does not change the other values.
 
 ### Game Boy
 
@@ -120,6 +141,7 @@ The Zelda II and Ultima profiles cover the USA cartridges. The Famicom Disk Syst
 | --- | ---: | --- |
 | Donkey Kong Land | 1 | No |
 | Game Boy Camera | 1 | No |
+| Metroid II: Return of Samus | 1 | Yes |
 | Pokémon Blue | 2 | Asks: Blue or Red |
 | Pokémon Red | 2 | Asks: Red or Blue |
 | Pokémon Yellow | 2 | Yes |
@@ -131,9 +153,11 @@ The Zelda II and Ultima profiles cover the USA cartridges. The Famicom Disk Syst
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
 | Azure Dreams | 1 | No |
+| Dragon Warrior Monsters | 1 | Yes |
 | Game & Watch Gallery 3 | 1 | No |
 | Pokémon Crystal | 2 | Yes |
 | Pokémon Gold | 2 | Asks: Gold or Silver |
+| Pokémon Pinball | 1 | Yes |
 | Pokémon Silver | 2 | Asks: Silver or Gold |
 | Pokémon Trading Card Game | 1 | No |
 | Stranded Kids | 6 | Yes |
@@ -162,20 +186,24 @@ The Zelda II and Ultima profiles cover the USA cartridges. The Famicom Disk Syst
 | Kirby & The Amazing Mirror | 1 | Yes |
 | Konami Krazy Racers | 1 | No |
 | Kuru Kuru Kururin | 1 | No |
-| Mega Man Battle Network | 1 | Yes |
 | Mega Man Battle Network 2 | 1 | Yes |
 | Mega Man Battle Network 3 | 1 | Yes |
+| Mega Man Battle Network 4 | 1 | Yes |
+| Mega Man Battle Network 5 | 1 | Yes |
+| Mega Man Battle Network 6 | 1 | Yes |
+| Mega Man Battle Network | 1 | Yes |
 | Metroid Fusion | 1 | Yes |
 | Metroid: Zero Mission | 1 | Yes |
 | Pokémon Emerald | 1 | Yes |
 | Pokémon FireRed | 1 | Asks: FireRed or LeafGreen |
 | Pokémon LeafGreen | 1 | Asks: LeafGreen or FireRed |
 | Pokémon Mystery Dungeon: Red Rescue Team | 1 | Yes |
+| Pokémon Pinball: Ruby & Sapphire | 1 | Yes |
 | Pokémon Ruby | 1 | Asks: Ruby or Sapphire |
 | Pokémon Sapphire | 1 | Asks: Sapphire or Ruby |
-| Sonic Advance | 1 | No |
 | Sonic Advance 2 | 1 | No |
 | Sonic Advance 3 | 1 | No |
+| Sonic Advance | 1 | No |
 | Super Street Fighter II Turbo Revival | 1 | No |
 | Tactics Ogre: The Knight of Lodis | 1 | Yes |
 | The Legend of Zelda: The Minish Cap | 1 | No |
@@ -194,11 +222,11 @@ Pokémon Mystery Dungeon: Red Rescue Team covers the USA version. The Japanese v
 
 The game keeps two copies of its save, and an edit writes both. Recruited Pokémon, the toolbox, jobs, and story progress stay unchanged.
 
-Mega Man Battle Network 1 to 3 cover Europe, USA, and Japan. The third game covers White Version and Blue Version. The European Blue Version is untested.
+Mega Man Battle Network 1 to 6 cover Europe, USA, and Japan. The third game covers White Version and Blue Version. The European Blue Version is untested.
 
 An edit cannot leave HP above the maximum HP. It cannot leave a subchip above what the save can hold. Chips, folders, items, and story progress stay unchanged.
 
-Battle Network 2 hides HP and maximum HP while Hub Style, which halves them, is equipped. Battle Network 3 shows maximum HP as read-only, because the Navi Customizer sets it.
+Battle Network 2 hides HP and maximum HP while Hub Style, which halves them, is equipped. Battle Network 3 to 6 show maximum HP as read-only, because the Navi Customizer sets it.
 
 ### Nintendo 64
 
@@ -216,16 +244,18 @@ Battle Network 2 hides HP and maximum HP while Hub Style, which halves them, is 
 | Gex 64: Enter the Gecko | 2 | Yes |
 | GoldenEye 007 | 4 | No |
 | Holy Magic Century | 5 | Yes |
+| Kirby 64: The Crystal Shards | 1 | Yes |
 | Lylat Wars / Star Fox 64 | 1 | No |
 | Mario Kart 64 | 1 | No |
-| Mario Party | 1 | No |
 | Mario Party 2 | 1 | No |
+| Mario Party | 1 | No |
 | Micro Machines 64 Turbo | 2 | Yes |
 | Mission: Impossible | 1 | No |
 | Mystical Ninja 2 Starring Goemon | 12 | Yes |
 | Mystical Ninja Starring Goemon | 3 | No |
 | Ogre Battle 64: Person of Lordly Caliber | 2 | Yes |
 | Paper Mario | 4 | No |
+| Perfect Dark | 4 | Yes |
 | Pokémon Snap | 2 | No |
 | Rayman 2: The Great Escape | 2 | Yes |
 | Super Mario 64 | 4 | No |
@@ -234,28 +264,65 @@ Battle Network 2 hides HP and maximum HP while Hub Style, which halves them, is 
 | The Legend of Zelda: Ocarina of Time | 3 | No |
 | Yoshi's Story | 3 | No |
 
+Perfect Dark has one cartridge-save profile and three Controller Pak note profiles, one per region. Kirby 64 and the Perfect Dark cartridge save are untested with a real save.
+
 ### Nintendo DS
 
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
+| Animal Crossing: Wild World | 1 | Yes |
 | Castlevania: Dawn of Sorrow | 1 | No |
 | Castlevania: Order of Ecclesia | 1 | No |
 | Castlevania: Portrait of Ruin | 1 | No |
+| Chrono Trigger (Nintendo DS) | 1 | Yes |
+| Dragon Quest IV: Chapters of the Chosen | 2 | Yes |
+| Dragon Quest IX: Sentinels of the Starry Skies | 1 | Yes |
+| Dragon Quest Monsters: Joker 2 Professional | 1 | Yes |
+| Dragon Quest Monsters: Joker | 2 | Yes |
+| Dragon Quest V: Hand of the Heavenly Bride | 1 | Yes |
+| Etrian Odyssey II: Heroes of Lagaard | 1 | Yes |
+| Etrian Odyssey | 1 | Yes |
+| Final Fantasy III (Nintendo DS) | 1 | Yes |
+| Final Fantasy IV (Nintendo DS) | 1 | Yes |
+| Final Fantasy Tactics A2: Grimoire of the Rift | 2 | Yes |
+| Mario & Luigi: Bowser's Inside Story | 1 | Yes |
+| Mario Kart DS | 1 | Yes |
 | New Super Mario Bros. | 1 | Yes |
-| Pokémon Black | 1 | Yes |
 | Pokémon Black 2 | 1 | Yes |
+| Pokémon Black | 1 | Yes |
 | Pokémon Diamond | 1 | Yes |
 | Pokémon HeartGold | 1 | Yes |
+| Pokémon Mystery Dungeon: Blue Rescue Team | 2 | Yes |
+| Pokémon Mystery Dungeon: Explorers of Sky | 1 | Yes |
+| Pokémon Mystery Dungeon: Explorers of Time / Darkness | 1 | Yes |
 | Pokémon Pearl | 1 | Yes |
 | Pokémon Platinum | 1 | Yes |
 | Pokémon SoulSilver | 1 | Yes |
-| Pokémon White | 1 | Yes |
 | Pokémon White 2 | 1 | Yes |
+| Pokémon White | 1 | Yes |
 | Solatorobo: Red the Hunter | 1 | No |
 | Sonic Rush | 1 | No |
 | Super Mario 64 DS | 1 | Yes |
+| The Legend of Zelda: Spirit Tracks | 1 | Yes |
+| Tomodachi Collection | 1 | Yes |
+| WWE SmackDown vs. Raw 2010 (Nintendo DS) | 1 | Yes |
 
-New Super Mario Bros. and Super Mario 64 DS accept raw 8 KiB saves. Action Replay `.duc` files are not supported.
+Automatically recognized games, except Pokémon Generation IV and V, accept raw saves of these sizes:
+
+- Bowser's Inside Story, New Super Mario Bros., SmackDown vs. Raw 2010, and Super Mario 64 DS: 8 KiB.
+- Chrono Trigger, Etrian Odyssey, Final Fantasy III, Final Fantasy IV, and Joker 2 Professional: 64 KiB.
+- Dragon Quest IV and V: 64 KiB, or padded to 256 KiB.
+- Final Fantasy Tactics A2: 64 KiB or 512 KiB. Each size has its own profile.
+- Dragon Quest IX: 64 KiB, or padded to 256 KiB or 512 KiB.
+- The Mystery Dungeon Explorers games: 128 KiB, or padded to 256 KiB or 512 KiB.
+- Animal Crossing: Wild World, Dragon Quest Monsters: Joker, Etrian Odyssey II, and Mario Kart DS: 256 KiB.
+- Blue Rescue Team: 256 KiB, or padded to 512 KiB.
+- Tomodachi Collection: 512 KiB.
+- Spirit Tracks: 1 MiB.
+
+Action Replay `.duc` and `.dst` files are not supported.
+
+Animal Crossing: Wild World and Blue Rescue Team cover the USA and Europe versions. Japanese Final Fantasy IV and Animal Crossing: Wild World saves use other layouts. They are not recognized. Dragon Quest IV has two profiles: one for USA and Europe, and one for Japan. Dragon Quest Monsters: Joker also has two such profiles. The monster names tell them apart. When the names fit both, both profiles are offered. Joker 2 Professional and Tomodachi Collection were sold only in Japan. The Japanese versions of the other games are untested, except Dragon Quest V.
 
 ### Nintendo GameCube
 
@@ -322,7 +389,23 @@ Some GameCube games keep older copies of a save. When the newest copy is damaged
 
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
+| Animal Crossing: New Leaf | 2 | Yes |
+| Dragon Quest VII: Fragments of the Forgotten Past | 1 | Yes |
+| Final Fantasy Explorers | 1 | No |
+| Kid Icarus: Uprising | 1 | No |
+| Kirby's Blowout Blast | 1 | No |
+| Mario Kart 7 | 1 | Yes |
+| Pokémon Omega Ruby and Alpha Sapphire | 1 | Yes |
+| Pokémon X and Y | 1 | Yes |
+| Rhythm Heaven Megamix | 1 | No |
+| The Legend of Zelda: A Link Between Worlds | 1 | Yes |
 | Theatrhythm Final Fantasy Curtain Call | 1 | No |
+
+Nintendo 3DS profiles edit decrypted save files.
+
+Pokémon X, Y, Omega Ruby, and Alpha Sapphire leave boxes, the party, the Pokédex, and items unchanged.
+
+Animal Crossing: New Leaf leaves names and items unchanged. Kid Icarus: Uprising leaves weapons and records unchanged. Final Fantasy Explorers leaves items and equipment unchanged.
 
 ### Sega Master System
 
@@ -337,22 +420,28 @@ A Phantasy Star save does not record its region. With the other region's profile
 
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
+| Landstalker: The Treasures of King Nole | 5 | Yes |
 | Phantasy Star II | 3 | Yes |
 | Phantasy Star IV | 4 | Yes |
-| Shining Force | 3 | No |
 | Shining Force II | 2 | Yes |
+| Shining Force | 3 | No |
+| Shining in the Darkness | 4 | Yes |
 | Soleil | 5 | No |
 | Sonic 3 | 3 | No |
+| Sword of Vermilion | 4 | Yes |
 
-Each Phantasy Star II, Phantasy Star IV, and Shining Force II profile covers one save layout. The editor selects it automatically.
+Each profile of an automatically recognized game covers one save layout. The editor selects it.
+
+The editor refuses a file whose empty end was cut off. The 8,240-byte Landstalker file that the Gens emulator writes does open.
 
 ### Sega CD
 
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
+| Shining Force CD | 3 | Yes |
 | Sonic the Hedgehog CD | 2 | Yes |
 
-The editor finds the Sonic CD save in the backup RAM directory. Saves from other games in the same file do not change.
+The editor finds Sonic CD and Shining Force CD saves in the backup RAM directory. Saves from other games in the same file do not change.
 
 ### Sega 32X
 
@@ -401,19 +490,34 @@ An unselected container lists every catalog game that has a complete save in it.
 | Dragon Quest: Journey of the Cursed King | 1 |
 | Final Fantasy X | 1 |
 | Grandia II | 1 |
-| Kingdom Hearts | 1 |
+| Jak and Daxter: The Precursor Legacy | 1 |
+| Jak II | 1 |
 | Kingdom Hearts II | 1 |
+| Kingdom Hearts | 1 |
+| Persona 3 FES | 2 |
+| Persona 3 | 2 |
+| Persona 4 | 1 |
+| Ratchet & Clank | 1 |
+| Ratchet & Clank: Going Commando | 1 |
+| Ratchet & Clank: Up Your Arsenal | 1 |
 | Shin Megami Tensei: Lucifer's Call | 1 |
 | SoulCalibur II | 4 |
 | The Bouncer | 1 |
 | TimeSplitters 2 | 1 |
 
+Jak and Ratchet & Clank cover Europe and USA. Persona 3 and Persona 3 FES cover Europe, USA, Japan, and Korea. Persona 4 covers USA.
+
+Persona 3, Persona 3 FES, and Persona 4 leave names, personas, skills, items, social links, and the date unchanged. Jak edits only the newer bank. Ratchet & Clank leaves unlock flags and gadgets unchanged.
+
 ### PlayStation
 
 | Game | Profiles | Automatic recognition |
 | --- | ---: | --- |
+| Breath of Fire III | 30 | Yes |
+| Breath of Fire IV | 45 | Yes |
 | Castlevania: Symphony of the Night | 60 | No |
 | Chrono Cross | 30 | No |
+| Crash Bandicoot 2: Cortex Strikes Back | 45 | No |
 | Crash Bandicoot | 135 | No |
 | CTR: Crash Team Racing | 45 | No |
 | Final Fantasy IX | 105 | No |
@@ -424,17 +528,21 @@ An unselected container lists every catalog game that has a complete save in it.
 | Grandia | 75 | No |
 | Kagero: Deception II | 45 | No |
 | Rayman | 45 | No |
-| Resident Evil | 75 | No |
 | Resident Evil Director's Cut | 75 | No |
+| Resident Evil | 75 | No |
 | Silent Hill | 45 | No |
 | Tales of Phantasia | 15 | No |
-| Tekken | 45 | No |
 | Tekken 2 | 45 | Yes |
 | Tekken 3 | 45 | Yes |
+| Tekken | 45 | No |
 | Tomb Raider II Starring Lara Croft | 90 | No |
 | Tony Hawk's Pro Skater 2 | 30 | No |
 | Tony Hawk's Skateboarding | 45 | No |
 | Yu-Gi-Oh! Forbidden Memories | 105 | No |
+
+Breath of Fire III covers Europe and USA. Breath of Fire IV and Crash Bandicoot 2 cover Europe, USA, and Japan.
+
+Breath of Fire III and IV leave names, stats, skills, items, and masters unchanged. Crash Bandicoot 2 leaves gems, crystals, and options unchanged.
 
 ### PlayStation Portable
 
@@ -558,23 +666,26 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 1830 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 1808 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 2035 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 2013 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
 The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, save signature, save checksums, or PS1 card block:
 
-- Game Boy Color: Stranded Kids.
-- Game Boy Advance: Final Fantasy Tactics Advance, Fire Emblem: The Sacred Stones, Kirby & The Amazing Mirror, Mega Man Battle Network 1 to 3, Metroid Fusion, Metroid: Zero Mission, Pokémon Mystery Dungeon: Red Rescue Team, and Tactics Ogre: The Knight of Lodis.
-- Nintendo 64: Blast Corps (Controller Pak), Castlevania, Gex 64: Enter the Gecko, Holy Magic Century, Micro Machines 64 Turbo, Mystical Ninja 2 Starring Goemon, Ogre Battle 64: Person of Lordly Caliber, Rayman 2: The Great Escape, and The Legend of Zelda: Majora's Mask.
-- Nintendo Entertainment System: Dragon Warrior, The Legend of Zelda, Ultima: Quest of the Avatar, and Zelda II: The Adventure of Link.
-- Nintendo DS: New Super Mario Bros. and Super Mario 64 DS.
-- Sega Genesis: Phantasy Star II, Phantasy Star IV, and Shining Force II.
-- Sega CD: Sonic the Hedgehog CD.
+- Super Nintendo: Final Fantasy IV, Final Fantasy V, Lufia & The Fortress of Doom, Seiken Densetsu 3, and Yoshi's Island.
+- Game Boy: Metroid II: Return of Samus.
+- Game Boy Color: Dragon Warrior Monsters, Pokémon Pinball, and Stranded Kids.
+- Game Boy Advance: Final Fantasy Tactics Advance, Fire Emblem: The Sacred Stones, Kirby & The Amazing Mirror, Mega Man Battle Network 1 to 6, Metroid Fusion, Metroid: Zero Mission, Pokémon Mystery Dungeon: Red Rescue Team, Pokémon Pinball: Ruby & Sapphire, and Tactics Ogre: The Knight of Lodis.
+- Nintendo 64: Blast Corps (Controller Pak), Castlevania, Gex 64: Enter the Gecko, Holy Magic Century, Kirby 64: The Crystal Shards, Micro Machines 64 Turbo, Mystical Ninja 2 Starring Goemon, Ogre Battle 64: Person of Lordly Caliber, Perfect Dark, Rayman 2: The Great Escape, and The Legend of Zelda: Majora's Mask.
+- Nintendo Entertainment System: Crystalis, Dragon Warrior, Dragon Warrior III, Dragon Warrior IV, EarthBound Beginnings, Final Fantasy II and III (Famicom), The Legend of Zelda, Ultima: Quest of the Avatar, and Zelda II: The Adventure of Link.
+- Nintendo DS: Animal Crossing: Wild World, Chrono Trigger, Dragon Quest IV, Dragon Quest IX, Dragon Quest Monsters: Joker, Dragon Quest Monsters: Joker 2 Professional, Dragon Quest V, Etrian Odyssey I and II, Final Fantasy III, Final Fantasy IV, Final Fantasy Tactics A2, The Legend of Zelda: Spirit Tracks, Mario & Luigi: Bowser's Inside Story, Mario Kart DS, New Super Mario Bros., Pokémon Mystery Dungeon: Blue Rescue Team, Pokémon Mystery Dungeon: Explorers of Sky and Explorers of Time / Darkness, Super Mario 64 DS, Tomodachi Collection, and WWE SmackDown vs. Raw 2010.
+- Sega Genesis: Landstalker, Phantasy Star II, Phantasy Star IV, Shining Force II, Shining in the Darkness, and Sword of Vermilion.
+- Sega CD: Shining Force CD and Sonic the Hedgehog CD.
 - Sega 32X: Knuckles' Chaotix.
 - Sega Master System: Golden Axe Warrior.
 - Sega Saturn: Shining Force III and Shining the Holy Ark.
-- PlayStation: Tekken 2 and Tekken 3.
+- PlayStation: Breath of Fire III, Breath of Fire IV, Tekken 2, and Tekken 3.
+- Nintendo 3DS: Animal Crossing: New Leaf, Dragon Quest VII: Fragments of the Forgotten Past, Mario Kart 7, Pokémon Omega Ruby and Alpha Sapphire, Pokémon X and Y, and The Legend of Zelda: A Link Between Worlds.
 
-GameCube, PSP, and Dreamcast titles marked **Yes** in [Games by platform](#games-by-platform) are recognized unselected. So are Super Mario Galaxy, Super Mario Galaxy 2, and Muramasa: The Demon Blade on Wii. They are recognized by game and maker code or by signature and checksums. Super Smash Bros. Brawl, Twilight Princess (Wii), and Budokai Tenkaichi 2 (Wii) need a game selection. A PlayStation 2 card, `.psu`, or `.psv` is recognized by the save files it holds. Theatrhythm Curtain Call and Rogue Legacy have no signature and need a game selection.
+GameCube, PSP, and Dreamcast titles marked **Yes** in [Games by platform](#games-by-platform) are recognized unselected. So are Super Mario Galaxy, Super Mario Galaxy 2, and Muramasa: The Demon Blade on Wii. They are recognized by game and maker code or by signature and checksums. Super Smash Bros. Brawl, Twilight Princess (Wii), and Budokai Tenkaichi 2 (Wii) need a game selection. A PlayStation 2 card, `.psu`, or `.psv` is recognized by the save files it holds. Final Fantasy Explorers, Kid Icarus: Uprising, Kirby's Blowout Blast, Rhythm Heaven Megamix, Theatrhythm Curtain Call, and Rogue Legacy have no signature and need a game selection.
 
 A file can hold several slots of one game, such as two filled Shining the Holy Ark files, both Majora's Mask files, or two GameCube Ocarina of Time files. It recognizes as ambiguous between those slot profiles. Every other additional profile requires explicit game selection.
 
@@ -631,7 +742,7 @@ An unsupported save still gets a physical format guess from its raw size. The re
 | Super Nintendo                   | Battery SRAM 2 KiB, 8 KiB, 32 KiB, 64 KiB, 128 KiB                                                                  | None                                                  |
 | Nintendo 64                      | EEPROM 512 B, EEPROM 2 KiB, SRAM 32 KiB, FlashRAM 128 KiB, Controller Pak 32 KiB, Mupen64Plus Controller Pak set 128 KiB, Mupen64Plus combined save 290 KiB | None                                                  |
 | Nintendo DS                      | 512 B, 8 KiB, 64 KiB, 128 KiB, 256 KiB, 512 KiB, 1 MiB, 8 MiB, 32 MiB                                               | None                                                  |
-| Sega Genesis and Mega Drive      | Cartridge SRAM 8 KiB, 16 KiB, 32 KiB, 64 KiB                                                                          | None                                                  |
+| Sega Genesis and Mega Drive      | Cartridge SRAM 8 KiB, 8,240 B, 16 KiB, 32 KiB, 64 KiB                                                               | None                                                  |
 | Sega CD and Mega-CD | Internal backup RAM 8 KiB, internal backup RAM with a 64 KiB RAM cartridge, RAM cartridge 512 KiB | `SEGA_CD_ROM` near the end of the backup RAM |
 | Sega Master System and Game Gear | Cartridge SRAM 8 KiB, 32 KiB                                                                                        | None                                                  |
 | Sony PlayStation                 | Memory card 128 KiB                                                                                                 | `MC` at offset 0                                      |

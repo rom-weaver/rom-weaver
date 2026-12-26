@@ -18,7 +18,7 @@ const LEVEL_EXPERIENCE: [i64; 98] = [
 ];
 
 // Characters in save order; the names are the defaults the game assigns.
-const CHARACTERS: [(&str, &str); 7] = [
+pub(super) const CHARACTERS: [(&str, &str); 7] = [
     ("crono", "Crono"),
     ("marle", "Marle"),
     ("lucca", "Lucca"),
