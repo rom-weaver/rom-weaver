@@ -7202,3 +7202,72 @@ fn weave_create_msu1_dry_run_checks_the_pack_and_leaves_outputs_absent() {
         assert!(!temp.path().join("recipe.zip").exists());
     }
 }
+
+/// The first Ctrl-C ends a run that waits for a server which sent half a file and then nothing.
+#[cfg(unix)]
+#[test]
+fn one_ctrl_c_ends_a_weave_download_that_stalled() {
+    use std::os::unix::process::CommandExt;
+    use std::time::{Duration, Instant};
+
+    let temp = setup_temp_dir();
+    let input = temp.child("rom.bin");
+    fs::write(input.path(), b"rom").expect("fixture");
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind test http server");
+    let url = format!(
+        "http://{}/rom-weaver-weave.json",
+        listener.local_addr().expect("server address")
+    );
+    let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin!("rom-weaver"));
+    command
+        .args(["patch", "apply", "--input"])
+        .arg(input.path())
+        .args(["--weave", &url, "--output"])
+        .arg(temp.path().join("out.bin"))
+        .env("NO_PROXY", "127.0.0.1")
+        // The CLI resolves its temp parent from PWD, which a child does not update itself.
+        .env("PWD", temp.path())
+        .current_dir(temp.path())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped());
+    // The runner can start tests with SIGINT ignored.
+    // SAFETY: only async-signal-safe signal() runs between fork and exec.
+    unsafe {
+        command.pre_exec(|| {
+            libc::signal(libc::SIGINT, libc::SIG_DFL);
+            Ok(())
+        });
+    }
+    let mut child = command.spawn().expect("spawn apply");
+    let (mut stream, _) = listener.accept().expect("the run connects");
+    let mut request = [0u8; 4096];
+    let _ = std::io::Read::read(&mut stream, &mut request).expect("read request");
+    stream
+        .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nhalf")
+        .expect("send half a file");
+    std::thread::sleep(Duration::from_millis(200));
+
+    // SAFETY: the child is not reaped yet and SIGINT is a valid signal.
+    unsafe { libc::kill(child.id() as i32, libc::SIGINT) };
+
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let status = loop {
+        if let Some(status) = child.try_wait().expect("status") {
+            break Some(status);
+        }
+        if Instant::now() > deadline {
+            child.kill().expect("stop the stuck run");
+            break None;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    let output = child.wait_with_output().expect("output");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let status = status.unwrap_or_else(|| panic!("Ctrl-C did not end the run: {stderr}"));
+    assert_eq!(status.code(), Some(130), "{stderr}");
+    let left = fs::read_dir(temp.path())
+        .expect("list")
+        .map(|entry| entry.expect("entry").file_name())
+        .collect::<Vec<_>>();
+    assert_eq!(left, ["rom.bin"]);
+}

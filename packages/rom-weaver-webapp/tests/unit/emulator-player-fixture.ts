@@ -4,6 +4,7 @@ import { runInNewContext } from "node:vm";
 export const createMemoryIndexedDb = () => {
   const stores = new Map<string, Map<string, unknown>>();
   const delays: number[] = [];
+  let failures = 0;
   const transaction = (storeName: string) => {
     const values = stores.get(storeName) ?? new Map<string, unknown>();
     let pending = 0;
@@ -46,11 +47,19 @@ export const createMemoryIndexedDb = () => {
   };
   const open = () => {
     const request = {
+      error: null as Error | null,
+      onerror: undefined as (() => void) | undefined,
       onsuccess: undefined as (() => void) | undefined,
       onupgradeneeded: undefined as (() => void) | undefined,
       result: database,
     };
     setTimeout(() => {
+      if (failures > 0) {
+        failures -= 1;
+        request.error = new Error("Connection to Indexed Database server lost.");
+        request.onerror?.();
+        return;
+      }
       request.onupgradeneeded?.();
       request.onsuccess?.();
     }, delays.shift());
@@ -60,6 +69,10 @@ export const createMemoryIndexedDb = () => {
     /** Makes the next request to open the database take this long. */
     delayNextOpen: (ms: number) => delays.push(ms),
     factory: { open } as unknown as IDBFactory,
+    /** Makes this many of the next requests to open the database fail. */
+    failOpens: (count: number) => {
+      failures = count;
+    },
   };
 };
 

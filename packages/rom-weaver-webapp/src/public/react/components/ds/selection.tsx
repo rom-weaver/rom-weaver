@@ -108,13 +108,15 @@ const SelectionCheckList = ({
   // effect) so a genuinely new candidate set never paints one frame with the old selection.
   if (selection.key !== candidateKey) setSelection({ ids: initialSelectedIds, key: candidateKey });
   const selectedIds = selection.key === candidateKey ? selection.ids : initialSelectedIds;
-  const allSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedIds.includes(id));
+  // An archive can list tens of thousands of files, so a row MUST NOT search the id list itself.
+  const selected = new Set(selectedIds);
+  const allSelected = selectableIds.length > 0 && selectableIds.every((id) => selected.has(id));
   const setSelectedIds = (ids: string[]) => {
     setSelection({ ids, key: candidateKey });
     onSelectionChange?.(ids);
   };
   const toggle = (id: string) =>
-    setSelectedIds(selectedIds.includes(id) ? selectedIds.filter((value) => value !== id) : [...selectedIds, id]);
+    setSelectedIds(selected.has(id) ? selectedIds.filter((value) => value !== id) : [...selectedIds, id]);
   const toggleAll = () => setSelectedIds(allSelected ? [] : selectableIds);
   return (
     <div className="selcheckwrap">
@@ -125,7 +127,7 @@ const SelectionCheckList = ({
             // real but visually hidden (.pick-input) for keyboard + SR.
             <label className={join("selnode", "selrow", "selcheck", "pick-row", keeping && "skip")} key={item.id}>
               <input
-                checked={selectedIds.includes(item.id)}
+                checked={selected.has(item.id)}
                 className="pick-input"
                 disabled={keeping}
                 onChange={() => toggle(item.id)}
