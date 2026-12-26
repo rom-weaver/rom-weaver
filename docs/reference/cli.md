@@ -796,7 +796,7 @@ A ZIP or folder output holds the playlist as `<game>.m3u`, each disc by its file
 
 ### Disc numbers
 
-A renamed disc keeps the number in its file name. Discs without a number take the lowest unused numbers. They take them in playlist order, so `--no-sort` uses the given order. Two discs with one number stop the command before any change.
+A renamed disc keeps the number in its file name. Discs without a number take the lowest unused numbers. They take them in name order, or the given order with `--no-sort`. A renamed playlist lists discs by their new numbers. With `--no-sort`, it keeps the given order. Two discs with one number stop the command before any change.
 
 ### Unlisted tracks
 

@@ -745,6 +745,10 @@ fn playlist_copies_an_sbi_by_its_exact_name_and_skips_discs_without_one() {
         fs::read(renamed.child(format!("G (Disc 3).{upper}")).path()).expect("sbi"),
         b"libcrypt Loud (Disc 3)"
     );
+    assert_eq!(
+        fs::read_to_string(renamed.child("G.m3u").path()).expect("m3u"),
+        "G (Disc 1).cue\nG (Disc 2).cue\nG (Disc 3).cue\nG (Disc 4).cue\n"
+    );
     // Numbered discs keep their numbers, so `Game v1.2` takes the free disc 1.
     assert!(
         renamed_files.contains(&"G (Disc 4).cue".to_string())

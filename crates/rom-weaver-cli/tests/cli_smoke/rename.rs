@@ -1167,3 +1167,38 @@ fn a_forced_rename_can_swap_listed_tracks() {
     assert_eq!(text(&dir.join(names[1])), names[0]);
     assert_eq!(text(&dir.join(names[0])), names[1]);
 }
+
+#[test]
+fn a_renamed_playlist_lists_discs_by_their_new_numbers() {
+    let by_number = "X (Disc 1).cue\nX (Disc 2).cue\n";
+    let as_given = "X (Disc 2).cue\nX (Disc 1).cue\n";
+    for (command, lines) in [
+        (&["rename", "--playlist"][..], by_number),
+        (&["playlist", "--rename"], by_number),
+        (&["playlist", "--rename", "--no-sort"], as_given),
+    ] {
+        let temp = setup_temp_dir();
+        let dir = temp.path().join("discs");
+        // The unnumbered disc takes number 1, though numbered names sort first.
+        let discs = ["b (Disc 2)", "a"].map(|stem| write_disc(&dir, stem));
+        let inputs = ["--name", "X", "-i", &discs[0], "-i", &discs[1]];
+        let args = [command, &inputs].concat();
+
+        if command[0] == "playlist" {
+            // The browser reads a `.zip` output's order from the dry run.
+            let zip = temp.path().join("X.zip").display().to_string();
+            let plan = run(&[&args[..], &["-o", &zip, "--dry-run"]].concat(), 0);
+            let json = plan.to_string();
+            let quoted = serde_json::to_string(lines).expect("json");
+            assert!(json.contains(&quoted), "{args:?}: {json}");
+
+            let folder = format!("{}/", temp.path().join("out").display());
+            let copy = [&args[..], &["-o", &folder, "--mode", "copy"]].concat();
+            run(&copy, 0);
+            assert_eq!(text(&temp.path().join("out/X.m3u")), lines, "{args:?}");
+        }
+        run(&args, 0);
+
+        assert_eq!(text(&dir.join("X.m3u")), lines, "{args:?}");
+    }
+}

@@ -81,7 +81,7 @@ rom-weaver playlist --rename --name 'Final Fantasy VII' \
   -o roms/psx/
 ```
 
-A disc keeps the number in its name, so `Disc 2` stays `Disc 2`. Discs without a number take the lowest free numbers, in playlist order. The command stops when two discs have the same number.
+A disc keeps the number in its name, so `Disc 2` stays `Disc 2`. Discs without a number take the lowest free numbers. The playlist then lists discs by number, unless you pass `--no-sort`. The command stops when two discs have the same number.
 
 The discs become `Final Fantasy VII (Disc 1).cue` and so on. Each `.cue` names its renamed track files. Without `--name`, the game name comes from the first disc's name. A `.zip` output leaves the original files alone. Without `-o`, `--rename` renames the discs where they are. To rename without a playlist, see [`rename`](../reference/cli.md#rename).
 

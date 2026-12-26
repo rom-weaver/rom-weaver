@@ -742,6 +742,13 @@ fn disc_numbers(discs: &[PlannedDisc]) -> Result<Vec<u32>> {
         .collect())
 }
 
+/// The discs in the order of the numbers `--rename` gives them, so a playlist lists Disc 1 first.
+fn order_by_new_number(discs: Vec<PlannedDisc>) -> Result<Vec<PlannedDisc>> {
+    let numbers = disc_numbers(&discs)?;
+    let by_number: BTreeMap<u32, PlannedDisc> = numbers.into_iter().zip(discs).collect();
+    Ok(by_number.into_values().collect())
+}
+
 /// The name a disc takes in a `.zip` or folder output, and its `--compress` format. `number`
 /// renames it `<game> (Disc N)`.
 fn bundle_disc_name(
@@ -1338,6 +1345,12 @@ pub(super) fn plan_job(
         &args.staged_paths,
     )?;
     let game = resolve_game_name(args, kind, &discs)?;
+    // After naming the game, which comes from the first disc by its current number.
+    let discs = if args.rename && !args.no_sort {
+        order_by_new_number(discs)?
+    } else {
+        discs
+    };
     if renames_in_place {
         return plan_disc_rename(DiscRename {
             discs,
@@ -1505,7 +1518,7 @@ pub(super) fn plan_rename_command(
     })?;
     check_inputs_are_files("rename", &args.input)?;
     plan_disc_rename(DiscRename {
-        discs: plan_playlist(&args.input, true, true, &BTreeMap::new())?,
+        discs: order_by_new_number(plan_playlist(&args.input, true, true, &BTreeMap::new())?)?,
         game: &game,
         destination: args.output.clone(),
         playlist: if args.playlist {
