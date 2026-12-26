@@ -438,15 +438,17 @@ const rememberEmulatorGameKey = async (gameId: string, gameKey: string): Promise
   });
 };
 
+/** A game that never saved leaves blank memory, one repeated value. */
+const isBlankSram = (sram: Uint8Array) => sram.every((value) => value === sram[0]);
+
 const PSX_CARD_BYTES = 128 * 1024;
 const PSX_CARD_FRAME_BYTES = 128;
 const PSX_CARD_BLOCKS = 15;
 const PSX_CARD_FIRST_BLOCK_USED = 0x51;
 
-/** SRAM that no game has saved to: erased memory, or a PlayStation memory card that holds no save. */
+/** SRAM that no game has saved to: blank memory, or a PlayStation memory card that holds no save. */
 const isEmptySram = (sram: Uint8Array): boolean => {
-  const [fill] = sram;
-  if ((fill === 0 || fill === 0xff) && sram.every((byte) => byte === fill)) return true;
+  if (isBlankSram(sram)) return true;
   if (sram.byteLength !== PSX_CARD_BYTES || sram[0] !== 0x4d || sram[1] !== 0x43) return false;
   // The first block is a directory with one frame for each block after it.
   return Array.from({ length: PSX_CARD_BLOCKS }, (_, block) => sram[(block + 1) * PSX_CARD_FRAME_BYTES]).every(
@@ -1138,9 +1140,6 @@ const createSramUpdate = ({ gameId, gameLabel, gameName }: EmulatorSaveMessage, 
   return { data, gameId, gameName: name, label: isPs2Card ? PS2_MEMORY_CARD_LABEL : gameLabel || name };
 };
 
-/** A game that never saved leaves blank memory, one repeated value. */
-const isBlankSram = (sram: Uint8Array) => sram.every((value) => value === sram[0]);
-
 /**
  * Stores a player's SRAM over the save it last read or wrote. When another tab or an import has changed that save
  * since, the changed one stays. What this player saved goes to a conflicting copy, which its later saves update.
@@ -1153,7 +1152,15 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
     session.stored = { sram: data };
     return;
   }
-  const own = { gameId, gameName: update.gameName, label: update.label, sram: data, updatedAt: Date.now() };
+  const gameKey = gameKeys.get(gameId);
+  const own = {
+    gameId,
+    gameName: update.gameName,
+    label: update.label,
+    sram: data,
+    ...(gameKey ? { gameKey } : {}),
+    updatedAt: Date.now(),
+  };
   const copy = { ...own, gameName: `${gameId}-conflict`, label: `${update.label} (conflicting copy)` };
   const saveId = conflictId ?? gameId;
   let nextConflictId = conflictId;
@@ -1168,7 +1175,7 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
         return;
       }
       // Without progress of its own, this player has nothing to keep.
-      if (!current || isBlankSram(data) || isLoaded(data) || bytesEqual(data, current)) return;
+      if (!current || isEmptySram(data) || isLoaded(data) || bytesEqual(data, current)) return;
       // An import replaces a whole record, so the copy carries the save state for when it is put to use.
       storeConflict(store, gameId, { ...previous, ...copy }, (storedId) => {
         nextConflictId = storedId;

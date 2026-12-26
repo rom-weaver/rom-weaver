@@ -1131,7 +1131,7 @@ describe("copies between versions of a game", () => {
   });
 
   it("replaces a save of the game only when asked, and keeps its save state", async () => {
-    const own = saveOf(hack, { sram: new Uint8Array([8]), state: new Uint8Array([6]) });
+    const own = saveOf(hack, { sram: new Uint8Array([8, 9]), state: new Uint8Array([6]) });
     const database = seed(saveOf(original), own);
     const copy = { from: original, label: "b.gba", to: hack };
     await expect(copyEmulatorSaveSram(copy)).resolves.toBe("exists");

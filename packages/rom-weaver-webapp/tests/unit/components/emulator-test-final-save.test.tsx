@@ -15,6 +15,7 @@ import {
   configureEmulatorSaveStorage,
   importEmulatorSavePart,
   importPs2MemoryCard,
+  listEmulatorSaves,
   PS2_MEMORY_CARD_ID,
   readEmulatorSave,
   setEmulatorSavePreview,
@@ -238,5 +239,58 @@ describe("a stored save when a player is removed", () => {
     stop();
     await settle();
     expect(await stored()).toEqual([5, 6]);
+  });
+});
+
+describe("a save copied from another version while the game runs", () => {
+  const ORIGINAL = "b".repeat(40);
+  const copyOriginal = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: "Copy save from Imported save" }));
+    await settle();
+  };
+  const openHack = async () => {
+    await importEmulatorSavePart({ data: new Uint8Array([7, 8]), part: "sram", sha1: ORIGINAL });
+    addEntry(entry({ sourceSha1: ORIGINAL }));
+    openView();
+    return play();
+  };
+  const formattedCard = () => {
+    const card = new Uint8Array(128 * 1024);
+    card.set([0x4d, 0x43]);
+    for (let block = 1; block <= 15; block += 1) card[block * 128] = 0xa0;
+    return card;
+  };
+
+  it("is not overwritten by the player that the copy replaces, whose own save is kept apart", async () => {
+    (await openHack()).player.saveInGame([2, 3]);
+    await copyOriginal();
+    expect(await stored()).toEqual([7, 8]);
+    expect(await stored(ORIGINAL)).toEqual([7, 8]);
+    expect(await stored(`${SHA1}-conflict`)).toEqual([2, 3]);
+    expect((await play()).player.memory()).toEqual(new Uint8Array([7, 8]));
+  });
+
+  it("leaves no conflicting copy of an empty memory card", async () => {
+    (await openHack()).player.saveInGame(formattedCard());
+    await copyOriginal();
+    expect((await listEmulatorSaves()).map(({ gameId }) => gameId).sort()).toEqual([SHA1, ORIGINAL]);
+    expect(await stored()).toEqual([7, 8]);
+  });
+
+  it("is offered for a game whose first save came from this session", async () => {
+    const rom = new Uint8Array(0x200);
+    rom.set(new TextEncoder().encode("AXVE"), 0xac);
+    addEntry(entry({ blob: new Blob([rom]), core: "gba", fileName: "game.gba" }));
+    openView();
+    const frame = await findFrame("game.gba");
+    const player = attachPlayer(frame, BLANK);
+    player.start();
+    await settle();
+    player.saveInGame([2, 3]);
+    rom[0] = 1;
+    act(() =>
+      addEntry(entry({ blob: new Blob([rom]), checksum: ORIGINAL, core: "gba", fileName: "hack.gba", id: "hack" })),
+    );
+    await screen.findByRole("button", { name: "Copy save from game.gba" });
   });
 });

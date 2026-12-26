@@ -16,6 +16,8 @@ export const createMemoryIndexedDb = () => {
       error: null,
       objectStore: () => ({
         delete: (key: string) => request(() => values.delete(key)),
+        getAll: () => request(() => [...values.values()].map((value) => structuredClone(value))),
+        getAllKeys: () => request(() => [...values.keys()]),
         get: (key: string) => request(() => structuredClone(values.get(key))),
         put: (value: unknown, key: string) => request(() => values.set(key, structuredClone(value))),
       }),
