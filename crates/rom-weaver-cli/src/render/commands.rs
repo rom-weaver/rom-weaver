@@ -28,7 +28,8 @@ impl OutputSelection {
             Commands::Bundle(WeaveCommands::Create(args)) => Some(args.output.clone()),
             Commands::Save(SaveCommands::Create(args)) => args.output.clone(),
             Commands::Save(SaveCommands::Set(args)) => args.output.clone(),
-            Commands::Tools(ToolsCommands::PpfUndo(args)) => Some(args.output.clone()),
+            Commands::Patch(PatchCommands::Undo(args))
+            | Commands::Tools(ToolsCommands::PpfUndo(args)) => Some(args.output.clone()),
             Commands::Trim(args) => {
                 selection.suppress_files = args.in_place;
                 args.output.clone()
@@ -99,8 +100,8 @@ pub(super) fn render_success(
         // A successful trim prints nothing on stdout. `render_verbose` (`-v`) and
         // `output_confirmation_lines` (explicit `-o` on a terminal) report written files on stderr.
         "trim" => {}
-        "extract" | "compress" | "playlist" | "patch-apply" | "bundle-create"
-        | "tools-ppf-undo" | "tools-msu1" | "tools-lpl" => {
+        "extract" | "compress" | "playlist" | "patch-apply" | "bundle-create" | "patch-undo"
+        | "tools-msu1" | "tools-lpl" => {
             render_emitted_files(surface, event, selection);
         }
         "patch-create" => {
@@ -186,7 +187,7 @@ const CONFIRMED_OUTPUT_COMMANDS: &[&str] = &[
     "bundle-create",
     "save-create",
     "save-set",
-    "tools-ppf-undo",
+    "patch-undo",
 ];
 
 /// `wrote PATH (size, codec)` lines for `-o/--output` files that `shows_file` hides from stdout.
