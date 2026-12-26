@@ -221,6 +221,10 @@ describe("StagedRomSourceController stage construction", () => {
   it.each([
     ["a worker crashed", { code: "WORKER_FAILED" }],
     ["storage could not be read", { code: "INVALID_INPUT", kind: "io" }],
+    [
+      "the archive file could not be opened",
+      { code: "COMPRESSION_FAILED", details: { engineCode: "archive.storage_failed" }, kind: "validation" },
+    ],
   ])("tries a source again when %s", async (_reason, fields) => {
     prep.prepareInputAssets
       .mockReset()

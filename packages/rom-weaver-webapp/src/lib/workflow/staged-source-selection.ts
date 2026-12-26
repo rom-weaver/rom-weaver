@@ -21,8 +21,10 @@ const RETRYABLE_PREPARATION_ERROR_CODES: ReadonlySet<string> = new Set([
 ]);
 
 // Every engine failure carries a workflow code, so a damaged or unsupported file, like a cancel, ends its
-// staging. Trying again would extract the whole archive a second time before the same error.
+// staging. Trying again would extract the whole archive a second time before the same error. A failure to
+// open or read the archive file is a storage failure too, though the engine gives it no "io" kind.
 const isFinalPreparationError = (error: unknown): boolean => {
+  if (hasEngineErrorCode(error, "archive.storage_failed")) return false;
   const { code, kind } = (error ?? {}) as { code?: unknown; kind?: unknown };
   return isWorkflowErrorCode(code) && !RETRYABLE_PREPARATION_ERROR_CODES.has(code) && kind !== "io";
 };
