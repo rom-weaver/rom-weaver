@@ -17,7 +17,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
   - [Identify flags](#identify-flags)
   - [Identify database directory](#identify-database-directory)
   - [`setup`](#setup)
-  - [`identify database` subcommands](#identify-database-subcommands)
+  - [`database` subcommands](#database-subcommands)
   - [Identify result](#identify-result)
 - [Checksum](#checksum)
 - [Save Editor](#save-editor)
@@ -109,6 +109,7 @@ These alternate names invoke the same command or option:
 | Canonical | Also accepted |
 | --- | --- |
 | `rom-weaver probe` | `rom-weaver inspect` |
+| `rom-weaver database ...` | `rom-weaver identify database ...` |
 | `rom-weaver weave create/parse/schema` | `rom-weaver bundle create/parse/schema` |
 | `--weave`, `--emit-weave` | `--bundle`, `--emit-bundle` |
 | `--weave-rom`, `--no-weave-rom` | `--bundle-rom`, `--no-bundle-rom` |
@@ -344,7 +345,7 @@ Human output confirms installation or an existing database on stderr; `--quiet` 
 
 Without `--force` an installed database is reported, not re-downloaded, so the command is safe to repeat. `--from` states the intent to install that archive, so it replaces an installed database the way `--force` does. JSON output carries `packs`, `downloaded`, and `database_dir`; `downloaded` is `false` for a `--from` install.
 
-### `identify database` subcommands
+### `database` subcommands
 
 Native builds only; the browser build reports them as unsupported. Every subcommand accepts `--database-dir DIR`.
 

@@ -1,5 +1,5 @@
 //! The installed identify database: the per-user pack directory, the platform
-//! catalog over it, lazy pack loading, and the `identify database`
+//! catalog over it, lazy pack loading, and the `database`
 //! subcommands (list/status/path/remove/import-redump/install/update).
 
 use std::cell::RefCell;
@@ -868,8 +868,8 @@ pub(super) fn validate_identify_database_args(command: &IdentifyDatabaseCommands
 fn identify_database_failure(error: RomWeaverError) -> OperationReport {
     OperationReport::failed_with_error(
         OperationFamily::Command,
-        Some("identify-database".to_string()),
-        "identify-database",
+        Some("database".to_string()),
+        "database",
         error,
         None,
     )
@@ -881,12 +881,12 @@ impl CliApp {
         {
             let _ = command;
             return self.finish(
-                "identify",
+                "database",
                 OperationReport::failed(
                     OperationFamily::Command,
-                    Some("identify-database".to_string()),
-                    "identify-database",
-                    "identify database commands are not supported in the browser build",
+                    Some("database".to_string()),
+                    "database",
+                    "database commands are not supported in the browser build",
                     None,
                 ),
             );
@@ -899,7 +899,7 @@ impl CliApp {
                     self.run_identify_database_inner(command)
                         .unwrap_or_else(identify_database_failure)
                 });
-            self.finish("identify", report)
+            self.finish("database", report)
         }
     }
 
@@ -913,7 +913,7 @@ impl CliApp {
         }
         self.require_readable_file(
             OperationFamily::Command,
-            Some("identify-database".to_string()),
+            Some("database".to_string()),
             identify_database_input(command)?,
             None,
         )
@@ -954,7 +954,7 @@ fn resolve_install_platform(provider: &IdentifyPackProvider, system: &str) -> Re
         return Ok(entry.canonical_platform);
     }
     Err(RomWeaverError::Validation(format!(
-        "unknown Redump system `{system}`; run `rom-weaver identify database list`"
+        "unknown Redump system `{system}`; run `rom-weaver database list`"
     )))
 }
 
@@ -1007,7 +1007,7 @@ fn import_report(
         .collect();
     let mut report = OperationReport::succeeded(
         OperationFamily::Command,
-        Some("identify-database".to_string()),
+        Some("database".to_string()),
         "import",
         format!(
             "imported {} platform pack(s); {} OpenGood platform(s) stay built-in",
@@ -1125,7 +1125,7 @@ fn identify_database_list(args: IdentifyDatabaseDirCommand) -> Result<OperationR
         .count();
     let mut report = OperationReport::succeeded(
         OperationFamily::Command,
-        Some("identify-database".to_string()),
+        Some("database".to_string()),
         "list",
         format!("{} platform(s), {installed} installed", entries.len()),
         Some(100.0),
@@ -1176,7 +1176,7 @@ fn identify_database_status(args: IdentifyDatabaseDirCommand) -> Result<Operatio
     }
     let mut report = OperationReport::succeeded(
         OperationFamily::Command,
-        Some("identify-database".to_string()),
+        Some("database".to_string()),
         "status",
         format!("{} installed pack(s)", packs.len()),
         Some(100.0),
@@ -1195,7 +1195,7 @@ fn identify_database_path(args: IdentifyDatabaseDirCommand) -> Result<OperationR
     let dir = provider.database_dir().to_string_lossy().into_owned();
     let mut report = OperationReport::succeeded(
         OperationFamily::Command,
-        Some("identify-database".to_string()),
+        Some("database".to_string()),
         "path",
         dir.clone(),
         Some(100.0),
@@ -1210,7 +1210,7 @@ fn identify_database_remove(args: IdentifyDatabaseSystemCommand) -> Result<Opera
     let provider = IdentifyPackProvider::new(args.database_dir)?;
     let entry = provider.resolve_entry(&args.system).ok_or_else(|| {
         RomWeaverError::Validation(format!(
-            "unknown system `{}`; run `rom-weaver identify database list` for the catalog",
+            "unknown system `{}`; run `rom-weaver database list` for the catalog",
             args.system
         ))
     })?;
@@ -1248,7 +1248,7 @@ fn identify_database_remove(args: IdentifyDatabaseSystemCommand) -> Result<Opera
     }
     let mut report = OperationReport::succeeded(
         OperationFamily::Command,
-        Some("identify-database".to_string()),
+        Some("database".to_string()),
         "remove",
         format!("removed the {} pack", entry.canonical_platform),
         Some(100.0),
@@ -1280,7 +1280,7 @@ fn identify_database_install_all(args: IdentifyDatabaseDirCommand) -> Result<Ope
     let count = super::identify_builtin::install_all(provider.database_dir(), None)?;
     let mut report = OperationReport::succeeded(
         OperationFamily::Command,
-        Some("identify-database".to_string()),
+        Some("database".to_string()),
         "install-all",
         format!("installed {count} identify pack(s)"),
         Some(100.0),
@@ -1304,7 +1304,7 @@ fn identify_database_install_group(args: IdentifyDatabaseGroupCommand) -> Result
     )?;
     let mut report = OperationReport::succeeded(
         OperationFamily::Command,
-        Some("identify-database".to_string()),
+        Some("database".to_string()),
         "install-group",
         format!(
             "installed {count} identify pack(s) from group `{}`",
@@ -1332,7 +1332,7 @@ fn identify_database_install(args: IdentifyDatabaseInstallCommand) -> Result<Ope
             Some(resolve_install_platform(&provider, system)?)
         } else {
             return Err(RomWeaverError::Validation(
-                "pass a system name or --all to `identify database install`".to_string(),
+                "pass a system name or --all to `database install`".to_string(),
             ));
         };
         let (imported, skipped, over_caps) =
@@ -1353,7 +1353,7 @@ fn identify_database_install(args: IdentifyDatabaseInstallCommand) -> Result<Ope
         vec![resolve_install_platform(&provider, &system)?]
     } else {
         return Err(RomWeaverError::Validation(
-            "pass a system name or --all to `identify database install`".to_string(),
+            "pass a system name or --all to `database install`".to_string(),
         ));
     };
     let (imported, skipped, over_caps) =

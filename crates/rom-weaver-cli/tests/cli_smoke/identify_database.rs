@@ -754,7 +754,7 @@ fn identify_rejects_an_unknown_system_name() {
     assert_eq!(json["status"], "failed");
     let label = json["label"].as_str().expect("label");
     assert!(label.contains("not-a-real-console"));
-    assert!(label.contains("identify database list"));
+    assert!(label.contains("`rom-weaver database list`"));
 }
 
 #[test]
@@ -1726,4 +1726,186 @@ fn identify_does_not_report_the_archive_hash_for_a_headerless_rom_inside_a_zip()
     assert!(json["details"]["identify"]["ra_hash"].is_null(), "{json}");
     let warnings = json["details"]["warnings"].to_string();
     assert!(!warnings.contains("database matched"), "{json}");
+}
+
+/// Runs one database subcommand under its top-level and legacy spellings.
+fn both_database_spellings(tail: &[&str]) -> [Vec<u8>; 2] {
+    let spellings: [&[&str]; 2] = [&["database"], &["identify", "database"]];
+    spellings.map(|prefix| command_stdout(&[prefix, tail].concat(), 0))
+}
+
+fn report_without_timing(output: &[u8]) -> Value {
+    let mut report = parse_single_json_line(output);
+    report
+        .as_object_mut()
+        .expect("report object")
+        .remove("elapsed_ms");
+    report
+}
+
+#[test]
+fn database_spellings_accept_the_same_subcommands_and_flags() {
+    let temp = setup_temp_dir();
+    let zip = temp.child("redump.zip");
+    fs::write(zip.path(), b"unread by a dry run").expect("zip fixture");
+    let zip = zip.path().to_str().expect("zip path");
+    let dir = temp.child("untouched-db").path().to_path_buf();
+    let dir_arg = dir.to_str().expect("dir path");
+
+    let subcommands: [&[&str]; 10] = [
+        &["list"],
+        &["status"],
+        &["path"],
+        &["remove", "Sony PlayStation"],
+        &["import-redump", zip],
+        &["install", "Sony PlayStation"],
+        &["install", "--all", "--from", zip],
+        &["install-group", "optional-computers"],
+        &["install-all"],
+        &["update", "--from", zip],
+    ];
+    for subcommand in subcommands {
+        let tail = [
+            subcommand,
+            &["--database-dir", dir_arg, "--dry-run", "--json"],
+        ]
+        .concat();
+        let [new, old] = both_database_spellings(&tail).map(|out| report_without_timing(&out));
+        assert_eq!(new["command"], "database", "{subcommand:?}: {new}");
+        assert_eq!(new, old, "{subcommand:?}");
+    }
+    assert!(!dir.exists(), "a dry run writes nothing");
+}
+
+#[test]
+fn database_spellings_report_the_same_results() {
+    let temp = setup_temp_dir();
+    let dir = playstation_database(&temp, b"spelling parity payload", true);
+    let dir_arg = dir.to_str().expect("dir path");
+
+    for subcommand in ["list", "status", "path"] {
+        let [new, old] =
+            both_database_spellings(&[subcommand, "--database-dir", dir_arg, "--json"])
+                .map(|out| report_without_timing(&out));
+        assert_eq!(new["command"], "database", "{subcommand}: {new}");
+        assert_eq!(new["format"], "database", "{subcommand}: {new}");
+        assert_eq!(new, old, "{subcommand}");
+
+        let [new, old] = both_database_spellings(&[subcommand, "--database-dir", dir_arg]);
+        assert_eq!(
+            String::from_utf8_lossy(&new),
+            String::from_utf8_lossy(&old),
+            "{subcommand}"
+        );
+    }
+}
+
+#[test]
+fn old_database_topics_open_the_database_man_pages() {
+    for (old, new) in [
+        (
+            &["man", "identify", "database"][..],
+            &["man", "database"][..],
+        ),
+        (
+            &["man", "identify", "database", "install"],
+            &["man", "database", "install"],
+        ),
+    ] {
+        assert_eq!(command_stdout(old, 0), command_stdout(new, 0), "{old:?}");
+    }
+}
+
+#[test]
+fn legacy_database_and_patch_weave_spellings_are_hidden_from_help() {
+    let help = |args: &[&str]| String::from_utf8(command_stdout(args, 0)).expect("UTF-8 help");
+
+    let identify = help(&["identify", "--help"]);
+    assert!(!identify.contains("Commands:"), "{identify}");
+    let patch = help(&["patch", "--help"]);
+    assert!(
+        !patch
+            .lines()
+            .any(|line| line.split_whitespace().next() == Some("weave")),
+        "{patch}"
+    );
+    for args in [
+        &["patch", "weave", "--help"][..],
+        &["identify", "database", "--help"][..],
+    ] {
+        assert!(help(args).contains("Usage:"), "{args:?}");
+    }
+    let database = help(&["database", "--help"]);
+    for subcommand in [
+        "list",
+        "status",
+        "path",
+        "remove",
+        "import-redump",
+        "install-all",
+        "install-group",
+        "install",
+        "update",
+    ] {
+        assert!(
+            database
+                .lines()
+                .any(|line| line.split_whitespace().next() == Some(subcommand)),
+            "{subcommand}: {database}"
+        );
+    }
+}
+
+#[test]
+fn root_help_groups_commands_in_order() {
+    for flag in ["--help", "-h"] {
+        let help = String::from_utf8(command_stdout(&[flag], 0)).expect("UTF-8 help");
+        // Each group is a heading and its rows, ended by a blank line.
+        let listed: Vec<(&str, Vec<&str>)> = help
+            .split("\n\n")
+            .skip_while(|section| !section.starts_with("Inspect:"))
+            .take(5)
+            .map(|section| {
+                let mut lines = section.lines();
+                let title = lines.next().expect("group heading").trim_end_matches(':');
+                let names = lines
+                    .filter(|line| line.starts_with("  ") && !line.starts_with("   "))
+                    .filter_map(|line| line.split_whitespace().next())
+                    .collect();
+                (title, names)
+            })
+            .collect();
+        assert_eq!(
+            listed,
+            [
+                (
+                    "Inspect",
+                    vec!["probe", "identify", "checksum", "cheat", "formats", "test"]
+                ),
+                ("Convert", vec!["extract", "compress", "trim"]),
+                ("Patch", vec!["patch", "weave"]),
+                ("Organize", vec!["playlist", "save"]),
+                (
+                    "Setup",
+                    vec![
+                        "setup",
+                        "database",
+                        "emulator",
+                        "completions",
+                        "man",
+                        "help"
+                    ]
+                ),
+            ],
+            "{flag}: {help}"
+        );
+        let tools = help.find("\n  tools ").expect("tools row");
+        assert!(help[..tools].ends_with("\n"), "{flag}: {help}");
+        assert!(tools < help.find("\nOptions:").expect("options"), "{help}");
+        assert!(!help.contains("Commands:"), "{flag}: {help}");
+        assert!(
+            help.contains("Usage: rom-weaver [OPTIONS] <COMMAND>"),
+            "{help}"
+        );
+    }
 }

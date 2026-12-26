@@ -118,9 +118,7 @@ pub(super) fn render_success(
         "patch-validate" => label_line(surface, event),
         "bundle-parse" => render_weave_parse(surface, event),
         "checksum" => render_checksum(surface, event, selection),
-        "identify" if event.format.as_deref() == Some("identify-database") => {
-            render_database(surface, event);
-        }
+        "database" => render_database(surface, event),
         "identify" => render_identify(surface, event),
         "setup" => label_line(&surface.diagnostics(), event),
         "cheat" => render_cheat_list(surface, event),
