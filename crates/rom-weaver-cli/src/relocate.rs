@@ -725,8 +725,8 @@ fn verify_copy(source: &Path, copy: &Path, token: &CancellationToken) -> Result<
     Ok(())
 }
 
-/// Carry out a plan [`check`] accepted. A failed or cancelled run restores every file. Returns a
-/// warning for each replaced file that could not be deleted afterward.
+/// Carry out a plan [`check`] accepted. A failed or cancelled run restores every file it can.
+/// Returns a warning for each replaced file that could not be deleted afterward.
 pub(super) fn apply(
     ops: &[FileOp],
     mode: TransferMode,

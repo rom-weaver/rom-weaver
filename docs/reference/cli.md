@@ -751,7 +751,7 @@ Procedures: [Make a RetroArch playlist in the browser](../how-to/identify-roms-b
 
 ## Rename
 
-`rename` gives the discs of a game, or an MSU-1 audio pack, a new name. Required: `--input`, and `--rom` or `--name`. A folder, ZIP, `.msu1`, `.msu`, or `.pcm` input makes it an MSU-1 rename; other inputs are discs. One run cannot mix the two.
+`rename` gives the discs of a game, or an MSU-1 audio pack, a new name. Required: `--input`, and `--rom` or `--name`. A folder, ZIP, `.msu1`, `.msu`, or `.pcm` input makes it an MSU-1 rename. Other inputs are discs. One run cannot mix the two.
 
 | Flag | Meaning |
 | --- | --- |
@@ -762,11 +762,11 @@ Procedures: [Make a RetroArch playlist in the browser](../how-to/identify-roms-b
 | `--mode MODE` | `move` (default), `copy`, or `hardlink`. |
 | `--playlist` | Also write `<name>.m3u` beside the renamed discs, or in `--output`. Discs only. Discs in different folders need `--output`. |
 | `--force` | Replace files that already have the new names. |
-| `--dry-run` | List each old and new name. Writes nothing. |
+| `--dry-run` | List each old and new name without changing them. A ZIP or `.msu1` input is unpacked to a temporary folder. |
 
 Discs are numbered and renamed as [`playlist --rename`](#playlist) does: `<name> (Disc N)`, with their track files, sheets, and LibCrypt `.sbi`. An MSU-1 pack becomes `<name>.msu` for the data file and `<name>-N.pcm` for each track.
 
-All names are checked before any file changes, and a failed or cancelled run puts every file back. A move that cannot delete an original fails the same way. A file that already has a new name stops the command without `--force`, and a file that takes a new name during the run stops it even with `--force`. Once every change is made, Ctrl-C no longer undoes them: the command lists the files and exits with code 130.
+All names are checked before any file changes. A failed or cancelled run puts every file back. If a deleted original cannot be restored, its new file stays. A second Ctrl-C before the changes are made stops at once. Originals can then be left beside their old names with `.rw-aside-` in the name. A move that cannot delete an original fails the same way. A file that already has a new name stops the command without `--force`, and a file that takes a new name during the run stops it even with `--force`. Once every change is made, Ctrl-C no longer undoes them: the command lists the files and exits with code 130.
 
 `copy` and `hardlink` leave the originals, so they never replace one. A rewritten sheet is always a new file, never a link. A ZIP or `.msu1` input needs `--mode copy`. `hardlink` fails across filesystems. `move` across filesystems copies each file, compares the copy, and then deletes the original. `move` needs permission to delete each original. It does not take a symlinked `.cue` or `.gdi`, or a relative symlink to another folder, where it would break; use `--mode copy`. `hardlink` of a symlink links the file it points to.
 
@@ -786,7 +786,7 @@ For an MSU-1 pack, the command warns about these and still renames:
 
 `playlist` writes an `.m3u` for a multi-disc game, a ZIP holding the playlist and its discs, or a folder holding both. Required flag: `--input` (repeat for each disc). The `--output` path picks the form: `.m3u` or `.m3u8` for the playlist alone, `.zip` for the bundle, and a folder for both. A folder is an existing folder, a path ending in `/`, or a path without an extension. Without `--output`, the playlist is `<game>.m3u` beside the first disc. An existing file is never overwritten, and a `.m3u` or `.zip` output cannot be one of the inputs.
 
-A folder output moves the discs into it, and `--rename` without a folder or ZIP output renames them where they are. `--mode copy` or `hardlink` leaves the originals. A plain `.m3u` output without `--rename` does not touch the discs. A ZIP output and `--compress` always write new files, and reject `--mode move` and `hardlink`. A move or rename follows the [`rename`](#rename) rules for checks, rollback, and other filesystems. Except for that plain `.m3u`, `playlist` rejects a `.msu`, `.pcm`, or `.msu1` input, which [`rename`](#rename) handles.
+A folder output moves the discs into it. Without a folder or ZIP output, `--rename` renames them where they are. `--mode copy` or `hardlink` leaves the originals. A plain `.m3u` output without `--rename` does not touch the discs. A ZIP output and `--compress` always write new files, and reject `--mode move` and `hardlink`. A move or rename follows the [`rename`](#rename) rules for checks, rollback, and other filesystems. Except for that plain `.m3u`, `playlist` rejects a `.msu`, `.pcm`, or `.msu1` input, which [`rename`](#rename) handles.
 
 | Flag | Meaning |
 | --- | --- |

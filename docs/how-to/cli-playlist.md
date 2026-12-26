@@ -55,7 +55,7 @@ rom-weaver playlist \
   -o roms/psx/ --layout folder
 ```
 
-This writes the playlist and moves the discs and their track files into `roms/psx/Game/`, and makes any folder that is missing. Use `folder` for MinUI and muOS, `m3u-folder` for ES-DE and RetroDECK, and the default `flat` for RetroArch and Batocera. The [CLI reference](../reference/cli.md#playlist) shows where each layout puts the files.
+This writes the playlist and moves the discs and their track files into `roms/psx/Game/`. It also makes any missing folder. Use `folder` for MinUI and muOS, `m3u-folder` for ES-DE and RetroDECK, and the default `flat` for RetroArch and Batocera. The [CLI reference](../reference/cli.md#playlist) shows where each layout puts the files.
 
 Add `--mode copy` to leave the source files where they are. The command stops before changing anything when a file it would write already exists.
 
@@ -81,7 +81,7 @@ rom-weaver playlist --rename --name 'Final Fantasy VII' \
   -o roms/psx/
 ```
 
-The discs become `Final Fantasy VII (Disc 1).cue` and so on, and each `.cue` names its renamed track files. Without `--name`, the game name comes from the first disc's name. A `.zip` output leaves the original files alone. Without `-o`, `--rename` renames the discs where they are. To rename without a playlist, see [`rename`](../reference/cli.md#rename).
+The discs become `Final Fantasy VII (Disc 1).cue` and so on. Each `.cue` names its renamed track files. Without `--name`, the game name comes from the first disc's name. A `.zip` output leaves the original files alone. Without `-o`, `--rename` renames the discs where they are. To rename without a playlist, see [`rename`](../reference/cli.md#rename).
 
 ## Compress the discs
 
