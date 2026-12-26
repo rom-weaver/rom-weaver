@@ -742,6 +742,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.test.msu1.loading": msg({ id: "ui.test.msu1.loading", message: "Preparing MSU-1 pack…" }),
   "ui.test.msu1.attached": msg({ id: "ui.test.msu1.attached", message: "MSU-1 pack attached" }),
   "ui.test.msu1.failed": msg({ id: "ui.test.msu1.failed", message: "Could not attach the MSU-1 pack." }),
+  "ui.test.saveId": msg({ id: "ui.test.saveId", message: "Save ID" }),
   "ui.test.msu1.readFailed": msg({ id: "ui.test.msu1.readFailed", message: "The MSU-1 pack could not be read." }),
   "ui.test.msu1.snesRequired": msg({
     id: "ui.test.msu1.snesRequired",

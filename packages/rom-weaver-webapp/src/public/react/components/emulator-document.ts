@@ -1007,4 +1007,4 @@ ${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` 
 </html>`;
 };
 
-export { createEmulatorDocument, createEmulatorGameIdentity };
+export { createEmulatorDocument, createEmulatorGameIdentity, hashString };

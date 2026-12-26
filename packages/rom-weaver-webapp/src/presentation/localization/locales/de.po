@@ -7200,6 +7200,11 @@ msgstr "Die Eingabe entspricht dem, wofür dieser Patch erstellt wurde."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveId"
+msgstr "Spielstand-ID"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.msu1.readFailed"
 msgstr "Das MSU-1-Paket konnte nicht gelesen werden."
 

@@ -18,6 +18,8 @@ The [feature map](features.md) explains the capabilities in plain words. [Cheat 
 - [Trim support](#trim-support)
 - [Header detection and repair](#header-detection-and-repair)
 - [Browser emulator support](#browser-emulator-support)
+  - [Browser save IDs](#browser-save-ids)
+  - [Platforms without a browser core](#platforms-without-a-browser-core)
 
 <!-- END doctoc -->
 
@@ -319,7 +321,7 @@ The Emulator page supports these platforms:
 
 The core reads the disc on demand in 1 MiB pieces, so no whole copy of it is held in memory. EmulatorJS keeps no cache copy of it.
 
-A GameCube disc skips the whole-disc SHA-1, in a container or not. Its save identity is a SHA-1 of its disc ID, its byte size, its first 8 MiB, and 64 evenly spaced 64 KiB pieces. A patch that changes only bytes outside those pieces shares the original's saves.
+A GameCube disc skips the whole-disc SHA-1, in a container or not. [Its save ID](#browser-save-ids) comes from samples of the decoded disc instead.
 
 The core needs the system zip `dolphin-sys.zip` for its fonts, settings, and shaders. rom-weaver serves it from its own origin. EmulatorJS unpacks it into the core's system folder before start.
 
@@ -343,7 +345,7 @@ For a selected PS1 `.pbp`, including one inside nested archives, the Emulator pa
 
 EmulatorJS unpacks the ZIP and exposes its native disc controls when the core reports multiple discs. Temporary bundle members use a fixed ASCII basename so original filenames cannot become playlist comments. The metadata probe reports the disc count, stored-block count, and whether every disc has a validated end-offset marker in its first unused index slot.
 
-Single-disc PBP saves keep the extracted disc's SHA-1 identity, matching earlier Emulator sessions. Multi-disc PBP saves use the SHA-1 of the complete PBP; saves from earlier first-disc Emulator sessions require manual export/import. Preparing any PS1 PBP bundle temporarily keeps the expanded discs and ZIP in browser storage, and EmulatorJS unpacks the bundle into memory. Large multi-disc games can exceed browser storage or memory. The Emulator page retains the selected inner PBP while opening outer archives, so its save identity is independent of outer archive bytes and names. Other workflows continue recursive extraction by default. For multi-disc games in general, use [Make an M3U playlist](../how-to/make-playlist-browser.md). Compatibility with commercial games and in-game requests to change discs has not been verified.
+A single-disc PBP shares [its save ID](#browser-save-ids) with the disc's BIN and CHD. Multi-disc PBP saves use the SHA-1 of the complete PBP; saves from earlier first-disc Emulator sessions require manual export/import. Preparing any PS1 PBP bundle temporarily keeps the expanded discs and ZIP in browser storage, and EmulatorJS unpacks the bundle into memory. Large multi-disc games can exceed browser storage or memory. The Emulator page retains the selected inner PBP while opening outer archives, so its save identity is independent of outer archive bytes and names. Other workflows continue recursive extraction by default. For multi-disc games in general, use [Make an M3U playlist](../how-to/make-playlist-browser.md). Compatibility with commercial games and in-game requests to change discs has not been verified.
 
 A PSP PBP stays byte-identical for `checksum`, `identify`, ingest, and nested archives; the Emulator page passes it unchanged to the PSP core. Supported layouts are:
 
@@ -355,7 +357,32 @@ All eight PBP section offsets must be nondecreasing, start at or after the 40-by
 
 The [PBP format specification](https://www.psdevwiki.com/ps3/PBP) describes the section table. Header sizes and executable recognition follow [PPSSPP’s PBP reader](https://github.com/hrydgard/ppsspp/blob/master/Core/ELF/PBPReader.h), [loader](https://github.com/hrydgard/ppsspp/blob/master/Core/Loaders.cpp), [NPUMDIMG reader](https://github.com/hrydgard/ppsspp/blob/master/Core/FileSystems/BlockDevices.cpp), and [PRX header](https://github.com/hrydgard/ppsspp/blob/master/Core/ELF/PrxDecrypter.h).
 
-The Emulator page passes recognized PlayStation and Mega Drive or Genesis `.chd` files to the emulator core without extraction. It does the same for PlayStation 2 ones while alpha tools are on. rom-weaver reads the payload SHA-1 from the CHD header and the platform from the disc data, without extracting the file. Every other CHD is extracted first, including a Saturn CHD (the Saturn core cannot read one). So is a CHD inside a ZIP or 7z archive, except a PlayStation 2 one while alpha tools are on. A disc image keeps its real extension (`.iso`, `.cue`, `.img`, `.mds`, `.mdf`, `.ccd`, `.gdi`, `.toc`, `.cso`, `.pbp`, `.m3u`, `.zip` bundles, and `.bin` on PlayStation and Saturn) when it reaches the emulator, so EmulatorJS and the core can tell the format apart. A core can still lack an extension: the Saturn core does not list `.bin`, `.img`, or `.mdf`, so EmulatorJS treats those as raw 2352-byte tracks and invents a cue sheet. The one exception is a `.bin` whose cue sheet lists a single file with one `MODE1/2048` or `MODE2/2048` track: that `.bin` reaches the emulator as `.iso`, because its sectors are plain ISO data.
+The Emulator page passes recognized PlayStation and Mega Drive or Genesis `.chd` files to the emulator core without extraction. It does the same for PlayStation 2 ones while alpha tools are on. rom-weaver reads the platform and [the save ID](#browser-save-ids) from the CHD, without extracting the file. Every other CHD is extracted first, including a Saturn CHD (the Saturn core cannot read one). So is a CHD inside a ZIP or 7z archive, except a PlayStation 2 one while alpha tools are on. A disc image keeps its real extension (`.iso`, `.cue`, `.img`, `.mds`, `.mdf`, `.ccd`, `.gdi`, `.toc`, `.cso`, `.pbp`, `.m3u`, `.zip` bundles, and `.bin` on PlayStation and Saturn) when it reaches the emulator, so EmulatorJS and the core can tell the format apart. A core can still lack an extension: the Saturn core does not list `.bin`, `.img`, or `.mdf`, so EmulatorJS treats those as raw 2352-byte tracks and invents a cue sheet. The one exception is a `.bin` whose cue sheet lists a single file with one `MODE1/2048` or `MODE2/2048` track: that `.bin` reaches the emulator as `.iso`, because its sectors are plain ISO data.
+
+### Browser save IDs
+
+The Emulator page stores a save under a 40-digit ID, not under the file name. For most games it is the SHA-1 of the ROM. An archive does not change it, because the page hashes the ROM inside. These games have an ID that several formats share:
+
+| System | Formats that share a save | What the ID covers |
+| ------ | ------------------------- | ------------------ |
+| PlayStation, Saturn | Track 1 BIN, one BIN of all tracks, CHD with compressed hunks, single-disc PBP, and an archive of any of these | Every sector of the first track, up to the end of its ISO volume. Audio tracks are not covered. |
+| GameCube | ISO, GCM, RVZ, WIA, GCZ, CISO, and an ISO in an archive | The disc header, the main executable, the file table, and 8 evenly spaced 128 KiB pieces of the file data. |
+| PSP | ISO, CSO, and CHD | The SHA-1 of the ISO. |
+| Nintendo 3DS | CCI or `.3ds` and its `.zcci` or `.z3ds`; CXI and its `.zcxi`; 3DSX and its `.z3dsx` | The SHA-1 of the uncompressed file. |
+| PlayStation 2 | Every game | None. All games share one memory card. |
+
+A patch gives a disc another ID when it changes a covered byte. A GameCube patch that keeps the executable and the file table, and changes only file data between the pieces, shares the original's save.
+
+These files keep an ID of their own, so another format does not find their save:
+
+- A CHD without compression, a CHD of version 4 or older, a CHD that needs a parent, and a CHD with stored subcode or an unusual hunk size.
+- An image with 2048-byte sectors, such as an ISO of a PlayStation disc. It lacks bytes that the BIN has.
+- A PBP with more than one disc.
+- A CXI and a CCI of one 3DS game. They are different files, and a CIA does not play.
+
+A save from before formats shared an ID moves to the shared ID the next time you load the file it belongs to. When two formats of one disc already have different saves, neither is replaced: each file keeps its own save until you delete one of them.
+
+### Platforms without a browser core
 
 rom-weaver does not bundle EmulatorJS cores for these platforms:
 

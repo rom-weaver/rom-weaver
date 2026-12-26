@@ -80,6 +80,7 @@ export const EmulatorJsAction = ({
       const entry = {
         blob: loaded.blob,
         checksum: loaded.checksum,
+        saveIds: loaded.saveIds,
         core,
         fileName: renameRomToOutput(output.fileName, loaded.fileName),
         id: output.id,

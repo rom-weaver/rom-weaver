@@ -7200,6 +7200,11 @@ msgstr "The input matches what this patch was made for."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveId"
+msgstr "Save ID"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.msu1.readFailed"
 msgstr "The MSU-1 pack could not be read."
 

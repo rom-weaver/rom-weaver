@@ -1,3 +1,4 @@
+import { DISC_ID_ALGORITHM } from "../../lib/disc-id.ts";
 import { getEngineError, OUT_OF_MEMORY_MESSAGE_REGEX, RomWeaverError, throwIfAborted } from "../../lib/errors.ts";
 import { createRomWeaverOutputScope } from "../../lib/runtime/run-output-paths.ts";
 import { toRomWeaverOptions } from "../../lib/runtime/run-options.ts";
@@ -78,7 +79,8 @@ const preparePbpEmulatorBundle = async (
     const checksumSource = discCount === 1 ? bins[0]?.filePath : staged.filePath;
     if (!checksumSource) throw new Error("PBP extraction returned no disc to checksum.");
     const { checksums } = await invokeRomWeaverChecksumWorker({
-      algorithms: ["sha1"],
+      // A PBP of one disc shares its save with the disc's BIN and CHD.
+      algorithms: discCount === 1 ? ["sha1", DISC_ID_ALGORITHM] : ["sha1"],
       autoExtract: false,
       onProgress: options.onProgress,
       signal: options.signal,
@@ -121,7 +123,7 @@ const preparePbpEmulatorBundle = async (
     const release = async () => {
       await scope.cleanup().catch(() => undefined);
     };
-    return { blob, checksum: checksums.sha1, expandedSizeBytes, release };
+    return { blob, checksum: checksums.sha1, discId: checksums[DISC_ID_ALGORITHM], expandedSizeBytes, release };
   } catch (error) {
     const storageError = await withBrowserOutputStorageFailureContext(error, { operationLabel: "Preparing PBP discs" });
     if (storageError !== error || (error instanceof DOMException && error.name === "QuotaExceededError")) {

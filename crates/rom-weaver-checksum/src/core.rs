@@ -30,6 +30,8 @@ use sha1::Sha1;
 use sha2::Sha256;
 use tracing::trace;
 
+use crate::disc_id::{DISC_ID_ALGORITHM, DiscIdHasher};
+
 /// Static facts about one checksum algorithm: its id, the hex digest width and a
 /// display label. `ALGORITHM_TABLE` is the one list every consumer derives from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -839,6 +841,7 @@ pub(super) enum Algorithm {
     Crc32c,
     Crc16,
     Adler32,
+    DiscId,
 }
 
 impl Algorithm {
@@ -852,6 +855,7 @@ impl Algorithm {
             "crc32c" => Some(Self::Crc32c),
             "crc16" => Some(Self::Crc16),
             "adler32" => Some(Self::Adler32),
+            DISC_ID_ALGORITHM => Some(Self::DiscId),
             _ => None,
         }
     }
@@ -866,6 +870,7 @@ impl Algorithm {
             Self::Crc32c => "crc32c",
             Self::Crc16 => "crc16",
             Self::Adler32 => "adler32",
+            Self::DiscId => DISC_ID_ALGORITHM,
         }
     }
 }
@@ -879,6 +884,7 @@ pub(super) enum HasherState {
     Crc32c(u32),
     Crc16(Crc16State<ARC>),
     Adler32(Adler32),
+    DiscId(Box<DiscIdHasher>),
 }
 
 impl HasherState {
@@ -892,6 +898,7 @@ impl HasherState {
             Algorithm::Crc32c => Self::Crc32c(0),
             Algorithm::Crc16 => Self::Crc16(Crc16State::<ARC>::new()),
             Algorithm::Adler32 => Self::Adler32(Adler32::new()),
+            Algorithm::DiscId => Self::DiscId(Box::default()),
         }
     }
 
@@ -907,11 +914,13 @@ impl HasherState {
             Self::Crc32c(state) => *state = crc32c_append(*state, bytes),
             Self::Crc16(state) => state.update(bytes),
             Self::Adler32(state) => state.write_slice(bytes),
+            Self::DiscId(state) => state.update(bytes),
         }
     }
 
-    pub(super) fn finalize(self) -> String {
-        match self {
+    /// The digest, or `None` when the bytes have none, such as the disc ID of a cartridge ROM.
+    pub(super) fn finalize(self) -> Option<String> {
+        Some(match self {
             Self::Crc32(state) => format!("{:08x}", state.finalize()),
             Self::Md5(state) => hex_encode(&state.finalize()),
             Self::Sha1(state) => hex_encode(&state.finalize()),
@@ -920,7 +929,8 @@ impl HasherState {
             Self::Crc32c(state) => format!("{state:08x}"),
             Self::Crc16(state) => format!("{:04x}", state.get()),
             Self::Adler32(state) => format!("{:08x}", state.checksum()),
-        }
+            Self::DiscId(state) => return state.finalize(),
+        })
     }
 }
 
@@ -947,7 +957,9 @@ impl HasherBatch {
     pub(super) fn into_results(self) -> BTreeMap<String, String> {
         self.states
             .into_iter()
-            .map(|(algorithm, state)| (algorithm.name().to_string(), state.finalize()))
+            .filter_map(|(algorithm, state)| {
+                Some((algorithm.name().to_string(), state.finalize()?))
+            })
             .collect()
     }
 }

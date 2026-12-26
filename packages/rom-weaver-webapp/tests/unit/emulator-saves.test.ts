@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  adoptEmulatorSave,
   createEmulatorSaveExport,
   configureEmulatorSaveStorage,
   clearPendingTestSave,
@@ -9,6 +10,7 @@ import {
   importEmulatorSavePart,
   importPs2MemoryCard,
   registerEmulatorSaveBridge,
+  listEmulatorSaveSha1s,
   listEmulatorSaves,
   loadDroppedSram,
   parseSerializedEmulatorSave,
@@ -62,6 +64,14 @@ class FakeObjectStore {
 
   get(key: string): FakeRequest {
     return this.finish(() => this.values.get(key));
+  }
+
+  getKey(key: string): FakeRequest {
+    return this.finish(() => (this.values.has(key) ? key : undefined));
+  }
+
+  getAllKeys(): FakeRequest {
+    return this.finish(() => [...this.values.keys()]);
   }
 
   getAll(): FakeRequest {
@@ -952,6 +962,62 @@ describe("PS2 memory card", () => {
       sram: new Uint8Array(3),
     });
     await expect(importEmulatorSave(backup)).rejects.toThrow("this file has 3.");
+  });
+});
+
+describe("saves that the formats of a disc share", () => {
+  const shared = "a".repeat(40);
+  const own = "b".repeat(40);
+  const otherOwn = "c".repeat(40);
+  const saveOf = (gameId: string, bytes: number[]) => ({
+    ...record,
+    gameId,
+    gameName: gameId,
+    sram: new Uint8Array(bytes),
+  });
+  const seed = (...saves: EmulatorSaveRecord[]) => {
+    const database = new FakeDatabase();
+    for (const save of saves) database.seed(save.gameId, save);
+    vi.stubGlobal("indexedDB", createFakeIndexedDb(database));
+    return database;
+  };
+
+  it("lists the SHA-1 of every save, an old CHD one included, and leaves the PS2 card out", async () => {
+    seed(saveOf(own, [1]), saveOf(`${own}.chd`, [2]), saveOf(`${otherOwn}.chd`, [3]), saveOf("ps2-memory-card", [4]));
+    expect(await listEmulatorSaveSha1s()).toEqual([own, otherOwn]);
+  });
+
+  it("moves a disc's only save to the shared ID with its data, name and time", async () => {
+    const database = seed(saveOf(own, [1, 2]));
+    await expect(adoptEmulatorSave(shared, [own])).resolves.toBe(shared);
+    expect(database.stored(shared)).toEqual({ ...saveOf(shared, [1, 2]) });
+    expect(database.stored(own)).toBeUndefined();
+  });
+
+  it("moves an old CHD record too", async () => {
+    const database = seed(saveOf(`${own}.chd`, [1, 2]));
+    await expect(adoptEmulatorSave(shared, [own])).resolves.toBe(shared);
+    expect(database.stored(shared)).toEqual({ ...saveOf(shared, [1, 2]) });
+    expect(await listEmulatorSaveSha1s()).toEqual([shared]);
+  });
+
+  it("keeps both saves when another format already has one under the shared ID", async () => {
+    const database = seed(saveOf(shared, [1]), saveOf(own, [2]));
+    await expect(adoptEmulatorSave(shared, [own])).resolves.toBe(own);
+    expect(database.stored(shared)).toEqual(saveOf(shared, [1]));
+    expect(database.stored(own)).toEqual(saveOf(own, [2]));
+  });
+
+  it("moves neither of two saves that one file had", async () => {
+    const database = seed(saveOf(own, [1]), saveOf(otherOwn, [2]));
+    await expect(adoptEmulatorSave(shared, [own, otherOwn])).resolves.toBe(own);
+    expect(database.stored(shared)).toBeUndefined();
+    expect(database.stored(otherOwn)).toEqual(saveOf(otherOwn, [2]));
+  });
+
+  it("uses the shared ID when the file had no save", async () => {
+    seed(saveOf(shared, [1]));
+    await expect(adoptEmulatorSave(shared, [])).resolves.toBe(shared);
   });
 });
 

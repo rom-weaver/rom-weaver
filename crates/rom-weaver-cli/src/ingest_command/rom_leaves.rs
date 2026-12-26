@@ -1,4 +1,5 @@
 use super::*;
+use rom_weaver_checksum::DISC_ID_ALGORITHM;
 
 impl CliApp {
     pub(super) fn ingest_rom_leaves(
@@ -267,7 +268,7 @@ impl CliApp {
                     serde_json::from_value::<BTreeMap<String, String>>(value.clone()).ok()
                 })
                 .filter(|checksums| !checksums.is_empty());
-            let asset = if let Some(checksums) = inline_checksums {
+            let mut asset = if let Some(checksums) = inline_checksums {
                 asset.checksum_variants = match inline_variants {
                     Some(variants) => variants.clone(),
                     None => vec![json!({
@@ -288,9 +289,29 @@ impl CliApp {
             } else {
                 self.fill_asset_checksums(asset, Path::new(path), algorithms, context)?
             };
+            Self::fill_gamecube_disc_id(&mut asset, Path::new(path), algorithms);
             assets.push(asset);
         }
         Ok((assets, signature_patches))
+    }
+
+    /// A GameCube disc ID covers samples across the disc, so the streaming hashers cannot give it.
+    fn fill_gamecube_disc_id(asset: &mut IngestRomAsset, path: &Path, algorithms: &[String]) {
+        if asset.platform.as_deref()
+            != Some(rom_weaver_checksum::platform_detection::platform::GAMECUBE)
+            || !algorithms
+                .iter()
+                .any(|algorithm| algorithm.eq_ignore_ascii_case(DISC_ID_ALGORITHM))
+        {
+            return;
+        }
+        match rom_weaver_containers::read_disc_id(path) {
+            Ok(Some(id)) => {
+                asset.checksums.insert(DISC_ID_ALGORITHM.to_string(), id);
+            }
+            Ok(None) => trace!(path = %path.display(), "extracted disc has no disc id"),
+            Err(error) => debug!(%error, path = %path.display(), "could not read the disc id"),
+        }
     }
 
     /// Delete ROM leaves that were extracted only to be classified and were then not selected, so

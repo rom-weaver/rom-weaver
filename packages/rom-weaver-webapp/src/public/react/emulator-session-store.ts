@@ -10,7 +10,10 @@ import { PS2_CORE } from "./components/emulatorjs.ts";
 type EmulatorSessionSource = "apply" | "local";
 
 type EmulatorSessionEntry = {
+  /** Names the game's save. Usually the ROM's SHA-1; see `saveIds`. */
   checksum?: string;
+  /** Set for a disc whose formats share a save: every ID of this file's saves, its own first. */
+  saveIds?: () => Promise<string[]>;
   id: string;
   fileName: string;
   platform?: string;
@@ -137,6 +140,7 @@ const prepareEntry = async (id: string): Promise<Blob | null> => {
               ...candidate,
               blob: preparedBlob,
               checksum: loaded.checksum,
+              saveIds: loaded.saveIds,
               ...(usesLoaded && loaded.release ? { releaseRom: loaded.release } : {}),
               ...(loaded.expandedSizeBytes === undefined
                 ? {}

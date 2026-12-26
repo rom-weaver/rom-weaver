@@ -18,7 +18,7 @@ pub const DETECT_PREFIX_BYTES: usize = 2 * 1024 * 1024;
 
 /// 12-byte CD raw-sector sync pattern (`00 FF×10 00`) that marks 2352-byte
 /// framing; its absence means the image is plain 2048-byte logical sectors.
-const CD_SYNC: [u8; 12] = [
+pub(crate) const CD_SYNC: [u8; 12] = [
     0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00,
 ];
 /// Raw CD sector size (sync + header + user data + EDC/ECC).

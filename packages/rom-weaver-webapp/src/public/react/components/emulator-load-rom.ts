@@ -2,11 +2,14 @@ import {
   isZ3dsCompressedExtension,
   z3dsCompressedExtensionForSourceExtension,
 } from "../../../lib/compression/z3ds-subtypes.ts";
+import { DISC_ID_ALGORITHM } from "../../../lib/disc-id.ts";
 import type { WorkflowProgress } from "../../../platform/browser/browser-api.ts";
 import { isRomFileName } from "../file-classification.ts";
+import { resolveEmulatorSaveId } from "./emulator-save-id.ts";
 import {
   coreReadsChd,
   coreReadsZ3ds,
+  coreSharesDiscSaves,
   getEmulatorJsCore,
   isDolphinDirectDiscName,
   isWiiPlatform,
@@ -16,6 +19,7 @@ import {
 type BrowserApi = typeof import("../../../platform/browser/browser-api.ts");
 type IngestRom = BrowserApi["ingestRom"];
 type ProbeRom = BrowserApi["probeRom"];
+type RomProbe = Awaited<ReturnType<ProbeRom>>;
 type ArchiveOutput = Awaited<ReturnType<IngestRom>>["outputs"][number];
 type LoadEmulatorRomOptions = {
   onProgress?: (progress: WorkflowProgress) => void;
@@ -27,6 +31,33 @@ type LoadEmulatorRomOptions = {
 const normalizedSha1 = (value: string | undefined): string | undefined => {
   const sha1 = value?.trim().toLowerCase();
   return sha1 && /^[a-f0-9]{40}$/.test(sha1) ? sha1 : undefined;
+};
+
+/** The IDs of a loaded disc's save. `checksum` names the save; see `LoadedEmulatorRom.saveIds` for the rest. */
+type SaveIdentity = Pick<LoadedEmulatorRom, "checksum" | "saveIds">;
+
+/** `ownIds` are the IDs that only this file has, which named its saves before formats shared one. */
+const discSaveIdentity = (discId: string, ownIds: () => Promise<string[]>): SaveIdentity => {
+  let ids: Promise<string[]> | undefined;
+  return {
+    checksum: discId,
+    saveIds: () => {
+      ids ??= ownIds().then((own) => [...new Set([...own, discId])]);
+      return ids;
+    },
+  };
+};
+
+/** A disc's save is shared by its formats when the core plays more than one and the engine named the disc. */
+const sharedSaveIdentity = (
+  core: string | undefined,
+  discId: string | undefined,
+  ownId: string,
+  otherOwnId?: string,
+): SaveIdentity => {
+  const shared = coreSharesDiscSaves(core) ? normalizedSha1(discId) : undefined;
+  if (!shared) return { checksum: ownId };
+  return discSaveIdentity(shared, async () => (otherOwnId ? [ownId, otherOwnId] : [ownId]));
 };
 
 /**
@@ -77,6 +108,10 @@ const compressedPlayName = (sourceName: string, payloadName: string, platform: s
   const name = `${sourceName.trim().replace(/\.[^./]+$/, "")}.${compressed}`;
   return coreReadsZ3ds(getEmulatorJsCore(platform, payloadName), name) ? name : undefined;
 };
+
+/** A name that already says the file is a cartridge or 3DS game, so it cannot hold a CD. */
+const isCartridgeName = (fileName: string) =>
+  isZ3dsCompressedExtension(extensionOf(fileName)) || !!getEmulatorJsCore(undefined, fileName);
 
 type ReadRange = (offset: number, length: number) => Promise<Uint8Array>;
 
@@ -148,17 +183,17 @@ const cookedBinIsoName = async (
  * A CHD goes to EmulatorJS as-is when its core reads CHD: a decompressed
  * multi-track disc would be several files the player cannot take as one blob.
  * The metadata-only probe supplies the platform, decoded from the disc data,
- * and the header's payload SHA-1, which becomes the save identity. Returns
- * `undefined` when the disc belongs to a core that cannot read a CHD (ppsspp)
- * or the probe named no platform at all, leaving the caller to extract the
- * disc as it did before.
+ * and the IDs that name the save. `playableChd` returns `undefined` when the
+ * disc belongs to a core that cannot read a CHD (ppsspp) or the probe named no
+ * platform at all, leaving the caller to extract the disc as it did before.
  *
- * An archived CHD plays as-is only on PlayStation 2. Other archived discs keep their saves under the extracted
- * disc's SHA-1. They MUST still be extracted, or those saves are lost.
+ * An archived CHD plays as-is only on PlayStation 2. Other archived discs have saves from before formats shared
+ * one, under the extracted disc's SHA-1. They MUST still be extracted, or those saves are not found.
  */
-const loadEmulatorChd = async (blob: Blob, fileName: string, probeRom: ProbeRom, options: LoadEmulatorRomOptions) => {
+const probeEmulatorChd = async (blob: Blob, fileName: string, probeRom: ProbeRom, options: LoadEmulatorRomOptions) => {
   let sequence = 0;
-  const probe = await probeRom(blob, fileName, {
+  return probeRom(blob, fileName, {
+    discId: true,
     onProgress: (progress: { label?: string; message?: string; percent?: number | null; stage?: string }) =>
       options.onProgress?.({
         id: "emulator-probe",
@@ -171,11 +206,22 @@ const loadEmulatorChd = async (blob: Blob, fileName: string, probeRom: ProbeRom,
       }),
     signal: options.signal,
   });
+};
+
+const chdPayloadSha1 = (probe: RomProbe | undefined) =>
+  normalizedSha1(probe?.chd?.rawSha1) || normalizedSha1(probe?.chd?.sha1);
+
+const playableChd = (probe: RomProbe, blob: Blob, fileName: string, archived: boolean | undefined) => {
   const core = getEmulatorJsCore(probe.platform, fileName);
-  if (!(options.archivedChd ? core === PS2_CORE : coreReadsChd(core))) return undefined;
-  const checksum = normalizedSha1(probe.chd?.rawSha1) || normalizedSha1(probe.chd?.sha1);
-  if (!checksum) throw new Error("The CHD header carries no SHA-1, so rom-weaver cannot identify its saves.");
-  return { blob, checksum, fileName, ...(probe.platform ? { platform: probe.platform } : {}) };
+  if (!(archived ? core === PS2_CORE : coreReadsChd(core))) return undefined;
+  const payloadSha1 = chdPayloadSha1(probe);
+  if (!payloadSha1) throw new Error("The CHD header carries no SHA-1, so rom-weaver cannot identify its saves.");
+  return {
+    blob,
+    ...sharedSaveIdentity(core, probe.discId, payloadSha1),
+    fileName,
+    ...(probe.platform ? { platform: probe.platform } : {}),
+  };
 };
 
 /** The start of the file: the disc header and apploader, or a container's header and block tables. */
@@ -184,8 +230,9 @@ const DISC_IDENTITY_PIECES = 64;
 const DISC_IDENTITY_PIECE_BYTES = 64 * 1024;
 
 /**
- * SHA-1 of the disc ID, the file size, the first 8 MiB and 64 evenly spaced 64 KiB pieces after it. It reads
- * about 12 MiB, so a patch that changes only bytes outside those pieces keeps the original's identity.
+ * SHA-1 of the game ID, the file size, the first 8 MiB and 64 evenly spaced 64 KiB pieces after it. It differs
+ * between an ISO and an RVZ of one disc. It named every GameCube save before the formats shared one, so the
+ * result MUST NOT change, or those saves are not found.
  */
 const directDiscChecksum = async (blob: Blob, gameId: string): Promise<string> => {
   const parts: BlobPart[] = [`${gameId}:${blob.size}:`, blob.slice(0, DISC_IDENTITY_HEAD_BYTES)];
@@ -201,8 +248,8 @@ const directDiscChecksum = async (blob: Blob, gameId: string): Promise<string> =
 /**
  * A GameCube disc (ISO, GCM or a compressed container) goes to the dolphin core
  * as-is. Extracting a container would expand it to 1.4 GB, and a SHA-1 of the
- * whole disc would hold up boot, so the save is named from a sampled hash
- * instead. A Wii disc also skips both. Returns `undefined` for other files,
+ * whole disc would hold up boot, so the engine names the save from samples of
+ * the decoded disc instead. A Wii disc also skips both. Returns `undefined` for other files,
  * such as a PlayStation ISO, which then take the usual path.
  */
 const loadEmulatorDirectDisc = async (
@@ -213,7 +260,7 @@ const loadEmulatorDirectDisc = async (
 ) => {
   let probe: Awaited<ReturnType<ProbeRom>> | undefined;
   try {
-    probe = await probeRom(blob, fileName, { signal: options.signal });
+    probe = await probeRom(blob, fileName, { discId: true, signal: options.signal });
   } catch (error) {
     // Other systems' ISOs reach this probe too; one it cannot read still loads the usual way.
     if (options.signal?.aborted) throw error;
@@ -222,13 +269,23 @@ const loadEmulatorDirectDisc = async (
   if (!(probe?.platform && probe.gameId)) return undefined;
   const isDisc = getEmulatorJsCore(probe.platform) === "dolphin" || isWiiPlatform(probe.platform);
   if (!isDisc) return undefined;
-  const checksum = await directDiscChecksum(blob, probe.gameId);
-  return { blob, checksum, fileName, platform: probe.platform };
+  const { gameId, platform } = probe;
+  const discId = normalizedSha1(probe.discId);
+  const identity = discId
+    ? discSaveIdentity(discId, async () => [await directDiscChecksum(blob, gameId)])
+    : { checksum: await directDiscChecksum(blob, gameId) };
+  return { blob, ...identity, fileName, platform };
 };
 
 type LoadedEmulatorRom = {
   blob: Blob;
+  /** Names the game's save: the ROM's SHA-1, or for a disc the ID that its formats share. */
   checksum: string;
+  /**
+   * Set for a disc whose formats share a save: every ID that a save of this file can have. The first one belongs
+   * to this file alone. Reads part of the disc on the first call.
+   */
+  saveIds?: () => Promise<string[]>;
   fileName: string;
   platform?: string;
   expandedSizeBytes?: number;
@@ -271,7 +328,7 @@ const loadEmulatorPbp = async (
   }
   return {
     blob: prepared.blob,
-    checksum,
+    ...sharedSaveIdentity(getEmulatorJsCore("Sony PlayStation"), prepared.discId, checksum),
     expandedSizeBytes: prepared.expandedSizeBytes,
     fileName: fileName.trim().replace(/\.pbp$/i, ".zip"),
     platform: "Sony PlayStation",
@@ -283,7 +340,7 @@ const loadEmulatorPbp = async (
 const loadArchivedChd = async (chd: ArchiveOutput, archived: Blob, options: LoadEmulatorRomOptions) => {
   const release = createReleaseOnce(() => chd.dispose());
   try {
-    const loaded = await loadEmulatorRom(archived, chd.fileName, { ...options, archivedChd: true });
+    const loaded = await readEmulatorRom(archived, chd.fileName, { ...options, archivedChd: true });
     if (loaded.blob === archived) return { ...loaded, release };
     await release();
     return loaded;
@@ -293,10 +350,10 @@ const loadArchivedChd = async (chd: ArchiveOutput, archived: Blob, options: Load
   }
 };
 
-const loadEmulatorRom = async (
+const readEmulatorRom = async (
   blob: Blob,
   fileName: string,
-  options: LoadEmulatorRomOptions = {},
+  options: LoadEmulatorRomOptions,
 ): Promise<LoadedEmulatorRom> => {
   const api = await import("../../../platform/browser/browser-api.ts");
   const { getIngestOutputBlob, getIngestOutputFile, ingestRom, probeRom, readIngestOutputRange } = api;
@@ -315,8 +372,9 @@ const loadEmulatorRom = async (
     const loaded = await loadEmulatorPbp(blob, fileName, api, { onProgress, signal: options.signal });
     if (loaded) return loaded;
   }
-  if (isChdFileName(fileName)) {
-    const loaded = await loadEmulatorChd(blob, fileName, probeRom, options);
+  const chd = isChdFileName(fileName) ? await probeEmulatorChd(blob, fileName, probeRom, options) : undefined;
+  if (chd) {
+    const loaded = playableChd(chd, blob, fileName, options.archivedChd);
     if (loaded) return loaded;
   }
   if (isDolphinDirectDiscName(fileName)) {
@@ -324,9 +382,11 @@ const loadEmulatorRom = async (
     if (loaded) return loaded;
   }
   const { outputs, result } = await ingestRom(blob, fileName, {
+    // The CHD's own probe already has its disc ID.
+    checksumAlgorithms: chd || isCartridgeName(fileName) ? ["sha1"] : ["sha1", DISC_ID_ALGORITHM],
     identify: false,
-    preserveNestedFormats: isChdFileName(fileName) ? ["pbp"] : ["pbp", "chd"],
-    // Saves of an archived disc are stored under the SHA-1 of all its tracks in one BIN.
+    preserveNestedFormats: chd ? ["pbp"] : ["pbp", "chd"],
+    // Earlier saves of an archived disc are stored under the SHA-1 of all its tracks in one BIN.
     ...(options.archivedChd ? { splitBin: false } : {}),
     onProgress,
     signal: options.signal,
@@ -345,8 +405,10 @@ const loadEmulatorRom = async (
     if (bare) {
       const checksum = normalizedSha1(bare.checksums?.sha1);
       if (!checksum) throw new Error("rom-weaver did not return the ROM SHA-1 checksum.");
-      await assertPlayable3ds(getEmulatorJsCore(bare.platform, fileName), readBlobRange(blob));
-      return { blob, checksum, fileName, ...(bare.platform ? { platform: bare.platform } : {}) };
+      const core = getEmulatorJsCore(bare.platform, fileName);
+      await assertPlayable3ds(core, readBlobRange(blob));
+      const identity = sharedSaveIdentity(core, bare.checksums?.[DISC_ID_ALGORITHM], checksum);
+      return { blob, ...identity, fileName, ...(bare.platform ? { platform: bare.platform } : {}) };
     }
     const chosen = pickEmulatorRomOutput(outputs);
     const checksum = normalizedSha1(chosen.checksums?.sha1);
@@ -363,7 +425,7 @@ const loadEmulatorRom = async (
       // The extracted Blob outlives its output; release the ingest copy before the bundle stages another.
       const extracted = await getIngestOutputBlob(chosen);
       await releaseOutputs();
-      return await loadEmulatorRom(extracted, chosen.fileName, options);
+      return await readEmulatorRom(extracted, chosen.fileName, options);
     }
     if (isChdFileName(chosen.fileName) && !isChdFileName(fileName)) {
       const archived = await getIngestOutputFile(chosen);
@@ -373,12 +435,30 @@ const loadEmulatorRom = async (
     const romFileName = (await cookedBinIsoName(chosen, outputs, getIngestOutputBlob)) ?? chosen.fileName;
     const extracted = await getIngestOutputFile(chosen);
     await assertPlayable3ds(getEmulatorJsCore(platform, romFileName), readBlobRange(extracted));
+    const identity = sharedSaveIdentity(
+      getEmulatorJsCore(platform ?? chd?.platform, romFileName),
+      chd ? chd.discId : chosen.checksums?.[DISC_ID_ALGORITHM],
+      checksum,
+      // Archived discs played as they were for a while, with their saves under the CHD's payload SHA-1.
+      options.archivedChd ? chdPayloadSha1(chd) : undefined,
+    );
     kept = chosen;
     const release = createReleaseOnce(() => chosen.dispose());
-    return { blob: extracted, checksum, fileName: romFileName, release, ...(platform ? { platform } : {}) };
+    return { blob: extracted, ...identity, fileName: romFileName, release, ...(platform ? { platform } : {}) };
   } finally {
     await releaseOutputs();
   }
+};
+
+/** Prepares a file for the player and finds the ID of its save, which other formats of the same disc also use. */
+const loadEmulatorRom = async (
+  blob: Blob,
+  fileName: string,
+  options: Omit<LoadEmulatorRomOptions, "archivedChd"> = {},
+): Promise<LoadedEmulatorRom> => {
+  const loaded = await readEmulatorRom(blob, fileName, options);
+  if (!loaded.saveIds) return loaded;
+  return { ...loaded, checksum: await resolveEmulatorSaveId(loaded.checksum, loaded.saveIds) };
 };
 
 export { loadEmulatorRom, pickEmulatorRomOutput, releaseLoadedEmulatorRom, renameRomToOutput };

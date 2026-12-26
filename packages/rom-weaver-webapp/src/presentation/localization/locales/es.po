@@ -7200,6 +7200,11 @@ msgstr "La entrada coincide con aquella para la que se creó este parche."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveId"
+msgstr "ID de la partida guardada"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.msu1.readFailed"
 msgstr "No se pudo leer el paquete MSU-1."
 

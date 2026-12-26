@@ -146,6 +146,39 @@ impl<F: Read + Seek> Chd<F> {
 }
 
 impl ChdReaderMetadata {
+    /// The CRC-16 that a V5 map stores for each of the first `count` decoded hunks, following
+    /// hunks that repeat an earlier one. `None` when any of them has none: an uncompressed map,
+    /// a map before V5, or a hunk held by a parent CHD.
+    pub(crate) fn stored_hunk_crc16s(&self, count: u32) -> Option<Vec<u16>> {
+        (0..count)
+            .map(|hunk| self.stored_hunk_crc16(hunk))
+            .collect()
+    }
+
+    fn stored_hunk_crc16(&self, mut hunk: u32) -> Option<u16> {
+        loop {
+            let MapEntry::V5Compressed(entry) = self.map.get_entry(hunk as usize)? else {
+                return None;
+            };
+            match entry.hunk_type().ok()? {
+                CompressionTypeV5::CompressionType0
+                | CompressionTypeV5::CompressionType1
+                | CompressionTypeV5::CompressionType2
+                | CompressionTypeV5::CompressionType3
+                | CompressionTypeV5::CompressionNone => return Some(entry.hunk_crc()),
+                // A repeated hunk always names an earlier one, which also bounds this loop.
+                CompressionTypeV5::CompressionSelf => {
+                    let earlier = u32::try_from(entry.block_offset()).ok()?;
+                    if earlier >= hunk {
+                        return None;
+                    }
+                    hunk = earlier;
+                }
+                _ => return None,
+            }
+        }
+    }
+
     /// The reader MUST refer to the same file used to parse this header and map.
     pub(crate) fn open<F: Read + Seek>(
         &self,
