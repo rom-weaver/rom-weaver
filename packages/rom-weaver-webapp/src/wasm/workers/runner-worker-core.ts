@@ -43,7 +43,7 @@ type RunnerWorkerMessageQueueOptions = {
 
 type RunnerWorkerRunOptions = RomWeaverRunJsonOptions<RomWeaverRunJsonEvent, unknown> &
   RomWeaverWorkerRunJsonOptions<RomWeaverRunJsonEvent, unknown> &
-  Pick<BrowserOpfsRunOptions, "hostSelect">;
+  Pick<BrowserOpfsRunOptions, "hostSelect" | "onEngineCrash">;
 type UnknownRecord = Record<string, unknown>;
 
 export function createRunnerWorkerMessageQueue({ postMessage, initRunner }: RunnerWorkerMessageQueueOptions) {
@@ -171,6 +171,9 @@ export function createRunnerWorkerMessageQueue({ postMessage, initRunner }: Runn
               `[runner-worker] hostSelect woke with ${indices.length} selected index(es) [${indices.join(",")}]`,
             );
             return indices;
+          },
+          onEngineCrash(error: Error) {
+            postMessage({ error: serializeError(error, message), requestId, type: "error" });
           },
           onEvent(event: RomWeaverRunJsonEvent) {
             postMessage({ event, requestId, type: "event" });

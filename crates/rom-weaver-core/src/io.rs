@@ -17,7 +17,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::parallel_heap::{parallel_heap_reserve, reserve_parallel_heap, wasm_heap_pages};
-use crate::{IoOp, IoResultExt, Result, RomWeaverError};
+use crate::{IoOp, IoResultExt, Result, RomWeaverError, worker_builder};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileChunk {
@@ -552,12 +552,13 @@ where
     reserve_parallel_heap(parallel_heap_reserve(worker_count));
     let heap_pages_before = wasm_heap_pages();
     let outcome = thread::scope(|scope| -> Result<()> {
-        for _ in 0..worker_count {
+        let mut started = 0usize;
+        for index in 0..worker_count {
             let work_rx = &work_rx;
             let result_tx = result_tx.clone();
             let make_worker_state = &make_worker_state;
             let compress_task = &compress_task;
-            scope.spawn(move || {
+            let worker = move || {
                 let mut worker_state =
                     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(make_worker_state))
                     {
@@ -592,9 +593,26 @@ where
                         break;
                     }
                 }
-            });
+            };
+            if let Err(error) =
+                worker_builder(index).and_then(|builder| builder.spawn_scoped(scope, worker))
+            {
+                // Each further attempt would only wait out the browser pool's spawn timeout.
+                tracing::debug!(started, worker_count, %error, "ordered streaming worker refused");
+                break;
+            }
+            started += 1;
         }
         drop(result_tx);
+
+        if started == 0 {
+            let mut worker_state = make_worker_state();
+            for (index, task) in tasks.enumerate() {
+                let work = read_task(index, task)?;
+                collect_output(index, compress_task(&mut worker_state, index, work)?)?;
+            }
+            return Ok(());
+        }
 
         let mut next_to_read = 0usize;
         let mut next_to_collect = 0usize;

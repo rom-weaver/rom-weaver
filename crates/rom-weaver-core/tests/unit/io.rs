@@ -139,6 +139,36 @@ fn ordered_streaming_compress_collects_worker_results_in_task_order() {
 }
 
 #[test]
+fn ordered_streaming_compress_finishes_with_the_workers_the_host_allowed() {
+    for limit in [0usize, 1, 3] {
+        crate::set_test_worker_limit(Some(limit));
+        let mut collected = Vec::new();
+        let result = ordered_streaming_compress(
+            0usize..32,
+            8,
+            OrderedStreamingMessages {
+                worker_closed: "workers closed",
+                result_closed: "results closed",
+            },
+            |_, task| Ok(task),
+            || (),
+            |_, _, task| Ok((task * 10, std::thread::current().id())),
+            |_, output| {
+                collected.push(output);
+                Ok(())
+            },
+        );
+        crate::set_test_worker_limit(None);
+        result.expect("pipeline");
+
+        let (values, threads): (Vec<_>, HashSet<_>) = collected.into_iter().unzip();
+        assert_eq!(values, (0..32).map(|task| task * 10).collect::<Vec<_>>());
+        assert!(threads.len() <= limit.max(1), "limit {limit}: {threads:?}");
+        assert_eq!(threads.contains(&std::thread::current().id()), limit == 0);
+    }
+}
+
+#[test]
 fn ordered_streaming_compress_returns_collector_errors_without_deadlock() {
     let tasks = 0usize..64usize;
     let result = ordered_streaming_compress(
