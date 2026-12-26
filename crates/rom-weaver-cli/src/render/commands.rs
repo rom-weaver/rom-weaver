@@ -101,7 +101,7 @@ pub(super) fn render_success(
         // `output_confirmation_lines` (explicit `-o` on a terminal) report written files on stderr.
         "trim" => {}
         "extract" | "compress" | "convert" | "playlist" | "patch-apply" | "bundle-create"
-        | "patch-undo" | "rename" | "tools-lpl" => {
+        | "patch-undo" | "rename" => {
             render_emitted_files(surface, event, selection);
         }
         "patch-create" => {

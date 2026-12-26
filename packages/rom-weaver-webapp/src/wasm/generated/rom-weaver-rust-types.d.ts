@@ -612,7 +612,7 @@ bad_tracks: Array<number>,
  */
 ignored: Array<string>, };
 
-export type LplCommand = { input: Array<string>, output: string, db_name?: string, path_prefix?: string, allow_unidentified?: boolean, database?: Array<string>, system?: string, database_dir?: string, threads?: ThreadBudget, };
+export type LplCommand = { input: Array<string>, output: string, threads?: ThreadBudget, db_name?: string, path_prefix?: string, allow_unidentified?: boolean, database?: Array<string>, system?: string, database_dir?: string, };
 
 export type RetroArchPlaylistItem = {
 /**
@@ -647,7 +647,7 @@ rename_in_place?: boolean,
 /**
  * `--compress` compresses each disc with this many threads, default `auto`.
  */
-threads?: ThreadBudget, };
+threads?: ThreadBudget, db_name?: string, path_prefix?: string, allow_unidentified?: boolean, database?: Array<string>, system?: string, database_dir?: string, };
 
 export type PlaylistRename = {
 /**

@@ -153,6 +153,7 @@ const MOVED_COMMANDS: &[(&[&str], &[&str])] = &[
     (&["tools", "ppf-undo"], &["patch", "undo"]),
     (&["tools", "chd-verify"], &["verify"]),
     (&["tools", "msu1"], &["rename"]),
+    (&["tools", "lpl"], &["playlist"]),
 ];
 
 /// Like [`page_name`], but maps alternate names (`inspect`, `bundle`, ...) and

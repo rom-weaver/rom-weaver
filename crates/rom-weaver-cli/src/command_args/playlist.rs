@@ -1,30 +1,14 @@
 use super::*;
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// The flags that only a `.lpl` playlist takes.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    command(next_help_heading = "RetroArch .lpl options")
+)]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
-pub struct LplCommand {
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'i',
-            long = "input",
-            value_name = "FILE",
-            required = true,
-            help = "A game file to list: a ROM such as a .sfc, or an archive that holds one ROM. Repeat for each game"
-        )
-    )]
-    pub input: Vec<PathBuf>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short,
-            long,
-            value_name = "FILE",
-            help = "The .lpl playlist to write. RetroArch names the playlist after the file, such as `Nintendo - Super Nintendo Entertainment System.lpl`"
-        )
-    )]
-    pub output: PathBuf,
+pub struct LplOptions {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
@@ -87,6 +71,37 @@ pub struct LplCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub database_dir: Option<PathBuf>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
+#[cfg_attr(feature = "typescript-types", derive(TS))]
+pub struct LplCommand {
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short = 'i',
+            long = "input",
+            value_name = "FILE",
+            required = true,
+            help = "A game file to list: a ROM such as a .sfc, or an archive that holds one ROM. Repeat for each game"
+        )
+    )]
+    pub input: Vec<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short,
+            long,
+            value_name = "FILE",
+            help = "The .lpl playlist to write. RetroArch names the playlist after the file, such as `Nintendo - Super Nintendo Entertainment System.lpl`"
+        )
+    )]
+    pub output: PathBuf,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub lpl: LplOptions,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
@@ -102,7 +117,7 @@ pub struct LplCommand {
     pub threads: ThreadBudget,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
 pub struct PlaylistCommand {
@@ -118,7 +133,7 @@ pub struct PlaylistCommand {
             long = "input",
             value_name = "DISC",
             required = true,
-            help = "A disc file of the game (.cue, .gdi, .chd, .iso, .pbp, ...). Repeat for each disc"
+            help = "A disc file of the game (.cue, .gdi, .chd, .iso, .pbp, ...), or with a .lpl --output, a game file such as a ROM or an archive that holds one ROM. Repeat for each"
         )
     )]
     pub input: Vec<PathBuf>,
@@ -128,7 +143,7 @@ pub struct PlaylistCommand {
             short,
             long,
             value_name = "PATH",
-            help = "Where to write: a .m3u playlist, a .zip holding the playlist and its discs, or a folder to put them in (see --mode). Defaults to `<game>.m3u` beside the first disc"
+            help = "Where to write: a .m3u playlist, a .zip holding the playlist and its discs, a folder to put them in (see --mode), or a .lpl RetroArch playlist of games. Defaults to `<game>.m3u` beside the first disc"
         )
     )]
     #[serde(default)]
@@ -150,13 +165,12 @@ pub struct PlaylistCommand {
         arg(
             long,
             value_enum,
-            default_value = "flat",
-            help = "How a .zip or folder output arranges the playlist and discs"
+            help = "How a .zip or folder output arranges the playlist and discs. Defaults to flat"
         )
     )]
     #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub layout: PlaylistLayout,
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub layout: Option<PlaylistLayout>,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
@@ -239,4 +253,26 @@ pub struct PlaylistCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub threads: ThreadBudget,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub lpl: LplOptions,
+    /// The command was spelled `tools lpl`, so it writes a `.lpl` playlist and nothing else.
+    #[cfg_attr(not(target_arch = "wasm32"), arg(skip))]
+    #[serde(skip)]
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    pub from_tools_lpl: bool,
+}
+
+impl From<LplCommand> for PlaylistCommand {
+    fn from(command: LplCommand) -> Self {
+        Self {
+            input: command.input,
+            output: Some(command.output),
+            lpl: command.lpl,
+            threads: command.threads,
+            from_tools_lpl: true,
+            ..Self::default()
+        }
+    }
 }

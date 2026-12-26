@@ -97,8 +97,6 @@
     "docs/man/rom-weaver-save-set.1",
     "docs/man/rom-weaver-setup.1",
     "docs/man/rom-weaver-test.1",
-    "docs/man/rom-weaver-tools.1",
-    "docs/man/rom-weaver-tools-lpl.1",
     "docs/man/rom-weaver-trim.1",
     "docs/man/rom-weaver-verify.1",
     "docs/man/rom-weaver-weave.1",

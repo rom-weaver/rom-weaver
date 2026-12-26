@@ -256,6 +256,15 @@ enum PlaylistOutput {
     Folder,
 }
 
+/// Whether `path` is an existing folder or ends in a separator.
+fn names_folder(path: &Path) -> bool {
+    path.is_dir()
+        || path
+            .as_os_str()
+            .to_string_lossy()
+            .ends_with(['/', std::path::MAIN_SEPARATOR])
+}
+
 impl PlaylistOutput {
     fn from_path(path: &Path) -> Result<Self> {
         if path == Path::new("-") {
@@ -264,8 +273,7 @@ impl PlaylistOutput {
                     .to_string(),
             ));
         }
-        let text = path.as_os_str().to_string_lossy();
-        if text.ends_with(['/', std::path::MAIN_SEPARATOR]) || path.is_dir() {
+        if names_folder(path) {
             return Ok(Self::Folder);
         }
         let extension = path
@@ -276,15 +284,68 @@ impl PlaylistOutput {
             Some("m3u" | "m3u8") => Ok(Self::M3u),
             Some("zip") => Ok(Self::Zip),
             None => Ok(Self::Folder),
-            Some("lpl") => Err(RomWeaverError::Validation(format!(
-                "playlist writes .m3u disc playlists; write the RetroArch playlist `{}` with `rom-weaver tools lpl`",
-                path.display()
-            ))),
             Some(_) => Err(RomWeaverError::Validation(format!(
-                "playlist --output `{}` must end in .m3u (playlist alone) or .zip (playlist with its discs), or name a folder; end a folder path with `/`",
+                "playlist --output `{}` must end in .m3u (playlist alone) or .zip (playlist with its discs) or .lpl (RetroArch), or name a folder; end a folder path with `/`",
                 path.display()
             ))),
         }
+    }
+}
+
+impl PlaylistCommand {
+    /// Whether this run writes a RetroArch `.lpl` playlist instead of a disc playlist. A folder
+    /// named `X.lpl` is still a folder.
+    pub(crate) fn writes_lpl(&self) -> bool {
+        self.from_tools_lpl
+            || self.output.as_deref().is_some_and(|output| {
+                !names_folder(output)
+                    && output
+                        .extension()
+                        .is_some_and(|extension| extension.eq_ignore_ascii_case("lpl"))
+            })
+    }
+
+    /// The `.lpl` job to run when `--output` asks for one. Refuses a flag of the other kind of
+    /// playlist.
+    pub(super) fn lpl_job(&self) -> Result<Option<LplCommand>> {
+        let output = self.output.as_ref().filter(|_| self.writes_lpl());
+        let Some(output) = output else {
+            let lpl_flags = [
+                ("--db-name", self.lpl.db_name.is_some()),
+                ("--path-prefix", self.lpl.path_prefix.is_some()),
+                ("--allow-unidentified", self.lpl.allow_unidentified),
+                ("--database", !self.lpl.database.is_empty()),
+                ("--system", self.lpl.system.is_some()),
+                ("--database-dir", self.lpl.database_dir.is_some()),
+            ];
+            if let Some((flag, _)) = lpl_flags.iter().find(|(_, given)| *given) {
+                return Err(RomWeaverError::Validation(format!(
+                    "{flag} applies only to a .lpl --output"
+                )));
+            }
+            return Ok(None);
+        };
+        let disc_flags = [
+            ("--name", self.name.is_some()),
+            ("--layout", self.layout.is_some()),
+            ("--mode", self.mode.is_some()),
+            ("--rename", self.rename || self.rename_in_place),
+            ("--compress", self.compress),
+            ("--codec", self.codec.is_some()),
+            ("--no-sort", self.no_sort),
+            ("--flat", self.flat),
+        ];
+        if let Some((flag, _)) = disc_flags.iter().find(|(_, given)| *given) {
+            return Err(RomWeaverError::Validation(format!(
+                "{flag} applies only to a .m3u, .zip, or folder output, not a .lpl playlist"
+            )));
+        }
+        Ok(Some(LplCommand {
+            input: self.input.clone(),
+            output: output.clone(),
+            lpl: self.lpl.clone(),
+            threads: self.threads,
+        }))
     }
 }
 
@@ -1002,7 +1063,8 @@ fn resolve_game_name(
 /// and same-named companions (such as a LibCrypt `.sbi`), and the playlist beside them. The
 /// browser carries it out, so the plan refuses anything a rename could lose or overwrite.
 fn plan_rename_in_place(args: &PlaylistCommand) -> Result<PlaylistJob> {
-    let copies_discs = args.layout != PlaylistLayout::Flat || args.rename || args.compress;
+    let copies_discs =
+        args.layout.unwrap_or_default() != PlaylistLayout::Flat || args.rename || args.compress;
     if args.output.is_some() || copies_discs || args.flat {
         return Err(RomWeaverError::Validation(
             "renaming in place writes the playlist beside the discs; drop --output, --layout, --rename, --compress, and --flat"
@@ -1275,7 +1337,7 @@ pub(super) fn plan_job(
         (m3u_lines(args, &discs, &output)?, Vec::new())
     } else {
         let options = BundleOptions {
-            layout: args.layout,
+            layout: args.layout.unwrap_or_default(),
             rename: args.rename,
             compress: args.compress.then_some(containers),
         };
@@ -1531,7 +1593,9 @@ fn checked_output_kind(args: &PlaylistCommand) -> Result<PlaylistOutput> {
         Some(output) => PlaylistOutput::from_path(output)?,
         None => PlaylistOutput::M3u,
     };
-    if kind == PlaylistOutput::M3u && (args.layout != PlaylistLayout::Flat || args.compress) {
+    if kind == PlaylistOutput::M3u
+        && (args.layout.unwrap_or_default() != PlaylistLayout::Flat || args.compress)
+    {
         return Err(RomWeaverError::Validation(
             "--layout and --compress copy the discs, so they need a .zip or folder --output"
                 .to_string(),
@@ -1686,6 +1750,11 @@ pub(super) fn playlist_failure(error: RomWeaverError) -> OperationReport {
 impl CliApp {
     pub(super) fn run_playlist(&self, args: PlaylistCommand) -> AppRunOutcome {
         let command = "playlist";
+        match args.lpl_job() {
+            Ok(Some(job)) => return self.run_lpl(job),
+            Ok(None) => {}
+            Err(error) => return self.finish(command, playlist_failure(error)),
+        }
         for input in &args.input {
             if let Some(report) =
                 self.require_readable_file(OperationFamily::Command, None, input, None)
