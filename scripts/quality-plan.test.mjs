@@ -14,6 +14,7 @@ test("selection plumbing and shared manifests fail open to every assurance lane"
     ".cargo/config.toml",
     ".config/mise.toml",
     ".github/workflows/quality-deep.yml",
+    ".github/workflows/quality-deep-rotation.yml",
     ".github/workflows/ci.yml",
     "scripts/quality-plan.mjs",
   ])

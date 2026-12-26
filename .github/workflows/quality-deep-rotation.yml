@@ -1,0 +1,116 @@
+name: Deep quality rotation
+on:
+  workflow_dispatch:
+    inputs:
+      rotation:
+        description: Week of the rotation to run (0-7, or current)
+        type: string
+        default: current
+  schedule:
+    # The day after quality-deep.yml, whose sweep needs the whole runner pool.
+    - cron: "0 8 * * 5"
+permissions:
+  contents: read
+concurrency:
+  group: quality-deep-rotation-${{ github.ref }}-${{ inputs.rotation || 'current' }}
+  cancel-in-progress: true
+jobs:
+  plan:
+    name: Plan rotating mutation shards
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      wide_shards: ${{ steps.rotation.outputs.wide_shards }}
+      webapp_shards: ${{ steps.rotation.outputs.webapp_shards }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Plan this week's rotating shards
+        id: rotation
+        env:
+          MUTATION_ROTATION: ${{ inputs.rotation || 'current' }}
+        run: node scripts/quality-deep-plan.mjs rotation
+
+  # The two lanes use 12 of the 20 pooled runners, so a pull request opened on
+  # the same weekday still gets some.
+  mutation-wide:
+    name: Deep quality (wide mutation ${{ matrix.shard.label }})
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.wide_shards) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build-env
+        with:
+          tools: node rust cargo-mutants
+          apt-packages: cmake ninja-build pkg-config clang-18 libclang-18-dev libclang-rt-18-dev
+          identify-data-cache: "true"
+          cache-save: "false"
+      - name: Mutation testing
+        id: mutation
+        env:
+          QUALITY_MUTATION_JOBS: "1"
+        run: mise run quality-mutation wide "${{ matrix.shard.spec }}"
+      - name: Report selected signal
+        if: ${{ !cancelled() }}
+        run: node scripts/quality-summary.mjs "mutation-wide=${{ steps.mutation.outcome }}"
+      - name: Upload evidence and counterexamples
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: deep-quality-mutation-wide-${{ matrix.shard.artifact }}
+          overwrite: true
+          include-hidden-files: true
+          path: |
+            .agent/quality-mutation/summary.json
+            .agent/quality-mutation/mutants.out/**
+          if-no-files-found: ignore
+
+  mutation-webapp:
+    name: Deep quality (webapp mutation ${{ matrix.shard.label }})
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.webapp_shards) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build-env
+        with:
+          tools: node rust
+          cargo-cache: "false"
+          webapp-deps: "true"
+          identify-data-cache: "true"
+          cache-save: "false"
+      - name: Install the webapp mutation tool
+        run: npm --prefix packages/rom-weaver-webapp/mutation ci --ignore-scripts --no-audit --no-fund
+      - name: Generate webapp attribution
+        run: node scripts/gen-third-party-licenses.mjs packages/rom-weaver-webapp/src/wasm --target webapp
+      - name: Generate accents
+        run: npm --prefix packages/rom-weaver-webapp run accents:generate
+      - name: Mutation testing
+        id: mutation
+        env:
+          QUALITY_MUTATION_JOBS: "4"
+        run: mise run quality-mutation-webapp "${{ matrix.shard.spec }}"
+      - name: Report selected signal
+        if: ${{ !cancelled() }}
+        run: node scripts/quality-summary.mjs "mutation-webapp=${{ steps.mutation.outcome }}"
+      - name: Upload evidence and counterexamples
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: deep-quality-mutation-webapp-${{ matrix.shard.artifact }}
+          overwrite: true
+          include-hidden-files: true
+          path: |
+            .agent/quality-mutation/summary.json
+            .agent/quality-mutation/stryker.json
+          if-no-files-found: ignore

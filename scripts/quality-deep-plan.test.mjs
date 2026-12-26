@@ -96,15 +96,15 @@ test("CLI writes planned shards JSON to stdout and GITHUB_OUTPUT", (context) => 
 });
 
 test("eight scheduled weeks in a row run every rotating shard exactly once", () => {
-  const saturday = Date.UTC(2026, 11, 26, 8);
+  const friday = Date.UTC(2027, 0, 1, 8);
   for (const lane of ["wide", "webapp"]) {
     const specs = [];
     for (let week = 0; week < ROTATION_WEEKS; week++) {
-      const now = saturday + week * 7 * 24 * 60 * 60 * 1000;
-      const shards = planRotation(lane, { eventName: "schedule", now });
+      const now = friday + week * 7 * 24 * 60 * 60 * 1000;
+      const shards = planRotation(lane, { now });
       assert.ok(shards.length > 0, lane);
       // A run that GitHub starts hours late still belongs to its week.
-      const late = planRotation(lane, { eventName: "schedule", now: now + 12 * 60 * 60 * 1000 });
+      const late = planRotation(lane, { now: now + 24 * 60 * 60 * 1000 });
       assert.deepEqual(late, shards);
       specs.push(...shards.map((shard) => shard.spec));
     }
@@ -115,17 +115,16 @@ test("eight scheduled weeks in a row run every rotating shard exactly once", () 
   }
 });
 
-test("a dispatch runs the rotating lanes only for the week it names", () => {
-  const dispatch = { eventName: "workflow_dispatch", now: Date.UTC(2026, 11, 26, 8) };
-  assert.deepEqual(planRotation("wide", dispatch), []);
+test("a rotation runs the week it names, or the current one", () => {
+  const now = Date.UTC(2027, 0, 1, 8);
   assert.deepEqual(
-    planRotation("wide", { ...dispatch, selection: "current" }),
-    planRotation("wide", { ...dispatch, eventName: "schedule" }),
+    planRotation("wide", { now, selection: "current" }),
+    planRotation("wide", { now }),
   );
-  assert.match(planRotation("webapp", { ...dispatch, selection: "3" })[0].spec, /^3\//);
-  for (const selection of ["8", "-1", " 1", "all", "1.5"])
-    assert.throws(() => planRotation("wide", { ...dispatch, selection }), /Invalid rotation/);
-  assert.throws(() => planRotation("other", dispatch), /Unknown rotating mutation lane/);
+  assert.match(planRotation("webapp", { now, selection: "3" })[0].spec, /^3\//);
+  for (const selection of ["", "8", "-1", " 1", "all", "1.5"])
+    assert.throws(() => planRotation("wide", { now, selection }), /Invalid rotation/);
+  assert.throws(() => planRotation("other", { now }), /Unknown rotating mutation lane/);
 });
 
 test("the rotation command writes one output for each lane", (context) => {
@@ -141,7 +140,6 @@ test("the rotation command writes one output for each lane", (context) => {
       encoding: "utf8",
       env: {
         ...process.env,
-        GITHUB_EVENT_NAME: "workflow_dispatch",
         MUTATION_ROTATION: "2",
         GITHUB_OUTPUT: outputPath,
       },

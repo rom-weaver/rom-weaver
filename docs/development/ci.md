@@ -67,7 +67,8 @@ Every workflow in `.github/workflows`, what triggers it, what it gates, and what
 | `codeql.yml` | nightly (04:23 UTC), manual | No | Static analysis into the Security tab |
 | `coverage.yml` | weekly Sunday 06:43 UTC, manual | No | Rust + React coverage reports |
 | `parity.yml` | nightly 07:13 UTC, manual | No | Byte parity against live chdman, dolphin-tool, 7-Zip, and Info-ZIP, with a CLI cached on every build input but the workspace version; then that CLI's command timings against the latest release ([Performance regressions](performance.md#performance-regressions)) |
-| `quality-deep.yml` | weekly Saturday 08:00 UTC (3am EST), manual | No | Full mutation sweep, one eighth of the wider Rust and webapp mutation scope, long fuzzing, sanitizers, Miri, Kani, property checks, and browser lifecycle/resource checks |
+| `quality-deep.yml` | weekly Thursday 08:00 UTC (3am EST), manual | No | Full mutation sweep, long fuzzing, sanitizers, Miri, Kani, property checks, and browser lifecycle/resource checks |
+| `quality-deep-rotation.yml` | weekly Friday 08:00 UTC (3am EST), manual | No | Mutation testing of one eighth of the containers, CLI, save, and webapp code |
 | `e2e-nightly.yml` | manual | No | Exhaustive browser E2E, service-worker checks, and published-install smoke tests |
 | `cache-cleanup.yml` | completed main-push CI, daily 03:17 UTC fallback, manual | No | Remove closed-PR and superseded Actions caches |
 | `rerun-infra-failures.yml` | failed attempt 1, 2, or 3 of `ci.yml` or `parity.yml` | No | Rerun the failed jobs, at most three times, when a job never got a runner or lost it |
@@ -990,12 +991,12 @@ Scheduled and `all` sweeps share the `sweep` concurrency group. Single-shard and
 
 Setting `mutation_only=true` on dispatch skips the non-mutation `assurance` and `browser` jobs.
 
-Two rotating lanes cover the code that the sweep leaves out:
+`quality-deep-rotation.yml` runs the next day. Its two rotating lanes cover the code that the sweep leaves out:
 
 - `mutation-wide` mutates the containers and CLI crates, the save engine, and the core file I/O (`.config/mutants-wide.toml`).
 - `mutation-webapp` mutates the webapp's `lib`, `platform`, `storage`, `wasm`, and `workers` TypeScript, and runs the unit tests against it with StrykerJS.
 
-Together they are too large for one week, so each scheduled run takes one eighth and the next week takes the next eighth (`planRotation` in `scripts/quality-deep-plan.mjs`). The week comes from the date, so a skipped run is not made up until its turn comes again. To run a week by hand, set `mutation_rotation` to `0` through `7`, or to `current`. Both lanes wait for the sweep, so the weekly run never holds more than 20 runners at once.
+Together they are too large for one week, so each scheduled run takes one eighth and the next week takes the next eighth (`planRotation` in `scripts/quality-deep-plan.mjs`). The week comes from the date, so a skipped run is not made up until its turn comes again. To run a week by hand, set `rotation` to `0` through `7`, or to `current`. The lanes hold at most 12 of the 20 runners, because they run on a weekday and pull requests need some.
 
 StrykerJS has its own manifest and lockfile in `packages/rom-weaver-webapp/mutation`, so an ordinary webapp install does not download it. It edits the sources in place and restores them afterward, because the tests read files outside the package. A file's path decides its week, so edits never move a file out of the rotation.
 
