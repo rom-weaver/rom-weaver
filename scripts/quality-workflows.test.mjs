@@ -178,6 +178,9 @@ test("rotating mutation lanes run the day after the sweep and leave runners for 
   const step = plan.steps.find(({ id }) => id === "rotation");
   assert.equal(step.run, "node scripts/quality-deep-plan.mjs rotation");
   assert.equal(step.env.MUTATION_ROTATION, "${{ inputs.rotation || 'current' }}");
+  // The schedule has no inputs, so it must run the whole week.
+  assert.equal(rotation.on.workflow_dispatch.inputs.sample.default, "");
+  assert.equal(step.env.MUTATION_SAMPLE, "${{ inputs.sample || '' }}");
   let runners = 0;
   for (const [name, output, command] of [
     ["mutation-wide", "wide_shards", 'quality-mutation wide "${{ matrix.shard.spec }}"'],
