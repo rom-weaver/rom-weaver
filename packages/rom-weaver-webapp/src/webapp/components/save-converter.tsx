@@ -1,4 +1,4 @@
-import { Download, FileUp, Repeat } from "lucide-react";
+import { Download, Repeat } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
@@ -18,17 +18,16 @@ import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import type { SaveLayout } from "../../wasm/generated/rom-weaver-rust-types.d.ts";
 import {
   getSaveLayout,
-  isMissingFile,
-  rawExtension,
+  isMissingChoice,
+  layoutExtension,
+  NO_SAVE_CHOICES,
   SAVE_LAYOUTS,
-  SAVE_SIZES,
-  type SaveConvertChoices,
-  type SaveLayoutOption,
   saveBaseName,
   suggestSaveLayout,
   toConvertArgs,
 } from "../save-convert-options.ts";
 import { useSaveConvert } from "../use-save-convert.ts";
+import { SaveLayoutOptions } from "./save-layout-options.tsx";
 
 type SaveConverterProps = {
   hidden: boolean;
@@ -41,184 +40,20 @@ type StagedSave = { file: File; id: number };
 
 const ACTIVITY_KEY = "save-converter";
 
-const NO_CHOICES: SaveConvertChoices = {
-  rom: null,
-  size: null,
-  splitPaks: false,
-  swapWords: false,
-  template: null,
-  truncate: false,
-};
-
-/** Picks one companion file, such as the ROM a GameShark SP save names. */
-const CompanionField = ({
-  accept,
-  disabled,
-  file,
-  id,
-  label,
-  onChange,
-}: {
-  accept?: string;
-  disabled: boolean;
-  file: File | null;
-  id: string;
-  label: string;
-  onChange: (file: File | null) => void;
-}) => {
-  const localizer = useUiLocalizer();
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  return (
-    <OutputField label={label}>
-      <div className="msu1-pick">
-        <button
-          aria-label={file ? `${label}: ${file.name}` : label}
-          className="btn slim ghost"
-          disabled={disabled}
-          onClick={() => inputRef.current?.click()}
-          type="button"
-        >
-          <FileUp aria-hidden="true" />
-          {file ? <span className="mono">{file.name}</span> : localizer.message("ui.saves.convert.chooseFile")}
-        </button>
-      </div>
-      <input
-        accept={accept}
-        aria-hidden="true"
-        className="sr-only"
-        hidden
-        id={id}
-        onChange={(event) => {
-          onChange(event.currentTarget.files?.[0] ?? null);
-          event.currentTarget.value = "";
-        }}
-        ref={inputRef}
-        tabIndex={-1}
-        type="file"
-      />
-    </OutputField>
-  );
-};
-
-const CheckOption = ({
-  checked,
-  disabled,
-  label,
-  onChange,
-}: {
-  checked: boolean;
-  disabled: boolean;
-  label: string;
-  onChange: (checked: boolean) => void;
-}) => (
-  <label className="checkrow">
-    <input
-      checked={checked}
-      disabled={disabled}
-      onChange={(event) => onChange(event.currentTarget.checked)}
-      type="checkbox"
-    />
-    <span>{label}</span>
-  </label>
-);
-
-/** The options the chosen layout takes. */
-const LayoutOptions = ({
-  choices,
-  disabled,
-  layout,
-  onChange,
-}: {
-  choices: SaveConvertChoices;
-  disabled: boolean;
-  layout: SaveLayoutOption;
-  onChange: (update: Partial<SaveConvertChoices>) => void;
-}) => {
-  const localizer = useUiLocalizer();
-  const sizeLabel = localizer.message("ui.saves.convert.size");
-  return (
-    <>
-      {layout.size ? (
-        <OutputField label={sizeLabel}>
-          <DropdownSelect
-            aria-label={sizeLabel}
-            className="select"
-            disabled={disabled}
-            onChange={(event) => onChange({ size: Number(event.currentTarget.value) || null })}
-            value={choices.size ?? ""}
-          >
-            <option value="">{localizer.message("ui.saves.convert.keepSize")}</option>
-            {SAVE_SIZES.map((size) => (
-              <option key={size} value={size}>
-                {formatByteSize(size, "binary")}
-              </option>
-            ))}
-          </DropdownSelect>
-        </OutputField>
-      ) : null}
-      {layout.size && choices.size !== null ? (
-        <CheckOption
-          checked={choices.truncate}
-          disabled={disabled}
-          label={localizer.message("ui.saves.convert.truncate")}
-          onChange={(truncate) => onChange({ truncate })}
-        />
-      ) : null}
-      {layout.rom ? (
-        <CompanionField
-          accept=".gba,.agb,application/octet-stream"
-          disabled={disabled}
-          file={choices.rom}
-          id="save-converter-rom"
-          label={localizer.message("ui.saves.convert.rom")}
-          onChange={(rom) => onChange({ rom })}
-        />
-      ) : null}
-      {layout.template ? (
-        <CompanionField
-          disabled={disabled}
-          file={choices.template}
-          id="save-converter-template"
-          label={localizer.message(
-            layout.template === "required" ? "ui.saves.convert.template" : "ui.saves.convert.templateOptional",
-          )}
-          onChange={(template) => onChange({ template })}
-        />
-      ) : null}
-      {layout.swapWords ? (
-        <CheckOption
-          checked={choices.swapWords}
-          disabled={disabled}
-          label={localizer.message("ui.saves.convert.swapWords")}
-          onChange={(swapWords) => onChange({ swapWords })}
-        />
-      ) : null}
-      {layout.splitPaks ? (
-        <CheckOption
-          checked={choices.splitPaks}
-          disabled={disabled}
-          label={localizer.message("ui.saves.convert.splitPaks")}
-          onChange={(splitPaks) => onChange({ splitPaks })}
-        />
-      ) : null}
-    </>
-  );
-};
-
 /** Converts saves between emulator and flashcart layouts, for any game. It stays mounted while the file converter shows. */
 export const SaveConverter = ({ hidden, onHandOver, onSessionChange, pageDrop }: SaveConverterProps) => {
   const localizer = useUiLocalizer();
   const { busy, clear, download, error, result, run } = useSaveConvert();
   const [staged, setStaged] = useState<StagedSave[]>([]);
   const [pickedLayout, setPickedLayout] = useState<SaveLayout | null>(null);
-  const [choices, setChoices] = useState(NO_CHOICES);
+  const [choices, setChoices] = useState(NO_SAVE_CHOICES);
   const [typedName, setTypedName] = useState<string | null>(null);
   const nextIdRef = useRef(0);
   const handledDropRef = useRef(0);
 
   const files = staged.map((entry) => entry.file);
   const layout = getSaveLayout(pickedLayout ?? suggestSaveLayout(files));
-  const extension = layout.extension ?? rawExtension(files[0]?.name ?? "");
+  const extension = layoutExtension(layout, files[0]?.name ?? "", choices.system);
   const defaultName = saveBaseName(files);
   const baseName = sanitizeTypedOutputName(typedName ?? defaultName) || defaultName;
   const layoutLabel = localizer.message("ui.saves.convert.layout");
@@ -249,11 +84,10 @@ export const SaveConverter = ({ hidden, onHandOver, onSessionChange, pageDrop }:
     clear();
     setStaged([]);
     setPickedLayout(null);
-    setChoices(NO_CHOICES);
+    setChoices(NO_SAVE_CHOICES);
     setTypedName(null);
   };
-  const convert = () =>
-    run({ ...toConvertArgs(layout, choices), baseName, fileName: `${baseName}.${extension}`, files });
+  const convert = () => run({ ...toConvertArgs(layout, choices), baseName, extension, files });
 
   return (
     <div hidden={hidden}>
@@ -306,8 +140,8 @@ export const SaveConverter = ({ hidden, onHandOver, onSessionChange, pageDrop }:
                   onChange={(event) => {
                     clear();
                     setPickedLayout(getSaveLayout(event.currentTarget.value).id);
-                    // A template belongs to one layout.
-                    setChoices((current) => ({ ...current, template: null }));
+                    // A template belongs to one layout, and a ROM to one system.
+                    setChoices((current) => ({ ...current, rom: null, template: null }));
                   }}
                   value={layout.id}
                 >
@@ -318,9 +152,10 @@ export const SaveConverter = ({ hidden, onHandOver, onSessionChange, pageDrop }:
                   ))}
                 </DropdownSelect>
               </OutputField>
-              <LayoutOptions
+              <SaveLayoutOptions
                 choices={choices}
                 disabled={busy}
+                idPrefix="save-converter"
                 layout={layout}
                 onChange={(update) => {
                   clear();
@@ -332,7 +167,7 @@ export const SaveConverter = ({ hidden, onHandOver, onSessionChange, pageDrop }:
           <WorkflowOutputStep
             action={
               <OutputRunAction
-                disabled={busy || isMissingFile(layout, choices)}
+                disabled={busy || isMissingChoice(layout, choices)}
                 download={
                   result ? { name: result.file.name, size: formatByteSize(result.file.size, "binary") } : undefined
                 }

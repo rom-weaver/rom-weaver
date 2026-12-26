@@ -19,10 +19,15 @@ pub fn directory_entry_fits(bytes: &[u8], blocks: usize) -> bool {
 }
 
 /// A `.gci` is one card file: a 0x40-byte directory entry, then whole 0x2000-byte blocks.
-fn is_gci(bytes: &[u8]) -> bool {
+pub fn is_gci(bytes: &[u8]) -> bool {
+    let Some(data) = bytes.len().checked_sub(HEADER_SIZE) else {
+        return false;
+    };
+    if data == 0 || !data.is_multiple_of(BLOCK_SIZE) {
+        return false;
+    }
     let game_code_is_alphanumeric = bytes[..4].iter().all(u8::is_ascii_alphanumeric);
-    game_code_is_alphanumeric
-        && directory_entry_fits(bytes, (bytes.len() - HEADER_SIZE) / BLOCK_SIZE)
+    game_code_is_alphanumeric && directory_entry_fits(bytes, data / BLOCK_SIZE)
 }
 
 /// Card file sizes the catalog's GameCube games use.

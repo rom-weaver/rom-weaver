@@ -20,6 +20,8 @@ vi.mock("../../../src/storage/vfs/runtime-output.ts", () => ({
 
 const save = (name: string, size = 8) => new File([new Uint8Array(size)], name);
 const onSessionChange = vi.fn();
+/** What the converter names a raw save that it took out of these files. */
+const RAW_EXTENSIONS: Record<string, string> = { dsv: "sav", srm: "srm", vmp: "mcr" };
 
 const open = (props = {}) =>
   render(
@@ -38,7 +40,10 @@ const convertButton = () => screen.getByRole("button", { name: "Convert" }) as H
 
 beforeEach(() => {
   vi.clearAllMocks();
-  convertSaves.mockImplementation(async ({ baseName }) => ({ files: [save(`${baseName}.bin`)], warnings: [] }));
+  convertSaves.mockImplementation(async ({ baseName, files }) => ({
+    files: [save(`${baseName}.${RAW_EXTENSIONS[files[0].name.split(".").pop()] ?? "bin"}`)],
+    warnings: [],
+  }));
   triggerBrowserDownload.mockResolvedValue(undefined);
   compressFiles.mockResolvedValue({ dispose: vi.fn(async () => undefined) });
 });
@@ -66,6 +71,9 @@ describe("SaveConverter", () => {
     ["zelda.sra", "zelda.srm", "n64-srm"],
     ["card.vmp", "card.mcr", "raw"],
     ["game.srm", "game.srm", "raw"],
+    ["save.psu", "save.ps2", "ps2"],
+    ["card.ps2", "card.psu", "psu"],
+    ["melee.gcs", "melee.gci", "gci"],
   ])("suggests a target for %s", async (name, output, format) => {
     open();
     add(save(name));
@@ -113,6 +121,42 @@ describe("SaveConverter", () => {
     expect(args).not.toHaveProperty("swap_words");
   });
 
+  it("waits for the system of a RetroArch save, and offers only that system's options", async () => {
+    open();
+    add(save("sonic.sav"));
+    pick("Save format", "retroarch");
+    expect(convertButton().disabled).toBe(true);
+    pick("System", "n64");
+    expect(screen.getByLabelText("Swap byte order between flashcart and emulator")).toBeTruthy();
+    expect(document.querySelector("#save-converter-template")).toBeTruthy();
+
+    pick("System", "genesis");
+    expect(screen.queryByLabelText("Swap byte order between flashcart and emulator")).toBeNull();
+    expect(document.querySelector("#save-converter-template")).toBeNull();
+    const rom = save("sonic.md");
+    fireEvent.change(document.querySelector("#save-converter-system-rom") as HTMLInputElement, {
+      target: { files: [rom] },
+    });
+    fireEvent.click(convertButton());
+    await waitFor(() => expect(triggerBrowserDownload).toHaveBeenCalled());
+    const args = convertSaves.mock.calls[0]?.[0];
+    expect(args).toMatchObject({ format: "retroarch", rom, system: "genesis" });
+    expect(args).not.toHaveProperty("swap_words");
+    expect(triggerBrowserDownload.mock.calls[0]?.[1]).toBe("sonic.srm");
+  });
+
+  it("packs the saves of one card into one ZIP", async () => {
+    const saves = [save("card-A.mcs"), save("card-B.mcs")];
+    convertSaves.mockResolvedValue({ files: saves, warnings: [] });
+    open();
+    add(save("card.mcr"));
+    pick("Save format", "mcs");
+    fireEvent.click(convertButton());
+    await waitFor(() => expect(triggerBrowserDownload).toHaveBeenCalled());
+    expect(compressFiles.mock.calls[0]?.[0]).toBe(saves);
+    expect(triggerBrowserDownload.mock.calls[0]?.[1]).toBe("card.zip");
+  });
+
   it("drops the template when the format changes", () => {
     open();
     add(save("game.sav"));
@@ -122,6 +166,18 @@ describe("SaveConverter", () => {
     expect(convertButton().disabled).toBe(false);
     pick("Save format", "dsv");
     pick("Save format", "gsv");
+    expect(convertButton().disabled).toBe(true);
+  });
+
+  it("drops a Genesis ROM when the format changes to one that needs a Game Boy Advance ROM", () => {
+    open();
+    add(save("game.sav"));
+    pick("Save format", "retroarch");
+    pick("System", "genesis");
+    fireEvent.change(document.querySelector("#save-converter-system-rom") as HTMLInputElement, {
+      target: { files: [save("sonic.md")] },
+    });
+    pick("Save format", "sps");
     expect(convertButton().disabled).toBe(true);
   });
 

@@ -75,6 +75,16 @@ describe("ConvertTool", () => {
     expect(cardsIn(SAVES_INPUT)).toEqual(["game.dsv", "game.sav"]);
   });
 
+  it.each(["game.gcs", "game.max", "game.psu", "game.mcs", "game.duc", "card.raw"])(
+    "moves the wrapped save %s to the save converter",
+    (name) => {
+      render(<Page />);
+      dropOnPage(file(name));
+      expect(shown()).toEqual(["Saves"]);
+      expect(cardsIn(SAVES_INPUT)).toEqual([name]);
+    },
+  );
+
   it("does not stage a handed-over drop again while the page still holds it", () => {
     const pageDrop = { files: [file("game.sav")], id: 1 };
     const { rerender } = render(tree({ pageDrop }));

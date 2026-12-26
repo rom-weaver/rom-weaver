@@ -120,15 +120,16 @@ pub use report_details::{
     operation_report_details,
 };
 pub use save::{
-    ConvertedSave, DEFAULT_SAVE_FILL, RAW_SAVE_FILE_EXTENSIONS, SaveChangePreview, SaveConfidence,
-    SaveConstraint, SaveContainerKind, SaveConversion, SaveConvertInput, SaveConvertOptions,
-    SaveDetectionInput, SaveDocument, SaveEdit, SaveEditResult, SaveField, SaveFieldChange,
-    SaveFieldKind, SaveFieldValue, SaveFormatCandidate, SaveGameCandidate, SaveGameDefinition,
-    SaveGameFile, SaveGameIdentity, SaveGameRegistry, SaveGameVariant, SaveIntegrity,
-    SaveIntegrityIssue, SaveIntegrityState, SaveLayout, SaveRecognition, SaveRecognitionConfidence,
-    SaveRecognitionOutcome, SaveRecognitionReason, SaveSection, SaveValue, SchemaSaveHandler,
-    apply_save_edits, candidate_save_formats, convert_save, detect_save, parse_save,
-    unwrap_save_container, unwrap_save_container_for, validate_save_edits,
+    ConvertedSave, DEFAULT_SAVE_FILL, RAW_SAVE_FILE_EXTENSIONS, SAVE_ROM_HEADER_SIZE,
+    SaveChangePreview, SaveConfidence, SaveConstraint, SaveContainerKind, SaveConversion,
+    SaveConvertInput, SaveConvertOptions, SaveDetectionInput, SaveDocument, SaveEdit,
+    SaveEditResult, SaveField, SaveFieldChange, SaveFieldKind, SaveFieldValue, SaveFormatCandidate,
+    SaveGameCandidate, SaveGameDefinition, SaveGameFile, SaveGameIdentity, SaveGameRegistry,
+    SaveGameVariant, SaveIntegrity, SaveIntegrityIssue, SaveIntegrityState, SaveLayout,
+    SaveRecognition, SaveRecognitionConfidence, SaveRecognitionOutcome, SaveRecognitionReason,
+    SaveSection, SaveSystem, SaveValue, SchemaSaveHandler, apply_save_edits,
+    candidate_save_formats, convert_save, detect_save, parse_save, unwrap_save_container,
+    unwrap_save_container_for, validate_save_edits,
 };
 pub use selection::{SelectionMatcher, normalize_archive_name};
 pub use suggest::{closest_name, did_you_mean_suffix};

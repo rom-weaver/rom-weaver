@@ -10,14 +10,14 @@ use std::{
 };
 
 use rom_weaver_core::{
-    OperationStatus, ProgressEvent, ProgressSink, SaveLayout, SelectionPrompter, copy_cancelable,
-    process_cancellation_token,
+    OperationStatus, ProgressEvent, ProgressSink, SaveLayout, SaveSystem, SelectionPrompter,
+    copy_cancelable, process_cancellation_token,
 };
 use tracing::trace;
 
 use crate::{
     Commands, PatchCommands, Result, RomWeaverError, RunCommandOptions, SaveCommands,
-    run_command_outcome,
+    SaveConvertCommand, run_command_outcome,
 };
 
 pub(crate) fn decorate(command: clap::Command) -> clap::Command {
@@ -54,7 +54,7 @@ pub(crate) fn decorate(command: clap::Command) -> clap::Command {
                 .mut_subcommand("set", decorate_output)
                 .mut_subcommand("convert", |command| {
                     command.mut_arg("output", |arg| {
-                        arg.help("Where to write the converted save, or - for stdout; a folder for n64-files [default: beside the input]")
+                        arg.help("Where to write the converted save, or - for stdout; a folder for n64-files, or when a memory card holds several saves [default: beside the input]")
                     })
                 })
         })
@@ -67,6 +67,14 @@ fn decorate_output(command: clap::Command) -> clap::Command {
     command.mut_arg("output", |arg| {
         arg.help("Output path; - writes one completed binary file to stdout")
     })
+}
+
+/// A memory card can hold several saves, so standard output might not take them all.
+fn writes_one_file_per_save(args: &SaveConvertCommand) -> bool {
+    match args.format {
+        SaveLayout::Retroarch => args.system == Some(SaveSystem::Gamecube),
+        format => format.writes_several_files(),
+    }
 }
 
 fn stdin_count(command: &Commands) -> usize {
@@ -275,6 +283,11 @@ fn validate(command: &Commands, options: &RunCommandOptions, name: Option<&str>)
         Commands::Save(SaveCommands::Convert(args)) if args.format == SaveLayout::N64Files => {
             return Err(invalid(
                 "n64-files writes several files; output - takes one",
+            ));
+        }
+        Commands::Save(SaveCommands::Convert(args)) if writes_one_file_per_save(args) => {
+            return Err(invalid(
+                "this format writes one file per save; output - takes one",
             ));
         }
         _ => {}

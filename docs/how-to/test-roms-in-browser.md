@@ -22,6 +22,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 - [Play with an MSU-1 audio pack](#play-with-an-msu-1-audio-pack)
 - [Switch games or stop](#switch-games-or-stop)
 - [Use saves and fullscreen](#use-saves-and-fullscreen)
+- [Load a save from another emulator](#load-a-save-from-another-emulator)
 - [Export and restore a save](#export-and-restore-a-save)
 - [Keep tested ROMs across visits](#keep-tested-roms-across-visits)
 - [Disable save storage](#disable-save-storage)
@@ -50,7 +51,7 @@ A CHD for any other platform, including Saturn, is extracted first. A `.chd` ins
 
 A GameCube game runs on the Dolphin core. Add its disc image or DOL file; [Browser emulator support](../reference/formats.md#browser-emulator-support) lists the accepted formats and limits.
 
-Nintendo 3DS and PlayStation 2 support are unfinished alpha features and are off by default. To try them, open **Settings** and turn on **Enable alpha tools**. With it off, 3DS games, PlayStation 2 discs, and `.ps2` memory cards do not load in the Emulator.
+Nintendo 3DS and PlayStation 2 support are unfinished alpha features and are off by default. To try them, open **Settings** and turn on **Enable alpha tools**. With it off, 3DS games, PlayStation 2 discs, and PlayStation 2 saves do not load in the Emulator.
 
 PlayStation 2 games run on the bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) BIOS and share one memory card, as on the console. The card is kept with your other emulator saves. Save states are not available for PlayStation 2.
 
@@ -149,6 +150,28 @@ The panel above EmulatorJS shows the current file name and complete SHA-1. **Sav
 
 Use the fullscreen button above the player to enter or leave fullscreen. On iPhone and iPad, the button uses a full-viewport player because Safari does not offer fullscreen for this type of content.
 
+## Load a save from another emulator
+
+1. Drop the save in the Emulator, or on the home page and select **Play with it**. You can drop its ROM with it; the home page then opens the Emulator without asking.
+2. If you dropped the save alone, add the ROM for that game in the Emulator, unless the game is already loaded.
+3. Check your progress in the game's own load menu.
+
+The Emulator converts the save to what the game's emulator core reads, so files from other emulators, flashcarts, and cheat devices load too. The [save container table](../reference/save-editor.md#save-containers) lists them. Rename a Nintendo 64 DexDrive `.n64` file to `.mpk` first, because `.n64` is also a ROM extension.
+
+The game restarts with the save. rom-weaver stores the save for that ROM if the ROM has no stored save. Otherwise the save plays as a preview: the Emulator says so, and progress in it is not stored. To replace the stored save, import the new one in **Saves & storage**. That is not possible for GameCube, whose card is not listed there.
+
+Only one save loads at a time, except the separate `.eep`, `.sra`, `.fla`, and `.mpk` files of one Nintendo 64 game, which you can drop together. When you drop more saves, the Emulator names the ones it ignored.
+
+A save dropped alone plays in the game that is already loaded when its system fits; otherwise it waits in the Emulator until you add a ROM. The file extension names the system for most formats, such as `.gci` for GameCube or `.dsv` for Nintendo DS. A `.sav` or `.srm` file fits any system. A save waiting for a ROM does not replace one the Save Editor sent to the Emulator. While save storage is off, it is kept only until you reload or close the page, and the Emulator shows a warning.
+
+If a save cannot be converted for the loaded game, the game starts without it and the Emulator shows the reason.
+
+- **GameCube:** the save goes onto the player's own memory card. If that card already has a save with the same name, the dropped one plays as a preview.
+- **PlayStation 2:** while alpha tools are on, a `.psu`, `.max`, or `.cbs` export is added to a copy of the shared memory card. A whole `.ps2` card replaces it for the session. Import either one in **Saves & storage** to keep it.
+- **PSP and Nintendo 3DS:** saves cannot be loaded, because these systems keep each save as a folder of files.
+- **Atari Lynx and Atari 7800:** saves cannot be loaded, because their cores read no save file.
+- **Wii and Dreamcast:** the player has no core for these systems.
+
 ## Export and restore a save
 
 Export a save before you clear browser data or move to another browser.
@@ -183,20 +206,11 @@ To import a raw SRAM or save-state file:
 3. Choose the file exported by the emulator settings.
 4. Select **SRAM** or **Save state**.
 5. Enter the ROM's 40-character SHA-1.
-6. Select **Import**.
+6. Select **Import**. A save whose extension names its system, such as `.dsv` or `.eep`, is converted first.
 
 The import merges with any other save part for the same SHA-1. You can select **Delete** before the import if you want to test the complete restore process.
 
-To load a raw SRAM file without its SHA-1:
-
-1. Drop the `.sav`, `.srm`, `.sra`, `.eep`, `.fla`, `.mpk`, `.mcr`, or `.mcd` file in the Emulator, or on the home page and select **Play with it**. You can drop its ROM with it; the home page then opens the Emulator without asking.
-2. If you dropped the save alone, add the ROM for that game in the Emulator, unless the game is already loaded.
-
-The game restarts with the save. rom-weaver stores the save for that ROM if the ROM has no stored SRAM. Otherwise the save plays as a preview: the Emulator says so, and progress in it is not stored. Import it in **Saves & storage** to replace the stored save.
-
-Only one save loads at a time. When you drop several, the Emulator names the ones it ignored.
-
-A save dropped alone plays in the game that is already loaded when its system fits; otherwise it waits in the Emulator until you add a ROM. A `.eep`, `.sra`, `.fla`, or `.mpk` file only opens a Nintendo 64 ROM, a `.mcr` or `.mcd` file only a PlayStation ROM, and a `.ps2` memory card only a PlayStation 2 disc. A save waiting for a ROM does not replace one the Save Editor sent to the Emulator. While save storage is off, it is kept only until you reload or close the page, and the Emulator shows a warning.
+To load a save without the ROM's SHA-1, [drop it in the Emulator](#load-a-save-from-another-emulator).
 
 ## Keep tested ROMs across visits
 

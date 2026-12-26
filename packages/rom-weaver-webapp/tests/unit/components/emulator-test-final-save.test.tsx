@@ -16,6 +16,7 @@ import {
   importEmulatorSavePart,
   importPs2MemoryCard,
   PS2_MEMORY_CARD_ID,
+  readCurrentPs2MemoryCard,
   readEmulatorSave,
   setEmulatorSavePreview,
 } from "../../../src/storage/browser/emulator-saves.ts";
@@ -153,6 +154,32 @@ describe("the in-game save of a player that is removed", () => {
       player.saveInGame(card(2));
       stop();
       await waitFor(async () => expect((await readEmulatorSave(PS2_MEMORY_CARD_ID))?.sram?.[0]).toBe(2));
+    } finally {
+      delete document.documentElement.dataset.alphaToolsEnabled;
+    }
+  });
+
+  it("is on the PlayStation 2 card that a dropped save is added to", async () => {
+    document.documentElement.dataset.alphaToolsEnabled = "true";
+    const card = (last: number) => {
+      const bytes = new Uint8Array(8_650_752);
+      bytes.set(new TextEncoder().encode("Sony PS2 Memory Card Format "));
+      bytes[bytes.length - 1] = last;
+      return bytes;
+    };
+    try {
+      await importPs2MemoryCard(card(1));
+      addEntry(entry({ core: "tabstationtoo", fileName: "game.iso" }));
+      openView();
+      const player = attachPlayer(await findFrame("game.iso"), [0]);
+      player.start();
+      await waitFor(() => expect(player.memory().at(-1)).toBe(1));
+      player.saveInGame(card(2));
+      storage.delayNextOpen(200);
+      stop();
+      // The write takes the slow request here, and the read comes while it waits.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect((await readCurrentPs2MemoryCard())?.at(-1)).toBe(2);
     } finally {
       delete document.documentElement.dataset.alphaToolsEnabled;
     }

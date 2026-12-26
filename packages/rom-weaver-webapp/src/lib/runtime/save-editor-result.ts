@@ -29,6 +29,8 @@ type SaveEditorResult = {
   containerName?: string;
   /** The wrapper's stable id, such as `ps2_memory_card`. */
   containerKind?: string;
+  /** The extension of an edited copy, when the wrapper is only read and an edit is written in another layout. */
+  outputExtension?: string;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -112,11 +114,14 @@ const readSaveEditorDetails = (details: unknown): Record<string, unknown> | null
 };
 
 /** The wrapper's display name and stable id, when the result names a container. */
-const containerFields = (container: unknown): Pick<SaveEditorResult, "containerName" | "containerKind"> => {
+const containerFields = (
+  container: unknown,
+): Pick<SaveEditorResult, "containerName" | "containerKind" | "outputExtension"> => {
   if (!isRecord(container)) return {};
   return {
     ...(typeof container.name === "string" ? { containerName: container.name } : {}),
     ...(typeof container.kind === "string" ? { containerKind: container.kind } : {}),
+    ...(typeof container.output_extension === "string" ? { outputExtension: container.output_extension } : {}),
   };
 };
 

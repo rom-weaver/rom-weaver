@@ -8,7 +8,7 @@ import {
   isRomFileName,
   isWeaveFileName,
 } from "./file-classification.ts";
-import { isPs2CardName, areAlphaToolsEnabled } from "./components/emulatorjs.ts";
+import { areAlphaToolsEnabled, isGameCubeCardName, isPs2SaveName } from "./components/emulatorjs.ts";
 import { canPlay, isDiscSet } from "./drop-choices.ts";
 
 /**
@@ -34,7 +34,7 @@ type DropCounts = {
   weaves: number;
   /** Files with a known ROM or container name, cue/gdi tracks folded into their sheet. */
   roms: number;
-  /** Raw battery saves (`.sav`, `.srm`…), which Test loads alongside their ROM. */
+  /** Battery saves (`.sav`, `.srm`…), which Test loads alongside their ROM. */
   saves: number;
   /** Files no extension matched; the workflows stage them as inputs. */
   unknown: number;
@@ -78,9 +78,12 @@ const MAY_TRIM_NAME = /\.(?:nds|dsi|srl|gba|3ds|cci|cxi|zcci|zcxi|z3ds|iso|xiso|
 /** Disc containers that never hold a dump Trim takes. */
 const NEVER_TRIMS_NAME = /\.(?:gcz|rvz|tgc|wbfs|wia|nfs|pbp|zcia|z3dsx)$/i;
 const PPF_NAME = /\.ppf$/i;
+/** ROM extensions that a save file also uses: a Dreamcast VMU image and a Nintendo 64 DexDrive file. */
+const MAY_BE_SAVE_NAME = /\.(?:bin|n64)$/i;
 
-/** Matches the raw saves the Save editor reads; wrapped formats need its conversion first. */
-const SAVE_NAME = /\.(?:sav|srm|sra|eep|fla|mpk|mcr|mcd|ssm|brm)$/i;
+/** Raw saves, and the emulator and cheat device files that the player converts. PS2 names are an alpha feature. */
+const SAVE_NAME =
+  /\.(?:brm|dss|dsv|duc|eep|fla|gci|gcp|gcs|gme|gsv|mcd|mcr|mcs|mem|mpk|ps1|psv|psx|sav|sps|sra|srm|ssm|vgs|vmp)$/i;
 /**
  * The backups Saves & storage exports; `getCompressedFileName` turns the JSON name into the ZIP one. Browsers
  * download a repeat export as `name (1).zip`, so a counter MAY follow the marker.
@@ -94,7 +97,8 @@ const baseName = (name: string) => name.split(/[\\/]/).pop() || name;
 /** `translation.bps.zip` → true: the archive's own name says what it carries. */
 const isPatchArchiveName = (name: string) => isPatchFileName(baseName(name).replace(/\.[^.]+$/, ""));
 
-const isSaveFileName = (name: string) => SAVE_NAME.test(name) || (areAlphaToolsEnabled() && isPs2CardName(name));
+const isSaveFileName = (name: string) =>
+  SAVE_NAME.test(name) || isGameCubeCardName(name) || (areAlphaToolsEnabled() && isPs2SaveName(name));
 
 const isEmulatorSaveExportName = (name: string) => EMULATOR_SAVE_EXPORT_NAME.test(name);
 
@@ -105,6 +109,7 @@ const classifyDropEntry = (entry: DropEntry): DropFileKind => {
     if (entry.archiveBucket) return entry.archiveBucket;
     return isPatchArchiveName(entry.name) ? "patch" : "rom";
   }
+  if (isGameCubeCardName(entry.name)) return "save";
   if (isRomFileName(entry.name)) return "rom";
   return isSaveFileName(entry.name) ? "save" : "unknown";
 };
@@ -199,7 +204,7 @@ const TURNS_AWAY: Record<string, (name: string, kind: DropFileKind) => boolean> 
   patcher: (_name, kind) => kind === "save",
   playlist: (name, kind) => kind === "patch" || kind === "save" || CARTRIDGE_NAME.test(name),
   "ppf-undo": (name, kind) => kind === "save" || (kind === "patch" && !PPF_NAME.test(name) && !isArchiveFileName(name)),
-  "save-editor": (_name, kind) => kind === "patch" || kind === "rom",
+  "save-editor": (name, kind) => kind === "patch" || (kind === "rom" && !MAY_BE_SAVE_NAME.test(name)),
   test: (name, kind) => kind === "rom" && !canPlay(name),
   trim: (name, kind) =>
     kind === "save" ||

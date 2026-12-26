@@ -5,13 +5,11 @@ use std::collections::HashSet;
 use super::save_command::{save_error_report, save_report, write_save_output};
 use super::*;
 use rom_weaver_core::{
-    DEFAULT_SAVE_FILL, SaveConversion, SaveConvertInput, SaveConvertOptions, SaveLayout,
-    convert_save, paths_refer_to_same_file,
+    DEFAULT_SAVE_FILL, SAVE_ROM_HEADER_SIZE, SaveConversion, SaveConvertInput, SaveConvertOptions,
+    SaveLayout, convert_save, paths_refer_to_same_file,
 };
 
 const SAVE_CONVERT_COMMAND: &str = "save-convert";
-/// A Game Boy Advance ROM header ends here, and the conversion reads nothing past it.
-const GBA_HEADER_SIZE: u64 = 0xc0;
 
 /// A finished conversion and where each of its files goes.
 pub(super) struct SaveConvertPlan {
@@ -100,7 +98,7 @@ impl CliApp {
         let rom = args
             .rom
             .as_deref()
-            .map(|path| self.read_gba_header(path))
+            .map(|path| self.read_rom_header(path))
             .transpose()?;
         let options = SaveConvertOptions {
             size: args.size.map(|size| size as usize),
@@ -110,6 +108,7 @@ impl CliApp {
             split_paks: args.split_paks,
             template: template.as_deref(),
             rom: rom.as_deref(),
+            system: args.system,
             ..SaveConvertOptions::new(args.format)
         };
         let conversion = convert_save(&inputs, &options)
@@ -119,13 +118,16 @@ impl CliApp {
         Ok(SaveConvertPlan { conversion, paths })
     }
 
-    fn read_gba_header(&self, path: &Path) -> std::result::Result<Vec<u8>, Box<OperationReport>> {
+    fn read_rom_header(&self, path: &Path) -> std::result::Result<Vec<u8>, Box<OperationReport>> {
         if let Some(report) = self.require_readable_file(OperationFamily::Save, None, path, None) {
             return Err(Box::new(report));
         }
         let mut header = Vec::new();
         fs::File::open(path)
-            .and_then(|file| file.take(GBA_HEADER_SIZE).read_to_end(&mut header))
+            .and_then(|file| {
+                file.take(SAVE_ROM_HEADER_SIZE as u64)
+                    .read_to_end(&mut header)
+            })
             .map_err(|error| {
                 Box::new(save_error_report(
                     "read",
@@ -148,8 +150,12 @@ fn convert_output_paths(
         .and_then(|value| value.to_str())
         .filter(|value| !value.is_empty())
         .unwrap_or("save");
-    let paths: Vec<PathBuf> = match (&args.output, args.format) {
-        (output, SaveLayout::N64Files) => {
+    // `n64-files` always names a folder, so a script gets the same paths for every save.
+    let is_folder = args.format == SaveLayout::N64Files
+        || conversion.outputs.len() > 1
+        || (args.format.writes_several_files() && args.output.as_deref().is_some_and(names_folder));
+    let paths: Vec<PathBuf> = match &args.output {
+        output if is_folder => {
             let folder = output.as_deref().unwrap_or(parent);
             conversion
                 .outputs
@@ -157,8 +163,8 @@ fn convert_output_paths(
                 .map(|file| folder.join(format!("{stem}{}", file.suffix)))
                 .collect()
         }
-        (Some(output), _) => vec![output.clone()],
-        (None, _) => conversion
+        Some(output) => vec![output.clone()],
+        None => conversion
             .outputs
             .iter()
             .map(|file| free_sibling(parent, stem, &file.suffix))
@@ -177,6 +183,16 @@ fn convert_output_paths(
         check_output_available(path, args.force)?;
     }
     Ok(paths)
+}
+
+/// An existing folder, or a path that ends in a separator.
+fn names_folder(path: &Path) -> bool {
+    path.is_dir()
+        || path
+            .as_os_str()
+            .as_encoded_bytes()
+            .last()
+            .is_some_and(|byte| std::path::is_separator(char::from(*byte)))
 }
 
 /// `game.dsv`, or `game-converted.dsv` and so on when that name is taken.

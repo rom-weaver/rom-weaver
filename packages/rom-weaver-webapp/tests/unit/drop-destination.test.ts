@@ -3,6 +3,7 @@ import {
   classifyDropEntry,
   countDropEntries,
   isEmulatorSaveExportName,
+  isSaveFileName,
   isWrongPageDrop,
   isUsableDropFile,
   planDropDestinations,
@@ -25,6 +26,21 @@ describe("classifyDropEntry", () => {
     expect(classifyDropEntry({ name: "game.ssm" })).toBe("save");
     expect(classifyDropEntry({ name: "game.brm" })).toBe("save");
     expect(classifyDropEntry({ name: "readme.txt" })).toBe("unknown");
+  });
+
+  it("reads the save files that the player converts, and a DexDrive .n64 as a ROM", () => {
+    for (const name of ["a.dsv", "a.duc", "a.sps", "a.gsv", "a.gme", "a.vmp", "a.mcs", "a.psv", "a.gci", "a.gcs"]) {
+      expect(classifyDropEntry({ name }), name).toBe("save");
+    }
+    expect(classifyDropEntry({ name: "a.n64" })).toBe("rom");
+    // PS2 is an alpha feature, so its saves are no saves while alpha tools are off.
+    expect(classifyDropEntry({ name: "a.psu" })).toBe("unknown");
+  });
+
+  it("reads Dolphin's own card image as a save, and any other .raw as a disc track", () => {
+    expect(classifyDropEntry({ name: "MemoryCardA.USA.raw" })).toBe("save");
+    expect(isSaveFileName("Card/MemoryCardB.raw")).toBe(true);
+    expect(isSaveFileName("track01.raw")).toBe(false);
   });
 
   it("counts an archive as a ROM unless its name or listing says patch", () => {
@@ -184,6 +200,9 @@ describe("isWrongPageDrop", () => {
     ["playlist", "Game (Disc 1).chd"],
     ["ppf-undo", "undo.ppf"],
     ["save-editor", "game.sav"],
+    ["save-editor", "card.gcs"],
+    ["save-editor", "card.n64"],
+    ["save-editor", "vmu.bin"],
     ["test", "game.sfc"],
     ["test", "game.sav"],
     ["test", "game.zip"],

@@ -29,6 +29,8 @@ const PLATFORM_ALIASES: Record<string, string> = { gba: "game-boy-advance", n64:
 export const canonicalPlatform = (platform: string) => PLATFORM_ALIASES[platform] ?? platform;
 export const platformLabel = (platform: string) => PLATFORM_LABELS[platform] ?? platform.toUpperCase();
 
+/** A raw GameCube card image is one of 512 KiB to 16 MiB, in powers of two. */
+const GAMECUBE_CARD_SIZES = [4, 8, 16, 32, 64, 128].map((megabits) => megabits * 0x2_0000);
 const N64_CONTROLLER_PAK_FORMAT = "n64_controller_pak_32k";
 /** Backup-device sizes a game edits inside a combined libretro `.srm`: EEPROM 512/2048, SRAM, FlashRAM. */
 const N64_COMBINED_DEVICE_SIZES = [512, 2048, 32768, 131072];
@@ -36,9 +38,10 @@ const N64_COMBINED_SRM_SIZE = 296960;
 const N64_PAK_SET_SIZE = 131072;
 
 /** Whether a profile can open a save file of this size.
- * An N64 combined `.srm` or 4-pak `.mpk` holds each game's device as a window. */
+ * An N64 combined `.srm` or 4-pak `.mpk` holds each game's device as a window, and a GameCube card each game's file. */
 export const profileFitsSaveSize = (game: SaveGameDefinition, size: number) => {
   if (game.supported_save_sizes.includes(size)) return true;
+  if (game.platform === "gamecube") return GAMECUBE_CARD_SIZES.includes(size);
   if (canonicalPlatform(game.platform) !== "nintendo-64") return false;
   const isPak = game.save_format === N64_CONTROLLER_PAK_FORMAT;
   if (size === N64_PAK_SET_SIZE) return isPak;

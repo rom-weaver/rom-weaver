@@ -10,13 +10,21 @@ use ts_rs::TS;
 
 use super::container::{
     SaveContainer, SaveContainerKind, build_desmume_dsv, build_dexdrive_card, build_psp_vmp,
-    build_shark_port_save, build_vgs_card, unwrap_save_container,
+    build_shark_port_save, build_vgs_card, is_damaged_container, unwrap_save_container,
+};
+use super::convert_cards::{
+    gamecube_saves, ps2_card, ps2_directories, ps2_exports, saturn_backup_ram, source_damaged,
+    source_unsupported, split_ps1_card,
 };
 use super::n64_convert::{self, N64File};
+use super::player::{self, SaveSystem};
 use crate::{Result, RomWeaverError, ValidationCodeError};
 
 /// Largest raw save a conversion may pad to. It equals the save editor's input limit.
 pub const MAX_CONVERTED_SAVE_SIZE: usize = 128 * 1024 * 1024;
+
+/// How much of a ROM [`SaveConvertOptions::rom`] needs.
+pub const SAVE_ROM_HEADER_SIZE: usize = 0x200;
 
 /// An erased EEPROM or flash cell, which emulators also use for unused save bytes.
 pub const DEFAULT_SAVE_FILL: u8 = 0xff;
@@ -50,10 +58,28 @@ pub enum SaveLayout {
     N64Srm,
     /// One file per Nintendo 64 save device.
     N64Files,
+    /// One `.mcs` per save of a PlayStation memory card.
+    Mcs,
+    /// One signed PS3 `.psv` per save of a PlayStation memory card.
+    Psv,
+    /// PlayStation 2 memory card with ECC.
+    Ps2,
+    /// One `.psu` per save of a PlayStation 2 memory card.
+    Psu,
+    /// One `.gci` per save of a GameCube memory card.
+    Gci,
+    /// The Sega Saturn's 32 KiB internal backup RAM.
+    #[serde(rename = "saturn-32k")]
+    SaturnPacked,
+    /// The same RAM as a 64 KiB dump of its 16-bit bus.
+    #[serde(rename = "saturn-64k")]
+    SaturnBus,
+    /// The file the RetroArch core of [`SaveConvertOptions::system`] reads.
+    Retroarch,
 }
 
 impl SaveLayout {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 17] = [
         Self::Raw,
         Self::Dsv,
         Self::Sps,
@@ -63,6 +89,14 @@ impl SaveLayout {
         Self::Vmp,
         Self::N64Srm,
         Self::N64Files,
+        Self::Mcs,
+        Self::Psv,
+        Self::Ps2,
+        Self::Psu,
+        Self::Gci,
+        Self::SaturnPacked,
+        Self::SaturnBus,
+        Self::Retroarch,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -76,6 +110,14 @@ impl SaveLayout {
             Self::Vmp => "vmp",
             Self::N64Srm => "n64-srm",
             Self::N64Files => "n64-files",
+            Self::Mcs => "mcs",
+            Self::Psv => "psv",
+            Self::Ps2 => "ps2",
+            Self::Psu => "psu",
+            Self::Gci => "gci",
+            Self::SaturnPacked => "saturn-32k",
+            Self::SaturnBus => "saturn-64k",
+            Self::Retroarch => "retroarch",
         }
     }
 
@@ -90,6 +132,14 @@ impl SaveLayout {
             Self::Vmp => "PSP PlayStation memory card (.vmp)",
             Self::N64Srm => "Mupen64Plus combined save (.srm)",
             Self::N64Files => "separate Nintendo 64 saves (.eep, .sra, .fla, .mpk)",
+            Self::Mcs => "PlayStation single saves (.mcs)",
+            Self::Psv => "PS3 PlayStation saves (.psv)",
+            Self::Ps2 => "PlayStation 2 memory card (.ps2)",
+            Self::Psu => "PlayStation 2 save exports (.psu)",
+            Self::Gci => "GameCube saves (.gci)",
+            Self::SaturnPacked => "Saturn backup RAM, 32 KiB",
+            Self::SaturnBus => "Saturn backup RAM, 64 KiB bus dump",
+            Self::Retroarch => "RetroArch core save",
         }
     }
 
@@ -101,7 +151,7 @@ impl SaveLayout {
             Self::Gme => Some(SaveContainerKind::DexDrive),
             Self::Vgs => Some(SaveContainerKind::VirtualGameStation),
             Self::Vmp => Some(SaveContainerKind::PspVmp),
-            Self::Raw | Self::N64Srm | Self::N64Files => None,
+            _ => None,
         }
     }
 
@@ -109,8 +159,25 @@ impl SaveLayout {
         matches!(self, Self::N64Srm | Self::N64Files)
     }
 
-    const fn takes_template(self) -> bool {
-        !matches!(self, Self::Raw | Self::N64Files)
+    /// Whether one conversion can write several files, one per save or save device.
+    pub const fn writes_several_files(self) -> bool {
+        matches!(
+            self,
+            Self::N64Files | Self::Mcs | Self::Psv | Self::Psu | Self::Gci | Self::Retroarch
+        )
+    }
+
+    /// Whether the output is the save chip's bytes, alone or in a wrapper, so a size applies.
+    const fn takes_size(self) -> bool {
+        matches!(self, Self::Raw) || self.container_kind().is_some()
+    }
+
+    const fn takes_template(self, system: Option<SaveSystem>) -> bool {
+        match (self, system) {
+            (Self::N64Srm | Self::Ps2, _) => true,
+            (Self::Retroarch, Some(system)) => system.takes_template(),
+            _ => self.container_kind().is_some(),
+        }
     }
 }
 
@@ -136,8 +203,11 @@ pub struct SaveConvertOptions<'a> {
     pub split_paks: bool,
     /// A file in the target layout whose wrapper, or other Nintendo 64 devices, are kept.
     pub template: Option<&'a [u8]>,
-    /// The start of the Game Boy Advance ROM. A new `.sps` names the game it belongs to.
+    /// The start of the ROM, [`SAVE_ROM_HEADER_SIZE`] bytes. A new `.sps` names the game it belongs
+    /// to, and a Genesis ROM says how its save chip is wired.
     pub rom: Option<&'a [u8]>,
+    /// The system whose core reads the output, for [`SaveLayout::Retroarch`] only.
+    pub system: Option<SaveSystem>,
 }
 
 impl SaveConvertOptions<'_> {
@@ -151,6 +221,7 @@ impl SaveConvertOptions<'_> {
             split_paks: false,
             template: None,
             rom: None,
+            system: None,
         }
     }
 }
@@ -166,21 +237,28 @@ pub struct ConvertedSave {
 pub struct SaveConversion {
     /// The recognized source layout, for reports.
     pub source: String,
-    /// At least one file; only [`SaveLayout::N64Files`] writes more than one.
+    /// At least one file. See [`SaveLayout::writes_several_files`].
     pub outputs: Vec<ConvertedSave>,
     pub warnings: Vec<String>,
 }
 
-/// Converts `inputs` to `options.target`. Only a Nintendo 64 target takes several inputs.
+/// Converts `inputs` to `options.target`. Only a Nintendo 64 output takes several inputs.
 pub fn convert_save(
     inputs: &[SaveConvertInput<'_>],
     options: &SaveConvertOptions<'_>,
 ) -> Result<SaveConversion> {
     check_options(options)?;
-    let conversion = if options.target.is_n64() {
-        convert_n64(inputs, options)?
-    } else {
-        convert_single(inputs, options)?
+    let conversion = match (options.target, options.system) {
+        (SaveLayout::Retroarch, Some(system)) => player::convert(inputs, options, system)?,
+        (SaveLayout::Retroarch, None) => {
+            return Err(convert_error(
+                "save_convert_system_required",
+                "a RetroArch save differs between systems, so this target needs the system",
+            ));
+        }
+        (SaveLayout::N64Srm | SaveLayout::N64Files, _) => convert_n64(inputs, options)?,
+        (target, _) if target.takes_size() => convert_single(inputs, options)?,
+        _ => convert_card(inputs, options)?,
     };
     debug!(
         source = conversion.source,
@@ -195,10 +273,13 @@ pub fn convert_save(
 fn check_options(options: &SaveConvertOptions<'_>) -> Result<()> {
     let target = options.target;
     let unused = [
-        (options.size.is_some() && target.is_n64(), "size"),
+        (options.size.is_some() && !target.takes_size(), "size"),
         (options.truncate && options.size.is_none(), "truncate"),
         (
-            options.swap_words && !(target.is_n64() || target == SaveLayout::Raw),
+            options.swap_words
+                && !(target.is_n64()
+                    || target == SaveLayout::Raw
+                    || options.system == Some(SaveSystem::N64)),
             "swap_words",
         ),
         (
@@ -206,10 +287,19 @@ fn check_options(options: &SaveConvertOptions<'_>) -> Result<()> {
             "split_paks",
         ),
         (
-            options.template.is_some() && !target.takes_template(),
+            options.template.is_some() && !target.takes_template(options.system),
             "template",
         ),
-        (options.rom.is_some() && target != SaveLayout::Sps, "rom"),
+        (
+            options.rom.is_some()
+                && target != SaveLayout::Sps
+                && options.system != Some(SaveSystem::Genesis),
+            "rom",
+        ),
+        (
+            options.system.is_some() && target != SaveLayout::Retroarch,
+            "system",
+        ),
     ]
     .into_iter()
     .find_map(|(unused, name)| unused.then_some(name));
@@ -232,7 +322,12 @@ fn convert_n64(
     inputs: &[SaveConvertInput<'_>],
     options: &SaveConvertOptions<'_>,
 ) -> Result<SaveConversion> {
-    let (source, combined) = n64_convert::combine(inputs, options.template, options.swap_words)?;
+    let files = n64_convert::unwrap_inputs(inputs)?;
+    let inputs: Vec<SaveConvertInput<'_>> = files
+        .iter()
+        .map(|(name, bytes)| SaveConvertInput { name, bytes })
+        .collect();
+    let (source, combined) = n64_convert::combine(&inputs, options.template, options.swap_words)?;
     let outputs = if options.target == SaveLayout::N64Srm {
         vec![ConvertedSave {
             suffix: ".srm".into(),
@@ -251,23 +346,77 @@ fn convert_n64(
     })
 }
 
+fn one_input<'a, 'b>(inputs: &'a [SaveConvertInput<'b>]) -> Result<&'a SaveConvertInput<'b>> {
+    match inputs {
+        [input] => Ok(input),
+        _ => Err(convert_error(
+            "save_convert_input_count",
+            "this target takes exactly one save file",
+        )),
+    }
+}
+
+/// Conversions between memory cards and the saves on them.
+fn convert_card(
+    inputs: &[SaveConvertInput<'_>],
+    options: &SaveConvertOptions<'_>,
+) -> Result<SaveConversion> {
+    let input = one_input(inputs)?;
+    let (source, outputs, warnings) = match options.target {
+        SaveLayout::Ps2 | SaveLayout::Psu => {
+            let source = ps2_directories(input.bytes)?;
+            let outputs = if options.target == SaveLayout::Psu {
+                ps2_exports(&source.directories)?
+            } else {
+                ps2_card(input.bytes, &source.directories, options.template)?
+            };
+            (source.name, outputs, source.warnings)
+        }
+        SaveLayout::Gci => return gamecube_saves(input),
+        target => {
+            let source = RawSource::read(input)?;
+            let mut warnings = source.warnings;
+            let outputs = match target {
+                SaveLayout::SaturnPacked => saturn_backup_ram(input, source.bytes, false)?,
+                SaveLayout::SaturnBus => saturn_backup_ram(input, source.bytes, true)?,
+                target => {
+                    check_ps1_card(&source.bytes)?;
+                    // One save in, one save out, so nothing about the card matters.
+                    warnings.retain(|warning| warning != PS1_SINGLE_SAVE_WARNING);
+                    split_ps1_card(&source.bytes, target, &mut warnings)?
+                }
+            };
+            (source.name, outputs, warnings)
+        }
+    };
+    Ok(SaveConversion {
+        source,
+        outputs,
+        warnings,
+    })
+}
+
+const PS1_SINGLE_SAVE_WARNING: &str =
+    "the file holds one save, so the memory card holds that save in block 1 and nothing else";
+
 fn convert_single(
     inputs: &[SaveConvertInput<'_>],
     options: &SaveConvertOptions<'_>,
 ) -> Result<SaveConversion> {
-    let [input] = inputs else {
-        return Err(convert_error(
-            "save_convert_input_count",
-            "this target takes exactly one save file",
-        ));
-    };
-    if n64_convert::is_combined(input.bytes) {
+    let input = one_input(inputs)?;
+    let mut source = RawSource::read(input)?;
+    if n64_convert::is_combined(&source.bytes) {
         return Err(convert_error(
             "save_convert_source_unsupported",
             "a Mupen64Plus combined save holds several devices; convert it to n64-files first",
         ));
     }
-    let source = RawSource::read(input)?;
+    let keeps_clock =
+        options.target == SaveLayout::Raw && options.size.is_none() && !options.swap_words;
+    if source.kind == Some(SaveContainerKind::ClockRecord) && keeps_clock {
+        source.bytes = input.bytes.to_vec();
+        source.warnings.clear();
+    }
     let mut warnings = source.warnings;
     let mut raw = source.bytes;
     if options.swap_words {
@@ -292,16 +441,18 @@ fn convert_single(
 }
 
 /// The save chip's bytes from one source file.
-struct RawSource {
-    name: String,
-    bytes: Vec<u8>,
+pub(super) struct RawSource {
+    pub(super) name: String,
+    /// The wrapper the bytes came out of.
+    pub(super) kind: Option<SaveContainerKind>,
+    pub(super) bytes: Vec<u8>,
     /// Extension of these bytes as a raw file.
     extension: String,
-    warnings: Vec<String>,
+    pub(super) warnings: Vec<String>,
 }
 
 impl RawSource {
-    fn read(input: &SaveConvertInput<'_>) -> Result<Self> {
+    pub(super) fn read(input: &SaveConvertInput<'_>) -> Result<Self> {
         if input.bytes.is_empty() {
             return Err(convert_error(
                 "save_convert_empty",
@@ -309,27 +460,50 @@ impl RawSource {
             ));
         }
         let Some((container, bytes)) = unwrap_save_container(input.bytes) else {
+            if is_damaged_container(input.bytes) {
+                // The editor opens only the games it knows in a sound PlayStation 2 file.
+                ps2_directories(input.bytes).map_err(|_| source_damaged())?;
+                return Err(convert_error(
+                    "save_convert_source_unsupported",
+                    "a PlayStation 2 save is a folder of files, so it has no raw form; choose ps2, psu, or retroarch",
+                ));
+            }
             return Ok(Self {
                 name: SaveLayout::Raw.display_name().into(),
+                kind: None,
                 bytes: input.bytes.to_vec(),
                 extension: raw_extension(input.name),
                 warnings: Vec::new(),
             });
         };
         let mut warnings = container.warnings().to_vec();
+        let raw_extension = raw_extension(input.name);
         let extension = match container.kind() {
             SaveContainerKind::SharkPortSave
             | SaveContainerKind::GameSharkSpSnapshot
-            | SaveContainerKind::DesmumeFooter => "sav",
+            | SaveContainerKind::DesmumeFooter
+            | SaveContainerKind::ActionReplayDs
+            | SaveContainerKind::NoCashGba => "sav",
+            // The file has a raw save's name already.
+            SaveContainerKind::RetroArchCompressed => raw_extension.as_str(),
+            SaveContainerKind::ClockRecord => {
+                warnings.push(
+                    "the real-time clock record at the end of the save was left out, because the target has no place for it"
+                        .into(),
+                );
+                raw_extension.as_str()
+            }
+            SaveContainerKind::N64DexDrive => "mpk",
+            SaveContainerKind::GameCubeGameShark | SaveContainerKind::GameCubeMaxDrive => "gci",
             SaveContainerKind::DexDrive
             | SaveContainerKind::VirtualGameStation
             | SaveContainerKind::PspVmp => "mcr",
+            SaveContainerKind::Ps1SingleSave | SaveContainerKind::Ps1ActionReplay => {
+                warnings.push(PS1_SINGLE_SAVE_WARNING.into());
+                "mcr"
+            }
             SaveContainerKind::Ps3Psv if container.holds_whole_save() => {
-                warnings.push(
-                    "the .psv holds one save, so the memory card holds that save in block 1 and \
-                     nothing else"
-                        .into(),
-                );
+                warnings.push(PS1_SINGLE_SAVE_WARNING.into());
                 "mcr"
             }
             // The editor opens one game's file of these. The rest of the card would be lost.
@@ -337,16 +511,16 @@ impl RawSource {
             | SaveContainerKind::DreamcastVmu
             | SaveContainerKind::DreamcastDci
             | SaveContainerKind::Ps2MemoryCard
-            | SaveContainerKind::Ps2Psu => {
-                return Err(RomWeaverError::ValidationCode(
-                    ValidationCodeError::new("save_convert_source_unsupported")
-                        .with_message("this save layout cannot be converted")
-                        .with_field("source", container.kind().id()),
-                ));
+            | SaveContainerKind::Ps2Psu
+            | SaveContainerKind::Ps2ActionReplayMax
+            | SaveContainerKind::Ps2CodeBreaker
+            | SaveContainerKind::Ps2SharkPort => {
+                return Err(source_unsupported(container.kind()));
             }
         };
         Ok(Self {
             name: container.kind().display_name().into(),
+            kind: Some(container.kind()),
             bytes,
             extension: extension.into(),
             warnings,
@@ -355,7 +529,7 @@ impl RawSource {
 }
 
 /// A raw source keeps its own extension, such as `.srm` or `.sra`.
-fn raw_extension(name: &str) -> String {
+pub(super) fn raw_extension(name: &str) -> String {
     name.rsplit_once('.')
         .map(|(_, extension)| extension.to_ascii_lowercase())
         .filter(|extension| super::RAW_SAVE_FILE_EXTENSIONS.contains(&extension.as_str()))
@@ -469,7 +643,7 @@ fn wrap_in_template(raw: &[u8], kind: SaveContainerKind, template: &[u8]) -> Res
     container.wrap(raw)
 }
 
-fn check_ps1_card(raw: &[u8]) -> Result<()> {
+pub(super) fn check_ps1_card(raw: &[u8]) -> Result<()> {
     if raw.len() == PS1_CARD_SIZE && raw.starts_with(PS1_CARD_MAGIC) {
         return Ok(());
     }

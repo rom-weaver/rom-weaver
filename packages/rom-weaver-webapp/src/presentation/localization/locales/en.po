@@ -1740,6 +1740,11 @@ msgstr "Check the original ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.save.warnings"
+msgstr "Check the save in the game: {warnings}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.title"
 msgstr "Check your original ROM"
 
@@ -1897,6 +1902,11 @@ msgstr "Choose a safe weave"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseSupported"
 msgstr "Choose a supported save to inspect its fields."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.chooseSystem"
+msgstr "Choose a system"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3650,8 +3660,18 @@ msgstr "full table"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.gba"
+msgstr "Game Boy Advance"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.rom"
 msgstr "Game Boy Advance ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.gb"
+msgstr "Game Boy and Game Boy Color"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3690,6 +3710,16 @@ msgstr "Game, system, or checksum"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.gamecube"
+msgstr "GameCube"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.gci"
+msgstr "GameCube saves (.gci)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.sps"
 msgstr "GameShark SP save (.sps)"
 
@@ -3702,6 +3732,16 @@ msgstr "GameShark SP snapshot (.gsv)"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.supported.gamesharkSp"
 msgstr "GameShark SP wrappers"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.genesis"
+msgstr "Genesis and Mega Drive"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.genesisRom"
+msgstr "Genesis ROM (optional)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3927,6 +3967,11 @@ msgstr "Import save"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.importWarnings"
 msgstr "Import warnings"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.importAddsToCard"
+msgstr "Importing adds this save to {label}, last changed {date}, and replaces the same game's save there. Export the card first to keep it."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4415,6 +4460,11 @@ msgstr "Manual entry"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.sms"
+msgstr "Master System and Game Gear"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.quality"
 msgstr "Match"
 
@@ -4615,6 +4665,11 @@ msgstr "Need to undo a PPF3 patch? Open"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.nes"
+msgstr "NES"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.nested"
 msgstr "Nested archives are decompressed; ROMs and patches are located automatically."
 
@@ -4652,6 +4707,16 @@ msgstr "Nightly build"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.ninjaUnsupported"
 msgstr "NINJA1 headers are recognized, but NINJA1 patches cannot be applied."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.n64"
+msgstr "Nintendo 64"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.nds"
+msgstr "Nintendo DS"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5615,6 +5680,31 @@ msgstr "Player"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.psx"
+msgstr "PlayStation"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.ps2"
+msgstr "PlayStation 2"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.ps2"
+msgstr "PlayStation 2 memory card (.ps2)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.psu"
+msgstr "PlayStation 2 single saves (.psu)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.mcs"
+msgstr "PlayStation single saves (.mcs)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.candidates"
 msgstr "Possible matches"
 
@@ -5767,6 +5857,11 @@ msgstr "Protect saves and ROMs from automatic removal"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.kindPs2Card"
 msgstr "PS2 memory card"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.psv"
+msgstr "PS3 PlayStation saves (.psv)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6285,6 +6380,11 @@ msgstr "RetroArch lists each game in the playlist under the name Identify found.
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.retroarch"
+msgstr "RetroArch save, by system"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.retroArch"
 msgstr "RetroArch softpatch naming is supported."
 
@@ -6490,6 +6590,16 @@ msgstr "RVZ to ISO guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.saturn32k"
+msgstr "Saturn backup RAM, 32 KiB"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.saturn64k"
+msgstr "Saturn backup RAM, 64 KiB dump"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.save"
 msgstr "Save"
 
@@ -6522,6 +6632,16 @@ msgstr "Save files"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout"
 msgstr "Save format"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.save.preview"
+msgstr "Save loaded and game restarted as a preview: progress in it is not stored. Import it in Saves & storage to keep it."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.save.cardPreview"
+msgstr "Save loaded as a preview: your GameCube card already has this save, or save storage is off. Progress in this game is not stored."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6697,6 +6817,11 @@ msgstr "See what’s new"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.formatsEyebrow"
 msgstr "See what’s supported"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.saturn"
+msgstr "Sega Saturn"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7010,6 +7135,11 @@ msgstr "Strip patches the headerless bytes when the patch was made for a ROM wit
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.snes"
+msgstr "Super Nintendo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.footer.donateShort"
 msgstr "Support"
 
@@ -7101,6 +7231,11 @@ msgstr "System"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.system"
+msgstr "System"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system"
 msgstr "System"
 
 #. js-lingui-explicit-id
@@ -7287,11 +7422,6 @@ msgstr "The combined patch is unavailable in this browser."
 #: src/presentation/localization/messages.ts
 msgid "ui.about.trimBody3"
 msgstr "The download defaults to ZIP for DS and GBA ROMs and Z3DS for 3DS ROMs. GameCube and Wii discs cannot be trimmed; convert them to RVZ with Compress instead."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.rawDataMissing"
-msgstr "The edited save no longer contains the expected raw game data."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

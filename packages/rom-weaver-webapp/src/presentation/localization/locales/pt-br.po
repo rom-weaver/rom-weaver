@@ -1644,6 +1644,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.save.warnings"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.title"
 msgstr "Confira sua ROM original"
 
@@ -1801,6 +1806,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseSupported"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.chooseSystem"
+msgstr "Escolher um sistema"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3554,8 +3564,18 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.gba"
+msgstr "Game Boy Advance"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.rom"
 msgstr "ROM de Game Boy Advance"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.gb"
+msgstr "Game Boy e Game Boy Color"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3594,6 +3614,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.gamecube"
+msgstr "GameCube"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.gci"
+msgstr "Saves de GameCube (.gci)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.sps"
 msgstr "Save do GameShark SP (.sps)"
 
@@ -3606,6 +3636,16 @@ msgstr "Snapshot do GameShark SP (.gsv)"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.supported.gamesharkSp"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.genesis"
+msgstr "Genesis e Mega Drive"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.genesisRom"
+msgstr "ROM de Genesis (opcional)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3830,6 +3870,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.importWarnings"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.importAddsToCard"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -4319,6 +4364,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.sms"
+msgstr "Master System e Game Gear"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.quality"
 msgstr ""
 
@@ -4519,6 +4569,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.nes"
+msgstr "NES"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.nested"
 msgstr "Arquivos compactados aninhados são descompactados; ROMs e patches são localizados automaticamente."
 
@@ -4556,6 +4611,16 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.ninjaUnsupported"
 msgstr "Cabeçalhos NINJA1 são reconhecidos, mas patches NINJA1 não podem ser aplicados."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.n64"
+msgstr "Nintendo 64"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.nds"
+msgstr "Nintendo DS"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5519,6 +5584,31 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.psx"
+msgstr "PlayStation"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.ps2"
+msgstr "PlayStation 2"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.ps2"
+msgstr "Cartão de memória de PlayStation 2 (.ps2)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.psu"
+msgstr "Saves avulsos de PlayStation 2 (.psu)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.mcs"
+msgstr "Saves avulsos de PlayStation (.mcs)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.candidates"
 msgstr ""
 
@@ -5671,6 +5761,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.kindPs2Card"
 msgstr "Cartão de memória do PS2"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.psv"
+msgstr "Saves de PlayStation para PS3 (.psv)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6189,6 +6284,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.retroarch"
+msgstr "Save do RetroArch, por sistema"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.retroArch"
 msgstr "A nomenclatura de softpatching do RetroArch é aceita."
 
@@ -6394,6 +6494,16 @@ msgstr "Guia de RVZ para ISO"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.saturn32k"
+msgstr "RAM de backup do Saturn, 32 KiB"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.saturn64k"
+msgstr "RAM de backup do Saturn, dump de 64 KiB"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.save"
 msgstr ""
 
@@ -6426,6 +6536,16 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout"
 msgstr "Formato do save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.save.preview"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.save.cardPreview"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6601,6 +6721,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.home.formatsEyebrow"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.saturn"
+msgstr "Sega Saturn"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6914,6 +7039,11 @@ msgstr "Remover aplica o patch aos bytes sem cabeçalho, para patches feitos par
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.snes"
+msgstr "Super Nintendo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.footer.donateShort"
 msgstr ""
 
@@ -7006,6 +7136,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.system"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system"
+msgstr "Sistema"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7190,11 +7325,6 @@ msgstr "O patch combinado não está disponível neste navegador."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.trimBody3"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.rawDataMissing"
 msgstr ""
 
 #. js-lingui-explicit-id

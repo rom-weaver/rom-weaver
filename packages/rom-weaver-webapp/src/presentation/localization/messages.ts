@@ -1012,6 +1012,17 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.create.tutorial.swap": msg({ id: "ui.create.tutorial.swap", message: "Swap" }),
   "ui.create.tutorial.archive": msg({ id: "ui.create.tutorial.archive", message: "Archive" }),
   "ui.create.tutorial.createDownload": msg({ id: "ui.create.tutorial.createDownload", message: "Create & download" }),
+  "ui.test.save.preview": msg({
+    id: "ui.test.save.preview",
+    message:
+      "Save loaded and game restarted as a preview: progress in it is not stored. Import it in Saves & storage to keep it.",
+  }),
+  "ui.test.save.cardPreview": msg({
+    id: "ui.test.save.cardPreview",
+    message:
+      "Save loaded as a preview: your GameCube card already has this save, or save storage is off. Progress in this game is not stored.",
+  }),
+  "ui.test.save.warnings": msg({ id: "ui.test.save.warnings", message: "Check the save in the game: {warnings}." }),
   "ui.test.closedGame.summary": msg({
     id: "ui.test.closedGame.summary",
     message: "{fileName} was closed to free memory.",
@@ -3379,6 +3390,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.saves.emulator.importReplaces",
     message: "Importing replaces the stored save for {label}, last changed {date}. Export it first to keep it.",
   }),
+  "ui.saves.emulator.importAddsToCard": msg({
+    id: "ui.saves.emulator.importAddsToCard",
+    message:
+      "Importing adds this save to {label}, last changed {date}, and replaces the same game's save there. Export the card first to keep it.",
+  }),
   "ui.saves.emulator.fileType": msg({ id: "ui.saves.emulator.fileType", message: "File type" }),
   "ui.saves.emulator.kindCombined": msg({ id: "ui.saves.emulator.kindCombined", message: "rom-weaver exported save" }),
   "ui.saves.emulator.kindState": msg({ id: "ui.saves.emulator.kindState", message: "Save state" }),
@@ -3434,6 +3450,44 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.saves.convert.layout.n64Files",
     message: "Separate Nintendo 64 files",
   }),
+  "ui.saves.convert.layout.retroarch": msg({
+    id: "ui.saves.convert.layout.retroarch",
+    message: "RetroArch save, by system",
+  }),
+  "ui.saves.convert.layout.mcs": msg({ id: "ui.saves.convert.layout.mcs", message: "PlayStation single saves (.mcs)" }),
+  "ui.saves.convert.layout.psv": msg({ id: "ui.saves.convert.layout.psv", message: "PS3 PlayStation saves (.psv)" }),
+  "ui.saves.convert.layout.ps2": msg({
+    id: "ui.saves.convert.layout.ps2",
+    message: "PlayStation 2 memory card (.ps2)",
+  }),
+  "ui.saves.convert.layout.psu": msg({
+    id: "ui.saves.convert.layout.psu",
+    message: "PlayStation 2 single saves (.psu)",
+  }),
+  "ui.saves.convert.layout.gci": msg({ id: "ui.saves.convert.layout.gci", message: "GameCube saves (.gci)" }),
+  "ui.saves.convert.layout.saturn32k": msg({
+    id: "ui.saves.convert.layout.saturn32k",
+    message: "Saturn backup RAM, 32 KiB",
+  }),
+  "ui.saves.convert.layout.saturn64k": msg({
+    id: "ui.saves.convert.layout.saturn64k",
+    message: "Saturn backup RAM, 64 KiB dump",
+  }),
+  "ui.saves.convert.system": msg({ id: "ui.saves.convert.system", message: "System" }),
+  "ui.saves.convert.chooseSystem": msg({ id: "ui.saves.convert.chooseSystem", message: "Choose a system" }),
+  "ui.saves.convert.system.nes": msg({ id: "ui.saves.convert.system.nes", message: "NES" }),
+  "ui.saves.convert.system.snes": msg({ id: "ui.saves.convert.system.snes", message: "Super Nintendo" }),
+  "ui.saves.convert.system.gb": msg({ id: "ui.saves.convert.system.gb", message: "Game Boy and Game Boy Color" }),
+  "ui.saves.convert.system.gba": msg({ id: "ui.saves.convert.system.gba", message: "Game Boy Advance" }),
+  "ui.saves.convert.system.nds": msg({ id: "ui.saves.convert.system.nds", message: "Nintendo DS" }),
+  "ui.saves.convert.system.n64": msg({ id: "ui.saves.convert.system.n64", message: "Nintendo 64" }),
+  "ui.saves.convert.system.gamecube": msg({ id: "ui.saves.convert.system.gamecube", message: "GameCube" }),
+  "ui.saves.convert.system.psx": msg({ id: "ui.saves.convert.system.psx", message: "PlayStation" }),
+  "ui.saves.convert.system.ps2": msg({ id: "ui.saves.convert.system.ps2", message: "PlayStation 2" }),
+  "ui.saves.convert.system.sms": msg({ id: "ui.saves.convert.system.sms", message: "Master System and Game Gear" }),
+  "ui.saves.convert.system.genesis": msg({ id: "ui.saves.convert.system.genesis", message: "Genesis and Mega Drive" }),
+  "ui.saves.convert.system.saturn": msg({ id: "ui.saves.convert.system.saturn", message: "Sega Saturn" }),
+  "ui.saves.convert.genesisRom": msg({ id: "ui.saves.convert.genesisRom", message: "Genesis ROM (optional)" }),
   "ui.saves.convert.size": msg({ id: "ui.saves.convert.size", message: "Save size" }),
   "ui.saves.convert.keepSize": msg({ id: "ui.saves.convert.keepSize", message: "Keep the current size" }),
   "ui.saves.convert.truncate": msg({ id: "ui.saves.convert.truncate", message: "Cut data that doesn't fit" }),
@@ -3508,10 +3562,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.editor.chooseListed": msg({
     id: "ui.saves.editor.chooseListed",
     message: "Choose one of the listed values.",
-  }),
-  "ui.saves.editor.rawDataMissing": msg({
-    id: "ui.saves.editor.rawDataMissing",
-    message: "The edited save no longer contains the expected raw game data.",
   }),
   "ui.saves.editor.outputGone": msg({
     id: "ui.saves.editor.outputGone",

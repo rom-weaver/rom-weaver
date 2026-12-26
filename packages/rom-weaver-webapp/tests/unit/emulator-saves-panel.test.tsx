@@ -7,6 +7,8 @@ import { EmulatorSavesPanel } from "../../src/webapp/components/emulator-saves-p
 import type { EmulatorSaveRecord } from "../../src/storage/browser/emulator-saves.ts";
 
 const mocks = vi.hoisted(() => ({
+  convertPlayerSave: vi.fn(),
+  readRawSave: vi.fn(),
   compressEmulatorSaveExport: vi.fn(),
   exportAllEmulatorSaves: vi.fn(),
   createEmulatorSaveExport: vi.fn(),
@@ -37,6 +39,12 @@ vi.mock("../../src/storage/browser/emulator-save-export.ts", () => ({
   compressEmulatorSaveExport: mocks.compressEmulatorSaveExport,
   exportAllEmulatorSaves: mocks.exportAllEmulatorSaves,
   extractEmulatorSaveExport: mocks.extractEmulatorSaveExport,
+}));
+
+vi.mock("../../src/public/react/emulator-player-save.ts", () => ({
+  convertPlayerSave: mocks.convertPlayerSave,
+  MEMORY_CARD_SAVE_ERROR: "This save goes onto a memory card. Drop it in the Emulator together with its game.",
+  readRawSave: mocks.readRawSave,
 }));
 
 vi.mock("../../src/platform/browser/browser-download.ts", () => ({
@@ -365,6 +373,71 @@ describe("EmulatorSavesPanel import", () => {
     const kinds = (await screen.findByLabelText("File type")) as HTMLSelectElement;
     expect(kinds.value).toBe("sram");
     expect([...kinds.options].map((option) => option.value)).not.toContain("ps2Card");
+  });
+
+  it("converts a save whose name says its system, and sends a GameCube save to the Test page", async () => {
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+    const importFile = async (name: string) => {
+      const file = new File(["save"], name);
+      selectFile(file);
+      fireEvent.change(await screen.findByLabelText("ROM SHA-1"), { target: { value: "abc123" } });
+      submitImportForm();
+      return file;
+    };
+    const bytes = new Uint8Array([1, 2]);
+    mocks.convertPlayerSave.mockResolvedValueOnce({ bytes, warnings: [] });
+    const eeprom = await importFile("mario.eep");
+    await waitFor(() =>
+      expect(mocks.importEmulatorSavePart).toHaveBeenCalledWith({ data: bytes, part: "sram", sha1: "abc123" }),
+    );
+    expect(mocks.convertPlayerSave).toHaveBeenCalledWith([eeprom], { core: "n64" });
+
+    mocks.convertPlayerSave.mockResolvedValueOnce({ cardFiles: [], warnings: [] });
+    await waitFor(() => expect(screen.queryByLabelText("ROM SHA-1")).toBeNull());
+    await importFile("melee.gci");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Drop it in the Emulator/);
+    expect(mocks.importEmulatorSavePart).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes a save out of a wrapper that its name does not say", async () => {
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+    const file = new File(["wrapped"], "game.sps");
+    mocks.readRawSave.mockResolvedValueOnce(new Uint8Array([3]));
+    selectFile(file);
+    fireEvent.change(await screen.findByLabelText("ROM SHA-1"), { target: { value: "abc123" } });
+    submitImportForm();
+    await waitFor(() =>
+      expect(mocks.importEmulatorSavePart).toHaveBeenCalledWith({
+        data: new Uint8Array([3]),
+        part: "sram",
+        sha1: "abc123",
+      }),
+    );
+    expect(mocks.readRawSave).toHaveBeenCalledWith(file);
+  });
+
+  it("adds a PS2 export to the stored card and says what it replaces there", async () => {
+    document.documentElement.dataset.alphaToolsEnabled = "true";
+    onTestFinished(() => {
+      delete document.documentElement.dataset.alphaToolsEnabled;
+    });
+    mocks.readEmulatorSave.mockResolvedValue({
+      ...SAVE,
+      gameId: "ps2-memory-card",
+      label: "PlayStation 2 memory card",
+    });
+    const card = new Uint8Array([5]);
+    mocks.convertPlayerSave.mockResolvedValueOnce({ bytes: card, warnings: [] });
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+    const file = new File(["export"], "game.max");
+    selectFile(file);
+    expect(await screen.findByText(/Importing adds this save to PlayStation 2 memory card/)).toBeTruthy();
+    submitImportForm();
+    await waitFor(() => expect(mocks.importPs2MemoryCard).toHaveBeenCalledWith(card));
+    expect(mocks.convertPlayerSave).toHaveBeenCalledWith([file], { core: "tabstationtoo" });
   });
 
   it("defaults an unrecognized extension to SRAM", async () => {

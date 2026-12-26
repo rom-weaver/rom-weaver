@@ -101,6 +101,14 @@ pub fn decode_zlib_exact(payload: &[u8], expected_len: u64) -> Result<Vec<u8>> {
     decode_exact(ZlibDecoder::new(Cursor::new(payload)), expected_len, "zlib")
 }
 
+pub fn encode_zlib(payload: &[u8], level: u32) -> Result<Vec<u8>> {
+    let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::new(level));
+    encoder
+        .write_all(payload)
+        .and_then(|()| encoder.finish())
+        .map_err(|error| RomWeaverError::Validation(format!("zlib encode failed: {error}")))
+}
+
 pub fn encode_zstd(payload: &[u8], level: i32) -> Result<Vec<u8>> {
     zstd::bulk::compress(payload, level)
         .map_err(|error| RomWeaverError::Validation(format!("zstd encode failed: {error}")))

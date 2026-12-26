@@ -15,8 +15,8 @@ import {
   readImportBytes,
   readPendingTestSaves,
   setEmulatorSavePreview,
+  stageEmulatorCardFiles,
   stagePendingTestSave,
-  assertPs2MemoryCard,
   type PendingTestSave,
 } from "../../storage/browser/emulator-saves.ts";
 import { bumpOfflineWarmupPriority } from "../../webapp/pwa/offline-warmup-client.ts";
@@ -37,6 +37,14 @@ import {
 } from "./emulator-session-store.ts";
 import { createEmulatorDocument, createEmulatorGameIdentity } from "./components/emulator-document.ts";
 import { createEmulatorGameUrl, revokeEmulatorGameUrl } from "./emulator-game-urls.ts";
+import {
+  convertPlayerSave,
+  hasSaveFile,
+  isN64CombinedSave,
+  isN64SavePart,
+  joinSaveParts,
+  type PlayerSave,
+} from "./emulator-player-save.ts";
 import { join } from "./components/ds/cx.ts";
 import { FileProgress, Notice } from "./components/ds/feedback.tsx";
 import { prefersReducedMotion } from "./components/ds/flat-transition.ts";
@@ -55,7 +63,7 @@ import {
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   getSaveFileCore,
-  isPs2CardName,
+  isPs2SaveName,
   emulatorAssetUrl,
   emulatorBiosUrl,
   hasFdsDiskSignature,
@@ -75,6 +83,7 @@ import {
 } from "./emulator-audio-context.ts";
 import { resolveGuidedSampleHref } from "./guided-sample-start.ts";
 import { useRomWeaverAssetBaseUrl, useRomWeaverSettings, useUiLocalizer } from "./settings-context.tsx";
+import { bytesEqual } from "../../lib/bytes-equal.ts";
 import { getErrorCode } from "../../presentation/errors.ts";
 import { keepTestRom } from "../../storage/browser/kept-roms.ts";
 import { KeptRomsPanel } from "./kept-roms-panel.tsx";
@@ -140,32 +149,54 @@ const currentFdsStart = (
   fdsBytes: { blob: Blob; isFds: boolean } | null,
 ) => (blob && game && fdsBytes?.blob === blob ? fdsStartOf(game, fdsBytes.isFds) : undefined);
 
-/** Holds a dropped save for a later ROM. A card of the wrong size is refused here, not when a PS2 disc loads. */
-const holdDroppedSave = async (save: File): Promise<PendingTestSave> => {
-  if (isPs2CardName(save.name)) assertPs2MemoryCard(await readImportBytes(save));
-  return stagePendingTestSave({ data: save, fileName: save.name, slot: "dropped" });
+/** A save that waits for its ROM, and what joining its parts could not check. */
+type HeldDrop = { held?: PendingTestSave; warnings: string[] };
+
+/** Holds a dropped save for a later ROM. A file that is no PS2 save is refused here, not when a PS2 disc loads. */
+const holdDroppedSave = async (parts: readonly File[]): Promise<HeldDrop> => {
+  const { save, warnings } = await joinSaveParts(parts);
+  if (!save) return { warnings };
+  if (isPs2SaveName(save.name)) await convertPlayerSave([save], { core: PS2_CORE });
+  return { held: await stagePendingTestSave({ data: save, fileName: save.name, slot: "dropped" }), warnings };
 };
 
+const saveFailure = (parts: readonly File[], reason: unknown): EmulatorError => ({
+  ...errorFields(reason, "The save could not be loaded."),
+  summary: `Could not load ${parts[0]?.name ?? "the save"}.`,
+});
+
 /**
- * A save dropped with a ROM goes into the game (`romSave`). A memory card fits only the PS2 core, and that core loads
- * nothing else, so any other pairing holds the save for a later ROM (`heldDrop`).
+ * A save dropped with a ROM goes into the game (`romSave`). A PS2 save fits only the PS2 core, and a save whose name
+ * belongs to another system fits only that one's, so any other pairing holds the save for a later ROM (`heldDrop`).
  */
 const routeDroppedSave = async (
   core: string,
-  save: File | undefined,
-): Promise<{ heldDrop?: PendingTestSave; romSave?: File }> => {
-  if (!save) return {};
-  if (isPs2CardName(save.name) === (core === PS2_CORE)) return { romSave: save };
-  return { heldDrop: await holdDroppedSave(save) };
+  parts: readonly File[],
+): Promise<{ failure?: EmulatorError; heldDrop?: HeldDrop; romSave?: File[] }> => {
+  const [first] = parts;
+  if (!first) return {};
+  const saveCore = isPs2SaveName(first.name) ? PS2_CORE : getSaveFileCore(first.name);
+  if (saveCore ? saveCore === core : fitsUnnamedSave(core, first.name)) return { romSave: [...parts] };
+  try {
+    return { heldDrop: await holdDroppedSave(parts) };
+  } catch (reason) {
+    // The save is for another system, so it does not keep the ROM from loading.
+    return { failure: saveFailure(parts, reason) };
+  }
 };
 
+/** `.sps` and `.psv` files can hold a PS2 save. A PS2 game takes no other save without a PS2 name. */
+const fitsUnnamedSave = (core: string, fileName: string): boolean =>
+  core !== PS2_CORE || /\.(?:psv|sps)$/i.test(fileName.trim());
+
 /**
- * The system a held save names, by platform (Save editor) or, for a raw drop, by file extension. A memory card is
+ * The system a held save names, by platform (Save editor) or, for a dropped save, by its name or size. A PS2 save is
  * known by name, because turning alpha tools off MUST NOT turn it into a save for any system.
  */
 const heldSaveCore = (held: PendingTestSave): string | undefined => {
   if (held.platform) return getEmulatorJsCore(held.platform);
-  return isPs2CardName(held.fileName) ? PS2_CORE : getSaveFileCore(held.fileName);
+  if (isPs2SaveName(held.fileName)) return PS2_CORE;
+  return getSaveFileCore(held.fileName) ?? (isN64CombinedSave(held.bytes) ? "n64" : undefined);
 };
 
 /** `acceptsUnnamed` lets in a save whose name fits any system. */
@@ -176,15 +207,37 @@ const heldSaveFits = (
   if (held.romSha1 && held.romSha1.toLowerCase() !== rom.checksum.toLowerCase()) return false;
   const heldCore = heldSaveCore(held);
   if (heldCore) return heldCore === rom.core;
-  if (held.platform || rom.core === PS2_CORE) return false;
+  if (held.platform || !hasSaveFile(rom.core) || !fitsUnnamedSave(rom.core, held.fileName)) return false;
   return rom.acceptsUnnamed;
 };
+
+type SaveConversion = { failure?: EmulatorError; save?: PlayerSave };
+
+/** Converts a save for the game. A save that does not convert is reported, and the game still loads without it. */
+const convertForGame = async (parts: readonly File[], game: { core: string; rom: Blob }): Promise<SaveConversion> => {
+  try {
+    return { save: await convertPlayerSave(parts, game) };
+  } catch (reason) {
+    return { failure: saveFailure(parts, reason) };
+  }
+};
+
+/** Reads each file whole, so a file that changed or cannot be read fails here. */
+const readSaveParts = (parts: readonly File[]): Promise<File[]> =>
+  Promise.all(parts.map(async (part) => new File([new Uint8Array(await readImportBytes(part))], part.name)));
 
 /** Clears the held save that went into the game, unless `heldDrop` has already replaced it in the same slot. */
 const clearLoadedSave = async (loaded: PendingTestSave | undefined, heldDrop: PendingTestSave | undefined) => {
   if (!loaded) return;
   if (heldDrop && heldDrop.slot === loaded.slot) return;
   await clearPendingTestSave(loaded.slot);
+};
+
+/** Clears a held GameCube save once the player has put it on the card, unless another save took its slot. */
+const clearPlacedCardSave = async (placed: PendingTestSave) => {
+  const held = (await readPendingTestSaves()).find((save) => save.slot === placed.slot);
+  if (held?.fileName !== placed.fileName || !bytesEqual(held.bytes, placed.bytes)) return;
+  await clearPendingTestSave(placed.slot);
 };
 
 type EmulatorTestViewProps = {
@@ -223,6 +276,12 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   const [pendingSave, setPendingSave] = useState<PendingTestSave>();
   // The game whose dropped save plays as a preview, so its in-game progress is not stored.
   const [previewOnlyGameId, setPreviewOnlyGameId] = useState<string>();
+  // What converting the loaded save left out or could not check, in the engine's words.
+  const [saveWarnings, setSaveWarnings] = useState<{ gameId: string; list: readonly string[]; revision: number }>();
+  const heldWarningsRef = useRef<{ fileName: string; list: readonly string[] }>(undefined);
+  // A held GameCube save that the player has not put on the card yet.
+  const heldCardSaveRef = useRef<PendingTestSave>(undefined);
+  const dropTurnRef = useRef(0);
   const [ignoredSaves, setIgnoredSaves] = useState<{ names: string[]; used: string }>();
   const [saveLoadResult, setSaveLoadResult] = useState<{
     gameName: string;
@@ -408,9 +467,15 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     const handleSaveLoad = (event: MessageEvent<unknown>) => {
       if (event.source !== iframeRef.current?.contentWindow) return;
       if (!event.data || typeof event.data !== "object") return;
-      const message = event.data as { source?: unknown; gameId?: unknown; kind?: unknown };
+      const message = event.data as { source?: unknown; gameId?: unknown; kind?: unknown; preview?: unknown };
       if (message.source !== "rom-weaver-emulator" || message.gameId !== currentIdentity.saveId) return;
       if (message.kind !== "sram-loaded" && message.kind !== "sram-load-failed") return;
+      // Only a GameCube player can tell whether its card already has the save.
+      if (message.preview === true) setPreviewOnlyGameId(currentGameId ?? undefined);
+      const cardSave = heldCardSaveRef.current;
+      heldCardSaveRef.current = undefined;
+      if (cardSave && message.kind === "sram-loaded") void clearPlacedCardSave(cardSave).catch(() => undefined);
+      else if (cardSave) setPendingSave(cardSave);
       setSaveLoadResult({
         gameName: currentIdentity.gameName,
         revision: savePreviewRevision,
@@ -419,7 +484,11 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     };
     window.addEventListener("message", handleSaveLoad);
     return () => window.removeEventListener("message", handleSaveLoad);
-  }, [currentIdentity, savePreviewRevision]);
+  }, [currentGameId, currentIdentity, savePreviewRevision]);
+  const shownSaveWarnings =
+    savePreviewRevision && saveWarnings?.gameId === currentGame?.id && saveWarnings?.revision === savePreviewRevision
+      ? saveWarnings.list
+      : undefined;
   const saveLoadStatus =
     saveLoadResult?.gameName === currentIdentity?.gameName && saveLoadResult?.revision === savePreviewRevision
       ? saveLoadResult.status
@@ -428,7 +497,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   if (saveLoadStatus === "loaded") {
     saveLoadMessage =
       previewOnlyGameId === currentGame?.id
-        ? "Save loaded and game restarted as a preview: progress in it is not stored. Import it in Saves & storage to keep it."
+        ? localizer.message(currentGame?.core === "dolphin" ? "ui.test.save.cardPreview" : "ui.test.save.preview")
         : "Save loaded and game restarted. Check the game's Continue menu.";
   } else if (saveLoadStatus === "failed") {
     saveLoadMessage = "EmulatorJS could not load the save bytes. Try a save made by this game.";
@@ -532,7 +601,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     async (
       files: File[],
       prepareAudio = true,
-      save?: File,
+      saves: readonly File[] = [],
       keepHeldSave = false,
       msu1Files?: File[],
     ): Promise<boolean> => {
@@ -632,41 +701,58 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         if (cancelled()) return false;
         pendingReadRevisionRef.current += 1;
         setPendingSave(held[0]);
-        const { heldDrop, romSave } = await routeDroppedSave(core, save);
+        const { failure: dropFailure, heldDrop: waiting, romSave } = await routeDroppedSave(core, saves);
+        const heldDrop = waiting?.held;
         // A save dropped with the ROM wins; a fitting held save then stays held for a later load.
-        const matched = romSave
+        const fitting = romSave
           ? undefined
           : held.find((candidate) =>
               heldSaveFits(candidate, { acceptsUnnamed: !keepHeldSave, checksum: loaded.checksum, core }),
             );
-        // A save the visitor dropped is theirs to keep, so it is stored. The Save editor's copy stays a
-        // preview: it is a test of an edit, not a replacement. The file is read before anything changes, so
-        // an unreadable save fails the load without losing the held save.
-        let droppedBytes: Uint8Array | undefined;
-        if (matched) droppedBytes = matched.platform ? undefined : matched.bytes;
-        else if (romSave) droppedBytes = await readImportBytes(romSave);
+        // The file is read before anything changes, so an unreadable save fails the load without losing the held save.
+        const parts = fitting
+          ? [new File([new Uint8Array(fitting.bytes)], fitting.fileName)]
+          : await readSaveParts(romSave ?? []);
+        const { failure, save }: SaveConversion = parts.length
+          ? await convertForGame(parts, { core, rom: loaded.blob })
+          : {};
+        // A held save that did not convert stays held.
+        const matched = save ? fitting : undefined;
         if (cancelled()) return false;
         const identity = createEmulatorGameIdentity(entry);
+        // A save the visitor dropped is theirs to keep, so it is stored. The Save editor's copy stays a
+        // preview: it is a test of an edit, not a replacement.
+        const isEdit = Boolean(matched?.platform);
         // Stored before the player mounts so it boots once, with the save already in place.
-        const droppedOutcome = droppedBytes
-          ? await loadDroppedSram(identity.saveId, droppedBytes, loaded.fileName)
-          : undefined;
+        const droppedOutcome =
+          save?.bytes && !isEdit ? await loadDroppedSram(identity.saveId, save.bytes, loaded.fileName) : undefined;
         if (cancelled()) return false;
-        await clearLoadedSave(matched, heldDrop);
+        // Dolphin's card is written by the player, so its held save stays until the player reports it.
+        const cardSave = save?.cardFiles && heldDrop?.slot !== matched?.slot ? matched : undefined;
+        if (!cardSave) await clearLoadedSave(matched, heldDrop);
         if (cancelled()) return false;
+        heldCardSaveRef.current = cardSave;
         if (prepareAudio) prepareEmulatorAudioContext(identity.gameName);
-        const previewBytes =
-          droppedOutcome === "preview" ? droppedBytes : matched?.platform ? matched.bytes : undefined;
         adopted = true;
-        addEntry({ ...entry, ...(droppedBytes || previewBytes ? { savePreviewRevision: 1 } : {}) });
-        // Replacing the current game with the same ROM clears that ROM's preview, so it is set after addEntry.
-        if (previewBytes) setEmulatorSavePreview(identity.saveId, previewBytes);
+        addEntry({ ...entry, ...(save ? { savePreviewRevision: 1 } : {}) });
+        // Replacing the current game with the same ROM clears that ROM's preview, so these are set after addEntry.
+        if (save?.bytes && droppedOutcome !== "stored") setEmulatorSavePreview(identity.saveId, save.bytes);
+        if (save?.cardFiles) stageEmulatorCardFiles(identity.saveId, save.cardFiles, isEdit);
         setPreviewOnlyGameId(droppedOutcome === "preview" ? entry.id : undefined);
+        const joined = heldWarningsRef.current;
+        const list = [
+          ...(matched && joined?.fileName === matched.fileName ? joined.list : []),
+          ...(save?.warnings ?? []),
+        ];
+        setSaveWarnings({ gameId: entry.id, list, revision: 1 });
+        if (heldDrop) heldWarningsRef.current = { fileName: heldDrop.fileName, list: waiting?.warnings ?? [] };
         const remaining = heldDrop ?? held.find((candidate) => candidate !== matched);
         setPendingSave(remaining);
         const shown = held[0];
         const shownCore = shown && heldSaveCore(shown);
-        if (shown && shown !== matched && shownCore && !save) {
+        const saveError = failure ?? dropFailure;
+        if (saveError) setError(saveError);
+        else if (shown && shown !== matched && shownCore && !saves.length) {
           setError({
             detail: shown.romSha1
               ? "Choose the ROM linked to the uploaded save."
@@ -697,38 +783,31 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   // A save dropped alone waits for the next ROM, like a save the Save editor hands over. It survives a
   // reload only while save storage is on.
   const applySaveToCurrentGame = useCallback(
-    async (save: File): Promise<boolean> => {
+    async (saves: readonly File[], beforeRestart: () => void): Promise<boolean> => {
       const game = loadedGameRef.current?.game;
       const identity = loadedGameRef.current?.identity;
-      if (!(game?.core && identity) || busy) return false;
-      const saveCore = getSaveFileCore(save.name);
-      if (game.core === PS2_CORE ? saveCore !== PS2_CORE : saveCore && saveCore !== game.core) return false;
-      const bytes = await readImportBytes(save);
-      const outcome = await loadDroppedSram(identity.saveId, bytes, game.fileName);
+      const [first] = saves;
+      if (!(game?.core && identity && first) || busy) return false;
+      const saveCore = isPs2SaveName(first.name) ? PS2_CORE : getSaveFileCore(first.name);
+      if (saveCore ? saveCore !== game.core : !fitsUnnamedSave(game.core, first.name)) return false;
+      dropTurnRef.current += 1;
+      const turn = dropTurnRef.current;
+      const save = await convertPlayerSave(await readSaveParts(saves), { core: game.core, rom: game.blob });
+      // A game that changed meanwhile leaves the save for the next ROM, and a newer drop replaces it.
+      if (loadedGameRef.current?.game.id !== game.id) return false;
+      if (turn !== dropTurnRef.current) return true;
+      const outcome = save.bytes ? await loadDroppedSram(identity.saveId, save.bytes, game.fileName) : undefined;
       if (loadedGameRef.current?.game.id !== game.id) return true;
+      if (save.cardFiles) stageEmulatorCardFiles(identity.saveId, save.cardFiles, false);
       setPreviewOnlyGameId(outcome === "preview" ? game.id : undefined);
+      const revision = (loadedGameRef.current.game.savePreviewRevision ?? 0) + 1;
+      setSaveWarnings({ gameId: game.id, list: save.warnings, revision });
+      setError(null);
+      beforeRestart();
       restartCurrentGameWithSave(game.id);
       return true;
     },
     [busy],
-  );
-  const stageOrApplyDroppedSave = useCallback(
-    (save: File) => {
-      void (async () => {
-        try {
-          if (await applySaveToCurrentGame(save)) return;
-          const staged = await holdDroppedSave(save);
-          pendingReadRevisionRef.current += 1;
-          setPendingSave(staged);
-        } catch (reason) {
-          setError({
-            ...errorFields(reason, "The save could not be loaded."),
-            summary: `Could not load ${save.name}.`,
-          });
-        }
-      })();
-    },
-    [applySaveToCurrentGame],
   );
   const attachDroppedMsu1 = useCallback(
     (msu1Files: File[]) => {
@@ -744,23 +823,50 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     },
     [currentGame, localizer],
   );
+  const stageOrApplyDroppedSave = useCallback(
+    (saves: readonly File[], msu1Files: File[]) => {
+      // The pack goes on with the save, so the game restarts once and the engine reads one of them at a time.
+      let packWaits = msu1Files.length > 0;
+      const attachPack = () => {
+        if (packWaits) attachDroppedMsu1(msu1Files);
+        packWaits = false;
+      };
+      void (async () => {
+        try {
+          const applied = await applySaveToCurrentGame(saves, attachPack);
+          attachPack();
+          if (applied) return;
+          const { held, warnings } = await holdDroppedSave(saves);
+          pendingReadRevisionRef.current += 1;
+          if (held) heldWarningsRef.current = { fileName: held.fileName, list: warnings };
+          setPendingSave(held);
+        } catch (reason) {
+          attachPack();
+          setError(saveFailure(saves, reason));
+        }
+      })();
+    },
+    [applySaveToCurrentGame, attachDroppedMsu1],
+  );
   const handleDroppedFiles = useCallback(
     (files: File[]) => {
       const saves = files.filter((file) => isSaveFileName(file.name));
-      const [save] = saves;
+      // The save devices of one Nintendo 64 game can be separate files. Any other game has one save.
+      const used = saves.every((file) => isN64SavePart(file.name)) ? saves : saves.slice(0, 1);
+      const ignored = saves.slice(used.length);
       const hasSnesRom = files.some((file) => getEmulatorJsCore(undefined, file.name) === "snes");
       const isPackInput = (file: File) => isMsu1Sidecar(file) || (hasSnesRom && /\.zip$/i.test(file.name));
       const msu1Files = files.filter(isPackInput);
       const roms = files.filter((file) => !(isSaveFileName(file.name) || isPackInput(file)));
       setIgnoredSaves(
-        save && saves.length > 1 ? { names: saves.slice(1).map((file) => file.name), used: save.name } : undefined,
+        used[0] && ignored.length ? { names: ignored.map((file) => file.name), used: used[0].name } : undefined,
       );
-      if (!roms.length && (save || msu1Files.length)) {
-        if (save) stageOrApplyDroppedSave(save);
-        if (msu1Files.length) attachDroppedMsu1(msu1Files);
+      if (!roms.length && (used.length || msu1Files.length)) {
+        if (used.length) stageOrApplyDroppedSave(used, msu1Files);
+        else attachDroppedMsu1(msu1Files);
         return;
       }
-      void handleFiles(roms, true, save, false, msu1Files);
+      void handleFiles(roms, true, used, false, msu1Files);
     },
     [attachDroppedMsu1, handleFiles, stageOrApplyDroppedSave],
   );
@@ -794,7 +900,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const file = new File([await response.blob()], TEST_SAMPLE_ASSET, { type: "application/octet-stream" });
         if (abortController.signal.aborted || sampleAbortControllerRef.current !== abortController) return;
-        const playable = await handleFiles([file], prepareAudio, undefined, true);
+        const playable = await handleFiles([file], prepareAudio, [], true);
         if (abortController.signal.aborted) return;
         if (!playable) setSampleTutorialActive(false);
       } catch {
@@ -917,6 +1023,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     loadAbortControllerRef.current?.abort();
     loadAbortControllerRef.current = null;
     if (currentGame) disposeEntry(currentGame.id);
+    if (heldCardSaveRef.current) setPendingSave(heldCardSaveRef.current);
+    heldCardSaveRef.current = undefined;
     setBusy(false);
     setError(null);
     setLoadProgress(null);
@@ -1252,6 +1360,11 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                 >
                   {saveLoadMessage}
                 </p>
+              ) : null}
+              {shownSaveWarnings?.length ? (
+                <Notice level="warn">
+                  {localizer.message("ui.test.save.warnings", { warnings: shownSaveWarnings.join("; ") })}
+                </Notice>
               ) : null}
               {canPlay && currentGame && currentCore && gameUrl && currentIdentity ? (
                 <dialog className="emulator-fullscreen-dialog" ref={fullscreenDialogRef}>

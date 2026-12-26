@@ -1740,6 +1740,11 @@ msgstr "Comprueba la ROM inicial"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.save.warnings"
+msgstr "Comprueba la partida en el juego: {warnings}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.title"
 msgstr "Revisa tu ROM de partida"
 
@@ -1897,6 +1902,11 @@ msgstr "Elige un paquete seguro"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseSupported"
 msgstr "Elige una partida compatible para inspeccionar sus campos."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.chooseSystem"
+msgstr "Elegir un sistema"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3650,8 +3660,18 @@ msgstr "tabla completa"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.gba"
+msgstr "Game Boy Advance"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.rom"
 msgstr "ROM de Game Boy Advance"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.gb"
+msgstr "Game Boy y Game Boy Color"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3690,6 +3710,16 @@ msgstr "Juego, sistema o suma de verificación"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.gamecube"
+msgstr "GameCube"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.gci"
+msgstr "Partidas de GameCube (.gci)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.sps"
 msgstr "Partida de GameShark SP (.sps)"
 
@@ -3702,6 +3732,16 @@ msgstr "Instantánea de GameShark SP (.gsv)"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.supported.gamesharkSp"
 msgstr "Contenedores de GameShark SP"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.genesis"
+msgstr "Genesis y Mega Drive"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.genesisRom"
+msgstr "ROM de Genesis (opcional)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3927,6 +3967,11 @@ msgstr "Importar partida"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.importWarnings"
 msgstr "Advertencias de importación"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.importAddsToCard"
+msgstr "Importar añade esta partida a {label}, modificada por última vez el {date}, y reemplaza allí la partida del mismo juego. Exporta antes la tarjeta para conservarla."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4415,6 +4460,11 @@ msgstr "Entrada manual"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.sms"
+msgstr "Master System y Game Gear"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.quality"
 msgstr "Calidad"
 
@@ -4615,6 +4665,11 @@ msgstr "¿Necesitas deshacer un parche PPF3? Abre"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.nes"
+msgstr "NES"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.nested"
 msgstr "Los archivos anidados se descomprimen; las ROM y los parches se localizan automáticamente."
 
@@ -4652,6 +4707,16 @@ msgstr "Compilación nocturna"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.ninjaUnsupported"
 msgstr "Las cabeceras NINJA1 se reconocen, pero los parches NINJA1 no se pueden aplicar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.n64"
+msgstr "Nintendo 64"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.nds"
+msgstr "Nintendo DS"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5615,6 +5680,31 @@ msgstr "Jugador"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.psx"
+msgstr "PlayStation"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.ps2"
+msgstr "PlayStation 2"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.ps2"
+msgstr "Tarjeta de memoria de PlayStation 2 (.ps2)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.psu"
+msgstr "Partidas sueltas de PlayStation 2 (.psu)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.mcs"
+msgstr "Partidas sueltas de PlayStation (.mcs)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.candidates"
 msgstr "Candidatos"
 
@@ -5767,6 +5857,11 @@ msgstr "Proteger partidas y ROMs del borrado automático"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.kindPs2Card"
 msgstr "Tarjeta de memoria de PS2"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.psv"
+msgstr "Partidas de PlayStation para PS3 (.psv)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6285,6 +6380,11 @@ msgstr "RetroArch muestra cada juego de la lista con el nombre que encontró Ide
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.retroarch"
+msgstr "Partida de RetroArch, según el sistema"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.retroArch"
 msgstr "Se admite la nomenclatura de parches suaves de RetroArch."
 
@@ -6490,6 +6590,16 @@ msgstr "Guía de RVZ a ISO"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.saturn32k"
+msgstr "RAM de respaldo de Saturn, 32 KiB"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.saturn64k"
+msgstr "RAM de respaldo de Saturn, volcado de 64 KiB"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.save"
 msgstr "Guardar"
 
@@ -6522,6 +6632,16 @@ msgstr "Archivos de partida"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout"
 msgstr "Formato de la partida"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.save.preview"
+msgstr "Partida cargada y juego reiniciado como vista previa: el progreso no se guarda. Impórtala en Partidas y almacenamiento para conservarla."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.save.cardPreview"
+msgstr "Partida cargada como vista previa: tu tarjeta de GameCube ya tiene esta partida o el almacenamiento de partidas está desactivado. El progreso en este juego no se guarda."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6697,6 +6817,11 @@ msgstr "Ver novedades"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.formatsEyebrow"
 msgstr "Ver formatos compatibles"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.saturn"
+msgstr "Sega Saturn"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7010,6 +7135,11 @@ msgstr "Strip aplica el parche a los bytes sin cabecera cuando el parche se cre�
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.snes"
+msgstr "Super Nintendo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.footer.donateShort"
 msgstr "Apoyar"
 
@@ -7101,6 +7231,11 @@ msgstr "Sistema"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.system"
+msgstr "Sistema"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system"
 msgstr "Sistema"
 
 #. js-lingui-explicit-id
@@ -7287,11 +7422,6 @@ msgstr "El parche combinado no está disponible en este navegador."
 #: src/presentation/localization/messages.ts
 msgid "ui.about.trimBody3"
 msgstr "La descarga usa por defecto ZIP para ROM de DS y GBA y Z3DS para ROM de 3DS. Los discos de GameCube y Wii no se pueden recortar; conviértelos a RVZ con Comprimir."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.rawDataMissing"
-msgstr "La partida editada ya no contiene los datos de juego sin procesar esperados."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

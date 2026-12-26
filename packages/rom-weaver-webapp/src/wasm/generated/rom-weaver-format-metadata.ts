@@ -2690,6 +2690,44 @@ export const ROM_WEAVER_SAVE_FILE_EXTENSIONS = {
         "psu"
       ],
       "id": "ps2_psu"
+    },
+    {
+      "extensions": [
+        "max"
+      ],
+      "id": "ps2_max"
+    },
+    {
+      "extensions": [
+        "cbs"
+      ],
+      "id": "ps2_cbs"
+    },
+    {
+      "extensions": [
+        "mcs",
+        "ps1"
+      ],
+      "id": "ps1_mcs"
+    },
+    {
+      "extensions": [
+        "psx"
+      ],
+      "id": "ps1_action_replay"
+    },
+    {
+      "extensions": [
+        "duc",
+        "dss"
+      ],
+      "id": "action_replay_ds"
+    },
+    {
+      "extensions": [
+        "gcs"
+      ],
+      "id": "gamecube_gcs"
     }
   ],
   "raw": [
@@ -2707,6 +2745,9 @@ export const ROM_WEAVER_SAVE_FILE_EXTENSIONS = {
     "bk",
     "rcdat",
     "ssm",
+    "vms",
+    "raw",
+    "gcp",
     "brm"
   ]
 } as const;

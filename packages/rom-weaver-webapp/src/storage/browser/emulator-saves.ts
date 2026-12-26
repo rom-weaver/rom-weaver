@@ -13,7 +13,7 @@ const STORE_NAME = "games";
 const PENDING_TEST_SAVE_STORE_NAME = "pending-test-save";
 /**
  * Two kinds of held save never share a slot: the Save editor's edit waiting to be tested (`handoff`, key
- * `current` for saves staged before slots existed) and a raw save the visitor dropped without its ROM.
+ * `current` for saves staged before slots existed) and a save the visitor dropped without its ROM, kept in its own format until a game says what to convert it to.
  */
 const PENDING_TEST_SAVE_KEYS = { dropped: "dropped", handoff: "current" } as const;
 const MESSAGE_SOURCE = "rom-weaver-emulator";
@@ -28,6 +28,7 @@ const PS2_MEMORY_CARD_ID = "ps2-memory-card";
 const PS2_MEMORY_CARD_LABEL = "PlayStation 2 memory card";
 /** PCSX2's 8 MB card with ECC: 16,384 pages of 528 bytes. */
 const PS2_MEMORY_CARD_BYTES = 8_650_752;
+const PS2_MEMORY_CARD_MAGIC = "Sony PS2 Memory Card Format ";
 
 const assertPs2MemoryCard = (bytes: Uint8Array) => {
   if (bytes.byteLength !== PS2_MEMORY_CARD_BYTES) {
@@ -43,6 +44,27 @@ const setEmulatorSavePreview = (gameId: string, bytes: Uint8Array) => {
 
 const clearEmulatorSavePreview = (gameId: string) => {
   savePreviews.delete(gameId);
+  stagedCardFiles.delete(gameId);
+};
+
+/** One save of a GameCube card. `path` is under Dolphin's `GC` folder. */
+type EmulatorCardFile = { bytes: Uint8Array; path: string };
+type StagedCardFiles = { files: readonly EmulatorCardFile[]; keep: boolean };
+type EmulatorCardFiles = { get: (gameId: string) => StagedCardFiles | null; stored: (gameId: string) => void };
+
+/** The saves that each GameCube player puts on its card before the core starts and reads it. */
+const stagedCardFiles = new Map<string, StagedCardFiles>();
+
+/** With save storage off, the player keeps the files only while the game runs. */
+const stageEmulatorCardFiles = (gameId: string, files: readonly EmulatorCardFile[], isPreview: boolean) => {
+  stagedCardFiles.set(gameId, { files, keep: saveStorageEnabled && !isPreview });
+  const host = globalThis as typeof globalThis & { __romWeaverEmulatorCardFiles?: EmulatorCardFiles };
+  host.__romWeaverEmulatorCardFiles ??= {
+    get: (id) => stagedCardFiles.get(id) ?? null,
+    // The player's own storage has them now, and a restart MUST NOT take them for another copy.
+    stored: (id) => stagedCardFiles.delete(id),
+  };
+  logger.debug("staged GameCube saves for the player", { files: files.length, gameId, isPreview });
 };
 
 /**
@@ -74,7 +96,7 @@ type EmulatorSavePartImport = {
 
 type PendingSaveSlot = keyof typeof PENDING_TEST_SAVE_KEYS;
 
-/** A raw save dropped without its ROM has no `platform` or `gameId`; its file name may still name the system. */
+/** A save dropped without its ROM has no `platform` or `gameId`; its file name may still name the system. */
 type PendingTestSave = {
   bytes: Uint8Array;
   fileName: string;
@@ -935,6 +957,24 @@ const readPs2MemoryCard = async (session: EmulatorSaveSession): Promise<Uint8Arr
   }
 };
 
+/** Whether `bytes` hold a formatted card. Its size and geometry may still differ from the player's. */
+const isPs2MemoryCard = (bytes: Uint8Array): boolean =>
+  PS2_MEMORY_CARD_MAGIC === String.fromCharCode(...bytes.subarray(0, PS2_MEMORY_CARD_MAGIC.length));
+
+/** The formatted card that the next PS2 game plays with, if there is one. A dropped export is added to it. */
+const readCurrentPs2MemoryCard = async (): Promise<Uint8Array | undefined> => {
+  let card = savePreviews.get(PS2_MEMORY_CARD_ID);
+  try {
+    if (finalSave) await finalSave;
+    if (!card && saveStorageEnabled) card = (await readEmulatorSave(PS2_MEMORY_CARD_ID))?.sram;
+  } catch (error) {
+    logger.warn("could not read the stored PS2 memory card; starting a new one", {
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+  return card && isPs2MemoryCard(card) ? card : undefined;
+};
+
 const isMessageFromSession = (
   event: MessageEvent<unknown>,
   session: EmulatorSaveSession,
@@ -1062,9 +1102,11 @@ const configureEmulatorSaveStorage = (enabled: boolean) => {
   saveStorageEnabled = enabled;
 };
 
-export type { EmulatorSaveRecord, PendingTestSave };
+export type { EmulatorCardFile, EmulatorSaveRecord, PendingTestSave };
 export {
-  assertPs2MemoryCard,
+  isPs2MemoryCard,
+  readCurrentPs2MemoryCard,
+  stageEmulatorCardFiles,
   PS2_MEMORY_CARD_ID,
   clearPendingTestSave,
   clearEmulatorSavePreview,
