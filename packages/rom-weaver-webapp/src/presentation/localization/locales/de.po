@@ -3216,7 +3216,7 @@ msgstr "Spielstände bearbeiten"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeSaveBody"
-msgstr "Bearbeite ihn oder spiele ihn mit seinem Spiel."
+msgstr "Bearbeite ihn, wandle ihn um oder spiele ihn mit seinem Spiel."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8732,3 +8732,13 @@ msgstr "Dieses Archiv enthält mehrere ROMs. Entpacke zuerst eines davon."
 #: src/presentation/localization/messages.ts
 msgid "ui.romHeader.noHeader"
 msgstr "rom-weaver hat in {fileName} keinen lesbaren ROM-Header gefunden."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.choiceConvertSave"
+msgstr "Spielstand umwandeln"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.noteConvertSave"
+msgstr "Damit er in einem anderen Emulator oder auf einer Flashcart lädt."

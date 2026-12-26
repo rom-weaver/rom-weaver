@@ -81,8 +81,8 @@ describe("planDropDestinations", () => {
     expect(plan("Pokemon Red.gb", "Pokemon Red.sav")).toEqual({ destinations: ["test"], mixed: false });
   });
 
-  it("asks whether to edit or play a save alone, and sends saves with patches to Apply", () => {
-    expect(plan("Pokemon Red.sav")).toEqual({ destinations: ["save-editor", "test"], mixed: false });
+  it("asks whether to edit, convert, or play a save alone, and sends saves with patches to Apply", () => {
+    expect(plan("Pokemon Red.sav")).toEqual({ destinations: ["save-editor", "convert", "test"], mixed: false });
     expect(plan("Pokemon Red.sav", "fix.ips")).toEqual({ destinations: ["patcher"], mixed: false });
   });
 
@@ -353,5 +353,7 @@ describe("isUsableDropFile", () => {
     expect(isUsableDropFile("save-editor", "game.sav")).toBe(true);
     expect(isUsableDropFile("save-editor", "game.sfc")).toBe(false);
     expect(isUsableDropFile("convert", "game.chd")).toBe(true);
+    expect(isUsableDropFile("convert", "game.sav")).toBe(true);
+    expect(isUsableDropFile("convert", "fix.ips")).toBe(false);
   });
 });

@@ -3216,7 +3216,7 @@ msgstr "Edit game saves"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeSaveBody"
-msgstr "Edit it, or play it with its game."
+msgstr "Edit it, convert it, or play it with its game."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8732,3 +8732,13 @@ msgstr "This archive holds several ROMs. Extract one of them first."
 #: src/presentation/localization/messages.ts
 msgid "ui.romHeader.noHeader"
 msgstr "rom-weaver found no ROM header that it can read in {fileName}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.choiceConvertSave"
+msgstr "Convert the save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.noteConvertSave"
+msgstr "Make it load in another emulator or on a flashcart."

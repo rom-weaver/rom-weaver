@@ -3120,7 +3120,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeSaveBody"
-msgstr "Edite ou jogue com o jogo dele."
+msgstr "Edite, converta ou jogue com o jogo dele."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8636,3 +8636,13 @@ msgstr "Este arquivo contém várias ROMs. Extraia uma delas primeiro."
 #: src/presentation/localization/messages.ts
 msgid "ui.romHeader.noHeader"
 msgstr "O rom-weaver não encontrou em {fileName} um cabeçalho de ROM que possa ler."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.choiceConvertSave"
+msgstr "Converter o save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.noteConvertSave"
+msgstr "Faça-o carregar em outro emulador ou em um flashcart."

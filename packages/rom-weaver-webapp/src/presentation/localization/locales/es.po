@@ -3216,7 +3216,7 @@ msgstr "Editar partidas guardadas"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeSaveBody"
-msgstr "Edítala o juégala con su juego."
+msgstr "Edítala, conviértela o juégala con su juego."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8732,3 +8732,13 @@ msgstr "Este archivo contiene varias ROM. Extrae primero una de ellas."
 #: src/presentation/localization/messages.ts
 msgid "ui.romHeader.noHeader"
 msgstr "rom-weaver no encontró en {fileName} ninguna cabecera de ROM que pueda leer."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.choiceConvertSave"
+msgstr "Convertir la partida"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.noteConvertSave"
+msgstr "Haz que se cargue en otro emulador o en una flashcart."
