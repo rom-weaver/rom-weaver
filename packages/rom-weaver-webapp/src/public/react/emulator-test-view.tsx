@@ -79,6 +79,7 @@ import { useRomWeaverAssetBaseUrl, useRomWeaverSettings, useUiLocalizer } from "
 import { getErrorCode } from "../../presentation/errors.ts";
 import { keepTestRom } from "../../storage/browser/kept-roms.ts";
 import { KeptRomsPanel } from "./kept-roms-panel.tsx";
+import { useLatestRef } from "./use-latest-ref.ts";
 import { StorageFullRecovery } from "./storage-full-recovery.tsx";
 import type { PageFileDrop } from "./public-types.ts";
 import { usePageDropForwarder } from "./workflow-form-effects.ts";
@@ -116,7 +117,14 @@ const createLocalEntryId = (fileName: string) => {
   return `local-${Date.now()}-${localEntryCounter}-${fileName}`;
 };
 
-type EmulatorError = { blocksPlayer?: boolean; code?: string; detail: string; summary: string };
+type EmulatorError = {
+  blocksPlayer?: boolean;
+  code?: string;
+  detail: string;
+  /** The game and kind of save that could not be stored. Loading a ROM again MUST NOT be offered for it. */
+  failedSave?: string;
+  summary: string;
+};
 
 const errorFields = (reason: unknown, fallback: string) => ({
   code: getErrorCode(reason),
@@ -241,6 +249,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     revision: number;
     status: "loaded" | "failed";
   }>();
+  // The running game whose stored save could not be read.
+  const [unreadSaveId, setUnreadSaveId] = useState<string>();
   const [fullscreen, setFullscreen] = useState(false);
   const [pseudoFullscreen, setPseudoFullscreen] = useState(false);
   const currentGame = entries.find((entry) => entry.id === currentGameId) || null;
@@ -323,17 +333,30 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     { game: EmulatorSessionEntry; identity: NonNullable<typeof currentIdentity> } | undefined
   >(undefined);
   loadedGameRef.current = currentGame && currentIdentity ? { game: currentGame, identity: currentIdentity } : undefined;
+  // A ref, because a language change MUST NOT register the running player again.
+  const localizerRef = useLatestRef(localizer);
   const registerPlayerFrame = useCallback(
     (frame: HTMLIFrameElement | null) => {
       iframeRef.current = frame;
       if (!(frame && saveId)) return undefined;
-      const unregister = registerEmulatorSaveBridge(frame, saveId);
+      setUnreadSaveId(undefined);
+      const unregister = registerEmulatorSaveBridge(frame, saveId, {
+        onReadFailed: () => setUnreadSaveId(saveId),
+        onWriteFailed: (reason, kind) =>
+          setError({
+            ...errorFields(reason, localizerRef.current.message("ui.test.saveNotStored.detail")),
+            failedSave: `${saveId} ${kind}`,
+            summary: localizerRef.current.message("ui.test.saveNotStored.summary"),
+          }),
+        // By kind, because hiding the game writes its in-game save, which does not make up for a lost save state.
+        onWriteStored: (kind) => setError((current) => (current?.failedSave === `${saveId} ${kind}` ? null : current)),
+      });
       return () => {
         unregister();
         iframeRef.current = null;
       };
     },
-    [saveId],
+    [localizerRef, saveId],
   );
   const currentGameName = currentIdentity?.gameName;
   const dataUrl = emulatorAssetUrl("emulatorjs/data/");
@@ -906,6 +929,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
 
   const workflowEmpty = !(currentGame || busy);
   const showPlayer = Boolean(currentGame);
+  const saveUnread = showPlayer && unreadSaveId !== undefined && unreadSaveId === saveId;
   const sampleTutorialReady = !sampleLoading && currentGame?.fileName === TEST_SAMPLE_ASSET;
 
   const scrolledGameRef = useRef<string | null>(null);
@@ -1079,7 +1103,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           </>
         }
         beforeDropZone={
-          error || invalidFds || ignoredSaves || (!currentGame && closedGameName) ? (
+          error || invalidFds || ignoredSaves || saveUnread || (!currentGame && closedGameName) ? (
             <>
               {!currentGame && closedGameName ? (
                 <Notice id="emulator-test-closed-game" level="info" onDismiss={dismissClosedGameNotice}>
@@ -1091,6 +1115,12 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                 <Notice id="emulator-test-ignored-saves" level="warn" onDismiss={() => setIgnoredSaves(undefined)}>
                   <b>Only one save loads at a time.</b> Used {ignoredSaves.used}; ignored{" "}
                   {ignoredSaves.names.join(", ")}.
+                </Notice>
+              ) : null}
+              {saveUnread ? (
+                <Notice id="emulator-test-save-unread" level="warn" onDismiss={() => setUnreadSaveId(undefined)}>
+                  <b>{localizer.message("ui.test.saveUnread.summary")}</b>{" "}
+                  {localizer.message("ui.test.saveUnread.detail")}
                 </Notice>
               ) : null}
               {invalidFds && currentGame ? (
@@ -1110,7 +1140,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                     code={error.code}
                     message={error.detail}
                     onRetry={
-                      lastPickedRomRef.current
+                      lastPickedRomRef.current && !error.failedSave
                         ? () => {
                             const file = lastPickedRomRef.current;
                             if (file) void handleFiles([file]);
