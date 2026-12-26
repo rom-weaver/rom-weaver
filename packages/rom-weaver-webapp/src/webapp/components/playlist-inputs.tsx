@@ -11,7 +11,9 @@ import { WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import type { PlaylistTree } from "../playlist-trees.ts";
 import { IdentifyDrawer } from "./identify-drawer.tsx";
 
-type PlaylistDisc = { path: string; bytes: number };
+type PlaylistFile = { path: string; bytes: number };
+
+type PlaylistDisc = PlaylistFile & { number: number };
 
 type DiscCardsProps = {
   discs: readonly PlaylistDisc[];
@@ -26,12 +28,12 @@ const DiscCards = ({ discs, identification, locked, onRemove }: DiscCardsProps) 
   const localizer = useUiLocalizer();
   return (
     <>
-      {discs.map((disc, index) => (
+      {discs.map((disc) => (
         <FileCard
           key={disc.path}
           meta={
             <>
-              <span className="meta-fmt mono">{localizer.message("ui.playlist.discNumber", { n: index + 1 })}</span>
+              <span className="meta-fmt mono">{localizer.message("ui.playlist.discNumber", { n: disc.number })}</span>
               <span className="fsize mono">{localizer.formatBytes(disc.bytes)}</span>
             </>
           }
@@ -52,7 +54,7 @@ const DiscCards = ({ discs, identification, locked, onRemove }: DiscCardsProps) 
   );
 };
 
-type LooseFileCardsProps = { files: readonly PlaylistDisc[]; locked: boolean; onRemove: (path: string) => void };
+type LooseFileCardsProps = { files: readonly PlaylistFile[]; locked: boolean; onRemove: (path: string) => void };
 
 /** One card per added file that makes no playlist. Each can still be taken out. */
 const LooseFileCards = ({ files, locked, onRemove }: LooseFileCardsProps) => {
@@ -143,7 +145,7 @@ type PlaylistInputsStepProps = {
   discs: readonly PlaylistDisc[];
   identification: DiscCardsProps["identification"];
   /** Files that make no playlist, shown so they can be taken out. */
-  strayFiles: readonly PlaylistDisc[];
+  strayFiles: readonly PlaylistFile[];
   /** Whether the discs are still being read. */
   reading: boolean;
   /** The discs of another game the playlist left out. */

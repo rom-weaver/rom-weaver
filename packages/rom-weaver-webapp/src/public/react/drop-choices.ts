@@ -24,7 +24,9 @@ const NO_CORE = /\.(?:cia|zcia|wbfs|nfs|pce|tg16|msx|mx1|mx2|vb|vboy|ngp|ngc|j64
 const TAKES_CHEATS = /\.(?:gba?|gbc|nes|sfc|smc|gen|md|gg|sms)$/i;
 const NINTENDO_3DS = /\.(?:3ds|3dsx|cci|cxi|z3ds|zcci|zcxi|z3dsx)$/i;
 
-const DISC_MARKER = /(?<![a-z0-9])(?:disc|disk|cd)[ _-]*(\d+)/i;
+const DISC_MARKER = /(?<![a-z0-9])dis[ck][ _-]*(\d+)/i;
+/** A `CD` marker. `CD32` and `CD 32X` name a platform, not a disc. */
+const CD_MARKER = /(?<![a-z0-9])cd[ _-]*(?!32(?!\d))(\d+)/i;
 
 /** Only a name that rules every core out hides the emulator; a disc or archive may still hold a game it plays. */
 const canPlay = (name: string) =>
@@ -36,7 +38,7 @@ const isDiscSet = (names: readonly string[]): boolean => {
   const numbers = new Set<number>();
   const games = new Set<string>();
   for (const name of names) {
-    const marker = DISC_MARKER.exec(name);
+    const marker = DISC_MARKER.exec(name) ?? CD_MARKER.exec(name);
     if (!marker) return false;
     numbers.add(Number(marker[1]));
     games.add(name.slice(0, marker.index).trim().toLowerCase());

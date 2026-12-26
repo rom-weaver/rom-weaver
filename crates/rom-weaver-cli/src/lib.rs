@@ -248,9 +248,10 @@ beside the first disc, where the game is the disc name without its number.
 
 A .zip --output holds the playlist and its discs, with the files each .cue,
 .gdi, .ccd, or .mds needs, and a same-named LibCrypt .sbi. A folder --output
-(ending in `/`, or without an extension) gets a copy of them instead. --layout
-arranges both for a frontend, --rename names the discs `<game> (Disc N)`, and
---compress compresses each disc, to RVZ for GameCube and Wii and to CHD for
+(ending in `/`, or without an extension) holds the same files, and the discs
+move into it unless --compress, --mode copy, or --mode hardlink is given. --layout
+arranges both for a frontend, --rename names the discs `<game> (Disc N)` keeping
+each disc's number, and --compress compresses each disc, to RVZ for GameCube and Wii and to CHD for
 other discs:
 
   rom-weaver playlist -i 'FF7 (Disc 1).cue' -i 'FF7 (Disc 2).cue' \\
@@ -280,7 +281,8 @@ An existing file is never overwritten."
             long_about = "\
 Rename the discs of a game, or an MSU-1 audio pack, where they are.
 
-Discs become `<name> (Disc N)` in disc order. Their track files and a LibCrypt
+Discs become `<name> (Disc N)` and keep the number in their file name. Discs
+without one take the lowest free numbers. Their track files and a LibCrypt
 .sbi follow, and the names inside each .cue and .gdi change to match:
 
   rom-weaver rename -i d1.cue -i d2.cue --name 'FF7' --playlist
@@ -292,7 +294,8 @@ An MSU-1 pack takes the ROM's name: `Game.msu`, `Game-1.pcm`, and so on:
 The originals move. --mode copy or hardlink leaves them, and a ZIP or .msu1
 input needs --mode copy. -o puts the files in another folder. --dry-run lists
 each old and new name. A file that already has a new name stops the command
-without --force, and a failed run puts every file back."
+without --force, and a failed run puts every file back. --force never replaces
+a track of the disc that its sheet does not list."
         )
     )]
     // Renaming originals uses native filesystem moves; the browser renames its own files.

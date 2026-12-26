@@ -685,7 +685,11 @@ path: string,
 /**
  * The disc's name without its extension and disc number.
  */
-game: string, };
+game: string,
+/**
+ * The number the disc takes; present only when the plan renames the discs.
+ */
+number?: number | null, };
 
 export type PlaylistDryRunPlan = {
 /**
