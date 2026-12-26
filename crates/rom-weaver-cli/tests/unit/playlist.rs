@@ -413,6 +413,7 @@ fn in_place_args(dir: &Path, inputs: &[&str], name: Option<&str>) -> PlaylistCom
         flat: false,
         codec: None,
         rename_in_place: true,
+        mode: None,
         threads: rom_weaver_core::ThreadBudget::default(),
     }
 }
@@ -563,6 +564,7 @@ fn bundle_args(dir: &Path, output: &str, rename: bool, codec: Option<&str>) -> P
         rename,
         codec: codec.map(str::to_string),
         rename_in_place: false,
+        mode: None,
         ..in_place_args(dir, &["Game CD2.cue", "Game CD1.cue"], Some("Game"))
     }
 }

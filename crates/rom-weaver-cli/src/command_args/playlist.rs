@@ -128,7 +128,7 @@ pub struct PlaylistCommand {
             short,
             long,
             value_name = "PATH",
-            help = "Where to write: a .m3u playlist, a .zip holding the playlist and its discs, or a folder to copy them into. Defaults to `<game>.m3u` beside the first disc"
+            help = "Where to write: a .m3u playlist, a .zip holding the playlist and its discs, or a folder to put them in (see --mode). Defaults to `<game>.m3u` beside the first disc"
         )
     )]
     #[serde(default)]
@@ -161,7 +161,18 @@ pub struct PlaylistCommand {
         not(target_arch = "wasm32"),
         arg(
             long,
-            help = "Name the discs `<game> (Disc N)` in playlist order, with track files, sheets, and a LibCrypt .sbi to match. Needs a .zip or folder output"
+            value_enum,
+            help = "Move the discs into a folder or to their new names (default), copy them, or hard link them. A .zip and --compress always copy"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub mode: Option<TransferMode>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            help = "Name the discs `<game> (Disc N)` in playlist order, with track files, sheets, and a LibCrypt .sbi to match. Without a .zip or folder output, renames the discs where they are"
         )
     )]
     #[serde(default)]

@@ -1886,7 +1886,7 @@ fn root_help_groups_commands_in_order() {
                 ),
                 ("Convert", vec!["convert", "extract", "compress", "trim"]),
                 ("Patch", vec!["patch", "weave"]),
-                ("Organize", vec!["playlist", "save"]),
+                ("Organize", vec!["rename", "playlist", "save"]),
                 (
                     "Setup",
                     vec![

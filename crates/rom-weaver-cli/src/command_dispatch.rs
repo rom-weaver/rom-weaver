@@ -58,6 +58,7 @@ impl CliApp {
             Commands::Database(command) => self.run_identify_database(command),
             Commands::Ingest(args) => self.run_ingest(args),
             Commands::Playlist(args) => self.run_playlist(args),
+            Commands::Rename(args) => self.run_rename(args),
             Commands::Cheat(args) => self.run_cheat(*args),
             Commands::Compress(mut args) => {
                 args.dry_run |= self.dry_run;
@@ -109,6 +110,7 @@ impl CliApp {
             Commands::Setup(_) => "setup",
             Commands::Ingest(_) => "ingest",
             Commands::Playlist(_) => "playlist",
+            Commands::Rename(_) => "rename",
             Commands::Cheat(_) => "cheat",
             Commands::Compress(_) => "compress",
             #[cfg(not(target_arch = "wasm32"))]
@@ -130,7 +132,7 @@ impl CliApp {
             Commands::Patch(PatchCommands::Undo(_))
             | Commands::Tools(ToolsCommands::PpfUndo(_)) => "patch-undo",
             Commands::Verify(_) | Commands::Tools(ToolsCommands::ChdVerify(_)) => "verify",
-            Commands::Tools(ToolsCommands::Msu1(_)) => "tools-msu1",
+            Commands::Tools(ToolsCommands::Msu1(_)) => "rename",
             Commands::Tools(ToolsCommands::Lpl(_)) => "tools-lpl",
             Commands::PlanExtractBatch(_) => "plan-extract-batch",
         }

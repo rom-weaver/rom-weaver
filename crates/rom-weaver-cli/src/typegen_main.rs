@@ -21,10 +21,10 @@ use rom_weaver_app::{
     ProbeCommand, RetroArchPlaylist, RetroArchPlaylistItem, RomWeaverRunOutputOptions,
     RomWeaverRunRequest, RomWeaverWeave, SaveCommands, SaveCreateCommand, SaveExportSchemaCommand,
     SaveGetCommand, SaveIdentifyCommand, SaveInspectCommand, SaveListGamesCommand, SaveSetCommand,
-    ToolsCommands, TrimCommand, WEAVE_BASE_FILE_NAME, WeaveCheatEntry, WeaveCheckState,
-    WeaveChecks, WeaveCommands, WeaveCreateCommand, WeaveCreateResult, WeaveOutput,
-    WeaveParseCommand, WeaveParseResult, WeavePatchEntry, WeavePatchInput, WeavePatchSource,
-    WeaveRom, WeaveSourceKind, WeaveSourceRef, cli_command, compression_metadata,
+    ToolsCommands, TransferMode, TrimCommand, WEAVE_BASE_FILE_NAME, WeaveCheatEntry,
+    WeaveCheckState, WeaveChecks, WeaveCommands, WeaveCreateCommand, WeaveCreateResult,
+    WeaveOutput, WeaveParseCommand, WeaveParseResult, WeavePatchEntry, WeavePatchInput,
+    WeavePatchSource, WeaveRom, WeaveSourceKind, WeaveSourceRef, cli_command, compression_metadata,
     patch_create_format_policy_metadata, trim_input_extensions,
 };
 use rom_weaver_checksum::identify_catalog::{
@@ -276,6 +276,7 @@ fn render_types() -> String {
         export_decl::<RetroArchPlaylistItem>(&config),
         export_decl::<RetroArchPlaylist>(&config),
         export_decl::<PlaylistLayout>(&config),
+        export_decl::<TransferMode>(&config),
         export_decl::<PlaylistCommand>(&config),
         export_decl::<PlaylistRename>(&config),
         export_decl::<PlaylistBundleFile>(&config),

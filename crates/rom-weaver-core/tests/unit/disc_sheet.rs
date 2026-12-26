@@ -45,3 +45,23 @@ fn gdi_file_offsets_pair_each_track_name_with_its_offset_column() {
         ]
     );
 }
+
+#[test]
+fn a_byte_order_mark_does_not_hide_the_first_line() {
+    for (kind, text) in [
+        (
+            DiscSheetKind::Cue,
+            "\u{feff}FILE a.bin BINARY\nFILE b.bin BINARY\n",
+        ),
+        (
+            DiscSheetKind::Gdi,
+            "\u{feff}2\n1 0 4 2352 a.bin 0\n2 600 0 2352 b.bin 0\n",
+        ),
+    ] {
+        assert_eq!(
+            parse_disc_sheet_refs_from_text(kind, text, "game").expect("parse"),
+            ["a.bin", "b.bin"],
+            "{kind:?}"
+        );
+    }
+}

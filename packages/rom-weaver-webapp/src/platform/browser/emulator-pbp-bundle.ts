@@ -94,6 +94,7 @@ const preparePbpEmulatorBundle = async (
         input: cues.map((entry) => entry.filePath),
         output: archivePath,
         layout: "flat",
+        mode: "copy",
         staged_paths: Object.fromEntries(extracted.map((entry) => [entry.filePath, entry.filePath])),
       }),
       toRomWeaverOptions({

@@ -39,6 +39,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 - [Weaves](#weaves)
   - [Weave cheats](#weave-cheats)
 - [Tools](#tools)
+- [Rename](#rename)
 - [Playlist](#playlist)
 - [Supported formats](#supported-formats)
 - [JSON output](#json-output)
@@ -80,7 +81,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 | `save list-games` | List supported games, stable game IDs, and fresh-generation support. |
 | `save create` | Write a fresh supported save or a checked copy of an existing template. |
 | `playlist` | Write an `.m3u` disc-change playlist for a multi-disc game. |
-| `tools msu1` | Rename an MSU-1 audio pack to match a ROM, and check its tracks. |
+| `rename` | Rename discs or an MSU-1 audio pack, and check the pack's tracks. |
 | `tools lpl` | Write a RetroArch `.lpl` playlist that lists each file under the name Identify finds. |
 | `setup` | Install the offline identify and cheat databases. |
 | `completions` | Print a tab-completion script for your shell. |
@@ -594,7 +595,7 @@ A named producer must be selected and precede its consumer. Member selection app
 
 - `--code` bakes a supported device code into the ROM, as if it were a patch. [Device codes](#device-codes) lists its companion flags and limits.
 - `--emit-weave PATH` also writes a `rom-weaver-weave.json` recording the run: the ROM's checksums, the patches in order, and the result. It runs the same code as `weave create`, so the file is byte-identical to the equivalent `weave create` call. It carries no per-patch names or authors; for those use `weave create`, `weave create --from`, or `--tui`.
-- `--msu1 PACK` also copies an MSU-1 audio pack beside the output, renamed to match it, as [`tools msu1`](#tools) does. `PACK` is a folder, a `.zip` or `.msu1` archive, or `.msu` and `.pcm` files. Repeat the flag for each file. A pack that `tools msu1` would refuse stops the command before patching. A copy that fails after the ROM is written keeps the ROM and reports a warning. `--force` also replaces existing pack files. A dry run adds the planned copies to its plan. Without an `-o` file, a `--weave` dry run only notes them, since it does not resolve the output name. `--msu1` cannot be used with `-o -`.
+- `--msu1 PACK` also copies an MSU-1 audio pack beside the output, renamed to match it, as [`rename`](#rename) does for a pack. `PACK` is a folder, a `.zip` or `.msu1` archive, or `.msu` and `.pcm` files. Repeat the flag for each file. A pack that `rename` would refuse stops the command before patching. A copy that fails after the ROM is written keeps the ROM and reports a warning. `--force` also replaces existing pack files. A dry run adds the planned copies to its plan. Without an `-o` file, a `--weave` dry run only notes them, since it does not resolve the output name. `--msu1` cannot be used with `-o -`.
 - `--tui` collects each patch's name, version, author, and optional state. It also collects an output name, applies patches, and writes the weave. It records `--output-header` and each patch’s `--patch-header` mode. It needs a terminal and explicit `--patch` files. Re-opening a weave (`--weave` or a canonical weave input filename) is rejected before patching. Cheat settings (`--code` and `--cheat`), `--repair-checksum`, and a non-`auto` `--n64-byte-order` are rejected before patching because the recipe cannot record them; these runs require omitting `--tui`. `--force` permits replacing both the patched ROM and recipe. The recipe destination must differ from the input and every patch. It must also differ from the patched output, including inferred filenames and appended compression extensions. If recipe creation fails after patching succeeds, the command fails and reports the kept output.
 
 ### Device codes
@@ -728,28 +729,6 @@ Recipe and output-path fields retain their bundle aliases. Command identifiers a
 
 ## Tools
 
-`tools msu1` copies an MSU-1 audio pack under the names a ROM needs: `<name>.msu` for the data file and `<name>-N.pcm` for each track, where `<name>` is the ROM's file name without its extension. For a ROM in a `.zip`, `.zipx`, or `.7z` file, `<name>` drops both extensions, so `Game (Hack).sfc.zip` gives `Game (Hack)`. The source files stay as they are.
-
-| Flag | Meaning |
-| --- | --- |
-| `-i`, `--input PATH` | Required, repeatable. Pass a pack folder, a `.zip` or `.msu1` archive, or `.msu` and `.pcm` files. Subfolders inside a pack folder are skipped. |
-| `--rom ROM` | The ROM the pack follows. Sets the name and the default output folder. |
-| `--name NAME` | The name to use instead of the `--rom` name. One of `--rom` and `--name` is required. |
-| `-o`, `--output DIR` | The folder for the copies. Defaults to the `--rom` folder, else the pack folder. |
-| `--force` | Replace files that already have the new names. Without it, an existing file stops the command before it copies anything. |
-
-The pack takes its old name from its `.msu` file, else from the name all its `-N.pcm` tracks share. Track numbers are decimal from 0 to 65535; leading zeros are dropped, so `Game-01.pcm` becomes `<name>-1.pcm`. Extensions match in any case and are written in lowercase. Other files are skipped and listed under `ignored`. The command fails when the inputs hold no pack, more than one `.msu` file, tracks of more than one pack without a `.msu` file, or two files for one track number.
-
-Each problem below is a warning; the pack is still copied:
-
-- No `.msu` data file. Most emulators turn MSU-1 on only when it exists.
-- Missing tracks: numbers from 1 to the highest track with no file.
-- A track with a bad header: shorter than 8 bytes or missing the `MSU1` signature.
-- A track with no audio samples, a partial stereo frame, or an out-of-range loop point.
-- A `.msu` or `.pcm` file that does not belong to the pack.
-
-`details.msu1` holds `name`, `pack_name`, `output`, `files`, `has_data_file`, `missing_tracks`, `bad_tracks`, and `ignored`. Each `files` entry has `source` and `name`, plus `track` and any `problem` for tracks. A `problem` is `truncated`, `no_signature`, `no_samples`, `partial_frame`, or `invalid_loop_point`. A dry run reports the same plan and writes nothing.
-
 `tools lpl` writes a RetroArch playlist in the JSON `.lpl` format, version `1.5`. It uses two-space indentation and RetroArch's field order. It identifies each input as `identify` does and lists it under the name found.
 
 | Flag | Meaning |
@@ -770,9 +749,44 @@ The JSON result holds the plan under `details.lpl`: `output`, `playlist` (the do
 
 Procedures: [Make a RetroArch playlist in the browser](../how-to/identify-roms-browser.md#make-a-retroarch-playlist) and [from the CLI](../how-to/identify-and-hash-files.md#make-a-retroarch-playlist).
 
+## Rename
+
+`rename` gives the discs of a game, or an MSU-1 audio pack, a new name. Required: `--input`, and `--rom` or `--name`. A folder, ZIP, `.msu1`, `.msu`, or `.pcm` input makes it an MSU-1 rename. Other inputs are discs. One run cannot mix the two.
+
+| Flag | Meaning |
+| --- | --- |
+| `-i`, `--input PATH` | A disc file, or an MSU-1 folder, ZIP, `.msu1` archive, `.msu` file, or `.pcm` track. Repeat for each. |
+| `--rom ROM` | Name the files after this ROM, without its extension. For a ROM in a `.zip`, `.zipx`, or `.7z` file, both extensions are dropped, so `Game (Hack).sfc.zip` gives `Game (Hack)`. |
+| `--name NAME` | The new name. Overrides the `--rom` name. On Windows it cannot contain `:`. |
+| `-o`, `--output DIR` | The folder the files go in. Without it, each file stays in its own folder. |
+| `--mode MODE` | `move` (default), `copy`, or `hardlink`. |
+| `--playlist` | Also write `<name>.m3u` beside the renamed discs, or in `--output`. Discs only. Discs in different folders need `--output`. |
+| `--force` | Replace files that already have the new names. |
+| `--dry-run` | List each old and new name without changing them. A ZIP or `.msu1` input is unpacked to a temporary folder. |
+
+Discs are numbered and renamed as [`playlist --rename`](#playlist) does: `<name> (Disc N)`, with their track files, sheets, and LibCrypt `.sbi`. An MSU-1 pack becomes `<name>.msu` for the data file and `<name>-N.pcm` for each track.
+
+All names are checked before any file changes. A failed or cancelled run puts every file back. If a deleted original cannot be restored, its new file stays. A second Ctrl-C before the changes are made stops at once. Originals can then be left beside their old names with `.rw-aside-` in the name. A move that cannot delete an original fails the same way. A file that already has a new name stops the command without `--force`, and a file that takes a new name during the run stops it even with `--force`. Once every change is made, Ctrl-C no longer undoes them: the command lists the files and exits with code 130.
+
+`copy` and `hardlink` leave the originals, so they never replace one. A rewritten sheet is always a new file, never a link. A ZIP or `.msu1` input needs `--mode copy`. `hardlink` fails across filesystems. `move` across filesystems copies each file, compares the copy, and then deletes the original. `move` needs permission to delete each original. It does not take a symlinked `.cue` or `.gdi`, or a relative symlink to another folder, where it would break; use `--mode copy`. `hardlink` of a symlink links the file it points to.
+
+An MSU-1 pack renamed without `--output` stays in its folder. If `--rom` is in another folder, the command warns that emulators will not find the pack.
+
+For an MSU-1 pack, the command warns about these and still renames:
+
+- No `.msu` data file. Most emulators turn MSU-1 on only when it exists.
+- Missing tracks: numbers from 1 to the highest track with no file.
+- A track with a bad header: shorter than 8 bytes or missing the `MSU1` signature.
+- A track with no audio samples, a partial stereo frame, or an out-of-range loop point.
+- A `.msu` or `.pcm` file that does not belong to the pack.
+
+`details.rename` lists each old and new name as `from` and `to`. `details.msu1` holds `name`, `pack_name`, `output`, `files`, `has_data_file`, `missing_tracks`, `bad_tracks`, and `ignored`. Each `files` entry has `source` and `name`, plus `track` and any `problem` for tracks. A `problem` is `truncated`, `no_signature`, `no_samples`, `partial_frame`, or `invalid_loop_point`.
+
 ## Playlist
 
-`playlist` writes an `.m3u` for a multi-disc game, a ZIP holding the playlist and its discs, or a copy of both in a folder. Required flag: `--input` (repeat for each disc). The `--output` path picks the form: `.m3u` or `.m3u8` for the playlist alone, `.zip` for the bundle, and a folder for the copy. A folder is an existing folder, a path ending in `/`, or a path without an extension. Without `--output`, the playlist is `<game>.m3u` beside the first disc. An existing file is never overwritten, and the output cannot be one of the inputs.
+`playlist` writes an `.m3u` for a multi-disc game, a ZIP holding the playlist and its discs, or a folder holding both. Required flag: `--input` (repeat for each disc). The `--output` path picks the form: `.m3u` or `.m3u8` for the playlist alone, `.zip` for the bundle, and a folder for both. A folder is an existing folder, a path ending in `/`, or a path without an extension. Without `--output`, the playlist is `<game>.m3u` beside the first disc. An existing file is never overwritten, and a `.m3u` or `.zip` output cannot be one of the inputs.
+
+A folder output moves the discs into it. Without a folder or ZIP output, `--rename` renames them where they are. `--mode copy` or `hardlink` leaves the originals. A plain `.m3u` output without `--rename` does not touch the discs. A ZIP output and `--compress` always write new files, and reject `--mode move` and `hardlink`. A move or rename follows the [`rename`](#rename) rules for checks, rollback, and other filesystems. Except for that plain `.m3u`, `playlist` rejects a `.msu`, `.pcm`, or `.msu1` input, which [`rename`](#rename) handles.
 
 | Flag | Meaning |
 | --- | --- |
@@ -780,7 +794,8 @@ Procedures: [Make a RetroArch playlist in the browser](../how-to/identify-roms-b
 | `-o`, `--output PATH` | The `.m3u`, `.zip`, or folder to write. |
 | `--name GAME` | The game's name. Defaults to the `.zip` name, else the first disc's name without its extension and disc marker. Not valid with an `.m3u` output, which names the playlist itself. |
 | `--layout LAYOUT` | How a ZIP or folder output arranges the files (default `flat`). |
-| `--rename` | Name the discs `<game> (Disc N)` in playlist order, with their track files, sheets, and LibCrypt `.sbi` to match. Needs a ZIP or folder output. |
+| `--rename` | Name the discs `<game> (Disc N)` in playlist order, with their track files, sheets, and LibCrypt `.sbi` to match. Without a ZIP or folder output, renames the discs in place. |
+| `--mode MODE` | `move` (default), `copy`, or `hardlink`. A ZIP output and `--compress` only copy. A plain `.m3u` output without `--rename` leaves the discs where they are. |
 | `-j`, `--threads auto\|N` | Threads for `--compress` and `zstd` ZIP output. Default `auto`. |
 | `--compress` | Compress each disc: RVZ for GameCube and Wii, CHD for other discs. Lists the compressed files. Needs a ZIP or folder output. |
 | `--codec CODEC` | Compression of a ZIP output: `store`, `deflate`, or `zstd` (default `deflate`). Not valid with another output. |
@@ -789,7 +804,7 @@ Procedures: [Make a RetroArch playlist in the browser](../how-to/identify-roms-b
 
 Disc numbers come from `Disc 1`, `(Disc 2)`, `[Disk 3]`, `CD1`, and `.disc02` in the file name, compared as numbers (`Disc 2` before `Disc 10`). Files without a number follow the numbered ones, in name order. Files that a given `.cue` or `.gdi` names are track files, not discs, and are not listed. An `.sbi` input beside a disc input of the same name is that disc's companion and is not listed either. The playlist uses UTF-8, one `/`-separated path per line, LF line endings, and no `#EXTM3U` header.
 
-The game name drops the disc marker with its brackets, a TOSEC count such as ` of 2`, and the separators before it. `Game (USA) (Disc 1).cue` gives `Game (USA)`, and `Game (Disc 1 of 2)[!].gdi` gives `Game[!]`. A name with `/`, `\`, or `"` is rejected.
+The game name drops the disc marker with its brackets, a TOSEC count such as ` of 2`, and the separators before it. `Game (USA) (Disc 1).cue` gives `Game (USA)`, and `Game (Disc 1 of 2)[!].gdi` gives `Game[!]`. A name with `/`, `\`, or `"` is rejected, and on Windows one with `:`.
 
 A ZIP or folder output holds the playlist as `<game>.m3u`, each disc by its file name, and the files each disc needs: the files its `.cue` or `.gdi` names, at their relative paths, the `.img`, `.sub`, or `.mdf` stored with a `.ccd` or `.mds`, and the LibCrypt `.sbi` that shares the disc's name, such as `Game (Disc 1).sbi` beside `Game (Disc 1).cue`. Two different files that would share a path are rejected, and so is a sheet that names two files whose names differ only in case. Each layout places them like this:
 
@@ -800,11 +815,11 @@ A ZIP or folder output holds the playlist as `<game>.m3u`, each disc by its file
 | `m3u-folder` | `<game>.m3u/` holding `<game>.m3u` and the discs | `<disc>` | ES-DE, RetroDECK |
 | `disc-folders` | `<game>.m3u` beside one `<disc name>/` folder per disc | `<disc name>/<disc>` | igir layouts |
 
-`--rename` numbers the discs from 1 in playlist order and keeps each extension. A disc's single sheet file takes the disc's name, for example `Game (Disc 1).bin`. The `.sbi` and the `.ccd`/`.mds` data files take the disc's name too, for example `Game (Disc 1).sbi`. Several take `<disc> (Track N)`, zero-padded to the width of the file count, for example `Game (Disc 1) (Track 01).bin`. The rewritten sheet quotes names that contain spaces, and the source sheet is not changed. An `.mds` disc cannot be renamed, because it can name its `.mdf` inside.
+`--rename` numbers the discs from 1 in playlist order and keeps each extension. A disc's single sheet file takes the disc's name, for example `Game (Disc 1).bin`. The `.sbi` and the `.ccd`/`.mds` data files take the disc's name too, for example `Game (Disc 1).sbi`. Several take `<disc> (Track N)`, zero-padded to the width of the file count, for example `Game (Disc 1) (Track 01).bin`. The rewritten sheet quotes names that contain spaces, and only a move deletes the source sheet. An `.mds` disc cannot be renamed, because it can name its `.mdf` inside.
 
 `--compress` writes GameCube and Wii discs as RVZ and other discs as CHD. Each uses that format's default codecs and level. The file is named `<disc>.rvz` or `<disc>.chd`, or `<game> (Disc N)` with that extension under `--rename`. A CHD holds the files the disc's sheet names, so they are not copied. A `.chd` or `.rvz` disc is copied as it is.
 
-A disc must become a CD, GD-ROM, or DVD CHD, or an RVZ. Otherwise it is rejected before writing. Examples are a `.pbp`, an `.mds`, an Xbox `.iso`, or an `.iso` that is not whole sectors. The error says why. Renaming in place does not accept `--compress`.
+A disc must become a CD, GD-ROM, or DVD CHD, or an RVZ. Otherwise it is rejected before writing. Examples are a `.pbp`, an `.mds`, an Xbox `.iso`, or an `.iso` that is not whole sectors. The error says why. Renaming without a ZIP or folder output does not accept `--compress` or `--layout`.
 
 Procedure: [Make an M3U playlist from the CLI](../how-to/cli-playlist.md).
 

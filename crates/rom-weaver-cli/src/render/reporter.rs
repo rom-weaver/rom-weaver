@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 
 use indicatif::{ProgressBar, ProgressStyle};
 use rom_weaver_core::{
-    OperationStatus, ProgressEvent, ProgressSink, RomWeaverErrorKind, process_cancellation_token,
+    OperationStatus, ProgressEvent, ProgressSink, RomWeaverErrorKind, changes_committed,
+    process_cancellation_token,
 };
 
 use super::{
@@ -193,7 +194,8 @@ impl HumanReporter {
     }
 
     fn render_terminal(&self, event: &ProgressEvent) {
-        if process_cancellation_token().is_cancelled() {
+        // A cancel after the changes are made MUST NOT hide what they were.
+        if process_cancellation_token().is_cancelled() && !changes_committed() {
             self.surface.cancelled("cancelled");
             return;
         }

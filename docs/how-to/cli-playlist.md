@@ -9,7 +9,7 @@ Without a terminal, see [Make an M3U playlist for multi-disc games](make-playlis
 
 - [Write a playlist](#write-a-playlist)
 - [Control the order](#control-the-order)
-- [Copy the game into a frontend's folder](#copy-the-game-into-a-frontends-folder)
+- [Put the game in a frontend's folder](#put-the-game-in-a-frontends-folder)
 - [Bundle the discs in a ZIP](#bundle-the-discs-in-a-zip)
 - [Rename the discs](#rename-the-discs)
 - [Compress the discs](#compress-the-discs)
@@ -45,7 +45,7 @@ rom-weaver playlist --no-sort -i disc-b.chd -i disc-a.chd -o Game.m3u
 
 Names without a disc number follow the numbered ones, in name order.
 
-## Copy the game into a frontend's folder
+## Put the game in a frontend's folder
 
 Give a folder as `--output`, and pick the `--layout` your frontend expects:
 
@@ -55,9 +55,9 @@ rom-weaver playlist \
   -o roms/psx/ --layout folder
 ```
 
-This copies the playlist, the discs, and their track files into `roms/psx/Game/`, and makes any folder that is missing. Use `folder` for MinUI and muOS, `m3u-folder` for ES-DE and RetroDECK, and the default `flat` for RetroArch and Batocera. The [CLI reference](../reference/cli.md#playlist) shows where each layout puts the files.
+This writes the playlist and moves the discs and their track files into `roms/psx/Game/`. It also makes any missing folder. Use `folder` for MinUI and muOS, `m3u-folder` for ES-DE and RetroDECK, and the default `flat` for RetroArch and Batocera. The [CLI reference](../reference/cli.md#playlist) shows where each layout puts the files.
 
-The source files stay where they are. The command stops before copying anything when a file it would write already exists.
+Add `--mode copy` to leave the source files where they are. The command stops before changing anything when a file it would write already exists.
 
 ## Bundle the discs in a ZIP
 
@@ -73,7 +73,7 @@ When every disc has tracks with the same names, such as `track01.bin` beside eac
 
 ## Rename the discs
 
-`--rename` names the copied discs `<game> (Disc N)` in playlist order, and their track files to match:
+`--rename` names the discs `<game> (Disc N)` in playlist order, and their track files to match:
 
 ```bash
 rom-weaver playlist --rename --name 'Final Fantasy VII' \
@@ -81,11 +81,11 @@ rom-weaver playlist --rename --name 'Final Fantasy VII' \
   -o roms/psx/
 ```
 
-The copies are `Final Fantasy VII (Disc 1).cue` and so on, and each copied `.cue` names its renamed track files. Without `--name`, the game name comes from the first disc's name. `--rename` works with a folder or `.zip` output, never on the original files.
+The discs become `Final Fantasy VII (Disc 1).cue` and so on. Each `.cue` names its renamed track files. Without `--name`, the game name comes from the first disc's name. A `.zip` output leaves the original files alone. Without `-o`, `--rename` renames the discs where they are. To rename without a playlist, see [`rename`](../reference/cli.md#rename).
 
 ## Compress the discs
 
-`--compress` compresses each disc as it copies the game. GameCube and Wii discs become RVZ; other discs become CHD. The playlist lists the compressed files:
+`--compress` compresses each disc and leaves the originals. GameCube and Wii discs become RVZ; other discs become CHD. The playlist lists the compressed files:
 
 ```bash
 rom-weaver playlist --compress --codec store \

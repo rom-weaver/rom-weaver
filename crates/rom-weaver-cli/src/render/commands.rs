@@ -101,7 +101,7 @@ pub(super) fn render_success(
         // `output_confirmation_lines` (explicit `-o` on a terminal) report written files on stderr.
         "trim" => {}
         "extract" | "compress" | "convert" | "playlist" | "patch-apply" | "bundle-create"
-        | "patch-undo" | "tools-msu1" | "tools-lpl" => {
+        | "patch-undo" | "rename" | "tools-lpl" => {
             render_emitted_files(surface, event, selection);
         }
         "patch-create" => {
@@ -717,7 +717,19 @@ fn emitted_file_row(file: &Value, probe: bool) -> Vec<String> {
 /// that planned files were written. Existing detailed plans retain their fields, and common plans
 /// use `writes`/`downloads` to make every side effect explicit.
 fn render_dry_run(surface: &Surface, event: &ProgressEvent) {
-    label_line(surface, event);
+    let command = event
+        .details
+        .as_ref()
+        .and_then(|details| details.get("command"))
+        .and_then(Value::as_str);
+    // These labels list one rename per line, each path already escaped.
+    if matches!(command, Some("rename" | "playlist")) {
+        for line in event.label.lines() {
+            surface.line(line);
+        }
+    } else {
+        label_line(surface, event);
+    }
     let Some(details) = event.details.as_ref().and_then(Value::as_object) else {
         surface.note("no files written");
         return;
