@@ -2599,12 +2599,14 @@ export const ROM_WEAVER_THREADED_COMMANDS = [
   "ingest",
   "patch/apply",
   "patch/create",
+  "patch/undo",
   "patch/validate",
   "playlist",
   "tools/chd-verify",
   "tools/lpl",
   "tools/ppf-undo",
   "trim",
+  "verify",
   "weave/create",
   "weave/parse"
 ] as const;

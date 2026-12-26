@@ -8,6 +8,7 @@ export const KNOWN_COMMAND_TYPES = [
   "identify",
   "ingest",
   "playlist",
+  "verify",
   "cheat",
   "compress",
   "trim",
@@ -39,7 +40,8 @@ export function assertKnownRomWeaverCommandType(
 export const KNOWN_PATCH_COMMAND_TYPES = [
   "apply",
   "validate",
-  "create"
+  "create",
+  "undo"
 ] as const;
 
 export type KnownRomWeaverPatchCommandType = typeof KNOWN_PATCH_COMMAND_TYPES[number];

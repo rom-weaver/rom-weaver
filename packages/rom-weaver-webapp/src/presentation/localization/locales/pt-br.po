@@ -914,6 +914,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.always"
+msgstr "Sempre aplicar o patch mesmo assim, em todos os patches. Você pode mudar isso nas configurações."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.playlistBody1"
 msgstr ""
 
@@ -4281,6 +4286,16 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.lower"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.allowedTitle"
+msgstr "Feito para outra ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.allowedBySetting"
+msgstr "Feito para outra ROM. O patch será aplicado mesmo assim por causa das suas configurações."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

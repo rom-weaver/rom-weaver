@@ -55,6 +55,7 @@ impl CliApp {
             Commands::Checksum(args) => self.run_checksum(args),
             Commands::Identify(args) => self.run_identify(*args),
             Commands::Setup(args) => self.run_setup(args),
+            Commands::Database(command) => self.run_identify_database(command),
             Commands::Ingest(args) => self.run_ingest(args),
             Commands::Playlist(args) => self.run_playlist(args),
             Commands::Cheat(args) => self.run_cheat(*args),
@@ -75,6 +76,7 @@ impl CliApp {
                 }
                 PatchCommands::Validate(args) => self.run_patch_validate(*args),
                 PatchCommands::Create(args) => self.run_patch_create(*args),
+                PatchCommands::Undo(args) => self.run_ppf_undo(*args),
             },
             Commands::Bundle(command) => match command {
                 WeaveCommands::Create(args) => self.run_weave_create(*args),
@@ -91,6 +93,7 @@ impl CliApp {
             }
             Commands::Save(command) => self.run_save(command),
             Commands::Tools(command) => self.run_tools(command),
+            Commands::Verify(args) => self.run_chd_verify(args),
             Commands::PlanExtractBatch(args) => self.run_plan_extract_batch(args),
         }
     }
@@ -100,7 +103,9 @@ impl CliApp {
             Commands::Probe(_) => "probe",
             Commands::Extract(_) => "extract",
             Commands::Checksum(_) => "checksum",
+            Commands::Identify(args) if args.subcommand.is_some() => "database",
             Commands::Identify(_) => "identify",
+            Commands::Database(_) => "database",
             Commands::Setup(_) => "setup",
             Commands::Ingest(_) => "ingest",
             Commands::Playlist(_) => "playlist",
@@ -123,8 +128,9 @@ impl CliApp {
             Commands::Save(SaveCommands::Set(_)) => "save-set",
             Commands::Save(SaveCommands::ExportSchema(_)) => "save-export-schema",
             Commands::Save(SaveCommands::Convert(_)) => "save-convert",
-            Commands::Tools(ToolsCommands::PpfUndo(_)) => "tools-ppf-undo",
-            Commands::Tools(ToolsCommands::ChdVerify(_)) => "tools-chd-verify",
+            Commands::Patch(PatchCommands::Undo(_))
+            | Commands::Tools(ToolsCommands::PpfUndo(_)) => "patch-undo",
+            Commands::Verify(_) | Commands::Tools(ToolsCommands::ChdVerify(_)) => "verify",
             Commands::Tools(ToolsCommands::Msu1(_)) => "tools-msu1",
             Commands::Tools(ToolsCommands::Lpl(_)) => "tools-lpl",
             Commands::PlanExtractBatch(_) => "plan-extract-batch",

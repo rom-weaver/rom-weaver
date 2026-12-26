@@ -1010,6 +1010,11 @@ msgstr "Außerdem: Disc-Images komprimieren, Spielstände bearbeiten, ROMs trimm
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.always"
+msgstr "Immer trotzdem patchen, bei jedem Patch. Du kannst das in den Einstellungen ändern."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.playlistBody1"
 msgstr "Eine .m3u-Playlist listet die Discs eines Spiels mit mehreren Discs der Reihe nach auf. Emulatoren wie RetroArch lesen sie, damit du die Disc wechseln kannst."
 
@@ -4377,6 +4382,16 @@ msgstr "Dieses ROM wird in der Titeldatenbank gesucht. Die Zeilen werden gefüll
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.lower"
 msgstr "{label} um {step} verringern"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.allowedTitle"
+msgstr "Für eine andere ROM gemacht"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.allowedBySetting"
+msgstr "Für eine andere ROM gemacht. Wird wegen deiner Einstellungen trotzdem gepatcht."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

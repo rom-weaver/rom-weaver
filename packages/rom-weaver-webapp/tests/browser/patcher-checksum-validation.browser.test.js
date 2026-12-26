@@ -5,6 +5,7 @@ import "../../src/webapp/design-system/index.css";
 import { PatchChecksDrawer } from "../../src/public/react/apply-patch-checks-drawer.tsx";
 import { ApplyWorkflowFormView } from "../../src/public/react/apply-workflow-form-view.tsx";
 import { ApplyPatchForm } from "../../src/public/react/index.tsx";
+import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { useLocalApplyPatchFormSession } from "../../src/public/react/patcher-form-session.ts";
 import { DCP_DISC_REQUIRED_MESSAGE, DCP_PATCH_ALONE_MESSAGE } from "../../src/lib/workflow/apply-dcp-patch.ts";
 import {
@@ -226,6 +227,59 @@ test("changing the output format keeps the apply-anyway override checked", async
   await expect.poll(() => outputFormat.value).toBe("none");
   await new Promise((resolve) => setTimeout(resolve, 300));
   expect(isChecksumOverrideOn()).toBe(true);
+});
+
+const outputNameInput = () => document.getElementById("rom-weaver-input-output-file-name");
+const wrongRomCard = () => document.querySelector("#rom-weaver-list-patch-stack .pfault");
+
+const mountWithSavedSettings = async () => {
+  const SavedSettings = () => {
+    const [requireInputChecksumMatch, setRequireInputChecksumMatch] = useState(true);
+    return createElement(
+      RomWeaverSettingsProvider,
+      { settings: { requireInputChecksumMatch } },
+      createElement(ApplyPatchForm, { onAlwaysPatchAnyway: () => setRequireInputChecksumMatch(false) }),
+    );
+  };
+  mount(createElement(SavedSettings));
+  await expect.poll(() => document.getElementById("rom-weaver-input-file-unified")).not.toBeNull();
+  selectFileInput(document.getElementById("rom-weaver-input-file-unified"), await loadFixtureFile(RAW_ROM));
+  selectFileInput(document.getElementById("rom-weaver-input-file-unified"), await loadFixtureFile(WRONG_INPUT_BPS));
+  await expect.poll(() => document.getElementById("rom-weaver-button-patch-anyway"), { timeout: 60000 }).not.toBeNull();
+};
+
+test("always patching anyway keeps the output choices already made for this job", async () => {
+  await mountWithSavedSettings();
+  setFormControlValue(document.getElementById("rom-weaver-select-output-format"), "7z");
+  setFormControlValue(outputNameInput(), "my-name");
+  await expect.poll(() => outputNameInput().value).toBe("my-name");
+  document.getElementById("rom-weaver-button-patch-anyway").click();
+  await expect.poll(() => document.getElementById("rom-weaver-checkbox-always-patch-anyway")).not.toBeNull();
+  document.getElementById("rom-weaver-checkbox-always-patch-anyway").click();
+  document.getElementById("rom-weaver-button-patch-anyway-confirm").click();
+  await expect.poll(() => wrongRomCard()?.classList.contains("is-brief")).toBe(true);
+  expect(outputNameInput().value).toBe("my-name");
+  expect(document.getElementById("rom-weaver-select-output-format").value).toBe("7z");
+  await clickApplyButton();
+  expect((await waitForApplyOutcome())?.kind).toBe("download");
+});
+
+test("the patched-anyway card lasts as long as the output it describes", async () => {
+  await mountWithSavedSettings();
+  setFormControlValue(document.getElementById("rom-weaver-select-output-format"), "none");
+  await acceptChecksumOverride();
+  await clickApplyButton();
+  await expect.poll(() => isChecksumOverrideOn(), { timeout: 30000 }).toBe(false);
+  expect((await waitForApplyOutcome())?.kind).toBe("download");
+  expect(wrongRomCard().classList.contains("is-allowed")).toBe(true);
+
+  setFormControlValue(outputNameInput(), "renamed");
+  await expect.poll(() => outputNameInput().value).toBe("renamed");
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(wrongRomCard().classList.contains("is-allowed")).toBe(true);
+
+  setFormControlValue(document.getElementById("rom-weaver-select-output-format"), "7z");
+  await expect.poll(() => wrongRomCard().classList.contains("is-allowed")).toBe(false);
 });
 
 test("source-check patch formats report runtime patch validation success", async () => {

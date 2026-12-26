@@ -11,6 +11,7 @@ import {
 type WorkerMessage = Record<string, unknown> & { type: string };
 type RunJsonOptions = Record<string, unknown> & {
   hostSelect?: (request: string) => number[];
+  onEngineCrash?: (error: Error) => void;
   onEvent?: (event: unknown) => void;
   onNonJsonLine?: (line: string) => void;
   onTraceEvent?: (event: unknown) => void;
@@ -199,6 +200,24 @@ describe("runner worker runJson", () => {
     expect(messagesOfType("nonJsonLine")[0]).toEqual({ line: "plain stdout", requestId: 5, type: "nonJsonLine" });
     expect(messagesOfType("traceEvent")[0]).toEqual({ event: { trace: true }, requestId: 5, type: "traceEvent" });
     expect(traceLines()).toContain("trace line");
+  });
+
+  it("answers a crashed run while the runner itself is still blocked", async () => {
+    const queue = await initialized();
+    runJson.mockImplementationOnce((_request: unknown, options: RunJsonOptions) => {
+      options.onEngineCrash?.(new Error("rom-weaver engine crashed: unreachable"));
+      return new Promise(() => undefined);
+    });
+
+    queue.enqueue({ request: { args: {}, type: "probe" }, requestId: 5, type: "runJson" } as never);
+    await settle();
+
+    expect(messagesOfType("error")).toEqual([
+      expect.objectContaining({
+        error: expect.objectContaining({ message: "rom-weaver engine crashed: unreachable" }),
+        requestId: 5,
+      }),
+    ]);
   });
 
   it("traces the runner call through the caller's own trace sink", async () => {

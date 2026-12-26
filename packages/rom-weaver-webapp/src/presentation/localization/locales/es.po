@@ -1010,6 +1010,11 @@ msgstr "También puedes comprimir imágenes de disco, editar partidas guardadas,
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.always"
+msgstr "Parchear siempre de todos modos, con cualquier parche. Puedes cambiarlo en Ajustes."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.playlistBody1"
 msgstr "Una lista .m3u enumera en orden los discos de un juego multidisco. Emuladores como RetroArch la leen para que puedas cambiar de disco."
 
@@ -4377,6 +4382,16 @@ msgstr "Buscando esta ROM en la base de datos de títulos. Las filas se completa
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.lower"
 msgstr "Reducir {label} en {step}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.allowedTitle"
+msgstr "Hecho para otra ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.allowedBySetting"
+msgstr "Hecho para otra ROM. Se parcheará de todos modos por tus ajustes."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -2,7 +2,8 @@ use super::cia::CIA_HEADER_SIZE_BYTES;
 use super::*;
 use rom_weaver_checksum::{STREAMING_CHECKSUM_QUEUE_CHUNKS, parallel_hashing_pays_off};
 use rom_weaver_core::{
-    IoOp, IoResultExt, bounded_items_for_threads, parallel_heap_reserve, reserve_parallel_heap,
+    IoOp, IoResultExt, PARALLEL_HEAP_RESERVE_MAX_BYTES, bounded_items_for_threads,
+    parallel_heap_reserve, reserve_parallel_heap,
 };
 use std::ops::Range;
 use tracing::{debug, trace};
@@ -371,6 +372,14 @@ impl Z3dsExtractThreads {
             hash_workers,
         }
     }
+
+    /// Drop decoders until `heap_reserve` is at most `limit` bytes or one decoder is left.
+    fn fit_heap(mut self, limit: usize, heap_reserve: impl Fn(&Self) -> usize) -> Self {
+        while self.decode > 1 && heap_reserve(&self) > limit {
+            self.decode -= 1;
+        }
+        self
+    }
 }
 
 #[derive(Debug)]
@@ -503,6 +512,8 @@ fn z3ds_extract_heap_reserve(
     const DECODER_SCRATCH_BYTES: usize = MIB;
     /// Chunks the writer has handed to the checksum workers: the queued ones and one being hashed.
     const HASH_QUEUE_CHUNKS: usize = STREAMING_CHECKSUM_QUEUE_CHUNKS + 1;
+    /// Room for a frame when decoder windows have split the block that an earlier frame freed.
+    const FRAGMENTATION_CHUNKS: usize = 1;
     /// Below `parallel_heap_reserve`'s margin, because these frames set the peak.
     const MARGIN_BYTES: usize = 8 * MIB;
     let queued_chunks = if threads.hash_workers > 0 {
@@ -512,6 +523,7 @@ fn z3ds_extract_heap_reserve(
     };
     let chunks = bounded_items_for_threads(threads.decode)
         .saturating_add(queued_chunks)
+        .saturating_add(FRAGMENTATION_CHUNKS)
         .min(task_count);
     let decoder_bytes = THREAD_STACK_BYTES
         .saturating_add(DECODER_SCRATCH_BYTES)
@@ -940,36 +952,46 @@ impl Z3dsContainerHandler {
         Ok(threads)
     }
 
-    /// Reserve the heap for a threaded extract whose tasks are single large frames. Smaller frames
-    /// go through the recycled chunk pool instead.
+    /// Reserve the heap for a threaded extract whose tasks are single large frames, and return the
+    /// threads that fit in it. Smaller frames go through the recycled chunk pool instead.
     fn reserve_large_frame_heap(
         input: &Z3dsExtractInput<'_>,
-        threads: &Z3dsExtractThreads,
+        threads: Z3dsExtractThreads,
         tasks: &[Z3dsExtractTask],
-    ) -> Result<()> {
+    ) -> Result<Z3dsExtractThreads> {
         let Some(largest) = tasks
             .iter()
             .max_by_key(|task| task.len)
             .filter(|task| task.len > Z3DS_EXTRACT_MAX_CHUNK_BYTES as u64)
         else {
-            return Ok(());
+            return Ok(threads);
         };
         let window = Self::frame_window_bytes(input, largest.frames.start)?.min(largest.len);
         let to_usize = |bytes: u64| usize::try_from(bytes).unwrap_or(usize::MAX);
-        let reserve = z3ds_extract_heap_reserve(
-            threads,
-            tasks.len(),
-            to_usize(largest.len),
-            to_usize(window),
-        );
+        let heap_reserve = |threads: &Z3dsExtractThreads| {
+            z3ds_extract_heap_reserve(
+                threads,
+                tasks.len(),
+                to_usize(largest.len),
+                to_usize(window),
+            )
+        };
+        // Only the wasm heap is reserved, so other hosts keep every decoder.
+        let threads = if cfg!(target_family = "wasm") {
+            threads.fit_heap(PARALLEL_HEAP_RESERVE_MAX_BYTES, heap_reserve)
+        } else {
+            threads
+        };
+        let reserve = heap_reserve(&threads);
         debug!(
             reserve,
             window,
             largest_task = largest.len,
+            decode_threads = threads.decode,
             "z3ds extract reserve parallel heap"
         );
         reserve_parallel_heap(reserve);
-        Ok(())
+        Ok(threads)
     }
 
     /// The window size in a frame's zstd header. A header that does not parse counts as no window,
@@ -1257,9 +1279,11 @@ impl ContainerHandlerOperations for Z3dsContainerHandler {
             seek_table: &seek_table,
             buffers: &output_buffers,
         };
-        if execution.used_parallelism {
-            Self::reserve_large_frame_heap(&input, &threads, &tasks)?;
-        }
+        let threads = if execution.used_parallelism {
+            Self::reserve_large_frame_heap(&input, threads, &tasks)?
+        } else {
+            threads
+        };
         // Hash the decompressed output as it is written so a requested `--checksum` is computed
         // during extract (overlapping the work) instead of forcing the caller into a second full
         // read of the output, matching the libarchive/chd/rvz extract paths.
