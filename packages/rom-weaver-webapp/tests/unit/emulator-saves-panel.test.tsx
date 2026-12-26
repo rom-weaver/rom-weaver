@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   importEmulatorSave: vi.fn(),
   importEmulatorSavePart: vi.fn(),
   importPs2MemoryCard: vi.fn(),
+  readStoredPs2MemoryCard: vi.fn(),
   listEmulatorSaves: vi.fn(),
   parseEmulatorSaveFile: vi.fn(),
   readEmulatorSave: vi.fn(),
@@ -29,6 +30,7 @@ vi.mock("../../src/storage/browser/emulator-saves.ts", () => ({
   importEmulatorSave: mocks.importEmulatorSave,
   importEmulatorSavePart: mocks.importEmulatorSavePart,
   importPs2MemoryCard: mocks.importPs2MemoryCard,
+  readStoredPs2MemoryCard: mocks.readStoredPs2MemoryCard,
   listEmulatorSaves: mocks.listEmulatorSaves,
   PS2_MEMORY_CARD_ID: "ps2-memory-card",
   parseEmulatorSaveFile: mocks.parseEmulatorSaveFile,
@@ -437,7 +439,10 @@ describe("EmulatorSavesPanel import", () => {
     expect(await screen.findByText(/Importing adds this save to PlayStation 2 memory card/)).toBeTruthy();
     submitImportForm();
     await waitFor(() => expect(mocks.importPs2MemoryCard).toHaveBeenCalledWith(card));
-    expect(mocks.convertPlayerSave).toHaveBeenCalledWith([file], { core: "tabstationtoo" });
+    expect(mocks.convertPlayerSave).toHaveBeenCalledWith([file], {
+      core: "tabstationtoo",
+      readPs2Card: mocks.readStoredPs2MemoryCard,
+    });
   });
 
   it("defaults an unrecognized extension to SRAM", async () => {

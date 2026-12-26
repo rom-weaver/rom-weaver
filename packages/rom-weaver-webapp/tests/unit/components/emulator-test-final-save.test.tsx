@@ -14,9 +14,11 @@ import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-co
 import {
   configureEmulatorSaveStorage,
   importEmulatorSavePart,
+  clearEmulatorSavePreview,
   importPs2MemoryCard,
   PS2_MEMORY_CARD_ID,
   readCurrentPs2MemoryCard,
+  readStoredPs2MemoryCard,
   readEmulatorSave,
   setEmulatorSavePreview,
 } from "../../../src/storage/browser/emulator-saves.ts";
@@ -180,7 +182,11 @@ describe("the in-game save of a player that is removed", () => {
       // The write takes the slow request here, and the read comes while it waits.
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect((await readCurrentPs2MemoryCard())?.at(-1)).toBe(2);
+      setEmulatorSavePreview("ps2-memory-card", card(3));
+      expect((await readCurrentPs2MemoryCard())?.at(-1)).toBe(3);
+      expect((await readStoredPs2MemoryCard())?.at(-1)).toBe(2);
     } finally {
+      clearEmulatorSavePreview("ps2-memory-card");
       delete document.documentElement.dataset.alphaToolsEnabled;
     }
   });

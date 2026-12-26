@@ -1081,7 +1081,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.test.save.cardPreview": msg({
     id: "ui.test.save.cardPreview",
     message:
-      "Save loaded as a preview: your GameCube card already has this save, or save storage is off. Progress in this game is not stored.",
+      "Save loaded as a preview: it comes from the Save editor, your GameCube card already has this save, or save storage is off. Progress in this game is not stored.",
   }),
   "ui.test.save.warnings": msg({ id: "ui.test.save.warnings", message: "Check the save in the game: {warnings}." }),
   "ui.test.closedGame.summary": msg({

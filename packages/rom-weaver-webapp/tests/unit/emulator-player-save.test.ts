@@ -64,6 +64,17 @@ describe("convertPlayerSave", () => {
     expect(await readBytes(convertSaves.mock.calls[0]?.[0].template)).toEqual(card);
   });
 
+  it("adds a PS2 export to the card its caller reads, and fails when that card cannot be read", async () => {
+    readCurrentPs2MemoryCard.mockResolvedValue(new Uint8Array([5]));
+    const stored = new Uint8Array([7]);
+    await convertPlayerSave([file("save.psu")], { core: "tabstationtoo", readPs2Card: async () => stored });
+    expect(await readBytes(convertSaves.mock.calls[0]?.[0].template)).toEqual(stored);
+    const readPs2Card = () => Promise.reject(new Error("storage is closed"));
+    await expect(convertPlayerSave([file("save.psu")], { core: "tabstationtoo", readPs2Card })).rejects.toThrow(
+      "storage is closed",
+    );
+  });
+
   it("replaces the shared PS2 card with a dropped whole card", async () => {
     readCurrentPs2MemoryCard.mockResolvedValue(new Uint8Array([5]));
     await convertPlayerSave([file("card.ps2", "Sony PS2 Memory Card Format 1.2.0.0")], { core: "tabstationtoo" });

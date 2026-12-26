@@ -56,7 +56,12 @@ const GCI_REGION_FOLDERS: Readonly<Record<string, string>> = {
 
 /** What the core reads: its one save file, or a GameCube card's files. */
 type PlayerSave = { cardFiles?: EmulatorCardFile[]; bytes?: Uint8Array; warnings: string[] };
-type PlayerGame = { core: string; rom?: Blob };
+type PlayerGame = {
+  core: string;
+  /** Reads the card that a PS2 export is added to. The default is the one the next game plays with. */
+  readPs2Card?: () => Promise<Uint8Array | undefined>;
+  rom?: Blob;
+};
 
 /** Whether one save file can hold a save of `core`. */
 const hasSaveFile = (core: string): boolean => core in CORE_SAVE_SYSTEMS;
@@ -86,15 +91,21 @@ const toCardFiles = async (files: readonly File[]): Promise<EmulatorCardFile[]> 
 };
 
 /** A PS2 export goes onto the card that every game shares. A whole card replaces it. */
-const readPs2Template = async (files: readonly File[]): Promise<{ template?: File }> => {
+const readPs2Template = async (
+  files: readonly File[],
+  readPs2Card = readCurrentPs2MemoryCard,
+): Promise<{ template?: File }> => {
   const [file] = files;
   if (!file || isPs2MemoryCard(await readImportBytes(file))) return {};
-  const card = await readCurrentPs2MemoryCard();
+  const card = await readPs2Card();
   return card ? { template: new File([new Uint8Array(card)], "memory-card.ps2") } : {};
 };
 
 /** Converts a save of any layout to what `core` reads. Several files MUST be the parts of one Nintendo 64 save. */
-const convertPlayerSave = async (files: readonly File[], { core, rom }: PlayerGame): Promise<PlayerSave> => {
+const convertPlayerSave = async (
+  files: readonly File[],
+  { core, readPs2Card, rom }: PlayerGame,
+): Promise<PlayerSave> => {
   const system = CORE_SAVE_SYSTEMS[core];
   if (!system) {
     throw new Error(
@@ -110,7 +121,7 @@ const convertPlayerSave = async (files: readonly File[], { core, rom }: PlayerGa
     format: "retroarch",
     system,
     ...(system === "genesis" && rom ? { rom: new File([rom.slice(0, GENESIS_HEADER_BYTES)], "header.md") } : {}),
-    ...(system === "ps2" ? await readPs2Template(files) : {}),
+    ...(system === "ps2" ? await readPs2Template(files, readPs2Card) : {}),
   });
   const { warnings } = converted;
   logger.debug("converted a save for the player", { core, files: converted.files.length, warnings });

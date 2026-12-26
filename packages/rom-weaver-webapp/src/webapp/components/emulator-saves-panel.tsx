@@ -22,6 +22,7 @@ import {
   parseEmulatorSaveFile,
   PS2_MEMORY_CARD_ID,
   readEmulatorSave,
+  readStoredPs2MemoryCard,
   type EmulatorSaveRecord,
 } from "../../storage/browser/emulator-saves.ts";
 import {
@@ -45,9 +46,11 @@ const readImportedSave = async (file: File): Promise<Uint8Array> => {
   return bytes;
 };
 
-/** A whole card replaces the stored one. An export of one save is added to a copy of it. */
+/** A whole card replaces the stored one. An export of one save is added to a copy of it, not to a preview. */
 const readImportedCard = async (file: File): Promise<File | Uint8Array | undefined> =>
-  isPs2CardName(file.name) ? file : (await convertPlayerSave([file], { core: PS2_CORE })).bytes;
+  isPs2CardName(file.name)
+    ? file
+    : (await convertPlayerSave([file], { core: PS2_CORE, readPs2Card: readStoredPs2MemoryCard })).bytes;
 
 type ReadyEmulatorSaveExport = {
   blob: Blob;

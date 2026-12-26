@@ -6751,7 +6751,7 @@ msgstr "Spielstand geladen und Spiel als Vorschau neu gestartet: Fortschritt dar
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.test.save.cardPreview"
-msgstr "Spielstand als Vorschau geladen: Deine GameCube-Karte enthält diesen Spielstand schon, oder die Speicherung von Spielständen ist aus. Fortschritt in diesem Spiel wird nicht gespeichert."
+msgstr "Spielstand als Vorschau geladen: Er kommt aus dem Spielstand-Editor, deine GameCube-Karte enthält diesen Spielstand schon, oder die Speicherung von Spielständen ist aus. Fortschritt in diesem Spiel wird nicht gespeichert."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -173,8 +173,8 @@ const getEmulatorJsCore = (platform?: string, fileName?: string): string | undef
 };
 
 /**
- * Save extensions only one system writes. `.sav` and `.srm` are shared by many, and so are `.sps` and `.psv`, so
- * they name no core.
+ * Save extensions only one system writes. `.sav` and `.srm` are shared by many, and so are `.sps`, `.xps`, and
+ * `.psv`, so they name no core.
  */
 const SAVE_EXTENSION_CORES: Readonly<Record<string, string>> = {
   ".cbs": PS2_CORE,
@@ -201,7 +201,6 @@ const SAVE_EXTENSION_CORES: Readonly<Record<string, string>> = {
   ".sra": "n64",
   ".vgs": "psx",
   ".vmp": "psx",
-  ".xps": PS2_CORE,
 };
 
 /** Dolphin's own card image, such as `MemoryCardA.USA.raw`. Any other `.raw` is a disc track. */

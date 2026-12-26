@@ -514,6 +514,37 @@ fn a_gamecube_card_gives_every_save_as_a_gci() {
     assert!(gamecube_card::read_files(&card[..card.len() / 2]).is_none());
 }
 
+#[test]
+fn a_gamecube_file_never_reads_a_block_twice() {
+    const DIRECTORY: usize = 2 * 0x2000;
+    const FIRST_BLOCK: usize = 0x36;
+    let files = [
+        gci(b"GZLE01", "looped", 3, 18),
+        gci(b"GMPE01", "good", 2, 19),
+        gci(b"GAFE01", "shared", 2, 20),
+    ];
+    let mut card = test_support::card(&files);
+    // The first file claims every block there can be, but its chain has 3.
+    card[DIRECTORY + 0x38..][..2].copy_from_slice(&[0xff, 0xff]);
+    // The third file starts in the first block of the second.
+    let good = card[DIRECTORY + 0x40 + FIRST_BLOCK..][..2].to_vec();
+    card[DIRECTORY + 2 * 0x40 + FIRST_BLOCK..][..2].copy_from_slice(&good);
+    test_support::sign_directory(&mut card[DIRECTORY..][..0x2000]);
+    // The last block of the first file links back to its first one.
+    let first = card[DIRECTORY + FIRST_BLOCK..][..2].to_vec();
+    for map in [3 * 0x2000, 4 * 0x2000] {
+        card[map + 0x0a..][..2].copy_from_slice(&first);
+        test_support::sign_map(&mut card[map..][..0x2000]);
+    }
+    let converted = convert("card.raw", &card, &to(SaveLayout::Gci)).unwrap();
+    assert_eq!(converted.outputs.len(), 1);
+    assert!(converted.outputs[0].bytes[0x40..] == files[1][0x40..]);
+    assert_eq!(
+        converted.warnings,
+        ["2 saves on the card have damaged block chains, so they were left out"]
+    );
+}
+
 /// A game that reads one byte of a two-block `.gci` with its own game code.
 fn gamecube_game(id: &str) -> SaveGameRegistry {
     let game = GameDefinition::new(

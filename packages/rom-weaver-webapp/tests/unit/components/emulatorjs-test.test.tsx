@@ -594,6 +594,18 @@ describe("EmulatorTestView", () => {
       expect(await screen.findByText(/check the clock/)).toBeTruthy();
     });
 
+    it("gives a Game Boy Advance game an .xps save while PS2 games are on", async () => {
+      loadsAs();
+      document.documentElement.dataset.alphaToolsEnabled = "true";
+      onTestFinished(() => {
+        delete document.documentElement.dataset.alphaToolsEnabled;
+      });
+      drop(new File(["rom"], "game.gba"), save("game.xps"));
+
+      await waitFor(() => expect(pendingSaveMocks.loadDroppedSram).toHaveBeenCalledOnce());
+      expect(convertSavesMock.mock.calls[0]?.[0]).toMatchObject({ format: "retroarch", system: "gba" });
+    });
+
     it("starts the game without a save that does not convert, and says why", async () => {
       loadsAs();
       convertSavesMock.mockRejectedValue(new Error("this save layout belongs to another system"));

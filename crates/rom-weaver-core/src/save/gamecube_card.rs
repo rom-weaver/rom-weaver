@@ -25,7 +25,6 @@ const DIRECTORY_CHECKSUM: usize = 0x1ffc;
 const MAP_CHECKSUM: usize = 0;
 const MAP_COUNTER: usize = 4;
 const MAP_ENTRIES: usize = 0x0a;
-const LAST_BLOCK: usize = 0xffff;
 
 const ENTRY_FIRST_BLOCK: usize = 0x36;
 const ENTRY_BLOCK_COUNT: usize = 0x38;
@@ -56,6 +55,8 @@ pub(super) fn read_files(bytes: &[u8]) -> Option<(Vec<GameCubeFile>, usize)> {
     })?;
     let mut files = Vec::new();
     let mut damaged = 0;
+    // No two files of a good card share a block, so all of them together fit in the card's size.
+    let mut used = vec![false; bytes.len() / BLOCK_SIZE];
     for index in 0..DIRECTORY_ENTRIES {
         let start = directory + index * HEADER_SIZE;
         let entry = start..start + HEADER_SIZE;
@@ -63,7 +64,7 @@ pub(super) fn read_files(bytes: &[u8]) -> Option<(Vec<GameCubeFile>, usize)> {
         if stored.starts_with(UNUSED_ENTRY) {
             continue;
         }
-        let Some(blocks) = file_blocks(bytes, map, stored) else {
+        let Some(blocks) = file_blocks(bytes, map, stored, &mut used) else {
             debug!(index, "a GameCube card file has a damaged block chain");
             damaged += 1;
             continue;
@@ -74,20 +75,32 @@ pub(super) fn read_files(bytes: &[u8]) -> Option<(Vec<GameCubeFile>, usize)> {
     Some((files, damaged))
 }
 
-fn file_blocks(bytes: &[u8], map: usize, entry: &[u8]) -> Option<Vec<Range<usize>>> {
+/// The data blocks of one file, which are added to `used`. `None` when its chain is cut short, leaves
+/// the card, or reaches a block that is already used.
+fn file_blocks(
+    bytes: &[u8],
+    map: usize,
+    entry: &[u8],
+    used: &mut Vec<bool>,
+) -> Option<Vec<Range<usize>>> {
     let count = usize::from(u16_at(entry, ENTRY_BLOCK_COUNT)?);
-    let card_blocks = bytes.len() / BLOCK_SIZE;
+    let mut used_with_file = used.clone();
     let mut block = usize::from(u16_at(entry, ENTRY_FIRST_BLOCK)?);
     let mut blocks = Vec::new();
     while blocks.len() < count {
-        if block == LAST_BLOCK || !(FIRST_DATA_BLOCK..card_blocks).contains(&block) {
+        if block < FIRST_DATA_BLOCK || *used_with_file.get(block)? {
             return None;
         }
+        used_with_file[block] = true;
         blocks.push(block * BLOCK_SIZE..(block + 1) * BLOCK_SIZE);
         let next = map + MAP_ENTRIES + (block - FIRST_DATA_BLOCK) * 2;
         block = usize::from(u16_at(bytes, next)?);
     }
-    (count > 0).then_some(blocks)
+    if blocks.is_empty() {
+        return None;
+    }
+    *used = used_with_file;
+    Some(blocks)
 }
 
 /// The offset of the valid copy with the higher update counter.
@@ -166,11 +179,20 @@ fn checksum_fits(block: &[u8], area: Range<usize>, stored: usize) -> bool {
 pub(super) mod test_support {
     use super::*;
 
+    const LAST_BLOCK: usize = 0xffff;
+
     /// Writes the checksums of a directory block after a change.
     pub(crate) fn sign_directory(data: &mut [u8]) {
         let [sum, inverse] = checksums(&data[..DIRECTORY_CHECKSUM]);
         data[DIRECTORY_CHECKSUM..][..2].copy_from_slice(&sum.to_be_bytes());
         data[DIRECTORY_CHECKSUM + 2..][..2].copy_from_slice(&inverse.to_be_bytes());
+    }
+
+    /// Like [`sign_directory`], for a block map.
+    pub(crate) fn sign_map(map: &mut [u8]) {
+        let [sum, inverse] = checksums(&map[MAP_COUNTER..]);
+        map[..2].copy_from_slice(&sum.to_be_bytes());
+        map[2..4].copy_from_slice(&inverse.to_be_bytes());
     }
 
     /// A 4 Mbit card holding each `.gci`, with every file's blocks in reverse order.
@@ -204,9 +226,7 @@ pub(super) mod test_support {
         }
         for (block, counter) in [(3usize, 1u16), (4, 2)] {
             map[MAP_COUNTER..][..2].copy_from_slice(&counter.to_be_bytes());
-            let [sum, inverse] = checksums(&map[MAP_COUNTER..]);
-            map[..2].copy_from_slice(&sum.to_be_bytes());
-            map[2..4].copy_from_slice(&inverse.to_be_bytes());
+            sign_map(&mut map);
             card[block * BLOCK_SIZE..][..BLOCK_SIZE].copy_from_slice(&map);
         }
         card

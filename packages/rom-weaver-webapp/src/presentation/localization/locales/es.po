@@ -6751,7 +6751,7 @@ msgstr "Partida cargada y juego reiniciado como vista previa: el progreso no se 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.test.save.cardPreview"
-msgstr "Partida cargada como vista previa: tu tarjeta de GameCube ya tiene esta partida o el almacenamiento de partidas está desactivado. El progreso en este juego no se guarda."
+msgstr "Partida cargada como vista previa: viene del editor de partidas, tu tarjeta de GameCube ya tiene esta partida o el almacenamiento de partidas está desactivado. El progreso en este juego no se guarda."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -167,9 +167,15 @@ const saveFailure = (parts: readonly File[], reason: unknown): EmulatorError => 
   summary: `Could not load ${parts[0]?.name ?? "the save"}.`,
 });
 
+/** A PS2 save fits only the PS2 core, and a save whose name belongs to another system fits only that one's. */
+const saveFitsCore = (core: string, fileName: string): boolean => {
+  const saveCore = isPs2SaveName(fileName) ? PS2_CORE : getSaveFileCore(fileName);
+  return saveCore ? saveCore === core : fitsUnnamedSave(core, fileName);
+};
+
 /**
- * A save dropped with a ROM goes into the game (`romSave`). A PS2 save fits only the PS2 core, and a save whose name
- * belongs to another system fits only that one's, so any other pairing holds the save for a later ROM (`heldDrop`).
+ * A save dropped with a ROM goes into the game (`romSave`), or is held for a later ROM when it does not fit this
+ * one (`heldDrop`).
  */
 const routeDroppedSave = async (
   core: string,
@@ -177,8 +183,7 @@ const routeDroppedSave = async (
 ): Promise<{ failure?: EmulatorError; heldDrop?: HeldDrop; romSave?: File[] }> => {
   const [first] = parts;
   if (!first) return {};
-  const saveCore = isPs2SaveName(first.name) ? PS2_CORE : getSaveFileCore(first.name);
-  if (saveCore ? saveCore === core : fitsUnnamedSave(core, first.name)) return { romSave: [...parts] };
+  if (saveFitsCore(core, first.name)) return { romSave: [...parts] };
   try {
     return { heldDrop: await holdDroppedSave(parts) };
   } catch (reason) {
@@ -187,9 +192,9 @@ const routeDroppedSave = async (
   }
 };
 
-/** `.sps` and `.psv` files can hold a PS2 save. A PS2 game takes no other save without a PS2 name. */
+/** `.sps`, `.xps`, and `.psv` files can hold a PS2 save. A PS2 game takes no other save without a PS2 name. */
 const fitsUnnamedSave = (core: string, fileName: string): boolean =>
-  core !== PS2_CORE || /\.(?:psv|sps)$/i.test(fileName.trim());
+  core !== PS2_CORE || /\.(?:psv|sps|xps)$/i.test(fileName.trim());
 
 /**
  * The system a held save names, by platform (Save editor) or, for a dropped save, by its name or size. A PS2 save is
@@ -822,8 +827,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       const identity = loadedGameRef.current?.identity;
       const [first] = saves;
       if (!(game?.core && identity && first) || busy) return false;
-      const saveCore = isPs2SaveName(first.name) ? PS2_CORE : getSaveFileCore(first.name);
-      if (saveCore ? saveCore !== game.core : !fitsUnnamedSave(game.core, first.name)) return false;
+      if (!saveFitsCore(game.core, first.name)) return false;
       dropTurnRef.current += 1;
       const turn = dropTurnRef.current;
       const save = await convertPlayerSave(await readSaveParts(saves), { core: game.core, rom: game.blob });

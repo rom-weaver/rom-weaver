@@ -1031,18 +1031,26 @@ const readPs2MemoryCard = async (session: EmulatorSaveSession): Promise<Uint8Arr
 const isPs2MemoryCard = (bytes: Uint8Array): boolean =>
   PS2_MEMORY_CARD_MAGIC === String.fromCharCode(...bytes.subarray(0, PS2_MEMORY_CARD_MAGIC.length));
 
+/** The formatted card in storage, if there is one. An imported export is added to it, never to a preview. */
+const readStoredPs2MemoryCard = async (): Promise<Uint8Array | undefined> => {
+  if (finalSave) await finalSave;
+  const card = (await readEmulatorSave(PS2_MEMORY_CARD_ID))?.sram;
+  return card && isPs2MemoryCard(card) ? card : undefined;
+};
+
 /** The formatted card that the next PS2 game plays with, if there is one. A dropped export is added to it. */
 const readCurrentPs2MemoryCard = async (): Promise<Uint8Array | undefined> => {
-  let card = savePreviews.get(PS2_MEMORY_CARD_ID);
+  const preview = savePreviews.get(PS2_MEMORY_CARD_ID);
+  if (preview) return isPs2MemoryCard(preview) ? preview : undefined;
+  if (!saveStorageEnabled) return undefined;
   try {
-    if (finalSave) await finalSave;
-    if (!card && saveStorageEnabled) card = (await readEmulatorSave(PS2_MEMORY_CARD_ID))?.sram;
+    return await readStoredPs2MemoryCard();
   } catch (error) {
     logger.warn("could not read the stored PS2 memory card; starting a new one", {
       message: error instanceof Error ? error.message : String(error),
     });
+    return undefined;
   }
-  return card && isPs2MemoryCard(card) ? card : undefined;
 };
 
 const isMessageFromSession = (
@@ -1227,6 +1235,7 @@ export {
   adoptEmulatorSave,
   isPs2MemoryCard,
   readCurrentPs2MemoryCard,
+  readStoredPs2MemoryCard,
   stageEmulatorCardFiles,
   PS2_MEMORY_CARD_ID,
   clearPendingTestSave,

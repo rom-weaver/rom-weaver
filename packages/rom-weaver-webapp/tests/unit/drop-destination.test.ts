@@ -29,7 +29,19 @@ describe("classifyDropEntry", () => {
   });
 
   it("reads the save files that the player converts, and a DexDrive .n64 as a ROM", () => {
-    for (const name of ["a.dsv", "a.duc", "a.sps", "a.gsv", "a.gme", "a.vmp", "a.mcs", "a.psv", "a.gci", "a.gcs"]) {
+    for (const name of [
+      "a.dsv",
+      "a.duc",
+      "a.sps",
+      "a.xps",
+      "a.gsv",
+      "a.gme",
+      "a.vmp",
+      "a.mcs",
+      "a.psv",
+      "a.gci",
+      "a.gcs",
+    ]) {
       expect(classifyDropEntry({ name }), name).toBe("save");
     }
     expect(classifyDropEntry({ name: "a.n64" })).toBe("rom");

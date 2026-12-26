@@ -83,7 +83,7 @@ const MAY_BE_SAVE_NAME = /\.(?:bin|n64)$/i;
 
 /** Raw saves, and the emulator and cheat device files that the player converts. PS2 names are an alpha feature. */
 const SAVE_NAME =
-  /\.(?:brm|dss|dsv|duc|eep|fla|gci|gcp|gcs|gme|gsv|mcd|mcr|mcs|mem|mpk|ps1|psv|psx|sav|sps|sra|srm|ssm|vgs|vmp)$/i;
+  /\.(?:brm|dss|dsv|duc|eep|fla|gci|gcp|gcs|gme|gsv|mcd|mcr|mcs|mem|mpk|ps1|psv|psx|sav|sps|sra|srm|ssm|vgs|vmp|xps)$/i;
 /**
  * The backups Saves & storage exports; `getCompressedFileName` turns the JSON name into the ZIP one. Browsers
  * download a repeat export as `name (1).zip`, so a counter MAY follow the marker.

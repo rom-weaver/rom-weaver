@@ -6751,7 +6751,7 @@ msgstr "Save loaded and game restarted as a preview: progress in it is not store
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.test.save.cardPreview"
-msgstr "Save loaded as a preview: your GameCube card already has this save, or save storage is off. Progress in this game is not stored."
+msgstr "Save loaded as a preview: it comes from the Save editor, your GameCube card already has this save, or save storage is off. Progress in this game is not stored."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
