@@ -1040,6 +1040,11 @@ msgstr "applies after patch {n}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.patch.runsOnLabel"
+msgstr "Applies to"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.zipOnly"
 msgstr "Applies to a .zip. In the folder the discs stay where they are, in their format."
 
@@ -1275,8 +1280,18 @@ msgstr "Auto matches the patch source checksum against all three N64 byte orders
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.patch.headerAuto"
+msgstr "Automatic"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patchInputs.auto"
 msgstr "Automatic"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.patch.headerAutoResolved"
+msgstr "Automatic ({mode})"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1287,6 +1302,11 @@ msgstr "Automatic detection"
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.offlineDisabledDetail"
 msgstr "Automatic offline downloads are off."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.patch.n64Auto"
+msgstr "Automatic: {order}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1341,7 +1361,7 @@ msgstr "Beta build"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64Order.big-endian"
-msgstr "big endian (.z64)"
+msgstr "Big endian (.z64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1445,13 +1465,13 @@ msgstr "by the weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.patch.n64Auto"
-msgstr "byte order auto ({order})"
+msgid "ui.patch.n64Label"
+msgstr "Byte order"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64Order.byte-swapped"
-msgstr "byte-swapped (.v64)"
+msgstr "Byte-swapped (.v64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3640,16 +3660,6 @@ msgstr "header"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.patch.headerAuto"
-msgstr "header auto"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.patch.headerAutoResolved"
-msgstr "header auto ({mode})"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.header"
 msgstr "Header options"
 
@@ -3956,7 +3966,7 @@ msgstr "keep"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.keepHeader"
-msgstr "keep {header}"
+msgstr "Keep {header}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3976,7 +3986,7 @@ msgstr "keep current"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64KeepCurrent"
-msgstr "keep current ({order})"
+msgstr "Keep current: {order}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4151,7 +4161,7 @@ msgstr "List every disc of a multi-disc game in an .m3u playlist, so an emulator
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64Order.little-endian"
-msgstr "little endian (.n64)"
+msgstr "Little endian (.n64)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5831,7 +5841,12 @@ msgstr "Ready to apply"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightPassedUncompared"
-msgstr "Ready to apply, nothing compared"
+msgstr "Ready to apply, not checked"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.patch.preflightUncomparedShort"
+msgstr "Ready, not checked"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6172,6 +6187,11 @@ msgstr "ROM database: {name}"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.testThesis"
 msgstr "ROM emulator online: play and test your ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.patch.headerLabel"
+msgstr "ROM header"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6816,7 +6836,7 @@ msgstr "strip"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.stripHeader"
-msgstr "strip {header}"
+msgstr "Strip {header}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
