@@ -385,6 +385,7 @@ class CreateWorkflowController<TSource, TDestination> extends BaseWorkflowContro
             : `${this.id}:${stage.state.id}:${assetIndex}`,
           role: stage.state.role,
           runtime: this.runtime,
+          signal: this.abortController.signal,
           state: getAssetChecksumState(asset, stage, assetIndex),
           workflow: "create",
         });

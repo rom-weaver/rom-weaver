@@ -1,0 +1,213 @@
+// @vitest-environment happy-dom
+import { act, fireEvent, render } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { RomWeaverError } from "../../src/lib/errors.ts";
+import { CreateWorkflowController } from "../../src/lib/workflow/create-workflow-controller.ts";
+import { TrimWorkflowController } from "../../src/lib/workflow/trim-workflow-controller.ts";
+import { CreatePatchForm } from "../../src/public/react/create-patch-form.tsx";
+import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
+import { TrimPatchForm } from "../../src/public/react/trim-form.tsx";
+
+vi.mock("../../src/public/react/apply-patch-form.tsx", () => ({ ApplyPatchForm: () => null }));
+
+// The real forms over the real controllers. Only the engine calls are fakes: staging answers at once, and
+// each run stays open until the test finishes it or its signal aborts.
+type EngineRun = { finish: () => void; signal?: AbortSignal };
+
+const createEngine = () => {
+  const runs: EngineRun[] = [];
+  const saved: string[] = [];
+  const stagedNames: string[] = [];
+  const startRun = async (fileName: string, signal?: AbortSignal) => {
+    await new Promise<void>((resolve, reject) => {
+      runs.push({ finish: resolve, signal });
+      signal?.addEventListener("abort", () => reject(new RomWeaverError("CANCELLED", "Workflow was cancelled")));
+    });
+    const output = {
+      dispose: async () => undefined,
+      fileName,
+      path: `/work/${fileName}`,
+      saveAs: async () => void saved.push(fileName),
+      size: 3,
+      vfs: { getFile: async () => new File(["out"], fileName) },
+    };
+    return { output, sizeSummary: { outputSize: 3, rawSize: 3 } };
+  };
+  const runtime = {
+    ingest: {
+      run: async ({ fileName }: { fileName: string }) => {
+        stagedNames.push(fileName);
+        const asset = {
+          checksums: { crc32: "c6fb1252", md5: "0".repeat(32), sha1: "0".repeat(40) },
+          copiedInPlace: true,
+          fileName,
+          identification: { matches: [], status: "unknown" },
+          sizeBytes: 3,
+        };
+        return { outputs: [], patchOutputs: [], result: { assets: [asset], isRom: true, patches: [] } };
+      },
+    },
+    patch: {
+      createPatch: async (input: { format: string; outputName: string; signal?: AbortSignal }) => ({
+        format: input.format,
+        ...(await startRun(input.outputName, input.signal)),
+      }),
+    },
+    publicOutput: {
+      getBlob: async () => new Blob(["out"]),
+      getSize: () => 3,
+      getStorage: () => "opfs",
+      saveAs: async (output: { fileName: string }) => void saved.push(output.fileName),
+    },
+    trim: {
+      plan: async () => ({ trim: { wouldChange: true } }),
+      trim: (input: { outputName: string; signal?: AbortSignal }) => startRun(input.outputName, input.signal),
+    },
+    vfs: {},
+    workerIo: { releaseSources: async () => undefined },
+  };
+  return { runs, runtime, saved, stagedNames };
+};
+
+let engine = createEngine();
+
+class EngineTrimWorkflow extends TrimWorkflowController<never, never> {
+  constructor(options: never) {
+    super(engine.runtime as never, options);
+  }
+}
+class EngineCreateWorkflow extends CreateWorkflowController<never, never> {
+  constructor(options: never) {
+    super(engine.runtime as never, options);
+  }
+}
+
+type Settings = { language?: string; logging?: { level: string }; workers?: { threads: number } };
+
+const rom = (name: string) => new File([name.slice(0, 3)], name);
+const drop = (id: number, ...names: string[]) => ({ files: names.map(rom), id });
+const trimForm = (pageDrop: ReturnType<typeof drop>, settings: Settings = {}) => (
+  <RomWeaverSettingsProvider settings={{ defaultCompression: "none", ...settings } as never}>
+    <TrimPatchForm {...({ pageDrop, trimWorkflow: EngineTrimWorkflow } as never)} />
+  </RomWeaverSettingsProvider>
+);
+const getCreatePatchFormatCandidates = async () => ({ defaultFormat: "bps", formats: ["bps", "ips"] });
+const createForm = (pageDrop: ReturnType<typeof drop>, settings: Settings = {}) => (
+  <RomWeaverSettingsProvider settings={{ defaultCompression: "none", ...settings } as never}>
+    <CreatePatchForm
+      {...({ createWorkflow: EngineCreateWorkflow, getCreatePatchFormatCandidates, pageDrop } as never)}
+    />
+  </RomWeaverSettingsProvider>
+);
+
+const FORMS = {
+  Create: { drop: drop(1, "one.gba", "two.gba"), element: createForm, runButton: "#patch-builder-button-create" },
+  Trim: { drop: drop(1, "one.gba"), element: trimForm, runButton: "#trim-builder-button-run" },
+};
+
+const startRun = async (form: (typeof FORMS)[keyof typeof FORMS]) => {
+  const view = render(form.element(form.drop));
+  const text = () => view.container.textContent?.toLowerCase() || "";
+  const pressRun = async () => {
+    const button = () => view.container.querySelector<HTMLButtonElement>(form.runButton);
+    await vi.waitFor(() => expect(button()?.textContent).toContain("& download"));
+    await act(async () => fireEvent.click(button() as HTMLButtonElement));
+  };
+  await vi.waitFor(() => expect(engine.stagedNames).toHaveLength(form.drop.files.length));
+  await vi.waitFor(() => expect(text().match(/bytes 3/g)).toHaveLength(form.drop.files.length));
+  await pressRun();
+  await vi.waitFor(() => expect(engine.runs).toHaveLength(1));
+  return { pressRun, text, view };
+};
+
+beforeEach(() => {
+  engine = createEngine();
+});
+
+describe.each(["Create", "Trim"] as const)("%s: a setting changed during a run", (name) => {
+  const form = FORMS[name];
+
+  it("keeps the run and the loaded ROM when the thread count or the log level changes", async () => {
+    const { view } = await startRun(form);
+    view.rerender(form.element(form.drop, { workers: { threads: 2 } }));
+    view.rerender(form.element(form.drop, { logging: { level: "trace" }, workers: { threads: 2 } }));
+    await act(async () => undefined);
+    expect(engine.runs[0]?.signal?.aborted).toBe(false);
+    await act(async () => engine.runs[0]?.finish());
+    await vi.waitFor(() => expect(engine.saved).toHaveLength(1));
+    expect(engine.stagedNames).toHaveLength(form.drop.files.length);
+  });
+});
+
+it("Create: loads the ROMs again for a new language only after the run ends", async () => {
+  const { view } = await startRun(FORMS.Create);
+  view.rerender(createForm(FORMS.Create.drop, { language: "es" }));
+  await act(async () => undefined);
+  expect(engine.runs[0]?.signal?.aborted).toBe(false);
+  expect(engine.stagedNames).toHaveLength(2);
+  await act(async () => engine.runs[0]?.finish());
+  await vi.waitFor(() => expect(engine.saved).toHaveLength(1));
+  await vi.waitFor(() => expect(engine.stagedNames).toHaveLength(4));
+});
+
+describe("a ROM replaced or removed during a run", () => {
+  it("Trim: a new ROM stops the old run without an error, and can be trimmed", async () => {
+    const { pressRun, text, view } = await startRun(FORMS.Trim);
+    view.rerender(trimForm(drop(2, "six.gba")));
+    await vi.waitFor(() => expect(text()).toContain("six.gba"));
+    expect(engine.runs[0]?.signal?.aborted).toBe(true);
+    await vi.waitFor(() => expect(text()).toContain("bytes 3"));
+    await pressRun();
+    await vi.waitFor(() => expect(engine.runs).toHaveLength(2));
+    expect(text()).not.toContain("cancelled");
+    await act(async () => engine.runs[1]?.finish());
+    await vi.waitFor(() => expect(engine.saved).toHaveLength(1));
+    expect(engine.saved[0]).toContain("six");
+  });
+
+  it("Trim: the old run does not save its file when it finishes as the ROM changes", async () => {
+    const { text, view } = await startRun(FORMS.Trim);
+    engine.runs[0]?.finish();
+    view.rerender(trimForm(drop(2, "six.gba")));
+    await vi.waitFor(() => expect(text()).toContain("six.gba"));
+    await vi.waitFor(() => expect(text()).toContain("bytes 3"));
+    expect(engine.saved).toEqual([]);
+  });
+
+  it.each([
+    ["Create", "Clear original ROM"],
+    ["Create", "Clear modified ROM"],
+    ["Trim", "Clear ROM"],
+  ] as const)("%s: %s stops the run without an error", async (name, label) => {
+    const { text, view } = await startRun(FORMS[name]);
+    await act(async () => fireEvent.click(view.container.querySelector(`[aria-label="${label}"]`) as HTMLElement));
+    expect(engine.runs[0]?.signal?.aborted).toBe(true);
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(text()).not.toContain("cancelled");
+    expect(engine.saved).toEqual([]);
+  });
+});
+
+describe("Cancel while a ROM is hashed again because its first pass gave no checksums", () => {
+  it.each([
+    ["Create", () => new CreateWorkflowController<never, never>(engine.runtime as never, {})],
+    ["Trim", () => new TrimWorkflowController<never, never>(engine.runtime as never, {})],
+  ] as const)("%s: reaches the engine", async (_name, createController) => {
+    const signals: (AbortSignal | undefined)[] = [];
+    engine.runtime.ingest.run = async ({ signal }: { fileName: string; signal?: AbortSignal }) => {
+      signals.push(signal);
+      if (signals.length === 1) throw new Error("probe failed");
+      return new Promise((_resolve, reject) => {
+        signal?.addEventListener("abort", () => reject(new RomWeaverError("CANCELLED", "Workflow was cancelled")));
+      });
+    };
+    const controller = createController();
+    const file = rom("one.gba") as never;
+    const staging = "setInput" in controller ? controller.setInput(file) : controller.setOriginal(file);
+    const result = staging.catch((error: unknown) => error);
+    await vi.waitFor(() => expect(signals).toHaveLength(2));
+    expect(signals[1]).toBeInstanceOf(AbortSignal);
+    controller.abort();
+    expect(await result).toMatchObject({ code: "CANCELLED" });
+  });
+});
