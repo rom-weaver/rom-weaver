@@ -284,6 +284,8 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   });
   /** The inputs of the most recently queued pass: what the workflow holds once the queue drains. */
   const queuedInputsRef = useRef<BinarySource[]>([]);
+  /** Counts the changes to `queuedInputsRef`. Adding back the same ROM still counts as a change. */
+  const queuedInputsChangeRef = useRef(0);
   const workflowOutputOverridesKeyRef = useRef("");
   const prepareHandlersRef = useRef<ApplyWorkflowPrepareHandlers | null>(null);
   const { onSettingsChange } = props;
@@ -700,6 +702,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     forceInputWorkflowRefreshRef.current = false;
     workflowSyncRef.current = { executionSettingsKey: "", inputs: [], patches: [], preparationSettingsKey: "" };
     queuedInputsRef.current = [];
+    queuedInputsChangeRef.current += 1;
     workflowOutputOverridesKeyRef.current = "";
     prepareHandlersRef.current = null;
     void workflow?.dispose();
@@ -838,6 +841,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
       const previous = queuedInputsRef.current;
       queuedInputsRef.current = snapshot.inputs;
       if (sameBinarySourceLists(previous, snapshot.inputs)) return;
+      queuedInputsChangeRef.current += 1;
       const workflow = workflowHandle.peek();
       workflow?.cancelWeaveRomHash?.();
       workflow?.cancelInputStaging?.();
@@ -965,6 +969,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
           emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow setInput start", {
             inputCount: snapshot.inputs.length,
           });
+          const queuedInputsChange = queuedInputsChangeRef.current;
           inputPromise = workflow
             // Surface the ROM row's done state (clear "checksumming" + populate checksums) the moment
             // the input is checksummed, before the patch (re)validation inside setInput runs - that
@@ -992,7 +997,8 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
                 code: getErrorCode(error),
                 message: error instanceof Error ? error.message : String(error),
               });
-              if (getErrorCode(error) === "CANCELLED" && isInputSuperseded(snapshot)) {
+              // The same ROM can be queued again before this cancel arrives, so comparing the ROMs is not enough.
+              if (getErrorCode(error) === "CANCELLED" && queuedInputsChangeRef.current !== queuedInputsChange) {
                 syncedInputs = [];
                 return;
               }
@@ -1263,6 +1269,8 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
       run: (workflow: ApplyWorkflow) => Promise<TResult>,
       onProgress?: (event: WorkflowProgress) => void,
     ) => {
+      // A run cancelled before it got here MUST NOT queue its old ROM over the one that replaced it.
+      throwIfAborted(rawInput.options.signal);
       // Disabled patches never reach the workflow; the bench keeps their cards.
       // Their index-aligned run options travel with the kept patches so the
       // filtered re-stage can replay them onto its fresh stages.

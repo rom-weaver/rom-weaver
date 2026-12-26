@@ -200,4 +200,30 @@ describe("replacing or removing the ROM on Apply", () => {
       await vi.waitFor(() => expect(saveOutput).toHaveBeenCalledTimes(1));
     },
   );
+
+  it("loads a ROM that is added back before its cancelled load has stopped", async () => {
+    const { container } = renderForm();
+    const load = mocks.prepareInputAssets.getMockImplementation();
+    const signals: Array<AbortSignal | undefined> = [];
+    mocks.prepareInputAssets.mockImplementation(
+      (input: File, options: { signal?: AbortSignal }, ...rest: unknown[]) => {
+        signals.push(options.signal);
+        if (signals.length > 1) return load?.(input, options, ...rest);
+        // The engine takes a moment to stop, so the cancel arrives after the ROM is back.
+        return untilAborted(options.signal).catch(async (error) => {
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          throw error;
+        });
+      },
+    );
+    await drop(container, [file("same.sfc"), file("one.ips")]);
+    await vi.waitFor(() => expect(signals).toHaveLength(1));
+    await removeRom(container);
+    await vi.waitFor(() => expect(signals[0]?.aborted).toBe(true));
+    await drop(container, [file("same.sfc")]);
+    await pause(1000);
+    await vi.waitFor(() => expect(applyButton(container)?.disabled).toBe(false));
+    expect(romList(container)).toContain("same.sfc");
+    expect(container.textContent).not.toMatch(/cancelled/i);
+  });
 });

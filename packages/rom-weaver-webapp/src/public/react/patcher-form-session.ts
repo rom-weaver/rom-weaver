@@ -1298,7 +1298,7 @@ const useLocalApplyPatchFormSession = ({
     actions: {
       clearDismissibleErrors,
       emitSessionTrace,
-      invalidateCompletedOutputState: retireOutput,
+      invalidateCompletedOutputState,
       invalidatePatchStage: patchStageMachine.invalidateStage,
       setChecksumOverrideChecked,
       setErrorMessage,
