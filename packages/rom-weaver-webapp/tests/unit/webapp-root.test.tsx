@@ -566,7 +566,11 @@ describe("the unified dialog", () => {
     const { called, container } = await renderRoot({ detailedViewEnabled });
 
     const toggle = container.querySelector(".workflow-panel-head .panel-view-toggle input") as HTMLInputElement;
-    expect(toggle.closest("label")?.textContent).toBe(detailedViewEnabled ? "Detailed" : "Simple");
+    const words = Array.from(toggle.closest("label")?.querySelectorAll("span") ?? []);
+    expect(words.map((word) => word.textContent)).toEqual(["Simple", "Detailed"]);
+    expect(words.filter((word) => word.hasAttribute("data-current")).map((word) => word.textContent)).toEqual([
+      detailedViewEnabled ? "Detailed" : "Simple",
+    ]);
     expect(toggle.getAttribute("role")).toBe("switch");
     expect(toggle.checked).toBe(detailedViewEnabled);
     expect(toggle.getAttribute("aria-checked")).toBe(String(detailedViewEnabled));

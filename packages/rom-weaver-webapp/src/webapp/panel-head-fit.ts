@@ -4,12 +4,12 @@
  * the workflow, the Detailed state, and the thread count together - too many
  * combinations for fixed breakpoints - so the head measures the room beside
  * the title and sheds labels one at a time until it fits: Reset's, then the
- * view switch's, then the word after the thread count.
+ * word after the thread count, then the view switch's other word, then its last.
  */
 
 /** Gap kept between the title's last mark and the first heading control. */
 const TITLE_CLEARANCE_PX = 8;
-const MAX_FIT_LEVEL = 3;
+const MAX_FIT_LEVEL = 4;
 const STEP_HEAD_SELECTOR = ".workflow-body .step > .step-head";
 
 /** Right edge of the first step's number, title text, and the info mark after it. */

@@ -209,11 +209,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.wrongPageBody"
-msgstr "{count, plural, one {Esta página não pode usar este arquivo.} other {Esta página não pode usar estes arquivos.}}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.msu1.summary"
 msgstr "{count} {count, plural, one {trilha} other {trilhas}} de {pack}, com nomes baseados em {name}."
 
@@ -4819,11 +4814,6 @@ msgstr "Abrir em Criar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.noteStayAnyway"
-msgstr "Abrir aqui mesmo assim."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.confirm.leaveConfirm"
 msgstr ""
 
@@ -8226,3 +8216,13 @@ msgstr "O download de ZIP não está disponível neste navegador."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z e weaves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.wrongPageBody"
+msgstr "{count, plural, one {Esta página não pode usar este arquivo.} other {Esta página não pode usar estes arquivos.}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.noteStayAnyway"
+msgstr "Abrir aqui mesmo assim."
