@@ -368,6 +368,19 @@ footer recording what was cut."
     PlanExtractBatch(PlanExtractBatchCommand),
 }
 
+impl Commands {
+    /// Turns an old `tools` spelling into the command that replaced it, so everything
+    /// downstream sees exactly one command shape.
+    #[must_use]
+    pub fn with_current_name(self) -> Self {
+        match self {
+            Self::Tools(ToolsCommands::PpfUndo(args)) => Self::Patch(PatchCommands::Undo(args)),
+            Self::Tools(ToolsCommands::ChdVerify(args)) => Self::Verify(args),
+            other => other,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(not(target_arch = "wasm32"), derive(Subcommand))]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
@@ -1006,7 +1019,7 @@ pub fn run_request(request: RomWeaverRunRequest, stdout_is_tty: bool) -> ExitCod
     #[cfg(not(target_arch = "wasm32"))]
     let prompter: Arc<dyn SelectionPrompter> = Arc::new(rom_weaver_core::NoninteractivePrompter);
     run_command(
-        request.command,
+        request.command.with_current_name(),
         RunCommandOptions {
             dry_run,
             ..RunCommandOptions::from_output(output, stdout_is_tty)

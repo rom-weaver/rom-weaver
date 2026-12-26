@@ -1520,3 +1520,13 @@ fn tools_ppf_undo_failure_names_the_output_path() {
     }
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).expect("restore");
 }
+
+#[test]
+fn old_tools_topics_open_the_current_man_pages() {
+    for (old, new) in [
+        (["man", "tools", "ppf-undo"], &["man", "patch", "undo"][..]),
+        (["man", "tools", "chd-verify"], &["man", "verify"][..]),
+    ] {
+        assert_eq!(command_stdout(&old, 0), command_stdout(new, 0), "{old:?}");
+    }
+}
