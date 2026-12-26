@@ -974,7 +974,23 @@ const serveEmulatorJsAsset = async ({ request, url }: { request: Request; url: U
   return withCrossOriginIsolationHeaders(fetchedResponse, credentialless) || fetchedResponse;
 };
 
-/** Remove only EmulatorJS cache entries whose SHA-256 changed or that were removed from the lockfile. */
+/** Keep one current entry for a listed EmulatorJS file, at its bare URL. Returns whether `request` was removed. */
+const settleEmulatorJsEntry = async (cache: Cache, request: Request, expectedSha256: string | undefined) => {
+  const isCurrent = (response: Response | undefined) =>
+    Boolean(expectedSha256) && response?.headers.get(EMULATORJS_SHA256_HEADER) === expectedSha256;
+  const cacheUrl = emulatorJsCacheUrl(new URL(request.url));
+  const stored = await cache.match(request);
+  const current = stored && isCurrent(stored) ? stored : undefined;
+  if (current && request.url === cacheUrl) return false;
+  const moved = current && !isCurrent(await cache.match(cacheUrl)) ? current : undefined;
+  const body = await moved?.blob();
+  // Delete first: a nearly full browser has no room for two copies.
+  await cache.delete(request);
+  if (moved) await writeIfRoom(() => cache.put(cacheUrl, new Response(body, moved)));
+  return true;
+};
+
+/** Remove outdated or unlisted EmulatorJS cache entries, and keep each file only at its bare URL. */
 const cleanEmulatorJsCache = async () => {
   if (Object.keys(EMULATORJS_FILES).length === 0) return;
   const cache = await caches.open(EMULATORJS_CACHE_NAME);
@@ -1000,23 +1016,7 @@ const cleanEmulatorJsCache = async () => {
     }
     const relativePath = emulatorJsRelativePath(url.pathname);
     if (!relativePath) continue;
-    const expectedSha256 = EMULATORJS_FILES[relativePath];
-    if (!expectedSha256) {
-      await cache.delete(request);
-      removed += 1;
-      continue;
-    }
-    const isCurrent = (response: Response | undefined) =>
-      response?.headers.get(EMULATORJS_SHA256_HEADER) === expectedSha256;
-    const cacheUrl = emulatorJsCacheUrl(url);
-    const stored = await cache.match(request);
-    if (isCurrent(stored) && request.url === cacheUrl) continue;
-    // Keep a file that only has an entry with a query, so it still loads offline.
-    if (stored && isCurrent(stored) && !isCurrent(await cache.match(cacheUrl))) {
-      await writeIfRoom(() => cache.put(cacheUrl, stored));
-    }
-    await cache.delete(request);
-    removed += 1;
+    if (await settleEmulatorJsEntry(cache, request, EMULATORJS_FILES[relativePath])) removed += 1;
   }
   logServiceWorker("cleaned stale emulatorjs cache entries", { removed });
 };

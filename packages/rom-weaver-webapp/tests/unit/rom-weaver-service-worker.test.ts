@@ -2331,6 +2331,25 @@ describe("EmulatorJS route", () => {
       const stored = await harness.cacheStorage.caches.get(EMULATORJS_CACHE_NAME)?.match(CORE_URL);
       await expect(stored?.text()).resolves.toBe(kept);
     });
+
+    it("moves a core when storage has no room for a second copy", async () => {
+      const harness = await loadWorker({
+        emulatorJsFiles,
+        seedCaches: seed({ [PLAYER_CORE_URL]: core("player core") }),
+      });
+      const cache = await harness.cacheStorage.open(EMULATORJS_CACHE_NAME);
+      const put = cache.put.bind(cache);
+      cache.put = async (request, response) => {
+        if ((await cache.keys()).some(({ url }) => url === PLAYER_CORE_URL))
+          throw new DOMException("Storage is full.", "QuotaExceededError");
+        await put(request, response);
+      };
+
+      await dispatch(harness.scope, "activate");
+
+      const stored = await cache.match(CORE_URL);
+      await expect(stored?.text()).resolves.toBe("player core");
+    });
   });
 });
 
