@@ -200,7 +200,7 @@ const slotTitle = (slot: FieldSlot, localizer: Localizer) => {
   return localizer.message(match[1] === "Slot" ? "ui.saves.editor.slot" : "ui.saves.editor.file", { n: match[2] });
 };
 
-/** Games name their saves "Slot 1" or "File 1" in the field labels; the slot's title uses the same word. */
+/** Field labels say "Slot 1" or "File 1", depending on the game. The title uses the same word. */
 const englishSlotTitle = (slotId: string, fields: readonly SaveField[]) => {
   const number = /^slot_(\d+)$/.exec(slotId)?.[1];
   if (!number) return slotId;
