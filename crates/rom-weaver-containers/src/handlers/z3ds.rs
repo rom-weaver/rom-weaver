@@ -512,6 +512,8 @@ fn z3ds_extract_heap_reserve(
     const DECODER_SCRATCH_BYTES: usize = MIB;
     /// Chunks the writer has handed to the checksum workers: the queued ones and one being hashed.
     const HASH_QUEUE_CHUNKS: usize = STREAMING_CHECKSUM_QUEUE_CHUNKS + 1;
+    /// Room for a frame when decoder windows have split the block that an earlier frame freed.
+    const FRAGMENTATION_CHUNKS: usize = 1;
     /// Below `parallel_heap_reserve`'s margin, because these frames set the peak.
     const MARGIN_BYTES: usize = 8 * MIB;
     let queued_chunks = if threads.hash_workers > 0 {
@@ -521,6 +523,7 @@ fn z3ds_extract_heap_reserve(
     };
     let chunks = bounded_items_for_threads(threads.decode)
         .saturating_add(queued_chunks)
+        .saturating_add(FRAGMENTATION_CHUNKS)
         .min(task_count);
     let decoder_bytes = THREAD_STACK_BYTES
         .saturating_add(DECODER_SCRATCH_BYTES)
