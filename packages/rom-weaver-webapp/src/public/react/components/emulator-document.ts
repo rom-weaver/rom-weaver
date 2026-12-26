@@ -1044,8 +1044,6 @@ const createEmulatorDocument = (
   const systemFiles = options.systemZipUrl
     ? `      EJS_externalFiles = { ${toScriptString(DOLPHIN_SYSTEM_DIR)}: ${toScriptString(options.systemZipUrl)} };\n`
     : "";
-  // Dolphin reads the disc on demand, so EmulatorJS must not cache a whole copy in IndexedDB.
-  const cacheLimit = core === "dolphin" ? "      EJS_CacheLimit = 0;\n" : "";
   // EmulatorJS hides its menu bar below the player. `overflow: clip` keeps that overflow from scrolling the
   // player up, which pushed the top touch buttons off screen.
   return `<!doctype html>
@@ -1075,15 +1073,16 @@ const createEmulatorDocument = (
       // Restart/Save State panel, so touch keeps the menu button as its only
       // route in.
       if (navigator.maxTouchPoints > 0) EJS_Buttons = { rightClick: false };${options.headless ? HEADLESS_CONFIG : playerConfigScript(gameName)}
-      // The service worker caches cores and BIOS files. This flag leaves save states on.
-      EJS_disableDatabases = true;
+      // The service worker caches cores and BIOS files. This setting leaves save states on.
+      // The nightly's loader ignores EJS_disableDatabases.
+      EJS_cacheConfig = { enabled: false };
       EJS_gameID = ${options.gameId ?? hashString(gameName)};
       EJS_player = '#game';
       EJS_core = ${toScriptString(core)};
       EJS_gameName = ${toScriptString(gameName)};
       EJS_gameUrl = ${toScriptString(emulatorGameUrl)};
       EJS_pathtodata = ${toScriptString(dataUrl)};
-${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` : ""}${externalFiles}${systemFiles}${cacheLimit}    </script>${playerBridgeScripts(gameName, core, options)}
+${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` : ""}${externalFiles}${systemFiles}    </script>${playerBridgeScripts(gameName, core, options)}
     <script src="${dataUrl}loader.js"></script>
   </body>
 </html>`;

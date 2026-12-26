@@ -62,7 +62,7 @@ test(
     expect(screen.queryByRole("alert")?.textContent).toBeUndefined();
     expect(player.EJS_core).toBe("dolphin");
     expect(Object.keys(player.EJS_externalFiles)).toEqual(["/home/web_user/retroarch/system/"]);
-    expect(player.EJS_CacheLimit).toBe(0);
+    expect(player.EJS_cacheConfig.enabled).toBe(false);
     expect(player.EJS_dolphinBootFailure).toBeUndefined();
     expect(player.EJS_emulator.gameManager.FS.readdir("/home/web_user/retroarch/system/")).toContain("dolphin-emu");
     expect(errors).toEqual([]);

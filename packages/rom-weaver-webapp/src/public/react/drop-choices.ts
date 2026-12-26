@@ -75,4 +75,4 @@ const planRomChoices = (names: readonly string[], convertsAsDisc = false): RomCh
   return choices;
 };
 
-export { isDiscSet, planRomChoices };
+export { canPlay, isDiscSet, planRomChoices };

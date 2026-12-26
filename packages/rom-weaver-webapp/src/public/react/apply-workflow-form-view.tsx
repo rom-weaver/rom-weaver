@@ -1089,6 +1089,7 @@ function ApplyWorkflowFormView({
         }
         inputId={unifiedInputId}
         lead={lead}
+        onDropClaimed={() => setDropStarted(false)}
         onDropStart={() => setDropStarted(true)}
         onFiles={handleUnifiedDropFiles}
         onboarding={

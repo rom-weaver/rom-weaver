@@ -643,3 +643,7 @@ impl Drop for LibarchiveExtractTransaction<'_> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/extract_transaction.rs"]
+mod tests;
