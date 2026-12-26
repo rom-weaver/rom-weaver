@@ -383,6 +383,38 @@ describe("useWeaveExport", () => {
     expect(result.current.downloadable).toBe(true);
   });
 
+  it("keeps the weave on offer when an edit made before the press arrives during it", async () => {
+    let settle: () => void = () => undefined;
+    const pending = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    const { result, rerender } = renderHook(
+      ({ disabled, revision }) =>
+        useWeaveExport(
+          hookOptions({ disabledPatchIds: disabled, sourcesRevision: revision, waitForPendingWork: () => pending }),
+        ),
+      { initialProps: { disabled: new Set<string>(), revision: "before the edit" } },
+    );
+    const exportWith = async (disabled: Set<string>, revision: string) => {
+      let running: Promise<void> | undefined;
+      act(() => {
+        running = result.current.runExport();
+      });
+      rerender({ disabled, revision });
+      settle();
+      await act(async () => running);
+    };
+
+    await exportWith(new Set(), "after the edit");
+    expect(result.current.downloadable).toBe(true);
+
+    // A patch switched off after the press is not in the weave, which read the switches as it was pressed.
+    rerender({ disabled: new Set(), revision: "next" });
+    await exportWith(new Set(["one"]), "switched off");
+    expect(saveAs).toHaveBeenCalledTimes(2);
+    expect(result.current.downloadable).toBe(false);
+  });
+
   it("stops compressing the ROM when it is cancelled", async () => {
     compressionCreate.mockImplementation(
       ({ options }: { options?: { signal?: AbortSignal } }) =>

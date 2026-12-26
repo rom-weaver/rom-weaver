@@ -87,6 +87,9 @@ type WeaveExportProgress = ProgressViewModel;
 /** Algorithms a patch embeds in its own header, which an authored check must not contradict. */
 const CHECK_ALGORITHMS = ["crc32", "md5", "sha1"] as const;
 
+const hasSameIds = (left: ReadonlySet<string>, right: ReadonlySet<string>) =>
+  left.size === right.size && [...left].every((id) => right.has(id));
+
 const disposeWeaveOutput = (output: PublicOutput | null | undefined) => {
   if (output) void output.dispose().catch(() => undefined);
 };
@@ -384,7 +387,8 @@ const useWeaveExport = ({
   const abortControllerRef = useRef<AbortController | null>(null);
   // `busy` reaches the button only after a render, so a second click needs its own lock.
   const runningRef = useRef(false);
-  // Counts changes to what the weave packs. An export that one of them overtook is saved but not kept on offer.
+  // Counts the choices that an export reads as it is pressed. An export that a later choice overtook is saved
+  // but not kept on offer.
   const contentsRevisionRef = useRef(0);
   // That export's file. The browser can still be reading its download, so it stays until the next export.
   const overtakenOutputRef = useRef<PublicOutput | null>(null);
@@ -392,6 +396,8 @@ const useWeaveExport = ({
   const weaveMetaByIdRef = useRef(weaveMetadataSignature(weaveMetaById));
   const patchBasisRef = useRef(patchBasis);
   const sourcesRevisionRef = useRef(sourcesRevision);
+  const disabledPatchIdsRef = useRef(disabledPatchIds);
+  disabledPatchIdsRef.current = disabledPatchIds;
   // The sources captured when the export ran, so the run stays aligned even if
   // the bench changes underneath it.
   const sourcesRef = useRef<WeaveExportSources>({ patches: [], rom: null });
@@ -456,6 +462,15 @@ const useWeaveExport = ({
         return;
       }
       sourcesRef.current = { patches: sources.patches.slice(), rom: sources.rom };
+      // An edit made just before the press can still be on its way into the session. That is no change to the
+      // files, so the ones to compare with are taken once it has arrived.
+      await new Promise((resolve) => setTimeout(resolve));
+      abortController.signal.throwIfAborted();
+      const packedRevision = sourcesRevisionRef.current;
+      const isOvertaken = () =>
+        contentsRevisionRef.current !== contentsRevision ||
+        sourcesRevisionRef.current !== packedRevision ||
+        !hasSameIds(disabledPatchIdsRef.current, disabledPatchIds);
       const { rom, patches } = sources;
       const items = getStackItems();
       const patchIds = getPatchIds();
@@ -544,10 +559,11 @@ const useWeaveExport = ({
       outputs.push(weaveOutput, ...(archiveOutput ? [archiveOutput] : []));
       if (abortController.signal.aborted) return;
       const downloadOutput = archiveOutput || weaveOutput;
-      if (contentsRevisionRef.current === contentsRevision) {
+      if (isOvertaken()) overtakenOutputRef.current = downloadOutput;
+      else {
         downloadableOutputRef.current = downloadOutput;
         setDownloadableOutput(downloadOutput);
-      } else overtakenOutputRef.current = downloadOutput;
+      }
       retainedOutputs.add(downloadOutput);
       onComplete?.(result);
       setProgress(
@@ -595,45 +611,48 @@ const useWeaveExport = ({
   // already-created export - the action drops back to "create" instead of
   // offering a download that no longer matches the selection.
   const clearDownloadable = useCallback(() => {
-    contentsRevisionRef.current += 1;
     const output = downloadableOutputRef.current;
     if (!output) return;
     downloadableOutputRef.current = null;
     setDownloadableOutput(null);
     disposeWeaveOutput(output);
   }, []);
+  const changeContents = useCallback(() => {
+    contentsRevisionRef.current += 1;
+    clearDownloadable();
+  }, [clearDownloadable]);
   useEffect(() => {
     if (includedPack && includedPack !== msu1Files) {
       setIncludedPack(undefined);
-      clearDownloadable();
+      changeContents();
     }
-  }, [includedPack, msu1Files, clearDownloadable]);
+  }, [includedPack, msu1Files, changeContents]);
   useEffect(() => {
     if (sourcesRevisionRef.current !== sourcesRevision) clearDownloadable();
     sourcesRevisionRef.current = sourcesRevision;
   }, [clearDownloadable, sourcesRevision]);
   useEffect(() => {
-    if (patchBasisRef.current !== patchBasis) clearDownloadable();
+    if (patchBasisRef.current !== patchBasis) changeContents();
     patchBasisRef.current = patchBasis;
-  }, [clearDownloadable, patchBasis]);
+  }, [changeContents, patchBasis]);
   useEffect(() => {
     const metadataSignature = weaveMetadataSignature(weaveMetaById);
-    if (weaveMetaByIdRef.current !== metadataSignature) clearDownloadable();
+    if (weaveMetaByIdRef.current !== metadataSignature) changeContents();
     weaveMetaByIdRef.current = metadataSignature;
-  }, [weaveMetaById, clearDownloadable]);
+  }, [weaveMetaById, changeContents]);
   const selectFormat = useCallback(
     (value: string) => {
-      clearDownloadable();
+      changeContents();
       setFormat(value === "7z" ? "7z" : "zip");
     },
-    [clearDownloadable],
+    [changeContents],
   );
   const selectWeaveRom = useCallback(
     (value: boolean) => {
-      clearDownloadable();
+      changeContents();
       setWeaveRom(value);
     },
-    [clearDownloadable],
+    [changeContents],
   );
   useEffect(
     () => () => {
@@ -653,7 +672,7 @@ const useWeaveExport = ({
       ? {
           included: !!exportedPack,
           setIncluded: (include: boolean) => {
-            clearDownloadable();
+            changeContents();
             setIncludedPack(include ? msu1Files : undefined);
           },
         }
