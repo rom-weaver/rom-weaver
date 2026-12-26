@@ -38,9 +38,9 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 - [Patch creation metadata](#patch-creation-metadata)
 - [Weaves](#weaves)
   - [Weave cheats](#weave-cheats)
-- [Tools](#tools)
 - [Rename](#rename)
 - [Playlist](#playlist)
+  - [RetroArch playlists](#retroarch-playlists)
 - [Supported formats](#supported-formats)
 - [JSON output](#json-output)
   - [Exit codes](#exit-codes)
@@ -81,16 +81,15 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 | `save list-games` | List supported games, stable game IDs, and fresh-generation support. |
 | `save create` | Write a fresh supported save or a checked copy of an existing template. |
 | `save convert` | Write a save in another emulator or flashcart layout, or at another size. |
-| `playlist` | Write an `.m3u` disc-change playlist for a multi-disc game. |
+| `playlist` | Write an `.m3u` disc-change playlist for a multi-disc game, or a RetroArch `.lpl` playlist that lists each file under the name Identify finds. |
 | `rename` | Rename discs or an MSU-1 audio pack, and check the pack's tracks. |
-| `tools lpl` | Write a RetroArch `.lpl` playlist that lists each file under the name Identify finds. |
 | `setup` | Install the offline identify and cheat databases. |
 | `completions` | Print a tab-completion script for your shell. |
 | `man` | Print one generated manpage or install all generated manpages. |
 
 `-h` prints a one-line summary of each option; `--help` prints the full explanation, including the extra detail on flags like `--patch-header`. `patch apply -h` shows its example first. It lists only the common options. `--help` lists every option.
 
-`probe`, `checksum`, `identify`, `extract`, `convert`, `ingest`, `patch apply`, `patch validate`, and `cheat list` accept one positional `FILE` instead of `-i`/`--input`. Patches stay on `--patch`. Supplying both forms is an error. `compress`, `trim`, and `tools lpl` accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `--` ends option parsing for filenames that start with `-`. The native aliases do not change the JSON/WASM command schema.
+`probe`, `checksum`, `identify`, `extract`, `convert`, `ingest`, `patch apply`, `patch validate`, and `cheat list` accept one positional `FILE` instead of `-i`/`--input`. Patches stay on `--patch`. Supplying both forms is an error. `compress`, `trim`, and `playlist` with a `.lpl` output accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `--` ends option parsing for filenames that start with `-`. The native aliases do not change the JSON/WASM command schema.
 
 `trim` searches folder inputs recursively; `--no-recursive` limits it to each folder's top level.
 
@@ -731,28 +730,6 @@ Recipe and output-path fields retain their bundle aliases. Command identifiers a
 
 `weave parse` accepts archive selection options for packaged weaves. A plain JSON recipe references paths and has no archive members to unpack. [Weaves from the CLI](../how-to/cli-bundles.md) gives creation, parsing, and apply examples.
 
-## Tools
-
-`tools lpl` writes a RetroArch playlist in the JSON `.lpl` format, version `1.5`. It uses two-space indentation and RetroArch's field order. It identifies each input as `identify` does and lists it under the name found.
-
-| Flag | Meaning |
-| --- | --- |
-| `-i`, `--input FILE` | Required, repeatable. A ROM, or an archive that holds one ROM. Positional files work too. |
-| `-o`, `--output FILE` | Required. The playlist to write. It must end in `.lpl`, and an existing file is never overwritten. |
-| `--db-name NAME` | The `db_name` of each entry: RetroArch's name for the system, such as `Nintendo - Super Nintendo Entertainment System`, with `.lpl` added when missing. Defaults to the output file name. A name with `/`, `\`, or a control character is rejected. |
-| `--path-prefix DIR` | The folder the files are in on the device that runs RetroArch. Each entry's `path` is `DIR` and the input's file name, joined with `\` when `DIR` holds `\` and no `/`, else with `/`. Defaults to each input's absolute path. |
-| `--allow-unidentified` | List a file Identify cannot name under its file name instead of failing. |
-| `-d`, `--database PACK`, `--system NAME`, `--database-dir DIR` | Choose the identify data, as in [Identify flags](#identify-flags). |
-| `-j`, `--threads auto\|N` | Threads for hashing. Default `auto`. |
-
-Identify names a file that holds exactly one ROM. Every match for that ROM has the same name. The entry's `label` is that name, and its `crc32` is the ROM's CRC32 in capitals followed by `|crc`. `core_path` and `core_name` are `DETECT`, the value RetroArch's own scanner writes. Entries keep the input order, and two inputs that give one `path` are rejected.
-
-The command stops before it writes if Identify cannot name a file. The error lists each such file and its reason. Reasons: no match; names that differ; no ROM or several ROMs; or an Identify failure. With `--allow-unidentified`, the command warns instead and lists the file under its name without the last extension, the label RetroArch's manual scan gives. Its `crc32` is the ROM's CRC32 when Identify hashed exactly one ROM in it, else `00000000|crc`.
-
-The JSON result holds the plan under `details.lpl`: `output`, `playlist` (the document written), and `unidentified` (the inputs listed under their file names). A dry run identifies the files, reports the same plan, and writes nothing.
-
-Procedures: [Make a RetroArch playlist in the browser](../how-to/identify-roms-browser.md#make-a-retroarch-playlist) and [from the CLI](../how-to/identify-and-hash-files.md#make-a-retroarch-playlist).
-
 ## Rename
 
 `rename` gives the discs of a game, or an MSU-1 audio pack, a new name. Required: `--input`, and `--rom` or `--name`. A folder, ZIP, `.msu1`, `.msu`, or `.pcm` input makes it an MSU-1 rename. Other inputs are discs. One run cannot mix the two.
@@ -788,7 +765,7 @@ For an MSU-1 pack, the command warns about these and still renames:
 
 ## Playlist
 
-`playlist` writes an `.m3u` for a multi-disc game, a ZIP holding the playlist and its discs, or a folder holding both. Required flag: `--input` (repeat for each disc). The `--output` path picks the form: `.m3u` or `.m3u8` for the playlist alone, `.zip` for the bundle, and a folder for both. A folder is an existing folder, a path ending in `/`, or a path without an extension. Without `--output`, the playlist is `<game>.m3u` beside the first disc. An existing file is never overwritten, and a `.m3u` or `.zip` output cannot be one of the inputs.
+`playlist` writes an `.m3u` for a multi-disc game, a ZIP holding the playlist and its discs, or a folder holding both. Required flag: `--input` (repeat for each disc). The `--output` path picks the form: `.m3u` or `.m3u8` for the playlist alone, `.zip` for the bundle, a folder for both, and `.lpl` for a [RetroArch playlist](#retroarch-playlists) of games. A folder is an existing folder, a path ending in `/`, or a path without an extension. Without `--output`, the playlist is `<game>.m3u` beside the first disc. An existing file is never overwritten, and a `.m3u` or `.zip` output cannot be one of the inputs.
 
 A folder output moves the discs into it. Without a folder or ZIP output, `--rename` renames them where they are. `--mode copy` or `hardlink` leaves the originals. A plain `.m3u` output without `--rename` does not touch the discs. A ZIP output and `--compress` always write new files, and reject `--mode move` and `hardlink`. A move or rename follows the [`rename`](#rename) rules for checks, rollback, and other filesystems. Except for that plain `.m3u`, `playlist` rejects a `.msu`, `.pcm`, or `.msu1` input, which [`rename`](#rename) handles.
 
@@ -826,6 +803,30 @@ A ZIP or folder output holds the playlist as `<game>.m3u`, each disc by its file
 A disc must become a CD, GD-ROM, or DVD CHD, or an RVZ. Otherwise it is rejected before writing. Examples are a `.pbp`, an `.mds`, an Xbox `.iso`, or an `.iso` that is not whole sectors. The error says why. Renaming without a ZIP or folder output does not accept `--compress` or `--layout`.
 
 Procedure: [Make an M3U playlist from the CLI](../how-to/cli-playlist.md).
+
+### RetroArch playlists
+
+With an `--output` ending in `.lpl`, in any case, `playlist` writes a RetroArch playlist in the JSON `.lpl` format, version `1.5`. An existing folder with such a name is still a folder output. It uses two-space indentation and RetroArch's field order. It identifies each input as `identify` does and lists it under the name found.
+
+| Flag | Meaning |
+| --- | --- |
+| `-i`, `--input FILE` | Required, repeatable. A ROM, or an archive that holds one ROM. Positional `FILE` values work too, for this output only. |
+| `-o`, `--output FILE` | Required. The playlist to write. It must end in `.lpl`, and an existing file is never overwritten. |
+| `--db-name NAME` | The `db_name` of each entry: RetroArch's name for the system, such as `Nintendo - Super Nintendo Entertainment System`, with `.lpl` added when missing. Defaults to the output file name. A name with `/`, `\`, or a control character is rejected. |
+| `--path-prefix DIR` | The folder the files are in on the device that runs RetroArch. Each entry's `path` is `DIR` and the input's file name, joined with `\` when `DIR` holds `\` and no `/`, else with `/`. A separator `DIR` already ends in is not repeated. Defaults to each input's absolute path. |
+| `--allow-unidentified` | List a file Identify cannot name under its file name instead of failing. |
+| `-d`, `--database PACK`, `--system NAME`, `--database-dir DIR` | Choose the identify data, as in [Identify flags](#identify-flags). |
+| `-j`, `--threads auto\|N` | Threads for hashing. Default `auto`. |
+
+It only reads the inputs. It takes no `--name`, `--layout`, `--mode`, `--rename`, `--compress`, `--codec`, `--no-sort`, or `--flat`, and a disc playlist output takes none of the flags above except `--input`, `--output`, and `--threads`. Giving a flag of the other output is an error.
+
+Identify names a file that holds exactly one ROM. Every match for that ROM has the same name. The entry's `label` is that name, and its `crc32` is the ROM's CRC32 in capitals followed by `|crc`. `core_path` and `core_name` are `DETECT`, the value RetroArch's own scanner writes. Entries keep the input order, and two inputs that give one `path` are rejected.
+
+The command stops before it writes if Identify cannot name a file. The error lists each such file and its reason. Reasons: no match; names that differ; no ROM or several ROMs; or an Identify failure. With `--allow-unidentified`, the command warns instead and lists the file under its name without the last extension, the label RetroArch's manual scan gives. Its `crc32` is the ROM's CRC32 when Identify hashed exactly one ROM in it, else `00000000|crc`.
+
+The JSON result holds the plan under `details.lpl`: `output`, `playlist` (the document written), and `unidentified` (the inputs listed under their file names). A dry run identifies the files, reports the same plan, and writes nothing.
+
+Procedures: [Make a RetroArch playlist in the browser](../how-to/identify-roms-browser.md#make-a-retroarch-playlist) and [from the CLI](../how-to/identify-and-hash-files.md#make-a-retroarch-playlist).
 
 ## Supported formats
 

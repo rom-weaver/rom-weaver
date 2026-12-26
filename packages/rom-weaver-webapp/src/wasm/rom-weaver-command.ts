@@ -299,6 +299,7 @@ export function collectRomWeaverRunInputPaths(
     case "playlist":
       pushPathValues(paths, command.args.input);
       if (command.type === "compress") pushPathValue(paths, command.args.parent);
+      else pushPathValues(paths, command.args.database);
       break;
     case "trim":
       pushPathValues(paths, command.args.input);

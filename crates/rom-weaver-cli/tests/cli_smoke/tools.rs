@@ -160,11 +160,9 @@ fn help_lists_the_new_commands_and_hides_the_old_spellings() {
     assert!(listed(&help(&["--help"]), "verify"));
     assert!(listed(&help(&["patch", "--help"]), "undo"));
     let tools = help(&["tools", "--help"]);
-    assert!(listed(&tools, "lpl"), "{tools}");
-    assert!(
-        !listed(&tools, "ppf-undo") && !listed(&tools, "chd-verify"),
-        "{tools}"
-    );
+    for old in ["ppf-undo", "chd-verify", "msu1", "lpl"] {
+        assert!(!listed(&tools, old), "{old}: {tools}");
+    }
 }
 
 #[test]

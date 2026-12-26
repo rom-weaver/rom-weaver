@@ -79,7 +79,6 @@ impl CliApp {
             }
             Commands::Patch(PatchCommands::Undo(args)) => Some(self.plan_ppf_undo_dry_run(args)),
             Commands::Tools(ToolsCommands::Msu1(args)) => Some(self.plan_msu1_dry_run(args)),
-            Commands::Tools(ToolsCommands::Lpl(args)) => Some(self.plan_lpl_dry_run(args)),
             Commands::Setup(args) => Some(self.plan_setup_dry_run(args)),
             Commands::Identify(args) => Some(self.plan_identify_dry_run(args)),
             Commands::Database(command) => Some(self.plan_database_dry_run(command)),
@@ -333,6 +332,11 @@ impl CliApp {
 
     fn plan_playlist_dry_run(&self, args: &PlaylistCommand) -> AppRunOutcome {
         let command = "playlist";
+        match args.lpl_job() {
+            Ok(Some(job)) => return self.plan_lpl_dry_run(&job),
+            Ok(None) => {}
+            Err(error) => return self.finish(command, super::playlist::playlist_failure(error)),
+        }
         for input in &args.input {
             if let Some(outcome) = self.plan_readable_file(command, OperationFamily::Command, input)
             {

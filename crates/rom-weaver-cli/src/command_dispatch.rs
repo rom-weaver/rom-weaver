@@ -134,7 +134,7 @@ impl CliApp {
             | Commands::Tools(ToolsCommands::PpfUndo(_)) => "patch-undo",
             Commands::Verify(_) | Commands::Tools(ToolsCommands::ChdVerify(_)) => "verify",
             Commands::Tools(ToolsCommands::Msu1(_)) => "rename",
-            Commands::Tools(ToolsCommands::Lpl(_)) => "tools-lpl",
+            Commands::Tools(ToolsCommands::Lpl(_)) => "playlist",
             Commands::PlanExtractBatch(_) => "plan-extract-batch",
         }
     }
