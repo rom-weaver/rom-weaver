@@ -861,36 +861,42 @@ const useLocalApplyPatchFormSession = ({
     (nextInputs: BinarySource[]) => {
       setChecksumOverride("off");
       retireOutput();
-      setPatchInfoByKey((current) =>
-        Object.fromEntries(
-          Object.entries(current).map(([key, info]) => [
-            key,
-            {
-              ...info,
-              checksumPreflightMismatch: false,
-              sourceChecksumState: "unknown",
-              validationActualValue: "",
-              validationLabel: "",
-              validationMessage: "",
-              validationState: "",
-              validationValues: [],
-            },
-          ]),
-        ),
-      );
-      const { generation, progressGeneration } = inputStageMachine.nextRunGeneration();
+      // The same ROM added again is not staged again, so its patch checks and the staging pass that may
+      // still be loading it MUST stay current: nothing else would finish the row or let Apply start.
+      const sameInputs = sameBinarySourceLists(nextInputs, effectiveInputs);
+      if (!sameInputs) {
+        inputStageMachine.nextRunGeneration();
+        setPatchInfoByKey((current) =>
+          Object.fromEntries(
+            Object.entries(current).map(([key, info]) => [
+              key,
+              {
+                ...info,
+                checksumPreflightMismatch: false,
+                sourceChecksumState: "unknown",
+                validationActualValue: "",
+                validationLabel: "",
+                validationMessage: "",
+                validationState: "",
+                validationValues: [],
+              },
+            ]),
+          ),
+        );
+      }
+      const generation = inputStageMachine.currentStageGeneration();
       emitSessionTrace("input list updated", {
         generation,
         nextCount: nextInputs.length,
         previousCount: effectiveInputs.length,
-        progressGeneration,
+        progressGeneration: inputStageMachine.currentProgressGeneration(),
         sources: getTraceSourceSummaries(nextInputs, "Input"),
       });
       if (inputs === undefined) setInternalInputs(nextInputs);
       onInputsChange?.(nextInputs);
       clearDismissibleErrors();
       setProgress(null);
-      setInputStaging(false);
+      if (!sameInputs) setInputStaging(false);
       setRomInputs((current) => {
         if (!nextInputs.length) return [];
         const byId = new Map(current.map((entry) => [entry.id, entry]));
@@ -921,7 +927,7 @@ const useLocalApplyPatchFormSession = ({
     [
       clearDismissibleErrors,
       emitSessionTrace,
-      effectiveInputs.length,
+      effectiveInputs,
       getInputKey,
       inputStageMachine,
       inputs,

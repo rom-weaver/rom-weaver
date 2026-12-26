@@ -78,3 +78,20 @@ test.each(["removed", "replaced"])(
   },
   120_000,
 );
+
+test("adding the same ROM again while it loads keeps the first load, and Apply runs", async () => {
+  mount(createElement(ApplyPatchForm, { defaultSettings: { output: { compression: "zip" } } }));
+  await expect.poll(() => document.getElementById("rom-weaver-input-file-unified")).not.toBeNull();
+
+  const rom = slowRom();
+  addRom(rom);
+  await waitForState(() => document.querySelector("[id^='rom-weaver-progress-']"), 5000, 5);
+  // Picking a file again gives a new File object with the same name, size and date.
+  addRom(new File([rom], rom.name, { lastModified: rom.lastModified }));
+
+  await waitForApplyButtonEnabled();
+  setFormControlValue(document.getElementById("rom-weaver-input-output-file-name"), "new-output");
+  await clickApplyButton();
+  await expect.poll(() => downloadNames.length, { timeout: 60_000 }).toBeGreaterThan(0);
+  expect(downloadNames).toEqual(["new-output.zip"]);
+}, 120_000);
