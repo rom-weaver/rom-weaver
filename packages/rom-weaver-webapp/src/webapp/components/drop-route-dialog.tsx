@@ -36,6 +36,8 @@ type DropRouteRequest = {
   from: WebappView;
   /** Distinguishes requests so each one opens on its first step. */
   id: number;
+  /** `from` can use none of the files, so its page is the last choice rather than one of the jobs. */
+  wrongPage?: boolean;
 };
 
 /** `label` names the row; `page` names the destination on the file step that may follow. */
@@ -143,6 +145,31 @@ const askRedirect = (from: WebappView, counts: DropCounts, build: QuestionBuilde
   ]);
 };
 
+/** Notes for a workflow offered alone, which the landing page opens without asking. */
+const ONLY_NOTES: Partial<Record<WebappView, MessageId>> = {
+  creator: "ui.drop.noteCreateRoms",
+  patcher: "ui.drop.noteApplyFiles",
+  test: "ui.drop.noteTestRom",
+};
+
+// The landing page's question, asked on a page that can use none of the files.
+const askFromWrongPage = (
+  question: RouteQuestion,
+  from: WebappView,
+  subtitle: string,
+  build: QuestionBuilders,
+): RouteQuestion => {
+  const jobs = question.options.filter((choice) => choice.view !== from);
+  const [only] = jobs;
+  const onlyNote = jobs.length === 1 && only && !only.note ? ONLY_NOTES[only.view] : undefined;
+  const options = only && onlyNote ? [build.option(only.view, onlyNote, only.label)] : jobs;
+  return {
+    options: [...options, build.stay("ui.drop.noteStayAnyway")],
+    subtitle,
+    title: onlyNote ? build.message("ui.drop.routeMixedTitle") : question.title,
+  };
+};
+
 const DropRouteDialog = ({ iconFor, labelFor, onCancel, onDeliver, request }: DropRouteDialogProps) => {
   const localizer = useUiLocalizer();
   const page = (view: WebappView) => {
@@ -165,18 +192,22 @@ const DropRouteDialog = ({ iconFor, labelFor, onCancel, onDeliver, request }: Dr
 
   const entries: DropEntry[] = request.entries ?? request.files.map((file) => ({ name: file.name }));
   const usable = (view: WebappView, index: number) =>
+    (request.wrongPage && view === request.from) ||
     isUsableDropFile(view, entries[index]?.name ?? "", entries[index]?.archiveBucket);
 
   const counts = countDropEntries(entries);
   const asksDestination = request.chooseDestination || request.from === "home";
   const question = ((): RouteQuestion => {
     if (!asksDestination) return askRedirect(request.from, counts, build);
-    return askDestination(
+    const question = askDestination(
       counts,
       entries.map((entry) => entry.name),
       request.conversion,
       build,
     );
+    if (!request.wrongPage) return question;
+    const subtitle = localizer.messageCount("ui.drop.wrongPageBody", entries.length);
+    return askFromWrongPage(question, request.from, subtitle, build);
   })();
 
   const [picked, setPicked] = useState<RouteOption | undefined>(question.options[0]);
