@@ -1342,10 +1342,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.home.routeChecksumBody",
     message: "Calculate checksums to see if two files match, even when the names differ.",
   }),
-  "ui.home.routeDisc": msg({ id: "ui.home.routeDisc", message: "Compress a disc image" }),
-  "ui.home.routeDiscBody": msg({
-    id: "ui.home.routeDiscBody",
-    message: "Recompress a disc image into another format, such as CHD or RVZ.",
+  "ui.home.routeConvert": msg({ id: "ui.home.routeConvert", message: "Convert a file" }),
+  "ui.home.routeConvertBody": msg({
+    id: "ui.home.routeConvertBody",
+    message: "Turn a disc image or ROM into another format, such as CHD, RVZ, ISO, or ZIP.",
   }),
   "ui.home.guidesPatching": msg({ id: "ui.home.guidesPatching", message: "Patching guides" }),
   "ui.home.guidesConverting": msg({ id: "ui.home.guidesConverting", message: "Converting guides" }),
@@ -1357,6 +1357,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.home.guideSearchChecksum": msg({ id: "ui.home.guideSearchChecksum", message: "Search by checksum" }),
   "ui.home.guideUps": msg({ id: "ui.home.guideUps", message: "UPS guide" }),
   "ui.home.guideXdelta": msg({ id: "ui.home.guideXdelta", message: "xdelta guide" }),
+  "ui.home.routesCompressBefore": msg({
+    id: "ui.home.routesCompressBefore",
+    message: "Packing files into a ZIP or 7z? Open",
+  }),
+  "ui.home.goCompress": msg({ id: "ui.home.goCompress", message: "Compress" }),
   "ui.home.routesMoreBefore": msg({
     id: "ui.home.routesMoreBefore",
     message: "Need to undo a PPF3 patch? Open",
