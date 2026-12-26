@@ -98,13 +98,24 @@ pub(super) fn checksum_algorithm_parser() -> clap::builder::PossibleValuesParser
     clap::builder::PossibleValuesParser::new(supported_algorithms())
 }
 
-/// Like [`checksum_algorithm_parser`], plus `ra`: only `checksum --algo` computes it.
+/// Like [`checksum_algorithm_parser`], plus the hidden `disc-id` that the webapp asks for.
+pub(super) fn ingest_checksum_algorithm_parser() -> clap::builder::PossibleValuesParser {
+    clap::builder::PossibleValuesParser::new(
+        supported_algorithms()
+            .iter()
+            .map(clap::builder::PossibleValue::new)
+            .chain([disc_id_value()]),
+    )
+}
+
+/// Like [`ingest_checksum_algorithm_parser`], plus `ra`: only `checksum --algo` computes it.
 pub(super) fn checksum_command_algorithm_parser() -> clap::builder::PossibleValuesParser {
     clap::builder::PossibleValuesParser::new(
         supported_algorithms()
             .iter()
-            .copied()
-            .chain([rom_weaver_checksum::RA_ALGORITHM]),
+            .chain([&rom_weaver_checksum::RA_ALGORITHM])
+            .map(clap::builder::PossibleValue::new)
+            .chain([disc_id_value()]),
     )
 }
 
@@ -143,4 +154,8 @@ pub(super) fn parse_fill_byte(raw: &str) -> std::result::Result<u8, String> {
     let digits = raw.trim().to_ascii_lowercase();
     u8::from_str_radix(digits.trim_start_matches("0x"), 16)
         .map_err(|_| format!("`{raw}` is invalid; expected one hexadecimal byte, such as ff or 00"))
+}
+
+fn disc_id_value() -> clap::builder::PossibleValue {
+    clap::builder::PossibleValue::new(rom_weaver_checksum::DISC_ID_ALGORITHM).hide(true)
 }

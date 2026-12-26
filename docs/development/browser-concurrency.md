@@ -4,6 +4,8 @@ rom-weaver runs its WASM engine in a dedicated worker. That engine can start mor
 
 Both protocols require a cross-origin-isolated page, `SharedArrayBuffer`, and `Atomics`. This page describes the contract. The TypeScript constants remain the source of truth.
 
+A device that sleeps stops both sides of a wait, so sleep MUST NOT use up a time limit. When a wait slice runs at least one second longer than requested, `measureSleepDuringWait` treats the excess as sleep, and the deadline moves by that much. This covers thread startup, waits for a free worker, and the OPFS proxy client. Limits that are plain timers, such as worker shell readiness and command teardown, do not detect sleep.
+
 <!-- START doctoc -->
 ## Table of contents
 

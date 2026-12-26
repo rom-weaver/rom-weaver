@@ -2307,7 +2307,9 @@ export const ROM_WEAVER_Z3DS_SUBTYPES = [
   },
   {
     "compressedExtension": "zcci",
-    "underlyingAliases": [],
+    "underlyingAliases": [
+      "3ds"
+    ],
     "underlyingExtension": "cci",
     "underlyingMagic": [
       78,

@@ -360,6 +360,36 @@ describe("EmulatorTestView", () => {
     expect(screen.getByText("Save loaded and game restarted. Check the game's Continue menu.")).toBeTruthy();
     expect(screen.queryByText("zelda.srm")).toBeNull();
   });
+
+  it("loads a held save that names a disc by the ID its file had before formats shared one", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    pendingSaveMocks.readPendingTestSave.mockResolvedValue({
+      bytes: new Uint8Array([1]),
+      fileName: "card.srm",
+      gameId: "a-game",
+      platform: "Sony PlayStation",
+      romSha1: "c".repeat(40),
+      updatedAt: 1,
+    });
+    loadRomMock.mockResolvedValue({
+      blob: new Blob(["disc"]),
+      checksum: "b".repeat(40),
+      fileName: "game.chd",
+      platform: "Sony PlayStation",
+      saveIds: async () => ["c".repeat(40), "b".repeat(40)],
+    });
+
+    render(withSettings(<EmulatorTestView />));
+    expect(await screen.findByText("card.srm")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
+      target: { files: [new File(["disc"], "game.chd")] },
+    });
+
+    await waitFor(() => expect(pendingSaveMocks.clearPendingTestSave).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/does not match/)).toBeNull();
+  });
+
   it("holds a save dropped without a ROM for the next ROM", async () => {
     const save = new File([new Uint8Array([7])], "zelda.srm");
     pendingSaveMocks.stagePendingTestSave.mockResolvedValue({
@@ -1347,7 +1377,10 @@ describe("fallback fullscreen game validation", () => {
 });
 
 describe("keeping tested ROMs", () => {
-  const load = async (enabled: boolean, rom: { fileName: string; platform?: string } = { fileName: "game.nes" }) => {
+  const load = async (
+    enabled: boolean,
+    rom: { fileName: string; platform?: string; saveIds?: () => Promise<string[]> } = { fileName: "game.nes" },
+  ) => {
     stubObjectUrls();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
     const original = new File(["compressed archive"], "v1.2 #2; Pokémon.zip");
@@ -1389,6 +1422,19 @@ describe("keeping tested ROMs", () => {
     const { original, started } = await load(true, { fileName: "game.iso", platform: "Sony PlayStation 2" });
     await started(undefined, "ps2-memory-card");
     await waitFor(() => expect(keptRomMocks.keepTestRom).toHaveBeenCalledExactlyOnceWith("b".repeat(40), original));
+  });
+
+  it("keeps a disc whose save other formats share under the ID that only this file has", async () => {
+    Reflect.get(window, "happyDOM").settings.disableIframePageLoading = true;
+    const { original, started } = await load(true, {
+      fileName: "game.chd",
+      platform: "Sony PlayStation",
+      saveIds: async () => ["c".repeat(40), "b".repeat(40)],
+    });
+    expect(screen.getByText("Save ID")).toBeTruthy();
+    expect(screen.queryByText("SHA-1")).toBeNull();
+    await started();
+    await waitFor(() => expect(keptRomMocks.keepTestRom).toHaveBeenCalledExactlyOnceWith("c".repeat(40), original));
   });
 
   it("keeps nothing when the setting is off", async () => {

@@ -186,7 +186,9 @@ export function trimCases() {
             const notes = [`${out.name} ${out.bytes.length}B`];
             if (decoded?.error) throw new Error(decoded.error);
             const payload = decoded?.bytes ?? null;
-            assert(out.name.toLowerCase().endsWith(`.${wanted}`), `download ${out.name} lacks .${wanted}`);
+            // Only the `.3ds` fixtures offer Z3DS, and a `.3ds` compresses under the CCI name.
+            const extension = wanted === "z3ds" ? "zcci" : wanted;
+            assert(out.name.toLowerCase().endsWith(`.${extension}`), `download ${out.name} lacks .${extension}`);
             if (payload && (fx.kind === "rom" || fx.kind === "xiso")) {
               if (fx.trimmedSize != null) {
                 assert(

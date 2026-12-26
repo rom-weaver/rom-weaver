@@ -1,6 +1,6 @@
 # 3DS to Z3DS and ZCCI: compress 3DS ROMs online
 
-Compress `.3ds`, `.cci`, `.cxi`, `.cia`, `.3dsx`, or `.app` files locally in your browser. Most types keep a matching extension, such as `.cci` to `.zcci`; `.app` becomes `.zcxi`.
+Compress `.3ds`, `.cci`, `.cxi`, `.cia`, `.3dsx`, or `.app` files locally in your browser. Most types keep a matching extension, such as `.cci` to `.zcci`; `.3ds` also becomes `.zcci`, and `.app` becomes `.zcxi`.
 
 Files stay on your device.
 

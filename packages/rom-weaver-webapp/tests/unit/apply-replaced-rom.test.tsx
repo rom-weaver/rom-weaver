@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /** Replacing or removing the ROM on Apply: the real form over the real workflow, with fake file preparation. */
-import { act, fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, getByRole, render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyIdentifyDeployment } from "./empty-identify-deployment.ts";
 
@@ -136,6 +136,51 @@ const startRun = async (container: HTMLElement) => {
   return { finish: () => act(async () => finish()), signal: mocks.runApplyWorkflow.mock.calls[0]?.[0].options.signal };
 };
 
+describe("cancelling Apply while it prepares its files", () => {
+  beforeEach(() => saveOutput.mockClear());
+
+  /** Switch the second patch off and press Apply, which stages the first one again; leave that load open. */
+  const startPreparing = async (container: HTMLElement) => {
+    await drop(container, [file("rom.sfc"), file("one.ips"), file("two.ips")]);
+    await vi.waitFor(() => expect(applyButton(container)?.disabled).toBe(false));
+    await pause(300);
+    const toggles = () =>
+      container.querySelectorAll<HTMLInputElement>("#rom-weaver-row-patch-stack .patch-enable input");
+    expect(toggles()).toHaveLength(2);
+    await act(async () => fireEvent.click(toggles()[1] as HTMLElement));
+    await pause(300);
+    const signals: Array<AbortSignal | undefined> = [];
+    mocks.prepareInputFile.mockClear();
+    mocks.prepareInputFile.mockImplementationOnce((_patch: File, _role: string, options: { signal?: AbortSignal }) => {
+      signals.push(options.signal);
+      return untilAborted(options.signal);
+    });
+    await act(async () => fireEvent.click(applyButton(container)));
+    await vi.waitFor(() => expect(signals).toHaveLength(1));
+    return { signals, toggles };
+  };
+  const cancel = async (container: HTMLElement) => {
+    await act(async () => fireEvent.click(getByRole(container, "button", { name: /cancel/i })));
+    await pause(300);
+  };
+
+  it.each([1, 2])("stops at once, and the next Apply runs with %s patches", async (patchCount) => {
+    const { container } = renderForm();
+    const { signals, toggles } = await startPreparing(container);
+    await cancel(container);
+    expect(signals[0]?.aborted).toBe(true);
+    expect(mocks.runApplyWorkflow).not.toHaveBeenCalled();
+    expect(container.textContent).not.toMatch(/cancelled/i);
+    if (patchCount === 2) await act(async () => fireEvent.click(toggles()[1] as HTMLElement));
+    await pause(300);
+    expect(applyButton(container).disabled).toBe(false);
+    await act(async () => fireEvent.click(applyButton(container)));
+    await vi.waitFor(() => expect(saveOutput).toHaveBeenCalledTimes(1));
+    expect(mocks.runApplyWorkflow.mock.calls[0]?.[0].patches).toHaveLength(patchCount);
+    expect(container.textContent).not.toContain("Waiting for other actions");
+  });
+});
+
 describe("replacing or removing the ROM on Apply", () => {
   beforeEach(() => saveOutput.mockClear());
 
@@ -225,5 +270,54 @@ describe("replacing or removing the ROM on Apply", () => {
     await vi.waitFor(() => expect(applyButton(container)?.disabled).toBe(false));
     expect(romList(container)).toContain("same.sfc");
     expect(container.textContent).not.toMatch(/cancelled/i);
+  });
+});
+
+describe("adding the same ROM again on Apply", () => {
+  beforeEach(() => saveOutput.mockClear());
+
+  it.each(["after it has loaded", "while it still loads"])(
+    "keeps the first load when Apply is pressed %s",
+    async (when) => {
+      const { container } = renderForm();
+      const load = mocks.prepareInputAssets.getMockImplementation();
+      let finishLoad!: () => void;
+      const loading = new Promise<void>((resolve) => {
+        finishLoad = resolve;
+      });
+      mocks.prepareInputAssets.mockClear();
+      mocks.prepareInputAssets.mockImplementation(async (...args: unknown[]) => {
+        await loading;
+        return load?.(...args);
+      });
+      const pressApply = () => act(async () => fireEvent.click(applyButton(container)));
+      await drop(container, [file("rom.sfc"), file("one.ips")]);
+      await vi.waitFor(() => expect(mocks.prepareInputAssets).toHaveBeenCalledTimes(1));
+      await drop(container, [file("rom.sfc")]);
+      await pause(200);
+      if (when === "while it still loads") await pressApply();
+      expect(saveOutput).not.toHaveBeenCalled();
+      await act(async () => finishLoad());
+      await pause(400);
+      if (when === "after it has loaded") await pressApply();
+      await vi.waitFor(() => expect(saveOutput).toHaveBeenCalledTimes(1));
+      expect(mocks.prepareInputAssets).toHaveBeenCalledTimes(1);
+      expect(container.textContent).not.toContain("Waiting for other actions");
+    },
+  );
+
+  it("keeps the failed check of a patch made for another ROM", async () => {
+    validatePatch.mockImplementation(async () => ({
+      message: "checked",
+      perPatch: [{ index: 0, status: "failed" }],
+      status: "mixed",
+    }));
+    const { container } = renderForm();
+    const patchList = () => container.querySelector("#rom-weaver-list-patch-stack")?.textContent;
+    await drop(container, [file("rom.sfc"), file("one.ips")]);
+    await vi.waitFor(() => expect(patchList()).toContain("Checks failed"));
+    await drop(container, [file("rom.sfc")]);
+    await pause(400);
+    expect(patchList()).toContain("Checks failed");
   });
 });

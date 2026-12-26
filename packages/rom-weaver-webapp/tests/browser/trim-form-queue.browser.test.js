@@ -567,7 +567,7 @@ test("trim queued default format follows unambiguous special compression input",
   workflowMockState.inputDeferred.resolve();
   await expect.poll(() => workflowMockState.runCalls).toBe(1);
   expect(workflowMockState.instances[0]?.outputFormat).toBe("z3ds");
-  expect(workflowMockState.instances[0]?.outputName).toMatch(/\.z3ds$/);
+  expect(workflowMockState.instances[0]?.outputName).toMatch(/\.zcci$/);
 });
 
 test("trim queued default format does not guess for iso input", async () => {

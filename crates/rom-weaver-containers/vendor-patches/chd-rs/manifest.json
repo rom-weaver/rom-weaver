@@ -228,6 +228,18 @@
         "cargo test -p rom-weaver-containers --lib chd_rs::compression::lzma::",
         "cargo test -p rom-weaver-containers --lib chd_rs::write::compressed::tests::default_levels_are_chdman_levels"
       ]
+    },
+    {
+      "file": "0018-corrupt-input-errors.patch",
+      "stage": "integration",
+      "reason": "Return an error instead of panicking when sizes, Huffman trees, hunk references or header geometry read from a corrupt CHD do not fit the data. A panic is a trap in the browser and hangs the job. Copy-from-self references are followed in a bounded loop, since references that loop overflowed the stack. Valid files decode to the same bytes.",
+      "upstream": {
+        "status": "no-submission-found",
+        "url": "https://github.com/SnowflakePowered/chd-rs"
+      },
+      "tests": [
+        "cargo test -p rom-weaver-containers --lib chd_corrupt_tests::"
+      ]
     }
   ]
 }

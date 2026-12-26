@@ -829,8 +829,10 @@ fn read_v1_header(header: &RawHeaderV1, sector_length: Option<u32>) -> Result<He
     let md5 = header.md5;
     let parent_md5 = header.parent_md5;
 
-    let logical_bytes =
-        (cylinders as u64) * (heads as u64) * (sectors as u64) * (sector_length as u64);
+    let logical_bytes = (cylinders as u64 * heads as u64)
+        .checked_mul(sectors as u64)
+        .and_then(|sectors| sectors.checked_mul(sector_length as u64))
+        .ok_or(Error::InvalidData)?;
 
     // verify assumptions about hunk sizes.
     let hunk_bytes: u32 =
@@ -878,6 +880,10 @@ fn read_v3_header<F: Read + Seek>(header: &RawHeaderV3, chd: &mut F) -> Result<H
     let sha1 = header.sha1;
     let parent_sha1 = header.parent_sha1;
     let unit_bytes = guess_unit_bytes(chd, meta_offset).unwrap_or(hunk_bytes);
+    // guard divide by zero
+    if unit_bytes == 0 {
+        return Err(Error::InvalidData);
+    }
     let unit_count = logical_bytes.div_ceil(unit_bytes as u64);
     Ok(HeaderV3 {
         version: Version::ChdV3,
@@ -910,6 +916,10 @@ fn read_v4_header<F: Read + Seek>(header: &RawHeaderV4, chd: &mut F) -> Result<H
     let raw_sha1 = header.raw_sha1;
 
     let unit_bytes = guess_unit_bytes(chd, meta_offset).unwrap_or(hunk_bytes);
+    // guard divide by zero
+    if unit_bytes == 0 {
+        return Err(Error::InvalidData);
+    }
     let unit_count = logical_bytes.div_ceil(unit_bytes as u64);
     Ok(HeaderV4 {
         version: Version::ChdV4,

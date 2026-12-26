@@ -42,6 +42,7 @@ impl CliApp {
                 },
             split_bin,
             trim_members,
+            disc_id,
             parent,
         } = args;
         // Trim members are reported for the input itself, so it must not be extracted first.
@@ -56,6 +57,7 @@ impl CliApp {
             no_ignore,
             split_bin,
             trim_members,
+            disc_id,
             parent = ?parent.as_ref().map(|path| path.display().to_string()),
             "starting probe command"
         );
@@ -121,6 +123,9 @@ impl CliApp {
             &options,
             probe_recommendation.as_ref(),
         );
+        if disc_id {
+            Self::attach_disc_id_details(&mut report, &probe_source);
+        }
         if report.status == OperationStatus::Failed && (from_stdin || probe_source != source) {
             // Name what the user passed, not the private staging path it was resolved to.
             let shown = if from_stdin {
@@ -538,6 +543,24 @@ impl CliApp {
         };
         if let Err(error) = rom_weaver_containers::write_raw_disc_header_details(source, details) {
             debug!(%error, source = %source.display(), "raw disc header unreadable");
+        }
+    }
+
+    /// Adds the ID of a CD or GameCube disc. A disc that has none leaves the details unchanged.
+    fn attach_disc_id_details(report: &mut OperationReport, source: &Path) {
+        if report.status != OperationStatus::Succeeded {
+            return;
+        }
+        match rom_weaver_containers::read_disc_id(source) {
+            Ok(Some(disc_id)) => {
+                let mut details = operation_report_details(report);
+                details.insert("disc_id".to_string(), json!(disc_id));
+                report.details = Some(Value::Object(details));
+            }
+            Ok(None) => trace!(source = %source.display(), "probe source has no disc id"),
+            Err(error) => {
+                debug!(%error, source = %source.display(), "probe could not read a disc id");
+            }
         }
     }
 
