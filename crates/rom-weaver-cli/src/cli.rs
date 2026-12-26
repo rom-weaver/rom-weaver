@@ -376,6 +376,81 @@ const WRAPPED_HELP_INDENT: &str = "       ";
 #[cfg(not(target_arch = "wasm32"))]
 const NEXT_LINE_HELP_INDENT: &str = "          ";
 
+/// Root help sections in display order. A visible command in no group is listed after them.
+#[cfg(not(target_arch = "wasm32"))]
+const COMMAND_GROUPS: &[(&str, &[&str])] = &[
+    (
+        "Inspect",
+        &[
+            "probe", "identify", "checksum", "verify", "cheat", "formats", "test",
+        ],
+    ),
+    ("Convert", &["convert", "extract", "compress", "trim"]),
+    ("Patch", &["patch", "weave"]),
+    ("Organize", &["rename", "playlist", "save"]),
+    (
+        "Setup",
+        &[
+            "setup",
+            "database",
+            "emulator",
+            "completions",
+            "man",
+            "help",
+        ],
+    ),
+];
+
+/// Lists the root help's commands under [`COMMAND_GROUPS`]; clap has no subcommand headings.
+/// Use it only to render help. It hides every root subcommand from clap's own list.
+#[cfg(not(target_arch = "wasm32"))]
+fn group_root_help(mut command: clap::Command) -> clap::Command {
+    command.build();
+    let usage = command.render_usage();
+    let header = *command.get_styles().get_header();
+    let rows = command.clone().help_template("{subcommands}").render_help();
+    // One block per command: its row plus any wrapped lines. `Display` drops the styling.
+    let mut blocks: Vec<(String, String)> = Vec::new();
+    for (plain, styled) in rows
+        .to_string()
+        .lines()
+        .zip(rows.ansi().to_string().lines())
+    {
+        let starts_command = plain.starts_with("  ") && !plain.starts_with("   ");
+        if starts_command {
+            let name = plain.split_whitespace().next().unwrap_or_default();
+            blocks.push((name.to_owned(), format!("{styled}\n")));
+        } else if let Some((_, block)) = blocks.last_mut() {
+            block.push_str(&format!("{styled}\n"));
+        }
+    }
+    let mut sections = String::new();
+    for (title, names) in COMMAND_GROUPS {
+        sections.push_str(&format!("{header}{title}:{header:#}\n"));
+        for name in *names {
+            if let Some(index) = blocks.iter().position(|(block_name, _)| block_name == name) {
+                sections.push_str(&blocks.remove(index).1);
+            }
+        }
+        sections.push('\n');
+    }
+    if !blocks.is_empty() {
+        sections.extend(blocks.into_iter().map(|(_, block)| block));
+        sections.push('\n');
+    }
+    let names: Vec<String> = command
+        .get_subcommands()
+        .map(|sub| sub.get_name().to_owned())
+        .collect();
+    for name in names {
+        command = command.mut_subcommand(name, |sub| sub.hide(true));
+    }
+    command.help_template(format!(
+        "{{before-help}}{{about-with-newline}}\n{}\n\n{sections}{{all-args}}{{after-help}}",
+        usage.ansi()
+    ))
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 pub fn cli_command() -> clap::Command {
     let mut command = Cli::command().max_term_width(HELP_WIDTH);
@@ -978,9 +1053,9 @@ fn pin_piped_help_layout(command: clap::Command, probe: &mut clap::Command) -> c
     command
 }
 
-/// Parses `args`. Piped help parses again with the layout pinned; other runs skip that cost.
+/// Parses `args`. Help parses again to group the root commands and pin the piped layout.
 #[cfg(not(target_arch = "wasm32"))]
-fn parse_with_piped_help_layout(
+fn parse_with_help_layout(
     args: &[std::ffi::OsString],
 ) -> (clap::Command, Result<clap::ArgMatches, clap::Error>) {
     let build = || cli_command().color(argument_color(args));
@@ -994,14 +1069,18 @@ fn parse_with_piped_help_layout(
                 | clap::error::ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
         )
     );
-    if !asks_for_help || io::stdout().is_terminal() {
+    if !asks_for_help {
         return (parser, parsed);
     }
-    let mut probe = build().term_width(HELP_WIDTH);
-    probe.build();
-    let mut pinned = pin_piped_help_layout(build(), &mut probe);
-    let parsed = pinned.try_get_matches_from_mut(args);
-    (pinned, parsed)
+    let mut help = build();
+    if !io::stdout().is_terminal() {
+        let mut probe = build().term_width(HELP_WIDTH);
+        probe.build();
+        help = pin_piped_help_layout(help, &mut probe);
+    }
+    let mut help = group_root_help(help);
+    let parsed = help.try_get_matches_from_mut(args);
+    (help, parsed)
 }
 
 /// Returns why `checksum --digest` cannot run with these arguments, if it cannot.
@@ -1042,7 +1121,7 @@ fn checksum_stdin_conflict(cli: &Cli) -> Option<&'static str> {
 fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
     // Patch header options bind by argument index, so parsing MUST preserve
     // the raw matches as well as the derived command.
-    let (mut parser, parsed) = parse_with_piped_help_layout(&args);
+    let (mut parser, parsed) = parse_with_help_layout(&args);
     let matches = match parsed {
         Ok(matches) => matches,
         Err(error) => return print_argument_result(error, mode),
@@ -1498,12 +1577,35 @@ fn run_apply_tui(
 #[cfg(test)]
 mod tests {
     use super::{
-        Cli, cli_command, color_override, default_progress, normalize_legacy_weave_args,
-        progress_override,
+        COMMAND_GROUPS, Cli, cli_command, color_override, default_progress,
+        normalize_legacy_weave_args, progress_override,
     };
     use crate::native_output::OutputMode;
     use clap::{FromArgMatches, Parser};
     use rom_weaver_app::{LogLevel, RomWeaverRunOutputOptions, RunCommandOptions};
+
+    #[test]
+    fn every_visible_command_has_one_help_group() {
+        let mut command = cli_command();
+        command.build();
+        for name in command
+            .get_subcommands()
+            .filter(|sub| !sub.is_hide_set())
+            .map(clap::Command::get_name)
+            // `tools` is listed after the groups until its last member moves.
+            .filter(|name| *name != "tools")
+        {
+            let groups = COMMAND_GROUPS
+                .iter()
+                .flat_map(|(_, names)| names.iter())
+                .filter(|grouped| **grouped == name)
+                .count();
+            assert_eq!(
+                groups, 1,
+                "add `{name}` to exactly one COMMAND_GROUPS entry"
+            );
+        }
+    }
 
     #[test]
     fn command_tree_has_no_flag_collisions() {

@@ -23,6 +23,19 @@ export function wrapThreadFailure(tid: number, error: unknown): Error {
   return out;
 }
 
+/** True for a wasm trap, a stack overflow included. The threads that wait on the one it ends never wake. */
+export function isWasmTrap(error: unknown): boolean {
+  return error instanceof WebAssembly.RuntimeError || error instanceof RangeError;
+}
+
+/** The page discards the runner on this message; see `ENGINE_CRASH_MESSAGE_REGEX` in lib/errors.ts. */
+export function createEngineCrashError(error: unknown, tid?: number | null): Error {
+  const message = error instanceof Error ? error.message : String(error);
+  const out = new Error(`rom-weaver engine crashed${tid ? ` in thread ${tid}` : ""}: ${message}`);
+  if (error instanceof Error && typeof error.stack === "string") out.stack = error.stack;
+  return out;
+}
+
 export function createThreadWorkerLoadError(
   event: ErrorEvent,
   slot: ThreadWorkerErrorContext,

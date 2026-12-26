@@ -610,10 +610,13 @@ const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId:
           if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength));
           return null;
         };
-        const send = (kind, data) => {
+        const saveMessage = (kind, data) => {
           const bytes = toBytes(data);
-          if (!bytes) return;
-          window.parent.postMessage({ source, kind, gameId, gameName, gameLabel, data: bytes }, "*");
+          return bytes && { source, kind, gameId, gameName, gameLabel, data: bytes };
+        };
+        const send = (kind, data) => {
+          const message = saveMessage(kind, data);
+          if (message) window.parent.postMessage(message, "*");
         };
         const request = (kind) => window.parent.postMessage({ source, kind, gameId, gameName }, "*");
         EJS_onSaveState = (payload) => send("save-state", payload && payload.state);
@@ -631,13 +634,31 @@ const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId:
           window.__romWeaverGameStarted = true;
           request("game-started");
           const emulator = window.EJS_emulator;
-          if (emulator && typeof emulator.on === "function") emulator.on("saveSaveFiles", (data) => send("save-sram", data));
+          if (emulator && typeof emulator.on === "function") emulator.on("saveSaveFiles", (data) => onSram(data));
           // The core opens its menu bar as part of starting and leaves it up for
           // three seconds. Closing it here means the game is the first thing on
           // screen; the menu button still opens it on demand.
           if (emulator && emulator.menu && typeof emulator.menu.close === "function") emulator.menu.close();
           request("request-load-sram");
           if (window.__romWeaverViewHidden) pauseWhileHidden(emulator);
+        };
+        const sendSram = (data) => send("save-sram", data);
+        let onSram = sendSram;
+        // Until the core holds the stored save, its memory is blank and MUST NOT replace that save.
+        let saveLoaded = false;
+        // The page calls this as it removes the player, because a message sent then would never arrive.
+        window.__romWeaverTakeSave = () => {
+          if (!saveLoaded) return null;
+          let message = null;
+          onSram = (data) => {
+            message = saveMessage("save-sram", data);
+          };
+          try {
+            window.EJS_emulator.gameManager.saveSaveFiles();
+          } finally {
+            onSram = sendSram;
+          }
+          return message;
         };
         window.__romWeaverVisibilityPaused = false;
         window.__romWeaverHiddenSaveWritten = false;
@@ -672,6 +693,7 @@ const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId:
             return;
           }
           const bytes = toBytes(event.data.data);
+          if (event.data.kind === "load-sram") saveLoaded = !bytes;
           if (!bytes || !emulator.gameManager) return;
           if (event.data.kind === "load-state") {
             emulator.gameManager.loadState(bytes);
@@ -691,6 +713,7 @@ const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId:
               emulator.gameManager.loadSaveFiles();
               // EmulatorJS starts the core before it asks us for SRAM. The game MUST reset so its boot menu reads the imported save.
               emulator.gameManager.restart();
+              saveLoaded = true;
               request("sram-loaded");
             } catch (error) {
               console.error("Could not load SRAM into EmulatorJS", error);
@@ -963,8 +986,6 @@ const createEmulatorDocument = (
   const systemFiles = options.systemZipUrl
     ? `      EJS_externalFiles = { ${toScriptString(DOLPHIN_SYSTEM_DIR)}: ${toScriptString(options.systemZipUrl)} };\n`
     : "";
-  // Dolphin reads the disc on demand, so EmulatorJS must not cache a whole copy in IndexedDB.
-  const cacheLimit = core === "dolphin" ? "      EJS_CacheLimit = 0;\n" : "";
   // EmulatorJS hides its menu bar below the player. `overflow: clip` keeps that overflow from scrolling the
   // player up, which pushed the top touch buttons off screen.
   return `<!doctype html>
@@ -994,15 +1015,16 @@ const createEmulatorDocument = (
       // Restart/Save State panel, so touch keeps the menu button as its only
       // route in.
       if (navigator.maxTouchPoints > 0) EJS_Buttons = { rightClick: false };${options.headless ? HEADLESS_CONFIG : playerConfigScript(gameName)}
-      // The service worker caches cores and BIOS files. This flag leaves save states on.
-      EJS_disableDatabases = true;
+      // The service worker caches cores and BIOS files. This setting leaves save states on.
+      // The nightly's loader ignores EJS_disableDatabases.
+      EJS_cacheConfig = { enabled: false };
       EJS_gameID = ${options.gameId ?? hashString(gameName)};
       EJS_player = '#game';
       EJS_core = ${toScriptString(core)};
       EJS_gameName = ${toScriptString(gameName)};
       EJS_gameUrl = ${toScriptString(emulatorGameUrl)};
       EJS_pathtodata = ${toScriptString(dataUrl)};
-${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` : ""}${externalFiles}${systemFiles}${cacheLimit}    </script>${playerBridgeScripts(gameName, core, options)}
+${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` : ""}${externalFiles}${systemFiles}    </script>${playerBridgeScripts(gameName, core, options)}
     <script src="${dataUrl}loader.js"></script>
   </body>
 </html>`;

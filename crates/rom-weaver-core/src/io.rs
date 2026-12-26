@@ -17,7 +17,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::parallel_heap::{parallel_heap_reserve, reserve_parallel_heap, wasm_heap_pages};
-use crate::{IoOp, IoResultExt, Result, RomWeaverError};
+use crate::{IoOp, IoResultExt, Result, RomWeaverError, worker_builder};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileChunk {
@@ -164,11 +164,11 @@ pub fn overwrite_refusal(output_path: &Path) -> RomWeaverError {
 /// is written in place. Replacing a writable regular file goes through a new hidden
 /// sibling that [`StagedOutput::commit`] renames over it, so a run that fails or is
 /// cancelled leaves the original as it was. Dropping an uncommitted output removes the
-/// sibling. The output is written in place as before whenever a rename would lose
-/// something that writing in place keeps (other hard links, an owner, group, extended
-/// attribute, or ACL that a new file in the directory would not get, room for both
-/// copies) or no sibling can be made (an unwritable directory, a name too long for the
-/// prefix). Native only: the browser never replaces an existing output.
+/// sibling. The output is written in place when a rename could fail or lose something.
+/// That covers other hard links, and an owner, group, extended attribute, ACL, or macOS
+/// file flag that a new file would not get. It also covers a volume without room for both
+/// copies, and a directory where no sibling can be made or removed. Native only: the
+/// browser never replaces an existing output.
 #[derive(Debug)]
 pub struct StagedOutput {
     target: PathBuf,
@@ -219,8 +219,15 @@ impl StagedOutput {
         // The claimed sibling is a new, empty file beside the original, so it shows what
         // a rename would keep.
         let lost = crate::output_replace::rename_would_lose(&target, &metadata, &staged);
-        let _ = fs::remove_file(&staged);
-        if let Some(reason) = lost {
+        // A macOS ACL can deny deleting the sibling, which would also stop the rename.
+        let removed = fs::remove_file(&staged);
+        if let Err(error) = &removed {
+            tracing::debug!(%error, staged = %staged.display(), "the empty sibling stays");
+        }
+        let undeletable = removed
+            .is_err()
+            .then_some("a new file in the directory could not be removed");
+        if let Some(reason) = lost.or(undeletable) {
             crate::unregister_live_temp_dir(&staged);
             tracing::debug!(output = %output.display(), reason, "replacing the output in place");
             return Ok(in_place());
@@ -552,12 +559,13 @@ where
     reserve_parallel_heap(parallel_heap_reserve(worker_count));
     let heap_pages_before = wasm_heap_pages();
     let outcome = thread::scope(|scope| -> Result<()> {
-        for _ in 0..worker_count {
+        let mut started = 0usize;
+        for index in 0..worker_count {
             let work_rx = &work_rx;
             let result_tx = result_tx.clone();
             let make_worker_state = &make_worker_state;
             let compress_task = &compress_task;
-            scope.spawn(move || {
+            let worker = move || {
                 let mut worker_state =
                     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(make_worker_state))
                     {
@@ -592,9 +600,26 @@ where
                         break;
                     }
                 }
-            });
+            };
+            if let Err(error) =
+                worker_builder(index).and_then(|builder| builder.spawn_scoped(scope, worker))
+            {
+                // Each further attempt would only wait out the browser pool's spawn timeout.
+                tracing::debug!(started, worker_count, %error, "ordered streaming worker refused");
+                break;
+            }
+            started += 1;
         }
         drop(result_tx);
+
+        if started == 0 {
+            let mut worker_state = make_worker_state();
+            for (index, task) in tasks.enumerate() {
+                let work = read_task(index, task)?;
+                collect_output(index, compress_task(&mut worker_state, index, work)?)?;
+            }
+            return Ok(());
+        }
 
         let mut next_to_read = 0usize;
         let mut next_to_collect = 0usize;

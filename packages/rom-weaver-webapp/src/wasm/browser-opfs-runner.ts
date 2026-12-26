@@ -50,6 +50,7 @@ import { closeSyncFiles } from "./browser-opfs-sync-access.ts";
 import { cleanupBrowserOpfsRunScratch } from "./browser-opfs-run-cleanup.ts";
 import type { NormalizedVirtualFile } from "./browser-opfs-virtual-files.ts";
 import { attachThreadWorkerCensus, readThreadWorkerCensus } from "./browser-wasi-thread-census.ts";
+import { createEngineCrashError } from "./browser-wasi-thread-errors.ts";
 import type { SharedThreadMemory } from "./browser-wasi-thread-memory.ts";
 import {
   browserThreadRequestOptions,
@@ -199,6 +200,7 @@ const traceRunTimings = (
  */
 const startWasiInstance = async (input: {
   instance: WasiStartInstance;
+  onEngineCrash: ((error: Error) => void) | undefined;
   setupMs: number;
   threadSpawner: BrowserThreadSpawner;
   trace: (message: string) => void;
@@ -210,6 +212,8 @@ const startWasiInstance = async (input: {
     return input.wasi.start(input.instance);
   } catch (error) {
     trace(`[browser-opfs] wasi.start threw ${formatErrorForTrace(error)}`);
+    // Parked threads never exit once the engine is gone, so waiting for them below blocks for good.
+    if (input.threadSpawner.hasRunningWorkers()) input.onEngineCrash?.(createEngineCrashError(error));
     await throwWithThreadFailure(error, input.threadSpawner);
     // throwWithThreadFailure always throws; this unreachable rethrow keeps the
     // return type free of undefined for the success path.
@@ -526,6 +530,7 @@ export async function createRomWeaverBrowserOpfs(options: BrowserOpfsCreateOptio
         setupDoneAtMs = nowMs();
         exitCode = await startWasiInstance({
           instance,
+          onEngineCrash: runOptions.onEngineCrash,
           setupMs: setupDoneAtMs - runStartedAtMs,
           threadSpawner,
           trace,

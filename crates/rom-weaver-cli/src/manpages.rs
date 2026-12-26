@@ -149,12 +149,13 @@ pub fn write_man_pages(
 
 /// Hidden old command paths, which get no page, and the paths that replaced them.
 const MOVED_COMMANDS: &[(&[&str], &[&str])] = &[
+    (&["identify", "database"], &["database"]),
     (&["tools", "ppf-undo"], &["patch", "undo"]),
     (&["tools", "chd-verify"], &["verify"]),
 ];
 
-/// Like [`page_name`], but maps alternate command names (`inspect`, `bundle`, ...) and
-/// [`MOVED_COMMANDS`] onto the canonical command the page is generated for.
+/// Like [`page_name`], but maps alternate names (`inspect`, `bundle`, ...) and
+/// [`MOVED_COMMANDS`] to canonical commands.
 pub fn page_name_with_aliases(topics: &[String]) -> String {
     let mut command = crate::cli::cli_command();
     command.build();

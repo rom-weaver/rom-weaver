@@ -62,6 +62,8 @@ impl CliApp {
                 Some(self.plan_patch_validate_dry_run(args))
             }
             Commands::Extract(args) => Some(self.plan_extract_dry_run(args)),
+            #[cfg(not(target_arch = "wasm32"))]
+            Commands::Convert(args) => Some(self.plan_convert_dry_run(args)),
             Commands::Ingest(args) => Some(self.plan_ingest_dry_run(args)),
             Commands::Patch(PatchCommands::Create(args)) => {
                 Some(self.plan_patch_create_dry_run(args))
@@ -77,6 +79,7 @@ impl CliApp {
             Commands::Tools(ToolsCommands::Lpl(args)) => Some(self.plan_lpl_dry_run(args)),
             Commands::Setup(args) => Some(self.plan_setup_dry_run(args)),
             Commands::Identify(args) => Some(self.plan_identify_dry_run(args)),
+            Commands::Database(command) => Some(self.plan_database_dry_run(command)),
             Commands::Playlist(args) => Some(self.plan_playlist_dry_run(args)),
             _ => Some(self.read_only_dry_run(Self::command_name(command))),
         }
@@ -209,6 +212,32 @@ impl CliApp {
                     .to_string(),
             ],
         )
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn plan_convert_dry_run(&self, args: &ConvertCommand) -> AppRunOutcome {
+        match self.plan_convert(args) {
+            Ok(plan) => self.plan_report(
+                "convert",
+                OperationFamily::Container,
+                &format!(
+                    "dry run: would convert `{}` to {}; nothing written",
+                    args.input.display(),
+                    plan.format
+                ),
+                PlanReportOptions {
+                    writes: plan
+                        .writes
+                        .iter()
+                        .map(|path| path.display().to_string())
+                        .collect(),
+                    notes: plan.notes,
+                    warnings: plan.warnings,
+                    ..PlanReportOptions::default()
+                },
+            ),
+            Err(report) => self.finish("convert", *report),
+        }
     }
 
     /// Fail an extract plan where the real run would without asking a question: no container
@@ -671,10 +700,14 @@ impl CliApp {
                 .map(|input| self.plan_read_only_input("identify", OperationFamily::Command, input))
                 .unwrap_or_else(|| self.read_only_dry_run("identify"));
         };
+        self.plan_database_dry_run(command)
+    }
+
+    fn plan_database_dry_run(&self, command: &IdentifyDatabaseCommands) -> AppRunOutcome {
         #[cfg(not(target_arch = "wasm32"))]
         if let Err(error) = super::identify_database::validate_identify_database_args(command) {
             return self.finish(
-                "identify-database",
+                "database",
                 OperationReport::failed_with_error(
                     OperationFamily::Command,
                     None,
@@ -686,16 +719,16 @@ impl CliApp {
         }
         if let Some(input) = super::identify_database::identify_database_input(command)
             && let Some(outcome) =
-                self.plan_readable_file("identify-database", OperationFamily::Command, input)
+                self.plan_readable_file("database", OperationFamily::Command, input)
         {
             return outcome;
         }
         match command {
             IdentifyDatabaseCommands::List(_)
             | IdentifyDatabaseCommands::Status(_)
-            | IdentifyDatabaseCommands::Path(_) => self.read_only_dry_run("identify-database"),
+            | IdentifyDatabaseCommands::Path(_) => self.read_only_dry_run("database"),
             IdentifyDatabaseCommands::Remove(args) => self.plan_succeeded(
-                "identify-database",
+                "database",
                 OperationFamily::Command,
                 "dry run: would remove the installed identify pack; nothing written",
                 vec![
@@ -746,7 +779,7 @@ impl CliApp {
         download: Option<String>,
     ) -> AppRunOutcome {
         self.plan_succeeded_with_downloads(
-            "identify-database",
+            "database",
             OperationFamily::Command,
             &format!("dry run: would {action}; nothing written or downloaded"),
             vec![

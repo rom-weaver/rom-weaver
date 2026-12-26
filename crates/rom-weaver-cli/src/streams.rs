@@ -24,6 +24,7 @@ pub(crate) fn decorate(command: clap::Command) -> clap::Command {
     let command = [
         ("extract", "Output directory; - writes the one extracted file to stdout"),
         ("compress", "Output path; - writes the result to stdout (requires --format)"),
+        ("convert", "Output path; its extension sets the format. - writes the result to stdout (requires --format)"),
     ]
     .into_iter()
     .fold(command, |command, (name, output_help)| {
@@ -70,6 +71,7 @@ fn stdin_count(command: &Commands) -> usize {
             .iter()
             .filter(|path| *path == Path::new("-"))
             .count(),
+        Commands::Convert(args) => usize::from(args.input == Path::new("-")),
         _ => 0,
     }
 }
@@ -78,6 +80,7 @@ fn stdout_requested(command: &Commands) -> bool {
     match command {
         Commands::Extract(args) => args.output == Path::new("-"),
         Commands::Compress(args) => args.output == Path::new("-"),
+        Commands::Convert(args) => args.output == Path::new("-"),
         Commands::Patch(PatchCommands::Apply(args)) => {
             args.output.as_deref() == Some(Path::new("-"))
         }
@@ -211,6 +214,14 @@ fn validate(command: &Commands, options: &RunCommandOptions, name: Option<&str>)
         return Err(invalid("compress output - requires --format FORMAT"));
     }
     match command {
+        Commands::Convert(args)
+            if args
+                .format
+                .as_ref()
+                .is_none_or(|format| format.trim().is_empty()) =>
+        {
+            return Err(invalid("convert output - requires --format FORMAT"));
+        }
         Commands::Patch(PatchCommands::Create(args)) => {
             if args.plan || args.checksum_name {
                 return Err(invalid(
@@ -283,6 +294,7 @@ fn run_staged(
         });
         match &mut command {
             Commands::Extract(args) => args.input = path,
+            Commands::Convert(args) => args.input = path,
             Commands::Compress(args) => {
                 for input in &mut args.input {
                     if input == Path::new("-") {
@@ -290,7 +302,7 @@ fn run_staged(
                     }
                 }
             }
-            _ => unreachable!("only extract and compress accept stream inputs"),
+            _ => unreachable!("only extract, compress, and convert accept stream inputs"),
         }
     }
     if !binary_stdout {
@@ -308,6 +320,7 @@ fn run_staged(
     match &mut command {
         Commands::Extract(args) => args.output = out_dir.clone(),
         Commands::Compress(args) => args.output = payload.clone(),
+        Commands::Convert(args) => args.output = payload.clone(),
         Commands::Patch(PatchCommands::Apply(args)) => args.output = Some(payload.clone()),
         Commands::Patch(PatchCommands::Create(args)) => {
             args.output = Some(payload.clone());
@@ -505,6 +518,7 @@ impl ProgressSink for BinaryProgressSink {
                 event.command.as_str(),
                 "extract"
                     | "compress"
+                    | "convert"
                     | "patch-apply"
                     | "patch-create"
                     | "trim"

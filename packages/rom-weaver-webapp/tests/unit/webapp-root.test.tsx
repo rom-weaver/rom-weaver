@@ -856,7 +856,7 @@ describe("page-level drag and drop", () => {
     expect(drop.defaultPrevented).toBe(true);
     await waitFor(() => expect(within(container).queryByRole("button", { name: /Emulate/ })).toBeTruthy());
     expect(called("onSelectView")).not.toHaveBeenCalled();
-    fireEvent.click(within(container).getByRole("button", { name: /Apply Patches/ }));
+    fireEvent.click(within(container).getByRole("button", { name: /^Patch it/ }));
     await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("patcher"));
     expect(container.querySelector(".is-not-found")).toBeNull();
   });
@@ -1003,14 +1003,17 @@ describe("page-level drag and drop", () => {
     expect(seen.some((className) => className.includes("rw-drop-routing"))).toBe(true);
   });
 
-  it("sends a save dropped alone on the landing page to Test", async () => {
-    const { called } = await renderRoot({ currentView: "home" });
+  it("asks whether to edit or play a save dropped alone on the landing page", async () => {
+    const { called, container } = await renderRoot({ currentView: "home" });
 
     act(() => {
       document.dispatchEvent(fileDragEvent("drop", document.body, [new File(["save"], "game.sav")]));
     });
 
-    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("test"));
+    await waitFor(() => expect(within(container).queryByRole("button", { name: /^Edit the save/ })).toBeTruthy());
+    expect(called("onSelectView")).not.toHaveBeenCalled();
+    fireEvent.click(within(container).getByRole("button", { name: /^Edit the save/ }));
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("save-editor"));
   });
 
   it("opens Saves & storage for a save backup dropped on the landing page", async () => {
@@ -1038,6 +1041,67 @@ describe("page-level drag and drop", () => {
       expect(container.querySelector('[data-logtab="storage"]')?.getAttribute("aria-selected")).toBe("true"),
     );
     expect(called("onSelectView")).not.toHaveBeenCalled();
+  });
+
+  const pick = (container: HTMLElement, name: string) => {
+    const input = container.querySelector<HTMLInputElement>("#panel-extract #extract-input-picker");
+    if (!input) throw new Error("Extract rendered no file input");
+    Object.defineProperty(input, "files", { configurable: true, value: [new File(["file"], name)] });
+    fireEvent.change(input);
+  };
+
+  it("asks where a picked file goes when the page can't use it, and can keep it there", async () => {
+    const { called, container } = await renderRoot({ currentView: "extract" });
+    await waitFor(() => expect(container.querySelector("#extract-input-picker")).toBeTruthy(), { timeout: 5000 });
+
+    pick(container, "game.gba");
+
+    await waitFor(() => expect(within(container).queryByRole("button", { name: /^Stay on Extract/ })).toBeTruthy());
+    expect(document.body.textContent).toContain("This page can't use this file.");
+    expect(container.querySelector("#panel-extract")?.textContent).not.toContain("game.gba");
+    fireEvent.click(within(container).getByRole("button", { name: /^Stay on Extract/ }));
+    await waitFor(() => expect(container.querySelector("#panel-extract")?.textContent).toContain("game.gba"));
+    expect(called("onSelectView")).not.toHaveBeenCalled();
+  });
+
+  it("leaves an empty Apply as it was when the question about picked files is closed", async () => {
+    const { container } = await renderRoot({ currentView: "patcher" });
+    await waitFor(() => expect(container.querySelector("#rom-weaver-input-file-unified")).toBeTruthy(), {
+      timeout: 5000,
+    });
+    const input = container.querySelector("#rom-weaver-input-file-unified") as HTMLInputElement;
+    expect(container.querySelector("#panel-patcher .drop.hero")).toBeTruthy();
+
+    Object.defineProperty(input, "files", { value: [new File(["save"], "game.sav")] });
+    fireEvent.change(input);
+
+    await waitFor(() => expect(container.querySelector(".route-modal")).toBeTruthy());
+    fireEvent.click(container.querySelector(".route-modal .dlg-x") as HTMLButtonElement);
+    await waitFor(() => expect(container.querySelector(".route-modal")).toBeNull());
+    expect(container.querySelector("#panel-patcher .drop.hero")).toBeTruthy();
+  });
+
+  it("hands a picked file straight to a page that can use it", async () => {
+    const { container } = await renderRoot({ currentView: "extract" });
+    await waitFor(() => expect(container.querySelector("#extract-input-picker")).toBeTruthy(), { timeout: 5000 });
+
+    pick(container, "game.zip");
+
+    await waitFor(() => expect(container.querySelector("#panel-extract")?.textContent).toContain("game.zip"));
+    expect(within(container).queryByRole("button", { name: /^Stay on Extract/ })).toBeNull();
+  });
+
+  it("asks before leaving a tool for the only one that takes a dropped patch", async () => {
+    const { called, container } = await renderRoot({ currentView: "identify" });
+
+    act(() => {
+      document.dispatchEvent(fileDragEvent("drop", document.body, [new File(["patch"], "hack.bps")]));
+    });
+
+    await waitFor(() => expect(within(container).queryByRole("button", { name: /^Apply Patches Open/ })).toBeTruthy());
+    expect(called("onSelectView")).not.toHaveBeenCalled();
+    fireEvent.click(within(container).getByRole("button", { name: /^Apply Patches Open/ }));
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("patcher"));
   });
 
   it("lets the veil go without naming a workflow when a landing-page drop needs a choice", async () => {

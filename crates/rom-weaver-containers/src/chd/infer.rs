@@ -685,6 +685,12 @@ impl ChdContainerHandler {
         if !loose && !sheet {
             return None;
         }
+        self.infer_create_mode_label(input)
+    }
+
+    /// The mode native `chd` creation picks for `input`, whatever its extension. `None` when
+    /// creation would refuse it.
+    pub fn infer_create_mode_label(&self, input: &Path) -> Option<&'static str> {
         let logical_bytes = std::fs::metadata(input).ok()?.len();
         let create_kind = self.infer_create_kind(input, logical_bytes).ok()?;
         let label = Self::create_kind_label(&create_kind);

@@ -1492,7 +1492,7 @@ impl CliApp {
                 .ok_or_else(|| {
                     RomWeaverError::Validation(format!(
                         "unknown system `{system}`: it is not in the identify catalog. Run \
-                         `rom-weaver identify database list` to see the known platform names and \
+                         `rom-weaver database list` to see the known platform names and \
                          aliases"
                     ))
                 })?;
@@ -1785,7 +1785,7 @@ fn resolve_identify_system_override(
         None => Err(Box::new(identify_failed(
             format!(
                 "unknown system `{name}`: it is not in the identify catalog. \
-                 Run `rom-weaver identify database list` to see the known \
+                 Run `rom-weaver database list` to see the known \
                  platform names and aliases"
             ),
             None,

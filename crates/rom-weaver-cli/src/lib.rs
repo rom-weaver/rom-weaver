@@ -176,7 +176,7 @@ Identify a ROM title from its checksums and local RWFP1 database packs.
 
 Archives are opened automatically. The command checks the raw ROM and its
 common header and byte-order variants. Repeat --database to search more than
-one system pack, or install packs with `identify database` and let the
+one system pack, or install packs with `database` and let the
 detected platform pick the pack. Nothing is uploaded."
         )
     )]
@@ -198,12 +198,19 @@ no setup. Running setup still installs a separate per-user copy.
 
 The download comes from this version's GitHub release and lands in the per-user
 data directory. Repeating setup reports the existing per-user copy;
-`identify database install-group` adds the optional packs."
+`database install-group` adds the optional packs."
         )
     )]
     // Database installation uses native data directories; the browser stages packs separately.
     #[cfg_attr(feature = "typescript-types", ts(skip))]
     Setup(SetupCommand),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(subcommand, about = "Manage the installed identify database packs")
+    )]
+    // The browser stages packs separately.
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    Database(IdentifyDatabaseCommands),
 
     #[cfg_attr(
         not(target_arch = "wasm32"),
@@ -309,6 +316,33 @@ for when you want to override that."
         )
     )]
     Compress(CompressCommand),
+    // Native-only: the browser's Convert page composes `extract` and `compress` itself.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    #[command(
+        about = "Turn a ROM, disc image, or archive into another format",
+        long_about = "\
+Turn a ROM, disc image, or archive into another format in one step.
+
+The format comes from the --output extension:
+
+  rom-weaver convert game.cso -o game.chd
+  rom-weaver convert game.rvz -o game.iso
+  rom-weaver convert game.cia -o game.cci
+  rom-weaver convert roms.rar -o roms.7z
+
+A compressed or archived input is unpacked first, up to eight levels deep, so a
+disc inside a .zip converts straight to .chd. Pass --select when an archive
+holds more than one ROM. An archive converted to .zip or .7z keeps every file.
+
+Formats that can be written: zip, 7z, chd, rvz, z3ds, and the uncompressed form
+of what is inside, such as .iso, .gcm, .cue, .gdi, .cci, .z64, or .xiso. A
+conversion that makes no sense, such as a cartridge ROM to .chd or .iso, stops
+with the formats that file can become.
+
+--codec, --level, and --rvz-block-size work as they do for `compress`."
+    )]
+    Convert(ConvertCommand),
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
@@ -393,7 +427,7 @@ pub enum PatchCommands {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
-            visible_alias = "weave",
+            alias = "weave",
             about = PATCH_APPLY_ABOUT,
             long_about = PATCH_APPLY_LONG_ABOUT,
             after_help = PATCH_APPLY_AFTER_HELP,
@@ -1864,6 +1898,11 @@ pub use extract_progress::{ExtractStepDetails, ExtractedFileEntry};
 #[path = "compress_trim_batch.rs"]
 mod compress_trim_batch;
 
+#[cfg(not(target_arch = "wasm32"))]
+mod convert_command;
+#[cfg(not(target_arch = "wasm32"))]
+mod convert_iso;
+
 // Pure planning (no threads/fs), so it compiles on wasm too - the browser calls `plan-extract-batch`
 // to schedule its multi-worker pool with the same Rust policy the native executor uses.
 #[path = "extract_batch_plan.rs"]
@@ -1958,6 +1997,8 @@ pub use self::{
 pub use parse_weave_for_fuzzing as parse_bundle_for_fuzzing;
 
 mod command_args;
+#[cfg(not(target_arch = "wasm32"))]
+pub use command_args::ConvertCommand;
 pub use command_args::{
     ArchiveSelectionArgs, ChdVerifyCommand, CheatAction, CheatCommand, CheatSelectionArgs,
     ChecksumCommand, CompressCommand, ExtractCommand, IdentifyCommand, IdentifyDatabaseCommands,
