@@ -1,3 +1,4 @@
+use super::rom_header_tools::{RomInfoSource, archive_member_path};
 use super::*;
 use rom_weaver_checksum::platform_detection::platform;
 
@@ -76,14 +77,24 @@ impl CliApp {
             source: probe_source,
             extracted_archives,
             mut cleanup_paths,
-        } = match self.resolve_probe_source(
-            &source,
-            &select,
-            &context,
-            no_extract,
-            no_ignore,
-            kind_filter,
-        ) {
+        } = match self
+            .require_one_rom_for_header(
+                &source,
+                &select,
+                no_extract || !rom_info,
+                no_ignore,
+                &context,
+            )
+            .and_then(|()| {
+                self.resolve_probe_source(
+                    &source,
+                    &select,
+                    &context,
+                    no_extract,
+                    no_ignore,
+                    kind_filter,
+                )
+            }) {
             Ok(resolved) => resolved,
             Err(error) => {
                 return self.finish(
@@ -129,7 +140,19 @@ impl CliApp {
             Self::attach_disc_id_details(&mut report, &probe_source);
         }
         if rom_info {
-            Self::attach_rom_info(&mut report, &probe_source, &context, &mut cleanup_paths);
+            let is_stream_codec = self.is_stream_codec(&source);
+            let rom = RomInfoSource {
+                file: &probe_source,
+                extracted_name: (extracted_archives > 0)
+                    .then(|| probe_source.file_name())
+                    .flatten()
+                    .map(|name| name.to_string_lossy().into_owned()),
+                extracted_path: cleanup_paths
+                    .last()
+                    .filter(|_| extracted_archives == 1 && !is_stream_codec)
+                    .and_then(|dir| archive_member_path(&probe_source, dir)),
+            };
+            Self::attach_rom_info(&mut report, rom, &context, &mut cleanup_paths);
         }
         if report.status == OperationStatus::Failed && (from_stdin || probe_source != source) {
             // Name what the user passed, not the private staging path it was resolved to.

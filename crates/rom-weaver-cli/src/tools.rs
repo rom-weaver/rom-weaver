@@ -3,15 +3,15 @@ use super::*;
 impl CliApp {
     pub(super) fn require_tool_outputs_available(outputs: &[PathBuf], force: bool) -> Result<()> {
         for output in outputs {
-            Self::check_ppf_undo_output(output, force)?;
+            Self::check_tool_output_available(output, force)?;
             ensure_output_available(output, force)?;
         }
         Ok(())
     }
 
     /// Refuses an occupied output without claiming the name, for a dry run too.
-    pub(super) fn check_ppf_undo_output(output: &Path, force: bool) -> Result<()> {
-        trace!(output = %output.display(), force, "checking PPF undo output availability");
+    pub(super) fn check_tool_output_available(output: &Path, force: bool) -> Result<()> {
+        trace!(output = %output.display(), force, "checking output availability");
         // `check_output_available` follows links and passes a dangling one, which
         // still occupies the name.
         let dangling = !output.exists() && fs::symlink_metadata(output).is_ok();

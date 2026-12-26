@@ -984,16 +984,29 @@ impl CliApp {
             candidates = %choices,
             "auto-extract failed: ambiguous candidates without interactive selection"
         );
-        Err(RomWeaverError::ValidationCode(
+        Err(Self::ambiguous_payload_error(
+            current_source,
+            source_label,
+            &choices,
+        ))
+    }
+
+    /// The failure for several payload candidates that nothing chose between.
+    pub(super) fn ambiguous_payload_error(
+        source: &Path,
+        source_label: &str,
+        choices: &str,
+    ) -> RomWeaverError {
+        RomWeaverError::ValidationCode(
             rom_weaver_core::ValidationCodeError::new(
                 rom_weaver_core::ERROR_CODE_EXTRACT_AMBIGUOUS_ENTRIES,
             )
             .with_message(format!(
                 "{source_label} payload resolution is ambiguous for `{}`; candidates: {choices}. Pass --select <pattern> to choose one payload",
-                current_source.display()
+                source.display()
             ))
-            .with_field("path", current_source.display().to_string()),
-        ))
+            .with_field("path", source.display().to_string()),
+        )
     }
 
     /// Best-effort removal of staged temp files/dirs. Missing paths and removal

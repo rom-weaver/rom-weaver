@@ -35,6 +35,11 @@ struct DiscSelectionGroup {
     size: Option<u64>,
 }
 
+/// The containers that hold named members of any kind.
+const MEMBER_ARCHIVE_FORMATS: [&str; 8] = [
+    "zip", "zipx", "7z", "rar", "tar", "tar.gz", "tar.bz2", "tar.xz",
+];
+
 impl CliApp {
     pub(super) fn archive_entry_kind_filter(
         rom_filter: bool,
@@ -589,6 +594,71 @@ impl CliApp {
             group.size = (total > 0).then_some(total);
         }
         groups
+    }
+
+    /// Fails for an archive that holds several ROMs when nothing can choose one, from its listing
+    /// and so before anything is extracted. A listing that fails is left to extraction to report.
+    pub(super) fn require_one_rom_for_header(
+        &self,
+        source: &Path,
+        select: &[String],
+        no_extract: bool,
+        no_ignore: bool,
+        context: &OperationContext,
+    ) -> Result<()> {
+        if no_extract || !select.is_empty() || self.interactive_selection_enabled {
+            return Ok(());
+        }
+        let Some(handler) = self
+            .containers
+            .probe(source)
+            .filter(|handler| MEMBER_ARCHIVE_FORMATS.contains(&handler.descriptor().name))
+        else {
+            return Ok(());
+        };
+        let entries = match Self::list_selection_entries(handler.as_ref(), source, false, context) {
+            Ok(entries) => entries,
+            Err(error) => {
+                debug!(%error, source = %source.display(), "could not count the archive's ROMs");
+                return Ok(());
+            }
+        };
+        let roms: Vec<String> = Self::build_logical_payload_groups(
+            &entries,
+            Self::archive_entry_kind_filter(true, false),
+            !no_ignore,
+        )
+        .into_iter()
+        // Extraction prefers a ROM over an archive beside it, so a nested archive is not counted.
+        .filter(|group| !self.is_archive_name(Path::new(&group.label)))
+        .map(|group| format!("`{}`", group.label))
+        .collect();
+        if roms.len() < 2 {
+            return Ok(());
+        }
+        Err(Self::ambiguous_payload_error(
+            source,
+            "ROM",
+            &roms.join(", "),
+        ))
+    }
+
+    fn is_archive_name(&self, name: &Path) -> bool {
+        self.is_stream_codec(name)
+            || self
+                .containers
+                .probe(name)
+                .is_some_and(|handler| MEMBER_ARCHIVE_FORMATS.contains(&handler.descriptor().name))
+    }
+
+    /// Whether `source` is a single compressed stream, such as `.gz`, with no member to select.
+    pub(super) fn is_stream_codec(&self, source: &Path) -> bool {
+        self.containers.probe(source).is_some_and(|handler| {
+            matches!(
+                handler.descriptor().name,
+                "gz" | "bz2" | "xz" | "zst" | "lz4"
+            )
+        })
     }
 
     pub(super) fn is_selection_resolution_error(label: &str) -> bool {

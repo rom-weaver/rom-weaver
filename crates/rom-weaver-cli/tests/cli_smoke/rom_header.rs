@@ -343,3 +343,355 @@ fn probe_reads_no_cartridge_header_from_a_disc_image() {
     let json = run_tool(&["probe", "--input", path_str(&input)]);
     assert!(json["details"]["rom_info"].is_null(), "{json}");
 }
+
+/// Each `header` command with a ROM it accepts.
+fn edit_commands(temp: &TempDir) -> Vec<(Vec<String>, PathBuf)> {
+    let rom = write_fixture(temp, "game.sfc", &snes_lorom());
+    let headered = write_fixture(temp, "game.smc", &[vec![0; 512], snes_lorom()].concat());
+    [
+        (&["remove"][..], headered),
+        (&["add", "--blank", "snes"][..], rom.clone()),
+        (&["repair"][..], rom),
+    ]
+    .into_iter()
+    .map(|(command, input)| {
+        let mut args = vec!["header".to_string()];
+        args.extend(command.iter().map(|arg| (*arg).to_string()));
+        args.extend(["--input".to_string(), path_str(&input).to_string()]);
+        (args, input)
+    })
+    .collect()
+}
+
+fn with_output<'a>(command: &'a [String], output: &'a Path, extra: &[&'a str]) -> Vec<&'a str> {
+    let mut args: Vec<&str> = command.iter().map(String::as_str).collect();
+    args.extend(["--output", path_str(output)]);
+    args.extend_from_slice(extra);
+    args
+}
+
+/// Runs `args` expecting a failure, and returns the reported message.
+fn failure_label(args: &[&str]) -> String {
+    let mut full = vec!["--json"];
+    full.extend_from_slice(args);
+    let failed = run_single_json_event(&full, 1);
+    failed["label"].as_str().expect("label").to_string()
+}
+
+#[test]
+fn header_commands_guard_their_output() {
+    let temp = setup_temp_dir();
+    let existing = write_fixture(&temp, "existing.bin", b"keep me");
+    let directory = temp.child("directory").path().to_path_buf();
+    fs::create_dir(&directory).expect("directory");
+
+    for (command, input) in edit_commands(&temp) {
+        let original = fs::read(&input).expect("input");
+        for dry_run in [&[][..], &["--dry-run"][..]] {
+            for output in [&input, &existing, &directory] {
+                let mut extra = vec!["--json"];
+                extra.extend_from_slice(dry_run);
+                command_stdout(&with_output(&command, output, &extra), 1);
+            }
+            let mut extra = vec!["--json", "--force"];
+            extra.extend_from_slice(dry_run);
+            command_stdout(&with_output(&command, &input, &extra), 1);
+            command_stdout(&with_output(&command, &directory, &extra), 1);
+        }
+        assert_eq!(fs::read(&input).expect("input"), original, "{command:?}");
+        assert_eq!(fs::read(&existing).expect("existing"), b"keep me");
+
+        let forced = write_fixture(&temp, "forced.bin", b"replace me");
+        command_stdout(
+            &with_output(&command, &forced, &["--json", "--force", "--dry-run"]),
+            0,
+        );
+        assert_eq!(fs::read(&forced).expect("forced"), b"replace me");
+        command_stdout(&with_output(&command, &forced, &["--json", "--force"]), 0);
+        assert_ne!(fs::read(&forced).expect("forced"), b"replace me");
+    }
+}
+
+#[test]
+fn header_add_never_writes_over_its_header_source() {
+    let temp = setup_temp_dir();
+    let input = write_fixture(&temp, "game.sfc", &snes_lorom());
+    let donor_bytes = [vec![0; 512], snes_lorom()].concat();
+    let donor = write_fixture(&temp, "donor.smc", &donor_bytes);
+    for extra in [&[][..], &["--force"][..], &["--force", "--dry-run"][..]] {
+        let mut args = vec![
+            "--json",
+            "header",
+            "add",
+            "--input",
+            path_str(&input),
+            "--from",
+            path_str(&donor),
+            "--output",
+            path_str(&donor),
+        ];
+        args.extend_from_slice(extra);
+        command_stdout(&args, 1);
+        assert!(fs::read(&donor).expect("donor") == donor_bytes);
+    }
+}
+
+#[test]
+fn header_commands_stream_to_stdout() {
+    let temp = setup_temp_dir();
+    for (command, _) in edit_commands(&temp) {
+        let file = temp.child("to-file.bin").path().to_path_buf();
+        command_stdout(&with_output(&command, &file, &["--force", "--json"]), 0);
+        let streamed = command_stdout(&with_output(&command, Path::new("-"), &[]), 0);
+        assert!(
+            streamed == fs::read(&file).expect("file output"),
+            "{command:?}"
+        );
+        for refused in ["--json", "--dry-run"] {
+            command_stdout(&with_output(&command, Path::new("-"), &[refused]), 2);
+        }
+    }
+}
+
+#[test]
+fn header_add_refuses_an_unrecognised_copier_header() {
+    let temp = setup_temp_dir();
+    for name in ["game.fig", "game.swc", "game.gd3"] {
+        let input = write_fixture(&temp, name, &[vec![0x5A; 512], snes_lorom()].concat());
+        let output = temp.child(format!("added-{name}")).path().to_path_buf();
+        let label = failure_label(&[
+            "header",
+            "add",
+            "--input",
+            path_str(&input),
+            "--blank",
+            "snes",
+            "--output",
+            path_str(&output),
+        ]);
+        assert!(label.contains("copier header already"), "{label}");
+        assert!(!output.exists());
+    }
+}
+
+#[test]
+fn header_add_refuses_an_empty_file() {
+    let temp = setup_temp_dir();
+    let input = write_fixture(&temp, "empty.sfc", &[]);
+    let output = temp.child("added.smc").path().to_path_buf();
+    let label = failure_label(&[
+        "header",
+        "add",
+        "--input",
+        path_str(&input),
+        "--blank",
+        "snes",
+        "--output",
+        path_str(&output),
+    ]);
+    assert!(label.contains("is empty"), "{label}");
+    assert!(!output.exists());
+}
+
+#[test]
+fn header_remove_refuses_a_file_that_only_starts_with_zeros() {
+    let temp = setup_temp_dir();
+    let input = write_fixture(&temp, "disc.iso", &vec![0_u8; 0x10_000]);
+    let output = temp.child("stripped.iso").path().to_path_buf();
+    for extra in [&[][..], &["--dry-run"][..]] {
+        let mut args = vec![
+            "header",
+            "remove",
+            "--input",
+            path_str(&input),
+            "--output",
+            path_str(&output),
+        ];
+        args.extend_from_slice(extra);
+        let label = failure_label(&args);
+        assert!(label.contains("no removable header"), "{label}");
+        assert!(!output.exists());
+    }
+
+    // Nor does `probe` offer to remove one.
+    let shown = command_stdout(&["--json", "probe", "--input", path_str(&input)], 0);
+    assert!(!String::from_utf8_lossy(&shown).contains("removable_header"));
+}
+
+#[test]
+fn header_remove_dry_run_reports_a_missing_header() {
+    let temp = setup_temp_dir();
+    let input = write_fixture(&temp, "game.sfc", &snes_lorom());
+    let output = temp.child("stripped.sfc").path().to_path_buf();
+    let label = failure_label(&[
+        "header",
+        "remove",
+        "--input",
+        path_str(&input),
+        "--output",
+        path_str(&output),
+        "--dry-run",
+    ]);
+    assert!(label.contains("removable ROM header"), "{label}");
+}
+
+#[test]
+fn header_add_without_a_source_names_both_flags() {
+    let temp = setup_temp_dir();
+    let input = write_fixture(&temp, "game.sfc", &snes_lorom());
+    let output = temp.child("added.smc").path().to_path_buf();
+    let refused = Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .args(["header", "add", "--input", path_str(&input)])
+        .args(["--output", path_str(&output)])
+        .output()
+        .expect("run");
+    assert_eq!(refused.status.code(), Some(2));
+    let message = String::from_utf8_lossy(&refused.stderr);
+    assert!(message.contains("--blank <SYSTEM>"), "{message}");
+}
+
+/// Zips `files` with the CLI itself.
+fn zip_fixture(temp: &TempDir, name: &str, files: &[(&str, &[u8])]) -> PathBuf {
+    let archive = temp.child(name).path().to_path_buf();
+    let inputs: Vec<PathBuf> = files
+        .iter()
+        .map(|(file, bytes)| write_fixture(temp, file, bytes))
+        .collect();
+    let mut args = vec!["compress", "--output", path_str(&archive)];
+    for input in &inputs {
+        args.extend(["--input", path_str(input)]);
+    }
+    command_stdout(&args, 0);
+    archive
+}
+
+#[test]
+fn archive_errors_name_the_archive_and_the_rom_inside_it() {
+    let temp = setup_temp_dir();
+    let archive = zip_fixture(&temp, "roms.zip", &[("snes-bad.sfc", &snes_lorom())]);
+    let output = temp.child("out.sfc").path().to_path_buf();
+    let message = failure_label(&[
+        "header",
+        "remove",
+        "--input",
+        path_str(&archive),
+        "--output",
+        path_str(&output),
+    ]);
+    assert!(
+        message.contains(&format!("`snes-bad.sfc` in `{}`", archive.display())),
+        "{message}"
+    );
+}
+
+#[test]
+fn probe_reports_the_archive_path_and_size_of_the_rom_it_read() {
+    let temp = setup_temp_dir();
+    let headered = [vec![0x5A; 512], snes_lorom()].concat();
+    let archive = zip_fixture(&temp, "one.zip", &[("game [!].smc", &headered)]);
+    for select in [&[][..], &["--select", "game [!].smc"][..]] {
+        let mut args = vec!["probe", "--input", path_str(&archive)];
+        args.extend_from_slice(select);
+        let info = run_tool(&args);
+        let info = &info["details"]["rom_info"];
+        assert_eq!(info["extracted_name"], "game [!].smc");
+        assert_eq!(info["extracted_path"], "game [!].smc");
+        assert_eq!(info["has_copier_header_size"], true);
+    }
+
+    let plain = write_fixture(&temp, "plain.sfc", &snes_lorom());
+    let info = run_tool(&["probe", "--input", path_str(&plain)]);
+    let info = &info["details"]["rom_info"];
+    assert!(info["extracted_name"].is_null());
+    assert!(info["extracted_path"].is_null());
+    assert!(info["has_copier_header_size"].is_null());
+}
+
+#[test]
+fn header_commands_count_an_archives_roms_before_extracting_them() {
+    let temp = setup_temp_dir();
+    let rom = snes_lorom();
+    let archive = zip_fixture(&temp, "two.zip", &[("a.sfc", &rom), ("b.sfc", &rom)]);
+    let output = temp.child("out.sfc").path().to_path_buf();
+    let events = command_stdout(
+        &[
+            "--json",
+            "header",
+            "repair",
+            "--input",
+            path_str(&archive),
+            "--output",
+            path_str(&output),
+        ],
+        1,
+    );
+    let events = String::from_utf8_lossy(&events);
+    assert!(events.contains("extract.ambiguous_entries"), "{events}");
+    assert!(events.contains("`a.sfc`, `b.sfc`"), "{events}");
+    assert!(!events.contains("extracting ROM payload"), "{events}");
+    assert!(!output.exists());
+}
+
+#[test]
+fn probe_reads_no_cartridge_header_from_a_raw_sega_cd_track() {
+    let temp = setup_temp_dir();
+    // A raw 2352-byte sector keeps the disc identifier behind its 16-byte sync header.
+    let mut track = vec![0_u8; 0x4000];
+    track[16..32].copy_from_slice(b"SEGADISCSYSTEM  ");
+    track[0x100..0x110].copy_from_slice(b"SEGA MEGA DRIVE ");
+    let input = write_fixture(&temp, "track01.bin", &track);
+    let shown = command_stdout(&["--json", "probe", "--input", path_str(&input)], 0);
+    assert!(!String::from_utf8_lossy(&shown).contains("rom_info"));
+}
+
+#[test]
+fn probe_lists_a_mega_drive_console_name_once() {
+    let temp = setup_temp_dir();
+    let mut rom = vec![0_u8; 0x1000];
+    rom[0x100..0x110].copy_from_slice(b"SEGA MEGA DRIVE ");
+    let input = write_fixture(&temp, "game.md", &rom);
+    let info = run_tool(&["probe", "--input", path_str(&input)]);
+    let fields = info["details"]["rom_info"]["fields"]
+        .as_array()
+        .expect("fields");
+    assert!(
+        fields.iter().any(|field| field["name"] == "Console name"),
+        "{fields:?}"
+    );
+    assert!(
+        fields.iter().all(|field| field["name"] != "System"),
+        "{fields:?}"
+    );
+}
+
+#[test]
+fn probe_reads_a_compressed_rom_and_offers_no_member_to_select() {
+    let temp = setup_temp_dir();
+    let mut encoder = GzEncoder::new(Vec::new(), DeflateCompression::default());
+    encoder.write_all(&snes_lorom()).expect("gzip rom");
+    let input = write_fixture(
+        &temp,
+        "game.sfc.gz",
+        &encoder.finish().expect("gzip finish"),
+    );
+    let info = run_tool(&["probe", "--input", path_str(&input)]);
+    let info = &info["details"]["rom_info"];
+    assert_eq!(info["system"], "snes");
+    assert!(info["extracted_path"].is_null(), "{info}");
+}
+
+#[test]
+fn probe_leaves_a_disc_image_inside_an_archive_packed() {
+    let temp = setup_temp_dir();
+    // Not a readable CHD, so unpacking it would fail loudly.
+    let archive = zip_fixture(&temp, "disc.zip", &[("disc.chd", b"not a chd")]);
+    let output = Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .args(["--json", "probe", "--input", path_str(&archive)])
+        .output()
+        .expect("run");
+    let events = String::from_utf8_lossy(&output.stdout);
+    // Probed where it lies in the extraction, not unpacked.
+    assert!(events.contains("failed to open chd"), "{events}");
+}

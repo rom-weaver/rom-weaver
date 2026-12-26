@@ -782,7 +782,21 @@ rom_size_bytes?: number, save_size_bytes?: number,
 /**
  * N64 only: the byte order the file is stored in (`big-endian` is `.z64`).
  */
-byte_order?: N64ByteOrder, checksum?: RomHeaderChecksum, fields?: Array<RomHeaderField>, };
+byte_order?: N64ByteOrder, checksum?: RomHeaderChecksum, fields?: Array<RomHeaderField>,
+/**
+ * The name of the ROM that was read, when it came out of an archive.
+ */
+extracted_name?: string,
+/**
+ * Its path inside the archive, as `--select` takes it. Absent for a ROM in a nested archive
+ * or in a single-file codec such as `.gz`, which have no member to select.
+ */
+extracted_path?: string,
+/**
+ * The file is 512 bytes over a whole number of KiB, so `header add` refuses to add a copier
+ * header to it.
+ */
+has_copier_header_size?: boolean, };
 
 export type SaveGameFile = {
 /**

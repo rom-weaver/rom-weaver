@@ -77,19 +77,22 @@ impl CliApp {
             Commands::Patch(PatchCommands::Undo(args)) => Some(self.plan_ppf_undo_dry_run(args)),
             Commands::Tools(ToolsCommands::Msu1(args)) => Some(self.plan_msu1_dry_run(args)),
             Commands::Header(HeaderCommands::Remove(args)) => {
-                Some(self.plan_header_tool_dry_run(command, &args.input, None, &args.output))
+                let output = (args.output.as_path(), args.force);
+                Some(self.plan_header_tool_dry_run(command, &args.input, None, output))
             }
             Commands::Header(HeaderCommands::Add(args)) => Some(self.plan_header_tool_dry_run(
                 command,
                 &args.input,
                 args.from.as_deref(),
-                &args.output,
+                (args.output.as_path(), args.force),
             )),
             Commands::Header(HeaderCommands::Repair(args)) => {
-                Some(self.plan_header_tool_dry_run(command, &args.input, None, &args.output))
+                let output = (args.output.as_path(), args.force);
+                Some(self.plan_header_tool_dry_run(command, &args.input, None, output))
             }
             Commands::Header(HeaderCommands::N64ByteOrder(args)) => {
-                Some(self.plan_header_tool_dry_run(command, &args.input, None, &args.output))
+                let output = (args.output.as_path(), args.force);
+                Some(self.plan_header_tool_dry_run(command, &args.input, None, output))
             }
             Commands::Setup(args) => Some(self.plan_setup_dry_run(args)),
             Commands::Identify(args) => Some(self.plan_identify_dry_run(args)),
@@ -652,7 +655,7 @@ impl CliApp {
                     "PPF undo output and source resolve to the same file; choose a different --output path");
             }
         }
-        if let Err(error) = Self::check_ppf_undo_output(&output, args.force) {
+        if let Err(error) = Self::check_tool_output_available(&output, args.force) {
             return self.plan_failed(command, OperationFamily::Patch, &error.to_string());
         }
         let mut report = OperationReport::succeeded(
@@ -818,14 +821,20 @@ impl CliApp {
     }
 
     /// Plans a `header` run: the inputs must be
-    /// readable and the output must not be one of them. The header itself is not read.
+    /// readable, and the output must not be one of them or be occupied. Only `header remove` of
+    /// an input that needs no extraction reads the header.
     fn plan_header_tool_dry_run(
         &self,
         command: &Commands,
         input: &Path,
         extra: Option<&Path>,
-        output: &Path,
+        (output, force): (&Path, bool),
     ) -> AppRunOutcome {
+        let checks_header = matches!(
+            command,
+            Commands::Header(HeaderCommands::Remove(args))
+                if args.no_extract || self.containers.probe(input).is_none()
+        );
         let command = Self::command_name(command);
         for path in std::iter::once(input).chain(extra) {
             if let Some(outcome) = self.plan_readable_file(command, OperationFamily::Command, path)
@@ -840,15 +849,26 @@ impl CliApp {
                 );
             }
         }
+        if let Err(error) = Self::check_tool_output_available(output, force) {
+            return self.plan_failed(command, OperationFamily::Command, &error.to_string());
+        }
+        if checks_header && let Err(error) = Self::detect_editable_rom_header(input) {
+            return self.plan_failed(command, OperationFamily::Command, &error.to_string());
+        }
+        let unchecked = if checks_header {
+            "destination access is not validated during dry run"
+        } else {
+            "archive members, the ROM header, and destination access are not validated during dry run"
+        };
         self.plan_succeeded(
             command,
             OperationFamily::Command,
-            &format!("dry run: would write `{}`; nothing written", output.display()),
+            &format!(
+                "dry run: would write `{}`; nothing written",
+                output.display()
+            ),
             vec![output.display().to_string()],
-            vec![
-                "archive members, the ROM header, and destination access are not validated during dry run"
-                    .to_string(),
-            ],
+            vec![unchecked.to_string()],
         )
     }
 

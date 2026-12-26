@@ -744,7 +744,7 @@ Recipe and output-path fields retain their bundle aliases. Command identifiers a
 | --- | --- | --- |
 | NES | `nes` | iNES or NES 2.0 header |
 | Famicom Disk System | `fds` | Disk info block, with or without the fwNES header |
-| SNES | `snes` | Internal header at LoROM, HiROM, or ExHiROM offsets, after any copier header |
+| SNES | `snes` | Internal header at LoROM or HiROM offsets, after any copier header |
 | PC Engine / TurboGrafx-16 | `pc-engine` | Copier header only |
 | N64 | `n64` | Cartridge header, in any byte order |
 | Game Boy and Game Boy Color | `game-boy`, `game-boy-color` | Cartridge header |
@@ -757,11 +757,15 @@ Recipe and output-path fields retain their bundle aliases. Command identifiers a
 | Atari 7800 | `atari-7800` | `.a78` header |
 | Atari Lynx | `atari-lynx` | `.lnx` header |
 
-In JSON, the fields are under `details.rom_info`. A field that the header does not carry is left out, and `rom_info` is absent for any other file. A WASM host gets it only when it sends `rom_info: true` with `probe`, because checking the checksum reads the whole ROM.
+In JSON, the fields are under `details.rom_info`. A field that the header does not carry is left out, and `rom_info` is absent for any other file. A WASM host gets it only when it sends `rom_info: true` with `probe`, because checking the checksum reads the whole ROM. A file with no readable header fails with `probe.no_rom_header`.
+
+A Sega CD image is not read as a Mega Drive cartridge.
 
 | Field | Meaning |
 | --- | --- |
 | `system`, `system_name` | The system ID above and its display name. |
+| `extracted_name`, `extracted_path` | For a ROM read from an archive: its file name, and its path inside the archive, as `--select` takes it. `extracted_path` is left out for a ROM in a nested archive or a single-file codec. |
+| `has_copier_header_size` | `true` for a file 512 bytes over a whole number of KiB, to which `header add` adds no copier header. |
 | `header_offset` | Byte offset of the internal header in the file. |
 | `removable_header` | A copier or format header: `kind`, `bytes`, `kept_by_default` (whether `patch apply --output-header auto` keeps it), and `nsrt` (whether it carries NSRT dump metadata). |
 | `title`, `game_code`, `maker`, `region`, `version` | The header's identity fields, as text. |
@@ -781,14 +785,14 @@ N64 checksums are checked with the CIC-6102 seed only. For other boot chips, `fi
 | Flag | Meaning |
 | --- | --- |
 | `-i`, `--input ROM` | Required. A ROM, or an archive that holds one. A positional file works too. |
-| `-o`, `--output PATH` | Required. The ROM to write. It must differ from every input. |
+| `-o`, `--output PATH` | Required. The ROM to write. It must differ from every input. `-` writes it to stdout, which cannot be a terminal and excludes `--json`, `--jsonl`, and `--dry-run`. |
 | `-s`, `--select`, `--no-extract`, `--no-ignore` | Choose the ROM inside an archive, as in [Reaching inside archives](#reaching-inside-archives). |
 | `-j`, `--threads auto\|N` | Threads for extraction. Default `auto`. |
 | `--force` | Replace an existing output. Without it, an existing output stops the command before it writes. |
 
-The output is always the raw ROM. Each command lists it under `details.emitted_files`. A dry run plans the output and writes nothing.
+The output is always the raw ROM. Each command lists it under `details.emitted_files`. A dry run plans the output and writes nothing. It fails when the real run would refuse the output path. `header remove` also fails a dry run for a ROM with no removable header, unless the input is an archive.
 
-`header remove` removes the copier or format header that `probe` reports, as `patch apply --output-header strip` does. It fails when the input has no removable header. `details.header` holds the `kind` and `bytes` removed.
+`header remove` removes the copier or format header that `probe` reports, as `patch apply --output-header strip` does. It fails when the input has no removable header. A file that only starts with 512 zero bytes counts as having one only when its size is 512 bytes over a whole number of KiB. `details.header` holds the `kind` and `bytes` removed.
 
 `header add` puts a header back on a headerless ROM. Exactly one of these is required:
 
@@ -797,7 +801,7 @@ The output is always the raw ROM. Each command lists it under `details.emitted_f
 | `--from ROM` | Copy the header from this headered ROM, as `patch apply --output-header keep` puts it back. |
 | `--blank snes\|pce` | Write a 512-byte copier header of zeros. |
 
-It fails when the input already has a header.
+It fails when the input is empty or already has a header. It also refuses to add a copier header to a file whose size is 512 bytes over a whole number of KiB.
 
 `header repair` repairs the internal checksums that `patch apply --repair-checksum` repairs. A copier header stays in place. When no repair matches, the output is an unchanged copy and the command warns.
 

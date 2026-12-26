@@ -8,9 +8,11 @@
 
 use super::rom_header_info::{
     ROM_TAIL_BYTES, RomHeaderChecksum, RomHeaderInfo, RomHeaderSource, STORED_CHECKSUM_FIELD,
-    find_gba_save_marker, gba_save_marker_overlap, parse_rom_header,
+    find_gba_save_marker, gba_save_marker_overlap, has_copier_header_size, is_blank_prefix_only,
+    parse_rom_header,
 };
 use super::*;
+use rom_weaver_core::ERROR_CODE_NO_ROM_HEADER;
 
 const HEADER_REMOVE_COMMAND: &str = "header-remove";
 const HEADER_ADD_COMMAND: &str = "header-add";
@@ -40,6 +42,24 @@ struct HeaderToolRequest<'a> {
 struct ResolvedHeaderToolInput {
     path: PathBuf,
     notes: Vec<String>,
+    /// Its path inside the innermost archive it came out of.
+    member: Option<String>,
+}
+
+/// The ROM file `probe` reads a header from.
+pub(super) struct RomInfoSource<'a> {
+    pub(super) file: &'a Path,
+    /// Its file name, when it came out of an archive.
+    pub(super) extracted_name: Option<String>,
+    /// Its path inside the archive, set only when `--select` picks it again.
+    pub(super) extracted_path: Option<String>,
+}
+
+/// `path` relative to the directory it was extracted into, `/`-separated.
+pub(super) fn archive_member_path(path: &Path, extract_dir: &Path) -> Option<String> {
+    let member = path.strip_prefix(extract_dir).ok()?;
+    let parts: Vec<_> = member.iter().map(|part| part.to_string_lossy()).collect();
+    Some(parts.join("/"))
 }
 
 /// What one header tool did to the bytes, for its report.
@@ -65,10 +85,11 @@ impl CliApp {
     /// container, patch, or disc image keeps its report.
     pub(super) fn attach_rom_info(
         report: &mut OperationReport,
-        path: &Path,
+        source: RomInfoSource<'_>,
         context: &OperationContext,
         temp_paths: &mut Vec<PathBuf>,
     ) {
+        let path = source.file;
         if report.family != OperationFamily::Command
             || rom_weaver_core::detect_disc_sheet(path).is_some()
             || rom_weaver_checksum::detect_rom_identity_for_path(path)
@@ -77,14 +98,21 @@ impl CliApp {
         {
             return;
         }
-        let info = match Self::inspect_rom_header(path, context, temp_paths) {
+        let mut info = match Self::inspect_rom_header(path, context, temp_paths) {
             Ok(Some(info)) => info,
-            Ok(None) => return trace!(path = %path.display(), "probe: no readable ROM header"),
+            Ok(None) => {
+                if report.status != OperationStatus::Succeeded {
+                    report.error_code = Some(ERROR_CODE_NO_ROM_HEADER.to_string());
+                }
+                return trace!(path = %path.display(), "probe: no readable ROM header");
+            }
             Err(error) => {
                 debug!(%error, path = %path.display(), "probe could not read the ROM header");
                 return;
             }
         };
+        info.extracted_name = source.extracted_name;
+        info.extracted_path = source.extracted_path;
         if report.status != OperationStatus::Succeeded {
             *report = OperationReport::succeeded(
                 OperationFamily::Command,
@@ -343,7 +371,18 @@ impl CliApp {
             request.output.extension().and_then(|value| value.to_str()),
         );
         temp_paths.push(staged.clone());
-        let result = transform(&resolved.path, &staged)?;
+        let result = transform(&resolved.path, &staged).map_err(|error| {
+            match (error, &resolved.member) {
+                // Name what the user passed, not the temporary file extracted from it.
+                (RomWeaverError::Validation(message), Some(member)) => {
+                    RomWeaverError::Validation(message.replace(
+                        &resolved.path.display().to_string(),
+                        &format!("{member}` in `{}", request.input.display()),
+                    ))
+                }
+                (error, _) => error,
+            }
+        })?;
         context.cancel().check()?;
         Self::require_tool_outputs_available(
             std::slice::from_ref(&request.output.to_path_buf()),
@@ -391,6 +430,7 @@ impl CliApp {
         context: &OperationContext,
         temp_paths: &mut Vec<PathBuf>,
     ) -> Result<ResolvedHeaderToolInput> {
+        self.require_one_rom_for_header(input, select, no_extract, no_ignore, context)?;
         let resolved = self.resolve_source_with_auto_extract(
             input,
             select,
@@ -410,6 +450,10 @@ impl CliApp {
             },
             true,
         )?;
+        let member = resolved
+            .cleanup_paths
+            .last()
+            .and_then(|dir| archive_member_path(&resolved.source, dir));
         temp_paths.extend(resolved.cleanup_paths);
         let mut notes = Vec::new();
         if resolved.extracted_archives > 0 {
@@ -421,7 +465,21 @@ impl CliApp {
         Ok(ResolvedHeaderToolInput {
             path: resolved.source,
             notes,
+            member,
         })
+    }
+
+    /// [`CliApp::detect_strippable_rom_header`], refusing a file that only starts with zeros.
+    pub(super) fn detect_editable_rom_header(path: &Path) -> Result<KnownRomHeaderMatch> {
+        let matched = Self::detect_strippable_rom_header(path)?;
+        let len = fs::metadata(path).io_op(IoOp::Inspect, path)?.len();
+        if is_blank_prefix_only(matched.header, len) {
+            return Err(RomWeaverError::Validation(format!(
+                "`{}` has no removable header: its first {ROM_HEADER_BYTES} bytes are zeros, but its size is not that of a ROM with a copier header",
+                path.display()
+            )));
+        }
+        Ok(matched)
     }
 
     fn run_header_remove(&self, args: HeaderRemoveCommand) -> AppRunOutcome {
@@ -436,7 +494,7 @@ impl CliApp {
             force: args.force,
         };
         self.run_header_tool(&request, &[], |input, staged| {
-            let header = Self::detect_strippable_rom_header(input)?;
+            let header = Self::detect_editable_rom_header(input)?;
             let bytes = header.stripped_bytes().unwrap_or(ROM_HEADER_BYTES);
             debug!(header = ?header.header, bytes, "removing ROM header");
             Self::copy_skipping_prefix(input, staged, bytes as u64)?;
@@ -468,7 +526,7 @@ impl CliApp {
         let blank = args.blank;
         let extra: Vec<&Path> = from.iter().map(PathBuf::as_path).collect();
         self.run_header_tool(&request, &extra, |input, staged| {
-            if let Ok(existing) = Self::detect_strippable_rom_header(input) {
+            if let Ok(existing) = Self::detect_editable_rom_header(input) {
                 return Err(RomWeaverError::Validation(format!(
                     "`{}` already has a {} header; remove it first with `header remove`",
                     input.display(),
@@ -477,7 +535,7 @@ impl CliApp {
             }
             let (header, kind, source) = match (&from, blank) {
                 (Some(from), _) => {
-                    let matched = Self::detect_strippable_rom_header(from)?;
+                    let matched = Self::detect_editable_rom_header(from)?;
                     let bytes = matched.stripped_bytes().unwrap_or(ROM_HEADER_BYTES);
                     let mut header = vec![0_u8; bytes];
                     File::open(from)
@@ -501,6 +559,20 @@ impl CliApp {
                     ));
                 }
             };
+            let input_len = fs::metadata(input).io_op(IoOp::Inspect, input)?.len();
+            if input_len == 0 {
+                return Err(RomWeaverError::Validation(format!(
+                    "`{}` is empty; nothing added",
+                    input.display()
+                )));
+            }
+            // A file this shape already starts with a copier header, recognised or not.
+            if header.len() == ROM_HEADER_BYTES && has_copier_header_size(input_len) {
+                return Err(RomWeaverError::Validation(format!(
+                    "`{}` is {ROM_HEADER_BYTES} bytes over a whole number of KiB, so it seems to have a copier header already; nothing added",
+                    input.display()
+                )));
+            }
             debug!(kind, bytes = header.len(), "adding ROM header");
             Self::copy_with_optional_header(input, staged, Some(&header))?;
             Ok(HeaderToolResult {

@@ -127,6 +127,20 @@ pub struct RomHeaderInfo {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub fields: Vec<RomHeaderField>,
+    /// The name of the ROM that was read, when it came out of an archive.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub extracted_name: Option<String>,
+    /// Its path inside the archive, as `--select` takes it. Absent for a ROM in a nested archive
+    /// or in a single-file codec such as `.gz`, which have no member to select.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub extracted_path: Option<String>,
+    /// The file is 512 bytes over a whole number of KiB, so `header add` refuses to add a copier
+    /// header to it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub has_copier_header_size: bool,
 }
 
 impl RomHeaderInfo {
@@ -148,6 +162,9 @@ impl RomHeaderInfo {
             byte_order: None,
             checksum: None,
             fields: Vec::new(),
+            extracted_name: None,
+            extracted_path: None,
+            has_copier_header_size: false,
         }
     }
 
@@ -231,10 +248,25 @@ pub(super) fn removable_header_kind_for(
     removable_header_kind(header)
 }
 
+/// Whether a file is 512 bytes over a whole number of KiB, the size of a ROM behind a copier
+/// header.
+pub(super) fn has_copier_header_size(len: u64) -> bool {
+    len % SNES_COPIER_HEADER_MODULUS == ROM_HEADER_BYTES as u64
+}
+
+/// Whether the only sign of a copier header is 512 zero bytes on a file that is not 512 bytes
+/// over a whole number of KiB, as an `.iso` or other image that begins with zeros is.
+pub(super) fn is_blank_prefix_only(header: KnownRomHeader, len: u64) -> bool {
+    header == KnownRomHeader::SmcZero && !has_copier_header_size(len)
+}
+
 /// The removable header at the start of `source`, by the rules `patch apply` strips with.
 pub(super) fn detect_removable_header(source: &RomHeaderSource<'_>) -> Option<RomRemovableHeader> {
     let matched =
         detect_strippable_rom_header_from_prefix(source.prefix, source.len, source.extension)?;
+    if is_blank_prefix_only(matched.header, source.len) {
+        return None;
+    }
     let bytes = matched.stripped_bytes()?;
     let header_bytes = source.prefix.get(..bytes)?;
     let kind = removable_header_kind_for(matched.header, source.extension);
@@ -249,6 +281,9 @@ pub(super) fn detect_removable_header(source: &RomHeaderSource<'_>) -> Option<Ro
 
 /// Parse the header in `source`, or `None` when no supported system's header is there.
 pub(super) fn parse_rom_header(source: &RomHeaderSource<'_>) -> Option<RomHeaderInfo> {
+    if is_sega_cd_image(source.prefix) {
+        return None;
+    }
     let removable = detect_removable_header(source);
     let prefix = source.prefix;
     let parsed = parse_nes(prefix)
@@ -279,6 +314,7 @@ pub(super) fn parse_rom_header(source: &RomHeaderSource<'_>) -> Option<RomHeader
         });
     let mut info = parsed?;
     info.removable_header = removable;
+    info.has_copier_header_size = has_copier_header_size(source.len);
     trace!(
         system = %info.system,
         header_offset = info.header_offset,
@@ -286,6 +322,22 @@ pub(super) fn parse_rom_header(source: &RomHeaderSource<'_>) -> Option<RomHeader
         "parsed ROM header"
     );
     Some(info)
+}
+
+/// A Sega CD disc image repeats the Mega Drive cartridge header at 0x100. Its own identifier is at
+/// the start of sector 0, behind the 16-byte sync header in a raw 2352-byte image.
+fn is_sega_cd_image(prefix: &[u8]) -> bool {
+    const IDENTIFIERS: [&[u8]; 4] = [
+        b"SEGADISCSYSTEM",
+        b"SEGABOOTDISC",
+        b"SEGADISC ",
+        b"SEGADATADISC",
+    ];
+    [0, 16].into_iter().any(|offset| {
+        prefix
+            .get(offset..)
+            .is_some_and(|sector| IDENTIFIERS.iter().any(|id| sector.starts_with(id)))
+    })
 }
 
 /// Index into [`GBA_SAVE_MARKERS`] of the first save library named in `bytes`.
@@ -880,7 +932,7 @@ fn parse_mega_drive(prefix: &[u8]) -> Option<RomHeaderInfo> {
     } else {
         RomHeaderInfo::new("mega-drive", "Sega Mega Drive / Genesis", 0x100)
     };
-    info.field("System", system_text);
+    info.field("Console name", system_text);
     info.title = header_text(&header[0x150..0x180]).or_else(|| header_text(&header[0x120..0x150]));
     if let Some(domestic) = header_text(&header[0x120..0x150])
         && info.title.as_deref() != Some(domestic.as_str())

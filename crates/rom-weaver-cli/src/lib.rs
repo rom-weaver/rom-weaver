@@ -713,7 +713,8 @@ Put a header back on a headerless ROM.
 --from copies the header of another headered ROM, the way `patch apply
 --output-header keep` restores the header it stripped to patch. --blank snes or
 --blank pce writes a blank 512-byte copier header, which is all copier headers
-need. A ROM that already has a removable header is refused."
+need. A ROM that already has a removable header is refused, and so is a file
+whose size shows a copier header that is not recognised."
         )
     )]
     Add(HeaderAddCommand),

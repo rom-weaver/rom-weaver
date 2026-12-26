@@ -79,6 +79,10 @@ pub struct HeaderRemoveCommand {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    command(group(clap::ArgGroup::new("header_source").required(true).args(["from", "blank"])))
+)]
 pub struct HeaderAddCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
@@ -105,8 +109,6 @@ pub struct HeaderAddCommand {
         arg(
             long,
             value_name = "ROM",
-            conflicts_with = "blank",
-            required_unless_present = "blank",
             help = "Copy the header from this headered ROM, as `patch apply --output-header keep` puts it back"
         )
     )]
