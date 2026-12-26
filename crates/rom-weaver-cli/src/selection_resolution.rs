@@ -1,5 +1,6 @@
 use super::*;
 use crate::path_access::path_basename;
+use rom_weaver_core::{KindFilterNameMatch, is_dcp_patch_name};
 
 /// The destination and selection settings for an extract-with-interactive-fallback call,
 /// grouped so the helper takes one descriptor instead of six positional arguments.
@@ -33,6 +34,21 @@ struct DiscSelectionGroup {
     members: Vec<String>,
     /// Summed size of every member file, when known; drives the prompt's size hint.
     size: Option<u64>,
+}
+
+/// The containers that hold named members of any kind.
+const MEMBER_ARCHIVE_FORMATS: [&str; 8] = [
+    "zip", "zipx", "7z", "rar", "tar", "tar.gz", "tar.bz2", "tar.xz",
+];
+/// The containers that compress one file.
+const STREAM_CODEC_FORMATS: [&str; 5] = ["gz", "bz2", "xz", "zst", "lz4"];
+
+/// What the one ROM in an archive's listing is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum SoleArchiveRom {
+    Cartridge,
+    /// A disc sheet with its tracks, which has no cartridge header.
+    Disc,
 }
 
 impl CliApp {
@@ -501,6 +517,10 @@ impl CliApp {
                 let lower = entry.path.to_ascii_lowercase();
                 lower.ends_with(".cue") || lower.ends_with(".gdi")
             })
+            .filter(|entry| {
+                !(ignore_common_files
+                    && rom_weaver_core::should_ignore_common_container_file(&entry.path))
+            })
             .map(|entry| normalize_archive_name(&entry.path))
             .filter(|name| !name.is_empty())
             .collect();
@@ -589,6 +609,88 @@ impl CliApp {
             group.size = (total > 0).then_some(total);
         }
         groups
+    }
+
+    /// Fails for an archive that holds several ROMs when nothing can choose one, from its listing
+    /// and so before anything is extracted, and otherwise says what its one ROM is. Returns `None`
+    /// when the listing is not read or names no ROM. A listing that fails is left to extraction to
+    /// report.
+    pub(super) fn require_one_rom_for_header(
+        &self,
+        source: &Path,
+        select: &[String],
+        no_extract: bool,
+        no_ignore: bool,
+        context: &OperationContext,
+    ) -> Result<Option<SoleArchiveRom>> {
+        // A `.dcp` is a ZIP-shaped patch, not an archive of ROMs.
+        if no_extract
+            || !select.is_empty()
+            || self.interactive_selection_enabled
+            || is_dcp_patch_name(&source.to_string_lossy())
+        {
+            return Ok(None);
+        }
+        let Some(handler) = self
+            .containers
+            .probe(source)
+            .filter(|handler| MEMBER_ARCHIVE_FORMATS.contains(&handler.descriptor().name))
+        else {
+            return Ok(None);
+        };
+        let entries = match Self::list_selection_entries(handler.as_ref(), source, false, context) {
+            Ok(entries) => entries,
+            Err(error) => {
+                debug!(%error, source = %source.display(), "could not count the archive's ROMs");
+                return Ok(None);
+            }
+        };
+        let rom_filter = Self::archive_entry_kind_filter(true, false);
+        let roms: Vec<String> =
+            Self::build_logical_payload_groups(&entries, rom_filter, !no_ignore)
+                .into_iter()
+                // Extraction prefers a ROM over an archive beside it, so a nested archive is not counted.
+                .filter(|group| !self.is_archive_name(Path::new(&group.label)))
+                // A name that says nothing, such as an extensionless patch, is classified by extraction.
+                .filter(|group| {
+                    !matches!(
+                        rom_filter.classify_name(&group.label),
+                        KindFilterNameMatch::Unnamed | KindFilterNameMatch::UnnamedStream
+                    )
+                })
+                .map(|group| group.label)
+                .collect();
+        match roms.as_slice() {
+            [] => Ok(None),
+            [rom] if rom_weaver_core::detect_disc_sheet(Path::new(rom)).is_some() => {
+                Ok(Some(SoleArchiveRom::Disc))
+            }
+            [_] => Ok(Some(SoleArchiveRom::Cartridge)),
+            _ => {
+                let choices: Vec<String> = roms.iter().map(|rom| format!("`{rom}`")).collect();
+                Err(Self::ambiguous_payload_error(
+                    source,
+                    "ROM",
+                    &choices.join(", "),
+                ))
+            }
+        }
+    }
+
+    /// Judged by extension alone: `name` is an archive entry, so no local file of that name is read.
+    fn is_archive_name(&self, name: &Path) -> bool {
+        self.containers.handlers().iter().any(|handler| {
+            let format = handler.descriptor().name;
+            (MEMBER_ARCHIVE_FORMATS.contains(&format) || STREAM_CODEC_FORMATS.contains(&format))
+                && handler.descriptor().matches_path(name)
+        })
+    }
+
+    /// Whether `source` is a single compressed stream, such as `.gz`, with no member to select.
+    pub(super) fn is_stream_codec(&self, source: &Path) -> bool {
+        self.containers
+            .probe(source)
+            .is_some_and(|handler| STREAM_CODEC_FORMATS.contains(&handler.descriptor().name))
     }
 
     pub(super) fn is_selection_resolution_error(label: &str) -> bool {

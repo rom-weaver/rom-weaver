@@ -385,7 +385,10 @@ const COMMAND_GROUPS: &[(&str, &[&str])] = &[
             "probe", "identify", "checksum", "verify", "cheat", "formats", "test",
         ],
     ),
-    ("Convert", &["convert", "extract", "compress", "trim"]),
+    (
+        "Convert",
+        &["convert", "extract", "compress", "trim", "header"],
+    ),
     ("Patch", &["patch", "weave"]),
     ("Organize", &["rename", "playlist", "save"]),
     (

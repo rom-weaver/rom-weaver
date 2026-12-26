@@ -14,6 +14,7 @@ Choose [Checksum](checksum-roms-browser.md) to calculate a file's hash and compa
 - [Identify a file](#identify-a-file)
 - [Search without a file](#search-without-a-file)
 - [Inspect known cheats](#inspect-known-cheats)
+- [Read a ROM header or write a fixed copy](#read-a-rom-header-or-write-a-fixed-copy)
 - [Make a RetroArch playlist](#make-a-retroarch-playlist)
 - [Compare a checksum](#compare-a-checksum)
 
@@ -60,6 +61,13 @@ Follow [Search ROM checksums](search-rom-checksums-browser.md) to look up an exi
 4. Open **Code details** for original database fields and import warnings.
 
 This view is for inspection. It includes checksum-only matches and candidates found inside archives, even when rom-weaver has not verified that a code is compatible with those exact bytes. Open [Apply cheat codes](https://rom-weaver.com/apply-cheats) or [Create a patch from cheat codes](https://rom-weaver.com/create-rom-cheat-patch) to classify and use a code.
+
+## Read a ROM header or write a fixed copy
+
+1. Add your ROMs, or archives that hold one ROM, to [Identify](https://rom-weaver.com/identify-rom). Extract one ROM first from an archive that holds several. A compressed disc image, such as CHD or RVZ, is not unpacked.
+2. Open **ROM header** below the results. It lists what each ROM's own header says.
+3. Select the change you want. Only changes that apply to that ROM are offered: **Remove header**, **Add a blank copier header**, **Fix the checksum**, or **Convert to** another N64 byte order.
+4. The changed copy downloads, and your file stays as it was. Select **Download** to save the copy again.
 
 ## Make a RetroArch playlist
 

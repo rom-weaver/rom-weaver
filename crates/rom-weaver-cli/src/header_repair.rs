@@ -22,7 +22,7 @@ const OTHER_SYSTEM_EXTENSIONS: &[&str] = &[
     "wsc", "xiso", "z3ds", "z3dsx", "z64", "zcci", "zcia", "zcxi", "zso",
 ];
 
-const SNES_EXTENSIONS: &[&str] = &["bs", "fig", "gd3", "gd7", "sfc", "smc", "swc"];
+pub(super) const SNES_EXTENSIONS: &[&str] = &["bs", "fig", "gd3", "gd7", "sfc", "smc", "swc"];
 
 /// Header signatures that positively name another system. GBA is checked by its whole boot
 /// logo instead, and MSX's two bytes are too weak to count.
@@ -77,7 +77,8 @@ impl CliApp {
             is_msx, "checked which system the ROM belongs to"
         );
         Ok(WeakRepairGate {
-            snes: !is_other_system && !is_msx,
+            // A Satellaview dump leaves its header out of the sum, unlike a cartridge.
+            snes: !is_other_system && !is_msx && !is_one_of(&["bs"]),
             msx: !is_other_system && !is_one_of(SNES_EXTENSIONS),
             mega_drive: !is_disc,
         })

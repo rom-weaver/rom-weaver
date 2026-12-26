@@ -124,6 +124,9 @@ pub enum Commands {
 Identify a file. Reports what format it is, which console it is for, whether it
 carries a copier header, and what is inside it if it is an archive.
 
+For a cartridge ROM it also shows the internal header: title, region, cartridge
+type, save type, and whether the header's checksum is valid. `header` changes it.
+
 `rom-weaver inspect` runs this same command under another name.
 
 Archives are opened automatically, so pointing this at a .zip describes the ROM
@@ -430,6 +433,19 @@ footer recording what was cut."
     Save(SaveCommands),
     #[cfg_attr(
         not(target_arch = "wasm32"),
+        command(
+            subcommand,
+            about = "Remove, add, or repair a ROM's header",
+            long_about = "\
+Remove, add, or repair a ROM's header without a patch.
+
+`probe` shows the header a ROM has. Each command here writes a new file and
+leaves the input as it is."
+        )
+    )]
+    Header(HeaderCommands),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
         command(subcommand, hide = true, about = "One-off recovery tools")
     )]
     Tools(ToolsCommands),
@@ -665,6 +681,118 @@ incomplete audio frames and loop points outside the track.
         command(hide = true, about = "Old spelling of `playlist` with a `.lpl` output")
     )]
     Lpl(LplCommand),
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(Subcommand))]
+#[cfg_attr(feature = "typescript-types", derive(TS))]
+#[serde(rename_all = "kebab-case", tag = "type", content = "args")]
+#[cfg_attr(
+    feature = "typescript-types",
+    ts(rename_all = "kebab-case", tag = "type", content = "args")
+)]
+pub enum HeaderCommands {
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
+            about = "Remove a copier or format header from a ROM",
+            long_about = "\
+Remove a copier or format header from a ROM.
+
+Covers the headers `patch apply --output-header strip` removes: SNES and PC
+Engine copier headers, Game Doctor headers, iNES, fwNES (FDS), Atari 7800 A78
+and Atari Lynx LNX. The output has the same bytes as that option with no patch.
+A ROM with no removable header is an error, and nothing is written."
+        )
+    )]
+    Remove(HeaderRemoveCommand),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
+            about = "Put a header back on a headerless ROM",
+            long_about = "\
+Put a header back on a headerless ROM.
+
+--from copies the header of another headered ROM, the way `patch apply
+--output-header keep` restores the header it stripped to patch. --blank snes or
+--blank pce writes a blank 512-byte copier header, which is all copier headers
+need. A ROM that already has a removable header is refused, and so is a file
+whose size shows a copier header that is not recognised."
+        )
+    )]
+    Add(HeaderAddCommand),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
+            about = "Repair the checksum in a ROM's internal header",
+            long_about = "\
+Repair the checksum in a ROM's internal header, so a console or emulator does
+not reject it.
+
+Runs the same repair as `patch apply --repair-checksum` and writes the same
+bytes. Supported: SNES, NES, Game Boy, GBA, Mega Drive, Master System and Game
+Gear, N64, NDS and the other systems that option covers. A ROM no repair
+matches is copied unchanged, with a warning."
+        )
+    )]
+    Repair(HeaderRepairCommand),
+    /// Webapp plumbing. `convert` changes the byte order in a terminal, but it is native only.
+    #[cfg_attr(not(target_arch = "wasm32"), command(skip))]
+    N64ByteOrder(N64ByteOrderCommand),
+}
+
+/// A blank copier header `header add --blank` can write.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(ValueEnum))]
+#[cfg_attr(feature = "typescript-types", derive(TS))]
+#[serde(rename_all = "kebab-case")]
+pub enum BlankCopierHeader {
+    /// A 512-byte SNES copier header
+    Snes,
+    /// A 512-byte PC Engine copier header
+    Pce,
+}
+
+/// The byte order [`HeaderCommands::N64ByteOrder`] writes.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript-types", derive(TS))]
+#[serde(rename_all = "kebab-case")]
+pub enum N64ByteOrderTarget {
+    /// Big-endian (.z64)
+    #[serde(alias = "big-endian")]
+    Z64,
+    /// Byte-swapped (.v64)
+    #[serde(alias = "byte-swapped")]
+    V64,
+    /// Little-endian (.n64)
+    #[serde(alias = "little-endian")]
+    N64,
+}
+
+impl N64ByteOrderTarget {
+    const fn order(self) -> N64ByteOrder {
+        match self {
+            Self::Z64 => N64ByteOrder::BigEndian,
+            Self::V64 => N64ByteOrder::ByteSwapped,
+            Self::N64 => N64ByteOrder::LittleEndian,
+        }
+    }
+
+    const fn from_order(order: N64ByteOrder) -> Self {
+        match order {
+            N64ByteOrder::BigEndian => Self::Z64,
+            N64ByteOrder::ByteSwapped => Self::V64,
+            N64ByteOrder::LittleEndian => Self::N64,
+        }
+    }
+
+    const fn id(self) -> &'static str {
+        match self {
+            Self::Z64 => "z64",
+            Self::V64 => "v64",
+            Self::N64 => "n64",
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1902,6 +2030,9 @@ pub use msu1::{Msu1PackPlan, Msu1PlannedFile, Msu1TrackProblem};
 #[path = "lpl.rs"]
 mod lpl;
 pub use lpl::{RetroArchPlaylist, RetroArchPlaylistItem};
+mod rom_header_info;
+pub use rom_header_info::{RomHeaderChecksum, RomHeaderField, RomHeaderInfo, RomRemovableHeader};
+mod rom_header_tools;
 
 #[path = "ingest_command.rs"]
 mod ingest_command;
@@ -2038,10 +2169,11 @@ mod command_args;
 pub use command_args::ConvertCommand;
 pub use command_args::{
     ArchiveSelectionArgs, ChdVerifyCommand, CheatAction, CheatCommand, CheatSelectionArgs,
-    ChecksumCommand, CompressCommand, ExtractCommand, IdentifyCommand, IdentifyDatabaseCommands,
-    IdentifyDatabaseDirCommand, IdentifyDatabaseGroupCommand, IdentifyDatabaseImportCommand,
-    IdentifyDatabaseInstallCommand, IdentifyDatabaseSystemCommand, IdentifyDatabaseUpdateCommand,
-    IdentifySubcommands, IngestCommand, LplCommand, LplOptions, Msu1Command, PATCH_APPLY_ABOUT,
+    ChecksumCommand, CompressCommand, ExtractCommand, HeaderAddCommand, HeaderRemoveCommand,
+    HeaderRepairCommand, IdentifyCommand, IdentifyDatabaseCommands, IdentifyDatabaseDirCommand,
+    IdentifyDatabaseGroupCommand, IdentifyDatabaseImportCommand, IdentifyDatabaseInstallCommand,
+    IdentifyDatabaseSystemCommand, IdentifyDatabaseUpdateCommand, IdentifySubcommands,
+    IngestCommand, LplCommand, LplOptions, Msu1Command, N64ByteOrderCommand, PATCH_APPLY_ABOUT,
     PATCH_APPLY_AFTER_HELP, PATCH_APPLY_AFTER_LONG_HELP, PATCH_APPLY_HELP_TEMPLATE,
     PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCreateCommand, PatchValidateCommand,
     PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand, RenameCommand,
