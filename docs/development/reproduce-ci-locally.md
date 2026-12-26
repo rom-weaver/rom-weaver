@@ -215,7 +215,15 @@ Run focused or broad mutation evidence:
 mise run quality-mutation diff main
 mise run quality-mutation broad
 mise run quality-mutation broad 0/64
+mise run quality-mutation wide 0/240
 mise run quality-mutation list
+```
+
+`wide` covers the containers and CLI crates, the save engine, and core file I/O. The webapp has its own tool, installed on its own. It edits `src` in place and restores it when it ends, so commit or stash your changes first:
+
+```bash
+npm --prefix packages/rom-weaver-webapp/mutation ci --ignore-scripts
+mise run quality-mutation-webapp 0/64
 ```
 
 Inspect `.agent/quality-mutation/summary.json` and `mutants.out` for surviving locations and timeouts. A timeout is not a test catch. Unviable mutants (ones that fail to compile, such as `Default::default()` for a type without `Default`) are counted under `unviable` but neither catch nor fail the run; a broken baseline build still fails it. Investigate an apparent equivalent survivor before proposing a narrow documented exclusion. Do not relax limits merely to make a run green.
