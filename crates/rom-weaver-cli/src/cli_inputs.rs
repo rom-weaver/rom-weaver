@@ -23,6 +23,7 @@ pub(crate) fn decorate(command: Command) -> Command {
         .mut_subcommand("ingest", decorate_scalar)
         .mut_subcommand("identify", decorate_identify)
         .mut_subcommand("compress", decorate_many)
+        .mut_subcommand("convert", decorate_scalar)
         .mut_subcommand("trim", decorate_many)
         .mut_subcommand("tools", |tools| tools.mut_subcommand("lpl", decorate_many))
         // Patches stay behind --patch so their order reads clearly; only the ROM
@@ -70,6 +71,7 @@ pub(crate) fn resolve(command: &mut Commands, matches: &ArgMatches) -> Result<()
         Commands::Ingest(args) => resolve_scalar(&mut args.input, command_matches),
         Commands::Identify(args) => resolve_optional(&mut args.input, command_matches),
         Commands::Compress(args) => resolve_many(&mut args.input, command_matches),
+        Commands::Convert(args) => resolve_scalar(&mut args.input, command_matches),
         Commands::Trim(args) => resolve_many(&mut args.input, command_matches),
         Commands::Tools(ToolsCommands::Lpl(args)) => match command_matches.subcommand() {
             Some((_, lpl_matches)) => resolve_many(&mut args.input, lpl_matches),

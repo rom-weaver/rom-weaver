@@ -1,8 +1,9 @@
 use super::cia::CIA_HEADER_SIZE_BYTES;
 use super::*;
-use rom_weaver_checksum::parallel_hashing_pays_off;
+use rom_weaver_checksum::{STREAMING_CHECKSUM_QUEUE_CHUNKS, parallel_hashing_pays_off};
 use rom_weaver_core::{
-    IoOp, IoResultExt, bounded_items_for_threads, parallel_heap_reserve, reserve_parallel_heap,
+    IoOp, IoResultExt, PARALLEL_HEAP_RESERVE_MAX_BYTES, bounded_items_for_threads,
+    parallel_heap_reserve, reserve_parallel_heap,
 };
 use std::ops::Range;
 use tracing::{debug, trace};
@@ -352,6 +353,8 @@ impl<'a> Z3dsFrameCompressor<'a> {
 struct Z3dsExtractThreads {
     decode: usize,
     hash: usize,
+    /// Checksum workers that `hash` starts beside the decoders.
+    hash_workers: usize,
 }
 
 impl Z3dsExtractThreads {
@@ -363,7 +366,19 @@ impl Z3dsExtractThreads {
         } else {
             decode
         };
-        Self { decode, hash }
+        Self {
+            decode,
+            hash,
+            hash_workers,
+        }
+    }
+
+    /// Drop decoders until `heap_reserve` is at most `limit` bytes or one decoder is left.
+    fn fit_heap(mut self, limit: usize, heap_reserve: impl Fn(&Self) -> usize) -> Self {
+        while self.decode > 1 && heap_reserve(&self) > limit {
+            self.decode -= 1;
+        }
+        self
     }
 }
 
@@ -458,10 +473,12 @@ impl<R: Read + Seek> Seek for Z3dsPayloadReader<R> {
     }
 }
 
+const MIB: usize = 1024 * 1024;
+const THREAD_STACK_BYTES: usize = 2 * MIB;
+
 /// Resident size of one zstd compression context after a 1 MiB frame, measured with
 /// `ZSTD_sizeof_CCtx` at levels 3 (1.2 MiB), 10 (10.5 MiB), and 19 through 22 (17.3 MiB).
 fn z3ds_compressor_context_bytes(level: i32) -> usize {
-    const MIB: usize = 1024 * 1024;
     match level {
         ..=3 => 2 * MIB,
         4..=12 => 11 * MIB,
@@ -474,7 +491,6 @@ fn z3ds_compressor_context_bytes(level: i32) -> usize {
 /// raw or compressed, plus the one each worker is compressing into. These are allocated while
 /// siblings run, so they MUST be reserved on the coordinating thread first.
 pub(crate) fn z3ds_create_heap_reserve(workers: usize, level: i32) -> usize {
-    const THREAD_STACK_BYTES: usize = 2 * 1024 * 1024;
     let frame_buffers = bounded_items_for_threads(workers).saturating_add(workers);
     frame_buffers
         .saturating_mul(Z3DS_DEFAULT_FRAME_SIZE_BYTES)
@@ -482,6 +498,38 @@ pub(crate) fn z3ds_create_heap_reserve(workers: usize, level: i32) -> usize {
             z3ds_compressor_context_bytes(level).saturating_add(THREAD_STACK_BYTES),
         ))
         .saturating_add(parallel_heap_reserve(0))
+}
+
+/// Heap for a threaded extract of frames above the chunk limit. Workers allocate it while siblings
+/// run, so it MUST be reserved on the coordinating thread first.
+fn z3ds_extract_heap_reserve(
+    threads: &Z3dsExtractThreads,
+    task_count: usize,
+    largest_task: usize,
+    window: usize,
+) -> usize {
+    /// zstd's context and block buffers, plus the read and copy buffers.
+    const DECODER_SCRATCH_BYTES: usize = MIB;
+    /// Chunks the writer has handed to the checksum workers: the queued ones and one being hashed.
+    const HASH_QUEUE_CHUNKS: usize = STREAMING_CHECKSUM_QUEUE_CHUNKS + 1;
+    /// Below `parallel_heap_reserve`'s margin, because these frames set the peak.
+    const MARGIN_BYTES: usize = 8 * MIB;
+    let queued_chunks = if threads.hash_workers > 0 {
+        HASH_QUEUE_CHUNKS
+    } else {
+        0
+    };
+    let chunks = bounded_items_for_threads(threads.decode)
+        .saturating_add(queued_chunks)
+        .min(task_count);
+    let decoder_bytes = THREAD_STACK_BYTES
+        .saturating_add(DECODER_SCRATCH_BYTES)
+        .saturating_add(window);
+    chunks
+        .saturating_mul(largest_task)
+        .saturating_add(threads.decode.saturating_mul(decoder_bytes))
+        .saturating_add(threads.hash_workers.saturating_mul(THREAD_STACK_BYTES))
+        .saturating_add(MARGIN_BYTES)
 }
 
 impl Z3dsContainerHandler {
@@ -901,6 +949,74 @@ impl Z3dsContainerHandler {
         Ok(threads)
     }
 
+    /// Reserve the heap for a threaded extract whose tasks are single large frames, and return the
+    /// threads that fit in it. Smaller frames go through the recycled chunk pool instead.
+    fn reserve_large_frame_heap(
+        input: &Z3dsExtractInput<'_>,
+        threads: Z3dsExtractThreads,
+        tasks: &[Z3dsExtractTask],
+    ) -> Result<Z3dsExtractThreads> {
+        let Some(largest) = tasks
+            .iter()
+            .max_by_key(|task| task.len)
+            .filter(|task| task.len > Z3DS_EXTRACT_MAX_CHUNK_BYTES as u64)
+        else {
+            return Ok(threads);
+        };
+        let window = Self::frame_window_bytes(input, largest.frames.start)?.min(largest.len);
+        let to_usize = |bytes: u64| usize::try_from(bytes).unwrap_or(usize::MAX);
+        let heap_reserve = |threads: &Z3dsExtractThreads| {
+            z3ds_extract_heap_reserve(
+                threads,
+                tasks.len(),
+                to_usize(largest.len),
+                to_usize(window),
+            )
+        };
+        // Only the wasm heap is reserved, so other hosts keep every decoder.
+        let threads = if cfg!(target_family = "wasm") {
+            threads.fit_heap(PARALLEL_HEAP_RESERVE_MAX_BYTES, heap_reserve)
+        } else {
+            threads
+        };
+        let reserve = heap_reserve(&threads);
+        debug!(
+            reserve,
+            window,
+            largest_task = largest.len,
+            decode_threads = threads.decode,
+            "z3ds extract reserve parallel heap"
+        );
+        reserve_parallel_heap(reserve);
+        Ok(threads)
+    }
+
+    /// The window size in a frame's zstd header. A header that does not parse counts as no window,
+    /// and decoding that frame reports the error.
+    fn frame_window_bytes(input: &Z3dsExtractInput<'_>, frame: u32) -> Result<u64> {
+        /// `ZSTD_FRAMEHEADERSIZE_MAX`.
+        const FRAME_HEADER_MAX_BYTES: u64 = 18;
+        let table_error =
+            |error| Z3dsContainerHandler.map_zstd_error("extract frame offset", error);
+        let start = input
+            .seek_table
+            .frame_start_comp(frame)
+            .map_err(table_error)?;
+        let len = input
+            .seek_table
+            .frame_size_comp(frame)
+            .map_err(table_error)?;
+        let mut source = File::open(input.source)?;
+        source.seek(SeekFrom::Start(
+            input.header.payload_offset().saturating_add(start),
+        ))?;
+        let bytes = rom_weaver_core::read_up_to(source, len.min(FRAME_HEADER_MAX_BYTES) as usize)?;
+        Ok(match zstd::zstd_safe::get_frame_header(&bytes) {
+            Ok(zstd::zstd_safe::FrameHeaderStatus::Complete(header)) => header.windowSize,
+            _ => 0,
+        })
+    }
+
     fn extract_pipeline_messages() -> OrderedStreamingMessages {
         OrderedStreamingMessages {
             worker_closed: "z3ds extract workers ended before all chunks were consumed",
@@ -1154,6 +1270,17 @@ impl ContainerHandlerOperations for Z3dsContainerHandler {
             largest_task.min(Z3DS_EXTRACT_MAX_CHUNK_BYTES as u64) as usize,
             bounded_items_for_threads(threads.decode),
         ));
+        let input = Z3dsExtractInput {
+            source: &request.source,
+            header,
+            seek_table: &seek_table,
+            buffers: &output_buffers,
+        };
+        let threads = if execution.used_parallelism {
+            Self::reserve_large_frame_heap(&input, threads, &tasks)?
+        } else {
+            threads
+        };
         // Hash the decompressed output as it is written so a requested `--checksum` is computed
         // during extract (overlapping the work) instead of forcing the caller into a second full
         // read of the output, matching the libarchive/chd/rvz extract paths.
@@ -1169,13 +1296,6 @@ impl ContainerHandlerOperations for Z3dsContainerHandler {
                 hash_threads: threads.hash,
             }),
         )?;
-        let input = Z3dsExtractInput {
-            source: &request.source,
-            header,
-            seek_table: &seek_table,
-            buffers: &output_buffers,
-        };
-
         let decode_result: Result<()> = if execution.used_parallelism {
             // Workers decode bounded, frame-aligned windows independently, keeping peak memory to
             // one task per worker instead of the full image.
@@ -1439,6 +1559,17 @@ fn detect_underlying_magic(head: &[u8]) -> [u8; 4] {
     let len = head.len().min(4);
     first[..len].copy_from_slice(&head[..len]);
     first
+}
+
+/// The extension that names the Nintendo 3DS image at `path` by its content: `cci`, `cxi`, `cia`,
+/// or `3dsx`. `None` for any other file.
+pub fn three_ds_image_extension(path: &Path) -> Result<Option<&'static str>> {
+    let head = rom_weaver_core::read_up_to(File::open(path)?, NCSD_MAGIC_OFFSET + 4)?;
+    let magic = detect_underlying_magic(&head);
+    Ok(Z3DS_SUBTYPES
+        .iter()
+        .find(|subtype| subtype.underlying_magic == Some(magic))
+        .map(|subtype| subtype.underlying_extension))
 }
 
 /// True when `head` (the first bytes of the input) starts like a 3DS image: a

@@ -144,7 +144,27 @@ ROM_WEAVER_DEFAULT_LANGUAGE=de
 ROM_WEAVER_DEFAULT_BYTE_UNITS=binary
 ```
 
-[Webapp container defaults](env-vars.md#webapp-container-defaults) lists every variable and its values. The container logs the defaults it applies when it starts, and refuses to start on a name it does not know or a boolean it cannot read.
+To keep the defaults in one file instead, mount a `settings.toml` at `/etc/rom-weaver/settings.toml`. It takes the same settings, named in snake_case, one per line:
+
+```toml
+# Defaults for every visitor of this copy
+language = "de"
+byte_units = "binary"
+onboarding_enabled = false
+zip_codec = "zstd:19"
+threads = "auto"
+```
+
+```bash
+docker run --detach --name rom-weaver-webapp \
+  --publish 8080:8080 \
+  --volume "$PWD/settings.toml:/etc/rom-weaver/settings.toml:ro" \
+  ghcr.io/rom-weaver/rom-weaver-webapp:latest
+```
+
+With Compose, uncomment the `settings.toml` line under `volumes:` in `docker-compose.yml`. Create the file before you start the container: Docker mounts a missing file as an empty directory, and the container refuses to start on that. Set `ROM_WEAVER_SETTINGS_FILE` to read the file from another path inside the container. A `ROM_WEAVER_DEFAULT_` variable wins over the same setting in the file.
+
+[Webapp container defaults](env-vars.md#webapp-container-defaults) lists every setting and its values. The container logs the defaults it applies when it starts, and refuses to start on a name it does not know, a boolean it cannot read, or a file line it cannot use, naming the line.
 
 The defaults apply to every preference a visitor has not changed. A visitor's saved choice still wins, and **Defaults** in Settings returns to the container's values. A browser keeps the last defaults it loaded, so offline visits use them too. Theme is not a setting and always starts from the visitor's system preference.
 
@@ -249,7 +269,7 @@ On first install, the worker claims the app and the client may reload once to ga
 
 A new build's worker installs in the background and takes over at once. Open tabs keep running the build they loaded. A reload or a new tab gets the new build. The exception is a load the offline copy answers before the worker has updated. It starts on the previous build.
 
-The worker keeps the old build's changed files so those tabs still load them. It deletes them once a page load leaves no other tab open. After a takeover, a tab offers a reload when it cannot load a file of its build, such as a script chunk, a worker script, or a WebAssembly file. A tab the browser restores from its back/forward cache offers one too.
+The worker keeps the old build's changed files so those tabs still load them. It deletes them, and any replaced ROM identification databases, once a page load leaves no other tab open. After a takeover, a tab offers a reload when it cannot load a file of its build, such as a script chunk, a worker script, or a WebAssembly file. A tab the browser restores from its back/forward cache offers one too.
 
 A hidden tab reloads itself once onto the new build when all of these hold:
 

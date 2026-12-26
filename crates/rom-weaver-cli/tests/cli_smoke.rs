@@ -43,6 +43,9 @@ mod weave_unicode;
 #[path = "cli_smoke/compress.rs"]
 mod compress;
 
+#[path = "cli_smoke/convert.rs"]
+mod convert;
+
 #[path = "cli_smoke/disc_id.rs"]
 mod disc_id;
 

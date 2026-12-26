@@ -48,9 +48,10 @@ describe("HomePage", () => {
         <HomePage baseUrl="https://example.com/tools/" />
       </RomWeaverSettingsProvider>,
     );
-    const compress = container.querySelector(".home-tile[href='/tools/compress-files']");
+    const convert = container.querySelector(".home-tile[href='/tools/convert-files']");
     const extract = container.querySelector(".home-tile[href='/tools/extract-files']");
-    expect(compress?.textContent).toContain("Compress a disc image");
+    expect(convert?.textContent).toContain("Convert a file");
+    expect(convert?.textContent).toContain("such as CHD, RVZ, ISO, or ZIP");
     expect(extract?.textContent).toContain("ISO or BIN/CUE");
     const guides = container.querySelector(".home-guides");
     expect(guides?.querySelector("a[href='/tools/docs/extract-chd']")?.textContent).toBe("CHD to ISO guide");
@@ -88,7 +89,7 @@ describe("HomePage", () => {
       "/tools/create-rom-patch",
       "/tools/weave-rom-patches",
       "/tools/rom-emulator",
-      "/tools/compress-files",
+      "/tools/convert-files",
       "/tools/extract-files",
       "/tools/identify-rom",
       "/tools/file-checksum",
@@ -100,6 +101,7 @@ describe("HomePage", () => {
     expect(container.querySelector(".home-tile[href='/tools/rom-save-editor'] .home-tile-beta")?.textContent).toBe(
       "Beta",
     );
+    expect(container.querySelector(".home-routes-more a[href='/tools/compress-files']")?.textContent).toBe("Compress");
     expect(container.querySelector(".home-routes-more a[href='/tools/ppf-undo']")?.textContent).toBe("PPF undo");
     expect(container.querySelector("a[href='/tools/docs/apply-bps-patch']")?.textContent).toBe("BPS guide");
     expect(container.querySelector("a[href='/tools/docs/fix-checksum-errors']")?.textContent).toBe(

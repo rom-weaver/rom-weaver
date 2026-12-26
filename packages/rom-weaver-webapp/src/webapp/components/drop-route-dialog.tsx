@@ -12,6 +12,7 @@ import {
   planDropDestinations,
   planDropRedirect,
 } from "../../public/react/drop-destination.ts";
+import { planRomChoices } from "../../public/react/drop-choices.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import type { WebappView } from "../webapp-state-types.ts";
 
@@ -26,7 +27,7 @@ const logger = createLogger("drop-route-dialog");
 
 type DropRouteRequest = {
   chooseDestination?: boolean;
-  /** The tool that converts these files, which adds a Convert choice. */
+  /** Set when the files are one disc that converts, such as a cue sheet with its tracks. */
   conversion?: ConversionDestination;
   /** Listed names for `files`, index for index; without them each file is judged by name. */
   entries?: DropEntry[];
@@ -35,6 +36,8 @@ type DropRouteRequest = {
   from: WebappView;
   /** Distinguishes requests so each one opens on its first step. */
   id: number;
+  /** `from` can use none of the files, so its page is the last choice rather than one of the jobs. */
+  wrongPage?: boolean;
 };
 
 /** `label` names the row; `page` names the destination on the file step that may follow. */
@@ -69,24 +72,22 @@ const PAGE_NAMES: Partial<Record<WebappView, MessageId>> = {
   weave: "ui.find.weavesApplyPatch",
 };
 
-/** What each existing destination does with a disc, shown beside the Convert choice. */
-const DISC_NOTES: Partial<Record<WebappView, MessageId>> = {
-  creator: "ui.drop.noteCreateRoms",
-  patcher: "ui.drop.noteApplyRom",
-  test: "ui.drop.noteTestRom",
+// One ROM: every job that works for it, each naming what the file ends up as.
+const askAboutRom = (names: string[], conversion: ConversionDestination | undefined, build: QuestionBuilders) => {
+  const isDisc = !!conversion;
+  return build.ask(
+    isDisc ? "ui.drop.routeDiscTitle" : "ui.drop.routeRomTitle",
+    build.message("ui.drop.routeRomBody"),
+    planRomChoices(names, isDisc).map(({ label, note, view }) => build.option(view, note, build.message(label))),
+  );
 };
 
-// A disc that converts keeps its usual destinations and gains a Convert choice beside them.
-const askToConvert = (conversion: ConversionDestination, counts: DropCounts, build: QuestionBuilders) => {
-  const { destinations } = planDropDestinations(counts);
-  const note = conversion === "extract" ? "ui.drop.noteConvertExtract" : "ui.drop.noteConvertCompress";
-  return build.ask("ui.drop.routeDiscTitle", build.message("ui.drop.routeDiscBody"), [
-    ...destinations.map((view) => build.option(view, DISC_NOTES[view] ?? "ui.drop.noteApplyRom")),
-    build.option(conversion, note, build.message("ui.drop.routeConvert")),
-  ]);
-};
-
-const askDestination = (counts: DropCounts, build: QuestionBuilders): RouteQuestion => {
+const askDestination = (
+  counts: DropCounts,
+  names: string[],
+  conversion: ConversionDestination | undefined,
+  build: QuestionBuilders,
+): RouteQuestion => {
   const { ask, message, option, page } = build;
   const plan = planDropDestinations(counts);
   if (counts.weaves > 0) {
@@ -101,12 +102,19 @@ const askDestination = (counts: DropCounts, build: QuestionBuilders): RouteQuest
       option("patcher", "ui.drop.noteApplyMixed"),
     ]);
   }
-  if (plan.destinations.length > 1) {
-    return ask("ui.drop.routeRomTitle", message("ui.drop.routeRomBody"), [
-      option("patcher", "ui.drop.noteApplyRom"),
-      option("test", "ui.drop.noteTestRom"),
+  if (plan.destinations.includes("save-editor")) {
+    return ask("ui.drop.routeSaveTitle", message("ui.drop.routeSaveBody"), [
+      option("save-editor", "ui.drop.noteEditSave", message("ui.drop.choiceEditSave")),
+      option("test", "ui.drop.notePlaySave", message("ui.drop.choicePlaySave")),
     ]);
   }
+  if (plan.destinations.includes("playlist")) {
+    return ask("ui.drop.routeDiscsTitle", message("ui.drop.routeDiscsBody"), [
+      option("playlist", "ui.drop.notePlaylist", message("ui.drop.choicePlaylist")),
+      option("creator", "ui.drop.noteCreateRoms", message("ui.drop.choiceCreate")),
+    ]);
+  }
+  if (plan.destinations.length > 1) return askAboutRom(names, conversion, build);
   const [only = "patcher"] = plan.destinations;
   return {
     options: [{ label: page(only), note: "", page: page(only), view: only }],
@@ -137,6 +145,31 @@ const askRedirect = (from: WebappView, counts: DropCounts, build: QuestionBuilde
   ]);
 };
 
+/** Notes for a workflow offered alone, which the landing page opens without asking. */
+const ONLY_NOTES: Partial<Record<WebappView, MessageId>> = {
+  creator: "ui.drop.noteCreateRoms",
+  patcher: "ui.drop.noteApplyFiles",
+  test: "ui.drop.noteTestRom",
+};
+
+// The landing page's question, asked on a page that can use none of the files.
+const askFromWrongPage = (
+  question: RouteQuestion,
+  from: WebappView,
+  subtitle: string,
+  build: QuestionBuilders,
+): RouteQuestion => {
+  const jobs = question.options.filter((choice) => choice.view !== from);
+  const [only] = jobs;
+  const onlyNote = jobs.length === 1 && only && !only.note ? ONLY_NOTES[only.view] : undefined;
+  const options = only && onlyNote ? [build.option(only.view, onlyNote, only.label)] : jobs;
+  return {
+    options: [...options, build.stay("ui.drop.noteStayAnyway")],
+    subtitle,
+    title: onlyNote ? build.message("ui.drop.routeMixedTitle") : question.title,
+  };
+};
+
 const DropRouteDialog = ({ iconFor, labelFor, onCancel, onDeliver, request }: DropRouteDialogProps) => {
   const localizer = useUiLocalizer();
   const page = (view: WebappView) => {
@@ -159,14 +192,22 @@ const DropRouteDialog = ({ iconFor, labelFor, onCancel, onDeliver, request }: Dr
 
   const entries: DropEntry[] = request.entries ?? request.files.map((file) => ({ name: file.name }));
   const usable = (view: WebappView, index: number) =>
+    (request.wrongPage && view === request.from) ||
     isUsableDropFile(view, entries[index]?.name ?? "", entries[index]?.archiveBucket);
 
   const counts = countDropEntries(entries);
   const asksDestination = request.chooseDestination || request.from === "home";
   const question = ((): RouteQuestion => {
     if (!asksDestination) return askRedirect(request.from, counts, build);
-    if (request.conversion) return askToConvert(request.conversion, counts, build);
-    return askDestination(counts, build);
+    const question = askDestination(
+      counts,
+      entries.map((entry) => entry.name),
+      request.conversion,
+      build,
+    );
+    if (!request.wrongPage) return question;
+    const subtitle = localizer.messageCount("ui.drop.wrongPageBody", entries.length);
+    return askFromWrongPage(question, request.from, subtitle, build);
   })();
 
   const [picked, setPicked] = useState<RouteOption | undefined>(question.options[0]);

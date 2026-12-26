@@ -4,7 +4,8 @@
 // deflated"), so no compressor is needed and no real game image is ever committed.
 
 const PBP_SECTOR_BYTES = 0x930;
-const BLOCK_BYTES = PBP_SECTOR_BYTES * 16;
+const SECTORS_PER_BLOCK = 16;
+const BLOCK_BYTES = PBP_SECTOR_BYTES * SECTORS_PER_BLOCK;
 const INDEX_OFFSET = 0x4000;
 const ISO_OFFSET = 0x100000;
 const PBP_PSAR_OFFSET = 0x100;
@@ -88,4 +89,23 @@ export function buildPbp(discs) {
   for (let section = 0; section < 8; section += 1) writeU32(pbp, 8 + section * 4, PBP_PSAR_OFFSET);
   pbp.set(psar, PBP_PSAR_OFFSET);
   return pbp;
+}
+
+/**
+ * Build a one-disc PBP whose `blockCount` index entries repeat two stored blocks, so a large disc
+ * has a small archive. Returns the PBP and the disc bytes it extracts to.
+ */
+export function buildRepeatingPbp(discId, blockCount) {
+  const pair = buildPbpDiscBytes(2 * SECTORS_PER_BLOCK, 7);
+  writeU32(pair, BLOCK_BYTES + 104, blockCount * SECTORS_PER_BLOCK);
+  const pbp = buildPbp([{ discId, iso: pair }]);
+  const disc = new Uint8Array(blockCount * BLOCK_BYTES);
+  for (let block = 0; block < blockCount; block += 1) {
+    const stored = (block % 2) * BLOCK_BYTES;
+    const entry = PBP_PSAR_OFFSET + INDEX_OFFSET + block * 0x20;
+    writeU32(pbp, entry, stored);
+    writeU32(pbp, entry + 4, BLOCK_BYTES);
+    disc.set(pair.subarray(stored, stored + BLOCK_BYTES), block * BLOCK_BYTES);
+  }
+  return { disc, pbp };
 }
