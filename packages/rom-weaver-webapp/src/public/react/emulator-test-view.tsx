@@ -1,6 +1,7 @@
 import { describeAgentSource, useAgentWorkflow } from "../../webapp/agent/workflow-registry.ts";
 import { ArrowLeft, Maximize, Minimize, Music, Save, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import {
   createProgressViewModel,
   createProgressViewModelFromEvent,
@@ -85,6 +86,7 @@ import { WORKFLOW_GUIDES } from "./workflow-guides.ts";
 
 const WEBGL2_ERROR = "EmulatorJS testing requires a browser with WebGL 2.";
 const TEST_SAMPLE_ASSET = "hello-world.nes";
+const TEST_ACTIVITY_KEY = "test";
 const isMsu1Sidecar = (file: File) => /\.(msu|pcm|msu1)$/i.test(file.name);
 
 const getTestSampleTutorialSteps = (localizer: ReturnType<typeof useUiLocalizer>): readonly SampleTutorialStep[] => [
@@ -915,6 +917,12 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     });
     return () => cancelAnimationFrame(frame);
   }, [active, error]);
+
+  // An app update reloads a hidden page that reports no activity. That would end a load that is still running, and
+  // lose a held save that only this page has.
+  const loadActivity = busy || sampleLoading ? "staging" : pendingSave?.memoryOnly ? "ready" : "idle";
+  useEffect(() => setWorkbenchActivity(TEST_ACTIVITY_KEY, { state: loadActivity }), [loadActivity]);
+  useEffect(() => () => setWorkbenchActivity(TEST_ACTIVITY_KEY, { state: "idle" }), []);
 
   useEffect(
     () => () => {
