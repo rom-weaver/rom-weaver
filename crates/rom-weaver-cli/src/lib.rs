@@ -659,25 +659,7 @@ incomplete audio frames and loop points outside the track.
     Msu1(Msu1Command),
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(
-            about = "Write a RetroArch .lpl playlist that lists games by the names Identify finds",
-            long_about = "\
-Write a RetroArch .lpl playlist that lists each game by the name Identify finds.
-
-Each entry holds the game's database name as its label and its CRC32. Name the
-playlist after the RetroArch database the games belong to, or give that name
-with --db-name, so RetroArch finds their thumbnails. --path-prefix sets the
-folder the games are in on the device that runs RetroArch; without it, each
-entry is the file's full path on this computer.
-
-  rom-weaver tools lpl roms/snes/*.sfc \\
-    -o 'Nintendo - Super Nintendo Entertainment System.lpl' \\
-    --path-prefix /storage/roms/snes
-
-A file Identify cannot name stops the command, and nothing is written.
---allow-unidentified lists it under its file name instead. An existing file is
-never overwritten."
-        )
+        command(hide = true, about = "Old spelling of `playlist` with a `.lpl` output")
     )]
     Lpl(LplCommand),
 }

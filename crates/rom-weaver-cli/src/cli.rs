@@ -1604,8 +1604,6 @@ mod tests {
             .get_subcommands()
             .filter(|sub| !sub.is_hide_set())
             .map(clap::Command::get_name)
-            // `tools` is listed after the groups until its last member moves.
-            .filter(|name| *name != "tools")
         {
             let groups = COMMAND_GROUPS
                 .iter()
