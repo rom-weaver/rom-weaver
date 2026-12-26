@@ -882,6 +882,15 @@ fn probe_reads_the_only_rom_beside_a_save_or_a_patch() {
         let info = &event["details"]["rom_info"];
         assert_eq!(info["extracted_path"], "game.sfc", "{extra}: {event}");
     }
+
+    // With `--no-ignore` every file counts, so a text file beside the ROM is a second candidate.
+    let archive = zip_fixture(
+        &temp,
+        "with-notes.zip",
+        &[("game.sfc", &rom), ("notes.txt", b"hello")],
+    );
+    let label = failure_label(&["probe", "--no-ignore", "--input", path_str(&archive)]);
+    assert!(label.contains("ambiguous"), "{label}");
 }
 
 /// A one-track cue sheet and its track, zipped.

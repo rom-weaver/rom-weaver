@@ -92,7 +92,8 @@ impl CliApp {
             .and_then(|found| {
                 sole_rom = found;
                 // Saves and patches beside the one ROM do not make the archive ambiguous.
-                let resolve_filter = if sole_rom == Some(SoleArchiveRom::Cartridge) {
+                // `--no-ignore` asks for every file to count, so the ambiguity stands.
+                let resolve_filter = if sole_rom == Some(SoleArchiveRom::Cartridge) && !no_ignore {
                     Self::archive_entry_kind_filter(true, false)
                 } else {
                     kind_filter
