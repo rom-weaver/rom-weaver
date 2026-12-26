@@ -91,6 +91,8 @@ type PatcherUiState = {
     label: string;
     /** Every mismatching patch failed its own file CRC: the row blames the patch, not the ROM. */
     namesDamagedPatch: boolean;
+    /** The last run spent the override, and nothing has changed since. */
+    used: boolean;
   };
 };
 
@@ -107,6 +109,7 @@ const createEmptyPatcherUiState = (): PatcherUiState => ({
     disabled: true,
     label: "Apply anyway despite patch & ROM check mismatch",
     namesDamagedPatch: false,
+    used: false,
     visible: false,
   },
   patchInput: {

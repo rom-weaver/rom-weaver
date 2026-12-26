@@ -20,11 +20,17 @@ export type WrongRomRecovery = {
   disabled: boolean;
   /** A damaged patch is in the same run, and skipping the check uses it as is. */
   includesDamagedPatch: boolean;
+  /** The last run skipped the check, and nothing has changed since. */
+  usedInLastRun: boolean;
   onAcceptedChange: (accepted: boolean) => void;
   /** Turns the ROM check off in the saved settings. Left out when the host cannot save settings. */
   onAlwaysPatchAnyway?: () => void;
   onChooseRom: () => void;
 };
+
+/** Patches run, or just ran, even though the ROM does not match. */
+export const isWrongRomAllowed = ({ accepted, available, usedInLastRun }: WrongRomRecovery): boolean =>
+  accepted || usedInLastRun || !available;
 
 const isDamagedPatch = (item: PatchStackItemState): boolean =>
   item.validationState === "invalid" && isPatchFileChecksumFailure(item.validationErrorCode);

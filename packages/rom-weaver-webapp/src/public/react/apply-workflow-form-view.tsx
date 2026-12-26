@@ -10,7 +10,12 @@ import type { ParsedWeaveChecks } from "../../types/weave.ts";
 import { RelatedStrip } from "../../webapp/components/related-strip.tsx";
 import { getCheatHeaderStripConflict } from "../../lib/cheats/header-guard.ts";
 import { ApplyPatchListStep } from "./apply-patch-list-step.tsx";
-import { findWrongRomPatchIndex, hasDamagedPatch, type WrongRomRecovery } from "./apply-wrong-rom.ts";
+import {
+  findWrongRomPatchIndex,
+  hasDamagedPatch,
+  isWrongRomAllowed,
+  type WrongRomRecovery,
+} from "./apply-wrong-rom.ts";
 import { ReviewOutputShortcut } from "./apply-review-output-shortcut.tsx";
 import type { CheatStackRenderState } from "./components/cheat-database-section.tsx";
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
@@ -922,6 +927,7 @@ function ApplyWorkflowFormView({
     available: uiState.checksumOverride.visible,
     disabled: uiState.checksumOverride.disabled,
     includesDamagedPatch: hasDamagedPatch(patches, disabledPatchFlags),
+    usedInLastRun: uiState.checksumOverride.used,
     onAcceptedChange: (accepted) => uiController.setChecksumOverride?.(accepted),
     onAlwaysPatchAnyway,
     onChooseRom: openUnifiedPicker,
@@ -1235,6 +1241,7 @@ function ApplyWorkflowFormView({
                   />
                 }
                 woven={wovenSteps}
+                wrongRomAllowed={isWrongRomAllowed(wrongRomRecovery)}
                 wrongRomRecovery={wrongRomRecovery}
               />
             );

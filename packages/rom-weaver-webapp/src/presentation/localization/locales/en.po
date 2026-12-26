@@ -4235,6 +4235,11 @@ msgstr "Lower {label} by {step}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.allowedTitle"
+msgstr "Made for a different ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.playlistThesis"
 msgstr "Make a disc playlist."
 
@@ -5372,6 +5377,11 @@ msgstr "Patches belong in Apply and were ignored."
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.archiveSupport"
 msgstr "Patches can be chosen from supported, including nested, archives."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.anywayBySetting"
+msgstr "Patching anyway because of your settings."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -130,7 +130,10 @@ const useLocalApplyPatchFormSession = ({
   const [internalSettings, setInternalSettings] = useState<ApplyPatchFormSettings>(defaultSettings);
   const defaultSettingsKey = useMemo(() => createSettingsIdentityKey(defaultSettings), [defaultSettings]);
   const appliedDefaultSettingsKeyRef = useRef(defaultSettingsKey);
-  const [checksumOverrideChecked, setChecksumOverrideChecked] = useState(false);
+  const [checksumOverride, setChecksumOverride] = useState<"off" | "on" | "used">("off");
+  const checksumOverrideChecked = checksumOverride === "on";
+  const setChecksumOverrideChecked = useCallback((checked: boolean) => setChecksumOverride(checked ? "on" : "off"), []);
+  const markChecksumOverrideUsed = useCallback(() => setChecksumOverride("used"), []);
   const session = useLocalPatcherSessionState();
   const {
     localState,
@@ -550,7 +553,7 @@ const useLocalApplyPatchFormSession = ({
 
   useEffect(() => {
     if (hasStrictInputChecksumMismatch) return;
-    setChecksumOverrideChecked(false);
+    setChecksumOverride("off");
   }, [hasStrictInputChecksumMismatch]);
 
   const localUiState = useMemo(
@@ -559,6 +562,7 @@ const useLocalApplyPatchFormSession = ({
         busy,
         checksumOverrideChecked,
         checksumOverrideNamesDamagedPatch,
+        checksumOverrideUsed: checksumOverride === "used",
         disabled,
         effectiveOutputNoticeMessage,
         hasStrictInputChecksumMismatch,
@@ -574,6 +578,7 @@ const useLocalApplyPatchFormSession = ({
       }),
     [
       busy,
+      checksumOverride,
       checksumOverrideChecked,
       checksumOverrideNamesDamagedPatch,
       disabled,
@@ -672,7 +677,7 @@ const useLocalApplyPatchFormSession = ({
 
   const updateSettings = useCallback(
     (nextSettings: ApplyPatchFormSettings, keepChecksumOverride = false) => {
-      if (!keepChecksumOverride) setChecksumOverrideChecked(false);
+      if (!keepChecksumOverride) setChecksumOverride("off");
       setApplyQueued(false);
       clearDismissibleErrors();
       invalidateCompletedOutputState();
@@ -683,7 +688,7 @@ const useLocalApplyPatchFormSession = ({
   );
   const commitSettings = useCallback(
     (nextSettings: ApplyPatchFormSettings) => {
-      setChecksumOverrideChecked(false);
+      setChecksumOverride("off");
       setApplyQueued(false);
       clearDismissibleErrors();
       if (settings === undefined) setInternalSettings(nextSettings);
@@ -706,7 +711,7 @@ const useLocalApplyPatchFormSession = ({
   }, [activeCompression, activeSettings, effectiveActiveCompression, outputCompressionEdited, updateSettings]);
   const updatePatches = useCallback(
     (nextPatches: BinarySource[]) => {
-      setChecksumOverrideChecked(false);
+      setChecksumOverride("off");
       patchChangePendingRef.current = true;
       setPatchChangePending(true);
       const previousPatchIds = new Set(getBinarySourceListStableIds(activePatches));
@@ -828,7 +833,7 @@ const useLocalApplyPatchFormSession = ({
   );
   const updateInputs = useCallback(
     (nextInputs: BinarySource[]) => {
-      setChecksumOverrideChecked(false);
+      setChecksumOverride("off");
       invalidateCompletedOutputState();
       setPatchInfoByKey((current) =>
         Object.fromEntries(
@@ -1360,7 +1365,7 @@ const useLocalApplyPatchFormSession = ({
       rememberActiveOutputCleanup,
       resetCompletedOutputState,
       setApplyQueued,
-      setChecksumOverrideChecked,
+      markChecksumOverrideUsed,
       setPendingDownloadReadyFileName,
       selectTestView: onSelectView ? () => onSelectView("test") : undefined,
     },

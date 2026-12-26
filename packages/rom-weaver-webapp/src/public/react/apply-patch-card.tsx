@@ -70,6 +70,7 @@ const PatchCard = ({
   sharedRomChecks,
   stripDisabled,
   total,
+  wrongRomAllowed,
   wrongRomRecovery,
 }: {
   basisChoice: PatchInputBasis;
@@ -111,6 +112,7 @@ const PatchCard = ({
   stripDisabled?: boolean;
   total: number;
   /** Set on the one card that offers the way past a wrong ROM. */
+  wrongRomAllowed: boolean;
   wrongRomRecovery?: WrongRomRecovery;
 }) => {
   // Pencil edit state: the name and description editors open/close together.
@@ -150,6 +152,8 @@ const PatchCard = ({
   // A disabled patch is out of the run: its (stale) verification verdict
   // stays off the card; the Checks drawer stays editable (metadata only).
   const verdict = getPatchCardVerdict(item.validationState, isDisabled);
+  const needsAnotherRom = verdict === "bad" && isWrongRomPatch(item);
+  const cardState = needsAnotherRom && wrongRomAllowed ? "warn" : verdict;
   // Verification is the second phase: once the ROM is ready, the deferred dry-run runs while
   // the card already shows its full body (Extract + Checks). A top-edge bar carries
   // that async work - a later phase following the "Reading…" staging bar.
@@ -287,12 +291,12 @@ const PatchCard = ({
       }
       patch
       stageBar={stageBarValue(staging, percent)}
-      state={staging ? undefined : verdict}
+      state={staging ? undefined : cardState}
       verifyBar={verifying}
     >
       <div className="patch-body">
         <div className="patch-body-inner">
-          {verdict === "bad" && isWrongRomPatch(item) ? (
+          {needsAnotherRom ? (
             <WrongRomWell
               {...describeWrongRom({
                 actuals: romActuals,
@@ -302,6 +306,7 @@ const PatchCard = ({
                 sharedChecks: sharedRomChecks,
               })}
               detail={toFaultDetail(item.validationMessage, localizer)}
+              allowed={wrongRomAllowed}
               recovery={wrongRomRecovery}
             />
           ) : verdict === "bad" ? (

@@ -173,6 +173,7 @@ const ApplyPatchListStep = ({
   stripDisabled,
   cheats,
   woven,
+  wrongRomAllowed = false,
   wrongRomRecovery,
 }: {
   title?: ReactNode;
@@ -212,6 +213,8 @@ const ApplyPatchListStep = ({
   stripDisabled?: boolean;
   cheats?: CheatStackRenderState;
   woven?: boolean;
+  /** Patches run even when the ROM does not match. */
+  wrongRomAllowed?: boolean;
   /** The way on from a wrong ROM, shown on the first card that needs another one. */
   wrongRomRecovery?: WrongRomRecovery;
 }) => {
@@ -444,6 +447,7 @@ const ApplyPatchListStep = ({
               sharedRomChecks={sharedRomChecks}
               stripDisabled={stripDisabled}
               total={visibleEntries.length}
+              wrongRomAllowed={wrongRomAllowed}
               wrongRomRecovery={index === wrongRomIndex ? wrongRomRecovery : undefined}
             />
           );

@@ -4139,6 +4139,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.allowedTitle"
+msgstr "Feito para outra ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.playlistThesis"
 msgstr ""
 
@@ -5276,6 +5281,11 @@ msgstr "Os patches são do Aplicar e foram ignorados."
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.archiveSupport"
 msgstr "Os patches podem ser escolhidos em arquivos compactados compatíveis, inclusive aninhados."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.anywayBySetting"
+msgstr "O patch será aplicado mesmo assim por causa das suas configurações."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
