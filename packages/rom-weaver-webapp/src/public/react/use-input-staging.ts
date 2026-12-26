@@ -285,6 +285,8 @@ interface InputStagingContext {
 const useInputStaging = (context: InputStagingContext) => {
   const contextRef = useLatestRef(context);
   const validationRunRef = useRef(0);
+  /** The stage generation of the running pass that ends the patches' loading state, if there is one. */
+  const loadingPatchPassRef = useRef<number | null>(null);
   return useMemo(() => {
     const failVerifyingPatches = (snapshot: ApplyWorkflowStageSnapshot, error: Error) => {
       const { getPatchKey } = contextRef.current.rows;
@@ -430,6 +432,7 @@ const useInputStaging = (context: InputStagingContext) => {
         message: "Preparing patch...",
       };
       if (!silent) {
+        loadingPatchPassRef.current = generation;
         setPatchStaging(true);
         setPatchProgress(null);
         setPatchProgressByKey((current) => {
@@ -532,6 +535,7 @@ const useInputStaging = (context: InputStagingContext) => {
         .finally(() => {
           if (patchStageGenerationRef.current !== generation) return;
           if (!silent) {
+            loadingPatchPassRef.current = null;
             setPatchStaging(false);
             setPatchProgress(null);
             setPatchProgressByKey({});
@@ -830,7 +834,14 @@ const useInputStaging = (context: InputStagingContext) => {
         });
     };
 
-    return { syncPatchFiles, syncRomInput, validatePatchesDeferred };
+    /** Ends the loading state of a patch that was removed before a pass started for it. */
+    const settleIdlePatchStaging = () => {
+      const { machines, session } = contextRef.current;
+      if (loadingPatchPassRef.current === machines.patchStageMachine.currentStageGeneration()) return;
+      session.setPatchStaging(false);
+    };
+
+    return { settleIdlePatchStaging, syncPatchFiles, syncRomInput, validatePatchesDeferred };
   }, [contextRef]);
 };
 

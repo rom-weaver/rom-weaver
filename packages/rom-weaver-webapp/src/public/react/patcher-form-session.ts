@@ -961,7 +961,7 @@ const useLocalApplyPatchFormSession = ({
     },
     [activePatches, effectiveInputs, emitSessionTrace, getInputKey, getPatchKey, updateInputs, updatePatches],
   );
-  const { syncPatchFiles, syncRomInput, validatePatchesDeferred } = useInputStaging({
+  const { settleIdlePatchStaging, syncPatchFiles, syncRomInput, validatePatchesDeferred } = useInputStaging({
     machines: { inputStageMachine, patchStageMachine },
     report: { emitSessionTrace, onError, setSectionErrorMessage },
     rows: { getInputKey, getPatchKey, getStableInputInfo, mergeRomInput, reclassifyArchiveToPatch, updatePatches },
@@ -1245,7 +1245,10 @@ const useLocalApplyPatchFormSession = ({
         previousSync.keys.every((key, index) => currentPatchKeys[index] === key);
       const previousPatchCount = previousSync.patches.length;
       const settingsChanged = previousSync.settingsKey !== stageSettingsKey;
-      if (!(inputsChanged || patchesChanged || settingsChanged)) return;
+      if (!(inputsChanged || patchesChanged || settingsChanged)) {
+        settleIdlePatchStaging();
+        return;
+      }
       if (!activePatches.length) {
         clearPatchStage(previousPatchCount);
         return;
@@ -1269,6 +1272,7 @@ const useLocalApplyPatchFormSession = ({
       const singleReplaceIndex = inPlaceReplaceIndices.length === 1 ? (inPlaceReplaceIndices[0] ?? -1) : -1;
       if (skipForReorderOrRemove) {
         emitSessionTrace("patch reorder/remove skipped re-stage", { patchCount: activePatches.length });
+        settleIdlePatchStaging();
         return;
       }
       if (skipForInputOnlyChange) return;
@@ -1310,6 +1314,7 @@ const useLocalApplyPatchFormSession = ({
     stageInput,
     stagePatches,
     stageSettingsKey,
+    settleIdlePatchStaging,
     syncPatchFiles,
     syncRomInput,
     setInputStaging,

@@ -2,8 +2,10 @@ import { createElement } from "react";
 import { expect, test } from "vitest";
 import { ApplyPatchForm } from "../../src/public/react/index.tsx";
 import {
+  clickApplyButton,
   clickPatchCandidateSelectionOption,
   getCandidateSelectionList,
+  getOutputFileNameValue,
   getPatchStackFileNames,
   getPatchStackRows,
   getRuntimeErrorText,
@@ -20,6 +22,7 @@ import {
   selectFileInput,
   selectPatchCandidates,
   waitForApplyButtonEnabled,
+  waitForApplyOutcome,
   waitForState,
 } from "./patcher-test-shared.js";
 
@@ -114,6 +117,44 @@ test("re-uploading the same patch archive can add a second different patch", asy
   expect(labels).toContain("alternate.ips");
   const errorText = getRuntimeErrorText();
   expect(errorText, errorText).toBe("");
+});
+
+test.each([
+  { button: "rom-weaver-patch-move-up-1", change: "reordering", patches: ["second", "alternate"] },
+  { button: "rom-weaver-patch-menu-remove-1", change: "removing", patches: ["alternate"] },
+])("$change a patch after picking one from an archive still applies", async ({ button, patches }) => {
+  mount(createElement(ApplyPatchForm, { defaultSettings: { output: { compression: "none" } } }));
+
+  await expect.poll(() => document.getElementById("rom-weaver-input-file-unified")).not.toBeNull();
+
+  selectFileInput(document.getElementById("rom-weaver-input-file-unified"), await loadFixtureFile(RAW_ROM));
+  selectFileInput(
+    document.getElementById("rom-weaver-input-file-unified"),
+    await loadFixtureFile(MULTI_PATCH_ZIP, "application/zip"),
+  );
+  await selectPatchCandidates(["alternate.ips"]);
+  await expect.poll(() => getPatchStackFileNames(), { timeout: 30000 }).toEqual(["alternate.ips"]);
+  await waitForApplyButtonEnabled();
+
+  selectFileInput(
+    document.getElementById("rom-weaver-input-file-unified"),
+    new File([await loadFixtureFile(RAW_PATCH)], "second.ips"),
+  );
+  await expect.poll(() => getPatchStackFileNames(), { timeout: 30000 }).toEqual(["alternate.ips", "second.ips"]);
+  await waitForApplyButtonEnabled();
+
+  document.getElementById(button).click();
+  await expect.poll(() => getPatchStackFileNames(), { timeout: 30000 }).toEqual(patches.map((name) => `${name}.ips`));
+  await expect
+    .poll(getOutputFileNameValue, { timeout: 30000 })
+    .toBe(`game ${patches.map((name) => `[${name}]`).join(" ")}`);
+  expect(getCandidateSelectionList()).toBeNull();
+
+  await waitForApplyButtonEnabled();
+  await clickApplyButton();
+  const applyState = await waitForApplyOutcome();
+  expect(applyState).not.toBeNull();
+  expect(applyState?.kind, applyState && "errorText" in applyState ? applyState.errorText : "").toBe("download");
 });
 
 test("nested patch weave lists every branch patch and multi-selects into separate stack entries", async () => {

@@ -87,6 +87,8 @@ type StagedSource<TSource> = SharedRomStagedSource<TSource, InternalSourceState>
    * archive whose pick was surfaced ASAP, before the ROM finished checksumming). The queued addPatch
    * mutation applies them (fan-out + validation) once it runs, instead of re-opening the dialog. */
   pendingSelectedIds?: string[];
+  /** The archive that `source`, its one picked patch, replaced. */
+  pickedFrom?: TSource;
 };
 type InputSession<TSource> = SharedRomSourceSession<TSource, InternalSourceState>;
 
