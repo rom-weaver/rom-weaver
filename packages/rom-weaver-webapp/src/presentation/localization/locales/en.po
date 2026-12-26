@@ -2400,6 +2400,26 @@ msgstr "Could not attach the MSU-1 pack."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.playerFailed.summary"
+msgstr "The emulator could not be loaded."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.playerFailed.detail"
+msgstr "Check your connection, then select Stop and load the game again."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.playerSlow.summary"
+msgstr "The emulator is taking a long time to load."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.playerSlow.detail"
+msgstr "Check your connection. The game starts as soon as it has loaded."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.identifyPacksFailed"
 msgstr "Could not change {label}."
 

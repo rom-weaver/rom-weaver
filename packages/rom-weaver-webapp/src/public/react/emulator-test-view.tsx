@@ -481,6 +481,25 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       ? gameUrlState.url
       : null;
 
+  // The frame is black until EmulatorJS has loaded, so the page says why when that fails or takes long.
+  const [playerLoad, setPlayerLoad] = useState<"failed" | "slow">();
+  useEffect(() => {
+    if (!(gameUrl && saveId)) return undefined;
+    const handlePlayerLoad = (event: MessageEvent<unknown>) => {
+      if (event.source !== iframeRef.current?.contentWindow) return;
+      const data = event.data as { source?: unknown; kind?: unknown; gameId?: unknown } | null;
+      if (data?.source !== "rom-weaver-emulator" || data.gameId !== saveId) return;
+      if (data.kind === "player-load-failed") setPlayerLoad("failed");
+      else if (data.kind === "player-load-slow") setPlayerLoad("slow");
+      else if (data.kind === "player-loaded") setPlayerLoad(undefined);
+    };
+    window.addEventListener("message", handlePlayerLoad);
+    return () => {
+      window.removeEventListener("message", handlePlayerLoad);
+      setPlayerLoad(undefined);
+    };
+  }, [gameUrl, saveId]);
+
   useEffect(() => {
     if (!currentGame || currentGame.blob || !currentGame.artifact) return;
     let cancelled = false;
@@ -1278,6 +1297,17 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                 >
                   {saveLoadMessage}
                 </p>
+              ) : null}
+              {playerLoad === "failed" ? (
+                <Notice id="emulator-test-player-failed" level="error">
+                  <b>{localizer.message("ui.test.playerFailed.summary")}</b>{" "}
+                  {localizer.message("ui.test.playerFailed.detail")}
+                </Notice>
+              ) : playerLoad === "slow" ? (
+                <Notice id="emulator-test-player-slow" level="warn">
+                  <b>{localizer.message("ui.test.playerSlow.summary")}</b>{" "}
+                  {localizer.message("ui.test.playerSlow.detail")}
+                </Notice>
               ) : null}
               {canPlay && currentGame && currentCore && gameUrl && currentIdentity ? (
                 <dialog className="emulator-fullscreen-dialog" ref={fullscreenDialogRef}>
