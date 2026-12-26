@@ -8155,6 +8155,11 @@ msgstr "Wait for the download to finish, then add the file again."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.waitToAdd"
+msgstr "Wait for this to finish, then add the files again."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.waitingForRom"
 msgstr "Waiting for a matching ROM."
 

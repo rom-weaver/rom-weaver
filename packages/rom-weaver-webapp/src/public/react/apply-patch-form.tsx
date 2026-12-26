@@ -79,7 +79,7 @@ import {
   useUiLocalizer,
 } from "./settings-context.tsx";
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
-import { addEntry } from "./emulator-session-store.ts";
+import { offerApplyEntry } from "./emulator-session-store.ts";
 import { shouldRetainEmulatorOutput } from "./emulator-retention-policy.ts";
 import { useCombinedPatch } from "./use-combined-patch.tsx";
 import { countDropEntries, readDropEntries } from "./drop-destination.ts";
@@ -741,14 +741,12 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     await waitForBrowserOpfsBootCleanup().catch(() => undefined);
     const artifact = await request.retain();
     try {
-      addEntry({
+      offerApplyEntry({
         artifact,
         core,
         fileName: request.fileName,
-        id: `apply-${request.fileName}`,
         platform: request.platform,
         sizeBytes: artifact.size,
-        source: "apply",
       });
     } catch (error) {
       await artifact.dispose().catch(() => undefined);
@@ -1677,6 +1675,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   // The deep dry-run validation is deferred out of staging so the patch card can render its info +
   // cheap preflight verdict instantly; this pass runs it afterward (silently - no progress) and
   // resolves with the refreshed infos now carrying the dry-run verdict.
+  const validationPassRef = useRef(0);
   const validatePatches = useCallback(
     async (
       input: ApplyWorkflowSessionInput,
@@ -1685,6 +1684,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
       // verifying state the moment the ROM lands, not only the final verdict.
       onVerifying?: (infos: Array<ReturnType<typeof toPatchStageInfo>>) => void,
     ) => {
+      const pass = ++validationPassRef.current;
       const originalNames = input.patches.map((patch, index) =>
         getReactBinarySourceFileName(patch, `Patch ${index + 1}`),
       );
@@ -1712,6 +1712,9 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
               return buildInfo(patch, index, fileName);
             });
           };
+          // A newer pass is queued behind this one, such as after quick On/Off clicks. It checks the
+          // current list, and this one's verdicts would be dropped.
+          if (validationPassRef.current !== pass) return buildInfos();
           onVerifying?.(buildInfos());
           // Toggled-off patches are excluded from the run, so skip their deep dry-run too. Every
           // enablement change dispatches a fresh plan pass before the next manual Apply.

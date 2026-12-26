@@ -75,6 +75,35 @@ describe("SelectionCheckList", () => {
     expect(countChecked(getAllByRole("checkbox"))).toBe(0);
   });
 
+  it("does not search the list of selected files once per row", () => {
+    const many = Array.from({ length: 50 }, (_, index) => ({
+      defaultSelected: true,
+      id: `file-${index}`,
+      name: `file-${index}`,
+      selectable: true,
+    }));
+    let searches = 0;
+    const spies = (["includes", "indexOf"] as const).map((method) => {
+      const original = Array.prototype[method] as (...args: unknown[]) => unknown;
+      return vi.spyOn(Array.prototype, method).mockImplementation(function (this: unknown[], ...args: unknown[]) {
+        if (this[0] === "file-0") searches += 1;
+        return original.apply(this, args) as never;
+      });
+    });
+    try {
+      const { getAllByRole, getByRole } = render(
+        <SelectionCheckList items={many} onSubmit={vi.fn()} submitLabel={submitLabel} />,
+      );
+      expect(countChecked(getAllByRole("checkbox"))).toBe(50);
+      fireEvent.click(getAllByRole("checkbox")[7] as HTMLElement);
+      expect(countChecked(getAllByRole("checkbox"))).toBe(49);
+      expect(getByRole("button", { name: "Select all" })).toBeTruthy();
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+    expect(searches).toBe(0);
+  });
+
   it("keeps an explicit default selection", () => {
     const onSubmit = vi.fn();
     const { getAllByRole, getByRole } = render(

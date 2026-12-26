@@ -357,6 +357,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
       resetPlan: planned.resetPlan,
       runAction,
       setDismissedRefusal,
+      setError: setActionError,
       setRemoved,
       setSource,
       source,

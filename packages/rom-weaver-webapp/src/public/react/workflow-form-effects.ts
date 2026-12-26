@@ -106,6 +106,9 @@ const useQueuedRunEffect = ({
       setQueued(false);
       return;
     }
+    // The run MUST leave the queue here: one that fails before React repaints never shows as busy, so the next
+    // render would start it again.
+    setQueued(false);
     run();
   });
 };

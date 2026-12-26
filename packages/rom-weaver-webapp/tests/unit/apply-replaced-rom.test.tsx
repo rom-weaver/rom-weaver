@@ -183,6 +183,44 @@ describe("cancelling Apply while it prepares its files", () => {
   });
 });
 
+describe("switching a patch on and off", () => {
+  it("runs one more check after quick clicks, not one for each click", async () => {
+    const { container } = renderForm();
+    const check = validatePatch.getMockImplementation() as NonNullable<
+      ReturnType<typeof validatePatch.getMockImplementation>
+    >;
+    const checked: number[] = [];
+    let release!: () => void;
+    let released = Promise.resolve();
+    // An IPS patch has no checksum of its ROM, so its check ends without a verdict and is never reused.
+    validatePatch.mockImplementation(async ({ patches }) => {
+      checked.push(patches.length);
+      await released;
+      return { message: "not provable", perPatch: [], status: "mixed" };
+    });
+    await drop(container, [file("rom.sfc"), file("one.ips"), file("two.ips")]);
+    await vi.waitFor(() => expect(applyButton(container)?.disabled).toBe(false));
+    await pause(300);
+    checked.length = 0;
+    released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // Off, On, Off, On. The first click's check is still running when the others arrive.
+    for (let click = 0; click < 4; click += 1) {
+      const toggle = container.querySelectorAll("#rom-weaver-row-patch-stack .patch-enable input")[1];
+      await act(async () => fireEvent.click(toggle as HTMLElement));
+      await pause(30);
+    }
+    expect(checked).toEqual([1]);
+    release();
+    await pause(400);
+    validatePatch.mockImplementation(check);
+    expect(checked).toEqual([1, 2]);
+    expect(applyButton(container).disabled).toBe(false);
+    expect(container.textContent).not.toContain("Verifying");
+  });
+});
+
 describe("replacing or removing the ROM on Apply", () => {
   beforeEach(() => saveOutput.mockClear());
 

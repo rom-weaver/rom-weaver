@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 import { SaveConverter } from "../../../src/webapp/components/save-converter.tsx";
@@ -140,6 +140,28 @@ describe("SaveConverter", () => {
     fireEvent.click(convertButton());
     expect(await screen.findByText("the save file is empty")).toBeTruthy();
     expect(triggerBrowserDownload).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops a run when a file is dropped on the page, and converts it with the next one", async () => {
+    const view = (id: number, name: string) => (
+      <RomWeaverSettingsProvider initialSettings={{}}>
+        <SaveConverter hidden={false} onSessionChange={onSessionChange} pageDrop={{ files: [save(name)], id }} />
+      </RomWeaverSettingsProvider>
+    );
+    let finish: (value: unknown) => void = () => undefined;
+    convertSaves.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const { rerender } = render(view(1, "one.eep"));
+    fireEvent.click(convertButton());
+    await waitFor(() => expect(convertSaves).toHaveBeenCalledOnce());
+    rerender(view(2, "two.mpk"));
+    expect(convertSaves.mock.calls[0]?.[0].signal.aborted).toBe(true);
+    expect(screen.getByText("two.mpk")).toBeTruthy();
+
+    await act(async () => finish({ files: [save("late.bin")], warnings: [] }));
+    expect(triggerBrowserDownload).not.toHaveBeenCalled();
+    fireEvent.click(convertButton());
+    await waitFor(() => expect(triggerBrowserDownload).toHaveBeenCalledOnce());
+    expect(convertSaves.mock.calls[1]?.[0].files.map((file: File) => file.name)).toEqual(["one.eep", "two.mpk"]);
   });
 
   it("reports files as an open session and accepts page drops once", () => {

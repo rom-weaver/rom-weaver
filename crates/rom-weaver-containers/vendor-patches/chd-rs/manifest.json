@@ -240,6 +240,18 @@
       "tests": [
         "cargo test -p rom-weaver-containers --lib chd_corrupt_tests::"
       ]
+    },
+    {
+      "file": "0019-parent-offset-32-bit.patch",
+      "stage": "integration",
+      "reason": "Compute the position of a same-position parent reference in 64 bits. A 32-bit usize overflows for hunks past 4 GiB, so the browser rejected valid differential CHDs of larger images.",
+      "upstream": {
+        "status": "no-submission-found",
+        "url": "https://github.com/SnowflakePowered/chd-rs"
+      },
+      "tests": [
+        "cargo test -p rom-weaver-containers --lib chd_rs::map::tests::"
+      ]
     }
   ]
 }
