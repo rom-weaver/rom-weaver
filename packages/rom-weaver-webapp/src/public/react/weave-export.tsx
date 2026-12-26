@@ -460,21 +460,25 @@ const useWeaveExport = ({
     setBusy(true);
     setError("");
     try {
-      const readSources = async () => {
-        await withAbortSignal(Promise.resolve(waitForPendingWork?.()), abortController.signal);
-        // An edit made just before the press can still be on its way into the session. That is no change to the
-        // files, so the ones to compare with are taken once it has arrived.
+      // Let edits that are on their way into the session arrive.
+      const settle = async () => {
         await new Promise((resolve) => setTimeout(resolve));
         abortController.signal.throwIfAborted();
+      };
+      const readSources = async () => {
+        await withAbortSignal(Promise.resolve(waitForPendingWork?.()), abortController.signal);
+        await settle();
         const packedRevision = sourcesRevisionRef.current;
         const patchIds = getPatchIds();
         const sources = await withAbortSignal(Promise.resolve(getSessionSourcesRef.current()), abortController.signal);
+        await settle();
         return { packedRevision, patchIds, sources };
       };
       let session: Awaited<ReturnType<typeof readSources>>;
-      // The files and the patch IDs are matched by position, so a list that changed during the read is read again.
+      // The files and the patch IDs are matched by position, so files that changed during the read are read again.
+      // An edit made just before the press can also arrive during the read. It MUST NOT count as a later change.
       do session = await readSources();
-      while (!hasSameOrder(session.patchIds, getPatchIds()));
+      while (session.packedRevision !== sourcesRevisionRef.current || !hasSameOrder(session.patchIds, getPatchIds()));
       const { packedRevision, patchIds, sources } = session;
       const cheats = getCheats?.() || [];
       if (sources.error) {

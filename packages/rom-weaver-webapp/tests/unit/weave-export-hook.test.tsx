@@ -416,6 +416,31 @@ describe("useWeaveExport", () => {
     expect(result.current.downloadable).toBe(false);
   });
 
+  it("keeps the weave on offer when an edit made before the press arrives while the files are read", async () => {
+    // Like the form: reading the files first brings the session up to date with the edit.
+    let finishRead: () => void = () => undefined;
+    const files = { rom: rom(), patches: [patch()] };
+    const getSessionSources = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise((resolve) => (finishRead = () => resolve(files))))
+      .mockImplementation(async () => files);
+    const { result, rerender } = renderHook(
+      ({ revision }) => useWeaveExport(hookOptions({ getSessionSources, sourcesRevision: revision })),
+      { initialProps: { revision: "before the edit" } },
+    );
+    let running: Promise<void> | undefined;
+    act(() => {
+      running = result.current.runExport();
+    });
+    await waitFor(() => expect(getSessionSources).toHaveBeenCalledOnce());
+    rerender({ revision: "after the edit" });
+    finishRead();
+    await act(async () => running);
+
+    expect(weaveCreate).toHaveBeenCalledOnce();
+    expect(result.current.downloadable).toBe(true);
+  });
+
   it.each(["chd", "rvz", "z3ds"])("stops compressing the ROM to %s when it is cancelled", async (format) => {
     // The real runtime over a worker that only ends when its signal aborts.
     const compress = vi.fn(
