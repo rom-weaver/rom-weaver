@@ -218,4 +218,22 @@ describe("runCreateWorkflow worker path", () => {
       expect.objectContaining({ checksumName: false, sourceCrc32: undefined }),
     );
   });
+
+  it("deletes the uncompressed patch when its compression fails or is cancelled", async () => {
+    const dispose = vi.fn(async () => undefined);
+    runtime.patch.createPatch.mockResolvedValueOnce({
+      format: "bps",
+      output: { dispose, fileName: "patch.bps", path: "/work/patch", size: 15 },
+      sizeSummary: { inputSize: 120, outputSize: 15 },
+    } as never);
+    mocks.createPatchFileFromPublicOutput.mockResolvedValue({ fileName: "patch.bps", fileSize: 15 });
+    mocks.archiveOutput.mockRejectedValue(new Error("cancelled"));
+    await expect(
+      runCreateWorkflow(
+        { modified, options: { format: "bps", output: { compression: "zip", outputName: "patch.zip" } }, original },
+        runtime as never,
+      ),
+    ).rejects.toThrow("cancelled");
+    expect(dispose).toHaveBeenCalledOnce();
+  });
 });
