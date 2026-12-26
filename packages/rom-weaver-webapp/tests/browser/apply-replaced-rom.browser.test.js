@@ -19,7 +19,7 @@ const RANDOM_CHUNK_BYTES = 65_536;
 installPatcherTestHooks();
 
 const downloadNames = [];
-// The method is called with the element receiver after the test double records the download.
+// quality-reason: The method is called with the element receiver after the test double records the download.
 // oxlint-disable-next-line typescript/unbound-method
 const originalAnchorClick = HTMLAnchorElement.prototype.click;
 
