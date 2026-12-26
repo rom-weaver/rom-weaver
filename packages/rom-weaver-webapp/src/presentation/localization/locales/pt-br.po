@@ -4154,6 +4154,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.urlSession.romKept"
+msgstr "A ROM que você adicionou foi mantida."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.urlSession.romKeptDetail"
+msgstr "A ROM deste link não foi usada."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.loading"
 msgstr "Carregando o banco de trapaças deste sistema…"
 

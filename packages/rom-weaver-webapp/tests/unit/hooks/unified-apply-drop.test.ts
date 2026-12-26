@@ -710,4 +710,59 @@ describe("useUnifiedApplyDrop", () => {
       expect(bare.onRejected).not.toHaveBeenCalled();
     });
   });
+
+  describe("with a ROM from a link", () => {
+    const dropLinked = () => {
+      const [rom, patch] = [file("linked.nes"), file("linked.ips")];
+      const linkedRom = { file: rom, onLeftOut: vi.fn() };
+      const controller = { ...makeController(), hasRomInput: vi.fn(() => false) };
+      const { result } = renderHook(() => useUnifiedApplyDrop(controller));
+      const settled = vi.fn();
+      const drop = (files: File[]) => act(() => result.current.onDrop(files));
+      const deliver = () => act(() => result.current.onDrop([rom, patch], undefined, undefined, settled, linkedRom));
+      return { controller, deliver, drop, linkedRom, patch, rom, settled };
+    };
+
+    it("uses it when the form has no ROM", async () => {
+      const { controller, deliver, linkedRom, patch, rom, settled } = dropLinked();
+      deliver();
+      await waitFor(() => expect(settled).toHaveBeenCalledOnce());
+      expect(controller.provideRomInputFiles).toHaveBeenCalledExactlyOnceWith([rom]);
+      expect(controller.providePatchInputFiles).toHaveBeenCalledExactlyOnceWith([patch]);
+      expect(linkedRom.onLeftOut).not.toHaveBeenCalled();
+    });
+
+    it("keeps the ROM the form already has, and adds only the patches", async () => {
+      const { controller, deliver, linkedRom, patch, settled } = dropLinked();
+      controller.hasRomInput.mockReturnValue(true);
+      deliver();
+      await waitFor(() => expect(settled).toHaveBeenCalledOnce());
+      expect(controller.provideRomInputFiles).not.toHaveBeenCalled();
+      expect(controller.providePatchInputFiles).toHaveBeenCalledExactlyOnceWith([patch]);
+      expect(linkedRom.onLeftOut).toHaveBeenCalledOnce();
+    });
+
+    it.each(["mine.zip", "mine.chd"])("keeps %s, which is still being read when the link arrives", async (name) => {
+      let list: (names: string[]) => void = () => undefined;
+      mockedList.mockReturnValue(new Promise((resolve) => (list = resolve)));
+      const { controller, deliver, drop, linkedRom, patch, settled } = dropLinked();
+      const mine = file(name);
+      drop([mine]);
+      deliver();
+      await act(async () => list(["mine.nes"]));
+      await waitFor(() => expect(settled).toHaveBeenCalledOnce());
+      expect(controller.provideRomInputFiles).toHaveBeenCalledExactlyOnceWith([mine]);
+      expect(controller.providePatchInputFiles).toHaveBeenCalledExactlyOnceWith([patch]);
+      expect(linkedRom.onLeftOut).toHaveBeenCalledOnce();
+    });
+
+    it("gives way to a ROM dropped right after it, and keeps its patches", async () => {
+      const { controller, deliver, drop, patch } = dropLinked();
+      const mine = file("mine.nes");
+      deliver();
+      drop([mine]);
+      await waitFor(() => expect(controller.provideRomInputFiles).toHaveBeenLastCalledWith([mine]));
+      expect(controller.providePatchInputFiles).toHaveBeenCalledExactlyOnceWith([patch]);
+    });
+  });
 });

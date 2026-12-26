@@ -4250,6 +4250,16 @@ msgstr "Cargando sesión compartida…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.urlSession.romKept"
+msgstr "Se conservó la ROM que añadiste."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.urlSession.romKeptDetail"
+msgstr "No se usó la ROM de este enlace."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.loading"
 msgstr "Cargando la base de datos de trucos de este sistema…"
 
