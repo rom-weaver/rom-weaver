@@ -938,6 +938,11 @@ const expectedEmulatorJsStamp = (pathname: string): string | undefined => {
   return relativePath ? EMULATORJS_FILES[relativePath] : undefined;
 };
 
+// EmulatorJS adds a `?v=` query to core and report URLs, and the offline download uses the bare URL. A listed
+// file is checked by its SHA-256, so one entry at the bare URL serves both.
+const emulatorJsCacheUrl = (url: URL): string =>
+  expectedEmulatorJsStamp(url.pathname) ? `${url.origin}${url.pathname}` : url.href;
+
 // `maximumFileSizeToCacheInBytes` below governs only the precache. Runtime
 // EmulatorJS assets use this dedicated cache and are intentionally unaffected.
 const serveEmulatorJsAsset = async ({ request, url }: { request: Request; url: URL }) => {
@@ -945,7 +950,8 @@ const serveEmulatorJsAsset = async ({ request, url }: { request: Request; url: U
   const generation = offlineCopyPolicy.token();
   const cache = await caches.open(EMULATORJS_CACHE_NAME);
   const expectedStamp = expectedEmulatorJsStamp(url.pathname);
-  const cachedResponse = await cache.match(request);
+  const cacheUrl = emulatorJsCacheUrl(url);
+  const cachedResponse = await cache.match(cacheUrl);
   if (cachedResponse && (!expectedStamp || cachedResponse.headers.get(EMULATORJS_SHA256_HEADER) === expectedStamp)) {
     return withCrossOriginIsolationHeaders(cachedResponse, credentialless) || cachedResponse;
   }
@@ -957,7 +963,7 @@ const serveEmulatorJsAsset = async ({ request, url }: { request: Request; url: U
         async () =>
           cacheWithDownloadLog(
             cache,
-            request,
+            cacheUrl,
             withEmulatorJsSha256(await withMeasuredEncodedSize(request.url, fetchedResponse.clone()), expectedStamp),
             logServiceWorker,
           ),
@@ -1000,11 +1006,17 @@ const cleanEmulatorJsCache = async () => {
       removed += 1;
       continue;
     }
+    const isCurrent = (response: Response | undefined) =>
+      response?.headers.get(EMULATORJS_SHA256_HEADER) === expectedSha256;
+    const cacheUrl = emulatorJsCacheUrl(url);
     const stored = await cache.match(request);
-    if (stored?.headers.get(EMULATORJS_SHA256_HEADER) !== expectedSha256) {
-      await cache.delete(request);
-      removed += 1;
+    if (isCurrent(stored) && request.url === cacheUrl) continue;
+    // Keep a file that only has an entry with a query, so it still loads offline.
+    if (stored && isCurrent(stored) && !isCurrent(await cache.match(cacheUrl))) {
+      await writeIfRoom(() => cache.put(cacheUrl, stored));
     }
+    await cache.delete(request);
+    removed += 1;
   }
   logServiceWorker("cleaned stale emulatorjs cache entries", { removed });
 };

@@ -2285,6 +2285,53 @@ describe("EmulatorJS route", () => {
     expect(await cache?.match(`${APP_ORIGIN}/emulatorjs/data/cores/snes9x-thread-wasm.data`)).toBeUndefined();
     expect(await cache?.match(`${APP_ORIGIN}/emulatorjs/data/cores/removed-wasm.data`)).toBeUndefined();
   });
+
+  describe("one cache entry per EmulatorJS file", () => {
+    const CORE_URL = `${APP_ORIGIN}/emulatorjs/data/cores/fceumm-thread-wasm.data`;
+    const PLAYER_CORE_URL = `${CORE_URL}?v=2026-07-25`;
+    const emulatorJsFiles = { "cores/fceumm-thread-wasm.data": "same-hash" };
+    const core = (body: string, sha256 = "same-hash") =>
+      new Response(body, { headers: { "x-rom-weaver-emulatorjs-sha256": sha256 }, status: 200 });
+    const seed = (entries: Record<string, Response>) => async (cacheStorage: FakeCacheStorage) => {
+      const cache = await cacheStorage.open(EMULATORJS_CACHE_NAME);
+      for (const [url, response] of Object.entries(entries)) await cache.put(new Request(url), response);
+    };
+    const storedUrls = async (harness: Harness) =>
+      ((await harness.cacheStorage.caches.get(EMULATORJS_CACHE_NAME)?.keys()) ?? []).map(({ url }) => url);
+
+    it("answers the player's versioned core URL from the offline download", async () => {
+      const harness = await loadWorker({ emulatorJsFiles, seedCaches: seed({ [CORE_URL]: core("offline core") }) });
+
+      const response = await routed(harness, harness.emulatorJsRoute, new Request(PLAYER_CORE_URL));
+
+      await expect(response.text()).resolves.toBe("offline core");
+    });
+
+    it("stores a core the player downloads at the offline download's URL", async () => {
+      const harness = await loadWorker({ emulatorJsFiles });
+      harness.fetchStub.handlers.set(PLAYER_CORE_URL, () => new Response("new core", { status: 200 }));
+
+      await routed(harness, harness.emulatorJsRoute, new Request(PLAYER_CORE_URL));
+
+      await vi.waitFor(async () => expect(await storedUrls(harness)).toEqual([CORE_URL]));
+    });
+
+    it.each([
+      ["moves a core stored only at the versioned URL", {}, "player core"],
+      ["drops the versioned copy when the offline download is current", { [CORE_URL]: "same-hash" }, "offline core"],
+      ["replaces an outdated offline download with the current copy", { [CORE_URL]: "old-hash" }, "player core"],
+    ])("%s on activate", async (_label, offline, kept) => {
+      const entries: Record<string, Response> = { [PLAYER_CORE_URL]: core("player core") };
+      for (const [url, sha256] of Object.entries(offline)) entries[url] = core("offline core", sha256);
+      const harness = await loadWorker({ emulatorJsFiles, seedCaches: seed(entries) });
+
+      await dispatch(harness.scope, "activate");
+
+      expect(await storedUrls(harness)).toEqual([CORE_URL]);
+      const stored = await harness.cacheStorage.caches.get(EMULATORJS_CACHE_NAME)?.match(CORE_URL);
+      await expect(stored?.text()).resolves.toBe(kept);
+    });
+  });
 });
 
 describe("identify pack route", () => {
