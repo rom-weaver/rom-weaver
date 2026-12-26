@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { n64OrderExtension, romHeaderActions } from "../../src/lib/rom-header/rom-header-actions.ts";
+import { n64OrderExtension, romFileName, romHeaderActions } from "../../src/lib/rom-header/rom-header-actions.ts";
 import type { RomHeaderInfo } from "../../src/wasm/generated/rom-weaver-rust-types.d.ts";
 
 const info = (fields: Partial<RomHeaderInfo> & Pick<RomHeaderInfo, "system">): RomHeaderInfo => ({
@@ -32,6 +32,20 @@ describe("romHeaderActions", () => {
     expect(romHeaderActions(info({ system: "snes" }), "Game.sfc")).toEqual([
       { edit: { blank: "snes", tool: "add" }, id: "header-add", outputName: "Game.smc" },
     ]);
+  });
+
+  it("offers no blank copier header for a file sized like it already has one", () => {
+    expect(romHeaderActions(info({ has_copier_header_size: true, system: "snes" }), "Game.fig")).toEqual([]);
+  });
+
+  it.each([
+    ["Game.sfc.gz", "game.sfc-2", "Game.sfc"],
+    ["Game.sfc.ZST", "Game.sfc", "Game.sfc"],
+    ["roms.tar.gz", "inner.sfc", "inner.sfc"],
+    ["roms.zip", "inner.sfc", "inner.sfc"],
+    ["Game.sfc", undefined, "Game.sfc"],
+  ])("names the ROM read from %s (inner %s) %s", (fileName, extractedName, expected) => {
+    expect(romFileName(fileName, extractedName)).toBe(expected);
   });
 
   it("offers a checksum fix only when the checksum is wrong", () => {

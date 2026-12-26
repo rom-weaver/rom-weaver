@@ -837,6 +837,14 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.romHeader.working": msg({ id: "ui.romHeader.working", message: "Writing the copy…" }),
   "ui.romHeader.download": msg({ id: "ui.romHeader.download", message: "Download {fileName}" }),
   "ui.romHeader.nothingToFix": msg({ id: "ui.romHeader.nothingToFix", message: "The header needs no changes." }),
+  "ui.romHeader.severalRoms": msg({
+    id: "ui.romHeader.severalRoms",
+    message: "This archive holds several ROMs. Extract one of them first.",
+  }),
+  "ui.romHeader.noHeader": msg({
+    id: "ui.romHeader.noHeader",
+    message: "rom-weaver found no ROM header that it can read in {fileName}.",
+  }),
   "ui.combinedPatch.romChoice.title": msg({ id: "ui.combinedPatch.romChoice.title", message: "Use this ROM as" }),
   "ui.combinedPatch.romChoice.subtitle": msg({
     id: "ui.combinedPatch.romChoice.subtitle",

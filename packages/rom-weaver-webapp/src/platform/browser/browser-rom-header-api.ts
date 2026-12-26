@@ -33,11 +33,14 @@ const readRomHeader = async (input: BrowserRomHeaderInput) => {
 };
 
 /** Write a copy of a ROM with one header edit, as a file ready to download. */
-const editRomHeader = async (input: BrowserRomHeaderInput & { edit: RomHeaderEdit; outputName: string }) => {
+const editRomHeader = async (
+  input: BrowserRomHeaderInput & { edit: RomHeaderEdit; extractedPath?: string; outputName: string },
+) => {
   const staged = await stageRomHeaderInput(input);
   try {
     const result = await invokeRomWeaverRomHeaderEditWorker({
       edit: input.edit,
+      extractedPath: input.extractedPath,
       inputPath: staged.filePath,
       outputName: input.outputName,
       signal: input.signal,

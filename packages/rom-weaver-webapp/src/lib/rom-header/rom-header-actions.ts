@@ -32,6 +32,15 @@ const suffixed = (fileName: string, suffix: string) => {
   return withExtension(`${parts.stem} (${suffix})`, parts.extension);
 };
 
+const STREAM_CODEC_EXTENSION = /(?<!\.tar)\.(?:gz|bz2|xz|zst|lz4)$/i;
+
+/**
+ * The file name of the ROM a header was read from, which outputs are named after. A compressed
+ * stream is named after itself: the name inside it follows the staged copy, which can differ.
+ */
+const romFileName = (fileName: string, extractedName: string | undefined) =>
+  STREAM_CODEC_EXTENSION.test(fileName) ? fileName.replace(STREAM_CODEC_EXTENSION, "") : (extractedName ?? fileName);
+
 /**
  * The header edits that change this ROM: remove its removable header, add a blank SNES copier
  * header, fix a wrong checksum, or write an N64 ROM in another byte order.
@@ -46,7 +55,7 @@ const romHeaderActions = (info: RomHeaderInfo, fileName: string): RomHeaderActio
       outputName:
         header.kind === "snes-copier" ? renamed(fileName, "sfc", "no header") : suffixed(fileName, "no header"),
     });
-  } else if (info.system === "snes") {
+  } else if (info.system === "snes" && !info.has_copier_header_size) {
     actions.push({
       edit: { blank: "snes", tool: "add" },
       id: "header-add",
@@ -76,5 +85,5 @@ const romHeaderActions = (info: RomHeaderInfo, fileName: string): RomHeaderActio
 /** The `.z64`/`.v64`/`.n64` name of an N64 byte order. */
 const n64OrderExtension = (order: RomHeaderInfo["byte_order"]) => N64_ORDERS.find((entry) => entry.order === order)?.id;
 
-export { n64OrderExtension, romHeaderActions };
+export { n64OrderExtension, romFileName, romHeaderActions };
 export type { RomHeaderAction };

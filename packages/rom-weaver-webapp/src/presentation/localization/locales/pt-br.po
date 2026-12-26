@@ -8401,3 +8401,13 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.romHeader.nothingToFix"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.severalRoms"
+msgstr "Este arquivo contém várias ROMs. Extraia uma delas primeiro."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.noHeader"
+msgstr "O rom-weaver não encontrou em {fileName} um cabeçalho de ROM que possa ler."

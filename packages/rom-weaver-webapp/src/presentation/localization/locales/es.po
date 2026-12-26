@@ -8497,3 +8497,13 @@ msgstr "Descargar {fileName}"
 #: src/presentation/localization/messages.ts
 msgid "ui.romHeader.nothingToFix"
 msgstr "La cabecera no necesita cambios."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.severalRoms"
+msgstr "Este archivo contiene varias ROM. Extrae primero una de ellas."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.noHeader"
+msgstr "rom-weaver no encontró en {fileName} ninguna cabecera de ROM que pueda leer."

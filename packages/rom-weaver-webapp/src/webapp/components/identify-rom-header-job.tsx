@@ -1,6 +1,12 @@
 import { Download } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { n64OrderExtension, romHeaderActions, type RomHeaderAction } from "../../lib/rom-header/rom-header-actions.ts";
+import { getEngineError, getErrorMessage } from "../../lib/errors.ts";
+import {
+  n64OrderExtension,
+  romFileName,
+  romHeaderActions,
+  type RomHeaderAction,
+} from "../../lib/rom-header/rom-header-actions.ts";
 import { triggerBrowserDownload } from "../../platform/browser/browser-download.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { SecondaryOutputJob } from "../../public/react/apply-output-fields.tsx";
@@ -14,7 +20,8 @@ type RomHeaderFile = { file: File; id: number };
 type HeaderState =
   | { status: "reading" }
   | { info: RomHeaderInfo; status: "ready" }
-  | { error: string; status: "error" };
+  | { status: "none" }
+  | { error: unknown; status: "error" };
 
 type ActionState = {
   busy: string;
@@ -25,9 +32,20 @@ type ActionState = {
 
 const IDLE_ACTION: ActionState = { busy: "", error: "", saved: null, warnings: [] };
 
-const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 type Localizer = ReturnType<typeof useUiLocalizer>;
+
+const checksumText = (checksum: NonNullable<RomHeaderInfo["checksum"]>, localizer: Localizer) => {
+  if (checksum.valid) return localizer.message("ui.romHeader.checksumValid", { stored: checksum.stored });
+  return localizer.message("ui.romHeader.checksumInvalid", {
+    expected: checksum.expected ?? "?",
+    stored: checksum.stored,
+  });
+};
+
+const readErrorText = (error: unknown, localizer: Localizer) =>
+  getEngineError(error)?.code === "extract.ambiguous_entries"
+    ? localizer.message("ui.romHeader.severalRoms")
+    : getErrorMessage(error);
 
 /** The header's fields in reading order, each as a label and its value. Missing fields are left out. */
 const headerRows = (info: RomHeaderInfo, localizer: Localizer): { label: string; value: string }[] => {
@@ -60,14 +78,7 @@ const headerRows = (info: RomHeaderInfo, localizer: Localizer): { label: string;
     },
     {
       label: localizer.message("ui.romHeader.checksum"),
-      value: info.checksum
-        ? info.checksum.valid
-          ? localizer.message("ui.romHeader.checksumValid", { stored: info.checksum.stored })
-          : localizer.message("ui.romHeader.checksumInvalid", {
-              expected: info.checksum.expected ?? "?",
-              stored: info.checksum.stored,
-            })
-        : undefined,
+      value: info.checksum ? checksumText(info.checksum, localizer) : undefined,
     },
     ...(info.fields ?? []).map((field) => ({ label: field.name, value: field.value })),
   ];
@@ -87,27 +98,48 @@ const actionLabel = (action: RomHeaderAction, info: RomHeaderInfo, localizer: Lo
   }
 };
 
-const HeaderActions = ({ file, info }: { file: File; info: RomHeaderInfo }) => {
+type HeaderActionsProps = {
+  entryId: number;
+  file: File;
+  info: RomHeaderInfo;
+  /** The id of the file's heading, which tells its buttons from another file's. */
+  headingId: string | undefined;
+};
+
+const HeaderActions = ({ entryId, file, headingId, info }: HeaderActionsProps) => {
   const localizer = useUiLocalizer();
   const [state, setState] = useState<ActionState>(IDLE_ACTION);
-  const actions = romHeaderActions(info, file.name);
+  const abortRef = useRef<AbortController | null>(null);
+  const actions = romHeaderActions(info, romFileName(file.name, info.extracted_name));
+  const buttonNaming = (name: string) => {
+    const id = `rom-weaver-rom-header-${name}-${entryId}`;
+    return { "aria-labelledby": headingId ? `${id} ${headingId}` : undefined, id };
+  };
+
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   // Writing the copy takes a moment, so the tap's user activation is gone by then: the first save
   // is automatic, and the Download button saves it again from a fresh tap (an iOS share sheet needs one).
   const run = async (action: RomHeaderAction) => {
+    const abort = new AbortController();
+    abortRef.current = abort;
     setState({ ...IDLE_ACTION, busy: action.id });
     try {
       const { editRomHeader } = await import("../../platform/browser/browser-rom-header-api.ts");
       const edited = await editRomHeader({
         edit: action.edit,
+        extractedPath: info.extracted_path,
         fileName: file.name,
         outputName: action.outputName,
+        signal: abort.signal,
         source: file,
       });
+      if (abort.signal.aborted) return;
       setState({ ...IDLE_ACTION, saved: { file: edited.file, name: action.outputName }, warnings: edited.warnings });
       await triggerBrowserDownload(edited.file, action.outputName).catch(() => undefined);
     } catch (error) {
-      setState({ ...IDLE_ACTION, error: errorMessage(error) });
+      if (abort.signal.aborted) return;
+      setState({ ...IDLE_ACTION, error: getErrorMessage(error) });
     }
   };
 
@@ -115,7 +147,7 @@ const HeaderActions = ({ file, info }: { file: File; info: RomHeaderInfo }) => {
     const saved = state.saved;
     if (!saved) return;
     void triggerBrowserDownload(saved.file, saved.name, { interactive: true }).catch((error: unknown) =>
-      setState((previous) => ({ ...previous, error: errorMessage(error) })),
+      setState((previous) => ({ ...previous, error: getErrorMessage(error) })),
     );
   };
 
@@ -127,7 +159,7 @@ const HeaderActions = ({ file, info }: { file: File; info: RomHeaderInfo }) => {
           <button
             className="btn slim"
             disabled={Boolean(state.busy)}
-            id={`rom-weaver-rom-header-${action.id}`}
+            {...buttonNaming(action.id)}
             key={action.id}
             onClick={() => void run(action)}
             type="button"
@@ -145,7 +177,12 @@ const HeaderActions = ({ file, info }: { file: File; info: RomHeaderInfo }) => {
         </Notice>
       ))}
       {state.saved ? (
-        <button className="btn primary slim weave-share" onClick={downloadAgain} type="button">
+        <button
+          className="btn primary slim weave-share"
+          {...buttonNaming("download")}
+          onClick={downloadAgain}
+          type="button"
+        >
           <Download aria-hidden="true" />
           {localizer.message("ui.romHeader.download", { fileName: state.saved.name })}
         </button>
@@ -154,19 +191,27 @@ const HeaderActions = ({ file, info }: { file: File; info: RomHeaderInfo }) => {
   );
 };
 
-const HeaderReport = ({ file, showName, state }: { file: File; showName: boolean; state: HeaderState }) => {
+type HeaderReportProps = { entryId: number; file: File; showName: boolean; state: HeaderState };
+
+const HeaderReport = ({ entryId, file, showName, state }: HeaderReportProps) => {
   const localizer = useUiLocalizer();
+  const headingId = showName ? `rom-weaver-rom-header-file-${entryId}` : undefined;
   return (
     <div className="ck-group">
-      {showName ? <div className="ck-group-head">{file.name}</div> : null}
+      {showName ? (
+        <div className="ck-group-head" id={headingId}>
+          {file.name}
+        </div>
+      ) : null}
       {state.status === "reading" ? <p role="status">{localizer.message("ui.romHeader.reading")}</p> : null}
-      {state.status === "error" ? <Notice level="warn">{state.error}</Notice> : null}
+      {state.status === "none" ? <p>{localizer.message("ui.romHeader.noHeader", { fileName: file.name })}</p> : null}
+      {state.status === "error" ? <Notice level="warn">{readErrorText(state.error, localizer)}</Notice> : null}
       {state.status === "ready" ? (
         <>
           {headerRows(state.info, localizer).map((row) => (
             <ChecksumRow key={`${row.label}:${row.value}`} label={row.label} value={row.value} />
           ))}
-          <HeaderActions file={file} info={state.info} />
+          <HeaderActions entryId={entryId} file={file} headingId={headingId} info={state.info} />
         </>
       ) : null}
     </div>
@@ -203,8 +248,8 @@ export const IdentifyRomHeaderJob = ({ files }: { files: readonly RomHeaderFile[
       void import("../../platform/browser/browser-rom-header-api.ts")
         .then(({ readRomHeader }) => readRomHeader({ fileName: file.name, signal: abort.signal, source: file }))
         .then(
-          (info) => settle({ info, status: "ready" }),
-          (error: unknown) => settle({ error: errorMessage(error), status: "error" }),
+          (info) => settle(info ? { info, status: "ready" } : { status: "none" }),
+          (error: unknown) => settle({ error, status: "error" }),
         );
     }
   }, [files, opened]);
@@ -223,6 +268,7 @@ export const IdentifyRomHeaderJob = ({ files }: { files: readonly RomHeaderFile[
       <div className="ckrows rom-header-fields">
         {files.map(({ file, id }) => (
           <HeaderReport
+            entryId={id}
             file={file}
             key={id}
             showName={files.length > 1}

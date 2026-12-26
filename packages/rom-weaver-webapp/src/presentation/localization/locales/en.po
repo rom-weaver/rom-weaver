@@ -8497,3 +8497,13 @@ msgstr "Download {fileName}"
 #: src/presentation/localization/messages.ts
 msgid "ui.romHeader.nothingToFix"
 msgstr "The header needs no changes."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.severalRoms"
+msgstr "This archive holds several ROMs. Extract one of them first."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.noHeader"
+msgstr "rom-weaver found no ROM header that it can read in {fileName}."
