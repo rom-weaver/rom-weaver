@@ -1540,6 +1540,17 @@ fn detect_underlying_magic(head: &[u8]) -> [u8; 4] {
     first
 }
 
+/// The extension that names the Nintendo 3DS image at `path` by its content: `cci`, `cxi`, `cia`,
+/// or `3dsx`. `None` for any other file.
+pub fn three_ds_image_extension(path: &Path) -> Result<Option<&'static str>> {
+    let head = rom_weaver_core::read_up_to(File::open(path)?, NCSD_MAGIC_OFFSET + 4)?;
+    let magic = detect_underlying_magic(&head);
+    Ok(Z3DS_SUBTYPES
+        .iter()
+        .find(|subtype| subtype.underlying_magic == Some(magic))
+        .map(|subtype| subtype.underlying_extension))
+}
+
 /// True when `head` (the first bytes of the input) starts like a 3DS image: a
 /// bare table magic, a CIA header size, or NCSD/NCCH at 0x100.
 pub(crate) fn looks_like_3ds(head: &[u8]) -> bool {
