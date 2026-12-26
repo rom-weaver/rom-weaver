@@ -239,6 +239,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     revision: number;
     status: "loaded" | "failed";
   }>();
+  // The running game whose stored save could not be read.
+  const [unreadSaveId, setUnreadSaveId] = useState<string>();
   const [fullscreen, setFullscreen] = useState(false);
   const [pseudoFullscreen, setPseudoFullscreen] = useState(false);
   const currentGame = entries.find((entry) => entry.id === currentGameId) || null;
@@ -325,7 +327,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     (frame: HTMLIFrameElement | null) => {
       iframeRef.current = frame;
       if (!(frame && saveId)) return undefined;
-      const unregister = registerEmulatorSaveBridge(frame, saveId);
+      setUnreadSaveId(undefined);
+      const unregister = registerEmulatorSaveBridge(frame, saveId, { onReadFailed: () => setUnreadSaveId(saveId) });
       return () => {
         unregister();
         iframeRef.current = null;
@@ -885,6 +888,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
 
   const workflowEmpty = !(currentGame || busy);
   const showPlayer = Boolean(currentGame);
+  const saveUnread = showPlayer && unreadSaveId !== undefined && unreadSaveId === saveId;
   const sampleTutorialReady = !sampleLoading && currentGame?.fileName === TEST_SAMPLE_ASSET;
 
   const scrolledGameRef = useRef<string | null>(null);
@@ -1052,7 +1056,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           </>
         }
         beforeDropZone={
-          error || invalidFds || ignoredSaves || (!currentGame && closedGameName) ? (
+          error || invalidFds || ignoredSaves || saveUnread || (!currentGame && closedGameName) ? (
             <>
               {!currentGame && closedGameName ? (
                 <Notice id="emulator-test-closed-game" level="info" onDismiss={dismissClosedGameNotice}>
@@ -1064,6 +1068,12 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                 <Notice id="emulator-test-ignored-saves" level="warn" onDismiss={() => setIgnoredSaves(undefined)}>
                   <b>Only one save loads at a time.</b> Used {ignoredSaves.used}; ignored{" "}
                   {ignoredSaves.names.join(", ")}.
+                </Notice>
+              ) : null}
+              {saveUnread ? (
+                <Notice id="emulator-test-save-unread" level="warn" onDismiss={() => setUnreadSaveId(undefined)}>
+                  <b>{localizer.message("ui.test.saveUnread.summary")}</b>{" "}
+                  {localizer.message("ui.test.saveUnread.detail")}
                 </Notice>
               ) : null}
               {invalidFds && currentGame ? (

@@ -934,6 +934,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveUnread.summary"
+msgstr "Não foi possível ler o save armazenado, então o jogo começou sem ele."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveUnread.detail"
+msgstr "Um save armazenado não é alterado. O que você salvar agora fica ao lado dele em Saves & storage. Carregue o jogo de novo para tentar outra vez."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.find.kindApp"
 msgstr ""
 

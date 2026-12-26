@@ -936,13 +936,22 @@ const isSaveMessage = (value: unknown): value is EmulatorSaveMessage => {
   return message.source === MESSAGE_SOURCE && typeof message.kind === "string" && typeof message.gameId === "string";
 };
 
+type EmulatorSaveBridgeEvents = {
+  /** This player runs without its stored save, because that save could not be read. */
+  onReadFailed?: () => void;
+};
+
 type EmulatorSaveSession = {
   frame: HTMLIFrameElement;
   source: Window;
   gameId: string;
   origin: string;
   active: boolean;
-  /** The stored SRAM as this player last read or wrote it. Unset while it plays a save that is not stored. */
+  events: EmulatorSaveBridgeEvents;
+  /**
+   * The stored SRAM as this player last read or wrote it. Unset while it plays a save that is not stored, and
+   * empty when the stored save could not be read, which keeps this player's saves off it.
+   */
   stored?: { sram?: Uint8Array };
   /** Where this player's saves go once something else has changed the game's stored save. */
   conflictId?: string;
@@ -963,10 +972,36 @@ const postToSession = (session: EmulatorSaveSession, message: unknown) => {
   session.source.postMessage(message, session.origin === "null" ? "*" : session.origin);
 };
 
+/** WebKit can lose its database connection, and only the next open makes a new one, so a failed read is retried. */
+const PLAYER_READ_RETRY_DELAYS_MS = [100, 500];
+
+const readPlayerSave = async (gameId: string): Promise<EmulatorSaveRecord | undefined> => {
+  for (const delayMs of PLAYER_READ_RETRY_DELAYS_MS) {
+    try {
+      return await readEmulatorSave(gameId);
+    } catch (error) {
+      logger.warn("could not read a stored save for its game; trying again", {
+        gameId,
+        message: error instanceof Error ? error.message : String(error),
+      });
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+  return readEmulatorSave(gameId);
+};
+
+const reportFailedRead = (session: EmulatorSaveSession, error: unknown) => {
+  logger.warn("could not read the stored save; the game's own saves go beside it", {
+    gameId: session.gameId,
+    message: error instanceof Error ? error.message : String(error),
+  });
+  if (isCurrentSession(session)) session.events.onReadFailed?.();
+};
+
 /**
  * The card a PS2 game boots with: a dropped card playing as a preview, else the stored card, else an erased one,
- * which the game offers to format. A stored card that cannot be read plays as an erased preview, so the game's
- * saves never replace it.
+ * which the game offers to format. A stored card of the wrong size plays as an erased preview, so the game's saves
+ * never replace it. After a failed read the game's saves go beside the stored card, never over it.
  */
 const readPs2MemoryCard = async (session: EmulatorSaveSession): Promise<Uint8Array<ArrayBuffer>> => {
   const preview = savePreviews.get(PS2_MEMORY_CARD_ID);
@@ -976,7 +1011,15 @@ const readPs2MemoryCard = async (session: EmulatorSaveSession): Promise<Uint8Arr
   try {
     if (finalSave) await finalSave;
     if (session.write) await Promise.allSettled([session.write]);
-    const stored = (await readEmulatorSave(PS2_MEMORY_CARD_ID))?.sram;
+    let stored: Uint8Array | undefined;
+    try {
+      stored = (await readPlayerSave(PS2_MEMORY_CARD_ID))?.sram;
+    } catch (error) {
+      reportFailedRead(session, error);
+      session.stored = {};
+      session.conflictId = undefined;
+      return erased;
+    }
     if (stored) assertPs2MemoryCard(stored);
     session.stored = { sram: stored };
     session.conflictId = undefined;
@@ -1022,7 +1065,17 @@ const answerSaveRequest = async (session: EmulatorSaveSession, kind: "load-sram"
   }
   if (finalSave) await finalSave;
   if (session.write) await Promise.allSettled([session.write]);
-  const record = await readEmulatorSave(gameId);
+  let record: EmulatorSaveRecord | undefined;
+  try {
+    record = await readPlayerSave(gameId);
+  } catch (error) {
+    // A player that already holds a save keeps it.
+    if (kind === "load-state" || session.stored) throw error;
+    reportFailedRead(session, error);
+    session.stored = {};
+    reply(null);
+    return;
+  }
   if (kind === "load-sram") {
     session.stored = { sram: record?.sram };
     session.conflictId = undefined;
@@ -1140,7 +1193,11 @@ const handleSaveMessage = async (event: MessageEvent<unknown>, session: Emulator
 };
 
 /** Register only the mounted srcdoc player; disposing it revokes pending replies. */
-const registerEmulatorSaveBridge = (frame: HTMLIFrameElement, gameId: string): (() => void) => {
+const registerEmulatorSaveBridge = (
+  frame: HTMLIFrameElement,
+  gameId: string,
+  events: EmulatorSaveBridgeEvents = {},
+): (() => void) => {
   const host = frame.ownerDocument.defaultView;
   const source = frame.contentWindow;
   if (!(host && source)) return () => undefined;
@@ -1150,6 +1207,7 @@ const registerEmulatorSaveBridge = (frame: HTMLIFrameElement, gameId: string): (
     gameId,
     origin: frame.hasAttribute("sandbox") && !frame.sandbox.contains("allow-same-origin") ? "null" : host.origin,
     active: true,
+    events,
   };
   const listener = (event: MessageEvent<unknown>) => {
     void handleSaveMessage(event, session).catch((error) => {

@@ -1030,6 +1030,16 @@ msgstr "Another action started, or more than 1 GiB of files was added, while it 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveUnread.summary"
+msgstr "The stored save could not be read, so the game started without it."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveUnread.detail"
+msgstr "Any stored save is unchanged. If there is one, what you save now is kept beside it in Saves & storage. Load the game again to retry."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.find.kindApp"
 msgstr "App"
 

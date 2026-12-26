@@ -217,6 +217,28 @@ describe("a stored save when a player is removed", () => {
     expect(await stored()).toEqual([7, 8]);
   });
 
+  it("stays when it could not be read, and the visitor is told until the game opens again with it", async () => {
+    await openGame();
+    const player = attachPlayer(await findFrame(), BLANK);
+    storage.failOpens(Number.POSITIVE_INFINITY);
+    player.start();
+    const notice = "The stored save could not be read, so the game started without it.";
+    await screen.findByText(notice, undefined, { timeout: 5000 });
+    storage.failOpens(0);
+    await settle();
+    player.saveInGame([2, 3]);
+    stop();
+    await settle();
+    expect([await stored(), await stored(`${SHA1}-conflict`)]).toEqual([
+      [7, 8],
+      [2, 3],
+    ]);
+
+    act(() => addEntry(entry({ id: "again" })));
+    expect((await play()).player.memory()).toEqual(new Uint8Array([7, 8]));
+    expect(screen.queryByText(notice)).toBeNull();
+  });
+
   it.each([true, false])("stays while save storage is off (on when the game opened: %s)", async (saveStorage) => {
     await openGame(saveStorage);
     (await play()).player.saveInGame([2, 3]);
