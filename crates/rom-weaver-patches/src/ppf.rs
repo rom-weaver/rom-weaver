@@ -57,7 +57,19 @@ impl PpfPatchHandler {
 /// Returns how many records did not match the input, meaning the input is not the ROM this
 /// patch produced. The restore still runs so a deliberately modified ROM can be undone.
 pub fn undo_ppf(input_path: &Path, patch_path: &Path, output_path: &Path) -> Result<usize> {
+    if !rom_weaver_core::file_starts_with(patch_path, b"PPF") {
+        return Err(RomWeaverError::Validation(format!(
+            "only PPF3 patches can be undone; `{}` is not a PPF patch",
+            patch_path.display()
+        )));
+    }
     let parsed = parse_ppf_file(patch_path)?;
+    if parsed.version != PpfVersion::V3 {
+        return Err(RomWeaverError::Validation(format!(
+            "only PPF3 patches can be undone; this is a {} patch",
+            parsed.version.label()
+        )));
+    }
     if !parsed.undo_enabled
         || parsed
             .records

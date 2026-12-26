@@ -383,6 +383,25 @@ describe("stream publishing", () => {
     });
   });
 
+  it.each([
+    [new WebAssembly.RuntimeError("unreachable"), ["rom-weaver engine crashed in thread 2: unreachable"]],
+    [new Error("mount failed"), []],
+  ])("tells the page about a trap but not about other failures: %s", async (failure, expected) => {
+    const { buffer } = createControl({ tid: 2 });
+    stateScript = [STATE_IDLE, STATE_REQUESTED, STATE_REQUESTED, STATE_SHUTDOWN, STATE_SHUTDOWN];
+    mocks.runWasiThread.mockRejectedValue(failure);
+    await loadWorker();
+
+    await send(streamPayload({ controlBuffer: buffer }));
+
+    const crashes = channelMessages().filter(
+      (message): message is { error: { message: string }; requestId: number } =>
+        (message as { type?: string }).type === "error",
+    );
+    expect(crashes.map((crash) => crash.error.message)).toEqual(expected);
+    expect(crashes.every((crash) => crash.requestId === 12)).toBe(true);
+  });
+
   it("routes stdout and stderr through the shared channel", async () => {
     const { buffer } = createControl({ tid: 1 });
     stateScript = [STATE_IDLE, STATE_REQUESTED, STATE_REQUESTED, STATE_SHUTDOWN, STATE_SHUTDOWN];

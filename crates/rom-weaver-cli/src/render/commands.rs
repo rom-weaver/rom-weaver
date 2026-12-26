@@ -18,7 +18,7 @@ pub(super) struct OutputSelection {
 
 impl OutputSelection {
     pub(super) fn for_command(command: &crate::Commands) -> Self {
-        use crate::{Commands, PatchCommands, SaveCommands, ToolsCommands, WeaveCommands};
+        use crate::{Commands, PatchCommands, SaveCommands, WeaveCommands};
         let mut selection = Self::default();
         selection.explicit_output = match command {
             Commands::Compress(args) => Some(args.output.clone()),
@@ -31,7 +31,7 @@ impl OutputSelection {
             Commands::Save(SaveCommands::Set(args)) => args.output.clone(),
             // `n64-files` takes a folder, so every file it writes is news to the caller.
             Commands::Save(SaveCommands::Convert(args)) => args.output.clone(),
-            Commands::Tools(ToolsCommands::PpfUndo(args)) => Some(args.output.clone()),
+            Commands::Patch(PatchCommands::Undo(args)) => Some(args.output.clone()),
             Commands::Trim(args) => {
                 selection.suppress_files = args.in_place;
                 args.output.clone()
@@ -103,7 +103,7 @@ pub(super) fn render_success(
         // `output_confirmation_lines` (explicit `-o` on a terminal) report written files on stderr.
         "trim" => {}
         "extract" | "compress" | "convert" | "playlist" | "patch-apply" | "bundle-create"
-        | "save-convert" | "tools-ppf-undo" | "tools-msu1" | "tools-lpl" => {
+        | "save-convert" | "patch-undo" | "tools-msu1" | "tools-lpl" => {
             render_emitted_files(surface, event, selection);
         }
         "patch-create" => {
@@ -121,9 +121,7 @@ pub(super) fn render_success(
         "patch-validate" => label_line(surface, event),
         "bundle-parse" => render_weave_parse(surface, event),
         "checksum" => render_checksum(surface, event, selection),
-        "identify" if event.format.as_deref() == Some("identify-database") => {
-            render_database(surface, event);
-        }
+        "database" => render_database(surface, event),
         "identify" => render_identify(surface, event),
         "setup" => label_line(&surface.diagnostics(), event),
         "cheat" => render_cheat_list(surface, event),
@@ -191,7 +189,7 @@ const CONFIRMED_OUTPUT_COMMANDS: &[&str] = &[
     "save-convert",
     "save-create",
     "save-set",
-    "tools-ppf-undo",
+    "patch-undo",
 ];
 
 /// `wrote PATH (size, codec)` lines for `-o/--output` files that `shows_file` hides from stdout.

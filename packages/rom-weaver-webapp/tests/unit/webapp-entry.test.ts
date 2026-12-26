@@ -769,6 +769,16 @@ describe("settings actions", () => {
     expect(latest().state.settings).toMatchObject({ accent, weavePackage, language, logLevel });
   });
 
+  it("turns off the checksum-match setting when always patching anyway", async () => {
+    await loadWebapp();
+    expect(latest().state.settings.requireInputChecksumMatch).toBe(true);
+    latest().actions.onAlwaysPatchAnyway();
+    await flush();
+    expect(latest().state.settings.requireInputChecksumMatch).toBe(false);
+    expect(latest().state.draftSettings.requireInputChecksumMatch).toBe(false);
+    expect(localStorage.getItem("rom-weaver-settings")).toContain('"requireInputChecksumMatch":false');
+  });
+
   it("focuses the first invalid field when the draft cannot be saved", async () => {
     await loadWebapp();
 

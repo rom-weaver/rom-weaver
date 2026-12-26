@@ -545,6 +545,35 @@ fn make_caller_a_one_worker_pool() {
     });
 }
 
+thread_local! {
+    static TEST_WORKER_LIMIT: std::cell::Cell<Option<usize>> = std::cell::Cell::new(
+        std::env::var("ROM_WEAVER_TEST_WORKER_LIMIT")
+            .ok()
+            .and_then(|limit| limit.parse().ok()),
+    );
+}
+
+/// Makes [`worker_builder`] refuse every worker from `limit` on for spawns by the calling thread.
+#[doc(hidden)]
+pub fn set_test_worker_limit(limit: Option<usize>) {
+    TEST_WORKER_LIMIT.with(|state| state.set(limit));
+}
+
+/// Builder for the worker at `index` in a group that can finish with fewer. The browser serves
+/// spawns from a fixed pool and refuses one it has no slot for. `thread::spawn` and `Scope::spawn`
+/// panic on that, which leaves a browser run unanswered, so callers MUST use this builder and
+/// carry on with the workers that started.
+///
+/// Debug builds also refuse from `ROM_WEAVER_TEST_WORKER_LIMIT` workers on, for tests.
+pub fn worker_builder(index: usize) -> std::io::Result<std::thread::Builder> {
+    if cfg!(debug_assertions)
+        && TEST_WORKER_LIMIT.with(|limit| limit.get().is_some_and(|limit| index >= limit))
+    {
+        return Err(std::io::ErrorKind::WouldBlock.into());
+    }
+    Ok(std::thread::Builder::new())
+}
+
 fn forced_build_failure_mode() -> Option<String> {
     #[cfg(test)]
     if let Some(mode) = test_forced_build_failure_mode() {

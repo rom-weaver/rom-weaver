@@ -119,10 +119,12 @@ export function createRomWeaverCommand<TType extends RomWeaverCommandLabel>(
     case "playlist":
     case "trim":
     case "plan-extract-batch":
+    case "verify":
       return { args, type } as CanonicalRomWeaverCommand;
     case "patch-apply":
     case "patch-validate":
     case "patch-create":
+    case "patch-undo":
     case "bundle-parse":
     case "weave-parse":
     case "bundle-create":
@@ -233,6 +235,7 @@ function readRomWeaverCommandBranch(inputCommand: RomWeaverCommand): RomWeaverCo
     case "playlist":
     case "trim":
     case "plan-extract-batch":
+    case "verify":
       return {
         args: command.args,
         type: command.type,
@@ -256,7 +259,11 @@ function readRomWeaverCommandArgs(command: RomWeaverCommand): Record<string, unk
 }
 
 export function getRomWeaverCommandLabel(command: RomWeaverCommand): RomWeaverCommandLabel {
-  return readRomWeaverCommandBranch(command).type;
+  const { type } = readRomWeaverCommandBranch(command);
+  // Rust reports the old `tools` spellings under the new labels.
+  if (type === "tools-chd-verify") return "verify";
+  if (type === "tools-ppf-undo") return "patch-undo";
+  return type;
 }
 
 export function collectRomWeaverRunInputPaths(
@@ -283,6 +290,10 @@ export function collectRomWeaverRunInputPaths(
       break;
     case "cheat":
       pushPathValue(paths, command.args.input);
+      break;
+    case "verify":
+      pushPathValue(paths, command.args.input);
+      pushPathValue(paths, command.args.parent);
       break;
     case "compress":
     case "playlist":
@@ -408,6 +419,7 @@ export function romWeaverCommandSupportsThreads(inputCommand: RomWeaverCommand):
     // Pure planning: the `threads` field is the budget to plan for, not a worker spawn, so Rust leaves
     // it out of the generated list and it is passed through untouched (no clamp/inject/force).
     case "plan-extract-batch":
+    case "verify":
       return THREADED_COMMAND_PATHS.has(command.type);
     case "patch":
     case "weave":
@@ -502,6 +514,10 @@ function collectRomWeaverPatchInputPaths(paths: Set<string>, command: RomWeaverP
       pushPathValue(paths, command.args.original);
       pushPathValue(paths, command.args.modified);
       return;
+    case "undo":
+      pushPathValue(paths, command.args.rom);
+      pushPathValue(paths, command.args.patch);
+      return;
     default:
       assertNever(command);
   }
@@ -533,6 +549,7 @@ function replaceRomWeaverCommandArgs(inputCommand: RomWeaverCommand, args: Recor
     case "playlist":
     case "trim":
     case "plan-extract-batch":
+    case "verify":
       return {
         ...command,
         args,

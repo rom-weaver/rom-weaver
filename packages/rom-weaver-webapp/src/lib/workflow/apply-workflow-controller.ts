@@ -25,7 +25,7 @@ import { runApplyWorkflow } from "../apply/workflow.ts";
 import { runCreateWorkflow } from "../create/workflow.ts";
 import { isCompressionFormat } from "../compression/container-format-registry.ts";
 import type { CheatRecord } from "../cheats/model.ts";
-import { RomWeaverError, toRomWeaverError, withAbortSignal } from "../errors.ts";
+import { RomWeaverError, throwIfAborted, toRomWeaverError, withAbortSignal } from "../errors.ts";
 import {
   createLazyPatchFile,
   getPatchFileBlob,
@@ -189,6 +189,8 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
   private weaveRomLayout: { assetId: string; crc32: string } | undefined;
   /** Cancels the in-flight on-demand weave-ROM hash when the ROM is replaced or cleared. */
   private weaveRomHashAbort: AbortController | undefined;
+  /** Cancels only the ROM staging in `setInput`, so patches staged beside it keep going. */
+  private inputStageAbort: AbortController | undefined;
   /** Algorithms already hashed (or being hashed) for a lone bare file, so each is requested once. */
   private readonly attemptedBareChecksums = new WeakMap<object, Set<string>>();
   /** Picks from an early sidecar dialog (opened off the streamed `patch-manifest` before the ROM
@@ -208,7 +210,10 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     this.retainUncompressedOutput = options.retainUncompressedOutput;
     this.outputState = createApplyOutputState(this.settings);
     this.inputStages = this.createStagedController<InternalSourceState>({
-      getExecutionOptions: () => this.createExecutionOptions(),
+      getExecutionOptions: () => ({
+        ...this.createExecutionOptions(),
+        signal: this.inputStageAbort?.signal ?? this.abortController.signal,
+      }),
       getPreparedFileName: getPreparedAssetFileName,
       getSessionId: () => "input-session",
       getSourceId: () => `input-${++this.nextInputSequence}`,
@@ -384,7 +389,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
           inputCount: this.inputs.length,
         });
         const endStage = startStageSpan("setInput:stageInputSession");
-        this.inputSession = await this.stageInputSession(this.inputs);
+        this.inputSession = await this.stageCancellableInputSession(this.inputs);
         const stagedSession = this.inputSession;
         if (!stagedSession) return;
         endStage();
@@ -1269,6 +1274,22 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     return this.inputStages.createInitialSource("input", sources[0] as TSource, 0) as StagedSource<TSource>;
   }
 
+  private async stageCancellableInputSession(sources: TSource[]): Promise<InputSession<TSource>> {
+    const workflowSignal = this.abortController.signal;
+    const stageAbort = new AbortController();
+    const forwardAbort = () => stageAbort.abort(workflowSignal.reason);
+    workflowSignal.addEventListener("abort", forwardAbort, { once: true });
+    this.inputStageAbort = stageAbort;
+    try {
+      const session = await this.stageInputSession(sources);
+      throwIfAborted(stageAbort.signal);
+      return session;
+    } finally {
+      workflowSignal.removeEventListener("abort", forwardAbort);
+      this.inputStageAbort = undefined;
+    }
+  }
+
   private async stageInputSession(sources: TSource[]): Promise<InputSession<TSource>> {
     const session = (await this.inputStages.stageSession("input", sources)) as InputSession<TSource>;
     this.inputSession = session;
@@ -1788,6 +1809,12 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
   cancelWeaveRomHash(): void {
     this.weaveRomHashAbort?.abort(new RomWeaverError("CANCELLED", "The ROM changed"));
     this.weaveRomHashAbort = undefined;
+  }
+
+  /** Stop staging the current ROM: a newer ROM, or none, replaces it. `setInput` then rejects with
+   * `CANCELLED`. Like `cancelWeaveRomHash`, call this before queueing the change behind that staging. */
+  cancelInputStaging(): void {
+    this.inputStageAbort?.abort();
   }
 
   private getSelectedInputOwner(): StagedSource<TSource> | undefined {

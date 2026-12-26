@@ -43,6 +43,7 @@ interface UiViewStateInput {
   busy: boolean;
   checksumOverrideChecked: boolean;
   checksumOverrideNamesDamagedPatch: boolean;
+  checksumOverrideUsed: boolean;
   disabled: boolean;
   effectiveOutputNoticeMessage: string;
   hasStrictInputChecksumMismatch: boolean;
@@ -62,6 +63,7 @@ const buildUiViewState = ({
   busy,
   checksumOverrideChecked,
   checksumOverrideNamesDamagedPatch,
+  checksumOverrideUsed,
   disabled,
   effectiveOutputNoticeMessage,
   hasStrictInputChecksumMismatch,
@@ -83,6 +85,7 @@ const buildUiViewState = ({
       disabled: disabled || busy || inputStaging || patchStaging,
       label: emptyState.checksumOverride.label,
       namesDamagedPatch: checksumOverrideNamesDamagedPatch,
+      used: checksumOverrideUsed,
       visible: hasStrictInputChecksumMismatch,
     },
     inputNotice: {

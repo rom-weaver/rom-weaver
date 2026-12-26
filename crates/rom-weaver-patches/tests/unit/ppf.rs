@@ -787,7 +787,7 @@ fn undo_reports_records_that_do_not_match_the_input() {
 }
 
 #[test]
-fn undo_rejects_a_patch_without_complete_undo_data() {
+fn undo_rejects_a_ppf1_patch() {
     let temp = TestDir::new();
     let input_path = temp.child("patched.bin");
     let patch_path = temp.child("update.ppf");
@@ -811,7 +811,7 @@ fn undo_rejects_a_patch_without_complete_undo_data() {
     assert!(
         error
             .to_string()
-            .contains("does not contain complete undo data")
+            .contains("only PPF3 patches can be undone; this is a PPF1 patch")
     );
     assert!(
         !output_path.exists(),

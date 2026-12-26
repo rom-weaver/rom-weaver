@@ -177,7 +177,7 @@ Identify a ROM title from its checksums and local RWFP1 database packs.
 
 Archives are opened automatically. The command checks the raw ROM and its
 common header and byte-order variants. Repeat --database to search more than
-one system pack, or install packs with `identify database` and let the
+one system pack, or install packs with `database` and let the
 detected platform pick the pack. Nothing is uploaded."
         )
     )]
@@ -199,12 +199,19 @@ no setup. Running setup still installs a separate per-user copy.
 
 The download comes from this version's GitHub release and lands in the per-user
 data directory. Repeating setup reports the existing per-user copy;
-`identify database install-group` adds the optional packs."
+`database install-group` adds the optional packs."
         )
     )]
     // Database installation uses native data directories; the browser stages packs separately.
     #[cfg_attr(feature = "typescript-types", ts(skip))]
     Setup(SetupCommand),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(subcommand, about = "Manage the installed identify database packs")
+    )]
+    // The browser stages packs separately.
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    Database(IdentifyDatabaseCommands),
 
     #[cfg_attr(
         not(target_arch = "wasm32"),
@@ -253,6 +260,25 @@ An existing file is never overwritten."
         )
     )]
     Playlist(PlaylistCommand),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
+            about = "Check a CHD's stored checksums without extracting it",
+            long_about = "\
+Check a CHD's integrity without extracting it, like `chdman verify`. Only CHD
+files are supported.
+
+Every hunk is decoded, which checks each compressed hunk's CRC, and the data is
+hashed and compared with the SHA-1s stored in the CHD header: the data SHA-1 and
+the overall SHA-1, which also covers the metadata. Nothing is written.
+
+  rom-weaver verify --input 'Game.chd'
+
+A differential CHD needs its parent: add --parent 'Parent.chd'. The command
+fails on the first hunk that does not decode or on a SHA-1 that does not match."
+        )
+    )]
+    Verify(ChdVerifyCommand),
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
@@ -377,6 +403,19 @@ footer recording what was cut."
     PlanExtractBatch(PlanExtractBatchCommand),
 }
 
+impl Commands {
+    /// Turns an old `tools` spelling into the command that replaced it, so everything
+    /// downstream sees exactly one command shape.
+    #[must_use]
+    pub fn with_current_name(self) -> Self {
+        match self {
+            Self::Tools(ToolsCommands::PpfUndo(args)) => Self::Patch(PatchCommands::Undo(args)),
+            Self::Tools(ToolsCommands::ChdVerify(args)) => Self::Verify(args),
+            other => other,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(not(target_arch = "wasm32"), derive(Subcommand))]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
@@ -389,7 +428,7 @@ pub enum PatchCommands {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
-            visible_alias = "weave",
+            alias = "weave",
             about = PATCH_APPLY_ABOUT,
             long_about = PATCH_APPLY_LONG_ABOUT,
             after_help = PATCH_APPLY_AFTER_HELP,
@@ -455,6 +494,18 @@ Replay codes."
         )
     )]
     Create(Box<PatchCreateCommand>),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
+            about = "Undo a PPF3 patch, using the undo data stored inside it",
+            long_about = "\
+Undo a PPF3 patch, turning a patched ROM back into the original.
+
+Only works when the patch was written with undo data, which is optional in the
+PPF3 format. Without it there is nothing to reverse from."
+        )
+    )]
+    Undo(Box<PpfUndoCommand>),
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -539,32 +590,12 @@ weave with the checksums filled in."
 pub enum ToolsCommands {
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(
-            about = "Undo a PPF3 patch, using the undo data stored inside it",
-            long_about = "\
-Undo a PPF3 patch, turning a patched ROM back into the original.
-
-Only works when the patch was written with undo data, which is optional in the
-PPF3 format. Without it there is nothing to reverse from."
-        )
+        command(hide = true, about = "Old spelling of `patch undo`")
     )]
-    PpfUndo(PpfUndoCommand),
+    PpfUndo(Box<PpfUndoCommand>),
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(
-            about = "Check a CHD's stored checksums without extracting it",
-            long_about = "\
-Check a CHD's integrity without extracting it, like `chdman verify`.
-
-Every hunk is decoded, which checks each compressed hunk's CRC, and the data is
-hashed and compared with the SHA-1s stored in the CHD header: the data SHA-1 and
-the overall SHA-1, which also covers the metadata. Nothing is written.
-
-  rom-weaver tools chd-verify --input 'Game.chd'
-
-A differential CHD needs its parent: add --parent 'Parent.chd'. The command
-fails on the first hunk that does not decode or on a SHA-1 that does not match."
-        )
+        command(hide = true, about = "Old spelling of `verify`")
     )]
     ChdVerify(ChdVerifyCommand),
     #[cfg_attr(
@@ -1041,7 +1072,7 @@ pub fn run_request(request: RomWeaverRunRequest, stdout_is_tty: bool) -> ExitCod
     #[cfg(not(target_arch = "wasm32"))]
     let prompter: Arc<dyn SelectionPrompter> = Arc::new(rom_weaver_core::NoninteractivePrompter);
     run_command(
-        request.command,
+        request.command.with_current_name(),
         RunCommandOptions {
             dry_run,
             ..RunCommandOptions::from_output(output, stdout_is_tty)
