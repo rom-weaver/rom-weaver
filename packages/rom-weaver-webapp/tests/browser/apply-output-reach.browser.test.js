@@ -116,7 +116,7 @@ test("the Apply button spans the output card on a wide screen", async () => {
   useRwApp();
   await page.viewport(1280, 900);
   await stageRomAndPatches(1);
-  // The filename row spans the card, as does the Open in the Test tab button after a run.
+  // The filename row spans the card, as does the Play it button after a run.
   const row = document.querySelector(".apply-output .outbar").getBoundingClientRect();
   const button = applyButton().getBoundingClientRect();
   expect(row.width).toBeGreaterThan(600);

@@ -12,6 +12,8 @@ export const WASI_ERRNO_ENOSYS = 52;
 const ATOMICS_WAIT_SLICE_MS = 100;
 const ATOMICS_WAIT_TIMEOUT_MS = 8000;
 const THREAD_START_ACK_TIMEOUT_MS = ATOMICS_WAIT_TIMEOUT_MS;
+// A wait this much longer than requested means that the device slept, not that the thread was scheduled late.
+const SLEEP_OVERRUN_MS = 1000;
 
 // --- Thread-id allocation (shared monotonic counter) ---------------------------------------------
 
@@ -92,9 +94,22 @@ export function signalThreadStartState(control: unknown, state: number): void {
   Atomics.notify(control, THREAD_SLOT_STATE_INDEX, 1);
 }
 
-/** Absolute deadline (ms, wall clock) timeoutMs from now. */
+/**
+ * How long (ms) the device slept during a wait of requestedMs that began at startedAt (Date.now()), or 0. The peer slept
+ * too, so this time MUST NOT count against a deadline. performance.now() cannot tell: not every browser pauses it.
+ */
+export function measureSleepDuringWait(startedAt: number, requestedMs: number): number {
+  const overrunMs = Date.now() - startedAt - requestedMs;
+  return overrunMs >= SLEEP_OVERRUN_MS ? overrunMs : 0;
+}
+
+// Sleep seen by this realm's blocking waits. A deadline can span several waits, so it is kept between them.
+let sleptMs = 0;
+const readWaitClock = () => Date.now() - sleptMs;
+
+/** Absolute deadline (ms, wall clock without the sleep seen so far) timeoutMs from now. */
 export function createWaitDeadline(timeoutMs: unknown): number {
-  return Date.now() + Math.max(0, Number(timeoutMs) || 0);
+  return readWaitClock() + Math.max(0, Number(timeoutMs) || 0);
 }
 
 const waitForAtomicsStateChangeUntil = (
@@ -107,9 +122,12 @@ const waitForAtomicsStateChangeUntil = (
 ): AtomicsWaitResult => {
   while (true) {
     if (shouldAbort?.()) return "aborted";
-    const remainingMs = deadline - Date.now();
+    const remainingMs = deadline - readWaitClock();
     if (remainingMs <= 0) return "timed-out";
-    const result = Atomics.wait(control, index, expectedState, Math.min(remainingMs, slice));
+    const waitMs = Math.min(remainingMs, slice);
+    const startedAt = Date.now();
+    const result = Atomics.wait(control, index, expectedState, waitMs);
+    sleptMs += measureSleepDuringWait(startedAt, waitMs);
     if (result !== "timed-out") return result;
     if (shouldAbort?.()) return "aborted";
     if (remainingMs <= slice) return "timed-out";

@@ -37,6 +37,11 @@ const COMPRESS_FORMAT_GUIDES = [
   { path: "docs/convert-to-z3ds", label: "ui.hero.compressZ3dsGuide" },
 ] as const satisfies readonly WorkflowGuide[];
 
+/** Format-specific how-tos for Convert, beside the ones its Compress and Extract guides cover. */
+const CONVERT_FORMAT_GUIDES = [
+  { path: "docs/convert-cia-to-cci", label: "ui.hero.convertCiaGuide" },
+] as const satisfies readonly WorkflowGuide[];
+
 /** Compress's About list: the format guides, led by the BIN/CUE steps inside the CHD guide. */
 const COMPRESS_ABOUT_GUIDES = [
   { path: "docs/convert-to-chd#convert-a-bincue-disc-to-chd", label: "ui.hero.compressBinCueGuide" },
@@ -85,6 +90,7 @@ export {
   CHECKSUM_EXTRA_GUIDES,
   COMPRESS_ABOUT_GUIDES,
   COMPRESS_FORMAT_GUIDES,
+  CONVERT_FORMAT_GUIDES,
   EXTRACT_FORMAT_GUIDES,
   IDENTIFY_EXTRA_GUIDES,
   WORKFLOW_GUIDES,

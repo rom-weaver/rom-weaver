@@ -17,7 +17,7 @@ describe("romHeaderActions", () => {
       }),
       "Game.smc",
     );
-    expect(actions).toEqual([{ edit: { tool: "header-remove" }, id: "header-remove", outputName: "Game.sfc" }]);
+    expect(actions).toEqual([{ edit: { tool: "remove" }, id: "header-remove", outputName: "Game.sfc" }]);
   });
 
   it("keeps the extension when the copy would take the input's own name", () => {
@@ -30,7 +30,7 @@ describe("romHeaderActions", () => {
 
   it("offers a blank copier header for a headerless SNES ROM", () => {
     expect(romHeaderActions(info({ system: "snes" }), "Game.sfc")).toEqual([
-      { edit: { blank: "snes", tool: "header-add" }, id: "header-add", outputName: "Game.smc" },
+      { edit: { blank: "snes", tool: "add" }, id: "header-add", outputName: "Game.smc" },
     ]);
   });
 
@@ -38,7 +38,7 @@ describe("romHeaderActions", () => {
     const wrong = info({ checksum: { expected: "0x1234", stored: "0x0000", valid: false }, system: "game-boy" });
     const right = info({ checksum: { stored: "0x1234", valid: true }, system: "game-boy" });
     expect(romHeaderActions(wrong, "Game.gb")).toEqual([
-      { edit: { tool: "repair-checksum" }, id: "repair-checksum", outputName: "Game (fixed checksum).gb" },
+      { edit: { tool: "repair" }, id: "repair-checksum", outputName: "Game (fixed checksum).gb" },
     ]);
     expect(romHeaderActions(right, "Game.gb")).toEqual([]);
   });

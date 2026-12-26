@@ -463,7 +463,7 @@ describe("TrimPatchForm", () => {
   });
 
   it.each([
-    { upload: "game.zip", parentKind: "zip", image: "game.3ds", format: "z3ds", extension: ".z3ds" },
+    { upload: "game.zip", parentKind: "zip", image: "game.3ds", format: "z3ds", extension: ".zcci" },
     { upload: "game.7z", parentKind: "7z", image: "game.cci", format: "z3ds", extension: ".zcci" },
     { upload: "game.z3ds", parentKind: "z3ds", image: "game.cci", format: "z3ds", extension: ".z3ds" },
     { upload: "game.zcci", parentKind: "z3ds", image: "game.cci", format: "z3ds", extension: ".zcci" },

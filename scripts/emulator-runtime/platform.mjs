@@ -98,6 +98,13 @@ const windowsCorePatches = (core) => {
       replace: "SHARED := -shared -static -static-libgcc -static-libstdc++ -Wl,-no-undefined",
     });
   }
+  if (core.id === "azahar") {
+    patches.push({
+      path: "src/common/file_util.cpp",
+      find: "    file_stat_t buf;\n    if (fstat(fd, &buf) != 0) {",
+      replace: "    file_stat_t buf;\n    if (_fstat64(fd, &buf) != 0) {",
+    });
+  }
   if (core.id === "melonds") {
     patches.push({
       path: "Makefile",
@@ -283,6 +290,10 @@ export const coreRecipe = (core, platformName) => {
   if (core.id === "mgba") output = `build/mgba_libretro${platform.coreExtension}`;
   if (core.id === "mgba" && platformName !== "linux-x64-gnu") {
     build[0].command.push("-DSKIP_LIBRARY=ON", "-DDISABLE_DEPS=ON");
+  }
+  if (core.id === "azahar" && platformName === "win32-x64") {
+    // The runtime may load only Windows system DLLs, so the MinGW runtime links statically.
+    build[0].command.push("-DCMAKE_SHARED_LINKER_FLAGS=-static -static-libgcc -static-libstdc++");
   }
   if (core.id === "mupen64plus_next" && platformName === "win32-x64") {
     build.at(-1).command.push("MSYSTEM=MINGW64");

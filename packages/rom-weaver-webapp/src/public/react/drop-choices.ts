@@ -1,0 +1,78 @@
+import type { MessageId } from "../../presentation/localization/catalog.ts";
+import { areAlphaToolsEnabled, getEmulatorJsCore } from "./components/emulatorjs.ts";
+import { isArchiveFileName } from "./file-classification.ts";
+
+/**
+ * What the drop chooser offers for one ROM, by name alone: every job that works for the file, the
+ * likeliest first, and none that would fail. Free of React so it is unit-testable.
+ */
+
+type RomChoiceView = "convert" | "extract" | "identify" | "patcher" | "test" | "trim";
+type RomChoice = { label: MessageId; note: MessageId; view: RomChoiceView };
+
+/** Archives of any file, unlike the containers that hold one ROM or disc. */
+const PLAIN_ARCHIVE = /\.(?:zipx?|7z|rar|tar|tgz|tbz2|txz|gz|bz2|xz|zst|lz4)$/i;
+/** Raw files with a compressed container of their own: CHD, RVZ, or Z3DS. */
+const COMPRESSIBLE = /\.(?:3ds|cci|cxi|gcm|iso)$/i;
+/** Install packages, which Convert unwraps to a raw ROM like a container. */
+const CIA = /\.cia$/i;
+/** Padded dumps Trim can shorten. An ISO is left out: Trim takes only Xbox discs, and most are not. */
+const TRIMMABLE = /\.(?:nds|dsi|srl|gba|3ds|cci|cxi|zcci|zcxi|xiso)$/i;
+/** Names that belong to a system no bundled core plays. */
+const NO_CORE = /\.(?:cia|zcia|wbfs|nfs|pce|tg16|msx|mx1|mx2|vb|vboy|ngp|ngc|j64|jag|col|cv|sv|int)$/i;
+/** Cartridge dumps, whose cheat codes Apply can write into the ROM. */
+const TAKES_CHEATS = /\.(?:gba?|gbc|nes|sfc|smc|gen|md|gg|sms)$/i;
+const NINTENDO_3DS = /\.(?:3ds|3dsx|cci|cxi|z3ds|zcci|zcxi|z3dsx)$/i;
+
+const DISC_MARKER = /(?<![a-z0-9])(?:disc|disk|cd)[ _-]*(\d+)/i;
+
+/** Only a name that rules every core out hides the emulator; a disc or archive may still hold a game it plays. */
+const canPlay = (name: string) =>
+  !!getEmulatorJsCore(undefined, name) || !(NO_CORE.test(name) || (NINTENDO_3DS.test(name) && !areAlphaToolsEnabled()));
+
+/** Whether the names are the numbered discs of one game: `Game (Disc 1).chd` and `Game (Disc 2).chd`. */
+const isDiscSet = (names: readonly string[]): boolean => {
+  if (names.length < 2) return false;
+  const numbers = new Set<number>();
+  const games = new Set<string>();
+  for (const name of names) {
+    const marker = DISC_MARKER.exec(name);
+    if (!marker) return false;
+    numbers.add(Number(marker[1]));
+    games.add(name.slice(0, marker.index).trim().toLowerCase());
+  }
+  return games.size === 1 && numbers.size === names.length;
+};
+
+/**
+ * The jobs for one ROM. `convertsAsDisc` marks a set the disc planner already accepted, such as a
+ * cue sheet with its tracks, which one name cannot show. A set of files skips the jobs that take one.
+ */
+const planRomChoices = (names: readonly string[], convertsAsDisc = false): RomChoice[] => {
+  const name = names.length === 1 ? (names[0] ?? "") : "";
+  const isPlainArchive = PLAIN_ARCHIVE.test(name);
+  const unpacks = !isPlainArchive && (isArchiveFileName(name) || CIA.test(name));
+  const choices: RomChoice[] = [
+    {
+      label: "ui.drop.choicePatch",
+      note: TAKES_CHEATS.test(name) ? "ui.drop.notePatchOrCheats" : "ui.drop.notePatch",
+      view: "patcher",
+    },
+    ...(names.every(canPlay)
+      ? [{ label: "ui.drop.routeTest", note: "ui.drop.noteTestRom", view: "test" } as const]
+      : []),
+  ];
+  if (unpacks || convertsAsDisc || COMPRESSIBLE.test(name)) {
+    choices.unshift({
+      label: "ui.drop.routeConvert",
+      note: unpacks ? "ui.drop.noteConvertUnpack" : "ui.drop.noteConvertShrink",
+      view: "convert",
+    });
+  }
+  if (isPlainArchive) choices.push({ label: "ui.drop.choiceUnpack", note: "ui.drop.noteUnpack", view: "extract" });
+  if (name) choices.push({ label: "ui.drop.choiceIdentify", note: "ui.drop.noteIdentify", view: "identify" });
+  if (TRIMMABLE.test(name)) choices.push({ label: "ui.drop.choiceTrim", note: "ui.drop.noteTrim", view: "trim" });
+  return choices;
+};
+
+export { canPlay, isDiscSet, planRomChoices };

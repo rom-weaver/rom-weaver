@@ -132,6 +132,21 @@ describe("createWebappRootController over the vanilla store", () => {
     expect(controller.selectView("save-editor")).toBe("patcher");
   });
 
+  it("sets the page's alpha attribute before the change renders, as PS2 support reads it", () => {
+    const controller = createController();
+    const attribute = () => document.documentElement.dataset.alphaToolsEnabled;
+    const rendered: (string | undefined)[] = [];
+    onTestFinished(controller.subscribe(() => rendered.push(attribute())));
+
+    controller.updateDraftSetting("alphaToolsEnabled", true);
+    controller.saveDraftSettings();
+    expect(rendered.at(-1)).toBe("true");
+
+    controller.updateDraftSetting("alphaToolsEnabled", false);
+    controller.saveDraftSettings();
+    expect(attribute()).toBe("false");
+  });
+
   it("keeps a direct alpha route when an unrelated setting changes", () => {
     gateSaveEditorAsAlpha();
     window.history.replaceState({}, "", "/rom-save-editor");

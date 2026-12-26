@@ -35,6 +35,7 @@ describe("estimateOpWorkingSetBytes", () => {
   it("scales extract and patch-apply by 2x for the decoded payload", () => {
     expect(estimateOpWorkingSetBytes(topLevel("extract"), 100 * MIB)).toBe(BASE + 200 * MIB);
     expect(estimateOpWorkingSetBytes(patch("apply"), 100 * MIB)).toBe(BASE + 200 * MIB);
+    expect(estimateOpWorkingSetBytes(patch("undo"), 100 * MIB)).toBe(BASE + 100 * MIB);
   });
 
   it("keeps metadata scans (probe) light", () => {

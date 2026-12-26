@@ -2,14 +2,18 @@ import { useSyncExternalStore } from "react";
 import { subscribeWorkbenchRunStart } from "../../lib/activity-store.ts";
 import type { BrowserMsu1Plan } from "../../platform/browser/browser-msu1-api.ts";
 import type { RetainedRuntimeOutput } from "../../storage/vfs/types.ts";
-import { clearEmulatorSavePreview } from "../../storage/browser/emulator-saves.ts";
+import { clearEmulatorSavePreview, PS2_MEMORY_CARD_ID } from "../../storage/browser/emulator-saves.ts";
 import { createStore } from "../../webapp/vanilla-store.ts";
 import { loadEmulatorRom, releaseLoadedEmulatorRom } from "./components/emulator-load-rom.ts";
+import { PS2_CORE } from "./components/emulatorjs.ts";
 
 type EmulatorSessionSource = "apply" | "local";
 
 type EmulatorSessionEntry = {
+  /** Names the game's save. Usually the ROM's SHA-1; see `saveIds`. */
   checksum?: string;
+  /** Set for a disc whose formats share a save: every ID of this file's saves, its own first. */
+  saveIds?: () => Promise<string[]>;
   id: string;
   fileName: string;
   platform?: string;
@@ -55,7 +59,8 @@ const disposeMsu1Pack = (pack: BrowserMsu1Plan | undefined) => {
 };
 
 const disposeEntryResources = (entry: EmulatorSessionEntry) => {
-  if (entry.checksum) clearEmulatorSavePreview(entry.checksum);
+  if (entry.core === PS2_CORE) clearEmulatorSavePreview(PS2_MEMORY_CARD_ID);
+  else if (entry.checksum) clearEmulatorSavePreview(entry.checksum);
   void Promise.resolve(entry.releaseRom?.()).catch(() => undefined);
   void Promise.resolve(entry.artifact?.dispose()).catch(() => undefined);
   disposeMsu1Pack(entry.msu1Pack);
@@ -135,6 +140,7 @@ const prepareEntry = async (id: string): Promise<Blob | null> => {
               ...candidate,
               blob: preparedBlob,
               checksum: loaded.checksum,
+              saveIds: loaded.saveIds,
               ...(usesLoaded && loaded.release ? { releaseRom: loaded.release } : {}),
               ...(loaded.expandedSizeBytes === undefined
                 ? {}

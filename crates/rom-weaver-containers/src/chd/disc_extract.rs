@@ -6,106 +6,7 @@ pub(super) fn split_checksum_thread_budget(operation_threads: usize, output_coun
     (operation_threads / output_count.max(1)).max(1)
 }
 
-/// Most threads a shared-pool CHD extract uses for decode plus checksum workers. The browser
-/// WASI pool is capped at 20 workers (`MAX_BROWSER_THREAD_POOL_SIZE`); 16 leaves slots for the
-/// coordinating thread and parked workers, and is the budget the browser GD-ROM repro passes at.
-pub(super) const SHARED_POOL_DISC_THREAD_LIMIT: usize = 16;
-
-/// How a CHD extract spends its thread budget on the decode wave and the per-output checksum
-/// workers that run beside it.
-#[derive(Debug, PartialEq, Eq)]
-pub(super) struct DiscThreadSplit {
-    /// Threads for the CHD decode wave.
-    pub(super) decode_threads: usize,
-    /// Worker threads for each output's checksum; `None` keeps the caller's own per-output
-    /// default (an unbounded host has no pool to overflow).
-    pub(super) checksum_threads: Option<usize>,
-}
-
-/// Fit the decode wave and the per-output checksum workers into the shared pool.
-///
-/// A `shared_worker_pool` host (browser WASI threads) serves every spawn from one bounded
-/// pool that cannot grow, and the checksum workers stay alive for the whole extract while the
-/// decode wave runs, so together they MUST NOT exceed [`SHARED_POOL_DISC_THREAD_LIMIT`]: the
-/// pool holds at most 20 workers however many threads are requested (an "auto" budget follows
-/// the reported core count). A one-thread checksum share hashes inline and takes no pool slot.
-///
-/// A single output keeps its default checksum workers (one per algorithm, at most the
-/// budget) and the full decode budget, and gives up decode threads only past the limit:
-/// shrinking the wave below the requested count costs more than the few checksum workers
-/// save (a 128 MiB CD extract ran about 50% slower at 4 threads on a 2 + 2 split).
-///
-/// Multiple outputs multiply the checksum workers, so they fit inside `operation_threads`
-/// as well: checksum workers get at most half the budget, divided across outputs, and the
-/// decode wave gets what they leave.
-pub(super) fn split_disc_threads(
-    operation_threads: usize,
-    output_count: usize,
-    algorithm_count: usize,
-    shared_worker_pool: bool,
-) -> DiscThreadSplit {
-    let operation_threads = operation_threads.max(1);
-    if !shared_worker_pool {
-        return DiscThreadSplit {
-            decode_threads: operation_threads,
-            checksum_threads: None,
-        };
-    }
-    let output_count = output_count.max(1);
-    if output_count == 1 {
-        let per_output = algorithm_count.min(operation_threads).max(1);
-        let checksum_workers = if per_output > 1 { per_output } else { 0 };
-        return DiscThreadSplit {
-            decode_threads: operation_threads
-                .min(SHARED_POOL_DISC_THREAD_LIMIT.saturating_sub(checksum_workers))
-                .max(1),
-            checksum_threads: Some(per_output),
-        };
-    }
-    let operation_threads = operation_threads.min(SHARED_POOL_DISC_THREAD_LIMIT);
-    let per_output = (operation_threads / 2 / output_count)
-        .min(algorithm_count)
-        .max(1);
-    let checksum_workers = if per_output > 1 {
-        per_output * output_count
-    } else {
-        0
-    };
-    DiscThreadSplit {
-        decode_threads: operation_threads.saturating_sub(checksum_workers).max(1),
-        checksum_threads: Some(per_output),
-    }
-}
-
-/// [`split_disc_threads`] for a CHD extract with `output_count` checksummed outputs. Every wasm
-/// extract shares the bounded browser pool, so single-output extracts fit their decode wave too.
-pub(super) fn extract_thread_split(
-    context: &OperationContext,
-    operation_threads: usize,
-    output_count: usize,
-    allow_parallel_checksums: bool,
-) -> Result<DiscThreadSplit> {
-    let algorithm_count = if allow_parallel_checksums {
-        StreamingChecksum::requested_algorithm_count(context.extract_checksum_algorithms())?
-    } else {
-        1
-    };
-    let split = split_disc_threads(
-        operation_threads,
-        output_count,
-        algorithm_count,
-        cfg!(target_family = "wasm"),
-    );
-    debug!(
-        operation_threads,
-        output_count,
-        algorithm_count,
-        decode_threads = split.decode_threads,
-        checksum_threads = ?split.checksum_threads,
-        "chd extract thread split"
-    );
-    Ok(split)
-}
+use crate::extract_support::{DiscThreadSplit, extract_thread_split};
 
 /// Build one output's extract checksum on its [`DiscThreadSplit::checksum_threads`] share; an
 /// unset share keeps the context's own checksum budget.
@@ -1255,6 +1156,47 @@ impl ChdContainerHandler {
         Ok(layout)
     }
 
+    /// The disc ID of a CD CHD from the CRCs in its hunk map, or `None` when the CHD cannot give
+    /// one; see [`rom_weaver_checksum::disc_id`].
+    pub(crate) fn read_disc_id(&self, source: &Path) -> Result<Option<String>> {
+        let chd = ChdReadSession::open(source, None)?;
+        if chd.media_kind() != ChdMediaKind::CdRom
+            || chd.header().hunk_bytes != disc_id::DISC_ID_HUNK_BYTES
+        {
+            return Ok(None);
+        }
+        let layout = self.read_disc_tracks(&chd, DiscKind::CdRom)?;
+        let track = &layout.tracks[0];
+        let is_raw_data = matches!(
+            track.mode,
+            DiscTrackMode::Mode1Raw | DiscTrackMode::Mode2Raw
+        );
+        if !is_raw_data || track.has_subcode {
+            debug!(mode = ?track.mode, "no chd disc id: the first track is not raw data");
+            return Ok(None);
+        }
+        let track_sectors = track.frames.saturating_sub(track.pad_frames);
+        // Too short a track to hold a volume descriptor also has no ID.
+        if disc_id::disc_id_hunks(track_sectors, None).is_none() {
+            return Ok(None);
+        }
+        let descriptor_hunk =
+            chd.read_hunk(disc_id::DISC_ID_VOLUME_SECTOR / disc_id::DISC_ID_HUNK_SECTORS)?;
+        let volume = disc_id::raw_volume_sectors(&descriptor_hunk);
+        let Some(crcs) = disc_id::disc_id_hunks(track_sectors, volume)
+            .and_then(|hunks| chd.stored_hunk_crc16s(hunks))
+        else {
+            debug!("no chd disc id: its map does not hold every hunk CRC");
+            return Ok(None);
+        };
+        trace!(
+            hunks = crcs.len(),
+            ?volume,
+            "chd disc id read from the hunk map"
+        );
+        Ok(Some(disc_id::disc_id_from_hunk_crcs(crcs)))
+    }
+
     pub(super) fn track_output_name(&self, stem: &str, track_number: u32) -> String {
         format!("{stem} (Track {track_number}).bin")
     }
@@ -1336,6 +1278,9 @@ impl ChdContainerHandler {
         let cue_path = request.out_dir.join(format!("{stem}.cue"));
         let extract_progress = self.disc_extract_progress(context, &execution, header);
         let plan = self.plan_cd_selection(&layout, request, stem)?;
+        cd_plan_outputs(request, stem, &plan)
+            .iter()
+            .try_for_each(|output| request.ensure_output_is_not_source(output))?;
         let selection_requested = plan.selection_requested;
 
         // Each writer registers its output with `cleanup` only after the file is
@@ -1488,18 +1433,7 @@ impl ChdContainerHandler {
         let layout = self.read_disc_tracks(chd, DiscKind::CdRom)?;
         let stem = disc_output_stem(request);
         let plan = self.plan_cd_selection(&layout, request, stem)?;
-        let mut outputs = Vec::new();
-        if plan.write_cue {
-            outputs.push(request.out_dir.join(format!("{stem}.cue")));
-        }
-        if plan.write_single_bin {
-            outputs.push(request.out_dir.join(&plan.single_bin_name));
-        }
-        outputs.extend(selected_track_paths(
-            request,
-            &plan.split_track_names,
-            &plan.write_split_tracks,
-        ));
+        let outputs = cd_plan_outputs(request, stem, &plan);
         ensure_disc_outputs_produced(request, plan.selection_requested, &outputs, "cd")?;
         Ok(outputs)
     }
@@ -1513,11 +1447,7 @@ impl ChdContainerHandler {
         let layout = self.read_disc_tracks(chd, DiscKind::GdRom)?;
         let stem = disc_output_stem(request);
         let plan = self.plan_gd_selection(&layout, request, stem)?;
-        let mut outputs = selected_track_paths(request, &plan.track_names, &plan.write_tracks)
-            .collect::<Vec<_>>();
-        if plan.write_gdi {
-            outputs.push(request.out_dir.join(format!("{stem}.gdi")));
-        }
+        let outputs = gd_plan_outputs(request, stem, &plan);
         ensure_disc_outputs_produced(request, plan.selection_requested, &outputs, "gd")?;
         Ok(outputs)
     }
@@ -1900,6 +1830,9 @@ impl ChdContainerHandler {
         let gdi_path = request.out_dir.join(format!("{stem}.gdi"));
         let extract_progress = self.disc_extract_progress(context, &execution, header);
         let plan = self.plan_gd_selection(&layout, request, stem)?;
+        gd_plan_outputs(request, stem, &plan)
+            .iter()
+            .try_for_each(|output| request.ensure_output_is_not_source(output))?;
 
         // Each track/gdi writer registers its output with `cleanup` only after
         // the file is created, so a mid-decode error removes the partial files
@@ -2299,6 +2232,41 @@ fn disc_output_stem(request: &ContainerExtractRequest) -> &str {
         .and_then(|value| value.to_str())
         .filter(|value| !value.is_empty())
         .unwrap_or("output")
+}
+
+/// The files a CD extract writes for `plan`.
+fn cd_plan_outputs(
+    request: &ContainerExtractRequest,
+    stem: &str,
+    plan: &CdSelectionPlan,
+) -> Vec<PathBuf> {
+    let mut outputs = Vec::new();
+    if plan.write_cue {
+        outputs.push(request.out_dir.join(format!("{stem}.cue")));
+    }
+    if plan.write_single_bin {
+        outputs.push(request.out_dir.join(&plan.single_bin_name));
+    }
+    outputs.extend(selected_track_paths(
+        request,
+        &plan.split_track_names,
+        &plan.write_split_tracks,
+    ));
+    outputs
+}
+
+/// The files a GD-ROM extract writes for `plan`.
+fn gd_plan_outputs(
+    request: &ContainerExtractRequest,
+    stem: &str,
+    plan: &GdSelectionPlan,
+) -> Vec<PathBuf> {
+    let mut outputs =
+        selected_track_paths(request, &plan.track_names, &plan.write_tracks).collect::<Vec<_>>();
+    if plan.write_gdi {
+        outputs.push(request.out_dir.join(format!("{stem}.gdi")));
+    }
+    outputs
 }
 
 /// Output paths of the tracks marked in `write_tracks`, which is parallel to `track_names`.

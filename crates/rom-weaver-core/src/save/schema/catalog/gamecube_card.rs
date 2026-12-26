@@ -37,7 +37,8 @@ pub(super) struct Spec {
 fn directory_entry_valid(bytes: &[u8], spec: &Spec) -> bool {
     let blocks = (spec.size - HEADER_SIZE) / BLOCK_SIZE;
     let has_game_code = spec.prefixes.iter().any(|prefix| bytes.starts_with(prefix));
-    let valid = bytes.len() == spec.size
+    // A schema may pad the logical image with scratch room; the engine checks the input's size.
+    let valid = bytes.len() >= spec.size
         && has_game_code
         && directory_entry_fits(bytes, blocks)
         && spec.extra.is_none_or(|extra| extra(bytes));
@@ -288,10 +289,15 @@ pub(super) fn slot_fields(table: &SlotTable) -> Vec<FieldDefinition> {
     fields
 }
 
-/// Whether the 0x2000-byte copy at `start` ends in the [`word_sum_pair`] of the bytes before it.
+/// Whether `block` ends in the [`word_sum_pair`] of the bytes before it.
+pub(super) fn word_sum_sealed(block: &[u8]) -> bool {
+    let end = block.len() - 4;
+    word_sum_pair(&block[..end]) == be32(block, end)
+}
+
+/// Whether the 0x2000-byte copy at `start` is [`word_sum_sealed`].
 fn word_sum_copy_valid(save: &[u8], start: usize) -> bool {
-    let end = start + BLOCK_SIZE - 4;
-    word_sum_pair(&save[start..end]) == be32(save, end)
+    word_sum_sealed(&save[start..start + BLOCK_SIZE])
 }
 
 /// Rejects a save whose group at `logical_start` has no valid copy.

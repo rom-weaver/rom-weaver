@@ -1,3 +1,4 @@
+import type { MessageId } from "../presentation/localization/catalog.ts";
 import { areSettingsEqual } from "./webapp-controller.ts";
 import type { WorkflowView as AppWorkflowView } from "./webapp-state-types.ts";
 
@@ -49,9 +50,6 @@ type PendingChangeInputState = {
 };
 
 type PendingChangeState = Record<AppWorkflowView | "settings", boolean>;
-
-const UNSAVED_SETTINGS_UNLOAD_MESSAGE = "You have unsaved settings changes. Reload and lose those changes?";
-const UNSAVED_SETTINGS_DISCARD_MESSAGE = "You have unsaved settings changes. Close settings and discard them?";
 
 const settingsDraftHasChanges = (webappState?: WebappState | null): boolean => {
   if (!(webappState?.settings && webappState.draftSettings)) return false;
@@ -151,26 +149,11 @@ const shouldWarnBeforeUnload = (state: PendingChangeInputState): boolean => {
 const shouldConfirmDiscardSettings = (webappState?: WebappState | null): boolean =>
   settingsDraftHasChanges(webappState);
 
-const getDiscardSettingsConfirmationMessage = (): string => UNSAVED_SETTINGS_DISCARD_MESSAGE;
-
-const getUnloadConfirmationMessage = (state: PendingChangeInputState): string => {
+const getUnloadConfirmationMessageId = (state: PendingChangeInputState): MessageId => {
   const pendingChangeState = getPendingChangeState(state);
-  if (pendingChangeState.settings) return UNSAVED_SETTINGS_UNLOAD_MESSAGE;
-  if (pendingChangeState.creator) return "You have unsaved patch creator inputs. Reload and lose those changes?";
-  if (pendingChangeState.compress) return "You have an in-progress compression session. Reload and lose those changes?";
-  if (pendingChangeState.convert) return "You have an in-progress conversion session. Reload and lose those changes?";
-  if (pendingChangeState.trim) return "You have an in-progress trim session. Reload and lose those changes?";
-  if (pendingChangeState["ppf-undo"]) return "You have an in-progress PPF undo session. Reload and lose those changes?";
-  if (pendingChangeState.playlist)
-    return "Leaving Make playlist now can leave discs half renamed or lose its ZIP. Leave anyway?";
-  if (pendingChangeState["save-editor"]) return "You have unsaved save edits. Reload and lose those changes?";
-  if (pendingChangeState.patcher) return "You have an in-progress patching session. Reload and lose those changes?";
-  return "";
+  if (pendingChangeState.settings) return "ui.confirm.reloadSettings";
+  if (pendingChangeState.playlist) return "ui.confirm.reloadPlaylist";
+  return "ui.confirm.reloadWork";
 };
 
-export {
-  getDiscardSettingsConfirmationMessage,
-  getUnloadConfirmationMessage,
-  shouldConfirmDiscardSettings,
-  shouldWarnBeforeUnload,
-};
+export { getUnloadConfirmationMessageId, shouldConfirmDiscardSettings, shouldWarnBeforeUnload };

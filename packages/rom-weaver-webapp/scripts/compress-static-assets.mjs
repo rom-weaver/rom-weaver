@@ -36,6 +36,10 @@ const SKIP_COMPRESSION_EXTENSIONS = new Set([
   ".zst",
 ]);
 
+// The container rewrites host-config/settings.js at startup, and a sidecar built from the
+// image's copy would keep serving the old defaults to every client that accepts brotli.
+const SKIP_COMPRESSION_DIRECTORIES = new Set(["host-config"]);
+
 const writeIfSmaller = (filePath, compressed, source) => {
   if (compressed.byteLength < source.byteLength) fs.writeFileSync(filePath, compressed);
   else fs.rmSync(filePath, { force: true });
@@ -65,11 +69,12 @@ const compressFile = async (filePath) => {
   );
 };
 
-const collectFiles = (directory, files = []) => {
+const collectFiles = (directory, files = [], root = directory) => {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
     const filePath = path.join(directory, entry.name);
     if (entry.isDirectory()) {
-      collectFiles(filePath, files);
+      if (directory === root && SKIP_COMPRESSION_DIRECTORIES.has(entry.name)) continue;
+      collectFiles(filePath, files, root);
       continue;
     }
     if (SKIP_COMPRESSION_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) continue;

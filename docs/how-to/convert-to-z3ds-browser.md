@@ -1,6 +1,6 @@
 # 3DS to Z3DS and ZCCI: compress 3DS ROMs online
 
-Compress `.3ds`, `.cci`, `.cxi`, `.cia`, `.3dsx`, or `.app` files locally in your browser. Most types keep a matching extension, such as `.cci` to `.zcci`; `.app` becomes `.zcxi`.
+Compress `.3ds`, `.cci`, `.cxi`, `.cia`, `.3dsx`, or `.app` files locally in your browser. Most types keep a matching extension, such as `.cci` to `.zcci`; `.3ds` also becomes `.zcci`, and `.app` becomes `.zcxi`.
 
 Files stay on your device.
 
@@ -33,7 +33,7 @@ For a ROM inside ZIP, 7z, or an existing compressed 3DS file, add that file to C
 2. Enter the output filename without its extension.
 3. Keep the default compression level, or open **Options** to change it.
 4. Select **Compress** and wait for the result.
-5. Select **Download** and save the compressed file.
+5. The compressed file downloads when it is ready. If it did not save, select the **Download** button.
 
 The Z3DS option covers every supported 3DS subtype. For example, a `.cia` input produces `.zcia`, while `.3dsx` produces `.z3dsx`.
 
@@ -77,6 +77,6 @@ Test the compressed file in an emulator that supports its Z3DS subtype. Keep the
 
 To check the uncompressed bytes, [extract the compressed file](extract-z3ds-browser.md). Compare its checksum with the original through [Identify](identify-roms-browser.md).
 
-Keep enough free storage for the original and compressed output. Compression does not decrypt a ROM or convert a CIA package into a cartridge image.
+Keep enough free storage for the original and compressed output. Compression does not decrypt a ROM or convert a CIA package into a cartridge image. To convert one, follow [CIA to CCI](convert-cia-to-cci-browser.md).
 
 [Choosing a compression format](../explanation/compression-formats.md#3ds-rom-compression-z3ds) explains Z3DS compatibility. For GameCube and Wii discs, use [ISO to RVZ](convert-to-rvz-browser.md).

@@ -381,9 +381,14 @@ export type OutputEnforceableEntry = { patch_index: number, source: string, chec
 
 export type PatchValidationPlan = { plan: boolean, per_patch: Array<PatchPlanVerdict>, suggested_order?: Array<number>, output_verification: Array<OutputEnforceableEntry>, status: string, patch_count: number, passed_count: number, failed_count: number, formats: Array<string>, };
 
-export type ProbeCommand = { input: string, split_bin?: boolean, trim_members?: boolean, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, };
+export type ProbeCommand = { input: string, split_bin?: boolean, trim_members?: boolean, disc_id?: boolean,
+/**
+ * Read a cartridge ROM's internal header into `details.rom_info`. The command line always
+ * does. Hosts ask for it, because checking the header's checksum reads the whole ROM.
+ */
+rom_info?: boolean, parent?: string, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, };
 
-export type ExtractCommand = { input: string, select?: Array<string>, filter?: Array<FilterKind>, output: string, split_bin?: boolean, no_ignore?: boolean, no_nested_extract?: boolean, force?: boolean, checksum?: Array<string>, checksum_rom?: Array<string>, probe?: boolean, threads?: ThreadBudget, };
+export type ExtractCommand = { input: string, select?: Array<string>, filter?: Array<FilterKind>, output: string, split_bin?: boolean, parent?: string, no_ignore?: boolean, no_nested_extract?: boolean, force?: boolean, checksum?: Array<string>, checksum_rom?: Array<string>, probe?: boolean, threads?: ThreadBudget, };
 
 export type ChecksumCommand = { input: string, algo?: Array<string>, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, no_trim_fix?: boolean, start?: bigint, length?: bigint, expect_in?: Array<string>, probe?: boolean, threads?: ThreadBudget, };
 
@@ -507,7 +512,7 @@ records: Array<CheatRecord>,
  */
 exportPatches?: boolean, };
 
-export type CompressCommand = { rvz_block_size?: number, input: Array<string>, entry_names?: Array<string>, format?: string, output: string, codec?: Array<string>, level?: CompressionLevelProfile, force?: boolean, dry_run?: boolean, threads?: ThreadBudget, };
+export type CompressCommand = { rvz_block_size?: number, input: Array<string>, entry_names?: Array<string>, format?: string, output: string, codec?: Array<string>, level?: CompressionLevelProfile, parent?: string, force?: boolean, dry_run?: boolean, threads?: ThreadBudget, };
 
 export type TrimCommand = { input: Array<string>, output?: string, extension?: string, in_place?: boolean, dry_run?: boolean, revert?: boolean, recursive?: boolean, filter?: Array<FilterKind>,
 /**
@@ -554,9 +559,11 @@ export type PatchValidateCommand = { input: string, select?: Array<string>, filt
 
 export type PatchCreateCommand = { original: string, modified?: string, format?: string, output?: string, plan?: boolean, ignore_checksum_validation?: boolean, checksum_name?: boolean, assume_in?: Array<string>, codes?: Array<string>, code_system?: string, code_kind?: string, threads?: ThreadBudget, solid_system?: string, solid_game?: string, solid_hack?: string, solid_version?: string, solid_author?: string, solid_contact?: string, solid_comment?: string, solid_extended?: boolean, ppf_undo?: boolean, xdelta_secondary?: string, force?: boolean, };
 
-export type PatchCommands = { "type": "apply", "args": PatchApplyCommand } | { "type": "validate", "args": PatchValidateCommand } | { "type": "create", "args": PatchCreateCommand };
+export type PatchCommands = { "type": "apply", "args": PatchApplyCommand } | { "type": "validate", "args": PatchValidateCommand } | { "type": "create", "args": PatchCreateCommand } | { "type": "undo", "args": PpfUndoCommand };
 
 export type PpfUndoCommand = { rom: string, patch: string, output: string, target?: string, select?: Array<string>, patch_select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, no_compress?: boolean, compress_format?: string, compress_codec?: Array<string>, compress_level?: CompressionLevelProfile, threads?: ThreadBudget, force?: boolean, };
+
+export type ChdVerifyCommand = { input: string, parent?: string, threads?: ThreadBudget, };
 
 export type Msu1Command = { input: Array<string>, rom?: string, name?: string, output?: string, force?: boolean, };
 
@@ -610,7 +617,7 @@ bad_tracks: Array<number>,
  */
 ignored: Array<string>, };
 
-export type LplCommand = { input: Array<string>, output: string, db_name?: string, path_prefix?: string, allow_unidentified?: boolean, database?: Array<string>, system?: string, database_dir?: string, threads?: ThreadBudget, };
+export type LplCommand = { input: Array<string>, output: string, threads?: ThreadBudget, db_name?: string, path_prefix?: string, allow_unidentified?: boolean, database?: Array<string>, system?: string, database_dir?: string, };
 
 export type RetroArchPlaylistItem = {
 /**
@@ -630,11 +637,13 @@ export type RetroArchPlaylist = { version: string, default_core_path: string, de
 
 export type PlaylistLayout = "flat" | "folder" | "m3u-folder" | "disc-folders";
 
+export type TransferMode = "move" | "copy" | "hardlink";
+
 export type PlaylistCommand = {
 /**
  * Browser inputs MUST map original logical paths to their staged paths explicitly.
  */
-staged_paths?: { [key in string]: string }, input: Array<string>, output?: string, name?: string, layout?: PlaylistLayout, rename?: boolean, compress?: boolean, codec?: string, no_sort?: boolean, flat?: boolean,
+staged_paths?: { [key in string]: string }, input: Array<string>, output?: string, name?: string, layout?: PlaylistLayout, mode?: TransferMode, rename?: boolean, compress?: boolean, codec?: string, no_sort?: boolean, flat?: boolean,
 /**
  * Plan renaming the discs `<game> (Disc N)` where they are, for the browser to carry out.
  * Only a dry run accepts it.
@@ -643,7 +652,7 @@ rename_in_place?: boolean,
 /**
  * `--compress` compresses each disc with this many threads, default `auto`.
  */
-threads?: ThreadBudget, };
+threads?: ThreadBudget, db_name?: string, path_prefix?: string, allow_unidentified?: boolean, database?: Array<string>, system?: string, database_dir?: string, };
 
 export type PlaylistRename = {
 /**
@@ -719,13 +728,11 @@ export type HeaderAddCommand = { input: string, output: string, from?: string, b
 
 export type N64ByteOrderCommand = { input: string, output: string, to: N64ByteOrderTarget, select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, threads?: ThreadBudget, force?: boolean, };
 
-export type RepairChecksumCommand = { input: string, output: string, select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, threads?: ThreadBudget, force?: boolean, };
+export type HeaderRepairCommand = { input: string, output: string, select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, threads?: ThreadBudget, force?: boolean, };
 
-export type ToolsCommands = { "type": "ppf-undo", "args": PpfUndoCommand } | { "type": "msu1", "args": Msu1Command } | { "type": "lpl", "args": LplCommand } | { "type": "header-remove", "args": HeaderRemoveCommand } | { "type": "header-add", "args": HeaderAddCommand } | { "type": "n64-byte-order", "args": N64ByteOrderCommand } | { "type": "repair-checksum", "args": RepairChecksumCommand };
+export type HeaderCommands = { "type": "remove", "args": HeaderRemoveCommand } | { "type": "add", "args": HeaderAddCommand } | { "type": "repair", "args": HeaderRepairCommand } | { "type": "n64-byte-order", "args": N64ByteOrderCommand };
 
-export type RomInfoCommand = { input: string, select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, threads?: ThreadBudget, };
-
-export type RomCommands = { "type": "info", "args": RomInfoCommand };
+export type ToolsCommands = { "type": "ppf-undo", "args": PpfUndoCommand } | { "type": "chd-verify", "args": ChdVerifyCommand } | { "type": "msu1", "args": Msu1Command } | { "type": "lpl", "args": LplCommand };
 
 export type RomRemovableHeader = {
 /**
@@ -1165,7 +1172,7 @@ bundle_create?: WeaveCreateResult & BundleCreateResult,
  */
 weave_create?: WeaveCreateResult & BundleCreateResult, };
 
-export type Commands = { "type": "probe", "args": ProbeCommand } | { "type": "extract", "args": ExtractCommand } | { "type": "checksum", "args": ChecksumCommand } | { "type": "identify", "args": IdentifyCommand } | { "type": "ingest", "args": IngestCommand } | { "type": "playlist", "args": PlaylistCommand } | { "type": "cheat", "args": CheatCommand } | { "type": "compress", "args": CompressCommand } | { "type": "trim", "args": TrimCommand } | { "type": "patch", "args": PatchCommands } | { "type": "weave", "args": WeaveCommands } | { "type": "save", "args": SaveCommands } | { "type": "rom", "args": RomCommands } | { "type": "tools", "args": ToolsCommands } | { "type": "plan-extract-batch", "args": PlanExtractBatchCommand } | { type: "bundle"; args: BundleCommands };
+export type Commands = { "type": "probe", "args": ProbeCommand } | { "type": "extract", "args": ExtractCommand } | { "type": "checksum", "args": ChecksumCommand } | { "type": "identify", "args": IdentifyCommand } | { "type": "ingest", "args": IngestCommand } | { "type": "playlist", "args": PlaylistCommand } | { "type": "verify", "args": ChdVerifyCommand } | { "type": "cheat", "args": CheatCommand } | { "type": "compress", "args": CompressCommand } | { "type": "trim", "args": TrimCommand } | { "type": "patch", "args": PatchCommands } | { "type": "weave", "args": WeaveCommands } | { "type": "save", "args": SaveCommands } | { "type": "header", "args": HeaderCommands } | { "type": "tools", "args": ToolsCommands } | { "type": "plan-extract-batch", "args": PlanExtractBatchCommand } | { type: "bundle"; args: BundleCommands };
 
 export type RomWeaverRunOutputOptions = { json?: boolean, progress?: boolean, log_level?: LogLevel, dep_trace?: boolean, interactive_selection_enabled?: boolean,
 /**

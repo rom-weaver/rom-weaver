@@ -2,8 +2,6 @@ use super::*;
 use tracing::debug;
 
 const SAVE_SIZE: usize = 0x8000;
-// SharkPort exports store the 32 KiB of SRAM in a 64 KiB payload.
-const PADDED_SIZE: usize = 0x10000;
 const SLOT_COUNT: usize = 3;
 const SLOT_START: usize = 0x3fc4;
 const SLOT_SIZE: usize = 0xdc8;
@@ -276,7 +274,7 @@ fn game() -> GameDefinition {
         "gba".into(),
         SAVE_SIZE,
     );
-    game.padded_sizes = vec![PADDED_SIZE];
+    game.padded_sizes = vec![PADDED_GBA_SRAM_SIZE];
     game.description = concat!(
         "Edits gold and each unit's level, experience, maximum HP, and stats in the three save ",
         "slots of a USA, Europe, or Japan save. The save does not record its region. Raw 32 KiB and ",

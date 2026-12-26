@@ -8,6 +8,8 @@ type ExtractProgress = { label: string; percent: number | null };
 type ExtractSelection = { file: File; companions: File[]; skipped: string[] };
 
 const isChd = (file: File): boolean => /\.chd$/i.test(file.name);
+/** A CIA package is a ROM, not an archive. Convert turns it into a CCI, so Extract sends it there. */
+const isCiaFile = (file: File): boolean => /\.cia$/i.test(file.name);
 const isNfsPart = (file: File): boolean => /^hif_\d{6}\.nfs$/i.test(file.name);
 const isNfsKey = (file: File): boolean => /^htk\.bin$/i.test(file.name);
 // FAT32 split Wii Backup File System (WBFS) sets continue `game.wbfs` in `game.wbf1`, `game.wbf2`, ...; the reader finds them beside the first part.
@@ -58,6 +60,9 @@ const extractErrorMessage = (localizer: Localizer, cause: unknown, file?: File):
   if (!file) return message;
   const engine = getEngineError(cause);
   if (engine?.code === "extract.no_container") return localizer.message("ui.extract.noContainer", { name: file.name });
+  if (engine?.code === "cia.encrypted") return localizer.message("ui.extract.ciaEncrypted", { name: file.name });
+  if (engine?.code === "cia.unsupported_title")
+    return localizer.message("ui.extract.ciaUnsupportedTitle", { name: file.name });
   const { actual, expected } = engine?.fields ?? {};
   if (engine?.code === "wbfs.size_mismatch" && typeof actual === "number" && typeof expected === "number")
     return wbfsSizeMessage(localizer, file, actual, expected);
@@ -92,6 +97,7 @@ export {
   extractErrorMessage,
   isCdSheetWithTracks,
   isChd,
+  isCiaFile,
   isNestedExtract,
   nextProgress,
   outputPath,

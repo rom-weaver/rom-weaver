@@ -34,7 +34,7 @@ It also covers Resident Evil, Silent Hill, and Castlevania: Symphony of the Nigh
 | Tony Hawk's Pro Skater 2 (US, Europe) | Career cash, goals, medals, decks, stats, gaps, cheats, and high scores |
 | Yu-Gi-Oh! Forbidden Memories (all regions) | Starchips, deck, and trunk cards |
 
-Other supported games: Crash Bandicoot, Grandia, Kagero: Deception II, Rayman, Tales of Phantasia, Tekken, Tekken 2, and Tony Hawk's Skateboarding. [Games by platform](../reference/save-editor.md#playstation) lists all 23. The [schema catalog](../../data/save-schemas/README.md) lists the fields for each game except Crash Bandicoot and Tales of Phantasia.
+Other supported games: Breath of Fire III, Breath of Fire IV, Crash Bandicoot, Crash Bandicoot 2: Cortex Strikes Back, Grandia, Kagero: Deception II, Rayman, Tales of Phantasia, Tekken, Tekken 2, and Tony Hawk's Skateboarding. [Games by platform](../reference/save-editor.md#playstation) lists all 26. The [schema catalog](../../data/save-schemas/README.md) lists the fields for each game except Crash Bandicoot and Tales of Phantasia.
 
 For Tony Hawk's Pro Skater 2, only career saves open. Park and replay saves do not.
 
@@ -47,7 +47,7 @@ For Tony Hawk's Pro Skater 2, only career saves open. Park and replay saves do n
 ## Edit the save
 
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
-2. Add the memory card file. Tekken 2 and Tekken 3 saves open without a game choice.
+2. Add the memory card file. Breath of Fire III, Breath of Fire IV, Tekken 2, and Tekken 3 saves open without a game choice.
 3. For other games, select **Choose game profile**. Pick the game, region, and card block, such as **Final Fantasy VII (USA, card block 1)**, then select **Open profile**.
 4. Check the integrity result. A profile for the wrong block or region does not open.
 5. Change the fields, then select **Preview changes**.

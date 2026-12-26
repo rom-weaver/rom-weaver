@@ -96,6 +96,7 @@ describe("stored-block PBP emulator preparation", () => {
         input: files.filter((entry) => entry.fileName.endsWith(".cue")).map((entry) => entry.filePath),
         output: `/work/operations/pbp-1/${"a".repeat(40)}.zip`,
         layout: "flat",
+        mode: "copy",
         staged_paths: Object.fromEntries(files.map((entry) => [entry.filePath, entry.filePath])),
       },
     });
@@ -107,7 +108,7 @@ describe("stored-block PBP emulator preparation", () => {
     });
     expect(state.checksum).toHaveBeenCalledWith(
       expect.objectContaining({
-        algorithms: ["sha1"],
+        algorithms: count === 1 ? ["sha1", "disc-id"] : ["sha1"],
         autoExtract: false,
         signal,
         sourcePath: count === 1 ? files[1]?.filePath : "/work/input.pbp",

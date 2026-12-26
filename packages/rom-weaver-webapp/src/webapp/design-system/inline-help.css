@@ -41,7 +41,8 @@
   content: "";
 }
 /* Keep field help targets inside their buttons so adjacent controls stay clickable. */
-.rw-app .setrow .info-btn::after {
+.rw-app .setrow .info-btn::after,
+.rw-app .srange .info-btn::after {
   content: none;
 }
 @media (hover: hover) {

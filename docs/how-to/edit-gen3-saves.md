@@ -60,10 +60,10 @@ Filtering does not discard changes in hidden fields. Use [Create game saves](cre
 ## Test the edited copy
 
 1. Select **Choose ROM and test** after the edit passes its checks.
-2. On Test, add the ROM for the same game and revision.
+2. In the Emulator, add the ROM for the same game and revision.
 3. Check that the game loads your progress and that the changed properties work.
 
-If Test already has a compatible ROM, **Test save in ROM** reloads it with the edited save.
+If the Emulator already has a compatible ROM, **Test save in ROM** reloads it with the edited save.
 
 The browser keeps one pending test save across reloads. It clears that copy after a ROM opens with it or you select **Discard save**.
 

@@ -1,7 +1,11 @@
 import { ArrowRight, Code, ShieldCheck, WifiOff } from "lucide-react";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
-import { COMPRESS_FORMAT_GUIDES, EXTRACT_FORMAT_GUIDES } from "../../public/react/workflow-guides.ts";
+import {
+  COMPRESS_FORMAT_GUIDES,
+  CONVERT_FORMAT_GUIDES,
+  EXTRACT_FORMAT_GUIDES,
+} from "../../public/react/workflow-guides.ts";
 import {
   ROM_WEAVER_CHECKSUM_ALGORITHMS,
   ROM_WEAVER_CONTAINER_FORMATS,
@@ -33,11 +37,14 @@ const APPLY_FORMATS = ROM_WEAVER_PATCH_FORMATS.filter((format) => format.capabil
 const EXTRACT_FORMATS = ROM_WEAVER_CONTAINER_FORMATS.filter((format) => format.capabilities.extract);
 /** Matches the algorithm list in docs/reference/formats.md#checksum-support. */
 const CHECKSUM_ALGORITHMS = ROM_WEAVER_CHECKSUM_ALGORITHMS.map((algorithm) => algorithm.id);
-/** Each extract guide beside its compress counterpart, in the shared guides' order. */
-const DISC_GUIDES = EXTRACT_FORMAT_GUIDES.flatMap((extract, index) => {
-  const compress = COMPRESS_FORMAT_GUIDES[index];
-  return (compress ? [extract, compress] : [extract]).map((guide) => ({ label: guide.label, slug: guide.path }));
-});
+/** Each extract guide beside its compress counterpart, in the shared guides' order. The Convert guides come last. */
+const DISC_GUIDES = [
+  ...EXTRACT_FORMAT_GUIDES.flatMap((extract, index) => {
+    const compress = COMPRESS_FORMAT_GUIDES[index];
+    return compress ? [extract, compress] : [extract];
+  }),
+  ...CONVERT_FORMAT_GUIDES,
+].map((guide) => ({ label: guide.label, slug: guide.path }));
 
 type HomeTool = {
   beta?: boolean;
@@ -53,7 +60,7 @@ const HOME_TOOLS: readonly HomeTool[] = [
   { body: "ui.home.routeEditedBody", slug: "create-rom-patch", swatch: "weft-2", title: "ui.home.routeEdited" },
   { body: "ui.home.routeWeaveBody", slug: "weave-rom-patches", swatch: "wefts", title: "ui.home.routeWeave" },
   { body: "ui.home.routeTestBody", slug: "rom-emulator", swatch: "verified", title: "ui.home.routeTest" },
-  { body: "ui.home.routeDiscBody", slug: "compress-files", swatch: "muted", title: "ui.home.routeDisc" },
+  { body: "ui.home.routeConvertBody", slug: "convert-files", swatch: "muted", title: "ui.home.routeConvert" },
   { body: "ui.home.routeExtractBody", slug: "extract-files", swatch: "muted", title: "ui.home.routeExtract" },
   { body: "ui.home.routeUnknownBody", slug: "identify-rom", swatch: "muted", title: "ui.home.routeUnknown" },
   { body: "ui.home.routeChecksumBody", slug: "file-checksum", swatch: "seam", title: "ui.home.routeChecksum" },
@@ -145,6 +152,8 @@ const HomeRoutes = ({ featuresHref, route }: HomeRoutesProps): React.ReactElemen
         ))}
       </div>
       <p className="home-routes-more">
+        {localizer.message("ui.home.routesCompressBefore")}{" "}
+        <a href={route("compress-files")}>{localizer.message("ui.home.goCompress")}</a>.{" "}
         {localizer.message("ui.home.routesMoreBefore")}{" "}
         <a href={route("ppf-undo")}>{localizer.message("ui.home.goPpfUndo")}</a>.
       </p>

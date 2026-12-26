@@ -1,4 +1,4 @@
-import { Check, TriangleAlert, X } from "lucide-react";
+import { Check, Trash2, TriangleAlert, X } from "lucide-react";
 import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { getOverlayPortalTarget } from "../../../../presentation/react/overlay-portal.ts";
@@ -172,7 +172,11 @@ const Modal = ({
   );
 };
 
-/** Confirmation dialog with a warning title, body copy, and cancel/confirm actions. */
+/**
+ * Confirmation dialog with a warning title, body copy, and cancel/confirm actions. Set `danger` when
+ * confirming loses work: the button turns red with a bin, so it never looks like Save. `leaving` is
+ * for a confirm that goes somewhere else, where the bin would be the wrong picture.
+ */
 const ConfirmDialog = ({
   open,
   title,
@@ -180,6 +184,7 @@ const ConfirmDialog = ({
   confirmLabel = "Confirm",
   cancelLabel = "Cancel",
   danger,
+  leaving,
   onConfirm,
   onCancel,
 }: {
@@ -189,10 +194,12 @@ const ConfirmDialog = ({
   confirmLabel?: string;
   cancelLabel?: string;
   danger?: boolean;
+  leaving?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) => {
   const titleId = useId();
+  const ConfirmIcon = danger ? Trash2 : Check;
   return (
     <ModalShell card="confirm-card" labelledBy={titleId} onBackdrop={onCancel} open={open}>
       <div className="c-title" id={titleId}>
@@ -206,7 +213,7 @@ const ConfirmDialog = ({
           {cancelLabel}
         </button>
         <button className={join("btn", danger ? "danger" : "primary")} onClick={onConfirm} type="button">
-          <Check aria-hidden="true" />
+          {leaving ? null : <ConfirmIcon aria-hidden="true" />}
           {confirmLabel}
         </button>
       </div>

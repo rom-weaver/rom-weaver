@@ -6,6 +6,8 @@ struct ProbeContainerOptions {
     no_ignore: bool,
     split_bin: bool,
     trim_members: bool,
+    /// Parent of a differential CHD input; only the CHD probe takes it.
+    parent: Option<PathBuf>,
 }
 
 impl CliApp {
@@ -40,6 +42,9 @@ impl CliApp {
                 },
             split_bin,
             trim_members,
+            disc_id,
+            rom_info,
+            parent,
         } = args;
         // Trim members are reported for the input itself, so it must not be extracted first.
         let no_extract = no_extract || trim_members;
@@ -53,19 +58,24 @@ impl CliApp {
             no_ignore,
             split_bin,
             trim_members,
+            disc_id,
+            rom_info,
+            parent = ?parent.as_ref().map(|path| path.display().to_string()),
             "starting probe command"
         );
         let context = self.context(ThreadBudget::Fixed(1));
-        if let Some(report) =
-            self.require_readable_file(OperationFamily::Command, None, &source, None)
-        {
-            return self.finish("probe", report);
+        for path in std::iter::once(&source).chain(parent.as_ref()) {
+            if let Some(report) =
+                self.require_readable_file(OperationFamily::Command, None, path, None)
+            {
+                return self.finish("probe", report);
+            }
         }
 
         let ResolvedChecksumSource {
             source: probe_source,
             extracted_archives,
-            cleanup_paths,
+            mut cleanup_paths,
         } = match self.resolve_probe_source(
             &source,
             &select,
@@ -107,6 +117,7 @@ impl CliApp {
             no_ignore,
             split_bin,
             trim_members,
+            parent,
         };
         let mut report = self.probe_resolved_source(
             &probe_source,
@@ -114,6 +125,12 @@ impl CliApp {
             &options,
             probe_recommendation.as_ref(),
         );
+        if disc_id {
+            Self::attach_disc_id_details(&mut report, &probe_source);
+        }
+        if rom_info {
+            Self::attach_rom_info(&mut report, &probe_source, &context, &mut cleanup_paths);
+        }
         if report.status == OperationStatus::Failed && (from_stdin || probe_source != source) {
             // Name what the user passed, not the private staging path it was resolved to.
             let shown = if from_stdin {
@@ -199,6 +216,42 @@ impl CliApp {
         Self::append_recommended_compress_label(report, recommendation)
     }
 
+    /// `--parent` names the parent of a differential CHD, so it is refused for any other input
+    /// rather than silently ignored.
+    pub(super) fn reject_chd_parent_for_non_chd(
+        command: &str,
+        handler: Option<&dyn ContainerHandler>,
+        parent: Option<&Path>,
+        source: &Path,
+    ) -> Option<OperationReport> {
+        let parent = parent?;
+        let format = handler.map(|handler| handler.descriptor().name);
+        if format.is_some_and(|name| name == rom_weaver_containers::chd::CHD.name) {
+            return None;
+        }
+        debug!(
+            command,
+            source = %source.display(),
+            parent = %parent.display(),
+            format,
+            "--parent refused for a non-CHD input"
+        );
+        Some(OperationReport::failed(
+            OperationFamily::Container,
+            format.map(str::to_string),
+            "validate",
+            format!(
+                "--parent applies only to a CHD input, but `{}` {}",
+                source.display(),
+                format.map_or_else(
+                    || "is not a recognized container".to_string(),
+                    |name| format!("was read as {name}")
+                )
+            ),
+            None,
+        ))
+    }
+
     /// Tries each probe surface in priority order and returns the first report.
     fn probe_resolved_source(
         &self,
@@ -207,6 +260,14 @@ impl CliApp {
         options: &ProbeContainerOptions,
         probe_recommendation: Option<&CompressFormatRecommendation>,
     ) -> OperationReport {
+        if let Some(report) = Self::reject_chd_parent_for_non_chd(
+            "probe",
+            self.containers.probe(probe_source).as_deref(),
+            options.parent.as_deref(),
+            probe_source,
+        ) {
+            return report;
+        }
         if let Some(handler) = self.containers.probe(probe_source) {
             return self.probe_container_source(
                 handler.as_ref(),
@@ -330,6 +391,7 @@ impl CliApp {
         let request = ContainerProbeRequest {
             source: probe_source.to_path_buf(),
             split_bin: options.split_bin,
+            parent: options.parent.clone(),
         };
         let report = handler
             .probe_details(&request, context)
@@ -486,6 +548,24 @@ impl CliApp {
         };
         if let Err(error) = rom_weaver_containers::write_raw_disc_header_details(source, details) {
             debug!(%error, source = %source.display(), "raw disc header unreadable");
+        }
+    }
+
+    /// Adds the ID of a CD or GameCube disc. A disc that has none leaves the details unchanged.
+    fn attach_disc_id_details(report: &mut OperationReport, source: &Path) {
+        if report.status != OperationStatus::Succeeded {
+            return;
+        }
+        match rom_weaver_containers::read_disc_id(source) {
+            Ok(Some(disc_id)) => {
+                let mut details = operation_report_details(report);
+                details.insert("disc_id".to_string(), json!(disc_id));
+                report.details = Some(Value::Object(details));
+            }
+            Ok(None) => trace!(source = %source.display(), "probe source has no disc id"),
+            Err(error) => {
+                debug!(%error, source = %source.display(), "probe could not read a disc id");
+            }
         }
     }
 

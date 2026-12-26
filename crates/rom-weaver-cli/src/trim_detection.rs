@@ -134,6 +134,7 @@ impl CliApp {
         let request = ContainerProbeRequest {
             source: archive.to_path_buf(),
             split_bin: false,
+            parent: None,
         };
         let entries = match handler.list_entry_records(&request, context) {
             Ok(entries) => entries,
@@ -671,6 +672,7 @@ impl CliApp {
             let probe_request = ContainerProbeRequest {
                 source: current.clone(),
                 split_bin: false,
+                parent: None,
             };
             if handler
                 .probe_details(&probe_request, options.context)
@@ -704,6 +706,7 @@ impl CliApp {
                     overwrite: true,
                     source_label: "trim",
                     allow_multi_select: false,
+                    parent: None,
                 },
                 options.context,
             )
@@ -771,6 +774,7 @@ impl CliApp {
         let probe_request = ContainerProbeRequest {
             source: archive.to_path_buf(),
             split_bin: false,
+            parent: None,
         };
         if handler
             .probe_details(&probe_request, options.context)
@@ -825,6 +829,7 @@ impl CliApp {
                 overwrite: true,
                 source_label: "trim",
                 allow_multi_select: false,
+                parent: None,
             },
             options.context,
         )

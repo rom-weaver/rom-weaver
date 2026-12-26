@@ -207,8 +207,8 @@ fn ppf_undo_dry_run_does_not_write_the_restored_rom() {
 
     let report = run_single_json_event(
         &[
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--no-compress",
             "--input",
             rom.path().to_str().expect("rom path"),
@@ -292,8 +292,8 @@ fn ppf_undo_dry_run_resolves_compression_path_and_warnings_without_writes() {
     let output = temp.child("restored");
     let report = run_single_json_event(
         &[
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--input",
             rom.path().to_str().expect("ROM"),
             "--patch",
@@ -320,8 +320,8 @@ fn ppf_undo_dry_run_resolves_compression_path_and_warnings_without_writes() {
     let mismatched_output = temp.child("restored.7z");
     let report = run_single_json_event(
         &[
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--input",
             rom.path().to_str().expect("ROM"),
             "--patch",
@@ -350,8 +350,8 @@ fn ppf_undo_dry_run_rejects_invalid_compression_without_touching_output() {
     fs::write(output.path(), b"keep output").expect("output fixture");
     let report = run_single_json_event(
         &[
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--input",
             rom.path().to_str().expect("ROM"),
             "--patch",
@@ -386,8 +386,8 @@ fn ppf_undo_dry_run_defers_raw_output_validation_until_archive_selection() {
     write_tar_gz_fixture(&[(rom.path(), "patched.gba")], packed.path());
     let report = run_single_json_event(
         &[
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--input",
             packed.path().to_str().expect("packed"),
             "--patch",
@@ -428,8 +428,8 @@ fn ppf_undo_dry_run_marks_raw_disc_companion_outputs_unknown() {
     ] {
         let output = temp.child(name);
         let mut args = vec![
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--input",
             sheet.path().to_str().expect("sheet path"),
             "--patch",
@@ -660,7 +660,7 @@ fn extract_dry_run_rejects_a_selection_that_matches_no_entry() {
 fn extract_dry_run_refuses_an_existing_output_unless_forced() {
     let temp = setup_temp_dir();
     for (input, entry, written) in extract_fixtures(&temp) {
-        let out = temp.child(format!("out-{entry}"));
+        let out = temp.child(format!("out-{written}"));
         let existing = out.path().join(written);
         fs::create_dir(out.path()).expect("output directory");
         fs::write(&existing, b"keep me").expect("existing output");
@@ -683,6 +683,52 @@ fn extract_dry_run_refuses_an_existing_output_unless_forced() {
             fs::read_dir(out.path()).expect("output directory").count(),
             1,
             "{input:?} wrote another file"
+        );
+    }
+}
+
+#[test]
+fn forced_extract_refuses_to_write_over_its_own_source() {
+    let temp = setup_temp_dir();
+    let path = |name: &str| temp.path().join(name);
+    let mut fixtures = extract_fixtures(&temp);
+    let mut cartridge = pseudo_random_bytes(8192, 5);
+    cartridge[0x100..0x104].copy_from_slice(b"NCSD");
+    fs::write(path("cartridge.3ds"), cartridge).expect("3ds fixture");
+    compress_fixture(
+        &path("cartridge.3ds"),
+        &path("cart.zcci"),
+        &["--format", "z3ds"],
+    );
+    fixtures.push((path("cart.zcci"), "cart.cci", "cart.cci"));
+    compress_fixture(&path("gc.iso"), &path("wii.rvz"), &["--format", "rvz"]);
+    fixtures.push((path("wii.rvz"), "wii.iso", "wii.iso"));
+
+    for (input, entry, written) in fixtures {
+        let out = temp.child(format!("own-{written}"));
+        fs::create_dir(out.path()).expect("output directory");
+        fs::hard_link(&input, out.path().join(written)).expect("link the source");
+        let before = fs::read(&input).expect("source");
+        assert_dry_run_fails_like_the_real_run(
+            &[
+                "extract",
+                input.to_str().expect("input path"),
+                "--output",
+                out.path().to_str().expect("output path"),
+                "--select",
+                entry,
+                "--force",
+            ],
+            "over its own source file",
+        );
+        assert!(
+            fs::read(&input).expect("source") == before,
+            "{input:?} changed"
+        );
+        assert_eq!(
+            fs::read_dir(out.path()).expect("output directory").count(),
+            1,
+            "{input:?} wrote or removed a file"
         );
     }
 }
@@ -850,8 +896,8 @@ fn ppf_undo_dry_run_refuses_an_existing_output_unless_forced() {
     fs::write(patch.path(), b"PPF30").expect("patch fixture");
     fs::write(output.path(), b"keep me").expect("existing output");
     let args = [
-        "tools",
-        "ppf-undo",
+        "patch",
+        "undo",
         "--no-compress",
         "--input",
         rom.path().to_str().expect("rom path"),

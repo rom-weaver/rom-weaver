@@ -18,7 +18,7 @@ const LEVEL_EXPERIENCE: [i64; 98] = [
 ];
 
 // Characters in save order; the names are the defaults the game assigns.
-const CHARACTERS: [(&str, &str); 7] = [
+pub(super) const CHARACTERS: [(&str, &str); 7] = [
     ("crono", "Crono"),
     ("marle", "Marle"),
     ("lucca", "Lucca"),
@@ -65,14 +65,6 @@ fn next_experience(level: i64, experience: i64) -> i64 {
         .ok()
         .and_then(|index| LEVEL_EXPERIENCE.get(index))
         .map_or(0, |threshold| threshold - experience)
-}
-
-fn scalar(offset: usize, storage: Storage) -> Scalar {
-    Scalar {
-        offset,
-        storage,
-        mask: None,
-    }
 }
 
 fn store(

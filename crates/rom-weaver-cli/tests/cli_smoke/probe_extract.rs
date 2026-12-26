@@ -3032,3 +3032,161 @@ fn probe_no_extract_reports_the_xbox_platform_for_an_xiso() {
     );
     assert!(json["details"].get("chd_create_mode").is_none(), "{json}");
 }
+
+/// A ZIP of `entries`, in memory.
+fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    use rom_weaver_containers::libarchive::{
+        EntryFileType, EntrySpec, WriteArchive, WriteFilter, WriteFormat,
+    };
+    let temp = setup_temp_dir();
+    let path = temp.child("fixture.zip").path().to_path_buf();
+    let mut archive = WriteArchive::new("fixture").expect("zip writer");
+    archive
+        .set_format(WriteFormat::Zip, "fixture")
+        .expect("zip format");
+    archive
+        .add_filter(WriteFilter::None, "fixture")
+        .expect("no filter");
+    archive
+        .open_filename(&path, "fixture", "fixture")
+        .expect("zip output");
+    for (name, bytes) in entries {
+        let spec = EntrySpec {
+            pathname: name,
+            file_type: EntryFileType::Regular,
+            perm: 0o644,
+            size: bytes.len() as u64,
+        };
+        archive.start_entry(spec, "fixture").expect("zip entry");
+        archive.write_data_all(bytes, "fixture").expect("zip data");
+        archive.finish_entry("fixture").expect("zip finish entry");
+    }
+    archive.close("fixture", "fixture").expect("zip close");
+    fs::read(&path).expect("read zip")
+}
+
+/// Extracts `archive` into `out` below `temp` and returns the terminal event.
+fn extract_bytes(temp: &TempDir, archive: &[u8], expected_code: i32) -> Value {
+    let source = temp.child("outer.zip");
+    fs::write(source.path(), archive).expect("archive");
+    let report = isolated_json_event(
+        temp,
+        &[
+            "extract",
+            "--input",
+            source.path().to_str().expect("path"),
+            "--output",
+            temp.child("out").path().to_str().expect("path"),
+            "--json",
+        ],
+        expected_code,
+    );
+    assert_eq!(fs::read(source.path()).expect("source"), archive);
+    report
+}
+
+/// A damaged inner archive MUST fail the run: skipping it would report success with a ROM missing.
+#[test]
+fn extract_fails_when_a_nested_archive_is_damaged() {
+    let temp = setup_temp_dir();
+    let good = zip_of(&[("good.bin", b"good payload")]);
+    let mut damaged = zip_of(&[("lost.bin", &pseudo_random_bytes(8192, 7))]);
+    let middle = damaged.len() / 2;
+    damaged[middle] ^= 0xFF;
+
+    let report = extract_bytes(
+        &temp,
+        &zip_of(&[("a-good.zip", &good), ("b-damaged.zip", &damaged)]),
+        1,
+    );
+    let label = report["label"].as_str().expect("label");
+    assert_eq!(report["status"], "failed");
+    assert!(
+        label.contains("nested extract failed") && label.contains("b-damaged.zip"),
+        "{label}"
+    );
+}
+
+#[test]
+fn extract_stops_at_the_nested_depth_limit() {
+    let payload: &[u8] = b"the innermost payload";
+    let mut archive = zip_of(&[("payload.bin", payload)]);
+    for _ in 0..8 {
+        archive = zip_of(&[("inner.zip", &archive)]);
+    }
+
+    let temp = setup_temp_dir();
+    let report = extract_bytes(&temp, &archive, 0);
+    let label = report["label"].as_str().expect("label");
+    assert!(label.contains("extracted 8 nested"), "{label}");
+
+    let temp = setup_temp_dir();
+    let report = extract_bytes(&temp, &zip_of(&[("inner.zip", &archive)]), 1);
+    assert_eq!(report["status"], "failed");
+    let label = report["label"].as_str().expect("label");
+    assert!(label.contains("max depth of 8"), "{label}");
+}
+
+#[test]
+fn extract_stops_at_the_nested_archive_limit() {
+    let inner = zip_of(&[("payload.bin", b"payload")]);
+    let names = (0..257)
+        .map(|index| format!("inner-{index:03}.zip"))
+        .collect::<Vec<_>>();
+    let entries = names
+        .iter()
+        .map(|name| (name.as_str(), inner.as_slice()))
+        .collect::<Vec<_>>();
+
+    let temp = setup_temp_dir();
+    extract_bytes(&temp, &zip_of(&entries[..256]), 0);
+    let temp = setup_temp_dir();
+    let report = extract_bytes(&temp, &zip_of(&entries), 1);
+    let label = report["label"].as_str().expect("label");
+    assert!(label.contains("max archive count of 256"), "{label}");
+}
+
+/// `game.zip` beside a `game` folder: both hold a `disc.bin`, and neither may win.
+#[test]
+fn extract_keeps_a_nested_archive_apart_from_a_folder_of_the_same_name() {
+    let temp = setup_temp_dir();
+    let inner = zip_of(&[("disc.bin", b"from the nested archive")]);
+    let archive = zip_of(&[("game/disc.bin", b"from the folder"), ("game.zip", &inner)]);
+    extract_bytes(&temp, &archive, 0);
+    let out = temp.child("out");
+    assert_eq!(
+        fs::read(out.child("game/disc.bin").path()).expect("folder file"),
+        b"from the folder"
+    );
+    assert_eq!(
+        fs::read(out.child("game.nested-1/disc.bin").path()).expect("nested file"),
+        b"from the nested archive"
+    );
+}
+
+#[test]
+fn ingest_leaves_no_empty_folder_for_a_nested_archive_with_nothing_to_use() {
+    let temp = setup_temp_dir();
+    let manual = zip_of(&[("README.txt", b"read me")]);
+    let source = temp.child("outer.zip");
+    fs::write(
+        source.path(),
+        zip_of(&[("game.nes", &[0x5A; 4096]), ("manual.zip", &manual)]),
+    )
+    .expect("archive");
+    let out = temp.child("out");
+    isolated_json_event(
+        &temp,
+        &[
+            "ingest",
+            "--input",
+            source.path().to_str().expect("path"),
+            "--output",
+            out.path().to_str().expect("path"),
+            "--json",
+        ],
+        0,
+    );
+    assert!(out.child("game.nes").path().is_file());
+    assert!(!out.child("manual").path().exists());
+}

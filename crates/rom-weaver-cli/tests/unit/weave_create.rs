@@ -1219,6 +1219,7 @@ fn bundling_packs_the_weave_rom_and_patches_into_one_archive() {
             &ContainerProbeRequest {
                 source: archive.clone(),
                 split_bin: false,
+                parent: None,
             },
             &context,
         )

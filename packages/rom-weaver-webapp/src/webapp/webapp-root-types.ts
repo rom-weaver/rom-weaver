@@ -19,13 +19,14 @@ type ConfirmationDialogState = {
   message: string;
   confirmLabel: string;
   cancelLabel: string;
-  level: "error" | "warning";
+  /** What confirming loses: `discard` throws work away here, `leave` does it by going elsewhere. */
+  level: "discard" | "leave";
 };
 
 const createEmptyConfirmationDialogState = (): ConfirmationDialogState => ({
   cancelLabel: "Cancel",
   confirmLabel: "Continue",
-  level: "warning",
+  level: "discard",
   message: "",
   open: false,
   title: "",
@@ -97,6 +98,7 @@ type WebappRootProps = {
     onCreatorOriginalChange: (file: unknown) => void;
     onCreatorPatchTypeChange: (patchType: string) => void;
     onCreatorSettingsChange: (settings: unknown) => void;
+    onAlwaysPatchAnyway: () => void;
     onPatcherWeavePackageChange: (value: string) => void;
     onPatcherInputsChange: (inputs: readonly unknown[]) => void;
     onPatcherPatchesChange: (patches: readonly unknown[]) => void;

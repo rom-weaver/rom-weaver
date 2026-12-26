@@ -31,6 +31,7 @@ mod snes_tests;
 pub mod text;
 
 use std::borrow::Cow;
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
@@ -68,6 +69,19 @@ pub(super) fn crc16_ccitt(init: u16, bytes: impl IntoIterator<Item = u8>) -> u16
             } else {
                 crc << 1
             };
+        }
+        crc
+    })
+}
+
+/// CRC-16/MCRF4XX: reflected poly `0x1021`, initial value `0xffff`, no final inversion.
+/// Its inverse is CRC-16/IBM-SDLC.
+pub(super) fn crc16_mcrf4xx(bytes: &[u8]) -> u16 {
+    bytes.iter().fold(0xffff, |mut crc, &byte| {
+        crc ^= u16::from(byte);
+        for _ in 0..8 {
+            let carry = if crc & 1 == 0 { 0 } else { 0x8408 };
+            crc = (crc >> 1) ^ carry;
         }
         crc
     })
@@ -129,6 +143,17 @@ impl SchemaSaveHandler {
     /// Replaces this handler's field list with the one `other` holds, without copying it.
     fn share_fields_of(&mut self, other: &Self) {
         Arc::make_mut(&mut self.game).fields = Arc::clone(&other.game.fields);
+    }
+
+    /// Panics unless both field lists hold equal data. Closures are not compared.
+    #[cfg(test)]
+    fn assert_same_fields(&self, own: &Self) {
+        assert_eq!(
+            format!("{:?}", own.game.fields),
+            format!("{:?}", self.game.fields),
+            "{} cannot share this field list",
+            own.game.id
+        );
     }
 
     pub fn definitions(&self) -> Vec<SaveGameDefinition> {
@@ -455,9 +480,9 @@ struct GameSchema {
 
 #[derive(Clone, Debug)]
 struct FieldSchema {
-    id: String,
-    label: String,
-    description: String,
+    id: Arc<str>,
+    label: Arc<str>,
+    description: Arc<str>,
     offset: usize,
     storage: Storage,
     bit: Option<u8>,
@@ -466,15 +491,104 @@ struct FieldSchema {
     max: i64,
     editable: bool,
     inverted: bool,
-    copies: Vec<usize>,
-    choices: Vec<Choice>,
+    copies: Box<[usize]>,
+    choices: Arc<[Choice]>,
     mask: Option<u32>,
-    behavior: field::FieldBehavior,
+    behavior: field::StoredBehavior,
     codec: Option<Arc<text::TextCodec>>,
-    array_guards: Vec<field::ArrayGuard>,
+    array_guards: Box<[field::ArrayGuard]>,
 }
 
-#[derive(Clone, Debug)]
+/// One place a field is stored. The overlap checks need no more of the field than this.
+struct StoredSpan {
+    offset: usize,
+    length: usize,
+    storage: Storage,
+    bit: Option<u8>,
+    mask: Option<u32>,
+    editable: bool,
+}
+
+impl StoredSpan {
+    fn span(&self) -> (usize, usize) {
+        (self.offset, self.offset + self.length)
+    }
+    fn byte_mask(&self, absolute_offset: usize) -> u8 {
+        if absolute_offset < self.offset || absolute_offset >= self.offset + self.length {
+            return 0;
+        }
+        if matches!(self.storage, Storage::Bit) {
+            return 1 << self.bit.expect("validated bit");
+        }
+        let Some(mask) = self.mask else {
+            return u8::MAX;
+        };
+        let byte_index = absolute_offset - self.offset;
+        let shift = if matches!(
+            self.storage,
+            Storage::U16Be | Storage::U24Be | Storage::U32Be
+        ) {
+            (self.length - 1 - byte_index) * 8
+        } else {
+            byte_index * 8
+        };
+        (mask >> shift) as u8
+    }
+}
+
+/// Text and choice lists that fields share.
+#[derive(Default)]
+struct SharedData {
+    text: HashSet<Arc<str>>,
+    choices: HashSet<Arc<[Choice]>>,
+}
+
+thread_local! {
+    /// The pool that every schema on this thread fills while the catalog is built.
+    static CATALOG_DATA: RefCell<Option<SharedData>> = const { RefCell::new(None) };
+}
+
+impl SharedData {
+    /// Every schema this thread builds shares one pool until the guard drops.
+    fn start_catalog() -> CatalogDataGuard {
+        CATALOG_DATA.set(Some(Self::default()));
+        CatalogDataGuard
+    }
+
+    /// The catalog pool, or a new one for a single schema. [`Self::keep`] returns it.
+    fn take() -> Self {
+        CATALOG_DATA
+            .with_borrow_mut(|shared| shared.as_mut().map(std::mem::take))
+            .unwrap_or_default()
+    }
+
+    fn keep(self) {
+        CATALOG_DATA.with_borrow_mut(|shared| {
+            if let Some(shared) = shared {
+                *shared = self;
+            }
+        });
+    }
+}
+
+/// Drops the catalog pool.
+struct CatalogDataGuard;
+
+impl Drop for CatalogDataGuard {
+    fn drop(&mut self) {
+        CATALOG_DATA.set(None);
+    }
+}
+
+fn share_equal<T: ?Sized + std::hash::Hash + Eq>(seen: &mut HashSet<Arc<T>>, value: &mut Arc<T>) {
+    if let Some(first) = seen.get(value) {
+        *value = Arc::clone(first);
+    } else {
+        seen.insert(Arc::clone(value));
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct Choice {
     name: String,
     value: i64,
@@ -542,6 +656,7 @@ impl GameSchema {
         }
         let mut field_ids = HashSet::new();
         let mut fields = Vec::with_capacity(raw.fields.len());
+        let mut pool = SharedData::take();
         for field in raw.fields {
             if !field_ids.insert(field.id.clone()) {
                 return Err(invalid("schema field IDs must be unique per game"));
@@ -555,11 +670,14 @@ impl GameSchema {
             {
                 return Err(invalid("a field references an unknown layout group"));
             }
-            fields.push(FieldSchema::build(field, logical_size)?);
+            let mut field = FieldSchema::build(field, logical_size)?;
+            field.share(&mut pool);
+            fields.push(field);
         }
+        pool.keep();
         let mut storage_fields = Vec::new();
         for field in &fields {
-            if field.behavior.format.is_some() {
+            if field.behavior.format().is_some() {
                 continue;
             }
             if storage_fields.len() + field.copies.len() + 1 > MAX_FIELDS {
@@ -568,10 +686,7 @@ impl GameSchema {
                 ));
             }
             for offset in std::iter::once(&field.offset).chain(&field.copies) {
-                let mut stored = field.clone();
-                stored.offset = *offset;
-                stored.copies.clear();
-                storage_fields.push(stored);
+                storage_fields.push(field.stored_at(*offset));
             }
         }
         validate_field_overlaps(&storage_fields)?;
@@ -1098,9 +1213,9 @@ impl FieldSchema {
             }
         }
         Ok(Self {
-            id: raw.id,
-            label: raw.label,
-            description: raw.description,
+            id: raw.id.into(),
+            label: raw.label.into(),
+            description: raw.description.into(),
             offset: raw.offset,
             storage: raw.storage,
             bit: raw.bit,
@@ -1109,7 +1224,7 @@ impl FieldSchema {
             max,
             editable: raw.editable.unwrap_or(true),
             inverted: raw.inverted,
-            copies: raw.copies,
+            copies: raw.copies.into_boxed_slice(),
             choices: raw
                 .choices
                 .into_iter()
@@ -1119,34 +1234,27 @@ impl FieldSchema {
                 })
                 .collect(),
             mask: raw.mask,
-            behavior: raw.behavior,
+            behavior: raw.behavior.into(),
             codec: None,
-            array_guards: raw.array_guards,
+            array_guards: raw.array_guards.into_boxed_slice(),
         })
     }
-    fn span(&self) -> (usize, usize) {
-        (self.offset, self.offset + self.length)
+    /// Uses the equal text and choice list in `pool`. Hundreds of fields can offer the same items.
+    fn share(&mut self, pool: &mut SharedData) {
+        for text in [&mut self.id, &mut self.label, &mut self.description] {
+            share_equal(&mut pool.text, text);
+        }
+        share_equal(&mut pool.choices, &mut self.choices);
     }
-    fn byte_mask(&self, absolute_offset: usize) -> u8 {
-        if absolute_offset < self.offset || absolute_offset >= self.offset + self.length {
-            return 0;
+    fn stored_at(&self, offset: usize) -> StoredSpan {
+        StoredSpan {
+            offset,
+            length: self.length,
+            storage: self.storage,
+            bit: self.bit,
+            mask: self.mask,
+            editable: self.editable,
         }
-        if matches!(self.storage, Storage::Bit) {
-            return 1 << self.bit.expect("validated bit");
-        }
-        let Some(mask) = self.mask else {
-            return u8::MAX;
-        };
-        let byte_index = absolute_offset - self.offset;
-        let shift = if matches!(
-            self.storage,
-            Storage::U16Be | Storage::U24Be | Storage::U32Be
-        ) {
-            (self.length - 1 - byte_index) * 8
-        } else {
-            byte_index * 8
-        };
-        (mask >> shift) as u8
     }
     fn to_field(&self, bytes: &[u8]) -> Result<SaveField> {
         let value = self.read(bytes)?;
@@ -1190,8 +1298,8 @@ impl FieldSchema {
             choices.push(value.clone());
         }
         let mut output = SaveField {
-            id: self.id.clone(),
-            label: self.label.clone(),
+            id: self.id.to_string(),
+            label: self.label.to_string(),
             section_id: (self.offset / 65536) as u8,
             offset: (self.offset % 65536) as u16,
             kind,
@@ -1205,12 +1313,12 @@ impl FieldSchema {
                 max_length: matches!(self.storage, Storage::Ascii).then_some(self.length as u8),
                 choices,
             },
-            description: self.description.clone(),
+            description: self.description.to_string(),
             warnings: Vec::new(),
             step: Some(1),
             encoding: matches!(self.storage, Storage::Ascii).then(|| "ascii".into()),
         };
-        if let Some(presentation) = &self.behavior.presentation {
+        if let Some(presentation) = self.behavior.presentation() {
             output.section_id = presentation.section_id;
             output.offset = presentation.offset;
             if let Some(kind) = &presentation.kind {
@@ -1235,7 +1343,7 @@ impl FieldSchema {
         {
             output.editable = false;
         }
-        if let Some(override_) = &self.behavior.value_override
+        if let Some(override_) = self.behavior.value_override()
             && override_.when.test(bytes)?
         {
             if override_.read_only {
@@ -1248,7 +1356,7 @@ impl FieldSchema {
                 output.warnings = warnings.clone();
             }
         }
-        if let Some(unknown) = &self.behavior.unknown_choice
+        if let Some(unknown) = self.behavior.unknown_choice()
             && output.value == SaveValue::Enum(unknown.value.clone())
         {
             output.editable = false;
@@ -1260,7 +1368,7 @@ impl FieldSchema {
         if let Some(value) = self.behavior.formatted(bytes)? {
             return Ok(value);
         }
-        if let Some(override_) = &self.behavior.value_override
+        if let Some(override_) = self.behavior.value_override()
             && override_.when.test(bytes)?
         {
             return Ok(override_.value.clone());
@@ -1322,13 +1430,13 @@ impl FieldSchema {
             };
             value = SaveValue::U32((raw & mask) >> mask.trailing_zeros());
         }
-        if let Some(xor) = &self.behavior.xor {
+        if let Some(xor) = self.behavior.xor() {
             let SaveValue::U32(raw) = value else {
                 return Err(invalid("XOR requires unsigned integer storage"));
             };
             value = SaveValue::U32(raw ^ (xor.eval(bytes)? as u32));
         }
-        if let Some(read) = &self.behavior.read {
+        if let Some(read) = self.behavior.read() {
             let raw = read.eval(bytes)?;
             value = match self.storage {
                 Storage::Bool | Storage::Bit => SaveValue::Bool(raw != 0),
@@ -1354,7 +1462,7 @@ impl FieldSchema {
                 .find(|choice| choice.value == numeric)
                 .map_or_else(
                     || {
-                        self.behavior.unknown_choice.as_ref().map_or_else(
+                        self.behavior.unknown_choice().map_or_else(
                             || format!("raw:{numeric}"),
                             |unknown| unknown.value.clone(),
                         )
@@ -1366,7 +1474,7 @@ impl FieldSchema {
         Ok(value)
     }
     fn write(&self, bytes: &mut [u8], value: &SaveValue) -> Result<()> {
-        let transformed = if let Some(xor) = &self.behavior.xor {
+        let transformed = if let Some(xor) = self.behavior.xor() {
             let SaveValue::U32(value) = value else {
                 return Err(invalid("XOR writes require unsigned values"));
             };
@@ -1843,7 +1951,7 @@ impl Mirror {
         })
     }
 }
-fn validate_field_overlaps(fields: &[FieldSchema]) -> Result<()> {
+fn validate_field_overlaps(fields: &[StoredSpan]) -> Result<()> {
     let mut sorted = fields.iter().collect::<Vec<_>>();
     sorted.sort_unstable_by_key(|field| field.offset);
     let editable = sorted
@@ -1869,7 +1977,7 @@ fn validate_field_overlaps(fields: &[FieldSchema]) -> Result<()> {
     Ok(())
 }
 fn validate_reserved_overlaps(
-    fields: &[FieldSchema],
+    fields: &[StoredSpan],
     signatures: &[SpanBytes],
     checksums: &[Checksum],
     mirrors: &[Mirror],

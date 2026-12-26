@@ -95,6 +95,9 @@ pub struct Preloader {
     cache: Arc<Mutex<PreloaderCache>>,
     // Fallback single-threaded loader
     loader: Mutex<SectorGroupLoader>,
+    /// The host refused every requested thread, so any caller may be loading groups itself.
+    #[cfg(feature = "threading")]
+    all_refused: bool,
     h3_tables: SharedH3Tables,
 }
 
@@ -209,8 +212,8 @@ fn preloader_thread(
     cache: Arc<Mutex<PreloaderCache>>,
     mut loader: SectorGroupLoader,
     stat_tx: Sender<PreloaderThreadStats>,
-) -> JoinHandle<()> {
-    std::thread::Builder::new()
+) -> io::Result<JoinHandle<()>> {
+    rom_weaver_core::worker_builder(thread_id)?
         .name(format!("Preloader {thread_id}"))
         .spawn(move || {
             let mut last_request_end: Option<Instant> = None;
@@ -253,7 +256,6 @@ fn preloader_thread(
                 }
             }
         })
-        .expect("Failed to spawn preloader thread")
 }
 
 impl Preloader {
@@ -270,14 +272,21 @@ impl Preloader {
         )));
         let mut join_handles = Vec::with_capacity(num_threads);
         for i in 0..num_threads {
-            join_handles.push(preloader_thread(
+            match preloader_thread(
                 i,
                 request_rx.clone(),
                 cache.clone(),
                 loader.clone(),
                 stat_tx.clone(),
-            ));
+            ) {
+                Ok(handle) => join_handles.push(handle),
+                Err(error) => {
+                    debug!(started = i, num_threads, %error, "preloader thread refused");
+                    break;
+                }
+            }
         }
+        let all_refused = num_threads > 0 && join_handles.is_empty();
         let threads = Mutex::new(PreloaderThreads::new(join_handles));
         let h3_tables = loader.h3_tables.clone();
         let loader = Mutex::new(loader);
@@ -287,6 +296,7 @@ impl Preloader {
             threads,
             cache,
             loader,
+            all_refused,
             h3_tables,
         })
     }
@@ -357,6 +367,16 @@ impl Preloader {
         let _ = max_groups;
 
         // No threads are running, fallback to single-threaded loader
+        #[cfg(feature = "threading")]
+        if self.all_refused {
+            // Block processors that did start would share this loader, but a browser thread cannot
+            // read through a file another thread opened. A clone opens its own.
+            let mut loader = self.loader.lock().map_err(map_poisoned)?.clone();
+            let group = loader.load(request)?;
+            let mut cache_guard = self.cache.lock().map_err(map_poisoned)?;
+            cache_guard.push(request, group.clone());
+            return Ok(group);
+        }
         let result = {
             let mut loader = self.loader.lock().map_err(map_poisoned)?;
             loader.load(request)
@@ -791,4 +811,73 @@ pub fn fetch_sector_group<'a>(
     });
     let sector_group = preloader.fetch(request, max_groups)?;
     Ok((cached.insert(sector_group), true))
+}
+
+#[cfg(all(test, feature = "threading"))]
+mod tests {
+    use std::thread::ThreadId;
+
+    use super::*;
+    use crate::nod::read::DiscMeta;
+
+    /// Fails when a thread reads through a file another thread opened, as a browser thread does.
+    #[derive(Default)]
+    struct ThreadBoundReader(Option<ThreadId>);
+
+    impl Clone for ThreadBoundReader {
+        fn clone(&self) -> Self {
+            Self::default()
+        }
+    }
+
+    impl BlockReader for ThreadBoundReader {
+        fn read_block(&mut self, out: &mut [u8], sector: u32) -> io::Result<Block> {
+            let caller = std::thread::current().id();
+            if *self.0.get_or_insert(caller) != caller {
+                return Err(io::Error::other("file opened by another thread"));
+            }
+            out.fill(sector as u8);
+            Ok(Block::new(sector, self.block_size(), BlockKind::Raw))
+        }
+
+        fn block_size(&self) -> u32 {
+            SECTOR_SIZE as u32
+        }
+
+        fn meta(&self) -> DiscMeta {
+            DiscMeta::default()
+        }
+    }
+
+    #[test]
+    fn preloader_serves_every_caller_when_the_host_refuses_threads() {
+        for limit in [0, 1] {
+            let loader = SectorGroupLoader::new(
+                Box::new(ThreadBoundReader::default()),
+                Arc::new(DiscHeader::new_zeroed()),
+                Arc::default(),
+            );
+            rom_weaver_core::set_test_worker_limit(Some(limit));
+            let preloader = Preloader::new(loader, 4);
+            rom_weaver_core::set_test_worker_limit(None);
+
+            for group_idx in 0..3 {
+                let request = SectorGroupRequest {
+                    group_idx,
+                    partition_idx: None,
+                    mode: PartitionEncryption::Original,
+                    force_rehash: false,
+                    verify_hashes: false,
+                };
+                let group = std::thread::scope(|scope| {
+                    scope
+                        .spawn(|| preloader.fetch(request, 3))
+                        .join()
+                        .expect("fetch must not panic")
+                })
+                .unwrap_or_else(|error| panic!("limit {limit}, group {group_idx}: {error}"));
+                assert_eq!(group.data[0], group.start_sector as u8);
+            }
+        }
+    }
 }

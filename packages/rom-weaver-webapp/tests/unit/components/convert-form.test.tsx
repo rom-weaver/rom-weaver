@@ -43,13 +43,52 @@ describe("ConvertForm", () => {
       target: { value: "mine" },
     });
     fireEvent.click(runButton());
-    fireEvent.click(await screen.findByRole("button", { name: /Download mine\.iso/ }));
+    // The run saves by itself. Its tap is too old for an iOS share sheet, so this save is not interactive (#1893).
+    expect(await screen.findByText("Done. mine.iso is in your downloads.")).toBeTruthy();
+    expect(extracted.saveAs.mock.calls).toEqual([[{ fileName: "mine.iso", interactive: false }]]);
+    fireEvent.click(screen.getByRole("button", { name: "Download mine.iso again" }));
 
     await waitFor(() => expect(extracted.saveAs).toHaveBeenCalledWith({ fileName: "mine.iso", interactive: true }));
     expect(runtime.extract).toHaveBeenCalledWith(
       expect.objectContaining({ extractAll: true, source: expect.objectContaining({ name: "game.rvz" }) }),
     );
     expect(service.compressFiles).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it("converts a CIA package to a CCI by default", async () => {
+    const extracted = output("game.cci");
+    runtime.extract.mockResolvedValue({ outputs: [extracted] });
+    const { unmount } = render(<ConvertForm />);
+    addFiles([new File(["cia"], "game.cia")]);
+    await ready();
+    const format = screen.getByRole("combobox", { name: "Output format" }) as HTMLSelectElement;
+    expect(format.selectedOptions[0]?.textContent).toBe("CCI");
+    expect(Array.from(format.options, (option) => option.value)).toContain("z3ds");
+    fireEvent.click(runButton());
+    fireEvent.click(await screen.findByRole("button", { name: /Download game\.cci/ }));
+
+    await waitFor(() => expect(extracted.saveAs).toHaveBeenCalledWith({ fileName: "game.cci", interactive: true }));
+    expect(service.compressFiles).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it.each([
+    ["cia.encrypted", "game.cia is encrypted, and rom-weaver has no console keys. Decrypt it first, then convert it."],
+    [
+      "cia.unsupported_title",
+      "game.cia is an update, downloadable content, or a system title. Only games, demos, and homebrew convert to CCI.",
+    ],
+  ])("explains why a CIA refused with %s does not convert", async (engineCode, message) => {
+    runtime.extract.mockRejectedValue(
+      Object.assign(new Error(`engine text [${engineCode}]`), { details: { engineCode } }),
+    );
+    const { unmount } = render(<ConvertForm />);
+    addFiles([new File(["cia"], "game.cia")]);
+    await ready();
+    fireEvent.click(runButton());
+
+    expect(await screen.findByText(message)).toBeTruthy();
     unmount();
   });
 
@@ -65,7 +104,8 @@ describe("ConvertForm", () => {
       target: { value: "release" },
     });
     fireEvent.click(runButton());
-    await screen.findByRole("button", { name: /Download release\.7z/ });
+    await screen.findByRole("button", { name: "Download release.7z again" });
+    expect(compressed.saveAs.mock.calls).toEqual([[{ fileName: "release.7z" }]]);
 
     expect(service.compressFiles).toHaveBeenCalledWith(
       [expect.objectContaining({ name: "game.sfc" })],
@@ -80,6 +120,23 @@ describe("ConvertForm", () => {
     chooseFormat("zip");
     await waitFor(() => expect(compressed.dispose).toHaveBeenCalledOnce());
     expect(screen.queryByRole("button", { name: /Download/ })).toBeNull();
+    unmount();
+  });
+
+  it("offers Create for a staged patch, and still packs it", async () => {
+    const onUseFilesInCreate = vi.fn();
+    const { unmount } = render(<ConvertForm onUseFilesInCreate={onUseFilesInCreate} />);
+    addFiles([new File(["rom"], "game.sfc")]);
+    await ready();
+    expect(screen.queryByRole("button", { name: "Open in Create" })).toBeNull();
+
+    addFiles([new File(["PATCH"], "hack.ips")]);
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Open in Create" }));
+    expect(onUseFilesInCreate).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({ name: "game.sfc" }),
+      expect.objectContaining({ name: "hack.ips" }),
+    ]);
     unmount();
   });
 });

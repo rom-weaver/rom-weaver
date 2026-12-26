@@ -76,6 +76,8 @@ const unpack = (source, destination) => {
       archiveMember,
     ]);
   }
+  // Excluded members are links the build never reads and that Windows tar cannot create.
+  const excludes = (source.exclude ?? []).map((member) => `--exclude=*/${member}`);
   run([
     "tar",
     "--force-local",
@@ -84,6 +86,7 @@ const unpack = (source, destination) => {
     "-C",
     tarPath(destination),
     "--strip-components=1",
+    ...excludes,
   ]);
 };
 

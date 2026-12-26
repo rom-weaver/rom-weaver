@@ -11,7 +11,7 @@ import { useRomWeaverSettings, useUiLocalizer } from "./settings-context.tsx";
 import type { WeavePatchMeta } from "./use-weave-apply-session.ts";
 import type { PatchInputBasis } from "./patch-input-basis.ts";
 import { toWorkflowFileProgressProps } from "./workflow-run-hooks.ts";
-import { TIMING_LABEL, PatchFaultWell } from "./apply-patch-list-helpers.tsx";
+import { TIMING_LABEL, PatchFaultWell, toFaultDetail } from "./apply-patch-list-helpers.tsx";
 import {
   type ReorderHandleProps,
   PatchDragHandle,
@@ -28,6 +28,8 @@ import {
   PatchRunsOnSelect,
 } from "./apply-patch-selects.tsx";
 import { PatchChecksDrawer } from "./apply-patch-checks-drawer.tsx";
+import { describeWrongRom, isWrongRomPatch, type WrongRomAllowance, type WrongRomRecovery } from "./apply-wrong-rom.ts";
+import { WrongRomWell } from "./apply-wrong-rom-well.tsx";
 
 const getPatchCardVerdict = (validationState: string | undefined, isDisabled: boolean): "bad" | "ok" | undefined => {
   if (isDisabled) return undefined;
@@ -42,6 +44,7 @@ const PatchCard = ({
   weaveSessionMatches,
   canReorder,
   chainChip,
+  expectedRomName,
   handleProps,
   hasImplicitPredecessor,
   index,
@@ -67,6 +70,8 @@ const PatchCard = ({
   sharedRomChecks,
   stripDisabled,
   total,
+  wrongRomAllowance,
+  wrongRomRecovery,
 }: {
   basisChoice: PatchInputBasis;
   basisDisabled?: boolean;
@@ -75,6 +80,8 @@ const PatchCard = ({
   canReorder: boolean;
   /** Plain-language chain verdict for the Checks drawer header readout. */
   chainChip?: { text: string; warn?: boolean } | null;
+  /** The loaded weave's name for the ROM this run needs. */
+  expectedRomName?: string;
   handleProps: ReorderHandleProps;
   /** An earlier enabled patch writes to this patch's implicit target lane. */
   hasImplicitPredecessor: boolean;
@@ -104,6 +111,9 @@ const PatchCard = ({
   /** The cheat stack has a card switched On, so stripping is not on offer. */
   stripDisabled?: boolean;
   total: number;
+  /** Set on the one card that offers the way past a wrong ROM. */
+  wrongRomRecovery?: WrongRomRecovery;
+  wrongRomAllowance?: WrongRomAllowance;
 }) => {
   // Pencil edit state: the name and description editors open/close together.
   const [metaEditing, setMetaEditing] = useState(false);
@@ -142,6 +152,8 @@ const PatchCard = ({
   // A disabled patch is out of the run: its (stale) verification verdict
   // stays off the card; the Checks drawer stays editable (metadata only).
   const verdict = getPatchCardVerdict(item.validationState, isDisabled);
+  const needsAnotherRom = verdict === "bad" && isWrongRomPatch(item);
+  const cardState = needsAnotherRom && wrongRomAllowance ? "warn" : verdict;
   // Verification is the second phase: once the ROM is ready, the deferred dry-run runs while
   // the card already shows its full body (Extract + Checks). A top-edge bar carries
   // that async work - a later phase following the "Reading…" staging bar.
@@ -279,12 +291,25 @@ const PatchCard = ({
       }
       patch
       stageBar={stageBarValue(staging, percent)}
-      state={staging ? undefined : verdict}
+      state={staging ? undefined : cardState}
       verifyBar={verifying}
     >
       <div className="patch-body">
         <div className="patch-body-inner">
-          {verdict === "bad" ? (
+          {needsAnotherRom ? (
+            <WrongRomWell
+              {...describeWrongRom({
+                actuals: romActuals,
+                expectedName: expectedRomName,
+                item,
+                localizer,
+                sharedChecks: sharedRomChecks,
+              })}
+              detail={toFaultDetail(item.validationMessage, localizer)}
+              allowance={wrongRomAllowance}
+              recovery={wrongRomRecovery}
+            />
+          ) : verdict === "bad" ? (
             <PatchFaultWell
               dcp={item.dcp}
               errorCode={item.validationErrorCode}

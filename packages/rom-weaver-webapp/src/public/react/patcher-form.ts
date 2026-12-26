@@ -112,6 +112,8 @@ type ApplyPatchFormProps = {
   onSettingsChange?: (settings: ApplyPatchFormSettings) => void;
   /** Fires when the output-card weave dropdown changes, to persist the "Weave" setting ("" hides it). */
   onWeavePackageChange?: (value: string) => void;
+  /** Fires when "always patch anyway" is confirmed, to turn off the saved checksum-match setting. */
+  onAlwaysPatchAnyway?: () => void;
   onBundlePackageChange?: (value: string) => void;
   onProgress?: (event: ProgressEvent) => void;
   onApplyComplete?: (result: ApplyWorkflowResult) => void;

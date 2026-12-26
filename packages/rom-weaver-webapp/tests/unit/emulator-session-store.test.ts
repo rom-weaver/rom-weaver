@@ -26,6 +26,12 @@ vi.mock("../../src/public/react/components/emulator-load-rom.ts", () => ({
 
 import { setWorkbenchActivity } from "../../src/lib/activity-store.ts";
 import {
+  configureEmulatorSaveStorage,
+  PS2_MEMORY_CARD_ID,
+  registerEmulatorSaveBridge,
+  setEmulatorSavePreview,
+} from "../../src/storage/browser/emulator-saves.ts";
+import {
   addEntry,
   clearApplyEntries,
   dismissClosedGameNotice,
@@ -80,6 +86,35 @@ describe("emulator session store", () => {
     expect(getEmulatorSessionState()).toMatchObject({ currentGameId: "second", entries: [second] });
     disposeEntry("second");
     expect(secondDispose).toHaveBeenCalledOnce();
+  });
+
+  it("ends a PS2 memory card preview with its game, so the next PS2 game plays the stored card", async () => {
+    setEmulatorSavePreview(PS2_MEMORY_CARD_ID, new Uint8Array([1]));
+    addEntry(entry({ checksum: "b".repeat(40), core: "tabstationtoo", fileName: "game.chd", id: "ps2" }));
+    disposeEntry("ps2");
+    configureEmulatorSaveStorage(false);
+    onTestFinished(() => configureEmulatorSaveStorage(true));
+
+    const player = { postMessage: vi.fn() };
+    let ask: ((event: unknown) => void) | undefined;
+    const host = {
+      addEventListener: (_type: string, listener: (event: unknown) => void) => {
+        ask = listener;
+      },
+      origin: "https://app.test",
+      removeEventListener: () => undefined,
+    };
+    const frame = {
+      contentWindow: player,
+      hasAttribute: () => false,
+      isConnected: true,
+      ownerDocument: { defaultView: host },
+    } as unknown as HTMLIFrameElement;
+    onTestFinished(registerEmulatorSaveBridge(frame, PS2_MEMORY_CARD_ID));
+    const data = { gameId: PS2_MEMORY_CARD_ID, kind: "request-load-sram", source: "rom-weaver-emulator" };
+    ask?.({ data, origin: host.origin, source: player });
+    await vi.waitFor(() => expect(player.postMessage).toHaveBeenCalledOnce());
+    expect(player.postMessage.mock.calls[0]?.[0].data.byteLength).toBe(16_384 * 528);
   });
 
   it("adds and replaces an entry with the same id", () => {

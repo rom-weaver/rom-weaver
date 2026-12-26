@@ -20,12 +20,15 @@ type OutputController = {
 
 /** The apply form's primary action: download button when an output is ready, run/progress otherwise. */
 function PatcherPrimaryAction({
+  blockedReason,
   controller,
   disableRun,
   disableReason,
   showCompletedDownload = true,
   totalTime,
 }: {
+  /** Replaces the failed-check wording while another part of the form explains the failure. */
+  blockedReason?: string;
   controller: OutputController;
   /** Extra gate (e.g. every staged patch toggled off). */
   disableRun?: boolean;
@@ -87,7 +90,7 @@ function PatcherPrimaryAction({
     : state.applyButton.blockedByDamagedPatch
       ? "ui.output.applyBlockedDamagedPatch"
       : "ui.output.applyBlocked";
-  const reason = blocked ? localizer.message(blockedMessageId) : disabledReason;
+  const reason = blocked ? blockedReason || localizer.message(blockedMessageId) : disabledReason;
   return (
     <>
       <ProgressActionButton

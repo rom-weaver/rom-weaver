@@ -21,9 +21,12 @@ macro_rules! filter_accessors {
 }
 
 mod archive_selection;
+mod chd_verify;
 mod cheat;
 mod checksum;
 mod compress;
+#[cfg(not(target_arch = "wasm32"))]
+mod convert;
 mod extract;
 #[cfg(not(target_arch = "wasm32"))]
 mod help_text;
@@ -38,6 +41,7 @@ mod patch_validate;
 mod playlist;
 mod ppf_undo;
 mod probe;
+mod rename;
 mod rom_header;
 mod save;
 mod setup;
@@ -48,9 +52,12 @@ mod weave_create;
 mod weave_parse;
 
 pub use archive_selection::*;
+pub use chd_verify::*;
 pub use cheat::*;
 pub use checksum::*;
 pub use compress::*;
+#[cfg(not(target_arch = "wasm32"))]
+pub use convert::*;
 pub use extract::*;
 #[cfg(not(target_arch = "wasm32"))]
 pub use help_text::*;
@@ -65,6 +72,7 @@ pub use patch_validate::*;
 pub use playlist::*;
 pub use ppf_undo::*;
 pub use probe::*;
+pub use rename::*;
 pub use rom_header::*;
 pub use save::*;
 pub use setup::*;

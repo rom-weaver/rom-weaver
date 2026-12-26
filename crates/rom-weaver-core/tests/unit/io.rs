@@ -10,7 +10,8 @@ use super::{
     SharedBlockCacheReader, StagedOutput, TempPathAllocator, bounded_items_for_threads,
     copy_file_retrying_interrupted, copy_file_retrying_with, copy_retrying_interrupted,
     create_extract_output_file, ensure_output_available, file_starts_with, files_equal,
-    ordered_streaming_compress, read_full, read_up_to, replace_file, retry_interrupted,
+    ordered_streaming_compress, paths_refer_to_same_file, read_full, read_up_to, replace_file,
+    retry_interrupted,
 };
 use crate::RomWeaverError;
 
@@ -135,6 +136,36 @@ fn ordered_streaming_compress_collects_worker_results_in_task_order() {
     .expect("pipeline");
 
     assert_eq!(collected, vec![0, 10, 20, 30, 40, 50]);
+}
+
+#[test]
+fn ordered_streaming_compress_finishes_with_the_workers_the_host_allowed() {
+    for limit in [0usize, 1, 3] {
+        crate::set_test_worker_limit(Some(limit));
+        let mut collected = Vec::new();
+        let result = ordered_streaming_compress(
+            0usize..32,
+            8,
+            OrderedStreamingMessages {
+                worker_closed: "workers closed",
+                result_closed: "results closed",
+            },
+            |_, task| Ok(task),
+            || (),
+            |_, _, task| Ok((task * 10, std::thread::current().id())),
+            |_, output| {
+                collected.push(output);
+                Ok(())
+            },
+        );
+        crate::set_test_worker_limit(None);
+        result.expect("pipeline");
+
+        let (values, threads): (Vec<_>, HashSet<_>) = collected.into_iter().unzip();
+        assert_eq!(values, (0..32).map(|task| task * 10).collect::<Vec<_>>());
+        assert!(threads.len() <= limit.max(1), "limit {limit}: {threads:?}");
+        assert_eq!(threads.contains(&std::thread::current().id()), limit == 0);
+    }
 }
 
 #[test]
@@ -1260,7 +1291,94 @@ fn staged_output_writes_in_place_when_a_rename_would_lose_something() {
         }
     }
 
+    // Finder's record of the last opening does not count as something to keep.
+    #[cfg(target_os = "macos")]
+    {
+        let opened = root.join("opened.zip");
+        fs::write(&opened, b"old").expect("seed output");
+        run_on(&opened, "xattr", &["-w", "com.apple.lastuseddate#PS", "1"]);
+        assert!(StagedOutput::new(&opened).expect("stage").is_staged());
+    }
+
+    // Writing in place would clear the compression flag, so it is not something to keep.
+    #[cfg(target_os = "macos")]
+    {
+        let compressed = root.join("compressed.zip");
+        write_compressed(&compressed, b"old");
+        assert!(StagedOutput::new(&compressed).expect("stage").is_staged());
+    }
+
+    // A directory that denies deletes would refuse the rename.
+    #[cfg(target_os = "macos")]
+    {
+        let locked = root.join("locked");
+        fs::create_dir(&locked).expect("create dir");
+        let output = locked.join("out.zip");
+        fs::write(&output, b"old").expect("seed output");
+        run_on(&locked, "chmod", &["+a", "everyone deny delete_child"]);
+        assert!(!StagedOutput::new(&output).expect("stage").is_staged());
+        run_on(&locked, "chmod", &["-N"]);
+    }
+
+    // macOS keeps ACLs and flags apart from the extended attributes it lists.
+    #[cfg(target_os = "macos")]
+    for (name, program, args) in [
+        ("tagged.zip", "xattr", &["-w", "rom-weaver.test", "1"][..]),
+        ("acl.zip", "chmod", &["+a", "everyone deny delete"][..]),
+        ("hidden.zip", "chflags", &["hidden"][..]),
+    ] {
+        let output = root.join(name);
+        fs::write(&output, b"old").expect("seed output");
+        run_on(&output, program, args);
+        assert!(
+            !StagedOutput::new(&output).expect("stage").is_staged(),
+            "{name}"
+        );
+        // The deny entry would also stop the cleanup below.
+        run_on(&output, "chmod", &["-N"]);
+    }
+
     fs::remove_dir_all(&root).expect("cleanup");
+}
+
+/// Writes a file that macOS treats as compressed, with its content in an attribute.
+#[cfg(target_os = "macos")]
+fn write_compressed(path: &std::path::Path, content: &[u8]) {
+    use std::os::unix::ffi::OsStrExt;
+
+    // `<sys/decmpfs.h>`: magic, type 3 (content in the attribute), and size. The 0xFF byte
+    // marks content stored as is.
+    let mut header = b"fpmc\x03\0\0\0".to_vec();
+    header.extend((content.len() as u64).to_le_bytes());
+    header.push(0xFF);
+    header.extend(content);
+    fs::write(path, b"").expect("seed output");
+    let c_path = std::ffi::CString::new(path.as_os_str().as_bytes()).expect("path");
+    // SAFETY: both strings are valid C strings and `header` is valid for its length.
+    unsafe {
+        let set = libc::setxattr(
+            c_path.as_ptr(),
+            c"com.apple.decmpfs".as_ptr(),
+            header.as_ptr().cast(),
+            header.len(),
+            0,
+            libc::XATTR_SHOWCOMPRESSION,
+        );
+        assert_eq!(set, 0, "{}", std::io::Error::last_os_error());
+        let flagged = libc::chflags(c_path.as_ptr(), libc::UF_COMPRESSED);
+        assert_eq!(flagged, 0, "{}", std::io::Error::last_os_error());
+    }
+    assert_eq!(fs::read(path).expect("read"), content);
+}
+
+#[cfg(target_os = "macos")]
+fn run_on(path: &std::path::Path, program: &str, args: &[&str]) {
+    let status = std::process::Command::new(program)
+        .args(args)
+        .arg(path)
+        .status()
+        .expect("run");
+    assert!(status.success(), "{program} {args:?}");
 }
 
 #[cfg(target_os = "linux")]
@@ -1366,4 +1484,18 @@ fn staged_output_writes_in_place_when_no_sibling_can_replace_the_file() {
     fs::set_permissions(&locked_dir, fs::Permissions::from_mode(0o755)).expect("restore");
 
     fs::remove_dir_all(&root).expect("cleanup");
+}
+
+#[test]
+fn hard_linked_paths_refer_to_the_same_file() {
+    let temp = assert_fs::TempDir::new().expect("temp dir");
+    let original = temp.path().join("save.sav");
+    let linked = temp.path().join("linked.sav");
+    let other = temp.path().join("other.sav");
+    fs::write(&original, b"data").expect("write save");
+    fs::hard_link(&original, &linked).expect("hard link");
+    fs::write(&other, b"data").expect("write other");
+
+    assert!(paths_refer_to_same_file(&original, &linked));
+    assert!(!paths_refer_to_same_file(&original, &other));
 }

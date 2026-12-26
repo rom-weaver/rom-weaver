@@ -41,6 +41,8 @@ const channelIconSources = (channel, iconDir) =>
 // All channels share these. The build writes them once, and a channel stamp leaves them alone.
 const neutralRootStaticAssetSources = () => ({
   "/auth.md": path.join(rootAssetDir, "auth.md"),
+  // The Docker image rewrites this one from ROM_WEAVER_DEFAULT_* variables; see docker-entrypoint.sh.
+  "/host-config/settings.js": path.join(rootAssetDir, "host-config", "settings.js"),
   "/_redirects": path.join(rootAssetDir, "_redirects"),
   [`/${fs.readFileSync(indexNowKeyPath, "utf8").trim()}.txt`]: indexNowKeyPath,
   "/install.sh": path.join(repoRoot, "install.sh"),
@@ -101,6 +103,7 @@ export const generatedLicenseAssetSources = {
 const setRootStaticAssetContentType = (requestPath, res) => {
   if (requestPath.endsWith(".html")) res.setHeader("Content-Type", "text/html; charset=utf-8");
   else if (requestPath.endsWith(".json")) res.setHeader("Content-Type", "application/json; charset=utf-8");
+  else if (requestPath.endsWith(".js")) res.setHeader("Content-Type", "text/javascript; charset=utf-8");
   else if (requestPath.endsWith(".sh")) res.setHeader("Content-Type", "text/plain; charset=utf-8");
   else if (requestPath.endsWith(".txt")) res.setHeader("Content-Type", "text/plain; charset=utf-8");
   else if (requestPath.endsWith(".md")) res.setHeader("Content-Type", "text/markdown; charset=utf-8");

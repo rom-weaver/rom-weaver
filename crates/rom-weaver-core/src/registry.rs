@@ -11,6 +11,7 @@ use crate::{
     ArchiveEntryKindFilter, FormatOperationKind, OperationContext, OperationFamily,
     OperationStatus, PatchEndpointSelection, Result, RomWeaverError, SelectionMatcher,
     ThreadCapability, ThreadExecution, UnsupportedOp, check_output_available,
+    paths_refer_to_same_file,
 };
 use tracing::trace;
 
@@ -233,6 +234,10 @@ pub struct ContainerProbeRequest {
     /// For container `list`, request split CUE + per-track BIN entries instead of a single BIN.
     /// Only CHD CD listing honors this; other containers ignore it. Probe ignores it entirely.
     pub split_bin: bool,
+    /// Parent CHD of a differential (parented) CHD source, as on [`ContainerExtractRequest`].
+    /// Only the CHD probe reads it, to decode the hunks the child shares with its parent; listing
+    /// needs only the header and metadata, so other callers leave it `None`.
+    pub parent: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -300,6 +305,29 @@ pub struct ContainerExtractRequest {
 }
 
 impl ContainerExtractRequest {
+    /// Reject an output that is the source or parent CHD, even when overwriting is allowed.
+    pub fn ensure_output_is_not_source(&self, output: &Path) -> Result<()> {
+        if !output.exists() {
+            return Ok(());
+        }
+        let source = std::iter::once(&self.source)
+            .chain(&self.parent)
+            .find(|source| paths_refer_to_same_file(source, output));
+        let Some(source) = source else {
+            return Ok(());
+        };
+        Err(RomWeaverError::Validation(format!(
+            "refusing to write the extracted payload over its own source file `{}`; choose a different output directory",
+            source.display()
+        )))
+    }
+
+    /// Check a planned output without writing anything.
+    pub fn check_output(&self, output: &Path) -> Result<()> {
+        self.ensure_output_is_not_source(output)?;
+        check_output_available(output, self.overwrite)
+    }
+
     /// Validate the single-output extract case: record the lone `output_name`
     /// against the requested selections, require that every selection matched it,
     /// and apply the kind filter. Shared by the seekable single-file extract
@@ -414,7 +442,7 @@ pub struct SolidPatchMetadata {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PatchCreateFormatOptions {
     Solid(SolidPatchMetadata),
-    /// PPF3: store the original bytes of each record so `tools ppf-undo` can revert it.
+    /// PPF3: store the original bytes of each record so `patch undo` can revert it.
     PpfUndo,
 }
 
@@ -570,6 +598,7 @@ pub trait ContainerHandlerOperations: Send + Sync {
             &ContainerProbeRequest {
                 source: request.source.clone(),
                 split_bin: request.split_bin,
+                parent: request.parent.clone(),
             },
             context,
         )?;
@@ -593,7 +622,7 @@ pub trait ContainerHandlerOperations: Send + Sync {
         }
         outputs
             .iter()
-            .try_for_each(|output| check_output_available(output, request.overwrite))
+            .try_for_each(|output| request.check_output(output))
     }
     fn create(
         &self,

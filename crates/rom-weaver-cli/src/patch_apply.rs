@@ -9,7 +9,7 @@ use super::patch_commands::{
 };
 use super::weave_apply::WeaveApplyResolution;
 use super::weave_parse::{normalized_member_path, weave_validation};
-use crate::path_access::paths_refer_to_same_file;
+use rom_weaver_core::paths_refer_to_same_file;
 
 use rom_weaver_patches::basis_probe::PatchBasis;
 
@@ -753,6 +753,24 @@ struct RunPatchApplyLoopInputs<'a> {
     cheat_records: &'a [CheatRecord],
     cheat_positions: &'a [usize],
     allow_cheat_conflicts: bool,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl CliApp {
+    /// Runs `patch apply` on plain files as a step of another command: no
+    /// weave lookup, no sidecars, and no terminal report.
+    pub(super) fn run_plain_patch_apply(&self, args: PatchApplyCommand) -> OperationReport {
+        let original_input = args.input.clone();
+        self.run_patch_apply_resolved(RunPatchApplyResolvedInputs {
+            args,
+            weave_resolution: None,
+            original_input,
+            local_weave: None,
+            final_output: &mut None,
+            emit_steps: None,
+            applied_cheats: &mut Vec::new(),
+        })
+    }
 }
 
 struct RunPatchApplyResolvedInputs<'a> {

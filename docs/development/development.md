@@ -84,6 +84,10 @@ Open the URL that the server prints. The local certificate may need a browser ex
 
 `npm run dev` runs `build-wasm-fast` when the artifact is missing or its sources changed. The source fingerprint ignores installed tools, so run `ROM_WEAVER_WASM_FORCE=1 mise run build-wasm-fast` after upgrading one. A fast module is slower and larger than a production one. Measure speed or size with `mise run build-wasm-prod`.
 
+The PlayStation 2 core in `packages/rom-weaver-webapp/vendor/emulatorjs.lock.json` does not come from the EmulatorJS CDN. It is TabStationToo (PCSX2 compiled to WebAssembly), packed as an EmulatorJS core by the `emulatorjs-core` branch of `rom-weaver/TabStationToo`. Its BIOS is rom-weaver's OpenPS2BIOS build. The lock's `sources` map holds their download URLs: release assets for the core and BIOS, and raw files at a pinned commit for the licences.
+
+To pin another release, change those URLs and the matching SHA-256 values under `files`. Also change the release tags in `packages/rom-weaver-webapp/vendor/emulatorjs/NOTICE`.
+
 The fingerprint also ignores the workspace's own version and the identify data in `crates/rom-weaver-cli/data/`. Only the native CLI bundles that data. `build-wasm`, `build-wasm-fast`, and `build-wasm-prod` build from `<target>/wasm-workspace/`, a copy with the crate version pinned. A version-only release then produces the same module, and browsers keep their cached copy. `build-wasm-twiggy` builds from the checkout without the pin.
 
 All three WASM build tasks share finished modules between checkouts through `${XDG_CACHE_HOME:-~/.cache}/rom-weaver/wasm/`. An entry is keyed by the source fingerprint, build mode, tool versions, and compiler-flag environment, including `HOST_`/`TARGET_` C/C++ overrides and cc's parsing/default switches. Cargo home and ancestor `config`/`config.toml` contents and their recursively included TOML files also enter the key; external configuration paths are included because relative values resolve from those locations. A matching build copies the module and skips Cargo.

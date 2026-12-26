@@ -7,7 +7,7 @@ import { CompressInfoContent } from "../public/react/components/ds/compress-pane
 import { DropdownSelect } from "../public/react/components/ds/dropdown-select.tsx";
 import { COMPRESSION_PROFILE_FIELD_INFO } from "../public/react/compress-options.ts";
 import { ACCENTS } from "./accent.ts";
-import { setAdvancedSettings, useAdvancedSettings } from "./advanced-settings.ts";
+import { useAdvancedSettings } from "./advanced-settings.ts";
 import { runAppearanceTransition } from "./appearance-transition.ts";
 import { InfoToggle } from "./components/info-toggle.tsx";
 import { THEME_CHOICES } from "./components/menu-tools.tsx";
@@ -60,10 +60,6 @@ type SettingsPanelProps = Omit<SettingsFieldShared, "uiState"> & {
 type FieldRenderProps = SettingsFieldShared & {
   fieldKey: SettingsFieldKey;
 };
-
-// Per-format groups render in the same single-column stack (`.setcols`); the settings
-// groups above them stay full-width in the grouped settings layout.
-const FORMAT_GROUP_TITLES = new Set(["Codecs", "RVZ"]);
 
 const DEFAULT_PLACEHOLDER_KINDS = new Set(["number", "text"]);
 const TOGGLE_KINDS = new Set(["checkbox", "choice-checkbox"]);
@@ -516,7 +512,6 @@ const IdentifyPackSettings = () => {
 };
 
 function SettingsPanel({ draftSettings, uiState, validation, onDraftChange }: SettingsPanelProps): ReactNode {
-  const localizer = useUiLocalizer();
   const advanced = useAdvancedSettings();
   const shared = {
     advanced,
@@ -525,27 +520,12 @@ function SettingsPanel({ draftSettings, uiState, validation, onDraftChange }: Se
     uiState: uiState ?? getSettingsUiState(draftSettings),
     validation,
   };
-  const fullWidthSections = SETTINGS_PANEL_SECTIONS.filter((section) => !FORMAT_GROUP_TITLES.has(section.title));
-  const gridSections = SETTINGS_PANEL_SECTIONS.filter((section) => FORMAT_GROUP_TITLES.has(section.title));
   return (
     <div className="settings-panel">
-      {fullWidthSections.map((section) => (
+      {SETTINGS_PANEL_SECTIONS.map((section) => (
         <SettingsGroup key={section.title} section={section} {...shared} />
       ))}
-      <div className="setcols">
-        {gridSections.map((section) => (
-          <SettingsGroup key={section.title} section={section} {...shared} />
-        ))}
-      </div>
       <IdentifyPackSettings />
-      {advanced ? null : (
-        <p className="console-hidden-note">
-          <span>{localizer.message("ui.console.hiddenSettings")}</span>
-          <button className="console-hidden-show" onClick={() => setAdvancedSettings(true)} type="button">
-            {localizer.message("ui.console.showAdvanced")}
-          </button>
-        </p>
-      )}
       {validation.messages.length ? (
         <div aria-live="polite" className="validation bad" id="settings-validation-message" role="alert">
           {validation.messages.join(" ")}

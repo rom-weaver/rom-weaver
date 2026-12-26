@@ -238,6 +238,12 @@ const CodecCombobox = ({
     if (!rect) return;
     const viewport = globalThis.visualViewport;
     const viewportHeight = viewport?.height ?? globalThis.innerHeight;
+    // A resize can scroll the field out of a dialog's own scroll area, which scrolling the window
+    // cannot undo. The list would then open past the window's edge.
+    if (rect.bottom < 0 || rect.top > viewportHeight) {
+      inputRef.current?.scrollIntoView({ block: "center", inline: "nearest" });
+      return;
+    }
     const keyboardLikelyOpen = !!viewport && viewport.height < globalThis.innerHeight - 80;
     const topLimit = keyboardLikelyOpen
       ? Math.max(DROPDOWN_MARGIN, viewportHeight * KEYBOARD_TOP_MARGIN_RATIO)

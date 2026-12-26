@@ -56,7 +56,7 @@ test("Reset page removes this tab's scratch and preserves another page's outputs
       expect(otherScratch.paths.slice(1).every((path) => path.startsWith("/work/weave-parse/"))).toBe(true);
       expect(await Promise.all(otherScratch.paths.map((path) => browserVfs.stat(path)))).not.toContain(null);
       await page.getByRole("button", { name: "Reset", exact: true }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Reset page", exact: true }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Clear and start over", exact: true }).click();
       await expect
         .poll(async () => Promise.all(ownScratch.paths.map((path) => browserVfs.stat(path))))
         .toEqual([null, null, null]);

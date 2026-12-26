@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use rom_weaver_core::{NoninteractivePrompter, NoopProgressSink};
+use rom_weaver_core::{CancellationToken, NoninteractivePrompter, NoopProgressSink};
 
 use super::*;
 
@@ -1264,4 +1264,302 @@ fn trim_input_extensions_cover_path_and_sniffed_kinds_but_not_gamecube_wii_discs
             None
         );
     }
+}
+
+/// Offset of the header field that points at the banner (icon and titles).
+const NDS_BANNER_OFFSET_FIELD: usize = 0x68;
+
+fn nds_rom_with_banner(rom_size: u32, banner: u32, version: u16, total_size: usize) -> Vec<u8> {
+    let mut header = nds_header(false, rom_size, rom_size);
+    header[NDS_BANNER_OFFSET_FIELD..NDS_BANNER_OFFSET_FIELD + 4]
+        .copy_from_slice(&banner.to_le_bytes());
+    stamp_nds_crcs(&mut header);
+    let mut rom = nds_rom(&header, total_size);
+    rom[banner as usize..banner as usize + 2].copy_from_slice(&version.to_le_bytes());
+    rom
+}
+
+#[test]
+fn an_nds_plan_never_cuts_into_the_banner() {
+    const BANNER: u32 = 0x2000;
+    let dir = scratch_dir("plan-banner");
+    // Banner sizes by version: https://problemkaputt.de/gbatek.htm#dscartridgeicontitle
+    for (version, size) in [(1, 0x840), (2, 0x940), (3, 0xA40), (0x103, 0x23C0)] {
+        let end = BANNER + size;
+        let whole = write_fixture(
+            &dir,
+            "whole.nds",
+            &nds_rom_with_banner(end, BANNER, version, 0x8000),
+        );
+        let plan =
+            CliApp::read_nds_trim_plan(&mut File::open(&whole).expect("open"), 0x8000, false, 0)
+                .expect("a boundary at the banner's end keeps every banner byte");
+        assert_eq!(plan.trimmed_size, u64::from(end), "version {version:#X}");
+
+        let cut = nds_rom_with_banner(end - 1, BANNER, version, 0x8000);
+        let source = write_fixture(&dir, "cut.nds", &cut);
+        let error = CliApp::trim_nds_file(&source, &source, true, false, TrimOperation::Trim)
+            .err_or_panic("a boundary inside the banner");
+        assert!(
+            error
+                .to_string()
+                .contains("is below the header or referenced data extent"),
+            "version {version:#X}: {error}"
+        );
+        assert_eq!(fs::read(&source).expect("source"), cut);
+    }
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn an_nds_plan_reads_the_banner_relative_to_the_rom_start() {
+    const START: usize = 0x200;
+    let dir = scratch_dir("plan-banner-start");
+    let rom = nds_rom_with_banner(0x2840, 0x2000, 1, 0x8000);
+    // An unsupported version where the banner would be without the start offset.
+    let mut shifted = vec![0xFF; START];
+    shifted.extend(&rom);
+    let source = write_fixture(&dir, "shifted.nds", &shifted);
+    let plan = CliApp::read_nds_trim_plan(
+        &mut File::open(&source).expect("open"),
+        rom.len() as u64,
+        false,
+        START as u64,
+    )
+    .expect("plan");
+    assert_eq!(plan.trimmed_size, 0x2840);
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn an_nds_trim_refuses_an_unknown_banner_version_and_keeps_the_source() {
+    let dir = scratch_dir("plan-banner-version");
+    let bytes = nds_rom_with_banner(0x6000, 0x2000, 4, 0x8000);
+    let source = write_fixture(&dir, "game.nds", &bytes);
+    let error = CliApp::trim_nds_file(&source, &source, true, false, TrimOperation::Trim)
+        .err_or_panic("unknown banner version");
+    assert!(
+        error
+            .to_string()
+            .contains("unsupported NDS banner version 0x4"),
+        "{error}"
+    );
+    assert_eq!(fs::read(&source).expect("source"), bytes);
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn an_nds_plan_never_cuts_into_a_region_the_header_names() {
+    let dir = scratch_dir("plan-regions");
+    // (offset field, size field, DSi only)
+    for (offset_field, size_field, dsi) in [
+        (0x20, 0x2C, false),
+        (0x30, 0x3C, false),
+        (0x40, 0x44, false),
+        (0x48, 0x4C, false),
+        (0x50, 0x54, false),
+        (0x58, 0x5C, false),
+        (0x1C0, 0x1CC, true),
+        (0x1D0, 0x1DC, true),
+    ] {
+        for (boundary, accepted) in [(0x3000, true), (0x2FFF, false)] {
+            let mut header = nds_header(dsi, boundary, boundary);
+            header[offset_field..offset_field + 4].copy_from_slice(&0x2800_u32.to_le_bytes());
+            header[size_field..size_field + 4].copy_from_slice(&0x800_u32.to_le_bytes());
+            stamp_nds_crcs(&mut header);
+            let source = write_fixture(&dir, "game.nds", &nds_rom(&header, 0x8000));
+            let plan = CliApp::read_nds_trim_plan(
+                &mut File::open(&source).expect("open"),
+                0x8000,
+                false,
+                0,
+            );
+            assert_eq!(
+                plan.is_ok(),
+                accepted,
+                "field {offset_field:#X}, boundary {boundary:#X}"
+            );
+        }
+    }
+    fs::remove_dir_all(&dir).ok();
+}
+
+/// A cart image with one 0x4000-byte NCCH partition at 0x4000, then 0xFF padding to 0x10000.
+fn ncsd_cart() -> Vec<u8> {
+    let mut cart = vec![0xFF; 0x1_0000];
+    cart[..0x200].fill(0);
+    cart[0x100..0x104].copy_from_slice(b"NCSD");
+    cart[0x104..0x108].copy_from_slice(&0x80_u32.to_le_bytes());
+    write_ncsd_partition(&mut cart, 0, 0x20, 0x20);
+    cart
+}
+
+/// Record a partition in media units (0x200 bytes) and write its NCCH header and data.
+fn write_ncsd_partition(cart: &mut [u8], index: usize, offset: u32, length: u32) {
+    let entry = 0x120 + index * 8;
+    cart[entry..entry + 4].copy_from_slice(&offset.to_le_bytes());
+    cart[entry + 4..entry + 8].copy_from_slice(&length.to_le_bytes());
+    let start = offset as usize * 0x200;
+    let end = start + length as usize * 0x200;
+    cart[start..end].fill(0x5A);
+    cart[start..start + 0x200].fill(0);
+    cart[start + 0x100..start + 0x104].copy_from_slice(b"NCCH");
+    cart[start + 0x104..start + 0x108].copy_from_slice(&length.to_le_bytes());
+}
+
+#[test]
+fn a_3ds_trim_keeps_every_partition() {
+    let dir = scratch_dir("3ds-partitions");
+    let app = test_app();
+    let mut cart = ncsd_cart();
+    // The last table entry ends furthest into the image, and its data ends in 0xFF like padding.
+    write_ncsd_partition(&mut cart, 7, 0x48, 0x08);
+    cart[0x9800..0xA000].fill(0xFF);
+    let source = write_fixture(&dir, "cart.3ds", &cart);
+    let destination = dir.join("cart.trim.3ds");
+    app.trim_file(
+        &source,
+        &destination,
+        request(TrimOperation::Trim, TrimInputKind::ThreeDs),
+    )
+    .expect("trim");
+    assert_eq!(
+        fs::read(&destination).expect("trimmed"),
+        &cart[..0xA000],
+        "the trim must stop at the end of the last partition"
+    );
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn a_3ds_trim_refuses_a_damaged_partition_table_and_keeps_the_source() {
+    type Damage = fn(&mut Vec<u8>);
+    let cases: [(&str, Damage, &str); 8] = [
+        (
+            "offset without a size",
+            |cart| cart[0x128..0x12C].copy_from_slice(&0x50_u32.to_le_bytes()),
+            "NCSD partition has an offset but no size",
+        ),
+        (
+            "partition past the declared card size",
+            |cart| cart[0x104..0x108].copy_from_slice(&0x3F_u32.to_le_bytes()),
+            "invalid NCSD partition extent",
+        ),
+        (
+            "partition over the header",
+            |cart| cart[0x120..0x124].copy_from_slice(&0_u32.to_le_bytes()),
+            "invalid NCSD partition extent",
+        ),
+        (
+            "overlap",
+            |cart| write_ncsd_partition(cart, 1, 0x3F, 0x02),
+            "overlapping NCSD partitions",
+        ),
+        (
+            "NAND partition",
+            |cart| cart[0x110] = 1,
+            "unsupported NCSD partition filesystem",
+        ),
+        (
+            "partition without an NCCH header",
+            |cart| cart[0x4100] = b'X',
+            "invalid NCCH partition header or size",
+        ),
+        (
+            "content larger than its partition",
+            |cart| cart[0x4104..0x4108].copy_from_slice(&0x21_u32.to_le_bytes()),
+            "invalid NCCH partition header or size",
+        ),
+        (
+            "no partitions",
+            |cart| cart[0x120..0x128].fill(0),
+            "NCSD contains no partitions",
+        ),
+    ];
+    let dir = scratch_dir("3ds-damaged");
+    let app = test_app();
+    for (name, damage, expected) in cases {
+        let mut cart = ncsd_cart();
+        damage(&mut cart);
+        let source = write_fixture(&dir, "cart.3ds", &cart);
+        let error = app
+            .trim_file(
+                &source,
+                &source,
+                TrimRequest {
+                    in_place: true,
+                    ..request(TrimOperation::Trim, TrimInputKind::ThreeDs)
+                },
+            )
+            .err_or_panic(name);
+        assert!(error.to_string().contains(expected), "{name}: {error}");
+        assert_eq!(fs::read(&source).expect("source"), cart, "{name}");
+    }
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn a_failed_in_place_repack_keeps_the_original_archive() {
+    let dir = scratch_dir("repack-failure");
+    let app = test_app();
+    let cancel = CancellationToken::new();
+    let context = OperationContext::new(
+        ThreadBudget::Fixed(1),
+        dir.join("temp"),
+        Arc::new(NoopProgressSink),
+        cancel.clone(),
+    );
+
+    let staged = dir.join("staged");
+    fs::create_dir_all(&staged).expect("staged directory");
+    let archives = dir.join("archives");
+    fs::create_dir_all(&archives).expect("archive directory");
+    let archive = archives.join("game.zip");
+    write_fixture(&staged, "game.nds", &[0x42; 4096]);
+    app.containers
+        .find_by_name("zip")
+        .expect("zip handler")
+        .create(
+            &ContainerCreateRequest {
+                rvz_block_size: None,
+                archive_names: None,
+                inputs: vec![staged.join("game.nds")],
+                output: archive.clone(),
+                format: "zip".into(),
+                codec: None,
+                level: None,
+                parent: None,
+            },
+            &context,
+        )
+        .expect("archive");
+    let original = fs::read(&archive).expect("archive bytes");
+    let only_the_archive = |case: &str| {
+        assert_eq!(fs::read(&archive).expect("archive"), original, "{case}");
+        let names = fs::read_dir(&archives)
+            .expect("archive directory")
+            .map(|entry| entry.expect("entry").file_name())
+            .collect::<Vec<_>>();
+        assert_eq!(names, ["game.zip"], "{case} left a partial archive");
+    };
+
+    let empty = dir.join("empty");
+    fs::create_dir_all(&empty).expect("empty directory");
+    let error = app
+        .repack_archive(&archive, &empty, &context)
+        .err_or_panic("nothing staged");
+    assert!(
+        error.to_string().contains("staged contents are empty"),
+        "{error}"
+    );
+    only_the_archive("nothing staged");
+
+    write_fixture(&staged, "game.nds", &[0x24; 2048]);
+    cancel.cancel();
+    let error = app
+        .repack_archive(&archive, &staged, &context)
+        .err_or_panic("cancelled create");
+    assert!(matches!(error, RomWeaverError::Cancelled), "{error}");
+    only_the_archive("cancelled create");
+    fs::remove_dir_all(&dir).ok();
 }

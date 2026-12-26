@@ -768,7 +768,7 @@ impl CliApp {
             .chain(additional_sources);
         for source in sources {
             for destination in &outputs {
-                if crate::path_access::paths_refer_to_same_file(source, destination) {
+                if rom_weaver_core::paths_refer_to_same_file(source, destination) {
                     return Err(RomWeaverError::Validation(format!(
                         "disc output `{}` and source `{}` resolve to the same file; choose a different --output directory",
                         destination.display(),
@@ -781,7 +781,7 @@ impl CliApp {
             if outputs[..index]
                 .iter()
                 .any(|other| {
-                    crate::path_access::paths_refer_to_same_file(other, destination)
+                    rom_weaver_core::paths_refer_to_same_file(other, destination)
                         // Disc reference enumeration is ASCII-case-insensitive;
                         // keep emitted names unambiguous on every host too.
                         // Components normalize Windows' interchangeable path

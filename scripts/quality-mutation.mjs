@@ -5,7 +5,29 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { runMain } from "./run-main.mjs";
 
-export function mutationSummary(report) {
+const CONFIGS = {
+  default: {
+    path: ".config/mutants.toml",
+    testTimeoutSeconds: 120,
+    note: "scope and test-helper exclusion; no equivalent claims",
+    excluded: {
+      path: "crates/rom-weaver-patches/src/test_support.rs",
+      reason: "Assertion and fixture helpers are not shipped behavior",
+    },
+  },
+  wide: {
+    path: ".config/mutants-wide.toml",
+    // The CLI suite alone takes about 80 seconds unmutated on four cores.
+    testTimeoutSeconds: 300,
+    note: "scope, test-file and save-catalog exclusions; no equivalent claims",
+    excluded: {
+      path: "crates/rom-weaver-core/src/save/schema/catalog/**",
+      reason: "Declarative save field offsets are too many to mutate weekly",
+    },
+  },
+};
+
+export function mutationSummary(report, config = CONFIGS.default) {
   if (!Array.isArray(report.outcomes)) throw new Error("Missing mutation outcomes");
   const counts = { caught: 0, surviving: 0, timeouts: 0, unviable: 0, baselineFailures: 0 };
   const survivors = [];
@@ -39,13 +61,8 @@ export function mutationSummary(report) {
     tool: report.cargo_mutants_version,
     ...counts,
     equivalent: 0,
-    explicitlyExcluded: [
-      {
-        path: "crates/rom-weaver-patches/src/test_support.rs",
-        reason: "Assertion and fixture helpers are not shipped behavior",
-      },
-    ],
-    exclusions: ".config/mutants.toml (scope and test-helper exclusion; no equivalent claims)",
+    explicitlyExcluded: [config.excluded],
+    exclusions: `${config.path} (${config.note})`,
     survivors,
   };
 }
@@ -81,19 +98,26 @@ export function linuxTestRunnerEnv(
   return runnerEnv;
 }
 
-export function mutationArgs({ diff, output, list = false, shard, jobs = "2" }) {
+export function mutationArgs({
+  diff,
+  output,
+  list = false,
+  shard,
+  jobs = "2",
+  config = CONFIGS.default,
+}) {
   const jobCount = String(jobs);
   if (!/^[1-9]\d*$/u.test(jobCount)) throw new Error("Mutation jobs must be a positive integer");
   const args = [
     "mutants",
     "--config",
-    ".config/mutants.toml",
+    config.path,
     "--output",
     output,
     "--jobs",
     jobCount,
     "--timeout",
-    "120",
+    String(config.testTimeoutSeconds),
     "--build-timeout",
     "600",
   ];
@@ -118,8 +142,10 @@ export function runMutation(
   } = {},
 ) {
   const [mode = "broad", base = "origin/main"] = argv;
-  if (!["broad", "diff", "list"].includes(mode))
-    throw new Error("Usage: quality-mutation.mjs [broad|diff|list] [base]");
+  if (!["broad", "wide", "diff", "list"].includes(mode))
+    throw new Error("Usage: quality-mutation.mjs [broad|wide|diff|list] [shard or base]");
+  const sweep = mode === "broad" || mode === "wide";
+  const config = mode === "wide" ? CONFIGS.wide : CONFIGS.default;
   fs.mkdirSync(output, { recursive: true });
   const report = path.join(output, "mutants.out", "outcomes.json");
   // Stale results MUST never provide evidence for a failed new invocation.
@@ -155,7 +181,8 @@ export function runMutation(
       diff,
       output,
       list: mode === "list",
-      shard: mode === "broad" && argv[1] ? argv[1] : undefined,
+      shard: sweep && argv[1] ? argv[1] : undefined,
+      config,
       jobs: env.QUALITY_MUTATION_JOBS ?? "2",
     }),
     {
@@ -178,7 +205,7 @@ export function runMutation(
   }
   if (mode !== "list") {
     if (!fs.existsSync(report) && mode === "diff" && result.status === 0) {
-      const summary = mutationSummary({ outcomes: [] });
+      const summary = mutationSummary({ outcomes: [] }, config);
       summary.noSelectedMutants = true;
       fs.writeFileSync(path.join(output, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
       console.log("No selected mutants; this diff provides no mutation evidence.");
@@ -188,7 +215,7 @@ export function runMutation(
       throw new Error(
         "Mutation run produced no outcomes; setup/build failure is not a caught mutation",
       );
-    const summary = mutationSummary(JSON.parse(fs.readFileSync(report, "utf8")));
+    const summary = mutationSummary(JSON.parse(fs.readFileSync(report, "utf8")), config);
     fs.writeFileSync(path.join(output, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
     console.log(JSON.stringify(summary, null, 2));
     if (summary.baselineFailures || summary.timeouts || summary.surviving) return 1;

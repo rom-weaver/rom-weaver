@@ -76,11 +76,11 @@ const headerRows = (info: RomHeaderInfo, localizer: Localizer): { label: string;
 
 const actionLabel = (action: RomHeaderAction, info: RomHeaderInfo, localizer: Localizer) => {
   switch (action.edit.tool) {
-    case "header-remove":
+    case "remove":
       return localizer.message("ui.romHeader.removeHeader", { bytes: info.removable_header?.bytes ?? 0 });
-    case "header-add":
+    case "add":
       return localizer.message("ui.romHeader.addHeader");
-    case "repair-checksum":
+    case "repair":
       return localizer.message("ui.romHeader.repairChecksum");
     case "n64-byte-order":
       return localizer.message("ui.romHeader.byteOrderAction", { order: action.edit.to });

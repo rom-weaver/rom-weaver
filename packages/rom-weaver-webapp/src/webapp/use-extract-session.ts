@@ -50,6 +50,9 @@ const useExtractSession = (localizer: Localizer) => {
   const [zipProgress, setZipProgress] = useState<ExtractProgress | null>(null);
   const [splitPrompt, setSplitPrompt] = useState<File | null>(null);
   const [error, setError] = useState("");
+  const [warnings, setWarnings] = useState<string[]>([]);
+  /** The file name of the last download these outputs started. */
+  const [savedName, setSavedName] = useState("");
   const outputRef = useRef<PublicOutput[]>([]);
   const abortRef = useRef<AbortController | null>(null);
   const { disposeZip, keptZip, saveKeptZip, writeZip, zipAbortRef } = useKeptZip();
@@ -61,6 +64,8 @@ const useExtractSession = (localizer: Localizer) => {
     const old = outputRef.current;
     outputRef.current = [];
     setOutputs([]);
+    setSavedName("");
+    setWarnings([]);
     void Promise.all(old.map((output) => output.dispose()));
   }, [disposeZip]);
 
@@ -102,6 +107,7 @@ const useExtractSession = (localizer: Localizer) => {
         }
         outputRef.current = result.outputs;
         setOutputs(result.outputs);
+        setWarnings(result.warnings ?? []);
       } catch (cause) {
         if (!abort.signal.aborted && runId === runIdRef.current) setError(extractErrorMessage(localizer, cause, file));
       } finally {
@@ -154,12 +160,14 @@ const useExtractSession = (localizer: Localizer) => {
     [extract, localizer],
   );
 
-  /** Drops the current run, its prompt, and its outputs before another source is staged. */
+  /** Drops the current run, prompt, error, and outputs before another source is staged. */
   const reset = useCallback(() => {
     runIdRef.current += 1;
     abortRef.current?.abort();
     clearOutputs();
     setSplitPrompt(null);
+    setBusy(false);
+    setError("");
     setProgress(null);
   }, [clearOutputs]);
 
@@ -179,9 +187,10 @@ const useExtractSession = (localizer: Localizer) => {
 
   // One file downloads under its own name, or `names.single` when given. Several files download together as
   // one uncompressed ZIP named `names.zip`. The ZIP's write also saves it, not interactively. `downloadZip`
-  // saves it again (#1893).
-  const download = async (ids: string[], names: DownloadNames) => {
+  // saves it again (#1893). A download no tap started MUST pass `interactive: false`.
+  const download = async (ids: string[], names: DownloadNames, interactive = true) => {
     if (downloadBusy) return;
+    const saving = outputRef.current;
     const { chosen, key } = choose(ids);
     if (!chosen.length) return;
     setDownloadBusy(true);
@@ -189,12 +198,14 @@ const useExtractSession = (localizer: Localizer) => {
     try {
       const [single] = chosen;
       if (chosen.length === 1 && single) {
-        await single.saveAs({ fileName: names.single || single.fileName, interactive: true });
+        const fileName = names.single || single.fileName;
+        await single.saveAs({ fileName, interactive });
+        if (outputRef.current === saving) setSavedName(fileName);
         return;
       }
       const label = localizer.message("ui.extract.creatingZip", { name: names.zip });
       setZipProgress({ label, percent: null });
-      await writeZip({
+      const written = await writeZip({
         fileName: names.zip,
         onKept: () => keepFor(key),
         write: async (signal) => {
@@ -219,6 +230,7 @@ const useExtractSession = (localizer: Localizer) => {
           return archive;
         },
       });
+      if (written && outputRef.current === saving) setSavedName(names.zip);
     } catch (cause) {
       setError(extractErrorMessage(localizer, cause));
     } finally {
@@ -233,6 +245,7 @@ const useExtractSession = (localizer: Localizer) => {
     setError("");
     try {
       await saveKeptZip(writtenZip, fileName);
+      setSavedName(fileName);
     } catch (cause) {
       setError(extractErrorMessage(localizer, cause));
     } finally {
@@ -260,9 +273,11 @@ const useExtractSession = (localizer: Localizer) => {
     outputs,
     progress,
     reset,
+    savedName,
     setError,
     splitPrompt,
     startExtract,
+    warnings,
     writtenZip,
     zipProgress,
   };

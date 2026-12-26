@@ -256,9 +256,13 @@ fn icon_frames_check(base: usize, frames: usize) -> Check {
     }
 }
 
+fn data_offset(block: usize, frames: usize) -> usize {
+    block * BLOCK_SIZE + (frames - 1) * FRAME
+}
+
 fn profile(region: &str, product: &'static str, block: usize, frames: usize) -> GameDefinition {
     let base = block * BLOCK_SIZE;
-    let data = base + (frames - 1) * FRAME;
+    let data = data_offset(block, frames);
     let mut game = playstation_card::definition(
         "crash-bandicoot",
         "Crash Bandicoot",
@@ -266,7 +270,7 @@ fn profile(region: &str, product: &'static str, block: usize, frames: usize) -> 
         product,
         block,
         1,
-        fields(data),
+        Vec::new(),
     );
     game.id = format!("{}-icons-{frames}", game.id);
     if let Some(variant) = &mut game.variant {
@@ -291,16 +295,25 @@ fn profile(region: &str, product: &'static str, block: usize, frames: usize) -> 
     game
 }
 
+/// The icon frame count moves the fields, so only releases share a list.
+fn block_profiles(block: usize) -> Vec<SchemaSaveHandler> {
+    let variants: Vec<_> = RELEASES
+        .iter()
+        .flat_map(|&release| (1..=3).map(move |frames| (release, frames)))
+        .collect();
+    let games = variants
+        .iter()
+        .map(|&((region, product), frames)| (frames, profile(region, product, block, frames)))
+        .collect();
+    build_keyed_fields(games, BTreeMap::new(), true, &|index| {
+        fields(data_offset(block, variants[index].1))
+    })
+}
+
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    let mut games = Vec::new();
-    for block in 1..=15 {
-        for (region, product) in RELEASES {
-            for frames in 1..=3 {
-                games.push(profile(region, product, block, frames));
-            }
-        }
-    }
-    build(games, BTreeMap::new(), true)
+    (1..=playstation_card::BLOCKS)
+        .flat_map(block_profiles)
+        .collect()
 }
 
 #[cfg(test)]
@@ -313,7 +326,9 @@ mod tests {
     const PRODUCT: &str = "SCUS-94900";
 
     fn game(frames: usize) -> GameDefinition {
-        profile("usa", PRODUCT, BLOCK, frames)
+        let mut game = profile("usa", PRODUCT, BLOCK, frames);
+        game.fields = fields(data(frames));
+        game
     }
 
     fn data(frames: usize) -> usize {

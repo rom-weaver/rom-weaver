@@ -11,7 +11,11 @@ const files = (...names: string[]) => names.map((name) => new File(["x"], name))
 const renderDialog = (
   from: WebappView,
   dropped: File[],
-  { conversion, entries }: { conversion?: ConversionDestination; entries?: DropEntry[] } = {},
+  {
+    conversion,
+    entries,
+    wrongPage,
+  }: { conversion?: ConversionDestination; entries?: DropEntry[]; wrongPage?: boolean } = {},
 ) => {
   const delivered: { files: string[]; view: WebappView }[] = [];
   render(
@@ -20,12 +24,15 @@ const renderDialog = (
         labelFor={(view) => (view === "trim" ? "Trim ROM" : view)}
         onCancel={() => undefined}
         onDeliver={(view, chosen) => delivered.push({ files: chosen.map((file) => file.name), view })}
-        request={{ conversion, entries, files: dropped, from, id: 1 }}
+        request={{ chooseDestination: wrongPage, conversion, entries, files: dropped, from, id: 1, wrongPage }}
       />
     </RomWeaverSettingsProvider>,
   );
   return delivered;
 };
+
+/** The chooser's rows, top to bottom. */
+const choices = () => [...document.querySelectorAll(".pick-name")].map((row) => row.textContent);
 
 describe("DropRouteDialog", () => {
   it.each([
@@ -44,13 +51,37 @@ describe("DropRouteDialog", () => {
   it.each([
     ["game.chd", "extract"],
     ["game.iso", "compress"],
-  ] as const)("offers Convert beside the usual choices for %s and sends it to %s", (name, view) => {
-    const delivered = renderDialog("home", files(name), { conversion: view });
+  ] as const)("puts Convert first for %s and opens the Convert page", (name, conversion) => {
+    const delivered = renderDialog("home", files(name), { conversion });
     expect(screen.getByText("What do you want to do with this disc?")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Apply Patches / })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Emulate / })).toBeTruthy();
+    expect(choices()).toEqual(["Convert", "Patch it", "Emulate", "Identify it"]);
     fireEvent.click(screen.getByRole("button", { name: /^Convert / }));
-    expect(delivered).toEqual([{ files: [name], view }]);
+    expect(delivered).toEqual([{ files: [name], view: "convert" }]);
+  });
+
+  it("brings a cue sheet's tracks along to the page that was picked", () => {
+    const delivered = renderDialog("home", files("game.cue", "game.bin"), { conversion: "compress" });
+    expect(choices()).toEqual(["Convert", "Patch it", "Emulate"]);
+    fireEvent.click(screen.getByRole("button", { name: /^Convert / }));
+    expect(delivered).toEqual([{ files: ["game.cue", "game.bin"], view: "convert" }]);
+  });
+
+  it.each([
+    ["Edit the save", "save-editor"],
+    ["Play with it", "test"],
+  ] as const)("asks about a save dropped alone and sends %s to %s", (label, view) => {
+    const delivered = renderDialog("home", files("game.sav"));
+    expect(screen.getByText("What do you want to do with this save?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${label} `) }));
+    expect(delivered).toEqual([{ files: ["game.sav"], view }]);
+  });
+
+  it("offers a playlist first for the discs of one game", () => {
+    const names = ["Moon (Disc 1).chd", "Moon (Disc 2).chd"];
+    const delivered = renderDialog("home", files(...names));
+    expect(choices()).toEqual(["Make a playlist", "Make a patch"]);
+    fireEvent.click(screen.getByRole("button", { name: /^Make a playlist / }));
+    expect(delivered).toEqual([{ files: names, view: "playlist" }]);
   });
 
   it("offers no Convert choice for an ordinary ROM", () => {
@@ -95,5 +126,28 @@ describe("DropRouteDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Select all" }));
     fireEvent.click(screen.getByRole("button", { name: "Open 4 files in Create Patch" }));
     expect(delivered).toEqual([{ files: ["original.sfc", "my-hack.sfc", "fix.ips", "game.sav"], view: "creator" }]);
+  });
+
+  it("offers the landing page's jobs on a page that can't use a ROM, with staying last", () => {
+    const delivered = renderDialog("extract", files("moon.gba"), { wrongPage: true });
+    expect(screen.getByText("What do you want to do with this ROM?")).toBeTruthy();
+    expect(screen.getByText("This page can't use this file.")).toBeTruthy();
+    expect(choices()).toEqual(["Patch it", "Emulate", "Identify it", "Trim it", "Stay on extract"]);
+    fireEvent.click(screen.getByRole("button", { name: /^Stay on extract / }));
+    expect(delivered).toEqual([{ files: ["moon.gba"], view: "extract" }]);
+  });
+
+  it("never offers the page that can't use the file as a job", () => {
+    renderDialog("identify", files("moon.sav"), { wrongPage: true });
+    expect(choices()).toEqual(["Edit the save", "Play with it", "Stay on identify"]);
+  });
+
+  it("asks before leaving a tool even when one other tool fits", () => {
+    const delivered = renderDialog("identify", files("a.ips", "b.bps"), { wrongPage: true });
+    expect(screen.getByText("Where should these go?")).toBeTruthy();
+    expect(screen.getByText("This page can't use these files.")).toBeTruthy();
+    expect(choices()).toEqual(["Apply Patches", "Stay on identify"]);
+    fireEvent.click(screen.getByRole("button", { name: /^Apply Patches / }));
+    expect(delivered).toEqual([{ files: ["a.ips", "b.bps"], view: "patcher" }]);
   });
 });

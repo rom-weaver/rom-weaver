@@ -121,15 +121,15 @@ describe("ui catalog", () => {
     expect(getSettingsFieldLabel("emulatorSaveStorageEnabled", de)).toBe(
       "Emulator-Spielstände auf diesem Gerät speichern",
     );
-    expect(getSettingsFieldLabel("postApplyTestBehavior", de)).toBe("Test nach Anwenden");
+    expect(getSettingsFieldLabel("postApplyTestBehavior", de)).toBe("Emulator nach dem Anwenden öffnen");
   });
 });
 
 describe("messageCount", () => {
   it("selects plural categories per locale", () => {
     const en = createLocalizer("en");
-    expect(en.messageCount("ui.patch.offCount", 1)).toBe("1 patch is off - tick it to include it");
-    expect(en.messageCount("ui.patch.offCount", 3)).toBe("3 patches are off - tick them to include them");
+    expect(en.messageCount("ui.patch.offCount", 1)).toBe("1 patch is off - turn it on to include it");
+    expect(en.messageCount("ui.patch.offCount", 3)).toBe("3 patches are off - turn them on to include them");
     const es = createLocalizer("es");
     // Spanish selects a distinct plural form and translates instead of echoing English.
     expect(es.messageCount("ui.patch.offCount", 1)).toMatch(/^1 parche está/);

@@ -55,13 +55,17 @@ impl CliApp {
             Commands::Checksum(args) => self.run_checksum(args),
             Commands::Identify(args) => self.run_identify(*args),
             Commands::Setup(args) => self.run_setup(args),
+            Commands::Database(command) => self.run_identify_database(command),
             Commands::Ingest(args) => self.run_ingest(args),
             Commands::Playlist(args) => self.run_playlist(args),
+            Commands::Rename(args) => self.run_rename(args),
             Commands::Cheat(args) => self.run_cheat(*args),
             Commands::Compress(mut args) => {
                 args.dry_run |= self.dry_run;
                 self.run_compress(args)
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            Commands::Convert(args) => self.run_convert(args),
             Commands::Trim(mut args) => {
                 args.dry_run |= self.dry_run;
                 self.run_trim(args)
@@ -73,6 +77,7 @@ impl CliApp {
                 }
                 PatchCommands::Validate(args) => self.run_patch_validate(*args),
                 PatchCommands::Create(args) => self.run_patch_create(*args),
+                PatchCommands::Undo(args) => self.run_ppf_undo(*args),
             },
             Commands::Bundle(command) => match command {
                 WeaveCommands::Create(args) => self.run_weave_create(*args),
@@ -88,8 +93,9 @@ impl CliApp {
                 self.run_save(SaveCommands::Create(args))
             }
             Commands::Save(command) => self.run_save(command),
-            Commands::Rom(command) => self.run_rom(command),
+            Commands::Header(command) => self.run_header(command),
             Commands::Tools(command) => self.run_tools(command),
+            Commands::Verify(args) => self.run_chd_verify(args),
             Commands::PlanExtractBatch(args) => self.run_plan_extract_batch(args),
         }
     }
@@ -99,12 +105,17 @@ impl CliApp {
             Commands::Probe(_) => "probe",
             Commands::Extract(_) => "extract",
             Commands::Checksum(_) => "checksum",
+            Commands::Identify(args) if args.subcommand.is_some() => "database",
             Commands::Identify(_) => "identify",
+            Commands::Database(_) => "database",
             Commands::Setup(_) => "setup",
             Commands::Ingest(_) => "ingest",
             Commands::Playlist(_) => "playlist",
+            Commands::Rename(_) => "rename",
             Commands::Cheat(_) => "cheat",
             Commands::Compress(_) => "compress",
+            #[cfg(not(target_arch = "wasm32"))]
+            Commands::Convert(_) => "convert",
             Commands::Trim(_) => "trim",
             Commands::Patch(PatchCommands::Apply(_)) => "patch-apply",
             Commands::Patch(PatchCommands::Validate(_)) => "patch-validate",
@@ -119,14 +130,15 @@ impl CliApp {
             Commands::Save(SaveCommands::Get(_)) => "save-get",
             Commands::Save(SaveCommands::Set(_)) => "save-set",
             Commands::Save(SaveCommands::ExportSchema(_)) => "save-export-schema",
-            Commands::Tools(ToolsCommands::PpfUndo(_)) => "tools-ppf-undo",
-            Commands::Tools(ToolsCommands::Msu1(_)) => "tools-msu1",
-            Commands::Tools(ToolsCommands::Lpl(_)) => "tools-lpl",
-            Commands::Rom(RomCommands::Info(_)) => "rom-info",
-            Commands::Tools(ToolsCommands::HeaderRemove(_)) => "tools-header-remove",
-            Commands::Tools(ToolsCommands::HeaderAdd(_)) => "tools-header-add",
-            Commands::Tools(ToolsCommands::N64ByteOrder(_)) => "tools-n64-byte-order",
-            Commands::Tools(ToolsCommands::RepairChecksum(_)) => "tools-repair-checksum",
+            Commands::Patch(PatchCommands::Undo(_))
+            | Commands::Tools(ToolsCommands::PpfUndo(_)) => "patch-undo",
+            Commands::Verify(_) | Commands::Tools(ToolsCommands::ChdVerify(_)) => "verify",
+            Commands::Tools(ToolsCommands::Msu1(_)) => "rename",
+            Commands::Tools(ToolsCommands::Lpl(_)) => "playlist",
+            Commands::Header(HeaderCommands::Remove(_)) => "header-remove",
+            Commands::Header(HeaderCommands::Add(_)) => "header-add",
+            Commands::Header(HeaderCommands::Repair(_)) => "header-repair",
+            Commands::Header(HeaderCommands::N64ByteOrder(_)) => "header-n64-byte-order",
             Commands::PlanExtractBatch(_) => "plan-extract-batch",
         }
     }

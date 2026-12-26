@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  adoptEmulatorSave,
   createEmulatorSaveExport,
   configureEmulatorSaveStorage,
   clearPendingTestSave,
@@ -7,7 +8,9 @@ import {
   deleteEmulatorSave,
   importEmulatorSave,
   importEmulatorSavePart,
+  importPs2MemoryCard,
   registerEmulatorSaveBridge,
+  listEmulatorSaveSha1s,
   listEmulatorSaves,
   loadDroppedSram,
   parseSerializedEmulatorSave,
@@ -61,6 +64,14 @@ class FakeObjectStore {
 
   get(key: string): FakeRequest {
     return this.finish(() => this.values.get(key));
+  }
+
+  getKey(key: string): FakeRequest {
+    return this.finish(() => (this.values.has(key) ? key : undefined));
+  }
+
+  getAllKeys(): FakeRequest {
+    return this.finish(() => [...this.values.keys()]);
   }
 
   getAll(): FakeRequest {
@@ -507,6 +518,18 @@ describe("emulator saves", () => {
     expect(imported.sram).toEqual(record.sram);
   });
 
+  it("exports a conflicting copy as its game's own save, so an import puts it in place", async () => {
+    await writeEmulatorSave({ ...record, gameId: sha1, gameName: sha1 });
+    for (const [index, suffix] of ["-conflict", "-conflict-1", ".chd-conflict"].entries()) {
+      const gameId = `${sha1}${suffix}`;
+      const { blob } = createEmulatorSaveExport({ ...record, gameId, gameName: gameId, sram: new Uint8Array([index]) });
+      expect(await importEmulatorSave(blob)).toMatchObject({ gameId: sha1, gameName: sha1 });
+      expect((await listEmulatorSaves()).map(({ gameId: id, sram }) => [id, sram])).toEqual([
+        [sha1, new Uint8Array([index])],
+      ]);
+    }
+  });
+
   it("stores display metadata beside the derived key", async () => {
     await writeEmulatorSave(record);
     const [stored] = await listEmulatorSaves();
@@ -816,6 +839,197 @@ describe("emulator saves", () => {
     );
     configureEmulatorSaveStorage(true);
     unregister();
+  });
+});
+
+describe("PS2 memory card", () => {
+  const origin = "https://app.test";
+  // PCSX2's .ps2 file: 16,384 pages of 512 data bytes and 16 ECC bytes.
+  const CARD_BYTES = 16_384 * 528;
+  const card = (fill: number) => new Uint8Array(CARD_BYTES).fill(fill);
+  const setup = () => {
+    const listeners = new Set<(event: MessageEvent<unknown>) => void>();
+    const host = {
+      origin,
+      addEventListener: (_type: string, listener: (event: MessageEvent<unknown>) => void) => listeners.add(listener),
+      removeEventListener: (_type: string, listener: (event: MessageEvent<unknown>) => void) =>
+        listeners.delete(listener),
+    };
+    const postMessage = vi.fn();
+    const source = { postMessage };
+    const frame = {
+      contentWindow: source,
+      hasAttribute: () => false,
+      isConnected: true,
+      ownerDocument: { defaultView: host },
+    } as unknown as HTMLIFrameElement;
+    const send = (message: Record<string, unknown>, overrides: Record<string, unknown> = {}) => {
+      const data = { gameId: "ps2-memory-card", gameLabel: "Game.iso", source: "rom-weaver-emulator", ...message };
+      for (const listener of listeners)
+        listener({ data, origin, source, ...overrides } as unknown as MessageEvent<unknown>);
+    };
+    const post = (bytes: unknown, overrides: Record<string, unknown> = {}) =>
+      send({ data: bytes, kind: "save-sram" }, overrides);
+    // The card the player gets when it asks the bridge.
+    const bootCard = async () => {
+      const replies = postMessage.mock.calls.length;
+      send({ kind: "request-load-sram" });
+      await vi.waitFor(() => expect(postMessage.mock.calls.length).toBeGreaterThan(replies));
+      return postMessage.mock.calls.at(-1)?.[0].data as Uint8Array;
+    };
+    const firstByte = async () => (await bootCard())[0];
+    return { bootCard, firstByte, frame, post, postMessage, send };
+  };
+  // The fake IndexedDB settles only in microtasks, so one macrotask turn lets every write a post queued finish.
+  const drainMicrotasks = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it("boots with an erased card, then with each card the player posts, in order, from its own frame only", async () => {
+    const { bootCard, firstByte, frame, post, send } = setup();
+    registerEmulatorSaveBridge(frame, "ps2-memory-card");
+    expect(await bootCard()).toEqual(card(0xff));
+
+    post(card(1));
+    post(card(2));
+    await vi.waitFor(async () => expect(await firstByte()).toBe(2));
+    post(card(3), { source: {} });
+    post(card(4), { origin: "https://other.test" });
+    post(new Uint8Array(CARD_BYTES - 1).fill(5));
+    send({ data: card(6), kind: "something-else" });
+    await drainMicrotasks();
+    expect(await firstByte()).toBe(2);
+    expect((await listEmulatorSaves()).map(({ gameId, label }) => ({ gameId, label }))).toEqual([
+      { gameId: "ps2-memory-card", label: "PlayStation 2 memory card" },
+    ]);
+  });
+
+  it("answers the player's request with the card", async () => {
+    const { frame, postMessage, send } = setup();
+    registerEmulatorSaveBridge(frame, "ps2-memory-card");
+    send({ kind: "request-load-sram" });
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce());
+    expect(postMessage.mock.calls[0]?.[0]).toMatchObject({ gameId: "ps2-memory-card", kind: "load-sram" });
+    expect(postMessage.mock.calls[0]?.[0].data).toEqual(card(0xff));
+  });
+
+  it("plays a dropped card as a preview while one is stored, and stores none of the preview's saves", async () => {
+    const { firstByte, frame, post } = setup();
+    registerEmulatorSaveBridge(frame, "ps2-memory-card");
+    expect(await loadDroppedSram("ps2-memory-card", card(1), "Game.iso")).toBe("stored");
+    expect(await loadDroppedSram("ps2-memory-card", card(2), "Game.iso")).toBe("preview");
+    try {
+      expect(await firstByte()).toBe(2);
+      post(card(3));
+      await drainMicrotasks();
+    } finally {
+      clearEmulatorSavePreview("ps2-memory-card");
+    }
+    expect(await firstByte()).toBe(1);
+    await expect(loadDroppedSram("ps2-memory-card", new Uint8Array(8), "Game.iso")).rejects.toThrow(
+      "A PS2 memory card has 8650752 bytes; this file has 8.",
+    );
+  });
+
+  it("neither reads nor stores the card while save storage is off", async () => {
+    expect(await importPs2MemoryCard(new Blob([card(1)]))).toMatchObject({ gameId: "ps2-memory-card" });
+    const { firstByte, frame, post } = setup();
+    registerEmulatorSaveBridge(frame, "ps2-memory-card");
+    configureEmulatorSaveStorage(false);
+    try {
+      expect(await firstByte()).toBe(0xff);
+      post(card(2));
+      await drainMicrotasks();
+    } finally {
+      configureEmulatorSaveStorage(true);
+    }
+    expect(await firstByte()).toBe(1);
+  });
+
+  it("plays a stored card it cannot use as an erased preview, so the game's saves never replace it", async () => {
+    await writeEmulatorSave({
+      ...record,
+      gameId: "ps2-memory-card",
+      gameName: "ps2-memory-card",
+      sram: card(1).slice(1),
+    });
+    const { firstByte, frame, post } = setup();
+    registerEmulatorSaveBridge(frame, "ps2-memory-card");
+    try {
+      expect(await firstByte()).toBe(0xff);
+      post(card(2));
+      await drainMicrotasks();
+    } finally {
+      clearEmulatorSavePreview("ps2-memory-card");
+    }
+    expect((await listEmulatorSaves()).find((save) => save.gameId === "ps2-memory-card")?.sram?.byteLength).toBe(
+      CARD_BYTES - 1,
+    );
+    await expect(importPs2MemoryCard(new Blob([new Uint8Array(3)]))).rejects.toThrow("this file has 3.");
+  });
+
+  it("refuses a backup whose card has the wrong size", async () => {
+    const { blob: backup } = createEmulatorSaveExport({
+      ...record,
+      gameId: "ps2-memory-card",
+      gameName: "ps2-memory-card",
+      sram: new Uint8Array(3),
+    });
+    await expect(importEmulatorSave(backup)).rejects.toThrow("this file has 3.");
+  });
+});
+
+describe("saves that the formats of a disc share", () => {
+  const shared = "a".repeat(40);
+  const own = "b".repeat(40);
+  const otherOwn = "c".repeat(40);
+  const saveOf = (gameId: string, bytes: number[]) => ({
+    ...record,
+    gameId,
+    gameName: gameId,
+    sram: new Uint8Array(bytes),
+  });
+  const seed = (...saves: EmulatorSaveRecord[]) => {
+    const database = new FakeDatabase();
+    for (const save of saves) database.seed(save.gameId, save);
+    vi.stubGlobal("indexedDB", createFakeIndexedDb(database));
+    return database;
+  };
+
+  it("lists the SHA-1 of every save, an old CHD one included, and leaves the PS2 card out", async () => {
+    seed(saveOf(own, [1]), saveOf(`${own}.chd`, [2]), saveOf(`${otherOwn}.chd`, [3]), saveOf("ps2-memory-card", [4]));
+    expect(await listEmulatorSaveSha1s()).toEqual([own, otherOwn]);
+  });
+
+  it("moves a disc's only save to the shared ID with its data, name and time", async () => {
+    const database = seed(saveOf(own, [1, 2]));
+    await expect(adoptEmulatorSave(shared, [own])).resolves.toBe(shared);
+    expect(database.stored(shared)).toEqual({ ...saveOf(shared, [1, 2]) });
+    expect(database.stored(own)).toBeUndefined();
+  });
+
+  it("moves an old CHD record too", async () => {
+    const database = seed(saveOf(`${own}.chd`, [1, 2]));
+    await expect(adoptEmulatorSave(shared, [own])).resolves.toBe(shared);
+    expect(database.stored(shared)).toEqual({ ...saveOf(shared, [1, 2]) });
+    expect(await listEmulatorSaveSha1s()).toEqual([shared]);
+  });
+
+  it("keeps both saves when another format already has one under the shared ID", async () => {
+    const database = seed(saveOf(shared, [1]), saveOf(own, [2]));
+    await expect(adoptEmulatorSave(shared, [own])).resolves.toBe(own);
+    expect(database.stored(shared)).toEqual(saveOf(shared, [1]));
+    expect(database.stored(own)).toEqual(saveOf(own, [2]));
+  });
+
+  it("moves neither of two saves that one file had", async () => {
+    const database = seed(saveOf(own, [1]), saveOf(otherOwn, [2]));
+    await expect(adoptEmulatorSave(shared, [own, otherOwn])).resolves.toBe(own);
+    expect(database.stored(shared)).toBeUndefined();
+    expect(database.stored(otherOwn)).toEqual(saveOf(otherOwn, [2]));
+  });
+
+  it("uses the shared ID when the file had no save", async () => {
+    seed(saveOf(shared, [1]));
+    await expect(adoptEmulatorSave(shared, [])).resolves.toBe(shared);
   });
 });
 

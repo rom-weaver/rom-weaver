@@ -40,6 +40,6 @@ Pastikan semua trek tersedia dan uji gim di emulator sebelum menghapus CHD asli.
 
 ## Jika ruang penyimpanan tidak cukup
 
-Sediakan ruang untuk hasil ekstraksi, berkas sementara browser, dan salinan yang diunduh. Batas penyimpanan dan memori bergantung pada perangkat. Jika masalah berulang, coba [ekstraksi lewat aplikasi lokal](../../how-to/work-with-archives.md) (bahasa Inggris).
+Sediakan ruang untuk hasil ekstraksi, berkas sementara browser, dan salinan yang diunduh. Batas penyimpanan dan memori bergantung pada perangkat. Jika masalah berulang, coba [ekstraksi lewat aplikasi lokal](../../how-to/work-with-archives.md#extract-a-chd) (bahasa Inggris).
 
 Untuk format lain, lihat [panduan ekstraksi berkas](../../how-to/extract-files-browser.md) (bahasa Inggris).

@@ -35,11 +35,11 @@ Cheat support covers writes to the ROM. Codes that need live game memory cannot 
 | Identify | Match a file's fingerprint to a known game, region, and revision. Search by name or checksum without a file, too. | [Identify](../how-to/identify-roms-browser.md) | [Identify](../how-to/identify-and-hash-files.md) |
 | Checksums | Calculate a fingerprint to compare two files, even if their names differ. | [Checksum a file](../how-to/checksum-roms-browser.md) | [Hash files](../how-to/identify-and-hash-files.md#hash-a-file) |
 | Extract | Take files out of an archive or disc image. Nested archives are supported. | [Extract files](../how-to/extract-files-browser.md) | [Extract files](../how-to/work-with-archives.md#extract-an-archive) |
-| Compress and convert | Put a ROM into a smaller container, or change its container. This does not port a game to another console. | [How to compress ROMs to CHD, RVZ or Z3DS](../how-to/convert-roms-browser.md); one-step [Convert](../how-to/convert-files-browser.md) | [Archives and disc images](../how-to/work-with-archives.md) |
+| Compress and convert | Put a ROM into a smaller container, or change its container. This does not port a game to another console. | [How to compress ROMs to CHD, RVZ or Z3DS](../how-to/convert-roms-browser.md); one-step [Convert](../how-to/convert-files-browser.md) | [Archives and disc images](../how-to/work-with-archives.md); one-step [`convert`](../how-to/work-with-archives.md#convert-a-rom-or-disc-image) |
 | Trim | Remove padding from supported files, or restore it. Padding is space around the useful data. | [Trim and restore padding](../how-to/trim-roms-browser.md) | [Trim and restore padding](../how-to/cli-trim.md) |
 | Headers and byte order | Handle supported dump layouts so patches receive the bytes they expect. | [Resolve layout differences](../how-to/fix-checksum-errors.md#cartridge-header-differences) | [Header options](cli.md#header-and-byte-order-flags) |
 | M3U playlist | Write an `.m3u` for a multi-disc game, ordering discs from names such as `Disc 1` and `.disc02`, alone or in a ZIP with the discs, renamed and arranged for a frontend. | [Make a playlist](../how-to/make-playlist-browser.md); saving into a folder and renaming discs in place in Chrome and Edge only | [Playlist](../how-to/cli-playlist.md) |
-| PPF undo | Restore bytes saved inside a PPF3 patch that includes undo data; unpack ROM and patch inputs and compress the restored output. | [Undo PPF](../how-to/undo-ppf-browser.md) | [Tools](cli.md#tools) |
+| PPF undo | Restore bytes saved inside a PPF3 patch that includes undo data; unpack ROM and patch inputs and compress the restored output. | [Undo PPF](../how-to/undo-ppf-browser.md) | [Undo a PPF3 patch](cli.md#undo-a-ppf3-patch) |
 
 The browser's Extract tool downloads selected files, or several files as one ZIP. The CLI also creates archives from directories.
 
@@ -65,7 +65,7 @@ Patching support, emulator support, cheat support, and save editing support are 
 | --- | --- |
 | Offline use | The offline copy caches the app, every emulator core, and selected databases. Remote links and unselected databases need a connection. [Offline setup](../how-to/browser-settings.md#prepare-for-offline-use). |
 | Browser preferences | Theme, accent, language, byte units, guided help, output defaults, compression settings, and worker threads. [Settings](../how-to/browser-settings.md). |
-| Guided practice runs | Step-by-step cards for Apply, Create, Weave, Test, and the two cheat workflows, using homebrew practice files. Guided Apply waits for you to add files. [Guided practice runs](guided-runs.md). |
+| Guided practice runs | Step-by-step cards for Apply, Create, Weave, the Emulator, and the two cheat workflows, using homebrew practice files. Guided Apply waits for you to add files. [Guided practice runs](guided-runs.md). |
 | Scripts and pipelines | The CLI has file selection, dry runs, standard input/output, JSON results, JSON event streams, shell completions, and man pages. [CLI reference](cli.md). |
 | Hosting and integration | Static or Docker hosting, subpaths, URL-loaded ROMs and patches, weaves, and same-origin file integration. [Hosting](../hosting/self-hosting.md), [integration](../hosting/webapp-integration.md). |
 

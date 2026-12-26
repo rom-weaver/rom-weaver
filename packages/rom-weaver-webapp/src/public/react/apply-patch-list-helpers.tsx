@@ -77,7 +77,7 @@ export const getPatchVerificationRows = (item: PatchStackItemState) => {
 
 /* The dry-run's "validation failed: " lead-in duplicates the well's title -
    strip it and re-capitalize what remains so the detail reads as a sentence. */
-const toFaultDetail = (message: string, localizer: Localizer): string => {
+export const toFaultDetail = (message: string, localizer: Localizer): string => {
   const detail = message.replace(/^\s*validation failed:?\s*/i, "").trim();
   if (!detail) return localizer.message("ui.patch.validationMismatch");
   return detail.charAt(0).toUpperCase() + detail.slice(1);
@@ -144,9 +144,18 @@ export const PreflightSuccess = ({ basis }: { basis: PreflightBasis }) => {
   const appliedOnly = basis === "applied";
   return (
     <InfoToggle
-      ariaLabel={localizer.message(appliedOnly ? "ui.patch.preflightPassedUncompared" : "ui.patch.preflightPassed")}
+      ariaLabel={localizer.message(appliedOnly ? "ui.patch.preflightUncomparedShort" : "ui.patch.preflightPassed")}
       className={appliedOnly ? "dry-apply-info is-apply-only" : "dry-apply-info"}
-      icon={appliedOnly ? <CircleDashed aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
+      icon={
+        appliedOnly ? (
+          <>
+            <CircleDashed aria-hidden="true" />
+            {localizer.message("ui.patch.preflightUncomparedShort")}
+          </>
+        ) : (
+          <CircleCheck aria-hidden="true" />
+        )
+      }
       panelClassName="dry-apply-pop"
       portalPanel
       title={localizer.message(appliedOnly ? "ui.patch.preflightPassedUncompared" : "ui.patch.preflightPassed")}

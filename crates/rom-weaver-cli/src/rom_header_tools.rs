@@ -1,5 +1,4 @@
-//! `rom info` and the `tools header-remove`, `header-add`, `n64-byte-order` and
-//! `repair-checksum` commands.
+//! The `header` commands, and the ROM header fields `probe` shows.
 //!
 //! Each tool runs the same routine `patch apply` uses for the matching option, so its output has
 //! the same bytes: [`CliApp::copy_skipping_prefix`] for `--output-header strip`,
@@ -13,19 +12,13 @@ use super::rom_header_info::{
 };
 use super::*;
 
-pub(super) const ROM_INFO_COMMAND: &str = "rom-info";
-pub(super) const HEADER_REMOVE_COMMAND: &str = "tools-header-remove";
-pub(super) const HEADER_ADD_COMMAND: &str = "tools-header-add";
-pub(super) const N64_BYTE_ORDER_COMMAND: &str = "tools-n64-byte-order";
-pub(super) const REPAIR_CHECKSUM_COMMAND: &str = "tools-repair-checksum";
+const HEADER_REMOVE_COMMAND: &str = "header-remove";
+const HEADER_ADD_COMMAND: &str = "header-add";
+const HEADER_REPAIR_COMMAND: &str = "header-repair";
+const N64_BYTE_ORDER_COMMAND: &str = "header-n64-byte-order";
 
-/// The JSON key `rom info` puts its [`RomHeaderInfo`] under.
-pub(super) const ROM_INFO_DETAILS_KEY: &str = "rom_info";
-
-/// The systems `rom info` names when a file has no header it can read.
-const ROM_INFO_SYSTEMS: &str = "NES, Famicom Disk System, SNES, N64, Game Boy, Game Boy Color, \
-GBA, NDS, Mega Drive, 32X, Master System, Game Gear, Neo Geo Pocket, Virtual Boy, Atari 7800, \
-Atari Lynx and PC Engine (copier header only)";
+/// The JSON key `probe` puts a ROM's [`RomHeaderInfo`] under.
+const ROM_INFO_DETAILS_KEY: &str = "rom_info";
 
 /// GBA ROMs larger than this are not scanned for a save library name.
 const GBA_SAVE_SCAN_LIMIT: u64 = 64 * 1024 * 1024;
@@ -58,79 +51,60 @@ struct HeaderToolResult {
 }
 
 impl CliApp {
-    pub(super) fn run_rom(&self, command: RomCommands) -> AppRunOutcome {
+    pub(super) fn run_header(&self, command: HeaderCommands) -> AppRunOutcome {
         match command {
-            RomCommands::Info(args) => self.run_rom_info(args),
+            HeaderCommands::Remove(args) => self.run_header_remove(args),
+            HeaderCommands::Add(args) => self.run_header_add(args),
+            HeaderCommands::Repair(args) => self.run_header_repair(args),
+            HeaderCommands::N64ByteOrder(args) => self.run_n64_byte_order(args),
         }
     }
 
-    fn run_rom_info(&self, args: RomInfoCommand) -> AppRunOutcome {
-        let command = ROM_INFO_COMMAND;
-        if let Some(report) =
-            self.require_readable_file(OperationFamily::Command, None, &args.input, None)
-        {
-            return self.finish(command, report);
-        }
-        let context = self.context(args.threads);
-        let mut temp_paths = Vec::new();
-        let report = self
-            .prepare_rom_info(&args, &context, &mut temp_paths)
-            .unwrap_or_else(|error| {
-                OperationReport::failed_with_error(
-                    OperationFamily::Command,
-                    None,
-                    "inspect",
-                    error,
-                    context.single_thread_execution(),
-                )
-            });
-        Self::cleanup_temp_paths(&temp_paths);
-        self.finish(command, report)
-    }
-
-    fn prepare_rom_info(
-        &self,
-        args: &RomInfoCommand,
+    /// Adds a cartridge ROM's header fields to a `probe` report as `details.rom_info`, and turns
+    /// the "no handler" failure into a success when the header is all there is to report. A
+    /// container, patch, or disc image keeps its report.
+    pub(super) fn attach_rom_info(
+        report: &mut OperationReport,
+        path: &Path,
         context: &OperationContext,
         temp_paths: &mut Vec<PathBuf>,
-    ) -> Result<OperationReport> {
-        let resolved = self.resolve_header_tool_input(
-            ROM_INFO_COMMAND,
-            &args.input,
-            &args.select,
-            (args.no_extract, args.no_ignore),
-            context,
-            temp_paths,
-        )?;
-        let Some(info) = Self::inspect_rom_header(&resolved.path, context, temp_paths)? else {
-            return Err(RomWeaverError::Validation(format!(
-                "no supported ROM header found in `{}`; rom info reads {ROM_INFO_SYSTEMS}",
-                args.input.display()
-            )));
+    ) {
+        if report.family != OperationFamily::Command
+            || rom_weaver_core::detect_disc_sheet(path).is_some()
+            || rom_weaver_checksum::detect_rom_identity_for_path(path)
+                .disc_format
+                .is_some()
+        {
+            return;
+        }
+        let info = match Self::inspect_rom_header(path, context, temp_paths) {
+            Ok(Some(info)) => info,
+            Ok(None) => return trace!(path = %path.display(), "probe: no readable ROM header"),
+            Err(error) => {
+                debug!(%error, path = %path.display(), "probe could not read the ROM header");
+                return;
+            }
         };
-        let mut label = info.system_name.clone();
-        if let Some(title) = &info.title {
-            label.push_str(&format!(": {title}"));
+        if report.status != OperationStatus::Succeeded {
+            *report = OperationReport::succeeded(
+                OperationFamily::Command,
+                Some("rom-header".to_string()),
+                "probe",
+                format!("detected {} ROM header", info.system_name),
+                Some(100.0),
+                context.single_thread_execution(),
+            );
+            Self::attach_rom_identity_details(report, path);
         }
-        for note in &resolved.notes {
-            label.push_str(&format!("; {note}"));
-        }
-        let mut report = OperationReport::succeeded(
-            OperationFamily::Command,
-            Some(info.system.clone()),
-            "inspect",
-            label,
-            Some(100.0),
-            context.single_thread_execution(),
-        );
-        report.details = Some(json!({ ROM_INFO_DETAILS_KEY: info }));
-        Ok(report)
+        let mut details = operation_report_details(report);
+        details.insert(ROM_INFO_DETAILS_KEY.to_string(), json!(info));
+        report.details = Some(Value::Object(details));
     }
 
     /// Reads the header of the ROM at `path` and checks its stored checksum, or returns `None`
     /// when no supported system's header is there. `path`'s extension guides detection, as it
     /// does for `patch apply`.
-    pub(super) fn inspect_rom_header(
+    fn inspect_rom_header(
         path: &Path,
         context: &OperationContext,
         temp_paths: &mut Vec<PathBuf>,
@@ -145,36 +119,41 @@ impl CliApp {
             return Ok(Some(info));
         };
         let Some(profile) = info.checksum_profile() else {
-            debug!(system = %info.system, "rom info: stored checksum cannot be checked here");
+            debug!(system = %info.system, "probe: stored checksum cannot be checked here");
             info.fields.push(RomHeaderField {
                 name: "Checksum (not checked)".to_string(),
                 value: stored,
             });
             return Ok(Some(info));
         };
+        let not_checked = |mut info: RomHeaderInfo, stored: String| {
+            info.fields.push(RomHeaderField {
+                name: "Checksum (not checked)".to_string(),
+                value: stored,
+            });
+            Ok(Some(info))
+        };
         let scratch = context.temp_paths().next_path(
             "rom-info-checksum",
             path.extension().and_then(|value| value.to_str()),
         );
-        if let Some(parent) = scratch.parent() {
-            fs::create_dir_all(parent).io_op(IoOp::CreateDir, parent)?;
-        }
         temp_paths.push(scratch.clone());
-        let outcome = Self::validate_checksum_file(path, Some(path), &scratch)?;
+        let outcome = match Self::validate_rom_info_checksum(path, profile, &scratch) {
+            Ok(outcome) => outcome,
+            // The header itself was read, so a folder with no room for the copy only costs the
+            // verdict.
+            Err(error) => {
+                debug!(%error, profile, "probe: header checksum could not be checked");
+                return not_checked(info, stored);
+            }
+        };
         let valid = outcome.matched_without_changes.contains(&profile);
         let repaired = outcome.repaired_profiles.contains(&profile);
         if !valid && !repaired {
             // The repair did not recognise this header (a size it refuses, for instance), so it
             // has no verdict to give.
-            trace!(
-                profile,
-                "rom info: checksum profile did not match the header"
-            );
-            info.fields.push(RomHeaderField {
-                name: "Checksum (not checked)".to_string(),
-                value: stored,
-            });
-            return Ok(Some(info));
+            trace!(profile, "probe: checksum profile did not match the header");
+            return not_checked(info, stored);
         }
         let expected = if valid {
             Some(stored.clone())
@@ -187,6 +166,25 @@ impl CliApp {
             valid,
         });
         Ok(Some(info))
+    }
+
+    /// Runs the checksum repair on a scratch copy of the ROM at `path`. The Nintendo DS checksum
+    /// covers only the header, so its ROMs, up to 512 MiB, are copied no further than that.
+    fn validate_rom_info_checksum(
+        path: &Path,
+        profile: &str,
+        scratch: &Path,
+    ) -> Result<HeaderRepairOutcome> {
+        if let Some(parent) = scratch.parent() {
+            fs::create_dir_all(parent).io_op(IoOp::CreateDir, parent)?;
+        }
+        if profile != "nds" {
+            return Self::validate_checksum_file(path, Some(path), scratch);
+        }
+        let mut file = File::open(path).io_op(IoOp::Open, path)?;
+        let header = rom_weaver_core::read_up_to(&mut file, ROM_HEADER_SCAN_BYTES)?;
+        fs::write(scratch, header).io_op(IoOp::Write, scratch)?;
+        Self::repair_checksum_file_in_place(scratch, Some(path))
     }
 
     /// Parses the header at `path` without checking its checksum.
@@ -260,7 +258,7 @@ impl CliApp {
             {
                 return self.finish(command, report);
             }
-            if super::path_access::paths_refer_to_same_file(path, request.output) {
+            if rom_weaver_core::paths_refer_to_same_file(path, request.output) {
                 return self.finish(
                     command,
                     OperationReport::failed(
@@ -323,7 +321,7 @@ impl CliApp {
             context,
             temp_paths,
         )?;
-        if super::path_access::paths_refer_to_same_file(&resolved.path, request.output) {
+        if rom_weaver_core::paths_refer_to_same_file(&resolved.path, request.output) {
             return Err(RomWeaverError::Validation(format!(
                 "--output and `{}` resolve to the same file; choose a different --output path",
                 resolved.path.display()
@@ -426,7 +424,7 @@ impl CliApp {
         })
     }
 
-    pub(super) fn run_header_remove(&self, args: HeaderRemoveCommand) -> AppRunOutcome {
+    fn run_header_remove(&self, args: HeaderRemoveCommand) -> AppRunOutcome {
         let request = HeaderToolRequest {
             command: HEADER_REMOVE_COMMAND,
             input: &args.input,
@@ -455,7 +453,7 @@ impl CliApp {
         })
     }
 
-    pub(super) fn run_header_add(&self, args: HeaderAddCommand) -> AppRunOutcome {
+    fn run_header_add(&self, args: HeaderAddCommand) -> AppRunOutcome {
         let request = HeaderToolRequest {
             command: HEADER_ADD_COMMAND,
             input: &args.input,
@@ -472,7 +470,7 @@ impl CliApp {
         self.run_header_tool(&request, &extra, |input, staged| {
             if let Ok(existing) = Self::detect_strippable_rom_header(input) {
                 return Err(RomWeaverError::Validation(format!(
-                    "`{}` already has a {} header; remove it first with `tools header-remove`",
+                    "`{}` already has a {} header; remove it first with `header remove`",
                     input.display(),
                     super::rom_header_info::removable_header_kind_for(existing.header, Self::dotted_extension(input).as_deref())
                 )));
@@ -499,7 +497,7 @@ impl CliApp {
                 }
                 (None, None) => {
                     return Err(RomWeaverError::Validation(
-                        "tools header-add needs --from ROM or --blank snes|pce".to_string(),
+                        "header add needs --from ROM or --blank snes|pce".to_string(),
                     ));
                 }
             };
@@ -514,7 +512,7 @@ impl CliApp {
         })
     }
 
-    pub(super) fn run_n64_byte_order(&self, args: N64ByteOrderCommand) -> AppRunOutcome {
+    fn run_n64_byte_order(&self, args: N64ByteOrderCommand) -> AppRunOutcome {
         let request = HeaderToolRequest {
             command: N64_BYTE_ORDER_COMMAND,
             input: &args.input,
@@ -560,9 +558,9 @@ impl CliApp {
         })
     }
 
-    pub(super) fn run_repair_checksum(&self, args: RepairChecksumCommand) -> AppRunOutcome {
+    fn run_header_repair(&self, args: HeaderRepairCommand) -> AppRunOutcome {
         let request = HeaderToolRequest {
-            command: REPAIR_CHECKSUM_COMMAND,
+            command: HEADER_REPAIR_COMMAND,
             input: &args.input,
             output: &args.output,
             select: &args.select,

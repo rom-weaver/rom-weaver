@@ -1,0 +1,60 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it } from "vitest";
+import { isDiscSet, planRomChoices } from "../../src/public/react/drop-choices.ts";
+
+const views = (names: string[], convertsAsDisc?: boolean) =>
+  planRomChoices(names, convertsAsDisc).map((choice) => choice.view);
+
+describe("planRomChoices", () => {
+  afterEach(() => {
+    delete document.documentElement.dataset.alphaToolsEnabled;
+  });
+
+  it.each([
+    ["moon.gba", ["patcher", "test", "identify", "trim"]],
+    ["moon.sfc", ["patcher", "test", "identify"]],
+    ["moon.zcci", ["convert", "patcher", "identify", "trim"]],
+    ["moon.cci", ["convert", "patcher", "identify", "trim"]],
+    ["moon.cia", ["convert", "patcher", "identify"]],
+    ["moon.iso", ["convert", "patcher", "test", "identify"]],
+    ["moon.rvz", ["convert", "patcher", "test", "identify"]],
+    ["moon.wbfs", ["convert", "patcher", "identify"]],
+    ["moon.zip", ["patcher", "test", "extract", "identify"]],
+    ["moon.tar.gz", ["patcher", "test", "extract", "identify"]],
+    ["moon.pce", ["patcher", "identify"]],
+  ])("offers the jobs that work for %s, likeliest first", (name, expected) => {
+    expect(views([name])).toEqual(expected);
+  });
+
+  it("offers Emulate for 3DS games only while alpha tools are on, and never for a CIA", () => {
+    document.documentElement.dataset.alphaToolsEnabled = "true";
+    expect(views(["moon.zcci"])).toContain("test");
+    expect(views(["moon.cia"])).not.toContain("test");
+  });
+
+  it("leaves the single-file jobs out for a cue sheet with its tracks", () => {
+    expect(views(["moon.cue", "moon.bin"], true)).toEqual(["convert", "patcher", "test"]);
+  });
+
+  it("mentions cheat codes only for systems that take them", () => {
+    const note = (name: string) => planRomChoices([name]).find((choice) => choice.view === "patcher")?.note;
+    expect(note("moon.gba")).toBe("ui.drop.notePatchOrCheats");
+    expect(note("moon.zcci")).toBe("ui.drop.notePatch");
+  });
+});
+
+describe("isDiscSet", () => {
+  it("accepts the numbered discs of one game", () => {
+    expect(isDiscSet(["Moon (Disc 1).chd", "Moon (Disc 2).chd"])).toBe(true);
+    expect(isDiscSet(["moon.disc01.cue", "moon.disc02.cue"])).toBe(true);
+    expect(isDiscSet(["Moon CD1.iso", "Moon CD2.iso"])).toBe(true);
+  });
+
+  it("rejects one disc, another game's disc, a repeated number, and names with no disc number", () => {
+    expect(isDiscSet(["Moon (Disc 1).chd"])).toBe(false);
+    expect(isDiscSet(["Moon (Disc 1).chd", "Sun (Disc 2).chd"])).toBe(false);
+    expect(isDiscSet(["Moon (Disc 1).chd", "Moon (Disc 1) (Edited).chd"])).toBe(false);
+    expect(isDiscSet(["original.sfc", "my-hack.sfc"])).toBe(false);
+    expect(isDiscSet(["abcd1.sfc", "abcd2.sfc"])).toBe(false);
+  });
+});

@@ -29,6 +29,7 @@ const SITE_SAMPLE_PATHS = Object.freeze([
   "docs/samples/practice-patches/hello-to-rom.xdelta",
   "docs/samples/practice-discs/practice-disc.rvz",
   "docs/samples/practice-discs/practice-cartridge.zcci",
+  "docs/samples/practice-discs/practice-package.cia",
 ]);
 
 /** @param {string} repositoryPath path from the repository root, without a leading slash */
@@ -223,6 +224,12 @@ const DOC_SOURCES = Object.freeze([
     file: "how-to/extract-z3ds-browser.md",
     label: "Extract Z3DS files (browser)",
     slug: "docs/extract-z3ds",
+  }),
+  Object.freeze({
+    audience: "browser",
+    file: "how-to/convert-cia-to-cci-browser.md",
+    label: "CIA to CCI (browser)",
+    slug: "docs/convert-cia-to-cci",
   }),
   Object.freeze({
     audience: "browser",
@@ -636,6 +643,7 @@ const HOW_TO_NAVIGATION_GROUPS = Object.freeze({
   "docs/cli-save": "Saves",
   "docs/cli-trim": "ROM checks",
   "docs/convert-patch-format": "Patching & weaves",
+  "docs/convert-cia-to-cci": "Conversion & files",
   "docs/convert-files-browser": "Conversion & files",
   "docs/convert-roms-browser": "Conversion & files",
   "docs/convert-rvz-to-iso": "Disc images & playlists",

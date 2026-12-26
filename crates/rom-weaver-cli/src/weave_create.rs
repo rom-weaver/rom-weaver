@@ -1128,7 +1128,7 @@ fn assign_weave_member_paths(
 
 fn weave_msu1_member_name(args: &WeaveCreateCommand, source: &Path, name: &str) -> Result<String> {
     for output in std::iter::once(&args.output).chain(&args.bundle) {
-        if super::path_access::paths_refer_to_same_file(output, source) {
+        if rom_weaver_core::paths_refer_to_same_file(output, source) {
             return Err(RomWeaverError::Validation(format!(
                 "weave output must not overwrite MSU-1 source `{}`",
                 source.display()
@@ -1387,7 +1387,7 @@ fn required_base_name(path: &Path, what: &str) -> Result<String> {
 }
 
 fn weave_create_outputs_alias(left: &Path, right: &Path) -> bool {
-    left == right || super::path_access::native_file_identity_matches(left, right)
+    left == right || rom_weaver_core::native_file_identity_matches(left, right)
 }
 
 fn ensure_weave_create_sources_preserved(
@@ -1427,7 +1427,7 @@ fn ensure_weave_create_sources_preserved(
                     error,
                 ));
             }
-            if super::path_access::paths_refer_to_same_file(output, source) {
+            if rom_weaver_core::paths_refer_to_same_file(output, source) {
                 return Err(RomWeaverError::Validation(format!(
                     "{flag} must not overwrite source `{}`",
                     source.display()

@@ -35,6 +35,7 @@ import { createPublicSourcesValidator, createPublicSourceValidator } from "../sh
 import { configureBrowserAssetBaseUrl } from "./browser-asset-base.ts";
 import { preparePbpEmulatorBundle } from "./emulator-pbp-bundle.ts";
 import { scheduleBrowserRuntimeWarmupExtraction } from "./browser-runtime-warmup.ts";
+import { readRuntimeOutputRange } from "../../storage/vfs/runtime-output.ts";
 // The public browser API is itself lazy-loaded by workflow routes. Keep the
 // heavy workflow runtime behind that boundary so importing the API types and
 // route shell does not make the runner part of the shared initial graph.
@@ -111,6 +112,8 @@ type BrowserIngestRomOptions = {
   identifyBounded?: boolean;
   interactiveSelectionEnabled?: boolean;
   preserveNestedFormats?: string[];
+  /** For a multi-track CD: one BIN per track (true) or one merged BIN (false). Omit to ask. */
+  splitBin?: boolean;
   onProgress?: Parameters<NonNullable<NonNullable<typeof browserRuntime.ingest>["run"]>>[0]["onProgress"];
   signal?: AbortSignal;
 };
@@ -129,6 +132,7 @@ const ingestRom = async (source: Blob, fileName: string, options: BrowserIngestR
     identifyBounded: options.identifyBounded,
     interactiveSelectionEnabled: options.interactiveSelectionEnabled,
     preserveNestedFormats: options.preserveNestedFormats,
+    splitBin: options.splitBin,
     onProgress: options.onProgress,
     signal: options.signal,
     source,
@@ -145,11 +149,14 @@ const prepareEmulatorPbp = async (
   return preparePbpEmulatorBundle(browserRuntime.workerIo, source, fileName, discCount, options);
 };
 
-type BrowserProbeRomOptions = Partial<Pick<NonNullable<CompressionProbeInput["options"]>, "onProgress" | "signal">>;
+type BrowserProbeRomOptions = Partial<
+  Pick<NonNullable<CompressionProbeInput["options"]>, "discId" | "onProgress" | "signal">
+>;
 
 /**
  * Metadata-only look at one input: its entries, the platform decoded from its
- * bytes, and a CHD's header digests. Nothing is extracted.
+ * bytes, and a CHD's header digests. `discId` adds the ID that every container
+ * of the same disc shares. Nothing is extracted.
  */
 const probeRom = async (source: Blob, fileName: string, options: BrowserProbeRomOptions = {}) => {
   const probe = browserRuntime.compression.probe;
@@ -473,6 +480,10 @@ const getIngestOutputBlob = async (
   return adapter.getBlob(output);
 };
 
+/** Up to `length` bytes of an ingest output from `offset`, such as a header, without copying the whole file. */
+const readIngestOutputRange = (output: PublicOutput, offset: number, length: number) =>
+  readRuntimeOutputRange(output, offset, length);
+
 /** The output's stored bytes without a copy. The caller MUST keep the output until it has finished reading them. */
 const getIngestOutputFile = async (
   output: Parameters<NonNullable<typeof browserRuntime.publicOutput>["getBlob"]>[0],
@@ -688,6 +699,7 @@ export {
   preloadBrowserRuntime,
   prepareEmulatorPbp,
   probeRom,
+  readIngestOutputRange,
   runBrowserCheats,
   TrimWorkflow,
   undoPpf,

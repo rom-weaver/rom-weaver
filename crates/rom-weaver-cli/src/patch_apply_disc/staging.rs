@@ -188,10 +188,12 @@ fn declare_raw_sectors(
     text: &str,
     is_target: impl Fn(&str) -> bool,
 ) -> String {
+    let (byte_order_mark, lines) = rom_weaver_core::split_byte_order_mark(text);
     let mut output = String::with_capacity(text.len());
+    output.push_str(byte_order_mark);
     let mut saw_gdi_header = false;
     let mut in_target = false;
-    for line in text.split_inclusive('\n') {
+    for line in lines.split_inclusive('\n') {
         let reference = reference_range(kind, line, &mut saw_gdi_header);
         if let Some(range) = &reference {
             in_target = is_target(&line[range.clone()]);
@@ -225,7 +227,7 @@ fn check_case_alias(source: &Path, name: &str, file: &DiscFile) -> Result<()> {
             file.name
         )));
     }
-    if !crate::path_access::paths_refer_to_same_file(&alias, &file.path) {
+    if !rom_weaver_core::paths_refer_to_same_file(&alias, &file.path) {
         return Err(RomWeaverError::Validation(format!(
             "disc sheet `{}` references `{}` and `{name}`, which differ only by case but are different files",
             source.display(),
@@ -249,10 +251,12 @@ pub(crate) fn rewrite_sheet(
 ) -> Result<String> {
     let text = fs::read_to_string(source)?;
     let kind = sheet_kind(source)?;
+    let (byte_order_mark, lines) = rom_weaver_core::split_byte_order_mark(&text);
     let mut output = String::with_capacity(text.len());
+    output.push_str(byte_order_mark);
     let mut written = Vec::new();
     let mut saw_gdi_header = false;
-    for line in text.split_inclusive('\n') {
+    for line in lines.split_inclusive('\n') {
         let Some(range) = reference_range(kind, line, &mut saw_gdi_header) else {
             output.push_str(line);
             continue;

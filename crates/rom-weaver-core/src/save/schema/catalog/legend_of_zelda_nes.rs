@@ -307,37 +307,6 @@ fn fill_last_heart(slot: Slot) -> Store {
     })
 }
 
-fn refuse_bombs_above_maximum(slot: Slot) -> Store {
-    let bombs = slot.items() + BOMBS;
-    let maximum = slot.items() + MAX_BOMBS;
-    byte_store_from_original(bombs, None, move |original, bytes| {
-        let changed = bytes[bombs] != original[bombs] || bytes[maximum] != original[maximum];
-        if changed && bytes[bombs] > bytes[maximum] {
-            return Err(validation(
-                "legend_of_zelda_nes_bombs",
-                "bombs cannot exceed maximum bombs",
-            ));
-        }
-        Ok(bytes[bombs].into())
-    })
-}
-
-fn refuse_blank_name(slot: Slot) -> Store {
-    let name = slot.name();
-    byte_store_from_original(name, None, move |original, bytes| {
-        let range = name..name + NAME_LENGTH;
-        if bytes[range.clone()] != original[range.clone()]
-            && bytes[range].iter().all(|byte| *byte == BLANK)
-        {
-            return Err(validation(
-                "legend_of_zelda_nes_name",
-                "the name cannot be blank",
-            ));
-        }
-        Ok(bytes[name].into())
-    })
-}
-
 fn repair_checksum(slot: Slot) -> Store {
     Store {
         when: None,
@@ -396,8 +365,17 @@ fn definition() -> GameDefinition {
             [
                 refuse_hearts_above_containers(slot),
                 fill_last_heart(slot),
-                refuse_bombs_above_maximum(slot),
-                refuse_blank_name(slot),
+                within_maximum(
+                    scalar(slot.items() + BOMBS, Storage::U8),
+                    scalar(slot.items() + MAX_BOMBS, Storage::U8),
+                    "legend_of_zelda_nes_bombs",
+                    "bombs cannot exceed maximum bombs",
+                ),
+                refuse_blank_name(
+                    slot.name()..slot.name() + NAME_LENGTH,
+                    &[BLANK],
+                    "legend_of_zelda_nes_name",
+                ),
                 repair_checksum(slot),
                 commit_backup(slot),
             ]

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { buildPbp, buildPbpDiscBytes } from "../wasm/pbp-fixture.mjs";
 import type { WorkflowProgress } from "../../src/platform/browser/browser-api.ts";
 import {
@@ -19,7 +19,11 @@ const workflowMocks = vi.hoisted(() => ({
   checksumOptions: vi.fn(),
   checksumOn: vi.fn(),
   prepareEmulatorPbp: vi.fn(),
+  readIngestOutputRange: vi.fn(async (_output: unknown, _offset: number, _length: number) => new Uint8Array(0)),
 }));
+
+const resolveSaveId = vi.hoisted(() => vi.fn());
+vi.mock("../../src/public/react/components/emulator-save-id.ts", () => ({ resolveEmulatorSaveId: resolveSaveId }));
 
 vi.mock("../../src/platform/browser/browser-api.ts", () => ({
   ChecksumWorkflow: class {
@@ -36,6 +40,7 @@ vi.mock("../../src/platform/browser/browser-api.ts", () => ({
   ingestRom: workflowMocks.ingestRom,
   probeRom: workflowMocks.probeRom,
   prepareEmulatorPbp: workflowMocks.prepareEmulatorPbp,
+  readIngestOutputRange: workflowMocks.readIngestOutputRange,
 }));
 
 type ArchiveOutput = Parameters<typeof pickEmulatorRomOutput>[0][number];
@@ -43,6 +48,7 @@ type ArchiveOutput = Parameters<typeof pickEmulatorRomOutput>[0][number];
 const output = (fileName: string): ArchiveOutput => ({ fileName }) as ArchiveOutput;
 
 beforeEach(() => {
+  resolveSaveId.mockReset().mockImplementation(async (sharedId: string) => sharedId);
   workflowMocks.getIngestOutputBlob.mockClear();
   workflowMocks.getIngestOutputFile.mockClear();
   workflowMocks.ingestRom.mockReset();
@@ -55,6 +61,7 @@ beforeEach(() => {
   workflowMocks.checksumOptions.mockClear();
   workflowMocks.checksumOn.mockClear();
   workflowMocks.prepareEmulatorPbp.mockReset();
+  workflowMocks.readIngestOutputRange.mockReset();
   workflowMocks.ingestRom.mockImplementation(async (_blob, _fileName, options) => {
     options.onProgress?.({
       id: "extract",
@@ -246,6 +253,55 @@ describe("CHD disc images", () => {
 
     await loadEmulatorRom(new Blob(["chd"]), "game.chd");
     expect(workflowMocks.ingestRom).toHaveBeenCalled();
+  });
+
+  const archiveChd = () => {
+    const disc = new Blob(["archived chd"]);
+    workflowMocks.getIngestOutputFile.mockResolvedValueOnce(disc);
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [{ checksums: { sha1: "e".repeat(40) }, dispose: workflowMocks.outputDispose, fileName: "Game.chd" }],
+      result: { assets: [] },
+    });
+    return disc;
+  };
+
+  it("plays an archived PlayStation 2 CHD from storage without extracting the disc", async () => {
+    vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: "true" } } });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const disc = archiveChd();
+    workflowMocks.probeRom.mockResolvedValueOnce({
+      chd: { rawSha1: "c".repeat(40) },
+      entries: [],
+      platform: "Sony PlayStation 2",
+    });
+
+    const loaded = await loadEmulatorRom(new Blob(["zip"]), "game.zip");
+
+    expect(loaded).toMatchObject({ checksum: "c".repeat(40), fileName: "Game.chd", platform: "Sony PlayStation 2" });
+    expect(loaded.blob).toBe(disc);
+    expect(workflowMocks.ingestRom).toHaveBeenCalledOnce();
+    expect(workflowMocks.ingestRom.mock.calls[0]?.[2]).toMatchObject({ preserveNestedFormats: ["pbp", "chd"] });
+    expect(workflowMocks.outputDispose).not.toHaveBeenCalled();
+    await loaded.release?.();
+    expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["Sega Saturn", "its core cannot read one"],
+    ["Sony PlayStation", "its saves are stored under the extracted disc's SHA-1"],
+  ])("extracts an archived %s CHD and drops the stored CHD, because %s", async (platform) => {
+    archiveChd();
+    workflowMocks.probeRom.mockResolvedValueOnce({ chd: { rawSha1: "c".repeat(40) }, entries: [], platform });
+
+    await expect(loadEmulatorRom(new Blob(["zip"]), "game.zip")).resolves.toMatchObject({ fileName: "game.nes" });
+    expect(workflowMocks.ingestRom).toHaveBeenCalledTimes(2);
+    expect(workflowMocks.ingestRom.mock.calls[1]?.[2]).toMatchObject({
+      preserveNestedFormats: ["pbp"],
+      splitBin: false,
+    });
+    expect(workflowMocks.outputDispose).toHaveBeenCalled();
   });
 
   it("rejects a CHD whose header has no SHA-1", async () => {
@@ -483,7 +539,7 @@ it.each([1, 2, 5])("prepares the selected archived %i-disc PBP and disposes all 
   expect(workflowMocks.ingestRom).toHaveBeenCalledWith(
     expect.any(Blob),
     "Outer.zip",
-    expect.objectContaining({ preserveNestedFormats: ["pbp"] }),
+    expect.objectContaining({ preserveNestedFormats: ["pbp", "chd"] }),
   );
   expect(workflowMocks.probeRom).toHaveBeenCalledWith(snapshot, "Game.pbp", expect.any(Object));
   expect(workflowMocks.prepareEmulatorPbp).toHaveBeenCalledWith(snapshot, "Game.pbp", discCount, expect.any(Object));
@@ -556,6 +612,146 @@ it("leaves archive ROM selection interactive and uses the first returned ROM", a
   expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
 });
 
+describe("Z3DS 3DS files", () => {
+  // 3DS games play only while alpha tools are on.
+  beforeEach(() => {
+    vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: "true" } } });
+    return () => {
+      vi.unstubAllGlobals();
+    };
+  });
+
+  const ingestPayload = (fileName: string) =>
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [
+        {
+          checksums: { sha1: "e".repeat(40) },
+          dispose: workflowMocks.outputDispose,
+          fileName,
+          romType: { platform: "Nintendo 3DS" },
+        },
+      ],
+      result: { assets: [{ copiedInPlace: false }] },
+    });
+
+  it.each([
+    ["Game.zcci", "Game.cci", "Game.zcci"],
+    ["Game.zcxi", "Game.cxi", "Game.zcxi"],
+    ["Homebrew.z3dsx", "Homebrew.3dsx", "Homebrew.z3dsx"],
+    ["Game.z3ds", "Game.cci", "Game.zcci"],
+  ])("hands %s to Azahar compressed, keyed by the payload's SHA-1", async (source, payload, played) => {
+    ingestPayload(payload);
+    const blob = new Blob(["z3ds"]);
+
+    await expect(loadEmulatorRom(blob, source)).resolves.toEqual({
+      blob,
+      checksum: "e".repeat(40),
+      fileName: played,
+      platform: "Nintendo 3DS",
+    });
+    expect(workflowMocks.getIngestOutputBlob).not.toHaveBeenCalled();
+    expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["Game.zcia", "Game.cia"],
+    ["Old.z3ds", "Old.3ds"],
+  ])("plays the payload of %s decompressed when Azahar cannot read it compressed", async (source, payload) => {
+    ingestPayload(payload);
+    const extracted = new Blob(["payload"]);
+    workflowMocks.getIngestOutputFile.mockResolvedValueOnce(extracted);
+
+    await expect(loadEmulatorRom(new Blob(["z3ds"]), source)).resolves.toEqual({
+      blob: extracted,
+      checksum: "e".repeat(40),
+      fileName: payload,
+      platform: "Nintendo 3DS",
+      release: expect.any(Function),
+    });
+  });
+});
+
+describe("encrypted 3DS games", () => {
+  // 3DS games play only while alpha tools are on.
+  beforeEach(() => {
+    vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: "true" } } });
+    return () => {
+      vi.unstubAllGlobals();
+    };
+  });
+
+  /** A cartridge image whose one partition's NCCH header carries the no-crypto flag only when decrypted. */
+  const cartridge = (encrypted: boolean) => {
+    const bytes = new Uint8Array(0x4200);
+    bytes.set([0x4e, 0x43, 0x53, 0x44], 0x100);
+    new DataView(bytes.buffer).setUint32(0x120, 0x20, true);
+    bytes.set([0x4e, 0x43, 0x43, 0x48], 0x4100);
+    bytes[0x418f] = encrypted ? 0x00 : 0x04;
+    return bytes;
+  };
+  const ingestBare = () =>
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [],
+      result: { assets: [{ checksums: { sha1: "b".repeat(40) }, copiedInPlace: true, platform: "Nintendo 3DS" }] },
+    });
+  const ingestPayload = (fileName: string, bytes: Uint8Array) => {
+    workflowMocks.readIngestOutputRange.mockImplementation(async (_output, offset, length) =>
+      bytes.slice(offset, offset + length),
+    );
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [
+        {
+          checksums: { sha1: "e".repeat(40) },
+          dispose: workflowMocks.outputDispose,
+          fileName,
+          romType: { platform: "Nintendo 3DS" },
+        },
+      ],
+      result: { assets: [{ copiedInPlace: false }] },
+    });
+  };
+
+  it("stops an encrypted cartridge image before the player starts it", async () => {
+    ingestBare();
+
+    await expect(loadEmulatorRom(new Blob([cartridge(true)]), "Game.3ds")).rejects.toThrow(/encrypted/);
+  });
+
+  it("plays a decrypted cartridge image", async () => {
+    ingestBare();
+    const blob = new Blob([cartridge(false)]);
+
+    await expect(loadEmulatorRom(blob, "Game.3ds")).resolves.toMatchObject({ blob, fileName: "Game.3ds" });
+  });
+
+  it("reads only the header of a compressed game and stops it when encrypted", async () => {
+    ingestPayload("Game.cci", cartridge(true));
+
+    await expect(loadEmulatorRom(new Blob(["z3ds"]), "Game.zcci")).rejects.toThrow(/encrypted/);
+    expect(workflowMocks.getIngestOutputBlob).not.toHaveBeenCalled();
+    expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
+  });
+
+  it("stops an encrypted game that had to be decompressed", async () => {
+    ingestPayload("Old.3ds", cartridge(true));
+    workflowMocks.getIngestOutputFile.mockResolvedValueOnce(new Blob([cartridge(true)]));
+
+    await expect(loadEmulatorRom(new Blob(["z3ds"]), "Old.z3ds")).rejects.toThrow(/encrypted/);
+    expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
+  });
+
+  it("leaves other systems' ROMs alone", async () => {
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [],
+      result: { assets: [{ checksums: { sha1: "b".repeat(40) }, copiedInPlace: true }] },
+    });
+
+    await expect(loadEmulatorRom(new Blob([cartridge(true)]), "game.nes")).resolves.toMatchObject({
+      fileName: "game.nes",
+    });
+  });
+});
+
 describe("GameCube and Wii discs", () => {
   const discProbe = (platform: string) => ({ entries: [], gameId: "GXTE01", platform });
 
@@ -620,5 +816,144 @@ describe("GameCube and Wii discs", () => {
     workflowMocks.probeRom.mockResolvedValue({ entries: [] });
     await loadEmulatorRom(new Blob(["disc"]), "unknown.rvz");
     expect(workflowMocks.ingestRom).toHaveBeenCalledOnce();
+  });
+});
+
+describe("one save for every format of a disc", () => {
+  const DISC_ID = "9".repeat(40);
+  const saveIdsOf = async (blob: Blob, name: string) => {
+    const loaded = await loadEmulatorRom(blob, name);
+    return { ids: await loaded.saveIds?.(), saveId: loaded.checksum };
+  };
+  const bareBin = (platform: string) =>
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [],
+      result: {
+        assets: [{ checksums: { "disc-id": DISC_ID, sha1: "b".repeat(40) }, copiedInPlace: true, platform }],
+      },
+    });
+  const chd = (platform: string) =>
+    workflowMocks.probeRom.mockResolvedValueOnce({
+      chd: { rawSha1: "c".repeat(40) },
+      discId: DISC_ID,
+      entries: [],
+      platform,
+    });
+
+  it("names a PlayStation BIN and CHD alike", async () => {
+    bareBin("Sony PlayStation");
+    await expect(saveIdsOf(new Blob(["bin"]), "game.bin")).resolves.toEqual({
+      ids: ["b".repeat(40), DISC_ID],
+      saveId: DISC_ID,
+    });
+    expect(workflowMocks.ingestRom.mock.calls[0]?.[2]).toMatchObject({ checksumAlgorithms: ["sha1", "disc-id"] });
+    chd("Sony PlayStation");
+    await expect(saveIdsOf(new Blob(["chd"]), "game.chd")).resolves.toEqual({
+      ids: ["c".repeat(40), DISC_ID],
+      saveId: DISC_ID,
+    });
+    expect(workflowMocks.probeRom.mock.calls[0]?.[2]).toMatchObject({ discId: true });
+  });
+
+  it.each(["game.nes", "game.z3ds", "game.zcci"])("hashes %s as before, because it cannot hold a CD", async (name) => {
+    await loadEmulatorRom(new Blob(["game"]), name);
+    expect(workflowMocks.ingestRom.mock.calls[0]?.[2]).toMatchObject({ checksumAlgorithms: ["sha1"] });
+  });
+
+  it("takes an extracted Saturn CHD's ID from the CHD, and hashes nothing more for it", async () => {
+    chd("Sega Saturn");
+    await expect(saveIdsOf(new Blob(["chd"]), "game.chd")).resolves.toEqual({
+      ids: ["a".repeat(40), DISC_ID],
+      saveId: DISC_ID,
+    });
+    expect(workflowMocks.ingestRom.mock.calls[0]?.[2]).toMatchObject({ checksumAlgorithms: ["sha1"] });
+  });
+
+  it("knows both IDs that an archived CHD has had", async () => {
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [{ checksums: { sha1: "e".repeat(40) }, dispose: workflowMocks.outputDispose, fileName: "Game.chd" }],
+      result: { assets: [] },
+    });
+    chd("Sony PlayStation");
+    await expect(saveIdsOf(new Blob(["zip"]), "game.zip")).resolves.toEqual({
+      ids: ["a".repeat(40), "c".repeat(40), DISC_ID],
+      saveId: DISC_ID,
+    });
+  });
+
+  it("names a one-disc PBP like the disc's BIN", async () => {
+    workflowMocks.probeRom.mockResolvedValue({
+      entries: [],
+      pbp: { discCount: 1, hasIndexEndOffsets: true, storedBlockCount: 0 },
+    });
+    workflowMocks.prepareEmulatorPbp.mockResolvedValue({
+      blob: new Blob(["bundle"]),
+      checksum: "b".repeat(40),
+      discId: DISC_ID,
+      expandedSizeBytes: 1,
+    });
+    await expect(saveIdsOf(new Blob(["pbp"]), "Game.pbp")).resolves.toEqual({
+      ids: ["b".repeat(40), DISC_ID],
+      saveId: DISC_ID,
+    });
+  });
+
+  it("keeps a PlayStation 2 disc's own SHA-1, because its save is the shared memory card", async () => {
+    vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: "true" } } });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    chd("Sony PlayStation 2");
+    await expect(saveIdsOf(new Blob(["chd"]), "game.chd")).resolves.toEqual({
+      ids: undefined,
+      saveId: "c".repeat(40),
+    });
+    expect(resolveSaveId).not.toHaveBeenCalled();
+  });
+
+  it("names a GameCube disc by its decoded contents and reads the old ID only when asked", async () => {
+    workflowMocks.probeRom.mockResolvedValue({ entries: [], gameId: "GXTE01", platform: "Nintendo GameCube" });
+    const oldId = (await loadEmulatorRom(new Blob(["disc"]), "game.rvz")).checksum;
+    workflowMocks.probeRom.mockResolvedValue({
+      discId: DISC_ID,
+      entries: [],
+      gameId: "GXTE01",
+      platform: "Nintendo GameCube",
+    });
+    const blob = new Blob(["disc"]);
+    const read = vi.spyOn(blob, "slice");
+    const loaded = await loadEmulatorRom(blob, "game.rvz");
+    expect(loaded.checksum).toBe(DISC_ID);
+    expect(read).not.toHaveBeenCalled();
+    await expect(loaded.saveIds?.()).resolves.toEqual([oldId, DISC_ID]);
+    await loaded.saveIds?.();
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("names a GameCube disc out of an archive like the loose disc", async () => {
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [
+        {
+          checksums: { "disc-id": DISC_ID, sha1: "e".repeat(40) },
+          dispose: workflowMocks.outputDispose,
+          fileName: "Game.iso",
+          romType: { platform: "Nintendo GameCube" },
+        },
+      ],
+      result: { assets: [] },
+    });
+    await expect(saveIdsOf(new Blob(["zip"]), "game.zip")).resolves.toEqual({
+      ids: ["e".repeat(40), DISC_ID],
+      saveId: DISC_ID,
+    });
+  });
+
+  it("plays under the ID that the save lookup returns", async () => {
+    chd("Sony PlayStation");
+    resolveSaveId.mockImplementationOnce(async (_sharedId: string, readIds: () => Promise<string[]>) => {
+      const [own] = await readIds();
+      return own;
+    });
+    await expect(saveIdsOf(new Blob(["chd"]), "game.chd")).resolves.toMatchObject({ saveId: "c".repeat(40) });
   });
 });

@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { expect, test } from "vitest";
 import { ApplyPatchForm } from "../../src/public/react/index.tsx";
 import {
+  getChecksumOverride,
   clickApplyButton,
   installPatcherTestHooks,
   mount,
@@ -117,7 +118,7 @@ for (const { buildPatch, format } of [
     const card = await settledPatchCard();
     expect(card.classList.contains("ok"), card.textContent).toBe(true);
     expect(document.body.textContent).not.toMatch(/do not match the ROM/i);
-    expect(document.getElementById("rom-weaver-checkbox-checksum-override")).toBeNull();
+    expect(getChecksumOverride()).toBeNull();
     await waitForApplyButtonEnabled();
     expect(applyButtonState()).toEqual({ ariaDisabled: null, disabled: false });
 

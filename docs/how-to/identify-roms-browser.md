@@ -6,7 +6,7 @@ Your file stays on your device.
 
 Already have a hash? [Search ROM checksums](search-rom-checksums-browser.md) without adding a file.
 
-Choose [Checksum](checksum-roms-browser.md) to calculate a file's hash and compare it with a published value. Choose [Test](test-roms-in-browser.md) to run a supported game in an emulator; successful playback does not establish that it is the exact ROM a patch requires.
+Choose [Checksum](checksum-roms-browser.md) to calculate a file's hash and compare it with a published value. Choose the [Emulator](test-roms-in-browser.md) to run a supported game; successful playback does not establish that it is the exact ROM a patch requires.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -24,7 +24,7 @@ Choose [Checksum](checksum-roms-browser.md) to calculate a file's hash and compa
 1. Open [Identify](https://rom-weaver.com/identify-rom).
 2. Add one or more ROMs or supported archives, or choose them with **Choose ROMs or archives** on this page, or drop them here to open Identify with them. Each file gets its own result.
 3. Wait for identification to finish.
-4. Read the result on the ROM card. Its **Checks** drawer lists the checksums; switch from **Simple** to **Detailed** to add the **Identify** drawer. The switch label shows the active view.
+4. Read the result on the ROM card. Its **Checks** drawer lists the checksums; switch from **Simple** to **Detailed** to add the **Identify** drawer. The switch shows both names and fills in the active one.
 
 An archive can produce several results. Each result names its member so you can tell which ROM it describes.
 

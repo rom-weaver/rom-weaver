@@ -1,3 +1,9 @@
+/// Help for `--parent` on commands that read a CHD.
+pub const CHD_PARENT_READ_HELP: &str = "Parent CHD of a differential CHD input, which stores only what differs from it. Needed to read the input's data";
+
+/// Help for `--parent` on `compress`.
+pub const CHD_PARENT_CREATE_HELP: &str = "Write a differential CHD that stores only what differs from this parent CHD. The parent needs the same hunk and unit size";
+
 /// Shared wording for the archive-lookup flags. Every command that can reach
 /// inside a container takes the same four, so they read the same everywhere.
 pub const SELECT_HELP: &str =
@@ -24,6 +30,17 @@ extension, this flag wins and a warning is printed.
 
 Common alternate spellings are accepted, so `7zip` works as well as `7z` and
 `3ds` as well as `z3ds`. The CLI guide lists every alias.";
+
+/// `convert` also writes uncompressed outputs, so its format names are wider than `compress`'s.
+pub const CONVERT_FORMAT_LONG_HELP: &str = "\
+Output format: zip, 7z, chd, rvz, z3ds, or the extension of an uncompressed
+output such as iso, gcm, cue, gdi, cci, or z64.
+
+Normally you do not need this: the format comes from the --output extension.
+Pass it when the output name has no usable extension. If it disagrees with the
+extension, this flag wins and a warning is printed.
+
+`3ds` means an uncompressed .3ds image here; use `z3ds` for the compressed one.";
 
 pub const CODEC_HELP: &str =
     "Compression method to use, as codec or codec:level (repeatable, comma-separable)";

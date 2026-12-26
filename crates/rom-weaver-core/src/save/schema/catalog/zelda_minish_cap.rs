@@ -8,7 +8,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         "game-boy-advance".into(),
         0x2000,
     );
-    game.description = "Edits Mysterious Shell quantities in initialized files of raw 8 KiB Europe/USA/Japan EEPROM saves whose eight-byte words are reversed. Validates each initialized file's weighted checksum and preserves empty files and unknown bytes. Other byte orders, wrappers, regional quest flags, and fresh generation are unsupported.".into();
+    game.description = "Edits Mysterious Shell quantities in initialized files of raw 8 KiB Europe/USA/Japan EEPROM saves whose eight-byte words are reversed. Validates each initialized file's weighted checksum and preserves empty files and unknown bytes. Other byte orders, 64 KiB exports, regional quest flags, and fresh generation are unsupported.".into();
     let mut physical_signature = b"AGBZELDA:THE MINISH CAP:".to_vec();
     for word in physical_signature.chunks_exact_mut(8) {
         word.reverse();

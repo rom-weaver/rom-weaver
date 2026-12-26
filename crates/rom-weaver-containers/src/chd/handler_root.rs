@@ -607,6 +607,8 @@ mod header_metadata;
 mod infer;
 #[path = "read_session.rs"]
 mod read_session;
+#[path = "verify.rs"]
+mod verify;
 
 /// The sync header that starts every CD data sector.
 const CD_SYNC_HEADER: [u8; 12] = [

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { shouldConfirmDiscardSettings, shouldWarnBeforeUnload } from "../../src/webapp/unload-guard.ts";
+import {
+  getUnloadConfirmationMessageId,
+  shouldConfirmDiscardSettings,
+  shouldWarnBeforeUnload,
+} from "../../src/webapp/unload-guard.ts";
 
 describe("settingsDraftHasChanges (numeric-aware equality)", () => {
   it("does not flag a retyped-identical numeric draft", () => {
@@ -23,5 +27,14 @@ describe("settingsDraftHasChanges (numeric-aware equality)", () => {
 
   it("flags an active compression session", () => {
     expect(shouldWarnBeforeUnload({ compressActive: true })).toBe(true);
+  });
+});
+
+describe("getUnloadConfirmationMessageId", () => {
+  it("names the settings or the playlist when they are at risk, and any other open work together", () => {
+    const webappState = { draftSettings: { threads: "6" }, settings: { threads: 8 } };
+    expect(getUnloadConfirmationMessageId({ compressActive: true, webappState })).toBe("ui.confirm.reloadSettings");
+    expect(getUnloadConfirmationMessageId({ playlistActive: true })).toBe("ui.confirm.reloadPlaylist");
+    expect(getUnloadConfirmationMessageId({ saveEditorActive: true })).toBe("ui.confirm.reloadWork");
   });
 });

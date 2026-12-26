@@ -11,6 +11,9 @@
 const RESERVE_PER_WORKER_BYTES: usize = 4 * 1024 * 1024;
 /// Headroom for allocator overhead and coordinator-side buffers.
 const RESERVE_MARGIN_BYTES: usize = 32 * 1024 * 1024;
+/// Largest block [`reserve_parallel_heap`] requests, so a large plan cannot exhaust a constrained
+/// host's memory. A section that needs more MUST use fewer workers.
+pub const PARALLEL_HEAP_RESERVE_MAX_BYTES: usize = 768 * 1024 * 1024;
 
 /// Heap that `workers` threads need for their stacks and per-task scratch. Callers with a larger
 /// in-flight working set add it before calling [`reserve_parallel_heap`].
@@ -28,9 +31,7 @@ pub fn parallel_heap_reserve(workers: usize) -> usize {
 /// threads.
 #[cfg(all(target_family = "wasm", rom_weaver_wasi_threads))]
 pub fn reserve_parallel_heap(bytes: usize) {
-    // Caps one reservation so a large plan cannot exhaust a constrained host's memory.
-    const RESERVE_MAX_BYTES: usize = 768 * 1024 * 1024;
-    let bytes = bytes.min(RESERVE_MAX_BYTES);
+    let bytes = bytes.min(PARALLEL_HEAP_RESERVE_MAX_BYTES);
     tracing::trace!(
         bytes,
         heap_pages = ?wasm_heap_pages(),

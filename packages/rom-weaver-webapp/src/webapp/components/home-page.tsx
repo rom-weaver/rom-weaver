@@ -155,7 +155,7 @@ const HomeCli = ({ route }: HomeCliProps): React.ReactElement => {
           </button>
         </div>
         <a className="home-install-doc" href={`${route("docs")}/install#${install.slug}`}>
-          {install.name}
+          {localizer.message("ui.home.installMethodGuide", { method: install.name })}
         </a>
       </div>
     </section>

@@ -47,6 +47,7 @@ export interface BrowserWasiThreadSpawnerOptions {
 }
 
 export interface BrowserWasiThreadSpawner {
+  hasRunningWorkers: () => boolean;
   ready: Promise<void>;
   spawn: (startArg: number, errorOrTidPtr?: number) => number;
   waitForWorkers: () => Promise<void>;
@@ -69,6 +70,7 @@ export function createBrowserWasiThreadSpawner({
 }: BrowserWasiThreadSpawnerOptions): BrowserWasiThreadSpawner {
   if (!needsWasiThreadSpawnImport(moduleImports)) {
     return {
+      hasRunningWorkers: () => false,
       ready: Promise.resolve(),
       spawn: () => -WASI_ERRNO_ENOSYS,
       waitForWorkers: async () => {
@@ -163,6 +165,11 @@ export function createBrowserWasiThreadSpawner({
     }
   };
 
+  const hasRunningWorkers = () => {
+    reapCompletedWorkers();
+    return activeWorkers.size > 0;
+  };
+
   const spawn = function spawn(startArg: number, errorOrTidPtr?: number): number {
     trace?.(`[browser-opfs] thread spawn requested startArg=${Number(startArg) | 0}`);
     reapCompletedWorkers();
@@ -235,7 +242,7 @@ export function createBrowserWasiThreadSpawner({
     }
   };
 
-  return { ready: Promise.resolve(), spawn, waitForWorkers };
+  return { hasRunningWorkers, ready: Promise.resolve(), spawn, waitForWorkers };
 }
 
 function createBrowserWasiThreadSpawnerForCommand({
@@ -370,6 +377,11 @@ function createBrowserWasiThreadSpawnerForCommand({
     }
   };
 
+  const hasRunningWorkers = () => {
+    reapCompletedWorkers();
+    return activeWorkers.size > 0;
+  };
+
   const spawn = function spawn(startArg: number, errorOrTidPtr?: number): number {
     trace?.(`[browser-opfs] thread spawn requested startArg=${Number(startArg) | 0} command=${command.commandId}`);
     reapCompletedWorkers();
@@ -459,5 +471,5 @@ function createBrowserWasiThreadSpawnerForCommand({
     throw error;
   });
 
-  return { ready, spawn, waitForWorkers };
+  return { hasRunningWorkers, ready, spawn, waitForWorkers };
 }

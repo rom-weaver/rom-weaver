@@ -19,6 +19,7 @@ describe("DocsConvertPicker", () => {
     ["docs/convert-to-chd", ".iso,.cue,.bin", "Choose an ISO or CUE/BIN disc"],
     ["docs/convert-to-rvz", ".gcm,.iso,.wbfs", "Choose an ISO file"],
     ["docs/extract-z3ds", ".z3ds,.z3dsx,.zcci,.zcia,.zcxi", "Choose a Z3DS file"],
+    ["docs/convert-cia-to-cci", ".cia", "Choose a CIA file"],
   ])("offers a labelled picker on %s", (slug, accept, label) => {
     const { container } = renderPicker(slug);
     expect(container.querySelector("label")?.textContent).toContain(label);

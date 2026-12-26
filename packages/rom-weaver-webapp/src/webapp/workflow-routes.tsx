@@ -11,6 +11,7 @@ import type { WebappView } from "./webapp-state-types.ts";
 import type { ChecksumFormProps } from "./components/checksum-form.tsx";
 import type { CompressFormProps } from "./components/compress-form.tsx";
 import type { ConvertFormProps } from "./components/convert-form.tsx";
+import type { ExtractFormProps } from "./components/extract-form.tsx";
 
 /**
  * Each workflow loads in a separate chunk so the entry weave does not include every form.
@@ -31,9 +32,7 @@ type WorkflowRouteProps = {
     onSelectTab?: (id: string) => void;
     slug: string;
   };
-  extract: {
-    pageDrop?: import("../public/react/public-types.ts").PageFileDrop | null;
-  };
+  extract: ExtractFormProps;
   home: HomePageProps;
   identify: IdentifyFormProps;
   patcher: ApplyPatchFormProps;

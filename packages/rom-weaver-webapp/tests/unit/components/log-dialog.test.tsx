@@ -295,14 +295,14 @@ describe("LogDialog", () => {
 
   it("shows emulator saves alone in Storage until Advanced shows the OPFS listing", () => {
     vi.mocked(listBrowserOpfs).mockResolvedValue([]);
-    const { container, getByRole } = render(
+    const { container } = render(
       <RomWeaverSettingsProvider settings={{}}>
         <LogDialog initialTab="storage" onClose={() => undefined} onLevelChange={() => undefined} open />
       </RomWeaverSettingsProvider>,
     );
     expect(container.querySelector(".emulator-saves-panel")).not.toBeNull();
     expect(container.querySelector("#storage-opfs-title")).toBeNull();
-    fireEvent.click(getByRole("button", { name: "Show advanced" }));
+    fireEvent.click(container.querySelector("#console-advanced-desktop") as HTMLButtonElement);
     expect(container.querySelector("#storage-opfs-title")?.textContent).toBe("OPFS");
   });
 

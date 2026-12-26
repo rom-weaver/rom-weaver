@@ -22,25 +22,46 @@ Download an edited copy with its checksums repaired. Files stay on your device.
 | Game | Platform | Save file | Edits |
 | --- | --- | --- | --- |
 | Super Mario World | Super Nintendo | 2 KiB SRAM | Level and event flags, submaps, player positions, Switch Palaces, and exit count for each file |
+| Super Mario World 2: Yoshi's Island | Super Nintendo | 32 KiB or 64 KiB SRAM | Lives, and the high score of each open stage, in all three files |
 | Super Mario Kart | Super Nintendo | 2 KiB SRAM | Grand Prix trophies and time trial records |
 | Super Mario RPG | Super Nintendo | 32 KiB SRAM | Scalar fields of one slot; party stats, inventory, and equipment are omitted |
 | Super Mario 64 | Nintendo 64 | 512 B EEPROM, or padded to 2 KiB | One Mario file (A to D) |
 | Mario Kart 64 | Nintendo 64 | 2 KiB EEPROM | Mario GP cup trophies, sound mode, and Time Trial records |
 | Paper Mario | Nintendo 64 | 128 KiB FlashRAM | Coins, Star Pieces, and Star Points |
 | Mario Party, Mario Party 2 | Nintendo 64 | 2 KiB EEPROM | Progression, board records, and minigame records |
+| Mario Kart: Double Dash!! | GameCube | `.gci` system file | Unlocked karts and features, Grand Prix results, Time Trial records, and the record name |
+| Mario Party 4 | GameCube, USA | `.gci` | Board records, total stars, unlocks, and rumble |
+| Mario Party 5 | GameCube, Europe and USA | `.gci` | Board records, total stars, unlocks, and rumble in each file |
+| Mario Party 6 | GameCube, USA | `.gci` | Star Bank stars, board play counts, and rumble in each file |
+| Super Mario 64 DS | Nintendo DS | 8 KiB raw save | Unlocked characters, and the stars, coin record, and cannon of each main course |
+| New Super Mario Bros. | Nintendo DS | 8 KiB raw save | Lives, coins, power-up, stored item, and Star Coins spent |
+| Mario & Luigi: Bowser's Inside Story | Nintendo DS | 8 KiB raw save | Coins, item counts, and the stats, level, and experience of Mario, Luigi, and Bowser |
+| Mario Kart DS | Nintendo DS | 256 KiB raw save | Nickname, unlocks, Grand Prix ranks, and mission ranks |
+| Mario Kart 7 | Nintendo 3DS | Decrypted `system0.dat` to `system2.dat` | Coins, StreetPass tags, online wins and losses, and VR points |
 | Wario Land: Super Mario Land 3 | Game Boy | 8 KiB SRAM | Gold, lives, and hearts as raw stored values in three slots |
 
 The [schema catalog](../../data/save-schemas/README.md) lists every field and omission for each game.
 
 ## What do you need?
 
-- The game's battery save from your emulator, such as `.srm`, `.sav`, `.eep`, or `.fla`. An emulator save state does not work.
+- The game's battery save from your emulator, such as `.srm`, `.sav`, `.eep`, `.fla`, or `.gci`. An emulator save state does not work.
 - For the Nintendo 64 games, the libretro Mupen64Plus-Next combined `.srm` also opens. Super Mario 64, Paper Mario, and both Mario Party games need the canonical byte order. The editor rejects a byte-swapped save.
 
 ## Edit the save
 
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
-2. Add the save file. Super Mario World opens without a game choice.
+2. Add the save file. These games open without a game choice:
+   - Super Mario World
+   - Super Mario World 2: Yoshi's Island
+   - Super Mario 64 DS
+   - New Super Mario Bros.
+   - Mario & Luigi: Bowser's Inside Story
+   - Mario Kart DS
+   - Mario Kart 7
+   - Mario Kart: Double Dash!!
+   - Mario Party 4
+   - Mario Party 5
+   - Mario Party 6
 3. For the other games, select **Choose game profile**. Pick the game and file, such as **Super Mario 64 (EEPROM, Mario A)**, then select **Open profile**.
 4. Check the integrity result. If checks block editing, restore a known-good backup.
 5. Change the fields, then select **Preview changes**.

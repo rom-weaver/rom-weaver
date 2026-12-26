@@ -1,11 +1,12 @@
 # Create patches from the CLI
 
-Build a patch from an original ROM and a modified one, and test the result before publishing it. New to the CLI? Start with [your first apply](../tutorials/cli-first-weave.md).
+Build a patch from an original ROM and a modified one, or convert a patch to another format, and test the result before publishing it. New to the CLI? Start with [your first apply](../tutorials/cli-first-weave.md).
 
 <!-- START doctoc -->
 ## Table of contents
 
 - [Create a patch](#create-a-patch)
+- [Convert a patch to another format](#convert-a-patch-to-another-format)
 - [Pipe the patch to another program](#pipe-the-patch-to-another-program)
 - [Test what you built](#test-what-you-built)
 - [Where next](#where-next)
@@ -39,6 +40,21 @@ rom-weaver patch create \
 ```
 
 To create a patch from cheat codes instead of a changed ROM, see [Share a cheat as a patch](bake-cheat-codes.md#share-a-cheat-as-a-patch).
+
+## Convert a patch to another format
+
+Pass the patch and the clean ROM it was made for. The output extension picks the new format:
+
+```bash
+rom-weaver patch create \
+  --original original.gba \
+  --patch release.ips \
+  --output release.bps
+```
+
+Repeat `--patch` to merge several patches into one, in the order they apply. Apply both the old and the new patch to the clean ROM and [compare the results](#test-what-you-built).
+
+IPS records nothing about the ROM it expects, so converting from IPS with the wrong ROM can succeed and produce a broken patch. Check the ROM against the author's checksum first.
 
 ## Pipe the patch to another program
 

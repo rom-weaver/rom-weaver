@@ -14,11 +14,11 @@ use rom_weaver_core::{
 };
 
 use crate::{
-    CsoContainerHandler, GcCisoContainerHandler, GczContainerHandler, NfsContainerHandler,
-    PbpContainerHandler, RarContainerHandler, RvzContainerHandler, SevenZContainerHandler,
-    StreamCompression, StreamContainerHandler, TarContainerHandler, TgcContainerHandler,
-    WbfsContainerHandler, WiaContainerHandler, XisoContainerHandler, Z3dsContainerHandler,
-    ZipContainerFlavor, ZipContainerHandler,
+    CiaContainerHandler, CsoContainerHandler, GcCisoContainerHandler, GczContainerHandler,
+    NfsContainerHandler, PbpContainerHandler, RarContainerHandler, RvzContainerHandler,
+    SevenZContainerHandler, StreamCompression, StreamContainerHandler, TarContainerHandler,
+    TgcContainerHandler, WbfsContainerHandler, WiaContainerHandler, XisoContainerHandler,
+    Z3dsContainerHandler, ZipContainerFlavor, ZipContainerHandler,
 };
 
 pub(crate) const ZIP: FormatDescriptor = FormatDescriptor {
@@ -166,6 +166,12 @@ pub(crate) const Z3DS: FormatDescriptor = FormatDescriptor {
     name: "z3ds",
     aliases: &["3ds"],
     extensions: &[".z3ds", ".zcci", ".zcxi", ".zcia", ".z3dsx"],
+};
+pub(crate) const CIA: FormatDescriptor = FormatDescriptor {
+    family: OperationFamily::Container,
+    name: "cia",
+    aliases: &[],
+    extensions: &[".cia"],
 };
 pub(crate) const XISO: FormatDescriptor = FormatDescriptor {
     family: OperationFamily::Container,
@@ -355,6 +361,7 @@ enum ContainerHandlerKind {
     Wbfs,
     Rvz,
     Z3ds,
+    Cia,
     Xiso,
 }
 
@@ -378,6 +385,7 @@ impl ContainerHandlerKind {
                 | Self::Wbfs
                 | Self::Rvz
                 | Self::Z3ds
+                | Self::Cia
                 | Self::Xiso
         )
     }
@@ -414,6 +422,7 @@ impl ContainerHandlerKind {
             Self::Wbfs => Arc::new(WbfsContainerHandler),
             Self::Rvz => Arc::new(RvzContainerHandler),
             Self::Z3ds => Arc::new(Z3dsContainerHandler),
+            Self::Cia => Arc::new(CiaContainerHandler),
             Self::Xiso => Arc::new(XisoContainerHandler),
         }
     }
@@ -639,6 +648,15 @@ static CONTAINER_FORMAT_REGISTRY: &[ContainerFormatRegistration] = &[
         handler: ContainerHandlerKind::Z3ds,
     },
     ContainerFormatRegistration {
+        descriptor: &CIA,
+        capabilities: RegisteredContainerCapabilities {
+            extract_threads: SINGLE_THREADED,
+            ..EXTRACT_ONLY_PARALLEL
+        },
+        default_output: None,
+        handler: ContainerHandlerKind::Cia,
+    },
+    ContainerFormatRegistration {
         descriptor: &XISO,
         capabilities: RegisteredContainerCapabilities {
             probe_details: false,
@@ -726,6 +744,13 @@ pub struct ContainerRegistry {
     handlers: Vec<Arc<dyn ContainerHandler>>,
 }
 
+/// Whether `handler` converts a file that is itself a ROM. Patching, checksums, compression, and
+/// archive descent MUST see such a file as it is. Only an explicit extract reaches the handler,
+/// through [`ContainerRegistry::probe_for_extract`].
+fn converts_rom_on_request(handler: &dyn ContainerHandler) -> bool {
+    handler.descriptor().name == CIA.name
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CompressFormatRecommendation {
     pub format_name: &'static str,
@@ -757,13 +782,32 @@ impl ContainerRegistry {
         &self.handlers
     }
 
-    pub fn probe(&self, path: &Path) -> Option<Arc<dyn ContainerHandler>> {
-        let mut extension_match = None;
-        for handler in self
+    /// Like [`Self::probe`], but also returns the formats that convert a ROM only on request.
+    pub fn probe_for_extract(&self, path: &Path) -> Option<Arc<dyn ContainerHandler>> {
+        let mut conversions = self
             .handlers
             .iter()
-            .filter(|handler| handler.descriptor().matches_path(path))
-        {
+            .filter(|handler| converts_rom_on_request(handler.as_ref()));
+        conversions
+            .clone()
+            .find(|handler| matches!(handler.probe(path), ProbeConfidence::Signature))
+            .cloned()
+            .or_else(|| self.probe(path))
+            .or_else(|| {
+                conversions
+                    .find(|handler| handler.descriptor().matches_path(path))
+                    .cloned()
+            })
+    }
+
+    pub fn probe(&self, path: &Path) -> Option<Arc<dyn ContainerHandler>> {
+        let mut extension_match = None;
+        let handlers = || {
+            self.handlers
+                .iter()
+                .filter(|handler| !converts_rom_on_request(handler.as_ref()))
+        };
+        for handler in handlers().filter(|handler| handler.descriptor().matches_path(path)) {
             match handler.probe(path) {
                 ProbeConfidence::Signature => return Some(handler.clone()),
                 ProbeConfidence::Extension => {
@@ -773,8 +817,7 @@ impl ContainerRegistry {
                 }
             }
         }
-        self.handlers
-            .iter()
+        handlers()
             .find(|handler| matches!(handler.probe(path), ProbeConfidence::Signature))
             .cloned()
             .or(extension_match)
@@ -820,10 +863,11 @@ impl ContainerRegistry {
     /// Unlike [`Self::probe`], this never reads the file (the output usually does not exist yet
     /// when a format is being chosen). Returns the first registered handler whose descriptor
     /// extensions match `path`; capability checks (create vs extract-only) are left to the caller
-    /// so it can surface the right error.
+    /// so it can surface the right error. A `.cia` output is a plain ROM, not a container.
     pub fn find_by_output_extension(&self, path: &Path) -> Option<Arc<dyn ContainerHandler>> {
         self.handlers
             .iter()
+            .filter(|handler| !converts_rom_on_request(handler.as_ref()))
             .find(|handler| handler.descriptor().matches_path(path))
             .cloned()
     }

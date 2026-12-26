@@ -829,6 +829,22 @@ describe("SaveEditor", () => {
     expect(screen.getByRole("tab", { name: /File 1/ }).textContent).not.toContain("Edited");
   });
 
+  it("names a slot tab with the word its field labels use", async () => {
+    inspectSave.mockResolvedValueOnce(
+      documentResult([
+        textField({ id: "slot_1.text.greeting" }),
+        moneyField({ id: "slot_1.resources.money", label: "Slot 1 money" }),
+        moneyField({ id: "slot_2.resources.money", label: "File 2 money" }),
+        moneyField({ id: "slot_3.resources.money", label: "Slot 30 money" }),
+      ]),
+    );
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await chooseFile();
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Slot 1", "File 2", "File 3"]);
+    const state = getAgentWorkflow("save-editor")?.getState() as { slots: { title: string }[] };
+    expect(state.slots.map((slot) => slot.title)).toEqual(["Slot 1", "File 2", "File 3"]);
+  });
+
   it("shows pending changes, supports one-field reset, all reset, and dry-run preview", async () => {
     render(<SaveEditor onSessionChange={vi.fn()} />);
     await chooseFile();
@@ -1198,7 +1214,7 @@ describe("SaveEditor", () => {
     render(<SaveEditor onSessionChange={vi.fn()} />);
     await waitFor(() =>
       expect(
-        screen.getByText("No emulator saves yet. Save a game in Test to open its in-game save here."),
+        screen.getByText("No emulator saves yet. Save a game in the Emulator to open its in-game save here."),
       ).toBeTruthy(),
     );
     expect(screen.queryByRole("button", { name: /State only/ })).toBeNull();

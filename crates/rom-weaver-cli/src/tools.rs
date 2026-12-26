@@ -40,18 +40,78 @@ impl CliApp {
 
     pub(super) fn run_tools(&self, command: ToolsCommands) -> AppRunOutcome {
         match command {
-            ToolsCommands::PpfUndo(args) => self.run_ppf_undo(args),
+            ToolsCommands::PpfUndo(args) => self.run_ppf_undo(*args),
+            ToolsCommands::ChdVerify(args) => self.run_chd_verify(args),
             ToolsCommands::Msu1(args) => self.run_msu1(args),
-            ToolsCommands::Lpl(args) => self.run_lpl(args),
-            ToolsCommands::HeaderRemove(args) => self.run_header_remove(args),
-            ToolsCommands::HeaderAdd(args) => self.run_header_add(args),
-            ToolsCommands::N64ByteOrder(args) => self.run_n64_byte_order(args),
-            ToolsCommands::RepairChecksum(args) => self.run_repair_checksum(args),
+            ToolsCommands::Lpl(args) => self.run_playlist(args.into()),
         }
     }
 
-    fn run_ppf_undo(&self, args: PpfUndoCommand) -> AppRunOutcome {
-        let command = "tools-ppf-undo";
+    /// `verify`: decode every hunk of a CHD and check its stored SHA-1s, writing
+    /// nothing. The checking itself lives in the CHD handler so hosts other than this CLI can
+    /// call it.
+    pub(super) fn run_chd_verify(&self, args: ChdVerifyCommand) -> AppRunOutcome {
+        let command = "verify";
+        let format = Some(rom_weaver_containers::chd::CHD.name.to_string());
+        trace!(
+            input = %args.input.display(),
+            parent = ?args.parent.as_ref().map(|path| path.display().to_string()),
+            threads = %args.threads,
+            "starting chd verify"
+        );
+        for (label, path) in std::iter::once(("CHD", &args.input))
+            .chain(args.parent.as_ref().map(|parent| ("parent CHD", parent)))
+        {
+            if let Some(report) =
+                self.require_readable_file(OperationFamily::Container, format.clone(), path, None)
+            {
+                return self.finish(command, report);
+            }
+            if !rom_weaver_core::file_starts_with(path, &rom_weaver_containers::chd::CHD_SIGNATURE)
+            {
+                return self.finish(
+                    command,
+                    OperationReport::failed(
+                        OperationFamily::Container,
+                        format,
+                        "validate",
+                        format!(
+                            "{label} `{}` is not a CHD file (no MComprHD signature); verify supports only CHD files",
+                            path.display()
+                        ),
+                        None,
+                    ),
+                );
+            }
+        }
+        let context = self.context(args.threads);
+        self.emit_running(
+            OperationLabel {
+                command,
+                family: OperationFamily::Container,
+                format: format.as_deref(),
+            },
+            "verify",
+            format!("verifying `{}`", args.input.display()),
+            Some(0.0),
+            context.single_thread_execution(),
+        );
+        let report = rom_weaver_containers::chd::ChdContainerHandler
+            .verify(&args.input, args.parent.as_deref(), &context)
+            .unwrap_or_else(|error| {
+                OperationReport::failed_with_error(
+                    OperationFamily::Container,
+                    format,
+                    "verify",
+                    error,
+                    context.single_thread_execution(),
+                )
+            });
+        self.finish(command, report)
+    }
+
+    pub(super) fn run_ppf_undo(&self, args: PpfUndoCommand) -> AppRunOutcome {
+        let command = "patch-undo";
         let execution = None;
         for (label, path) in [("ROM", &args.rom), ("PPF patch", &args.patch)] {
             if let Some(report) = self.require_readable_file(
@@ -62,7 +122,7 @@ impl CliApp {
             ) {
                 return self.finish(command, report);
             }
-            if super::path_access::paths_refer_to_same_file(path, &args.output) {
+            if rom_weaver_core::paths_refer_to_same_file(path, &args.output) {
                 return self.finish(
                     command,
                     OperationReport::failed(
@@ -122,7 +182,7 @@ impl CliApp {
                 select,
                 context,
                 AutoExtractResolutionLabels {
-                    command: "tools-ppf-undo",
+                    command: "patch-undo",
                     family: OperationFamily::Patch,
                     format: Some("PPF"),
                     source_label: label,
@@ -193,7 +253,7 @@ impl CliApp {
         }
         for destination in &outputs {
             for source in &sources {
-                if super::path_access::paths_refer_to_same_file(source, destination) {
+                if rom_weaver_core::paths_refer_to_same_file(source, destination) {
                     return Err(RomWeaverError::Validation(format!(
                         "PPF undo output and source `{}` resolve to the same file; choose a different --output path",
                         source.display()
@@ -210,7 +270,7 @@ impl CliApp {
         )?;
         self.emit_running(
             OperationLabel {
-                command: "tools-ppf-undo",
+                command: "patch-undo",
                 family: OperationFamily::Patch,
                 format: Some("PPF"),
             },
@@ -255,7 +315,7 @@ impl CliApp {
                 (ready_output, Vec::new())
             };
             let (compressed, codec) = self.run_patch_apply_compression(
-                "tools-ppf-undo",
+                "patch-undo",
                 plan,
                 vec![compression_input],
                 &overrides,

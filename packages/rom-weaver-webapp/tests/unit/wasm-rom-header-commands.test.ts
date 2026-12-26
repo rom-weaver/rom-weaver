@@ -17,13 +17,13 @@ const response = (details: unknown) => ({
 beforeEach(() => runJson.mockReset());
 
 describe("invokeRomWeaverRomInfoWorker", () => {
-  it("runs rom info on the staged ROM and returns its header fields", async () => {
+  it("probes the staged ROM and returns its header fields", async () => {
     const romInfo = { header_offset: 0, system: "gba", system_name: "Game Boy Advance", title: "GAME" };
     runJson.mockResolvedValue(response({ rom_info: romInfo }));
     await expect(invokeRomWeaverRomInfoWorker({ inputPath: "/rom.gba" })).resolves.toEqual(romInfo);
     expect(runJson.mock.calls[0][0]).toEqual({
-      type: "rom",
-      args: { type: "info", args: { input: "/rom.gba", no_extract: true } },
+      type: "probe",
+      args: { input: "/rom.gba", no_extract: true, rom_info: true },
     });
   });
 

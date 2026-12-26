@@ -1359,7 +1359,7 @@ mod tests {
                 .game
                 .fields
                 .iter()
-                .any(|field| field.id == "slot_2.name_1"),
+                .any(|field| &*field.id == "slot_2.name_1"),
             "name fields exist"
         );
         let bytes = apply(&source, &edits[3..7]).unwrap();

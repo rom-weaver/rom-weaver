@@ -1,6 +1,6 @@
-//! `rom info` and the `tools` header commands end to end through the CLI.
+//! The `header` commands and the ROM header fields of `probe`, end to end through the CLI.
 //!
-//! Each header tool must give the same bytes as the matching `patch apply`
+//! Each header command must give the same bytes as the matching `patch apply`
 //! option run with an empty IPS patch, so the fixtures here are applied both
 //! ways and compared byte for byte.
 
@@ -115,14 +115,14 @@ fn header_remove_matches_patch_apply_strip() {
     let patch_output = temp.child("patch.sfc").path().to_path_buf();
 
     let json = run_tool(&[
-        "tools",
-        "header-remove",
+        "header",
+        "remove",
         "--input",
         path_str(&input),
         "--output",
         path_str(&tool_output),
     ]);
-    assert_eq!(json["command"], "tools-header-remove");
+    assert_eq!(json["command"], "header-remove");
     assert_eq!(json["details"]["header"]["kind"], "snes-copier");
     assert_eq!(json["details"]["header"]["bytes"], 512);
 
@@ -140,8 +140,8 @@ fn header_remove_rejects_rom_without_header() {
     command_stdout(
         &[
             "--json",
-            "tools",
-            "header-remove",
+            "header",
+            "remove",
             "--input",
             path_str(&input),
             "--output",
@@ -168,8 +168,8 @@ fn header_add_restores_copied_and_blank_headers() {
 
     let from_output = temp.child("from.smc").path().to_path_buf();
     run_tool(&[
-        "tools",
-        "header-add",
+        "header",
+        "add",
         "--input",
         path_str(&input),
         "--from",
@@ -181,8 +181,8 @@ fn header_add_restores_copied_and_blank_headers() {
 
     let blank_output = temp.child("blank.smc").path().to_path_buf();
     run_tool(&[
-        "tools",
-        "header-add",
+        "header",
+        "add",
         "--input",
         path_str(&input),
         "--blank",
@@ -198,8 +198,8 @@ fn header_add_restores_copied_and_blank_headers() {
     command_stdout(
         &[
             "--json",
-            "tools",
-            "header-add",
+            "header",
+            "add",
             "--input",
             path_str(&donor),
             "--blank",
@@ -212,51 +212,30 @@ fn header_add_restores_copied_and_blank_headers() {
 }
 
 #[test]
-fn n64_byte_order_converts_between_all_orders() {
+fn convert_changes_n64_byte_order_between_all_orders() {
     let temp = setup_temp_dir();
     let z64 = n64_z64();
     let input = write_fixture(&temp, "game.z64", &z64);
-
-    let v64_output = temp.child("game.v64").path().to_path_buf();
-    let json = run_tool(&[
-        "tools",
-        "n64-byte-order",
-        "--input",
-        path_str(&input),
-        "--to",
-        "v64",
-        "--output",
-        path_str(&v64_output),
-    ]);
-    assert_eq!(json["details"]["n64_byte_order"]["to"], "v64");
-    let v64 = fs::read(&v64_output).expect("v64 output");
-    assert_eq!(v64, swap_16(&z64));
-
-    let n64_output = temp.child("game.n64").path().to_path_buf();
-    run_tool(&[
-        "tools",
-        "n64-byte-order",
-        "--input",
-        path_str(&v64_output),
-        "--to",
-        "n64",
-        "--output",
-        path_str(&n64_output),
-    ]);
-    assert_eq!(fs::read(&n64_output).expect("n64 output"), swap_32(&z64));
-
-    let back_output = temp.child("back.z64").path().to_path_buf();
-    run_tool(&[
-        "tools",
-        "n64-byte-order",
-        "--input",
-        path_str(&n64_output),
-        "--to",
-        "z64",
-        "--output",
-        path_str(&back_output),
-    ]);
-    assert_eq!(fs::read(&back_output).expect("z64 output"), z64);
+    let mut from = input;
+    for (name, expected) in [
+        ("game.v64", swap_16(&z64)),
+        ("game.n64", swap_32(&z64)),
+        ("back.z64", z64.clone()),
+    ] {
+        let output = temp.child(name).path().to_path_buf();
+        run_tool(&[
+            "convert",
+            "--input",
+            path_str(&from),
+            "--output",
+            path_str(&output),
+        ]);
+        assert!(
+            fs::read(&output).expect("converted ROM") == expected,
+            "{name}: wrong byte order"
+        );
+        from = output;
+    }
 }
 
 #[test]
@@ -275,8 +254,8 @@ fn repair_checksum_matches_patch_apply_repair() {
         let tool_output = temp.child(format!("tool-{name}")).path().to_path_buf();
         let patch_output = temp.child(format!("patch-{name}")).path().to_path_buf();
         run_tool(&[
-            "tools",
-            "repair-checksum",
+            "header",
+            "repair",
             "--input",
             path_str(&input),
             "--output",
@@ -292,7 +271,7 @@ fn repair_checksum_matches_patch_apply_repair() {
             "{name}: tool and patch apply differ"
         );
 
-        let info = run_tool(&["rom", "info", "--input", path_str(&tool_output)]);
+        let info = run_tool(&["probe", "--input", path_str(&tool_output)]);
         assert_eq!(
             info["details"]["rom_info"]["checksum"]["valid"], true,
             "{name}: repaired checksum should be valid"
@@ -301,12 +280,12 @@ fn repair_checksum_matches_patch_apply_repair() {
 }
 
 #[test]
-fn rom_info_reports_snes_header_fields() {
+fn probe_shows_snes_header_fields() {
     let temp = setup_temp_dir();
     let input = write_fixture(&temp, "game.smc", &[vec![0_u8; 512], snes_lorom()].concat());
-    let json = run_tool(&["rom", "info", "--input", path_str(&input)]);
-    assert_eq!(json["command"], "rom-info");
-    assert_eq!(json["format"], "snes");
+    let json = run_tool(&["probe", "--input", path_str(&input)]);
+    assert_eq!(json["command"], "probe");
+    assert_eq!(json["format"], "rom-header");
     let info = &json["details"]["rom_info"];
     assert_eq!(info["system"], "snes");
     assert_eq!(info["title"], "SMOKE TEST CART");
@@ -319,10 +298,10 @@ fn rom_info_reports_snes_header_fields() {
 }
 
 #[test]
-fn rom_info_reads_byte_swapped_n64() {
+fn probe_reads_byte_swapped_n64() {
     let temp = setup_temp_dir();
     let input = write_fixture(&temp, "game.v64", &swap_16(&n64_z64()));
-    let json = run_tool(&["rom", "info", "--input", path_str(&input)]);
+    let json = run_tool(&["probe", "--input", path_str(&input)]);
     let info = &json["details"]["rom_info"];
     assert_eq!(info["system"], "n64");
     assert_eq!(info["title"], "SMOKE TEST N64");
@@ -331,8 +310,36 @@ fn rom_info_reads_byte_swapped_n64() {
 }
 
 #[test]
-fn rom_info_rejects_unknown_files() {
+fn probe_rejects_unknown_files() {
     let temp = setup_temp_dir();
     let input = write_fixture(&temp, "notes.bin", &[0x11_u8; 4096]);
-    command_stdout(&["--json", "rom", "info", "--input", path_str(&input)], 1);
+    command_stdout(&["--json", "probe", "--input", path_str(&input)], 1);
+}
+
+#[test]
+fn probe_prints_header_fields_without_the_raw_details() {
+    let temp = setup_temp_dir();
+    let input = write_fixture(&temp, "game.sfc", &snes_lorom());
+    let shown = String::from_utf8(command_stdout(&["probe", path_str(&input)], 0)).expect("utf8");
+    for line in [
+        "SMOKE TEST CART",
+        "USA",
+        "512 KiB (524288 bytes)",
+        "invalid, expected",
+    ] {
+        assert!(shown.contains(line), "missing `{line}` in:\n{shown}");
+    }
+    assert!(!shown.contains("Rom info"), "{shown}");
+}
+
+#[test]
+fn probe_reads_no_cartridge_header_from_a_disc_image() {
+    let temp = setup_temp_dir();
+    // A Mega CD disc also carries the Mega Drive system name at 0x100.
+    let mut disc = vec![0_u8; 0x1_0000];
+    disc[..16].copy_from_slice(b"SEGADISCSYSTEM  ");
+    disc[0x100..0x110].copy_from_slice(b"SEGA MEGA DRIVE ");
+    let input = write_fixture(&temp, "disc.iso", &disc);
+    let json = run_tool(&["probe", "--input", path_str(&input)]);
+    assert!(json["details"]["rom_info"].is_null(), "{json}");
 }

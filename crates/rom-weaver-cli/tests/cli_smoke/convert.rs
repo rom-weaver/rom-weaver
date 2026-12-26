@@ -1,0 +1,705 @@
+use super::shared::*;
+
+use super::cia::cia_builder::game;
+
+const SECTOR_SYNC: [u8; 12] = [
+    0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00,
+];
+
+fn text(path: &Path) -> &str {
+    path.to_str().expect("path")
+}
+
+fn convert(input: &Path, output: &Path, extra: &[&str], code: i32) -> Value {
+    let mut args = vec!["convert", text(input), "--output", text(output), "--json"];
+    args.extend_from_slice(extra);
+    parse_single_json_line(&command_stdout(&args, code))
+}
+
+/// Convert and return the output's bytes.
+fn converted(input: &Path, output: &Path) -> Vec<u8> {
+    let report = convert(input, output, &[], 0);
+    assert_eq!(report["command"], "convert", "{report}");
+    assert_eq!(report["status"], "succeeded", "{report}");
+    let first = &report["details"]["emitted_files"][0];
+    assert_eq!(
+        first["file_name"],
+        output
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("name"),
+        "{report}"
+    );
+    fs::read(output).expect("converted output")
+}
+
+/// Assert a refusal that names `needle`, writes nothing, and reads the same in a dry run.
+fn refused(input: &Path, output: &Path, extra: &[&str], needle: &str) {
+    for dry_run in [false, true] {
+        let mut args = extra.to_vec();
+        if dry_run {
+            args.push("--dry-run");
+        }
+        let report = convert(input, output, &args, 1);
+        let label = report["label"].as_str().expect("label");
+        assert!(label.contains(needle), "dry_run={dry_run}: {label}");
+        assert!(!output.exists(), "dry_run={dry_run}: output left behind");
+    }
+}
+
+fn extracted(archive: &Path, out_dir: &Path) {
+    command_stdout(
+        &[
+            "extract",
+            text(archive),
+            "--output",
+            text(out_dir),
+            "--no-ignore",
+            "--no-nested-extract",
+        ],
+        0,
+    );
+}
+
+/// 2048-byte sectors with an ISO9660 volume descriptor at sector 16.
+fn cd_iso(sectors: usize) -> Vec<u8> {
+    let mut iso = pseudo_random_bytes(sectors * 2048, 7);
+    iso[16 * 2048..16 * 2048 + 7].copy_from_slice(b"\x01CD001\x01");
+    iso
+}
+
+/// Wrap 2048-byte sectors in raw 2352-byte ones of `mode`.
+fn raw_sectors(iso: &[u8], mode: u8) -> Vec<u8> {
+    let mut raw = Vec::new();
+    for data in iso.chunks_exact(2048) {
+        raw.extend_from_slice(&SECTOR_SYNC);
+        raw.extend_from_slice(&[0, 2, 0, mode]);
+        if mode == 2 {
+            raw.extend_from_slice(&[0, 0, 8, 0, 0, 0, 8, 0]);
+        }
+        raw.extend_from_slice(data);
+        raw.resize(raw.len().next_multiple_of(2352), 0);
+    }
+    raw
+}
+
+fn write_cue(dir: &TempDir, name: &str, mode: &str, bin: &[u8]) -> PathBuf {
+    fs::write(dir.child(format!("{name}.bin")).path(), bin).expect("bin");
+    let cue = dir.child(format!("{name}.cue"));
+    fs::write(
+        cue.path(),
+        format!("FILE \"{name}.bin\" BINARY\n  TRACK 01 {mode}\n    INDEX 01 00:00:00\n"),
+    )
+    .expect("cue");
+    cue.path().to_path_buf()
+}
+
+/// One data track and one audio track in a single `.bin`.
+fn write_two_track_cue(dir: &TempDir, name: &str) -> (PathBuf, Vec<u8>) {
+    let mut bin = raw_sectors(&cd_iso(20), 1);
+    bin.extend_from_slice(&[0x5A; 2352 * 8]);
+    let cue = write_cue(dir, name, "MODE1/2352", &bin);
+    let mut sheet = fs::read_to_string(&cue).expect("cue");
+    sheet.push_str("  TRACK 02 AUDIO\n    INDEX 01 00:00:20\n");
+    fs::write(&cue, sheet).expect("cue");
+    (cue, bin)
+}
+
+/// A CSO v1 image that stores every block uncompressed.
+fn cso(iso: &[u8]) -> Vec<u8> {
+    let blocks = iso.len() / 2048;
+    let data_start = 24 + (blocks + 1) * 4;
+    let mut out = b"CISO".to_vec();
+    out.extend_from_slice(&24_u32.to_le_bytes());
+    out.extend_from_slice(&(iso.len() as u64).to_le_bytes());
+    out.extend_from_slice(&2048_u32.to_le_bytes());
+    out.extend_from_slice(&[1, 0, 0, 0]);
+    for block in 0..=blocks {
+        out.extend_from_slice(&((data_start + block * 2048) as u32 | 0x8000_0000).to_le_bytes());
+    }
+    out.extend_from_slice(iso);
+    out
+}
+
+#[test]
+fn a_cso_becomes_a_chd_and_comes_back_as_the_same_iso() {
+    let temp = setup_temp_dir();
+    let iso = cd_iso(24);
+    let source = temp.child("game.cso");
+    fs::write(source.path(), cso(&iso)).expect("cso");
+    let chd = temp.child("game.chd");
+    let bytes = converted(source.path(), chd.path());
+    assert_eq!(&bytes[..8], b"MComprHD");
+
+    // The CHD matches the one `compress` writes from the extracted ISO.
+    fs::create_dir(temp.child("plain").path()).expect("dir");
+    let plain = temp.child("plain/game.iso");
+    assert_eq!(converted(source.path(), plain.path()), iso);
+    let reference = temp.child("reference.chd");
+    command_stdout(
+        &[
+            "compress",
+            text(plain.path()),
+            "--output",
+            text(reference.path()),
+        ],
+        0,
+    );
+    assert_eq!(bytes, fs::read(reference.path()).expect("reference"));
+
+    // A CD-format CHD holds a CUE and BIN; its only track is the ISO.
+    assert_eq!(converted(chd.path(), temp.child("back.iso").path()), iso);
+}
+
+#[test]
+fn a_disc_sheet_keeps_its_tracks_in_every_output() {
+    let temp = setup_temp_dir();
+    let (cue, bin) = write_two_track_cue(&temp, "disc");
+    let chd = temp.child("disc.chd");
+    converted(&cue, chd.path());
+
+    // The tracks take the output's name and the sheet names them.
+    let renamed = temp.child("out/New Name.cue");
+    let sheet = converted(chd.path(), renamed.path());
+    let sheet = String::from_utf8(sheet).expect("sheet");
+    assert!(sheet.starts_with("FILE \"New Name.bin\" BINARY"), "{sheet}");
+    assert_eq!(
+        fs::read(temp.child("out/New Name.bin").path()).expect("bin"),
+        bin
+    );
+
+    let split = temp.child("split/Game.cue");
+    let report = convert(chd.path(), split.path(), &["--split-bin"], 0);
+    let names: Vec<&str> = report["details"]["emitted_files"]
+        .as_array()
+        .expect("files")
+        .iter()
+        .map(|file| file["file_name"].as_str().expect("name"))
+        .collect();
+    assert_eq!(
+        names,
+        ["Game.cue", "Game (Track 1).bin", "Game (Track 2).bin"]
+    );
+
+    for input in [cue.as_path(), chd.path()] {
+        for extension in ["zip", "7z"] {
+            let archive = temp.child(format!("packed.{extension}"));
+            convert(input, archive.path(), &["--force"], 0);
+            let out_dir = temp.child(format!("unpacked-{extension}"));
+            extracted(archive.path(), out_dir.path());
+            assert_eq!(
+                fs::read(out_dir.child("disc.bin").path()).expect("bin"),
+                bin
+            );
+            assert!(out_dir.child("disc.cue").path().is_file());
+            fs::remove_dir_all(out_dir.path()).expect("clean");
+        }
+    }
+    refused(&cue, temp.child("disc.iso").path(), &[], "2 tracks");
+    refused(&cue, temp.child("again.cue").path(), &[], "already a .cue");
+}
+
+#[test]
+fn an_existing_track_is_refused_and_a_failed_set_is_taken_back() {
+    let temp = setup_temp_dir();
+    let (cue, bin) = write_two_track_cue(&temp, "disc");
+    let chd = temp.child("disc.chd");
+    converted(&cue, chd.path());
+    let occupied = temp.child("copy.bin");
+    fs::write(occupied.path(), b"keep").expect("occupied");
+    let report = convert(chd.path(), temp.child("copy.cue").path(), &[], 1);
+    assert!(
+        report["label"]
+            .as_str()
+            .expect("label")
+            .contains("refusing to overwrite"),
+        "{report}"
+    );
+    assert_eq!(fs::read(occupied.path()).expect("kept"), b"keep");
+    assert!(!temp.child("copy.cue").path().exists());
+    convert(chd.path(), temp.child("copy.cue").path(), &["--force"], 0);
+    assert_eq!(fs::read(occupied.path()).expect("replaced"), bin);
+}
+
+#[test]
+fn a_single_data_track_and_an_iso_convert_both_ways() {
+    let temp = setup_temp_dir();
+    let iso = cd_iso(20);
+    for (name, mode_name, mode) in [("one", "MODE1/2352", 1), ("two", "MODE2/2352", 2)] {
+        let cue = write_cue(&temp, name, mode_name, &raw_sectors(&iso, mode));
+        let output = temp.child(format!("{name}.iso"));
+        assert_eq!(converted(&cue, output.path()), iso, "{mode_name}");
+    }
+    let loose = temp.child("loose.iso");
+    assert_eq!(converted(temp.child("one.bin").path(), loose.path()), iso);
+
+    let cue = temp.child("sheet/plain.cue");
+    let sheet = converted(loose.path(), cue.path());
+    assert_eq!(
+        String::from_utf8(sheet).expect("sheet"),
+        "FILE \"plain.bin\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n"
+    );
+    assert_eq!(
+        fs::read(temp.child("sheet/plain.bin").path()).expect("bin"),
+        iso
+    );
+    assert_eq!(converted(cue.path(), temp.child("round.iso").path()), iso);
+
+    // A form 2 sector holds more than an .iso can store.
+    let mut form2 = raw_sectors(&iso, 2);
+    form2[3 * 2352 + 18] |= 0x20;
+    let cue = write_cue(&temp, "stream", "MODE2/2352", &form2);
+    let output = temp.child("stream.iso");
+    let report = convert(&cue, output.path(), &[], 1);
+    assert!(
+        report["label"]
+            .as_str()
+            .expect("label")
+            .contains("sector 3 is a mode 2 form 2"),
+        "{report}"
+    );
+    assert!(!output.path().exists());
+}
+
+#[test]
+fn a_gdi_becomes_a_chd_and_back() {
+    let temp = setup_temp_dir();
+    fs::write(temp.child("disc01.bin").path(), vec![0x11; 2352 * 4]).expect("track");
+    fs::write(temp.child("disc02.bin").path(), vec![0x22; 2048 * 4]).expect("track");
+    let gdi = temp.child("disc.gdi");
+    fs::write(
+        gdi.path(),
+        "2\n1 0 4 2352 disc01.bin 0\n2 4 4 2048 disc02.bin 0\n",
+    )
+    .expect("gdi");
+    let chd = temp.child("disc.chd");
+    converted(gdi.path(), chd.path());
+    let output = temp.child("out/game.gdi");
+    let sheet = String::from_utf8(converted(chd.path(), output.path())).expect("sheet");
+    assert!(sheet.contains("game (Track 1).bin"), "{sheet}");
+    assert_eq!(
+        fs::read(temp.child("out/game (Track 2).bin").path()).expect("track"),
+        vec![0x22; 2048 * 4]
+    );
+    refused(gdi.path(), temp.child("disc.iso").path(), &[], "GD-ROM");
+    refused(
+        gdi.path(),
+        temp.child("other.cue").path(),
+        &[],
+        "cannot be converted to .cue",
+    );
+}
+
+#[test]
+fn every_gamecube_container_becomes_rvz_and_iso() {
+    let temp = setup_temp_dir();
+    let iso = build_test_gamecube_iso(0x20_0000);
+    let plain = temp.child("disc.iso");
+    fs::write(plain.path(), &iso).expect("iso");
+    write_wbfs_fixture_from_iso(plain.path(), temp.child("from-wbfs.wbfs").path());
+    write_ciso_fixture_from_iso(plain.path(), temp.child("from-ciso.ciso").path());
+    write_wia_fixture_from_iso(plain.path(), temp.child("from-wia.wia").path());
+    for name in [
+        "disc.iso",
+        "from-wbfs.wbfs",
+        "from-ciso.ciso",
+        "from-wia.wia",
+    ] {
+        let rvz = temp.child(format!("{name}.rvz"));
+        converted(temp.child(name).path(), rvz.path());
+        let back = converted(rvz.path(), temp.child(format!("{name}.back.iso")).path());
+        assert!(back.starts_with(&iso), "{name}");
+    }
+    let gcm = temp.child("disc.gcm");
+    assert_eq!(converted(plain.path(), gcm.path()), iso);
+    assert_eq!(converted(gcm.path(), temp.child("again.iso").path()), iso);
+    let zip = temp.child("wbfs.zip");
+    converted(temp.child("from-wbfs.wbfs").path(), zip.path());
+    let out_dir = temp.child("wbfs-zip");
+    extracted(zip.path(), out_dir.path());
+    assert!(out_dir.child("from-wbfs.iso").path().is_file());
+}
+
+#[test]
+fn an_xbox_image_is_rebuilt_both_ways_and_refused_as_chd() {
+    let temp = setup_temp_dir();
+    let xiso = temp.child("game.xiso");
+    write_xiso_fixture_from_directory(temp.child("tree").path(), xiso.path());
+    let iso = temp.child("game.iso");
+    converted(xiso.path(), iso.path());
+    let rebuilt = temp.child("again.xiso.iso");
+    let report = convert(iso.path(), rebuilt.path(), &[], 0);
+    assert_eq!(report["format"], "xiso", "{report}");
+    assert_eq!(
+        fs::read(rebuilt.path()).expect("rebuilt"),
+        fs::read(iso.path()).expect("iso")
+    );
+    refused(iso.path(), temp.child("game.chd").path(), &[], "Xbox XISO");
+    fs::write(temp.child("cd.iso").path(), cd_iso(20)).expect("iso");
+    refused(
+        temp.child("cd.iso").path(),
+        temp.child("cd.xiso").path(),
+        &[],
+        "it can be written as .chd, .cue, .zip, .7z",
+    );
+}
+
+#[test]
+fn a_cia_becomes_a_cartridge_image_or_keeps_its_type() {
+    let temp = setup_temp_dir();
+    let source = temp.child("game.cia");
+    let cia = game().bytes();
+    fs::write(source.path(), &cia).expect("cia");
+    let cci = converted(source.path(), temp.child("game.cci").path());
+    command_stdout(
+        &[
+            "extract",
+            text(source.path()),
+            "--output",
+            text(temp.child("ref").path()),
+        ],
+        0,
+    );
+    assert_eq!(
+        cci,
+        fs::read(temp.child("ref/game.cci").path()).expect("reference")
+    );
+    assert_eq!(converted(source.path(), temp.child("game.3ds").path()), cci);
+
+    // The output name decides whether a compressed CIA stays one.
+    for (name, back, expected) in [
+        ("game.zcci", "a.cci", &cci),
+        ("game.zcia", "b.cia", &cia),
+        ("game.z3ds", "c.cia", &cia),
+        ("game.z3ds", "d.cci", &cci),
+    ] {
+        let packed = temp.child(name);
+        convert(source.path(), packed.path(), &["--force"], 0);
+        assert_eq!(
+            &converted(packed.path(), temp.child(back).path()),
+            expected,
+            "{name}"
+        );
+    }
+    refused(
+        source.path(),
+        temp.child("game.zcxi").path(),
+        &[],
+        ".cia image",
+    );
+    refused(
+        temp.child("game.cci").path(),
+        temp.child("x.cia").path(),
+        &[],
+        ".zcci",
+    );
+
+    let mut encrypted = game();
+    encrypted.contents[0].flags = 1;
+    let locked = temp.child("locked.cia");
+    fs::write(locked.path(), encrypted.bytes()).expect("cia");
+    refused(
+        locked.path(),
+        temp.child("locked.cci").path(),
+        &[],
+        "encrypted",
+    );
+    refused(
+        locked.path(),
+        temp.child("locked.zcci").path(),
+        &[],
+        "encrypted",
+    );
+}
+
+#[test]
+fn a_damaged_cia_converts_with_a_warning() {
+    let temp = setup_temp_dir();
+    let (mut bytes, content_offset) = game().build();
+    bytes[content_offset + 0x6000 + 0x300] ^= 1;
+    let source = temp.child("game.cia");
+    fs::write(source.path(), &bytes).expect("cia");
+    for name in ["game.cci", "game.zcci"] {
+        let report = convert(source.path(), temp.child(name).path(), &[], 0);
+        let warnings = report["details"]["warnings"].as_array().expect("warnings");
+        assert_eq!(warnings.len(), 1, "{name}: {report}");
+        assert!(
+            warnings[0]
+                .as_str()
+                .expect("warning")
+                .starts_with("content 1 does not match"),
+            "{name}: {report}"
+        );
+    }
+}
+
+#[test]
+fn an_n64_rom_takes_the_byte_order_its_extension_names() {
+    let temp = setup_temp_dir();
+    let mut z64 = pseudo_random_bytes(4096, 3);
+    z64[..4].copy_from_slice(&[0x80, 0x37, 0x12, 0x40]);
+    let source = temp.child("game.z64");
+    fs::write(source.path(), &z64).expect("rom");
+    let v64 = converted(source.path(), temp.child("game.v64").path());
+    assert_eq!(&v64[..4], &[0x37, 0x80, 0x40, 0x12]);
+    let n64 = converted(temp.child("game.v64").path(), temp.child("game.n64").path());
+    assert_eq!(&n64[..4], &[0x40, 0x12, 0x37, 0x80]);
+    assert_eq!(
+        converted(temp.child("game.n64").path(), temp.child("back.z64").path()),
+        z64
+    );
+
+    // A dump named for the wrong order is fixed rather than called the same format.
+    let misnamed = temp.child("misnamed.z64");
+    fs::write(misnamed.path(), &v64).expect("rom");
+    assert_eq!(
+        converted(misnamed.path(), temp.child("fixed.z64").path()),
+        z64
+    );
+    refused(
+        source.path(),
+        temp.child("same.z64").path(),
+        &[],
+        "already a .z64",
+    );
+}
+
+#[test]
+fn an_archive_converted_to_an_archive_keeps_every_member() {
+    let temp = setup_temp_dir();
+    let rom = pseudo_random_bytes(5000, 1);
+    fs::write(temp.child("game.sfc").path(), &rom).expect("rom");
+    fs::write(temp.child("readme.txt").path(), b"hello").expect("text");
+    command_stdout(
+        &[
+            "compress",
+            text(temp.child("game.sfc").path()),
+            "-o",
+            text(temp.child("inner.zip").path()),
+        ],
+        0,
+    );
+    let source = temp.child("set.tar.gz");
+    write_tar_gz_fixture(
+        &[
+            (temp.child("game.sfc").path(), "roms/game.sfc"),
+            (temp.child("inner.zip").path(), "roms/inner.zip"),
+            (temp.child("readme.txt").path(), "readme.txt"),
+        ],
+        source.path(),
+    );
+    for name in ["set.7z", "set.zip"] {
+        let output = temp.child(name);
+        converted(source.path(), output.path());
+        let out_dir = temp.child(format!("{name}-out"));
+        extracted(output.path(), out_dir.path());
+        assert_eq!(
+            fs::read(out_dir.child("roms/game.sfc").path()).expect("rom"),
+            rom
+        );
+        assert!(out_dir.child("roms/inner.zip").path().is_file());
+        assert_eq!(
+            fs::read(out_dir.child("readme.txt").path()).expect("text"),
+            b"hello"
+        );
+    }
+    // One member of an archive, on its own.
+    let single = temp.child("one.sfc");
+    let selected = convert(
+        source.path(),
+        single.path(),
+        &["--select", "roms/game.sfc"],
+        0,
+    );
+    assert_eq!(selected["status"], "succeeded", "{selected}");
+    assert_eq!(fs::read(single.path()).expect("rom"), rom);
+    let ambiguous = convert(source.path(), temp.child("two.sfc").path(), &[], 1);
+    assert_eq!(
+        ambiguous["error_code"], "extract.ambiguous_entries",
+        "{ambiguous}"
+    );
+    refused(
+        source.path(),
+        temp.child("none.zip").path(),
+        &["--select", "missing.sfc"],
+        "missing.sfc",
+    );
+    refused(
+        temp.child("game.sfc").path(),
+        temp.child("game.zip").path(),
+        &["--select", "game.sfc"],
+        "is not one",
+    );
+}
+
+#[test]
+fn a_disc_inside_an_archive_converts_in_one_step() {
+    let temp = setup_temp_dir();
+    let (cue, _) = write_two_track_cue(&temp, "disc");
+    let zip = temp.child("disc.zip");
+    converted(&cue, zip.path());
+    let direct = temp.child("direct.chd");
+    let nested = temp.child("nested.chd");
+    converted(&cue, direct.path());
+    converted(zip.path(), nested.path());
+    assert_eq!(
+        fs::read(direct.path()).expect("direct"),
+        fs::read(nested.path()).expect("nested")
+    );
+}
+
+#[test]
+fn a_multi_disc_pbp_needs_one_disc_selected() {
+    let temp = setup_temp_dir();
+    let source = temp.child("game.pbp");
+    fs::write(
+        source.path(),
+        build_test_pbp_fixture(vec![
+            ("SLUS00001", build_test_pbp_iso(72, 1)),
+            ("SLUS00002", build_test_pbp_iso(72, 2)),
+        ]),
+    )
+    .expect("pbp");
+    let output = temp.child("game.chd");
+    let report = convert(source.path(), output.path(), &[], 1);
+    assert_eq!(
+        report["error_code"], "extract.ambiguous_entries",
+        "{report}"
+    );
+    let report = convert(source.path(), output.path(), &["--select", "*disc02*"], 0);
+    assert_eq!(report["status"], "succeeded", "{report}");
+}
+
+#[test]
+fn conversions_that_make_no_sense_say_what_is_possible() {
+    let temp = setup_temp_dir();
+    let rom = temp.child("game.sfc");
+    fs::write(rom.path(), pseudo_random_bytes(32 * 1024, 9)).expect("rom");
+    let patch = temp.child("hack.ips");
+    fs::write(patch.path(), b"PATCHEOF").expect("patch");
+    for (input, output, extra, needle) in [
+        (&rom, "game.iso", &[][..], "it can be written as .zip, .7z"),
+        (&rom, "game.chd", &[], "--format chd-raw"),
+        (&rom, "game.rvz", &[], "not a GameCube or Wii disc"),
+        (&rom, "game.z3ds", &[], "not a 3DS image"),
+        (&rom, "game.cso", &[], "can read cso but not write it"),
+        (&rom, "game.rar", &[], "can read rar but not write it"),
+        (&rom, "copy.sfc", &[], "already a .sfc"),
+        (&rom, "game", &[], "no file extension"),
+        (&rom, "game.iso", &["--level", "max"], "not compressed"),
+        (
+            &rom,
+            "game.zip",
+            &["--format", " "],
+            "--format cannot be empty",
+        ),
+        (&rom, "game.chd", &["--split-bin"], "--split-bin applies to"),
+        (&patch, "hack.bps", &[], "is a patch"),
+    ] {
+        refused(input.path(), temp.child(output).path(), extra, needle);
+    }
+    let raw = temp.child("raw.chd");
+    convert(rom.path(), raw.path(), &["--format", "chd-raw"], 0);
+    assert!(raw.path().is_file());
+
+    let report = convert(rom.path(), rom.path(), &["--force"], 1);
+    assert!(
+        report["label"]
+            .as_str()
+            .expect("label")
+            .contains("both the input and the output"),
+        "{report}"
+    );
+}
+
+#[test]
+fn a_dry_run_lists_the_files_and_writes_none() {
+    let temp = setup_temp_dir();
+    let iso = temp.child("disc.iso");
+    fs::write(iso.path(), cd_iso(20)).expect("iso");
+    let cue = temp.child("out/disc.cue");
+    let report = convert(iso.path(), cue.path(), &["--dry-run"], 0);
+    let writes = report["details"]["writes"].as_array().expect("writes");
+    assert_eq!(writes.len(), 2, "{report}");
+    assert!(!temp.child("out").path().exists());
+
+    let zip = temp.child("disc.zip");
+    converted(iso.path(), zip.path());
+    let report = convert(zip.path(), temp.child("disc.chd").path(), &["--dry-run"], 0);
+    let notes = report["details"]["notes"].to_string();
+    assert!(
+        notes.contains("checked only when the conversion runs"),
+        "{report}"
+    );
+    let report = convert(iso.path(), zip.path(), &["--dry-run"], 1);
+    assert!(
+        report["label"]
+            .as_str()
+            .expect("label")
+            .contains("refusing to overwrite"),
+        "{report}"
+    );
+}
+
+#[test]
+fn format_wins_over_the_extension_with_a_warning() {
+    let temp = setup_temp_dir();
+    let iso = temp.child("disc.iso");
+    fs::write(iso.path(), cd_iso(20)).expect("iso");
+    let chd = temp.child("disc.bin");
+    let report = convert(iso.path(), chd.path(), &["--format", "chd"], 0);
+    assert!(
+        report["details"]["warnings"][0]
+            .as_str()
+            .expect("warning")
+            .contains(".bin")
+    );
+    let back = temp.child("back.img");
+    let report = convert(chd.path(), back.path(), &["--format", "iso"], 0);
+    assert!(
+        report["details"]["warnings"][0]
+            .as_str()
+            .expect("warning")
+            .contains(".img")
+    );
+    assert_eq!(
+        fs::read(back.path()).expect("back"),
+        fs::read(iso.path()).expect("iso")
+    );
+}
+
+#[test]
+fn convert_reads_stdin_and_writes_stdout() {
+    let temp = setup_temp_dir();
+    let iso = cd_iso(20);
+    let output = Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .args([
+            "convert",
+            "-",
+            "--stdin-name",
+            "disc.iso",
+            "-f",
+            "chd",
+            "-o",
+            "-",
+        ])
+        .write_stdin(iso.clone())
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+    assert_eq!(&output[..8], b"MComprHD");
+    fs::write(temp.child("disc.chd").path(), output).expect("chd");
+    assert_eq!(
+        converted(temp.child("disc.chd").path(), temp.child("disc.iso").path()),
+        iso
+    );
+    Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .args(["convert", "-", "-o", "-"])
+        .write_stdin(iso)
+        .assert()
+        .code(2);
+}

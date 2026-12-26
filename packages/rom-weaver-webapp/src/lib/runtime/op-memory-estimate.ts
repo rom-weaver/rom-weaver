@@ -24,6 +24,8 @@ const patchMultiplier = (command: Extract<RomWeaverCommand, { type: "patch" }>):
     case "validate":
     case "create":
       return MULTIPLIER_DECODED;
+    case "undo":
+      return MULTIPLIER_STREAMED;
     default:
       return MULTIPLIER_DECODED;
   }

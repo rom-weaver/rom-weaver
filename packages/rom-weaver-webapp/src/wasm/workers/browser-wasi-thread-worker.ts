@@ -13,6 +13,7 @@ import type {
   ThreadWorkerReadyReply,
   ThreadWorkerShellReadyReply,
 } from "../browser-wasi-thread-pool.ts";
+import { createEngineCrashError, isWasmTrap } from "../browser-wasi-thread-errors.ts";
 import { formatErrorForTrace } from "./worker-trace-format.ts";
 
 /** Stream-routing fields shared by every command-style worker message. */
@@ -23,6 +24,7 @@ interface ThreadWorkerStreamSource {
 
 interface ThreadWorkerStreamPublisher {
   close: () => void;
+  crash: (error: unknown) => void;
   stderrLine: (line: string) => void;
   stdoutLine: (line: string) => void;
   traceLine: (line: string) => void;
@@ -129,6 +131,8 @@ async function runPoolThreadRequest(payload: ThreadWorkerPoolCommandMessage, con
     signalThreadState(control, THREAD_SLOT_STATE_IDLE);
   } catch (error) {
     stream?.traceLine(`[wasi-thread-worker] pool thread failed tid=${tid} ${formatErrorForTrace(error)}`);
+    // The engine can be blocked on this thread, so the page has to hear of its death from here.
+    if (isWasmTrap(error)) stream?.crash(error);
     Atomics.store(control, THREAD_SLOT_ERROR_INDEX, 1);
     signalThreadState(control, THREAD_SLOT_STATE_FAILED);
     self.postMessage({
@@ -194,6 +198,9 @@ function createStreamPublisher(
   return {
     close() {
       channel.close();
+    },
+    crash(error) {
+      channel.postMessage({ error: serializeError(createEngineCrashError(error, tid)), requestId, tid, type: "error" });
     },
     stderrLine(line) {
       publishLine(channel, requestId, tid, line, true);

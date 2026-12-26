@@ -67,6 +67,7 @@ export const ROOT_LEAF_SCRIPTS = [
   "quality-kani",
   "quality-miri",
   "quality-mutation",
+  "quality-mutation-webapp",
   "quality-native-unaligned",
   "quality-plan",
   "quality-reference",
@@ -484,7 +485,9 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
       /^packages\/rom-weaver-webapp\/src\/(?:lib\/(?:logging\.ts|runtime)|platform|storage|types|wasm|workers)(?:\/|$)/.test(
         path,
       ) ||
-      /^packages\/rom-weaver-webapp\/tests\/(?:fixtures|wasm)(?:\/|$)/.test(path)
+      /^packages\/rom-weaver-webapp\/tests\/(?:fixtures|wasm)(?:\/|$)/.test(path) ||
+      // tests/wasm/cia.test.mjs converts the guide's practice package.
+      path === "docs/samples/practice-discs/practice-package.cia"
     )
       result.wasm_runtime = true;
 

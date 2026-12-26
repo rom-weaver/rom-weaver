@@ -55,7 +55,7 @@ pub fn run_weave_tui(apply: &PatchApplyCommand) -> Result<WeaveCreateCommand, St
         .chain(&apply.patches)
         .chain(&apply.output)
         .find(|path| {
-            crate::path_access::paths_refer_to_same_file(recipe, path)
+            rom_weaver_core::paths_refer_to_same_file(recipe, path)
                 || matches!(
                     (recipe_identity.as_ref(), prospective_path(path, &mut 40)),
                     (Some(recipe), Some(path)) if recipe == &path
@@ -161,7 +161,7 @@ pub(crate) fn protect_recipe_paths(
         return report;
     }
     let collision = paths.iter().find(|path| {
-        crate::path_access::paths_refer_to_same_file(Path::new(DEFAULT_WEAVE_NAME), path)
+        rom_weaver_core::paths_refer_to_same_file(Path::new(DEFAULT_WEAVE_NAME), path)
     });
     if let Some(path) = collision {
         report.status = OperationStatus::Failed;

@@ -32,6 +32,8 @@ import {
   validateSettingsDraft,
 } from "../../src/webapp/settings/settings-state.ts";
 import { SettingsPanel } from "../../src/webapp/webapp-settings.tsx";
+import { setAppFont, WIDE_FONT } from "../setup/pinned-font.js";
+import { findTouchTargetProblems } from "./touch-targets-shared.js";
 // Load the real design system so axe + getComputedStyle see production colours.
 // deferred.css ships lazily in production (webapp.ts loads it at boot) but the dialog
 // and drawer surfaces under test here live in it, so the test loads it directly.
@@ -51,11 +53,15 @@ const VIEWPORTS = [
   { height: 768, name: "1024w small laptop", width: 1024 },
   { height: 900, name: "1280w desktop", width: 1280 },
   { height: 430, name: "740w landscape phone", width: 740 },
+  { font: WIDE_FONT, height: 430, name: "740w landscape phone, wide font", width: 740 },
 ];
 // vitest browser config default (vitest.browser.config.mjs); afterEach restores
 // it so viewport-agnostic tests run at a stable width.
 const DEFAULT_VIEWPORT = { height: 900, width: 1280 };
-const setViewport = (viewport) => page.viewport(viewport.width, viewport.height);
+const setViewport = async ({ font, height, width }) => {
+  await setAppFont(font);
+  await page.viewport(width, height);
+};
 
 let mountedRoot = null;
 let host = null;
@@ -196,6 +202,7 @@ describe("design-system accessibility", () => {
         await setViewport(viewport);
         await renderSample(theme);
         expect(await scanViolations(host)).toEqual([]);
+        expect(findTouchTargetProblems()).toEqual([]);
       });
     }
   }
@@ -336,6 +343,7 @@ describe("design-system sections + states (expanded)", () => {
         // sanity: the sections really are open (axe skips visibility:hidden content)
         expect(host.querySelectorAll(".cks.is-open").length).toBeGreaterThanOrEqual(3);
         expect(await scanViolations(host)).toEqual([]);
+        expect(findTouchTargetProblems()).toEqual([]);
       });
     }
   }
@@ -933,7 +941,9 @@ describe("webapp surface accessibility", () => {
           }
 
           const surfaceViolations = await scanViolations(host, { bestPractice: true, region: isPage });
-          violations.push(...surfaceViolations.map((violation) => `${name}: ${violation}`));
+          violations.push(
+            ...[...surfaceViolations, ...findTouchTargetProblems()].map((violation) => `${name}: ${violation}`),
+          );
         }
 
         expect(violations).toEqual([]);

@@ -1,9 +1,13 @@
 // @vitest-environment happy-dom
-import { fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { preloadCatalog } from "../../src/presentation/localization/index.ts";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
-import { getDefaultSettings, getSettingsUiState } from "../../src/webapp/settings/settings-state.ts";
+import {
+  getDefaultSettings,
+  getSettingsUiState,
+  SETTINGS_FIELD_METADATA,
+} from "../../src/webapp/settings/settings-state.ts";
 import { setAdvancedSettings } from "../../src/webapp/advanced-settings.ts";
 import { SettingsPanel } from "../../src/webapp/webapp-settings.tsx";
 import { createEmptyValidationState } from "../../src/webapp/webapp-state-types.ts";
@@ -12,7 +16,7 @@ describe("SettingsPanel sections", () => {
   it("hides threads and codec settings until Advanced is on", () => {
     setAdvancedSettings(false);
     const draftSettings = getDefaultSettings();
-    const { container, getByRole } = render(
+    const { container, queryByRole } = render(
       <RomWeaverSettingsProvider settings={draftSettings}>
         <SettingsPanel
           draftSettings={draftSettings}
@@ -25,13 +29,13 @@ describe("SettingsPanel sections", () => {
     const titles = () => Array.from(container.querySelectorAll(".setgroup .gtitle"), (title) => title.textContent);
 
     expect(container.querySelector("#settings-worker-threads")).toBeNull();
-    expect(titles()).not.toContain("Codecs");
-    expect(container.querySelector("#settings-group-compression")).not.toBeNull();
-    fireEvent.click(getByRole("button", { name: "Show advanced" }));
+    expect(titles()).toEqual(["Webapp", "Compression", "Behavior"]);
+    // The console's Advanced switch is the only control for these fields.
+    expect(queryByRole("button", { name: /advanced/i })).toBeNull();
+    act(() => setAdvancedSettings(true));
     expect(container.querySelector("#settings-worker-threads")).not.toBeNull();
-    expect(titles()).toContain("Codecs");
-    expect(container.querySelector(".console-hidden-note")).toBeNull();
-    setAdvancedSettings(false);
+    expect(titles()).toEqual(["Webapp", "Codecs", "RVZ", "Compression", "Behavior"]);
+    act(() => setAdvancedSettings(false));
   });
 
   it("starts with the offline-copy choice enabled and stages changes", () => {
@@ -51,6 +55,25 @@ describe("SettingsPanel sections", () => {
     expect(checkbox.checked).toBe(true);
     fireEvent.click(checkbox);
     expect(onDraftChange).toHaveBeenCalledWith("offlineCopyEnabled", false);
+  });
+
+  it("explains every setting that turns something on or off", () => {
+    const draftSettings = getDefaultSettings();
+    const { container, getByRole } = render(
+      <RomWeaverSettingsProvider settings={draftSettings}>
+        <SettingsPanel
+          draftSettings={draftSettings}
+          onDraftChange={() => undefined}
+          uiState={getSettingsUiState(draftSettings)}
+          validation={createEmptyValidationState()}
+        />
+      </RomWeaverSettingsProvider>,
+    );
+    const names = Object.values(SETTINGS_FIELD_METADATA)
+      .filter((field) => field.kind === "checkbox" && container.querySelector(`#${field.id}`))
+      .map((field) => field.label);
+    expect(names).toContain("Enable alpha tools");
+    for (const name of names) expect(getByRole("button", { name: `About ${name}` })).toBeTruthy();
   });
 
   it("separates Webapp presentation and Behavior workflow settings", () => {

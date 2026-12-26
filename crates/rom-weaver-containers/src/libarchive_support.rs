@@ -14,7 +14,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use crate::extract_support::ExtractIoBufferPool;
+use crate::extract_support::IoBufferPool;
 use crate::libarchive::{
     EntryFileType, EntrySpec, ReadArchive, ReadFilter as LibarchiveReadFilter,
     RegularArchiveProbeFormat as LibarchiveProbeFormat, SelectedRegularArchiveEntry, WriteArchive,
@@ -32,7 +32,7 @@ use rom_weaver_core::{
     SharedThreadPool, ThreadCapability, ThreadExecution, bounded_items_for_threads,
     check_output_available, create_extract_output_file, decode_memory_budget_bytes,
     emit_container_running_progress, maybe_emit_container_byte_progress, normalize_archive_name,
-    select_kind_filter_matches, should_ignore_common_container_file,
+    select_kind_filter_matches, should_ignore_common_container_file, worker_builder,
 };
 use tracing::{debug, trace};
 
@@ -1365,7 +1365,7 @@ impl ExtractChecksumTimingSample<'_> {
 /// bytes past the read length, and sending the full window would hand the writer stale data. An
 /// empty return means end of entry, and the buffer goes straight back to the pool.
 fn read_pooled_extract_chunk<R: Read + ?Sized>(
-    pool: &ExtractIoBufferPool,
+    pool: &IoBufferPool,
     reader: &mut R,
 ) -> IoResult<Vec<u8>> {
     let mut buffer = pool.take();
@@ -1400,7 +1400,7 @@ fn extract_libarchive_task_chunk_to_sender(
     chunk: &[LibarchiveExtractTask],
     format_name: &str,
     sender: &mpsc::SyncSender<LibarchiveExtractOutput>,
-    buffer_pool: &ExtractIoBufferPool,
+    buffer_pool: &IoBufferPool,
 ) -> Result<()> {
     if chunk.is_empty() {
         return Ok(());
@@ -1609,7 +1609,7 @@ fn extract_libarchive_tasks_serial(
 struct LibarchiveParallelExtractWriter<'a> {
     context: &'a OperationContext,
     progress: &'a LibarchiveExtractProgress<'a>,
-    buffer_pool: &'a ExtractIoBufferPool,
+    buffer_pool: &'a IoBufferPool,
     format_name: &'static str,
     overwrite: bool,
     hasher_share: usize,
@@ -1782,7 +1782,7 @@ fn extract_libarchive_tasks_parallel(
     // Buffers live in one of three places: a worker filling one, the channel, or the writer.
     // Sizing the free list to that ceiling means recycling never drops a buffer and the steady
     // state stops allocating entirely.
-    let buffer_pool = ExtractIoBufferPool::new(
+    let buffer_pool = IoBufferPool::new(
         LIBARCHIVE_PARALLEL_EXTRACT_CHUNK_BYTES,
         worker_count
             .saturating_add(inflight_items)
@@ -1801,31 +1801,36 @@ fn extract_libarchive_tasks_parallel(
     };
     let mut write_result = Ok(());
 
-    thread::scope(|scope| -> Result<()> {
-        let producer = thread::Builder::new()
-            .name("rom-weaver-libarchive-extract".to_string())
-            .stack_size(PARALLEL_COORDINATOR_STACK_SIZE_BYTES)
-            .spawn_scoped(scope, || {
-                pool.expect("parallel extract builds a worker pool")
-                    .install(|| {
-                        task_chunks
-                            .into_par_iter()
-                            .try_for_each_with(sender, |sender, chunk| {
-                                extract_libarchive_task_chunk_to_sender(
-                                    source,
-                                    chunk,
-                                    format_name,
-                                    sender,
-                                    &buffer_pool,
-                                )
-                            })
-                    })
-            })
-            .map_err(|error| {
-                RomWeaverError::Validation(format!(
-                    "failed to start parallel {format_name} extract coordinator: {error}"
-                ))
-            })?;
+    let coordinator_started = thread::scope(|scope| -> Result<bool> {
+        let coordinator = || {
+            pool.expect("parallel extract builds a worker pool")
+                .install(|| {
+                    task_chunks
+                        .into_par_iter()
+                        .try_for_each_with(sender, |sender, chunk| {
+                            extract_libarchive_task_chunk_to_sender(
+                                source,
+                                chunk,
+                                format_name,
+                                sender,
+                                &buffer_pool,
+                            )
+                        })
+                })
+        };
+        let spawned = worker_builder(0).and_then(|builder| {
+            builder
+                .name("rom-weaver-libarchive-extract".to_string())
+                .stack_size(PARALLEL_COORDINATOR_STACK_SIZE_BYTES)
+                .spawn_scoped(scope, coordinator)
+        });
+        let producer = match spawned {
+            Ok(producer) => producer,
+            Err(error) => {
+                debug!(format = format_name, %error, "parallel extract coordinator refused");
+                return Ok(false);
+            }
+        };
 
         let mut receiver = Some(receiver);
         while let Some(active_receiver) = receiver.as_ref() {
@@ -1855,8 +1860,12 @@ fn extract_libarchive_tasks_parallel(
                 output.archive_name
             )));
         }
-        Ok(())
+        Ok(true)
     })?;
+    if !coordinator_started {
+        // The browser pool can be full of parked rayon workers, so extract on this thread.
+        return extract_libarchive_tasks_serial(request, tasks, context, progress);
+    }
     Ok((writer.written_bytes, writer.output_checksums))
 }
 
@@ -2019,6 +2028,7 @@ fn check_libarchive_destinations(
     for task in tasks {
         ensure_extract_path_has_no_links(&request.out_dir, &task.output_path)?;
         if !task.is_dir {
+            request.ensure_output_is_not_source(&task.output_path)?;
             check_output(&task.output_path, request.overwrite)?;
         }
     }
@@ -2217,7 +2227,7 @@ mod tests {
 
     #[test]
     fn pooled_chunks_never_expose_stale_bytes_after_a_short_read() {
-        let pool = ExtractIoBufferPool::new(16, 4);
+        let pool = IoBufferPool::new(16, 4);
         let mut reader = ScriptedReader {
             chunks: vec![(0xAA, 16), (0xBB, 4)],
             position: 0,

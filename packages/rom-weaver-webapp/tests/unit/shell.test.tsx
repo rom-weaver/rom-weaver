@@ -15,6 +15,7 @@ import {
 } from "../../src/webapp/components/shell.tsx";
 import type { WorkflowTab } from "../../src/webapp/components/shell.tsx";
 import type { WorkflowEntryLink } from "../../src/webapp/components/shell-nav.tsx";
+import { readInitialOfflineReady } from "../../src/webapp/pwa/offline-warmup-client.ts";
 
 const withSettings = (children: ReactNode) => (
   <RomWeaverSettingsProvider settings={{}}>{children}</RomWeaverSettingsProvider>
@@ -555,7 +556,22 @@ describe("the status the prerendered shell resolves", () => {
 
   afterEach(() => {
     document.documentElement.removeAttribute("data-service-worker-enabled");
+    delete document.documentElement.dataset.runtimeState;
     Reflect.deleteProperty(navigator, "serviceWorker");
+  });
+
+  it.each([
+    ["installing", {}, "true"],
+    ["active", null, "false"],
+    ["disabled", {}, "true"],
+  ])("renders the %s state index.html drew, although the facts changed since", (drawn, controller, ready) => {
+    document.documentElement.dataset.serviceWorkerEnabled = "true";
+    document.documentElement.dataset.runtimeState = drawn;
+    setServiceWorker(controller);
+    window.localStorage.setItem("rom-weaver-offline-ready", ready);
+
+    expect(readInitialOfflineReady()).toBe(drawn === "active" || (drawn === "disabled" && ready === "true"));
+    expect(renderShell(readInitialOfflineReady() ? READY_WARMUP : undefined)).toContain(`data-sw="${drawn}"`);
   });
 
   it("resolves active once a controller and a finished warm-up are both present", () => {

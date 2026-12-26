@@ -146,6 +146,39 @@ impl<F: Read + Seek> Chd<F> {
 }
 
 impl ChdReaderMetadata {
+    /// The CRC-16 that a V5 map stores for each of the first `count` decoded hunks, following
+    /// hunks that repeat an earlier one. `None` when any of them has none: an uncompressed map,
+    /// a map before V5, or a hunk held by a parent CHD.
+    pub(crate) fn stored_hunk_crc16s(&self, count: u32) -> Option<Vec<u16>> {
+        (0..count)
+            .map(|hunk| self.stored_hunk_crc16(hunk))
+            .collect()
+    }
+
+    fn stored_hunk_crc16(&self, mut hunk: u32) -> Option<u16> {
+        loop {
+            let MapEntry::V5Compressed(entry) = self.map.get_entry(hunk as usize)? else {
+                return None;
+            };
+            match entry.hunk_type().ok()? {
+                CompressionTypeV5::CompressionType0
+                | CompressionTypeV5::CompressionType1
+                | CompressionTypeV5::CompressionType2
+                | CompressionTypeV5::CompressionType3
+                | CompressionTypeV5::CompressionNone => return Some(entry.hunk_crc()),
+                // A repeated hunk always names an earlier one, which also bounds this loop.
+                CompressionTypeV5::CompressionSelf => {
+                    let earlier = u32::try_from(entry.block_offset()).ok()?;
+                    if earlier >= hunk {
+                        return None;
+                    }
+                    hunk = earlier;
+                }
+                _ => return None,
+            }
+        }
+    }
+
     /// The reader MUST refer to the same file used to parse this header and map.
     pub(crate) fn open<F: Read + Seek>(
         &self,
@@ -205,6 +238,30 @@ impl<'a, F: Read + Seek> Hunk<'a, F> {
         Ok(read)
     }
 
+    /// Follow a copy-from-self reference to the hunk that stores the data.
+    ///
+    /// The references are followed here, and not by reading each hunk in turn, so that
+    /// references that loop return an error instead of overflowing the stack.
+    fn self_reference(&mut self, block_off: u64) -> Result<Hunk<'_, F>> {
+        let mut hunk_num = block_off as u32;
+        for _ in 0..self.inner.header.hunk_count() {
+            hunk_num = match self.inner.map().get_entry(hunk_num as usize) {
+                Some(MapEntry::V5Compressed(entry))
+                    if matches!(entry.hunk_type(), Ok(CompressionTypeV5::CompressionSelf)) =>
+                {
+                    entry.block_offset() as u32
+                }
+                Some(MapEntry::LegacyEntry(entry))
+                    if matches!(entry.hunk_type(), Ok(CompressionTypeLegacy::SelfHunk)) =>
+                {
+                    entry.block_offset() as u32
+                }
+                _ => return self.inner.hunk(hunk_num),
+            };
+        }
+        Err(Error::InvalidData)
+    }
+
     fn read_hunk_legacy(&mut self, comp_buf: &mut Vec<u8>, dest: &mut [u8]) -> Result<usize> {
         let map_entry = self
             .inner
@@ -253,7 +310,7 @@ impl<'a, F: Read + Seek> Hunk<'a, F> {
                         Crc::<u32>::verify_block_checksum(block_crc, dest, bytes_read_into)
                     }
                     CompressionTypeLegacy::SelfHunk => {
-                        let mut self_hunk = self.inner.hunk(block_off as u32)?;
+                        let mut self_hunk = self.self_reference(block_off)?;
                         let res = self_hunk.read_hunk_in(comp_buf, dest)?;
                         Ok(res)
                     }
@@ -310,13 +367,16 @@ impl<'a, F: Read + Seek> Hunk<'a, F> {
                         Crc::<u16>::verify_block_checksum(block_crc, dest, res)
                     }
                     CompressionTypeV5::CompressionSelf => {
-                        let mut self_hunk = self.inner.hunk(block_off as u32)?;
+                        let mut self_hunk = self.self_reference(block_off)?;
                         let res = self_hunk.read_hunk_in(comp_buf, dest)?;
                         Ok(res)
                     }
                     CompressionTypeV5::CompressionParent => {
                         let hunk_bytes = self.inner.header().hunk_size();
                         let unit_bytes = self.inner.header().unit_bytes();
+                        if !hunk_bytes.is_multiple_of(unit_bytes) {
+                            return Err(Error::InvalidData);
+                        }
                         let units_in_hunk = hunk_bytes / unit_bytes;
 
                         match self.inner.parent.as_deref_mut() {

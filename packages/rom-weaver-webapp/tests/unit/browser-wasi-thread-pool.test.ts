@@ -546,6 +546,29 @@ describe("thread worker pool saturation", () => {
     await expect(second.ready).rejects.toThrow("browser wasi thread worker 0 is already busy");
   });
 
+  it("does not count a device sleep between retries against the retry deadline", async () => {
+    const pool = createBrowserWasiThreadWorkerPool({ initialSize: 1 });
+    shellsOnline();
+    await pool.ready;
+    const first = pool.createCommand(commandOptions());
+    await flush();
+    commandReady(first.commandId);
+    await first.ready;
+
+    let now = 1_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const second = pool.createCommand(commandOptions());
+    await flush();
+    now += 5 * 60_000;
+    // Two retries pass after the sleep before the shell frees.
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    FakeWorker.instances[0]?.reply({ commandId: first.commandId, type: "command-done" });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    commandReady(second.commandId);
+
+    await expect(second.ready).resolves.toBeUndefined();
+  });
+
   it("retries while a shell is still busy and succeeds once it frees up", async () => {
     const pool = createBrowserWasiThreadWorkerPool({ initialSize: 1 });
     shellsOnline();

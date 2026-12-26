@@ -200,90 +200,105 @@ describe("emulator 7z worker", () => {
 });
 
 describe("emulator 7z hook", () => {
-  type Decompress = (
-    type: string,
-    data: Uint8Array,
-    onStatus: (text: string, progress: boolean) => void,
-    onFile?: (name: string, data: Uint8Array) => void,
-  ) => Promise<unknown>;
+  type Download = (path: string, ...rest: unknown[]) => Promise<unknown>;
+  type WorkerMessage7z = { data: WorkerMessage };
 
-  const install = (reply: (worker: FakeWorker) => void) => {
-    const stock = vi.fn<Decompress>(async () => "stock");
-    const window: Record<string, unknown> = {};
+  class FakeWorker {
+    static created: FakeWorker[] = [];
+    onerror?: (event: { message: string; preventDefault: () => void }) => void;
+    onmessage?: (event: WorkerMessage7z) => void;
+    posted: unknown[] = [];
+    terminated = false;
+    constructor(readonly url: string) {
+      FakeWorker.created.push(this);
+    }
+    postMessage(data: unknown) {
+      this.posted.push(data);
+    }
+    terminate() {
+      this.terminated = true;
+    }
+  }
+
+  const stockBytes = new TextEncoder().encode("stock extractor");
+
+  /** Run the hook with a fake player, then start a worker the way EmulatorJS's extractor does. */
+  const install = () => {
+    FakeWorker.created = [];
+    const blobs: unknown[] = [];
+    const window: Record<string, unknown> = { Worker: FakeWorker };
     const html = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", "nes");
     const script = html
       .split("<script>")
       .map((part) => part.slice(0, part.indexOf("</script>")))
-      .find((part) => part.includes("'EJS_COMPRESSION'"));
-    class HookWorker extends FakeWorker {
-      override postMessage() {
-        reply(this);
-      }
-    }
+      .find((part) => part.includes("'compression/extract7z.js'"));
     runInNewContext(script ?? "", {
-      Blob,
-      console: { warn: vi.fn() },
-      URL: { createObjectURL: () => "blob:worker", revokeObjectURL: vi.fn() },
+      Blob: class {
+        constructor(readonly parts: unknown[]) {
+          blobs.push(this);
+        }
+      },
+      console: { error: vi.fn(), warn: vi.fn() },
+      Promise,
+      URL: { createObjectURL: (blob: unknown) => `blob:${blobs.indexOf(blob)}` },
       window,
-      Worker: HookWorker,
     });
-    class Compression {}
-    Object.assign(Compression.prototype, { decompressFile: stock });
-    window.EJS_COMPRESSION = Compression;
-    const Patched = window.EJS_COMPRESSION as new () => { decompressFile: Decompress };
-    return { compression: new Patched(), stock };
+    const stock = vi.fn<Download>(async () => ({ data: { files: [{ bytes: stockBytes }] } }));
+    window.EJS_emulator = { downloadFile: stock };
+    const player = window.EJS_emulator as { downloadFile: Download };
+    const start = async (path = "compression/extract7z.js") => {
+      const response = (await player.downloadFile(path, "Support")) as { data: { files: [{ bytes: unknown }] } };
+      const Worker = window.Worker as new (url: string) => FakeWorker;
+      const worker = new Worker(`worker:${path}`);
+      const received: WorkerMessage[] = [];
+      worker.onmessage = ({ data }) => received.push(data);
+      worker.postMessage(archive);
+      return { received, response, worker };
+    };
+    return { blobs, start, stock };
   };
 
-  class FakeWorker {
-    onerror?: (event: { message: string; preventDefault: () => void }) => void;
-    onmessage?: (event: { data: WorkerMessage }) => void;
-    postMessage() {
-      // Each case replies from its own override.
-    }
-    terminate() {
-      // Nothing runs, so there is nothing to stop.
-    }
-  }
-
   const archive = new Uint8Array([1]);
+  const reply = (worker: FakeWorker, data: WorkerMessage) => worker.onmessage?.({ data });
 
-  it("resolves with the unpacked files and shows progress", async () => {
-    const data = new Uint8Array([7]);
-    const { compression, stock } = install((worker) => {
-      worker.onmessage?.({ data: { current: 1, t: 4, total: 4 } });
-      worker.onmessage?.({ data: { data, file: "core.wasm", t: 2 } });
-      worker.onmessage?.({ data: { t: 1 } });
-    });
-    const onStatus = vi.fn();
-    expect(await compression.decompressFile("7z", archive, onStatus)).toEqual({ "core.wasm": data });
-    expect(onStatus).toHaveBeenCalledWith(" 25%", true);
+  it("hands the decoder to EmulatorJS and passes its messages through", async () => {
+    const { start, stock } = install();
+    const { received, response } = await start();
+    const [fast] = FakeWorker.created;
     expect(stock).not.toHaveBeenCalled();
-  });
-
-  it("hands each file to the per-file callback", async () => {
+    expect(response.data.files[0].bytes).toMatchObject({ parts: [EMULATOR_7Z_WORKER_SOURCE] });
+    expect(fast?.posted).toEqual([archive]);
     const data = new Uint8Array([7]);
-    const { compression } = install((worker) => {
-      worker.onmessage?.({ data: { data, file: "core.wasm", t: 2 } });
-      worker.onmessage?.({ data: { t: 1 } });
-    });
-    const onFile = vi.fn();
-    expect(await compression.decompressFile("7z", archive, vi.fn(), onFile)).toEqual({ "core.wasm": true });
-    expect(onFile).toHaveBeenCalledWith("core.wasm", data);
+    if (fast) {
+      reply(fast, { current: 1, t: 4, total: 4 });
+      reply(fast, { data, file: "core.wasm", t: 2 });
+      reply(fast, { t: 1 });
+    }
+    expect(received).toEqual([{ current: 1, t: 4, total: 4 }, { data, file: "core.wasm", t: 2 }, { t: 1 }]);
   });
 
   it.each([
-    ["rejects the archive", (worker: FakeWorker) => worker.onmessage?.({ data: { error: "7z: no", t: 0 } })],
+    ["rejects the archive", (worker: FakeWorker) => reply(worker, { error: "7z: no", t: 0 })],
     ["crashes", (worker: FakeWorker) => worker.onerror?.({ message: "boom", preventDefault: () => undefined })],
-  ])("uses the stock extractor when the worker %s", async (_name, reply) => {
-    const { compression, stock } = install(reply);
-    const onStatus = vi.fn();
-    expect(await compression.decompressFile("7z", archive, onStatus)).toBe("stock");
-    expect(stock).toHaveBeenCalledExactlyOnceWith("7z", archive, onStatus, undefined);
+  ])("hands the archive to the stock extractor when the decoder %s", async (_name, fail) => {
+    const { start, stock } = install();
+    const { received } = await start();
+    const [fast] = FakeWorker.created;
+    if (fast) fail(fast);
+    await vi.waitFor(() => expect(FakeWorker.created).toHaveLength(2));
+    const stockWorker = FakeWorker.created[1];
+    expect(fast?.terminated).toBe(true);
+    expect(stock).toHaveBeenCalledExactlyOnceWith("compression/extract7z.js", "Support");
+    expect(stockWorker?.posted).toEqual([archive]);
+    if (stockWorker) reply(stockWorker, { t: 1 });
+    expect(received).toEqual([{ t: 1 }]);
   });
 
-  it("leaves other archive types to EmulatorJS", async () => {
-    const { compression, stock } = install(() => undefined);
-    expect(await compression.decompressFile("zip", archive, vi.fn())).toBe("stock");
-    expect(stock).toHaveBeenCalledOnce();
+  it("leaves other downloads and workers to EmulatorJS", async () => {
+    const { start, stock } = install();
+    const { response, worker } = await start("compression/extractzip.js");
+    expect(stock).toHaveBeenCalledExactlyOnceWith("compression/extractzip.js", "Support");
+    expect(response.data.files[0].bytes).toBe(stockBytes);
+    expect(worker).toBeInstanceOf(FakeWorker);
   });
 });

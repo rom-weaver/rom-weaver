@@ -14,17 +14,16 @@ use crate::extract_support::{
     ExtractedFileChecksum, ExtractedTrackChecksum, attach_extract_checksum_details,
     create_extract_checksum,
 };
-use rom_weaver_checksum::{StreamingChecksum, detect_rom_identity_for_path};
+use rom_weaver_checksum::{StreamingChecksum, detect_rom_identity_for_path, disc_id};
 use rom_weaver_core::{
     CancellationToken, ContainerByteProgress, ContainerCreateRequest, ContainerExtractRequest,
     ContainerHandlerOperations, ContainerListEntry, ContainerProbeRequest, CreateInputOverride,
     CreateInputSource, FormatDescriptor, OperationContext, OperationFamily, OperationReport,
     OrderedStreamingMessages, ProbeConfidence, Result, RomWeaverError, SelectionMatcher,
     ThreadCapability, ThreadExecution, UnsupportedOp, attach_emitted_file_paths,
-    attach_extraction_details, check_output_available, create_extract_output_file,
-    file_starts_with, insert_thread_execution_details, maybe_emit_container_byte_progress,
-    operation_report_details, ordered_streaming_compress, parallel_heap_reserve,
-    reserve_parallel_heap,
+    attach_extraction_details, create_extract_output_file, file_starts_with,
+    insert_thread_execution_details, maybe_emit_container_byte_progress, operation_report_details,
+    ordered_streaming_compress, parallel_heap_reserve, reserve_parallel_heap,
 };
 use serde_json::{Map, Value, json};
 use tracing::{debug, trace};
@@ -114,6 +113,15 @@ pub struct ChdHeader {
     compression: [ChdCodec; CHD_MAX_COMPRESSORS],
     sha1: Option<[u8; 20]>,
     raw_sha1: Option<[u8; 20]>,
+    /// SHA-1 of the parent a differential CHD reads its shared hunks from; `None` without one.
+    parent_sha1: Option<[u8; 20]>,
+}
+
+/// Lowercase hex of a CHD SHA-1, as chdman prints it.
+fn hex_sha1(sha1: [u8; 20]) -> String {
+    sha1.iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>()
 }
 
 fn push_finalized_extract_checksum(

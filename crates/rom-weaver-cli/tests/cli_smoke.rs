@@ -13,6 +13,8 @@ mod checksum;
 #[path = "cli_smoke/checksum_output.rs"]
 mod checksum_output;
 
+#[path = "cli_smoke/cia.rs"]
+mod cia;
 #[path = "cli_smoke/cli_inputs.rs"]
 mod cli_inputs;
 
@@ -41,6 +43,12 @@ mod weave_unicode;
 #[path = "cli_smoke/compress.rs"]
 mod compress;
 
+#[path = "cli_smoke/convert.rs"]
+mod convert;
+
+#[path = "cli_smoke/disc_id.rs"]
+mod disc_id;
+
 #[path = "cli_smoke/chd.rs"]
 mod chd;
 
@@ -52,6 +60,9 @@ mod patch;
 
 #[path = "cli_smoke/patch_cli_usability.rs"]
 mod patch_cli_usability;
+
+#[path = "cli_smoke/patch_convert.rs"]
+mod patch_convert;
 
 #[path = "cli_smoke/patch_disc.rs"]
 mod patch_disc;
@@ -70,6 +81,8 @@ mod tools;
 
 #[path = "cli_smoke/msu1.rs"]
 mod msu1;
+#[path = "cli_smoke/rename.rs"]
+mod rename;
 
 #[path = "cli_smoke/lpl.rs"]
 mod lpl;

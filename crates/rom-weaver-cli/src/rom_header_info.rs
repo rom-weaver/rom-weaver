@@ -1,4 +1,4 @@
-//! Read-only ROM header parsing shared by `rom info` and the `tools header-*` commands.
+//! Read-only ROM header parsing shared by `probe` and the `header` commands.
 //!
 //! [`parse_rom_header`] turns the bytes a header lives in into a [`RomHeaderInfo`]: the system,
 //! any removable copier or format header, and the internal fields (title, region, cartridge or

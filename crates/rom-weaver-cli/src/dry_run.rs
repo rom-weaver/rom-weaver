@@ -6,14 +6,14 @@ use super::*;
 
 /// What a dry-run plan reports beyond the command, family, and label.
 #[derive(Default)]
-struct PlanReportOptions {
-    writes: Vec<String>,
-    downloads: Vec<String>,
-    notes: Vec<String>,
-    read_only: bool,
+pub(super) struct PlanReportOptions {
+    pub(super) writes: Vec<String>,
+    pub(super) downloads: Vec<String>,
+    pub(super) notes: Vec<String>,
+    pub(super) read_only: bool,
     /// An extra `details` entry keyed by the command name.
-    command_details: Option<(&'static str, Value)>,
-    warnings: Vec<String>,
+    pub(super) command_details: Option<(&'static str, Value)>,
+    pub(super) warnings: Vec<String>,
 }
 
 impl CliApp {
@@ -62,6 +62,8 @@ impl CliApp {
                 Some(self.plan_patch_validate_dry_run(args))
             }
             Commands::Extract(args) => Some(self.plan_extract_dry_run(args)),
+            #[cfg(not(target_arch = "wasm32"))]
+            Commands::Convert(args) => Some(self.plan_convert_dry_run(args)),
             Commands::Ingest(args) => Some(self.plan_ingest_dry_run(args)),
             Commands::Patch(PatchCommands::Create(args)) => {
                 Some(self.plan_patch_create_dry_run(args))
@@ -72,32 +74,28 @@ impl CliApp {
             Commands::Bundle(WeaveCommands::Parse(args)) => {
                 Some(self.plan_weave_parse_dry_run(args))
             }
-            Commands::Tools(ToolsCommands::PpfUndo(args)) => Some(self.plan_ppf_undo_dry_run(args)),
+            Commands::Patch(PatchCommands::Undo(args)) => Some(self.plan_ppf_undo_dry_run(args)),
             Commands::Tools(ToolsCommands::Msu1(args)) => Some(self.plan_msu1_dry_run(args)),
-            Commands::Tools(ToolsCommands::Lpl(args)) => Some(self.plan_lpl_dry_run(args)),
-            Commands::Rom(RomCommands::Info(args)) => Some(self.plan_read_only_input(
-                Self::command_name(command),
-                OperationFamily::Command,
-                &args.input,
-            )),
-            Commands::Tools(ToolsCommands::HeaderRemove(args)) => {
+            Commands::Header(HeaderCommands::Remove(args)) => {
                 Some(self.plan_header_tool_dry_run(command, &args.input, None, &args.output))
             }
-            Commands::Tools(ToolsCommands::HeaderAdd(args)) => Some(self.plan_header_tool_dry_run(
+            Commands::Header(HeaderCommands::Add(args)) => Some(self.plan_header_tool_dry_run(
                 command,
                 &args.input,
                 args.from.as_deref(),
                 &args.output,
             )),
-            Commands::Tools(ToolsCommands::N64ByteOrder(args)) => {
+            Commands::Header(HeaderCommands::Repair(args)) => {
                 Some(self.plan_header_tool_dry_run(command, &args.input, None, &args.output))
             }
-            Commands::Tools(ToolsCommands::RepairChecksum(args)) => {
+            Commands::Header(HeaderCommands::N64ByteOrder(args)) => {
                 Some(self.plan_header_tool_dry_run(command, &args.input, None, &args.output))
             }
             Commands::Setup(args) => Some(self.plan_setup_dry_run(args)),
             Commands::Identify(args) => Some(self.plan_identify_dry_run(args)),
+            Commands::Database(command) => Some(self.plan_database_dry_run(command)),
             Commands::Playlist(args) => Some(self.plan_playlist_dry_run(args)),
+            Commands::Rename(args) => Some(self.plan_rename_dry_run(args)),
             _ => Some(self.read_only_dry_run(Self::command_name(command))),
         }
     }
@@ -231,6 +229,32 @@ impl CliApp {
         )
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    fn plan_convert_dry_run(&self, args: &ConvertCommand) -> AppRunOutcome {
+        match self.plan_convert(args) {
+            Ok(plan) => self.plan_report(
+                "convert",
+                OperationFamily::Container,
+                &format!(
+                    "dry run: would convert `{}` to {}; nothing written",
+                    args.input.display(),
+                    plan.format
+                ),
+                PlanReportOptions {
+                    writes: plan
+                        .writes
+                        .iter()
+                        .map(|path| path.display().to_string())
+                        .collect(),
+                    notes: plan.notes,
+                    warnings: plan.warnings,
+                    ..PlanReportOptions::default()
+                },
+            ),
+            Err(report) => self.finish("convert", *report),
+        }
+    }
+
     /// Fail an extract plan where the real run would without asking a question: no container
     /// matches the input, a `--select` pattern matches no entry, the filters leave nothing to
     /// extract, or an output already exists and `--force` is not set.
@@ -277,7 +301,7 @@ impl CliApp {
                     split_bin,
                     ignore_common_files: !args.no_ignore,
                     overwrite: args.force,
-                    parent: None,
+                    parent: args.parent.clone(),
                     containing_archive: None,
                 },
                 &context,
@@ -320,6 +344,11 @@ impl CliApp {
 
     fn plan_playlist_dry_run(&self, args: &PlaylistCommand) -> AppRunOutcome {
         let command = "playlist";
+        match args.lpl_job() {
+            Ok(Some(job)) => return self.plan_lpl_dry_run(&job),
+            Ok(None) => {}
+            Err(error) => return self.finish(command, super::playlist::playlist_failure(error)),
+        }
         for input in &args.input {
             if let Some(outcome) = self.plan_readable_file(command, OperationFamily::Command, input)
             {
@@ -336,10 +365,12 @@ impl CliApp {
         match planned {
             Ok(job) => {
                 let plan = json!(job.dry_run_plan());
+                let mut label = "dry run: would write the playlist; nothing written".to_string();
+                label.push_str(&super::rename::change_lines(job.changes()));
                 self.plan_report(
                     command,
                     OperationFamily::Command,
-                    "dry run: would write the playlist; nothing written",
+                    &label,
                     PlanReportOptions {
                         writes: job
                             .writes()
@@ -434,6 +465,14 @@ impl CliApp {
                 self.plan_readable_file(command, OperationFamily::Patch, modified)
         {
             return outcome;
+        }
+        for patch in &args.patches {
+            if let Some(outcome) = self.plan_readable_file(command, OperationFamily::Patch, patch) {
+                return outcome;
+            }
+        }
+        if let Some(message) = patch_create::patch_source_conflict(args) {
+            return self.plan_failed(command, OperationFamily::Patch, message);
         }
         if args.modified.is_some() && !args.codes.is_empty() {
             return self.plan_failed(
@@ -594,7 +633,7 @@ impl CliApp {
     }
 
     fn plan_ppf_undo_dry_run(&self, args: &PpfUndoCommand) -> AppRunOutcome {
-        let command = "tools-ppf-undo";
+        let command = "patch-undo";
         for path in [&args.rom, &args.patch] {
             if let Some(outcome) = self.plan_readable_file(command, OperationFamily::Patch, path) {
                 return outcome;
@@ -608,7 +647,7 @@ impl CliApp {
             }
         };
         for source in [&args.rom, &args.patch] {
-            if crate::path_access::paths_refer_to_same_file(source, &output) {
+            if rom_weaver_core::paths_refer_to_same_file(source, &output) {
                 return self.plan_failed(command, OperationFamily::Patch,
                     "PPF undo output and source resolve to the same file; choose a different --output path");
             }
@@ -683,10 +722,14 @@ impl CliApp {
                 .map(|input| self.plan_read_only_input("identify", OperationFamily::Command, input))
                 .unwrap_or_else(|| self.read_only_dry_run("identify"));
         };
+        self.plan_database_dry_run(command)
+    }
+
+    fn plan_database_dry_run(&self, command: &IdentifyDatabaseCommands) -> AppRunOutcome {
         #[cfg(not(target_arch = "wasm32"))]
         if let Err(error) = super::identify_database::validate_identify_database_args(command) {
             return self.finish(
-                "identify-database",
+                "database",
                 OperationReport::failed_with_error(
                     OperationFamily::Command,
                     None,
@@ -698,16 +741,16 @@ impl CliApp {
         }
         if let Some(input) = super::identify_database::identify_database_input(command)
             && let Some(outcome) =
-                self.plan_readable_file("identify-database", OperationFamily::Command, input)
+                self.plan_readable_file("database", OperationFamily::Command, input)
         {
             return outcome;
         }
         match command {
             IdentifyDatabaseCommands::List(_)
             | IdentifyDatabaseCommands::Status(_)
-            | IdentifyDatabaseCommands::Path(_) => self.read_only_dry_run("identify-database"),
+            | IdentifyDatabaseCommands::Path(_) => self.read_only_dry_run("database"),
             IdentifyDatabaseCommands::Remove(args) => self.plan_succeeded(
-                "identify-database",
+                "database",
                 OperationFamily::Command,
                 "dry run: would remove the installed identify pack; nothing written",
                 vec![
@@ -758,7 +801,7 @@ impl CliApp {
         download: Option<String>,
     ) -> AppRunOutcome {
         self.plan_succeeded_with_downloads(
-            "identify-database",
+            "database",
             OperationFamily::Command,
             &format!("dry run: would {action}; nothing written or downloaded"),
             vec![
@@ -774,7 +817,7 @@ impl CliApp {
         )
     }
 
-    /// Plans a `tools header-*`, `n64-byte-order` or `repair-checksum` run: the inputs must be
+    /// Plans a `header` run: the inputs must be
     /// readable and the output must not be one of them. The header itself is not read.
     fn plan_header_tool_dry_run(
         &self,
@@ -789,7 +832,7 @@ impl CliApp {
             {
                 return outcome;
             }
-            if crate::path_access::paths_refer_to_same_file(path, output) {
+            if rom_weaver_core::paths_refer_to_same_file(path, output) {
                 return self.plan_failed(
                     command,
                     OperationFamily::Command,
@@ -933,7 +976,7 @@ impl CliApp {
         )
     }
 
-    fn plan_report(
+    pub(super) fn plan_report(
         &self,
         command: &str,
         family: OperationFamily,

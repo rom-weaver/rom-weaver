@@ -41,21 +41,21 @@ const romHeaderActions = (info: RomHeaderInfo, fileName: string): RomHeaderActio
   const header = info.removable_header;
   if (header) {
     actions.push({
-      edit: { tool: "header-remove" },
+      edit: { tool: "remove" },
       id: "header-remove",
       outputName:
         header.kind === "snes-copier" ? renamed(fileName, "sfc", "no header") : suffixed(fileName, "no header"),
     });
   } else if (info.system === "snes") {
     actions.push({
-      edit: { blank: "snes", tool: "header-add" },
+      edit: { blank: "snes", tool: "add" },
       id: "header-add",
       outputName: renamed(fileName, "smc", "header"),
     });
   }
   if (info.checksum && !info.checksum.valid) {
     actions.push({
-      edit: { tool: "repair-checksum" },
+      edit: { tool: "repair" },
       id: "repair-checksum",
       outputName: suffixed(fileName, "fixed checksum"),
     });

@@ -297,9 +297,11 @@
 .rw-app .home-loom-band.home-loom-row-3 {
   translate: 0 -18px;
 }
-/* The weave waits for the figure to scroll into view (see HomeLoom); with no script it runs on load. */
-.rw-app .home-loom[data-weave="wait"] :is(.home-loom-band, .home-loom-thread) {
-  animation-play-state: paused;
+/* The weave waits from first paint until the figure is in view (see HomeLoom). With no script, it runs on load. */
+@media (scripting: enabled) {
+  .rw-app .home-loom:not([data-weave="play"]) :is(.home-loom-band, .home-loom-thread) {
+    animation-play-state: paused;
+  }
 }
 @keyframes home-loom-weave {
   from {

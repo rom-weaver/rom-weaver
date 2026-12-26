@@ -1,4 +1,6 @@
 use std::collections::HashSet;
+use std::fmt;
+use std::sync::Arc;
 
 use super::super::SaveSection;
 #[cfg(test)]
@@ -49,6 +51,47 @@ pub enum Copies {
         signature: u32,
     },
     Linked(LinkedSectors),
+    /// One copy at an offset that the save names, such as in a directory.
+    Located(Locator),
+}
+
+type LocatorCallback = dyn Fn(&[u8]) -> Option<usize> + Send + Sync;
+
+/// Finds the physical offset of a group's only copy.
+#[derive(Clone)]
+pub struct Locator(Arc<LocatorCallback>);
+
+impl Locator {
+    pub fn new(find: impl Fn(&[u8]) -> Option<usize> + Send + Sync + 'static) -> Self {
+        Self(Arc::new(find))
+    }
+
+    fn resolve(&self, save: &[u8], group: &Group) -> ResolvedCopy {
+        let span = (self.0)(save)
+            .filter(|offset| {
+                offset
+                    .checked_add(group.logical_length)
+                    .is_some_and(|end| end <= save.len())
+            })
+            .map(|physical_offset| Span {
+                logical_offset: group.logical_offset,
+                physical_offset,
+                length: group.logical_length,
+            });
+        ResolvedCopy {
+            valid: span.is_some(),
+            empty: false,
+            counter: None,
+            sections: Vec::new(),
+            spans: span.into_iter().collect(),
+        }
+    }
+}
+
+impl fmt::Debug for Locator {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Locator(..)")
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -465,6 +508,7 @@ impl Group {
                     .ok_or_else(|| invalid("layout integrity work overflows"))
             }
             Copies::Linked(sectors) => sectors.integrity_bytes(self.logical_length, save_size),
+            Copies::Located(_) => Ok(self.logical_length),
         }
     }
 
@@ -608,6 +652,7 @@ impl Group {
                 }
             }
             Copies::Linked(sectors) => sectors.validate(self.logical_length, save_size)?,
+            Copies::Located(_) => check_span(0, self.logical_length, save_size, "located copy")?,
         }
         Ok(())
     }
@@ -741,6 +786,7 @@ impl Group {
                 })
                 .collect(),
             Copies::Linked(sectors) => Ok(sectors.resolve(save, self)),
+            Copies::Located(locator) => Ok(vec![locator.resolve(save, self)]),
         }
     }
 }
@@ -1162,6 +1208,22 @@ mod tests {
         };
         candidates[0].spans[0].length = 3;
         assert!(layout.validate(8, 4).is_err());
+    }
+
+    #[test]
+    fn rejects_more_checksum_work_than_the_limit() {
+        const MIB: usize = 1024 * 1024;
+        let with_checksums = |count| {
+            let mut layout = fixed_layout(WritePolicy::Selected, Selection::FirstValid);
+            let Copies::Fixed { candidates } = &mut layout.groups[0].copies else {
+                unreachable!()
+            };
+            candidates[0].checksums = vec![tagged_checksum(0, MIB, MIB, None, None); count];
+            layout.validate(MIB + 8, 4)
+        };
+        // The spans and signatures also count toward the limit.
+        assert!(with_checksums(MAX_INTEGRITY_BYTES / MIB - 1).is_ok());
+        assert!(with_checksums(MAX_INTEGRITY_BYTES / MIB).is_err());
     }
 
     #[test]

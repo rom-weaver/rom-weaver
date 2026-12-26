@@ -27,7 +27,8 @@ const getNonTraceStderr = (result: Partial<RomWeaverRunJsonResult> | null | unde
 // The ` [code] (key=value, ...)` tag the engine's Display appends for CLI readers. The structured
 // `error_code`/`error_fields` carry the same facts, so the tag is dropped from displayed text. A `detail`
 // field holds the underlying cause (such as which checksum mismatched), so it stays in the message.
-const ENGINE_TAG_CANDIDATE = /\s\[([a-z0-9_]+(?:\.[a-z0-9_]+)+)\](?= \(|$)/gu;
+// Save codes such as `save_hp_above_maximum` have no dot.
+const ENGINE_TAG_CANDIDATE = /\s\[([a-z0-9_]+(?:\.[a-z0-9_]+)*)\](?= \(|$)/gu;
 const ENGINE_TAG_FIELDS = /^ \(.*\)$/su;
 
 // Only the event's own code or a known engine code, ending the text and optionally followed by its fields

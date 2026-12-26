@@ -34,7 +34,7 @@ const parseInputExpectationEntry = (entry: string): { key: string; value: string
   return value ? { key, value } : null;
 };
 
-const parsePatchInputExpectation = (patch: PatchStackItemState): ParsedWeaveChecks | undefined => {
+export const parsePatchInputExpectation = (patch: PatchStackItemState): ParsedWeaveChecks | undefined => {
   const checksums: Record<string, string> = {};
   let size: number | undefined;
   for (const entry of patch.validationValues || []) {

@@ -947,6 +947,7 @@ test("release-time CI helpers select repo lint without compiled stacks", () => {
     "scripts/ci/prior-green-run.mjs",
     "scripts/ci/assert-jobs.mjs",
     "scripts/ci/assert-job-groups.mjs",
+    "scripts/ci/assert-webkit-jobs.mjs",
   ])
     assert.equal(classifyFor("pull_request", path).full, "true", path);
 });

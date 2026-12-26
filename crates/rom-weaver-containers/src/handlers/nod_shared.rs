@@ -547,6 +547,7 @@ impl NodHandlerCore {
 
         fs::create_dir_all(&request.out_dir)?;
         let output_path = request.out_dir.join(output_name);
+        request.ensure_output_is_not_source(&output_path)?;
 
         let integrity = if matches!(self.nod_format, NodFormat::Wia | NodFormat::Rvz) {
             rom_weaver_core::ensure_output_available(&output_path, request.overwrite)?;
@@ -1214,7 +1215,7 @@ pub(crate) enum ImageDigests {
     /// buffer returns to `buffers` once every worker has hashed it.
     Workers {
         workers: ChunkHashWorkers<DigestGroup, DigestChunk>,
-        buffers: Arc<ExtractIoBufferPool>,
+        buffers: Arc<IoBufferPool>,
     },
 }
 
@@ -1253,7 +1254,7 @@ impl ImageDigests {
         } else {
             // A queue of one chunk per worker is enough: hashing outpaces the copy, so a deeper
             // queue would only hold more buffers.
-            let buffers = Arc::new(ExtractIoBufferPool::new(chunk_bytes, workers + 2));
+            let buffers = Arc::new(IoBufferPool::new(chunk_bytes, workers + 2));
             let recycle = {
                 let buffers = Arc::clone(&buffers);
                 move |chunk: DigestChunk| {

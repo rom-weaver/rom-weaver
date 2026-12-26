@@ -9,8 +9,8 @@ import { useUiLocalizer } from "../../public/react/settings-context.tsx";
  *
  * Few DOM nodes: the warp and the over/under crossings are CSS gradients, the
  * three threads are one SVG, and the weave is a CSS animation. The prerendered
- * page therefore has the full loom markup, and the weave runs on load. The one
- * script only holds the animation until the figure scrolls into view.
+ * page therefore has the full loom markup. The stylesheet holds the weave from
+ * first paint. The one script starts it once the figure is in view.
  */
 
 const LOOM_PATCHES = [
@@ -22,21 +22,29 @@ const LOOM_PATCHES = [
 /** Centre of each patch chip in the 100x172 thread viewBox; the weft bands sit at 44, 86 and 128. */
 const LOOM_THREADS = ["M0 26C55 26 45 44 100 44", "M0 86L100 86", "M0 146C55 146 45 128 100 128"] as const;
 
+/** Share of the figure that must be visible to start the weave. Keeps it from playing below the fold. */
+const LOOM_IN_VIEW_RATIO = 0.5;
+
 const HomeLoom = (): React.ReactElement => {
   const localizer = useUiLocalizer();
   const figure = useRef<HTMLElement>(null);
-  // Pauses the weave until the figure is on screen. Without script, or without
-  // IntersectionObserver, the CSS animation simply runs on load; reduced motion
-  // is handled in the stylesheet.
+  // The stylesheet pauses the weave until data-weave is "play". With scripting
+  // off, the CSS animation runs on load. The stylesheet also handles reduced motion.
   useEffect(() => {
     const node = figure.current;
-    if (!node || typeof IntersectionObserver !== "function") return undefined;
-    node.dataset.weave = "wait";
-    const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
+    if (!node) return undefined;
+    if (typeof IntersectionObserver !== "function") {
       node.dataset.weave = "play";
-      observer.disconnect();
-    });
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.intersectionRatio >= LOOM_IN_VIEW_RATIO)) return;
+        node.dataset.weave = "play";
+        observer.disconnect();
+      },
+      { threshold: LOOM_IN_VIEW_RATIO },
+    );
     observer.observe(node);
     return () => observer.disconnect();
   }, []);

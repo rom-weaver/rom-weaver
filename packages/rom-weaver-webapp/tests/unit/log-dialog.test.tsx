@@ -537,6 +537,7 @@ describe("manual offline installation", () => {
       offlineProgress: { ready: status === "active", cachedBytes: 10, totalBytes: 10 },
     });
     expect(view.getByRole("button", { name }).hasAttribute("disabled")).toBe(status === "off");
+    expect(view.getByRole("button", { name }).className).toBe(status === "off" ? "btn primary" : "btn danger");
     if (status === "off") {
       fireEvent.click(view.getByRole("button", { name }));
       expect(downloadOfflineCopy).not.toHaveBeenCalled();
@@ -738,19 +739,64 @@ describe("status offline row", () => {
     expect(container.querySelectorAll(".sw-progress-detail")).toHaveLength(1);
   });
 
-  it("lists every offline state in the legend and marks the current one", () => {
+  it("shows install progress on the current state and folds the file details away", () => {
+    const view = renderDialog({
+      offlineProgress: {
+        cachedBytes: 400,
+        cachedFiles: 2,
+        phase: "warmup",
+        ready: false,
+        totalBytes: 1000,
+        totalFiles: 5,
+      },
+      serviceWorkerStatus: "active",
+    });
+
+    const current = view.container.querySelector<HTMLElement>(".offline-group > .sw-legend-row[data-current]");
+    const bar = current?.querySelector('[role="progressbar"]');
+    const percent = bar?.getAttribute("aria-valuenow");
+    expect(Number(percent)).toBeGreaterThan(0);
+    expect(current?.querySelector(".sw-legend-label")?.textContent).toBe("Saving an offline copy");
+    expect(current?.querySelector(".sw-legend-description")?.textContent).toBe(
+      `${percent}% done. You can keep using rom-weaver.`,
+    );
+
+    const details = view.getByRole("button", { name: "Download details" });
+    expect(details.getAttribute("aria-expanded")).toBe("false");
+    expect(view.container.querySelector(".sw-details-drawer .sw-progress-detail")?.textContent).toBe("2 of 5 files");
+  });
+
+  it("shows no progress bar once the copy is saved", () => {
+    const view = renderDialog({
+      offlineProgress: { cachedBytes: 1000, ready: true, totalBytes: 1000 },
+      serviceWorkerStatus: "active",
+    });
+
+    expect(view.container.querySelector("[data-current] .sw-legend-label")?.textContent).toBe("Offline active");
+    expect(view.queryByRole("progressbar")).toBeNull();
+    expect(view.queryByRole("button", { name: "Download details" })).toBeNull();
+  });
+
+  it("shows only the current offline state and folds the key to every state under it", () => {
     const { container } = renderDialog({ serviceWorkerStatus: "off" });
 
-    const rows = container.querySelectorAll(".sw-legend-row");
+    const legend = container.querySelector(".sw-legend-drawer");
+    const heading = legend?.querySelector<HTMLButtonElement>(".cks-head");
+    expect(heading?.textContent).toBe("What the offline icon can show");
+    expect(heading?.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(heading as HTMLButtonElement);
+    expect(heading?.getAttribute("aria-expanded")).toBe("true");
+    const rows = legend?.querySelectorAll(".sw-legend-row") ?? [];
     expect(rows).toHaveLength(6);
     const section = container.querySelector(".offline-group");
-    expect(section?.querySelectorAll(".sw-legend-icon")).toHaveLength(6);
+    expect(section?.querySelectorAll(":scope > .sw-legend-row")).toHaveLength(1);
+    expect(section?.querySelectorAll(".sw-legend-icon")).toHaveLength(7);
     expect(section?.querySelector(".sw-status-cell [role=status] svg")).toBeNull();
     expect(section?.querySelector(":scope > .sw-status-cell")).toBeTruthy();
     expect(Array.from(container.querySelectorAll("h3"), (heading) => heading.textContent)).not.toContain(
       "What the offline states mean",
     );
-    for (const row of rows) {
+    for (const row of container.querySelectorAll(".sw-legend-row")) {
       const icon = row.querySelector('[role="img"]');
       expect(icon?.getAttribute("aria-label")).toContain(": ");
       expect(icon?.getAttribute("title")).toBe(icon?.getAttribute("aria-label"));

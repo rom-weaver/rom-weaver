@@ -38,7 +38,7 @@ export function useKeptZip() {
     return true;
   }, []);
 
-  // Saves without a tap: the write's tap is too old for an iOS share sheet (#1893).
+  // Saves without a tap: the write's tap is too old for an iOS share sheet (#1893). Returns whether the ZIP was written.
   const writeZip = useCallback(
     async ({ fileName, onKept, write }: WriteZipInput) => {
       const abort = new AbortController();
@@ -47,14 +47,16 @@ export function useKeptZip() {
       disposeZip();
       try {
         const output = await write(abort.signal);
-        if (!keepZip(output, abort.signal)) return;
+        if (!keepZip(output, abort.signal)) return false;
         onKept?.();
         // Prepare the download now so the later tap can open the share sheet in time.
         void output.prepareDownload?.().catch(() => undefined);
         // Not interactive: this tap is too old for a share sheet. The download tap opens one.
         if (typeof window !== "undefined") await output.saveAs({ fileName: fileName ?? output.fileName });
+        return true;
       } catch (cause) {
         if (!abort.signal.aborted) throw cause;
+        return false;
       } finally {
         zipAbortRef.current = null;
       }

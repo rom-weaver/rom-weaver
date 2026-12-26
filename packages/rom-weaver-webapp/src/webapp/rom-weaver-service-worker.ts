@@ -945,7 +945,10 @@ const serveEmulatorJsAsset = async ({ request, url }: { request: Request; url: U
   const generation = offlineCopyPolicy.token();
   const cache = await caches.open(EMULATORJS_CACHE_NAME);
   const expectedStamp = expectedEmulatorJsStamp(url.pathname);
-  const cachedResponse = await cache.match(request);
+  // EmulatorJS adds a `v` query to cores and reports. The offline copy stores each file without one, and the
+  // SHA-256 stamp already tells versions apart.
+  const cacheUrl = new URL(url.pathname, url.origin).href;
+  const cachedResponse = await cache.match(cacheUrl);
   if (cachedResponse && (!expectedStamp || cachedResponse.headers.get(EMULATORJS_SHA256_HEADER) === expectedStamp)) {
     return withCrossOriginIsolationHeaders(cachedResponse, credentialless) || cachedResponse;
   }
@@ -957,7 +960,7 @@ const serveEmulatorJsAsset = async ({ request, url }: { request: Request; url: U
         async () =>
           cacheWithDownloadLog(
             cache,
-            request,
+            cacheUrl,
             withEmulatorJsSha256(await withMeasuredEncodedSize(request.url, fetchedResponse.clone()), expectedStamp),
             logServiceWorker,
           ),
@@ -968,7 +971,10 @@ const serveEmulatorJsAsset = async ({ request, url }: { request: Request; url: U
   return withCrossOriginIsolationHeaders(fetchedResponse, credentialless) || fetchedResponse;
 };
 
-/** Remove only EmulatorJS cache entries whose SHA-256 changed or that were removed from the lockfile. */
+/**
+ * Remove only EmulatorJS cache entries whose SHA-256 changed, that were removed from the lockfile, or that an
+ * older worker stored a second time under a URL with a query.
+ */
 const cleanEmulatorJsCache = async () => {
   if (Object.keys(EMULATORJS_FILES).length === 0) return;
   const cache = await caches.open(EMULATORJS_CACHE_NAME);
@@ -995,7 +1001,7 @@ const cleanEmulatorJsCache = async () => {
     const relativePath = emulatorJsRelativePath(url.pathname);
     if (!relativePath) continue;
     const expectedSha256 = EMULATORJS_FILES[relativePath];
-    if (!expectedSha256) {
+    if (!expectedSha256 || url.search) {
       await cache.delete(request);
       removed += 1;
       continue;
@@ -1193,15 +1199,18 @@ const removeOutgoingBuildFilesWithoutTabs = async (newPageClientId: string | und
     logServiceWorker("kept outgoing build files; another tab is still open");
     return;
   }
+  // Tabs on the outgoing build also read the packs its own table lists.
+  await offlineWarmup.removeOutdatedIdentifyPacks();
   if (await caches.delete(OUTGOING_BUILD_CACHE_NAME))
     logServiceWorker("removed outgoing build files; no other tab runs them");
 };
 
-// Download copies that EmulatorJS writes unless `EJS_disableDatabases` is set.
+// Download copies the player does not use. `EmulatorJS-Cache` never expires while the player keeps that cache off.
 // `EmulatorJS-states` holds the user's save states and MUST NOT be listed here.
-const EMULATORJS_DOWNLOAD_DATABASES = ["EmulatorJS-core", "EmulatorJS-bios", "EmulatorJS-roms"];
+const EMULATORJS_DOWNLOAD_DATABASES = ["EmulatorJS-core", "EmulatorJS-bios", "EmulatorJS-roms", "EmulatorJS-Cache"];
+// Change this URL when the list changes, so browsers that already ran the cleanup run it again.
 const EMULATORJS_DATABASES_DELETED_URL = new URL(
-  "/__rom-weaver-emulatorjs-databases-deleted__",
+  "/__rom-weaver-emulatorjs-databases-deleted-2__",
   self.registration.scope,
 ).href;
 
@@ -1232,18 +1241,28 @@ const deleteEmulatorJsDownloadDatabasesOnce = async (newPageClientId: string | u
   }
 };
 
+// A BIOS that ships with its core is an EmulatorJS file named `<core>-bios.bin`; the others are in `emulatorjs/bios/`.
+const isCoreBiosUrl = (url: URL) =>
+  isSameOriginRequest(url) &&
+  url.pathname.startsWith(EMULATORJS_DATA_PATH_PREFIX) &&
+  url.pathname.endsWith("-bios.bin");
+
+const isBundledBiosUrl = (url: URL) =>
+  url.pathname.startsWith(new URL("emulatorjs/bios/", self.registration.scope).pathname) &&
+  deferredPrecache.has(url.href);
+
+const matchOfflineBios = async (url: URL) =>
+  isCoreBiosUrl(url) ? (await caches.open(EMULATORJS_CACHE_NAME)).match(url.href) : deferredPrecache.match(url.href);
+
 // EmulatorJS sends HEAD for a BIOS before downloading it, and stalls
 // startup when that HEAD fails or returns an error status. Answer from the
 // offline copy; when the file is not cached and the network cannot answer, an
 // empty 200 sends it on to the GET, which reports the error.
 registerRoute(
-  ({ request, url }) =>
-    request.method === "HEAD" &&
-    url.pathname.startsWith(new URL("emulatorjs/bios/", self.registration.scope).pathname) &&
-    deferredPrecache.has(url.href),
+  ({ request, url }) => request.method === "HEAD" && (isCoreBiosUrl(url) || isBundledBiosUrl(url)),
   async ({ request, url }) => {
     const credentialless = await ensureCoepModeHydrated();
-    const cached = await deferredPrecache.match(url.href);
+    const cached = await matchOfflineBios(url);
     let response = cached
       ? new Response(null, { headers: cached.headers, status: cached.status, statusText: cached.statusText })
       : await fetch(request).catch((err: unknown) => {

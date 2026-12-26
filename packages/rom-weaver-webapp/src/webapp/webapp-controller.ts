@@ -255,6 +255,8 @@ const createWebappRootController = (options: ControllerOptions) => {
     if (optionsForApply?.draftSettings) nextState.draftSettings = optionsForApply.draftSettings;
     if (optionsForApply?.syncDraftSettings) nextState.draftSettings = copySettings(nextSettings);
     if (optionsForApply?.validation) nextState.validation = optionsForApply.validation;
+    // Set before the state change: its render reads the attribute to tell whether PS2 games can play.
+    document.documentElement.dataset.alphaToolsEnabled = nextSettings.alphaToolsEnabled ? "true" : "false";
     setState(nextState);
     if (nextCurrentView !== currentView) {
       writeWorkflowViewToPath(nextCurrentView, "replace");
@@ -262,6 +264,14 @@ const createWebappRootController = (options: ControllerOptions) => {
     emitCommittedSettings();
     applyAccent(nextSettings.accent);
     options.onLocalizationChange(nextSettings.language);
+  };
+
+  /** Saves settings changed outside the Settings dialog, without committing its other draft edits. */
+  const saveSettingNow = (changed: Partial<Pick<SettingsState, "requireInputChecksumMatch" | "weavePackage">>) => {
+    const { draftSettings, settings } = store.getState();
+    const nextSettings = { ...copySettings(settings), ...changed };
+    persistSettings(nextSettings);
+    applyCommittedSettings(nextSettings, { draftSettings: { ...draftSettings, ...changed } });
   };
 
   const commitMode = (
@@ -465,11 +475,12 @@ const createWebappRootController = (options: ControllerOptions) => {
       if (state.settings.weavePackage === value) return;
       const validValues = new Set(SETTINGS_FIELD_METADATA.weavePackage.validValues || []);
       if (!validValues.has(value)) return;
-      const nextSettings = { ...copySettings(state.settings), weavePackage: value };
-      persistSettings(nextSettings);
-      applyCommittedSettings(nextSettings, {
-        draftSettings: { ...state.draftSettings, weavePackage: value },
-      });
+      saveSettingNow({ weavePackage: value });
+    },
+    setRequireInputChecksumMatch(requireInputChecksumMatch: boolean) {
+      const state = store.getState();
+      if (state.settings.requireInputChecksumMatch === requireInputChecksumMatch) return;
+      saveSettingNow({ requireInputChecksumMatch });
     },
     setCreatorModifiedState(file: unknown) {
       updateCreatorSession({ modifiedFilePresent: !!file });

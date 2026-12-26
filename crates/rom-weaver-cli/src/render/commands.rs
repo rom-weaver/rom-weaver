@@ -18,21 +18,21 @@ pub(super) struct OutputSelection {
 
 impl OutputSelection {
     pub(super) fn for_command(command: &crate::Commands) -> Self {
-        use crate::{Commands, PatchCommands, SaveCommands, ToolsCommands, WeaveCommands};
+        use crate::{Commands, HeaderCommands, PatchCommands, SaveCommands, WeaveCommands};
         let mut selection = Self::default();
         selection.explicit_output = match command {
             Commands::Compress(args) => Some(args.output.clone()),
+            Commands::Convert(args) => Some(args.output.clone()),
             Commands::Playlist(args) => args.output.clone(),
             Commands::Patch(PatchCommands::Apply(args)) => args.output.clone(),
             Commands::Patch(PatchCommands::Create(args)) => args.output.clone(),
             Commands::Bundle(WeaveCommands::Create(args)) => Some(args.output.clone()),
             Commands::Save(SaveCommands::Create(args)) => args.output.clone(),
             Commands::Save(SaveCommands::Set(args)) => args.output.clone(),
-            Commands::Tools(ToolsCommands::PpfUndo(args)) => Some(args.output.clone()),
-            Commands::Tools(ToolsCommands::HeaderRemove(args)) => Some(args.output.clone()),
-            Commands::Tools(ToolsCommands::HeaderAdd(args)) => Some(args.output.clone()),
-            Commands::Tools(ToolsCommands::N64ByteOrder(args)) => Some(args.output.clone()),
-            Commands::Tools(ToolsCommands::RepairChecksum(args)) => Some(args.output.clone()),
+            Commands::Patch(PatchCommands::Undo(args)) => Some(args.output.clone()),
+            Commands::Header(HeaderCommands::Remove(args)) => Some(args.output.clone()),
+            Commands::Header(HeaderCommands::Add(args)) => Some(args.output.clone()),
+            Commands::Header(HeaderCommands::Repair(args)) => Some(args.output.clone()),
             Commands::Trim(args) => {
                 selection.suppress_files = args.in_place;
                 args.output.clone()
@@ -103,18 +103,8 @@ pub(super) fn render_success(
         // A successful trim prints nothing on stdout. `render_verbose` (`-v`) and
         // `output_confirmation_lines` (explicit `-o` on a terminal) report written files on stderr.
         "trim" => {}
-        "extract"
-        | "compress"
-        | "playlist"
-        | "patch-apply"
-        | "bundle-create"
-        | "tools-ppf-undo"
-        | "tools-msu1"
-        | "tools-lpl"
-        | "tools-header-remove"
-        | "tools-header-add"
-        | "tools-n64-byte-order"
-        | "tools-repair-checksum" => {
+        "extract" | "compress" | "convert" | "playlist" | "patch-apply" | "bundle-create"
+        | "patch-undo" | "rename" | "header-remove" | "header-add" | "header-repair" => {
             render_emitted_files(surface, event, selection);
         }
         "patch-create" => {
@@ -132,9 +122,7 @@ pub(super) fn render_success(
         "patch-validate" => label_line(surface, event),
         "bundle-parse" => render_weave_parse(surface, event),
         "checksum" => render_checksum(surface, event, selection),
-        "identify" if event.format.as_deref() == Some("identify-database") => {
-            render_database(surface, event);
-        }
+        "database" => render_database(surface, event),
         "identify" => render_identify(surface, event),
         "setup" => label_line(&surface.diagnostics(), event),
         "cheat" => render_cheat_list(surface, event),
@@ -146,7 +134,6 @@ pub(super) fn render_success(
         "save-set" | "save-create" if !has_emitted_files(event) => render_no_write(surface, event),
         "save-set" | "save-create" => render_emitted_files(surface, event, selection),
         "save-export-schema" => render_save_schema(surface, event),
-        "rom-info" => render_rom_info(surface, event),
         _ => render_details_or_label(surface, event),
     }
 }
@@ -161,10 +148,10 @@ fn wrote_lines(event: &ProgressEvent, include: impl Fn(&Value) -> bool) -> Vec<S
     else {
         return Vec::new();
     };
-    // Only `compress` and `patch-create` set `format` to the written format. Elsewhere it names an
+    // Only `compress`, `convert`, and `patch-create` set `format` to the written format. Elsewhere it names an
     // input or the command. Trim reports `output_format` only when the input is an Xbox ISO (XISO).
     let output_format = match event.command.as_str() {
-        "compress" | "patch-create" => event.format.as_deref(),
+        "compress" | "convert" | "patch-create" => event.format.as_deref(),
         "trim" => event
             .details
             .as_ref()
@@ -197,15 +184,15 @@ const CONFIRMED_OUTPUT_COMMANDS: &[&str] = &[
     "patch-apply",
     "patch-create",
     "compress",
+    "convert",
     "playlist",
     "bundle-create",
     "save-create",
     "save-set",
-    "tools-ppf-undo",
-    "tools-header-remove",
-    "tools-header-add",
-    "tools-n64-byte-order",
-    "tools-repair-checksum",
+    "patch-undo",
+    "header-remove",
+    "header-add",
+    "header-repair",
 ];
 
 /// `wrote PATH (size, codec)` lines for `-o/--output` files that `shows_file` hides from stdout.
@@ -466,15 +453,8 @@ fn container_field(save: &Value) -> String {
         )
 }
 
-/// `rom info`: the common header fields, then any system-specific ones, as `key: value` lines.
-fn render_rom_info(surface: &Surface, event: &ProgressEvent) {
-    let Some(info) = event
-        .details
-        .as_ref()
-        .and_then(|details| details.get("rom_info"))
-    else {
-        return label_line(surface, event);
-    };
+/// A cartridge ROM's header in `probe`: the common fields, then any system-specific ones.
+fn rom_info_pairs(info: &Value) -> Vec<(String, String)> {
     let text = |key: &str| info.get(key).and_then(Value::as_str).map(str::to_string);
     let size = |key: &str| {
         info.get(key).and_then(Value::as_u64).map(|bytes| {
@@ -490,7 +470,6 @@ fn render_rom_info(surface: &Surface, event: &ProgressEvent) {
             rows.push((name.to_string(), value));
         }
     };
-    push("System", text("system_name"));
     push("Title", text("title"));
     push("Game code", text("game_code"));
     push("Maker", text("maker"));
@@ -538,7 +517,7 @@ fn render_rom_info(surface: &Surface, event: &ProgressEvent) {
                 .map(str::to_string),
         );
     }
-    surface.key_values(&rows);
+    rows
 }
 
 fn render_save_inspect(surface: &Surface, event: &ProgressEvent) {
@@ -688,7 +667,15 @@ fn render_container_or_patch(surface: &Surface, event: &ProgressEvent) {
     if let Some(format) = &event.format {
         surface.key_values(&[("Format".to_string(), format.clone())]);
     }
-    let pairs = probe_pairs(details);
+    let mut pairs = probe_pairs(details);
+    if let Some(info) = details.get("rom_info") {
+        if details.get("platform").is_none()
+            && let Some(system) = nonempty_string_field(info, "system_name")
+        {
+            pairs.push(("Platform".to_string(), system));
+        }
+        pairs.extend(rom_info_pairs(info));
+    }
     if pairs.is_empty() {
         label_line(surface, event);
     } else {
@@ -699,11 +686,14 @@ fn render_container_or_patch(surface: &Surface, event: &ProgressEvent) {
 fn probe_pairs(details: &Value) -> Vec<(String, String)> {
     let mut pairs = Vec::new();
     if let Some(details) = details.as_object() {
+        // `rom_info` covers what `rom_header` holds, and `rom_info_pairs` lays it out.
+        let has_rom_info = details.contains_key("rom_info");
         for (key, value) in details {
             if !matches!(
                 key.as_str(),
-                "container" | "recommended_compress_format" | "reason"
-            ) {
+                "container" | "recommended_compress_format" | "reason" | "rom_info"
+            ) && !(has_rom_info && key == "rom_header")
+            {
                 collect_value(key, value, &mut pairs);
             }
         }
@@ -811,7 +801,19 @@ fn emitted_file_row(file: &Value, probe: bool) -> Vec<String> {
 /// that planned files were written. Existing detailed plans retain their fields, and common plans
 /// use `writes`/`downloads` to make every side effect explicit.
 fn render_dry_run(surface: &Surface, event: &ProgressEvent) {
-    label_line(surface, event);
+    let command = event
+        .details
+        .as_ref()
+        .and_then(|details| details.get("command"))
+        .and_then(Value::as_str);
+    // These labels list one rename per line, each path already escaped.
+    if matches!(command, Some("rename" | "playlist")) {
+        for line in event.label.lines() {
+            surface.line(line);
+        }
+    } else {
+        label_line(surface, event);
+    }
     let Some(details) = event.details.as_ref().and_then(Value::as_object) else {
         surface.note("no files written");
         return;

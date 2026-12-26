@@ -5,6 +5,7 @@ import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "../../public/react/set
 import {
   APPLY_FORMAT_GUIDES,
   COMPRESS_ABOUT_GUIDES,
+  CONVERT_FORMAT_GUIDES,
   EXTRACT_FORMAT_GUIDES,
   localizeGuides,
 } from "../../public/react/workflow-guides.ts";
@@ -52,7 +53,7 @@ const WORKFLOW_ABOUT: Partial<Record<AboutRouteKey, AboutCopy>> = {
   "apply-cheats": aboutCopy("applyCheats"),
   checksum: aboutCopy("checksum"),
   compress: aboutCopy("compress", { guides: COMPRESS_ABOUT_GUIDES }),
-  convert: aboutCopy("convert"),
+  convert: aboutCopy("convert", { guides: CONVERT_FORMAT_GUIDES }),
   "create-rom-cheat-patch": aboutCopy("createCheats"),
   creator: aboutCopy("create"),
   extract: aboutCopy("extract", { guides: EXTRACT_FORMAT_GUIDES }),

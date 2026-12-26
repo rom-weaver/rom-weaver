@@ -93,6 +93,9 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/convert-roms-browser": {
     tools: [{ labelId: "ui.docs.toolCompress", view: "compress" }],
   },
+  "docs/convert-cia-to-cci": {
+    tools: [{ labelId: "ui.docs.toolConvert", view: "convert" }],
+  },
   "docs/convert-rvz-to-iso": {
     tools: [{ labelId: "ui.docs.toolExtract", view: "extract" }],
   },

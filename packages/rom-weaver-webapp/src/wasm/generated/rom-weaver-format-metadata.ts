@@ -1601,6 +1601,28 @@ export const ROM_WEAVER_CONTAINER_FORMATS = [
         "maxThreads": 1,
         "parallel": false
       },
+      "probeDetails": true
+    },
+    "defaultOutput": null,
+    "extensions": [
+      ".cia"
+    ],
+    "magic": [],
+    "name": "cia"
+  },
+  {
+    "aliases": [],
+    "capabilities": {
+      "create": false,
+      "createThreads": {
+        "maxThreads": 1,
+        "parallel": false
+      },
+      "extract": true,
+      "extractThreads": {
+        "maxThreads": 1,
+        "parallel": false
+      },
       "probeDetails": false
     },
     "defaultOutput": null,
@@ -2285,7 +2307,9 @@ export const ROM_WEAVER_Z3DS_SUBTYPES = [
   },
   {
     "compressedExtension": "zcci",
-    "underlyingAliases": [],
+    "underlyingAliases": [
+      "3ds"
+    ],
     "underlyingExtension": "cci",
     "underlyingMagic": [
       78,
@@ -2573,20 +2597,22 @@ export const ROM_WEAVER_THREADED_COMMANDS = [
   "checksum",
   "compress",
   "extract",
+  "header/add",
+  "header/n64-byte-order",
+  "header/remove",
+  "header/repair",
   "identify",
   "ingest",
   "patch/apply",
   "patch/create",
+  "patch/undo",
   "patch/validate",
   "playlist",
-  "rom/info",
-  "tools/header-add",
-  "tools/header-remove",
+  "tools/chd-verify",
   "tools/lpl",
-  "tools/n64-byte-order",
   "tools/ppf-undo",
-  "tools/repair-checksum",
   "trim",
+  "verify",
   "weave/create",
   "weave/parse"
 ] as const;
@@ -2686,7 +2712,8 @@ export const ROM_WEAVER_SAVE_FILE_EXTENSIONS = {
     "dat",
     "bk",
     "rcdat",
-    "ssm"
+    "ssm",
+    "brm"
   ]
 } as const;
 
@@ -2698,6 +2725,8 @@ export const ROM_WEAVER_WEAVE_FILE_NAMES = {
 export const ROM_WEAVER_ERROR_CODES = {
   "archive.read_failed": "ARCHIVE_READ_FAILED",
   "archive.storage_failed": "COMPRESSION_FAILED",
+  "cia.encrypted": "UNSUPPORTED_FORMAT",
+  "cia.unsupported_title": "UNSUPPORTED_FORMAT",
   "container.not_3ds": "UNSUPPORTED_FORMAT",
   "disc.not_gamecube_wii": "UNSUPPORTED_FORMAT",
   "extract.all_entries_ignored": "COMPRESSION_FAILED",

@@ -113,7 +113,7 @@ impl CliApp {
         rom_weaver_containers::chd::ChdContainerHandler.infer_auto_create_mode_label(path)
     }
 
-    pub(super) fn is_disc_sheet_file_name(file_name: &str) -> bool {
+    pub(crate) fn is_disc_sheet_file_name(file_name: &str) -> bool {
         let lower = file_name.to_ascii_lowercase();
         lower.ends_with(".cue") || lower.ends_with(".gdi")
     }

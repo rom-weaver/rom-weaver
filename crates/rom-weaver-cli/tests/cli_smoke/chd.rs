@@ -1506,6 +1506,54 @@ fn chd_cue_density_markers_report_mode1_pgtype_like_chdman() {
 }
 
 #[test]
+fn chd_probe_names_the_platform_of_a_cd_chd_with_cooked_sectors() {
+    // `chdman createcd` on a PlayStation 2 ISO stores 2048-byte sectors, each padded to a full
+    // CD frame, so the frames carry no sync pattern or header.
+    let mut iso = vec![0_u8; 24 * 2048];
+    let pvd = 16 * 2048;
+    iso[pvd] = 1;
+    iso[pvd + 1..pvd + 6].copy_from_slice(b"CD001");
+    iso[pvd + 158..pvd + 162].copy_from_slice(&20_u32.to_le_bytes());
+    iso[pvd + 166..pvd + 170].copy_from_slice(&2048_u32.to_le_bytes());
+    let cnf = b"BOOT2 = cdrom0:\\SLUS_200.01;1\r\n";
+    let name = b"SYSTEM.CNF;1";
+    let record = 20 * 2048;
+    iso[record] = (33 + name.len() + 1) as u8;
+    iso[record + 2..record + 6].copy_from_slice(&21_u32.to_le_bytes());
+    iso[record + 10..record + 14].copy_from_slice(&(cnf.len() as u32).to_le_bytes());
+    iso[record + 32] = name.len() as u8;
+    iso[record + 33..record + 33 + name.len()].copy_from_slice(name);
+    iso[21 * 2048..21 * 2048 + cnf.len()].copy_from_slice(cnf);
+
+    let temp = setup_temp_dir();
+    fs::write(temp.child("disc.bin").path(), iso).expect("disc");
+    temp.child("disc.cue")
+        .write_str("FILE \"disc.bin\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n")
+        .expect("cue fixture");
+    let chd_path = temp.child("disc.chd");
+    let chd = chd_path.path().to_str().expect("path");
+    let cue = temp.child("disc.cue");
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            cue.path().to_str().expect("path"),
+            "--format",
+            "chd",
+            "--output",
+            chd,
+            "--jsonl",
+        ],
+        0,
+    );
+    let probe = String::from_utf8(command_stdout(&["probe", chd, "--json"], 0)).expect("utf8");
+    assert!(
+        probe.contains(r#""platform":"Sony PlayStation 2""#),
+        "{probe}"
+    );
+}
+
+#[test]
 fn chd_gdi_metadata_matches_chdman_track_fields() {
     // Reference lines captured from chdman 0.289 createcd on the same gdi:
     // FRAMES/PAD stay unaligned and every track reports PGTYPE:MODE1.
@@ -3527,4 +3575,344 @@ fn chd_compress_rejects_xbox_xiso_and_zip_still_works() {
         "succeeded"
     );
     assert!(zip.path().exists());
+}
+
+fn path_str(path: &Path) -> &str {
+    path.to_str().expect("path")
+}
+
+fn compress_raw_chd(input: &Path, output: &Path, parent: Option<&Path>) -> Value {
+    let mut args = vec![
+        "compress",
+        "--input",
+        path_str(input),
+        "--format",
+        "chd",
+        "--output",
+        path_str(output),
+        "--codec",
+        "zstd",
+        "--jsonl",
+    ];
+    if let Some(parent) = parent {
+        args.extend(["--parent", path_str(parent)]);
+    }
+    let events = run_json_events(&args, 0);
+    events.last().cloned().expect("terminal event")
+}
+
+/// Writes a base disc and a modified copy that differs in a few places, then
+/// compresses the base as a parent CHD and the copy as a differential child.
+fn write_parent_child_pair(temp: &TempDir) -> (Vec<u8>, std::path::PathBuf, std::path::PathBuf) {
+    let base = (0..262_144)
+        .map(|index| ((index / 7) % 241) as u8)
+        .collect::<Vec<_>>();
+    let mut modified = base.clone();
+    for offset in [1_000_usize, 70_000, 200_000] {
+        for byte in &mut modified[offset..offset + 64] {
+            *byte ^= 0x5a;
+        }
+    }
+    fs::write(temp.child("base.bin").path(), &base).expect("base fixture");
+    fs::write(temp.child("modified.bin").path(), &modified).expect("modified fixture");
+
+    let parent = temp.child("parent.chd").path().to_path_buf();
+    let child = temp.child("child.chd").path().to_path_buf();
+    compress_raw_chd(temp.child("base.bin").path(), &parent, None);
+    let created = compress_raw_chd(temp.child("modified.bin").path(), &child, Some(&parent));
+    assert_eq!(created["status"], "succeeded");
+    (modified, parent, child)
+}
+
+#[test]
+fn chd_differential_child_round_trips_through_its_parent() {
+    let temp = setup_temp_dir();
+    let (modified, parent, child) = write_parent_child_pair(&temp);
+
+    // The child stores only what differs, so it is much smaller than the parent.
+    let parent_len = fs::metadata(&parent).expect("parent").len();
+    let child_len = fs::metadata(&child).expect("child").len();
+    assert!(
+        child_len < parent_len,
+        "child {child_len} should be smaller than parent {parent_len}"
+    );
+
+    let probe = run_single_json_event(
+        &[
+            "probe",
+            "--input",
+            path_str(&child),
+            "--parent",
+            path_str(&parent),
+            "--jsonl",
+        ],
+        0,
+    );
+    assert_eq!(probe["status"], "succeeded");
+    let parent_sha1 = probe["details"]["chd"]["parent_sha1"]
+        .as_str()
+        .expect("parent sha1 detail");
+    let (_, parent_overall_sha1) = chd_header_sha1s(&parent);
+    assert_eq!(parent_sha1, parent_overall_sha1);
+
+    let out_dir = temp.child("out");
+    let extracted = run_json_events(
+        &[
+            "extract",
+            "--input",
+            path_str(&child),
+            "--parent",
+            path_str(&parent),
+            "--output",
+            path_str(out_dir.path()),
+            "--jsonl",
+        ],
+        0,
+    );
+    assert_eq!(extracted.last().expect("terminal")["status"], "succeeded");
+    let restored = fs::read_dir(out_dir.path())
+        .expect("out dir")
+        .map(|entry| entry.expect("entry").path())
+        .find(|path| path.is_file())
+        .expect("extracted file");
+    assert_eq!(fs::read(restored).expect("restored"), modified);
+}
+
+#[test]
+fn chd_differential_child_without_parent_explains_what_is_missing() {
+    let temp = setup_temp_dir();
+    let (_, _, child) = write_parent_child_pair(&temp);
+
+    let output = command_stdout(
+        &[
+            "extract",
+            "--input",
+            path_str(&child),
+            "--output",
+            path_str(temp.child("out").path()),
+            "--jsonl",
+        ],
+        1,
+    );
+    let json = parse_json_lines(&output).pop().expect("terminal event");
+    assert_eq!(json["status"], "failed");
+    let label = json["label"].as_str().expect("label");
+    assert!(label.contains("differential chd"), "{label}");
+    assert!(label.contains("--parent"), "{label}");
+}
+
+#[test]
+fn chd_parent_mismatches_are_rejected_with_clear_errors() {
+    let temp = setup_temp_dir();
+    let (_, parent, child) = write_parent_child_pair(&temp);
+
+    let unrelated = temp.child("unrelated.chd").path().to_path_buf();
+    fs::write(
+        temp.child("unrelated.bin").path(),
+        pseudo_random_bytes(65_536, 7),
+    )
+    .expect("unrelated fixture");
+    compress_raw_chd(temp.child("unrelated.bin").path(), &unrelated, None);
+
+    let wrong_parent = command_stdout(
+        &[
+            "probe",
+            "--input",
+            path_str(&child),
+            "--parent",
+            path_str(&unrelated),
+            "--jsonl",
+        ],
+        1,
+    );
+    let json = parse_json_lines(&wrong_parent)
+        .pop()
+        .expect("terminal event");
+    assert_eq!(json["status"], "failed");
+    let label = json["label"].as_str().expect("label");
+    assert!(label.contains("is not the parent of"), "{label}");
+
+    let not_a_child = command_stdout(
+        &[
+            "probe",
+            "--input",
+            path_str(&parent),
+            "--parent",
+            path_str(&unrelated),
+            "--jsonl",
+        ],
+        1,
+    );
+    let json = parse_json_lines(&not_a_child)
+        .pop()
+        .expect("terminal event");
+    let label = json["label"].as_str().expect("label");
+    assert!(label.contains("is not a differential chd"), "{label}");
+}
+
+#[test]
+fn chd_parent_flag_requires_chd_input_and_output() {
+    let temp = setup_temp_dir();
+    let (_, parent, _) = write_parent_child_pair(&temp);
+
+    let zip_output = command_stdout(
+        &[
+            "compress",
+            "--input",
+            path_str(temp.child("modified.bin").path()),
+            "--format",
+            "zip",
+            "--output",
+            path_str(temp.child("modified.zip").path()),
+            "--parent",
+            path_str(&parent),
+            "--jsonl",
+        ],
+        1,
+    );
+    let json = parse_json_lines(&zip_output).pop().expect("terminal event");
+    assert_eq!(json["status"], "failed");
+    assert!(
+        json["label"]
+            .as_str()
+            .expect("label")
+            .contains("needs CHD output"),
+        "{json}"
+    );
+}
+
+#[test]
+fn tools_chd_verify_passes_intact_chds_and_children_with_their_parent() {
+    let temp = setup_temp_dir();
+    let (_, parent, child) = write_parent_child_pair(&temp);
+
+    let json = run_json_events(&["verify", "--input", path_str(&parent), "--jsonl"], 0)
+        .pop()
+        .expect("terminal event");
+    assert_eq!(json["status"], "succeeded");
+    assert_eq!(json["details"]["chd"]["sha1_verified"], true);
+    let label = json["label"].as_str().expect("label");
+    assert!(label.contains("is intact"), "{label}");
+    assert!(
+        !temp.child("parent").path().exists(),
+        "verify must not write output"
+    );
+
+    let child_json = run_json_events(
+        &[
+            "verify",
+            "--input",
+            path_str(&child),
+            "--parent",
+            path_str(&parent),
+            "--jsonl",
+        ],
+        0,
+    )
+    .pop()
+    .expect("terminal event");
+    assert_eq!(child_json["status"], "succeeded");
+}
+
+#[test]
+fn tools_chd_verify_fails_when_a_hunk_is_corrupted() {
+    let temp = setup_temp_dir();
+    let source = (0..262_144)
+        .map(|index| ((index / 5) % 199) as u8)
+        .collect::<Vec<_>>();
+    fs::write(temp.child("disc.bin").path(), &source).expect("fixture");
+    let chd = temp.child("disc.chd").path().to_path_buf();
+    compress_raw_chd(temp.child("disc.bin").path(), &chd, None);
+
+    let mut bytes = fs::read(&chd).expect("chd bytes");
+    // Skip the 124-byte v5 header and flip a byte inside the hunk data.
+    let target = 124 + (bytes.len() - 124) / 3;
+    bytes[target] ^= 0xff;
+    let corrupt = temp.child("corrupt.chd").path().to_path_buf();
+    fs::write(&corrupt, &bytes).expect("corrupt chd");
+
+    let output = command_stdout(&["verify", "--input", path_str(&corrupt), "--jsonl"], 1);
+    let json = parse_json_lines(&output).pop().expect("terminal event");
+    assert_eq!(json["status"], "failed");
+    let label = json["label"].as_str().expect("label");
+    assert!(label.contains("chd verify failed"), "{label}");
+}
+
+#[test]
+fn tools_chd_verify_rejects_non_chd_input() {
+    let temp = setup_temp_dir();
+    fs::write(temp.child("disc.bin").path(), [0_u8; 4096]).expect("fixture");
+    let output = command_stdout(
+        &[
+            "verify",
+            "--input",
+            path_str(temp.child("disc.bin").path()),
+            "--jsonl",
+        ],
+        1,
+    );
+    let json = parse_json_lines(&output).pop().expect("terminal event");
+    assert!(
+        json["label"]
+            .as_str()
+            .expect("label")
+            .contains("is not a CHD file"),
+        "{json}"
+    );
+    assert!(
+        json["label"]
+            .as_str()
+            .expect("label")
+            .contains("verify supports only CHD files"),
+        "{json}"
+    );
+}
+
+#[test]
+fn old_tools_chd_verify_spelling_keeps_its_flags_and_reports_verify() {
+    let temp = setup_temp_dir();
+    let (_, parent, child) = write_parent_child_pair(&temp);
+    let json = run_json_events(
+        &[
+            "tools",
+            "chd-verify",
+            "-i",
+            path_str(&child),
+            "--parent",
+            path_str(&parent),
+            "-j",
+            "2",
+            "--progress",
+            "--jsonl",
+        ],
+        0,
+    );
+    // The CHD handler labels its own progress events.
+    for event in &json {
+        assert_eq!(event["command"], "verify", "{event}");
+    }
+    assert_eq!(json.last().expect("terminal event")["status"], "succeeded");
+}
+
+#[test]
+fn tools_chd_verify_fails_when_the_stored_sha1_does_not_match_the_data() {
+    let temp = setup_temp_dir();
+    let source = (0..65_536)
+        .map(|index| ((index / 3) % 211) as u8)
+        .collect::<Vec<_>>();
+    fs::write(temp.child("disc.bin").path(), &source).expect("fixture");
+    let chd = temp.child("disc.chd").path().to_path_buf();
+    compress_raw_chd(temp.child("disc.bin").path(), &chd, None);
+
+    let mut bytes = fs::read(&chd).expect("chd bytes");
+    // The v5 header keeps the data (raw) sha1 at bytes 64..84.
+    bytes[64] ^= 0x01;
+    let altered = temp.child("altered.chd").path().to_path_buf();
+    fs::write(&altered, &bytes).expect("altered chd");
+
+    let output = command_stdout(&["verify", "--input", path_str(&altered), "--jsonl"], 1);
+    let json = parse_json_lines(&output).pop().expect("terminal event");
+    assert_eq!(json["status"], "failed");
+    let label = json["label"].as_str().expect("label");
+    assert!(label.contains("the header's data sha1"), "{label}");
 }

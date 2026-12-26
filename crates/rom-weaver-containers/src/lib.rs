@@ -19,6 +19,7 @@ pub mod cd_sector;
 pub mod chd;
 pub mod chd_rs;
 mod constants;
+mod disc_id;
 mod ecm;
 mod extract_support;
 mod formats;
@@ -64,7 +65,9 @@ use rom_weaver_core::{
 };
 use serde_json::{Map, Value, json};
 use zeekstd::{DecodeOptions as ZeekstdDecodeOptions, SeekTable as ZeekstdSeekTable};
-use zstd::bulk::Compressor as ZstdCompressor;
+use zstd::bulk::{Compressor as ZstdCompressor, Decompressor as ZstdDecompressor};
+
+pub use disc_id::read_disc_id;
 
 use archive_entries::{ArchiveInputEntry, collect_create_entries, sum_input_file_bytes};
 pub use archive_formats::{
@@ -73,18 +76,21 @@ pub use archive_formats::{
 use constants::{
     LIBARCHIVE_CREATE_IO_BUFFER_BYTES, LIBARCHIVE_CREATE_ZSTD_IO_BUFFER_BYTES,
     LIBARCHIVE_EXTRACT_IO_BUFFER_BYTES, Z3DS_DECODE_BUFFER_BYTES, Z3DS_DEFAULT_COMPRESSION_LEVEL,
-    Z3DS_DEFAULT_FRAME_SIZE_BYTES, Z3DS_EXTRACT_MAX_CHUNK_BYTES, Z3DS_EXTRACT_TASKS_PER_THREAD,
-    Z3DS_MAX_COMPRESSION_LEVEL, Z3DS_MIN_COMPRESSION_LEVEL, copy_progress_buffer_size,
+    Z3DS_DEFAULT_FRAME_SIZE_BYTES, Z3DS_EXTRACT_MAX_CHUNK_BYTES, Z3DS_EXTRACT_READ_BYTES,
+    Z3DS_EXTRACT_TASKS_PER_THREAD, Z3DS_MAX_COMPRESSION_LEVEL, Z3DS_MIN_COMPRESSION_LEVEL,
+    copy_progress_buffer_size,
 };
 use extract_support::{
-    ContainerProgressContext, ExtractChunkWriter, ExtractHasher, ExtractIoBufferPool,
-    ExtractedFileChecksum, attach_extract_checksum_details, copy_chunks_with_progress,
-    create_extract_checksum, decode_tasks_ordered, emit_container_indeterminate_progress,
-    emit_container_step_progress, ensure_extract_output_available, hash_extracted_file,
-    stream_extract_identity,
+    ContainerProgressContext, ExtractChunkWriter, ExtractHasher, ExtractedFileChecksum,
+    IoBufferPool, OrderedExtract, SharedExtractBuffers, attach_extract_checksum_details,
+    copy_chunks_with_progress, create_extract_checksum, decode_tasks_ordered,
+    emit_container_indeterminate_progress, emit_container_step_progress,
+    ensure_extract_output_available, hash_extracted_file, reserve_ordered_extract,
+    shared_pool_decode_threads, stream_extract_identity,
 };
 #[cfg(test)]
 use formats::SEVEN_Z;
+use formats::{CIA, GC_CISO, GCZ, NFS, PBP, RVZ, TGC, WBFS, WIA, XISO, Z3DS};
 pub use formats::{
     CompressFormatRecommendation, ContainerCapabilitiesMetadata, ContainerDefaultOutputMetadata,
     ContainerFormatMetadata, ContainerOutputExtensionStrategy, ContainerRegistry,
@@ -95,7 +101,6 @@ pub use formats::{
     is_likely_disc_image_source, recommend_container_for_identity, supported_create_format_names,
     supported_create_formats_text, unregistered_output_format_message,
 };
-use formats::{GC_CISO, GCZ, NFS, PBP, RVZ, TGC, WBFS, WIA, XISO, Z3DS};
 use libarchive_support::{
     LibarchiveCreateConfig, extract_regular_archive_with_libarchive, libarchive_close_read_stream,
     libarchive_open_read_stream, list_regular_archive_entries_with_libarchive,
@@ -105,7 +110,7 @@ use libarchive_support::{
     read_regular_archive_entry_prefixes_with_libarchive,
     validate_regular_archive_extract_with_libarchive, write_archive_with_libarchive,
 };
-pub use z3ds::{Z3dsSubtypeMetadata, z3ds_subtype_metadata};
+pub use z3ds::{Z3dsSubtypeMetadata, three_ds_image_extension, z3ds_subtype_metadata};
 
 const GZIP_SIGNATURE: [u8; 2] = [0x1F, 0x8B];
 const BZIP2_SIGNATURE: [u8; 3] = *b"BZh";
@@ -225,10 +230,10 @@ pub(crate) use xiso::XisoContainerHandler;
 
 #[path = "handlers/nod_shared.rs"]
 mod nod_shared;
-pub(crate) use nod_shared::NodHandlerCore;
 #[cfg(test)]
 pub(crate) use nod_shared::write_disc_header_details;
 pub use nod_shared::write_raw_disc_header_details;
+pub(crate) use nod_shared::{NodHandlerCore, attach_integrity_warnings};
 
 #[path = "handlers/gc_ciso.rs"]
 mod gc_ciso;
@@ -257,6 +262,11 @@ pub(crate) use wbfs::WbfsContainerHandler;
 mod rvz;
 pub(crate) use rvz::RvzContainerHandler;
 
+#[path = "handlers/cia.rs"]
+mod cia;
+pub(crate) use cia::CiaContainerHandler;
+pub use cia::three_ds_media_unit;
+
 #[path = "handlers/z3ds.rs"]
 mod z3ds;
 pub(crate) use z3ds::Z3dsContainerHandler;
@@ -264,6 +274,10 @@ pub(crate) use z3ds::Z3dsContainerHandler;
 #[cfg(test)]
 #[path = "../tests/unit/handlers.rs"]
 mod handlers_tests;
+
+#[cfg(test)]
+#[path = "../tests/unit/chd_corrupt.rs"]
+mod chd_corrupt_tests;
 
 #[cfg(test)]
 #[path = "../tests/unit/nod_regressions.rs"]

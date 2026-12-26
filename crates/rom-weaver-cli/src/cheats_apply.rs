@@ -594,4 +594,88 @@ mod tests {
             vec!["3001000000FF", "880100021234"]
         );
     }
+
+    #[test]
+    fn detected_system_separates_32x_carts_from_mega_drive_ones() {
+        let temp = assert_fs::TempDir::new().unwrap();
+        for (console, expected) in [
+            (b"SEGA 32X        ", CheatSystem::Sega32x),
+            (b"SEGA MEGA DRIVE ", CheatSystem::Genesis),
+            (b"SEGA GENESIS    ", CheatSystem::Genesis),
+        ] {
+            let source = temp.path().join("game.bin");
+            let mut rom = vec![0u8; 0x200];
+            rom[0x100..0x110].copy_from_slice(console);
+            fs::write(&source, rom).unwrap();
+            let system = cheat_system_from_header(KnownRomHeader::MegaDrive, &source).unwrap();
+            assert_eq!(system, Some(expected));
+        }
+    }
+
+    #[test]
+    fn every_snes_copier_header_means_snes_and_unmapped_headers_mean_nothing() {
+        let unread = Path::new("no-such-rom.bin");
+        for header in [
+            KnownRomHeader::SnesCopier,
+            KnownRomHeader::SmcZero,
+            KnownRomHeader::SmcGameDoctor1,
+            KnownRomHeader::SmcGameDoctor2,
+        ] {
+            let system = cheat_system_from_header(header, unread).unwrap();
+            assert_eq!(system, Some(CheatSystem::Snes), "{header:?}");
+        }
+        for (header, expected) in [
+            (KnownRomHeader::SmsTmr, Some(CheatSystem::MasterSystem)),
+            (KnownRomHeader::Gba, Some(CheatSystem::GameBoyAdvance)),
+            (KnownRomHeader::N64, None),
+            (KnownRomHeader::Nds, None),
+        ] {
+            let system = cheat_system_from_header(header, unread).unwrap();
+            assert_eq!(system, expected, "{header:?}");
+        }
+    }
+
+    /// An IPS32 record at "EEOF" would read back as the end of the patch and drop every
+    /// later write.
+    #[test]
+    fn serialize_refuses_the_reserved_ips32_offset() {
+        let write = |offset| CheatWrite {
+            offset,
+            value: 0x01,
+            width: 1,
+            compare: None,
+        };
+        let err = serialize_cheat_patch(&[write(0x4545_4F46)], &[], CheatSystem::GameBoyAdvance)
+            .unwrap_err();
+        assert!(validation_message(&err).contains("EEOF"));
+        serialize_cheat_patch(&[write(0x4545_4F47)], &[], CheatSystem::GameBoyAdvance).unwrap();
+    }
+
+    #[test]
+    fn database_cheats_for_two_systems_never_mix() {
+        let record = |id: &str, system| CheatRecord {
+            id: id.to_owned(),
+            system,
+            game_id: "game".to_owned(),
+            description: id.to_owned(),
+            raw_code: Some("AAA-AAA".to_owned()),
+            code_kind: None,
+            raw_fields: Default::default(),
+            source_file: "game.cht".to_owned(),
+            source_index: 0,
+            source_revision: "test".to_owned(),
+        };
+        let records = [
+            record("first", CheatSystem::MasterSystem),
+            record("second", CheatSystem::GameBoy),
+        ];
+        for allow_conflicts in [false, true] {
+            let result =
+                CliApp::resolve_database_cheat_writes(&[0u8; 0x8000], &records, allow_conflicts);
+            let code = result
+                .err()
+                .and_then(|error| error.code().map(str::to_owned));
+            assert_eq!(code.as_deref(), Some("cheat_system_mismatch"));
+        }
+    }
 }

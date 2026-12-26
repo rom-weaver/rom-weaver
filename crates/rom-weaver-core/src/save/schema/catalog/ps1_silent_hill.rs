@@ -138,10 +138,11 @@ fn slot_fields(base: usize) -> Vec<FieldDefinition> {
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    let mut games = Vec::new();
-    for block in 1..=15 {
-        let base = block * BLOCK_SIZE;
-        for (region, product) in RELEASES {
+    build_block_releases(
+        &RELEASES,
+        BTreeMap::new(),
+        |block| slot_fields(block * BLOCK_SIZE),
+        |block, region, product| {
             let mut game = playstation_card::definition(
                 "silent-hill",
                 "Silent Hill",
@@ -149,13 +150,12 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                 product,
                 block,
                 1,
-                slot_fields(base),
+                Vec::new(),
             );
-            integrity(&mut game, base);
-            games.push(game);
-        }
-    }
-    build(games, BTreeMap::new(), true)
+            integrity(&mut game, block * BLOCK_SIZE);
+            game
+        },
+    )
 }
 
 #[cfg(test)]

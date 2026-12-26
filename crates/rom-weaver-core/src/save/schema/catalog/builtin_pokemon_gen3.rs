@@ -1849,78 +1849,80 @@ fn default() -> GameDefinition {
     }
 }
 
-pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    let codecs = BTreeMap::from([(
-        "pokemon_gen3_english".into(),
-        text::TextCodec {
-            unit: text::TextUnit::U8,
-            max_chars: 7,
-            max_units: Some(7),
-            terminators: vec![255],
-            skip: vec![],
-            fill: 0,
-            trim_fill: false,
-            write_terminator: Some(255),
-            lane: None,
-            mapping: text::TextMapping::Table {
-                ranges: vec![
-                    text::GlyphRange {
-                        first: '0',
-                        last: '9',
-                        first_code: 161,
-                    },
-                    text::GlyphRange {
-                        first: 'A',
-                        last: 'Z',
-                        first_code: 187,
-                    },
-                    text::GlyphRange {
-                        first: 'a',
-                        last: 'z',
-                        first_code: 213,
-                    },
-                ],
-                glyphs: BTreeMap::from([
-                    (' ', 0),
-                    ('!', 171),
-                    ('?', 172),
-                    ('.', 173),
-                    ('-', 174),
-                    ('…', 176),
-                    ('“', 177),
-                    ('”', 178),
-                    ('‘', 179),
-                    ('’', 180),
-                    ('♂', 181),
-                    ('♀', 182),
-                    (',', 184),
-                    ('/', 186),
-                ]),
-                aliases: BTreeMap::from([('\'', '’')]),
-            },
-            decode_invalid: text::DecodeInvalid::Error,
-            missing_terminator: text::MissingTerminator::Accept,
-            errors: text::TextErrors {
-                decode_invalid: text::TextError {
-                    code: "save_text_codec".into(),
-                    message: "the save has unsupported trainer text".into(),
+/// The international Ruby and Sapphire character set, with a 7-character trainer name.
+pub(super) fn english_name_codec() -> text::TextCodec {
+    text::TextCodec {
+        unit: text::TextUnit::U8,
+        max_chars: 7,
+        max_units: Some(7),
+        terminators: vec![255],
+        skip: vec![],
+        fill: 0,
+        trim_fill: false,
+        write_terminator: Some(255),
+        lane: None,
+        mapping: text::TextMapping::Table {
+            ranges: vec![
+                text::GlyphRange {
+                    first: '0',
+                    last: '9',
+                    first_code: 161,
                 },
-                encode_invalid: text::TextError {
-                    code: "save_text_codec".into(),
-                    message: "the trainer name uses unsupported text".into(),
+                text::GlyphRange {
+                    first: 'A',
+                    last: 'Z',
+                    first_code: 187,
                 },
-                missing_terminator: text::TextError {
-                    code: "save_text_codec".into(),
-                    message: "the trainer name has no terminator".into(),
+                text::GlyphRange {
+                    first: 'a',
+                    last: 'z',
+                    first_code: 213,
                 },
-                too_long: text::TextError {
-                    code: "save_name_length".into(),
-                    message: "the trainer name is longer than seven characters".into(),
-                },
-            },
-            encode_transforms: vec![],
+            ],
+            glyphs: BTreeMap::from([
+                (' ', 0),
+                ('!', 171),
+                ('?', 172),
+                ('.', 173),
+                ('-', 174),
+                ('…', 176),
+                ('“', 177),
+                ('”', 178),
+                ('‘', 179),
+                ('’', 180),
+                ('♂', 181),
+                ('♀', 182),
+                (',', 184),
+                ('/', 186),
+            ]),
+            aliases: BTreeMap::from([('\'', '’')]),
         },
-    )]);
+        decode_invalid: text::DecodeInvalid::Error,
+        missing_terminator: text::MissingTerminator::Accept,
+        errors: text::TextErrors {
+            decode_invalid: text::TextError {
+                code: "save_text_codec".into(),
+                message: "the save has unsupported trainer text".into(),
+            },
+            encode_invalid: text::TextError {
+                code: "save_text_codec".into(),
+                message: "the trainer name uses unsupported text".into(),
+            },
+            missing_terminator: text::TextError {
+                code: "save_text_codec".into(),
+                message: "the trainer name has no terminator".into(),
+            },
+            too_long: text::TextError {
+                code: "save_name_length".into(),
+                message: "the trainer name is longer than seven characters".into(),
+            },
+        },
+        encode_transforms: vec![],
+    }
+}
+
+pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
+    let codecs = BTreeMap::from([("pokemon_gen3_english".into(), english_name_codec())]);
 
     let games = vec![
         game_pokemon_ruby(),

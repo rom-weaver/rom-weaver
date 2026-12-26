@@ -64,16 +64,12 @@ describe("createRomWeaverCommand", () => {
       args: { args: {}, type: "ppf-undo" },
       type: "tools",
     });
-    for (const type of ["header-add", "header-remove", "n64-byte-order", "repair-checksum"] as const) {
-      expect(createRomWeaverCommand(`tools-${type}`, { input: "/rom.smc" } as never)).toEqual({
+    for (const type of ["add", "remove", "repair", "n64-byte-order"] as const) {
+      expect(createRomWeaverCommand(`header-${type}`, { input: "/rom.smc" } as never)).toEqual({
         args: { args: { input: "/rom.smc" }, type },
-        type: "tools",
+        type: "header",
       });
     }
-    expect(createRomWeaverCommand("rom-info", { input: "/rom.sfc" } as never)).toEqual({
-      args: { args: { input: "/rom.sfc" }, type: "info" },
-      type: "rom",
-    });
   });
 
   it("refuses a label it does not know", () => {
@@ -293,12 +289,11 @@ describe("command readers", () => {
       "weave-create",
     );
     expect(getRomWeaverCommandLabel(asCommand({ args: { args: {}, type: "ppf-undo" }, type: "tools" }))).toBe(
-      "tools-ppf-undo",
+      "patch-undo",
     );
-    expect(getRomWeaverCommandLabel(asCommand({ args: { args: {}, type: "repair-checksum" }, type: "tools" }))).toBe(
-      "tools-repair-checksum",
+    expect(getRomWeaverCommandLabel(asCommand({ args: { args: {}, type: "repair" }, type: "header" }))).toBe(
+      "header-repair",
     );
-    expect(getRomWeaverCommandLabel(asCommand({ args: { args: {}, type: "info" }, type: "rom" }))).toBe("rom-info");
   });
 
   it("refuses to label a branch it does not know", () => {
@@ -316,14 +311,17 @@ describe("command readers", () => {
     );
   });
 
-  it.each(["patch", "weave", "bundle", "tools", "save", "rom"])("rejects prototype method names under %s", (family) => {
-    for (const type of ["constructor", "toString", "__proto__", "__defineSetter__"]) {
-      const command = asCommand({ type: family, args: { type, args: {} } });
-      expect(() => getRomWeaverCommandLabel(command)).toThrow(
-        family === "tools" ? "unsupported tools command" : /Unhandled rom-weaver command shape|unsupported/,
-      );
-    }
-  });
+  it.each(["patch", "weave", "bundle", "tools", "save", "header"])(
+    "rejects prototype method names under %s",
+    (family) => {
+      for (const type of ["constructor", "toString", "__proto__", "__defineSetter__"]) {
+        const command = asCommand({ type: family, args: { type, args: {} } });
+        expect(() => getRomWeaverCommandLabel(command)).toThrow(
+          family === "tools" ? "unsupported tools command" : /Unhandled rom-weaver command shape|unsupported/,
+        );
+      }
+    },
+  );
 });
 
 describe("collectRomWeaverRunInputPaths", () => {
@@ -409,17 +407,25 @@ describe("collectRomWeaverRunInputPaths", () => {
     ).toEqual(["/a.sfc", "/b.sfc", "/snes.pack"]);
     expect(
       collectRomWeaverRunInputPaths(
-        asCommand({ args: { args: { from: "/headered.smc", input: "/rom.sfc" }, type: "header-add" }, type: "tools" }),
+        asCommand({ args: { args: { from: "/headered.smc", input: "/rom.sfc" }, type: "add" }, type: "header" }),
       ),
     ).toEqual(["/rom.sfc", "/headered.smc"]);
-    for (const type of ["header-remove", "n64-byte-order", "repair-checksum"]) {
+    for (const type of ["remove", "repair", "n64-byte-order"]) {
       expect(
-        collectRomWeaverRunInputPaths(asCommand({ args: { args: { input: "/rom.z64" }, type }, type: "tools" })),
+        collectRomWeaverRunInputPaths(asCommand({ args: { args: { input: "/rom.z64" }, type }, type: "header" })),
       ).toEqual(["/rom.z64"]);
     }
+  });
+
+  it("collects the inputs and database packs of a playlist", () => {
     expect(
-      collectRomWeaverRunInputPaths(asCommand({ args: { args: { input: "/rom.gba" }, type: "info" }, type: "rom" })),
-    ).toEqual(["/rom.gba"]);
+      collectRomWeaverRunInputPaths(
+        asCommand({
+          args: { database: ["/snes.pack"], input: ["/a.sfc"], output: "/snes.lpl" },
+          type: "playlist",
+        }),
+      ),
+    ).toEqual(["/a.sfc", "/snes.pack"]);
   });
 
   it("reads no paths from a pure planning command", () => {

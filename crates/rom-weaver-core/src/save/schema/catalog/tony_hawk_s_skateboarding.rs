@@ -244,12 +244,16 @@ fn integrity(game: &mut GameDefinition, base: usize) {
     );
 }
 
-fn profile(region: &str, product: &'static str, block: usize) -> GameDefinition {
-    let base = block * BLOCK_SIZE;
+fn fields(base: usize) -> Vec<FieldDefinition> {
     let mut fields = Vec::new();
     career_fields(base, &mut fields);
     record_fields(base, &mut fields);
     option_fields(base, &mut fields);
+    fields
+}
+
+fn profile(region: &str, product: &'static str, block: usize) -> GameDefinition {
+    let base = block * BLOCK_SIZE;
     let mut game = playstation_card::definition(
         "tony-hawk-s-skateboarding",
         "Tony Hawk's Skateboarding",
@@ -257,24 +261,25 @@ fn profile(region: &str, product: &'static str, block: usize) -> GameDefinition 
         product,
         block,
         1,
-        fields,
+        Vec::new(),
     );
     integrity(&mut game, base);
     game
 }
 
+const RELEASES: [(&str, &str); 3] = [
+    ("europe", "SLES-02055"),
+    ("usa", "SLUS-00860"),
+    ("japan", "SLPM-86429"),
+];
+
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    let mut games = Vec::new();
-    for block in 1..=15 {
-        for (region, product) in [
-            ("europe", "SLES-02055"),
-            ("usa", "SLUS-00860"),
-            ("japan", "SLPM-86429"),
-        ] {
-            games.push(profile(region, product, block));
-        }
-    }
-    build(games, BTreeMap::new(), true)
+    build_block_releases(
+        &RELEASES,
+        BTreeMap::new(),
+        |block| fields(block * BLOCK_SIZE),
+        |block, region, product| profile(region, product, block),
+    )
 }
 
 #[cfg(test)]
@@ -286,7 +291,9 @@ mod tests {
     const BASE: usize = BLOCK * BLOCK_SIZE;
 
     fn game() -> GameDefinition {
-        profile("usa", "SLUS-00860", BLOCK)
+        let mut game = profile("usa", "SLUS-00860", BLOCK);
+        game.fields = fields(BASE);
+        game
     }
 
     /// Independent restatement of the upstream checksum: a plain wide sum of byte + 1.

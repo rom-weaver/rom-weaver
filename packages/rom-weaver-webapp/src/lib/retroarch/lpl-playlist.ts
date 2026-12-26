@@ -1,6 +1,6 @@
 /**
- * RetroArch JSON playlists (`.lpl`) built from Identify results. The CLI's `tools lpl`
- * (`crates/rom-weaver-cli/src/lpl.rs`) writes the same playlist; both follow
+ * RetroArch JSON playlists (`.lpl`) built from Identify results. The CLI's `playlist`
+ * (`crates/rom-weaver-cli/src/lpl.rs`) writes the same playlist to a `.lpl` output; both follow
  * `crates/rom-weaver-cli/tests/fixtures/retroarch-lpl-cases.json`, so a rule changed here MUST
  * change there too.
  */

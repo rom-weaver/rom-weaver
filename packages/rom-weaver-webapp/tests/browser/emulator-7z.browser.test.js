@@ -7,7 +7,11 @@ import { EMULATOR_7Z_WORKER_SOURCE } from "../../src/wasm/generated/emulator-7z-
 // The vendored EmulatorJS files MUST be present.
 
 const DATA_PATH = "/emulatorjs/data/";
-const cores = Object.keys(emulatorJsLock.files).filter((path) => /^cores\/.*\.data$/.test(path));
+// The PS2 core fetches its system files itself. They are an Emscripten data package, not an archive.
+const PS2_SYSTEM_FILES = "cores/tabstationtoo-system.data";
+const cores = Object.keys(emulatorJsLock.files).filter(
+  (path) => /^cores\/.*\.data$/.test(path) && path !== PS2_SYSTEM_FILES,
+);
 
 const unpack = async (source, archive) => {
   const url = URL.createObjectURL(new Blob([source], { type: "application/javascript" }));

@@ -1,4 +1,3 @@
-import { ArrowLeftRight, Disc3, GitBranch, Scissors } from "lucide-react";
 import { CHEAT_HEADER_STRIP_HINT } from "../../lib/cheats/header-guard.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import { DropdownSelect } from "./components/ds/dropdown-select.tsx";
@@ -33,12 +32,12 @@ const PatchHeaderModeSelect = ({
     : localizer.message("ui.patch.header");
   const autoLabel = formatHeaderAutoLabel(item.headerAutoDecided, item.headerAutoMode, localizer);
   return (
-    <span className="target-grp header-grp">
-      <Scissors aria-hidden="true" />
-      <label className="sr-only" htmlFor={`rom-weaver-patch-header-mode-${index}`}>
-        {localizer.message("ui.patch.headerHandling")}
+    <span className="target-grp labeled-grp">
+      <label className="target-lab" htmlFor={`rom-weaver-patch-header-mode-${index}`}>
+        {localizer.message("ui.patch.headerLabel")}
       </label>
       <DropdownSelect
+        aria-label={localizer.message("ui.patch.headerHandling")}
         className="meta-target-select mono ptgt-sel"
         disabled={item.optionsDisabled}
         id={`rom-weaver-patch-header-mode-${index}`}
@@ -89,9 +88,8 @@ const PatchTrackSelect = ({
   const localizer = useUiLocalizer();
   if (!item.targetOptions || item.targetOptions.length <= 1) return null;
   return (
-    <span className="target-grp patch-track-grp">
-      <Disc3 aria-hidden="true" />
-      <label className="sr-only" htmlFor={`rom-weaver-patch-track-${index}`}>
+    <span className="target-grp labeled-grp">
+      <label className="target-lab" htmlFor={`rom-weaver-patch-track-${index}`}>
         {localizer.message("ui.patch.track")}
       </label>
       <DropdownSelect
@@ -138,12 +136,12 @@ const PatchN64ByteOrderSelect = ({
     ? n64OrderLabel(item.n64SourceOrder, localizer)
     : localizer.message("ui.patch.n64CurrentOrder");
   return (
-    <span className="target-grp header-grp">
-      <ArrowLeftRight aria-hidden="true" />
-      <label className="sr-only" htmlFor={`rom-weaver-patch-n64-byte-order-${index}`}>
-        {localizer.message("ui.patch.n64ByteOrder")}
+    <span className="target-grp labeled-grp">
+      <label className="target-lab" htmlFor={`rom-weaver-patch-n64-byte-order-${index}`}>
+        {localizer.message("ui.patch.n64Label")}
       </label>
       <DropdownSelect
+        aria-label={localizer.message("ui.patch.n64ByteOrder")}
         className="meta-target-select mono ptgt-sel"
         disabled={item.optionsDisabled}
         id={`rom-weaver-patch-n64-byte-order-${index}`}
@@ -223,12 +221,12 @@ const PatchRunsOnSelect = ({
   };
   const verdictBasis = item.chainVerdict?.basis ?? (hasImplicitPredecessor ? "previous" : "base");
   return (
-    <span className="target-grp patch-target-grp">
-      <GitBranch aria-hidden="true" />
-      <label className="sr-only" htmlFor={`rom-weaver-select-patch-target-${index}`}>
-        {localizer.message("ui.patch.runsOn", { n: index + 1 })}
+    <span className="target-grp labeled-grp">
+      <label className="target-lab" htmlFor={`rom-weaver-select-patch-target-${index}`}>
+        {localizer.message("ui.patch.runsOnLabel")}
       </label>
       <DropdownSelect
+        aria-label={localizer.message("ui.patch.runsOn", { n: index + 1 })}
         className="meta-target-select mono ptgt-sel"
         disabled={disabled}
         id={`rom-weaver-select-patch-target-${index}`}

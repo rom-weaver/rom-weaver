@@ -9,7 +9,7 @@ use clap::{
     parser::ValueSource,
 };
 
-use crate::{Commands, PatchCommands, RomCommands, ToolsCommands};
+use crate::{Commands, HeaderCommands, PatchCommands, ToolsCommands};
 
 const FILE: &str = "file";
 const INPUT_FORMS: &str = "input_forms";
@@ -23,15 +23,19 @@ pub(crate) fn decorate(command: Command) -> Command {
         .mut_subcommand("ingest", decorate_scalar)
         .mut_subcommand("identify", decorate_identify)
         .mut_subcommand("compress", decorate_many)
+        .mut_subcommand("convert", decorate_scalar)
         .mut_subcommand("trim", decorate_many)
-        .mut_subcommand("rom", |rom| rom.mut_subcommand("info", decorate_scalar))
-        .mut_subcommand("tools", |tools| {
-            tools
-                .mut_subcommand("lpl", decorate_many)
-                .mut_subcommand("header-remove", decorate_scalar)
-                .mut_subcommand("header-add", decorate_scalar)
-                .mut_subcommand("n64-byte-order", decorate_scalar)
-                .mut_subcommand("repair-checksum", decorate_scalar)
+        .mut_subcommand("tools", |tools| tools.mut_subcommand("lpl", decorate_many))
+        .mut_subcommand("header", |header| {
+            header
+                .mut_subcommand("remove", decorate_scalar)
+                .mut_subcommand("add", decorate_scalar)
+                .mut_subcommand("repair", decorate_scalar)
+        })
+        .mut_subcommand("playlist", |playlist| {
+            decorate_many(playlist).mut_arg(FILE, |file| {
+                file.help("A game file; an alternative to -i, --input for a .lpl --output")
+            })
         })
         // Patches stay behind --patch so their order reads clearly; only the ROM
         // gets the positional form.
@@ -78,25 +82,29 @@ pub(crate) fn resolve(command: &mut Commands, matches: &ArgMatches) -> Result<()
         Commands::Ingest(args) => resolve_scalar(&mut args.input, command_matches),
         Commands::Identify(args) => resolve_optional(&mut args.input, command_matches),
         Commands::Compress(args) => resolve_many(&mut args.input, command_matches),
+        Commands::Convert(args) => resolve_scalar(&mut args.input, command_matches),
         Commands::Trim(args) => resolve_many(&mut args.input, command_matches),
         Commands::Tools(ToolsCommands::Lpl(args)) => match command_matches.subcommand() {
             Some((_, lpl_matches)) => resolve_many(&mut args.input, lpl_matches),
             None => Ok(()),
         },
-        Commands::Rom(RomCommands::Info(args)) => {
+        Commands::Header(HeaderCommands::Remove(args)) => {
             resolve_nested_scalar(&mut args.input, command_matches)
         }
-        Commands::Tools(ToolsCommands::HeaderRemove(args)) => {
+        Commands::Header(HeaderCommands::Add(args)) => {
             resolve_nested_scalar(&mut args.input, command_matches)
         }
-        Commands::Tools(ToolsCommands::HeaderAdd(args)) => {
+        Commands::Header(HeaderCommands::Repair(args)) => {
             resolve_nested_scalar(&mut args.input, command_matches)
         }
-        Commands::Tools(ToolsCommands::N64ByteOrder(args)) => {
-            resolve_nested_scalar(&mut args.input, command_matches)
-        }
-        Commands::Tools(ToolsCommands::RepairChecksum(args)) => {
-            resolve_nested_scalar(&mut args.input, command_matches)
+        Commands::Playlist(args) => {
+            if command_matches.contains_id(FILE) && !args.writes_lpl() {
+                return Err(Error::raw(
+                    ErrorKind::ArgumentConflict,
+                    "FILE is only for a .lpl --output; give discs with -i, --input",
+                ));
+            }
+            resolve_many(&mut args.input, command_matches)
         }
         Commands::Patch(PatchCommands::Apply(args)) => match command_matches.subcommand() {
             Some((_, apply_matches)) => resolve_scalar(&mut args.input, apply_matches),
@@ -197,7 +205,7 @@ fn resolve_checksum(
     Ok(())
 }
 
-/// Resolves the positional alias of a subcommand nested one level down, such as `rom info`.
+/// Resolves the positional alias of a subcommand nested one level down, such as `header remove`.
 fn resolve_nested_scalar(input: &mut PathBuf, matches: &ArgMatches) -> Result<(), Error> {
     match matches.subcommand() {
         Some((_, nested)) => resolve_scalar(input, nested),

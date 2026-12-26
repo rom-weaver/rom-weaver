@@ -15,6 +15,7 @@ use rom_weaver_core::{N64ByteOrder, Result, RomWeaverError};
 use serde_json::{Value, json};
 use tracing::{trace, warn};
 
+use crate::disc_id::{DISC_ID_ALGORITHM, DiscIdHasher};
 use crate::rom_headers::{
     KnownRomHeaderMatch, ROM_HEADER_SCAN_BYTES, detect_strippable_rom_header_from_prefix,
     header_has_gba_boot_signature, header_has_nsrt_metadata,
@@ -709,6 +710,9 @@ impl StreamingVariantChecksums {
         // Build each variant with a synchronous hasher first so the active count is known, then
         // split the worker budget and upgrade each to a parallel hasher - independent per-variant
         // hashing overlaps the producer instead of serializing on the decode thread.
+        // Only the raw bytes of a CD image can have a disc ID. Anything else MUST NOT start a
+        // hasher thread for one.
+        let has_disc_id = DiscIdHasher::accepts(&header);
         let raw_algorithms = self
             .algorithms
             .iter()
@@ -716,9 +720,12 @@ impl StreamingVariantChecksums {
                 !self
                     .precomputed_raw_checksums
                     .contains_key(&algorithm.to_ascii_lowercase())
+                    && (has_disc_id || !algorithm.eq_ignore_ascii_case(DISC_ID_ALGORITHM))
             })
             .cloned()
             .collect::<Vec<_>>();
+        self.algorithms
+            .retain(|algorithm| !algorithm.eq_ignore_ascii_case(DISC_ID_ALGORITHM));
         let raw_checksum = StreamingChecksum::new(&raw_algorithms)?;
         if raw_checksum.is_none() && self.precomputed_raw_checksums.is_empty() {
             self.state = State::Empty;

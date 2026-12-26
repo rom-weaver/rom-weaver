@@ -762,6 +762,22 @@ describe("offline warm-up (service worker side)", () => {
     expect(state.ready).toBe(false);
   });
 
+  it("removes packs and markers this build does not list and keeps the rest", async () => {
+    const warmup = await createWarmupWithOptionalGroup();
+    await warmup.installIdentifyGroup("optional-computers");
+    const cache = cacheStorage.caches.get(IDENTIFY_CACHE);
+    const current = [...(cache?.entries.keys() ?? [])];
+    await cache?.put(`${SCOPE}assets/identify-computers.pack?sha256=replaced`, new Response("old pack"));
+    await cache?.put(`${SCOPE}__rom-weaver-identify-group__/dropped-group`, new Response("old marker"));
+
+    await warmup.removeOutdatedIdentifyPacks();
+
+    expect(current.some((url) => url.includes("identify-computers.pack"))).toBe(true);
+    expect(current).toContain(`${SCOPE}__rom-weaver-identify-wanted__`);
+    expect([...(cache?.entries.keys() ?? [])]).toEqual(current);
+    expect((await warmup.getIdentifyGroupState())[0]).toMatchObject({ installed: true, wanted: true });
+  });
+
   it("downloads wanted identify groups before emulatorjs files without a bump", async () => {
     const warmup = await createSerialWarmup();
     await warmup.setIdentifyGroupWanted("optional-computers", true);

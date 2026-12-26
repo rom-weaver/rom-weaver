@@ -34,7 +34,7 @@ Mantén juntas la hoja CUE o GDI y las pistas, con sus nombres originales. Usa e
 
 ## Comprobar el resultado y el espacio
 
-Reserva espacio para el disco descomprimido, para el almacenamiento de trabajo del navegador y para la descarga. Las cuotas y la memoria varían según el dispositivo. Mantén esta página abierta hasta que termine la descarga. Si se repiten los fallos de almacenamiento o memoria, usa la [extracción nativa (en inglés)](../../how-to/work-with-archives.md).
+Reserva espacio para el disco descomprimido, para el almacenamiento de trabajo del navegador y para la descarga. Las cuotas y la memoria varían según el dispositivo. Mantén esta página abierta hasta que termine la descarga. Si se repiten los fallos de almacenamiento o memoria, usa la [extracción nativa (en inglés)](../../how-to/work-with-archives.md#extract-a-chd).
 
 Confirma que están todas las pistas de tu disco. Pruébalo en el emulador antes de borrar el CHD. Es normal que un CD genere BIN/CUE en lugar de ISO.
 

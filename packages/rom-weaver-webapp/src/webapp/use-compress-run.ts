@@ -29,6 +29,7 @@ const disposeOutput = (output: PublicOutput | null) => {
 /** New runs, clearOutput and unmount release the previous output. Late results are discarded. */
 const useCompressRun = (localizer: Localizer) => {
   const [output, setOutput] = useState<PublicOutput | null>(null);
+  const [saveStarted, setSaveStarted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [downloadBusy, setDownloadBusy] = useState(false);
   const [progress, setProgress] = useState<CompressProgress | null>(null);
@@ -41,6 +42,7 @@ const useCompressRun = (localizer: Localizer) => {
     disposeOutput(outputRef.current);
     outputRef.current = null;
     setOutput(null);
+    setSaveStarted(false);
   }, []);
 
   useEffect(
@@ -87,6 +89,15 @@ const useCompressRun = (localizer: Localizer) => {
       }
       outputRef.current = result;
       setOutput(result);
+      // Prepare the download now so a later tap can open an iOS share sheet in time.
+      void result.prepareDownload?.().catch(() => undefined);
+      try {
+        // Not interactive: the run's tap is too old for a share sheet. The download tap opens one.
+        await result.saveAs({ fileName: result.fileName });
+        if (outputRef.current === result) setSaveStarted(true);
+      } catch (cause) {
+        logger.warn("Automatic download failed; the download button stays", { cause });
+      }
     } catch (cause) {
       if (!abort.signal.aborted && runId === runIdRef.current) setError(compressErrorMessage(localizer, cause));
     } finally {
@@ -106,6 +117,7 @@ const useCompressRun = (localizer: Localizer) => {
     try {
       // The output MUST stay alive after saveAs returns while the browser reads the download.
       await output.saveAs({ fileName: output.fileName, interactive: true });
+      if (outputRef.current === output) setSaveStarted(true);
     } catch (cause) {
       if (runId === runIdRef.current) setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -123,6 +135,7 @@ const useCompressRun = (localizer: Localizer) => {
     output,
     progress,
     run,
+    saveStarted,
     setError,
   };
 };

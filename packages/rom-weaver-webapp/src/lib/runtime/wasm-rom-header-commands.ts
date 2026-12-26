@@ -18,27 +18,27 @@ import {
 } from "./run-result-parsing.ts";
 import { runRomWeaverJson } from "./wasm-command-shared.ts";
 
-/** A `tools` command that rewrites a ROM's header, and the options it takes. */
+/** A `header` command that rewrites a ROM's header, and the options it takes. */
 type RomHeaderEdit =
-  | { tool: "header-remove" }
-  | { blank: BlankCopierHeader; tool: "header-add" }
+  | { tool: "remove" }
+  | { blank: BlankCopierHeader; tool: "add" }
   | { to: N64ByteOrderTarget; tool: "n64-byte-order" }
-  | { tool: "repair-checksum" };
+  | { tool: "repair" };
 
 type RomHeaderCommandInput = {
   inputPath: string;
   signal?: AbortSignal;
 };
 
-/** The `details.rom_info` object `rom info` reports, or null when the run carried none. */
+/** The `details.rom_info` object `probe` reports, or null when the run carried none. */
 const readRomInfoDetails = (details: unknown): RomHeaderInfo | null => {
   const info = asRecord(asRecord(details)?.rom_info);
   return info && typeof info.system === "string" ? (info as unknown as RomHeaderInfo) : null;
 };
 
-/** Read a staged ROM's internal header with `rom info`. */
+/** Read a staged ROM's internal header with `probe`. */
 const invokeRomWeaverRomInfoWorker = async (input: RomHeaderCommandInput): Promise<RomHeaderInfo> => {
-  const command = createRomWeaverCommand("rom-info", { input: input.inputPath, no_extract: true });
+  const command = createRomWeaverCommand("probe", { input: input.inputPath, no_extract: true, rom_info: true });
   const result = await runRomWeaverJson(
     command,
     toRomWeaverOptions({ knownInputPaths: [input.inputPath], signal: input.signal }),
@@ -52,12 +52,12 @@ const invokeRomWeaverRomInfoWorker = async (input: RomHeaderCommandInput): Promi
 
 const headerEditArgs = (edit: RomHeaderEdit): Record<string, unknown> => {
   switch (edit.tool) {
-    case "header-add":
+    case "add":
       return { blank: edit.blank };
     case "n64-byte-order":
       return { to: edit.to };
-    case "header-remove":
-    case "repair-checksum":
+    case "remove":
+    case "repair":
       return {};
   }
 };
@@ -68,7 +68,7 @@ const invokeRomWeaverRomHeaderEditWorker = async (
 ) => {
   const outputFileName = getPathBaseName(input.outputName, "rom.bin");
   return runWithRomWeaverOutputScope(input.inputPath, outputFileName, [input.inputPath], async (outputPath) => {
-    const command = createRomWeaverCommand(`tools-${input.edit.tool}`, {
+    const command = createRomWeaverCommand(`header-${input.edit.tool}`, {
       ...headerEditArgs(input.edit),
       force: true,
       input: input.inputPath,

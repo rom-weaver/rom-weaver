@@ -63,6 +63,7 @@ fn main() {
                 filter: Vec::new(),
                 output: out_dir.join(stem),
                 split_bin: false,
+                parent: None,
                 no_ignore: false,
                 no_nested_extract: false,
                 force: true,

@@ -117,7 +117,6 @@ fn game(slot: usize) -> GameDefinition {
         )
     };
     GameDefinition {
-        fields: fields(),
         checksums: vec![ChecksumDefinition {
             start: Some(CHECKSUM_START),
             length: Some(CHECKSUM_OFFSET - CHECKSUM_START),
@@ -142,7 +141,12 @@ fn game(slot: usize) -> GameDefinition {
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     // The backup RAM file name identifies the game, so an image is recognized unselected.
-    build((0..SLOTS).map(game).collect(), BTreeMap::new(), false)
+    build_shared_fields(
+        (0..SLOTS).map(game).collect(),
+        BTreeMap::new(),
+        false,
+        &|_| fields(),
+    )
 }
 
 #[cfg(test)]

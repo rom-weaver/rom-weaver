@@ -134,11 +134,11 @@ test("N64 byte-order override offers auto and settles after a manual choice", as
   const byteOrderSelect = await waitForState(() => document.getElementById("rom-weaver-patch-n64-byte-order-0"));
   expect(byteOrderSelect).not.toBeNull();
   expect(Array.from(byteOrderSelect.options, (option) => [option.value, option.textContent])).toEqual([
-    ["auto", "byte order auto (keep current)"],
-    ["keep", "keep current (big endian (.z64))"],
-    ["big-endian", "big endian (.z64)"],
-    ["byte-swapped", "byte-swapped (.v64)"],
-    ["little-endian", "little endian (.n64)"],
+    ["auto", "Automatic: keep current"],
+    ["keep", "Keep current: Big endian (.z64)"],
+    ["big-endian", "Big endian (.z64)"],
+    ["byte-swapped", "Byte-swapped (.v64)"],
+    ["little-endian", "Little endian (.n64)"],
   ]);
 
   byteOrderSelect.value = "byte-swapped";

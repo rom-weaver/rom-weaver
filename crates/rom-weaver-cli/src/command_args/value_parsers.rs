@@ -98,12 +98,27 @@ pub(super) fn checksum_algorithm_parser() -> clap::builder::PossibleValuesParser
     clap::builder::PossibleValuesParser::new(supported_algorithms())
 }
 
-/// Like [`checksum_algorithm_parser`], plus `ra`: only `checksum --algo` computes it.
+/// Like [`checksum_algorithm_parser`], plus the hidden `disc-id` that the webapp asks for.
+pub(super) fn ingest_checksum_algorithm_parser() -> clap::builder::PossibleValuesParser {
+    clap::builder::PossibleValuesParser::new(
+        supported_algorithms()
+            .iter()
+            .map(clap::builder::PossibleValue::new)
+            .chain([disc_id_value()]),
+    )
+}
+
+/// Like [`ingest_checksum_algorithm_parser`], plus `ra`: only `checksum --algo` computes it.
 pub(super) fn checksum_command_algorithm_parser() -> clap::builder::PossibleValuesParser {
     clap::builder::PossibleValuesParser::new(
         supported_algorithms()
             .iter()
-            .copied()
-            .chain([rom_weaver_checksum::RA_ALGORITHM]),
+            .chain([&rom_weaver_checksum::RA_ALGORITHM])
+            .map(clap::builder::PossibleValue::new)
+            .chain([disc_id_value()]),
     )
+}
+
+fn disc_id_value() -> clap::builder::PossibleValue {
+    clap::builder::PossibleValue::new(rom_weaver_checksum::DISC_ID_ALGORITHM).hide(true)
 }

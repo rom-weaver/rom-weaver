@@ -16,10 +16,16 @@ import { buildTagVersionText, channelSuffix } from "../build-tag-text.mjs";
  *
  * So the first render has to answer the way the resolver already did, or React
  * hydrates "sw off" against the DOM's "sw", throws, and discards the server
- * HTML for the whole page. Keep this in step with the resolver in `index.html`.
+ * HTML for the whole page. The resolver leaves its answer on the root element:
+ * the facts behind it can change before React loads. Without that answer,
+ * resolve it here, in step with the resolver in `index.html`.
  */
 const readResolvedServiceWorkerStatus = (): ServiceWorkerStatus | null => {
   if (typeof document === "undefined" || typeof navigator === "undefined") return null;
+  const drawn = document.documentElement.dataset.runtimeState;
+  if (drawn === "active" || drawn === "ready") return drawn;
+  if (drawn === "disabled") return "off";
+  if (drawn === "installing") return null;
   const enabled = document.documentElement.dataset.serviceWorkerEnabled === "true";
   const serviceWorker = navigator.serviceWorker;
   if (!(enabled && serviceWorker)) return "off";

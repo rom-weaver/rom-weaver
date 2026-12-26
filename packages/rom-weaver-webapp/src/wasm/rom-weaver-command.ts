@@ -4,7 +4,7 @@ import {
   assertKnownRomWeaverPatchCommandType,
   isKnownRomWeaverPatchCommandType,
   isKnownRomWeaverWeaveCommandType,
-  isKnownRomWeaverRomCommandType,
+  isKnownRomWeaverHeaderCommandType,
   isKnownRomWeaverSaveCommandType,
   isKnownRomWeaverToolsCommandType,
 } from "./generated/rom-weaver-command-types.ts";
@@ -37,11 +37,11 @@ type RomWeaverToolsCommand = Extract<RomWeaverCommand, { type: "tools" }>["args"
 type RomWeaverToolsCommandType = RomWeaverToolsCommand["type"];
 type RomWeaverSaveCommand = Extract<RomWeaverCommand, { type: "save" }>["args"];
 type RomWeaverSaveCommandType = RomWeaverSaveCommand["type"];
-type RomWeaverRomCommand = Extract<RomWeaverCommand, { type: "rom" }>["args"];
-type RomWeaverRomCommandType = RomWeaverRomCommand["type"];
+type RomWeaverHeaderCommand = Extract<RomWeaverCommand, { type: "header" }>["args"];
+type RomWeaverHeaderCommandType = RomWeaverHeaderCommand["type"];
 type RomWeaverTopLevelCommand = Exclude<
   CanonicalRomWeaverCommand,
-  { type: "weave" } | { type: "patch" } | { type: "save" } | { type: "tools" } | { type: "rom" }
+  { type: "weave" } | { type: "patch" } | { type: "save" } | { type: "tools" } | { type: "header" }
 >;
 type RomWeaverTopLevelCommandType = RomWeaverTopLevelCommand["type"];
 type RomWeaverPatchCommandLabel = `patch-${RomWeaverPatchCommandType}`;
@@ -71,12 +71,12 @@ type RomWeaverSaveCommandBranch = {
     type: `save-${TType}`;
   };
 }[RomWeaverSaveCommandType];
-type RomWeaverRomCommandBranch = {
-  [TType in RomWeaverRomCommandType]: {
-    args: Extract<RomWeaverRomCommand, { type: TType }>["args"];
-    type: `rom-${TType}`;
+type RomWeaverHeaderCommandBranch = {
+  [TType in RomWeaverHeaderCommandType]: {
+    args: Extract<RomWeaverHeaderCommand, { type: TType }>["args"];
+    type: `header-${TType}`;
   };
-}[RomWeaverRomCommandType];
+}[RomWeaverHeaderCommandType];
 type RomWeaverTopLevelCommandBranch = {
   [TType in RomWeaverTopLevelCommandType]: {
     args: Extract<RomWeaverTopLevelCommand, { type: TType }>["args"];
@@ -91,7 +91,7 @@ export type RomWeaverCommandLabel =
   | `bundle-${RomWeaverBundleCommandType}`
   | RomWeaverToolsCommandLabel
   | `save-${RomWeaverSaveCommandType}`
-  | `rom-${RomWeaverRomCommandType}`;
+  | `header-${RomWeaverHeaderCommandType}`;
 type RomWeaverCommandBranch =
   | RomWeaverTopLevelCommandBranch
   | RomWeaverPatchCommandBranch
@@ -99,7 +99,7 @@ type RomWeaverCommandBranch =
   | RomWeaverBundleCommandBranch
   | RomWeaverToolsCommandBranch
   | RomWeaverSaveCommandBranch
-  | RomWeaverRomCommandBranch;
+  | RomWeaverHeaderCommandBranch;
 export type RomWeaverCommandBranchArgs<TType extends RomWeaverCommandLabel> = Extract<
   RomWeaverCommandBranch,
   { type: TType }
@@ -130,22 +130,24 @@ export function createRomWeaverCommand<TType extends RomWeaverCommandLabel>(
     case "playlist":
     case "trim":
     case "plan-extract-batch":
+    case "verify":
       return { args, type } as CanonicalRomWeaverCommand;
     case "patch-apply":
     case "patch-validate":
     case "patch-create":
+    case "patch-undo":
     case "bundle-parse":
     case "weave-parse":
     case "bundle-create":
     case "weave-create":
     case "tools-ppf-undo":
+    case "tools-chd-verify":
     case "tools-msu1":
     case "tools-lpl":
-    case "tools-header-remove":
-    case "tools-header-add":
-    case "tools-n64-byte-order":
-    case "tools-repair-checksum":
-    case "rom-info":
+    case "header-remove":
+    case "header-add":
+    case "header-repair":
+    case "header-n64-byte-order":
     case "save-identify":
     case "save-create":
     case "save-list-games":
@@ -196,7 +198,7 @@ function normalizeRomWeaverCommand(command: RomWeaverCommand): CanonicalRomWeave
   }
   const rawType = (command as unknown as { type?: unknown }).type;
   const type = assertKnownRomWeaverCommandType(rawType === "bundle" ? "weave" : rawType, "rom-weaver typed command");
-  if (type === "patch" || type === "weave" || type === "tools" || type === "save" || type === "rom") {
+  if (type === "patch" || type === "weave" || type === "tools" || type === "save" || type === "header") {
     return normalizeRomWeaverNestedCommand(type, command.args);
   }
 
@@ -247,6 +249,7 @@ function readRomWeaverCommandBranch(inputCommand: RomWeaverCommand): RomWeaverCo
     case "playlist":
     case "trim":
     case "plan-extract-batch":
+    case "verify":
       return {
         args: command.args,
         type: command.type,
@@ -255,7 +258,7 @@ function readRomWeaverCommandBranch(inputCommand: RomWeaverCommand): RomWeaverCo
     case "weave":
     case "tools":
     case "save":
-    case "rom":
+    case "header":
       if (!isKnownNestedCommandType(command.type, command.args.type)) {
         if (command.type === "tools") throw new TypeError(`unsupported tools command: ${String(command.args.type)}`);
         return unhandledCommandShape(command.args);
@@ -271,7 +274,11 @@ function readRomWeaverCommandArgs(command: RomWeaverCommand): Record<string, unk
 }
 
 export function getRomWeaverCommandLabel(command: RomWeaverCommand): RomWeaverCommandLabel {
-  return readRomWeaverCommandBranch(command).type;
+  const { type } = readRomWeaverCommandBranch(command);
+  // Rust reports the old `tools` spellings under the new labels.
+  if (type === "tools-chd-verify") return "verify";
+  if (type === "tools-ppf-undo") return "patch-undo";
+  return type;
 }
 
 export function collectRomWeaverRunInputPaths(
@@ -289,6 +296,9 @@ export function collectRomWeaverRunInputPaths(
       if (command.type !== "ingest" || !command.args.sidecar_only) {
         pushPathValue(paths, command.args.input);
       }
+      if (command.type === "probe" || command.type === "extract") {
+        pushPathValue(paths, command.args.parent);
+      }
       if (command.type === "identify" || command.type === "ingest") {
         pushPathValues(paths, command.args.database);
       }
@@ -296,9 +306,15 @@ export function collectRomWeaverRunInputPaths(
     case "cheat":
       pushPathValue(paths, command.args.input);
       break;
+    case "verify":
+      pushPathValue(paths, command.args.input);
+      pushPathValue(paths, command.args.parent);
+      break;
     case "compress":
     case "playlist":
       pushPathValues(paths, command.args.input);
+      if (command.type === "compress") pushPathValue(paths, command.args.parent);
+      else pushPathValues(paths, command.args.database);
       break;
     case "trim":
       pushPathValues(paths, command.args.input);
@@ -311,10 +327,23 @@ export function collectRomWeaverRunInputPaths(
       collectRomWeaverWeaveInputPaths(paths, command.args);
       break;
     case "tools":
-      collectRomWeaverToolsInputPaths(paths, command.args);
+      if (command.args.type === "lpl") {
+        pushPathValues(paths, command.args.args.input);
+        pushPathValues(paths, command.args.args.database);
+        break;
+      }
+      if (command.args.type === "chd-verify") {
+        pushPathValue(paths, command.args.args.input);
+        pushPathValue(paths, command.args.args.parent);
+        break;
+      }
+      pushPathValue(paths, command.args.args.rom);
+      if (command.args.type === "msu1") pushPathValues(paths, command.args.args.input);
+      else pushPathValue(paths, command.args.args.patch);
       break;
-    case "rom":
+    case "header":
       pushPathValue(paths, command.args.args.input);
+      if (command.args.type === "add") pushPathValue(paths, command.args.args.from);
       break;
     case "save":
       if (command.args.type === "create") {
@@ -410,6 +439,7 @@ export function romWeaverCommandSupportsThreads(inputCommand: RomWeaverCommand):
     // Pure planning: the `threads` field is the budget to plan for, not a worker spawn, so Rust leaves
     // it out of the generated list and it is passed through untouched (no clamp/inject/force).
     case "plan-extract-batch":
+    case "verify":
       return THREADED_COMMAND_PATHS.has(command.type);
     case "patch":
     case "weave":
@@ -418,7 +448,7 @@ export function romWeaverCommandSupportsThreads(inputCommand: RomWeaverCommand):
       return THREADED_COMMAND_PATHS.has(`${command.type === "bundle" ? "weave" : command.type}/${command.args.type}`);
     case "tools":
     case "save":
-    case "rom":
+    case "header":
       return THREADED_COMMAND_PATHS.has(`${command.type}/${command.args.type}`);
     default:
       return assertNever(command);
@@ -426,7 +456,7 @@ export function romWeaverCommandSupportsThreads(inputCommand: RomWeaverCommand):
 }
 
 function isKnownNestedCommandType(
-  family: "patch" | "weave" | "bundle" | "tools" | "save" | "rom",
+  family: "patch" | "weave" | "bundle" | "tools" | "save" | "header",
   value: unknown,
 ): boolean {
   switch (family) {
@@ -439,8 +469,8 @@ function isKnownNestedCommandType(
       return isKnownRomWeaverToolsCommandType(value);
     case "save":
       return isKnownRomWeaverSaveCommandType(value);
-    case "rom":
-      return isKnownRomWeaverRomCommandType(value);
+    case "header":
+      return isKnownRomWeaverHeaderCommandType(value);
   }
 }
 
@@ -459,7 +489,7 @@ function normalizeLegacyWeaveFields(args: Record<string, unknown>): void {
 }
 
 function normalizeRomWeaverNestedCommand(
-  family: "patch" | "weave" | "tools" | "save" | "rom",
+  family: "patch" | "weave" | "tools" | "save" | "header",
   command: unknown,
 ): CanonicalRomWeaverCommand {
   const label = `rom-weaver ${family} command`;
@@ -473,8 +503,8 @@ function normalizeRomWeaverNestedCommand(
     const isKnownType =
       family === "save"
         ? isKnownRomWeaverSaveCommandType
-        : family === "rom"
-          ? isKnownRomWeaverRomCommandType
+        : family === "header"
+          ? isKnownRomWeaverHeaderCommandType
           : isKnownRomWeaverToolsCommandType;
     if (!isKnownType(type)) throw new TypeError(`unsupported ${family} command: ${String(type)}`);
   }
@@ -504,34 +534,6 @@ function collectRomWeaverWeaveInputPaths(paths: Set<string>, command: RomWeaverW
   }
 }
 
-function collectRomWeaverToolsInputPaths(paths: Set<string>, command: RomWeaverToolsCommand) {
-  switch (command.type) {
-    case "lpl":
-      pushPathValues(paths, command.args.input);
-      pushPathValues(paths, command.args.database);
-      return;
-    case "msu1":
-      pushPathValue(paths, command.args.rom);
-      pushPathValues(paths, command.args.input);
-      return;
-    case "ppf-undo":
-      pushPathValue(paths, command.args.rom);
-      pushPathValue(paths, command.args.patch);
-      return;
-    case "header-add":
-      pushPathValue(paths, command.args.input);
-      pushPathValue(paths, command.args.from);
-      return;
-    case "header-remove":
-    case "n64-byte-order":
-    case "repair-checksum":
-      pushPathValue(paths, command.args.input);
-      return;
-    default:
-      assertNever(command);
-  }
-}
-
 function collectRomWeaverPatchInputPaths(paths: Set<string>, command: RomWeaverPatchCommand) {
   switch (command.type) {
     case "apply":
@@ -542,6 +544,10 @@ function collectRomWeaverPatchInputPaths(paths: Set<string>, command: RomWeaverP
     case "create":
       pushPathValue(paths, command.args.original);
       pushPathValue(paths, command.args.modified);
+      return;
+    case "undo":
+      pushPathValue(paths, command.args.rom);
+      pushPathValue(paths, command.args.patch);
       return;
     default:
       assertNever(command);
@@ -574,6 +580,7 @@ function replaceRomWeaverCommandArgs(inputCommand: RomWeaverCommand, args: Recor
     case "playlist":
     case "trim":
     case "plan-extract-batch":
+    case "verify":
       return {
         ...command,
         args,
@@ -582,7 +589,7 @@ function replaceRomWeaverCommandArgs(inputCommand: RomWeaverCommand, args: Recor
     case "weave":
     case "tools":
     case "save":
-    case "rom":
+    case "header":
       return {
         ...command,
         args: {

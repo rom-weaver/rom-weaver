@@ -20,8 +20,8 @@ const sources = JSON.parse(
 );
 
 test("the source lock retains all emulator cores and platforms", () => {
-  assert.equal(sources.cores.length, 21);
-  assert.equal(new Set(sources.cores.map(({ id }) => id)).size, 21);
+  assert.equal(sources.cores.length, 22);
+  assert.equal(new Set(sources.cores.map(({ id }) => id)).size, 22);
   assert.deepEqual(sources.platforms, Object.keys(platforms));
 });
 
@@ -35,7 +35,7 @@ for (const [name, platform] of Object.entries(platforms)) {
       assert.ok(recipe.output.endsWith(platform.coreExtension), core.id);
       const argumentsText = recipe.build.flatMap(({ command }) => command).join("\n");
       assert.ok(
-        argumentsText.includes(`platform=${platform.makePlatform}`) || core.id === "mgba",
+        argumentsText.includes(`platform=${platform.makePlatform}`) || ["mgba", "azahar"].includes(core.id),
         `${core.id} lacks the target platform`,
       );
       if (name !== "linux-x64-gnu") {

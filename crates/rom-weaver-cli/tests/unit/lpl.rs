@@ -80,7 +80,7 @@ fn sources(files: Vec<FileCase>) -> Vec<LplSource> {
         .collect()
 }
 
-/// Runs a case the way `tools lpl` does: the paths are checked before anything is identified.
+/// Runs a case the way a `.lpl` playlist run does: the paths are checked before anything is identified.
 fn plan(case: PlaylistCase) -> super::Result<(RetroArchPlaylist, Vec<String>)> {
     let sources = sources(case.files);
     check_paths_are_unique(sources.iter().map(|source| source.path.as_str()))?;

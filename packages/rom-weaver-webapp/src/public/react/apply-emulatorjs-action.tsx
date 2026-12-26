@@ -80,6 +80,7 @@ export const EmulatorJsAction = ({
       const entry = {
         blob: loaded.blob,
         checksum: loaded.checksum,
+        saveIds: loaded.saveIds,
         core,
         fileName: renameRomToOutput(output.fileName, loaded.fileName),
         id: output.id,
@@ -114,7 +115,7 @@ export const EmulatorJsAction = ({
       >
         <Gamepad aria-hidden="true" />
         <span className="play-label">
-          {loading ? localizer.message("ui.apply.emulator.preparing") : localizer.message("ui.apply.emulator.openTest")}
+          {loading ? localizer.message("ui.apply.emulator.preparing") : localizer.message("ui.finished.play")}
         </span>
         <span className="play-core mono">{core}</span>
       </button>

@@ -34,7 +34,7 @@ Mantenha a folha CUE ou GDI e as trilhas juntas, com os nomes originais. Use o r
 
 ## Conferir o resultado e o armazenamento
 
-Reserve espaço para o disco descompactado, para o armazenamento de trabalho do navegador e para o download. Cotas e memória variam de acordo com o dispositivo. Mantenha esta página aberta até o download terminar. Se a falta de armazenamento ou de memória se repetir, use a [extração nativa](../../how-to/work-with-archives.md).
+Reserve espaço para o disco descompactado, para o armazenamento de trabalho do navegador e para o download. Cotas e memória variam de acordo com o dispositivo. Mantenha esta página aberta até o download terminar. Se a falta de armazenamento ou de memória se repetir, use a [extração nativa](../../how-to/work-with-archives.md#extract-a-chd).
 
 O [tutorial do disco sintético](../../tutorials/patch-compressed-disc.md) oferece um exemplo seguro (em inglês): depois dos dois patches, **Um arquivo BIN** gera 32.768 bytes com SHA-1 `ebce631d802abe7c450e3f6cb658f9679701fdd6`. Confira o BIN extraído com o [Checksum de arquivo](https://rom-weaver.com/file-checksum), e não o CHD ou o CUE. Esse exemplo pequeno não testa discos de vários gigabytes.
 

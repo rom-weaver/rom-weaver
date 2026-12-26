@@ -51,6 +51,39 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.compress.z3dsNeeds3ds",
     message: "Z3DS only stores Nintendo 3DS files, and {name} is not one. Choose another output format.",
   }),
+  "ui.confirm.discardBody": msg({
+    id: "ui.confirm.discardBody",
+    message: "You have unsaved settings changes. Close settings and discard them?",
+  }),
+  "ui.confirm.discardCancel": msg({ id: "ui.confirm.discardCancel", message: "Keep editing" }),
+  "ui.confirm.discardConfirm": msg({ id: "ui.confirm.discardConfirm", message: "Discard changes" }),
+  "ui.confirm.discardTitle": msg({ id: "ui.confirm.discardTitle", message: "Discard settings changes?" }),
+  "ui.confirm.leaveBody": msg({
+    id: "ui.confirm.leaveBody",
+    message: "Leaving the app may lose your added files and finished output. Open the link anyway?",
+  }),
+  "ui.confirm.leaveConfirm": msg({ id: "ui.confirm.leaveConfirm", message: "Open link" }),
+  "ui.confirm.leaveTitle": msg({ id: "ui.confirm.leaveTitle", message: "Leave and lose work?" }),
+  "ui.confirm.reloadConfirm": msg({ id: "ui.confirm.reloadConfirm", message: "Reload now" }),
+  "ui.confirm.reloadPlaylist": msg({
+    id: "ui.confirm.reloadPlaylist",
+    message: "Leaving Make playlist now can leave discs half renamed or lose its ZIP. Leave anyway?",
+  }),
+  "ui.confirm.reloadSettings": msg({
+    id: "ui.confirm.reloadSettings",
+    message: "You have unsaved settings changes. Reload and lose them?",
+  }),
+  "ui.confirm.reloadTitle": msg({ id: "ui.confirm.reloadTitle", message: "Reload and lose changes?" }),
+  "ui.confirm.reloadWork": msg({
+    id: "ui.confirm.reloadWork",
+    message: "This removes the files, changes, and results you have open. Your saved settings are kept.",
+  }),
+  "ui.confirm.resetBody": msg({
+    id: "ui.confirm.resetBody",
+    message: "This removes the files and results in every tool. Your saved settings are kept.",
+  }),
+  "ui.confirm.resetTitle": msg({ id: "ui.confirm.resetTitle", message: "Clear everything?" }),
+  "ui.confirm.stay": msg({ id: "ui.confirm.stay", message: "Stay here" }),
   "ui.workflow.startOver": msg({ id: "ui.workflow.startOver", message: "Clear and start over" }),
   "ui.workflow.startOverBody": msg({
     id: "ui.workflow.startOverBody",
@@ -72,6 +105,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.convert.raw": msg({ id: "ui.convert.raw", message: "Raw / extracted" }),
   "ui.convert.running": msg({ id: "ui.convert.running", message: "Converting…" }),
+  "ui.convert.patchNotice": msg({
+    id: "ui.convert.patchNotice",
+    message: "Changing a patch's format needs the original ROM. Add both in Create, then pick the new format.",
+  }),
+  "ui.convert.patchAction": msg({ id: "ui.convert.patchAction", message: "Open in Create" }),
   "ui.convert.run": msg({ id: "ui.convert.run", message: "Convert" }),
   "ui.selection.selectAll": msg({ id: "ui.selection.selectAll", message: "Select all" }),
   "ui.selection.clearAll": msg({ id: "ui.selection.clearAll", message: "Clear all" }),
@@ -115,6 +153,20 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.extract.cancelled": msg({
     id: "ui.extract.cancelled",
     message: "Extraction cancelled. Choose Extract again to pick a track layout.",
+  }),
+  "ui.extract.ciaUseConvert": msg({
+    id: "ui.extract.ciaUseConvert",
+    message: "{name} is a Nintendo 3DS package, not an archive. Convert turns it into a CCI cartridge image.",
+  }),
+  "ui.extract.openInConvert": msg({ id: "ui.extract.openInConvert", message: "Open in Convert" }),
+  "ui.extract.ciaEncrypted": msg({
+    id: "ui.extract.ciaEncrypted",
+    message: "{name} is encrypted, and rom-weaver has no console keys. Decrypt it first, then convert it.",
+  }),
+  "ui.extract.ciaUnsupportedTitle": msg({
+    id: "ui.extract.ciaUnsupportedTitle",
+    message:
+      "{name} is an update, downloadable content, or a system title. Only games, demos, and homebrew convert to CCI.",
   }),
   "ui.extract.noContainer": msg({
     id: "ui.extract.noContainer",
@@ -235,8 +287,8 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.settings.aboutField": msg({ id: "ui.settings.aboutField", message: "About {label}" }),
   "ui.output.standard": msg({ id: "ui.output.standard", message: "Standard" }),
   "ui.output.type": msg({ id: "ui.output.type", message: "Type" }),
-  "ui.patch.headerAuto": msg({ id: "ui.patch.headerAuto", message: "header auto" }),
-  "ui.patch.headerAutoResolved": msg({ id: "ui.patch.headerAutoResolved", message: "header auto ({mode})" }),
+  "ui.patch.headerAuto": msg({ id: "ui.patch.headerAuto", message: "Automatic" }),
+  "ui.patch.headerAutoResolved": msg({ id: "ui.patch.headerAutoResolved", message: "Automatic ({mode})" }),
   "ui.patch.headerMode.keep": msg({ id: "ui.patch.headerMode.keep", message: "keep" }),
   "ui.patch.headerMode.strip": msg({ id: "ui.patch.headerMode.strip", message: "strip" }),
   "ui.sourceInfo.checksum": msg({ id: "ui.sourceInfo.checksum", message: "CHECKSUM" }),
@@ -389,10 +441,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.patch.headerWithSize": msg({ id: "ui.patch.headerWithSize", message: "{bytes} B header" }),
   "ui.patch.input": msg({ id: "ui.patch.input", message: "Input" }),
-  "ui.patch.keepHeader": msg({ id: "ui.patch.keepHeader", message: "keep {header}" }),
+  "ui.patch.keepHeader": msg({ id: "ui.patch.keepHeader", message: "Keep {header}" }),
   "ui.patch.matchesRom": msg({ id: "ui.patch.matchesRom", message: "Matches the ROM" }),
   "ui.patch.multipleValues": msg({ id: "ui.patch.multipleValues", message: "Multiple values" }),
-  "ui.patch.n64Auto": msg({ id: "ui.patch.n64Auto", message: "byte order auto ({order})" }),
+  "ui.patch.n64Auto": msg({ id: "ui.patch.n64Auto", message: "Automatic: {order}" }),
   "ui.patch.n64ByteOrder": msg({ id: "ui.patch.n64ByteOrder", message: "N64 byte order before patching" }),
   "ui.patch.n64ByteOrderHelp": msg({
     id: "ui.patch.n64ByteOrderHelp",
@@ -400,11 +452,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
       "Auto matches the patch source checksum against all three N64 byte orders. The original ROM order is restored on output.",
   }),
   "ui.patch.n64CurrentOrder": msg({ id: "ui.patch.n64CurrentOrder", message: "current order" }),
-  "ui.patch.n64KeepCurrent": msg({ id: "ui.patch.n64KeepCurrent", message: "keep current ({order})" }),
-  "ui.patch.n64Order.big-endian": msg({ id: "ui.patch.n64Order.big-endian", message: "big endian (.z64)" }),
-  "ui.patch.n64Order.byte-swapped": msg({ id: "ui.patch.n64Order.byte-swapped", message: "byte-swapped (.v64)" }),
+  "ui.patch.n64KeepCurrent": msg({ id: "ui.patch.n64KeepCurrent", message: "Keep current: {order}" }),
+  "ui.patch.n64Order.big-endian": msg({ id: "ui.patch.n64Order.big-endian", message: "Big endian (.z64)" }),
+  "ui.patch.n64Order.byte-swapped": msg({ id: "ui.patch.n64Order.byte-swapped", message: "Byte-swapped (.v64)" }),
   "ui.patch.n64Order.keep": msg({ id: "ui.patch.n64Order.keep", message: "keep current" }),
-  "ui.patch.n64Order.little-endian": msg({ id: "ui.patch.n64Order.little-endian", message: "little endian (.n64)" }),
+  "ui.patch.n64Order.little-endian": msg({ id: "ui.patch.n64Order.little-endian", message: "Little endian (.n64)" }),
   "ui.patch.ninjaUnsupported": msg({
     id: "ui.patch.ninjaUnsupported",
     message: "NINJA1 headers are recognized, but NINJA1 patches cannot be applied.",
@@ -434,7 +486,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.patch.reorderUnavailable",
     message: "Patch {position} of {total}. Reordering unavailable.",
   }),
-  "ui.patch.stripHeader": msg({ id: "ui.patch.stripHeader", message: "strip {header}" }),
+  "ui.patch.stripHeader": msg({ id: "ui.patch.stripHeader", message: "Strip {header}" }),
   "ui.patch.supportedTypes": msg({ id: "ui.patch.supportedTypes", message: "Supported patch types" }),
   "ui.patch.supportedTypesList": msg({
     id: "ui.patch.supportedTypesList",
@@ -442,6 +494,9 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
       "IPS, IPS32, SOLID, BPS, UPS, VCDIFF/xdelta, GDIFF, HDiffPatch, APS, APSGBA, RUP, PPF, EBP, BSDIFF, and more.",
   }),
   "ui.patch.runsOn": msg({ id: "ui.patch.runsOn", message: "Patch {n} applies to" }),
+  "ui.patch.runsOnLabel": msg({ id: "ui.patch.runsOnLabel", message: "Applies to" }),
+  "ui.patch.headerLabel": msg({ id: "ui.patch.headerLabel", message: "ROM header" }),
+  "ui.patch.n64Label": msg({ id: "ui.patch.n64Label", message: "Byte order" }),
   "ui.patch.track": msg({ id: "ui.patch.track", message: "Track" }),
   "ui.patch.selectTrack": msg({ id: "ui.patch.selectTrack", message: "Select track" }),
   "ui.select.multipleCandidates": msg({
@@ -578,7 +633,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.apply.emulator.missingChecksum",
     message: "The retained ROM has no SHA-1 checksum.",
   }),
-  "ui.apply.emulator.openTest": msg({ id: "ui.apply.emulator.openTest", message: "Open in the Test tab" }),
   "ui.apply.emulator.prepareFailed": msg({
     id: "ui.apply.emulator.prepareFailed",
     message: "Could not prepare the output for EmulatorJS.",
@@ -688,6 +742,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.test.msu1.loading": msg({ id: "ui.test.msu1.loading", message: "Preparing MSU-1 pack…" }),
   "ui.test.msu1.attached": msg({ id: "ui.test.msu1.attached", message: "MSU-1 pack attached" }),
   "ui.test.msu1.failed": msg({ id: "ui.test.msu1.failed", message: "Could not attach the MSU-1 pack." }),
+  "ui.test.saveId": msg({ id: "ui.test.saveId", message: "Save ID" }),
   "ui.test.msu1.readFailed": msg({ id: "ui.test.msu1.readFailed", message: "The MSU-1 pack could not be read." }),
   "ui.test.msu1.snesRequired": msg({
     id: "ui.test.msu1.snesRequired",
@@ -832,7 +887,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.outputOptions.output": msg({ id: "ui.apply.outputOptions.output", message: "Output" }),
   "ui.apply.outputOptions.title": msg({ id: "ui.apply.outputOptions.title", message: "Output options" }),
   "ui.apply.postDownload": msg({ id: "ui.apply.postDownload", message: "Download after patching" }),
-  "ui.apply.postTest": msg({ id: "ui.apply.postTest", message: "Open Play after patching" }),
+  "ui.apply.postTest": msg({ id: "ui.apply.postTest", message: "Open the Emulator after patching" }),
   "ui.apply.tutorial.addFiles.body": msg({
     id: "ui.apply.tutorial.addFiles.body",
     message:
@@ -1259,6 +1314,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.home.goPpfUndo": msg({ id: "ui.home.goPpfUndo", message: "PPF undo" }),
   "ui.home.installMethod": msg({ id: "ui.home.installMethod", message: "Install method" }),
+  "ui.home.installMethodGuide": msg({ id: "ui.home.installMethodGuide", message: "{method} install guide" }),
   "ui.home.patchFormats": msg({ id: "ui.home.patchFormats", message: "{count} patch formats" }),
   "ui.home.eyebrow": msg({
     id: "ui.home.eyebrow",
@@ -1326,10 +1382,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.home.routeChecksumBody",
     message: "Calculate checksums to see if two files match, even when the names differ.",
   }),
-  "ui.home.routeDisc": msg({ id: "ui.home.routeDisc", message: "Compress a disc image" }),
-  "ui.home.routeDiscBody": msg({
-    id: "ui.home.routeDiscBody",
-    message: "Recompress a disc image into another format, such as CHD or RVZ.",
+  "ui.home.routeConvert": msg({ id: "ui.home.routeConvert", message: "Convert a file" }),
+  "ui.home.routeConvertBody": msg({
+    id: "ui.home.routeConvertBody",
+    message: "Turn a disc image or ROM into another format, such as CHD, RVZ, ISO, or ZIP.",
   }),
   "ui.home.guidesPatching": msg({ id: "ui.home.guidesPatching", message: "Patching guides" }),
   "ui.home.guidesConverting": msg({ id: "ui.home.guidesConverting", message: "Converting guides" }),
@@ -1341,6 +1397,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.home.guideSearchChecksum": msg({ id: "ui.home.guideSearchChecksum", message: "Search by checksum" }),
   "ui.home.guideUps": msg({ id: "ui.home.guideUps", message: "UPS guide" }),
   "ui.home.guideXdelta": msg({ id: "ui.home.guideXdelta", message: "xdelta guide" }),
+  "ui.home.routesCompressBefore": msg({
+    id: "ui.home.routesCompressBefore",
+    message: "Packing files into a ZIP or 7z? Open",
+  }),
+  "ui.home.goCompress": msg({ id: "ui.home.goCompress", message: "Compress" }),
   "ui.home.routesMoreBefore": msg({
     id: "ui.home.routesMoreBefore",
     message: "Need to undo a PPF3 patch? Open",
@@ -1377,7 +1438,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.output.applyBlocked": msg({
     id: "ui.output.applyBlocked",
     message:
-      "Apply is blocked by a failed patch check. Fix the patch or ROM, or tick “Apply anyway” where it is offered.",
+      "Apply is blocked by a failed patch check. Fix the patch or ROM, or turn on “Apply anyway” where it is offered.",
   }),
   "ui.output.cancelApply": msg({ id: "ui.output.cancelApply", message: "Cancel applying" }),
   "ui.output.downloadFormatAgain": msg({ id: "ui.output.downloadFormatAgain", message: "Download {format} again" }),
@@ -1429,7 +1490,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.patch.preflightPassed": msg({ id: "ui.patch.preflightPassed", message: "Ready to apply" }),
   "ui.patch.preflightPassedUncompared": msg({
     id: "ui.patch.preflightPassedUncompared",
-    message: "Ready to apply, nothing compared",
+    message: "Ready to apply, not checked",
+  }),
+  "ui.patch.preflightUncomparedShort": msg({
+    id: "ui.patch.preflightUncomparedShort",
+    message: "Ready, not checked",
   }),
   "ui.patch.remove": msg({ id: "ui.patch.remove", message: "Remove" }),
   "ui.patch.replace": msg({ id: "ui.patch.replace", message: "Replace patch" }),
@@ -1465,7 +1530,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.output.applyBlockedDamagedPatch": msg({
     id: "ui.output.applyBlockedDamagedPatch",
     message:
-      "Apply is blocked because the patch file is damaged. Replace the patch, or tick “Apply anyway” to use it as is.",
+      "Apply is blocked because the patch file is damaged. Replace the patch, or turn on “Apply anyway” to use it as is.",
   }),
   "ui.patch.validationUnreadableHint": msg({
     id: "ui.patch.validationUnreadableHint",
@@ -1479,7 +1544,45 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.patch.validationMismatchOverride",
     message: "Choose the ROM that this patch was made for, or turn on Apply anyway in step 4.",
   }),
+  "ui.finished.saved": msg({ id: "ui.finished.saved", message: "Done. {fileName} is in your downloads." }),
+  "ui.finished.ready": msg({ id: "ui.finished.ready", message: "Done. {fileName} is ready to download." }),
+  "ui.finished.downloadAgain": msg({ id: "ui.finished.downloadAgain", message: "Download again" }),
+  "ui.finished.play": msg({ id: "ui.finished.play", message: "Play it" }),
+  "ui.finished.tryPatch": msg({ id: "ui.finished.tryPatch", message: "Try the patch" }),
   "ui.patch.version": msg({ id: "ui.patch.version", message: "Version" }),
+  "ui.wrongRom.title": msg({ id: "ui.wrongRom.title", message: "This patch needs a different ROM" }),
+  "ui.wrongRom.needs": msg({ id: "ui.wrongRom.needs", message: "It needs" }),
+  "ui.wrongRom.needsUnknown": msg({
+    id: "ui.wrongRom.needsUnknown",
+    message: "the ROM named on the page you downloaded the patch from",
+  }),
+  "ui.wrongRom.added": msg({ id: "ui.wrongRom.added", message: "You added" }),
+  "ui.wrongRom.sizeAndCrc": msg({ id: "ui.wrongRom.sizeAndCrc", message: "a {size} ROM with CRC32 {crc32}" }),
+  "ui.wrongRom.sizeOnly": msg({ id: "ui.wrongRom.sizeOnly", message: "a {size} ROM" }),
+  "ui.wrongRom.crcOnly": msg({ id: "ui.wrongRom.crcOnly", message: "a ROM with CRC32 {crc32}" }),
+  "ui.wrongRom.choose": msg({ id: "ui.wrongRom.choose", message: "Choose another ROM" }),
+  "ui.wrongRom.help": msg({ id: "ui.wrongRom.help", message: "How to find the right ROM (opens in a new tab)" }),
+  "ui.wrongRom.anyway": msg({ id: "ui.wrongRom.anyway", message: "Patch it anyway" }),
+  "ui.wrongRom.anywayRisk": msg({
+    id: "ui.wrongRom.anywayRisk",
+    message: "The game may not start, or may break later.",
+  }),
+  "ui.wrongRom.anywayOn": msg({
+    id: "ui.wrongRom.anywayOn",
+    message: "You chose to patch it anyway. The game may not start, or may break later.",
+  }),
+  "ui.wrongRom.allowedTitle": msg({ id: "ui.wrongRom.allowedTitle", message: "Made for a different ROM" }),
+  "ui.wrongRom.allowedBySetting": msg({
+    id: "ui.wrongRom.allowedBySetting",
+    message: "Made for a different ROM. Patching anyway because of your settings.",
+  }),
+  "ui.wrongRom.always": msg({
+    id: "ui.wrongRom.always",
+    message: "Always patch anyway, for every patch. You can change this in Settings.",
+  }),
+  "ui.wrongRom.goBack": msg({ id: "ui.wrongRom.goBack", message: "Go back" }),
+  "ui.wrongRom.undo": msg({ id: "ui.wrongRom.undo", message: "Undo" }),
+  "ui.output.waitingForRom": msg({ id: "ui.output.waitingForRom", message: "Waiting for a matching ROM." }),
   "ui.tutorial.actions": msg({ id: "ui.tutorial.actions", message: "On this card" }),
   "ui.tutorial.back": msg({ id: "ui.tutorial.back", message: "Back" }),
   "ui.tutorial.continue": msg({ id: "ui.tutorial.continue", message: "Continue" }),
@@ -1672,10 +1775,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "settings.keepTestedRomsEnabled",
     message: "Keep tested ROMs on this device",
   }),
-  "ui.keptRoms.title": msg({ id: "ui.keptRoms.title", message: "Kept Test ROMs" }),
+  "ui.keptRoms.title": msg({ id: "ui.keptRoms.title", message: "Kept ROMs" }),
   "ui.keptRoms.description": msg({
     id: "ui.keptRoms.description",
-    message: "Only tested ROMs are kept when the setting is on. Turning it off keeps existing files.",
+    message:
+      "ROMs you play are kept only while “Keep tested ROMs on this device” is on. Turning it off keeps existing files.",
   }),
   "ui.keptRoms.protect": msg({ id: "ui.keptRoms.protect", message: "Protect saves and ROMs from automatic removal" }),
   "ui.keptRoms.persistence.granted": msg({
@@ -1691,7 +1795,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.keptRoms.play": msg({ id: "ui.keptRoms.play", message: "Play" }),
   "ui.keptRoms.remove": msg({ id: "ui.keptRoms.remove", message: "Remove" }),
   "ui.keptRoms.delete": msg({ id: "ui.keptRoms.delete", message: "Delete" }),
-  "ui.keptRoms.empty": msg({ id: "ui.keptRoms.empty", message: "No Test ROMs are kept on this device." }),
+  "ui.keptRoms.empty": msg({ id: "ui.keptRoms.empty", message: "No ROMs are kept on this device." }),
   "ui.keptRoms.keepFailed": msg({
     id: "ui.keptRoms.keepFailed",
     message: "The game started, but its ROM could not be kept. Free space in Saves & storage and try again.",
@@ -1699,7 +1803,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.emulator.exportAll": msg({ id: "ui.saves.emulator.exportAll", message: "Export all saves" }),
   "ui.storageFull.keptUsage": msg({
     id: "ui.storageFull.keptUsage",
-    message: "Browser storage is full. Kept Test ROMs use {size}. Delete kept ROMs to free space.",
+    message: "Browser storage is full. Kept ROMs use {size}. Delete kept ROMs to free space.",
   }),
   "ui.storageFull.openStorage": msg({ id: "ui.storageFull.openStorage", message: "Open Saves & storage" }),
   "ui.storageFull.tryAgain": msg({ id: "ui.storageFull.tryAgain", message: "Try again" }),
@@ -1724,6 +1828,33 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "settings.supportPromptEnabled",
     message: "Ask for support after a run",
   }),
+  "settings.alphaToolsHelp": msg({
+    id: "settings.alphaToolsHelp",
+    message: "Adds unfinished systems to the Emulator: PlayStation 2 and Nintendo 3DS. Some games may not run.",
+  }),
+  "settings.keepTestedRomsHelp": msg({
+    id: "settings.keepTestedRomsHelp",
+    message:
+      "Keeps a copy of each ROM you play in the Emulator, so you can open it again without adding the file. Turning this off keeps the copies you already have.",
+  }),
+  "settings.fixChecksumHelp": msg({
+    id: "settings.fixChecksumHelp",
+    message:
+      "After patching, corrects the checksum stored inside the game file, for systems that have one. Some consoles and emulators reject a ROM when it is wrong.",
+  }),
+  "settings.onboardingHelp": msg({
+    id: "settings.onboardingHelp",
+    message:
+      "Adds a link such as “Patch a practice ROM” below empty drop zones. It starts a guided run with files that rom-weaver supplies.",
+  }),
+  "settings.supportPromptHelp": msg({
+    id: "settings.supportPromptHelp",
+    message: "Shows a small card under the download, with links to buy a coffee or star the project.",
+  }),
+  "settings.requireInputChecksumMatchHelp": msg({
+    id: "settings.requireInputChecksumMatchHelp",
+    message: "Stops Apply when a patch was made for a different ROM. You can still choose to patch it anyway.",
+  }),
   "settings.offlineCopyHelp": msg({
     id: "settings.offlineCopyHelp",
     message: "Automatically download the app for offline use unless data saver is on.",
@@ -1734,7 +1865,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "settings.postApplyTestBehavior": msg({
     id: "settings.postApplyTestBehavior",
-    message: "Open Test after patching",
+    message: "Open the Emulator after patching",
   }),
   "ui.apply.verifyBoot.blank": msg({ id: "ui.apply.verifyBoot.blank", message: "Blank or crashed" }),
   "ui.apply.verifyBoot.boots": msg({ id: "ui.apply.verifyBoot.boots", message: "Boots" }),
@@ -1749,13 +1880,14 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.apply.verifyBoot.hint": msg({
     id: "ui.apply.verifyBoot.hint",
-    message: "Boots the result in a hidden emulator after Apply. Only systems that the Test tab can play are checked.",
+    message:
+      "Boots the result in a hidden emulator after Apply. Only systems that the built-in Emulator can play are checked.",
   }),
   "ui.apply.verifyBoot.label": msg({ id: "ui.apply.verifyBoot.label", message: "Verify boot after Apply" }),
   "ui.apply.verifyBoot.timedOut": msg({ id: "ui.apply.verifyBoot.timedOut", message: "Timed out" }),
   "ui.apply.verifyBoot.timeout": msg({
     id: "ui.apply.verifyBoot.timeout",
-    message: "The check stopped after {seconds} s without a result. Open it in the Test tab to check.",
+    message: "The check stopped after {seconds} s without a result. Open it in the Emulator to check.",
   }),
   "settings.verifyBootAfterApply": msg({
     id: "settings.verifyBootAfterApply",
@@ -1763,7 +1895,8 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "settings.verifyBootAfterApplyHelp": msg({
     id: "settings.verifyBootAfterApplyHelp",
-    message: "Boots the result in a hidden emulator after Apply. Only systems that the Test tab can play are checked.",
+    message:
+      "Boots the result in a hidden emulator after Apply. Only systems that the built-in Emulator can play are checked.",
   }),
   "settings.requireInputChecksumMatch": msg({
     id: "settings.requireInputChecksumMatch",
@@ -1869,7 +2002,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.drop.applyBeforeTestBody": msg({
     id: "ui.drop.applyBeforeTestBody",
-    message: "Test plays a ROM as it is. Apply the patches first, then press Test on the patched result.",
+    message: "The Emulator plays a ROM as it is. Apply the patches first, then play the patched result.",
   }),
   "ui.drop.applyBeforeTestTitle": msg({ id: "ui.drop.applyBeforeTestTitle", message: "Apply the patch first?" }),
   "ui.drop.homeChoose": msg({ id: "ui.drop.homeChoose", message: "Choose files" }),
@@ -1877,10 +2010,9 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.drop.noteApplyFiles": msg({ id: "ui.drop.noteApplyFiles", message: "Open these files in Apply." }),
   "ui.drop.noteApplyFirst": msg({
     id: "ui.drop.noteApplyFirst",
-    message: "Patch first, then press Test on the result.",
+    message: "Patch first, then play the result.",
   }),
   "ui.drop.noteApplyMixed": msg({ id: "ui.drop.noteApplyMixed", message: "Uses one ROM and asks which to keep." }),
-  "ui.drop.noteApplyRom": msg({ id: "ui.drop.noteApplyRom", message: "Patch this ROM. Add the patches next." }),
   "ui.drop.noteApplyWeave": msg({ id: "ui.drop.noteApplyWeave", message: "Apply the weave's patches to a ROM." }),
   "ui.drop.noteEditWeave": msg({ id: "ui.drop.noteEditWeave", message: "Edit the patch recipe and share a weave." }),
   "ui.drop.noteCreateMixed": msg({
@@ -1902,29 +2034,59 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.drop.patchesNeedApplyTitle": msg({ id: "ui.drop.patchesNeedApplyTitle", message: "Patches belong in Apply" }),
   "ui.drop.romsMakePatchBody": msg({ id: "ui.drop.romsMakePatchBody", message: "You added ROMs and no patch." }),
   "ui.drop.romsMakePatchTitle": msg({ id: "ui.drop.romsMakePatchTitle", message: "Make a patch from these ROMs?" }),
-  "ui.drop.noteConvertCompress": msg({
-    id: "ui.drop.noteConvertCompress",
-    message: "Open it in Compress to write another disc format.",
+  "ui.drop.choiceCreate": msg({ id: "ui.drop.choiceCreate", message: "Make a patch" }),
+  "ui.drop.choiceEditSave": msg({ id: "ui.drop.choiceEditSave", message: "Edit the save" }),
+  "ui.drop.choiceIdentify": msg({ id: "ui.drop.choiceIdentify", message: "Identify it" }),
+  "ui.drop.choicePatch": msg({ id: "ui.drop.choicePatch", message: "Patch it" }),
+  "ui.drop.choicePlaySave": msg({ id: "ui.drop.choicePlaySave", message: "Play with it" }),
+  "ui.drop.choicePlaylist": msg({ id: "ui.drop.choicePlaylist", message: "Make a playlist" }),
+  "ui.drop.choiceTrim": msg({ id: "ui.drop.choiceTrim", message: "Trim it" }),
+  "ui.drop.choiceUnpack": msg({ id: "ui.drop.choiceUnpack", message: "Unpack it" }),
+  "ui.drop.noteConvertShrink": msg({
+    id: "ui.drop.noteConvertShrink",
+    message: "Make a smaller copy in another format.",
   }),
-  "ui.drop.noteConvertExtract": msg({
-    id: "ui.drop.noteConvertExtract",
-    message: "Open it in Extract to unpack it into disc files.",
+  "ui.drop.noteConvertUnpack": msg({ id: "ui.drop.noteConvertUnpack", message: "Unpack it, or change its format." }),
+  "ui.drop.noteEditSave": msg({ id: "ui.drop.noteEditSave", message: "Change names, money, items, and more." }),
+  "ui.drop.noteIdentify": msg({ id: "ui.drop.noteIdentify", message: "Find the game, region, and revision." }),
+  "ui.drop.notePatch": msg({
+    id: "ui.drop.notePatch",
+    message: "Add a translation, fix, or hack.",
   }),
+  "ui.drop.notePatchOrCheats": msg({
+    id: "ui.drop.notePatchOrCheats",
+    message: "Add a translation, fix, hack, or cheat codes.",
+  }),
+  "ui.drop.notePlaySave": msg({ id: "ui.drop.notePlaySave", message: "Add its ROM and carry on from here." }),
+  "ui.drop.notePlaylist": msg({ id: "ui.drop.notePlaylist", message: "Let an emulator change discs." }),
+  "ui.drop.noteTrim": msg({ id: "ui.drop.noteTrim", message: "Remove unused padding." }),
+  "ui.drop.noteUnpack": msg({ id: "ui.drop.noteUnpack", message: "Take the files out of the archive." }),
+  "ui.drop.routeDiscsBody": msg({ id: "ui.drop.routeDiscsBody", message: "They look like the discs of one game." }),
+  "ui.drop.routeDiscsTitle": msg({
+    id: "ui.drop.routeDiscsTitle",
+    message: "What do you want to do with these discs?",
+  }),
+  "ui.drop.routeSaveBody": msg({ id: "ui.drop.routeSaveBody", message: "Edit it, or play it with its game." }),
+  "ui.drop.routeSaveTitle": msg({ id: "ui.drop.routeSaveTitle", message: "What do you want to do with this save?" }),
   "ui.drop.routeConvert": msg({ id: "ui.drop.routeConvert", message: "Convert" }),
   "ui.drop.routeCreate": msg({ id: "ui.drop.routeCreate", message: "Create Patch" }),
-  "ui.drop.routeDiscBody": msg({ id: "ui.drop.routeDiscBody", message: "Convert it, or use it as it is." }),
   "ui.drop.routeDiscTitle": msg({ id: "ui.drop.routeDiscTitle", message: "What do you want to do with this disc?" }),
   "ui.drop.routeMixedBody": msg({
     id: "ui.drop.routeMixedBody",
     message: "You added more than one ROM, plus patches. Each page uses only some of them.",
   }),
   "ui.drop.routeMixedTitle": msg({ id: "ui.drop.routeMixedTitle", message: "Where should these go?" }),
-  "ui.drop.routeRomBody": msg({ id: "ui.drop.routeRomBody", message: "Patch it, or play it as it is." }),
+  "ui.drop.routeRomBody": msg({ id: "ui.drop.routeRomBody", message: "Your file stays as it is, whatever you pick." }),
   "ui.drop.routeRomTitle": msg({ id: "ui.drop.routeRomTitle", message: "What do you want to do with this ROM?" }),
   "ui.drop.routeTest": msg({ id: "ui.drop.routeTest", message: "Emulate" }),
   "ui.drop.routeWeaveBody": msg({ id: "ui.drop.routeWeaveBody", message: "Apply its patches, or edit the recipe." }),
   "ui.drop.routeWeaveTitle": msg({ id: "ui.drop.routeWeaveTitle", message: "What do you want to do with this weave?" }),
   "ui.drop.stayOn": msg({ id: "ui.drop.stayOn", message: "Stay on {page}" }),
+  "ui.drop.noteStayAnyway": msg({ id: "ui.drop.noteStayAnyway", message: "Open it here anyway." }),
+  "ui.drop.wrongPageBody": msg({
+    id: "ui.drop.wrongPageBody",
+    message: "{count, plural, one {This page can't use this file.} other {This page can't use these files.}}",
+  }),
   "ui.drop.duplicateBody": msg({
     id: "ui.drop.duplicateBody",
     message: "The selected inputs appear to be the same ROM. Use them as Original and Modified?",
@@ -2034,15 +2196,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.console.advanced": msg({ id: "ui.console.advanced", message: "Advanced" }),
   "ui.console.advancedHint": msg({ id: "ui.console.advancedHint", message: "Codecs, threads, raw file lists" }),
-  "ui.console.hiddenCachedFiles": msg({
-    id: "ui.console.hiddenCachedFiles",
-    message: "The cached file list is hidden.",
-  }),
-  "ui.console.hiddenOpfs": msg({ id: "ui.console.hiddenOpfs", message: "The browser's stored-file list is hidden." }),
-  "ui.console.hiddenSettings": msg({
-    id: "ui.console.hiddenSettings",
-    message: "Threads, codecs and the RVZ block size are hidden.",
-  }),
   "ui.console.licenses": msg({ id: "ui.console.licenses", message: "Licenses" }),
   "ui.console.logsDescription": msg({ id: "ui.console.logsDescription", message: "What rom-weaver did in this tab." }),
   "ui.console.offline": msg({ id: "ui.console.offline", message: "Offline app" }),
@@ -2055,7 +2208,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.console.settingsDescription",
     message: "Theme and accent apply immediately. Other settings apply when you save.",
   }),
-  "ui.console.showAdvanced": msg({ id: "ui.console.showAdvanced", message: "Show advanced" }),
   "ui.console.storage": msg({ id: "ui.console.storage", message: "Saves & storage" }),
   "ui.console.storageDescription": msg({
     id: "ui.console.storageDescription",
@@ -2105,6 +2257,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.hero.extractChdGuide": msg({ id: "ui.hero.extractChdGuide", message: "CHD to ISO guide" }),
   "ui.hero.extractRvzGuide": msg({ id: "ui.hero.extractRvzGuide", message: "RVZ to ISO guide" }),
   "ui.hero.extractZ3dsGuide": msg({ id: "ui.hero.extractZ3dsGuide", message: "Z3DS to 3DS guide" }),
+  "ui.hero.convertCiaGuide": msg({ id: "ui.hero.convertCiaGuide", message: "CIA to CCI guide" }),
   "ui.hero.extractGuide": msg({ id: "ui.hero.extractGuide", message: "Read the Extract guide" }),
   "ui.hero.fixChecksumGuide": msg({ id: "ui.hero.fixChecksumGuide", message: "Fix checksum errors" }),
   "ui.hero.identifyGuide": msg({ id: "ui.hero.identifyGuide", message: "Read the Identify guide" }),
@@ -2515,7 +2668,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.testBody1": msg({
     id: "ui.about.testBody1",
     message:
-      "Play a ROM in your browser with EmulatorJS to check that a game or a fresh patch works. Test runs NES, SNES, Game Boy, Game Boy Advance, Nintendo 64, Nintendo DS, PlayStation, and other supported games.",
+      "Play a ROM in your browser with EmulatorJS to check that a game or a fresh patch works. The Emulator runs NES, SNES, Game Boy, Game Boy Advance, Nintendo 64, Nintendo DS, PlayStation, and other supported games.",
   }),
   "ui.about.testBody2": msg({
     id: "ui.about.testBody2",
@@ -2656,7 +2809,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.patch.offCount": msg({
     id: "ui.patch.offCount",
     message:
-      "{count, plural, one {# patch is off - tick it to include it} other {# patches are off - tick them to include them}}",
+      "{count, plural, one {# patch is off - turn it on to include it} other {# patches are off - turn them on to include them}}",
   }),
   "ui.related.applyTool": msg({ id: "ui.related.applyTool", message: "Apply tool" }),
   "ui.docs.tools": msg({ id: "ui.docs.tools", message: "Tools for this guide" }),
@@ -2673,6 +2826,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.docs.chooseRomToTrim": msg({ id: "ui.docs.chooseRomToTrim", message: "Choose a ROM to trim" }),
   "ui.docs.chooseRoms": msg({ id: "ui.docs.chooseRoms", message: "Choose ROMs or archives" }),
   "ui.docs.chooseZ3dsFile": msg({ id: "ui.docs.chooseZ3dsFile", message: "Choose a Z3DS file" }),
+  "ui.docs.chooseCiaFile": msg({ id: "ui.docs.chooseCiaFile", message: "Choose a CIA file" }),
   "ui.docs.toolApplyCheats": msg({
     id: "ui.docs.toolApplyCheats",
     message: "Apply cheat codes",
@@ -2720,7 +2874,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.related.hintTool": msg({ id: "ui.related.hintTool", message: "Switches tab" }),
   "ui.related.kindGuide": msg({ id: "ui.related.kindGuide", message: "Guide" }),
   "ui.related.kindTool": msg({ id: "ui.related.kindTool", message: "Tool" }),
-  "ui.related.testTool": msg({ id: "ui.related.testTool", message: "Play tool" }),
+  "ui.related.testTool": msg({ id: "ui.related.testTool", message: "Emulator" }),
   "ui.related.useRomInApply": msg({ id: "ui.related.useRomInApply", message: "Use this ROM in Apply" }),
   "ui.result.download": msg({ id: "ui.result.download", message: "Download" }),
   "ui.rom.baseConflict": msg({
@@ -2769,19 +2923,25 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "The offline copy is off, so rom-weaver needs the network on each visit. Patching still runs on this device.",
   }),
-  "ui.runtime.installing": msg({ id: "ui.runtime.installing", message: "Installing offline copy" }),
+  "ui.runtime.installing": msg({ id: "ui.runtime.installing", message: "Saving an offline copy" }),
   "ui.runtime.installingDesc": msg({
     id: "ui.runtime.installingDesc",
-    message: "Caching the app so it can run offline…",
+    message: "rom-weaver is being saved in this browser. You can keep using it.",
   }),
+  "ui.runtime.installingPercentDesc": msg({
+    id: "ui.runtime.installingPercentDesc",
+    message: "{percent}% done. You can keep using rom-weaver.",
+  }),
+  "ui.runtime.legend": msg({ id: "ui.runtime.legend", message: "What the offline icon can show" }),
+  "ui.runtime.downloadDetails": msg({ id: "ui.runtime.downloadDetails", message: "Download details" }),
   "ui.runtime.installingProgress": msg({
     id: "ui.runtime.installingProgress",
-    message: "Installing offline copy: {percent}%",
+    message: "Saving an offline copy: {percent}%",
   }),
-  "ui.runtime.installingApp": msg({ id: "ui.runtime.installingApp", message: "Installing app" }),
+  "ui.runtime.installingApp": msg({ id: "ui.runtime.installingApp", message: "Saving the app" }),
   "ui.runtime.installingAppProgress": msg({
     id: "ui.runtime.installingAppProgress",
-    message: "Installing app: {percent}%",
+    message: "Saving the app: {percent}%",
   }),
   "ui.runtime.detailFiles": msg({
     id: "ui.runtime.detailFiles",
@@ -2848,7 +3008,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.settings.identifyPacksNote": msg({
     id: "ui.settings.identifyPacksNote",
     message:
-      "Keep these offline. Unticked databases are still downloaded on demand when a ROM needs them; unticking one removes its cached copy.",
+      "Keep these offline. Databases that are off still download when a ROM needs them. Turning one off removes its cached copy.",
   }),
   "ui.settings.identifyPacksFailed": msg({
     id: "ui.settings.identifyPacksFailed",
@@ -2901,13 +3061,13 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.urlSession.error": msg({ id: "ui.urlSession.error", message: "Couldn't download the files from this link" }),
   "ui.urlSession.loading": msg({ id: "ui.urlSession.loading", message: "Loading shared session…" }),
-  "ui.pausedGame.title": msg({ id: "ui.pausedGame.title", message: "{fileName} is paused in Test." }),
+  "ui.pausedGame.title": msg({ id: "ui.pausedGame.title", message: "{fileName} is paused in the Emulator." }),
   "ui.pausedGame.detail": msg({
     id: "ui.pausedGame.detail",
     message:
       "Starting another action, or adding more than 1 GiB of files, closes it to free memory. Progress since its last in-game save is lost.",
   }),
-  "ui.pausedGame.open": msg({ id: "ui.pausedGame.open", message: "Back to Test" }),
+  "ui.pausedGame.open": msg({ id: "ui.pausedGame.open", message: "Back to the Emulator" }),
   "ui.settings.section.webapp": msg({ id: "ui.settings.section.webapp", message: "Webapp" }),
   "ui.settings.section.behavior": msg({ id: "ui.settings.section.behavior", message: "Behavior" }),
   "ui.settings.section.compression": msg({ id: "ui.settings.section.compression", message: "Compression" }),
@@ -2983,7 +3143,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.settings.suggestion.postApplyTest": msg({
     id: "ui.settings.suggestion.postApplyTest",
-    message: "Choose whether Test opens automatically and whether its button stays visible.",
+    message: "Choose whether the Emulator opens automatically and whether its button stays visible.",
   }),
   "ui.settings.suggestion.codecValuesLevels": msg({
     id: "ui.settings.suggestion.codecValuesLevels",
@@ -3230,12 +3390,13 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.emulator.fileType": msg({ id: "ui.saves.emulator.fileType", message: "File type" }),
   "ui.saves.emulator.kindCombined": msg({ id: "ui.saves.emulator.kindCombined", message: "rom-weaver exported save" }),
   "ui.saves.emulator.kindState": msg({ id: "ui.saves.emulator.kindState", message: "Save state" }),
+  "ui.saves.emulator.kindPs2Card": msg({ id: "ui.saves.emulator.kindPs2Card", message: "PS2 memory card" }),
   "ui.saves.emulator.romSha1": msg({ id: "ui.saves.emulator.romSha1", message: "ROM SHA-1" }),
   "ui.saves.emulator.import": msg({ id: "ui.saves.emulator.import", message: "Import" }),
   "ui.saves.emulator.emptyTitle": msg({ id: "ui.saves.emulator.emptyTitle", message: "No emulator saves yet" }),
   "ui.saves.emulator.emptyBody": msg({
     id: "ui.saves.emulator.emptyBody",
-    message: "Play a ROM in Test, or import a rom-weaver save.",
+    message: "Play a ROM in the Emulator, or import a rom-weaver save.",
   }),
   "ui.saves.emulator.fingerprint": msg({
     id: "ui.saves.emulator.fingerprint",
@@ -3292,6 +3453,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.editor.group.resources": msg({ id: "ui.saves.editor.group.resources", message: "Resources" }),
   "ui.saves.editor.group.trainer": msg({ id: "ui.saves.editor.group.trainer", message: "Trainer" }),
   "ui.saves.editor.file": msg({ id: "ui.saves.editor.file", message: "File {n}" }),
+  "ui.saves.editor.slot": msg({ id: "ui.saves.editor.slot", message: "Slot {n}" }),
   "ui.saves.editor.countMixed": msg({
     id: "ui.saves.editor.countMixed",
     message: "{editable} editable, {readOnly} read-only",
@@ -3323,7 +3485,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.saves.editor.testNone": msg({
     id: "ui.saves.editor.testNone",
-    message: "No ROM is loaded in Test. You choose one next.",
+    message: "No ROM is loaded in the Emulator. You choose one next.",
   }),
   "ui.saves.editor.testReady": msg({
     id: "ui.saves.editor.testReady",
@@ -3384,7 +3546,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.editor.chooseGameProfile": msg({ id: "ui.saves.editor.chooseGameProfile", message: "Choose game profile" }),
   "ui.saves.editor.noEmulatorSaves": msg({
     id: "ui.saves.editor.noEmulatorSaves",
-    message: "No emulator saves yet. Save a game in Test to open its in-game save here.",
+    message: "No emulator saves yet. Save a game in the Emulator to open its in-game save here.",
   }),
   "ui.saves.editor.replaceSave": msg({ id: "ui.saves.editor.replaceSave", message: "Replace the save" }),
   "ui.saves.editor.heroLabel": msg({ id: "ui.saves.editor.heroLabel", message: "Drop a game save to edit it" }),

@@ -80,6 +80,8 @@ type CreatePatchFormProps = {
   onPatchTypeChange?: (patchType: string) => void;
   onProgress?: (event: ProgressEvent) => void;
   onCreateComplete?: (result: BrowserCreateResult) => void;
+  /** Opens Apply with the original ROM and the finished patch. Left out while Apply holds other files. */
+  onTryPatch?: (files: File[]) => void;
   onError?: (error: Error) => void;
 };
 

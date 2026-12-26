@@ -1,33 +1,33 @@
 use std::{collections::BTreeMap, env, fs, path::Path};
 
 use rom_weaver_app::{
-    BUNDLE_BASE_FILE_NAME, BlankCopierHeader, CheatCommand, CheatCommandResult, CheatKind,
-    CheatPatchSnapshot, CheatRecord, CheatResolution, CheatSystem, CheatTarget, CheatWrite,
-    CheatWriteConflict, ChecksumCommand, ClassifiedCheatRecord, CommandResultDetails, Commands,
-    CompressCommand, CompressionLevelProfile, ExtractCommand, ExtractStepDetails,
-    ExtractedFileEntry, FilterKind, HeaderAddCommand, HeaderRemoveCommand, IdentifyCommand,
-    IdentifyComponent, IdentifyDatabaseCommands, IdentifyDatabaseDirCommand,
-    IdentifyDatabaseGroupCommand, IdentifyDatabaseImportCommand, IdentifyDatabaseInfo,
-    IdentifyDatabaseInstallCommand, IdentifyDatabaseSystemCommand, IdentifyDatabaseUpdateCommand,
-    IdentifyEvidence, IdentifyLookupResult, IdentifyMedia, IdentifyProvenance, IdentifyResult,
-    IdentifyStatus, IdentifySubcommands, IdentifyTitleMatch, IdentifyTitleSearchMatch,
-    IdentifyTitleSearchResult, IngestCommand, IngestKind, IngestResult, IngestRomAsset, LogLevel,
-    LplCommand, Msu1Command, Msu1PackPlan, Msu1PlannedFile, Msu1TrackProblem, N64ByteOrder,
-    N64ByteOrderCommand, N64ByteOrderTarget, OutputEnforceableEntry, PatchApplyCommand,
-    PatchApplyHeaderMode, PatchApplyOutputHeaderMode, PatchBasisMode, PatchBasisSource,
-    PatchCommands, PatchCreateCommand, PatchDescriptor, PatchInputBasis, PatchInputMatch,
-    PatchInputVerdict, PatchN64ByteOrderMode, PatchPlanVerdict, PatchValidateCommand,
-    PatchValidationPlan, PlanExtractBatchCommand, PlaylistBundleFile, PlaylistCommand,
-    PlaylistDryRunPlan, PlaylistLayout, PlaylistPlannedDisc, PlaylistRename, PpfUndoCommand,
-    ProbeCommand, RepairChecksumCommand, RetroArchPlaylist, RetroArchPlaylistItem, RomCommands,
-    RomHeaderChecksum, RomHeaderField, RomHeaderInfo, RomInfoCommand, RomRemovableHeader,
-    RomWeaverRunOutputOptions, RomWeaverRunRequest, RomWeaverWeave, SaveCommands,
-    SaveCreateCommand, SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand,
-    SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, ToolsCommands, TrimCommand,
-    WEAVE_BASE_FILE_NAME, WeaveCheatEntry, WeaveCheckState, WeaveChecks, WeaveCommands,
-    WeaveCreateCommand, WeaveCreateResult, WeaveOutput, WeaveParseCommand, WeaveParseResult,
-    WeavePatchEntry, WeavePatchInput, WeavePatchSource, WeaveRom, WeaveSourceKind, WeaveSourceRef,
-    cli_command, compression_metadata, patch_create_format_policy_metadata, trim_input_extensions,
+    BUNDLE_BASE_FILE_NAME, BlankCopierHeader, ChdVerifyCommand, CheatCommand, CheatCommandResult,
+    CheatKind, CheatPatchSnapshot, CheatRecord, CheatResolution, CheatSystem, CheatTarget,
+    CheatWrite, CheatWriteConflict, ChecksumCommand, ClassifiedCheatRecord, CommandResultDetails,
+    Commands, CompressCommand, CompressionLevelProfile, ExtractCommand, ExtractStepDetails,
+    ExtractedFileEntry, FilterKind, HeaderAddCommand, HeaderCommands, HeaderRemoveCommand,
+    HeaderRepairCommand, IdentifyCommand, IdentifyComponent, IdentifyDatabaseCommands,
+    IdentifyDatabaseDirCommand, IdentifyDatabaseGroupCommand, IdentifyDatabaseImportCommand,
+    IdentifyDatabaseInfo, IdentifyDatabaseInstallCommand, IdentifyDatabaseSystemCommand,
+    IdentifyDatabaseUpdateCommand, IdentifyEvidence, IdentifyLookupResult, IdentifyMedia,
+    IdentifyProvenance, IdentifyResult, IdentifyStatus, IdentifySubcommands, IdentifyTitleMatch,
+    IdentifyTitleSearchMatch, IdentifyTitleSearchResult, IngestCommand, IngestKind, IngestResult,
+    IngestRomAsset, LogLevel, LplCommand, Msu1Command, Msu1PackPlan, Msu1PlannedFile,
+    Msu1TrackProblem, N64ByteOrder, N64ByteOrderCommand, N64ByteOrderTarget,
+    OutputEnforceableEntry, PatchApplyCommand, PatchApplyHeaderMode, PatchApplyOutputHeaderMode,
+    PatchBasisMode, PatchBasisSource, PatchCommands, PatchCreateCommand, PatchDescriptor,
+    PatchInputBasis, PatchInputMatch, PatchInputVerdict, PatchN64ByteOrderMode, PatchPlanVerdict,
+    PatchValidateCommand, PatchValidationPlan, PlanExtractBatchCommand, PlaylistBundleFile,
+    PlaylistCommand, PlaylistDryRunPlan, PlaylistLayout, PlaylistPlannedDisc, PlaylistRename,
+    PpfUndoCommand, ProbeCommand, RetroArchPlaylist, RetroArchPlaylistItem, RomHeaderChecksum,
+    RomHeaderField, RomHeaderInfo, RomRemovableHeader, RomWeaverRunOutputOptions,
+    RomWeaverRunRequest, RomWeaverWeave, SaveCommands, SaveCreateCommand, SaveExportSchemaCommand,
+    SaveGetCommand, SaveIdentifyCommand, SaveInspectCommand, SaveListGamesCommand, SaveSetCommand,
+    ToolsCommands, TransferMode, TrimCommand, WEAVE_BASE_FILE_NAME, WeaveCheatEntry,
+    WeaveCheckState, WeaveChecks, WeaveCommands, WeaveCreateCommand, WeaveCreateResult,
+    WeaveOutput, WeaveParseCommand, WeaveParseResult, WeavePatchEntry, WeavePatchInput,
+    WeavePatchSource, WeaveRom, WeaveSourceKind, WeaveSourceRef, cli_command, compression_metadata,
+    patch_create_format_policy_metadata, trim_input_extensions,
 };
 use rom_weaver_checksum::identify_catalog::{
     CARTRIDGE_EXTENSION_PACK_SLUGS, NINTENDO_3DS_PACK_SLUG, PLATFORM_SIBLING_PACK_SLUGS,
@@ -269,6 +269,7 @@ fn render_types() -> String {
         export_decl::<PatchCreateCommand>(&config),
         export_decl::<PatchCommands>(&config),
         export_decl::<PpfUndoCommand>(&config),
+        export_decl::<ChdVerifyCommand>(&config),
         export_decl::<Msu1Command>(&config),
         export_decl::<Msu1TrackProblem>(&config),
         export_decl::<Msu1PlannedFile>(&config),
@@ -277,6 +278,7 @@ fn render_types() -> String {
         export_decl::<RetroArchPlaylistItem>(&config),
         export_decl::<RetroArchPlaylist>(&config),
         export_decl::<PlaylistLayout>(&config),
+        export_decl::<TransferMode>(&config),
         export_decl::<PlaylistCommand>(&config),
         export_decl::<PlaylistRename>(&config),
         export_decl::<PlaylistBundleFile>(&config),
@@ -287,10 +289,9 @@ fn render_types() -> String {
         export_decl::<HeaderRemoveCommand>(&config),
         export_decl::<HeaderAddCommand>(&config),
         export_decl::<N64ByteOrderCommand>(&config),
-        export_decl::<RepairChecksumCommand>(&config),
+        export_decl::<HeaderRepairCommand>(&config),
+        export_decl::<HeaderCommands>(&config),
         export_decl::<ToolsCommands>(&config),
-        export_decl::<RomInfoCommand>(&config),
-        export_decl::<RomCommands>(&config),
         export_decl::<RomRemovableHeader>(&config),
         export_decl::<RomHeaderChecksum>(&config),
         export_decl::<RomHeaderField>(&config),
@@ -466,7 +467,7 @@ fn render_command_types() -> String {
         render_command_discriminant::<WeaveCommands>(&config, "Bundle", "bundle command"),
         render_command_discriminant::<SaveCommands>(&config, "Save", "save command"),
         render_command_discriminant::<ToolsCommands>(&config, "Tools", "tools command"),
-        render_command_discriminant::<RomCommands>(&config, "Rom", "rom command"),
+        render_command_discriminant::<HeaderCommands>(&config, "Header", "header command"),
     ];
     format!(
         "{COMMAND_TYPES_HEADER}{}\n\n{}\n",
@@ -843,7 +844,10 @@ fn threaded_commands_value() -> Value {
         ("weave", tagged_enum_type_literals::<WeaveCommands>(&config)),
         ("tools", tagged_enum_type_literals::<ToolsCommands>(&config)),
         ("save", tagged_enum_type_literals::<SaveCommands>(&config)),
-        ("rom", tagged_enum_type_literals::<RomCommands>(&config)),
+        (
+            "header",
+            tagged_enum_type_literals::<HeaderCommands>(&config),
+        ),
     ];
     let mut paths = Vec::new();
     for name in tagged_enum_type_literals::<Commands>(&config) {
@@ -858,6 +862,11 @@ fn threaded_commands_value() -> Value {
             paths.push(name);
         } else if let Some((_, subtypes)) = nested.iter().find(|(family, _)| *family == name) {
             for subtype in subtypes {
+                // Webapp plumbing with no clap subcommand; it takes `threads` as its siblings do.
+                if name == "header" && subtype == "n64-byte-order" {
+                    paths.push(format!("{name}/{subtype}"));
+                    continue;
+                }
                 let subcommand = command.find_subcommand(subtype).unwrap_or_else(|| {
                     panic!("command tag `{name}/{subtype}` has no clap subcommand")
                 });

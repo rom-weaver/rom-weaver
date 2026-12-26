@@ -2,7 +2,9 @@ import { createElement } from "react";
 import { expect, test } from "vitest";
 import { ApplyPatchForm } from "../../src/public/react/index.tsx";
 import {
+  acceptChecksumOverride,
   clickApplyButton,
+  getChecksumOverride,
   installPatcherTestHooks,
   loadFixtureFile,
   mount,
@@ -33,13 +35,9 @@ const stage = async (patchName) => {
   selectFileInput(input, await renamed(patchName));
 };
 
-test("a patch whose filename crc32 token mismatches the ROM is blocked until Apply anyway", async () => {
+test("a patch whose filename crc32 token mismatches the ROM is blocked until Patch it anyway", async () => {
   await stage("hack [crc32:4af1a4bb].ips");
-  const checkbox = await waitForState(() => {
-    const element = document.getElementById("rom-weaver-checkbox-checksum-override");
-    return element instanceof HTMLInputElement ? element : null;
-  }, 60000);
-  expect(checkbox).toBeInstanceOf(HTMLInputElement);
+  await expect.poll(() => getChecksumOverride(), { timeout: 60000 }).not.toBeNull();
   await expect
     .poll(() => document.querySelector("#rom-weaver-list-patch-stack .file.bad .cks-match.bad"), { timeout: 60000 })
     .not.toBeNull();
@@ -51,7 +49,7 @@ test("a patch whose filename crc32 token mismatches the ROM is blocked until App
   expect(document.querySelector("#rom-weaver-list-patch-stack .file.bad .cks-match.bad")).not.toBeNull();
   expect(document.querySelector('#rom-weaver-list-patch-stack button[title^="Ready to apply"]')).toBeNull();
 
-  checkbox.click();
+  await acceptChecksumOverride();
   await waitForApplyButtonEnabled();
   await clickApplyButton();
   const outcome = await waitForApplyOutcome();
@@ -67,7 +65,7 @@ test("a patch whose filename crc32 token matches the ROM shows as verified", asy
     .not.toBeNull();
   await waitForApplyButtonEnabled();
   expect(document.querySelector("#rom-weaver-list-patch-stack .file.bad")).toBeNull();
-  expect(document.getElementById("rom-weaver-checkbox-checksum-override")).toBeNull();
+  expect(getChecksumOverride()).toBeNull();
 });
 
 const crc32Hex = (bytes) => {
@@ -100,12 +98,12 @@ const stageInes = async (declaredCrc32) => {
 
 test("auto header strips when the filename crc32 names the headerless bytes", async () => {
   const headerSelect = await stageInes(crc32Hex(buildInesBytes().subarray(16)));
-  await expect.poll(() => headerSelect.options[0].textContent, { timeout: 60000 }).toBe("header auto (strip)");
+  await expect.poll(() => headerSelect.options[0].textContent, { timeout: 60000 }).toBe("Automatic (strip)");
 });
 
 test("auto header keeps the header when the filename crc32 names the headered bytes", async () => {
   const headerSelect = await stageInes(crc32Hex(buildInesBytes()));
-  await expect.poll(() => headerSelect.options[0].textContent, { timeout: 60000 }).toBe("header auto (keep)");
+  await expect.poll(() => headerSelect.options[0].textContent, { timeout: 60000 }).toBe("Automatic (keep)");
 });
 
 // tests/fixtures/archive_sources/multi-patch: change.ips turns game.bin into crc32 2cccfa33, which
@@ -139,7 +137,7 @@ test("a later patch whose filename crc32 token names the previous patch's output
     .toBe(2);
   await new Promise((resolve) => globalThis.setTimeout(resolve, 3000));
   expect(document.querySelector("#rom-weaver-list-patch-stack .file.bad")).toBeNull();
-  expect(document.getElementById("rom-weaver-checkbox-checksum-override")).toBeNull();
+  expect(getChecksumOverride()).toBeNull();
   await waitForApplyButtonEnabled();
 });
 
@@ -165,7 +163,7 @@ test("turning off the first patch makes the next patch's filename crc32 token ap
   await expect
     .poll(() => document.querySelector("#rom-weaver-list-patch-stack .file.bad .cks-match.bad"), { timeout: 60000 })
     .not.toBeNull();
-  expect(document.getElementById("rom-weaver-checkbox-checksum-override")).not.toBeNull();
+  expect(getChecksumOverride()).not.toBeNull();
   // Turning it back on restores the chain, where the token names change.ips's output.
   toggles()[0].click();
   await expect
@@ -203,7 +201,7 @@ test("Apply strips the header a filename crc32 names when the patch before it is
   toggles()[0].click();
   await expect
     .poll(() => document.getElementById("rom-weaver-patch-header-mode-1")?.options[0]?.textContent, { timeout: 60000 })
-    .toBe("header auto (strip)");
+    .toBe("Automatic (strip)");
   await waitForApplyButtonEnabled();
   await clickApplyButton();
   expect((await waitForApplyOutcome())?.kind).toBe("download");

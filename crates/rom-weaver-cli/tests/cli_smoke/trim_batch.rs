@@ -1939,6 +1939,112 @@ fn trim_in_place_archive_with_sidecar_fails_without_tty() {
     assert_eq!(fs::read(archive.path()).expect("archive bytes"), before);
 }
 
+/// Every file inside `archive`, by path and bytes, including the ones extract skips by default.
+fn archive_files(archive: &Path, scratch: &Path) -> std::collections::BTreeMap<PathBuf, Vec<u8>> {
+    command_stdout(
+        &[
+            "extract",
+            "--input",
+            archive.to_str().expect("path"),
+            "--output",
+            scratch.to_str().expect("path"),
+            "--no-nested-extract",
+            "--no-ignore",
+        ],
+        0,
+    );
+    let mut files = std::collections::BTreeMap::new();
+    let mut directories = vec![scratch.to_path_buf()];
+    while let Some(directory) = directories.pop() {
+        for entry in fs::read_dir(&directory).expect("extracted directory") {
+            let path = entry.expect("extracted entry").path();
+            if path.is_dir() {
+                directories.push(path);
+            } else {
+                let name = path.strip_prefix(scratch).expect("relative path");
+                files.insert(name.to_path_buf(), fs::read(&path).expect("extracted file"));
+            }
+        }
+    }
+    files
+}
+
+#[test]
+fn trim_in_place_keeps_every_other_file_in_the_archive() {
+    let temp = setup_temp_dir();
+    let rom_path = temp.child("game.nds");
+    let rom = build_test_nds_rom(0x00, 0x2000, 0x2000, 0x4000, false);
+    fs::write(rom_path.path(), &rom).expect("rom");
+    let docs = temp.child("docs");
+    let notes = pseudo_random_bytes(5000, 0x7E57);
+    fs::create_dir_all(docs.child("deep").path()).expect("nested directory");
+    fs::write(docs.child("readme.txt").path(), b"keep me").expect("readme");
+    fs::write(docs.child("deep/notes.bin").path(), &notes).expect("notes");
+    fs::write(docs.child("empty.txt").path(), b"").expect("empty file");
+
+    for format in ["zip", "7z"] {
+        let archive = temp.child(format!("game.{format}"));
+        command_stdout(
+            &[
+                "compress",
+                "--input",
+                rom_path.path().to_str().expect("path"),
+                "--input",
+                docs.path().to_str().expect("path"),
+                "--output",
+                archive.path().to_str().expect("path"),
+            ],
+            0,
+        );
+        let before = fs::read(archive.path()).expect("archive");
+        for (flag, writes) in [("--dry-run", false), ("--yes", true)] {
+            let report = run_single_json_event(
+                &[
+                    "trim",
+                    "--in-place",
+                    flag,
+                    "--input",
+                    archive.path().to_str().expect("path"),
+                    "--json",
+                ],
+                0,
+            );
+            assert_eq!(report["status"], "succeeded", "{format} {flag}");
+            assert_eq!(
+                fs::read(archive.path()).expect("archive") != before,
+                writes,
+                "{format} {flag}"
+            );
+        }
+
+        let files = archive_files(archive.path(), temp.child(format!("out-{format}")).path());
+        let expected = std::collections::BTreeMap::from([
+            (PathBuf::from("game.nds"), rom[..0x2000].to_vec()),
+            (PathBuf::from("docs/readme.txt"), b"keep me".to_vec()),
+            (PathBuf::from("docs/deep/notes.bin"), notes.clone()),
+            (PathBuf::from("docs/empty.txt"), Vec::new()),
+        ]);
+        assert!(
+            files == expected,
+            "{format}: expected {:?}, got {:?}",
+            expected.keys(),
+            files.keys()
+        );
+        let leftovers = fs::read_dir(temp.path())
+            .expect("temp directory")
+            .map(|entry| {
+                entry
+                    .expect("entry")
+                    .file_name()
+                    .into_string()
+                    .expect("name")
+            })
+            .filter(|name| name.contains("rwtrim"))
+            .collect::<Vec<_>>();
+        assert!(leftovers.is_empty(), "{format}: {leftovers:?}");
+    }
+}
+
 #[test]
 fn trim_in_place_rom_only_archive_repacks() {
     let temp = setup_temp_dir();

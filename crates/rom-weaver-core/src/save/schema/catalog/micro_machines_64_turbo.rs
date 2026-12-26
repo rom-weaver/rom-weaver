@@ -554,9 +554,8 @@ impl Slot {
     }
 }
 
-fn game(region: &(&str, &str, &str)) -> GameDefinition {
-    let (id, name, serial) = region;
-    let slots: Vec<Slot> = (0..SLOTS)
+fn slots() -> Vec<Slot> {
+    (0..SLOTS)
         .map(|index| Slot {
             slot: OccupiedSlot {
                 base: index * SLOT_SIZE,
@@ -564,9 +563,13 @@ fn game(region: &(&str, &str, &str)) -> GameDefinition {
                 size: SLOT_SIZE,
             },
         })
-        .collect();
+        .collect()
+}
+
+fn game(region: &(&str, &str, &str)) -> GameDefinition {
+    let (id, name, serial) = region;
+    let slots = slots();
     GameDefinition {
-        fields: slots.iter().flat_map(Slot::fields).collect(),
         description: "Edits the character, records, progression, and vehicles of each occupied slot in a Controller Pak or a three-slot raw image. Slots are the notes of the game in note table order; empty slots show no fields. The game stores no checksum, so a raw image needs the game selected. Requires a game-made template.".into(),
         runtime: runtime::Runtime {
             after_edit: slots.iter().flat_map(Slot::vehicle_stores).collect(),
@@ -594,7 +597,12 @@ fn game(region: &(&str, &str, &str)) -> GameDefinition {
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     // The region note serial identifies the game, so a pak is recognized unselected.
-    build(REGIONS.iter().map(game).collect(), BTreeMap::new(), false)
+    build_shared_fields(
+        REGIONS.iter().map(game).collect(),
+        BTreeMap::new(),
+        false,
+        &|_| slots().iter().flat_map(Slot::fields).collect(),
+    )
 }
 
 #[cfg(test)]

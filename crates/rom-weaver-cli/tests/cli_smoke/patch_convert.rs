@@ -1,0 +1,307 @@
+//! `patch create --patch`: changing a patch's format, or merging patches, with the original ROM.
+
+use super::shared::*;
+
+fn text(path: &Path) -> String {
+    path.to_str().expect("utf-8 path").to_owned()
+}
+
+/// Runs the command and returns its last JSON event.
+fn run(args: &[&str], code: i32) -> Value {
+    let mut args = args.to_vec();
+    args.push("--jsonl");
+    parse_json_lines(&command_stdout(&args, code))
+        .last()
+        .expect("terminal event")
+        .clone()
+}
+
+fn create(original: &Path, modified: &Path, output: &Path) {
+    run(
+        &[
+            "patch",
+            "create",
+            "--original",
+            &text(original),
+            "--modified",
+            &text(modified),
+            "--output",
+            &text(output),
+        ],
+        0,
+    );
+}
+
+fn convert(original: &Path, patches: &[&Path], output: &Path, code: i32) -> Value {
+    let original = text(original);
+    let output = text(output);
+    let patches = patches.iter().map(|patch| text(patch)).collect::<Vec<_>>();
+    let mut args = vec!["patch", "create", "--original", &original];
+    for patch in &patches {
+        args.extend(["--patch", patch]);
+    }
+    args.extend(["--output", &output]);
+    run(&args, code)
+}
+
+/// The original with `patch` applied, keeping its copier header.
+fn applied(temp: &TempDir, original: &Path, patch: &Path) -> Vec<u8> {
+    let output = temp.child("applied.bin");
+    run(
+        &[
+            "patch",
+            "apply",
+            "--input",
+            &text(original),
+            "--patch",
+            &text(patch),
+            "--output",
+            &text(output.path()),
+            "--no-compress",
+            "--output-header",
+            "keep",
+            "--force",
+        ],
+        0,
+    );
+    fs::read(output.path()).expect("applied ROM")
+}
+
+fn label(event: &Value) -> &str {
+    event["label"].as_str().expect("label")
+}
+
+/// An original and a longer ROM with three separate edits.
+fn rom_pair(temp: &TempDir) -> (PathBuf, PathBuf) {
+    let original = pseudo_random_bytes(0x8000, 11);
+    let mut modified = original.clone();
+    modified[0x10..0x18].copy_from_slice(b"converts");
+    modified[0x4000..0x4100].fill(0xEA);
+    modified.extend_from_slice(b"appended tail");
+    let paths = (
+        temp.child("game.bin").path().to_path_buf(),
+        temp.child("hack.bin").path().to_path_buf(),
+    );
+    fs::write(&paths.0, original).expect("original");
+    fs::write(&paths.1, modified).expect("modified");
+    paths
+}
+
+#[test]
+fn converts_between_patch_formats() {
+    let temp = setup_temp_dir();
+    let (original, modified) = rom_pair(&temp);
+    let expected = fs::read(&modified).expect("modified");
+    let formats = ["ips", "bps", "ups", "xdelta", "ppf", "rup"];
+    for from in formats {
+        let source = temp.child(format!("source.{from}"));
+        create(&original, &modified, source.path());
+        for to in formats.into_iter().filter(|to| *to != from) {
+            let output = temp.child(format!("{from}-to.{to}"));
+            let event = convert(&original, &[source.path()], output.path(), 0);
+            assert_eq!(event["command"], "patch-create", "{from} to {to}");
+            assert_eq!(event["status"], "succeeded", "{from} to {to}");
+            assert_eq!(
+                applied(&temp, &original, output.path()),
+                expected,
+                "{from} to {to}"
+            );
+        }
+    }
+}
+
+#[test]
+fn converted_patch_equals_one_made_from_the_changed_rom() {
+    let temp = setup_temp_dir();
+    let (original, modified) = rom_pair(&temp);
+    let source = temp.child("source.ips");
+    let direct = temp.child("direct.bps");
+    let converted = temp.child("converted.bps");
+    create(&original, &modified, source.path());
+    create(&original, &modified, direct.path());
+    convert(&original, &[source.path()], converted.path(), 0);
+    assert_eq!(
+        fs::read(converted.path()).expect("converted"),
+        fs::read(direct.path()).expect("direct")
+    );
+}
+
+#[test]
+fn merges_patches_in_order() {
+    let temp = setup_temp_dir();
+    let original = temp.child("game.bin");
+    let first = temp.child("first.bin");
+    let second = temp.child("second.bin");
+    let mut bytes = pseudo_random_bytes(0x4000, 23);
+    fs::write(original.path(), &bytes).expect("original");
+    bytes[0x100..0x104].copy_from_slice(b"ONE!");
+    fs::write(first.path(), &bytes).expect("first");
+    // The second patch overwrites part of the first, so the order shows.
+    bytes[0x102..0x106].copy_from_slice(b"TWO!");
+    fs::write(second.path(), &bytes).expect("second");
+    let (one, two) = (temp.child("one.ips"), temp.child("two.bps"));
+    create(original.path(), first.path(), one.path());
+    create(first.path(), second.path(), two.path());
+
+    let merged = temp.child("merged.ups");
+    convert(original.path(), &[one.path(), two.path()], merged.path(), 0);
+    assert_eq!(applied(&temp, original.path(), merged.path()), bytes);
+}
+
+#[test]
+fn new_patch_fits_the_supplied_file_with_its_copier_header() {
+    let temp = setup_temp_dir();
+    let plain = temp.child("plain.sfc");
+    let plain_hack = temp.child("plain-hack.sfc");
+    let headered = temp.child("headered.smc");
+    let mut rom = pseudo_random_bytes(0x8_0000, 31);
+    let mut expected = vec![0_u8; 512];
+    expected[0] = 0x40;
+    fs::write(plain.path(), &rom).expect("plain");
+    fs::write(headered.path(), [expected.as_slice(), &rom].concat()).expect("headered");
+    rom[0x1234..0x1240].copy_from_slice(b"HELLO WORLD!");
+    fs::write(plain_hack.path(), &rom).expect("hack");
+    expected.extend_from_slice(&rom);
+
+    // A BPS made for the headerless ROM, converted with the headered dump.
+    let source = temp.child("headerless.bps");
+    let output = temp.child("headered.ups");
+    create(plain.path(), plain_hack.path(), source.path());
+    convert(headered.path(), &[source.path()], output.path(), 0);
+    assert_eq!(applied(&temp, headered.path(), output.path()), expected);
+}
+
+#[test]
+fn a_patch_for_another_rom_writes_nothing() {
+    let temp = setup_temp_dir();
+    let (original, modified) = rom_pair(&temp);
+    let source = temp.child("source.bps");
+    let output = temp.child("converted.ips");
+    create(&original, &modified, source.path());
+    let wrong = temp.child("wrong.bin");
+    fs::write(wrong.path(), pseudo_random_bytes(0x8000, 12)).expect("wrong ROM");
+
+    let event = convert(wrong.path(), &[source.path()], output.path(), 1);
+    assert_eq!(event["command"], "patch-create");
+    assert_eq!(event["status"], "failed");
+    assert!(label(&event).to_lowercase().contains("checksum"), "{event}");
+    assert!(!output.path().exists());
+}
+
+#[test]
+fn a_target_format_that_cannot_hold_the_change_fails() {
+    let temp = setup_temp_dir();
+    let (original, modified) = rom_pair(&temp);
+    // The reverse patch shrinks the ROM, which PPF cannot record.
+    let source = temp.child("shrink.bps");
+    let output = temp.child("shrink.ppf");
+    create(&modified, &original, source.path());
+    let event = convert(&modified, &[source.path()], output.path(), 1);
+    assert!(label(&event).contains("cannot shrink"), "{event}");
+    assert!(!output.path().exists());
+}
+
+#[test]
+fn refuses_inputs_it_cannot_convert() {
+    let temp = setup_temp_dir();
+    let (original, modified) = rom_pair(&temp);
+    let source = temp.child("source.ips");
+    let output = temp.child("out.bps");
+    create(&original, &modified, source.path());
+
+    let archive = temp.child("game.zip");
+    run(
+        &[
+            "compress",
+            &text(&original),
+            "--output",
+            &text(archive.path()),
+        ],
+        0,
+    );
+    let sheet = temp.child("game.cue");
+    fs::write(sheet.path(), "FILE \"game.bin\" BINARY\n").expect("sheet");
+    let dcp = temp.child("disc.dcp");
+    fs::write(dcp.path(), b"dcp").expect("dcp");
+    for (rom, patch, reason) in [
+        (archive.path(), source.path(), "extract the ROM first"),
+        (sheet.path(), source.path(), "pass the track file"),
+        (original.as_path(), dcp.path(), "DCP patch"),
+    ] {
+        let event = convert(rom, &[patch], output.path(), 1);
+        assert!(label(&event).contains(reason), "{reason}: {event}");
+        assert!(!output.path().exists(), "{reason}");
+    }
+}
+
+#[test]
+fn never_overwrites_the_source_patch() {
+    let temp = setup_temp_dir();
+    let (original, modified) = rom_pair(&temp);
+    let source = temp.child("source.ips");
+    create(&original, &modified, source.path());
+    let before = fs::read(source.path()).expect("patch");
+    let patch = text(source.path());
+    let event = run(
+        &[
+            "patch",
+            "create",
+            "--original",
+            &text(&original),
+            "--patch",
+            &patch,
+            "--output",
+            &patch,
+            "--force",
+        ],
+        1,
+    );
+    assert!(label(&event).contains("same file"), "{event}");
+    assert_eq!(fs::read(source.path()).expect("patch"), before);
+}
+
+#[test]
+fn patch_conflicts_with_the_other_sources_in_real_and_dry_runs() {
+    let temp = setup_temp_dir();
+    let (original, modified) = rom_pair(&temp);
+    let source = temp.child("source.ips");
+    let output = temp.child("out.bps");
+    create(&original, &modified, source.path());
+    let (original, modified) = (text(&original), text(&modified));
+    let (patch, output_path) = (text(source.path()), text(output.path()));
+    let base = [
+        "patch",
+        "create",
+        "--original",
+        &original,
+        "--patch",
+        &patch,
+        "--output",
+        &output_path,
+    ];
+    for (extra, reason) in [
+        (["--modified", modified.as_str()], "--modified"),
+        (["--code", "AKE-LVS"], "--code or --cheat"),
+        (["--cheat", "1"], "--code or --cheat"),
+    ] {
+        for dry_run in [false, true] {
+            let mut args = base.to_vec();
+            args.extend(extra);
+            if dry_run {
+                args.push("--dry-run");
+            }
+            let event = run(&args, 1);
+            assert!(
+                label(&event).contains(&format!("--patch cannot be combined with {reason}")),
+                "{event}"
+            );
+        }
+    }
+
+    let mut dry = base.to_vec();
+    dry.push("--dry-run");
+    assert_eq!(run(&dry, 0)["status"], "succeeded");
+    dry[5] = "missing.ips";
+    assert_eq!(run(&dry, 1)["status"], "failed");
+    assert!(!output.path().exists());
+}

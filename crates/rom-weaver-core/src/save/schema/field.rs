@@ -20,6 +20,56 @@ pub struct FieldBehavior {
     pub unknown_choice: Option<UnknownChoice>,
 }
 
+/// A field's behavior as the catalog keeps it. The catalog holds hundreds of thousands of fields.
+/// Settings that few of them use share one optional allocation.
+#[derive(Clone, Debug)]
+pub struct StoredBehavior {
+    pub group: Option<Box<str>>,
+    pub present_when: Option<Condition>,
+    pub editable_when: Option<Condition>,
+    pub on_edit: Box<[Store]>,
+    rare: Option<Box<RareBehavior>>,
+}
+
+#[derive(Clone, Debug)]
+struct RareBehavior {
+    read: Option<ReadValue>,
+    xor: Option<ReadValue>,
+    text_codec: Option<Box<str>>,
+    format: Option<Vec<FormatPart>>,
+    presentation: Option<Presentation>,
+    value_override: Option<ValueOverride>,
+    unknown_choice: Option<UnknownChoice>,
+}
+
+impl From<FieldBehavior> for StoredBehavior {
+    fn from(behavior: FieldBehavior) -> Self {
+        let rare = RareBehavior {
+            read: behavior.read,
+            xor: behavior.xor,
+            text_codec: behavior.text_codec.map(String::into_boxed_str),
+            format: behavior.format,
+            presentation: behavior.presentation,
+            value_override: behavior.value_override,
+            unknown_choice: behavior.unknown_choice,
+        };
+        let is_used = rare.read.is_some()
+            || rare.xor.is_some()
+            || rare.text_codec.is_some()
+            || rare.format.is_some()
+            || rare.presentation.is_some()
+            || rare.value_override.is_some()
+            || rare.unknown_choice.is_some();
+        Self {
+            group: behavior.group.map(String::into_boxed_str),
+            present_when: behavior.present_when,
+            editable_when: behavior.editable_when,
+            on_edit: behavior.on_edit.into_boxed_slice(),
+            rare: is_used.then(|| Box::new(rare)),
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct UnknownChoice {
     pub value: String,
@@ -138,9 +188,39 @@ impl FieldBehavior {
         }
         Ok(())
     }
+}
+
+impl StoredBehavior {
+    pub fn read(&self) -> Option<&ReadValue> {
+        self.rare.as_ref()?.read.as_ref()
+    }
+
+    pub fn xor(&self) -> Option<&ReadValue> {
+        self.rare.as_ref()?.xor.as_ref()
+    }
+
+    pub fn text_codec(&self) -> Option<&str> {
+        self.rare.as_ref()?.text_codec.as_deref()
+    }
+
+    pub fn format(&self) -> Option<&[FormatPart]> {
+        self.rare.as_ref()?.format.as_deref()
+    }
+
+    pub fn presentation(&self) -> Option<&Presentation> {
+        self.rare.as_ref()?.presentation.as_ref()
+    }
+
+    pub fn value_override(&self) -> Option<&ValueOverride> {
+        self.rare.as_ref()?.value_override.as_ref()
+    }
+
+    pub fn unknown_choice(&self) -> Option<&UnknownChoice> {
+        self.rare.as_ref()?.unknown_choice.as_ref()
+    }
 
     pub fn formatted(&self, bytes: &[u8]) -> Result<Option<SaveValue>> {
-        let Some(parts) = &self.format else {
+        let Some(parts) = self.format() else {
             return Ok(None);
         };
         let mut output = String::new();
@@ -177,7 +257,7 @@ impl FieldSchema {
         &mut self,
         codecs: &std::collections::BTreeMap<String, std::sync::Arc<TextCodec>>,
     ) -> Result<()> {
-        if let Some(name) = &self.behavior.text_codec {
+        if let Some(name) = self.behavior.text_codec() {
             if !matches!(self.storage, super::Storage::Ascii) {
                 return Err(invalid("text_codec requires text storage"));
             }

@@ -224,9 +224,10 @@ describe("ApplyPatchListStep", () => {
       const mark = container.querySelector('button[title^="Ready to apply"]') as HTMLButtonElement;
       fireEvent.click(mark);
 
-      expect(mark.getAttribute("aria-label")).toBe(
-        expected === APPLIED_ONLY_LINE ? "Ready to apply, nothing compared" : "Ready to apply",
-      );
+      const appliedOnly = expected === APPLIED_ONLY_LINE;
+      expect(mark.getAttribute("title")).toBe(appliedOnly ? "Ready to apply, not checked" : "Ready to apply");
+      expect(mark.getAttribute("aria-label")).toBe(appliedOnly ? "Ready, not checked" : "Ready to apply");
+      expect(mark.textContent).toBe(appliedOnly ? "Ready, not checked" : "");
       expect(mark.querySelector("svg")?.classList.contains("lucide-circle-dashed")).toBe(
         expected === APPLIED_ONLY_LINE,
       );
@@ -288,6 +289,25 @@ describe("ApplyPatchListStep", () => {
     });
     const rendered = renderList({ patches: [failedWithDefaultVerdict] });
     expect(rendered.container.querySelector("#rom-weaver-patch-chain-chip-0")?.textContent).toContain("Check failed");
+  });
+
+  it("names each patch menu on the card", () => {
+    const { container } = renderList({ patches: [item(0, { showN64ByteOrderOption: true })] });
+
+    const labels = Array.from(container.querySelectorAll<HTMLLabelElement>(".card-meta label.target-lab"), (label) => [
+      label.textContent,
+      label.htmlFor,
+    ]);
+    expect(labels).toEqual([
+      ["Applies to", "rom-weaver-select-patch-target-0"],
+      ["Track", "rom-weaver-patch-track-0"],
+      ["ROM header", "rom-weaver-patch-header-mode-0"],
+      ["Byte order", "rom-weaver-patch-n64-byte-order-0"],
+    ]);
+    // The spoken names say which patch and when, and hold the words on screen.
+    expect(screen.getByRole("combobox", { name: "Patch 1 applies to" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "ROM header handling before patching" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "N64 byte order before patching" })).toBeTruthy();
   });
 
   it("takes the strip header option away while cheats are on", () => {
@@ -473,7 +493,7 @@ describe("ApplyPatchListStep", () => {
     });
 
     const order = container.querySelector("#rom-weaver-patch-n64-byte-order-0") as HTMLSelectElement;
-    expect(order.options[0]?.textContent).toContain("big endian");
+    expect(order.options[0]?.textContent).toContain("Big endian");
     fireEvent.change(order, { target: { value: "little-endian" } });
     expect(patchStack.setPatchOption).toHaveBeenCalledWith(0, {
       n64ByteOrder: "little-endian",

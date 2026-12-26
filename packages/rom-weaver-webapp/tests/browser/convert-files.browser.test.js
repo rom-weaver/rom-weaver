@@ -14,6 +14,7 @@ import {
 } from "./patcher-test-shared.js";
 
 const RUN = "#convert-run";
+const PRACTICE_PACKAGE = new URL("../../../../docs/samples/practice-discs/practice-package.cia", import.meta.url);
 const FORMAT = '#convert-container select[aria-label="Output format"]';
 
 afterEach(() => {
@@ -31,7 +32,10 @@ const formatOptions = () => [...document.querySelector(FORMAT).options].map((opt
 const runAndDownload = async () => {
   await expect.poll(() => document.querySelector(RUN)?.disabled).toBe(false);
   document.querySelector(RUN).click();
-  await expect.poll(() => document.querySelector(RUN)?.textContent ?? "", { timeout: 60000 }).toContain("Download");
+  // The finished file downloads by itself, and its button offers another copy.
+  await expect
+    .poll(() => document.querySelector(RUN)?.textContent ?? "", { timeout: 60000 })
+    .toContain("Download again");
   const saved = await commands.clickAndReadDownload(RUN);
   return { ...saved, bytes: Uint8Array.from(atob(saved.contentBase64), (char) => char.charCodeAt(0)) };
 };
@@ -65,6 +69,53 @@ test("extracts a compressed archive to raw files by default, one file as itself"
 
     const saved = await runAndDownload();
     expect(saved.suggestedFilename).toBe("game.bin");
+  } finally {
+    root.unmount();
+  }
+});
+
+const HASH_WARNING = "does not match its SHA-256";
+
+const loadPracticePackage = async () => {
+  const response = await fetch(PRACTICE_PACKAGE);
+  expect(response.ok).toBe(true);
+  return new Uint8Array(await response.arrayBuffer());
+};
+
+const stagePackage = async (bytes) => {
+  await expect.poll(() => document.querySelector("#convert-input-picker")).not.toBeNull();
+  selectFileInput(document.querySelector("#convert-input-picker"), new File([bytes], "practice-package.cia"));
+  await expect.poll(() => document.querySelector(FORMAT)?.disabled).toBe(false);
+};
+
+test("converts a CIA package to a CCI by default", async () => {
+  const root = mount(createElement(ConvertForm));
+  try {
+    await stagePackage(await loadPracticePackage());
+    expect(document.querySelector(FORMAT).selectedOptions[0]?.textContent).toBe("CCI");
+
+    const saved = await runAndDownload();
+    expect(saved.suggestedFilename).toBe("practice-package.cci");
+    expect(saved.bytes.length).toBe(18944);
+    // Every cartridge image names itself NCSD at offset 0x100.
+    expect(new TextDecoder().decode(saved.bytes.slice(0x100, 0x104))).toBe("NCSD");
+    expect(document.body.textContent).not.toContain(HASH_WARNING);
+  } finally {
+    root.unmount();
+  }
+});
+
+test("warns about a CIA partition that does not match its hash, and still converts it", async () => {
+  const root = mount(createElement(ConvertForm));
+  try {
+    const damaged = await loadPracticePackage();
+    // The last byte belongs to the last partition's data, past every header.
+    damaged[damaged.length - 1] ^= 0xff;
+    await stagePackage(damaged);
+
+    const saved = await runAndDownload();
+    expect(saved.bytes.length).toBe(18944);
+    expect(document.body.textContent).toContain(HASH_WARNING);
   } finally {
     root.unmount();
   }

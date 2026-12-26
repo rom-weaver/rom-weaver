@@ -100,6 +100,33 @@ test("broad mutation sharding is explicit and invalid shards fail", () => {
   assert.throws(() => mutationArgs({ output: "out", shard: "17/16" }), /exceeds/);
 });
 
+test("wide runs use their own scope and shard, and report that scope", (context) => {
+  const scratch = path.resolve(".agent/quality-mutation-tests");
+  fs.mkdirSync(scratch, { recursive: true });
+  const output = fs.mkdtempSync(path.join(scratch, "run-"));
+  context.after(() => fs.rmSync(output, { recursive: true, force: true }));
+  let capturedArgs;
+  const runner = (_command, args) => {
+    capturedArgs = args;
+    fs.mkdirSync(path.join(output, "mutants.out"), { recursive: true });
+    fs.writeFileSync(
+      path.join(output, "mutants.out/outcomes.json"),
+      JSON.stringify({
+        outcomes: [{ scenario: "Baseline", summary: "Success" }, outcome("CaughtMutant")],
+      }),
+    );
+    return { status: 0 };
+  };
+  assert.equal(runMutation(["wide", "5/160"], { run: runner, output }), 0);
+  const config = capturedArgs[capturedArgs.indexOf("--config") + 1];
+  assert.equal(config, ".config/mutants-wide.toml");
+  assert.ok(fs.existsSync(config));
+  assert.equal(capturedArgs[capturedArgs.indexOf("--shard") + 1], "5/160");
+  assert.equal(capturedArgs[capturedArgs.indexOf("--timeout") + 1], "300");
+  const summary = JSON.parse(fs.readFileSync(path.join(output, "summary.json"), "utf8"));
+  assert.match(summary.exclusions, /mutants-wide\.toml/);
+});
+
 test("QUALITY_MUTATION_JOBS overrides cargo-mutants worker count and rejects non-positive values", (context) => {
   assert.throws(() => mutationArgs({ output: "out", jobs: "0" }), /positive integer/);
   assert.throws(() => mutationArgs({ output: "out", jobs: "abc" }), /positive integer/);

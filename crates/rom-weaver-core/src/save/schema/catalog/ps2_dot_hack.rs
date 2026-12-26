@@ -176,7 +176,6 @@ fn edition(edition: &Edition) -> GameDefinition {
     .variant_of(&format!("{title} (PlayStation 2)"), regions.into());
     game.description = "Edits progression, the Twilight Bracelet, and each party member's experience and money in the used slots of a PlayStation 2 save (memory card, .psu, or .psv), joining the system file and the twelve slot files. Every slot checksum is validated and rewritten. Requires a game-made save.".into();
     for slot in 0..SLOTS {
-        game.fields.extend(slot_fields(slot, slot_size));
         let slot_start = SYSTEM_SIZE + slot * slot_size;
         stored_checksum(
             &mut game,
@@ -198,9 +197,15 @@ fn edition(edition: &Edition) -> GameDefinition {
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    build(
-        EDITIONS.iter().map(edition).collect(),
-        BTreeMap::new(),
-        true,
-    )
+    // Editions with the same slot size have the same fields.
+    let games = EDITIONS
+        .iter()
+        .map(|item| (item.slot_size, edition(item)))
+        .collect();
+    build_keyed_fields(games, BTreeMap::new(), true, &|index| {
+        let slot_size = EDITIONS[index].slot_size;
+        (0..SLOTS)
+            .flat_map(|slot| slot_fields(slot, slot_size))
+            .collect()
+    })
 }

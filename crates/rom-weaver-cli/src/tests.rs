@@ -269,6 +269,7 @@ fn run_selection_fallback(
             overwrite: false,
             source_label: "extract input",
             allow_multi_select: false,
+            parent: None,
         },
         &context,
     )
@@ -583,6 +584,7 @@ fn compress_zip_fixture(app: &CliApp, inputs: &[PathBuf], output: &Path) {
         output: output.to_path_buf(),
         codec: Vec::new(),
         level: CompressionLevelProfile::Max,
+        parent: None,
         force: false,
         dry_run: false,
         threads: ThreadBudget::Fixed(1),
@@ -693,6 +695,7 @@ fn extract_rejects_the_ra_checksum_body() {
             filter: Vec::new(),
             output: dir.join(format!("out{index}")),
             split_bin: false,
+            parent: None,
             no_ignore: false,
             no_nested_extract: false,
             force: false,
@@ -749,6 +752,7 @@ fn nested_extract_auto_extracts_all_branches_body() {
         filter: Vec::new(),
         output: out_dir.clone(),
         split_bin: false,
+        parent: None,
         no_ignore: false,
         no_nested_extract: false,
         force: false,
@@ -2422,4 +2426,33 @@ fn markdown_documentation_beside_a_rom_is_a_common_file() {
         .map(|summary| summary.kind.as_deref().unwrap())
         .collect();
     assert_eq!(kinds, ["rom", "common", "common"]);
+}
+
+/// The webapp has no `convert`, so it sends this command, which the command line does not offer.
+#[test]
+fn header_n64_byte_order_runs_from_a_json_command() {
+    let temp = assert_fs::TempDir::new().unwrap();
+    let mut z64 = vec![0_u8; 0x1000];
+    z64[..4].copy_from_slice(&[0x80, 0x37, 0x12, 0x40]);
+    z64[0x20..0x28].copy_from_slice(b"N64 TEST");
+    let input = temp.path().join("game.z64");
+    std::fs::write(&input, &z64).unwrap();
+    for (order, width) in [("v64", 2), ("n64", 4), ("z64", 1)] {
+        let output = temp.path().join(format!("out.{order}"));
+        let command: Commands = serde_json::from_value(json!({
+            "type": "header",
+            "args": {
+                "type": "n64-byte-order",
+                "args": { "input": input, "output": output, "to": order },
+            },
+        }))
+        .unwrap();
+        let outcome = test_app_with_prompt(Vec::new()).run(command);
+        assert_eq!(outcome.status, rom_weaver_core::OperationStatus::Succeeded);
+        let expected = z64
+            .chunks(width)
+            .flat_map(|word| word.iter().rev().copied())
+            .collect::<Vec<_>>();
+        assert!(std::fs::read(&output).unwrap() == expected, "{order}");
+    }
 }

@@ -16,7 +16,7 @@ Your files stay on your device. rom-weaver does the work in your browser instead
 
 ## What happens to your files
 
-When you pick a file in any workflow, code inside your browser reads it. That includes Apply, Create, Weave, Identify, Trim, Compress, Extract, and Test. The patching engine runs there too, as WebAssembly in background workers. Nothing about that requires a server.
+When you pick a file in any workflow, code inside your browser reads it. That includes Apply, Create, Weave, Identify, Trim, Compress, Extract, and the Emulator. The patching engine runs there too, as WebAssembly in background workers. Nothing about that requires a server.
 
 There is no account to make, and your ROMs, disc images, patches, archives, and results are not sent to a rom-weaver server. The command-line tool is the same story: it reads and writes the paths you give it on your own computer.
 
@@ -30,9 +30,9 @@ The app keeps a few things locally so it works across reloads and can handle fil
 - **Session storage**: coordinates service-worker, update, and security-mode reloads, and the docs shelf state for the current tab. It counts an update's reloads of a hidden tab, at most three per tab session.
 - **Cache storage**: the app's own files, so it loads fast and works offline.
 - **IndexedDB**: emulator save states, SRAM, and the kept-ROM index. Saves and kept ROMs share the ROM's SHA-1 key. File names are display labels. The app does not store a play history.
-- **Origin Private File System**: temporary working files and outputs, plus ROMs explicitly kept from Test.
+- **Origin Private File System**: temporary working files and outputs, plus ROMs explicitly kept from the Emulator.
 
-**Keep tested ROMs on this device** is off by default. When enabled, it keeps original files played on Test, including compressed archives. Apply outputs and created patches are excluded. Turning it off stops new copies; existing copies remain until you delete them. Failed copies do not stop the game.
+**Keep tested ROMs on this device** is off by default. When enabled, it keeps original files played in the Emulator, including compressed archives. Apply outputs and created patches are excluded. Turning it off stops new copies; existing copies remain until you delete them. Failed copies do not stop the game.
 
 Enabling ROM keeping requests persistent browser storage for saves and ROMs. The protection control in **Saves & storage** makes the same request. A browser can decline it. Clearing site data still removes everything.
 
@@ -42,7 +42,7 @@ All of it belongs to the rom-weaver site in your browser and is under your brows
 
 ## What the app downloads
 
-Opening the site downloads what any site downloads: HTML, styles, scripts, the WebAssembly module, fonts, and these pages. Opening Test also downloads the selected, self-hosted EmulatorJS core; with **Keep an offline copy** on, every core downloads in the background. ROM identification, title search, and cheat lookup fetch self-hosted database packs, indexes, and cheat shards during background preparation or on demand when uncached. Those requests identify only the database asset; the ROM checksum and filename are not sent.
+Opening the site downloads what any site downloads: HTML, styles, scripts, the WebAssembly module, fonts, and these pages. Opening the Emulator also downloads the selected, self-hosted EmulatorJS core; with **Keep an offline copy** on, every core downloads in the background. ROM identification, title search, and cheat lookup fetch self-hosted database packs, indexes, and cheat shards during background preparation or on demand when uncached. Those requests identify only the database asset; the ROM checksum and filename are not sent.
 
 As with any website, whoever hosts and routes that traffic can see ordinary request information: an IP address, a browser user agent, the path requested, and a timestamp.
 

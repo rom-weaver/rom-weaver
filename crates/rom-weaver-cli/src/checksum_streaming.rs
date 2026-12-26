@@ -60,6 +60,7 @@ impl CliApp {
         let request = ContainerProbeRequest {
             source: source.to_path_buf(),
             split_bin: false,
+            parent: None,
         };
         let entries = handler.list_entries(&request, context)?;
         if !Self::chd_raw_sha1_fast_path_entries_supported(&entries) {

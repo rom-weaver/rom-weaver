@@ -38,7 +38,7 @@ interface InputUiControllerContext {
     emitSessionTrace: (message: string, details?: Record<string, unknown>) => void;
     invalidateCompletedOutputState: () => void;
     invalidatePatchStage: () => void;
-    setChecksumOverrideChecked: Dispatch<SetStateAction<boolean>>;
+    setChecksumOverrideChecked: (checked: boolean) => void;
     setFailurePlacement: Dispatch<SetStateAction<FailurePlacement>>;
     updateInputs: (nextInputs: BinarySource[]) => void;
     updatePatches: (nextPatches: BinarySource[]) => void;

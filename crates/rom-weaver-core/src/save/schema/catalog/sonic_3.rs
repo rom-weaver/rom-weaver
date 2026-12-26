@@ -1,4 +1,5 @@
 use super::super::rules::{Check, Condition, ReadValue, Scalar, Store};
+use super::genesis_sram::{Lane, sram_layout};
 use super::*;
 
 // Layout and checksum: https://gitlab.com/jcfields/sonic3-save-editor/-/blob/8b740b670ff8e46f7c35ff8fac98169efccfe3b9/save%20format.md
@@ -9,38 +10,6 @@ fn checksum(bytes: &[u8], start: usize, end: usize) -> u16 {
         let value = value ^ u16::from_be_bytes([bytes[offset], bytes[offset + 1]]);
         (value >> 1) ^ if value & 1 != 0 { 0x8810 } else { 0 }
     })
-}
-
-fn lane_layout(logical_size: usize) -> layout::Layout {
-    layout::Layout {
-        groups: (0..logical_size)
-            .step_by(4096)
-            .map(|start| {
-                let length = (logical_size - start).min(4096);
-                layout::Group {
-                    id: format!("data_{start:x}"),
-                    logical_offset: start,
-                    logical_length: length,
-                    copies: layout::Copies::Fixed {
-                        candidates: vec![layout::Candidate {
-                            spans: (start..start + length)
-                                .map(|offset| layout::Span {
-                                    logical_offset: offset,
-                                    physical_offset: offset * 2 + 1,
-                                    length: 1,
-                                })
-                                .collect(),
-                            ..Default::default()
-                        }],
-                    },
-                    selection: layout::Selection::FirstValid,
-                    write: layout::WritePolicy::Selected,
-                    empty: vec![0xff],
-                    empty_if_no_signature: false,
-                }
-            })
-            .collect(),
-    }
 }
 
 fn check() -> Check {
@@ -200,7 +169,7 @@ fn definition(size: usize) -> GameDefinition {
         runtime: runtime::Runtime {
  verifies_checksums: true,
             logical_size: Some(logical_size),
-            layout: Some(lane_layout(logical_size)),
+            layout: Some(sram_layout(logical_size, Lane::Odd)),
             recognition: Some(runtime::Recognition { checks: vec![integrity.clone()], reasons: vec![SaveRecognitionReason::ChecksumValid], confidence: SaveRecognitionConfidence::High, incomplete_confidence: None, selected_reason: true, empty_top_level_reasons: true }),
             checks: vec![integrity],
             after_edit: stores,

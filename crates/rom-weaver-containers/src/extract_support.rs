@@ -1,10 +1,10 @@
 use std::{
     collections::BTreeMap,
     fs::File,
-    io::{BufWriter, Read},
+    io::{BufWriter, Read, Write},
     path::{Path, PathBuf},
     sync::{
-        Mutex,
+        Arc, Mutex,
         atomic::{AtomicU8, AtomicU64, Ordering},
     },
 };
@@ -15,14 +15,14 @@ use rom_weaver_checksum::{
 };
 use rom_weaver_core::{
     ContainerByteProgress, OperationContext, OperationFamily, OperationReport, OperationStatus,
-    OrderedChunkWriter, OrderedStreamingMessages, ProgressEvent, Result, RomWeaverError,
-    ThreadExecution, bounded_items_for_threads, build_known_emitted_file_detail,
-    create_extract_output_file, detect_disc_sheet, emit_container_running_progress,
-    ensure_output_available, is_rom_filter_candidate_name, maybe_emit_container_byte_progress,
-    operation_report_details, ordered_streaming_compress,
+    OrderedStreamingMessages, ProgressEvent, Result, RomWeaverError, ThreadExecution,
+    bounded_items_for_threads, build_known_emitted_file_detail, create_extract_output_file,
+    detect_disc_sheet, emit_container_running_progress, ensure_output_available,
+    is_rom_filter_candidate_name, maybe_emit_container_byte_progress, operation_report_details,
+    ordered_streaming_compress, parallel_heap_reserve, reserve_parallel_heap,
 };
 use serde_json::{Map, Value, json};
-use tracing::trace;
+use tracing::{debug, trace};
 
 use crate::constants::copy_progress_buffer_size;
 
@@ -253,19 +253,17 @@ pub(crate) fn copy_chunks_with_progress<R: Read>(
     Ok(bytes_written)
 }
 
-/// Recycles the buffers that carry decoded bytes between extract threads: from the parallel
-/// libarchive workers to the writer thread, and from a disc copy to its NKit digest workers. A fresh
-/// buffer per chunk is merely wasteful on a native allocator; on wasm the linear memory only ever
-/// grows, so the churn fragments a heap that never hands pages back. Each consumer returns a buffer
-/// once it is done with it, so steady state allocates nothing.
+/// Recycles the buffers that carry bytes between threads. WASM linear memory only ever grows, so a
+/// fresh buffer per chunk would fragment a heap that never hands pages back. Each consumer returns
+/// a buffer once it is done with it, so steady state allocates nothing.
 #[derive(Debug)]
-pub(crate) struct ExtractIoBufferPool {
+pub(crate) struct IoBufferPool {
     buffers: Mutex<Vec<Vec<u8>>>,
     buffer_bytes: usize,
     max_buffers: usize,
 }
 
-impl ExtractIoBufferPool {
+impl IoBufferPool {
     pub(crate) fn new(buffer_bytes: usize, max_buffers: usize) -> Self {
         Self {
             buffers: Mutex::new(Vec::new()),
@@ -288,14 +286,33 @@ impl ExtractIoBufferPool {
         buffer
     }
 
+    /// An empty buffer with room for `len` bytes, recycled when one is idle. For callers that
+    /// append, so nothing is zeroed first. A `len` above `buffer_bytes` gets a one-off allocation,
+    /// which `recycle` frees again.
+    pub(crate) fn take_empty(&self, len: usize) -> Vec<u8> {
+        if len > self.buffer_bytes {
+            return Vec::with_capacity(len);
+        }
+        let recycled = self.buffers.lock().ok().and_then(|mut idle| idle.pop());
+        match recycled {
+            Some(mut buffer) => {
+                buffer.clear();
+                buffer
+            }
+            None => Vec::with_capacity(self.buffer_bytes),
+        }
+    }
+
     /// Buffers waiting to be reused.
     #[cfg(test)]
     pub(crate) fn idle_buffers(&self) -> usize {
         self.buffers.lock().map_or(0, |buffers| buffers.len())
     }
 
+    /// Keeps `buffer` for the next `take`. One of another size is freed instead: a smaller one
+    /// cannot be reused, and holding on to larger ones would raise peak memory.
     pub(crate) fn recycle(&self, buffer: Vec<u8>) {
-        if buffer.capacity() < self.buffer_bytes {
+        if buffer.capacity() != self.buffer_bytes {
             return;
         }
         if let Ok(mut buffers) = self.buffers.lock()
@@ -712,11 +729,176 @@ fn build_extract_checksum_emitted_file_detail(
     Some(Value::Object(entry))
 }
 
+/// Most threads a shared-pool extract uses for decode plus checksum workers. The browser
+/// WASI pool is capped at 20 workers (`MAX_BROWSER_THREAD_POOL_SIZE`); 16 leaves slots for the
+/// coordinating thread and parked workers.
+pub(crate) const SHARED_POOL_EXTRACT_THREAD_LIMIT: usize = 16;
+
+/// Decode threads that fit in the shared browser pool beside `checksum_workers`.
+pub(crate) fn shared_pool_decode_threads(decode_threads: usize, checksum_workers: usize) -> usize {
+    decode_threads
+        .min(SHARED_POOL_EXTRACT_THREAD_LIMIT.saturating_sub(checksum_workers))
+        .max(1)
+}
+
+/// How a disc extract spends its thread budget on the decode wave and the per-output checksum
+/// workers that run beside it.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct DiscThreadSplit {
+    /// Threads for the decode wave.
+    pub(crate) decode_threads: usize,
+    /// Worker threads for each output's checksum; `None` keeps the caller's own per-output
+    /// default (an unbounded host has no pool to overflow).
+    pub(crate) checksum_threads: Option<usize>,
+}
+
+/// Fit the decode wave and the per-output checksum workers into the shared pool.
+///
+/// A `shared_worker_pool` host (browser WASI threads) serves every spawn from one bounded
+/// pool that cannot grow, and the checksum workers stay alive for the whole extract while the
+/// decode wave runs, so together they MUST NOT exceed [`SHARED_POOL_EXTRACT_THREAD_LIMIT`]: the
+/// pool holds at most 20 workers however many threads are requested (an "auto" budget follows
+/// the reported core count). A one-thread checksum share hashes inline and takes no pool slot.
+///
+/// A single output keeps its default checksum workers (one per algorithm, at most the
+/// budget) and the full decode budget, and gives up decode threads only past the limit:
+/// shrinking the wave below the requested count costs more than the few checksum workers
+/// save (a 128 MiB CD extract ran about 50% slower at 4 threads on a 2 + 2 split).
+///
+/// Multiple outputs multiply the checksum workers, so they fit inside `operation_threads`
+/// as well: checksum workers get at most half the budget, divided across outputs, and the
+/// decode wave gets what they leave.
+pub(crate) fn split_disc_threads(
+    operation_threads: usize,
+    output_count: usize,
+    algorithm_count: usize,
+    shared_worker_pool: bool,
+) -> DiscThreadSplit {
+    let operation_threads = operation_threads.max(1);
+    if !shared_worker_pool {
+        return DiscThreadSplit {
+            decode_threads: operation_threads,
+            checksum_threads: None,
+        };
+    }
+    let output_count = output_count.max(1);
+    if output_count == 1 {
+        let per_output = algorithm_count.min(operation_threads).max(1);
+        let checksum_workers = if per_output > 1 { per_output } else { 0 };
+        return DiscThreadSplit {
+            decode_threads: shared_pool_decode_threads(operation_threads, checksum_workers),
+            checksum_threads: Some(per_output),
+        };
+    }
+    let operation_threads = operation_threads.min(SHARED_POOL_EXTRACT_THREAD_LIMIT);
+    let per_output = (operation_threads / 2 / output_count)
+        .min(algorithm_count)
+        .max(1);
+    let checksum_workers = if per_output > 1 {
+        per_output * output_count
+    } else {
+        0
+    };
+    DiscThreadSplit {
+        decode_threads: operation_threads.saturating_sub(checksum_workers).max(1),
+        checksum_threads: Some(per_output),
+    }
+}
+
+/// [`split_disc_threads`] for a disc extract with `output_count` checksummed outputs. Every wasm
+/// extract shares the bounded browser pool, so single-output extracts fit their decode wave too.
+pub(crate) fn extract_thread_split(
+    context: &OperationContext,
+    operation_threads: usize,
+    output_count: usize,
+    allow_parallel_checksums: bool,
+) -> Result<DiscThreadSplit> {
+    let algorithm_count = if allow_parallel_checksums {
+        StreamingChecksum::requested_algorithm_count(context.extract_checksum_algorithms())?
+    } else {
+        1
+    };
+    let split = split_disc_threads(
+        operation_threads,
+        output_count,
+        algorithm_count,
+        cfg!(target_family = "wasm"),
+    );
+    debug!(
+        operation_threads,
+        output_count,
+        algorithm_count,
+        decode_threads = split.decode_threads,
+        checksum_threads = ?split.checksum_threads,
+        "disc extract thread split"
+    );
+    Ok(split)
+}
+
+/// What an ordered extract decodes and hashes, which sizes its threads and heap.
+pub(crate) struct OrderedExtract {
+    /// Whether the output may hash on worker threads through [`create_extract_checksum`].
+    pub(crate) parallel_hashing: bool,
+    pub(crate) task_count: usize,
+    pub(crate) largest_task_bytes: u64,
+}
+
+/// Reserve the heap a threaded extract's workers share and return the decode threads to use.
+/// Callers MUST call this before they create the checksum or spawn a decoder.
+pub(crate) fn reserve_ordered_extract(
+    context: &OperationContext,
+    execution: &ThreadExecution,
+    extract: OrderedExtract,
+) -> Result<usize> {
+    let threads = extract_thread_split(
+        context,
+        execution.effective_threads,
+        1,
+        extract.parallel_hashing,
+    )?
+    .decode_threads;
+    if execution.used_parallelism {
+        reserve_parallel_heap(ordered_extract_heap_reserve(
+            threads,
+            extract.task_count,
+            extract.largest_task_bytes,
+        ));
+    }
+    debug!(
+        threads,
+        task_count = extract.task_count,
+        largest_task_bytes = extract.largest_task_bytes,
+        "ordered extract reserved"
+    );
+    Ok(threads)
+}
+
+/// Heap for `threads` decoders and the decoded tasks in flight. Decoders allocate a whole task at a
+/// time. Without this reservation, they grow the WASM heap while siblings run.
+fn ordered_extract_heap_reserve(
+    threads: usize,
+    task_count: usize,
+    largest_task_bytes: u64,
+) -> usize {
+    bounded_items_for_threads(threads)
+        .min(task_count)
+        .saturating_mul(usize::try_from(largest_task_bytes).unwrap_or(usize::MAX))
+        .saturating_add(parallel_heap_reserve(threads))
+}
+
+/// Buffers an extract's decoders and writer share, and the threads that may hash beside them. One
+/// hash thread hashes on the writer's own thread.
+pub(crate) struct SharedExtractBuffers {
+    pub(crate) pool: Arc<IoBufferPool>,
+    pub(crate) hash_threads: usize,
+}
+
 /// Run an ordered, threaded extract over `tasks`: decode each on a worker and hand finished chunks
-/// to `write_chunk` in strict ascending task order. Shared by the seekable single-file extract
-/// handlers (cso, z3ds); pairing each chunk with `task_len` lets `write_chunk` validate the
-/// decoded size without re-deriving it.
-pub(crate) fn decode_tasks_ordered<TTask, TChunk, TaskLen, Decode, WriteChunk>(
+/// to `write_chunk` in strict ascending task order. Pairing each chunk with `task_len` lets
+/// `write_chunk` validate the decoded size without re-deriving it. Each worker keeps one
+/// `TWorkerState`, which starts at its default, so handles and decode buffers can be reused instead
+/// of rebuilt per task.
+pub(crate) fn decode_tasks_ordered<TTask, TChunk, TWorkerState, TaskLen, Decode, WriteChunk>(
     tasks: &[TTask],
     effective_threads: usize,
     messages: OrderedStreamingMessages,
@@ -728,7 +910,8 @@ where
     TTask: Clone + Send,
     TChunk: Send,
     TaskLen: Fn(&TTask) -> u64 + Sync,
-    Decode: Fn(TTask) -> Result<TChunk> + Sync,
+    TWorkerState: Default,
+    Decode: Fn(&mut TWorkerState, TTask) -> Result<TChunk> + Sync,
     WriteChunk: FnMut(TChunk, u64) -> Result<()>,
 {
     ordered_streaming_compress(
@@ -736,10 +919,10 @@ where
         effective_threads,
         messages,
         |_, task: &TTask| Ok(task.clone()),
-        || (),
-        |_, _, task: TTask| {
+        TWorkerState::default,
+        |state, _, task: TTask| {
             let len = task_len(&task);
-            decode(task).map(|chunk| (len, chunk))
+            decode(state, task).map(|chunk| (len, chunk))
         },
         |_, (len, chunk)| write_chunk(chunk, len),
     )
@@ -756,8 +939,11 @@ pub(crate) struct ExtractChunkWriter<'a> {
     format: &'static str,
     label: String,
     total_bytes: u64,
-    writer: OrderedChunkWriter<BufWriter<File>>,
+    writer: BufWriter<File>,
+    next_chunk_index: usize,
     checksum: Option<StreamingChecksum>,
+    /// Written chunks go back here for the decoders to fill again.
+    buffers: Option<Arc<IoBufferPool>>,
     /// Identity prefix captured from the decoded output for detection at finish (the
     /// plain checksum here doesn't retain bytes). No extra read.
     identity: IdentityPrefix,
@@ -775,24 +961,33 @@ impl<'a> ExtractChunkWriter<'a> {
         context: &'a OperationContext,
         execution: &'a ThreadExecution,
         format: &'static str,
-        label: String,
         total_bytes: u64,
         output_path: &Path,
         overwrite: bool,
+        shared: Option<SharedExtractBuffers>,
     ) -> Result<Self> {
-        let writer = OrderedChunkWriter::new(
-            BufWriter::new(create_extract_output_file(output_path, overwrite)?),
-            bounded_items_for_threads(execution.effective_threads),
-        )?;
-        let checksum = create_extract_checksum(context, parallel_hashing_pays_off(total_bytes))?;
+        let writer = BufWriter::new(create_extract_output_file(output_path, overwrite)?);
+        let checksum = match &shared {
+            Some(shared) => {
+                let pool = shared.pool.clone();
+                StreamingChecksum::new_recycling(
+                    context.extract_checksum_algorithms(),
+                    shared.hash_threads,
+                    Arc::new(move |buffer| pool.recycle(buffer)),
+                )?
+            }
+            None => create_extract_checksum(context, parallel_hashing_pays_off(total_bytes))?,
+        };
         Ok(Self {
             context,
             execution,
             format,
-            label,
+            label: format!("extracting `{format}`"),
             total_bytes,
             writer,
+            next_chunk_index: 0,
             checksum,
+            buffers: shared.map(|shared| shared.pool),
             identity: IdentityPrefix::new(),
             identity_extension: output_extension(output_path),
             identity_emitted: false,
@@ -819,13 +1014,17 @@ impl<'a> ExtractChunkWriter<'a> {
                 self.format, chunk_index, chunk_len, expected_len
             )));
         }
-        let ordered_index = u64::try_from(chunk_index).map_err(|_| {
-            RomWeaverError::Validation(format!("{} extract chunk index overflowed", self.format))
-        })?;
-        // `write` runs in strict ascending index order, so hashing here folds the bytes into the
-        // checksum in their final on-disk order (before `data` moves into the ordered writer).
+        // The decode pipeline delivers chunks in task order, so writing and hashing here both see
+        // the bytes in their final on-disk order.
+        if chunk_index != self.next_chunk_index {
+            return Err(RomWeaverError::Validation(format!(
+                "{} extract chunk {chunk_index} arrived out of order (expected {})",
+                self.format, self.next_chunk_index
+            )));
+        }
+        self.next_chunk_index += 1;
+        self.writer.write_all(&data)?;
         if let Some(checksum) = self.checksum.as_mut() {
-            checksum.update(&data)?;
             // Surface the platform/medium tag the instant enough bytes have decoded, using the
             // known final output length so size-dependent media resolves correctly.
             stream_extract_identity(
@@ -837,8 +1036,10 @@ impl<'a> ExtractChunkWriter<'a> {
                 self.identity_extension.as_deref(),
                 &data,
             );
+            checksum.update_owned(data)?;
+        } else if let Some(buffers) = &self.buffers {
+            buffers.recycle(data);
         }
-        self.writer.write_chunk(ordered_index, data)?;
         if self.total_bytes > 0 {
             let completed = self
                 .progress_bytes
@@ -864,8 +1065,8 @@ impl<'a> ExtractChunkWriter<'a> {
 
     /// Flush the ordered writer and finalize the extract checksum, returning the per-file checksum
     /// entry (empty when no `--checksum` was requested) for `output_path`.
-    pub(crate) fn finish(self, output_path: &Path) -> Result<Vec<ExtractedFileChecksum>> {
-        self.writer.finish()?;
+    pub(crate) fn finish(mut self, output_path: &Path) -> Result<Vec<ExtractedFileChecksum>> {
+        self.writer.flush()?;
         let mut checksums = Vec::new();
         if let Some(checksum) = self.checksum {
             let rom_identity = detect_emitted_identity(&self.identity, output_path);
@@ -890,7 +1091,7 @@ mod tests {
     use std::sync::Arc;
 
     use rom_weaver_core::{
-        CancellationToken, OperationFamily, RecordingProgressSink, ThreadBudget,
+        CancellationToken, OperationFamily, OrderedChunkWriter, RecordingProgressSink, ThreadBudget,
     };
 
     struct TestDir {
@@ -1010,7 +1211,7 @@ mod tests {
 
     #[test]
     fn buffer_pool_hands_out_distinct_buffers_until_they_are_returned() {
-        let pool = ExtractIoBufferPool::new(64, 4);
+        let pool = IoBufferPool::new(64, 4);
         let first = pool.take();
         let second = pool.take();
         assert_eq!(first.len(), 64);
@@ -1034,7 +1235,7 @@ mod tests {
 
     #[test]
     fn buffer_pool_stops_retaining_past_its_ceiling() {
-        let pool = ExtractIoBufferPool::new(32, 2);
+        let pool = IoBufferPool::new(32, 2);
         for _ in 0..5 {
             pool.recycle(vec![0u8; 32]);
         }
@@ -1043,9 +1244,11 @@ mod tests {
 
     #[test]
     fn buffer_pool_rejects_undersized_buffers() {
-        let pool = ExtractIoBufferPool::new(32, 4);
+        let pool = IoBufferPool::new(32, 4);
         pool.recycle(vec![0u8; 8]);
         assert!(pool.buffers.lock().expect("pool lock").is_empty());
+        pool.recycle(pool.take_empty(33));
+        assert_eq!(pool.idle_buffers(), 0);
         // A short buffer that was never sized for this pool must not become a read window that
         // silently truncates a chunk.
         assert_eq!(pool.take().len(), 32);
@@ -1302,10 +1505,10 @@ mod tests {
             &context,
             &execution,
             "test",
-            "extracting".to_string(),
             total,
             &output_path,
             true,
+            None,
         )
         .expect("chunk writer");
         for (index, chunk) in chunks.iter().enumerate() {
@@ -1324,6 +1527,63 @@ mod tests {
     }
 
     #[test]
+    fn extract_chunk_writer_returns_buffers_and_rejects_chunks_out_of_order() {
+        for algorithms in [Vec::new(), vec!["crc32".to_string()]] {
+            let temp = TestDir::new(&format!("chunk-writer-pool-{}", algorithms.len()));
+            let (context, _sink) = recording_context(&temp);
+            let context = context.with_extract_checksum_algorithms(algorithms);
+            let execution = context
+                .single_thread_execution()
+                .expect("single-thread execution plan");
+            let buffers = Arc::new(IoBufferPool::new(16, 2));
+            let mut writer = ExtractChunkWriter::new(
+                &context,
+                &execution,
+                "test",
+                32,
+                &temp.child("game.nes"),
+                true,
+                Some(SharedExtractBuffers {
+                    pool: buffers.clone(),
+                    hash_threads: 1,
+                }),
+            )
+            .expect("chunk writer");
+
+            let mut chunk = buffers.take_empty(16);
+            let allocation = chunk.as_ptr();
+            chunk.extend_from_slice(&[7_u8; 16]);
+            writer.write(0, chunk, 16).expect("write chunk");
+            assert_eq!(buffers.idle_buffers(), 1);
+            let reused = buffers.take_empty(16);
+            assert_eq!(reused.as_ptr(), allocation);
+            assert!(reused.is_empty());
+
+            let error = writer
+                .write(2, vec![0_u8; 16], 16)
+                .expect_err("a skipped chunk must fail");
+            assert!(
+                error
+                    .to_string()
+                    .contains("chunk 2 arrived out of order (expected 1)"),
+                "unexpected error: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn ordered_extract_reserves_the_decoded_tasks_in_flight() {
+        const MIB: usize = 1024 * 1024;
+        // Eight tasks are in flight for four threads, or every task when there are fewer.
+        for (task_count, tasks_in_flight) in [(100, 8), (3, 3)] {
+            assert_eq!(
+                ordered_extract_heap_reserve(4, task_count, 8 * MIB as u64),
+                tasks_in_flight * 8 * MIB + parallel_heap_reserve(4)
+            );
+        }
+    }
+
+    #[test]
     fn extract_chunk_writer_rejects_a_chunk_of_the_wrong_length() {
         let temp = TestDir::new("chunk-writer-bad-len");
         let (context, _sink) = recording_context(&temp);
@@ -1332,16 +1592,9 @@ mod tests {
             .expect("single-thread execution plan");
         let output_path = temp.child("game.nes");
 
-        let mut writer = ExtractChunkWriter::new(
-            &context,
-            &execution,
-            "test",
-            "extracting".to_string(),
-            16,
-            &output_path,
-            true,
-        )
-        .expect("chunk writer");
+        let mut writer =
+            ExtractChunkWriter::new(&context, &execution, "test", 16, &output_path, true, None)
+                .expect("chunk writer");
 
         let error = writer
             .write(0, vec![0_u8; 8], 16)
@@ -1379,7 +1632,7 @@ mod tests {
             effective_threads,
             messages,
             |_task: &usize| CHUNK_LEN as u64,
-            |task| Ok::<(usize, Vec<u8>), RomWeaverError>((task, vec![task as u8; CHUNK_LEN])),
+            |(), task| Ok::<(usize, Vec<u8>), RomWeaverError>((task, vec![task as u8; CHUNK_LEN])),
             |(index, data): (usize, Vec<u8>), _task_len| {
                 let chunk_index = u64::try_from(index).expect("chunk index fits u64");
                 writer.write_chunk(chunk_index, data)

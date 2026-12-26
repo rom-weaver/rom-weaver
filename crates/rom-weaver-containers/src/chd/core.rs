@@ -610,6 +610,7 @@ impl ChdContainerHandler {
     pub(super) fn probe_rom_identity(
         &self,
         source: &Path,
+        parent: Option<&Path>,
         header: ChdHeader,
         media_kind: ChdMediaKind,
     ) -> rom_weaver_checksum::RomIdentity {
@@ -628,7 +629,7 @@ impl ChdContainerHandler {
         } as u64;
         let take = needed_raw.min(header.logical_bytes);
         let decoded = (|| -> std::result::Result<Vec<u8>, String> {
-            let mut chd = ChdReadSession::open_rust_chd(source, None)?;
+            let mut chd = ChdReadSession::open_rust_chd(source, parent)?;
             let hunk_bytes = header.hunk_bytes as usize;
             if hunk_bytes == 0 {
                 return Err("chd header reports zero hunk bytes".to_string());
@@ -667,12 +668,23 @@ impl ChdContainerHandler {
         };
         let (user_data, user_total_len, extension) = match frame_bytes {
             Some(frame) => {
+                // `chdman createcd` stores an ISO as cooked 2048-byte sectors, each padded to a
+                // full frame. The volume descriptor then opens its frame with no sync or header.
+                const COOKED_SECTOR_BYTES: usize = 2048;
+                let cooked = prefix
+                    .get(16 * frame..)
+                    .is_some_and(|descriptor| descriptor.starts_with(b"\x01CD001"));
+                let (sector_bytes, extension) = if cooked {
+                    (COOKED_SECTOR_BYTES, ".iso")
+                } else {
+                    (Self::CD_SECTOR_DATA_BYTES, ".bin")
+                };
                 let mut user = Vec::with_capacity(prefix.len());
                 for chunk in prefix.chunks(frame) {
-                    user.extend_from_slice(&chunk[..chunk.len().min(Self::CD_SECTOR_DATA_BYTES)]);
+                    user.extend_from_slice(&chunk[..chunk.len().min(sector_bytes)]);
                 }
                 let frames = header.logical_bytes / frame as u64;
-                (user, frames * Self::CD_SECTOR_DATA_BYTES as u64, ".bin")
+                (user, frames * sector_bytes as u64, extension)
             }
             None => (prefix, header.logical_bytes, ".iso"),
         };
@@ -704,9 +716,7 @@ impl ChdContainerHandler {
     }
 
     pub(super) fn sha1_hex(&self, sha1: [u8; 20]) -> String {
-        sha1.iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect::<String>()
+        hex_sha1(sha1)
     }
 
     pub(super) fn extract_extension(&self, media_kind: ChdMediaKind) -> Result<&'static str> {

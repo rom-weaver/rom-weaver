@@ -4,6 +4,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, expect, test, vi } from "vitest";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { Masthead } from "../../src/webapp/components/shell.tsx";
+import { readInitialOfflineReady } from "../../src/webapp/pwa/offline-warmup-client.ts";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -79,6 +80,7 @@ afterEach(async () => {
   root = undefined;
   document.body.replaceChildren();
   document.documentElement.removeAttribute("data-service-worker-enabled");
+  delete document.documentElement.dataset.runtimeState;
   Reflect.deleteProperty(navigator, "serviceWorker");
   window.localStorage.removeItem("rom-weaver-offline-ready");
   vi.restoreAllMocks();
@@ -203,6 +205,28 @@ test.each([
 
   // Nothing outside the runtime button and Menu indicator may render from the runtime state, or the shell
   // the visitor already sees is discarded and rebuilt.
+  expect(recoverableErrors.map((error) => error.message)).toEqual([]);
+  expect(consoleError).not.toHaveBeenCalled();
+});
+
+test("hydrates in place when another tab finishes the offline copy after the shell is drawn", async () => {
+  document.documentElement.dataset.serviceWorkerEnabled = "true";
+  Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { controller: {} } });
+  const host = document.createElement("div");
+  host.innerHTML = renderToString(shell(null));
+  document.body.append(host);
+  // index.html drew "installing"; the other tab then marks the copy finished.
+  document.documentElement.dataset.runtimeState = "installing";
+  window.localStorage.setItem("rom-weaver-offline-ready", "true");
+
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const recoverableErrors = [];
+  await act(async () => {
+    root = hydrateRoot(host, shell("active", false, readInitialOfflineReady() ? READY_WARMUP : null), {
+      onRecoverableError: (error) => recoverableErrors.push(error),
+    });
+  });
+
   expect(recoverableErrors.map((error) => error.message)).toEqual([]);
   expect(consoleError).not.toHaveBeenCalled();
 });

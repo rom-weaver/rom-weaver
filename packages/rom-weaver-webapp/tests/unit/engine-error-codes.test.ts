@@ -32,6 +32,19 @@ const engineFailure = (event: FailedEvent) =>
   };
 
 describe("engine error codes", () => {
+  it("drops a save code without a dot from the message, but keeps other bracketed text", () => {
+    const code = "save_hp_above_maximum";
+    const error = engineFailure({
+      command: "save-set",
+      error_code: code,
+      error_kind: "validation",
+      label: `HP cannot be above the maximum HP [${code}]`,
+    });
+    expect(error.message).toBe("HP cannot be above the maximum HP");
+    const named = engineFailure({ error_code: code, label: "could not read Game [beta]" });
+    expect(named.message).toBe("could not read Game [beta]");
+  });
+
   it("maps a coded failure through the generated table and keeps its code and fields", () => {
     const error = engineFailure({
       error_code: "wbfs.size_mismatch",

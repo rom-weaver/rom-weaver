@@ -65,14 +65,19 @@ The license text governs your rights and obligations.
 ## Other people's code
 
 The browser app and the command-line tool are built on open-source components:
-React, marked, EmulatorJS, nod, libarchive, chd-rs, several compression
-libraries, and everything those depend on in turn. Each of those keeps its own
+React, marked, EmulatorJS, TabStationToo, nod, libarchive, chd-rs, several
+compression libraries, and everything those depend on in turn. Each of those keeps its own
 license and copyright notice.
 
 The Test page uses a self-hosted EmulatorJS build and selected emulator cores,
 including a Dolphin (GPL-2.0-or-later) core for GameCube.
 Read its [license](/emulatorjs/LICENSE) and [core notice](/emulatorjs/NOTICE),
 which links the Dolphin source.
+
+The PlayStation 2 core is TabStationToo, which is PCSX2 compiled to WebAssembly
+([license](/emulatorjs/data/licenses/TabStationToo-COPYING.GPLv3.txt)). It starts the
+OpenPS2BIOS replacement BIOS ([license](/emulatorjs/data/licenses/OpenPS2BIOS-LICENSE.txt)),
+which includes PS2SDK's memory card modules ([license](/emulatorjs/data/licenses/PS2SDK-LICENSE.txt)).
 
 The build generates the inventories from the resolved dependency graphs and the recorded vendored sources. Report missing or incorrect entries through the link below.
 
@@ -590,6 +595,15 @@ function main() {
           "crates/rom-weaver-core/src/save/schema/catalog/LICENSE-LORDLY-CALIBER",
         ),
       ],
+    },
+    {
+      kind: "source",
+      name: "superctr/buram",
+      version: "98c27a650be9c8f8e35271f44f5d127ba450edb6",
+      source:
+        "https://github.com/superctr/buram/blob/98c27a650be9c8f8e35271f44f5d127ba450edb6/buram.c",
+      license: "MIT",
+      licenseFiles: [path.join(REPO_ROOT, "crates/rom-weaver-core/src/save/schema/catalog/LICENSE-BURAM")],
     },
     {
       kind: "source",
