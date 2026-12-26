@@ -288,6 +288,25 @@ without --force, and a failed run puts every file back."
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
+            about = "Check a CHD's stored checksums without extracting it",
+            long_about = "\
+Check a CHD's integrity without extracting it, like `chdman verify`. Only CHD
+files are supported.
+
+Every hunk is decoded, which checks each compressed hunk's CRC, and the data is
+hashed and compared with the SHA-1s stored in the CHD header: the data SHA-1 and
+the overall SHA-1, which also covers the metadata. Nothing is written.
+
+  rom-weaver verify --input 'Game.chd'
+
+A differential CHD needs its parent: add --parent 'Parent.chd'. The command
+fails on the first hunk that does not decode or on a SHA-1 that does not match."
+        )
+    )]
+    Verify(ChdVerifyCommand),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
             about = "List the cheat database's entries for a ROM",
             long_about = "\
 List the cheat database's entries for a ROM.
@@ -409,6 +428,19 @@ footer recording what was cut."
     PlanExtractBatch(PlanExtractBatchCommand),
 }
 
+impl Commands {
+    /// Turns an old `tools` spelling into the command that replaced it, so everything
+    /// downstream sees exactly one command shape.
+    #[must_use]
+    pub fn with_current_name(self) -> Self {
+        match self {
+            Self::Tools(ToolsCommands::PpfUndo(args)) => Self::Patch(PatchCommands::Undo(args)),
+            Self::Tools(ToolsCommands::ChdVerify(args)) => Self::Verify(args),
+            other => other,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(not(target_arch = "wasm32"), derive(Subcommand))]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
@@ -487,6 +519,18 @@ Replay codes."
         )
     )]
     Create(Box<PatchCreateCommand>),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
+            about = "Undo a PPF3 patch, using the undo data stored inside it",
+            long_about = "\
+Undo a PPF3 patch, turning a patched ROM back into the original.
+
+Only works when the patch was written with undo data, which is optional in the
+PPF3 format. Without it there is nothing to reverse from."
+        )
+    )]
+    Undo(Box<PpfUndoCommand>),
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -571,32 +615,12 @@ weave with the checksums filled in."
 pub enum ToolsCommands {
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(
-            about = "Undo a PPF3 patch, using the undo data stored inside it",
-            long_about = "\
-Undo a PPF3 patch, turning a patched ROM back into the original.
-
-Only works when the patch was written with undo data, which is optional in the
-PPF3 format. Without it there is nothing to reverse from."
-        )
+        command(hide = true, about = "Old spelling of `patch undo`")
     )]
-    PpfUndo(PpfUndoCommand),
+    PpfUndo(Box<PpfUndoCommand>),
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(
-            about = "Check a CHD's stored checksums without extracting it",
-            long_about = "\
-Check a CHD's integrity without extracting it, like `chdman verify`.
-
-Every hunk is decoded, which checks each compressed hunk's CRC, and the data is
-hashed and compared with the SHA-1s stored in the CHD header: the data SHA-1 and
-the overall SHA-1, which also covers the metadata. Nothing is written.
-
-  rom-weaver tools chd-verify --input 'Game.chd'
-
-A differential CHD needs its parent: add --parent 'Parent.chd'. The command
-fails on the first hunk that does not decode or on a SHA-1 that does not match."
-        )
+        command(hide = true, about = "Old spelling of `verify`")
     )]
     ChdVerify(ChdVerifyCommand),
     #[cfg_attr(
@@ -1056,7 +1080,7 @@ pub fn run_request(request: RomWeaverRunRequest, stdout_is_tty: bool) -> ExitCod
     #[cfg(not(target_arch = "wasm32"))]
     let prompter: Arc<dyn SelectionPrompter> = Arc::new(rom_weaver_core::NoninteractivePrompter);
     run_command(
-        request.command,
+        request.command.with_current_name(),
         RunCommandOptions {
             dry_run,
             ..RunCommandOptions::from_output(output, stdout_is_tty)

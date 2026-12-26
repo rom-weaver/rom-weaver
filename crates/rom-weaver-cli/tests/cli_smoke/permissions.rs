@@ -255,8 +255,8 @@ fn directory_input_gets_one_shared_message_in_every_command() {
         strings(&["patch", "validate", "--input", &f.dir, "--patch", &f.patch]),
         strings(&["patch", "validate", "--input", &f.file, "--patch", &f.dir]),
         strings(&[
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--input",
             &f.dir,
             "--patch",
@@ -265,8 +265,8 @@ fn directory_input_gets_one_shared_message_in_every_command() {
             &out("u.bin"),
         ]),
         strings(&[
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--input",
             &f.file,
             "--patch",
@@ -301,8 +301,8 @@ fn directory_input_gets_one_shared_message_in_every_command() {
         strings(&["--dry-run", "save", "inspect", &f.dir]),
         strings(&[
             "--dry-run",
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--input",
             &f.dir,
             "--patch",
@@ -313,8 +313,8 @@ fn directory_input_gets_one_shared_message_in_every_command() {
         ]),
         strings(&[
             "--dry-run",
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--input",
             &f.file,
             "--patch",

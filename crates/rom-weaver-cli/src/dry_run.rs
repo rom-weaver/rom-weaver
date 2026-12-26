@@ -74,7 +74,7 @@ impl CliApp {
             Commands::Bundle(WeaveCommands::Parse(args)) => {
                 Some(self.plan_weave_parse_dry_run(args))
             }
-            Commands::Tools(ToolsCommands::PpfUndo(args)) => Some(self.plan_ppf_undo_dry_run(args)),
+            Commands::Patch(PatchCommands::Undo(args)) => Some(self.plan_ppf_undo_dry_run(args)),
             Commands::Tools(ToolsCommands::Msu1(args)) => Some(self.plan_msu1_dry_run(args)),
             Commands::Tools(ToolsCommands::Lpl(args)) => Some(self.plan_lpl_dry_run(args)),
             Commands::Setup(args) => Some(self.plan_setup_dry_run(args)),
@@ -614,7 +614,7 @@ impl CliApp {
     }
 
     fn plan_ppf_undo_dry_run(&self, args: &PpfUndoCommand) -> AppRunOutcome {
-        let command = "tools-ppf-undo";
+        let command = "patch-undo";
         for path in [&args.rom, &args.patch] {
             if let Some(outcome) = self.plan_readable_file(command, OperationFamily::Patch, path) {
                 return outcome;

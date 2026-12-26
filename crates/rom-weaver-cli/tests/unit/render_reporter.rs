@@ -224,7 +224,7 @@ fn every_explicit_file_output_command_confirms_its_write() {
         "bundle-create",
         "save-create",
         "save-set",
-        "tools-ppf-undo",
+        "patch-undo",
     ] {
         assert_eq!(
             reporter.output_confirmation_lines(&written_event(command, "out.bin")),

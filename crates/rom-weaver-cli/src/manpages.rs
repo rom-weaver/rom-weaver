@@ -150,6 +150,8 @@ pub fn write_man_pages(
 /// Hidden old command paths, which get no page, and the paths that replaced them.
 const MOVED_COMMANDS: &[(&[&str], &[&str])] = &[
     (&["identify", "database"], &["database"]),
+    (&["tools", "ppf-undo"], &["patch", "undo"]),
+    (&["tools", "chd-verify"], &["verify"]),
     (&["tools", "msu1"], &["rename"]),
 ];
 

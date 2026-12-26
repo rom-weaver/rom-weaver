@@ -18,7 +18,7 @@ pub(super) struct OutputSelection {
 
 impl OutputSelection {
     pub(super) fn for_command(command: &crate::Commands) -> Self {
-        use crate::{Commands, PatchCommands, SaveCommands, ToolsCommands, WeaveCommands};
+        use crate::{Commands, PatchCommands, SaveCommands, WeaveCommands};
         let mut selection = Self::default();
         selection.explicit_output = match command {
             Commands::Compress(args) => Some(args.output.clone()),
@@ -29,7 +29,7 @@ impl OutputSelection {
             Commands::Bundle(WeaveCommands::Create(args)) => Some(args.output.clone()),
             Commands::Save(SaveCommands::Create(args)) => args.output.clone(),
             Commands::Save(SaveCommands::Set(args)) => args.output.clone(),
-            Commands::Tools(ToolsCommands::PpfUndo(args)) => Some(args.output.clone()),
+            Commands::Patch(PatchCommands::Undo(args)) => Some(args.output.clone()),
             Commands::Trim(args) => {
                 selection.suppress_files = args.in_place;
                 args.output.clone()
@@ -101,7 +101,7 @@ pub(super) fn render_success(
         // `output_confirmation_lines` (explicit `-o` on a terminal) report written files on stderr.
         "trim" => {}
         "extract" | "compress" | "convert" | "playlist" | "patch-apply" | "bundle-create"
-        | "tools-ppf-undo" | "rename" | "tools-lpl" => {
+        | "patch-undo" | "rename" | "tools-lpl" => {
             render_emitted_files(surface, event, selection);
         }
         "patch-create" => {
@@ -186,7 +186,7 @@ const CONFIRMED_OUTPUT_COMMANDS: &[&str] = &[
     "bundle-create",
     "save-create",
     "save-set",
-    "tools-ppf-undo",
+    "patch-undo",
 ];
 
 /// `wrote PATH (size, codec)` lines for `-o/--output` files that `shows_file` hides from stdout.

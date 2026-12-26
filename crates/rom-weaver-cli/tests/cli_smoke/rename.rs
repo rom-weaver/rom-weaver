@@ -355,7 +355,7 @@ fn playlist_zip_and_compress_refuse_an_explicit_move_or_hardlink() {
 #[test]
 fn tools_msu1_is_hidden_from_help() {
     let help = String::from_utf8(command_stdout(&["tools", "--help"], 0)).expect("utf-8");
-    assert!(help.contains("ppf-undo"), "{help}");
+    assert!(help.contains("lpl"), "{help}");
     assert!(!help.contains("msu1"), "{help}");
 }
 

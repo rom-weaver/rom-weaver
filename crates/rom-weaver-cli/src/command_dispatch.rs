@@ -77,6 +77,7 @@ impl CliApp {
                 }
                 PatchCommands::Validate(args) => self.run_patch_validate(*args),
                 PatchCommands::Create(args) => self.run_patch_create(*args),
+                PatchCommands::Undo(args) => self.run_ppf_undo(*args),
             },
             Commands::Bundle(command) => match command {
                 WeaveCommands::Create(args) => self.run_weave_create(*args),
@@ -93,6 +94,7 @@ impl CliApp {
             }
             Commands::Save(command) => self.run_save(command),
             Commands::Tools(command) => self.run_tools(command),
+            Commands::Verify(args) => self.run_chd_verify(args),
             Commands::PlanExtractBatch(args) => self.run_plan_extract_batch(args),
         }
     }
@@ -127,8 +129,9 @@ impl CliApp {
             Commands::Save(SaveCommands::Get(_)) => "save-get",
             Commands::Save(SaveCommands::Set(_)) => "save-set",
             Commands::Save(SaveCommands::ExportSchema(_)) => "save-export-schema",
-            Commands::Tools(ToolsCommands::PpfUndo(_)) => "tools-ppf-undo",
-            Commands::Tools(ToolsCommands::ChdVerify(_)) => "tools-chd-verify",
+            Commands::Patch(PatchCommands::Undo(_))
+            | Commands::Tools(ToolsCommands::PpfUndo(_)) => "patch-undo",
+            Commands::Verify(_) | Commands::Tools(ToolsCommands::ChdVerify(_)) => "verify",
             Commands::Tools(ToolsCommands::Msu1(_)) => "rename",
             Commands::Tools(ToolsCommands::Lpl(_)) => "tools-lpl",
             Commands::PlanExtractBatch(_) => "plan-extract-batch",

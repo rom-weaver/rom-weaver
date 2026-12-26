@@ -67,8 +67,8 @@ fn tools_ppf_undo_restores_the_original_rom() {
 
     let json = run_single_json_event(
         &[
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--no-compress",
             "-i",
             rom_path.path().to_str().expect("rom path"),
@@ -80,7 +80,7 @@ fn tools_ppf_undo_restores_the_original_rom() {
         ],
         0,
     );
-    assert_eq!(json["command"], "tools-ppf-undo");
+    assert_eq!(json["command"], "patch-undo");
     assert_eq!(json["family"], "patch");
     assert_eq!(json["format"], "PPF");
     assert_eq!(json["status"], "succeeded");
@@ -94,6 +94,76 @@ fn tools_ppf_undo_restores_the_original_rom() {
     assert_eq!(
         fs::read(output_path.path()).expect("restored output"),
         original
+    );
+}
+
+#[test]
+fn old_tools_ppf_undo_spelling_reports_patch_undo_and_still_streams_stdout() {
+    let temp = setup_temp_dir();
+    let (rom, patch, original, _) = undo_fixture(&temp);
+    let output = temp.child("restored.gba").path().to_path_buf();
+    let mut args = vec![
+        "tools",
+        "ppf-undo",
+        "--no-compress",
+        "-i",
+        rom.to_str().expect("rom path"),
+        "--patch",
+        patch.to_str().expect("patch path"),
+        "-o",
+        output.to_str().expect("output path"),
+        "--json",
+    ];
+    let json = run_single_json_event(&args, 0);
+    assert_eq!(json["command"], "patch-undo");
+    assert_eq!(fs::read(&output).expect("restored output"), original);
+
+    args.pop();
+    let output_index = args.len() - 1;
+    args[output_index] = "-";
+    assert_eq!(command_stdout(&args, 0), original);
+}
+
+#[test]
+fn patch_undo_rejects_patches_that_are_not_ppf3() {
+    let temp = setup_temp_dir();
+    let (rom, _, _, _) = undo_fixture(&temp);
+    let mut ppf1 = b"PPF10\0".to_vec();
+    ppf1.resize(56, b' ');
+    ppf1.extend_from_slice(&[4, 0, 0, 0, 1, b'X']);
+    for (name, bytes, expected) in [
+        (
+            "hack.ips",
+            b"PATCH\0\0\x04\0\x01XEOF".to_vec(),
+            "is not a PPF patch",
+        ),
+        ("old.ppf", ppf1, "this is a PPF1 patch"),
+    ] {
+        let patch = temp.child(name).path().to_path_buf();
+        fs::write(&patch, bytes).expect("patch fixture");
+        let output = temp.child("restored.gba").path().to_path_buf();
+        let json = undo_report(&rom, &patch, &output, &["--no-compress"], 1);
+        let label = json["label"].as_str().expect("label");
+        assert!(label.contains("only PPF3 patches can be undone"), "{label}");
+        assert!(label.contains(expected), "{label}");
+        assert!(!output.exists());
+    }
+}
+
+#[test]
+fn help_lists_the_new_commands_and_hides_the_old_spellings() {
+    let help = |args: &[&str]| String::from_utf8(command_stdout(args, 0)).expect("help text");
+    let listed = |text: &str, name: &str| {
+        text.lines()
+            .any(|line| line.trim_start().split(' ').next() == Some(name))
+    };
+    assert!(listed(&help(&["--help"]), "verify"));
+    assert!(listed(&help(&["patch", "--help"]), "undo"));
+    let tools = help(&["tools", "--help"]);
+    assert!(listed(&tools, "lpl"), "{tools}");
+    assert!(
+        !listed(&tools, "ppf-undo") && !listed(&tools, "chd-verify"),
+        "{tools}"
     );
 }
 
@@ -112,8 +182,8 @@ fn tools_ppf_undo_warns_when_the_rom_is_not_the_patched_rom() {
         fs::write(rom_path.path(), &rom).expect("rom fixture");
         let json = run_single_json_event(
             &[
-                "tools",
-                "ppf-undo",
+                "patch",
+                "undo",
                 "--no-compress",
                 "-i",
                 rom_path.path().to_str().expect("rom path"),
@@ -156,8 +226,8 @@ fn tools_ppf_undo_stdout_matches_file_output_and_keeps_sources() {
 
     command_stdout(
         &[
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--no-compress",
             "--input",
             rom_path.path().to_str().expect("rom path"),
@@ -170,8 +240,8 @@ fn tools_ppf_undo_stdout_matches_file_output_and_keeps_sources() {
     );
     let stdout = command_stdout(
         &[
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--no-compress",
             "--input",
             rom_path.path().to_str().expect("rom path"),
@@ -203,8 +273,8 @@ fn tools_ppf_undo_failure_to_stdout_writes_no_bytes_and_keeps_sources() {
 
     let stdout = command_stdout(
         &[
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--no-compress",
             "--input",
             rom_path.path().to_str().expect("rom path"),
@@ -239,8 +309,8 @@ fn tools_ppf_undo_rejects_a_patch_without_undo_data() {
 
     let json = run_single_json_event(
         &[
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--no-compress",
             "-i",
             rom_path.path().to_str().expect("rom path"),
@@ -252,7 +322,7 @@ fn tools_ppf_undo_rejects_a_patch_without_undo_data() {
         ],
         1,
     );
-    assert_eq!(json["command"], "tools-ppf-undo");
+    assert_eq!(json["command"], "patch-undo");
     assert_eq!(json["family"], "patch");
     assert_eq!(json["format"], "PPF");
     assert_eq!(json["status"], "failed");
@@ -282,8 +352,8 @@ fn tools_ppf_undo_reports_a_missing_rom_as_a_validation_failure() {
 
     let json = run_single_json_event(
         &[
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--no-compress",
             "-i",
             missing_rom.path().to_str().expect("rom path"),
@@ -295,7 +365,7 @@ fn tools_ppf_undo_reports_a_missing_rom_as_a_validation_failure() {
         ],
         1,
     );
-    assert_eq!(json["command"], "tools-ppf-undo");
+    assert_eq!(json["command"], "patch-undo");
     assert_eq!(json["status"], "failed");
     assert!(
         json["label"]
@@ -317,8 +387,8 @@ fn tools_ppf_undo_rejects_output_aliases_without_changing_sources() {
         fs::write(patch.path(), &patch_bytes).expect("patch fixture");
         let json = run_single_json_event(
             &[
-                "tools",
-                "ppf-undo",
+                "patch",
+                "undo",
                 "--no-compress",
                 "--input",
                 rom.path().to_str().expect("ROM path"),
@@ -350,8 +420,8 @@ fn tools_ppf_undo_rejects_hardlink_output_without_changing_rom() {
     fs::hard_link(rom.path(), output.path()).expect("hardlink fixture");
     let json = run_single_json_event(
         &[
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--no-compress",
             "--input",
             rom.path().to_str().expect("ROM path"),
@@ -386,8 +456,8 @@ fn undo_fixture(temp: &TempDir) -> (PathBuf, PathBuf, Vec<u8>, Vec<u8>) {
 
 fn undo_report(input: &Path, patch: &Path, output: &Path, options: &[&str], code: i32) -> Value {
     let mut args = vec![
-        "tools",
-        "ppf-undo",
+        "patch",
+        "undo",
         "--input",
         input.to_str().expect("input path"),
         "--patch",
@@ -688,8 +758,8 @@ fn tools_ppf_undo_compressed_stdout_is_a_complete_archive() {
     let (rom, patch, original, _) = undo_fixture(&temp);
     let stdout = command_stdout(
         &[
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--input",
             rom.to_str().expect("ROM"),
             "--patch",
@@ -729,8 +799,8 @@ fn tools_ppf_undo_stdout_requires_an_explicit_output_mode() {
     let (rom, patch, _, _) = undo_fixture(&temp);
     let stdout = command_stdout(
         &[
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--input",
             rom.to_str().expect("ROM"),
             "--patch",
@@ -999,7 +1069,7 @@ fn tools_ppf_undo_invalid_patch_preserves_existing_compressed_destination() {
             build_ppf3_undo_patch(&[(1000, b"X".to_vec(), b"A".to_vec())]),
             "exceeds ROM bounds",
         ),
-        (b"invalid patch".to_vec(), "too small"),
+        (b"invalid patch".to_vec(), "is not a PPF patch"),
     ] {
         fs::write(&patch, patch_bytes).expect("invalid patch fixture");
         fs::write(output.path(), b"keep output").expect("output fixture");
@@ -1380,8 +1450,8 @@ fn ppf_undo_restores_a_cli_created_patch_made_with_ppf_undo() {
 
     run_single_json_event(
         &[
-            "tools",
-            "ppf-undo",
+            "patch",
+            "undo",
             "--no-compress",
             "-i",
             modified.path().to_str().expect("path"),
@@ -1429,8 +1499,8 @@ fn tools_ppf_undo_failure_names_the_output_path() {
     for output in outputs {
         let json = run_single_json_event(
             &[
-                "tools",
-                "ppf-undo",
+                "patch",
+                "undo",
                 "--no-compress",
                 "--input",
                 rom.path().to_str().expect("path"),
@@ -1449,4 +1519,14 @@ fn tools_ppf_undo_failure_names_the_output_path() {
         );
     }
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).expect("restore");
+}
+
+#[test]
+fn old_tools_topics_open_the_current_man_pages() {
+    for (old, new) in [
+        (["man", "tools", "ppf-undo"], &["man", "patch", "undo"][..]),
+        (["man", "tools", "chd-verify"], &["man", "verify"][..]),
+    ] {
+        assert_eq!(command_stdout(&old, 0), command_stdout(new, 0), "{old:?}");
+    }
 }

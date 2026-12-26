@@ -110,6 +110,8 @@ fn threaded_commands_follow_the_cli_definition() {
         "patch/apply",
         "weave/parse",
         "tools/ppf-undo",
+        "verify",
+        "patch/undo",
     ] {
         assert!(
             paths.contains(&expected),

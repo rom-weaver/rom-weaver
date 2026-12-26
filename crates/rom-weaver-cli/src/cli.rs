@@ -1171,6 +1171,7 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
         CliCommand::Weave(command) => {
             CliCommand::App(Commands::Patch(PatchCommands::Apply(command)))
         }
+        CliCommand::App(command) => CliCommand::App(command.with_current_name()),
         other => other,
     };
     if let CliCommand::App(Commands::Patch(PatchCommands::Apply(command))) = &mut cli.command
