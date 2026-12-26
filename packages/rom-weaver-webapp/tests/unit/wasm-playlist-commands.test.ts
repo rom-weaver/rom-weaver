@@ -77,6 +77,11 @@ describe("playlist commands", () => {
     expect((await invokeRomWeaverPlaylistPlan(input)).bundle).toEqual(PLAN.bundle);
   });
 
+  it("rejects a plan whose disc number is not a number", async () => {
+    runJson.mockResolvedValue(succeeded({ ...PLAN, discs: [{ game: "G", number: "1", path: "a" }] }));
+    await expect(invokeRomWeaverPlaylistPlan(input)).rejects.toThrow("The playlist plan is missing or malformed.");
+  });
+
   it.each([{ bundle: undefined }, { bundle: [{ source: "/g/a.cue" }] }, { bundle: [{ path: "a", source: 1 }] }])(
     "rejects a plan with a malformed bundle $bundle",
     async ({ bundle }) => {

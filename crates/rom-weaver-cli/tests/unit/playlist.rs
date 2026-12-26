@@ -9,7 +9,7 @@ use super::{
     BundleOptions, BundleSource, CliApp, Companion, ContainerRegistry, PlannedDisc,
     PlaylistCommand, PlaylistLayout, checked_game_name, disc_number, game_name, natural_cmp,
     order_discs, plan_bundle, plan_job, relative_playlist_path, renamed_companions, render_m3u,
-    sheet_track_path,
+    sheet_track_path, track_set_name,
 };
 
 fn names(paths: Vec<PathBuf>) -> Vec<String> {
@@ -34,6 +34,13 @@ fn disc_number_reads_the_naming_styles_seen_in_the_wild() {
         ("Abcd1.cue", None),
         ("Disc.cue", None),
         ("Discovery 5.cue", None),
+        ("Game.cd2.cue", Some(2)),
+        ("Oscar (CD32).cue", None),
+        ("Night Trap (Sega CD 32X).cue", None),
+        ("Night Trap (Sega CD 32X) (Disc 2).cue", Some(2)),
+        ("Game (CD32) (CD2).cue", Some(2)),
+        ("Game CD1 (Disc 2).cue", Some(2)),
+        ("Game CD1 [Disk 3].cue", Some(3)),
     ] {
         assert_eq!(disc_number(name), expected, "{name}");
     }
@@ -518,11 +525,11 @@ fn rename_in_place_refuses_what_a_rename_could_lose_or_overwrite() {
     };
     for (setup, inputs, name, message) in [
         (
-            Box::new(move |dir: &Path| chd(dir, &["G (Disc 2).chd", "G (Disc 3).chd"]))
+            Box::new(move |dir: &Path| chd(dir, &["G (Disc 2).chd", "G (CD2).chd"]))
                 as Box<dyn Fn(&Path)>,
-            &["G (Disc 2).chd", "G (Disc 3).chd"][..],
+            &["G (Disc 2).chd", "G (CD2).chd"][..],
             None,
-            "needs discs numbered 1 to 2; `G (Disc 2).chd` would become Disc 1",
+            "are both Disc 2; give each disc its own number",
         ),
         (
             Box::new(move |dir: &Path| {
@@ -570,6 +577,58 @@ fn rename_in_place_refuses_what_a_rename_could_lose_or_overwrite() {
         let error = in_place_refusal(setup, inputs, name);
         assert!(error.contains(message), "{inputs:?}: {error}");
     }
+}
+
+#[test]
+fn rename_in_place_numbers_discs_as_the_other_renames_do() {
+    let temp = assert_fs::TempDir::new().expect("temp dir");
+    let inputs = ["a (Disc 3).chd", "a (Disc 2).chd", "a extra.chd"];
+    for name in inputs {
+        fs::write(temp.path().join(name), b"chd").expect("write disc");
+    }
+    let plan = plan_job(
+        &in_place_args(temp.path(), &inputs, Some("G")),
+        &ContainerRegistry::new(),
+    )
+    .expect("plan")
+    .dry_run_plan();
+    assert_eq!(
+        plan.entries,
+        ["G (Disc 1).chd", "G (Disc 2).chd", "G (Disc 3).chd"]
+    );
+    let numbers: Vec<_> = plan.discs.iter().map(|disc| disc.number).collect();
+    assert_eq!(numbers, [Some(1), Some(2), Some(3)]);
+    assert!(plan.discs[0].path.ends_with("a extra.chd"));
+}
+
+#[test]
+fn zip_plan_reports_disc_numbers_only_when_it_renames() {
+    let temp = assert_fs::TempDir::new().expect("temp dir");
+    for name in ["Game CD1.cue", "Game CD2.cue"] {
+        let stem = name.trim_end_matches(".cue");
+        write_cue_disc(temp.path(), stem, &[&format!("{stem}.bin")]);
+    }
+    for (rename, expected) in [(true, [Some(1), Some(2)]), (false, [None, None])] {
+        let plan = plan_job(
+            &bundle_args(temp.path(), "Game.zip", rename, None),
+            &ContainerRegistry::new(),
+        )
+        .expect("plan")
+        .dry_run_plan();
+        let numbers: Vec<_> = plan.discs.iter().map(|disc| disc.number).collect();
+        assert_eq!(numbers, expected, "rename {rename}");
+    }
+}
+
+#[test]
+fn tracks_match_across_unicode_normalization_and_case() {
+    // `é` composed (NFC) and decomposed (NFD), as macOS can list it.
+    let composed = "Pok\u{e9}mon (Disc 1).bin";
+    let decomposed = "POKE\u{301}MON (Disc 1) (Track 2).BIN";
+    assert_eq!(
+        track_set_name(Path::new(composed)),
+        track_set_name(Path::new(decomposed))
+    );
 }
 
 fn bundle_args(dir: &Path, output: &str, rename: bool, codec: Option<&str>) -> PlaylistCommand {

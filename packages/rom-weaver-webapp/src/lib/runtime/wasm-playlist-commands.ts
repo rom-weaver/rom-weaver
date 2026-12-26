@@ -42,7 +42,10 @@ type PlanRecord = ReturnType<typeof asRecord>;
 
 const isOptionalString = (value: unknown) => value === undefined || value === null || typeof value === "string";
 
-const isPlannedDisc = (disc: PlanRecord) => typeof disc?.path === "string" && typeof disc.game === "string";
+const isPlannedDisc = (disc: PlanRecord) =>
+  typeof disc?.path === "string" &&
+  typeof disc.game === "string" &&
+  (disc.number === undefined || disc.number === null || typeof disc.number === "number");
 
 const isPlannedRename = (rename: PlanRecord) =>
   typeof rename?.from === "string" && typeof rename.to === "string" && isOptionalString(rename.text);

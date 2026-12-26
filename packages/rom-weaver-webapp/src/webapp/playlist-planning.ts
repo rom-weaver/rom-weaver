@@ -21,6 +21,19 @@ const keepsEveryName = (plan: BrowserPlaylistPlan | null) =>
 /** The game's name, which names the playlist and the ZIP. */
 const getGameName = (plan: BrowserPlaylistPlan | null) => plan?.file_name.replace(/\.m3u$/i, "") ?? "";
 
+/**
+ * The listed discs with the numbers the page labels them with, in that order. An output that
+ * renames gives each disc its new number; otherwise discs are numbered by position.
+ */
+const getNumberedDiscs = (plan: BrowserPlaylistPlan | null, outputPlan: BrowserPlaylistPlan | null) => {
+  const discs = plan?.discs ?? [];
+  const newNumbers = new Map((outputPlan?.discs ?? []).map((disc) => [disc.path, disc.number]));
+  const renames = discs.every((disc) => typeof newNumbers.get(disc.path) === "number");
+  return discs
+    .map(({ path }, index) => ({ number: (renames && newNumbers.get(path)) || index + 1, path }))
+    .sort((left, right) => left.number - right.number);
+};
+
 type PlaylistChoices = {
   canRename: boolean;
   compress: boolean;
@@ -170,5 +183,14 @@ const planPlaylistSource = async (
   if (isCurrent()) report.onOutput(output);
 };
 
-export { getGameName, isAbort, isAllAtTop, isNameChange, keepsEveryName, planPlaylistSource, resolveFormat };
+export {
+  getGameName,
+  getNumberedDiscs,
+  isAbort,
+  isAllAtTop,
+  isNameChange,
+  keepsEveryName,
+  planPlaylistSource,
+  resolveFormat,
+};
 export type { PlaylistChoices };

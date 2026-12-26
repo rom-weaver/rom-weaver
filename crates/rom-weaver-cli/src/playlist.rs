@@ -7,6 +7,8 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::path::{Component, Path, PathBuf};
+#[cfg(not(target_arch = "wasm32"))]
+use unicode_normalization::UnicodeNormalization;
 
 use super::relocate::{self, FileOp, OpContent};
 use super::weave_apply;
@@ -31,7 +33,9 @@ fn stem_of(file_name: &str) -> &str {
 ///
 /// Recognizes `Disc 1`, `(Disc 2)`, `[Disk 3]`, `CD1`, `Disc_4`, and the
 /// `.disc02` suffix rom-weaver writes when it extracts a multi-disc PBP. The
-/// keyword must start a word, so `Abcd1` is not a disc.
+/// keyword must start a word, so `Abcd1` is not a disc. A `Disc` or `Disk`
+/// marker wins over a `CD` one, and the platform tags `CD32` and `CD 32X` are
+/// not markers.
 fn disc_marker(stem: &str) -> Option<(Range<usize>, u32)> {
     let lowered = stem.to_ascii_lowercase();
     let bytes = lowered.as_bytes();
@@ -56,8 +60,16 @@ fn disc_marker(stem: &str) -> Option<(Range<usize>, u32)> {
             if digits == 0 {
                 continue;
             }
+            let is_platform_tag = keyword == "cd"
+                && &lowered[digits_at..digits_at + digits] == "32"
+                && (digits_at == end || bytes.get(digits_at + digits) == Some(&b'x'));
+            if is_platform_tag {
+                continue;
+            }
             if let Ok(number) = lowered[digits_at..digits_at + digits].parse::<u32>()
-                && best.as_ref().is_none_or(|(marker, _)| start < marker.start)
+                && best
+                    .as_ref()
+                    .is_none_or(|(marker, _)| keyword != "cd" && start < marker.start)
             {
                 best = Some((start..digits_at + digits, number));
             }
@@ -293,6 +305,11 @@ impl PlaylistOutput {
 }
 
 impl PlaylistCommand {
+    /// Whether `--rename` also orders the discs by the numbers it gives them.
+    fn sorts_by_new_number(&self) -> bool {
+        self.rename && !self.no_sort
+    }
+
     /// Whether this run writes a RetroArch `.lpl` playlist instead of a disc playlist. A folder
     /// named `X.lpl` is still a folder.
     pub(crate) fn writes_lpl(&self) -> bool {
@@ -743,10 +760,28 @@ fn disc_numbers(discs: &[PlannedDisc]) -> Result<Vec<u32>> {
 }
 
 /// The discs in the order of the numbers `--rename` gives them, so a playlist lists Disc 1 first.
-fn order_by_new_number(discs: Vec<PlannedDisc>) -> Result<Vec<PlannedDisc>> {
+/// Without `reorder`, as under `--no-sort`, they keep their order.
+fn order_by_new_number(discs: Vec<PlannedDisc>, reorder: bool) -> Result<Vec<PlannedDisc>> {
+    if !reorder {
+        return Ok(discs);
+    }
     let numbers = disc_numbers(&discs)?;
     let by_number: BTreeMap<u32, PlannedDisc> = numbers.into_iter().zip(discs).collect();
     Ok(by_number.into_values().collect())
+}
+
+/// The discs as a dry run reports them. `renamed` adds the number each takes.
+fn planned_discs(discs: &[PlannedDisc], renamed: bool) -> Result<Vec<PlaylistPlannedDisc>> {
+    let numbers = renamed.then(|| disc_numbers(discs)).transpose()?;
+    Ok(discs
+        .iter()
+        .enumerate()
+        .map(|(index, disc)| PlaylistPlannedDisc {
+            path: disc.path.display().to_string(),
+            game: game_name(&file_name_of(&disc.path)),
+            number: numbers.as_ref().map(|numbers| numbers[index]),
+        })
+        .collect())
 }
 
 /// The name a disc takes in a `.zip` or folder output, and its `--compress` format. `number`
@@ -907,6 +942,10 @@ pub struct PlaylistPlannedDisc {
     pub path: String,
     /// The disc's name without its extension and disc number.
     pub game: String,
+    /// The number the disc takes; present only when the plan renames the discs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub number: Option<u32>,
 }
 
 /// One file a `.zip` or folder plan writes.
@@ -968,7 +1007,7 @@ pub(super) struct PlaylistJob {
     playlist_name: String,
     lines: Vec<String>,
     /// The listed discs, in playlist order.
-    discs: Vec<PathBuf>,
+    discs: Vec<PlaylistPlannedDisc>,
     /// The files of a `.zip` or folder output, the playlist first; empty for a lone `.m3u`.
     entries: Vec<BundleEntry>,
     /// The files an in-place rename renames.
@@ -1003,14 +1042,7 @@ impl PlaylistJob {
     pub(super) fn dry_run_plan(&self) -> PlaylistDryRunPlan {
         PlaylistDryRunPlan {
             entries: self.lines.clone(),
-            discs: self
-                .discs
-                .iter()
-                .map(|path| PlaylistPlannedDisc {
-                    path: path.display().to_string(),
-                    game: game_name(&file_name_of(path)),
-                })
-                .collect(),
+            discs: self.discs.clone(),
             file_name: self.playlist_name.clone(),
             text: render_m3u(&self.lines),
             renames: self.renames.clone(),
@@ -1116,8 +1148,9 @@ fn plan_rename_in_place(args: &PlaylistCommand) -> Result<PlaylistJob> {
         .unwrap_or_else(|| Path::new(""))
         .to_path_buf();
     check_discs_share_folder(&discs, &folder)?;
-    check_discs_are_numbered_in_order(&discs)?;
     let game = resolve_game_name(args, PlaylistOutput::M3u, &discs)?;
+    // After naming the game, which comes from the first disc by its current number.
+    let discs = order_by_new_number(discs, !args.no_sort)?;
     let options = BundleOptions {
         layout: PlaylistLayout::Flat,
         rename: true,
@@ -1144,7 +1177,7 @@ fn plan_rename_in_place(args: &PlaylistCommand) -> Result<PlaylistJob> {
         output: folder.join(&playlist_name),
         playlist_name,
         lines,
-        discs: discs.into_iter().map(|disc| disc.path).collect(),
+        discs: planned_discs(&discs, true)?,
         entries: Vec::new(),
         renames,
         ops: Vec::new(),
@@ -1160,20 +1193,6 @@ fn check_discs_share_folder(discs: &[PlannedDisc], folder: &Path) -> Result<()> 
             return Err(RomWeaverError::Validation(format!(
                 "renaming in place needs every disc and track file in one folder; `{}` is in another",
                 path.display()
-            )));
-        }
-    }
-    Ok(())
-}
-
-fn check_discs_are_numbered_in_order(discs: &[PlannedDisc]) -> Result<()> {
-    for (index, disc) in discs.iter().enumerate() {
-        let name = file_name_of(&disc.path);
-        let number = index + 1;
-        if disc_number(&name).and_then(|found| usize::try_from(found).ok()) != Some(number) {
-            return Err(RomWeaverError::Validation(format!(
-                "renaming in place needs discs numbered 1 to {}; `{name}` would become Disc {number}",
-                discs.len()
             )));
         }
     }
@@ -1346,11 +1365,7 @@ pub(super) fn plan_job(
     )?;
     let game = resolve_game_name(args, kind, &discs)?;
     // After naming the game, which comes from the first disc by its current number.
-    let discs = if args.rename && !args.no_sort {
-        order_by_new_number(discs)?
-    } else {
-        discs
-    };
+    let discs = order_by_new_number(discs, args.sorts_by_new_number())?;
     if renames_in_place {
         return plan_disc_rename(DiscRename {
             discs,
@@ -1422,7 +1437,7 @@ pub(super) fn plan_job(
         output,
         playlist_name,
         lines,
-        discs: discs.into_iter().map(|disc| disc.path).collect(),
+        discs: planned_discs(&discs, args.rename)?,
         entries,
         renames: Vec::new(),
         ops,
@@ -1518,7 +1533,10 @@ pub(super) fn plan_rename_command(
     })?;
     check_inputs_are_files("rename", &args.input)?;
     plan_disc_rename(DiscRename {
-        discs: order_by_new_number(plan_playlist(&args.input, true, true, &BTreeMap::new())?)?,
+        discs: order_by_new_number(
+            plan_playlist(&args.input, true, true, &BTreeMap::new())?,
+            true,
+        )?,
         game: &game,
         destination: args.output.clone(),
         playlist: if args.playlist {
@@ -1536,6 +1554,10 @@ pub(super) fn plan_rename_command(
 /// share.
 fn track_set_name(path: &Path) -> String {
     let file_name = file_name_of(path).to_lowercase();
+    // macOS can give a name decomposed (NFD) where a typed name is composed (NFC). The browser
+    // build has no `--force` and leaves the normalization tables out.
+    #[cfg(not(target_arch = "wasm32"))]
+    let file_name: String = file_name.nfc().collect();
     let stem = stem_of(&file_name);
     let numbered = stem
         .strip_suffix(')')
@@ -1683,7 +1705,7 @@ fn plan_disc_rename(request: DiscRename) -> Result<PlaylistJob> {
         playlist_name: format!("{game}.m3u"),
         output,
         lines,
-        discs: discs.into_iter().map(|disc| disc.path).collect(),
+        discs: planned_discs(&discs, true)?,
         entries: Vec::new(),
         renames,
         ops,

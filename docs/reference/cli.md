@@ -796,14 +796,14 @@ A ZIP or folder output holds the playlist as `<game>.m3u`, each disc by its file
 
 ### Disc numbers
 
-A renamed disc keeps the number in its file name. Discs without a number take the lowest unused numbers. They take them in name order, or the given order with `--no-sort`. A renamed playlist lists discs by their new numbers. With `--no-sort`, it keeps the given order. Two discs with one number stop the command before any change.
+A renamed disc keeps the number in its file name. The number follows `Disc` or `Disk`, or `CD` when the name has neither. The platform tags `CD32` and `CD 32X` are not disc numbers. Discs without a number take the lowest unused numbers. They take them in name order, or the given order with `--no-sort`. A renamed playlist lists discs by their new numbers. With `--no-sort`, it keeps the given order. Two discs with one number stop the command before any change.
 
 ### Unlisted tracks
 
 `rename --force` stops when a renamed track would replace an unlisted track. The replaced file counts as one when all of these are true:
 
 - It is in the folder of the disc sheet.
-- Its name matches the sheet's name or a listed track's name. The extension, ` (Track N)`, and letter case are ignored.
+- Its name matches the sheet's name or a listed track's name. The extension, ` (Track N)`, letter case, and Unicode normalization (NFC or NFD) are ignored.
 - The disc sheet does not list it, and no renamed file comes from it.
 
 `--force` replaces other files, including ones in another `--output` folder. `--dry-run` reports the same error. `playlist` has no `--force`.
