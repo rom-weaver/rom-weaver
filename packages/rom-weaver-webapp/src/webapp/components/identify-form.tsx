@@ -1,5 +1,5 @@
 import { RotateCcw } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { createLogger } from "../../lib/logging.ts";
 import {
@@ -147,6 +147,9 @@ const CandidateResult = ({
     </>
   );
 };
+
+// Progress on one file re-renders the form. The other files' results stay as they are.
+const MemoCandidateResult = memo(CandidateResult);
 
 const IdentifyForm = ({
   containerId = "identify-container",
@@ -541,7 +544,7 @@ const IdentifyForm = ({
                   <>
                     {!only && entryResult?.status === "unknown" ? noMatchNotice(entryResult) : null}
                     {entryCandidates.map((candidate) => (
-                      <CandidateResult
+                      <MemoCandidateResult
                         candidate={candidate}
                         {...(only && comparableChecks ? { expected: comparableChecks } : {})}
                         key={candidate.path}
