@@ -939,6 +939,8 @@ const isSaveMessage = (value: unknown): value is EmulatorSaveMessage => {
 type EmulatorSaveBridgeEvents = {
   /** This player runs without its stored save, because that save could not be read. */
   onReadFailed?: () => void;
+  /** A save this player made was not stored, for example because the storage is full. */
+  onWriteFailed?: (error: unknown) => void;
 };
 
 type EmulatorSaveSession = {
@@ -1177,7 +1179,12 @@ const takeFinalSave = (session: EmulatorSaveSession) => {
   try {
     const player = session.source as Window & { __romWeaverTakeSave?: () => EmulatorSaveMessage | null };
     const message = player.__romWeaverTakeSave?.();
-    if (message) finalSave = storeFinalSave(message, session).catch(warn);
+    if (message) {
+      finalSave = storeFinalSave(message, session).catch((error: unknown) => {
+        warn(error);
+        session.events.onWriteFailed?.(error);
+      });
+    }
   } catch (error) {
     warn(error);
   }
@@ -1188,7 +1195,12 @@ const handleSaveMessage = async (event: MessageEvent<unknown>, session: Emulator
   const { kind } = event.data;
   if (kind === "save-state" || kind === "save-sram") {
     session.write = storePlayerSave(event.data, session);
-    await session.write;
+    try {
+      await session.write;
+    } catch (error) {
+      session.events.onWriteFailed?.(error);
+      throw error;
+    }
   }
   if (kind === "request-load-sram") await answerSaveRequest(session, "load-sram");
   if (kind === "request-load-state") await answerSaveRequest(session, "load-state");

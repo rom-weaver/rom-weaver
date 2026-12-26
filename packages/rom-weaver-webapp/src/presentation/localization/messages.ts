@@ -1028,6 +1028,14 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "Any stored save is unchanged. If there is one, what you save now is kept beside it in Saves & storage. Load the game again to retry.",
   }),
+  "ui.test.saveNotStored.summary": msg({
+    id: "ui.test.saveNotStored.summary",
+    message: "Your last save could not be stored.",
+  }),
+  "ui.test.saveNotStored.detail": msg({
+    id: "ui.test.saveNotStored.detail",
+    message: "Free up storage space, then save again.",
+  }),
   "ui.test.tutorial.load.title": msg({ id: "ui.test.tutorial.load.title", message: "A game is loaded" }),
   "ui.test.tutorial.load.body": msg({
     id: "ui.test.tutorial.load.body",

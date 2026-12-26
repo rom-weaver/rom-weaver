@@ -1040,6 +1040,16 @@ msgstr "Any stored save is unchanged. If there is one, what you save now is kept
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.summary"
+msgstr "Your last save could not be stored."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.detail"
+msgstr "Free up storage space, then save again."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.find.kindApp"
 msgstr "App"
 

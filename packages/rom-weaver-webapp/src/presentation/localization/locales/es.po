@@ -1040,6 +1040,16 @@ msgstr "La partida guardada no cambia. Lo que guardes ahora se conserva junto a 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.summary"
+msgstr "No se pudo guardar tu última partida."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.detail"
+msgstr "Libera espacio de almacenamiento y vuelve a guardar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.find.kindApp"
 msgstr "App"
 

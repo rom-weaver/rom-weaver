@@ -78,6 +78,7 @@ import { useRomWeaverAssetBaseUrl, useRomWeaverSettings, useUiLocalizer } from "
 import { getErrorCode } from "../../presentation/errors.ts";
 import { keepTestRom } from "../../storage/browser/kept-roms.ts";
 import { KeptRomsPanel } from "./kept-roms-panel.tsx";
+import { useLatestRef } from "./use-latest-ref.ts";
 import { StorageFullRecovery } from "./storage-full-recovery.tsx";
 import type { PageFileDrop } from "./public-types.ts";
 import { usePageDropForwarder } from "./workflow-form-effects.ts";
@@ -323,18 +324,27 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     { game: EmulatorSessionEntry; identity: NonNullable<typeof currentIdentity> } | undefined
   >(undefined);
   loadedGameRef.current = currentGame && currentIdentity ? { game: currentGame, identity: currentIdentity } : undefined;
+  // A ref, because a language change MUST NOT register the running player again.
+  const localizerRef = useLatestRef(localizer);
   const registerPlayerFrame = useCallback(
     (frame: HTMLIFrameElement | null) => {
       iframeRef.current = frame;
       if (!(frame && saveId)) return undefined;
       setUnreadSaveId(undefined);
-      const unregister = registerEmulatorSaveBridge(frame, saveId, { onReadFailed: () => setUnreadSaveId(saveId) });
+      const unregister = registerEmulatorSaveBridge(frame, saveId, {
+        onReadFailed: () => setUnreadSaveId(saveId),
+        onWriteFailed: (reason) =>
+          setError({
+            ...errorFields(reason, localizerRef.current.message("ui.test.saveNotStored.detail")),
+            summary: localizerRef.current.message("ui.test.saveNotStored.summary"),
+          }),
+      });
       return () => {
         unregister();
         iframeRef.current = null;
       };
     },
-    [saveId],
+    [localizerRef, saveId],
   );
   const currentGameName = currentIdentity?.gameName;
   const dataUrl = emulatorAssetUrl("emulatorjs/data/");

@@ -944,6 +944,16 @@ msgstr "Um save armazenado não é alterado. O que você salvar agora fica ao la
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.summary"
+msgstr "Não foi possível armazenar seu último save."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.detail"
+msgstr "Libere espaço de armazenamento e salve de novo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.find.kindApp"
 msgstr ""
 

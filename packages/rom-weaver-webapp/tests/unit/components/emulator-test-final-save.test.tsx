@@ -159,6 +159,44 @@ describe("the in-game save of a player that is removed", () => {
   });
 });
 
+describe("a save that could not be stored", () => {
+  const notice = "Your last save could not be stored.";
+  /** A save state from the emulator's menu, as its bridge script sends it. */
+  const saveState = (frame: HTMLIFrameElement) => {
+    const data = { data: new Uint8Array([9]), gameId: SHA1, kind: "save-state", source: "rom-weaver-emulator" };
+    window.dispatchEvent(new MessageEvent("message", { data, origin: window.origin, source: frame.contentWindow }));
+  };
+
+  it.each(["a save state", "an in-game save", "the last save, on Stop"])("is reported: %s", async (kind) => {
+    await store([1, 1]);
+    addEntry(entry());
+    openView();
+    const { frame, player } = await play();
+    storage.failOpens(Number.POSITIVE_INFINITY);
+    player.saveInGame([2, 3]);
+    if (kind === "a save state") saveState(frame);
+    else if (kind === "an in-game save") player.gameManager.saveSaveFiles();
+    else stop();
+    expect(await screen.findByText(notice)).toBeTruthy();
+    expect(screen.getByText(/Connection to Indexed Database server lost/)).toBeTruthy();
+    storage.failOpens(0);
+    expect(await stored()).toEqual([1, 1]);
+  });
+
+  it("is not reported while saves are stored", async () => {
+    addEntry(entry());
+    openView();
+    const { frame, player } = await play();
+    player.saveInGame([2, 3]);
+    player.gameManager.saveSaveFiles();
+    saveState(frame);
+    stop();
+    await settle();
+    expect(await readEmulatorSave(SHA1)).toMatchObject({ sram: new Uint8Array([2, 3]), state: new Uint8Array([9]) });
+    expect(screen.queryByText(notice)).toBeNull();
+  });
+});
+
 describe("a stored save when a player is removed", () => {
   const openGame = async (saveStorage = true) => {
     await store([7, 8]);
