@@ -8,7 +8,81 @@
 
 use super::*;
 
+/// Bytes read to tell which system a ROM is: enough for every header signature and for the
+/// ISO 9660 descriptor at sector 16.
+const SYSTEM_PROBE_BYTES: usize = 0x1_0000;
+
+/// Extensions that name a ROM or disc image of a system other than SNES and MSX.
+const OTHER_SYSTEM_EXTENSIONS: &[&str] = &[
+    "32x", "3ds", "3dsx", "a26", "a52", "a78", "agb", "app", "cci", "ccd", "chd", "cia", "ciso",
+    "col", "cso", "cue", "cv", "cxi", "dol", "dsi", "ecm", "fds", "gb", "gba", "gbc", "gcm", "gcz",
+    "gd", "gdi", "gen", "gg", "int", "iso", "j64", "jag", "lnx", "md", "mdf", "mds", "n64", "nds",
+    "nes", "nfs", "ngc", "ngp", "pbp", "pce", "rvz", "sg", "sgb", "sgx", "smd", "sms", "srl", "sv",
+    "tg16", "tgc", "toc", "unf", "unif", "v64", "vb", "vboy", "wbfs", "wia", "ws", "wsc", "xiso",
+    "z3ds", "z3dsx", "z64", "zcci", "zcia", "zcxi", "zso",
+];
+
+const SNES_EXTENSIONS: &[&str] = &["bs", "fig", "gd3", "gd7", "sfc", "smc", "swc"];
+
+/// Header signatures that positively name another system. GBA is checked by its whole boot
+/// logo instead, and MSX's two bytes are too weak to count.
+const OTHER_SYSTEM_SIGNATURES: &[KnownRomHeader] = &[
+    KnownRomHeader::A78,
+    KnownRomHeader::Lnx,
+    KnownRomHeader::Nes,
+    KnownRomHeader::Fds,
+    KnownRomHeader::GameBoy,
+    KnownRomHeader::MegaDrive,
+    KnownRomHeader::SmsTmr,
+    KnownRomHeader::N64,
+    KnownRomHeader::Nds,
+    KnownRomHeader::NeoGeoPocket,
+];
+
+/// Which of the weakly detected platforms' repairs may write into a ROM. SNES matches on
+/// printable title text and MSX on a leading `AB`, both of which other systems' ROMs carry.
+/// Mega Drive matches on header text that Sega CD disc images carry too.
+struct WeakRepairGate {
+    snes: bool,
+    msx: bool,
+    mega_drive: bool,
+}
+
 impl CliApp {
+    fn weak_repair_gate(
+        file: &mut File,
+        file_len: usize,
+        extension: Option<&str>,
+    ) -> Result<WeakRepairGate> {
+        let prefix = read_vec_at(file, 0, file_len.min(SYSTEM_PROBE_BYTES))?;
+        let is_one_of =
+            |list: &[&str]| extension.is_some_and(|extension| list.contains(&extension));
+        let has_smd_id = prefix.get(8..11) == Some(&[0xAA, 0xBB, 0x06]);
+        let has_ngp_licence = prefix.starts_with(b" LICENSED BY SNK");
+        let is_disc = rom_weaver_checksum::detect_rom_identity(&prefix, file_len as u64, None)
+            .disc_format
+            .is_some();
+        let is_other_system = is_one_of(OTHER_SYSTEM_EXTENSIONS)
+            || OTHER_SYSTEM_SIGNATURES
+                .iter()
+                .any(|header| header.signature_matches(&prefix))
+            || header_has_gba_boot_signature(&prefix)
+            || has_smd_id
+            || has_ngp_licence
+            || is_disc;
+        let is_msx =
+            is_one_of(&["mx1", "mx2"]) || (is_one_of(&["rom"]) && prefix.starts_with(b"AB"));
+        debug!(
+            is_other_system,
+            is_msx, "checked which system the ROM belongs to"
+        );
+        Ok(WeakRepairGate {
+            snes: !is_other_system && !is_msx,
+            msx: !is_other_system && !is_one_of(SNES_EXTENSIONS),
+            mega_drive: !is_disc,
+        })
+    }
+
     /// Report which platforms' internal checksums a ROM already satisfies,
     /// leaving the ROM untouched.
     ///
@@ -47,6 +121,7 @@ impl CliApp {
         let mut outcome = HeaderRepairOutcome {
             repaired_profiles: Vec::new(),
             matched_without_changes: Vec::new(),
+            unsupported_n64_cic: None,
         };
 
         let mut file = File::options().read(true).write(true).open(path)?;
@@ -54,11 +129,13 @@ impl CliApp {
             RomWeaverError::Validation("header repair file length overflowed usize".into())
         })?;
 
-        Self::record_header_repair_status(
-            &mut outcome,
-            "snes",
-            Self::repair_snes_checksum_file(&mut file, repaired_len)?,
-        );
+        let gate = Self::weak_repair_gate(&mut file, repaired_len, extension)?;
+        let snes_status = if gate.snes {
+            Self::repair_snes_checksum_file(&mut file, repaired_len)?
+        } else {
+            HeaderRepairStatus::NotMatched
+        };
+        Self::record_header_repair_status(&mut outcome, "snes", snes_status);
         Self::record_header_repair_status(
             &mut outcome,
             "nes",
@@ -79,11 +156,12 @@ impl CliApp {
             "gba",
             Self::repair_gba_header_checksum_file(&mut file, repaired_len)?,
         );
-        Self::record_header_repair_status(
-            &mut outcome,
-            "sega-genesis",
-            Self::repair_sega_genesis_checksum_file(&mut file, repaired_len)?,
-        );
+        let mega_drive_status = if gate.mega_drive {
+            Self::repair_sega_genesis_checksum_file(&mut file, repaired_len)?
+        } else {
+            HeaderRepairStatus::NotMatched
+        };
+        Self::record_header_repair_status(&mut outcome, "sega-genesis", mega_drive_status);
         Self::record_header_repair_status(
             &mut outcome,
             "sms-gg",
@@ -119,13 +197,14 @@ impl CliApp {
         Self::record_header_repair_status(
             &mut outcome,
             "neo-geo-pocket",
-            Self::repair_neo_geo_pocket_header_file(&mut file, repaired_len)?,
+            Self::validate_neo_geo_pocket_header_file(&mut file, repaired_len)?,
         );
-        Self::record_header_repair_status(
-            &mut outcome,
-            "msx",
-            Self::repair_msx_header_file(&mut file, repaired_len)?,
-        );
+        let msx_status = if gate.msx && snes_status == HeaderRepairStatus::NotMatched {
+            Self::repair_msx_header_file(&mut file, repaired_len)?
+        } else {
+            HeaderRepairStatus::NotMatched
+        };
+        Self::record_header_repair_status(&mut outcome, "msx", msx_status);
         Self::record_header_repair_status(
             &mut outcome,
             "nds",
