@@ -150,6 +150,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
 > {
   private readonly ownedSourceRefCounts = new Map<unknown, number>();
   private readonly retainUncompressedOutput: ApplyWorkflowOptions["retainUncompressedOutput"];
+  private disposing = false;
   private readonly pendingOwnedSourceReleases = new Map<unknown, ReturnType<typeof setTimeout>>();
   /** Latest verification plan per target chain, refreshed by each plan-mode validate pass. The
    * form reads it for chain verdict chips, order suggestions, and output enforceability. */
@@ -1216,6 +1217,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
   async dispose(): Promise<void> {
     if (this.disposed) return;
     // The `abort` override ignores a cancel while idle, but work that starts from here on MUST be rejected.
+    this.disposing = true;
     super.abort();
     // Abort does not unwind an operation that is already running, and the
     // releases below only cover what this workflow owns right now. Anything an
@@ -1230,6 +1232,11 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     this.patches = [];
     this.clearListeners();
     this.disposed = true;
+  }
+
+  /** Disposal keeps its cancel: operations still queued behind the cancelled one MUST NOT start. */
+  protected override rearmAbortController(operationSignal: AbortSignal): void {
+    if (!this.disposing) super.rearmAbortController(operationSignal);
   }
 
   private preloadRuntimeCapability(capability: "checksum" | "compression" | "patch"): void {

@@ -700,8 +700,16 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     [weaveChainStatus, weaveOutputChecksum, chainPlans, enabledPatchCount, localizer],
   );
 
+  // Set while the form is unmounted. Work queued before that, or after it by a promise that was still
+  // pending, would build a new workflow that nothing disposes.
+  const closedRef = useRef(false);
   const queueMutation = useCallback(<TValue,>(callback: () => Promise<TValue>) => {
-    const run = mutationQueueRef.current.catch(() => undefined).then(callback);
+    const run = mutationQueueRef.current
+      .catch(() => undefined)
+      .then(() => {
+        if (closedRef.current) throw createWorkflowFormError("CANCELLED", "Workflow was cancelled");
+        return callback();
+      });
     mutationQueueRef.current = run.then(
       () => undefined,
       () => undefined,
@@ -791,12 +799,13 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     return workflow;
   }, [props.preparationCache, resolvedAssetBaseUrl, retainUncompressedOutput, workflowHandle, workflowSnapshotStore]);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    closedRef.current = false;
+    return () => {
+      closedRef.current = true;
       resetWorkflow();
-    },
-    [resetWorkflow],
-  );
+    };
+  }, [resetWorkflow]);
 
   const emitWorkflowProgress = useCallback(
     (event: WorkflowProgress, onProgress?: (event: ProgressEvent) => void) => {
