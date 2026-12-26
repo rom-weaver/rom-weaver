@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       mutation_shard:
-        description: Zero-based i/n shard, comma-separated shard indices (e.g. 1,3,4), or all (64 shards, 20 at a time)
+        description: Zero-based i/n shard, comma-separated shard indices (e.g. 1,3,4), or all (64 shards, 11 at a time)
         type: string
         default: "0/64"
       mutation_only:
@@ -11,7 +11,9 @@ on:
         type: boolean
         default: false
   schedule:
-    # The day before quality-deep-rotation.yml, so the two do not compete for runners.
+    # Half the mutation shards each day (scripts/quality-deep-plan.mjs), and the
+    # other lanes on Thursday. quality-deep-rotation.yml runs on Friday.
+    - cron: "0 8 * * 3"
     - cron: "0 8 * * 4"
 permissions:
   contents: read
@@ -31,12 +33,13 @@ jobs:
         id: plan
         env:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
+          MUTATION_SCHEDULE: ${{ github.event.schedule || '' }}
           MUTATION_SHARD: ${{ inputs.mutation_shard || '' }}
         run: node scripts/quality-deep-plan.mjs
 
   assurance:
     name: Deep quality (${{ matrix.signal }})
-    if: github.event_name == 'schedule' || !inputs.mutation_only
+    if: github.event.schedule == '0 8 * * 4' || (github.event_name != 'schedule' && !inputs.mutation_only)
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
@@ -115,7 +118,8 @@ jobs:
     timeout-minutes: 360
     strategy:
       fail-fast: false
-      max-parallel: 20
+      # With the fuzz job, 12 of the 20 pooled runners: pull requests need the rest.
+      max-parallel: 11
       matrix:
         shard: ${{ fromJSON(needs.plan-mutation.outputs.shards) }}
     steps:
@@ -148,7 +152,7 @@ jobs:
 
   browser:
     name: Deep quality (browser lifecycle and resources)
-    if: github.event_name == 'schedule' || !inputs.mutation_only
+    if: github.event.schedule == '0 8 * * 4' || (github.event_name != 'schedule' && !inputs.mutation_only)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:

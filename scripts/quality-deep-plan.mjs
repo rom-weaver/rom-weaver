@@ -6,6 +6,8 @@ import { runMain } from "./run-main.mjs";
 
 const DEFAULT_SHARD_COUNT = 64;
 const MAX_MATRIX_JOBS = 256;
+// Each scheduled day runs every other shard, so both halves mix cheap and slow crates.
+const SCHEDULED_HALVES = { "0 8 * * 3": 0, "0 8 * * 4": 1 };
 
 // The rotating lanes are too large for one week on a 20-runner pool, so each
 // weekly run takes every ROTATION_WEEKS-th shard and the next week moves on.
@@ -39,13 +41,15 @@ function parseShardToken(token) {
   );
 }
 
-export function planDeepMutation({ eventName = "", mutationShard = "" } = {}) {
+export function planDeepMutation({ eventName = "", mutationShard = "", schedule = "" } = {}) {
   const raw = String(mutationShard ?? "");
   // Match GitHub Actions' case-insensitive, untrimmed `inputs.mutation_shard == 'all'` concurrency check.
   if (eventName === "schedule" || raw.toLowerCase() === "all") {
-    return Array.from({ length: DEFAULT_SHARD_COUNT }, (_, index) =>
+    const all = Array.from({ length: DEFAULT_SHARD_COUNT }, (_, index) =>
       formatShard(index, DEFAULT_SHARD_COUNT),
     );
+    const half = eventName === "schedule" ? SCHEDULED_HALVES[schedule] : undefined;
+    return half === undefined ? all : all.filter((_, index) => index % 2 === half);
   }
   const tokens = (raw === "" ? `0/${DEFAULT_SHARD_COUNT}` : raw).split(",");
   const seen = new Set();
@@ -100,6 +104,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const shards = planDeepMutation({
       eventName,
       mutationShard: process.env.MUTATION_SHARD ?? "",
+      schedule: process.env.MUTATION_SCHEDULE ?? "",
     });
     const serialized = JSON.stringify(shards);
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `shards=${serialized}\n`);

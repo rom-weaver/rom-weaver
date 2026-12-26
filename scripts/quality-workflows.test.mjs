@@ -132,7 +132,7 @@ test("nightly and deep quality lanes remain bounded and upload artifacts", () =>
     "properties",
   ]);
   assert.equal(deep.on.pull_request, undefined);
-  assert.deepEqual(deep.on.schedule, [{ cron: "0 8 * * 4" }]);
+  assert.deepEqual(deep.on.schedule, [{ cron: "0 8 * * 3" }, { cron: "0 8 * * 4" }]);
 });
 
 test("deep mutation plans shards dynamically, runs 1 worker per runner, and supports mutation-only dispatches", () => {
@@ -141,7 +141,16 @@ test("deep mutation plans shards dynamically, runs 1 worker per runner, and supp
   const sweep = deep.jobs["mutation-sweep"];
   assert.equal(sweep.needs, "plan-mutation");
   assert.equal(sweep.strategy.matrix.shard, "${{ fromJSON(needs.plan-mutation.outputs.shards) }}");
-  assert.equal(sweep.strategy["max-parallel"], 20);
+  assert.equal(sweep.strategy["max-parallel"], 11);
+  assert.equal(
+    plan.steps.find((step) => step.id === "plan").env.MUTATION_SCHEDULE,
+    "${{ github.event.schedule || '' }}",
+  );
+  // The other lanes run on one of the two scheduled days, not both.
+  for (const { if: condition } of [deep.jobs.assurance, deep.jobs.browser]) {
+    assert.ok(condition.includes("github.event.schedule == '0 8 * * 4'"));
+    assert.ok(condition.includes("github.event_name != 'schedule'"));
+  }
   assert.equal(sweep["timeout-minutes"], 360);
   assert.match(deep.concurrency.group, /sweep/);
   assert.match(deep.concurrency.group, /inputs\.mutation_shard/);

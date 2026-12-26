@@ -7,7 +7,7 @@ on:
         type: string
         default: current
   schedule:
-    # The day after quality-deep.yml, whose sweep needs the whole runner pool.
+    # The day after quality-deep.yml, so the two do not compete for runners.
     - cron: "0 8 * * 5"
 permissions:
   contents: read

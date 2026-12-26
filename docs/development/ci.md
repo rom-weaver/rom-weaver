@@ -67,7 +67,7 @@ Every workflow in `.github/workflows`, what triggers it, what it gates, and what
 | `codeql.yml` | nightly (04:23 UTC), manual | No | Static analysis into the Security tab |
 | `coverage.yml` | weekly Sunday 06:43 UTC, manual | No | Rust + React coverage reports |
 | `parity.yml` | nightly 07:13 UTC, manual | No | Byte parity against live chdman, dolphin-tool, 7-Zip, and Info-ZIP, with a CLI cached on every build input but the workspace version; then that CLI's command timings against the latest release ([Performance regressions](performance.md#performance-regressions)) |
-| `quality-deep.yml` | weekly Thursday 08:00 UTC (3am EST), manual | No | Full mutation sweep, long fuzzing, sanitizers, Miri, Kani, property checks, and browser lifecycle/resource checks |
+| `quality-deep.yml` | weekly Wednesday and Thursday 08:00 UTC (3am EST), manual | No | Mutation sweep, half each day; on Thursday also long fuzzing, sanitizers, Miri, Kani, property checks, and browser lifecycle/resource checks |
 | `quality-deep-rotation.yml` | weekly Friday 08:00 UTC (3am EST), manual | No | Mutation testing of one eighth of the containers, CLI, save, and webapp code |
 | `e2e-nightly.yml` | manual | No | Exhaustive browser E2E, service-worker checks, and published-install smoke tests |
 | `cache-cleanup.yml` | completed main-push CI, daily 03:17 UTC fallback, manual | No | Remove closed-PR and superseded Actions caches |
@@ -979,11 +979,11 @@ The independent signals below target plausible incorrect implementations and cha
 
 `quality-plan.mjs` selects mutation for core/checksum/patch changes, fuzz for Rust and fuzz target changes, and reference for core/container/CLI changes. Shared manifests, configuration and quality orchestration select all lanes. Its tests exercise these boundaries. Fast architecture and test-selection guards always run independently of changed paths. Nightly and manual runs compare against the previous successful scheduled CI commit; if none exists, path selection is broad. An empty analysis matrix is explicitly not selected; an empty broad mutation run, Miri selection, sanitizer selection, or model-checking proof is an error. A diff mutation run with no selected mutants explicitly reports no mutation evidence. The mutation lane alone diffs against another baseline (`mutation_base`): the newest of the last 10 completed scheduled runs on `main` whose `Quality signal (mutation)` job ran, whatever that job concluded, found by `scripts/ci/mutation-base.mjs`. Its 90-minute job can time out, a cancelled run never counts as a successful nightly, so a last-successful-nightly baseline would stay stuck and widen the diff every night. A night that skipped the job or did not select it, or that ended before the job existed, keeps the earlier baseline, so its commits stay in the next diff. When none of those runs ran the job, or the lookup fails with a warning, the lane falls back to the last successful nightly. The other quality checks, the native matrix narrowing and the guardrails keep the last successful nightly, so a red nightly never hides untested changes from them. A mutation job that fails or times out still moves the baseline, so its commits are not tested again; the advisory issue reports it.
 
-`quality-deep.yml` runs weekly and by dispatch, with independent jobs and timeouts: a full 64-shard broad mutation sweep on the weekly run (one or more selected shards on dispatch), 15-minute-per-target fuzzing, native sanitizers, Miri, Kani, 256-case Rust patch/container properties, and a separate production-WASM browser lifecycle/resource lane. Ordinary Rust property tests default to 32 cases.
+`quality-deep.yml` runs weekly and by dispatch, with independent jobs and timeouts: a 64-shard broad mutation sweep split over Wednesday and Thursday (one or more selected shards on dispatch), 15-minute-per-target fuzzing, native sanitizers, Miri, Kani, 256-case Rust patch/container properties, and a separate production-WASM browser lifecycle/resource lane. The lanes other than mutation run on Thursday. Ordinary Rust property tests default to 32 cases.
 
-`plan-mutation` (`scripts/quality-deep-plan.mjs`) expands `schedule` and `mutation_shard=all` into all 64 shards. Manual dispatch accepts a single `i/n` shard or shard indices like `1,3,4,5`.
+`plan-mutation` (`scripts/quality-deep-plan.mjs`) gives Wednesday the even shards and Thursday the odd ones, and expands `mutation_shard=all` into all 64. Manual dispatch accepts a single `i/n` shard or shard indices like `1,3,4,5`.
 
-Each `mutation-sweep` job has a 360-minute timeout, with up to 20 running at once. It sets `QUALITY_MUTATION_JOBS=1` for one `cargo-mutants` worker per 4-core runner. One worker prevents CPU and memory starvation.
+Each `mutation-sweep` job has a 360-minute timeout, with up to 11 running at once. That leaves pull requests about 8 of the 20 runners. It sets `QUALITY_MUTATION_JOBS=1` for one `cargo-mutants` worker per 4-core runner. One worker prevents CPU and memory starvation.
 
 On Linux, `scripts/quality-mutation-runner.sh` caps each test binary at 6 GiB of address space. Set `QUALITY_MUTATION_MEM_LIMIT_KB` to override the limit, or `0` to disable it. Unbounded-allocation mutants then abort the test instead of crashing the runner.
 
@@ -991,7 +991,7 @@ Scheduled and `all` sweeps share the `sweep` concurrency group. Single-shard and
 
 Setting `mutation_only=true` on dispatch skips the non-mutation `assurance` and `browser` jobs.
 
-`quality-deep-rotation.yml` runs the next day. Its two rotating lanes cover the code that the sweep leaves out:
+`quality-deep-rotation.yml` runs on Friday. Its two rotating lanes cover the code that the sweep leaves out:
 
 - `mutation-wide` mutates the containers and CLI crates, the save engine, and the core file I/O (`.config/mutants-wide.toml`).
 - `mutation-webapp` mutates the webapp's `lib`, `platform`, `storage`, `wasm`, and `workers` TypeScript, and runs the unit tests against it with StrykerJS.

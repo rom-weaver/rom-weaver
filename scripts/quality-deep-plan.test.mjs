@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
 import { planDeepMutation, planRotation, ROTATION_WEEKS } from "./quality-deep-plan.mjs";
+
+const { load } = createRequire(import.meta.url)("js-yaml");
 
 test("weekly schedule and case-insensitive all dispatch expand to all 64 shards", () => {
   for (const input of [
@@ -18,6 +21,25 @@ test("weekly schedule and case-insensitive all dispatch expand to all 64 shards"
     assert.deepEqual(shards[0], { spec: "0/64", label: "0", artifact: "0" });
     assert.deepEqual(shards[63], { spec: "63/64", label: "63", artifact: "63" });
   }
+});
+
+test("the two scheduled days split the sweep evenly and together run every shard once", () => {
+  const { schedule } = load(fs.readFileSync(".github/workflows/quality-deep.yml", "utf8")).on;
+  const days = schedule.map(({ cron }) =>
+    planDeepMutation({ eventName: "schedule", schedule: cron }).map((shard) => shard.spec),
+  );
+  assert.deepEqual(days.map((day) => day.length), [32, 32]);
+  const all = Array.from({ length: 64 }, (_, index) => `${index}/64`);
+  assert.deepEqual(new Set(days.flat()), new Set(all));
+  // A manual full sweep is never halved.
+  assert.equal(
+    planDeepMutation({
+      eventName: "workflow_dispatch",
+      mutationShard: "all",
+      schedule: schedule[0].cron,
+    }).length,
+    64,
+  );
 });
 
 test("single shard dispatch defaults to 0/64 and preserves custom denominators without slashes in artifact names", () => {
