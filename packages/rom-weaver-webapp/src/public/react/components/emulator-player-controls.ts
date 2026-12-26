@@ -3,6 +3,8 @@
  * `player-state`, so EmulatorJS's own hotkeys, gamepads and menus keep the app's bar correct.
  */
 
+import { PLAYER_MENU_SCRIPT } from "./emulator-player-menu-script.ts";
+
 /** What the frame reports about its running game. */
 type EmulatorPlayerState = {
   paused: boolean;
@@ -14,9 +16,7 @@ type EmulatorPlayerState = {
   disc: number;
   discCount: number;
   rewind: boolean;
-  shader: string;
-  shaders: string[];
-  settingsOpen: boolean;
+  recording: boolean;
 };
 
 type EmulatorPlayerCommand =
@@ -33,25 +33,35 @@ type EmulatorPlayerCommand =
   | "shader"
   | "save-state"
   | "load-state"
-  | "controls"
-  | "cheats"
-  | "settings"
   | "screenshot"
-  | "store-save";
+  | "record"
+  | "store-save"
+  | "menu-open"
+  | "menu-close"
+  | "menu-data"
+  | "setting"
+  | "bind-start"
+  | "bind-key"
+  | "bind-cancel"
+  | "bind-clear"
+  | "bind-reset"
+  | "bind-clear-all"
+  | "autofire"
+  | "gamepad"
+  | "cheat-add"
+  | "cheat-toggle"
+  | "cheat-remove";
 
 /**
- * EmulatorJS's bar stays in the frame for its settings panel, which is part of the bar, and for the recovery menu it
- * shows when a game fails to start. The class is set only once a game runs, so a failed start keeps that menu.
+ * The app draws every menu, so EmulatorJS's own are hidden. The class is set only once a game runs, so a failed start
+ * keeps EmulatorJS's recovery menu. On a sideways touch screen the picture stays clear of the on-screen buttons.
  */
 const PLAYER_CONTROLS_STYLE = `
-      html.rw-native-controls #game .ejs_menu_bar:not(.rw-panel-open){visibility:hidden}
-      html.rw-native-controls #game .ejs_menu_bar.rw-panel-open>.ejs_menu_button{display:none!important}
-      html.rw-native-controls #game .ejs_virtualGamepad_open{display:none!important}`;
+      html.rw-native-controls #game .ejs_menu_bar,html.rw-native-controls #game .ejs_context_menu{display:none!important}
+      html.rw-native-controls #game .ejs_virtualGamepad_open{display:none!important}
+      @media (orientation:landscape) and (pointer:coarse){html.rw-touch-pad #game .ejs_canvas{left:min(160px,20%);width:calc(100% - 2 * min(160px,20%))}}`;
 
-/**
- * The EmulatorJS buttons the app's bar replaces or has no use for. `settings` stays because its panel is anchored to
- * the button, and `contextMenu` keeps the right-click menu's screenshot and recording.
- */
+/** The EmulatorJS buttons the app's bar and menu replace or have no use for. */
 const HIDDEN_PLAYER_BUTTONS = [
   "playPause",
   "restart",
@@ -71,6 +81,9 @@ const HIDDEN_PLAYER_BUTTONS = [
   "netplay",
   "exitEmulation",
   "contextMenu",
+  "settings",
+  "screenshot",
+  "screenRecord",
 ] as const;
 
 const HIDE_PLAYER_BUTTONS = `
@@ -89,11 +102,22 @@ const createPlayerControlsScript = (gameIdLiteral: string, gameLabelLiteral: str
         let emulator = null;
         let lastState = "";
         let quickLoadFromMemory = null;
-        const menuBar = () => emulator.frontend.elements.menu;
-        const closePanel = () => {
-          if (!menuBar().classList.contains("rw-panel-open")) return;
-          menuBar().classList.remove("rw-panel-open");
-          emulator.frontend.menu.close();
+        let recorder = null;
+        // Set while the app's menu is open: whether the game was running, and the picture it showed.
+        let menuSession = null;
+        let lastMenu = "";
+${PLAYER_MENU_SCRIPT}
+        const menu = createPlayerMenu(() => emulator);
+        const reportMenu = (force) => {
+          try {
+            const data = menu.read();
+            const next = JSON.stringify(data);
+            if (!force && next === lastMenu) return;
+            lastMenu = next;
+            post("menu-data", { menu: data });
+          } catch (error) {
+            console.warn("Could not read the EmulatorJS menus", error);
+          }
         };
         const readState = () => {
           const manager = emulator.gameManager;
@@ -108,15 +132,14 @@ const createPlayerControlsScript = (gameIdLiteral: string, gameLabelLiteral: str
             disc: discCount > 1 ? manager.getCurrentDisk() : 0,
             discCount: discCount > 1 ? discCount : 1,
             rewind: !!emulator.rewindEnabled,
-            shader: emulator.getSettingValue("shader") || "disabled",
-            shaders: Object.keys(emulator.shaders || {}),
-            settingsOpen: !!emulator.frontend.settingsMenuOpen,
+            recording: !!recorder,
           };
         };
         const report = (force) => {
           try {
             const state = readState();
-            if (!state.settingsOpen) closePanel();
+            const touchPad = !!(emulator.touch || emulator.hasTouchScreen) && emulator.getSettingValue("virtual-gamepad") !== "disabled";
+            document.documentElement.classList.toggle("rw-touch-pad", touchPad);
             const next = JSON.stringify(state);
             if (!force && next === lastState) return;
             lastState = next;
@@ -129,6 +152,12 @@ const createPlayerControlsScript = (gameIdLiteral: string, gameLabelLiteral: str
           const photo = emulator.capture.photo;
           return emulator.takeScreenshot(photo.source, photo.format, photo.upscale);
         };
+        // A screenshot that is slow or fails MUST NOT hold up what waits for it.
+        const tryScreenshot = () =>
+          Promise.race([
+            Promise.resolve().then(takeScreenshot),
+            new Promise((resolve) => setTimeout(resolve, 2000)),
+          ]).catch(() => undefined);
         const saveState = async (slot) => {
           let data;
           try {
@@ -139,20 +168,9 @@ const createPlayerControlsScript = (gameIdLiteral: string, gameLabelLiteral: str
             post("state-failed", { slot });
             return;
           }
-          // A state without its picture is still a state, so a slow or failed screenshot does not stop the save.
-          const shot = await Promise.race([
-            Promise.resolve().then(takeScreenshot),
-            new Promise((resolve) => setTimeout(resolve, 2000)),
-          ]).catch(() => undefined);
+          // A state without its picture is still a state. A paused game may draw nothing, so the menu's picture stands.
+          const shot = (menuSession && menuSession.shot) || (await tryScreenshot());
           post("save-state", { data, slot, thumbnail: shot && shot.screenshot, gameName: gameId, gameLabel });
-        };
-        const openSettings = () => {
-          const button = emulator.frontend.elements.bottomBar.settings[0][0];
-          if (!emulator.frontend.settingsMenuOpen) {
-            menuBar().classList.add("rw-panel-open");
-            emulator.frontend.menu.open(true);
-          }
-          button.click();
         };
         const commands = {
           pause: () => emulator.pause(),
@@ -186,16 +204,38 @@ const createPlayerControlsScript = (gameIdLiteral: string, gameLabelLiteral: str
           shader: (value) => emulator.frontend.changeSettingOption("shader", value),
           "save-state": (slot) => saveState(slot),
           "load-state": (slot) => post("request-load-state", { slot }),
-          controls: () => emulator.frontend.elements.bottomBar.gamepad[0].click(),
-          cheats: () => emulator.frontend.elements.bottomBar.cheat[0].click(),
-          settings: openSettings,
           screenshot: async () => {
-            const shot = await takeScreenshot();
+            const shot = (menuSession && menuSession.shot) || (await takeScreenshot());
             post("screenshot", { data: shot.screenshot, format: shot.format });
           },
+          record: (value) => {
+            if (!value && recorder) {
+              recorder.stop();
+              recorder = null;
+            } else if (value && !recorder) {
+              recorder = emulator.screenRecord();
+              // A paused game records a still picture, so recording starts the game.
+              if (recorder && menuSession) menuSession.resume = true;
+            }
+          },
           "store-save": () => emulator.gameManager.saveSaveFiles(),
+          "menu-open": async () => {
+            if (menuSession) return;
+            const session = { resume: !emulator.paused, shot: undefined };
+            menuSession = session;
+            session.shot = await tryScreenshot();
+            // The menu can close again while the picture is taken.
+            if (menuSession === session && session.resume) emulator.pause();
+            reportMenu(true);
+          },
+          "menu-close": () => {
+            menu.cancelBinding();
+            if (menuSession && menuSession.resume) emulator.play();
+            menuSession = null;
+          },
+          "menu-data": () => reportMenu(true),
+          ...menu.commands,
         };
-        const PANEL_COMMANDS = ["controls", "cheats", "settings"];
         window.addEventListener("message", async (event) => {
           if (!emulator || event.source !== window.parent) return;
           const message = event.data;
@@ -210,19 +250,27 @@ const createPlayerControlsScript = (gameIdLiteral: string, gameLabelLiteral: str
             if (message.kind !== "player-command" || !Object.hasOwn(commands, message.command)) return;
             await commands[message.command](message.value);
             // EmulatorJS hears keys only on its own element, so a press on the app's bar hands focus back.
-            if (message.focus && !PANEL_COMMANDS.includes(message.command)) {
-              emulator.frontend.elements.parent.focus({ preventScroll: true });
-            }
+            if (message.focus) emulator.frontend.elements.parent.focus({ preventScroll: true });
           } catch (error) {
             console.warn("EmulatorJS player command failed: " + message.command, error);
           }
           report();
+          if (menuSession) reportMenu();
         });
         window.__romWeaverStartControls = (player) => {
           const manager = player && player.gameManager;
           if (!manager || typeof manager.getDiskCount !== "function") return;
           emulator = player;
           document.documentElement.classList.add("rw-native-controls");
+          // EmulatorJS has no option that turns its right-click menu off, so the press stops before it gets there.
+          window.addEventListener(
+            "contextmenu",
+            (event) => {
+              event.preventDefault();
+              event.stopImmediatePropagation();
+            },
+            true,
+          );
           // The state hotkeys keep their state in memory, which a reload loses. Store it in the app's slot too.
           const quickSave = manager.quickSave;
           const quickLoad = manager.quickLoad;
@@ -235,7 +283,11 @@ const createPlayerControlsScript = (gameIdLiteral: string, gameLabelLiteral: str
             };
             manager.quickLoad = (slot) => post("request-load-state", { slot: Number(slot) || 1 });
           }
-          setInterval(report, 500);
+          setInterval(() => {
+            report();
+            // A gamepad press ends a binding in the frame, with no command from the app.
+            if (menuSession) reportMenu();
+          }, 500);
           report(true);
         };
       })();`;

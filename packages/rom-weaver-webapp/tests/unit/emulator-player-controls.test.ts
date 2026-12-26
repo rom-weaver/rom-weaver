@@ -44,15 +44,15 @@ const startControls = () => {
   };
   const parent = { postMessage: (message: Message) => posted.push(message) };
   const window: Record<string, unknown> = {
-    addEventListener: (_kind: string, listener: typeof receive) => {
-      receive = listener;
+    addEventListener: (kind: string, listener: typeof receive) => {
+      if (kind === "message") receive = listener;
     },
     parent,
   };
   runInNewContext(createPlayerControlsScript('"game"', '"Game"'), {
     clearTimeout,
     console,
-    document: { documentElement: { classList: { add: vi.fn() } } },
+    document: { documentElement: { classList: { add: vi.fn(), toggle: vi.fn() } } },
     setInterval: () => 0,
     setTimeout,
     window,
