@@ -57,6 +57,7 @@ impl CliApp {
             Commands::Setup(args) => self.run_setup(args),
             Commands::Ingest(args) => self.run_ingest(args),
             Commands::Playlist(args) => self.run_playlist(args),
+            Commands::Rename(args) => self.run_rename(args),
             Commands::Cheat(args) => self.run_cheat(*args),
             Commands::Compress(mut args) => {
                 args.dry_run |= self.dry_run;
@@ -102,6 +103,7 @@ impl CliApp {
             Commands::Setup(_) => "setup",
             Commands::Ingest(_) => "ingest",
             Commands::Playlist(_) => "playlist",
+            Commands::Rename(_) => "rename",
             Commands::Cheat(_) => "cheat",
             Commands::Compress(_) => "compress",
             Commands::Trim(_) => "trim",
@@ -120,7 +122,7 @@ impl CliApp {
             Commands::Save(SaveCommands::ExportSchema(_)) => "save-export-schema",
             Commands::Tools(ToolsCommands::PpfUndo(_)) => "tools-ppf-undo",
             Commands::Tools(ToolsCommands::ChdVerify(_)) => "tools-chd-verify",
-            Commands::Tools(ToolsCommands::Msu1(_)) => "tools-msu1",
+            Commands::Tools(ToolsCommands::Msu1(_)) => "rename",
             Commands::Tools(ToolsCommands::Lpl(_)) => "tools-lpl",
             Commands::PlanExtractBatch(_) => "plan-extract-batch",
         }

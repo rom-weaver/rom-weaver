@@ -1,0 +1,368 @@
+use std::cell::Cell;
+
+use super::*;
+use assert_fs::TempDir;
+
+fn source_op(source: PathBuf, target: PathBuf) -> FileOp {
+    FileOp {
+        source: Some(source),
+        target,
+        content: OpContent::Source,
+    }
+}
+
+fn text_op(source: Option<PathBuf>, target: PathBuf, text: &str) -> FileOp {
+    FileOp {
+        source,
+        target,
+        content: OpContent::Text(text.to_string()),
+    }
+}
+
+/// Every file under `dir` with its bytes.
+fn snapshot(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut files = Vec::new();
+    let mut folders = vec![dir.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(folder).expect("list") {
+            let path = entry.expect("entry").path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                files.push((path.clone(), fs::read(&path).expect("read")));
+            }
+        }
+    }
+    files.sort();
+    files
+}
+
+fn run(ops: &[FileOp], mode: TransferMode, calls: &FileCalls) -> Result<Vec<String>> {
+    apply(ops, mode, &|_, _| Ok(()), calls)
+}
+
+fn write(dir: &Path, name: &str, bytes: &str) -> PathBuf {
+    let path = dir.join(name);
+    fs::write(&path, bytes).expect("fixture");
+    path
+}
+
+/// A rename of two discs' files into a new folder, ending with a rewritten sheet and a playlist.
+fn disc_ops(dir: &Path) -> Vec<FileOp> {
+    let out = dir.join("out");
+    vec![
+        source_op(write(dir, "a.bin", "track a"), out.join("new.bin")),
+        source_op(write(dir, "a.sbi", "sbi"), out.join("new.sbi")),
+        text_op(
+            Some(write(dir, "a.cue", "old sheet")),
+            out.join("new.cue"),
+            "new sheet",
+        ),
+        text_op(None, out.join("new.m3u"), "new.cue\n"),
+    ]
+}
+
+#[test]
+fn a_failed_rename_or_playlist_write_restores_every_original() {
+    for failing in ["rename", "sheet", "playlist"] {
+        let temp = TempDir::new().expect("temp");
+        let ops = disc_ops(temp.path());
+        let before = snapshot(temp.path());
+        let renames = Cell::new(0);
+        let rename = |from: &Path, to: &Path| {
+            renames.set(renames.get() + 1);
+            if failing == "rename" && renames.get() == 2 {
+                return Err(io::Error::other("injected"));
+            }
+            fs::rename(from, to)
+        };
+        let write = |file: &mut fs::File, bytes: &[u8]| {
+            let fails = match failing {
+                "sheet" => bytes == b"new sheet",
+                "playlist" => bytes == b"new.cue\n",
+                _ => false,
+            };
+            if fails {
+                return Err(io::Error::other("injected"));
+            }
+            file.write_all(bytes)
+        };
+        let calls = FileCalls {
+            rename: &rename,
+            write: &write,
+            ..NATIVE_FILE_CALLS
+        };
+
+        let error = run(&ops, TransferMode::Move, &calls).expect_err(failing);
+
+        assert!(error.to_string().contains("injected"), "{failing}: {error}");
+        assert_eq!(snapshot(temp.path()), before, "{failing}");
+        assert!(!temp.path().join("out").exists(), "{failing}");
+    }
+}
+
+#[test]
+fn a_failure_restores_replaced_and_swapped_files() {
+    let temp = TempDir::new().expect("temp");
+    let one = write(temp.path(), "one", "1");
+    let two = write(temp.path(), "two", "2");
+    let taken = write(temp.path(), "taken", "3");
+    let mut ops = vec![
+        source_op(one.clone(), two.clone()),
+        source_op(two.clone(), taken.clone()),
+        text_op(None, temp.path().join("list.m3u"), "list"),
+    ];
+    let before = snapshot(temp.path());
+    let fail = |_: &mut fs::File, _: &[u8]| Err(io::Error::other("injected"));
+    let calls = FileCalls {
+        write: &fail,
+        ..NATIVE_FILE_CALLS
+    };
+    check(&ops, TransferMode::Move, Some(true)).expect("forced plan");
+
+    run(&ops, TransferMode::Move, &calls).expect_err("injected");
+    assert_eq!(snapshot(temp.path()), before);
+
+    ops.pop();
+    run(&ops, TransferMode::Move, &NATIVE_FILE_CALLS).expect("swap");
+    assert_eq!(fs::read(&two).expect("two"), b"1");
+    assert_eq!(fs::read(&taken).expect("taken"), b"2");
+    assert!(!one.exists());
+    assert_eq!(snapshot(temp.path()).len(), 2);
+}
+
+/// Renames out of `dir` report a second filesystem; setting a file aside beside itself does not.
+fn across_filesystems(from: &Path, to: &Path) -> io::Result<()> {
+    if from.parent() == to.parent() {
+        return fs::rename(from, to);
+    }
+    Err(io::ErrorKind::CrossesDevices.into())
+}
+
+#[test]
+fn a_move_across_filesystems_copies_then_deletes_the_originals_only_on_success() {
+    let calls = FileCalls {
+        rename: &across_filesystems,
+        ..NATIVE_FILE_CALLS
+    };
+    let temp = TempDir::new().expect("temp");
+    let ops = disc_ops(temp.path());
+    let before = snapshot(temp.path());
+    let fail = |_: &mut fs::File, _: &[u8]| Err(io::Error::other("injected"));
+    let failing = FileCalls {
+        write: &fail,
+        ..calls
+    };
+    run(&ops, TransferMode::Move, &failing).expect_err("injected");
+    assert_eq!(snapshot(temp.path()), before);
+
+    let warnings = run(&ops, TransferMode::Move, &calls).expect("move");
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let out = temp.path().join("out");
+    assert_eq!(fs::read(out.join("new.bin")).expect("bin"), b"track a");
+    assert!(!temp.path().join("a.bin").exists());
+    assert_eq!(snapshot(temp.path()).len(), 4);
+}
+
+#[test]
+fn a_hardlink_across_filesystems_fails_without_copying() {
+    let temp = TempDir::new().expect("temp");
+    let ops = vec![source_op(
+        write(temp.path(), "a.bin", "a"),
+        temp.path().join("b.bin"),
+    )];
+    let cross = |_: &Path, _: &Path| Err(io::ErrorKind::CrossesDevices.into());
+    let calls = FileCalls {
+        hard_link: &cross,
+        ..NATIVE_FILE_CALLS
+    };
+
+    let error = run(&ops, TransferMode::Hardlink, &calls).expect_err("cross device");
+
+    assert!(error.to_string().contains("--mode copy"), "{error}");
+    assert!(!temp.path().join("b.bin").exists());
+}
+
+#[test]
+fn copy_and_hardlink_never_replace_an_original() {
+    let temp = TempDir::new().expect("temp");
+    let sheet = write(temp.path(), "a.cue", "old");
+    let ops = vec![text_op(Some(sheet.clone()), sheet, "new")];
+    for mode in [TransferMode::Copy, TransferMode::Hardlink] {
+        let error = check(&ops, mode, Some(true)).expect_err("original");
+        assert!(error.to_string().contains("original file"), "{error}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_move_never_replaces_the_file_a_symlinked_source_points_to() {
+    let temp = TempDir::new().expect("temp");
+    let real = write(temp.path(), "real.bin", "data");
+    let link = temp.path().join("link.bin");
+    std::os::unix::fs::symlink(&real, &link).expect("symlink");
+    let ops = vec![source_op(link, real)];
+
+    let error = check(&ops, TransferMode::Move, Some(true)).expect_err("symlink");
+
+    assert!(error.to_string().contains("is a link to"), "{error}");
+}
+
+#[test]
+fn a_failed_rollback_never_overwrites_a_file_it_could_not_move_back() {
+    let temp = TempDir::new().expect("temp");
+    let source = write(temp.path(), "a", "original");
+    let replaced = write(temp.path(), "b", "replaced");
+    let ops = vec![
+        source_op(source.clone(), replaced.clone()),
+        text_op(None, temp.path().join("list.m3u"), "list"),
+    ];
+    let fail = |_: &mut fs::File, _: &[u8]| Err(io::Error::other("injected"));
+    // Moving the original back to its name fails too.
+    let stuck = |from: &Path, to: &Path| {
+        if to == source {
+            return Err(io::Error::other("stuck"));
+        }
+        fs::rename(from, to)
+    };
+    let calls = FileCalls {
+        rename: &stuck,
+        write: &fail,
+        ..NATIVE_FILE_CALLS
+    };
+
+    let error = run(&ops, TransferMode::Move, &calls).expect_err("injected");
+
+    assert!(
+        error.to_string().contains("could not be moved back"),
+        "{error}"
+    );
+    let kept: Vec<Vec<u8>> = snapshot(temp.path())
+        .into_iter()
+        .map(|(_, bytes)| bytes)
+        .collect();
+    // `b` keeps the original; the file it replaced stays set aside.
+    assert_eq!(kept, [b"original".to_vec(), b"replaced".to_vec()]);
+    assert_eq!(fs::read(&replaced).expect("b"), b"original");
+}
+
+#[test]
+fn a_move_swaps_two_names_and_restores_them_on_failure() {
+    let temp = TempDir::new().expect("temp");
+    let one = write(temp.path(), "one", "1");
+    let two = write(temp.path(), "two", "2");
+    let mut ops = vec![
+        source_op(one.clone(), two.clone()),
+        source_op(two.clone(), one.clone()),
+        text_op(None, temp.path().join("list.m3u"), "list"),
+    ];
+    let before = snapshot(temp.path());
+    let fail = |_: &mut fs::File, _: &[u8]| Err(io::Error::other("injected"));
+    let calls = FileCalls {
+        write: &fail,
+        ..NATIVE_FILE_CALLS
+    };
+    check(&ops, TransferMode::Move, None).expect("a swap needs no --force");
+
+    run(&ops, TransferMode::Move, &calls).expect_err("injected");
+    assert_eq!(snapshot(temp.path()), before);
+
+    ops.pop();
+    run(&ops, TransferMode::Move, &NATIVE_FILE_CALLS).expect("swap");
+    assert_eq!(fs::read(&one).expect("one"), b"2");
+    assert_eq!(fs::read(&two).expect("two"), b"1");
+    assert_eq!(snapshot(temp.path()).len(), 2);
+}
+
+/// `Game.bin` is either free, or a second name of `game.bin` as a case-insensitive filesystem
+/// makes it, where `rename` alone does nothing.
+#[test]
+fn a_case_only_rename_keeps_the_file() {
+    for is_same_file in [false, true] {
+        let temp = TempDir::new().expect("temp");
+        let source = write(temp.path(), "game.bin", "data");
+        let target = temp.path().join("Game.bin");
+        // A case-insensitive filesystem already resolves the new name to the source.
+        if is_same_file && !target.exists() {
+            fs::hard_link(&source, &target).expect("link");
+        }
+        let ops = vec![source_op(source, target.clone())];
+        check(&ops, TransferMode::Move, None).expect("plan");
+
+        run(&ops, TransferMode::Move, &NATIVE_FILE_CALLS).expect("rename");
+
+        assert_eq!(
+            snapshot(temp.path()),
+            [(target, b"data".to_vec())],
+            "{is_same_file}"
+        );
+    }
+}
+
+#[test]
+fn a_move_refuses_one_file_under_two_names() {
+    let temp = TempDir::new().expect("temp");
+    let source = write(temp.path(), "a.bin", "a");
+    let mut aliases = vec![source.clone()];
+    #[cfg(unix)]
+    {
+        let link = temp.path().join("link.bin");
+        std::os::unix::fs::symlink(&source, &link).expect("symlink");
+        let folder = temp.path().join("folder");
+        std::os::unix::fs::symlink(temp.path(), &folder).expect("folder symlink");
+        aliases.extend([link, folder.join("a.bin")]);
+    }
+    for alias in aliases {
+        let ops = vec![
+            source_op(source.clone(), temp.path().join("one.bin")),
+            source_op(alias.clone(), temp.path().join("two.bin")),
+        ];
+
+        let error = check(&ops, TransferMode::Move, None).expect_err("one file, two names");
+
+        assert!(
+            error.to_string().contains("two names"),
+            "{}: {error}",
+            alias.display()
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_relative_symlink_is_not_moved_or_linked_into_a_dangling_name() {
+    let temp = TempDir::new().expect("temp");
+    write(temp.path(), "real.bin", "data");
+    let link = temp.path().join("link.bin");
+    std::os::unix::fs::symlink("real.bin", &link).expect("symlink");
+    let target = temp.path().join("out").join("game.bin");
+    let ops = vec![source_op(link, target.clone())];
+
+    let error = check(&ops, TransferMode::Move, None).expect_err("relative link");
+    assert!(error.to_string().contains("relative link"), "{error}");
+
+    run(&ops, TransferMode::Hardlink, &NATIVE_FILE_CALLS).expect("hardlink");
+    assert_eq!(fs::read(&target).expect("linked file"), b"data");
+}
+
+#[test]
+fn a_file_that_appears_during_the_run_is_not_replaced() {
+    let temp = TempDir::new().expect("temp");
+    let late = temp.path().join("late");
+    let ops = vec![
+        FileOp {
+            source: None,
+            target: temp.path().join("generated"),
+            content: OpContent::Generated(0),
+        },
+        text_op(None, late.clone(), "ours"),
+    ];
+    let generate = |_: usize, _: &Path| {
+        fs::write(&late, "theirs").expect("late file");
+        Ok(())
+    };
+
+    apply(&ops, TransferMode::Copy, &generate, &NATIVE_FILE_CALLS).expect_err("taken");
+
+    assert_eq!(snapshot(temp.path()), [(late, b"theirs".to_vec())]);
+}

@@ -6,14 +6,14 @@ use super::*;
 
 /// What a dry-run plan reports beyond the command, family, and label.
 #[derive(Default)]
-struct PlanReportOptions {
-    writes: Vec<String>,
-    downloads: Vec<String>,
-    notes: Vec<String>,
-    read_only: bool,
+pub(super) struct PlanReportOptions {
+    pub(super) writes: Vec<String>,
+    pub(super) downloads: Vec<String>,
+    pub(super) notes: Vec<String>,
+    pub(super) read_only: bool,
     /// An extra `details` entry keyed by the command name.
-    command_details: Option<(&'static str, Value)>,
-    warnings: Vec<String>,
+    pub(super) command_details: Option<(&'static str, Value)>,
+    pub(super) warnings: Vec<String>,
 }
 
 impl CliApp {
@@ -78,6 +78,7 @@ impl CliApp {
             Commands::Setup(args) => Some(self.plan_setup_dry_run(args)),
             Commands::Identify(args) => Some(self.plan_identify_dry_run(args)),
             Commands::Playlist(args) => Some(self.plan_playlist_dry_run(args)),
+            Commands::Rename(args) => Some(self.plan_rename_dry_run(args)),
             _ => Some(self.read_only_dry_run(Self::command_name(command))),
         }
     }
@@ -316,10 +317,12 @@ impl CliApp {
         match planned {
             Ok(job) => {
                 let plan = json!(job.dry_run_plan());
+                let mut label = "dry run: would write the playlist; nothing written".to_string();
+                label.push_str(&super::rename::change_lines(job.changes()));
                 self.plan_report(
                     command,
                     OperationFamily::Command,
-                    "dry run: would write the playlist; nothing written",
+                    &label,
                     PlanReportOptions {
                         writes: job
                             .writes()
@@ -886,7 +889,7 @@ impl CliApp {
         )
     }
 
-    fn plan_report(
+    pub(super) fn plan_report(
         &self,
         command: &str,
         family: OperationFamily,
