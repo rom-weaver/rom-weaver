@@ -1270,6 +1270,14 @@ fn staged_output_writes_in_place_when_a_rename_would_lose_something() {
         assert!(StagedOutput::new(&opened).expect("stage").is_staged());
     }
 
+    // Writing in place would clear the compression flag, so it is not something to keep.
+    #[cfg(target_os = "macos")]
+    {
+        let compressed = root.join("compressed.zip");
+        write_compressed(&compressed, b"old");
+        assert!(StagedOutput::new(&compressed).expect("stage").is_staged());
+    }
+
     // A directory that denies deletes would refuse the rename.
     #[cfg(target_os = "macos")]
     {
@@ -1301,6 +1309,36 @@ fn staged_output_writes_in_place_when_a_rename_would_lose_something() {
     }
 
     fs::remove_dir_all(&root).expect("cleanup");
+}
+
+/// Writes a file that macOS treats as compressed, with its content in an attribute.
+#[cfg(target_os = "macos")]
+fn write_compressed(path: &std::path::Path, content: &[u8]) {
+    use std::os::unix::ffi::OsStrExt;
+
+    // `<sys/decmpfs.h>`: magic, type 3 (content in the attribute), and size. The 0xFF byte
+    // marks content stored as is.
+    let mut header = b"fpmc\x03\0\0\0".to_vec();
+    header.extend((content.len() as u64).to_le_bytes());
+    header.push(0xFF);
+    header.extend(content);
+    fs::write(path, b"").expect("seed output");
+    let c_path = std::ffi::CString::new(path.as_os_str().as_bytes()).expect("path");
+    // SAFETY: both strings are valid C strings and `header` is valid for its length.
+    unsafe {
+        let set = libc::setxattr(
+            c_path.as_ptr(),
+            c"com.apple.decmpfs".as_ptr(),
+            header.as_ptr().cast(),
+            header.len(),
+            0,
+            libc::XATTR_SHOWCOMPRESSION,
+        );
+        assert_eq!(set, 0, "{}", std::io::Error::last_os_error());
+        let flagged = libc::chflags(c_path.as_ptr(), libc::UF_COMPRESSED);
+        assert_eq!(flagged, 0, "{}", std::io::Error::last_os_error());
+    }
+    assert_eq!(fs::read(path).expect("read"), content);
 }
 
 #[cfg(target_os = "macos")]

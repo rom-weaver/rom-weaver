@@ -220,10 +220,14 @@ impl StagedOutput {
         // a rename would keep.
         let lost = crate::output_replace::rename_would_lose(&target, &metadata, &staged);
         // A macOS ACL can deny deleting the sibling, which would also stop the rename.
-        let kept = fs::remove_file(&staged)
-            .err()
-            .map(|_| "a new file in the directory could not be removed");
-        if let Some(reason) = lost.or(kept) {
+        let removed = fs::remove_file(&staged);
+        if let Err(error) = &removed {
+            tracing::debug!(%error, staged = %staged.display(), "the empty sibling stays");
+        }
+        let undeletable = removed
+            .is_err()
+            .then_some("a new file in the directory could not be removed");
+        if let Some(reason) = lost.or(undeletable) {
             crate::unregister_live_temp_dir(&staged);
             tracing::debug!(output = %output.display(), reason, "replacing the output in place");
             return Ok(in_place());
