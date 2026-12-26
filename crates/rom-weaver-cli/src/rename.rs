@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use super::display_text::display_text;
 use super::relocate::{self, FileOp};
 use super::*;
 
@@ -24,7 +25,12 @@ struct RenamePlan {
 pub(super) fn change_lines(changes: impl IntoIterator<Item = (PathBuf, PathBuf)>) -> String {
     changes
         .into_iter()
-        .map(|(old, new)| format!("\n{} -> {}", old.display(), new.display()))
+        .map(|(old, new)| {
+            // Escaped, so only the separators added here can break a line.
+            let old = old.display().to_string();
+            let new = new.display().to_string();
+            format!("\n{} -> {}", display_text(&old), display_text(&new))
+        })
         .collect()
 }
 
@@ -94,7 +100,7 @@ fn plan_pack_rename(args: &RenameCommand, mode: TransferMode) -> Result<RenamePl
         .iter()
         .zip(&ops)
         .map(|(file, op)| (PathBuf::from(&file.source), op.target.clone()))
-        .filter(|(old, new)| old != new)
+        .filter(|(old, new)| !playlist::is_same_path(old, new))
         .collect();
     let mut warnings = plan.warnings();
     warnings.extend(pack_folder_warning(args, &ops)?);
@@ -122,9 +128,21 @@ fn plan_disc_rename(args: &RenameCommand, mode: TransferMode) -> Result<RenamePl
     })
 }
 
+/// Refuse an input that is not part of a pack, which a pack rename would leave behind.
+fn check_every_input_is_msu1(inputs: &[PathBuf]) -> Result<()> {
+    match inputs.iter().find(|input| !is_msu1_input(input)) {
+        Some(input) => Err(RomWeaverError::Validation(format!(
+            "`{}` is not an MSU-1 pack file, so it would be left out; rename discs and MSU-1 packs in separate runs",
+            input.display()
+        ))),
+        None => Ok(()),
+    }
+}
+
 fn plan_rename(args: &RenameCommand) -> Result<RenamePlan> {
     let mode = args.mode.unwrap_or(TransferMode::Move);
     if args.input.iter().any(|input| is_msu1_input(input)) {
+        check_every_input_is_msu1(&args.input)?;
         plan_pack_rename(args, mode)
     } else {
         plan_disc_rename(args, mode)

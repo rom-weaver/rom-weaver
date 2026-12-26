@@ -366,3 +366,295 @@ fn old_msu1_topic_opens_the_rename_man_page() {
         command_stdout(&["man", "rename"], 0)
     );
 }
+
+fn human(args: &[&str]) -> String {
+    String::from_utf8(command_stdout(args, 0)).expect("utf-8")
+}
+
+#[cfg(unix)]
+#[test]
+fn a_move_refuses_a_symlinked_disc_sheet_and_copy_keeps_the_link() {
+    use std::os::unix::fs::symlink;
+    for absolute in [false, true] {
+        let temp = setup_temp_dir();
+        let dir = temp.path().join("discs");
+        let real = write_disc(&dir, "d1");
+        let link = dir.join("link.cue");
+        let destination = if absolute {
+            Path::new(&real)
+        } else {
+            Path::new("d1.cue")
+        };
+        symlink(destination, &link).expect("link");
+        let link_text = link.to_str().expect("utf-8");
+        let out = temp.path().join("out");
+        let out_text = out.to_str().expect("utf-8");
+        let folder = format!("{out_text}/");
+        let before = tree(&dir);
+
+        for args in [
+            &["rename", "-i", link_text, "--name", "X"][..],
+            &["rename", "-i", link_text, "--name", "X", "-o", out_text],
+            &["rename", "-i", link_text, "--name", "X", "--playlist"],
+            &["rename", "-i", link_text, "--name", "X", "--dry-run"],
+            &["playlist", "-i", link_text, "--rename", "--name", "X"],
+            &["playlist", "-i", link_text, "-o", &folder],
+        ] {
+            let json = run(args, 1);
+
+            assert!(json.to_string().contains("--mode copy"), "{json}");
+            assert_eq!(tree(&dir), before, "{args:?}");
+            assert!(!out.exists(), "{args:?}");
+        }
+
+        for mode in ["copy", "hardlink"] {
+            let out = temp.path().join(mode);
+            let out_text = out.to_str().expect("utf-8");
+            run(
+                &[
+                    "rename", "-i", link_text, "--name", "X", "-o", out_text, "--mode", mode,
+                ],
+                0,
+            );
+
+            assert_eq!(text(&out.join("X (Disc 1).cue")), sheet("X (Disc 1).bin"));
+            assert_eq!(text(&out.join("X (Disc 1).bin")), "d1");
+            assert_eq!(tree(&dir), before, "{mode}");
+            assert!(fs::symlink_metadata(&link).expect("link").is_symlink());
+        }
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_move_keeps_a_set_with_symlinked_tracks_and_sbi_readable() {
+    use std::os::unix::fs::symlink;
+    let temp = setup_temp_dir();
+    let dir = temp.path().join("discs");
+    let store = temp.path().join("store");
+    fs::create_dir_all(&dir).expect("discs");
+    fs::create_dir_all(&store).expect("store");
+    for (name, data) in [("data.bin", "track"), ("data.sbi", "sbi")] {
+        fs::write(store.join(name), data).expect("data");
+    }
+    symlink("../store/data.bin", dir.join("d1.bin")).expect("track link");
+    symlink(store.join("data.sbi"), dir.join("d1.sbi")).expect("sbi link");
+    let cue = dir.join("d1.cue");
+    fs::write(&cue, sheet("d1.bin")).expect("cue");
+
+    run(
+        &["rename", "-i", cue.to_str().expect("utf-8"), "--name", "X"],
+        0,
+    );
+
+    assert_eq!(text(&dir.join("X (Disc 1).cue")), sheet("X (Disc 1).bin"));
+    assert_eq!(text(&dir.join("X (Disc 1).bin")), "track");
+    assert_eq!(text(&dir.join("X (Disc 1).sbi")), "sbi");
+    assert_eq!(tree(&store).len(), 2);
+}
+
+#[test]
+fn rename_refuses_a_disc_mixed_with_an_msu1_pack() {
+    let temp = setup_temp_dir();
+    let disc = write_disc(temp.path(), "d1");
+    let msu = temp.path().join("Old.msu");
+    fs::write(&msu, "data").expect("msu");
+    let before = tree(temp.path());
+
+    let json = run(
+        &[
+            "rename",
+            "-i",
+            msu.to_str().expect("utf-8"),
+            "-i",
+            &disc,
+            "--name",
+            "New",
+        ],
+        1,
+    );
+
+    assert!(json.to_string().contains("d1.cue"), "{json}");
+    assert_eq!(tree(temp.path()), before);
+}
+
+#[test]
+fn a_missing_input_names_the_command_that_ran() {
+    let temp = setup_temp_dir();
+    let missing = temp.path().join("missing.cue");
+
+    let json = run(
+        &[
+            "rename",
+            "-i",
+            missing.to_str().expect("utf-8"),
+            "--name",
+            "X",
+        ],
+        1,
+    );
+
+    let label = json["label"].as_str().expect("label");
+    assert!(label.contains("rename input"), "{label}");
+    assert!(!label.contains("playlist"), "{label}");
+}
+
+#[test]
+fn a_dry_run_prints_each_rename_on_its_own_line() {
+    let temp = setup_temp_dir();
+    let one = write_disc(temp.path(), "d1");
+    let out = temp.path().join("out");
+    let out_text = out.to_str().expect("utf-8");
+    for args in [
+        &[
+            "rename",
+            "-i",
+            &one,
+            "--name",
+            "X",
+            "-o",
+            out_text,
+            "--dry-run",
+        ][..],
+        &[
+            "playlist",
+            "-i",
+            &one,
+            "-o",
+            out_text,
+            "--rename",
+            "--name",
+            "X",
+            "--dry-run",
+        ],
+    ] {
+        let printed = human(args);
+
+        for name in ["X (Disc 1).cue", "X (Disc 1).bin"] {
+            let old = temp.path().join(if name.ends_with("cue") {
+                "d1.cue"
+            } else {
+                "d1.bin"
+            });
+            let line = format!("{} -> {}", old.display(), out.join(name).display());
+            assert!(printed.lines().any(|printed| printed == line), "{printed}");
+        }
+        let joined = printed
+            .lines()
+            .any(|line| line.contains(" -> ") && line.contains("\\n"));
+        assert!(!joined, "{printed}");
+    }
+}
+
+#[test]
+fn files_already_named_right_are_not_reported_as_renamed() {
+    let temp = setup_temp_dir();
+    fs::write(temp.path().join("Game.msu"), "data").expect("msu");
+    fs::write(temp.path().join("Game-1.pcm"), b"MSU1\0\0\0\0one!").expect("pcm");
+    write_disc(temp.path(), "Disc (Disc 1)");
+    for args in [
+        &[
+            "rename",
+            "-i",
+            "Game.msu",
+            "-i",
+            "Game-1.pcm",
+            "--name",
+            "Game",
+        ][..],
+        &["rename", "-i", "./Disc (Disc 1).cue", "--name", "Disc"],
+        &[
+            "playlist",
+            "-i",
+            "./Disc (Disc 1).cue",
+            "--rename",
+            "--name",
+            "Disc",
+        ],
+    ] {
+        let mut command = Command::cargo_bin("rom-weaver").expect("binary");
+        command.current_dir(temp.path()).args(args).arg("--dry-run");
+        let printed = command.assert().code(0).get_output().stdout.clone();
+        let printed = String::from_utf8(printed).expect("utf-8");
+
+        assert!(!printed.contains(" -> "), "{printed}");
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_move_that_cannot_delete_its_originals_fails_and_leaves_one_copy() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = setup_temp_dir();
+    let dir = temp.path().join("discs");
+    let one = write_disc(&dir, "d1");
+    // Usually a second filesystem, where the move copies and then deletes.
+    let other = TempDir::new_in("/dev/shm").expect("shm");
+    let out = other.path().join("out");
+    let before = tree(&dir);
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o555)).expect("read-only");
+
+    let json = run(
+        &[
+            "rename",
+            "-i",
+            &one,
+            "--name",
+            "X",
+            "-o",
+            out.to_str().expect("utf-8"),
+        ],
+        1,
+    );
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).expect("writable");
+
+    assert!(json.to_string().contains("--mode copy"), "{json}");
+    assert_eq!(tree(&dir), before);
+    assert!(!out.join("X (Disc 1).cue").exists() && !out.join("X (Disc 1).bin").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_ctrl_c_during_a_forced_copy_keeps_the_file_being_replaced() {
+    use std::os::unix::process::CommandExt;
+    use std::time::{Duration, Instant};
+    const SOURCE_BYTES: u64 = 512 * 1024 * 1024;
+    let temp = setup_temp_dir();
+    let source = temp.path().join("big.chd");
+    File::create(&source)
+        .and_then(|file| file.set_len(SOURCE_BYTES))
+        .expect("sparse source");
+    let target = temp.path().join("X (Disc 1).chd");
+    fs::write(&target, "old").expect("existing");
+    let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin("rom-weaver"));
+    command
+        .args(["rename", "--name", "X", "--mode", "copy", "--force", "-i"])
+        .arg(&source)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    // The runner can start tests with SIGINT ignored.
+    // SAFETY: only async-signal-safe signal() runs between fork and exec.
+    unsafe {
+        command.pre_exec(|| {
+            libc::signal(libc::SIGINT, libc::SIG_DFL);
+            Ok(())
+        });
+    }
+    let mut child = command.spawn().expect("spawn rename");
+    let deadline = Instant::now() + Duration::from_secs(60);
+    // The new copy is growing: longer than the old file, so it is not the old file.
+    while !fs::metadata(&target).is_ok_and(|metadata| metadata.len() > 3) {
+        assert!(Instant::now() < deadline, "the copy never started");
+        assert!(child.try_wait().expect("status").is_none(), "ended early");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    // SAFETY: the child is alive and SIGINT is a valid signal.
+    assert_eq!(unsafe { libc::kill(child.id() as i32, libc::SIGINT) }, 0);
+
+    let status = child.wait().expect("wait");
+
+    assert_eq!(status.code(), Some(130), "{status:?}");
+    assert_eq!(text(&target), "old");
+    assert_eq!(fs::metadata(&source).expect("source").len(), SOURCE_BYTES);
+    assert_eq!(fs::read_dir(temp.path()).expect("list").count(), 2);
+}

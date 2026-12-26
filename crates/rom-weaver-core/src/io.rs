@@ -400,6 +400,15 @@ const FILES_EQUAL_BUFFER_BYTES: usize = 64 * 1024;
 /// True when both files have the same length and bytes. Compares lengths first, then reads in
 /// chunks and stops at the first difference.
 pub fn files_equal(left: &Path, right: &Path) -> Result<bool> {
+    files_equal_cancelable(left, right, &crate::CancellationToken::new())
+}
+
+/// Like [`files_equal`], but checks `token` before each chunk.
+pub fn files_equal_cancelable(
+    left: &Path,
+    right: &Path,
+    token: &crate::CancellationToken,
+) -> Result<bool> {
     if fs::metadata(left)?.len() != fs::metadata(right)?.len() {
         return Ok(false);
     }
@@ -408,6 +417,7 @@ pub fn files_equal(left: &Path, right: &Path) -> Result<bool> {
     let mut left_buffer = vec![0u8; FILES_EQUAL_BUFFER_BYTES];
     let mut right_buffer = vec![0u8; FILES_EQUAL_BUFFER_BYTES];
     loop {
+        token.check()?;
         let left_read = read_full(&mut left_file, &mut left_buffer)?;
         let right_read = read_full(&mut right_file, &mut right_buffer)?;
         if left_buffer[..left_read] != right_buffer[..right_read] {

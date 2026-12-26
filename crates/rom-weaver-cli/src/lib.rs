@@ -16,6 +16,7 @@ mod checksum_output;
 mod cli;
 #[cfg(not(target_arch = "wasm32"))]
 mod cli_inputs;
+mod display_text;
 #[cfg(not(target_arch = "wasm32"))]
 mod emulator_runtime;
 #[cfg(not(target_arch = "wasm32"))]

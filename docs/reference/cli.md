@@ -706,7 +706,7 @@ Procedures: [Make a RetroArch playlist in the browser](../how-to/identify-roms-b
 
 ## Rename
 
-`rename` gives the discs of a game, or an MSU-1 audio pack, a new name. Required: `--input`, and `--rom` or `--name`. A folder, ZIP, `.msu1`, `.msu`, or `.pcm` input makes it an MSU-1 rename; other inputs are discs.
+`rename` gives the discs of a game, or an MSU-1 audio pack, a new name. Required: `--input`, and `--rom` or `--name`. A folder, ZIP, `.msu1`, `.msu`, or `.pcm` input makes it an MSU-1 rename; other inputs are discs. One run cannot mix the two.
 
 | Flag | Meaning |
 | --- | --- |
@@ -721,9 +721,9 @@ Procedures: [Make a RetroArch playlist in the browser](../how-to/identify-roms-b
 
 Discs are numbered and renamed as [`playlist --rename`](#playlist) does: `<name> (Disc N)`, with their track files, sheets, and LibCrypt `.sbi`. An MSU-1 pack becomes `<name>.msu` for the data file and `<name>-N.pcm` for each track.
 
-All names are checked before any file changes, and a failed or cancelled run puts every file back. A file that already has a new name stops the command without `--force`.
+All names are checked before any file changes, and a failed or cancelled run puts every file back. A move that cannot delete an original fails the same way. A file that already has a new name stops the command without `--force`.
 
-`copy` and `hardlink` leave the originals, so they never replace one. A rewritten sheet is always a new file, never a link. A ZIP or `.msu1` input needs `--mode copy`. `hardlink` fails across filesystems. `move` across filesystems copies each file, compares the copy, and then deletes the original. `move` does not take a relative symlink to another folder, where it would break. `hardlink` of a symlink links the file it points to.
+`copy` and `hardlink` leave the originals, so they never replace one. A rewritten sheet is always a new file, never a link. A ZIP or `.msu1` input needs `--mode copy`. `hardlink` fails across filesystems. `move` across filesystems copies each file, compares the copy, and then deletes the original. `move` needs permission to delete each original. It does not take a symlinked `.cue` or `.gdi`, or a relative symlink to another folder, where it would break; use `--mode copy`. `hardlink` of a symlink links the file it points to.
 
 An MSU-1 pack renamed without `--output` stays in its folder. If `--rom` is in another folder, the command warns that emulators will not find the pack.
 
@@ -750,7 +750,7 @@ A folder output moves the discs into it, and `--rename` without a folder or ZIP 
 | `--name GAME` | The game's name. Defaults to the `.zip` name, else the first disc's name without its extension and disc marker. Not valid with an `.m3u` output, which names the playlist itself. |
 | `--layout LAYOUT` | How a ZIP or folder output arranges the files (default `flat`). |
 | `--rename` | Name the discs `<game> (Disc N)` in playlist order, with their track files, sheets, and LibCrypt `.sbi` to match. Without a ZIP or folder output, renames the discs in place. |
-| `--mode MODE` | `move` (default), `copy`, or `hardlink`. |
+| `--mode MODE` | `move` (default), `copy`, or `hardlink`. A ZIP output and `--compress` only copy. A plain `.m3u` output without `--rename` leaves the discs where they are. |
 | `-j`, `--threads auto\|N` | Threads for `--compress` and `zstd` ZIP output. Default `auto`. |
 | `--compress` | Compress each disc: RVZ for GameCube and Wii, CHD for other discs. Lists the compressed files. Needs a ZIP or folder output. |
 | `--codec CODEC` | Compression of a ZIP output: `store`, `deflate`, or `zstd` (default `deflate`). Not valid with another output. |

@@ -9,6 +9,7 @@ use std::ops::Range;
 use std::path::{Component, Path, PathBuf};
 
 use super::relocate::{self, FileOp, OpContent};
+use super::weave_apply;
 use super::*;
 use rom_weaver_core::{IoOp, IoResultExt, natural_cmp_ignore_case as natural_cmp};
 
@@ -207,6 +208,14 @@ pub(super) fn absolute_normalized(path: &Path) -> Result<PathBuf> {
 }
 
 /// `target` as a `/`-separated path relative to the directory `base_dir`.
+/// Whether both spell one path, such as `Game.cue` and `./Game.cue`.
+pub(super) fn is_same_path(left: &Path, right: &Path) -> bool {
+    matches!(
+        (absolute_normalized(left), absolute_normalized(right)),
+        (Ok(left), Ok(right)) if left == right
+    )
+}
+
 pub(crate) fn relative_playlist_path(base_dir: &Path, target: &Path) -> Result<String> {
     let base = absolute_normalized(base_dir)?;
     let target = absolute_normalized(target)?;
@@ -842,7 +851,7 @@ impl PlaylistJob {
         self.ops
             .iter()
             .filter_map(|op| Some((op.source.clone()?, op.target.clone())))
-            .filter(|(source, target)| source != target)
+            .filter(|(source, target)| !is_same_path(source, target))
             .collect()
     }
 
@@ -873,11 +882,11 @@ fn folder_target(folder: &Path, entry_path: &str) -> PathBuf {
         .fold(folder.to_path_buf(), |path, part| path.join(part))
 }
 
-fn check_inputs_are_files(inputs: &[PathBuf]) -> Result<()> {
+fn check_inputs_are_files(command: &str, inputs: &[PathBuf]) -> Result<()> {
     for input in inputs {
         if !input.is_file() {
             return Err(RomWeaverError::Validation(format!(
-                "playlist input `{}` is not a readable file",
+                "{command} input `{}` is not a readable file",
                 input.display()
             )));
         }
@@ -926,7 +935,7 @@ fn plan_rename_in_place(args: &PlaylistCommand) -> Result<PlaylistJob> {
                 .to_string(),
         ));
     }
-    check_inputs_are_files(&args.input)?;
+    check_inputs_are_files("playlist", &args.input)?;
     let discs = plan_playlist(&args.input, !args.no_sort, true, &args.staged_paths)?;
     let folder = discs[0]
         .path
@@ -1150,7 +1159,7 @@ pub(super) fn plan_job(
     }
     let kind = checked_output_kind(args)?;
     let mode = checked_mode(args, kind)?;
-    check_inputs_are_files(&args.input)?;
+    check_inputs_are_files("playlist", &args.input)?;
     let renames_in_place = kind == PlaylistOutput::M3u && args.rename;
     let discs = plan_playlist(
         &args.input,
@@ -1316,7 +1325,7 @@ pub(super) fn plan_rename_command(
             "`{game}` cannot name a file; leave out `/`, `\\`, and `\"`"
         ))
     })?;
-    check_inputs_are_files(&args.input)?;
+    check_inputs_are_files("rename", &args.input)?;
     plan_disc_rename(DiscRename {
         discs: plan_playlist(&args.input, true, true, &BTreeMap::new())?,
         game: &game,
@@ -1332,24 +1341,18 @@ pub(super) fn plan_rename_command(
     })
 }
 
-fn parent_folder(path: &Path) -> &Path {
-    path.parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."))
-}
-
 /// The one folder every disc is in, where `<game>.m3u` goes without `--output`.
 fn shared_disc_folder(discs: &[PlannedDisc]) -> Result<PathBuf> {
-    let folder = parent_folder(&discs[0].path);
+    let folder = weave_apply::parent_dir(&discs[0].path);
     for disc in discs {
-        if absolute_normalized(parent_folder(&disc.path))? != absolute_normalized(folder)? {
+        if !is_same_path(&weave_apply::parent_dir(&disc.path), &folder) {
             return Err(RomWeaverError::Validation(format!(
                 "the discs are in different folders, so the playlist has no one folder; `{}` is in another; pass -o",
                 disc.path.display()
             )));
         }
     }
-    Ok(folder.to_path_buf())
+    Ok(folder)
 }
 
 fn plan_disc_rename(request: DiscRename) -> Result<PlaylistJob> {
@@ -1382,20 +1385,25 @@ fn plan_disc_rename(request: DiscRename) -> Result<PlaylistJob> {
         }
         RenamedPlaylist::At(path) => Some(path),
     };
-    let folder = playlist.as_deref().map_or(Path::new("."), parent_folder);
+    let folder = playlist
+        .as_deref()
+        .map_or_else(|| PathBuf::from("."), weave_apply::parent_dir);
     let mut lines = Vec::with_capacity(discs.len());
     for op in &ops[..discs.len()] {
         lines.push(if flat || playlist.is_none() {
             file_name_of(&op.target)
         } else {
-            relative_playlist_path(folder, &op.target)?
+            relative_playlist_path(&folder, &op.target)?
         });
     }
     check_lines_are_unique(&lines)?;
     let renames = ops
         .iter()
         .filter_map(|op| {
-            let source = op.source.as_ref().filter(|source| **source != op.target)?;
+            let source = op
+                .source
+                .as_ref()
+                .filter(|source| !is_same_path(source, &op.target))?;
             Some(PlaylistRename {
                 from: source.display().to_string(),
                 to: file_name_of(&op.target),

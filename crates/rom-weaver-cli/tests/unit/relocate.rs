@@ -1,4 +1,5 @@
 use std::cell::Cell;
+use std::io::Write as _;
 
 use super::*;
 use assert_fs::TempDir;
@@ -365,4 +366,230 @@ fn a_file_that_appears_during_the_run_is_not_replaced() {
     apply(&ops, TransferMode::Copy, &generate, &NATIVE_FILE_CALLS).expect_err("taken");
 
     assert_eq!(snapshot(temp.path()), [(late, b"theirs".to_vec())]);
+}
+
+/// Reruns the calling test alone in a child process, since the cancel token and the registry of
+/// in-progress outputs are process-wide. True in the parent, which has nothing left to do.
+fn ran_in_own_process(test: &str) -> bool {
+    const CHILD: &str = "ROM_WEAVER_RELOCATE_TEST_CHILD";
+    if std::env::var_os(CHILD).is_some() {
+        return false;
+    }
+    let (_, module) = module_path!().split_once("::").expect("module");
+    let output = std::process::Command::new(std::env::current_exe().expect("test binary"))
+        .args([&format!("{module}::{test}"), "--exact", "--nocapture"])
+        .env(CHILD, "1")
+        .output()
+        .expect("child test");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && stdout.contains("1 passed"),
+        "{stdout}{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    true
+}
+
+#[test]
+fn a_cancel_cleanup_after_a_rollback_keeps_the_restored_files() {
+    if ran_in_own_process("a_cancel_cleanup_after_a_rollback_keeps_the_restored_files") {
+        return;
+    }
+    let fail = |file: &mut fs::File, bytes: &[u8]| {
+        if bytes == b"fail" {
+            return Err(io::Error::other("injected"));
+        }
+        file.write_all(bytes)
+    };
+    let calls = FileCalls {
+        write: &fail,
+        ..NATIVE_FILE_CALLS
+    };
+    let temp = TempDir::new().expect("temp");
+    let sheet = write(temp.path(), "a.cue", "old sheet");
+    let one = write(temp.path(), "one", "1");
+    let two = write(temp.path(), "two", "2");
+    let taken = write(temp.path(), "taken", "old");
+    let failing = || text_op(None, temp.path().join("list.m3u"), "fail");
+    let cases = [
+        (
+            TransferMode::Move,
+            vec![
+                text_op(Some(sheet.clone()), sheet.clone(), "new sheet"),
+                source_op(one.clone(), two.clone()),
+                source_op(two.clone(), one.clone()),
+                failing(),
+            ],
+        ),
+        (
+            TransferMode::Copy,
+            vec![source_op(one.clone(), taken.clone()), failing()],
+        ),
+    ];
+    let before = snapshot(temp.path());
+    for (mode, ops) in cases {
+        run(&ops, mode, &calls).expect_err("injected");
+        // What `finish_run` does when the run was cancelled.
+        rom_weaver_core::remove_in_progress_outputs();
+
+        assert_eq!(snapshot(temp.path()), before, "{mode:?}");
+    }
+}
+
+#[test]
+fn a_cancel_seen_before_the_originals_are_deleted_restores_them() {
+    if ran_in_own_process("a_cancel_seen_before_the_originals_are_deleted_restores_them") {
+        return;
+    }
+    // The playlist is the last file written, so no later step sees the cancel first.
+    let cancel = |file: &mut fs::File, bytes: &[u8]| {
+        if bytes == b"new.cue\n" {
+            rom_weaver_core::process_cancellation_token().cancel();
+        }
+        file.write_all(bytes)
+    };
+    let calls = FileCalls {
+        rename: &across_filesystems,
+        write: &cancel,
+        ..NATIVE_FILE_CALLS
+    };
+    let temp = TempDir::new().expect("temp");
+    let ops = disc_ops(temp.path());
+    let before = snapshot(temp.path());
+
+    let error = run(&ops, TransferMode::Move, &calls).expect_err("cancelled");
+    rom_weaver_core::remove_in_progress_outputs();
+
+    assert!(matches!(error, RomWeaverError::Cancelled), "{error}");
+    assert_eq!(snapshot(temp.path()), before);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_move_across_filesystems_from_a_read_only_folder_changes_nothing() {
+    use std::os::unix::fs::PermissionsExt;
+    let calls = FileCalls {
+        rename: &across_filesystems,
+        ..NATIVE_FILE_CALLS
+    };
+    let temp = TempDir::new().expect("temp");
+    let locked = temp.path().join("locked");
+    fs::create_dir(&locked).expect("folder");
+    let out = temp.path().join("out");
+    let ops = vec![
+        source_op(write(temp.path(), "free", "f"), out.join("free")),
+        source_op(write(&locked, "stuck", "s"), out.join("stuck")),
+    ];
+    let before = snapshot(temp.path());
+    let deleted = Cell::new(false);
+    let remove = |path: &Path| {
+        deleted.set(true);
+        fs::remove_file(path)
+    };
+    let calls = FileCalls {
+        remove: &remove,
+        ..calls
+    };
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).expect("read-only");
+
+    let result = run(&ops, TransferMode::Move, &calls);
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).expect("writable");
+
+    result.expect_err("the original cannot be removed");
+    assert_eq!(snapshot(temp.path()), before);
+    assert!(!deleted.get(), "no original is deleted");
+}
+
+/// [`disc_ops`] and one more moved file, so a copied original and a rewritten sheet are both
+/// deleted before the last one.
+fn disc_ops_and_one_more(dir: &Path) -> Vec<FileOp> {
+    let mut ops = disc_ops(dir);
+    ops.push(source_op(write(dir, "z.sbi", "z"), dir.join("out/z.sbi")));
+    ops
+}
+
+#[test]
+fn an_original_that_cannot_be_deleted_brings_back_those_already_deleted() {
+    for deletes_anyway in [false, true] {
+        let temp = TempDir::new().expect("temp");
+        let ops = disc_ops_and_one_more(temp.path());
+        let before = snapshot(temp.path());
+        let removes = Cell::new(0);
+        let remove = |path: &Path| {
+            removes.set(removes.get() + 1);
+            if removes.get() < 4 || deletes_anyway {
+                fs::remove_file(path)?;
+            }
+            if removes.get() == 4 {
+                return Err(io::Error::other("injected"));
+            }
+            Ok(())
+        };
+        let calls = FileCalls {
+            rename: &across_filesystems,
+            remove: &remove,
+            ..NATIVE_FILE_CALLS
+        };
+
+        let error = run(&ops, TransferMode::Move, &calls).expect_err("injected");
+
+        assert!(error.to_string().contains("injected"), "{error}");
+        assert_eq!(snapshot(temp.path()), before, "{deletes_anyway}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn an_original_that_cannot_be_put_back_keeps_every_new_file() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = TempDir::new().expect("temp");
+    let ops = disc_ops_and_one_more(temp.path());
+    let copy = temp.path().join("out/new.bin");
+    let removes = Cell::new(0);
+    let remove = |path: &Path| {
+        removes.set(removes.get() + 1);
+        if removes.get() == 4 {
+            fs::set_permissions(&copy, fs::Permissions::from_mode(0o000))?;
+            return Err(io::Error::other("injected"));
+        }
+        fs::remove_file(path)
+    };
+    let calls = FileCalls {
+        rename: &across_filesystems,
+        remove: &remove,
+        ..NATIVE_FILE_CALLS
+    };
+
+    let error = run(&ops, TransferMode::Move, &calls).expect_err("injected");
+
+    assert!(error.to_string().contains("new files are kept"), "{error}");
+    fs::set_permissions(&copy, fs::Permissions::from_mode(0o644)).expect("readable");
+    assert_eq!(fs::read(&copy).expect("bin"), b"track a");
+    for name in ["new.sbi", "new.cue", "new.m3u", "z.sbi"] {
+        assert!(temp.path().join("out").join(name).exists(), "{name}");
+    }
+}
+
+#[test]
+fn a_forced_exit_while_originals_are_deleted_keeps_the_new_files() {
+    if ran_in_own_process("a_forced_exit_while_originals_are_deleted_keeps_the_new_files") {
+        return;
+    }
+    let temp = TempDir::new().expect("temp");
+    let ops = disc_ops(temp.path());
+    // What a second Ctrl-C does before it exits.
+    let remove = |path: &Path| {
+        rom_weaver_core::remove_in_progress_outputs();
+        fs::remove_file(path)
+    };
+    let calls = FileCalls {
+        rename: &across_filesystems,
+        remove: &remove,
+        ..NATIVE_FILE_CALLS
+    };
+
+    run(&ops, TransferMode::Move, &calls).expect("move");
+
+    assert_eq!(snapshot(temp.path()).len(), 4);
+    assert!(temp.path().join("out/new.bin").exists());
 }

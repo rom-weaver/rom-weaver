@@ -4,7 +4,7 @@
 //! them all on failure. An original or replaced file is deleted only after every change worked.
 
 use std::collections::HashSet;
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use super::*;
@@ -33,6 +33,8 @@ pub(super) struct FileCalls<'a> {
     pub(super) rename: &'a dyn Fn(&Path, &Path) -> io::Result<()>,
     pub(super) hard_link: &'a dyn Fn(&Path, &Path) -> io::Result<()>,
     pub(super) write: &'a dyn Fn(&mut fs::File, &[u8]) -> io::Result<()>,
+    /// Deletes an original a move has finished with.
+    pub(super) remove: &'a dyn Fn(&Path) -> io::Result<()>,
 }
 
 fn rename_file(from: &Path, to: &Path) -> io::Result<()> {
@@ -47,10 +49,15 @@ fn write_bytes(file: &mut fs::File, bytes: &[u8]) -> io::Result<()> {
     file.write_all(bytes)
 }
 
+fn remove_original(path: &Path) -> io::Result<()> {
+    fs::remove_file(path)
+}
+
 pub(super) const NATIVE_FILE_CALLS: FileCalls<'static> = FileCalls {
     rename: &rename_file,
     hard_link: &link_file,
     write: &write_bytes,
+    remove: &remove_original,
 };
 
 fn path_key(path: &Path) -> Result<PathBuf> {
@@ -142,6 +149,27 @@ fn check_relative_link_still_resolves(op: &FileOp) -> Result<()> {
     Ok(())
 }
 
+/// Refuse to move a symlinked disc sheet: the sheet it points to would keep naming the old tracks.
+fn check_sheet_is_not_a_link(source: &Path) -> Result<()> {
+    if is_symlink(source) && rom_weaver_core::detect_disc_sheet(source).is_some() {
+        return Err(RomWeaverError::Validation(format!(
+            "`{}` is a link to a disc sheet, which would be left naming tracks that are gone; use --mode copy",
+            source.display()
+        )));
+    }
+    Ok(())
+}
+
+/// Refuse to move a file out of a folder it cannot be deleted from.
+fn check_can_be_removed(source: &Path) -> Result<()> {
+    path_access::check_writable_dir(&weave_apply::parent_dir(source)).map_err(|error| {
+        RomWeaverError::Validation(format!(
+            "`{}` cannot be moved: {error}; use --mode copy",
+            source.display()
+        ))
+    })
+}
+
 /// Refuse a plan that would lose a file, before anything changes. `force` is `None` for a command
 /// without `--force`.
 pub(super) fn check(ops: &[FileOp], mode: TransferMode, force: Option<bool>) -> Result<()> {
@@ -160,6 +188,10 @@ pub(super) fn check(ops: &[FileOp], mode: TransferMode, force: Option<bool>) -> 
     }
     if mode == TransferMode::Move {
         check_each_file_moves_once(ops)?;
+        for source in &sources {
+            check_sheet_is_not_a_link(source)?;
+            check_can_be_removed(source)?;
+        }
         for op in &changes {
             check_relative_link_still_resolves(op)?;
         }
@@ -233,12 +265,51 @@ fn rename_to_free_name(calls: &FileCalls, from: &Path, to: &Path) -> io::Result<
     (calls.rename)(from, to)
 }
 
+/// An original a move deletes once every new file is in place.
+struct Original {
+    /// Where it waits to be deleted, beside its old name.
+    aside: PathBuf,
+    /// A verified copy with the same bytes; `None` for a sheet rewritten under its new name.
+    copy: Option<PathBuf>,
+}
+
+/// What can bring a deleted original back.
+enum Kept<'a> {
+    Copy(&'a Path),
+    Bytes(Vec<u8>),
+}
+
+impl Kept<'_> {
+    fn restore(&self, path: &Path) -> Result<()> {
+        match self {
+            Self::Copy(copy) => {
+                // A cancel MUST NOT stop a restore.
+                let token = CancellationToken::new();
+                let mut made = Vec::new();
+                let result = msu1::copy_to_new_file(copy, path, &token, &mut made)
+                    .and_then(|()| verify_copy(copy, path, &token));
+                rom_weaver_core::complete_in_progress_output(path);
+                result
+            }
+            Self::Bytes(bytes) => fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(path)
+                .and_then(|mut file| file.write_all(bytes).and_then(|()| file.sync_all()))
+                .io_op(IoOp::Write, path),
+        }
+    }
+}
+
 struct Transaction<'a> {
     calls: &'a FileCalls<'a>,
     token: CancellationToken,
     journal: Vec<Step>,
-    /// Originals and replaced files to delete once every change has worked.
-    discard: Vec<PathBuf>,
+    /// Every path a file has been set aside to.
+    asides: HashSet<PathBuf>,
+    originals: Vec<Original>,
+    /// Files `--force` replaced, to delete once every original is gone.
+    replaced: Vec<PathBuf>,
 }
 
 impl Transaction<'_> {
@@ -252,7 +323,23 @@ impl Transaction<'_> {
                 RomWeaverError::Validation(format!("cannot set `{}` aside", path.display()))
             })?;
         self.rename(path, &aside).io_op(IoOp::Write, path)?;
+        self.asides.insert(aside.clone());
         Ok(aside)
+    }
+
+    /// Schedule `source` for deletion. It is renamed first, which fails wherever deleting it
+    /// would, while a rollback can still undo everything.
+    fn retire(&mut self, source: &Path, copy: Option<&Path>) -> Result<()> {
+        let aside = if self.asides.contains(source) {
+            source.to_path_buf()
+        } else {
+            self.set_aside(source)?
+        };
+        self.originals.push(Original {
+            aside,
+            copy: copy.map(Path::to_path_buf),
+        });
+        Ok(())
     }
 
     fn rename(&mut self, from: &Path, to: &Path) -> io::Result<()> {
@@ -331,8 +418,7 @@ impl Transaction<'_> {
                     debug!(source = %source.display(), target = %target.display(), "moving across filesystems by copy");
                     self.copy(source, target)?;
                     verify_copy(source, target, &self.token)?;
-                    self.discard.push(source.to_path_buf());
-                    Ok(())
+                    self.retire(source, Some(target))
                 }
                 Err(error) => Err(RomWeaverError::io_path(IoOp::Write, target, error)),
             },
@@ -361,11 +447,77 @@ impl Transaction<'_> {
             self.create_parent(&op.target)?;
             if exists {
                 let replaced = self.set_aside(&op.target)?;
-                self.discard.push(replaced);
+                self.replaced.push(replaced);
             }
             self.place(op, source.as_deref(), mode, generate)?;
         }
-        self.token.check()
+        Ok(())
+    }
+
+    /// Keep the new files, then delete the originals and the replaced files. Returns a warning
+    /// for each replaced file that could not be deleted.
+    fn commit(&mut self) -> Result<Vec<String>> {
+        for step in &self.journal {
+            if let Step::Created(path) = step {
+                rom_weaver_core::complete_in_progress_output(path);
+            }
+        }
+        // A forced second Ctrl-C deletes the registered outputs, and only follows a cancel. So a
+        // run not cancelled by now still has them all.
+        self.token.check()?;
+        self.delete_originals()?;
+        let mut warnings = Vec::new();
+        for path in &self.replaced {
+            if let Err(error) = fs::remove_file(path) {
+                warnings.push(format!(
+                    "the new files are in place, but `{}` could not be removed: {error}",
+                    path.display()
+                ));
+            }
+        }
+        Ok(warnings)
+    }
+
+    /// Delete the moved originals. When one cannot be deleted, those already gone are put back
+    /// so the run can be rolled back.
+    fn delete_originals(&mut self) -> Result<()> {
+        let mut kept: Vec<(&Path, Kept)> = Vec::with_capacity(self.originals.len());
+        let mut failure = None;
+        for original in &self.originals {
+            let aside = original.aside.as_path();
+            let data = match &original.copy {
+                Some(copy) => Ok(Kept::Copy(copy)),
+                None => fs::read(aside).map(Kept::Bytes),
+            };
+            let removed = data.and_then(|data| {
+                kept.push((aside, data));
+                (self.calls.remove)(aside)
+            });
+            if let Err(error) = removed {
+                failure = Some(RomWeaverError::io_path(IoOp::Write, aside, error));
+                break;
+            }
+        }
+        let Some(error) = failure else {
+            return Ok(());
+        };
+        let lost: Vec<String> = kept
+            .iter()
+            .filter(|(aside, _)| fs::symlink_metadata(aside).is_err())
+            .filter_map(|(aside, data)| {
+                let error = data.restore(aside).err()?;
+                Some(format!("`{}`: {error}", aside.display()))
+            })
+            .collect();
+        if lost.is_empty() {
+            return Err(error);
+        }
+        // The new files are then the only good copies, so none of them is removed.
+        self.journal.clear();
+        Err(RomWeaverError::Validation(format!(
+            "{error}; the new files are kept, because these originals could not be put back: {}",
+            lost.join(", ")
+        )))
     }
 
     /// Sources that hold a new name leave it first, so swapped and case-only names work.
@@ -400,8 +552,10 @@ impl Transaction<'_> {
             OpContent::Text(text) => {
                 let mut file = self.claim(target)?;
                 (self.calls.write)(&mut file, text.as_bytes()).io_op(IoOp::Write, target)?;
-                if mode == TransferMode::Move {
-                    self.discard.extend(source.map(Path::to_path_buf));
+                if mode == TransferMode::Move
+                    && let Some(source) = source
+                {
+                    self.retire(source, None)?;
                 }
                 Ok(())
             }
@@ -428,9 +582,15 @@ impl Transaction<'_> {
                                 from.display()
                             )
                         }),
-                    Step::Created(path) => fs::remove_file(path)
-                        .err()
-                        .map(|error| format!("`{}`: {error}", path.display())),
+                    Step::Created(path) => {
+                        let removed = fs::remove_file(path);
+                        // An original may be renamed back to this path, so a cancelled run
+                        // MUST NOT delete what is there.
+                        rom_weaver_core::complete_in_progress_output(path);
+                        removed
+                            .err()
+                            .map(|error| format!("`{}`: {error}", path.display()))
+                    }
                     Step::MadeDir(path) => fs::remove_dir(path)
                         .err()
                         .map(|error| format!("`{}`: {error}", path.display())),
@@ -447,35 +607,24 @@ fn verify_copy(source: &Path, copy: &Path, token: &CancellationToken) -> Result<
         .open(copy)
         .and_then(|file| file.sync_all())
         .io_op(IoOp::Write, copy)?;
-    let mut left = fs::File::open(source).io_op(IoOp::Open, source)?;
-    let mut right = fs::File::open(copy).io_op(IoOp::Open, copy)?;
-    let mut left_bytes = vec![0; 1 << 20];
-    let mut right_bytes = vec![0; 1 << 20];
-    loop {
-        token.check()?;
-        let length = left.read(&mut left_bytes).io_op(IoOp::Inspect, source)?;
-        // A zero-length read is the source's end, where the copy MUST end too.
-        let matches = if length == 0 {
-            right.read(&mut right_bytes).io_op(IoOp::Inspect, copy)? == 0
-        } else {
-            right.read_exact(&mut right_bytes[..length]).is_ok()
-                && left_bytes[..length] == right_bytes[..length]
-        };
-        if !matches {
-            return Err(RomWeaverError::Validation(format!(
-                "the copy `{}` does not match `{}`; the original is kept",
-                copy.display(),
-                source.display()
-            )));
-        }
-        if length == 0 {
-            return Ok(());
-        }
+    let matches = rom_weaver_core::files_equal_cancelable(source, copy, token).map_err(
+        |error| match error {
+            RomWeaverError::Io(error) => RomWeaverError::io_path(IoOp::Inspect, copy, error),
+            other => other,
+        },
+    )?;
+    if !matches {
+        return Err(RomWeaverError::Validation(format!(
+            "the copy `{}` does not match `{}`; the original is kept",
+            copy.display(),
+            source.display()
+        )));
     }
+    Ok(())
 }
 
 /// Carry out a plan [`check`] accepted. A failed or cancelled run restores every file. Returns a
-/// warning for each original or replaced file that could not be deleted afterward.
+/// warning for each replaced file that could not be deleted afterward.
 pub(super) fn apply(
     ops: &[FileOp],
     mode: TransferMode,
@@ -486,34 +635,29 @@ pub(super) fn apply(
         calls,
         token: rom_weaver_core::process_cancellation_token(),
         journal: Vec::new(),
-        discard: Vec::new(),
+        asides: HashSet::new(),
+        originals: Vec::new(),
+        replaced: Vec::new(),
     };
-    if let Err(error) = transaction.run(ops, mode, generate) {
-        let failures = transaction.roll_back();
-        if failures.is_empty() {
-            return Err(error);
+    let outcome = transaction
+        .run(ops, mode, generate)
+        .and_then(|()| transaction.commit());
+    match outcome {
+        Ok(warnings) => {
+            debug!(files = ops.len(), ?mode, "placed files");
+            Ok(warnings)
         }
-        return Err(RomWeaverError::Validation(format!(
-            "{error}; undoing the changes also failed for {}",
-            failures.join(", ")
-        )));
-    }
-    for step in &transaction.journal {
-        if let Step::Created(path) = step {
-            rom_weaver_core::complete_in_progress_output(path);
-        }
-    }
-    let mut warnings = Vec::new();
-    for path in &transaction.discard {
-        if let Err(error) = fs::remove_file(path) {
-            warnings.push(format!(
-                "the new files are in place, but `{}` could not be removed: {error}",
-                path.display()
-            ));
+        Err(error) => {
+            let failures = transaction.roll_back();
+            if failures.is_empty() {
+                return Err(error);
+            }
+            Err(RomWeaverError::Validation(format!(
+                "{error}; undoing the changes also failed for {}",
+                failures.join(", ")
+            )))
         }
     }
-    debug!(files = ops.len(), ?mode, "placed files");
-    Ok(warnings)
 }
 
 #[cfg(test)]
