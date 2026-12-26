@@ -40,6 +40,8 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
   - [Weave cheats](#weave-cheats)
 - [Rename](#rename)
 - [Playlist](#playlist)
+  - [Disc numbers](#disc-numbers)
+  - [Unlisted tracks](#unlisted-tracks)
   - [RetroArch playlists](#retroarch-playlists)
 - [Supported formats](#supported-formats)
 - [JSON output](#json-output)
@@ -738,10 +740,10 @@ Recipe and output-path fields retain their bundle aliases. Command identifiers a
 | `-o`, `--output DIR` | The folder the files go in. Without it, each file stays in its own folder. |
 | `--mode MODE` | `move` (default), `copy`, or `hardlink`. |
 | `--playlist` | Also write `<name>.m3u` beside the renamed discs, or in `--output`. Discs only. Discs in different folders need `--output`. |
-| `--force` | Replace files that already have the new names. |
+| `--force` | Replace files that already have the new names, except an [unlisted track](#unlisted-tracks). |
 | `--dry-run` | List each old and new name without changing them. A ZIP or `.msu1` input is unpacked to a temporary folder. |
 
-Discs are numbered and renamed as [`playlist --rename`](#playlist) does: `<name> (Disc N)`, with their track files, sheets, and LibCrypt `.sbi`. An MSU-1 pack becomes `<name>.msu` for the data file and `<name>-N.pcm` for each track.
+Discs are numbered and renamed as [`playlist --rename`](#playlist) does: `<name> (Disc N)`, with their track files, sheets, and LibCrypt `.sbi`. [Disc numbers](#disc-numbers) sets each `N`. An MSU-1 pack becomes `<name>.msu` for the data file and `<name>-N.pcm` for each track.
 
 All names are checked before any file changes. A failed or cancelled run puts every file back. If a deleted original cannot be restored, its new file stays. A second Ctrl-C before the changes are made stops at once. Originals can then be left beside their old names with `.rw-aside-` in the name. A move that cannot delete an original fails the same way. A file that already has a new name stops the command without `--force`, and a file that takes a new name during the run stops it even with `--force`. Once every change is made, Ctrl-C no longer undoes them: the command lists the files and exits with code 130.
 
@@ -771,8 +773,8 @@ A folder output moves the discs into it. Without a folder or ZIP output, `--rena
 | `-o`, `--output PATH` | The `.m3u`, `.zip`, or folder to write. |
 | `--name GAME` | The game's name. Defaults to the `.zip` name, else the first disc's name without its extension and disc marker. Not valid with an `.m3u` output, which names the playlist itself. |
 | `--layout LAYOUT` | How a ZIP or folder output arranges the files (default `flat`). |
-| `--rename` | Name the discs `<game> (Disc N)` in playlist order, with their track files, sheets, and LibCrypt `.sbi` to match. Without a ZIP or folder output, renames the discs in place. |
-| `--mode MODE` | `move` (default), `copy`, or `hardlink`. A ZIP output and `--compress` only copy. A plain `.m3u` output without `--rename` leaves the discs where they are. |
+| `--rename` | Name the discs `<game> (Disc N)`, with their track files, sheets, and LibCrypt `.sbi` to match. Without a ZIP or folder output, renames the discs in place. |
+| `--mode MODE` | `move` (default), `copy`, or `hardlink`. A ZIP output and `--compress` only copy. Not allowed for a plain `.m3u` output, or no output, without `--rename`. |
 | `-j`, `--threads auto\|N` | Threads for `--compress` and `zstd` ZIP output. Default `auto`. |
 | `--compress` | Compress each disc: RVZ for GameCube and Wii, CHD for other discs. Lists the compressed files. Needs a ZIP or folder output. |
 | `--codec CODEC` | Compression of a ZIP output: `store`, `deflate`, or `zstd` (default `deflate`). Not valid with another output. |
@@ -792,7 +794,21 @@ A ZIP or folder output holds the playlist as `<game>.m3u`, each disc by its file
 | `m3u-folder` | `<game>.m3u/` holding `<game>.m3u` and the discs | `<disc>` | ES-DE, RetroDECK |
 | `disc-folders` | `<game>.m3u` beside one `<disc name>/` folder per disc | `<disc name>/<disc>` | igir layouts |
 
-`--rename` numbers the discs from 1 in playlist order and keeps each extension. A disc's single sheet file takes the disc's name, for example `Game (Disc 1).bin`. The `.sbi` and the `.ccd`/`.mds` data files take the disc's name too, for example `Game (Disc 1).sbi`. Several take `<disc> (Track N)`, zero-padded to the width of the file count, for example `Game (Disc 1) (Track 01).bin`. The rewritten sheet quotes names that contain spaces, and only a move deletes the source sheet. An `.mds` disc cannot be renamed, because it can name its `.mdf` inside.
+### Disc numbers
+
+A renamed disc keeps the number in its file name. Discs without a number take the lowest unused numbers. They take them in playlist order, so `--no-sort` uses the given order. Two discs with one number stop the command before any change.
+
+### Unlisted tracks
+
+`rename --force` stops when a renamed track would replace an unlisted track. The replaced file counts as one when all of these are true:
+
+- It is in the folder of the disc sheet.
+- Its name matches the sheet's name or a listed track's name. The extension, ` (Track N)`, and letter case are ignored.
+- The disc sheet does not list it, and no renamed file comes from it.
+
+`--force` replaces other files, including ones in another `--output` folder. `--dry-run` reports the same error. `playlist` has no `--force`.
+
+`--rename` sets each [disc number](#disc-numbers) and keeps each extension. A disc's single sheet file takes the disc's name, for example `Game (Disc 1).bin`. The `.sbi` and the `.ccd`/`.mds` data files take the disc's name too, for example `Game (Disc 1).sbi`. Several take `<disc> (Track N)`, zero-padded to the width of the file count, for example `Game (Disc 1) (Track 01).bin`. The rewritten sheet quotes names that contain spaces, and only a move deletes the source sheet. An `.mds` disc cannot be renamed, because it can name its `.mdf` inside.
 
 `--compress` writes GameCube and Wii discs as RVZ and other discs as CHD. Each uses that format's default codecs and level. The file is named `<disc>.rvz` or `<disc>.chd`, or `<game> (Disc N)` with that extension under `--rename`. A CHD holds the files the disc's sheet names, so they are not copied. A `.chd` or `.rvz` disc is copied as it is.
 

@@ -987,3 +987,183 @@ fn a_second_ctrl_c_after_the_changes_still_lists_the_files() {
     );
     assert!(said.contains("already"), "{said}");
 }
+
+/// The `.cue` names directly in `dir`, sorted.
+fn cues(dir: &Path) -> Vec<String> {
+    tree(dir)
+        .into_iter()
+        .map(|(name, _)| name)
+        .filter(|name| name.ends_with(".cue"))
+        .collect()
+}
+
+/// Run `args` as a dry run and for real; both fail naming every `expected` text, and no file
+/// under `dir` changes.
+fn assert_refused(dir: &Path, args: &[&str], expected: &[&str]) {
+    let before = tree(dir);
+    for dry_run in [&["--dry-run"][..], &[]] {
+        let args = [args, dry_run].concat();
+        let json = run(&args, 1);
+        for text in expected {
+            assert!(json.to_string().contains(text), "{args:?}: {json}");
+        }
+        assert_eq!(tree(dir), before, "{args:?}");
+    }
+}
+
+#[test]
+fn rename_keeps_the_disc_number_in_a_name() {
+    let temp = setup_temp_dir();
+    let dir = temp.path().join("discs");
+    let two = write_disc(&dir, "Game (Disc 2)");
+
+    let plan = run(&["rename", "-i", &two, "--name", "X", "--dry-run"], 0).to_string();
+    assert!(plan.contains("X (Disc 2).cue"), "{plan}");
+    assert!(!plan.contains("X (Disc 1)"), "{plan}");
+
+    run(&["rename", "-i", &two, "--name", "X"], 0);
+
+    assert_eq!(cues(&dir), ["X (Disc 2).cue"]);
+    assert_eq!(text(&dir.join("X (Disc 2).bin")), "Game (Disc 2)");
+}
+
+#[test]
+fn unnumbered_discs_take_the_lowest_free_numbers() {
+    for command in ["rename", "playlist"] {
+        let temp = setup_temp_dir();
+        let dir = temp.path().join("discs");
+        let discs = ["c", "b (Disc 2)", "a"].map(|stem| write_disc(&dir, stem));
+        let mut args = vec![command, "--name", "X"];
+        if command == "playlist" {
+            args.push("--rename");
+        }
+        for disc in &discs {
+            args.extend(["-i", disc]);
+        }
+
+        run(&args, 0);
+
+        for (name, data) in [
+            ("X (Disc 1).bin", "a"),
+            ("X (Disc 2).bin", "b (Disc 2)"),
+            ("X (Disc 3).bin", "c"),
+        ] {
+            assert_eq!(text(&dir.join(name)), data, "{command}");
+        }
+    }
+}
+
+#[test]
+fn two_discs_with_one_number_are_refused_before_anything_changes() {
+    let temp = setup_temp_dir();
+    let dir = temp.path().join("discs");
+    let one = write_disc(&dir.join("a"), "Game (Disc 2)");
+    let other = write_disc(&dir.join("b"), "Game (CD2)");
+    let out = format!("{}/", dir.join("out").display());
+    let inputs = ["-i", &one, "-i", &other, "--name", "X"];
+
+    for command in [&["rename"][..], &["playlist", "--rename", "-o", &out]] {
+        let args = [command, &inputs].concat();
+        assert_refused(
+            &dir,
+            &args,
+            &["Game (Disc 2).cue", "Game (CD2).cue", "both Disc 2"],
+        );
+    }
+}
+
+#[test]
+fn playlist_refuses_a_mode_that_moves_nothing() {
+    let temp = setup_temp_dir();
+    let dir = temp.path().join("discs");
+    let one = write_disc(&dir, "Game (Disc 1)");
+    let m3u = dir.join("Game.m3u").display().to_string();
+    let m3u8 = dir.join("Game.m3u8").display().to_string();
+
+    for (mode, output) in [
+        ("move", &["-o", m3u.as_str()][..]),
+        ("copy", &["-o", &m3u8]),
+        ("hardlink", &[]),
+    ] {
+        let args = [&["playlist", "-i", &one, "--mode", mode], output].concat();
+        assert_refused(&dir, &args, &["--rename", "folder --output"]);
+    }
+}
+
+#[test]
+fn a_forced_rename_keeps_a_track_the_sheet_does_not_list() {
+    // The sheet lost its second track: renaming the third would take that track's name.
+    let gap: &[&str] = &["Game (Disc 1) (Track 1).bin", "Game (Disc 1) (Track 3).bin"];
+    // The sheet names another file than the image beside it, which has the disc's name.
+    let other_name: &[&str] = &["data.bin"];
+    for (listed, unlisted) in [
+        (gap, "Game (Disc 1) (Track 2).bin"),
+        (other_name, "Game (Disc 1).bin"),
+    ] {
+        let temp = setup_temp_dir();
+        let dir = temp.path().join("discs");
+        fs::create_dir(&dir).expect("discs");
+        for name in listed.iter().chain([&unlisted]) {
+            fs::write(dir.join(name), name).expect("track");
+        }
+        let cue = dir.join("Game (Disc 1).cue");
+        let sheets: String = listed.iter().map(|name| sheet(name)).collect();
+        fs::write(&cue, sheets).expect("cue");
+        let cue = cue.to_str().expect("utf-8");
+
+        for mode in ["move", "copy", "hardlink"] {
+            let args = [
+                "rename", "-i", cue, "--name", "Game", "--force", "--mode", mode,
+            ];
+            // Only a move may replace the sheet, so the other modes stop at it first.
+            let expected: &[&str] = if mode == "move" {
+                &[unlisted, "does not list it"]
+            } else {
+                &["original file"]
+            };
+            assert_refused(&dir, &args, expected);
+        }
+    }
+}
+
+#[test]
+fn a_forced_rename_still_replaces_other_files() {
+    let temp = setup_temp_dir();
+    let dir = temp.path().join("discs");
+    let one = write_disc(&dir, "d1");
+    // A leftover with the new name is not named like this disc's tracks.
+    fs::write(dir.join("Game (Disc 1).bin"), "old").expect("old");
+
+    run(&["rename", "-i", &one, "--name", "Game", "--force"], 0);
+
+    assert_eq!(text(&dir.join("Game (Disc 1).bin")), "d1");
+
+    // An earlier copy in another folder is replaced, though its names match the disc's.
+    let cue = dir.join("Game (Disc 1).cue").display().to_string();
+    let out = temp.path().join("backup");
+    let out_text = out.to_str().expect("utf-8");
+    let args = [
+        "rename", "-i", &cue, "--name", "Game", "-o", out_text, "--mode", "copy", "--force",
+    ];
+    run(&args, 0);
+    run(&args, 0);
+    assert_eq!(text(&out.join("Game (Disc 1).bin")), "d1");
+}
+
+#[test]
+fn a_forced_rename_can_swap_listed_tracks() {
+    let temp = setup_temp_dir();
+    let dir = temp.path().to_path_buf();
+    let names = ["X (Disc 1) (Track 2).bin", "X (Disc 1) (Track 1).bin"];
+    for name in names {
+        fs::write(dir.join(name), name).expect("track");
+    }
+    let cue = dir.join("X (Disc 1).cue");
+    fs::write(&cue, names.map(sheet).concat()).expect("cue");
+    let cue = cue.to_str().expect("utf-8");
+
+    run(&["rename", "-i", cue, "--name", "X", "--force"], 0);
+
+    assert_eq!(text(&dir.join(names[1])), names[0]);
+    assert_eq!(text(&dir.join(names[0])), names[1]);
+}

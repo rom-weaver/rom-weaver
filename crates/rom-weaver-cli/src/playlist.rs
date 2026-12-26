@@ -715,10 +715,38 @@ fn compressed_disc_source(disc: &PlannedDisc, format: DiscFormat) -> Result<Bund
     }))
 }
 
-/// The name a disc takes in a `.zip` or folder output, and its `--compress` format.
+/// The number each disc takes under `--rename`: the one in its name, else the lowest number no
+/// disc's name holds, in playlist order.
+fn disc_numbers(discs: &[PlannedDisc]) -> Result<Vec<u32>> {
+    let named: Vec<Option<u32>> = discs
+        .iter()
+        .map(|disc| disc_number(&file_name_of(&disc.path)))
+        .collect();
+    let mut taken: HashMap<u32, &Path> = HashMap::new();
+    for (disc, number) in discs.iter().zip(&named) {
+        let Some(number) = *number else {
+            continue;
+        };
+        if let Some(other) = taken.insert(number, &disc.path) {
+            return Err(RomWeaverError::Validation(format!(
+                "`{}` and `{}` are both Disc {number}; give each disc its own number",
+                other.display(),
+                disc.path.display()
+            )));
+        }
+    }
+    let mut free = (1..).filter(|number| !taken.contains_key(number));
+    Ok(named
+        .into_iter()
+        .filter_map(|number| number.or_else(|| free.next()))
+        .collect())
+}
+
+/// The name a disc takes in a `.zip` or folder output, and its `--compress` format. `number`
+/// renames it `<game> (Disc N)`.
 fn bundle_disc_name(
     disc: &PlannedDisc,
-    index: usize,
+    number: Option<u32>,
     game: &str,
     options: BundleOptions,
 ) -> Result<(String, Option<DiscFormat>)> {
@@ -740,10 +768,9 @@ fn bundle_disc_name(
         || original_extension.to_string(),
         |format| format!(".{}", format.name()),
     );
-    let stem = if options.rename {
-        format!("{game} (Disc {})", index + 1)
-    } else {
-        stem_of(&original).to_string()
+    let stem = match number {
+        Some(number) => format!("{game} (Disc {number})"),
+        None => stem_of(&original).to_string(),
     };
     Ok((format!("{stem}{extension}"), format))
 }
@@ -775,8 +802,10 @@ fn plan_bundle(
     let mut lines = Vec::with_capacity(discs.len());
     let mut files = Vec::with_capacity(discs.len());
     let mut companions = Vec::new();
+    let numbers = options.rename.then(|| disc_numbers(discs)).transpose()?;
     for (index, disc) in discs.iter().enumerate() {
-        let (name, format) = bundle_disc_name(disc, index, game, options)?;
+        let number = numbers.as_ref().map(|numbers| numbers[index]);
+        let (name, format) = bundle_disc_name(disc, number, game, options)?;
         let disc_stem = stem_of(&name);
         let folder = if options.layout == PlaylistLayout::DiscFolders {
             format!("{disc_stem}/")
@@ -1402,6 +1431,12 @@ fn checked_mode(args: &PlaylistCommand, kind: PlaylistOutput) -> Result<Transfer
     }
     // A lone playlist leaves the discs where they are.
     if kind == PlaylistOutput::M3u && !args.rename {
+        if args.mode.is_some() {
+            return Err(RomWeaverError::Validation(
+                "--mode has nothing to move, copy, or link for a .m3u playlist; add --rename or a folder --output, or drop --mode"
+                    .to_string(),
+            ));
+        }
         return Ok(TransferMode::Copy);
     }
     Ok(args.mode.unwrap_or(TransferMode::Move))
@@ -1482,6 +1517,62 @@ pub(super) fn plan_rename_command(
         mode,
         force: Some(args.force),
     })
+}
+
+/// A file name in lower case without its extension and ` (Track N)`: what the tracks of one disc
+/// share.
+fn track_set_name(path: &Path) -> String {
+    let file_name = file_name_of(path).to_lowercase();
+    let stem = stem_of(&file_name);
+    let numbered = stem
+        .strip_suffix(')')
+        .and_then(|stem| stem.rsplit_once(" (track "))
+        .filter(|(_, number)| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()));
+    numbered.map_or(stem, |(name, _)| name).to_string()
+}
+
+/// Refuse to replace a file in a disc's folder that is named like the disc or its tracks, but that
+/// the sheet does not list: it may be a track the sheet lost. `--force` does not lift this.
+fn check_no_unlisted_track_is_replaced(discs: &[PlannedDisc], ops: &[FileOp]) -> Result<()> {
+    for disc in discs {
+        let tracks: Vec<&Path> = disc
+            .companions
+            .iter()
+            .filter(|companion| companion.reference.is_some())
+            .map(|companion| companion.source.as_path())
+            .collect();
+        let names: HashSet<String> = std::iter::once(disc.path.as_path())
+            .chain(tracks.iter().copied())
+            .map(track_set_name)
+            .collect();
+        let folder = weave_apply::parent_dir(&disc.path);
+        let replaced_tracks = ops.iter().filter(|op| {
+            op.replaces
+                && op
+                    .source
+                    .as_deref()
+                    .is_some_and(|source| tracks.contains(&source))
+        });
+        for op in replaced_tracks {
+            // A file another op reads is moved to a new name, not lost.
+            let is_read = ops
+                .iter()
+                .filter_map(|other| other.source.as_deref())
+                .any(|source| rom_weaver_core::paths_refer_to_same_file(source, &op.target));
+            let is_beside_disc = rom_weaver_core::paths_refer_to_same_file(
+                &weave_apply::parent_dir(&op.target),
+                &folder,
+            );
+            if !is_read && is_beside_disc && names.contains(&track_set_name(&op.target)) {
+                return Err(RomWeaverError::Validation(format!(
+                    "`{}` is named like a track of `{}`, which does not list it, so replacing it would lose it; move it away first",
+                    op.target.display(),
+                    disc.path.display()
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The one folder every disc is in, where `<game>.m3u` goes without `--output`.
@@ -1566,6 +1657,7 @@ fn plan_disc_rename(request: DiscRename) -> Result<PlaylistJob> {
         });
     }
     relocate::check(&mut ops, mode, force)?;
+    check_no_unlisted_track_is_replaced(&discs, &ops)?;
     debug!(
         discs = discs.len(),
         files = ops.len(),

@@ -51,6 +51,12 @@ describe("playlist commands", () => {
     });
   });
 
+  it("sends no transfer mode, which the engine refuses for a lone .m3u", async () => {
+    runJson.mockResolvedValue(succeeded(PLAN));
+    await invokeRomWeaverPlaylistPlan({ inputs: input.inputs, knownPaths: input.knownPaths });
+    expect(runJson.mock.calls[0]?.[0].command.args).not.toHaveProperty("mode");
+  });
+
   it.each([
     { expected: 1, threads: 1 },
     { expected: 4, threads: "4" },

@@ -44,7 +44,7 @@ pub struct RenameCommand {
         arg(
             long,
             value_name = "NAME",
-            help = "The new name. Discs become `<NAME> (Disc N)`. Defaults to the --rom name"
+            help = "The new name. Discs become `<NAME> (Disc N)`, keeping the disc number in each file name. Defaults to the --rom name"
         )
     )]
     #[serde(default)]
@@ -80,7 +80,7 @@ pub struct RenameCommand {
         not(target_arch = "wasm32"),
         arg(
             long = "force",
-            help = "Replace files that already have the new names (without this, the command stops instead)"
+            help = "Replace files that already have the new names (without this, the command stops instead). A file named like one of the disc's tracks but not in its sheet is never replaced by a track"
         )
     )]
     #[serde(default)]
