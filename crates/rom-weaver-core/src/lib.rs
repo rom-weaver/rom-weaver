@@ -14,6 +14,7 @@ mod io;
 mod media_topology;
 mod n64;
 mod natural_order;
+mod originals;
 mod output_replace;
 mod parallel_heap;
 mod patch_support;
@@ -92,6 +93,7 @@ pub use n64::{
     N64_BIG_ENDIAN_MAGIC, N64_BYTE_SWAPPED_MAGIC, N64_LITTLE_ENDIAN_MAGIC, N64ByteOrder,
 };
 pub use natural_order::{natural_cmp_by, natural_cmp_ignore_case};
+pub use originals::{kept_originals_dirs, register_originals_dir, unregister_originals_dir};
 pub use parallel_heap::{
     PARALLEL_HEAP_RESERVE_MAX_BYTES, parallel_heap_reserve, reserve_parallel_heap,
 };
