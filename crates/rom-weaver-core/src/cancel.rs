@@ -54,6 +54,18 @@ pub fn process_cancellation_token() -> CancellationToken {
     TOKEN.get_or_init(CancellationToken::new).clone()
 }
 
+static CHANGES_COMMITTED: AtomicBool = AtomicBool::new(false);
+
+/// Record that the run has made all its changes, so stopping it now would only hide them.
+pub fn mark_changes_committed() {
+    CHANGES_COMMITTED.store(true, Ordering::SeqCst);
+}
+
+/// Whether [`mark_changes_committed`] was called in this process.
+pub fn changes_committed() -> bool {
+    CHANGES_COMMITTED.load(Ordering::SeqCst)
+}
+
 fn in_progress_outputs() -> &'static Mutex<Vec<std::path::PathBuf>> {
     static PATHS: OnceLock<Mutex<Vec<std::path::PathBuf>>> = OnceLock::new();
     PATHS.get_or_init(|| Mutex::new(Vec::new()))

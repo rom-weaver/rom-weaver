@@ -632,11 +632,13 @@ export type RetroArchPlaylist = { version: string, default_core_path: string, de
 
 export type PlaylistLayout = "flat" | "folder" | "m3u-folder" | "disc-folders";
 
+export type TransferMode = "move" | "copy" | "hardlink";
+
 export type PlaylistCommand = {
 /**
  * Browser inputs MUST map original logical paths to their staged paths explicitly.
  */
-staged_paths?: { [key in string]: string }, input: Array<string>, output?: string, name?: string, layout?: PlaylistLayout, rename?: boolean, compress?: boolean, codec?: string, no_sort?: boolean, flat?: boolean,
+staged_paths?: { [key in string]: string }, input: Array<string>, output?: string, name?: string, layout?: PlaylistLayout, mode?: TransferMode, rename?: boolean, compress?: boolean, codec?: string, no_sort?: boolean, flat?: boolean,
 /**
  * Plan renaming the discs `<game> (Disc N)` where they are, for the browser to carry out.
  * Only a dry run accepts it.

@@ -16,6 +16,7 @@ mod checksum_output;
 mod cli;
 #[cfg(not(target_arch = "wasm32"))]
 mod cli_inputs;
+mod display_text;
 #[cfg(not(target_arch = "wasm32"))]
 mod emulator_runtime;
 #[cfg(not(target_arch = "wasm32"))]
@@ -260,6 +261,31 @@ An existing file is never overwritten."
         )
     )]
     Playlist(PlaylistCommand),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
+            about = "Rename discs or an MSU-1 audio pack to a new name",
+            long_about = "\
+Rename the discs of a game, or an MSU-1 audio pack, where they are.
+
+Discs become `<name> (Disc N)` in disc order. Their track files and a LibCrypt
+.sbi follow, and the names inside each .cue and .gdi change to match:
+
+  rom-weaver rename -i d1.cue -i d2.cue --name 'FF7' --playlist
+
+An MSU-1 pack takes the ROM's name: `Game.msu`, `Game-1.pcm`, and so on:
+
+  rom-weaver rename -i 'Pack/' --rom 'Game (Hack).sfc' -o roms/snes
+
+The originals move. --mode copy or hardlink leaves them, and a ZIP or .msu1
+input needs --mode copy. -o puts the files in another folder. --dry-run lists
+each old and new name. A file that already has a new name stops the command
+without --force, and a failed run puts every file back."
+        )
+    )]
+    // Renaming originals uses native filesystem moves; the browser renames its own files.
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    Rename(RenameCommand),
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
@@ -601,6 +627,7 @@ pub enum ToolsCommands {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
+            hide = true,
             about = "Rename an MSU-1 audio pack to match a ROM, and check its tracks",
             long_about = "\
 Copy an MSU-1 audio pack under the names a ROM needs, and check each track.
@@ -1879,6 +1906,10 @@ mod playlist;
 
 #[path = "msu1.rs"]
 mod msu1;
+#[path = "relocate.rs"]
+mod relocate;
+#[path = "rename.rs"]
+mod rename;
 pub use msu1::{Msu1PackPlan, Msu1PlannedFile, Msu1TrackProblem};
 
 #[path = "lpl.rs"]
@@ -2026,10 +2057,10 @@ pub use command_args::{
     IdentifySubcommands, IngestCommand, LplCommand, Msu1Command, PATCH_APPLY_ABOUT,
     PATCH_APPLY_AFTER_HELP, PATCH_APPLY_AFTER_LONG_HELP, PATCH_APPLY_HELP_TEMPLATE,
     PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCreateCommand, PatchValidateCommand,
-    PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand, SaveConvertCommand,
-    SaveCreateCommand, SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand,
-    SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, SetupCommand, TrimCommand,
-    WeaveCreateCommand, WeaveCreatePatchSpec, WeaveParseCommand,
+    PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand, RenameCommand,
+    SaveConvertCommand, SaveCreateCommand, SaveExportSchemaCommand, SaveGetCommand,
+    SaveIdentifyCommand, SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, SetupCommand,
+    TransferMode, TrimCommand, WeaveCreateCommand, WeaveCreatePatchSpec, WeaveParseCommand,
 };
 
 mod expect_tokens;

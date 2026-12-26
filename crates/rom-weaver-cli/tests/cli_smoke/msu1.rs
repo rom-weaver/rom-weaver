@@ -33,7 +33,7 @@ fn sorted_names(dir: &Path) -> Vec<String> {
     names
 }
 
-fn write_zip(path: &Path, entries: &[(&str, &[u8])]) {
+pub(super) fn write_zip(path: &Path, entries: &[(&str, &[u8])]) {
     use rom_weaver_containers::libarchive::{
         EntryFileType, EntrySpec, WriteArchive, WriteFilter, WriteFormat,
     };
@@ -105,7 +105,7 @@ fn tools_msu1_copies_the_pack_under_the_rom_name_and_reports_problems() {
         0,
     );
 
-    assert_eq!(json["command"], "tools-msu1", "{json}");
+    assert_eq!(json["command"], "rename", "{json}");
     assert_eq!(json["status"], "succeeded", "{json}");
     let plan = &json["details"]["msu1"];
     assert_eq!(plan["pack_name"], "Old Game");

@@ -75,6 +75,7 @@ const runRomWeaverPlaylist = async (input: RuntimePlaylistInput, dryRun: boolean
   const command = createRomWeaverCommand("playlist", {
     input: input.inputs,
     staged_paths: Object.fromEntries(input.knownPaths.map((path) => [path, path])),
+    mode: "copy",
     ...(input.output ? { output: input.output } : {}),
     ...(input.name ? { name: input.name } : {}),
     ...(input.layout ? { layout: input.layout } : {}),

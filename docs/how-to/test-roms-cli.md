@@ -126,10 +126,10 @@ rom-weaver test Game.sfc --msu1 "Game MSU-1 pack/" --screenshot frame.png
 
 An explicit pack replaces the pack beside the ROM completely; the two are never mixed. The CLI copies the pack into its private workspace under the ROM's name and leaves your files as they are. `--msu1` with a ROM for another system fails.
 
-The test does not report missing or damaged tracks. Check the pack first with a dry run of `tools msu1`, which lists them and writes nothing:
+The test does not report missing or damaged tracks. Check the pack first with a dry run of `rename`, which lists them and writes nothing:
 
 ```sh
-rom-weaver tools msu1 --dry-run -i "Game MSU-1 pack/" --rom Game.sfc
+rom-weaver rename --dry-run -i "Game MSU-1 pack/" --rom Game.sfc
 ```
 
 A passing test shows that the game started with the pack attached. The screenshot shows no audio, so it does not show that the tracks play. Listen in an emulator to check playback.

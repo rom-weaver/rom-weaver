@@ -78,6 +78,8 @@ mod tools;
 
 #[path = "cli_smoke/msu1.rs"]
 mod msu1;
+#[path = "cli_smoke/rename.rs"]
+mod rename;
 
 #[path = "cli_smoke/lpl.rs"]
 mod lpl;
