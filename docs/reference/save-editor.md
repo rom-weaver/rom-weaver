@@ -739,15 +739,15 @@ The editor removes these wrappers before recognition and puts them back on outpu
 | no$gba save                       | `.sav`         | 80-byte header, the raw save as it is or run-length packed  | A packed save is written unpacked |
 | Save with a clock record          | `.sav`, `.srm` | Raw save, then a 16, 44, or 48-byte real-time clock record  | None                 |
 
-A `.psv`, `.mcs`, `.ps1`, or `.psx` opens as a 128 KiB card with the save in block 1, and only the save's blocks go back into the file. The `.psv` and `.vmp` signatures are salted HMAC-SHA1 values that the editor recomputes with the keys the PS3 and PSP use. A signature that does not match produces a warning.
+A `.psv`, `.mcs`, `.ps1`, or `.psx` opens as a 128 KiB card with the save in block 1. Only the save's blocks go back into the file. The `.psv` and `.vmp` signatures are salted HMAC-SHA1 values that the editor recomputes with the keys the PS3 and PSP use. A signature that does not match produces a warning.
 
 A GameShark SP checksum that does not match produces a warning, not a rejection. A DeSmuME footer whose padded size disagrees with the file produces a warning.
 
 A cut or damaged file of a listed container is an error in a conversion, never a raw save.
 
-The editor reads the three PS2 cheat device exports and writes the edited save as a `.psu`, which PS2 emulators and save tools import. The `container` details of `save identify` name the extension to write as `output_extension`.
+The editor reads the three PS2 cheat device exports. It writes the edited save as a `.psu`, which PS2 emulators and save tools import. The `container` details of `save identify` name the extension to write as `output_extension`.
 
-A game edits its own file on a GameCube memory card, and every other save on the card stays unchanged.
+A game edits its own file on a GameCube memory card. Every other save on the card stays unchanged.
 
 `save identify` reports the container under `container`, the raw save size under `save_size`, and the file size under `file_size`.
 

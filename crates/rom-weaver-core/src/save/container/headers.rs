@@ -310,7 +310,7 @@ fn parse_clock_record(bytes: &[u8]) -> Option<SaveContainer> {
     ))
 }
 
-/// The record ends in a 64-bit count of seconds, whose top bytes stay 0 for 34,000 years.
+/// The record ends in a 64-bit count of seconds, whose top three bytes are 0 for any real date.
 fn is_gba_clock(record: &[u8]) -> bool {
     record[GBA_CLOCK_SIZE - 3..] == [0; 3]
 }

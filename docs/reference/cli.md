@@ -492,7 +492,11 @@ Without `-o` or `--output`, `save set` writes a free sibling name such as `game-
 
 Text-mode `save set` and `save create` print each save warning as a `warning:` line on stderr. Human dry-run output shows field changes and a no-write notice. [Create saves with the CLI](../how-to/create-game-saves-cli.md) gives the procedures.
 
-`save convert` takes one or more save paths and a required `-f` or `--format`. Only a Nintendo 64 target takes more than one: `n64-srm`, `n64-files`, or `retroarch` with `--system n64`. The `retroarch` target requires `--system`. Without `-o` or `--output`, it writes beside the first source under the same name with the target's extension, and adds `-converted` when that name is the source or already exists. With `n64-files`, or when a memory card holds several saves, `--output` names a folder, and the default is the first source's folder. An explicit output path must not exist unless `--force` is present, and must not name a source, template, or ROM. JSON details list the source layout, the target, and each output's path and size under `save_convert`. [Save conversion](save-editor.md#save-conversion) lists the targets and options.
+`save convert` takes one or more save paths and a required `-f` or `--format`. Only a Nintendo 64 target takes more than one: `n64-srm`, `n64-files`, or `retroarch` with `--system n64`. The `retroarch` target requires `--system`.
+
+Without `-o` or `--output`, it writes beside the first source under the same name with the target's extension. It adds `-converted` when that name is the source or already exists. With `n64-files`, or when a memory card holds several saves, `--output` names a folder, and the default is the first source's folder. An explicit output path must not exist unless `--force` is present, and must not name a source, template, or ROM.
+
+JSON details list the source layout, the target, and each output's path and size under `save_convert`. [Save conversion](save-editor.md#save-conversion) lists the targets and options.
 
 The application includes every supported save definition. `save list-games` reports the complete registry. Adding game support requires an application update.
 

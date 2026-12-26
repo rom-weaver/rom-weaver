@@ -156,13 +156,17 @@ Use the fullscreen button above the player to enter or leave fullscreen. On iPho
 2. If you dropped the save alone, add the ROM for that game in the Emulator, unless the game is already loaded.
 3. Check your progress in the game's own load menu.
 
-The Emulator converts the save to what the game's emulator core reads, so files from other emulators, flashcarts, and cheat devices load too. The [save container table](../reference/save-editor.md#save-containers) lists them. Rename a Nintendo 64 DexDrive `.n64` file to `.mpk` first, because `.n64` is also a ROM extension.
+The Emulator converts the save to what the game's emulator core reads. Files from other emulators, flashcarts, and cheat devices load too. The [save container table](../reference/save-editor.md#save-containers) lists them. Rename a Nintendo 64 DexDrive `.n64` file to `.mpk` first, because `.n64` is also a ROM extension.
 
-The game restarts with the save. rom-weaver stores the save for that ROM if the ROM has no stored save. Otherwise the save plays as a preview: the Emulator says so, and progress in it is not stored. To replace the stored save, import the new one in **Saves & storage**. That is not possible for GameCube, whose card is not listed there.
+The game restarts with the save. rom-weaver stores the save for that ROM if the ROM has no stored save.
 
-Only one save loads at a time, except the separate `.eep`, `.sra`, `.fla`, and `.mpk` files of one Nintendo 64 game, which you can drop together. When you drop more saves, the Emulator names the ones it ignored.
+Otherwise the save plays as a preview: the Emulator says so, and progress in it is not stored. To replace the stored save, import the new one in **Saves & storage**. That is not possible for GameCube, whose card is not listed there.
 
-A save dropped alone plays in the game that is already loaded when its system fits; otherwise it waits in the Emulator until you add a ROM. The file extension names the system for most formats, such as `.gci` for GameCube or `.dsv` for Nintendo DS. A `.sav` or `.srm` file fits any system. A save waiting for a ROM does not replace one the Save Editor sent to the Emulator. While save storage is off, it is kept only until you reload or close the page, and the Emulator shows a warning.
+Only one save loads at a time. The exception is one Nintendo 64 game's separate `.eep`, `.sra`, `.fla`, and `.mpk` files, which you can drop together. When you drop more saves, the Emulator names the ones it ignored.
+
+A save dropped alone plays in the loaded game if its system fits. Otherwise it waits in the Emulator until you add a ROM. The file extension names the system for most formats, such as `.gci` for GameCube or `.dsv` for Nintendo DS. A `.sav` or `.srm` file fits any system.
+
+A save waiting for a ROM does not replace one the Save Editor sent to the Emulator. While save storage is off, it is kept only until you reload or close the page, and the Emulator shows a warning.
 
 If a save cannot be converted for the loaded game, the game starts without it and the Emulator shows the reason.
 

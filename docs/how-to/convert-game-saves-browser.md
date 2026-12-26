@@ -57,7 +57,7 @@ For **GameShark SP snapshot (.gsv)**, choose an existing `.gsv` of the same game
 1. Add the card. For a PlayStation card, choose **PlayStation single saves (.mcs)** or **PS3 PlayStation saves (.psv)**. For a PlayStation 2 card, choose **PlayStation 2 single saves (.psu)**. For a GameCube card, choose **GameCube saves (.gci)**.
 2. Select **Convert**. Several saves download as one ZIP.
 
-To put a PlayStation 2 export such as a `.max`, `.cbs`, or `.psu` onto a card, add the export. **PlayStation 2 memory card (.ps2)** is already selected. Under **Existing save in this format (optional)**, choose the card to add it to. Without one, the save goes onto a new card.
+To put a PlayStation 2 export (such as `.max`, `.cbs`, or `.psu`) onto a card, add it. **PlayStation 2 memory card (.ps2)** is already selected. Under **Existing save in this format (optional)**, choose the card to add it to. Without one, the save goes onto a new card.
 
 ## Make a RetroArch save
 
@@ -65,7 +65,7 @@ To put a PlayStation 2 export such as a `.max`, `.cbs`, or `.psu` onto a card, a
 2. Choose the **System**. For a Genesis game, also choose the ROM so that the save's byte layout is checked.
 3. Select **Convert**.
 
-You do not need this step for the [ROM Emulator](test-roms-in-browser.md#load-a-save-from-another-emulator), which converts a save that you drop on it.
+You can skip this step for the [ROM Emulator](test-roms-in-browser.md#load-a-save-from-another-emulator), which converts a dropped save.
 
 ## Change a save's size
 
