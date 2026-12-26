@@ -951,6 +951,13 @@
 .rw-app .pfault.is-allowed .pfault-title {
   color: var(--care-text);
 }
+.rw-app .pfault.is-brief {
+  padding: var(--sp-s) var(--sp-m);
+}
+.rw-app .pfault.is-brief .pfault-title {
+  font-size: 0.8rem;
+  font-weight: 500;
+}
 .rw-app .pfault-detail {
   margin: 0;
   font-size: 0.8rem;

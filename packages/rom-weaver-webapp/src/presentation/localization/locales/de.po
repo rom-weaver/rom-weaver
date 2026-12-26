@@ -4240,6 +4240,11 @@ msgstr "Für eine andere ROM gemacht"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.allowedBySetting"
+msgstr "Für eine andere ROM gemacht. Wird wegen deiner Einstellungen trotzdem gepatcht."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.playlistThesis"
 msgstr "Erstelle eine Disc-Playlist."
 
@@ -5377,11 +5382,6 @@ msgstr "Patches gehören zu Anwenden und wurden ignoriert."
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.archiveSupport"
 msgstr "Patches können aus unterstützten, auch verschachtelten Archiven gewählt werden."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.wrongRom.anywayBySetting"
-msgstr "Es wird trotzdem gepatcht, weil deine Einstellungen das so vorgeben."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

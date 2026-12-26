@@ -12,8 +12,8 @@ import { getCheatHeaderStripConflict } from "../../lib/cheats/header-guard.ts";
 import { ApplyPatchListStep } from "./apply-patch-list-step.tsx";
 import {
   findWrongRomPatchIndex,
+  getWrongRomAllowance,
   hasDamagedPatch,
-  isWrongRomAllowed,
   type WrongRomRecovery,
 } from "./apply-wrong-rom.ts";
 import { ReviewOutputShortcut } from "./apply-review-output-shortcut.tsx";
@@ -1241,7 +1241,7 @@ function ApplyWorkflowFormView({
                   />
                 }
                 woven={wovenSteps}
-                wrongRomAllowed={isWrongRomAllowed(wrongRomRecovery)}
+                wrongRomAllowance={getWrongRomAllowance(wrongRomRecovery)}
                 wrongRomRecovery={wrongRomRecovery}
               />
             );

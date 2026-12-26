@@ -1,7 +1,7 @@
 import { TriangleAlert, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
-import type { WrongRomRecovery } from "./apply-wrong-rom.ts";
+import type { WrongRomAllowance, WrongRomRecovery } from "./apply-wrong-rom.ts";
 import { resolveAssetUrl } from "./asset-url.ts";
 import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "./settings-context.tsx";
 
@@ -10,7 +10,6 @@ type Phase = "idle" | "confirming" | "accepted";
 const getRecoveryNote = (phase: Phase, recovery: WrongRomRecovery): MessageId | undefined => {
   if (phase === "confirming") return "ui.wrongRom.anywayRisk";
   if (phase === "accepted") return "ui.wrongRom.anywayOn";
-  if (!recovery.available) return "ui.wrongRom.anywayBySetting";
   return recovery.usedInLastRun ? "ui.wrongRom.anywayOn" : undefined;
 };
 
@@ -34,14 +33,11 @@ const usePatchAnywayChoice = (recovery: WrongRomRecovery) => {
   const focusAfterChangeRef = useRef(false);
   const anywayRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
-  const chooseRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!focusAfterChangeRef.current) return;
     focusAfterChangeRef.current = false;
-    // "Always" turns the check off, which removes the "Patch it anyway" button.
-    const idleRef = always ? chooseRef : anywayRef;
-    (phase === "idle" ? idleRef : backRef).current?.focus();
-  }, [always, phase]);
+    (phase === "idle" ? anywayRef : backRef).current?.focus();
+  }, [phase]);
 
   const open = () => {
     focusAfterChangeRef.current = true;
@@ -60,15 +56,14 @@ const usePatchAnywayChoice = (recovery: WrongRomRecovery) => {
     if (always && recovery.onAlwaysPatchAnyway) recovery.onAlwaysPatchAnyway();
     else recovery.onAcceptedChange(true);
   };
-  return { always, anywayRef, backRef, chooseRef, confirm, goBack, open, phase, setAlways };
+  return { always, anywayRef, backRef, confirm, goBack, open, phase, setAlways };
 };
 
 /** "Choose another ROM" first, and a two-step way past the check for a person who means it. */
 const WrongRomActions = ({ recovery }: { recovery: WrongRomRecovery }) => {
   const localizer = useUiLocalizer();
   const assetBaseUrl = useRomWeaverAssetBaseUrl();
-  const { always, anywayRef, backRef, chooseRef, confirm, goBack, open, phase, setAlways } =
-    usePatchAnywayChoice(recovery);
+  const { always, anywayRef, backRef, confirm, goBack, open, phase, setAlways } = usePatchAnywayChoice(recovery);
   return (
     <>
       <RecoveryNote phase={phase} recovery={recovery} />
@@ -91,7 +86,6 @@ const WrongRomActions = ({ recovery }: { recovery: WrongRomRecovery }) => {
             disabled={recovery.disabled}
             id="rom-weaver-button-choose-another-rom"
             onClick={recovery.onChooseRom}
-            ref={chooseRef}
             type="button"
           >
             {localizer.message("ui.wrongRom.choose")}
@@ -147,17 +141,43 @@ const WrongRomActions = ({ recovery }: { recovery: WrongRomRecovery }) => {
   );
 };
 
+/** The saved settings already allow the mismatch, so one line says why the patch still runs. */
+const AllowedBySettingWell = ({
+  focusOnMount,
+  includesDamagedPatch,
+}: {
+  focusOnMount: boolean;
+  includesDamagedPatch: boolean;
+}) => {
+  const localizer = useUiLocalizer();
+  const wellRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focusOnMount) wellRef.current?.focus();
+  }, [focusOnMount]);
+  return (
+    <div className="pverdict pfault is-allowed is-brief" ref={wellRef} tabIndex={-1}>
+      <div className="pfault-title">
+        <TriangleAlert aria-hidden="true" />
+        <span>{localizer.message("ui.wrongRom.allowedBySetting")}</span>
+      </div>
+      {includesDamagedPatch ? (
+        <p className="pfault-risk">{localizer.message("ui.apply.validation.damagedPatchWarning")}</p>
+      ) : null}
+    </div>
+  );
+};
+
 /** The patch was made for another ROM: which one it needs, which one it got, and the way on. */
 export const WrongRomWell = ({
   added,
-  allowed,
+  allowance,
   detail,
   needs,
   recovery,
 }: {
   added: string;
-  /** The patch runs despite the mismatch, so the card warns instead of reporting a fault. */
-  allowed: boolean;
+  /** Set when the patch runs despite the mismatch, so the card warns instead of reporting a fault. */
+  allowance?: WrongRomAllowance;
   /** The engine's own message, shown when the patch does not say which ROM it needs. */
   detail: string;
   needs: string;
@@ -165,11 +185,23 @@ export const WrongRomWell = ({
   recovery?: WrongRomRecovery;
 }) => {
   const localizer = useUiLocalizer();
+  // The pressed button leaves with the full card, so the short one takes the focus.
+  const [choseAlways, setChoseAlways] = useState(false);
+  if (allowance === "setting") {
+    return (
+      <AllowedBySettingWell focusOnMount={choseAlways} includesDamagedPatch={recovery?.includesDamagedPatch === true} />
+    );
+  }
+  const onAlwaysPatchAnyway = recovery?.onAlwaysPatchAnyway;
+  const chooseAlways = () => {
+    setChoseAlways(true);
+    onAlwaysPatchAnyway?.();
+  };
   return (
-    <div className={allowed ? "pverdict pfault is-allowed" : "pverdict pfault"}>
+    <div className={allowance ? "pverdict pfault is-allowed" : "pverdict pfault"}>
       <div className="pfault-title">
-        {allowed ? <TriangleAlert aria-hidden="true" /> : <X aria-hidden="true" />}
-        <span>{localizer.message(allowed ? "ui.wrongRom.allowedTitle" : "ui.wrongRom.title")}</span>
+        {allowance ? <TriangleAlert aria-hidden="true" /> : <X aria-hidden="true" />}
+        <span>{localizer.message(allowance ? "ui.wrongRom.allowedTitle" : "ui.wrongRom.title")}</span>
       </div>
       <dl className="pfault-facts">
         <div>
@@ -184,7 +216,9 @@ export const WrongRomWell = ({
         ) : null}
       </dl>
       {needs || !detail ? null : <p className="pfault-detail">{detail}</p>}
-      {recovery ? <WrongRomActions recovery={recovery} /> : null}
+      {recovery ? (
+        <WrongRomActions recovery={{ ...recovery, onAlwaysPatchAnyway: onAlwaysPatchAnyway && chooseAlways }} />
+      ) : null}
     </div>
   );
 };

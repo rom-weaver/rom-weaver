@@ -28,7 +28,7 @@ import {
   PatchRunsOnSelect,
 } from "./apply-patch-selects.tsx";
 import { PatchChecksDrawer } from "./apply-patch-checks-drawer.tsx";
-import { describeWrongRom, isWrongRomPatch, type WrongRomRecovery } from "./apply-wrong-rom.ts";
+import { describeWrongRom, isWrongRomPatch, type WrongRomAllowance, type WrongRomRecovery } from "./apply-wrong-rom.ts";
 import { WrongRomWell } from "./apply-wrong-rom-well.tsx";
 
 const getPatchCardVerdict = (validationState: string | undefined, isDisabled: boolean): "bad" | "ok" | undefined => {
@@ -70,7 +70,7 @@ const PatchCard = ({
   sharedRomChecks,
   stripDisabled,
   total,
-  wrongRomAllowed,
+  wrongRomAllowance,
   wrongRomRecovery,
 }: {
   basisChoice: PatchInputBasis;
@@ -112,8 +112,9 @@ const PatchCard = ({
   stripDisabled?: boolean;
   total: number;
   /** Set on the one card that offers the way past a wrong ROM. */
-  wrongRomAllowed: boolean;
   wrongRomRecovery?: WrongRomRecovery;
+  /** Set on every card, unlike the recovery. */
+  wrongRomAllowance?: WrongRomAllowance;
 }) => {
   // Pencil edit state: the name and description editors open/close together.
   const [metaEditing, setMetaEditing] = useState(false);
@@ -153,7 +154,7 @@ const PatchCard = ({
   // stays off the card; the Checks drawer stays editable (metadata only).
   const verdict = getPatchCardVerdict(item.validationState, isDisabled);
   const needsAnotherRom = verdict === "bad" && isWrongRomPatch(item);
-  const cardState = needsAnotherRom && wrongRomAllowed ? "warn" : verdict;
+  const cardState = needsAnotherRom && wrongRomAllowance ? "warn" : verdict;
   // Verification is the second phase: once the ROM is ready, the deferred dry-run runs while
   // the card already shows its full body (Extract + Checks). A top-edge bar carries
   // that async work - a later phase following the "Reading…" staging bar.
@@ -306,7 +307,7 @@ const PatchCard = ({
                 sharedChecks: sharedRomChecks,
               })}
               detail={toFaultDetail(item.validationMessage, localizer)}
-              allowed={wrongRomAllowed}
+              allowance={wrongRomAllowance}
               recovery={wrongRomRecovery}
             />
           ) : verdict === "bad" ? (

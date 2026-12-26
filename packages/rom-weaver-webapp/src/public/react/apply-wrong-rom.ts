@@ -28,9 +28,13 @@ export type WrongRomRecovery = {
   onChooseRom: () => void;
 };
 
-/** Patches run, or just ran, even though the ROM does not match. */
-export const isWrongRomAllowed = ({ accepted, available, usedInLastRun }: WrongRomRecovery): boolean =>
-  accepted || usedInLastRun || !available;
+/** What lets patches run, or let them run last time, even though the ROM does not match. */
+export type WrongRomAllowance = "choice" | "setting";
+
+export const getWrongRomAllowance = (recovery: WrongRomRecovery): WrongRomAllowance | undefined => {
+  if (!recovery.available) return "setting";
+  return recovery.accepted || recovery.usedInLastRun ? "choice" : undefined;
+};
 
 const isDamagedPatch = (item: PatchStackItemState): boolean =>
   item.validationState === "invalid" && isPatchFileChecksumFailure(item.validationErrorCode);

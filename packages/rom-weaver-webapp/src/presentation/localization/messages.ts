@@ -1528,9 +1528,9 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "You chose to patch it anyway. The game may not start, or may break later.",
   }),
   "ui.wrongRom.allowedTitle": msg({ id: "ui.wrongRom.allowedTitle", message: "Made for a different ROM" }),
-  "ui.wrongRom.anywayBySetting": msg({
-    id: "ui.wrongRom.anywayBySetting",
-    message: "Patching anyway because of your settings.",
+  "ui.wrongRom.allowedBySetting": msg({
+    id: "ui.wrongRom.allowedBySetting",
+    message: "Made for a different ROM. Patching anyway because of your settings.",
   }),
   "ui.wrongRom.always": msg({
     id: "ui.wrongRom.always",

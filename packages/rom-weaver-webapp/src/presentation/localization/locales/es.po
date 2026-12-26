@@ -4240,6 +4240,11 @@ msgstr "Hecho para otra ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.allowedBySetting"
+msgstr "Hecho para otra ROM. Se parcheará de todos modos por tus ajustes."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.playlistThesis"
 msgstr "Crea una lista de discos."
 
@@ -5377,11 +5382,6 @@ msgstr "Los parches corresponden a Aplicar y se ignoraron."
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.archiveSupport"
 msgstr "Los parches se pueden elegir de archivos compatibles, incluso anidados."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.wrongRom.anywayBySetting"
-msgstr "Se parcheará de todos modos por tus ajustes."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
