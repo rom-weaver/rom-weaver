@@ -46,9 +46,10 @@ mod platform {
             return Some("the file's extended attributes could not be read");
         };
         let fresh_attributes = extended_attributes(fresh).unwrap_or_default();
-        if kept.iter().any(|attribute| {
-            !follows_content(&attribute.0) && !fresh_attributes.contains(attribute)
-        }) {
+        if kept
+            .iter()
+            .any(|attribute| !set_by_system(&attribute.0) && !fresh_attributes.contains(attribute))
+        {
             return Some("a new file would drop or change extended attributes or ACLs");
         }
         let parent = target
@@ -65,9 +66,13 @@ mod platform {
         CString::new(path.as_os_str().as_bytes()).ok()
     }
 
-    /// Integrity hashes of the content, which the new content gets anyway.
-    fn follows_content(name: &[u8]) -> bool {
-        matches!(name, b"security.ima" | b"security.evm")
+    /// Attributes the system sets itself, so a new file gets its own: integrity hashes of
+    /// the content, and the macOS tag for the app that wrote the file.
+    fn set_by_system(name: &[u8]) -> bool {
+        matches!(
+            name,
+            b"security.ima" | b"security.evm" | b"com.apple.provenance"
+        )
     }
 
     /// The extended attribute names and values on `path` (POSIX ACLs on Linux are among
@@ -125,16 +130,27 @@ mod platform {
         Err(io::Error::from_raw_os_error(libc::ERANGE))
     }
 
+    /// The pointer to pass for `buffer`. macOS only reports the size for a null pointer; an
+    /// empty buffer with any other pointer fails with `ERANGE`.
+    #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
+    fn buffer_pointer<T>(buffer: &mut [u8]) -> *mut T {
+        if buffer.is_empty() {
+            std::ptr::null_mut()
+        } else {
+            buffer.as_mut_ptr().cast()
+        }
+    }
+
     // SAFETY, for both helpers below: `path` and `name` are valid C strings and `buffer`
-    // is valid for `buffer.len()` bytes; a zero length only asks for the size.
+    // is valid for `buffer.len()` bytes; a null pointer with a zero length only asks for
+    // the size.
     #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
     fn list_names(path: &CStr, buffer: &mut [u8]) -> isize {
         #[cfg(target_os = "macos")]
         let len =
-            unsafe { libc::listxattr(path.as_ptr(), buffer.as_mut_ptr().cast(), buffer.len(), 0) };
+            unsafe { libc::listxattr(path.as_ptr(), buffer_pointer(buffer), buffer.len(), 0) };
         #[cfg(not(target_os = "macos"))]
-        let len =
-            unsafe { libc::listxattr(path.as_ptr(), buffer.as_mut_ptr().cast(), buffer.len()) };
+        let len = unsafe { libc::listxattr(path.as_ptr(), buffer_pointer(buffer), buffer.len()) };
         len
     }
 
@@ -145,7 +161,7 @@ mod platform {
             libc::getxattr(
                 path.as_ptr(),
                 name.as_ptr(),
-                buffer.as_mut_ptr().cast(),
+                buffer_pointer(buffer),
                 buffer.len(),
                 0,
                 0,
@@ -156,7 +172,7 @@ mod platform {
             libc::getxattr(
                 path.as_ptr(),
                 name.as_ptr(),
-                buffer.as_mut_ptr().cast(),
+                buffer_pointer(buffer),
                 buffer.len(),
             )
         };
