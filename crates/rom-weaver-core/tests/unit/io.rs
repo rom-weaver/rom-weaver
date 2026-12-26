@@ -1261,6 +1261,27 @@ fn staged_output_writes_in_place_when_a_rename_would_lose_something() {
         }
     }
 
+    // Finder's record of the last opening does not count as something to keep.
+    #[cfg(target_os = "macos")]
+    {
+        let opened = root.join("opened.zip");
+        fs::write(&opened, b"old").expect("seed output");
+        run_on(&opened, "xattr", &["-w", "com.apple.lastuseddate#PS", "1"]);
+        assert!(StagedOutput::new(&opened).expect("stage").is_staged());
+    }
+
+    // A directory that denies deletes would refuse the rename.
+    #[cfg(target_os = "macos")]
+    {
+        let locked = root.join("locked");
+        fs::create_dir(&locked).expect("create dir");
+        let output = locked.join("out.zip");
+        fs::write(&output, b"old").expect("seed output");
+        run_on(&locked, "chmod", &["+a", "everyone deny delete_child"]);
+        assert!(!StagedOutput::new(&output).expect("stage").is_staged());
+        run_on(&locked, "chmod", &["-N"]);
+    }
+
     // macOS keeps ACLs and flags apart from the extended attributes it lists.
     #[cfg(target_os = "macos")]
     for (name, program, args) in [
@@ -1270,24 +1291,26 @@ fn staged_output_writes_in_place_when_a_rename_would_lose_something() {
     ] {
         let output = root.join(name);
         fs::write(&output, b"old").expect("seed output");
-        let status = std::process::Command::new(program)
-            .args(args)
-            .arg(&output)
-            .status()
-            .expect("run");
-        assert!(status.success(), "{program}");
+        run_on(&output, program, args);
         assert!(
             !StagedOutput::new(&output).expect("stage").is_staged(),
             "{name}"
         );
         // The deny entry would also stop the cleanup below.
-        let _ = std::process::Command::new("chmod")
-            .arg("-N")
-            .arg(&output)
-            .status();
+        run_on(&output, "chmod", &["-N"]);
     }
 
     fs::remove_dir_all(&root).expect("cleanup");
+}
+
+#[cfg(target_os = "macos")]
+fn run_on(path: &std::path::Path, program: &str, args: &[&str]) {
+    let status = std::process::Command::new(program)
+        .args(args)
+        .arg(path)
+        .status()
+        .expect("run");
+    assert!(status.success(), "{program} {args:?}");
 }
 
 #[cfg(target_os = "linux")]

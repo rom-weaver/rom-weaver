@@ -164,11 +164,11 @@ pub fn overwrite_refusal(output_path: &Path) -> RomWeaverError {
 /// is written in place. Replacing a writable regular file goes through a new hidden
 /// sibling that [`StagedOutput::commit`] renames over it, so a run that fails or is
 /// cancelled leaves the original as it was. Dropping an uncommitted output removes the
-/// sibling. The output is written in place as before whenever a rename would lose
-/// something that writing in place keeps (other hard links, an owner, group, extended
-/// attribute, ACL, or macOS file flag that a new file in the directory would not get, room for both
-/// copies) or no sibling can be made (an unwritable directory, a name too long for the
-/// prefix). Native only: the browser never replaces an existing output.
+/// sibling. The output is written in place when a rename could fail or lose something.
+/// That covers other hard links, and an owner, group, extended attribute, ACL, or macOS
+/// file flag that a new file would not get. It also covers a volume without room for both
+/// copies, and a directory where no sibling can be made or removed. Native only: the
+/// browser never replaces an existing output.
 #[derive(Debug)]
 pub struct StagedOutput {
     target: PathBuf,
@@ -219,8 +219,11 @@ impl StagedOutput {
         // The claimed sibling is a new, empty file beside the original, so it shows what
         // a rename would keep.
         let lost = crate::output_replace::rename_would_lose(&target, &metadata, &staged);
-        let _ = fs::remove_file(&staged);
-        if let Some(reason) = lost {
+        // A macOS ACL can deny deleting the sibling, which would also stop the rename.
+        let kept = fs::remove_file(&staged)
+            .err()
+            .map(|_| "a new file in the directory could not be removed");
+        if let Some(reason) = lost.or(kept) {
             crate::unregister_live_temp_dir(&staged);
             tracing::debug!(output = %output.display(), reason, "replacing the output in place");
             return Ok(in_place());

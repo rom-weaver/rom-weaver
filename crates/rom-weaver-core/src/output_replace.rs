@@ -53,7 +53,7 @@ mod platform {
             return Some("a new file would drop or change extended attributes or ACLs");
         }
         #[cfg(target_os = "macos")]
-        if let Some(reason) = macos::rename_would_lose(target, metadata, fresh) {
+        if let Some(reason) = macos::rename_would_lose(target, metadata, fresh, &fresh_metadata) {
             return Some(reason);
         }
         let parent = target
@@ -70,17 +70,20 @@ mod platform {
         CString::new(path.as_os_str().as_bytes()).ok()
     }
 
-    /// Attributes the system sets itself, so a new file gets its own: integrity hashes of
-    /// the content, and the macOS tag for the app that wrote the file.
+    /// Whether the system sets this attribute itself, so replacing it loses nothing. These
+    /// are integrity hashes, and the macOS tags for the writing app and the last opening.
     fn set_by_system(name: &[u8]) -> bool {
         matches!(
             name,
-            b"security.ima" | b"security.evm" | b"com.apple.provenance"
+            b"security.ima"
+                | b"security.evm"
+                | b"com.apple.provenance"
+                | b"com.apple.lastuseddate#PS"
         )
     }
 
-    /// The extended attribute names and values on `path` (POSIX ACLs on Linux are among
-    /// them; macOS leaves its ACLs out), or `None` when they cannot be read. A filesystem without extended
+    /// The extended attribute names and values on `path`. POSIX ACLs on Linux are among
+    /// them; macOS leaves its ACLs out. The result is `None` when they cannot be read. A filesystem without extended
     /// attributes has none.
     #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
     fn extended_attributes(path: &Path) -> Option<Vec<(Vec<u8>, Vec<u8>)>> {
@@ -134,8 +137,8 @@ mod platform {
         Err(io::Error::from_raw_os_error(libc::ERANGE))
     }
 
-    /// The pointer to pass for `buffer`. macOS only reports the size for a null pointer; an
-    /// empty buffer with any other pointer fails with `ERANGE`.
+    /// The pointer to pass for `buffer`. macOS only reports the size for a null pointer.
+    /// Any other pointer with an empty buffer fails with `ERANGE`.
     #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
     fn buffer_pointer<T>(buffer: &mut [u8]) -> *mut T {
         if buffer.is_empty() {
@@ -145,8 +148,8 @@ mod platform {
         }
     }
 
-    // SAFETY, for both helpers below: `path` and `name` are valid C strings and `buffer`
-    // is valid for `buffer.len()` bytes; a null pointer with a zero length only asks for
+    // SAFETY, for both helpers below: `path` and `name` are valid C strings. `buffer`
+    // is valid for `buffer.len()` bytes. A null pointer with a zero length only asks for
     // the size.
     #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
     fn list_names(path: &CStr, buffer: &mut [u8]) -> isize {
@@ -201,7 +204,7 @@ mod platform {
     mod macos {
         use std::{
             ffi::{CStr, c_char, c_int, c_void},
-            fs::{self, Metadata},
+            fs::Metadata,
             io,
             os::macos::fs::MetadataExt,
             path::Path,
@@ -222,9 +225,11 @@ mod platform {
             target: &Path,
             metadata: &Metadata,
             fresh: &Path,
+            fresh_metadata: &Metadata,
         ) -> Option<&'static str> {
-            let fresh_flags = fs::metadata(fresh).map(|fresh| fresh.st_flags()).ok();
-            if fresh_flags != Some(metadata.st_flags()) {
+            // Writing in place clears the compression flag too.
+            let changed_flags = metadata.st_flags() ^ fresh_metadata.st_flags();
+            if changed_flags & !libc::UF_COMPRESSED != 0 {
                 return Some("a new file would change the file flags");
             }
             match (acl_text(target), acl_text(fresh)) {
@@ -242,9 +247,9 @@ mod platform {
             let acl = unsafe { acl_get_file(path.as_ptr(), ACL_TYPE_EXTENDED) };
             if acl.is_null() {
                 let code = io::Error::last_os_error().raw_os_error();
-                let has_none = [libc::ENOENT, libc::ENOTSUP, libc::EOPNOTSUPP];
+                let no_acl_codes = [libc::ENOENT, libc::ENOTSUP, libc::EOPNOTSUPP];
                 return code
-                    .is_some_and(|code| has_none.contains(&code))
+                    .is_some_and(|code| no_acl_codes.contains(&code))
                     .then(Vec::new);
             }
             // SAFETY: `acl` came from `acl_get_file` and is freed once, after its last use.
