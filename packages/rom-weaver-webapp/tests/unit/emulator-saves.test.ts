@@ -78,6 +78,10 @@ class FakeObjectStore {
     return this.finish(() => [...this.values.values()]);
   }
 
+  getAllKeys(): FakeRequest {
+    return this.finish(() => [...this.values.keys()]);
+  }
+
   put(value: unknown, key: string): FakeRequest {
     return this.finish(() => {
       this.values.set(key, value);
@@ -149,6 +153,10 @@ class FakeDatabase {
 
   seed(key: string, value: unknown) {
     this.stores.get("games")?.set(key, value);
+  }
+
+  keys(name: string) {
+    return [...(this.stores.get(name)?.keys() ?? [])];
   }
 
   stored(key: string) {
@@ -670,6 +678,37 @@ describe("emulator saves", () => {
     await deleteEmulatorSave(record.gameId);
     expect(await listEmulatorSaves()).toEqual([]);
   });
+
+  it.each(["lists its databases", "cannot list its databases"])(
+    "deletes RetroArch's own copy with a save, and no other game's, in a browser that %s",
+    async (browser) => {
+      const otherSha1 = "f".repeat(40);
+      const saves = new FakeDatabase();
+      const retroArch = new FakeDatabase();
+      const files = [sha1, otherSha1].flatMap((name) => [`/data/saves/${name}.srm`, `/data/saves/${name}.rtc`]);
+      const folder = retroArch.createObjectStore("FILE_DATA");
+      for (const path of ["/data/saves/User", ...files]) folder.put({ contents: new Uint8Array([7]) }, path);
+      const opened = (database: FakeDatabase, version?: number) =>
+        createFakeIndexedDb(database, { upgrade: version !== undefined }).open("", version);
+      const factory = {
+        ...(browser === "lists its databases" ? { databases: async () => [{ name: "/data/saves", version: 21 }] } : {}),
+        open: (name: string, version?: number) => {
+          if (name === "/data/saves") return opened(retroArch, version);
+          return opened(name === "rom-weaver-emulator-saves" ? saves : new FakeDatabase(), version);
+        },
+      };
+      vi.stubGlobal("indexedDB", factory);
+      // An old record can carry any name, which other games' files MUST NOT be matched by.
+      for (const gameId of [sha1, `${otherSha1}-conflict`])
+        await writeEmulatorSave({ ...record, gameId, gameName: "s" });
+
+      await deleteEmulatorSave(`${otherSha1}-conflict`);
+      const left = () => retroArch.keys("FILE_DATA");
+      expect(left()).toEqual(["/data/saves/User", ...files]);
+      await deleteEmulatorSave(sha1);
+      expect(left()).toEqual(["/data/saves/User", ...files.slice(2)]);
+    },
+  );
 
   it("rejects malformed payloads and unsupported import parts", async () => {
     const database = new FakeDatabase();
