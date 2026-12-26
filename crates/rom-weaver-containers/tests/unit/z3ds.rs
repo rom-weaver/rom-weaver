@@ -78,6 +78,18 @@ fn extract_heap_reserve_covers_the_frames_in_flight() {
 }
 
 #[test]
+fn extract_threads_drop_decoders_until_the_heap_reserve_fits() {
+    const MIB: usize = 1024 * 1024;
+    for (frame_mib, decode) in [(8, 13), (32, 8), (512, 1)] {
+        let threads = Z3dsExtractThreads::split(20, 20, 3, true).fit_heap(768 * MIB, |threads| {
+            z3ds_extract_heap_reserve(threads, 100, frame_mib * MIB, 8 * MIB)
+        });
+        assert_eq!(threads.decode, decode, "{frame_mib} MiB frames");
+        assert_eq!(threads.hash_workers, 3, "{frame_mib} MiB frames");
+    }
+}
+
+#[test]
 fn frame_window_bytes_reads_the_zstd_header() {
     let source =
         std::env::temp_dir().join(format!("rom-weaver-z3ds-window-{}", std::process::id()));

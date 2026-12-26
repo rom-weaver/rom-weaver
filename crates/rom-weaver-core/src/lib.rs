@@ -92,7 +92,9 @@ pub use n64::{
     N64_BIG_ENDIAN_MAGIC, N64_BYTE_SWAPPED_MAGIC, N64_LITTLE_ENDIAN_MAGIC, N64ByteOrder,
 };
 pub use natural_order::{natural_cmp_by, natural_cmp_ignore_case};
-pub use parallel_heap::{parallel_heap_reserve, reserve_parallel_heap};
+pub use parallel_heap::{
+    PARALLEL_HEAP_RESERVE_MAX_BYTES, parallel_heap_reserve, reserve_parallel_heap,
+};
 pub use patch_support::{checksum_validation_suffix, require_single_patch_file};
 pub use progress::{
     ContainerByteProgress, NoopProgressSink, OperationFamily, OperationStatus, ProgressEvent,
