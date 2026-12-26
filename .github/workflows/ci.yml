@@ -396,6 +396,7 @@ jobs:
           scripts/quality-kani.test.mjs
           scripts/quality-miri.test.mjs
           scripts/quality-mutation.test.mjs
+          scripts/quality-mutation-webapp.test.mjs
           scripts/quality-native-unaligned.test.mjs
           scripts/quality-plan.test.mjs
           scripts/quality-reference.test.mjs

@@ -14,9 +14,10 @@ use rom_weaver_core::{IoOp, IoResultExt, TempPathAllocator, read_up_to};
 
 #[path = "msu1/archive.rs"]
 mod archive;
+pub(super) use archive::is_pack_archive;
 
 const MSU1_FORMAT: &str = "msu1";
-pub(super) const MSU1_COMMAND: &str = "tools-msu1";
+pub(super) const MSU1_COMMAND: &str = "rename";
 const MSU1_TRACK_SIGNATURE: &[u8; 4] = b"MSU1";
 /// The signature plus the 4-byte loop point.
 const MSU1_TRACK_HEADER_LEN: usize = 8;
@@ -252,9 +253,9 @@ fn check_pack_name(name: &str) -> Result<()> {
     let has_unsafe_char = name
         .chars()
         .any(|ch| ch == '/' || ch == '\\' || ch.is_control());
-    if is_blank || has_unsafe_char {
+    if is_blank || has_unsafe_char || playlist::opens_a_stream(name) {
         return Err(RomWeaverError::Validation(format!(
-            "`{name}` cannot name an MSU-1 pack; use a name that is not blank, `.`, or `..`, with no folder separators or control characters"
+            "`{name}` cannot name an MSU-1 pack; use a name that is not blank, `.`, or `..`, with no folder separators, control characters, or, on Windows, `:`"
         )));
     }
     Ok(())
@@ -264,6 +265,8 @@ struct PackFile {
     path: PathBuf,
     name: String,
     source: String,
+    /// The folder of the input this came from.
+    folder: PathBuf,
 }
 
 impl PackFile {
@@ -271,6 +274,7 @@ impl PackFile {
         Self {
             name: playlist::file_name_of(&path),
             source: path.display().to_string(),
+            folder: weave_apply::parent_dir(&path),
             path,
         }
     }
@@ -418,6 +422,36 @@ pub(super) fn read_pack(inputs: &[PathBuf]) -> Result<Msu1Pack> {
         ignored,
         _temporary: temporary,
     })
+}
+
+/// The files `rename` places for the pack in `pack`: each in `output`, else in its own folder.
+pub(super) fn plan_pack_rename(
+    pack: &Msu1Pack,
+    name: &str,
+    output: Option<&Path>,
+) -> Result<(Msu1PackPlan, Vec<relocate::FileOp>)> {
+    let folder = output
+        .map(Path::to_path_buf)
+        .or_else(|| pack.pack_files().next().map(|file| file.folder.clone()))
+        .unwrap_or_else(|| PathBuf::from("."));
+    let plan = plan_pack(
+        pack,
+        &Msu1Target {
+            name: name.to_string(),
+            output: folder,
+        },
+    )?;
+    let ops = pack
+        .pack_files()
+        .zip(&plan.files)
+        .map(|(file, planned)| relocate::FileOp {
+            source: Some(file.path.clone()),
+            target: output.unwrap_or(&file.folder).join(&planned.name),
+            content: relocate::OpContent::Source,
+            replaces: false,
+        })
+        .collect();
+    Ok((plan, ops))
 }
 
 /// Plan copying `pack` to `<name>.msu` and `<name>-N.pcm` and check each track.
@@ -730,7 +764,7 @@ fn copy_pack_files(pack: &Msu1Pack, plan: &Msu1PackPlan, force: bool) -> Result<
 }
 
 /// Copy `source` to a `target` that does not exist yet, recording it in `made` once created.
-fn copy_to_new_file(
+pub(super) fn copy_to_new_file(
     source: &Path,
     target: &Path,
     token: &rom_weaver_core::CancellationToken,

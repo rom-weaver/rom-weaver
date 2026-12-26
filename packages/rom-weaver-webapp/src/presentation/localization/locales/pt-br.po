@@ -6539,6 +6539,11 @@ msgstr "Formato do save"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveId"
+msgstr "ID do save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.save.preview"
 msgstr ""
 

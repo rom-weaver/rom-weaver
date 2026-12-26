@@ -202,9 +202,9 @@ const heldSaveCore = (held: PendingTestSave): string | undefined => {
 /** `acceptsUnnamed` lets in a save whose name fits any system. */
 const heldSaveFits = (
   held: PendingTestSave,
-  rom: { acceptsUnnamed: boolean; checksum: string; core: string },
+  rom: { acceptsUnnamed: boolean; core: string; saveIds: readonly string[] },
 ): boolean => {
-  if (held.romSha1 && held.romSha1.toLowerCase() !== rom.checksum.toLowerCase()) return false;
+  if (held.romSha1 && !rom.saveIds.includes(held.romSha1.toLowerCase())) return false;
   const heldCore = heldSaveCore(held);
   if (heldCore) return heldCore === rom.core;
   if (held.platform || !hasSaveFile(rom.core) || !fitsUnnamedSave(rom.core, held.fileName)) return false;
@@ -225,6 +225,16 @@ const convertForGame = async (parts: readonly File[], game: { core: string; rom:
 /** Reads each file whole, so a file that changed or cannot be read fails here. */
 const readSaveParts = (parts: readonly File[]): Promise<File[]> =>
   Promise.all(parts.map(async (part) => new File([new Uint8Array(await readImportBytes(part))], part.name)));
+
+/** The IDs a held save can name this ROM by. A disc's own IDs take a read, so only a save with another ID asks. */
+const readHeldSaveIds = async (
+  held: readonly PendingTestSave[],
+  loaded: Pick<LoadedEmulatorRom, "checksum" | "saveIds">,
+): Promise<string[]> => {
+  const checksum = loaded.checksum.toLowerCase();
+  const namesOther = held.some(({ romSha1 }) => romSha1 && romSha1.toLowerCase() !== checksum);
+  return [checksum, ...((namesOther && (await loaded.saveIds?.())) || [])];
+};
 
 /** Clears the held save that went into the game, unless `heldDrop` has already replaced it in the same slot. */
 const clearLoadedSave = async (loaded: PendingTestSave | undefined, heldDrop: PendingTestSave | undefined) => {
@@ -335,7 +345,9 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       if (data?.source !== "rom-weaver-emulator" || data.kind !== "game-started" || data.gameId !== saveId) return;
       if (keptFilesRef.current.has(file)) return;
       keptFilesRef.current.add(file);
-      void keepTestRom(romSha1, file)
+      // Two formats of a disc share a save but are two ROMs, so each is kept under the ID that only it has.
+      void Promise.resolve(currentGame.saveIds?.())
+        .then((ids) => keepTestRom(ids?.[0] ?? romSha1, file))
         .then(() => {
           window.dispatchEvent(new Event("rom-weaver-kept-roms-changed"));
         })
@@ -677,6 +689,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         const entry = {
           blob: loaded.blob,
           checksum: loaded.checksum,
+          saveIds: loaded.saveIds,
           core,
           fileName: loaded.fileName,
           id: createLocalEntryId(loaded.fileName),
@@ -701,14 +714,14 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         if (cancelled()) return false;
         pendingReadRevisionRef.current += 1;
         setPendingSave(held[0]);
+        const saveIds = await readHeldSaveIds(held, loaded);
+        if (cancelled()) return false;
         const { failure: dropFailure, heldDrop: waiting, romSave } = await routeDroppedSave(core, saves);
         const heldDrop = waiting?.held;
         // A save dropped with the ROM wins; a fitting held save then stays held for a later load.
         const fitting = romSave
           ? undefined
-          : held.find((candidate) =>
-              heldSaveFits(candidate, { acceptsUnnamed: !keepHeldSave, checksum: loaded.checksum, core }),
-            );
+          : held.find((candidate) => heldSaveFits(candidate, { acceptsUnnamed: !keepHeldSave, core, saveIds }));
         // The file is read before anything changes, so an unreadable save fails the load without losing the held save.
         const parts = fitting
           ? [new File([new Uint8Array(fitting.bytes)], fitting.fileName)]
@@ -1294,7 +1307,12 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                 <div className="cks emulator-player-copy">
                   <div className="ckrows">
                     <ChecksumRow label="NAME" value={currentGame.fileName} />
-                    {currentGame.checksum ? <ChecksumRow label="SHA-1" value={currentGame.checksum} /> : null}
+                    {currentGame.checksum ? (
+                      <ChecksumRow
+                        label={currentGame.saveIds ? localizer.message("ui.test.saveId") : "SHA-1"}
+                        value={currentGame.checksum}
+                      />
+                    ) : null}
                   </div>
                 </div>
               ) : null}

@@ -244,6 +244,12 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     return this.patches.map((patch) => patch.source);
   }
 
+  /** Each staged archive that one picked patch replaced, with that patch's source. A host that adds its
+   * patches again MUST add the picked source, or the archive asks for the pick again. */
+  getPickedPatchSources(): Map<TSource, TSource> {
+    return new Map(this.patches.flatMap(({ pickedFrom, source }) => (pickedFrom ? [[pickedFrom, source]] : [])));
+  }
+
   /** Set the ROM cheat records that the next run bakes into the output. */
   setCheats(records: CheatRecord[], cheatPositions: number[] = []): void {
     this.cheatRecords = records.map((record) => cloneValue(record));
@@ -1204,7 +1210,8 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
 
   async dispose(): Promise<void> {
     if (this.disposed) return;
-    this.abort();
+    // The `abort` override ignores a cancel while idle, but work that starts from here on MUST be rejected.
+    super.abort();
     // Abort does not unwind an operation that is already running, and the
     // releases below only cover what this workflow owns right now. Anything an
     // in-flight operation stages after them is left with no owner.
@@ -1241,6 +1248,15 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
           error,
         });
       });
+  }
+
+  /**
+   * A cancel that arrives while no operation is active or queued has nothing to stop; storing it
+   * would reject the next unrelated operation. Disposal still aborts unconditionally.
+   */
+  override abort(reason?: unknown): void {
+    if (!(this.disposed || this.isBusy())) return;
+    super.abort(reason);
   }
 
   private mutate<TValue>(operation: string, callback: () => Promise<TValue>): Promise<TValue> {
@@ -1567,10 +1583,9 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
         if (typeof rootTime === "number") stage.state.decompressionTimeMs = rootTime;
       }
       // Replace the archive source with the extracted leaf so a later re-stage resolves a single
-      // patch directly and never re-opens the multi-select dialog (only when several were picked).
-      if (restIds.length) {
-        await this.replaceOwnedStageSource(stage, this.createImplicitPatchSource(firstLeaf, firstParentCompressions));
-      }
+      // patch directly and never re-opens the multi-select dialog.
+      if (!restIds.length) stage.pickedFrom = stage.source;
+      await this.replaceOwnedStageSource(stage, this.createImplicitPatchSource(firstLeaf, firstParentCompressions));
     }
     await this.prepareSelectedSource(stage);
     // Each additional pick becomes its own patch-stack entry, mirroring implicit-patch discovery.

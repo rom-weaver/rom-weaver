@@ -6635,6 +6635,11 @@ msgstr "Formato de la partida"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveId"
+msgstr "ID de la partida guardada"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.save.preview"
 msgstr "Partida cargada y juego reiniciado como vista previa: el progreso no se guarda. Impórtala en Partidas y almacenamiento para conservarla."
 

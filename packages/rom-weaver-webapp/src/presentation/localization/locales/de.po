@@ -6635,6 +6635,11 @@ msgstr "Spielstandformat"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveId"
+msgstr "Spielstand-ID"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.save.preview"
 msgstr "Spielstand geladen und Spiel als Vorschau neu gestartet: Fortschritt darin wird nicht gespeichert. Importiere ihn unter Spielstände und Speicher, um ihn zu behalten."
 

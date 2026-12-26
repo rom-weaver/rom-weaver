@@ -46,6 +46,9 @@ mod compress;
 #[path = "cli_smoke/convert.rs"]
 mod convert;
 
+#[path = "cli_smoke/disc_id.rs"]
+mod disc_id;
+
 #[path = "cli_smoke/chd.rs"]
 mod chd;
 
@@ -78,6 +81,8 @@ mod tools;
 
 #[path = "cli_smoke/msu1.rs"]
 mod msu1;
+#[path = "cli_smoke/rename.rs"]
+mod rename;
 
 #[path = "cli_smoke/lpl.rs"]
 mod lpl;

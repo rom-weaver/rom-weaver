@@ -6635,6 +6635,11 @@ msgstr "Save format"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveId"
+msgstr "Save ID"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.save.preview"
 msgstr "Save loaded and game restarted as a preview: progress in it is not stored. Import it in Saves & storage to keep it."
 

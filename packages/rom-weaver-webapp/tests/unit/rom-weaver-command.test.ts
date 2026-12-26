@@ -395,6 +395,17 @@ describe("collectRomWeaverRunInputPaths", () => {
     ).toEqual(["/a.sfc", "/b.sfc", "/snes.pack"]);
   });
 
+  it("collects the inputs and database packs of a playlist", () => {
+    expect(
+      collectRomWeaverRunInputPaths(
+        asCommand({
+          args: { database: ["/snes.pack"], input: ["/a.sfc"], output: "/snes.lpl" },
+          type: "playlist",
+        }),
+      ),
+    ).toEqual(["/a.sfc", "/snes.pack"]);
+  });
+
   it("reads no paths from a pure planning command", () => {
     expect(collectRomWeaverRunInputPaths(asCommand({ args: { threads: 4 }, type: "plan-extract-batch" }))).toEqual([]);
   });

@@ -1886,7 +1886,7 @@ fn root_help_groups_commands_in_order() {
                 ),
                 ("Convert", vec!["convert", "extract", "compress", "trim"]),
                 ("Patch", vec!["patch", "weave"]),
-                ("Organize", vec!["playlist", "save"]),
+                ("Organize", vec!["rename", "playlist", "save"]),
                 (
                     "Setup",
                     vec![
@@ -1901,9 +1901,7 @@ fn root_help_groups_commands_in_order() {
             ],
             "{flag}: {help}"
         );
-        let tools = help.find("\n  tools ").expect("tools row");
-        assert!(help[..tools].ends_with("\n"), "{flag}: {help}");
-        assert!(tools < help.find("\nOptions:").expect("options"), "{help}");
+        assert!(!help.contains("\n  tools "), "{flag}: {help}");
         assert!(!help.contains("Commands:"), "{flag}: {help}");
         assert!(
             help.contains("Usage: rom-weaver [OPTIONS] <COMMAND>"),

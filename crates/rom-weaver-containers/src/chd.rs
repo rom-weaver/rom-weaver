@@ -14,7 +14,7 @@ use crate::extract_support::{
     ExtractedFileChecksum, ExtractedTrackChecksum, attach_extract_checksum_details,
     create_extract_checksum,
 };
-use rom_weaver_checksum::{StreamingChecksum, detect_rom_identity_for_path};
+use rom_weaver_checksum::{StreamingChecksum, detect_rom_identity_for_path, disc_id};
 use rom_weaver_core::{
     CancellationToken, ContainerByteProgress, ContainerCreateRequest, ContainerExtractRequest,
     ContainerHandlerOperations, ContainerListEntry, ContainerProbeRequest, CreateInputOverride,

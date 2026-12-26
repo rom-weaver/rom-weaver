@@ -516,7 +516,7 @@ fn playlist_folder_output_copies_each_layout_and_never_overwrites() {
             &playlist_args(
                 &inputs,
                 roms.path().to_str().expect("p"),
-                &["--layout", layout],
+                &["--layout", layout, "--mode", "copy"],
             ),
             0,
         );
@@ -538,7 +538,7 @@ fn playlist_folder_output_copies_each_layout_and_never_overwrites() {
             &playlist_args(
                 &inputs,
                 roms.path().to_str().expect("p"),
-                &["--layout", layout],
+                &["--layout", layout, "--mode", "copy"],
             ),
             1,
         );
@@ -567,7 +567,7 @@ fn playlist_rename_names_discs_and_rewrites_their_sheets() {
         &playlist_args(
             &[first.to_str().expect("p"), second.to_str().expect("p")],
             &format!("{}/", out.path().to_str().expect("p")),
-            &["--no-sort", "--rename", "--name", "Game"],
+            &["--no-sort", "--rename", "--name", "Game", "--mode", "copy"],
         ),
         0,
     );
@@ -689,7 +689,7 @@ fn playlist_copies_an_sbi_by_its_exact_name_and_skips_discs_without_one() {
         &playlist_args(
             &input_refs,
             plain.path().to_str().expect("p"),
-            &["--name", "G"],
+            &["--name", "G", "--mode", "copy"],
         ),
         0,
     );
@@ -698,7 +698,7 @@ fn playlist_copies_an_sbi_by_its_exact_name_and_skips_discs_without_one() {
         &playlist_args(
             &input_refs,
             renamed.path().to_str().expect("p"),
-            &["--rename", "--name", "G"],
+            &["--rename", "--name", "G", "--mode", "copy"],
         ),
         0,
     );
@@ -816,8 +816,7 @@ fn playlist_refuses_copy_options_for_a_lone_m3u() {
     let disc_path = disc.path().to_str().expect("p");
     let out = temp.child("Game.m3u");
     for extra in [
-        &["--rename"][..],
-        &["--layout", "folder"],
+        &["--layout", "folder"][..],
         &["--name", "Other"],
         &["--codec", "store"],
         &["--compress"],
@@ -1162,6 +1161,10 @@ fn playlist_compress_writes_the_chd_compress_writes_for_each_disc() {
                 "{output}: `{name}` differs from the compress output"
             );
         }
+        assert!(
+            inputs.iter().all(|input| Path::new(input).exists()),
+            "{output}: --compress leaves the originals"
+        );
     }
 }
 

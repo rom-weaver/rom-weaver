@@ -200,22 +200,26 @@ impl<Engine: CodecImplementation, SubEngine: CodecImplementation> CodecImplement
         let ecc_bytes = frames.div_ceil(8);
         let header_bytes = ecc_bytes + complen_bytes;
 
+        let (header, data) = input
+            .split_at_checked(header_bytes)
+            .ok_or(Error::DecompressionError)?;
+
         // Extract compressed length of base
-        #[allow(clippy::identity_op)]
-        let mut sector_compressed_len: u32 =
-            (input[ecc_bytes + 0] as u32) << 8 | input[ecc_bytes + 1] as u32;
-        if complen_bytes > 2 {
-            sector_compressed_len = sector_compressed_len << 8 | input[ecc_bytes + 2] as u32;
-        }
+        let sector_compressed_len = header[ecc_bytes..]
+            .iter()
+            .fold(0, |len, &byte| len << 8 | byte as usize);
+        let (sector_data, subcode_data) = data
+            .split_at_checked(sector_compressed_len)
+            .ok_or(Error::DecompressionError)?;
 
         // decode frame data
         let frame_res = self.engine.decompress(
-            &input[header_bytes..][..sector_compressed_len as usize],
+            sector_data,
             &mut self.buffer[..frames * CD_MAX_SECTOR_DATA as usize],
         )?;
 
         let sub_res = self.sub_engine.decompress(
-            &input[header_bytes + sector_compressed_len as usize..],
+            subcode_data,
             &mut self.buffer[frames * CD_MAX_SECTOR_DATA as usize..]
                 [..frames * CD_MAX_SUBCODE_DATA as usize],
         )?;
@@ -249,7 +253,7 @@ impl<Engine: CodecImplementation, SubEngine: CodecImplementation> CodecImplement
             let mut sector = <&mut [u8; CD_MAX_SECTOR_DATA as usize]>::try_from(
                 &mut output[frame_num * CD_FRAME_SIZE as usize..][..CD_MAX_SECTOR_DATA as usize],
             )?;
-            if (input[frame_num / 8] & (1 << (frame_num % 8))) != 0 {
+            if (header[frame_num / 8] & (1 << (frame_num % 8))) != 0 {
                 sector[0..12].copy_from_slice(&CD_SYNC_HEADER);
                 sector.generate_ecc();
             }

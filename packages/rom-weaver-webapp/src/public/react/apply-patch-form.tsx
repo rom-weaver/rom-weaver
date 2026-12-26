@@ -264,6 +264,8 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   const forceInputWorkflowRefreshRef = useRef(false);
   const lastPatchOrderRef = useRef("");
   const forcePatchWorkflowRefreshRef = useRef(false);
+  /** A cancelled run left its files partly staged. The next Apply stages them again, so it MUST NOT wait for them. */
+  const restageOnRunRef = useRef(false);
   const [workflowHandle] = useState(() => createWorkflowHandle<ApplyWorkflow>());
   const selectedCheatsRef = useRef<ClassifiedCheatRecord[]>([]);
   const selectedCheatPositionsRef = useRef<number[]>([]);
@@ -286,6 +288,17 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   const queuedInputsRef = useRef<BinarySource[]>([]);
   /** Counts the changes to `queuedInputsRef`. Adding back the same ROM still counts as a change. */
   const queuedInputsChangeRef = useRef(0);
+  /** For each listed archive with one picked patch, that patch: the workflow holds it, not the archive. */
+  const pickedPatchesRef = useRef(new Map<BinarySource, BinarySource>());
+  const toWorkflowPatches = useCallback(
+    (patches: BinarySource[]) => patches.map((patch) => pickedPatchesRef.current.get(patch) ?? patch),
+    [],
+  );
+  /** The reverse: the list keeps showing the archive, so a pick MUST NOT look like a newly found patch. */
+  const toListedPatches = useCallback((patches: BinarySource[]) => {
+    const listed = new Map([...pickedPatchesRef.current].map(([archive, picked]) => [picked, archive]));
+    return patches.map((patch) => listed.get(patch) ?? patch);
+  }, []);
   const workflowOutputOverridesKeyRef = useRef("");
   const prepareHandlersRef = useRef<ApplyWorkflowPrepareHandlers | null>(null);
   const { onSettingsChange } = props;
@@ -542,8 +555,8 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     [getDisabledPatchIndexes, getPatchIds],
   );
 
-  // Latest patch list mirror for flows outside the staging pipeline (weave export).
-  const currentPatchesRef = useRef<BinarySource[]>([]);
+  // Latest patch list mirror for flows outside the staging pipeline (weave export, archive picks).
+  const currentPatchesRef = useRef<BinarySource[]>(props.patches ?? props.defaultPatches ?? []);
   const handlePatchInputBasisChange = useCallback(
     (index: number, basis: PatchInputBasis) => {
       const ids = getPatchIds();
@@ -589,6 +602,9 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
       }
       syncPatchTracking(nextPatches);
       currentPatchesRef.current = nextPatches;
+      // An archive that is removed and added again asks for a new pick.
+      for (const archive of pickedPatchesRef.current.keys())
+        if (!nextPatches.includes(archive)) pickedPatchesRef.current.delete(archive);
       setCurrentPatchNames(
         nextPatches.map((patch, index) => getReactBinarySourceFileName(patch, `Patch ${index + 1}`)),
       );
@@ -700,6 +716,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     preparedWorkflowRef.current = null;
     weaveSourcesRef.current = null;
     forceInputWorkflowRefreshRef.current = false;
+    restageOnRunRef.current = false;
     workflowSyncRef.current = { executionSettingsKey: "", inputs: [], patches: [], preparationSettingsKey: "" };
     queuedInputsRef.current = [];
     queuedInputsChangeRef.current += 1;
@@ -867,6 +884,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     ): Promise<TValue> => {
       syncSelectionRefs(snapshot);
       expectedWorkflowPatchCountRef.current = snapshot.patches.length;
+      restageOnRunRef.current = false;
       workflowSnapshotStore.setOutputSourceKey("");
       emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow start", {
         inputCount: snapshot.inputs.length,
@@ -890,7 +908,14 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
       }
       const handleProgress = (event: WorkflowProgress) => handlers.onProgress?.(event);
       workflow.on("progress", handleProgress);
+      // Only a run carries a signal. It stages its files first when a patch was switched off, for example.
+      // Its cancel aborts the workflow's active step, so check between the steps too.
+      const { signal } = snapshot.options;
+      const abortStaging = () => workflow.abort(signal?.reason);
+      signal?.addEventListener("abort", abortStaging, { once: true });
+      let staged = false;
       try {
+        throwIfAborted(signal);
         const baseSettings = createBaseApplyWorkflowSettings(snapshot.options, props.threads);
         const executionSettingsKey = createWorkflowSettingsKey(baseSettings);
         const preparationSettingsKey = createWorkflowPreparationSettingsKey(baseSettings);
@@ -901,12 +926,13 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
           forceInputWorkflowRefreshRef.current ||
           preparationSettingsChanged ||
           !sameBinarySourceLists(previousSync.inputs, snapshot.inputs);
+        const snapshotPatches = toWorkflowPatches(snapshot.patches);
         const workflowPatchSources = workflow.getPatchSources().filter(isReactBinarySource);
         const workflowPatchesChanged = !sameBinarySourceLists(workflowPatchSources, previousSync.patches);
         const patchesChanged =
           forcePatchWorkflowRefreshRef.current ||
           preparationSettingsChanged ||
-          !sameBinarySourceLists(previousSync.patches, snapshot.patches) ||
+          !sameBinarySourceLists(previousSync.patches, snapshotPatches) ||
           workflowPatchesChanged;
         // Appending patches keeps the existing prefix staged in the workflow (and OPFS).
         // Only the new tail needs addPatch, so skip the clear-and-re-add of everything.
@@ -917,7 +943,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
           patchesChanged,
           preparationSettingsChanged,
           previousPatches,
-          snapshotPatches: snapshot.patches,
+          snapshotPatches,
         });
         // A single in-place replacement (same length, exactly one slot swapped, every other patch
         // identical): the untouched patches keep their staged state + cached verdicts, so only the
@@ -930,7 +956,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
           patchesChanged,
           preparationSettingsChanged,
           previousPatches,
-          snapshotPatches: snapshot.patches,
+          snapshotPatches,
         });
         emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow diff", {
           executionSettingsChanged,
@@ -949,6 +975,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
           await workflow.clearPatches();
           emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow clearPatches finish");
         }
+        throwIfAborted(signal);
         // Start the input operation but DON'T await it yet. addPatch fires its archive extraction
         // eagerly (outside the controller's mutation queue), so leaving setInput un-awaited lets the
         // ROM-archive extraction and the patch-archive extraction run at the same time instead of one
@@ -1030,10 +1057,10 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
           if (singleReplaceIndex >= 0)
             return [
               settlePatchMutation(
-                workflow.replacePatchAt(singleReplaceIndex, snapshot.patches[singleReplaceIndex] as BinarySource),
+                workflow.replacePatchAt(singleReplaceIndex, snapshotPatches[singleReplaceIndex] as BinarySource),
               ),
             ];
-          const additions = patchesAppended ? snapshot.patches.slice(previousPatches.length) : snapshot.patches;
+          const additions = patchesAppended ? snapshotPatches.slice(previousPatches.length) : snapshotPatches;
           return additions.map((patch) => settlePatchMutation(workflow.addPatch(patch)));
         };
         const patchAdditions = buildPatchAdditions();
@@ -1077,15 +1104,25 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
           baseSettingsApplied: executionSettingsChanged,
           force: patchesChanged,
         });
+        for (const [archive, picked] of workflow.getPickedPatchSources?.() ?? []) {
+          if (
+            isReactBinarySource(archive) &&
+            isReactBinarySource(picked) &&
+            currentPatchesRef.current.includes(archive)
+          )
+            pickedPatchesRef.current.set(archive, picked);
+        }
         workflowSyncRef.current = {
           executionSettingsKey,
           inputs: syncedInputs.slice(),
-          patches: snapshot.patches.slice(),
+          patches: toWorkflowPatches(snapshot.patches),
           preparationSettingsKey,
         };
         workflowSnapshotStore.setOutputSourceKey(getOutputSourceKey(snapshot.inputs, snapshot.patches));
         if (snapshot.inputs.length && syncedInputs === snapshot.inputs) forceInputWorkflowRefreshRef.current = false;
         forcePatchWorkflowRefreshRef.current = false;
+        staged = true;
+        signal?.removeEventListener("abort", abortStaging);
 
         const input = workflow.getInput();
         const patches = workflow.getPatches();
@@ -1110,6 +1147,11 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
           workflow,
         });
       } catch (error) {
+        if (!staged && signal?.aborted) {
+          restageOnRunRef.current = true;
+          forcePatchWorkflowRefreshRef.current = true;
+          if (!workflow.getInput()) forceInputWorkflowRefreshRef.current = true;
+        }
         const normalized = error instanceof Error ? error : new Error(String(error));
         if (
           (normalized as Error & { code?: string }).code === "INVALID_INPUT" &&
@@ -1123,6 +1165,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow cleanup");
         prepareHandlersRef.current = null;
         workflow.off("progress", handleProgress);
+        signal?.removeEventListener("abort", abortStaging);
       }
     },
     [
@@ -1132,6 +1175,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
       props.threads,
       syncSelectionRefs,
       syncWorkflowOutputOverrides,
+      toWorkflowPatches,
       workflowHandle,
       workflowSnapshotStore,
     ],
@@ -1401,7 +1445,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
           !!workflow &&
           previousSync.preparationSettingsKey === preparationSettingsKey &&
           sameBinarySourceLists(previousSync.inputs, input.inputs) &&
-          sameBinarySourceLists(previousSync.patches, input.patches) &&
+          sameBinarySourceLists(previousSync.patches, toWorkflowPatches(input.patches)) &&
           !forcePatchWorkflowRefreshRef.current;
         if (!(workflowPrepared && workflow)) {
           return prepareWorkflow(
@@ -1453,6 +1497,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
       queueMutation,
       syncSelectionRefs,
       syncWorkflowOutputOverrides,
+      toWorkflowPatches,
       prepareWorkflow,
       filterEnabledPatchRun,
       getPatchIds,
@@ -1542,7 +1587,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
           weaveSourcesRef.current = workflow.getWeaveExportSources();
           const infos = toStagedInputInfos(stagedInput, input.inputs);
           if (mode === "create" || !input.patches.length) {
-            const implicitPatchSources = workflow.getPatchSources().filter(isReactBinarySource);
+            const implicitPatchSources = toListedPatches(workflow.getPatchSources().filter(isReactBinarySource));
             if (implicitPatchSources.length) {
               const buildInfo = createPatchStageInfoMapper(infos);
               const implicitPatchInfos = workflow
@@ -1566,7 +1611,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         },
       );
     },
-    [enqueueStageBatch, mode],
+    [enqueueStageBatch, mode, toListedPatches],
   );
 
   const stagePatches = useCallback(
@@ -1606,21 +1651,18 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
               ...workflowSyncRef.current,
               patches: fannedPatchSources.slice(),
             };
+            const listedPatches = toListedPatches(fannedPatchSources);
             const fannedInfos = patches.map((patch, index) =>
-              buildInfo(
-                patch,
-                index,
-                getReactBinarySourceFileName(fannedPatchSources[index] || null, `Patch ${index + 1}`),
-              ),
+              buildInfo(patch, index, getReactBinarySourceFileName(listedPatches[index] || null, `Patch ${index + 1}`)),
             );
-            handlers.onImplicitPatches(fannedPatchSources, fannedInfos);
+            handlers.onImplicitPatches(listedPatches, fannedInfos);
             return fannedInfos;
           }
           return patches.map((patch, index) => buildInfo(patch, index, originalNames[index] || `Patch ${index + 1}`));
         },
       );
     },
-    [enqueueStageBatch],
+    [enqueueStageBatch, toListedPatches],
   );
 
   // The deep dry-run validation is deferred out of staging so the patch card can render its info +
@@ -1806,8 +1848,10 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     ? workflowSnapshot.outputSourceKey
     : (preStageOutputEstimate?.sourceKey ?? "");
   const applyReady =
-    workflowSnapshot.ready &&
-    (!expectedWorkflowPatchCountRef.current || workflowSnapshot.patchCount === expectedWorkflowPatchCountRef.current);
+    restageOnRunRef.current ||
+    (workflowSnapshot.ready &&
+      (!expectedWorkflowPatchCountRef.current ||
+        workflowSnapshot.patchCount === expectedWorkflowPatchCountRef.current));
 
   const {
     localUiController,

@@ -861,36 +861,42 @@ const useLocalApplyPatchFormSession = ({
     (nextInputs: BinarySource[]) => {
       setChecksumOverride("off");
       retireOutput();
-      setPatchInfoByKey((current) =>
-        Object.fromEntries(
-          Object.entries(current).map(([key, info]) => [
-            key,
-            {
-              ...info,
-              checksumPreflightMismatch: false,
-              sourceChecksumState: "unknown",
-              validationActualValue: "",
-              validationLabel: "",
-              validationMessage: "",
-              validationState: "",
-              validationValues: [],
-            },
-          ]),
-        ),
-      );
-      const { generation, progressGeneration } = inputStageMachine.nextRunGeneration();
+      // The same ROM added again is not staged again, so its patch checks and the staging pass that may
+      // still be loading it MUST stay current: nothing else would finish the row or let Apply start.
+      const sameInputs = sameBinarySourceLists(nextInputs, effectiveInputs);
+      if (!sameInputs) {
+        inputStageMachine.nextRunGeneration();
+        setPatchInfoByKey((current) =>
+          Object.fromEntries(
+            Object.entries(current).map(([key, info]) => [
+              key,
+              {
+                ...info,
+                checksumPreflightMismatch: false,
+                sourceChecksumState: "unknown",
+                validationActualValue: "",
+                validationLabel: "",
+                validationMessage: "",
+                validationState: "",
+                validationValues: [],
+              },
+            ]),
+          ),
+        );
+      }
+      const generation = inputStageMachine.currentStageGeneration();
       emitSessionTrace("input list updated", {
         generation,
         nextCount: nextInputs.length,
         previousCount: effectiveInputs.length,
-        progressGeneration,
+        progressGeneration: inputStageMachine.currentProgressGeneration(),
         sources: getTraceSourceSummaries(nextInputs, "Input"),
       });
       if (inputs === undefined) setInternalInputs(nextInputs);
       onInputsChange?.(nextInputs);
       clearDismissibleErrors();
       setProgress(null);
-      setInputStaging(false);
+      if (!sameInputs) setInputStaging(false);
       setRomInputs((current) => {
         if (!nextInputs.length) return [];
         const byId = new Map(current.map((entry) => [entry.id, entry]));
@@ -921,7 +927,7 @@ const useLocalApplyPatchFormSession = ({
     [
       clearDismissibleErrors,
       emitSessionTrace,
-      effectiveInputs.length,
+      effectiveInputs,
       getInputKey,
       inputStageMachine,
       inputs,
@@ -955,7 +961,7 @@ const useLocalApplyPatchFormSession = ({
     },
     [activePatches, effectiveInputs, emitSessionTrace, getInputKey, getPatchKey, updateInputs, updatePatches],
   );
-  const { syncPatchFiles, syncRomInput, validatePatchesDeferred } = useInputStaging({
+  const { settleIdlePatchStaging, syncPatchFiles, syncRomInput, validatePatchesDeferred } = useInputStaging({
     machines: { inputStageMachine, patchStageMachine },
     report: { emitSessionTrace, onError, setSectionErrorMessage },
     rows: { getInputKey, getPatchKey, getStableInputInfo, mergeRomInput, reclassifyArchiveToPatch, updatePatches },
@@ -1239,7 +1245,10 @@ const useLocalApplyPatchFormSession = ({
         previousSync.keys.every((key, index) => currentPatchKeys[index] === key);
       const previousPatchCount = previousSync.patches.length;
       const settingsChanged = previousSync.settingsKey !== stageSettingsKey;
-      if (!(inputsChanged || patchesChanged || settingsChanged)) return;
+      if (!(inputsChanged || patchesChanged || settingsChanged)) {
+        settleIdlePatchStaging();
+        return;
+      }
       if (!activePatches.length) {
         clearPatchStage(previousPatchCount);
         return;
@@ -1263,6 +1272,7 @@ const useLocalApplyPatchFormSession = ({
       const singleReplaceIndex = inPlaceReplaceIndices.length === 1 ? (inPlaceReplaceIndices[0] ?? -1) : -1;
       if (skipForReorderOrRemove) {
         emitSessionTrace("patch reorder/remove skipped re-stage", { patchCount: activePatches.length });
+        settleIdlePatchStaging();
         return;
       }
       if (skipForInputOnlyChange) return;
@@ -1304,6 +1314,7 @@ const useLocalApplyPatchFormSession = ({
     stageInput,
     stagePatches,
     stageSettingsKey,
+    settleIdlePatchStaging,
     syncPatchFiles,
     syncRomInput,
     setInputStaging,

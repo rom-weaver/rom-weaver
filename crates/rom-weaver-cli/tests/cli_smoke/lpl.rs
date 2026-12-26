@@ -72,7 +72,12 @@ impl Games {
 
     /// `tools lpl` with `args`, searching only the test pack.
     fn args<'a>(&'a self, args: &[&'a str]) -> Vec<&'a str> {
-        let mut all = vec!["tools", "lpl"];
+        self.spelled(&["tools", "lpl"], args)
+    }
+
+    /// `command` with `args`, searching only the test pack.
+    fn spelled<'a>(&'a self, command: &[&'a str], args: &[&'a str]) -> Vec<&'a str> {
+        let mut all = command.to_vec();
         all.extend_from_slice(args);
         all.extend([
             "--database",
@@ -106,7 +111,7 @@ fn tools_lpl_lists_each_game_under_its_identified_name() {
         0,
     );
 
-    assert_eq!(json["command"], "tools-lpl", "{json}");
+    assert_eq!(json["command"], "playlist", "{json}");
     assert_eq!(json["status"], "succeeded", "{json}");
     assert_eq!(
         json["details"]["emitted_files"][0]["path"],
@@ -272,7 +277,9 @@ fn tools_lpl_never_asks_which_rom_of_an_archive_to_use() {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
 
-    use rom_weaver_app::{AppRunOptions, Commands, LplCommand, RomWeaverApp, ToolsCommands};
+    use rom_weaver_app::{
+        AppRunOptions, Commands, LplCommand, PlaylistCommand, RomWeaverApp, ToolsCommands,
+    };
     use rom_weaver_core::{
         OperationStatus, PromptCandidate, RecordingProgressSink, Selection, SelectionPrompter,
     };
@@ -295,19 +302,25 @@ fn tools_lpl_never_asks_which_rom_of_an_archive_to_use() {
 
     let games = Games::new();
     let pack_zip = games.two_game_zip();
-    for dry_run in [false, true] {
-        let output = games.output(&format!("dry run {dry_run}.lpl"));
-        let args: LplCommand = serde_json::from_value(serde_json::json!({
+    for (old_spelling, dry_run) in [(true, false), (true, true), (false, false), (false, true)] {
+        let output = games.output(&format!("{old_spelling} {dry_run}.lpl"));
+        let request = serde_json::json!({
             "input": [pack_zip],
             "output": output,
             "database": [games.pack],
             "database_dir": games.no_installed_packs,
-        }))
-        .expect("lpl command");
+        });
+        let command = if old_spelling {
+            let args: LplCommand = serde_json::from_value(request).expect("lpl command");
+            Commands::Tools(ToolsCommands::Lpl(args))
+        } else {
+            let args: PlaylistCommand = serde_json::from_value(request).expect("playlist command");
+            Commands::Playlist(args)
+        };
         let sink = Arc::new(RecordingProgressSink::default());
         let prompter = Arc::new(FirstChoice::default());
         let outcome = RomWeaverApp::run(
-            Commands::Tools(ToolsCommands::Lpl(args)),
+            command,
             AppRunOptions {
                 emit_progress_events: false,
                 interactive_selection_enabled: true,
@@ -318,8 +331,15 @@ fn tools_lpl_never_asks_which_rom_of_an_archive_to_use() {
             prompter.clone(),
         );
 
-        assert!(!prompter.asked.load(Ordering::SeqCst), "dry run {dry_run}");
-        assert_eq!(outcome.status, OperationStatus::Failed, "dry run {dry_run}");
+        assert!(
+            !prompter.asked.load(Ordering::SeqCst),
+            "{old_spelling} {dry_run}"
+        );
+        assert_eq!(
+            outcome.status,
+            OperationStatus::Failed,
+            "{old_spelling} {dry_run}"
+        );
         let events = sink.snapshot();
         let label = &events.last().expect("terminal event").label;
         assert!(label.contains("it holds more than one ROM"), "{label}");
@@ -482,25 +502,162 @@ fn tools_lpl_dry_run_reports_the_playlist_and_writes_nothing() {
 }
 
 #[test]
-fn playlist_points_an_lpl_output_to_tools_lpl() {
-    let temp = setup_temp_dir();
-    let disc = temp.path().join("Game.chd");
-    fs::write(&disc, b"disc").expect("disc");
-    let output = temp.path().join("Game.lpl");
+fn playlist_identifies_the_inputs_of_an_lpl_output() {
+    let games = Games::new();
+    let homebrew = games.rom("homebrew.bin");
+    let output = games.output("Game.lpl");
 
     let json = run_single_json_event(
-        &[
-            "playlist",
-            "-i",
-            path_str(&disc),
-            "-o",
-            path_str(&output),
-            "--json",
-        ],
+        &games.spelled(
+            &["playlist"],
+            &["-i", path_str(&homebrew), "-o", path_str(&output)],
+        ),
         1,
     );
 
     let label = json["label"].as_str().expect("label");
-    assert!(label.contains("rom-weaver tools lpl"), "{label}");
+    assert!(label.contains("could not name 1 of 1 file(s)"), "{label}");
     assert!(!output.exists());
+}
+
+#[test]
+fn playlist_writes_the_same_lpl_as_tools_lpl() {
+    let games = Games::new();
+    let hello = games.rom("hello.bin");
+    let world = games.rom("world.bin");
+    let homebrew = games.rom("homebrew.bin");
+    let flag_sets: [&[&str]; 2] = [
+        &[],
+        &[
+            "--db-name",
+            "Test System",
+            "--path-prefix",
+            "/storage/roms",
+            "--threads",
+            "1",
+        ],
+    ];
+    for (index, flags) in flag_sets.into_iter().enumerate() {
+        let old_dir = games.output(&format!("old {index}"));
+        let new_dir = games.output(&format!("new {index}"));
+        fs::create_dir_all(&old_dir).expect("old folder");
+        fs::create_dir_all(&new_dir).expect("new folder");
+        let old = old_dir.join("Games.lpl");
+        // The extension is matched in any case; the database name keeps the file's own.
+        let new = new_dir.join("Games.LPL");
+        let mut args = vec![
+            path_str(&world),
+            "-i",
+            path_str(&hello),
+            "-i",
+            path_str(&homebrew),
+            "--allow-unidentified",
+        ];
+        args.extend_from_slice(flags);
+
+        let mut old_args = args.clone();
+        old_args.extend(["-o", path_str(&old)]);
+        run_single_json_event(&games.args(&old_args), 0);
+        let mut new_args = args.clone();
+        new_args.extend(["-o", path_str(&new)]);
+        let mut dry_run = games.spelled(&["playlist"], &new_args);
+        dry_run.push("--dry-run");
+        let planned = run_single_json_event(&dry_run, 0);
+        assert_eq!(planned["command"], "playlist", "{planned}");
+        assert!(!new.exists(), "a dry run writes nothing");
+        let json = run_single_json_event(&games.spelled(&["playlist"], &new_args), 0);
+
+        assert_eq!(json["command"], "playlist", "{json}");
+        let old_text = fs::read_to_string(&old).expect("old playlist");
+        let new_text = fs::read_to_string(&new).expect("new playlist");
+        // Without --db-name, `db_name` is the output's own name.
+        assert_eq!(new_text.replace("Games.LPL", "Games.lpl"), old_text);
+        for rom in [&hello, &world, &homebrew] {
+            assert!(rom.exists(), "{}", rom.display());
+        }
+    }
+}
+
+#[test]
+fn playlist_refuses_flags_of_the_other_output() {
+    let games = Games::new();
+    let hello = games.rom("hello.bin");
+    let lpl = games.output("Test System.lpl");
+    let m3u = games.output("Game.m3u");
+    let folder = games.output("folder.lpl");
+    fs::create_dir_all(&folder).expect("folder named like a playlist");
+    // A trailing `/` names a folder too, before it exists.
+    let new_folder = PathBuf::from(format!("{}/", games.output("new.lpl").display()));
+
+    // Each flag is spelled at its default where it has one: giving it at all is the error.
+    let disc_flags: [&[&str]; 8] = [
+        &["--name", "Game"],
+        &["--layout", "flat"],
+        &["--mode", "move"],
+        &["--rename"],
+        &["--compress"],
+        &["--codec", "deflate"],
+        &["--no-sort"],
+        &["--flat"],
+    ];
+    let pack = path_str(&games.pack);
+    let database_dir = path_str(&games.no_installed_packs);
+    let lpl_flags: [&[&str]; 6] = [
+        &["--db-name", "Test System"],
+        &["--path-prefix", "/roms"],
+        &["--allow-unidentified"],
+        &["--database", pack],
+        &["--system", "snes"],
+        &["--database-dir", database_dir],
+    ];
+    let refused = |output: Option<&Path>, flag: &[&str], expected: &str| {
+        for dry_run in [false, true] {
+            let mut args = vec!["playlist", "-i", path_str(&hello), "--json"];
+            if let Some(output) = output {
+                args.extend(["-o", path_str(output)]);
+            }
+            args.extend_from_slice(flag);
+            if dry_run {
+                args.push("--dry-run");
+            }
+            let json = run_single_json_event(&args, 1);
+            let label = json["label"].as_str().expect("label");
+            let message = format!("{} applies {expected}", flag[0]);
+            assert!(label.contains(&message), "{flag:?}: {label}");
+        }
+    };
+    for flag in disc_flags {
+        refused(Some(&lpl), flag, "only to a .m3u, .zip, or folder output");
+    }
+    for flag in lpl_flags {
+        refused(Some(&m3u), flag, "only to a .lpl --output");
+        refused(None, flag, "only to a .lpl --output");
+        // A folder named `X.lpl` is a folder output.
+        refused(Some(&folder), flag, "only to a .lpl --output");
+        refused(Some(&new_folder), flag, "only to a .lpl --output");
+    }
+    assert!(!lpl.exists() && !m3u.exists() && hello.exists());
+}
+
+#[test]
+fn playlist_takes_positional_files_only_for_lpl() {
+    let games = Games::new();
+    let hello = games.rom("hello.bin");
+    let m3u = games.output("Game.m3u");
+
+    command_stdout(&["playlist", path_str(&hello), "-o", path_str(&m3u)], 2);
+
+    assert!(!m3u.exists() && hello.exists());
+}
+
+#[test]
+fn tools_is_hidden_and_its_lpl_topic_opens_the_playlist_page() {
+    let help = String::from_utf8(command_stdout(&["--help"], 0)).expect("utf-8");
+    assert!(!help.contains("tools"), "{help}");
+    let script = String::from_utf8(command_stdout(&["completions", "bash"], 0)).expect("utf-8");
+    assert!(!script.contains("ppf__undo"), "{script}");
+    assert_eq!(
+        command_stdout(&["man", "tools", "lpl"], 0),
+        command_stdout(&["man", "playlist"], 0)
+    );
 }

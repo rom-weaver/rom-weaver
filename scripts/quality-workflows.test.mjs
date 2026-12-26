@@ -7,6 +7,7 @@ const require = createRequire(import.meta.url);
 const { load } = require("js-yaml");
 const ci = load(readFileSync(".github/workflows/ci.yml", "utf8"));
 const deep = load(readFileSync(".github/workflows/quality-deep.yml", "utf8"));
+const rotation = load(readFileSync(".github/workflows/quality-deep-rotation.yml", "utf8"));
 const coverage = load(readFileSync(".github/workflows/coverage.yml", "utf8"));
 const parity = load(readFileSync(".github/workflows/parity.yml", "utf8"));
 test("nightly, manual, and release pull request analysis runs use the selected source revision", () => {
@@ -117,6 +118,8 @@ test("nightly and deep quality lanes remain bounded and upload artifacts", () =>
     ci.jobs["quality-reference"],
     ci.jobs["quality-analysis"],
     deep.jobs.assurance,
+    rotation.jobs["mutation-wide"],
+    rotation.jobs["mutation-webapp"],
   ]) {
     assert.ok(job["timeout-minutes"] > 0);
     assert.ok(job.steps.some((step) => step.uses?.startsWith("actions/upload-artifact@")));
@@ -129,7 +132,7 @@ test("nightly and deep quality lanes remain bounded and upload artifacts", () =>
     "properties",
   ]);
   assert.equal(deep.on.pull_request, undefined);
-  assert.deepEqual(deep.on.schedule, [{ cron: "0 8 * * 6" }]);
+  assert.deepEqual(deep.on.schedule, [{ cron: "0 8 * * 3" }, { cron: "0 8 * * 4" }]);
 });
 
 test("deep mutation plans shards dynamically, runs 1 worker per runner, and supports mutation-only dispatches", () => {
@@ -138,7 +141,16 @@ test("deep mutation plans shards dynamically, runs 1 worker per runner, and supp
   const sweep = deep.jobs["mutation-sweep"];
   assert.equal(sweep.needs, "plan-mutation");
   assert.equal(sweep.strategy.matrix.shard, "${{ fromJSON(needs.plan-mutation.outputs.shards) }}");
-  assert.equal(sweep.strategy["max-parallel"], 20);
+  assert.equal(sweep.strategy["max-parallel"], 11);
+  assert.equal(
+    plan.steps.find((step) => step.id === "plan").env.MUTATION_SCHEDULE,
+    "${{ github.event.schedule || '' }}",
+  );
+  // The other lanes run on one of the two scheduled days, not both.
+  for (const { if: condition } of [deep.jobs.assurance, deep.jobs.browser]) {
+    assert.ok(condition.includes("github.event.schedule == '0 8 * * 4'"));
+    assert.ok(condition.includes("github.event_name != 'schedule'"));
+  }
   assert.equal(sweep["timeout-minutes"], 360);
   assert.match(deep.concurrency.group, /sweep/);
   assert.match(deep.concurrency.group, /inputs\.mutation_shard/);
@@ -153,12 +165,43 @@ test("deep mutation plans shards dynamically, runs 1 worker per runner, and supp
   assert.equal(ciMutation.env.QUALITY_MUTATION_JOBS, "1");
 });
 
+test("rotating mutation lanes run the day after the sweep and leave runners for pull requests", () => {
+  assert.deepEqual(rotation.on.schedule, [{ cron: "0 8 * * 5" }]);
+  assert.equal(rotation.on.pull_request, undefined);
+  assert.equal(rotation.on.workflow_dispatch.inputs.rotation.default, "current");
+  // A shared group would let one weekly run cancel the other.
+  assert.notEqual(
+    rotation.concurrency.group.split("${{")[0],
+    deep.concurrency.group.split("${{")[0],
+  );
+  const { plan } = rotation.jobs;
+  const step = plan.steps.find(({ id }) => id === "rotation");
+  assert.equal(step.run, "node scripts/quality-deep-plan.mjs rotation");
+  assert.equal(step.env.MUTATION_ROTATION, "${{ inputs.rotation || 'current' }}");
+  let runners = 0;
+  for (const [name, output, command] of [
+    ["mutation-wide", "wide_shards", 'quality-mutation wide "${{ matrix.shard.spec }}"'],
+    ["mutation-webapp", "webapp_shards", 'quality-mutation-webapp "${{ matrix.shard.spec }}"'],
+  ]) {
+    const job = rotation.jobs[name];
+    assert.equal(plan.outputs[output], `\${{ steps.rotation.outputs.${output} }}`);
+    assert.equal(job.needs, "plan");
+    assert.equal(job.strategy.matrix.shard, `\${{ fromJSON(needs.plan.outputs.${output}) }}`);
+    assert.equal(job.strategy["fail-fast"], false);
+    assert.ok(job.steps.find(({ id }) => id === "mutation").run.includes(command));
+    runners += job.strategy["max-parallel"];
+  }
+  assert.ok(runners <= 12);
+});
+
 test("quality evidence in hidden scratch directories is uploaded", () => {
   for (const job of [
     ci.jobs["quality-fast"],
     ci.jobs["quality-analysis"],
     ci.jobs["quality-reference"],
     deep.jobs.assurance,
+    rotation.jobs["mutation-wide"],
+    rotation.jobs["mutation-webapp"],
   ]) {
     const upload = job.steps.find((step) => step.uses?.startsWith("actions/upload-artifact@"));
     assert.equal(upload.with["include-hidden-files"], true);

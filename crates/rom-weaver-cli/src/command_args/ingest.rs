@@ -112,7 +112,7 @@ pub struct IngestCommand {
             value_name = "ALGO",
             value_delimiter = ',',
             ignore_case = true,
-            value_parser = checksum_algorithm_parser(),
+            value_parser = ingest_checksum_algorithm_parser(),
             help = "Which checksums to compute for each ROM found (repeatable, comma-separable) [default: crc32,md5,sha1]"
         )
     )]

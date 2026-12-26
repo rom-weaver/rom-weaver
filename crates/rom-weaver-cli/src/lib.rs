@@ -16,6 +16,7 @@ mod checksum_output;
 mod cli;
 #[cfg(not(target_arch = "wasm32"))]
 mod cli_inputs;
+mod display_text;
 #[cfg(not(target_arch = "wasm32"))]
 mod emulator_runtime;
 #[cfg(not(target_arch = "wasm32"))]
@@ -256,10 +257,48 @@ other discs:
   rom-weaver playlist -i 'FF7 (Disc 1).cue' -i 'FF7 (Disc 2).cue' \\
     -o roms/psx --layout folder
 
+A .lpl --output instead writes a RetroArch playlist that lists each game under
+the name Identify finds, with its CRC32. It only reads the games, and takes the
+RetroArch .lpl options and --threads. Name the playlist after the RetroArch
+database the games belong to, or give that name with --db-name, so RetroArch
+finds their thumbnails. --path-prefix sets the folder the games are in on the
+device that runs RetroArch; without it, each entry is the file's full path on
+this computer. A file Identify cannot name stops the command, and nothing is
+written; --allow-unidentified lists it under its file name instead.
+
+  rom-weaver playlist roms/snes/*.sfc \\
+    -o 'Nintendo - Super Nintendo Entertainment System.lpl' \\
+    --path-prefix /storage/roms/snes
+
 An existing file is never overwritten."
         )
     )]
     Playlist(PlaylistCommand),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
+            about = "Rename discs or an MSU-1 audio pack to a new name",
+            long_about = "\
+Rename the discs of a game, or an MSU-1 audio pack, where they are.
+
+Discs become `<name> (Disc N)` in disc order. Their track files and a LibCrypt
+.sbi follow, and the names inside each .cue and .gdi change to match:
+
+  rom-weaver rename -i d1.cue -i d2.cue --name 'FF7' --playlist
+
+An MSU-1 pack takes the ROM's name: `Game.msu`, `Game-1.pcm`, and so on:
+
+  rom-weaver rename -i 'Pack/' --rom 'Game (Hack).sfc' -o roms/snes
+
+The originals move. --mode copy or hardlink leaves them, and a ZIP or .msu1
+input needs --mode copy. -o puts the files in another folder. --dry-run lists
+each old and new name. A file that already has a new name stops the command
+without --force, and a failed run puts every file back."
+        )
+    )]
+    // Renaming originals uses native filesystem moves; the browser renames its own files.
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    Rename(RenameCommand),
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
@@ -389,7 +428,7 @@ footer recording what was cut."
     Save(SaveCommands),
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(subcommand, about = "One-off recovery tools")
+        command(subcommand, hide = true, about = "One-off recovery tools")
     )]
     Tools(ToolsCommands),
     #[cfg_attr(
@@ -601,6 +640,7 @@ pub enum ToolsCommands {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
+            hide = true,
             about = "Rename an MSU-1 audio pack to match a ROM, and check its tracks",
             long_about = "\
 Copy an MSU-1 audio pack under the names a ROM needs, and check each track.
@@ -620,25 +660,7 @@ incomplete audio frames and loop points outside the track.
     Msu1(Msu1Command),
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(
-            about = "Write a RetroArch .lpl playlist that lists games by the names Identify finds",
-            long_about = "\
-Write a RetroArch .lpl playlist that lists each game by the name Identify finds.
-
-Each entry holds the game's database name as its label and its CRC32. Name the
-playlist after the RetroArch database the games belong to, or give that name
-with --db-name, so RetroArch finds their thumbnails. --path-prefix sets the
-folder the games are in on the device that runs RetroArch; without it, each
-entry is the file's full path on this computer.
-
-  rom-weaver tools lpl roms/snes/*.sfc \\
-    -o 'Nintendo - Super Nintendo Entertainment System.lpl' \\
-    --path-prefix /storage/roms/snes
-
-A file Identify cannot name stops the command, and nothing is written.
---allow-unidentified lists it under its file name instead. An existing file is
-never overwritten."
-        )
+        command(hide = true, about = "Old spelling of `playlist` with a `.lpl` output")
     )]
     Lpl(LplCommand),
 }
@@ -802,8 +824,13 @@ impl RomWeaverApp {
         prompter: Arc<dyn SelectionPrompter>,
     ) -> AppRunOutcome {
         let reporter = Arc::new(TimingProgressSink::new(reporter));
-        // `tools lpl` lists a multi-ROM archive as unidentified instead of asking which ROM to use.
-        let prompts_allowed = !matches!(command, Commands::Tools(ToolsCommands::Lpl(_)));
+        // The hidden `tools lpl` spelling runs as `playlist`.
+        let command = match command {
+            Commands::Tools(ToolsCommands::Lpl(args)) => Commands::Playlist(args.into()),
+            command => command,
+        };
+        // A .lpl playlist lists a multi-ROM archive as unidentified instead of asking which ROM to use.
+        let prompts_allowed = !matches!(&command, Commands::Playlist(args) if args.writes_lpl());
         let app = CliApp::new_with_dry_run(
             reporter,
             prompter,
@@ -1879,6 +1906,10 @@ mod playlist;
 
 #[path = "msu1.rs"]
 mod msu1;
+#[path = "relocate.rs"]
+mod relocate;
+#[path = "rename.rs"]
+mod rename;
 pub use msu1::{Msu1PackPlan, Msu1PlannedFile, Msu1TrackProblem};
 
 #[path = "lpl.rs"]
@@ -2023,13 +2054,13 @@ pub use command_args::{
     ChecksumCommand, CompressCommand, ExtractCommand, IdentifyCommand, IdentifyDatabaseCommands,
     IdentifyDatabaseDirCommand, IdentifyDatabaseGroupCommand, IdentifyDatabaseImportCommand,
     IdentifyDatabaseInstallCommand, IdentifyDatabaseSystemCommand, IdentifyDatabaseUpdateCommand,
-    IdentifySubcommands, IngestCommand, LplCommand, Msu1Command, PATCH_APPLY_ABOUT,
+    IdentifySubcommands, IngestCommand, LplCommand, LplOptions, Msu1Command, PATCH_APPLY_ABOUT,
     PATCH_APPLY_AFTER_HELP, PATCH_APPLY_AFTER_LONG_HELP, PATCH_APPLY_HELP_TEMPLATE,
     PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCreateCommand, PatchValidateCommand,
-    PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand, SaveConvertCommand,
-    SaveCreateCommand, SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand,
-    SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, SetupCommand, TrimCommand,
-    WeaveCreateCommand, WeaveCreatePatchSpec, WeaveParseCommand,
+    PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand, RenameCommand,
+    SaveConvertCommand, SaveCreateCommand, SaveExportSchemaCommand, SaveGetCommand,
+    SaveIdentifyCommand, SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, SetupCommand,
+    TransferMode, TrimCommand, WeaveCreateCommand, WeaveCreatePatchSpec, WeaveParseCommand,
 };
 
 mod expect_tokens;

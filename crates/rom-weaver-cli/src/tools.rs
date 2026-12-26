@@ -39,7 +39,7 @@ impl CliApp {
             ToolsCommands::PpfUndo(args) => self.run_ppf_undo(*args),
             ToolsCommands::ChdVerify(args) => self.run_chd_verify(args),
             ToolsCommands::Msu1(args) => self.run_msu1(args),
-            ToolsCommands::Lpl(args) => self.run_lpl(args),
+            ToolsCommands::Lpl(args) => self.run_playlist(args.into()),
         }
     }
 

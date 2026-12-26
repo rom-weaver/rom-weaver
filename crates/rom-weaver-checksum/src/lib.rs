@@ -1,4 +1,5 @@
 pub mod artifact_match;
+pub mod disc_id;
 mod engine;
 pub mod identify_catalog;
 pub mod identify_pack;
@@ -22,6 +23,7 @@ pub(crate) mod trace_capture;
 #[path = "../tests/unit/test_deadline.rs"]
 pub(crate) mod test_deadline;
 
+pub use disc_id::DISC_ID_ALGORITHM;
 pub use engine::*;
 pub use ra_dispatch::{
     MAX_RA_CARTRIDGE_BYTES, has_disc_rule, ra_cartridge_capture_bytes, ra_hash_cartridge_bytes,

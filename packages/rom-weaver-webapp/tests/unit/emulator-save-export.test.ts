@@ -99,3 +99,13 @@ it("exports every save as a separately restorable JSON, with unique SHA-1 filena
     expect(entry.fileName).toBe(`${gameId}.rw-emulator-save.json`);
   }
 });
+
+it("backs up a conflicting copy under its own ID, so restoring the backup never replaces the stored save", async () => {
+  const gameId = `${"a".repeat(40)}-conflict`;
+  saveMocks.listEmulatorSaves.mockResolvedValue([
+    { gameId, gameName: gameId, label: "game.nes (conflicting copy)", sram: new Uint8Array([1, 2]), updatedAt: 1 },
+  ]);
+  await exportAllEmulatorSaves();
+  const entry = create.mock.calls[0]?.[0].entries[0];
+  expect(JSON.parse(new TextDecoder().decode(entry.arrayBuffer))).toMatchObject({ gameId });
+});
