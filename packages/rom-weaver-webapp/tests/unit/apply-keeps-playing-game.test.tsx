@@ -82,6 +82,8 @@ const { addEntry, disposeEntry, getEmulatorSessionState } =
 
 const PLAYING = "EmulatorJS test for mine.nes";
 const RESULT = "EmulatorJS test for patched.sfc";
+/** The first run also loads the modules it needs, which can take longer than the default 1 s. */
+const WAIT = { timeout: 10_000 };
 const applyButton = () => document.querySelector("#rom-weaver-button-apply") as HTMLButtonElement;
 
 beforeEach(() => {
@@ -133,10 +135,10 @@ const apply = async () => {
     Object.defineProperty(picker, "files", { configurable: true, value: files });
     fireEvent.change(picker);
   });
-  await vi.waitFor(() => expect(applyButton()?.disabled).toBe(false));
+  await vi.waitFor(() => expect(applyButton()?.disabled).toBe(false), WAIT);
   await act(async () => new Promise((resolve) => setTimeout(resolve, 300)));
   await act(async () => fireEvent.click(applyButton()));
-  await screen.findByRole("button", { name: /Play it/ });
+  await screen.findByRole("button", { name: /Play it/ }, WAIT);
 };
 
 it("keeps the game being played, and opens the result only when it is asked for", async () => {
@@ -150,18 +152,18 @@ it("keeps the game being played, and opens the result only when it is asked for"
     source: "local",
   });
   renderViews();
-  const playing = await screen.findByTitle(PLAYING);
+  const playing = await screen.findByTitle(PLAYING, {}, WAIT);
   await apply();
   expect(getEmulatorSessionState().entries.map(({ fileName }) => fileName)).toContain("patched.sfc");
   expect(screen.getByTitle(PLAYING)).toBe(playing);
 
   await act(async () => fireEvent.click(screen.getByRole("button", { name: /Play it/ })));
-  expect(await screen.findByTitle(RESULT)).toBeTruthy();
+  expect(await screen.findByTitle(RESULT, {}, WAIT)).toBeTruthy();
   expect(playing.isConnected).toBe(false);
 });
 
 it("has the result ready in Test when no game is open", async () => {
   renderViews();
   await apply();
-  expect(await screen.findByTitle(RESULT)).toBeTruthy();
+  expect(await screen.findByTitle(RESULT, {}, WAIT)).toBeTruthy();
 });
