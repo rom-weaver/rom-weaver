@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PpfUndoForm } from "../../src/webapp/components/ppf-undo-form.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
@@ -370,5 +370,120 @@ describe("PPF Undo input replacement", () => {
     expect(mocks.undo).toHaveBeenCalledWith(
       expect.objectContaining({ patch: valid, rom, outputName: "edited.bin", compression: "none" }),
     );
+  });
+});
+
+describe("PPF Undo input changes during a restore", () => {
+  type Output = { dispose: ReturnType<typeof vi.fn>; fileName: string; saveAs: ReturnType<typeof vi.fn> };
+  const extracted = new Map<string, Output>();
+  const makeOutput = (fileName: string) => {
+    const vfs = { getFile: async () => new Blob([fileName]) };
+    return { dispose: vi.fn(), fileName, path: `/${fileName}`, saveAs: vi.fn(async () => undefined), size: 3, vfs };
+  };
+  const drop = (id: number, ...names: string[]) => ({ files: names.map((name) => new File([name], name)), id });
+  const form = (pageDrop: ReturnType<typeof drop>) => (
+    <RomWeaverSettingsProvider settings={{ defaultCompression: "none" }}>
+      <PpfUndoForm onSessionChange={vi.fn()} pageDrop={pageDrop} />
+    </RomWeaverSettingsProvider>
+  );
+  const disposed = (name: string) => !!extracted.get(name)?.dispose.mock.calls.length;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    extracted.clear();
+    // Every input is an archive, so its ROM or patch is a file in browser storage that the restore reads.
+    mocks.ingest.mockImplementation(async ({ fileName }: { fileName: string }) => {
+      const name = fileName.replace(".zip", "");
+      const output = makeOutput(name);
+      extracted.set(name, output);
+      return name.endsWith(".ppf")
+        ? {
+            outputs: [],
+            patchOutputs: [output],
+            result: {
+              assets: [],
+              patches: [{ fileName: name, format: "ppf", isValidPatch: true, leafPath: output.path }],
+            },
+          }
+        : {
+            outputs: [output],
+            patchOutputs: [],
+            result: { assets: [{ fileName: name, path: output.path }], patches: [] },
+          };
+    });
+  });
+
+  /** Load a.bin and fix.ppf, press Restore, and leave the restore open until the test settles it. */
+  const startRestore = async () => {
+    let finish!: (output: Output) => void;
+    let fail!: (error: Error) => void;
+    mocks.undo.mockReturnValueOnce(
+      new Promise((resolve, reject) => {
+        finish = resolve;
+        fail = reject;
+      }),
+    );
+    const view = render(form(drop(1, "a.bin.zip", "fix.ppf.zip")));
+    const pressRestore = async () => {
+      const button = await view.findByRole("button", { name: "Restore original ROM" });
+      await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(button);
+    };
+    await pressRestore();
+    await waitFor(() => expect(mocks.undo).toHaveBeenCalledOnce());
+    return {
+      fail: (error: Error) => act(async () => fail(error)),
+      finish: (output: Output) => act(async () => finish(output)),
+      pressRestore,
+      signal: mocks.undo.mock.calls[0]?.[0].signal as AbortSignal,
+      view,
+    };
+  };
+
+  it.each([
+    { change: "the ROM is removed", replaced: "a.bin" },
+    { change: "the patch is removed", replaced: "fix.ppf" },
+    { change: "another ROM is dropped", replaced: "a.bin" },
+    { change: "the page is left", replaced: "a.bin" },
+  ])("stops when $change, and never delivers the old result", async ({ change, replaced }) => {
+    const { finish, signal, view } = await startRestore();
+    if (change === "the ROM is removed") fireEvent.click(view.getByLabelText("Remove patched rom"));
+    if (change === "the patch is removed") fireEvent.click(view.getByLabelText("Remove ppf patch"));
+    if (change === "the page is left") view.unmount();
+    if (change === "another ROM is dropped") {
+      view.rerender(form(drop(2, "b.bin.zip")));
+      await waitFor(() => expect(view.container.textContent).toContain("b.bin"));
+    }
+    expect(signal.aborted).toBe(true);
+    // The restore can still be reading the old files until it settles.
+    expect(disposed(replaced)).toBe(false);
+
+    // A restore that was past the point where it could stop still returns its output.
+    const output = makeOutput("a-restored.bin");
+    await finish(output);
+    await waitFor(() => expect(disposed(replaced)).toBe(true));
+    expect(output.saveAs).not.toHaveBeenCalled();
+    expect(output.dispose).toHaveBeenCalledOnce();
+    expect(view.queryByRole("button", { name: /^Download/ })).toBeNull();
+  });
+
+  it("restores the new ROM after the old restore stops, without an error for the change", async () => {
+    const { fail, pressRestore, view } = await startRestore();
+    view.rerender(form(drop(2, "b.bin.zip")));
+    await waitFor(() => expect(view.container.textContent).toContain("b.bin"));
+    await fail(new Error("Workflow was cancelled"));
+    expect(view.container.textContent).not.toContain("Workflow was cancelled");
+
+    const output = makeOutput("b-restored.bin");
+    mocks.undo.mockResolvedValueOnce(output);
+    await pressRestore();
+    await waitFor(() => expect(output.saveAs).toHaveBeenCalledOnce());
+    expect(mocks.undo.mock.calls[1]?.[0]).toMatchObject({
+      outputName: "b-restored.bin",
+      preparedPatch: extracted.get("fix.ppf"),
+      preparedRom: extracted.get("b.bin"),
+    });
+    expect(disposed("b.bin")).toBe(false);
+    expect(disposed("fix.ppf")).toBe(false);
   });
 });
