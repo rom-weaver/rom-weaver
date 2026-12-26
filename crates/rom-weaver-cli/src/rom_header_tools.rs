@@ -23,6 +23,9 @@ const N64_BYTE_ORDER_COMMAND: &str = "header-n64-byte-order";
 /// The JSON key `probe` puts a ROM's [`RomHeaderInfo`] under.
 const ROM_INFO_DETAILS_KEY: &str = "rom_info";
 
+/// Repair profiles that only check or clean a header, which stores no checksum.
+const CHECKSUMLESS_PROFILES: [&str; 4] = ["nes", "fds", "neo-geo-pocket", "msx"];
+
 /// GBA ROMs larger than this are not scanned for a save library name.
 const GBA_SAVE_SCAN_LIMIT: u64 = 64 * 1024 * 1024;
 const GBA_SAVE_SCAN_CHUNK: usize = 1024 * 1024;
@@ -147,20 +150,16 @@ impl CliApp {
         let Some(stored) = stored else {
             return Ok(Some(info));
         };
-        let Some(profile) = info.checksum_profile() else {
-            debug!(system = %info.system, "probe: stored checksum cannot be checked here");
-            info.fields.push(RomHeaderField {
-                name: "Checksum (not checked)".to_string(),
-                value: stored,
-            });
-            return Ok(Some(info));
-        };
         let not_checked = |mut info: RomHeaderInfo, stored: String| {
             info.fields.push(RomHeaderField {
                 name: "Checksum (not checked)".to_string(),
                 value: stored,
             });
             Ok(Some(info))
+        };
+        let Some(profile) = info.checksum_profile() else {
+            debug!(system = %info.system, "probe: stored checksum cannot be checked here");
+            return not_checked(info, stored);
         };
         let scratch = context.temp_paths().next_path(
             "rom-info-checksum",
@@ -431,6 +430,7 @@ impl CliApp {
         context: &OperationContext,
         temp_paths: &mut Vec<PathBuf>,
     ) -> Result<ResolvedHeaderToolInput> {
+        // The extraction's own ROM filter picks the one ROM, so only the refusal matters here.
         self.require_one_rom_for_header(input, select, no_extract, no_ignore, context)?;
         let resolved = self.resolve_source_with_auto_extract(
             input,
@@ -456,6 +456,15 @@ impl CliApp {
             .last()
             .and_then(|dir| archive_member_path(&resolved.source, dir));
         temp_paths.extend(resolved.cleanup_paths);
+        if rom_weaver_core::detect_disc_sheet(&resolved.source).is_some() {
+            return Err(RomWeaverError::Validation(format!(
+                "`{}` is a disc sheet, not a cartridge ROM; header commands do not change discs",
+                member.as_deref().map_or_else(
+                    || input.display().to_string(),
+                    |member| format!("{member}` in `{}", input.display())
+                )
+            )));
+        }
         let mut notes = Vec::new();
         if resolved.extracted_archives > 0 {
             notes.push(format!(
@@ -643,6 +652,12 @@ impl CliApp {
             force: args.force,
         };
         self.run_header_tool(&request, &[], |input, staged| {
+            if fs::metadata(input).io_op(IoOp::Inspect, input)?.len() == 0 {
+                return Err(RomWeaverError::Validation(format!(
+                    "`{}` is empty; nothing repaired",
+                    input.display()
+                )));
+            }
             Self::copy_with_optional_header(input, staged, None)?;
             let outcome = Self::repair_checksum_file_in_place(staged, Some(input))?;
             if let Some(cic) = outcome.unsupported_n64_cic
@@ -654,6 +669,11 @@ impl CliApp {
                     cic.label()
                 )));
             }
+            let (without_checksum, already_valid): (Vec<_>, Vec<_>) = outcome
+                .matched_without_changes
+                .iter()
+                .copied()
+                .partition(|profile| CHECKSUMLESS_PROFILES.contains(profile));
             let mut warnings = Vec::new();
             let label = if let Some(note) = pce_header_removal_note(&outcome.repaired_profiles) {
                 note
@@ -662,10 +682,15 @@ impl CliApp {
                     "repaired internal checksum ({})",
                     outcome.repaired_profiles.join(", ")
                 )
-            } else if !outcome.matched_without_changes.is_empty() {
+            } else if !already_valid.is_empty() {
                 format!(
                     "internal checksum already valid ({}); copied unchanged",
-                    outcome.matched_without_changes.join(", ")
+                    already_valid.join(", ")
+                )
+            } else if !without_checksum.is_empty() {
+                format!(
+                    "no checksum to repair: this header has none ({}); copied unchanged",
+                    without_checksum.join(", ")
                 )
             } else {
                 warnings.push(
@@ -679,7 +704,7 @@ impl CliApp {
                 details: json!({
                     "checksum_repair": {
                         "repaired": outcome.repaired_profiles,
-                        "already_valid": outcome.matched_without_changes,
+                        "already_valid": already_valid,
                     }
                 }),
                 warnings,

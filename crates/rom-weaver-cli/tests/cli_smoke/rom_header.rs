@@ -860,6 +860,135 @@ fn snes_header_offset_stays_at_hirom_unless_lorom_has_better_evidence() {
     }
 }
 
+/// A two-byte-record IPS patch.
+const ONE_RECORD_IPS: &[u8] = b"PATCH\x00\x00\x10\x00\x01\xAAEOF";
+
+#[test]
+fn probe_reads_the_only_rom_beside_a_save_or_a_patch() {
+    let temp = setup_temp_dir();
+    let rom = snes_lorom();
+    for extra in ["game.srm", "hack.ips", "hack"] {
+        let bytes: &[u8] = if extra == "game.srm" {
+            &[0; 2048]
+        } else {
+            ONE_RECORD_IPS
+        };
+        let archive = zip_fixture(
+            &temp,
+            &format!("with-{extra}.zip"),
+            &[("game.sfc", &rom), (extra, bytes)],
+        );
+        let event = run_tool(&["probe", "--input", path_str(&archive)]);
+        let info = &event["details"]["rom_info"];
+        assert_eq!(info["extracted_path"], "game.sfc", "{extra}: {event}");
+    }
+}
+
+/// A one-track cue sheet and its track, zipped.
+fn zipped_disc(temp: &TempDir) -> PathBuf {
+    zip_fixture(
+        temp,
+        "disc.zip",
+        &[
+            (
+                "game.cue",
+                b"FILE \"game.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n",
+            ),
+            ("game.bin", &[0; 2352 * 16]),
+        ],
+    )
+}
+
+#[test]
+fn probe_reports_no_cartridge_header_for_a_zipped_disc() {
+    let temp = setup_temp_dir();
+    let archive = zipped_disc(&temp);
+    let event = run_single_json_event(&["--json", "probe", "--input", path_str(&archive)], 1);
+    assert_eq!(event["error_code"], "probe.no_rom_header", "{event}");
+}
+
+#[test]
+fn header_edits_refuse_a_disc_sheet() {
+    let temp = setup_temp_dir();
+    let archive = zipped_disc(&temp);
+    let output = temp.child("out.bin").path().to_path_buf();
+    let sheet = write_fixture(
+        &temp,
+        "loose.cue",
+        b"FILE \"game.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n",
+    );
+    for input in [&archive, &sheet] {
+        for edit in [&["repair"][..], &["add", "--blank", "snes"], &["remove"]] {
+            let mut args = vec!["header"];
+            args.extend_from_slice(edit);
+            args.extend(["--input", path_str(input), "--output", path_str(&output)]);
+            let label = failure_label(&args);
+            assert!(label.contains("disc sheet"), "{edit:?}: {label}");
+            assert!(!output.exists(), "{edit:?}");
+        }
+    }
+}
+
+#[test]
+fn probe_leaves_a_dcp_patch_as_a_patch() {
+    let temp = setup_temp_dir();
+    let archive = zip_fixture(
+        &temp,
+        "update.zip",
+        &[("IP.BIN", &[0; 64]), ("1ST_READ.BIN", &[0; 64])],
+    );
+    let patch = temp.child("update.dcp").path().to_path_buf();
+    fs::rename(archive, &patch).expect("rename");
+    let event = run_tool(&["probe", "--input", path_str(&patch)]);
+    assert_eq!(event["status"], "succeeded", "{event}");
+}
+
+#[test]
+fn probe_filters_choose_among_an_archives_roms_and_patches() {
+    let temp = setup_temp_dir();
+    let rom = snes_lorom();
+    let two_roms = zip_fixture(
+        &temp,
+        "two.zip",
+        &[
+            ("a.sfc", &rom),
+            ("b.sfc", &rom),
+            ("hack.ips", ONE_RECORD_IPS),
+        ],
+    );
+    let event = run_tool(&["probe", "--filter", "patch", "--input", path_str(&two_roms)]);
+    assert_eq!(event["format"], "IPS", "{event}");
+
+    let bare_patch = zip_fixture(
+        &temp,
+        "bare.zip",
+        &[("game.sfc", &rom), ("hack", ONE_RECORD_IPS)],
+    );
+    let event = run_tool(&["probe", "--filter", "rom", "--input", path_str(&bare_patch)]);
+    assert_eq!(event["details"]["rom_info"]["extracted_path"], "game.sfc");
+}
+
+#[test]
+fn counting_an_archives_roms_ignores_local_files_named_after_its_entries() {
+    let temp = setup_temp_dir();
+    let rom = snes_lorom();
+    let archive = zip_fixture(&temp, "two.zip", &[("a.sfc", &rom), ("b.sfc", &rom)]);
+    // A local zip that shares an entry's name must not make that entry look like a nested archive.
+    fs::copy(&archive, temp.child("a.sfc").path()).expect("copy");
+    let output = Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .current_dir(temp.path())
+        .args(["--json", "probe", "--input", "two.zip"])
+        .output()
+        .expect("run");
+    let events = String::from_utf8_lossy(&output.stdout);
+    // The refusal from the listing names ROMs; the one after extraction says "probe payload".
+    assert!(
+        events.contains("ROM payload resolution is ambiguous"),
+        "{events}"
+    );
+}
+
 #[test]
 fn probe_ignores_the_mapper_high_nibble_of_a_diskdude_nes_header() {
     let temp = setup_temp_dir();
@@ -873,4 +1002,46 @@ fn probe_ignores_the_mapper_high_nibble_of_a_diskdude_nes_header() {
         .as_str()
         .expect("cartridge type");
     assert!(cartridge.starts_with("Mapper 1 "), "{cartridge}");
+}
+
+#[test]
+fn header_repair_says_a_neo_geo_pocket_rom_has_no_checksum() {
+    let temp = setup_temp_dir();
+    let mut rom = vec![0_u8; 0x8000];
+    rom[..16].copy_from_slice(b"COPYRIGHT BY SNK");
+    let input = write_fixture(&temp, "game.ngp", &rom);
+    let output = temp.child("out.ngp").path().to_path_buf();
+    let event = run_tool(&[
+        "header",
+        "repair",
+        "--input",
+        path_str(&input),
+        "--output",
+        path_str(&output),
+    ]);
+    let label = event["label"].as_str().expect("label");
+    assert!(label.contains("no checksum to repair"), "{label}");
+    assert!(!label.contains("already valid"), "{label}");
+    assert_eq!(
+        event["details"]["checksum_repair"]["already_valid"],
+        serde_json::json!([])
+    );
+    assert_eq!(fs::read(&output).expect("output"), rom);
+}
+
+#[test]
+fn header_repair_refuses_an_empty_file() {
+    let temp = setup_temp_dir();
+    let input = write_fixture(&temp, "empty.sfc", b"");
+    let output = temp.child("out.sfc").path().to_path_buf();
+    let label = failure_label(&[
+        "header",
+        "repair",
+        "--input",
+        path_str(&input),
+        "--output",
+        path_str(&output),
+    ]);
+    assert!(label.contains("is empty"), "{label}");
+    assert!(!output.exists());
 }

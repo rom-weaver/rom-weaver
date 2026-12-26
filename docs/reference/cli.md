@@ -761,6 +761,8 @@ Recipe and output-path fields retain their bundle aliases. Command identifiers a
 
 In JSON, the fields are under `details.rom_info`. A field that the header does not carry is left out, and `rom_info` is absent for any other file. A WASM host gets it only when it sends `rom_info: true` with `probe`, because checking the checksum reads the whole ROM. A file with no readable header fails with `probe.no_rom_header`.
 
+In an archive, saves and patches beside a single ROM do not stop `probe` reading that ROM. An archive with several ROMs fails from its listing unless `--select` or `--filter` chooses. A zipped disc (a `.cue` or `.gdi` with its tracks) has no cartridge header: the command fails with `probe.no_rom_header`, and its message lists the files `--select` can pick.
+
 A Sega CD image is not read as a Mega Drive cartridge.
 
 | Field | Meaning |
@@ -792,7 +794,7 @@ N64 checksums are checked for CIC-6101, 6102, and 7102 only. For other boot chip
 | `-j`, `--threads auto\|N` | Threads for extraction. Default `auto`. |
 | `--force` | Replace an existing output. Without it, an existing output stops the command before it writes. |
 
-The output is always the raw ROM. Each command lists it under `details.emitted_files`. A dry run plans the output and writes nothing. It fails when the real run would refuse the output path. `header remove` also fails a dry run for a ROM with no removable header, unless the input is an archive.
+The output is always the raw ROM. The commands refuse a disc sheet, also one inside an archive. Each command lists it under `details.emitted_files`. A dry run plans the output and writes nothing. It fails when the real run would refuse the output path. `header remove` also fails a dry run for a ROM with no removable header, unless the input is an archive.
 
 `header remove` removes the copier or format header that `probe` reports, as `patch apply --output-header strip` does. It fails when the input has no removable header. A file that only starts with 512 zero bytes counts as having one only when its size is 512 bytes over a whole number of KiB. `details.header` holds the `kind` and `bytes` removed.
 
@@ -805,7 +807,7 @@ The output is always the raw ROM. Each command lists it under `details.emitted_f
 
 It fails when the input is empty or already has a header. It also refuses to add a copier header to a file whose size is 512 bytes over a whole number of KiB.
 
-`header repair` repairs the internal checksums that `patch apply --repair-checksum` repairs. A copier header stays in place. When no repair matches, the output is an unchanged copy and the command warns; with `--output -`, the warning goes to stderr. An N64 ROM built for CIC-6103, 6105, or 6106 fails, and nothing is written. When the only change is dropping a PC Engine copier header, the report says so.
+`header repair` repairs the internal checksums that `patch apply --repair-checksum` repairs. A copier header stays in place. It fails on an empty file. For a header that stores no checksum, such as a Neo Geo Pocket one, the report says there is none to repair. When no repair matches, the output is an unchanged copy and the command warns; with `--output -`, the warning goes to stderr. An N64 ROM built for CIC-6103, 6105, or 6106 fails, and nothing is written. When the only change is dropping a PC Engine copier header, the report says so.
 
 To change the byte order of an N64 ROM, use [`convert`](#convert) with a `.z64`, `.v64`, or `.n64` output.
 

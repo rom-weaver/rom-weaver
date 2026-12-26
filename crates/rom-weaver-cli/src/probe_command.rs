@@ -1,4 +1,5 @@
 use super::rom_header_tools::{RomInfoSource, archive_member_path};
+use super::selection_resolution::SoleArchiveRom;
 use super::*;
 use rom_weaver_checksum::platform_detection::platform;
 
@@ -73,6 +74,9 @@ impl CliApp {
             }
         }
 
+        // A `--filter` already says what to pick, so the listing is judged without one only.
+        let reads_listing = rom_info && !kind_filter.enabled();
+        let mut sole_rom = None;
         let ResolvedChecksumSource {
             source: probe_source,
             extracted_archives,
@@ -81,32 +85,43 @@ impl CliApp {
             .require_one_rom_for_header(
                 &source,
                 &select,
-                no_extract || !rom_info,
+                no_extract || !reads_listing,
                 no_ignore,
                 &context,
             )
-            .and_then(|()| {
+            .and_then(|found| {
+                sole_rom = found;
+                // Saves and patches beside the one ROM do not make the archive ambiguous.
+                let resolve_filter = if sole_rom == Some(SoleArchiveRom::Cartridge) {
+                    Self::archive_entry_kind_filter(true, false)
+                } else {
+                    kind_filter
+                };
                 self.resolve_probe_source(
                     &source,
                     &select,
                     &context,
                     no_extract,
                     no_ignore,
-                    kind_filter,
+                    resolve_filter,
                 )
             }) {
             Ok(resolved) => resolved,
             Err(error) => {
-                return self.finish(
-                    "probe",
-                    OperationReport::failed_with_error(
-                        OperationFamily::Command,
-                        None,
-                        "prepare",
-                        error,
-                        context.single_thread_execution(),
-                    ),
+                let mut report = OperationReport::failed_with_error(
+                    OperationFamily::Command,
+                    None,
+                    "prepare",
+                    error,
+                    context.single_thread_execution(),
                 );
+                if sole_rom == Some(SoleArchiveRom::Disc)
+                    && report.error_code.as_deref()
+                        == Some(rom_weaver_core::ERROR_CODE_EXTRACT_AMBIGUOUS_ENTRIES)
+                {
+                    report.error_code = Some(rom_weaver_core::ERROR_CODE_NO_ROM_HEADER.to_string());
+                }
+                return self.finish("probe", report);
             }
         };
         let probe_recommendation = self.probe_compress_recommendation(&probe_source);

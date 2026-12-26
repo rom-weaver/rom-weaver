@@ -73,3 +73,35 @@ test("reports no header for a file without one", async () => {
   const source = new File([new Uint8Array(4096).fill(0x11)], "notes.bin");
   expect(await readRomHeader({ fileName: source.name, source })).toBeNull();
 });
+
+test("reads the only ROM beside a save file", async () => {
+  const source = new File(
+    [
+      zipStored([
+        { bytes: snesRom(), name: "game.sfc" },
+        { bytes: new Uint8Array(2048), name: "game.srm" },
+      ]),
+    ],
+    "with-save.zip",
+  );
+
+  const info = await readRomHeader({ fileName: source.name, source });
+  expect(info.extracted_path).toBe("game.sfc");
+
+  await expectRepaired(await repair(source, info));
+});
+
+test("reports no header for a zipped disc", async () => {
+  const cue = 'FILE "game.bin" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n';
+  const source = new File(
+    [
+      zipStored([
+        { bytes: new TextEncoder().encode(cue), name: "game.cue" },
+        { bytes: new Uint8Array(2352 * 16), name: "game.bin" },
+      ]),
+    ],
+    "disc.zip",
+  );
+
+  expect(await readRomHeader({ fileName: source.name, source })).toBeNull();
+});
