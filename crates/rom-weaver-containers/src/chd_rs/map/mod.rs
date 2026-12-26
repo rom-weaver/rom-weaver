@@ -766,7 +766,8 @@ fn read_map_v5<F: Read + Seek>(
             }
             CompressionTypeV5::CompressionParentSelf => {
                 compression = CompressionTypeV5::CompressionParent as u8;
-                off = ((hunk_num * header.hunk_bytes as usize) / header.unit_bytes as usize) as u64;
+                // The byte offset exceeds a 32-bit usize past 4 GiB.
+                off = hunk_num as u64 * header.hunk_bytes as u64 / header.unit_bytes as u64;
                 last_parent = off;
             }
             CompressionTypeV5::CompressionParent1 => {
@@ -883,6 +884,28 @@ mod tests {
 
     fn compressed_map(entries: Vec<RawMapEntryV5>) -> Map {
         Map::V5(RawMapV5(V5Map::Compressed(entries)))
+    }
+
+    #[test]
+    fn same_position_parent_references_past_4_gib_roundtrip() {
+        const HUNKS: usize = 5000;
+        const LARGE_HUNK_BYTES: u32 = 1 << 20;
+        let units_per_hunk = (LARGE_HUNK_BYTES / UNIT_BYTES) as u64;
+        let mut header = header(HUNKS, true);
+        header.hunk_bytes = LARGE_HUNK_BYTES;
+        header.logical_bytes = HUNKS as u64 * LARGE_HUNK_BYTES as u64;
+        header.unit_count = HUNKS as u64 * units_per_hunk;
+        let parent = CompressionTypeV5::CompressionParent as u8;
+        let entries = (0..HUNKS as u64)
+            .map(|hunk| RawMapEntryV5::new(parent, 0, hunk * units_per_hunk, 0))
+            .collect::<Vec<_>>();
+        let bytes = compressed_map(entries.clone())
+            .to_bytes(&Header::V5Header(header.clone()))
+            .unwrap();
+
+        let read = read_map_v5(&header, Cursor::new(&bytes), true).unwrap();
+
+        assert_eq!(read.0.as_bytes(), entries.as_bytes());
     }
 
     #[test]
