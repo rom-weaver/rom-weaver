@@ -1014,13 +1014,18 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
         if (verdict?.status === "unavailable")
           throw new RomWeaverError("WORKER_FAILED", verdict.message || "The weave's ROM could not be verified");
       }
-      const result = await withAbortSignal(
-        runApplyWorkflow(
-          this.createPatchInput((progress) => this.emitApplyWorkerProgress(progress)),
-          this.runtime,
-        ),
-        this.abortController.signal,
+      const applying = runApplyWorkflow(
+        this.createPatchInput((progress) => this.emitApplyWorkerProgress(progress)),
+        this.runtime,
       );
+      const result = await withAbortSignal(applying, this.abortController.signal).catch((error: unknown) => {
+        // A cancel does not wait for the run. If the run still finishes, nobody else holds its files.
+        void applying.then(
+          (late) => Promise.allSettled(late.outputs.map(async (output) => output.dispose())),
+          () => undefined,
+        );
+        throw error;
+      });
       const outputs = result.outputs.map((output, index) =>
         wrapPublicOutput<TDestination>(output, this.runtime, index),
       );
