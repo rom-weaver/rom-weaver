@@ -16,10 +16,10 @@ const SYSTEM_PROBE_BYTES: usize = 0x1_0000;
 const OTHER_SYSTEM_EXTENSIONS: &[&str] = &[
     "32x", "3ds", "3dsx", "a26", "a52", "a78", "agb", "app", "cci", "ccd", "chd", "cia", "ciso",
     "col", "cso", "cue", "cv", "cxi", "dol", "dsi", "ecm", "fds", "gb", "gba", "gbc", "gcm", "gcz",
-    "gd", "gdi", "gen", "gg", "int", "iso", "j64", "jag", "lnx", "md", "mdf", "mds", "n64", "nds",
-    "nes", "nfs", "ngc", "ngp", "pbp", "pce", "rvz", "sg", "sgb", "sgx", "smd", "sms", "srl", "sv",
-    "tg16", "tgc", "toc", "unf", "unif", "v64", "vb", "vboy", "wbfs", "wia", "ws", "wsc", "xiso",
-    "z3ds", "z3dsx", "z64", "zcci", "zcia", "zcxi", "zso",
+    "gd", "gdi", "gen", "gg", "int", "iso", "j64", "jag", "lnx", "lyx", "md", "mdf", "mds", "n64",
+    "nds", "nes", "nfs", "ngc", "ngp", "pbp", "pce", "rvz", "sg", "sgb", "sgx", "smd", "sms",
+    "srl", "sv", "tg16", "tgc", "toc", "unf", "unif", "v64", "vb", "vboy", "wbfs", "wia", "ws",
+    "wsc", "xiso", "z3ds", "z3dsx", "z64", "zcci", "zcia", "zcxi", "zso",
 ];
 
 const SNES_EXTENSIONS: &[&str] = &["bs", "fig", "gd3", "gd7", "sfc", "smc", "swc"];
@@ -57,7 +57,7 @@ impl CliApp {
         let prefix = read_vec_at(file, 0, file_len.min(SYSTEM_PROBE_BYTES))?;
         let is_one_of =
             |list: &[&str]| extension.is_some_and(|extension| list.contains(&extension));
-        let has_smd_id = prefix.get(8..11) == Some(&[0xAA, 0xBB, 0x06]);
+        let has_smd_id = rom_weaver_checksum::rom_headers::header_declares_smd_interleave(&prefix);
         let has_ngp_licence = prefix.starts_with(b" LICENSED BY SNK");
         let is_disc = rom_weaver_checksum::detect_rom_identity(&prefix, file_len as u64, None)
             .disc_format
@@ -71,7 +71,7 @@ impl CliApp {
             || has_ngp_licence
             || is_disc;
         let is_msx =
-            is_one_of(&["mx1", "mx2"]) || (is_one_of(&["rom"]) && prefix.starts_with(b"AB"));
+            is_one_of(&["msx", "mx1", "mx2"]) || (is_one_of(&["rom"]) && prefix.starts_with(b"AB"));
         debug!(
             is_other_system,
             is_msx, "checked which system the ROM belongs to"
