@@ -284,6 +284,8 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   });
   /** The inputs of the most recently queued pass: what the workflow holds once the queue drains. */
   const queuedInputsRef = useRef<BinarySource[]>([]);
+  /** Counts the changes to `queuedInputsRef`. Adding back the same ROM still counts as a change. */
+  const queuedInputsChangeRef = useRef(0);
   const workflowOutputOverridesKeyRef = useRef("");
   const prepareHandlersRef = useRef<ApplyWorkflowPrepareHandlers | null>(null);
   const { onSettingsChange } = props;
@@ -700,6 +702,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     forceInputWorkflowRefreshRef.current = false;
     workflowSyncRef.current = { executionSettingsKey: "", inputs: [], patches: [], preparationSettingsKey: "" };
     queuedInputsRef.current = [];
+    queuedInputsChangeRef.current += 1;
     workflowOutputOverridesKeyRef.current = "";
     prepareHandlersRef.current = null;
     void workflow?.dispose();
@@ -829,6 +832,28 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     [applyOutputOverrides],
   );
 
+  // A pass that changes the ROM waits behind queued passes, and the pass running now can be staging
+  // the old ROM, or hashing it for the weave's checks. Cancel both when the queued inputs change, so
+  // the new ROM does not wait for the old one; passes still queued for the old ROM skip that work too
+  // (see isInputSuperseded).
+  const noteQueuedInputs = useCallback(
+    (snapshot: ApplyWorkflowSessionInput) => {
+      const previous = queuedInputsRef.current;
+      queuedInputsRef.current = snapshot.inputs;
+      if (sameBinarySourceLists(previous, snapshot.inputs)) return;
+      queuedInputsChangeRef.current += 1;
+      const workflow = workflowHandle.peek();
+      workflow?.cancelWeaveRomHash?.();
+      workflow?.cancelInputStaging?.();
+    },
+    [workflowHandle],
+  );
+
+  // True once a newer queued pass replaces this snapshot's ROM.
+  const isInputSuperseded = useCallback(
+    (snapshot: ApplyWorkflowSessionInput) => !sameBinarySourceLists(queuedInputsRef.current, snapshot.inputs),
+    [],
+  );
   const prepareWorkflow = useCallback(
     async <TValue,>(
       snapshot: ApplyWorkflowSessionInput,
@@ -930,14 +955,21 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         // after the other. setInput is still *called* before the patches below, so its mutation body is
         // enqueued first and every patch's readiness still evaluates against a fully staged input.
         let inputPromise: Promise<void> | null = null;
+        // The ROMs the workflow holds after this pass. A replaced ROM is not staged, or its staging is
+        // cancelled; its patches still are, because an unchanged patch is not staged again.
+        let syncedInputs = snapshot.inputs;
         if (!inputsChanged) {
           emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow input skipped", {
             reason: "unchanged",
           });
+        } else if (snapshot.inputs.length && isInputSuperseded(snapshot)) {
+          syncedInputs = previousSync.inputs;
+          emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow input skipped", { reason: "superseded" });
         } else if (snapshot.inputs.length) {
           emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow setInput start", {
             inputCount: snapshot.inputs.length,
           });
+          const queuedInputsChange = queuedInputsChangeRef.current;
           inputPromise = workflow
             // Surface the ROM row's done state (clear "checksumming" + populate checksums) the moment
             // the input is checksummed, before the patch (re)validation inside setInput runs - that
@@ -965,6 +997,11 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
                 code: getErrorCode(error),
                 message: error instanceof Error ? error.message : String(error),
               });
+              // The same ROM can be queued again before this cancel arrives, so comparing the ROMs is not enough.
+              if (getErrorCode(error) === "CANCELLED" && queuedInputsChangeRef.current !== queuedInputsChange) {
+                syncedInputs = [];
+                return;
+              }
               if (getErrorCode(error) !== "WORKFLOW_SELECTION_SKIPPED") throw error;
             });
         } else {
@@ -1042,12 +1079,12 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         });
         workflowSyncRef.current = {
           executionSettingsKey,
-          inputs: snapshot.inputs.slice(),
+          inputs: syncedInputs.slice(),
           patches: snapshot.patches.slice(),
           preparationSettingsKey,
         };
         workflowSnapshotStore.setOutputSourceKey(getOutputSourceKey(snapshot.inputs, snapshot.patches));
-        if (snapshot.inputs.length) forceInputWorkflowRefreshRef.current = false;
+        if (snapshot.inputs.length && syncedInputs === snapshot.inputs) forceInputWorkflowRefreshRef.current = false;
         forcePatchWorkflowRefreshRef.current = false;
 
         const input = workflow.getInput();
@@ -1090,6 +1127,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     },
     [
       getWorkflow,
+      isInputSuperseded,
       mode,
       props.threads,
       syncSelectionRefs,
@@ -1099,24 +1137,6 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     ],
   );
 
-  // A pass that changes the ROM waits behind queued passes, and a validation pass can be hashing
-  // the old ROM for the weave's checks. Cancel that hash when the queued inputs change, so the new
-  // ROM does not wait for it; passes still queued for the old ROM skip the hash (see
-  // isInputSuperseded).
-  const noteQueuedInputs = useCallback(
-    (snapshot: ApplyWorkflowSessionInput) => {
-      const previous = queuedInputsRef.current;
-      queuedInputsRef.current = snapshot.inputs;
-      if (!sameBinarySourceLists(previous, snapshot.inputs)) workflowHandle.peek()?.cancelWeaveRomHash?.();
-    },
-    [workflowHandle],
-  );
-
-  // A validation pass whose inputs a newer queued pass replaces skips the weave-ROM hash.
-  const isInputSuperseded = useCallback(
-    (snapshot: ApplyWorkflowSessionInput) => !sameBinarySourceLists(queuedInputsRef.current, snapshot.inputs),
-    [],
-  );
   const enforcedWeaveRomExpectation = useCallback(
     () => (weaveRomEnforcedRef.current ? weaveRomExpectation(activeWeaveSessionRef.current) : undefined),
     [],
@@ -1249,6 +1269,8 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
       run: (workflow: ApplyWorkflow) => Promise<TResult>,
       onProgress?: (event: WorkflowProgress) => void,
     ) => {
+      // A run cancelled before it got here MUST NOT queue its old ROM over the one that replaced it.
+      throwIfAborted(rawInput.options.signal);
       // Disabled patches never reach the workflow; the bench keeps their cards.
       // Their index-aligned run options travel with the kept patches so the
       // filtered re-stage can replay them onto its fresh stages.
@@ -1335,6 +1357,8 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         patches: ApplyWorkflowPatchState[];
         workflow: ApplyWorkflow;
       }) => {
+        // A run cancelled while its ROM staged MUST report the cancel, not the ROM it is now missing.
+        throwIfAborted(input.options.signal);
         for (const [index, option] of (input.patchOptions || []).entries()) {
           await workflow.setPatchOption(index, {
             id: option.id,
@@ -2210,6 +2234,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         onDraftValidityChange={onDraftValidityChange}
         applyValidationError={applyValidationError}
         onWeaveMetaBulkChange={updateWeaveMetaForIdsImmediately}
+        onAlwaysPatchAnyway={props.onAlwaysPatchAnyway}
         onSelectTab={props.onSelectTab}
         onSelectView={props.onSelectView}
         onTestOriginal={(index: number) => {

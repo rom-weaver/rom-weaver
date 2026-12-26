@@ -30,6 +30,8 @@ export type BrowserOpfsRunOptions = RomWeaverBrowserOpfsRunOptions &
     // Resolve a mid-run selection request to the chosen 0-based indices (empty == cancel). Single-
     // select prompts use the first index; multi-select prompts use all of them.
     hostSelect?: (request: string) => number[];
+    /** Called when the engine trapped while its threads still run. The run itself then never settles. */
+    onEngineCrash?: (error: Error) => void;
   };
 export type BrowserOpfsRuntime = Partial<BrowserOpfsRunOptions> & {
   cwdMountPath?: string;

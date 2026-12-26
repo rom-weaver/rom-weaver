@@ -660,7 +660,7 @@ fn extract_dry_run_rejects_a_selection_that_matches_no_entry() {
 fn extract_dry_run_refuses_an_existing_output_unless_forced() {
     let temp = setup_temp_dir();
     for (input, entry, written) in extract_fixtures(&temp) {
-        let out = temp.child(format!("out-{entry}"));
+        let out = temp.child(format!("out-{written}"));
         let existing = out.path().join(written);
         fs::create_dir(out.path()).expect("output directory");
         fs::write(&existing, b"keep me").expect("existing output");
@@ -705,7 +705,7 @@ fn forced_extract_refuses_to_write_over_its_own_source() {
     fixtures.push((path("wii.rvz"), "wii.iso", "wii.iso"));
 
     for (input, entry, written) in fixtures {
-        let out = temp.child(format!("own-{entry}"));
+        let out = temp.child(format!("own-{written}"));
         fs::create_dir(out.path()).expect("output directory");
         fs::hard_link(&input, out.path().join(written)).expect("link the source");
         let before = fs::read(&input).expect("source");

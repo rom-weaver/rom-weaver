@@ -141,6 +141,8 @@ type OfflineWarmup = {
   getIdentifyGroupState: () => Promise<IdentifyGroupState[]>;
   getReadyState: () => Promise<OfflineReadyState>;
   installIdentifyGroup: (groupId: string) => Promise<{ id: string; installed: true; label: string; packs: number }>;
+  /** Delete packs and group markers that this build's pack table does not list. */
+  removeOutdatedIdentifyPacks: () => Promise<void>;
   /** onInterim streams progress; identifyGroupIds limits data-saver pumps to those queued groups. */
   runNextUnit: (onInterim?: (progress: WarmupProgress) => void, identifyGroupIds?: string[]) => Promise<WarmupProgress>;
   serveOptionalIdentifyPack: (request: Request) => Promise<Response>;
@@ -443,6 +445,19 @@ const createOfflineWarmup = ({
       }),
     );
     await cache.delete(optionalGroupMarkerUrl(scope, group.id));
+  };
+
+  // A pack URL holds its checksum, so a changed pack is cached beside the one it replaces.
+  const removeOutdatedIdentifyPacks = async () => {
+    const cache = await caches.open(identifyOptionalCacheName);
+    const listed = new Set([wantedUrl]);
+    for (const group of identifyOptionalGroups) {
+      listed.add(optionalGroupMarkerUrl(scope, group.id));
+      for (const pack of group.packs) listed.add(new URL(pack.url, scope).href);
+    }
+    const outdated = [...(await cachedRequestUrls(cache))].filter((url) => !listed.has(url));
+    await Promise.all(outdated.map((url) => cache.delete(url)));
+    if (outdated.length > 0) log("removed outdated identify packs", { removed: outdated.length });
   };
 
   const isEmulatorJsComplete = async (cache: Cache) =>
@@ -1102,6 +1117,7 @@ const createOfflineWarmup = ({
     getIdentifyGroupState,
     getReadyState,
     installIdentifyGroup,
+    removeOutdatedIdentifyPacks,
     runNextUnit,
     reset,
     serveOptionalIdentifyPack,

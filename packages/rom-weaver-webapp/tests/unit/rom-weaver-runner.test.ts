@@ -8,7 +8,8 @@ import {
   OpfsProxyError,
   resolveProxyPoisonFailure,
 } from "../../src/wasm/browser-opfs-proxy-client.ts";
-import { annotateThreadWorkerError } from "../../src/wasm/browser-wasi-thread-errors.ts";
+import { annotateThreadWorkerError, createEngineCrashError } from "../../src/wasm/browser-wasi-thread-errors.ts";
+import { toRomWeaverError } from "../../src/lib/errors.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerRomWeaverShutdown } from "../../src/wasm/browser-opfs-shutdown.ts";
 
@@ -30,7 +31,8 @@ const state = vi.hoisted(() => ({
   virtualFiles: [] as Array<{ path: string; source?: unknown; useProxyHandle?: boolean }>,
 }));
 
-vi.mock("../../src/lib/errors.ts", () => ({
+vi.mock("../../src/lib/errors.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/lib/errors.ts")>()),
   OUT_OF_MEMORY_MESSAGE_REGEX: /out of memory|cannot enlarge memory|ENOMEM/i,
 }));
 vi.mock("../../src/lib/logging.ts", () => ({
@@ -459,6 +461,16 @@ describe("runRomWeaverJson", () => {
     await expect(runRomWeaverJson(command("compress"))).resolves.toBe(failed);
     expect(state.clients[0]?.terminate).toHaveBeenCalledOnce();
     await runRomWeaverJson(command("compress"));
+    expect(state.clients).toHaveLength(2);
+  });
+
+  it("discards a runner whose engine crashed, with its blocked threads", async () => {
+    const error = createEngineCrashError(new WebAssembly.RuntimeError("unreachable"), 7);
+    state.run.mockRejectedValueOnce(error);
+    await expect(runRomWeaverJson(command("compress"))).rejects.toBe(error);
+    expect(toRomWeaverError(error).code).toBe("WORKER_FAILED");
+    expect(state.clients[0]?.terminate).toHaveBeenCalledOnce();
+    await expect(runRomWeaverJson(command("compress"))).resolves.toEqual(success());
     expect(state.clients).toHaveLength(2);
   });
 

@@ -55,6 +55,7 @@ impl CliApp {
             Commands::Checksum(args) => self.run_checksum(args),
             Commands::Identify(args) => self.run_identify(*args),
             Commands::Setup(args) => self.run_setup(args),
+            Commands::Database(command) => self.run_identify_database(command),
             Commands::Ingest(args) => self.run_ingest(args),
             Commands::Playlist(args) => self.run_playlist(args),
             Commands::Rename(args) => self.run_rename(args),
@@ -63,6 +64,8 @@ impl CliApp {
                 args.dry_run |= self.dry_run;
                 self.run_compress(args)
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            Commands::Convert(args) => self.run_convert(args),
             Commands::Trim(mut args) => {
                 args.dry_run |= self.dry_run;
                 self.run_trim(args)
@@ -99,13 +102,17 @@ impl CliApp {
             Commands::Probe(_) => "probe",
             Commands::Extract(_) => "extract",
             Commands::Checksum(_) => "checksum",
+            Commands::Identify(args) if args.subcommand.is_some() => "database",
             Commands::Identify(_) => "identify",
+            Commands::Database(_) => "database",
             Commands::Setup(_) => "setup",
             Commands::Ingest(_) => "ingest",
             Commands::Playlist(_) => "playlist",
             Commands::Rename(_) => "rename",
             Commands::Cheat(_) => "cheat",
             Commands::Compress(_) => "compress",
+            #[cfg(not(target_arch = "wasm32"))]
+            Commands::Convert(_) => "convert",
             Commands::Trim(_) => "trim",
             Commands::Patch(PatchCommands::Apply(_)) => "patch-apply",
             Commands::Patch(PatchCommands::Validate(_)) => "patch-validate",

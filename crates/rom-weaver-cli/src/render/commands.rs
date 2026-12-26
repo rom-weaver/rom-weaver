@@ -22,6 +22,7 @@ impl OutputSelection {
         let mut selection = Self::default();
         selection.explicit_output = match command {
             Commands::Compress(args) => Some(args.output.clone()),
+            Commands::Convert(args) => Some(args.output.clone()),
             Commands::Playlist(args) => args.output.clone(),
             Commands::Patch(PatchCommands::Apply(args)) => args.output.clone(),
             Commands::Patch(PatchCommands::Create(args)) => args.output.clone(),
@@ -99,7 +100,7 @@ pub(super) fn render_success(
         // A successful trim prints nothing on stdout. `render_verbose` (`-v`) and
         // `output_confirmation_lines` (explicit `-o` on a terminal) report written files on stderr.
         "trim" => {}
-        "extract" | "compress" | "playlist" | "patch-apply" | "bundle-create"
+        "extract" | "compress" | "convert" | "playlist" | "patch-apply" | "bundle-create"
         | "tools-ppf-undo" | "rename" | "tools-lpl" => {
             render_emitted_files(surface, event, selection);
         }
@@ -118,9 +119,7 @@ pub(super) fn render_success(
         "patch-validate" => label_line(surface, event),
         "bundle-parse" => render_weave_parse(surface, event),
         "checksum" => render_checksum(surface, event, selection),
-        "identify" if event.format.as_deref() == Some("identify-database") => {
-            render_database(surface, event);
-        }
+        "database" => render_database(surface, event),
         "identify" => render_identify(surface, event),
         "setup" => label_line(&surface.diagnostics(), event),
         "cheat" => render_cheat_list(surface, event),
@@ -146,10 +145,10 @@ fn wrote_lines(event: &ProgressEvent, include: impl Fn(&Value) -> bool) -> Vec<S
     else {
         return Vec::new();
     };
-    // Only `compress` and `patch-create` set `format` to the written format. Elsewhere it names an
+    // Only `compress`, `convert`, and `patch-create` set `format` to the written format. Elsewhere it names an
     // input or the command. Trim reports `output_format` only when the input is an Xbox ISO (XISO).
     let output_format = match event.command.as_str() {
-        "compress" | "patch-create" => event.format.as_deref(),
+        "compress" | "convert" | "patch-create" => event.format.as_deref(),
         "trim" => event
             .details
             .as_ref()
@@ -182,6 +181,7 @@ const CONFIRMED_OUTPUT_COMMANDS: &[&str] = &[
     "patch-apply",
     "patch-create",
     "compress",
+    "convert",
     "playlist",
     "bundle-create",
     "save-create",

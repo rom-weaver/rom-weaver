@@ -13,7 +13,7 @@ import type { PatchInputBasis } from "./patch-input-basis.ts";
 import type { CheatStackRenderState } from "./components/cheat-database-section.tsx";
 import { chainChipText } from "./apply-patch-chain-labels.tsx";
 import type { RomCheckActuals } from "./apply-patch-input-checks.ts";
-import { findWrongRomPatchIndex, type WrongRomRecovery } from "./apply-wrong-rom.ts";
+import { findWrongRomPatchIndex, type WrongRomAllowance, type WrongRomRecovery } from "./apply-wrong-rom.ts";
 import { PatchCard } from "./apply-patch-card.tsx";
 import { EditableCheckRow } from "./apply-patch-check-row.tsx";
 
@@ -173,6 +173,7 @@ const ApplyPatchListStep = ({
   stripDisabled,
   cheats,
   woven,
+  wrongRomAllowance,
   wrongRomRecovery,
 }: {
   title?: ReactNode;
@@ -212,6 +213,7 @@ const ApplyPatchListStep = ({
   stripDisabled?: boolean;
   cheats?: CheatStackRenderState;
   woven?: boolean;
+  wrongRomAllowance?: WrongRomAllowance;
   /** The way on from a wrong ROM, shown on the first card that needs another one. */
   wrongRomRecovery?: WrongRomRecovery;
 }) => {
@@ -444,6 +446,7 @@ const ApplyPatchListStep = ({
               sharedRomChecks={sharedRomChecks}
               stripDisabled={stripDisabled}
               total={visibleEntries.length}
+              wrongRomAllowance={wrongRomAllowance}
               wrongRomRecovery={index === wrongRomIndex ? wrongRomRecovery : undefined}
             />
           );

@@ -2,7 +2,7 @@ use super::shared::*;
 use sha2::{Digest as _, Sha256};
 
 #[path = "../../../rom-weaver-containers/tests/support/cia_builder.rs"]
-mod cia_builder;
+pub(super) mod cia_builder;
 use cia_builder::{Cia, GAME_TITLE_ID, content, game};
 
 fn run_extract(source: &Path, out_dir: &Path, extra: &[&str], code: i32) -> Value {

@@ -144,9 +144,18 @@ export const PreflightSuccess = ({ basis }: { basis: PreflightBasis }) => {
   const appliedOnly = basis === "applied";
   return (
     <InfoToggle
-      ariaLabel={localizer.message(appliedOnly ? "ui.patch.preflightPassedUncompared" : "ui.patch.preflightPassed")}
+      ariaLabel={localizer.message(appliedOnly ? "ui.patch.preflightUncomparedShort" : "ui.patch.preflightPassed")}
       className={appliedOnly ? "dry-apply-info is-apply-only" : "dry-apply-info"}
-      icon={appliedOnly ? <CircleDashed aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
+      icon={
+        appliedOnly ? (
+          <>
+            <CircleDashed aria-hidden="true" />
+            {localizer.message("ui.patch.preflightUncomparedShort")}
+          </>
+        ) : (
+          <CircleCheck aria-hidden="true" />
+        )
+      }
       panelClassName="dry-apply-pop"
       portalPanel
       title={localizer.message(appliedOnly ? "ui.patch.preflightPassedUncompared" : "ui.patch.preflightPassed")}

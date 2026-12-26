@@ -69,6 +69,30 @@
 .rw-app .drawer-action .is-apply-only .info-btn:active {
   color: var(--ink-4);
 }
+/* The uncompared mark carries words, so it takes a grid column beside the head
+   instead of the fixed space an icon gets. */
+.rw-app .cks:has(> .drawer-action > .is-apply-only) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.rw-app .cks:has(> .drawer-action > .is-apply-only) > .cks-body {
+  grid-column: 1 / -1;
+}
+.rw-app .cks > .drawer-action:has(> .is-apply-only) {
+  position: static;
+  margin-inline-end: var(--cks-pad);
+}
+.rw-app .cks.is-integrated:has(> .drawer-action > .is-apply-only) > .cks-head {
+  padding-inline-end: var(--sp-s);
+}
+.rw-app .drawer-action .is-apply-only .info-btn {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  width: auto;
+  font-size: var(--badge-fs);
+  white-space: nowrap;
+}
 .rw-app .drawer-action .info-btn::before {
   position: absolute;
   inset-inline: 4px;
@@ -943,6 +967,20 @@
   width: 15px;
   height: 15px;
   animation: pverdict-mark 0.34s var(--ease) both;
+}
+.rw-app .pfault.is-allowed {
+  background: color-mix(in oklab, var(--care) 9%, var(--well));
+  border-color: color-mix(in oklab, var(--care) 45%, var(--seam-soft));
+}
+.rw-app .pfault.is-allowed .pfault-title {
+  color: var(--care-text);
+}
+.rw-app .pfault.is-brief {
+  padding: var(--sp-s) var(--sp-m);
+}
+.rw-app .pfault.is-brief .pfault-title {
+  font-size: 0.8rem;
+  font-weight: 500;
 }
 .rw-app .pfault-detail {
   margin: 0;
