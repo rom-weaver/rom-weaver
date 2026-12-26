@@ -587,7 +587,7 @@ A named producer must be selected and precede its consumer. Member selection app
 
 - `--patch-header auto|keep|strip` decides whether each patch applies to the ROM with or without its copier header. Auto compares source checksums per patch. For the first patch only, missing checksum evidence can trigger record, format-validation, and platform-header inference. See [How rom-weaver picks a patch's bytes](../explanation/patch-formats.md#how-rom-weaver-picks-a-patchs-bytes).
 - `--output-header auto|keep|strip` decides whether the finished ROM keeps its header. Auto keeps required format headers and recognized NSRT dump metadata, and removes other supported copier headers.
-- `--repair-checksum` repairs supported internal checksums and compatibility header fields after patching.
+- `--repair-checksum` repairs supported internal checksums and compatibility header fields after patching. [Header detection and repair](formats.md#header-detection-and-repair) lists the systems and the ROMs it leaves unchanged. With `--output -`, its warnings go to stderr.
 - `--n64-byte-order auto|keep|big-endian|little-endian|byte-swapped` puts an N64 ROM in the interleaving a patch expects. Auto matches the patch's source CRC32; for the first patch, a patch that carries no checksum falls back to the shape of its changes, and the report label names an order settled that way. The output is written back in the order the input arrived in. See [How rom-weaver picks a patch's bytes](../explanation/patch-formats.md#how-rom-weaver-picks-a-patchs-bytes).
 
 ### Extras

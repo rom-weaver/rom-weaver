@@ -5895,6 +5895,308 @@ fn patch_apply_repair_checksum_warns_for_unsupported_targets() {
     );
 }
 
+/// Applies an empty IPS patch with `--repair-checksum`, so any output change comes from the repair.
+fn repair_with_empty_patch(temp: &TempDir, name: &str, rom: &[u8]) -> (Vec<u8>, Value) {
+    let input = temp.child(name);
+    let patch = temp.child("empty.ips");
+    let output = temp.child(format!("repaired-{name}.out"));
+    fs::write(input.path(), rom).expect("fixture");
+    fs::write(patch.path(), b"PATCHEOF").expect("fixture");
+    let stdout = command_stdout(
+        &[
+            "patch",
+            "apply",
+            "--input",
+            input.path().to_str().expect("path"),
+            "--patch",
+            patch.path().to_str().expect("path"),
+            "--output",
+            output.path().to_str().expect("path"),
+            "--no-extract",
+            "--no-compress",
+            "--repair-checksum",
+            "--jsonl",
+        ],
+        0,
+    );
+    let repaired = fs::read(output.path()).expect("repaired output");
+    (repaired, parse_single_json_line(&stdout))
+}
+
+fn plant_snes_titles(rom: &mut [u8]) {
+    for offset in [0x7FC0, 0xFFC0] {
+        if let Some(title) = rom.get_mut(offset..offset + 21) {
+            title.copy_from_slice(b"NOT A SNES ROM TITLE ");
+        }
+    }
+}
+
+/// A Mega Drive cartridge with a correct checksum and text at the SNES title offsets.
+fn mega_drive_with_snes_titles(console: &[u8; 16]) -> Vec<u8> {
+    let mut rom = vec![0_u8; 0x2_0000];
+    rom[0x100..0x110].copy_from_slice(console);
+    plant_snes_titles(&mut rom);
+    let sum = rom[0x200..].chunks_exact(2).fold(0_u16, |sum, pair| {
+        sum.wrapping_add(u16::from_be_bytes([pair[0], pair[1]]))
+    });
+    rom[0x18E..0x190].copy_from_slice(&sum.to_be_bytes());
+    rom
+}
+
+fn rom_with_snes_titles(len: usize, marks: &[(usize, &[u8])]) -> Vec<u8> {
+    let mut rom = vec![0_u8; len];
+    plant_snes_titles(&mut rom);
+    for (offset, bytes) in marks {
+        rom[*offset..*offset + bytes.len()].copy_from_slice(bytes);
+    }
+    rom
+}
+
+#[test]
+fn patch_apply_repair_checksum_writes_no_snes_checksum_into_another_system() {
+    let temp = setup_temp_dir();
+    let genesis = mega_drive_with_snes_titles(b"SEGA MEGA DRIVE ");
+    let nds_logo: (usize, &[u8]) = (0xC0, &[0x24, 0xFF, 0xAE, 0x51]);
+    let roms: Vec<(&str, Vec<u8>)> = vec![
+        ("game.md", genesis.clone()),
+        ("genesis.bin", genesis),
+        (
+            "game.z64",
+            rom_with_snes_titles(0x10_1000, &[(0, &[0x80, 0x37, 0x12, 0x40])]),
+        ),
+        ("game.nds", rom_with_snes_titles(0x2_0000, &[nds_logo])),
+        (
+            "game.sms",
+            rom_with_snes_titles(0x2_0000, &[(0x7FF0, b"TMR SEGA")]),
+        ),
+        (
+            "game.gg",
+            rom_with_snes_titles(0x2_0000, &[(0x7FF0, b"TMR SEGA")]),
+        ),
+        ("plain.sms", rom_with_snes_titles(0x2_0000, &[])),
+        (
+            "game.nes",
+            rom_with_snes_titles(0x2_0010, &[(0, b"NES\x1A")]),
+        ),
+        (
+            "game.smd",
+            rom_with_snes_titles(0x2_0200, &[(8, &[0xAA, 0xBB, 0x06])]),
+        ),
+        ("game.pce", rom_with_snes_titles(0x2_0000, &[])),
+        ("game.vb", rom_with_snes_titles(0x2_0000, &[])),
+        (
+            "game.ngc",
+            rom_with_snes_titles(0x2_0000, &[(0, b" LICENSED BY SNK")]),
+        ),
+        ("game.mx1", rom_with_snes_titles(0x1_0000, &[(0, b"AB")])),
+        (
+            "disc.bin",
+            rom_with_snes_titles(0x2_0000, &[(0x8000, b"\x01CD001\x01")]),
+        ),
+    ];
+    let mut written = Vec::new();
+    for (name, rom) in roms {
+        let (repaired, _) = repair_with_empty_patch(&temp, name, &rom);
+        let touched = [0x7FDC, 0xFFDC]
+            .iter()
+            .any(|&offset| rom.get(offset..offset + 4) != repaired.get(offset..offset + 4));
+        if touched && repaired.len() == rom.len() {
+            written.push(name);
+        }
+    }
+    assert!(written.is_empty(), "SNES checksum written into {written:?}");
+}
+
+#[test]
+fn patch_apply_repair_checksum_leaves_other_extensions_unchanged() {
+    let temp = setup_temp_dir();
+    let rom = rom_with_snes_titles(0x2_0000, &[]);
+    let mut changed = Vec::new();
+    for extension in [
+        "3ds", "3dsx", "a52", "app", "cci", "ccd", "chd", "cia", "ciso", "cso", "cxi", "dol",
+        "ecm", "gcz", "mdf", "mds", "nfs", "rvz", "tgc", "toc", "unf", "unif", "wia", "xiso",
+        "z3ds", "z3dsx", "zcci", "zcia", "zcxi", "zso",
+    ] {
+        let (repaired, _) = repair_with_empty_patch(&temp, &format!("game.{extension}"), &rom);
+        if repaired != rom {
+            changed.push(extension);
+        }
+    }
+    assert!(changed.is_empty(), "changed: {changed:?}");
+}
+
+#[test]
+fn patch_apply_repair_checksum_writes_msx_bytes_only_into_msx_roms() {
+    let temp = setup_temp_dir();
+    let marked = |len: usize, marks: &[(usize, &[u8])]| {
+        let mut rom = vec![0xA5_u8; len];
+        rom[..16].copy_from_slice(b"ABCDEFGHIJKLMNOP");
+        for (offset, bytes) in marks {
+            rom[*offset..*offset + bytes.len()].copy_from_slice(bytes);
+        }
+        rom
+    };
+    let nds = marked(0x2_0000, &[(0xC0, &[0x24, 0xFF, 0xAE, 0x51])]);
+    let snes_extension = marked(0x2_0000, &[]);
+    let snes_title = marked(0x2_0000, &[(0x7FC0, b"SMOKE TEST CART      ")]);
+    for (name, rom) in [
+        ("title.nds", nds),
+        ("game.sfc", snes_extension),
+        ("generic.bin", snes_title),
+    ] {
+        let (repaired, _) = repair_with_empty_patch(&temp, name, &rom);
+        assert_eq!(repaired[..16], rom[..16], "{name}");
+    }
+
+    for name in ["game.rom", "game.mx2"] {
+        let (repaired, _) = repair_with_empty_patch(&temp, name, &marked(0x2_0000, &[]));
+        assert_eq!(&repaired[..16], b"ABCDEFGHIJ\0\0\0\0\0\0", "{name}");
+    }
+}
+
+/// A 64-sector Sega CD image, cooked (2048-byte sectors) or raw (2352-byte sectors).
+fn sega_cd(signature: &[u8; 16], raw: bool) -> Vec<u8> {
+    let mut boot = vec![0_u8; 2048];
+    boot[..16].copy_from_slice(signature);
+    boot[0x100..0x10F].copy_from_slice(b"SEGA MEGA DRIVE");
+    boot[0x18E..0x190].copy_from_slice(&[0x12, 0x34]);
+    let mut disc = Vec::new();
+    for index in 0..64 {
+        let user = if index == 0 {
+            boot.clone()
+        } else {
+            vec![0x5A; 2048]
+        };
+        if raw {
+            disc.push(0);
+            disc.extend_from_slice(&[0xFF; 10]);
+            disc.push(0);
+            disc.extend_from_slice(&[0x00, 0x02, index, 0x01]);
+            disc.extend(user);
+            disc.extend_from_slice(&[0; 288]);
+        } else {
+            disc.extend(user);
+        }
+    }
+    disc
+}
+
+#[test]
+fn patch_apply_repair_checksum_leaves_sega_cd_discs_unchanged() {
+    let temp = setup_temp_dir();
+    for (name, signature, raw) in [
+        ("cd.iso", b"SEGADISCSYSTEM  ", false),
+        ("boot.iso", b"SEGABOOTDISC    ", false),
+        ("cd.img", b"SEGADISCSYSTEM  ", false),
+        ("raw.bin", b"SEGADISCSYSTEM  ", true),
+    ] {
+        let disc = sega_cd(signature, raw);
+        let (repaired, _) = repair_with_empty_patch(&temp, name, &disc);
+        assert!(repaired == disc, "{name} was changed");
+    }
+}
+
+#[test]
+fn patch_apply_repair_checksum_still_repairs_mega_drive_and_32x_cartridges() {
+    let temp = setup_temp_dir();
+    for (name, console) in [
+        ("game.md", b"SEGA MEGA DRIVE "),
+        ("game.32x", b"SEGA 32X        "),
+    ] {
+        let rom = mega_drive_with_snes_titles(console);
+        let mut broken = rom.clone();
+        broken[0x18E] ^= 0xFF;
+        let (repaired, _) = repair_with_empty_patch(&temp, name, &broken);
+        assert!(repaired == rom, "{name}");
+    }
+}
+
+#[test]
+fn patch_apply_repair_checksum_still_repairs_a_snes_rom_in_a_generic_file() {
+    let temp = setup_temp_dir();
+    let mut rom = vec![0xA5_u8; 0x8_0000];
+    rom[0x7FC0..0x7FD5].copy_from_slice(b"SMOKE TEST CART      ");
+    let (repaired, json) = repair_with_empty_patch(&temp, "game.bin", &rom);
+    assert_ne!(repaired[0x7FDC..0x7FE0], rom[0x7FDC..0x7FE0]);
+    let label = json["label"].as_str().expect("label");
+    assert!(label.contains("repaired checksum (snes)"), "{label}");
+}
+
+#[test]
+fn patch_apply_repair_checksum_leaves_unsupported_n64_boot_chips_unchanged() {
+    let temp = setup_temp_dir();
+    // Trailer bytes force the CRC32 of the boot code to each chip's value.
+    for (chip, trailer) in [
+        ("6103", [0x87, 0x5E, 0x92, 0x3F]),
+        ("6105", [0x8F, 0xE6, 0x5E, 0x21]),
+        ("6106", [0xED, 0x93, 0xDC, 0xB9]),
+    ] {
+        let mut rom = vec![0_u8; 0x10_1000];
+        rom[..4].copy_from_slice(&[0x80, 0x37, 0x12, 0x40]);
+        rom[0x0FFC..0x1000].copy_from_slice(&trailer);
+        let (repaired, json) = repair_with_empty_patch(&temp, &format!("{chip}.z64"), &rom);
+        assert!(repaired == rom, "{chip} was changed");
+        let label = json["label"].as_str().expect("label");
+        let warning =
+            format!("warning=N64 CIC-{chip} checksum is not supported; output left unchanged");
+        assert!(label.contains(&warning), "{label}");
+    }
+}
+
+#[test]
+fn patch_apply_repair_checksum_keeps_the_neo_geo_pocket_title() {
+    let temp = setup_temp_dir();
+    let mut rom = vec![0_u8; 0x8000];
+    rom[..16].copy_from_slice(b"COPYRIGHT BY SNK");
+    rom[0x24..0x30].copy_from_slice(b"SMOKE TITLE ");
+    let (repaired, _) = repair_with_empty_patch(&temp, "game.ngp", &rom);
+    assert!(repaired == rom);
+}
+
+#[test]
+fn patch_apply_repair_checksum_says_it_removed_a_pc_engine_copier_header() {
+    let temp = setup_temp_dir();
+    let (repaired, json) = repair_with_empty_patch(&temp, "game.pce", &vec![0x11_u8; 0x2000 + 512]);
+    assert_eq!(repaired.len(), 0x2000);
+    let label = json["label"].as_str().expect("label");
+    assert!(
+        label.contains("removed 512-byte copier header (pce-tg16)"),
+        "{label}"
+    );
+}
+
+#[test]
+fn patch_apply_repair_checksum_warns_on_stderr_when_streaming_the_rom() {
+    let temp = setup_temp_dir();
+    let plain = vec![0x11_u8; 0x4000];
+    fs::write(temp.child("plain.bin").path(), &plain).expect("fixture");
+    fs::write(temp.child("empty.ips").path(), b"PATCHEOF").expect("fixture");
+    let output = Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .args([
+            "patch",
+            "apply",
+            "--input",
+            temp.child("plain.bin").path().to_str().expect("path"),
+            "--patch",
+            temp.child("empty.ips").path().to_str().expect("path"),
+            "--output",
+            "-",
+            "--no-compress",
+            "--repair-checksum",
+        ])
+        .assert()
+        .code(0)
+        .get_output()
+        .clone();
+    assert!(output.stdout == plain);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("warning: no supported header repair profile matched"),
+        "{stderr}"
+    );
+}
+
 #[test]
 fn patch_apply_auto_extracts_single_payload_by_default() {
     let temp = setup_temp_dir();

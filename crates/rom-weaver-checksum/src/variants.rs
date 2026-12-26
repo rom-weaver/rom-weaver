@@ -1014,12 +1014,13 @@ fn plan_n64_repair(header: &[u8], total_len: u64) -> Option<N64Repair> {
 
 /// N64 boot chip (CIC) variant, identified from the IPL3 bootcode CRC.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum N64Cic {
+pub enum N64Cic {
     Cic6101,
     Cic6102,
     Cic6103,
     Cic6105,
     Cic6106,
+    Cic7102,
 }
 
 impl N64Cic {
@@ -1032,21 +1033,34 @@ impl N64Cic {
             0x0B05_0EE0 => Some(Self::Cic6103),
             0x98BC_2C86 => Some(Self::Cic6105),
             0xACC8_580A => Some(Self::Cic6106),
+            0x009E_9EA3 => Some(Self::Cic7102),
             _ => None,
         }
     }
 
-    /// Whether [`N64Accumulator`]'s hard-coded seed and round function (CIC-6102)
-    /// is correct for this chip. 6101 shares the 6102 algorithm; the rest differ.
-    fn uses_6102_algorithm(self) -> bool {
-        matches!(self, Self::Cic6101 | Self::Cic6102)
+    /// The chip number, such as `6102`.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Cic6101 => "6101",
+            Self::Cic6102 => "6102",
+            Self::Cic6103 => "6103",
+            Self::Cic6105 => "6105",
+            Self::Cic6106 => "6106",
+            Self::Cic7102 => "7102",
+        }
+    }
+
+    /// Whether the CIC-6102 checksum seed and round function apply to this chip. 6101 and
+    /// 7102 share them; the rest differ.
+    pub fn uses_6102_algorithm(self) -> bool {
+        matches!(self, Self::Cic6101 | Self::Cic6102 | Self::Cic7102)
     }
 }
 
 /// Identify the N64 boot chip from the IPL3 bootcode `[0x40, 0x1000)`. Returns
 /// `None` when the bootcode is unavailable or matches no known chip (treated as
 /// the 6101/6102 default by the caller).
-fn detect_n64_cic(header: &[u8], order: N64ByteOrder) -> Option<N64Cic> {
+pub fn detect_n64_cic(header: &[u8], order: N64ByteOrder) -> Option<N64Cic> {
     const BOOTCODE_START: usize = 0x40;
     const BOOTCODE_END: usize = 0x1000;
     if header.len() < BOOTCODE_END {
