@@ -3,7 +3,6 @@ use std::{
     fs::{self, File, OpenOptions},
     io::{Read, Write},
     path::{Component, Path, PathBuf},
-    time::Duration,
 };
 
 use clap::{Args, Subcommand};
@@ -437,23 +436,16 @@ fn safe_runtime_path(value: &str) -> bool {
 
 fn download(url: &str, limit: u64) -> Result<Vec<u8>> {
     tracing::debug!(url, "downloading emulator runtime asset");
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(120)))
-        .build()
-        .into();
-    let mut response = agent.get(url).call().map_err(|error| {
-        invalid(format!(
-            "cannot download {url}: {error}; use --archive and --sha256 for offline installation"
-        ))
-    })?;
-    let mut bytes = Vec::new();
-    response
-        .body_mut()
-        .with_config()
-        .limit(limit)
-        .reader()
-        .read_to_end(&mut bytes)?;
-    Ok(bytes)
+    crate::download::download_bytes(
+        url,
+        limit,
+        &rom_weaver_core::process_cancellation_token(),
+        |reason| {
+            invalid(format!(
+                "cannot download {url}: {reason}; use --archive and --sha256 for offline installation"
+            ))
+        },
+    )
 }
 
 fn unpack(bytes: &[u8], destination: &Path) -> Result<()> {
