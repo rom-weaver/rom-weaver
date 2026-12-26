@@ -994,8 +994,9 @@ const createEmulatorDocument = (
       // Restart/Save State panel, so touch keeps the menu button as its only
       // route in.
       if (navigator.maxTouchPoints > 0) EJS_Buttons = { rightClick: false };${options.headless ? HEADLESS_CONFIG : playerConfigScript(gameName)}
-      // The service worker caches cores and BIOS files. This flag leaves save states on.
-      EJS_disableDatabases = true;
+      // The service worker caches cores and BIOS files. This setting leaves save states on.
+      // The nightly's loader ignores EJS_disableDatabases.
+      EJS_cacheConfig = { enabled: false };
       EJS_gameID = ${options.gameId ?? hashString(gameName)};
       EJS_player = '#game';
       EJS_core = ${toScriptString(core)};

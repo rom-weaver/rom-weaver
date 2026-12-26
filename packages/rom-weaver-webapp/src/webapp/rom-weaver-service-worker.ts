@@ -1197,7 +1197,7 @@ const removeOutgoingBuildFilesWithoutTabs = async (newPageClientId: string | und
     logServiceWorker("removed outgoing build files; no other tab runs them");
 };
 
-// Download copies that EmulatorJS writes unless `EJS_disableDatabases` is set.
+// Download copies that older EmulatorJS builds wrote.
 // `EmulatorJS-states` holds the user's save states and MUST NOT be listed here.
 const EMULATORJS_DOWNLOAD_DATABASES = ["EmulatorJS-core", "EmulatorJS-bios", "EmulatorJS-roms"];
 const EMULATORJS_DATABASES_DELETED_URL = new URL(
