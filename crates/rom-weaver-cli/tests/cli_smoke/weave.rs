@@ -7225,7 +7225,8 @@ fn one_ctrl_c_ends_a_weave_download_that_stalled() {
         .args(["--weave", &url, "--output"])
         .arg(temp.path().join("out.bin"))
         .env("NO_PROXY", "127.0.0.1")
-        .env("TMPDIR", temp.path())
+        // The CLI resolves its temp parent from PWD, which a child does not update itself.
+        .env("PWD", temp.path())
         .current_dir(temp.path())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped());
