@@ -1243,6 +1243,15 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
       });
   }
 
+  /**
+   * A cancel that arrives while no operation is active or queued has nothing to stop; storing it
+   * would reject the next unrelated operation. Disposal still aborts unconditionally.
+   */
+  override abort(reason?: unknown): void {
+    if (!(this.disposed || this.isBusy())) return;
+    super.abort(reason);
+  }
+
   private mutate<TValue>(operation: string, callback: () => Promise<TValue>): Promise<TValue> {
     return this.runQueuedMutation(operation, callback, { rearmAbort: true, wrapErrors: true });
   }

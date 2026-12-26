@@ -264,6 +264,8 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   const forceInputWorkflowRefreshRef = useRef(false);
   const lastPatchOrderRef = useRef("");
   const forcePatchWorkflowRefreshRef = useRef(false);
+  /** A cancelled run left its files partly staged. The next Apply stages them again, so it MUST NOT wait for them. */
+  const restageOnRunRef = useRef(false);
   const [workflowHandle] = useState(() => createWorkflowHandle<ApplyWorkflow>());
   const selectedCheatsRef = useRef<ClassifiedCheatRecord[]>([]);
   const selectedCheatPositionsRef = useRef<number[]>([]);
@@ -700,6 +702,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     preparedWorkflowRef.current = null;
     weaveSourcesRef.current = null;
     forceInputWorkflowRefreshRef.current = false;
+    restageOnRunRef.current = false;
     workflowSyncRef.current = { executionSettingsKey: "", inputs: [], patches: [], preparationSettingsKey: "" };
     queuedInputsRef.current = [];
     queuedInputsChangeRef.current += 1;
@@ -867,6 +870,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     ): Promise<TValue> => {
       syncSelectionRefs(snapshot);
       expectedWorkflowPatchCountRef.current = snapshot.patches.length;
+      restageOnRunRef.current = false;
       workflowSnapshotStore.setOutputSourceKey("");
       emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow start", {
         inputCount: snapshot.inputs.length,
@@ -890,7 +894,14 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
       }
       const handleProgress = (event: WorkflowProgress) => handlers.onProgress?.(event);
       workflow.on("progress", handleProgress);
+      // Only a run carries a signal. It stages its files first when a patch was switched off, for example.
+      // Its cancel aborts the workflow's active step, so check between the steps too.
+      const { signal } = snapshot.options;
+      const abortStaging = () => workflow.abort(signal?.reason);
+      signal?.addEventListener("abort", abortStaging, { once: true });
+      let staged = false;
       try {
+        throwIfAborted(signal);
         const baseSettings = createBaseApplyWorkflowSettings(snapshot.options, props.threads);
         const executionSettingsKey = createWorkflowSettingsKey(baseSettings);
         const preparationSettingsKey = createWorkflowPreparationSettingsKey(baseSettings);
@@ -949,6 +960,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
           await workflow.clearPatches();
           emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow clearPatches finish");
         }
+        throwIfAborted(signal);
         // Start the input operation but DON'T await it yet. addPatch fires its archive extraction
         // eagerly (outside the controller's mutation queue), so leaving setInput un-awaited lets the
         // ROM-archive extraction and the patch-archive extraction run at the same time instead of one
@@ -1086,6 +1098,8 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         workflowSnapshotStore.setOutputSourceKey(getOutputSourceKey(snapshot.inputs, snapshot.patches));
         if (snapshot.inputs.length && syncedInputs === snapshot.inputs) forceInputWorkflowRefreshRef.current = false;
         forcePatchWorkflowRefreshRef.current = false;
+        staged = true;
+        signal?.removeEventListener("abort", abortStaging);
 
         const input = workflow.getInput();
         const patches = workflow.getPatches();
@@ -1110,6 +1124,11 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
           workflow,
         });
       } catch (error) {
+        if (!staged && signal?.aborted) {
+          restageOnRunRef.current = true;
+          forcePatchWorkflowRefreshRef.current = true;
+          if (!workflow.getInput()) forceInputWorkflowRefreshRef.current = true;
+        }
         const normalized = error instanceof Error ? error : new Error(String(error));
         if (
           (normalized as Error & { code?: string }).code === "INVALID_INPUT" &&
@@ -1123,6 +1142,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow cleanup");
         prepareHandlersRef.current = null;
         workflow.off("progress", handleProgress);
+        signal?.removeEventListener("abort", abortStaging);
       }
     },
     [
@@ -1806,8 +1826,10 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     ? workflowSnapshot.outputSourceKey
     : (preStageOutputEstimate?.sourceKey ?? "");
   const applyReady =
-    workflowSnapshot.ready &&
-    (!expectedWorkflowPatchCountRef.current || workflowSnapshot.patchCount === expectedWorkflowPatchCountRef.current);
+    restageOnRunRef.current ||
+    (workflowSnapshot.ready &&
+      (!expectedWorkflowPatchCountRef.current ||
+        workflowSnapshot.patchCount === expectedWorkflowPatchCountRef.current));
 
   const {
     localUiController,
