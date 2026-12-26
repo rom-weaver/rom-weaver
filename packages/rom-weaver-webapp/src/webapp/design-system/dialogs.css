@@ -1239,9 +1239,11 @@ html.vt-mode .drop:has(#ppf-undo-input-picker),
   align-items: flex-start;
   max-width: 100%;
 }
-.rw-app .offline-group .sw-cached-files {
-  width: 100%;
-  margin-block-start: var(--sp-m);
+.rw-app .sw-drawers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-s);
+  margin-block-start: var(--sp-l);
 }
 .rw-app .sw-preview {
   width: 100%;
@@ -1269,14 +1271,30 @@ html.vt-mode .drop:has(#ppf-undo-input-picker),
 .rw-app .sw-cache-action .sw-cache-error {
   flex-basis: 100%;
 }
-/* Warm-up byte counter and current download under the installing badge. */
+.rw-app .sw-progress-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-s);
+  padding: var(--sp-m);
+}
 .rw-app .sw-progress-detail {
-  max-width: min(260px, 100%);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 0.65rem;
+  font-size: 0.74rem;
   color: var(--ink-3);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+.rw-app .sw-progress-bar {
+  display: block;
+  height: 6px;
+  margin-block-start: var(--sp-xs);
+  overflow: hidden;
+  background: var(--seam-soft);
+  border-radius: 999px;
+}
+.rw-app .sw-progress-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--thread);
+  border-radius: inherit;
 }
 .rw-app .sw-cache-note {
   margin: 0;
@@ -1413,7 +1431,7 @@ html.vt-mode .drop:has(#ppf-undo-input-picker),
   display: flex;
   flex-direction: column;
   gap: var(--sp-s);
-  padding: 0;
+  padding: var(--sp-s);
   margin: 0;
   list-style: none;
 }
@@ -1446,7 +1464,7 @@ html.vt-mode .drop:has(#ppf-undo-input-picker),
   gap: var(--sp-xs);
   min-width: 0;
 }
-.rw-app .offline-group > .sw-status-cell:has(.sw-cache-action, .sw-progress-detail) {
+.rw-app .offline-group > .sw-status-cell {
   margin-block-start: var(--sp-m);
 }
 .rw-app .sw-update-action {
