@@ -24,7 +24,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
   await deleteEmulatorSave(sha1);
   for (const record of await listEmulatorSaves()) {
-    if (record.gameId.startsWith(`${sha1}.chd`)) await deleteEmulatorSave(record.gameId);
+    if (record.gameId.startsWith(sha1)) await deleteEmulatorSave(record.gameId);
   }
 });
 
@@ -150,6 +150,21 @@ it("retains concurrent emulator bridge saves and their display metadata", async 
       expect.objectContaining({ kind: "load-sram", data: new Uint8Array([40, 41]) }),
     ]),
   );
+});
+
+it("keeps both saves when two players of one game save at the same moment", async () => {
+  await writeEmulatorSave({ ...original, updatedAt: 1 });
+  const pair = [await createPlayer(), await createPlayer()];
+  for (const player of pair) player.send("request-load-sram");
+  await expect.poll(() => pair.map(({ replies }) => replies.length)).toEqual([1, 1]);
+  pair[0].send("save-sram", { data: new Uint8Array([40, 41]) });
+  pair[1].send("save-sram", { data: new Uint8Array([50, 51]) });
+  await expect.poll(() => readSaveById(`${sha1}-conflict`)).toBeDefined();
+  // Either player can be first. The other one's save MUST be in the copy.
+  const saves = [await readSave(), await readSaveById(`${sha1}-conflict`)];
+  expect(new Set(saves.map(({ sram }) => sram[0]))).toEqual(new Set([40, 50]));
+  expect(saves[0].state).toEqual(original.state);
+  expect(await readSaveById(`${sha1}-conflict-1`)).toBeUndefined();
 });
 
 it("rejects other frames and games and revokes a stopped player's preview access", async () => {
