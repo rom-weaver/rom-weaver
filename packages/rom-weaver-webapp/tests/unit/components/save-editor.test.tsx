@@ -841,6 +841,8 @@ describe("SaveEditor", () => {
     render(<SaveEditor onSessionChange={vi.fn()} />);
     await chooseFile();
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Slot 1", "File 2", "File 3"]);
+    const state = getAgentWorkflow("save-editor")?.getState() as { slots: { title: string }[] };
+    expect(state.slots.map((slot) => slot.title)).toEqual(["Slot 1", "File 2", "File 3"]);
   });
 
   it("shows pending changes, supports one-field reset, all reset, and dry-run preview", async () => {
