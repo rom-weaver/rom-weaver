@@ -11,6 +11,8 @@ const TRANSIENT_OPFS_PATHS = [
   "/work/operations",
   "/work/output",
   "/work/patches",
+  // Files downloaded for a link. Closing the tab skips the page's own removal of them.
+  "/work/remote-fetch",
   "/work/rom-weaver-out",
   "/work/temp",
 ] as const;
