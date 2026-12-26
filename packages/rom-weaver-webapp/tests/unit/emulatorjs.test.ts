@@ -449,6 +449,22 @@ describe("createEmulatorDocument", () => {
     expect((lent as typeof lent & { romWeaverClose?: () => Promise<void> }).romWeaverClose).toBe(close);
   });
 
+  it("gives a boot check's player its host context for every request, and keeps it open", async () => {
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes", { headless: true });
+    const script = document.split("<script>").find((part) => part.includes("host.romWeaverAudioContext"));
+    const close = vi.fn(async () => undefined);
+    const lent = { close, state: "running" };
+    const window: Record<string, unknown> = { AudioContext: class {}, frameElement: { romWeaverAudioContext: lent } };
+    runInNewContext(script?.split("</script>")[0] ?? "", { window });
+
+    // EmulatorJS reads the sample rate from a context that it closes at once, then the core makes its own.
+    const Context = window.AudioContext as new () => typeof lent;
+    await new Context().close();
+
+    expect(new Context()).toBe(lent);
+    expect(close).not.toHaveBeenCalled();
+  });
+
   it("asks for a tap only while the audio context is suspended", () => {
     vi.useFakeTimers();
     onTestFinished(() => {

@@ -663,17 +663,10 @@ const createEmulatorAudioContextBridgeScript = (gameName: string) => `
         const bridge = window.parent !== window ? window.parent.__romWeaverEmulatorAudio : null;
         const NativeAudioContext = window.AudioContext || window.webkitAudioContext;
         if (!bridge || !NativeAudioContext) return;
+${KEEP_LENT_CONTEXT_OPEN}
         function RomWeaverAudioContext(options) {
           const prepared = bridge.takePrepared(${toScriptString(gameName)}, options);
-          if (prepared) {
-            // The page owns this context. The player closes the one it makes to read the sample rate, and that
-            // MUST NOT close the context that the tap unlocked.
-            if (!prepared.romWeaverClose) {
-              prepared.romWeaverClose = prepared.close;
-              prepared.close = () => Promise.resolve();
-            }
-            return prepared;
-          }
+          if (prepared) return keepOpen(prepared);
           return arguments.length ? new NativeAudioContext(options) : new NativeAudioContext();
         }
         RomWeaverAudioContext.prototype = NativeAudioContext.prototype;
@@ -834,6 +827,18 @@ const HEADLESS_CONFIG = `
       EJS_startOnLoaded = true;`;
 
 /**
+ * The page owns a context that it lends to a player. EmulatorJS makes a context only to read its sample rate and
+ * closes it, which MUST NOT close the context that a tap unlocked.
+ */
+const KEEP_LENT_CONTEXT_OPEN = `        const keepOpen = (context) => {
+          if (!context.romWeaverClose) {
+            context.romWeaverClose = context.close;
+            context.close = () => Promise.resolve();
+          }
+          return context;
+        };`;
+
+/**
  * Hand the boot check's player the AudioContext that its host frame element
  * carries. The core stops after a few frames while its context is suspended,
  * and WebKit resumes only a context that was created during a user action, so
@@ -844,12 +849,10 @@ const HEADLESS_AUDIO_CONTEXT_SCRIPT = `
         const host = window.frameElement;
         const NativeAudioContext = window.AudioContext || window.webkitAudioContext;
         if (!host || !NativeAudioContext) return;
+${KEEP_LENT_CONTEXT_OPEN}
         function RomWeaverBootCheckAudioContext(options) {
           const prepared = host.romWeaverAudioContext;
-          if (prepared && prepared.state !== 'closed') {
-            host.romWeaverAudioContext = null;
-            return prepared;
-          }
+          if (prepared && prepared.state !== 'closed') return keepOpen(prepared);
           return arguments.length ? new NativeAudioContext(options) : new NativeAudioContext();
         }
         RomWeaverBootCheckAudioContext.prototype = NativeAudioContext.prototype;
