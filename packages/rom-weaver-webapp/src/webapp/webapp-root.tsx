@@ -389,7 +389,7 @@ const PanelViewToggle = ({ detailed, onChange }: { detailed: boolean; onChange: 
   };
   // The switch keeps one accessible name; its checked state carries on/off.
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: The input inside takes the keys; this only filters pointer presses.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: quality-reason: The input inside takes the keys; this only filters pointer presses.
     <label className="panel-view-toggle view-switch" onClick={keepCurrentSide}>
       <input
         aria-checked={detailed}
