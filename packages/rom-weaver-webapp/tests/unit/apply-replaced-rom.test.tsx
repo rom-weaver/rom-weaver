@@ -227,3 +227,52 @@ describe("replacing or removing the ROM on Apply", () => {
     expect(container.textContent).not.toMatch(/cancelled/i);
   });
 });
+
+describe("adding the same ROM again on Apply", () => {
+  beforeEach(() => saveOutput.mockClear());
+
+  it.each(["after it has loaded", "while it still loads"])(
+    "keeps the first load when Apply is pressed %s",
+    async (when) => {
+      const { container } = renderForm();
+      const load = mocks.prepareInputAssets.getMockImplementation();
+      let finishLoad!: () => void;
+      const loading = new Promise<void>((resolve) => {
+        finishLoad = resolve;
+      });
+      mocks.prepareInputAssets.mockClear();
+      mocks.prepareInputAssets.mockImplementation(async (...args: unknown[]) => {
+        await loading;
+        return load?.(...args);
+      });
+      const pressApply = () => act(async () => fireEvent.click(applyButton(container)));
+      await drop(container, [file("rom.sfc"), file("one.ips")]);
+      await vi.waitFor(() => expect(mocks.prepareInputAssets).toHaveBeenCalledTimes(1));
+      await drop(container, [file("rom.sfc")]);
+      await pause(200);
+      if (when === "while it still loads") await pressApply();
+      expect(saveOutput).not.toHaveBeenCalled();
+      await act(async () => finishLoad());
+      await pause(400);
+      if (when === "after it has loaded") await pressApply();
+      await vi.waitFor(() => expect(saveOutput).toHaveBeenCalledTimes(1));
+      expect(mocks.prepareInputAssets).toHaveBeenCalledTimes(1);
+      expect(container.textContent).not.toContain("Waiting for other actions");
+    },
+  );
+
+  it("keeps the failed check of a patch made for another ROM", async () => {
+    validatePatch.mockImplementation(async () => ({
+      message: "checked",
+      perPatch: [{ index: 0, status: "failed" }],
+      status: "mixed",
+    }));
+    const { container } = renderForm();
+    const patchList = () => container.querySelector("#rom-weaver-list-patch-stack")?.textContent;
+    await drop(container, [file("rom.sfc"), file("one.ips")]);
+    await vi.waitFor(() => expect(patchList()).toContain("Checks failed"));
+    await drop(container, [file("rom.sfc")]);
+    await pause(400);
+    expect(patchList()).toContain("Checks failed");
+  });
+});
