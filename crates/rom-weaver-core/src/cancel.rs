@@ -92,6 +92,20 @@ pub fn complete_in_progress_output(path: &std::path::Path) {
     }
 }
 
+/// Delete one registered output after its writer failed, so no broken file keeps the final
+/// name. A path that is not registered existed before the run, so it stays.
+pub fn discard_in_progress_output(path: &std::path::Path) {
+    let Ok(mut paths) = in_progress_outputs().lock() else {
+        return;
+    };
+    let registered = paths.len();
+    paths.retain(|registered| registered != path);
+    if paths.len() != registered {
+        let result = std::fs::remove_file(path);
+        tracing::debug!(path = %path.display(), ?result, "failed output cleanup result");
+    }
+}
+
 /// Delete every registered output that made it to disk, newest first. Called when a
 /// run ends cancelled, so Ctrl-C does not leave a half-written file behind. A directory
 /// goes only once it is empty, so anything else in it stays.

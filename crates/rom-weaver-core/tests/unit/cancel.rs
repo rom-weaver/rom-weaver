@@ -422,3 +422,27 @@ mod live_temp_lifecycle {
             .expect("child cleanup MUST NOT close parent registry");
     }
 }
+
+#[test]
+fn a_failed_output_is_discarded_only_when_the_run_created_it() {
+    let _registry = REGISTRY_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let temp = TempDir::new("discard-output");
+    let existing = temp.path().join("existing.bin");
+    let partial = temp.path().join("partial.bin");
+    fs::write(&existing, b"original").expect("write existing output");
+    crate::ensure_output_available(&existing, true).expect("a forced run may replace it");
+    crate::ensure_output_available(&partial, false).expect("an absent output is available");
+    fs::write(&partial, b"part").expect("write partial output");
+
+    discard_in_progress_output(&existing);
+    discard_in_progress_output(&partial);
+
+    assert_eq!(fs::read(&existing).expect("kept output"), b"original");
+    assert!(!partial.exists());
+    // The name is free again, so a later cleanup must not touch a file that appears there.
+    fs::write(&partial, b"other").expect("write unrelated file");
+    remove_in_progress_outputs();
+    assert!(partial.exists());
+}

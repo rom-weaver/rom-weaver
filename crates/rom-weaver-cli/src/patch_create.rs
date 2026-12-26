@@ -1,4 +1,5 @@
 use super::cheats_apply::CheatApplySummary;
+use super::compress_trim_batch::rename_reported_path;
 use super::*;
 
 use rom_weaver_core::{PatchHandler, format_human_bytes};
@@ -415,10 +416,23 @@ impl CliApp {
             Ok(create_output) => create_output,
             Err(report) => return self.finish("patch-create", *report),
         };
+        let create_failed = |error| {
+            OperationReport::failed_with_error(
+                OperationFamily::Patch,
+                Some(handler.descriptor().name.to_string()),
+                "create",
+                error,
+                context.single_thread_execution(),
+            )
+        };
+        let staged_output = match Self::stage_replacing_patch(&create_output, &context) {
+            Ok(staged_output) => staged_output,
+            Err(error) => return self.finish("patch-create", create_failed(error)),
+        };
         let request = PatchCreateRequest {
             original: args.original,
             modified: modified_path,
-            output: create_output.clone(),
+            output: staged_output.clone().unwrap_or(create_output.clone()),
             format: handler.descriptor().name.to_string(),
         };
         let mut report = self.create_patch_with_handler(
@@ -427,6 +441,22 @@ impl CliApp {
             solid_options.or(args.ppf_undo.then_some(PatchCreateFormatOptions::PpfUndo)),
             &context,
         );
+        if let Some(staged_output) = staged_output {
+            if report.status == OperationStatus::Succeeded {
+                // A cancel that lands after the create still keeps the original.
+                report = match context.cancel().check().and_then(|()| {
+                    let replacement = StagedOutput::new(&create_output)?;
+                    rom_weaver_core::copy_file_naming_paths(&staged_output, replacement.path())?;
+                    replacement.commit()
+                }) {
+                    Ok(()) => report,
+                    Err(error) => create_failed(error),
+                };
+            }
+            report = rename_reported_path(report, &staged_output, &create_output);
+        } else if report.status != OperationStatus::Succeeded {
+            discard_in_progress_output(&create_output);
+        }
         if report.status == OperationStatus::Succeeded {
             self.warn_patch_create_container_inputs(
                 &mut report,
@@ -462,6 +492,23 @@ impl CliApp {
             report = Self::attach_emitted_files_details(report, vec![create_output.clone()], None);
         }
         self.finish("patch-create", report)
+    }
+
+    /// Where to build a patch that replaces an existing file, so a failed or cancelled run keeps
+    /// that file. It has the same file name, because SOLID and DPS patches store it.
+    fn stage_replacing_patch(output: &Path, context: &OperationContext) -> Result<Option<PathBuf>> {
+        let Some(name) = output.file_name() else {
+            return Ok(None);
+        };
+        // The browser never replaces an existing output.
+        if cfg!(target_arch = "wasm32") || !output.is_file() {
+            return Ok(None);
+        }
+        let dir = context
+            .temp_paths()
+            .next_path("patch-create-replacement", None);
+        fs::create_dir_all(&dir).io_op(IoOp::CreateDir, &dir)?;
+        Ok(Some(dir.join(name)))
     }
 
     fn warn_patch_create_container_inputs(
