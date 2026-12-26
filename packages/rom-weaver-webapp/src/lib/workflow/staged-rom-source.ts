@@ -30,6 +30,7 @@ import {
 import {
   canRecoverWithCandidateSelection,
   createSelectionSkippedError,
+  isFinalPreparationError,
   isInteractiveSelectionCancelledError,
 } from "./staged-source-selection.ts";
 import { projectSelectionCandidates } from "./selection-candidate-projection.ts";
@@ -160,7 +161,10 @@ class StagedRomSourceController<TSource, TState extends SharedRomSourceState> {
       // a worker with no user to answer - the second prompt wedges and strands its staged OPFS copy.
       if (isInteractiveSelectionCancelledError(error)) throw createSelectionSkippedError(error);
       if (requests.length && !canRecoverWithCandidateSelection(error, requests)) throw error;
-      if (!requests.length) this.pushWarning(stage, toRomWeaverError(error));
+      if (!requests.length) {
+        if (isFinalPreparationError(error)) throw error;
+        this.pushWarning(stage, toRomWeaverError(error));
+      }
     }
     if (
       this.clearRequestsWhenSinglePatchableAsset &&

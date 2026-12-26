@@ -1,5 +1,5 @@
 import type { CandidateSelectionRequest } from "../../types/selection.ts";
-import { hasEngineErrorCode, toRomWeaverError } from "../errors.ts";
+import { hasEngineErrorCode, isWorkflowErrorCode, toRomWeaverError } from "../errors.ts";
 
 const canRecoverWithCandidateSelection = (error: unknown, requests: CandidateSelectionRequest[]) => {
   if (!requests.length) return false;
@@ -13,6 +13,22 @@ const canRecoverWithCandidateSelection = (error: unknown, requests: CandidateSel
 const isInteractiveSelectionCancelledError = (error: unknown): boolean =>
   hasEngineErrorCode(error, "selection.cancelled");
 
+// Failures of the browser or its workers rather than of the file, which a second try can get past.
+const RETRYABLE_PREPARATION_ERROR_CODES: ReadonlySet<string> = new Set([
+  "OUT_OF_MEMORY",
+  "WORKER_FAILED",
+  "WORKER_UNAVAILABLE",
+]);
+
+// Every engine failure carries a workflow code, so a damaged or unsupported file, like a cancel, ends its
+// staging. Trying again would extract the whole archive a second time before the same error. A failure to
+// open or read the archive file is a storage failure too, though the engine gives it no "io" kind.
+const isFinalPreparationError = (error: unknown): boolean => {
+  if (hasEngineErrorCode(error, "archive.storage_failed")) return false;
+  const { code, kind } = (error ?? {}) as { code?: unknown; kind?: unknown };
+  return isWorkflowErrorCode(code) && !RETRYABLE_PREPARATION_ERROR_CODES.has(code) && kind !== "io";
+};
+
 // A cancelled selection must surface as the graceful "skipped" code: setInput's catch then releases
 // the staged input (no stranded OPFS copy) and the form swallows it instead of showing an error.
 const createSelectionSkippedError = (cause: unknown): Error & { code: string } => {
@@ -22,4 +38,9 @@ const createSelectionSkippedError = (cause: unknown): Error & { code: string } =
   return error;
 };
 
-export { canRecoverWithCandidateSelection, createSelectionSkippedError, isInteractiveSelectionCancelledError };
+export {
+  canRecoverWithCandidateSelection,
+  createSelectionSkippedError,
+  isFinalPreparationError,
+  isInteractiveSelectionCancelledError,
+};
