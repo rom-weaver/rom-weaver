@@ -872,7 +872,9 @@ impl CliApp {
             level: None,
             parent: None,
         };
-        handler.create(&request, context)?;
+        handler
+            .create(&request, context)
+            .inspect_err(|_| discard_in_progress_output(weave))?;
         Ok(weave.to_path_buf())
     }
 }
