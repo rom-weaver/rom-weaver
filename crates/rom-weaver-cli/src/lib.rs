@@ -256,6 +256,19 @@ other discs:
   rom-weaver playlist -i 'FF7 (Disc 1).cue' -i 'FF7 (Disc 2).cue' \\
     -o roms/psx --layout folder
 
+A .lpl --output instead writes a RetroArch playlist that lists each game under
+the name Identify finds, with its CRC32. It only reads the games, and takes the
+RetroArch .lpl options and --threads. Name the playlist after the RetroArch
+database the games belong to, or give that name with --db-name, so RetroArch
+finds their thumbnails. --path-prefix sets the folder the games are in on the
+device that runs RetroArch; without it, each entry is the file's full path on
+this computer. A file Identify cannot name stops the command, and nothing is
+written; --allow-unidentified lists it under its file name instead.
+
+  rom-weaver playlist roms/snes/*.sfc \\
+    -o 'Nintendo - Super Nintendo Entertainment System.lpl' \\
+    --path-prefix /storage/roms/snes
+
 An existing file is never overwritten."
         )
     )]
@@ -414,7 +427,7 @@ footer recording what was cut."
     Save(SaveCommands),
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(subcommand, about = "One-off recovery tools")
+        command(subcommand, hide = true, about = "One-off recovery tools")
     )]
     Tools(ToolsCommands),
     #[cfg_attr(
@@ -810,8 +823,13 @@ impl RomWeaverApp {
         prompter: Arc<dyn SelectionPrompter>,
     ) -> AppRunOutcome {
         let reporter = Arc::new(TimingProgressSink::new(reporter));
-        // `tools lpl` lists a multi-ROM archive as unidentified instead of asking which ROM to use.
-        let prompts_allowed = !matches!(command, Commands::Tools(ToolsCommands::Lpl(_)));
+        // The hidden `tools lpl` spelling runs as `playlist`.
+        let command = match command {
+            Commands::Tools(ToolsCommands::Lpl(args)) => Commands::Playlist(args.into()),
+            command => command,
+        };
+        // A .lpl playlist lists a multi-ROM archive as unidentified instead of asking which ROM to use.
+        let prompts_allowed = !matches!(&command, Commands::Playlist(args) if args.writes_lpl());
         let app = CliApp::new_with_dry_run(
             reporter,
             prompter,
@@ -2035,7 +2053,7 @@ pub use command_args::{
     ChecksumCommand, CompressCommand, ExtractCommand, IdentifyCommand, IdentifyDatabaseCommands,
     IdentifyDatabaseDirCommand, IdentifyDatabaseGroupCommand, IdentifyDatabaseImportCommand,
     IdentifyDatabaseInstallCommand, IdentifyDatabaseSystemCommand, IdentifyDatabaseUpdateCommand,
-    IdentifySubcommands, IngestCommand, LplCommand, Msu1Command, PATCH_APPLY_ABOUT,
+    IdentifySubcommands, IngestCommand, LplCommand, LplOptions, Msu1Command, PATCH_APPLY_ABOUT,
     PATCH_APPLY_AFTER_HELP, PATCH_APPLY_AFTER_LONG_HELP, PATCH_APPLY_HELP_TEMPLATE,
     PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCreateCommand, PatchValidateCommand,
     PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand, RenameCommand,
