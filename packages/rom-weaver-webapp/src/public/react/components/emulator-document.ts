@@ -255,8 +255,37 @@ const PREPARE_EMULATORJS = `
                   .join('');
               };
             }
+            // EmulatorJS asks for a tap until it sees a running OpenAL source, so its prompt can stay over a game that
+            // already plays, and its button does nothing. This one shows only while the audio context is suspended.
+            if (value && typeof value.checkStarted === 'function') value.checkStarted = askForAudioTap;
           },
         });
+        function askForAudioTap() {
+          const audio = () => {
+            const al = this.Module && this.Module.AL;
+            return al && al.currentCtx && al.currentCtx.audioCtx;
+          };
+          const suspended = () => {
+            const context = audio();
+            return !!context && context.state === 'suspended';
+          };
+          if (!suspended()) return;
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = (this.frontend || this).localization('Click to resume Emulator');
+          button.style.cssText = 'position:absolute;inset:0;margin:auto;width:70%;height:64px;z-index:10000;' +
+            'border:0;border-radius:8px;background:#1aafff;color:#000;font:600 18px sans-serif';
+          button.addEventListener('click', () => {
+            const context = audio();
+            if (context) context.resume().catch((error) => console.warn('Could not resume the emulator audio', error));
+          });
+          document.body.appendChild(button);
+          const timer = setInterval(() => {
+            if (suspended()) return;
+            clearInterval(timer);
+            button.remove();
+          }, 100);
+        }
       })();`;
 
 /** The game URL ends in a `#` part that carries the file name; the Blob is stored under the URL without it. */
