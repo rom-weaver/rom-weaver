@@ -49,6 +49,12 @@ pub struct ProbeCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub disc_id: bool,
+    /// Read a cartridge ROM's internal header into `details.rom_info`. The command line always
+    /// does. Hosts ask for it, because checking the header's checksum reads the whole ROM.
+    #[cfg_attr(not(target_arch = "wasm32"), arg(skip = true))]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub rom_info: bool,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(long = "parent", value_name = "CHD", help = CHD_PARENT_READ_HELP)

@@ -1,6 +1,7 @@
 import { describeAgentSource, useAgentWorkflow } from "../../webapp/agent/workflow-registry.ts";
 import { ArrowLeft, Maximize, Minimize, Music, Save, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import {
   createProgressViewModel,
   createProgressViewModelFromEvent,
@@ -94,6 +95,7 @@ import { WORKFLOW_GUIDES } from "./workflow-guides.ts";
 
 const WEBGL2_ERROR = "EmulatorJS testing requires a browser with WebGL 2.";
 const TEST_SAMPLE_ASSET = "hello-world.nes";
+const TEST_ACTIVITY_KEY = "test";
 const isMsu1Sidecar = (file: File) => /\.(msu|pcm|msu1)$/i.test(file.name);
 
 const getTestSampleTutorialSteps = (localizer: ReturnType<typeof useUiLocalizer>): readonly SampleTutorialStep[] => [
@@ -547,6 +549,25 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     gameUrlState.revision === savePreviewRevision
       ? gameUrlState.url
       : null;
+
+  // The frame is black until EmulatorJS has loaded, so the page says why when that fails or takes long.
+  const [playerLoad, setPlayerLoad] = useState<"failed" | "slow">();
+  useEffect(() => {
+    if (!(gameUrl && saveId)) return undefined;
+    const handlePlayerLoad = (event: MessageEvent<unknown>) => {
+      if (event.source !== iframeRef.current?.contentWindow) return;
+      const data = event.data as { source?: unknown; kind?: unknown; gameId?: unknown } | null;
+      if (data?.source !== "rom-weaver-emulator" || data.gameId !== saveId) return;
+      if (data.kind === "player-load-failed") setPlayerLoad("failed");
+      else if (data.kind === "player-load-slow") setPlayerLoad("slow");
+      else if (data.kind === "player-loaded") setPlayerLoad(undefined);
+    };
+    window.addEventListener("message", handlePlayerLoad);
+    return () => {
+      window.removeEventListener("message", handlePlayerLoad);
+      setPlayerLoad(undefined);
+    };
+  }, [gameUrl, saveId]);
 
   useEffect(() => {
     if (!currentGame || currentGame.blob || !currentGame.artifact) return;
@@ -1022,6 +1043,12 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     return () => cancelAnimationFrame(frame);
   }, [active, error]);
 
+  // An app update reloads a hidden page that reports no activity. That would end a load that is still running, and
+  // lose a held save that only this page has.
+  const loadActivity = busy || sampleLoading ? "staging" : pendingSave?.memoryOnly ? "ready" : "idle";
+  useEffect(() => setWorkbenchActivity(TEST_ACTIVITY_KEY, { state: loadActivity }), [loadActivity]);
+  useEffect(() => () => setWorkbenchActivity(TEST_ACTIVITY_KEY, { state: "idle" }), []);
+
   useEffect(
     () => () => {
       sampleAbortControllerRef.current?.abort();
@@ -1382,6 +1409,17 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
               {shownSaveWarnings?.length ? (
                 <Notice level="warn">
                   {localizer.message("ui.test.save.warnings", { warnings: shownSaveWarnings.join("; ") })}
+                </Notice>
+              ) : null}
+              {playerLoad === "failed" ? (
+                <Notice id="emulator-test-player-failed" level="error">
+                  <b>{localizer.message("ui.test.playerFailed.summary")}</b>{" "}
+                  {localizer.message("ui.test.playerFailed.detail")}
+                </Notice>
+              ) : playerLoad === "slow" ? (
+                <Notice id="emulator-test-player-slow" level="warn">
+                  <b>{localizer.message("ui.test.playerSlow.summary")}</b>{" "}
+                  {localizer.message("ui.test.playerSlow.detail")}
                 </Notice>
               ) : null}
               {canPlay && currentGame && currentCore && gameUrl && currentIdentity ? (

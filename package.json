@@ -77,6 +77,10 @@
     "docs/man/rom-weaver-emulator-install.1",
     "docs/man/rom-weaver-extract.1",
     "docs/man/rom-weaver-formats.1",
+    "docs/man/rom-weaver-header.1",
+    "docs/man/rom-weaver-header-add.1",
+    "docs/man/rom-weaver-header-remove.1",
+    "docs/man/rom-weaver-header-repair.1",
     "docs/man/rom-weaver-identify.1",
     "docs/man/rom-weaver-man.1",
     "docs/man/rom-weaver-patch.1",
@@ -165,8 +169,8 @@
     "doctoc": "2.5.0",
     "lefthook": "2.3.3",
     "markdownlint-cli2": "0.25.0",
-    "oxlint": "1.98.0",
+    "oxlint": "1.99.0",
     "smol-toml": "1.9.1",
-    "tar": "8.1.10"
+    "tar": "8.1.12"
   }
 }

@@ -705,6 +705,7 @@ mod tests;
 /// storage failures).
 fn entry_read_error(error: io::Error, context: String) -> RomWeaverError {
     match error.downcast::<RomWeaverError>() {
+        Ok(RomWeaverError::Cancelled) => RomWeaverError::Cancelled,
         Ok(inner) => inner.with_context(
             context,
             Some(rom_weaver_core::ERROR_CODE_ARCHIVE_READ_FAILED),

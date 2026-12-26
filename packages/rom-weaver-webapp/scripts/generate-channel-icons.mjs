@@ -8,7 +8,7 @@
  * ImageMagick's SVG delegate does not render these masters exactly. Playwright's
  * chromium is already a dev dependency, so this adds none.
  *
- *   node scripts/generate-channel-icons.mjs --output-dir <directory> [--check]
+ *   node scripts/generate-channel-icons.mjs --output-dir <directory> [--check] [--channel <name>]
  *
  * Derived icons are build artifacts. They stay outside the webapp's `dist/`,
  * which Vite clears before every build.
@@ -16,6 +16,8 @@
  * --check re-renders into memory and diffs against the selected output,
  * exiting non-zero on drift. Otherwise a run skips rendering when the render
  * stamp matches the inputs, browser, and outputs.
+ *
+ * --channel renders only that channel's icons, for tests of the stamp.
  */
 
 import { createHash } from "node:crypto";
@@ -43,16 +45,25 @@ const masterRoot = path.join(designRoot, "icon-masters");
 const brandMasterPath = path.join(masterRoot, "brand-mark.svg");
 
 const usage = () => {
-  throw new Error("Usage: node scripts/generate-channel-icons.mjs --output-dir <directory> [--check]");
+  throw new Error(
+    "Usage: node scripts/generate-channel-icons.mjs --output-dir <directory> [--check] [--channel <name>]",
+  );
 };
 
 const parseOptions = (args) => {
+  let channel;
   let checkOnly = false;
   let outputDir;
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
     if (argument === "--check") {
       checkOnly = true;
+      continue;
+    }
+    if (argument === "--channel") {
+      channel = args[index + 1];
+      if (!Object.hasOwn(CHANNEL_ACCENTS, channel ?? "")) usage();
+      index += 1;
       continue;
     }
     if (argument === "--output-dir") {
@@ -65,7 +76,7 @@ const parseOptions = (args) => {
     usage();
   }
   if (!outputDir) usage();
-  return { checkOnly, outputDir: path.resolve(process.cwd(), outputDir) };
+  return { channel, checkOnly, outputDir: path.resolve(process.cwd(), outputDir) };
 };
 
 // Channel defaults MUST match src/webapp/build-channel.ts.
@@ -105,13 +116,15 @@ const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex");
 const digest = (buffer) => sha256(buffer).slice(0, 12);
 
 /** Hash the render inputs, the rasterizing browser, and the zlib that deflates PNGs. */
-const renderInputsDigest = (browserVersion) => {
+const renderInputsDigest = (browserVersion, onlyChannel) => {
   const hash = createHash("sha256").update(`browser ${browserVersion}\nzlib ${process.versions.zlib}\n`);
   for (const inputPath of RENDER_INPUT_PATHS) {
     hash.update(`${path.relative(rootDir, inputPath)} ${sha256(fs.readFileSync(inputPath))}\n`);
   }
   // The card titles, not the guides they come from: editing a guide's body MUST NOT re-render the cards.
   hash.update(JSON.stringify([ROUTE_SOCIAL_CARD_SIZE, readRouteSocialCards()]));
+  // A one-channel stamp lists only that channel's files, so it MUST NOT pass for a full render.
+  if (onlyChannel) hash.update(`channel ${onlyChannel}`);
   return hash.digest("hex");
 };
 
@@ -248,9 +261,10 @@ const encodeFavicon = (images) => {
   return Buffer.concat([directory, ...images.map(({ png }) => png)]);
 };
 
-const renderChannelIcons = async (page, outputRoot, emit) => {
+const renderChannelIcons = async (page, outputRoot, emit, onlyChannel) => {
   const brandMaster = readBrandMaster();
   for (const [channel, accentName] of Object.entries(CHANNEL_ACCENTS)) {
+    if (onlyChannel && channel !== onlyChannel) continue;
     const accent = ACCENTS.find((entry) => entry.value === accentName);
     if (!accent) throw new Error(`Unknown channel accent: ${accentName}`);
     const channelDir = path.join(outputRoot, channel);
@@ -340,7 +354,7 @@ const renderLogoVariants = (variantRoot, emit) => {
 };
 
 const main = async () => {
-  const { checkOnly, outputDir } = parseOptions(process.argv.slice(2));
+  const { channel, checkOnly, outputDir } = parseOptions(process.argv.slice(2));
   const launchOptions = process.env.ROM_WEAVER_SYSTEM_CHROME === "1" ? { channel: "chrome" } : {};
   const browser = await chromium.launch(launchOptions);
   const renderedFiles = {};
@@ -364,16 +378,18 @@ const main = async () => {
 
   let inputsDigest;
   try {
-    inputsDigest = renderInputsDigest(browser.version());
+    inputsDigest = renderInputsDigest(browser.version(), channel);
     if (!checkOnly && isRenderCurrent(outputDir, inputsDigest)) {
       console.log("App icons match their render stamp; skipping the render.");
       return;
     }
     const page = await browser.newPage({ deviceScaleFactor: 1 });
-    await renderChannelIcons(page, path.join(outputDir, "channel-icons"), emit);
-    await renderSocialPreviews(page, outputDir, emit);
-    await renderRouteSocialCards(page, outputDir, emit);
-    renderLogoVariants(path.join(outputDir, "logo-variants"), emit);
+    await renderChannelIcons(page, path.join(outputDir, "channel-icons"), emit, channel);
+    if (!channel) {
+      await renderSocialPreviews(page, outputDir, emit);
+      await renderRouteSocialCards(page, outputDir, emit);
+      renderLogoVariants(path.join(outputDir, "logo-variants"), emit);
+    }
   } finally {
     await browser.close();
   }

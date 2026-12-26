@@ -56,8 +56,8 @@ use rom_weaver_checksum::rom_headers::{
     header_has_nsrt_metadata,
 };
 use rom_weaver_checksum::{
-    ChecksumProgress, IdentityPrefix, NativeChecksumEngine, StreamingVariantChecksums,
-    VariantOutput, VariantRow, checksum_file_values, finish_deferred_fix_header,
+    ChecksumProgress, IdentityPrefix, N64Cic, NativeChecksumEngine, StreamingVariantChecksums,
+    VariantOutput, VariantRow, checksum_file_values, detect_n64_cic, finish_deferred_fix_header,
     n64_byte_order_from_row_id, parallel_hashing_pays_off, supported_algorithms,
     unsupported_checksum_algorithm, unsupported_checksum_algorithm_message,
 };
@@ -124,6 +124,9 @@ pub enum Commands {
             long_about = "\
 Identify a file. Reports what format it is, which console it is for, whether it
 carries a copier header, and what is inside it if it is an archive.
+
+For a cartridge ROM it also shows the internal header: title, region, cartridge
+type, save type, and whether the header's checksum is valid. `header` changes it.
 
 `rom-weaver inspect` runs this same command under another name.
 
@@ -249,9 +252,10 @@ beside the first disc, where the game is the disc name without its number.
 
 A .zip --output holds the playlist and its discs, with the files each .cue,
 .gdi, .ccd, or .mds needs, and a same-named LibCrypt .sbi. A folder --output
-(ending in `/`, or without an extension) gets a copy of them instead. --layout
-arranges both for a frontend, --rename names the discs `<game> (Disc N)`, and
---compress compresses each disc, to RVZ for GameCube and Wii and to CHD for
+(ending in `/`, or without an extension) holds the same files, and the discs
+move into it unless --compress, --mode copy, or --mode hardlink is given. --layout
+arranges both for a frontend, --rename names the discs `<game> (Disc N)` keeping
+each disc's number, and --compress compresses each disc, to RVZ for GameCube and Wii and to CHD for
 other discs:
 
   rom-weaver playlist -i 'FF7 (Disc 1).cue' -i 'FF7 (Disc 2).cue' \\
@@ -281,7 +285,8 @@ An existing file is never overwritten."
             long_about = "\
 Rename the discs of a game, or an MSU-1 audio pack, where they are.
 
-Discs become `<name> (Disc N)` in disc order. Their track files and a LibCrypt
+Discs become `<name> (Disc N)` and keep the number in their file name. Discs
+without one take the lowest free numbers. Their track files and a LibCrypt
 .sbi follow, and the names inside each .cue and .gdi change to match:
 
   rom-weaver rename -i d1.cue -i d2.cue --name 'FF7' --playlist
@@ -293,7 +298,8 @@ An MSU-1 pack takes the ROM's name: `Game.msu`, `Game-1.pcm`, and so on:
 The originals move. --mode copy or hardlink leaves them, and a ZIP or .msu1
 input needs --mode copy. -o puts the files in another folder. --dry-run lists
 each old and new name. A file that already has a new name stops the command
-without --force, and a failed run puts every file back."
+without --force, and a failed run puts every file back. --force never replaces
+a track of the disc that its sheet does not list."
         )
     )]
     // Renaming originals uses native filesystem moves; the browser renames its own files.
@@ -426,6 +432,19 @@ footer recording what was cut."
         command(subcommand, about = "Inspect and edit supported persistent game saves")
     )]
     Save(SaveCommands),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
+            subcommand,
+            about = "Remove, add, or repair a ROM's header",
+            long_about = "\
+Remove, add, or repair a ROM's header without a patch.
+
+`probe` shows the header a ROM has. Each command here writes a new file and
+leaves the input as it is."
+        )
+    )]
+    Header(HeaderCommands),
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(subcommand, hide = true, about = "One-off recovery tools")
@@ -663,6 +682,118 @@ incomplete audio frames and loop points outside the track.
         command(hide = true, about = "Old spelling of `playlist` with a `.lpl` output")
     )]
     Lpl(LplCommand),
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(Subcommand))]
+#[cfg_attr(feature = "typescript-types", derive(TS))]
+#[serde(rename_all = "kebab-case", tag = "type", content = "args")]
+#[cfg_attr(
+    feature = "typescript-types",
+    ts(rename_all = "kebab-case", tag = "type", content = "args")
+)]
+pub enum HeaderCommands {
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
+            about = "Remove a copier or format header from a ROM",
+            long_about = "\
+Remove a copier or format header from a ROM.
+
+Covers the headers `patch apply --output-header strip` removes: SNES and PC
+Engine copier headers, Game Doctor headers, iNES, fwNES (FDS), Atari 7800 A78
+and Atari Lynx LNX. The output has the same bytes as that option with no patch.
+A ROM with no removable header is an error, and nothing is written."
+        )
+    )]
+    Remove(HeaderRemoveCommand),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
+            about = "Put a header back on a headerless ROM",
+            long_about = "\
+Put a header back on a headerless ROM.
+
+--from copies the header of another headered ROM, the way `patch apply
+--output-header keep` restores the header it stripped to patch. --blank snes or
+--blank pce writes a blank 512-byte copier header, which is all copier headers
+need. A ROM that already has a removable header is refused, and so is a file
+whose size shows a copier header that is not recognised."
+        )
+    )]
+    Add(HeaderAddCommand),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
+            about = "Repair the checksum in a ROM's internal header",
+            long_about = "\
+Repair the checksum in a ROM's internal header, so a console or emulator does
+not reject it.
+
+Runs the same repair as `patch apply --repair-checksum` and writes the same
+bytes. Supported: SNES, NES, Game Boy, GBA, Mega Drive, Master System and Game
+Gear, N64, NDS and the other systems that option covers. A ROM no repair
+matches is copied unchanged, with a warning."
+        )
+    )]
+    Repair(HeaderRepairCommand),
+    /// Webapp plumbing. `convert` changes the byte order in a terminal, but it is native only.
+    #[cfg_attr(not(target_arch = "wasm32"), command(skip))]
+    N64ByteOrder(N64ByteOrderCommand),
+}
+
+/// A blank copier header `header add --blank` can write.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(ValueEnum))]
+#[cfg_attr(feature = "typescript-types", derive(TS))]
+#[serde(rename_all = "kebab-case")]
+pub enum BlankCopierHeader {
+    /// A 512-byte SNES copier header
+    Snes,
+    /// A 512-byte PC Engine copier header
+    Pce,
+}
+
+/// The byte order [`HeaderCommands::N64ByteOrder`] writes.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript-types", derive(TS))]
+#[serde(rename_all = "kebab-case")]
+pub enum N64ByteOrderTarget {
+    /// Big-endian (.z64)
+    #[serde(alias = "big-endian")]
+    Z64,
+    /// Byte-swapped (.v64)
+    #[serde(alias = "byte-swapped")]
+    V64,
+    /// Little-endian (.n64)
+    #[serde(alias = "little-endian")]
+    N64,
+}
+
+impl N64ByteOrderTarget {
+    const fn order(self) -> N64ByteOrder {
+        match self {
+            Self::Z64 => N64ByteOrder::BigEndian,
+            Self::V64 => N64ByteOrder::ByteSwapped,
+            Self::N64 => N64ByteOrder::LittleEndian,
+        }
+    }
+
+    const fn from_order(order: N64ByteOrder) -> Self {
+        match order {
+            N64ByteOrder::BigEndian => Self::Z64,
+            N64ByteOrder::ByteSwapped => Self::V64,
+            N64ByteOrder::LittleEndian => Self::N64,
+        }
+    }
+
+    const fn id(self) -> &'static str {
+        match self {
+            Self::Z64 => "z64",
+            Self::V64 => "v64",
+            Self::N64 => "n64",
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1757,6 +1888,8 @@ struct PatchApplyFinalizeResult {
 struct HeaderRepairOutcome {
     repaired_profiles: Vec<&'static str>,
     matched_without_changes: Vec<&'static str>,
+    /// Set when the ROM is an N64 one whose boot chip the checksum repair cannot compute.
+    unsupported_n64_cic: Option<N64Cic>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1764,6 +1897,7 @@ enum HeaderRepairStatus {
     NotMatched,
     MatchedNoChange,
     Repaired,
+    UnsupportedN64Cic(N64Cic),
 }
 
 /// Which N64 byte order a patch should see. `Auto` matches the patch's required
@@ -1915,6 +2049,9 @@ pub use msu1::{Msu1PackPlan, Msu1PlannedFile, Msu1TrackProblem};
 #[path = "lpl.rs"]
 mod lpl;
 pub use lpl::{RetroArchPlaylist, RetroArchPlaylistItem};
+mod rom_header_info;
+pub use rom_header_info::{RomHeaderChecksum, RomHeaderField, RomHeaderInfo, RomRemovableHeader};
+mod rom_header_tools;
 
 #[path = "ingest_command.rs"]
 mod ingest_command;
@@ -2051,10 +2188,11 @@ mod command_args;
 pub use command_args::ConvertCommand;
 pub use command_args::{
     ArchiveSelectionArgs, ChdVerifyCommand, CheatAction, CheatCommand, CheatSelectionArgs,
-    ChecksumCommand, CompressCommand, ExtractCommand, IdentifyCommand, IdentifyDatabaseCommands,
-    IdentifyDatabaseDirCommand, IdentifyDatabaseGroupCommand, IdentifyDatabaseImportCommand,
-    IdentifyDatabaseInstallCommand, IdentifyDatabaseSystemCommand, IdentifyDatabaseUpdateCommand,
-    IdentifySubcommands, IngestCommand, LplCommand, LplOptions, Msu1Command, PATCH_APPLY_ABOUT,
+    ChecksumCommand, CompressCommand, ExtractCommand, HeaderAddCommand, HeaderRemoveCommand,
+    HeaderRepairCommand, IdentifyCommand, IdentifyDatabaseCommands, IdentifyDatabaseDirCommand,
+    IdentifyDatabaseGroupCommand, IdentifyDatabaseImportCommand, IdentifyDatabaseInstallCommand,
+    IdentifyDatabaseSystemCommand, IdentifyDatabaseUpdateCommand, IdentifySubcommands,
+    IngestCommand, LplCommand, LplOptions, Msu1Command, N64ByteOrderCommand, PATCH_APPLY_ABOUT,
     PATCH_APPLY_AFTER_HELP, PATCH_APPLY_AFTER_LONG_HELP, PATCH_APPLY_HELP_TEMPLATE,
     PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCreateCommand, PatchValidateCommand,
     PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand, RenameCommand,

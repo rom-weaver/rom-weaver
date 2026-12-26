@@ -2,6 +2,7 @@
 
 // Run each browser-test file in its own Vitest process and origin. Sharing one
 // origin leaks OPFS state between files and can hang Vitest at file boundaries.
+// Files that cannot reach browser storage or workers share one process instead.
 // Retry failures once alone to distinguish CPU-contention flakes from failures:
 // the failed tests first, then the whole file when that does not pass.
 //
@@ -20,6 +21,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import durations from "./browser-test-durations.json" with { type: "json" };
+import storageFreeFiles from "./browser-test-storage-free-files.json" with { type: "json" };
 import { generateIconAssets } from "./generated-icon-assets.mjs";
 import { mapConcurrently } from "./map-concurrently.mjs";
 
@@ -36,6 +38,7 @@ const COVERAGE_ROOT = path.resolve(ROOT_DIR, "..", "..", "dist", "coverage", "re
 // Vitest's summary line ("  Tests  1 failed | 9 passed (10)"), not the
 // "⎯ Failed Tests 2 ⎯" section banner - hence the line-start + digit anchors.
 const TESTS_LINE_REGEX = /^\s*Tests\s+(\d.*?)\s*$/gm;
+const TEST_FILES_LINE_REGEX = /^\s*Test Files\s+(\d.*?)\s*$/gm;
 // Vitest colourises the summary when it detects CI, wrapping the line in escape
 // sequences that defeat the anchors above. Strip them before matching or every
 // passing file reports "no test summary". Built with RegExp rather than a
@@ -43,6 +46,9 @@ const TESTS_LINE_REGEX = /^\s*Tests\s+(\d.*?)\s*$/gm;
 const ANSI_ESCAPE_REGEX = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
 
 const fileSize = (file) => fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0;
+
+// A shared process that runs this long is stuck; its files then run alone.
+const SHARED_PROCESS_TIMEOUT_MS = 180_000;
 
 // Eight file processes caused contention retries on a 16-core host.
 const MAX_DEFAULT_CONCURRENCY = 6;
@@ -149,6 +155,27 @@ export const planFileOrder = (files) => {
   return { warmupFile, pooledFiles: orderSlowestFirst(files.filter((file) => file !== warmupFile)) };
 };
 
+// Splits the pool into the files each Vitest process runs. Storage-free files
+// share one process, which saves a Vitest and Chrome start per file. The shared
+// process keeps its place in the slowest-first order by its total seconds.
+export const planProcesses = (files, storageFree = storageFreeFiles, recorded = durations, sizeOf = fileSize) => {
+  const estimate = makeSecondsEstimator(recorded, sizeOf);
+  const names = new Set(storageFree);
+  const shared = files.filter((file) => names.has(path.basename(file)));
+  if (shared.length < 2) return files.map((file) => [file]);
+  const processes = [shared, ...files.filter((file) => !names.has(path.basename(file))).map((file) => [file])];
+  return processes
+    .map((group) => ({ group, seconds: group.reduce((sum, file) => sum + estimate(file), 0) }))
+    .sort((left, right) => right.seconds - left.seconds)
+    .map(({ group }) => group);
+};
+
+// WebKit runs one file at a time on its own profile, and coverage writes one
+// report directory per file, so neither shares a process.
+export const canShareProcess = (environment = process.env) =>
+  (environment.ROM_WEAVER_BROWSER || "chromium").trim().toLowerCase() === "chromium" &&
+  environment.ROM_WEAVER_COVERAGE !== "1";
+
 const partitionRunnerArgs = (argv) => {
   const files = [];
   const vitestArgs = [];
@@ -195,20 +222,21 @@ export const assertTestFilesSelected = (files, listOnly) => {
   throw new Error("No browser test files selected. Check the requested files or shard range.");
 };
 
-const runFile = (file, vitestArgs) =>
+const runVitest = (files, vitestArgs, { env: extraEnv = {}, timeout } = {}) =>
   new Promise((resolve) => {
-    const coverageName = path.basename(file, TEST_FILE_SUFFIX);
     const env =
       process.env.ROM_WEAVER_COVERAGE === "1"
         ? {
             ...process.env,
-            ROM_WEAVER_COVERAGE_DIR: path.join(COVERAGE_ROOT, coverageName),
+            ROM_WEAVER_COVERAGE_DIR: path.join(COVERAGE_ROOT, path.basename(files[0], TEST_FILE_SUFFIX)),
             ROM_WEAVER_COVERAGE_SHARD: "1",
+            ...extraEnv,
           }
-        : process.env;
-    const child = childProcess.spawn(VITEST_BIN, ["--config", CONFIG_PATH, "run", file, ...vitestArgs], {
+        : { ...process.env, ...extraEnv };
+    const child = childProcess.spawn(VITEST_BIN, ["--config", CONFIG_PATH, "run", ...files, ...vitestArgs], {
       cwd: ROOT_DIR,
       env,
+      timeout,
     });
     let output = "";
     child.stdout.on("data", (chunk) => {
@@ -253,11 +281,14 @@ export const narrowedRetryArgs = (output, vitestArgs = []) => {
   return names.size ? ["-t", `(?:${[...names].join("|")})`] : null;
 };
 
-const summarizeOutput = (output) => {
-  const matches = [...output.replace(ANSI_ESCAPE_REGEX, "").matchAll(TESTS_LINE_REGEX)];
-  const last = matches.at(-1);
-  return last ? last[1].replace(/\s+/g, " ").trim() : "no test summary";
-};
+const lastSummaryLine = (output, regex) =>
+  [...output.replace(ANSI_ESCAPE_REGEX, "").matchAll(regex)].at(-1)?.[1].replace(/\s+/g, " ").trim();
+
+const summarizeOutput = (output) => lastSummaryLine(output, TESTS_LINE_REGEX) ?? "no test summary";
+
+// A shared process passes only when every file it was given ran and passed.
+export const didSharedProcessPass = (fileCount, { code, output }) =>
+  code === 0 && lastSummaryLine(output, TEST_FILES_LINE_REGEX) === `${fileCount} passed (${fileCount})`;
 
 const countTests = (output, outcome) =>
   Number(summarizeOutput(output).match(new RegExp(`(\\d+) ${outcome}\\b`))?.[1] ?? 0);
@@ -292,19 +323,40 @@ export const main = async () => {
   );
 
   const results = new Map();
-  const recordResult = (file, result) => {
-    results.set(file, result);
-    const name = path.basename(file);
+  const recordResult = (runFiles, result) => {
+    for (const file of runFiles) results.set(file, result);
+    const names = runFiles.map((file) => path.basename(file)).join(", ");
     const status = result.code === 0 ? "PASS" : "FAIL";
-    process.stdout.write(`  ${status}  ${name}  -  ${summarizeOutput(result.output)}\n`);
+    process.stdout.write(`  ${status}  ${names}  -  ${summarizeOutput(result.output)}\n`);
   };
 
   // Run the smallest file alone so the optimizer cache is warm before the pool
   // starts concurrent Vitest processes against it. The optimizer scans every
   // test file whichever one runs, so a small file warms it just as well.
   const { warmupFile, pooledFiles } = planFileOrder(files);
-  recordResult(warmupFile, await runFile(warmupFile, vitestArgs));
-  await mapConcurrently(pooledFiles, concurrency, async (file) => recordResult(file, await runFile(file, vitestArgs)));
+  const warmup = await runVitest([warmupFile], vitestArgs);
+  recordResult([warmupFile], warmup);
+  // The first process also compiled the locale catalogs. Compiling them again in
+  // every process costs a Node start each and rewrites files the others read.
+  const env = warmup.code === 0 ? { ROM_WEAVER_LINGUI_CATALOGS_COMPILED: "1" } : {};
+  const runFile = (file, args) => runVitest([file], args, { env });
+  const runProcess = async (runFiles) => {
+    if (runFiles.length > 1) {
+      const result = await runVitest(runFiles, [...vitestArgs, "--no-file-parallelism"], {
+        env,
+        timeout: SHARED_PROCESS_TIMEOUT_MS,
+      });
+      if (didSharedProcessPass(runFiles.length, result)) {
+        recordResult(runFiles, result);
+        return;
+      }
+      process.stdout.write("\n──── shared process failed, so its files run alone ────\n");
+      process.stdout.write(`${result.output.trimEnd()}\n\n`);
+    }
+    for (const file of runFiles) recordResult([file], await runFile(file, vitestArgs));
+  };
+  const processes = canShareProcess() ? planProcesses(pooledFiles) : pooledFiles.map((file) => [file]);
+  await mapConcurrently(processes, concurrency, runProcess);
 
   // Retry failures once, serially with no neighbours, to absorb contention flakes.
   const initialFailures = files.filter((file) => results.get(file)?.code !== 0);

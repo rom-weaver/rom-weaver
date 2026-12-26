@@ -4,13 +4,17 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import durations from "./browser-test-durations.json" with { type: "json" };
+import storageFreeFiles from "./browser-test-storage-free-files.json" with { type: "json" };
 import {
   assertTestFilesSelected,
+  canShareProcess,
   didRetryPass,
+  didSharedProcessPass,
   discoverTestFiles,
   narrowedRetryArgs,
   orderSlowestFirst,
   planFileOrder,
+  planProcesses,
   parseShard,
   resolveConcurrency,
   selectShard,
@@ -333,4 +337,76 @@ test("narrowedRetryArgs: falls back to the whole file without a named failure or
   const output = " FAIL   chromium  tests/browser/a.browser.test.js > a test";
   assert.equal(narrowedRetryArgs(output, ["-t", "other"]), null);
   assert.equal(narrowedRetryArgs(output, ["--testNamePattern=other"]), null);
+});
+
+test("planProcesses: storage-free files share one process and every file runs once", () => {
+  const sizeOf = () => 1;
+  const recorded = { "a.js": 9, "b.js": 4, "c.js": 3, "d.js": 6 };
+  assert.deepEqual(planProcesses(["a.js", "d.js", "b.js", "c.js"], ["b.js", "c.js"], recorded, sizeOf), [
+    ["a.js"],
+    ["b.js", "c.js"],
+    ["d.js"],
+  ]);
+});
+
+test("planProcesses: a lone storage-free file keeps its own process", () => {
+  assert.deepEqual(
+    planProcesses(["a.js", "b.js"], ["b.js"], { "a.js": 2, "b.js": 1 }, () => 1),
+    [["a.js"], ["b.js"]],
+  );
+});
+
+test("canShareProcess: only a plain Chromium run shares a process", () => {
+  assert.equal(canShareProcess({}), true);
+  assert.equal(canShareProcess({ ROM_WEAVER_BROWSER: "chromium" }), true);
+  assert.equal(canShareProcess({ ROM_WEAVER_BROWSER: "webkit" }), false);
+  assert.equal(canShareProcess({ ROM_WEAVER_BROWSER: "all" }), false);
+  assert.equal(canShareProcess({ ROM_WEAVER_COVERAGE: "1" }), false);
+});
+
+test("didSharedProcessPass: needs a clean exit and every file in the summary", () => {
+  const output = " Test Files  3 passed (3)\n      Tests  12 passed (12)\n";
+  assert.equal(didSharedProcessPass(3, { code: 0, output }), true);
+  assert.equal(didSharedProcessPass(4, { code: 0, output }), false);
+  assert.equal(didSharedProcessPass(3, { code: 1, output }), false);
+  assert.equal(didSharedProcessPass(3, { code: 0, output: "" }), false);
+});
+
+// A file in the shared process must not reach storage or workers through any
+// relative import, or its state could change the result of the next file.
+const STATEFUL_API =
+  /getDirectory\(|navigator\.(?:storage|locks|serviceWorker)|localStorage|sessionStorage|indexedDB|document\.cookie|new (?:Shared)?Worker\(|BroadcastChannel|\bcaches\./;
+const RELATIVE_SPECIFIER = /(?:from\s*|import\s*\(\s*|import\s+|new URL\(\s*)["'](\.[^"'?]+)/g;
+const TYPE_IMPORT = /import\s+type\s[^;]*;/g;
+
+const listReachableSources = (entry) => {
+  const reachable = new Set([entry]);
+  for (const file of reachable) {
+    if (!/\.[cm]?[jt]sx?$/.test(file)) continue;
+    const source = fs.readFileSync(file, "utf8").replace(TYPE_IMPORT, "");
+    for (const [, specifier] of source.matchAll(RELATIVE_SPECIFIER)) {
+      const base = path.resolve(path.dirname(file), specifier);
+      const resolved = ["", ".ts", ".tsx", ".mjs", ".js"]
+        .map((extension) => base + extension)
+        .find((candidate) => fs.statSync(candidate, { throwIfNoEntry: false })?.isFile());
+      if (resolved) reachable.add(resolved);
+    }
+  }
+  return [...reachable];
+};
+
+test("every file in the shared process is free of browser storage and workers", () => {
+  const files = new Map(discoverTestFiles([]).map((file) => [path.basename(file), file]));
+  for (const name of storageFreeFiles) {
+    assert.ok(files.has(name), `${name} is listed but does not exist`);
+    const stateful = listReachableSources(files.get(name)).filter((file) =>
+      STATEFUL_API.test(fs.readFileSync(file, "utf8")),
+    );
+    assert.deepEqual(stateful, [], `${name} reaches storage or workers; remove it from the list`);
+  }
+});
+
+test("the storage-free check finds storage behind imports", () => {
+  const appTest = discoverTestFiles([]).find((file) => path.basename(file) === "webapp.browser.test.js");
+  assert.ok(listReachableSources(appTest).some((file) => STATEFUL_API.test(fs.readFileSync(file, "utf8"))));
 });

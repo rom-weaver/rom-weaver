@@ -91,6 +91,9 @@ pub const VALIDATION_CODE_EXTRACT_NO_CONTAINER: &str = "extract.no_container";
 /// Carries `actual` and `expected` byte fields.
 pub const VALIDATION_CODE_WBFS_SIZE_MISMATCH: &str = "wbfs.size_mismatch";
 
+/// `probe` was asked for a ROM header, and the file has none it can read.
+pub const ERROR_CODE_NO_ROM_HEADER: &str = "probe.no_rom_header";
+
 /// No extract entry matched the entry filter. Carries `path` and `filter`.
 pub const ERROR_CODE_EXTRACT_NO_MATCHING_ENTRIES: &str = "extract.no_matching_entries";
 

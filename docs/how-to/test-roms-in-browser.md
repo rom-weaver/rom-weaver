@@ -103,7 +103,7 @@ An emulator test does not prove that every part of a patch works. Keep the clean
 | --- | --- |
 | **Boots** | The game drew a picture. |
 | **Blank or crashed** | The game drew only a flat screen until the time ran out, or the emulator could not start it. For GameCube, the Dolphin core's own failure message appears under the result. |
-| **Timed out** | The check did not get a frame to judge within 15 seconds, or 45 seconds for GameCube. |
+| **Timed out** | The check did not get a frame to judge within 15 seconds, 45 seconds for GameCube, or 90 seconds for PlayStation 2 and Nintendo 3DS. Time that the page is hidden does not count. |
 
 The check starts the result in a hidden emulator and looks at its frames. It does not play sound or change your saves. For **Blank or crashed** or **Timed out**, open the result in the Emulator to look at it yourself.
 

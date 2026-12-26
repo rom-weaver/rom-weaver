@@ -18,7 +18,7 @@ pub(super) struct OutputSelection {
 
 impl OutputSelection {
     pub(super) fn for_command(command: &crate::Commands) -> Self {
-        use crate::{Commands, PatchCommands, SaveCommands, WeaveCommands};
+        use crate::{Commands, HeaderCommands, PatchCommands, SaveCommands, WeaveCommands};
         let mut selection = Self::default();
         selection.explicit_output = match command {
             Commands::Compress(args) => Some(args.output.clone()),
@@ -32,6 +32,9 @@ impl OutputSelection {
             // `n64-files` takes a folder, so every file it writes is news to the caller.
             Commands::Save(SaveCommands::Convert(args)) => args.output.clone(),
             Commands::Patch(PatchCommands::Undo(args)) => Some(args.output.clone()),
+            Commands::Header(HeaderCommands::Remove(args)) => Some(args.output.clone()),
+            Commands::Header(HeaderCommands::Add(args)) => Some(args.output.clone()),
+            Commands::Header(HeaderCommands::Repair(args)) => Some(args.output.clone()),
             Commands::Trim(args) => {
                 selection.suppress_files = args.in_place;
                 args.output.clone()
@@ -103,7 +106,8 @@ pub(super) fn render_success(
         // `output_confirmation_lines` (explicit `-o` on a terminal) report written files on stderr.
         "trim" => {}
         "extract" | "compress" | "convert" | "playlist" | "patch-apply" | "bundle-create"
-        | "save-convert" | "patch-undo" | "rename" => {
+        | "save-convert" | "patch-undo" | "rename" | "header-remove" | "header-add"
+        | "header-repair" => {
             render_emitted_files(surface, event, selection);
         }
         "patch-create" => {
@@ -190,6 +194,9 @@ const CONFIRMED_OUTPUT_COMMANDS: &[&str] = &[
     "save-create",
     "save-set",
     "patch-undo",
+    "header-remove",
+    "header-add",
+    "header-repair",
 ];
 
 /// `wrote PATH (size, codec)` lines for `-o/--output` files that `shows_file` hides from stdout.
@@ -450,6 +457,73 @@ fn container_field(save: &Value) -> String {
         )
 }
 
+/// A cartridge ROM's header in `probe`: the common fields, then any system-specific ones.
+fn rom_info_pairs(info: &Value) -> Vec<(String, String)> {
+    let text = |key: &str| info.get(key).and_then(Value::as_str).map(str::to_string);
+    let size = |key: &str| {
+        info.get(key).and_then(Value::as_u64).map(|bytes| {
+            format!(
+                "{} ({bytes} bytes)",
+                crate::rom_header_info::format_bytes(bytes)
+            )
+        })
+    };
+    let mut rows: Vec<(String, String)> = Vec::new();
+    let mut push = |name: &str, value: Option<String>| {
+        if let Some(value) = value {
+            rows.push((name.to_string(), value));
+        }
+    };
+    push("Title", text("title"));
+    push("Game code", text("game_code"));
+    push("Maker", text("maker"));
+    push("Region", text("region"));
+    push("Version", text("version"));
+    push("Cartridge type", text("cartridge_type"));
+    push("ROM size", size("rom_size_bytes"));
+    push("Save type", text("save_type"));
+    push("Save size", size("save_size_bytes"));
+    push("Byte order", text("byte_order"));
+    if let Some(header) = info
+        .get("removable_header")
+        .filter(|value| !value.is_null())
+    {
+        let kind = header
+            .get("kind")
+            .and_then(Value::as_str)
+            .unwrap_or("copier");
+        let bytes = header.get("bytes").and_then(Value::as_u64).unwrap_or(0);
+        push("Removable header", Some(format!("{kind}, {bytes} bytes")));
+    }
+    if let Some(checksum) = info.get("checksum").filter(|value| !value.is_null()) {
+        let stored = checksum.get("stored").and_then(Value::as_str).unwrap_or("");
+        let value = if checksum.get("valid").and_then(Value::as_bool) == Some(true) {
+            format!("{stored} (valid)")
+        } else {
+            match checksum.get("expected").and_then(Value::as_str) {
+                Some(expected) => format!("{stored} (invalid, expected {expected})"),
+                None => format!("{stored} (invalid)"),
+            }
+        };
+        push("Checksum", Some(value));
+    }
+    for field in info
+        .get("fields")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        push(
+            &string_field(field, "name"),
+            field
+                .get("value")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+        );
+    }
+    rows
+}
+
 fn render_save_inspect(surface: &Surface, event: &ProgressEvent) {
     let Some(document) = save_editor_details(event).and_then(|save| save.get("document")) else {
         return label_line(surface, event);
@@ -597,7 +671,15 @@ fn render_container_or_patch(surface: &Surface, event: &ProgressEvent) {
     if let Some(format) = &event.format {
         surface.key_values(&[("Format".to_string(), format.clone())]);
     }
-    let pairs = probe_pairs(details);
+    let mut pairs = probe_pairs(details);
+    if let Some(info) = details.get("rom_info") {
+        if details.get("platform").is_none()
+            && let Some(system) = nonempty_string_field(info, "system_name")
+        {
+            pairs.push(("Platform".to_string(), system));
+        }
+        pairs.extend(rom_info_pairs(info));
+    }
     if pairs.is_empty() {
         label_line(surface, event);
     } else {
@@ -608,11 +690,14 @@ fn render_container_or_patch(surface: &Surface, event: &ProgressEvent) {
 fn probe_pairs(details: &Value) -> Vec<(String, String)> {
     let mut pairs = Vec::new();
     if let Some(details) = details.as_object() {
+        // `rom_info` covers what `rom_header` holds, and `rom_info_pairs` lays it out.
+        let has_rom_info = details.contains_key("rom_info");
         for (key, value) in details {
             if !matches!(
                 key.as_str(),
-                "container" | "recommended_compress_format" | "reason"
-            ) {
+                "container" | "recommended_compress_format" | "reason" | "rom_info"
+            ) && !(has_rom_info && key == "rom_header")
+            {
                 collect_value(key, value, &mut pairs);
             }
         }

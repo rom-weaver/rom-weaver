@@ -14,31 +14,25 @@ export const crc32 = (bytes) => {
   return (crc ^ 0xffffffff) >>> 0;
 };
 
-/**
- * Minimal STORE-only zip writer. Keeping the fixture generated makes entry count a free parameter
- * for both the browser-WASM resource test and the real dev-server E2E regression.
- */
-export function buildStoredZip(entryCount, entrySize) {
+/** Minimal STORE-only zip writer. */
+export function zipStored(entries) {
   const encoder = new TextEncoder();
-  const payload = new Uint8Array(entrySize);
-  for (let index = 0; index < entrySize; index += 1) payload[index] = index & 0xff;
-  const payloadCrc = crc32(payload);
-
   const locals = [];
   const centrals = [];
   let offset = 0;
-  for (let index = 0; index < entryCount; index += 1) {
-    const name = encoder.encode(`entry-${String(index).padStart(5, "0")}.bin`);
-    const local = new Uint8Array(30 + name.byteLength + entrySize);
+  for (const { name: entryName, bytes } of entries) {
+    const name = encoder.encode(entryName);
+    const entryCrc = crc32(bytes);
+    const local = new Uint8Array(30 + name.byteLength + bytes.byteLength);
     const localView = new DataView(local.buffer);
     localView.setUint32(0, 0x04034b50, true);
     localView.setUint16(4, 20, true);
-    localView.setUint32(14, payloadCrc, true);
-    localView.setUint32(18, entrySize, true);
-    localView.setUint32(22, entrySize, true);
+    localView.setUint32(14, entryCrc, true);
+    localView.setUint32(18, bytes.byteLength, true);
+    localView.setUint32(22, bytes.byteLength, true);
     localView.setUint16(26, name.byteLength, true);
     local.set(name, 30);
-    local.set(payload, 30 + name.byteLength);
+    local.set(bytes, 30 + name.byteLength);
     locals.push(local);
 
     const central = new Uint8Array(46 + name.byteLength);
@@ -46,9 +40,9 @@ export function buildStoredZip(entryCount, entrySize) {
     centralView.setUint32(0, 0x02014b50, true);
     centralView.setUint16(4, 20, true);
     centralView.setUint16(6, 20, true);
-    centralView.setUint32(16, payloadCrc, true);
-    centralView.setUint32(20, entrySize, true);
-    centralView.setUint32(24, entrySize, true);
+    centralView.setUint32(16, entryCrc, true);
+    centralView.setUint32(20, bytes.byteLength, true);
+    centralView.setUint32(24, bytes.byteLength, true);
     centralView.setUint16(28, name.byteLength, true);
     centralView.setUint32(42, offset, true);
     central.set(name, 46);
@@ -56,13 +50,12 @@ export function buildStoredZip(entryCount, entrySize) {
 
     offset += local.byteLength;
   }
-
   const centralSize = centrals.reduce((sum, entry) => sum + entry.byteLength, 0);
   const end = new Uint8Array(22);
   const endView = new DataView(end.buffer);
   endView.setUint32(0, 0x06054b50, true);
-  endView.setUint16(8, entryCount, true);
-  endView.setUint16(10, entryCount, true);
+  endView.setUint16(8, entries.length, true);
+  endView.setUint16(10, entries.length, true);
   endView.setUint32(12, centralSize, true);
   endView.setUint32(16, offset, true);
 
@@ -73,4 +66,15 @@ export function buildStoredZip(entryCount, entrySize) {
     cursor += chunk.byteLength;
   }
   return zip;
+}
+
+/**
+ * A zip of identical entries. Keeping the fixture generated makes entry count a free parameter
+ * for both the browser-WASM resource test and the real dev-server E2E regression.
+ */
+export function buildStoredZip(entryCount, entrySize) {
+  const payload = new Uint8Array(entrySize);
+  for (let index = 0; index < entrySize; index += 1) payload[index] = index & 0xff;
+  const names = Array.from({ length: entryCount }, (_, index) => `entry-${String(index).padStart(5, "0")}.bin`);
+  return zipStored(names.map((name) => ({ bytes: payload, name })));
 }

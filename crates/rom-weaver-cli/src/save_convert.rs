@@ -98,7 +98,7 @@ impl CliApp {
         let rom = args
             .rom
             .as_deref()
-            .map(|path| self.read_rom_header(path))
+            .map(|path| self.read_save_rom_header(path))
             .transpose()?;
         let options = SaveConvertOptions {
             size: args.size.map(|size| size as usize),
@@ -118,7 +118,10 @@ impl CliApp {
         Ok(SaveConvertPlan { conversion, paths })
     }
 
-    fn read_rom_header(&self, path: &Path) -> std::result::Result<Vec<u8>, Box<OperationReport>> {
+    fn read_save_rom_header(
+        &self,
+        path: &Path,
+    ) -> std::result::Result<Vec<u8>, Box<OperationReport>> {
         if let Some(report) = self.require_readable_file(OperationFamily::Save, None, path, None) {
             return Err(Box::new(report));
         }

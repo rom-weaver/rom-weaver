@@ -1,6 +1,7 @@
 import { createLogger } from "../../../lib/logging.ts";
 import { createEmulatorGameUrl, revokeEmulatorGameUrl } from "../emulator-game-urls.ts";
 import { createEmulatorDocument, createEmulatorGameIdentity } from "./emulator-document.ts";
+import { N3DS_CORE, PS2_CORE } from "./emulatorjs.ts";
 
 const logger = createLogger("emulator-boot-check");
 
@@ -9,8 +10,12 @@ const MIN_MINORITY_RATIO = 0.001;
 const DEFAULT_TIMEOUT_MS = 15_000;
 /** Dolphin translates game code as it first runs, so a disc can stay black for seconds before its first picture. */
 const DOLPHIN_TIMEOUT_MS = 45_000;
-const bootCheckTimeoutMs = (core: string | undefined): number =>
-  core === "dolphin" ? DOLPHIN_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
+/** These cores are the largest, run the console's own start-up first, and also translate code as they go. */
+const ALPHA_CORE_TIMEOUT_MS = 90_000;
+const bootCheckTimeoutMs = (core: string | undefined): number => {
+  if (core === PS2_CORE || core === N3DS_CORE) return ALPHA_CORE_TIMEOUT_MS;
+  return core === "dolphin" ? DOLPHIN_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
+};
 const DEFAULT_MIN_FRAMES = 60;
 const POLL_INTERVAL_MS = 100;
 const SAMPLE_INTERVAL_MS = 250;
@@ -177,6 +182,29 @@ const withDeadline = <T>(work: Promise<T>, ms: number, signal?: AbortSignal): Pr
     );
   });
 
+/**
+ * `Date.now()` that stands still while the page is hidden. The browser draws no frames for a hidden page, so the
+ * game stands still too and that time MUST NOT count against it.
+ */
+const createVisibleClock = () => {
+  const page = typeof document === "undefined" ? undefined : document;
+  let hiddenMs = 0;
+  let hiddenSince = page?.hidden ? Date.now() : undefined;
+  const update = () => {
+    if (page?.hidden) hiddenSince ??= Date.now();
+    else if (hiddenSince !== undefined) {
+      hiddenMs += Date.now() - hiddenSince;
+      hiddenSince = undefined;
+    }
+  };
+  page?.addEventListener("visibilitychange", update);
+  return {
+    isStopped: () => hiddenSince !== undefined,
+    now: () => (hiddenSince ?? Date.now()) - hiddenMs,
+    stop: () => page?.removeEventListener("visibilitychange", update),
+  };
+};
+
 const readFrameCount = (emulator: EmulatorInstance | undefined): number => {
   try {
     return emulator?.gameManager?.getFrameNum?.() ?? 0;
@@ -188,7 +216,7 @@ const readFrameCount = (emulator: EmulatorInstance | undefined): number => {
 type SampleOptions = {
   /** The core's own report that it cannot boot the game, once it has one. */
   bootFailureOf?: () => string | undefined;
-  /** `Date.now()` value after which no new sample starts. */
+  /** `Date.now()` value after which no new sample starts. Time that the page is hidden moves it back. */
   deadline: number;
   decode: (png: Uint8Array) => Promise<FramePixels>;
   emulatorOf: () => EmulatorInstance | undefined;
@@ -199,20 +227,19 @@ type SampleOptions = {
   signal?: AbortSignal;
 };
 
-type CaptureOptions = Pick<SampleOptions, "deadline" | "decode" | "signal"> & {
+type CaptureOptions = Pick<SampleOptions, "decode" | "signal"> & {
+  captureMs: number;
   frames: number;
-  minCaptureMs: number;
   samples: number;
 };
 
 const captureBootFrame = async (
   gameManager: EmulatorInstance["gameManager"],
   screenshot: NonNullable<EmulatorGameManager["screenshot"]>,
-  { deadline, decode, frames, minCaptureMs, samples, signal }: CaptureOptions,
+  { captureMs, decode, frames, samples, signal }: CaptureOptions,
 ): Promise<BootCheckOutcome | null> => {
   // EmulatorJS polls its filesystem forever for the screenshot file, so
   // every capture is bounded.
-  const captureMs = Math.max(minCaptureMs, deadline - Date.now());
   const captured = await withDeadline(Promise.resolve(screenshot.call(gameManager)), captureMs, signal);
   if (!captured) return null;
   const png = captured instanceof Uint8Array ? captured : new Uint8Array(captured);
@@ -224,14 +251,9 @@ const captureBootFrame = async (
   return { frames, reason: "blank-frame", samples, status: "blank" };
 };
 
-/**
- * Wait for the core to draw `minFrames` frames, then capture and classify
- * frames until one shows a picture. A game can show a flat screen for a
- * moment while it starts, so one flat frame is not a verdict: `blank-frame`
- * needs every frame sampled before the deadline to be flat.
- */
-const sampleBootFrames = async ({
+const sampleUntilDeadline = async ({
   bootFailureOf,
+  clock,
   deadline,
   decode,
   emulatorOf,
@@ -240,11 +262,11 @@ const sampleBootFrames = async ({
   pollIntervalMs = POLL_INTERVAL_MS,
   sampleIntervalMs = SAMPLE_INTERVAL_MS,
   signal,
-}: SampleOptions): Promise<BootCheckOutcome> => {
+}: SampleOptions & { clock: ReturnType<typeof createVisibleClock> }): Promise<BootCheckOutcome> => {
   let frames = 0;
   let samples = 0;
   let loaded = false;
-  while (Date.now() < deadline) {
+  while (clock.now() < deadline) {
     const emulator = emulatorOf();
     if (emulator) loaded = true;
     if (emulator?.failedToStart) return { frames, reason: "failed-to-start", samples, status: "blank" };
@@ -252,26 +274,44 @@ const sampleBootFrames = async ({
     if (bootFailure) return { detail: bootFailure, frames, reason: "failed-to-start", samples, status: "blank" };
     frames = readFrameCount(emulator);
     const screenshot = emulator?.gameManager?.screenshot;
-    if (!(emulator && frames >= minFrames && screenshot)) {
+    if (clock.isStopped() || !(emulator && frames >= minFrames && screenshot)) {
       await sleep(pollIntervalMs, signal);
       continue;
     }
     const sample = await captureBootFrame(emulator.gameManager, screenshot, {
-      deadline,
+      captureMs: Math.max(minCaptureMs, deadline - clock.now()),
       decode,
       frames,
-      minCaptureMs,
       samples,
       signal,
     });
-    if (!sample) break;
+    // A capture that the page was hidden for gets another try, since the clock stood still.
+    if (!sample) {
+      await sleep(pollIntervalMs, signal);
+      continue;
+    }
     if (sample.status !== "blank") return sample;
     samples = sample.samples;
-    if (Date.now() >= deadline) break;
-    await sleep(Math.min(sampleIntervalMs, Math.max(0, deadline - Date.now())), signal);
+    if (clock.now() >= deadline) break;
+    await sleep(Math.min(sampleIntervalMs, Math.max(0, deadline - clock.now())), signal);
   }
   if (samples > 0) return { frames, reason: "blank-frame", samples, status: "blank" };
   return { frames, loaded, status: "timeout" };
+};
+
+/**
+ * Wait for the core to draw `minFrames` frames, then capture and classify
+ * frames until one shows a picture. A game can show a flat screen for a
+ * moment while it starts, so one flat frame is not a verdict: `blank-frame`
+ * needs every frame sampled before the deadline to be flat.
+ */
+const sampleBootFrames = async (options: SampleOptions): Promise<BootCheckOutcome> => {
+  const clock = createVisibleClock();
+  try {
+    return await sampleUntilDeadline({ ...options, clock });
+  } finally {
+    clock.stop();
+  }
 };
 
 /**

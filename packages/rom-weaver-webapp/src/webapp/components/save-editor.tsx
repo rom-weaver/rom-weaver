@@ -770,12 +770,14 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   };
   const testSave = async () => {
     if (!(source && document && onSelectTab) || hasErrors) return;
+    const currentOutput = output ?? (assignments.length ? await writeEditedSave(false) : undefined);
+    if (assignments.length && !currentOutput) return;
+    const { request } = startRequest();
     setBusy(true);
     setError("");
     try {
-      const currentOutput = output ?? (assignments.length ? await writeEditedSave(false) : undefined);
-      if (assignments.length && !currentOutput) return;
       const saveBlob = currentOutput ? await readRuntimeOutputBlob(currentOutput) : source;
+      if (request !== requestRef.current) return;
       const save = new File([saveBlob], source.name);
       if (canTest && testCore && testGame?.checksum) {
         const { saveId } = createEmulatorGameIdentity({
@@ -785,6 +787,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
         });
         const { convertPlayerSave } = await import("../../public/react/emulator-player-save.ts");
         const { bytes, cardFiles } = await convertPlayerSave([save], { core: testCore, rom: testGame.blob });
+        if (request !== requestRef.current) return;
         await clearPendingTestSave("handoff");
         if (bytes) setEmulatorSavePreview(saveId, bytes);
         if (cardFiles) stageEmulatorCardFiles(saveId, cardFiles, true);
@@ -801,9 +804,9 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       }
       onSelectTab("test");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      if (request === requestRef.current) setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
-      setBusy(false);
+      if (request === requestRef.current) setBusy(false);
     }
   };
   /** Writes the save, or packs the one already written for Test. The download is a separate tap (#1893). */

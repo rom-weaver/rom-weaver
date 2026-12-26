@@ -38,8 +38,13 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 - [Patch creation metadata](#patch-creation-metadata)
 - [Weaves](#weaves)
   - [Weave cheats](#weave-cheats)
+- [ROM headers](#rom-headers)
+  - [Header fields](#header-fields)
+  - [Header commands](#header-commands)
 - [Rename](#rename)
 - [Playlist](#playlist)
+  - [Disc numbers](#disc-numbers)
+  - [Unlisted tracks](#unlisted-tracks)
   - [RetroArch playlists](#retroarch-playlists)
 - [Supported formats](#supported-formats)
 - [JSON output](#json-output)
@@ -53,7 +58,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 
 | Command | Purpose |
 | --- | --- |
-| `probe` | Identify a file: its format, its platform, and any header it carries. |
+| `probe` | Identify a file: its format, its platform, and the [header fields](#header-fields) of a cartridge ROM. |
 | `extract` | Unpack an archive or single-payload compressed format. |
 | `identify` | Match a ROM checksum, or a game name, to an exact dump name in local title data. |
 | `checksum` | Hash a file, a byte range, or a ROM inside an archive. |
@@ -81,6 +86,9 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 | `save list-games` | List supported games, stable game IDs, and fresh-generation support. |
 | `save create` | Write a fresh supported save or a checked copy of an existing template. |
 | `save convert` | Write a save in another emulator or flashcart layout, or at another size. |
+| `header remove` | Remove a ROM's copier or format header. |
+| `header add` | Put a header back on a headerless ROM. |
+| `header repair` | Repair the checksums in a ROM's internal header. |
 | `playlist` | Write an `.m3u` disc-change playlist for a multi-disc game, or a RetroArch `.lpl` playlist that lists each file under the name Identify finds. |
 | `rename` | Rename discs or an MSU-1 audio pack, and check the pack's tracks. |
 | `setup` | Install the offline identify and cheat databases. |
@@ -89,7 +97,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 
 `-h` prints a one-line summary of each option; `--help` prints the full explanation, including the extra detail on flags like `--patch-header`. `patch apply -h` shows its example first. It lists only the common options. `--help` lists every option.
 
-`probe`, `checksum`, `identify`, `extract`, `convert`, `ingest`, `patch apply`, `patch validate`, and `cheat list` accept one positional `FILE` instead of `-i`/`--input`. Patches stay on `--patch`. Supplying both forms is an error. `compress`, `trim`, and `playlist` with a `.lpl` output accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `--` ends option parsing for filenames that start with `-`. The native aliases do not change the JSON/WASM command schema.
+`probe`, `checksum`, `identify`, `extract`, `convert`, `ingest`, `patch apply`, `patch validate`, `cheat list`, and the `header` commands accept one positional `FILE` instead of `-i`/`--input`. Patches stay on `--patch`. Supplying both forms is an error. `compress`, `trim`, and `playlist` with a `.lpl` output accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `--` ends option parsing for filenames that start with `-`. The native aliases do not change the JSON/WASM command schema.
 
 `trim` searches folder inputs recursively; `--no-recursive` limits it to each folder's top level.
 
@@ -164,7 +172,7 @@ Other commands report the requested destinations and any unresolved work. Outsid
 
 In human output, a dry run shows the plan and a no-write notice. JSON plans carry `details.dry_run`, `writes`, `downloads`, and `read_only`; `writes` and `downloads` describe planned actions, not completed actions. Existing detailed plan fields remain available.
 
-`--force` overwrites an output that already exists on commands that support it. Without it, a command that would overwrite stops before writing anything. On commands that write a file (`compress`, `convert`, `trim`, `patch apply`, `patch create`, `weave create`, `save`, and `patch undo`), an output path that is a directory is refused with and without `--force`, in the form ``output `PATH` is a directory; choose a different --output path``. `extract`, `weave parse`, `save convert --format n64-files`, and a `playlist` folder layout write into a directory by design. `-y`/`--yes` answers confirmations with yes; it does not choose between candidates.
+`--force` overwrites an output that already exists on commands that support it. Without it, a command that would overwrite stops before writing anything. On commands that write a file (`compress`, `convert`, `trim`, `patch apply`, `patch create`, `weave create`, `save`, `header`, and `patch undo`), an output path that is a directory is refused with and without `--force`, in the form ``output `PATH` is a directory; choose a different --output path``. `extract`, `weave parse`, `save convert --format n64-files`, and a `playlist` folder layout write into a directory by design. `-y`/`--yes` answers confirmations with yes; it does not choose between candidates.
 
 rom-weaver only asks interactive questions when stdin and stderr are both terminals and neither JSON mode is active. Otherwise, it decides on its own or fails.
 
@@ -591,7 +599,7 @@ A named producer must be selected and precede its consumer. Member selection app
 
 - `--patch-header auto|keep|strip` decides whether each patch applies to the ROM with or without its copier header. Auto compares source checksums per patch. For the first patch only, missing checksum evidence can trigger record, format-validation, and platform-header inference. See [How rom-weaver picks a patch's bytes](../explanation/patch-formats.md#how-rom-weaver-picks-a-patchs-bytes).
 - `--output-header auto|keep|strip` decides whether the finished ROM keeps its header. Auto keeps required format headers and recognized NSRT dump metadata, and removes other supported copier headers.
-- `--repair-checksum` repairs supported internal checksums and compatibility header fields after patching.
+- `--repair-checksum` repairs supported internal checksums and compatibility header fields after patching. [Header detection and repair](formats.md#header-detection-and-repair) lists the systems and the ROMs it leaves unchanged. With `--output -`, its warnings go to stderr.
 - `--n64-byte-order auto|keep|big-endian|little-endian|byte-swapped` puts an N64 ROM in the interleaving a patch expects. Auto matches the patch's source CRC32; for the first patch, a patch that carries no checksum falls back to the shape of its changes, and the report label names an order settled that way. The output is written back in the order the input arrived in. See [How rom-weaver picks a patch's bytes](../explanation/patch-formats.md#how-rom-weaver-picks-a-patchs-bytes).
 
 ### Extras
@@ -730,6 +738,83 @@ Recipe and output-path fields retain their bundle aliases. Command identifiers a
 
 `weave parse` accepts archive selection options for packaged weaves. A plain JSON recipe references paths and has no archive members to unpack. [Weaves from the CLI](../how-to/cli-bundles.md) gives creation, parsing, and apply examples.
 
+## ROM headers
+
+`probe` shows the internal header of a cartridge ROM, and the `header` commands change one.
+
+### Header fields
+
+`probe` reads the header of a ROM file, or of the ROM inside an archive, for these systems:
+
+| System | `system` | Header read |
+| --- | --- | --- |
+| NES | `nes` | iNES or NES 2.0 header |
+| Famicom Disk System | `fds` | Disk info block, with or without the fwNES header |
+| SNES | `snes` | Internal header at LoROM or HiROM offsets, after any copier header |
+| PC Engine / TurboGrafx-16 | `pc-engine` | Copier header only |
+| N64 | `n64` | Cartridge header, in any byte order |
+| Game Boy and Game Boy Color | `game-boy`, `game-boy-color` | Cartridge header |
+| Game Boy Advance | `gba` | Cartridge header and the library save-type marker |
+| Nintendo DS and DSi | `nds` | Cartridge header |
+| Mega Drive, Genesis, and 32X | `mega-drive` | Header at `0x100` |
+| Master System and Game Gear | `master-system`, `game-gear` | `TMR SEGA` header |
+| Neo Geo Pocket and Color | `neo-geo-pocket`, `neo-geo-pocket-color` | Cartridge header |
+| Virtual Boy | `virtual-boy` | Header before the vectors |
+| Atari 7800 | `atari-7800` | `.a78` header |
+| Atari Lynx | `atari-lynx` | `.lnx` header |
+
+In JSON, the fields are under `details.rom_info`. A field that the header does not carry is left out, and `rom_info` is absent for any other file. A WASM host gets it only when it sends `rom_info: true` with `probe`, because checking the checksum reads the whole ROM. A file with no readable header fails with `probe.no_rom_header`.
+
+In an archive, saves and patches beside a single ROM do not stop `probe` reading that ROM, unless `--no-ignore` is set, which counts every file. An archive with several ROMs fails from its listing unless `--select` or `--filter` chooses. A zipped disc (a `.cue` or `.gdi` with its tracks) has no cartridge header: the command fails with `probe.no_rom_header`, and its message lists the files `--select` can pick.
+
+A Sega CD image is not read as a Mega Drive cartridge.
+
+| Field | Meaning |
+| --- | --- |
+| `system`, `system_name` | The system ID above and its display name. |
+| `extracted_name`, `extracted_path` | For a ROM read from an archive: its file name, and its path inside the archive, as `--select` takes it. `extracted_path` is left out for a ROM in a nested archive or a single-file codec. |
+| `has_copier_header_size` | `true` for a file 512 bytes over a whole number of KiB, to which `header add` adds no copier header. |
+| `header_offset` | Byte offset of the internal header in the file. |
+| `removable_header` | A copier or format header: `kind`, `bytes`, `kept_by_default` (whether `patch apply --output-header auto` keeps it), and `nsrt` (whether it carries NSRT dump metadata). |
+| `title`, `game_code`, `maker`, `region`, `version` | The header's identity fields, as text. |
+| `cartridge_type` | Mapper, memory map, or cartridge type. |
+| `save_type`, `save_size_bytes` | The save hardware the header declares. |
+| `rom_size_bytes` | The ROM size the header declares. |
+| `byte_order` | N64 only: `big-endian` (`.z64`), `byte-swapped` (`.v64`), or `little-endian` (`.n64`). |
+| `checksum` | The header checksum `header repair` can repair: `stored`, `valid`, and `expected` when it is wrong. Absent for systems that have none. |
+| `fields` | Further header fields as `name` and `value` pairs, such as SNES map mode or N64 CIC-6102 checksum words. |
+
+N64 checksums are checked for CIC-6101, 6102, and 7102 only. For other boot chips, `fields` holds a `Checksum (not checked)` entry instead of `checksum`.
+
+### Header commands
+
+`header remove`, `header add`, and `header repair` each write one new ROM and leave the input as it is. They give the same bytes as the matching `patch apply` option run without a patch. Each takes these flags:
+
+| Flag | Meaning |
+| --- | --- |
+| `-i`, `--input ROM` | Required. A ROM, or an archive that holds one. A positional file works too. |
+| `-o`, `--output PATH` | Required. The ROM to write. It must differ from every input. `-` writes it to stdout, which cannot be a terminal and excludes `--json`, `--jsonl`, and `--dry-run`. |
+| `-s`, `--select`, `--no-extract`, `--no-ignore` | Choose the ROM inside an archive, as in [Reaching inside archives](#reaching-inside-archives). |
+| `-j`, `--threads auto\|N` | Threads for extraction. Default `auto`. |
+| `--force` | Replace an existing output. Without it, an existing output stops the command before it writes. |
+
+The output is always the raw ROM. The commands refuse a disc sheet, also one inside an archive. Each command lists it under `details.emitted_files`. A dry run plans the output and writes nothing. It fails when the real run would refuse the output path. For an input that is not an archive, a dry run also fails for a disc sheet, for an empty file given to `header add` or `header repair`, and for a ROM with no removable header given to `header remove`.
+
+`header remove` removes the copier or format header that `probe` reports, as `patch apply --output-header strip` does. It fails when the input has no removable header. A file that only starts with 512 zero bytes counts as having one only when its size is 512 bytes over a whole number of KiB. `details.header` holds the `kind` and `bytes` removed.
+
+`header add` puts a header back on a headerless ROM. Exactly one of these is required:
+
+| Flag | Meaning |
+| --- | --- |
+| `--from ROM` | Copy the header from this headered ROM, as `patch apply --output-header keep` puts it back. |
+| `--blank snes\|pce` | Write a 512-byte copier header of zeros. |
+
+It fails when the input is empty or already has a header. It also refuses to add a copier header to a file whose size is 512 bytes over a whole number of KiB.
+
+`header repair` repairs the internal checksums that `patch apply --repair-checksum` repairs. A copier header stays in place. It fails on an empty file. For a header that stores no checksum, such as a Neo Geo Pocket one, the report says there is none to repair. When no repair matches, the output is an unchanged copy and the command warns; with `--output -`, the warning goes to stderr. An N64 ROM built for CIC-6103, 6105, or 6106 fails, and nothing is written. When the only change is dropping a PC Engine copier header, the report says so.
+
+To change the byte order of an N64 ROM, use [`convert`](#convert) with a `.z64`, `.v64`, or `.n64` output.
+
 ## Rename
 
 `rename` gives the discs of a game, or an MSU-1 audio pack, a new name. Required: `--input`, and `--rom` or `--name`. A folder, ZIP, `.msu1`, `.msu`, or `.pcm` input makes it an MSU-1 rename. Other inputs are discs. One run cannot mix the two.
@@ -742,10 +827,10 @@ Recipe and output-path fields retain their bundle aliases. Command identifiers a
 | `-o`, `--output DIR` | The folder the files go in. Without it, each file stays in its own folder. |
 | `--mode MODE` | `move` (default), `copy`, or `hardlink`. |
 | `--playlist` | Also write `<name>.m3u` beside the renamed discs, or in `--output`. Discs only. Discs in different folders need `--output`. |
-| `--force` | Replace files that already have the new names. |
+| `--force` | Replace files that already have the new names, except an [unlisted track](#unlisted-tracks). |
 | `--dry-run` | List each old and new name without changing them. A ZIP or `.msu1` input is unpacked to a temporary folder. |
 
-Discs are numbered and renamed as [`playlist --rename`](#playlist) does: `<name> (Disc N)`, with their track files, sheets, and LibCrypt `.sbi`. An MSU-1 pack becomes `<name>.msu` for the data file and `<name>-N.pcm` for each track.
+Discs are numbered and renamed as [`playlist --rename`](#playlist) does: `<name> (Disc N)`, with their track files, sheets, and LibCrypt `.sbi`. [Disc numbers](#disc-numbers) sets each `N`. An MSU-1 pack becomes `<name>.msu` for the data file and `<name>-N.pcm` for each track.
 
 All names are checked before any file changes. A failed or cancelled run puts every file back. If a deleted original cannot be restored, its new file stays. A second Ctrl-C before the changes are made stops at once. Originals can then be left beside their old names with `.rw-aside-` in the name. A move that cannot delete an original fails the same way. A file that already has a new name stops the command without `--force`, and a file that takes a new name during the run stops it even with `--force`. Once every change is made, Ctrl-C no longer undoes them: the command lists the files and exits with code 130.
 
@@ -775,8 +860,8 @@ A folder output moves the discs into it. Without a folder or ZIP output, `--rena
 | `-o`, `--output PATH` | The `.m3u`, `.zip`, or folder to write. |
 | `--name GAME` | The game's name. Defaults to the `.zip` name, else the first disc's name without its extension and disc marker. Not valid with an `.m3u` output, which names the playlist itself. |
 | `--layout LAYOUT` | How a ZIP or folder output arranges the files (default `flat`). |
-| `--rename` | Name the discs `<game> (Disc N)` in playlist order, with their track files, sheets, and LibCrypt `.sbi` to match. Without a ZIP or folder output, renames the discs in place. |
-| `--mode MODE` | `move` (default), `copy`, or `hardlink`. A ZIP output and `--compress` only copy. A plain `.m3u` output without `--rename` leaves the discs where they are. |
+| `--rename` | Name the discs `<game> (Disc N)`, with their track files, sheets, and LibCrypt `.sbi` to match. Without a ZIP or folder output, renames the discs in place. |
+| `--mode MODE` | `move` (default), `copy`, or `hardlink`. A ZIP output and `--compress` only copy. Not allowed for a plain `.m3u` output, or no output, without `--rename`. |
 | `-j`, `--threads auto\|N` | Threads for `--compress` and `zstd` ZIP output. Default `auto`. |
 | `--compress` | Compress each disc: RVZ for GameCube and Wii, CHD for other discs. Lists the compressed files. Needs a ZIP or folder output. |
 | `--codec CODEC` | Compression of a ZIP output: `store`, `deflate`, or `zstd` (default `deflate`). Not valid with another output. |
@@ -796,7 +881,21 @@ A ZIP or folder output holds the playlist as `<game>.m3u`, each disc by its file
 | `m3u-folder` | `<game>.m3u/` holding `<game>.m3u` and the discs | `<disc>` | ES-DE, RetroDECK |
 | `disc-folders` | `<game>.m3u` beside one `<disc name>/` folder per disc | `<disc name>/<disc>` | igir layouts |
 
-`--rename` numbers the discs from 1 in playlist order and keeps each extension. A disc's single sheet file takes the disc's name, for example `Game (Disc 1).bin`. The `.sbi` and the `.ccd`/`.mds` data files take the disc's name too, for example `Game (Disc 1).sbi`. Several take `<disc> (Track N)`, zero-padded to the width of the file count, for example `Game (Disc 1) (Track 01).bin`. The rewritten sheet quotes names that contain spaces, and only a move deletes the source sheet. An `.mds` disc cannot be renamed, because it can name its `.mdf` inside.
+### Disc numbers
+
+A renamed disc keeps the number in its file name. The number follows `Disc` or `Disk`, or `CD` when the name has neither. `CD` followed by 32 names a platform, as in `CD32` and `CD 32X`, and is not a disc number. Discs without a number take the lowest unused numbers. They take them in name order, or the given order with `--no-sort`. A renamed playlist lists discs by their new numbers. With `--no-sort`, it keeps the given order. Two discs with one number stop the command before any change.
+
+### Unlisted tracks
+
+`rename --force` stops when a renamed track would replace an unlisted track. The replaced file counts as one when all of these are true:
+
+- It is in the folder of the disc sheet.
+- Its name matches the current name of the sheet or a listed track. The extension, ` (Track N)`, letter case, and Unicode normalization (NFC or NFD) are ignored.
+- The disc sheet does not list it, and no renamed file comes from it.
+
+`--force` replaces other files, including ones in another `--output` folder. `--dry-run` reports the same error. `playlist` has no `--force`.
+
+`--rename` sets each [disc number](#disc-numbers) and keeps each extension. A disc's single sheet file takes the disc's name, for example `Game (Disc 1).bin`. The `.sbi` and the `.ccd`/`.mds` data files take the disc's name too, for example `Game (Disc 1).sbi`. Several take `<disc> (Track N)`, zero-padded to the width of the file count, for example `Game (Disc 1) (Track 01).bin`. The rewritten sheet quotes names that contain spaces, and only a move deletes the source sheet. An `.mds` disc cannot be renamed, because it can name its `.mdf` inside.
 
 `--compress` writes GameCube and Wii discs as RVZ and other discs as CHD. Each uses that format's default codecs and level. The file is named `<disc>.rvz` or `<disc>.chd`, or `<game> (Disc N)` with that extension under `--rename`. A CHD holds the files the disc's sheet names, so they are not copied. A `.chd` or `.rvz` disc is copied as it is.
 

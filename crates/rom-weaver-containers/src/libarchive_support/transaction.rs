@@ -13,7 +13,12 @@ use std::io::Read;
 #[cfg(any(test, target_family = "wasm"))]
 use std::time::SystemTime;
 
-use rom_weaver_core::{Result, RomWeaverError};
+use rom_weaver_core::{
+    CancellationToken, Result, RomWeaverError, complete_in_progress_output,
+    process_cancellation_token, register_in_progress_output, register_live_temp_dir,
+    register_originals_dir, unregister_live_temp_dir, unregister_originals_dir,
+    with_output_creation,
+};
 use tracing::trace;
 
 use super::LibarchiveExtractTask;
@@ -271,7 +276,14 @@ fn install_staged_no_overwrite(staged_path: &Path, destination_path: &Path) -> s
     move_extract_file_create_new(staged_path, destination_path)
 }
 
-#[cfg(not(target_family = "wasm"))]
+/// The original keeps its name until its replacement is renamed over it, so even a killed run
+/// leaves a file there. A filesystem without hard links moves it away instead.
+#[cfg(unix)]
+fn backup_extract_output(source: &Path, backup: &Path) -> std::io::Result<()> {
+    fs::hard_link(source, backup).or_else(|_| fs::rename(source, backup))
+}
+
+#[cfg(not(any(unix, target_family = "wasm")))]
 fn backup_extract_output(source: &Path, backup: &Path) -> std::io::Result<()> {
     fs::rename(source, backup)
 }
@@ -329,6 +341,7 @@ pub(super) struct LibarchiveExtractTransaction<'a> {
     created_destination_dirs: Vec<PathBuf>,
     committed: bool,
     preserve_staging: bool,
+    staging_removed: bool,
 }
 
 impl<'a> LibarchiveExtractTransaction<'a> {
@@ -339,6 +352,32 @@ impl<'a> LibarchiveExtractTransaction<'a> {
         // Keep staging inside the output root so native rename/hard-link installs stay on one
         // filesystem, including when out_dir itself is a mount point. stage_tasks reserves this
         // hidden namespace so archive members cannot address the transaction's new/backup trees.
+        let (staging_dir, staged_outputs_dir, backup_dir) =
+            with_output_creation(&process_cancellation_token(), || {
+                Self::create_staging_dirs(&root_path, format_name)
+            })?;
+        Ok(Self {
+            format_name,
+            overwrite,
+            root_path,
+            staging_dir,
+            staged_outputs_dir,
+            backup_dir,
+            committed_outputs: Vec::new(),
+            created_destination_dirs: Vec::new(),
+            committed: false,
+            preserve_staging: false,
+            staging_removed: false,
+        })
+    }
+
+    /// Creates the private staging directory with its `new` and `old` directories, and tracks
+    /// them for a forced second Ctrl-C, which skips `Drop`. Only `new` may go with its content.
+    /// `old` holds the user's originals, so it and the staging directory go only when empty.
+    fn create_staging_dirs(
+        root_path: &Path,
+        format_name: &str,
+    ) -> Result<(PathBuf, PathBuf, PathBuf)> {
         let mut staging_dir = None;
         let owner_id = extract_transaction_owner_id();
         for _ in 0..100 {
@@ -366,18 +405,11 @@ impl<'a> LibarchiveExtractTransaction<'a> {
             let _ = fs::remove_dir_all(&staging_dir);
             return Err(error.into());
         }
-        Ok(Self {
-            format_name,
-            overwrite,
-            root_path,
-            staging_dir,
-            staged_outputs_dir,
-            backup_dir,
-            committed_outputs: Vec::new(),
-            created_destination_dirs: Vec::new(),
-            committed: false,
-            preserve_staging: false,
-        })
+        register_in_progress_output(&staging_dir);
+        register_in_progress_output(&backup_dir);
+        register_originals_dir(&backup_dir);
+        register_live_temp_dir(&staged_outputs_dir);
+        Ok((staging_dir, staged_outputs_dir, backup_dir))
     }
 
     pub(super) fn stage_tasks(
@@ -550,7 +582,12 @@ impl<'a> LibarchiveExtractTransaction<'a> {
     fn rollback(&mut self) -> std::result::Result<(), String> {
         let mut errors = Vec::new();
         for output in self.committed_outputs.drain(..).rev() {
-            if let Err(error) = fs::remove_file(&output.destination_path)
+            // Restoring by rename replaces the new file in one step. Removing it first would leave
+            // no file under the name if the process ends in between.
+            let restore_replaces =
+                cfg!(not(target_family = "wasm")) && output.backup_path.is_some();
+            if !restore_replaces
+                && let Err(error) = fs::remove_file(&output.destination_path)
                 && error.kind() != std::io::ErrorKind::NotFound
             {
                 errors.push(format!(
@@ -584,7 +621,39 @@ impl<'a> LibarchiveExtractTransaction<'a> {
         }
     }
 
+    /// Installs every decoded file, or puts back what was there. A forced second Ctrl-C waits for
+    /// this, up to a limit, so it does not end the process with some originals moved away.
     pub(super) fn commit(&mut self, tasks: &[LibarchiveExtractTask]) -> Result<()> {
+        let cancel = process_cancellation_token();
+        with_output_creation(&cancel, || {
+            // Past that limit the exit removes tracked directories, and the files left in this one
+            // are still being installed.
+            unregister_live_temp_dir(&self.staged_outputs_dir);
+            match self.install(tasks, &cancel) {
+                Ok(()) => {
+                    self.committed = true;
+                    self.remove_staging();
+                    Ok(())
+                }
+                Err(error) => {
+                    let result = match self.rollback() {
+                        Ok(()) => error,
+                        Err(rollback_error) => RomWeaverError::Validation(format!(
+                            "{error}; rollback failed: {rollback_error}"
+                        )),
+                    };
+                    self.remove_staging();
+                    Err(result)
+                }
+            }
+        })
+    }
+
+    fn install(
+        &mut self,
+        tasks: &[LibarchiveExtractTask],
+        cancel: &CancellationToken,
+    ) -> Result<()> {
         let mut directories = tasks
             .iter()
             .filter(|task| task.is_dir)
@@ -593,30 +662,37 @@ impl<'a> LibarchiveExtractTransaction<'a> {
         directories.sort_by_key(|path| path.components().count());
         directories.dedup();
         for directory in directories {
-            if let Err(error) = self.ensure_destination_directory(&directory) {
-                let rollback_error = self.rollback().err();
-                return Err(match rollback_error {
-                    Some(rollback_error) => RomWeaverError::Validation(format!(
-                        "{error}; rollback failed: {rollback_error}"
-                    )),
-                    None => error,
-                });
-            }
+            self.ensure_destination_directory(&directory)?;
         }
-
         for task in tasks.iter().filter(|task| !task.is_dir) {
-            if let Err(error) = self.commit_file(task) {
-                let rollback_error = self.rollback().err();
-                return Err(match rollback_error {
-                    Some(rollback_error) => RomWeaverError::Validation(format!(
-                        "{error}; rollback failed: {rollback_error}"
-                    )),
-                    None => error,
-                });
-            }
+            cancel.check()?;
+            self.commit_file(task)?;
         }
-        self.committed = true;
         Ok(())
+    }
+
+    /// Removes the staging directory, unless a rollback left originals in it, and stops tracking it.
+    fn remove_staging(&mut self) {
+        if self.staging_removed {
+            return;
+        }
+        self.staging_removed = true;
+        if !self.preserve_staging
+            && let Err(error) = fs::remove_dir_all(&self.staging_dir)
+        {
+            trace!(
+                format = self.format_name,
+                staging_dir = %self.staging_dir.display(),
+                %error,
+                "archive extract staging removal failed"
+            );
+        }
+        if !self.preserve_staging {
+            unregister_originals_dir(&self.backup_dir);
+        }
+        unregister_live_temp_dir(&self.staged_outputs_dir);
+        complete_in_progress_output(&self.backup_dir);
+        complete_in_progress_output(&self.staging_dir);
     }
 }
 
@@ -631,16 +707,7 @@ impl Drop for LibarchiveExtractTransaction<'_> {
                 "archive extract rollback was incomplete"
             );
         }
-        if !self.preserve_staging
-            && let Err(error) = fs::remove_dir_all(&self.staging_dir)
-        {
-            trace!(
-                format = self.format_name,
-                staging_dir = %self.staging_dir.display(),
-                %error,
-                "archive extract staging removal failed"
-            );
-        }
+        self.remove_staging();
     }
 }
 

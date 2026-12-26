@@ -16,8 +16,8 @@ use rom_weaver_core::{
 use tracing::trace;
 
 use crate::{
-    Commands, PatchCommands, Result, RomWeaverError, RunCommandOptions, SaveCommands,
-    SaveConvertCommand, run_command_outcome,
+    Commands, HeaderCommands, PatchCommands, Result, RomWeaverError, RunCommandOptions,
+    SaveCommands, SaveConvertCommand, run_command_outcome,
 };
 
 pub(crate) fn decorate(command: clap::Command) -> clap::Command {
@@ -48,6 +48,12 @@ pub(crate) fn decorate(command: clap::Command) -> clap::Command {
                 .mut_subcommand("apply", decorate_output)
                 .mut_subcommand("create", decorate_output)
                 .mut_subcommand("undo", decorate_output)
+        })
+        .mut_subcommand("header", |command| {
+            command
+                .mut_subcommand("remove", decorate_output)
+                .mut_subcommand("add", decorate_output)
+                .mut_subcommand("repair", decorate_output)
         })
         .mut_subcommand("save", |command| {
             command
@@ -107,6 +113,9 @@ fn stdout_requested(command: &Commands) -> bool {
             args.output.as_deref() == Some(Path::new("-"))
         }
         Commands::Patch(PatchCommands::Undo(args)) => args.output == Path::new("-"),
+        Commands::Header(HeaderCommands::Remove(args)) => args.output == Path::new("-"),
+        Commands::Header(HeaderCommands::Add(args)) => args.output == Path::new("-"),
+        Commands::Header(HeaderCommands::Repair(args)) => args.output == Path::new("-"),
         _ => false,
     }
 }
@@ -344,6 +353,11 @@ fn run_staged(
     let payload = out_dir.join("payload");
     let mut fallback = None;
     let mut unchanged_save = None;
+    let reports_repair_warnings = match &command {
+        Commands::Header(HeaderCommands::Repair(_)) => true,
+        Commands::Patch(PatchCommands::Apply(args)) => args.repair_checksum,
+        _ => false,
+    };
     match &mut command {
         Commands::Extract(args) => args.output = out_dir.clone(),
         Commands::Compress(args) => args.output = payload.clone(),
@@ -357,6 +371,9 @@ fn run_staged(
             args.output = Some(payload.clone());
             fallback = Some(payload.clone());
         }
+        Commands::Header(HeaderCommands::Remove(args)) => args.output = payload.clone(),
+        Commands::Header(HeaderCommands::Add(args)) => args.output = payload.clone(),
+        Commands::Header(HeaderCommands::Repair(args)) => args.output = payload.clone(),
         Commands::Save(SaveCommands::Set(args)) => {
             unchanged_save = Some(args.input.clone());
             args.output = Some(payload.clone());
@@ -382,6 +399,24 @@ fn run_staged(
         return Ok(ExitCode::from(outcome.exit_code));
     }
     let terminal = terminal.lock().unwrap_or_else(|error| error.into_inner());
+    // The success report is withheld to keep stdout for the ROM, so its warnings go to stderr.
+    if reports_repair_warnings {
+        let warnings = terminal
+            .as_ref()
+            .and_then(|event: &ProgressEvent| event.details.as_ref())
+            .and_then(|details| details.get("warnings"))
+            .and_then(serde_json::Value::as_array);
+        for warning in warnings
+            .into_iter()
+            .flatten()
+            .filter_map(serde_json::Value::as_str)
+        {
+            crate::render::write_stderr(format_args!(
+                "warning: {}\n",
+                crate::render::display_text(warning)
+            ));
+        }
+    }
     if let Some(input) = unchanged_save
         && terminal
             .as_ref()
@@ -556,6 +591,9 @@ impl ProgressSink for BinaryProgressSink {
                     | "save-set"
                     | "save-convert"
                     | "patch-undo"
+                    | "header-remove"
+                    | "header-add"
+                    | "header-repair"
             ) {
                 *self
                     .terminal

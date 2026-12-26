@@ -445,6 +445,52 @@ const createReportCoreErrors = (gameId: string) => `
         });
       })();`;
 
+/** A slow connection MUST NOT end a load, so past this the page only says that it takes long. */
+const PLAYER_LOAD_SLOW_SECONDS = 120;
+
+/**
+ * Until `loader.js` has put a player on `window.EJS_emulator` the frame is black, and EmulatorJS reports a file it
+ * could not load only on the console. This tells the page about that, and about a load in which no file has arrived
+ * for a long time. The player shows its own errors from then on. The script MUST run before `loader.js`.
+ */
+const createReportPlayerLoad = (gameId: string) => `
+      (() => {
+        const report = (kind) =>
+          window.parent.postMessage({ source: 'rom-weaver-emulator', kind, gameId: ${toScriptString(gameId)} }, '*');
+        let failed = false;
+        const fail = () => {
+          if (failed || window.EJS_emulator) return;
+          failed = true;
+          report('player-load-failed');
+        };
+        const logError = console.error;
+        console.error = function () {
+          if (/^EmulatorJS failed to load/.test(arguments[0])) fail();
+          return logError.apply(this, arguments);
+        };
+        // A script that did not arrive is the event's target; one that could not run is its file name.
+        window.addEventListener('error', (event) => {
+          if (/\\/loader\\.js$/.test((event.target && event.target.src) || event.filename || '')) fail();
+        }, true);
+        let files = 0;
+        let idleSeconds = 0;
+        let slow = false;
+        // Counted in ticks, so time that the device slept does not count.
+        const timer = setInterval(() => {
+          if (failed || window.EJS_emulator) {
+            clearInterval(timer);
+            if (slow && !failed) report('player-loaded');
+            return;
+          }
+          const arrived = performance.getEntriesByType('resource').length;
+          idleSeconds = arrived === files ? idleSeconds + 1 : 0;
+          files = arrived;
+          if (slow || idleSeconds < ${PLAYER_LOAD_SLOW_SECONDS}) return;
+          slow = true;
+          report('player-load-slow');
+        }, 1000);
+      })();`;
+
 /**
  * EmulatorJS builds its bar buttons from an icon plus a text span that its
  * stylesheet hides for some of them (mute/unmute), which leaves a button with
@@ -931,6 +977,7 @@ const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDo
       options.headless
         ? ""
         : `
+    <script>${createReportPlayerLoad(options.saveId || gameName)}</script>
     <script>${LABEL_MENU_BUTTONS}</script>`
     }
     <script>${TOLERATE_WAKE_LOCK_DENIAL}</script>${

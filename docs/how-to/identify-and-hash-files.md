@@ -120,7 +120,7 @@ When Identify cannot name a file, the command lists it with the reason and write
 rom-weaver probe --input game.iso
 ```
 
-`probe` reports the detected format, platform, and copier header. It also answers to `rom-weaver inspect`.
+`probe` reports the detected format, platform, and copier header. For a cartridge ROM, it also shows the [header fields](../reference/cli.md#header-fields): title, region, save type, checksum, and more. The command also answers to `rom-weaver inspect`.
 
 Point it at an archive and it looks inside:
 

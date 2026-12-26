@@ -32,7 +32,8 @@ use rom_weaver_core::{
     SharedThreadPool, ThreadCapability, ThreadExecution, bounded_items_for_threads,
     check_output_available, create_extract_output_file, decode_memory_budget_bytes,
     emit_container_running_progress, maybe_emit_container_byte_progress, normalize_archive_name,
-    select_kind_filter_matches, should_ignore_common_container_file, worker_builder,
+    select_kind_filter_matches, should_ignore_common_container_file, with_output_creation,
+    worker_builder,
 };
 use tracing::{debug, trace};
 
@@ -1177,7 +1178,7 @@ where
                             entry.index
                         ))
                     })?;
-                    fs::create_dir_all(&task.write_path)?;
+                    create_staged_directory(context, &task.write_path)?;
                 }
                 SelectedRegularArchiveEntry::File { entry, reader } => {
                     let task = tasks_by_index.get(&entry.index).copied().ok_or_else(|| {
@@ -1187,7 +1188,7 @@ where
                         ))
                     })?;
                     if task.is_dir {
-                        fs::create_dir_all(&task.write_path)?;
+                        create_staged_directory(context, &task.write_path)?;
                     } else {
                         trace!(
                             format = format_name,
@@ -1196,10 +1197,8 @@ where
                             size = task.logical_bytes.unwrap_or(0),
                             "libarchive extract entry"
                         );
-                        if let Some(parent) = task.write_path.parent() {
-                            fs::create_dir_all(parent)?;
-                        }
-                        let mut output = BufWriter::new(create_extract_output_file(
+                        let mut output = BufWriter::new(create_staged_file(
+                            context,
                             &task.write_path,
                             overwrite,
                         )?);
@@ -1604,6 +1603,22 @@ fn extract_libarchive_tasks_serial(
     )
 }
 
+/// Creates a staged directory. A forced second Ctrl-C removes the staging directory and then
+/// ends the process, so nothing may be created in it after that.
+fn create_staged_directory(context: &OperationContext, path: &Path) -> Result<()> {
+    with_output_creation(context.cancel(), || Ok(fs::create_dir_all(path)?))
+}
+
+/// Creates a staged file, under the same rule as [`create_staged_directory`].
+fn create_staged_file(context: &OperationContext, path: &Path, overwrite: bool) -> Result<File> {
+    with_output_creation(context.cancel(), || {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        create_extract_output_file(path, overwrite)
+    })
+}
+
 /// Consumer-side state of a parallel extract: the files the workers have started but not
 /// finished, plus the totals the report needs.
 struct LibarchiveParallelExtractWriter<'a> {
@@ -1624,7 +1639,7 @@ impl LibarchiveParallelExtractWriter<'_> {
     fn handle(&mut self, item: LibarchiveExtractOutput) -> Result<Result<()>> {
         match item {
             LibarchiveExtractOutput::Directory { output_path } => {
-                fs::create_dir_all(output_path)?;
+                create_staged_directory(self.context, &output_path)?;
                 self.progress.record_step();
                 Ok(Ok(()))
             }
@@ -1655,15 +1670,16 @@ impl LibarchiveParallelExtractWriter<'_> {
         logical_bytes: Option<u64>,
     ) -> Result<Result<()>> {
         let format_name = self.format_name;
-        if let Some(parent) = write_path.parent() {
-            fs::create_dir_all(parent)?;
-        }
         let std::collections::btree_map::Entry::Vacant(e) = self.open_outputs.entry(index) else {
             return Ok(Err(RomWeaverError::Validation(format!(
                 "{format_name} extract received duplicate start for entry {index} (`{archive_name}`)"
             ))));
         };
-        let writer = BufWriter::new(create_extract_output_file(&write_path, self.overwrite)?);
+        let writer = BufWriter::new(create_staged_file(
+            self.context,
+            &write_path,
+            self.overwrite,
+        )?);
         // Up to `worker_count` leaves decode at once, each building its own hasher, so they
         // share the hash budget rather than each taking it. Bounded by the file count too: a
         // single-file archive plans two threads to overlap decode with the writer, but still

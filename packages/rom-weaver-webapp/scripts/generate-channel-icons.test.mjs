@@ -9,8 +9,11 @@ import { fileURLToPath } from "node:url";
 const scriptPath = fileURLToPath(new URL("./generate-channel-icons.mjs", import.meta.url));
 const SKIPPED = /skipping the render/;
 
+// One channel is enough to test the stamp. `icons:channels:check` renders the full set.
 const generate = (outputDir) =>
-  execFileSync(process.execPath, [scriptPath, "--output-dir", outputDir], { encoding: "utf8" });
+  execFileSync(process.execPath, [scriptPath, "--output-dir", outputDir, "--channel", "production"], {
+    encoding: "utf8",
+  });
 
 test("reuses a stamped render and re-renders output that no longer matches its stamp", { timeout: 180_000 }, () => {
   const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), "rom-weaver-icon-stamp-"));
