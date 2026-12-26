@@ -21,7 +21,7 @@ Remove a ROM's header, add a blank SNES copier header, or fix a header checksum 
 
 The panel lists what the ROM's own header says, such as its title, region, and checksum. It offers only the changes that apply to that ROM. Each change downloads a new copy, and your file stays as it was.
 
-If an archive holds several ROMs, [extract one first](extract-files-browser.md). Compressed disc images, such as CHD or RVZ, are not unpacked here.
+If an archive holds several ROMs, [extract one first](extract-files-browser.md). The **ROM header** panel does not read compressed disc images, such as CHD or RVZ.
 
 ## Remove a header from a ROM
 
@@ -57,7 +57,7 @@ The button appears only when the stored checksum is wrong. This changes the chec
 
 Nintendo 64 (N64) dumps come in three byte orders. **Byte order** in the list shows which one yours uses.
 
-1. Select **Convert to .z64**, **Convert to .v64**, or **Convert to .n64**.
+1. Select the order you need, such as **Convert to .v64**. The panel offers the two orders your ROM does not use.
 2. If the copy does not save, select **Download**.
 
 Renaming the file does not change its byte order.
