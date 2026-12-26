@@ -46,13 +46,22 @@ To create a patch from cheat codes instead of a changed ROM, see [Share a cheat 
 Pass the patch and the clean ROM it was made for. The output extension picks the new format:
 
 ```bash
-rom-weaver patch create \
+rom-weaver convert release.ips \
   --original original.gba \
-  --patch release.ips \
   --output release.bps
 ```
 
-Repeat `--patch` to merge several patches into one, in the order they apply. Apply both the old and the new patch to the clean ROM and [compare the results](#test-what-you-built).
+To merge several patches into one, use `patch create` and repeat `--patch` in the order they apply:
+
+```bash
+rom-weaver patch create \
+  --original original.gba \
+  --patch translation.ips \
+  --patch bugfix.ips \
+  --output combined.bps
+```
+
+`patch create` also has the format options, such as `--ppf-undo`, and works with a single `--patch` too. Apply both the old and the new patch to the clean ROM and [compare the results](#test-what-you-built).
 
 IPS records nothing about the ROM it expects, so converting from IPS with the wrong ROM can succeed and produce a broken patch. Check the ROM against the author's checksum first.
 

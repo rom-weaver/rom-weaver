@@ -332,6 +332,12 @@ impl CliApp {
     }
 
     pub(super) fn run_patch_create(&self, args: PatchCreateCommand) -> AppRunOutcome {
+        let report = self.patch_create_report(args);
+        self.finish("patch-create", report)
+    }
+
+    /// The whole of `patch create` up to its report, so `convert` can finish it under its own name.
+    pub(super) fn patch_create_report(&self, args: PatchCreateCommand) -> OperationReport {
         let mut solid_options = solid_create_options(&args);
         trace!(
             original = %args.original.display(),
@@ -350,13 +356,12 @@ impl CliApp {
         let base_context = self.context(args.threads);
         let probe_threads = base_context.single_thread_execution();
         if args.plan {
-            let report = self.run_patch_create_plan(
+            return self.run_patch_create_plan(
                 &args,
                 solid_options.is_some(),
                 &base_context,
                 probe_threads,
             );
-            return self.finish("patch-create", report);
         }
         let PatchCreateSetup {
             output,
@@ -370,7 +375,7 @@ impl CliApp {
             &probe_threads,
         ) {
             Ok(setup) => setup,
-            Err(report) => return self.finish("patch-create", *report),
+            Err(report) => return *report,
         };
 
         // Derive the modified ROM from cheat codes when `--code` or `--cheat` is
@@ -392,7 +397,7 @@ impl CliApp {
             Some(requested_format.clone()),
         ) {
             Ok(source) => source,
-            Err(report) => return self.finish("patch-create", *report),
+            Err(report) => return *report,
         };
         fill_solid_comment_with_codes(solid_options.as_mut(), cheat_summary.as_ref(), &args.codes);
         let handler = match self.resolve_patch_create_handler(
@@ -402,7 +407,7 @@ impl CliApp {
             &probe_threads,
         ) {
             Ok(handler) => handler,
-            Err(report) => return self.finish("patch-create", *report),
+            Err(report) => return *report,
         };
         let create_output = match self.patch_create_output_path(
             &args,
@@ -413,7 +418,7 @@ impl CliApp {
             &probe_threads,
         ) {
             Ok(create_output) => create_output,
-            Err(report) => return self.finish("patch-create", *report),
+            Err(report) => return *report,
         };
         let request = PatchCreateRequest {
             original: args.original,
@@ -461,7 +466,7 @@ impl CliApp {
         if report.status == OperationStatus::Succeeded {
             report = Self::attach_emitted_files_details(report, vec![create_output.clone()], None);
         }
-        self.finish("patch-create", report)
+        report
     }
 
     fn warn_patch_create_container_inputs(
@@ -1128,7 +1133,7 @@ impl CliApp {
     /// `patch create` diffs the original's own bytes, while `patch apply` opens
     /// containers and disc sheets. Refuse those, or the diff would compare a
     /// container with the ROM inside it.
-    fn check_patch_create_patch_inputs(
+    pub(super) fn check_patch_create_patch_inputs(
         &self,
         args: &PatchCreateCommand,
         context: &OperationContext,
