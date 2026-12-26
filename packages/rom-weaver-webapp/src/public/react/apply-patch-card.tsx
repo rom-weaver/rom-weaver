@@ -113,7 +113,6 @@ const PatchCard = ({
   total: number;
   /** Set on the one card that offers the way past a wrong ROM. */
   wrongRomRecovery?: WrongRomRecovery;
-  /** Set on every card, unlike the recovery. */
   wrongRomAllowance?: WrongRomAllowance;
 }) => {
   // Pencil edit state: the name and description editors open/close together.

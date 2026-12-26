@@ -20,7 +20,7 @@ export type WrongRomRecovery = {
   disabled: boolean;
   /** A damaged patch is in the same run, and skipping the check uses it as is. */
   includesDamagedPatch: boolean;
-  /** The last run skipped the check, and nothing has changed since. */
+  /** The run in progress, or the output it left, skipped the check. */
   usedInLastRun: boolean;
   onAcceptedChange: (accepted: boolean) => void;
   /** Turns the ROM check off in the saved settings. Left out when the host cannot save settings. */
@@ -28,7 +28,7 @@ export type WrongRomRecovery = {
   onChooseRom: () => void;
 };
 
-/** What lets patches run, or let them run last time, even though the ROM does not match. */
+/** What lets patches run despite a ROM mismatch. A choice also covers the output of its run. */
 export type WrongRomAllowance = "choice" | "setting";
 
 export const getWrongRomAllowance = (recovery: WrongRomRecovery): WrongRomAllowance | undefined => {

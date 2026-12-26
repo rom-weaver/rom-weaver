@@ -66,8 +66,10 @@ const withoutWeavePackage = ({ weavePackage: _weave, bundlePackage: _bundle, ...
   rest;
 const createSettingsIdentityKey = (settings: ApplyPatchFormSettings) => {
   const output = withoutWeavePackage(settings.output);
+  // The wrong-ROM card saves requireInputChecksumMatch mid-job. The session copies it over on its own.
+  const validation = { ...settings.validation, requireInputChecksumMatch: undefined };
   return JSON.stringify(
-    { ...withoutWeavePackage(settings), output: Object.keys(output).length ? output : undefined },
+    { ...withoutWeavePackage(settings), output: Object.keys(output).length ? output : undefined, validation },
     (_key, value) => (typeof value === "function" ? "[function]" : value),
   );
 };
@@ -312,6 +314,18 @@ const useLocalApplyPatchFormSession = ({
     appliedDefaultSettingsKeyRef.current = defaultSettingsKey;
     setInternalSettings(defaultSettings);
   }, [defaultSettings, defaultSettingsKey, settings]);
+
+  const defaultRequireInputChecksumMatch = defaultSettings.validation?.requireInputChecksumMatch;
+  useEffect(() => {
+    setInternalSettings((current) =>
+      current.validation?.requireInputChecksumMatch === defaultRequireInputChecksumMatch
+        ? current
+        : {
+            ...current,
+            validation: { ...current.validation, requireInputChecksumMatch: defaultRequireInputChecksumMatch },
+          },
+    );
+  }, [defaultRequireInputChecksumMatch]);
 
   const clearPendingDownload = useCallback(() => {
     pendingDownloadFileNameRef.current = null;
@@ -562,7 +576,7 @@ const useLocalApplyPatchFormSession = ({
         busy,
         checksumOverrideChecked,
         checksumOverrideNamesDamagedPatch,
-        checksumOverrideUsed: checksumOverride === "used",
+        checksumOverrideUsed: checksumOverride === "used" && (busy || hasPendingDownload),
         disabled,
         effectiveOutputNoticeMessage,
         hasStrictInputChecksumMismatch,
@@ -583,6 +597,7 @@ const useLocalApplyPatchFormSession = ({
       checksumOverrideNamesDamagedPatch,
       disabled,
       inputStaging,
+      hasPendingDownload,
       hasStrictInputChecksumMismatch,
       effectiveOutputNoticeMessage,
       inputNoticeMessage,
@@ -688,7 +703,8 @@ const useLocalApplyPatchFormSession = ({
   );
   const commitSettings = useCallback(
     (nextSettings: ApplyPatchFormSettings) => {
-      setChecksumOverride("off");
+      // The finished output stays, so a spent override still describes it.
+      setChecksumOverride((current) => (current === "used" ? current : "off"));
       setApplyQueued(false);
       clearDismissibleErrors();
       if (settings === undefined) setInternalSettings(nextSettings);

@@ -9,8 +9,7 @@ type Phase = "idle" | "confirming" | "accepted";
 
 const getRecoveryNote = (phase: Phase, recovery: WrongRomRecovery): MessageId | undefined => {
   if (phase === "confirming") return "ui.wrongRom.anywayRisk";
-  if (phase === "accepted") return "ui.wrongRom.anywayOn";
-  return recovery.usedInLastRun ? "ui.wrongRom.anywayOn" : undefined;
+  return phase === "accepted" || recovery.usedInLastRun ? "ui.wrongRom.anywayOn" : undefined;
 };
 
 const RecoveryNote = ({ phase, recovery }: { phase: Phase; recovery: WrongRomRecovery }) => {
@@ -25,7 +24,7 @@ const RecoveryNote = ({ phase, recovery }: { phase: Phase; recovery: WrongRomRec
   );
 };
 
-/** The two-step choice to patch anyway, with focus moved to the button that replaces the pressed one. */
+/** The two-step choice to patch anyway. Focus moves to the button that replaces the pressed one. */
 const usePatchAnywayChoice = (recovery: WrongRomRecovery) => {
   const [confirming, setConfirming] = useState(false);
   const [always, setAlways] = useState(false);
@@ -46,7 +45,6 @@ const usePatchAnywayChoice = (recovery: WrongRomRecovery) => {
   };
   const goBack = () => {
     focusAfterChangeRef.current = true;
-    setAlways(false);
     setConfirming(false);
     if (recovery.accepted) recovery.onAcceptedChange(false);
   };
@@ -141,7 +139,7 @@ const WrongRomActions = ({ recovery }: { recovery: WrongRomRecovery }) => {
   );
 };
 
-/** The saved settings already allow the mismatch, so one line says why the patch still runs. */
+/** Saved settings already allow the mismatch. One line says why the patch still runs. */
 const AllowedBySettingWell = ({
   focusOnMount,
   includesDamagedPatch,
@@ -176,7 +174,7 @@ export const WrongRomWell = ({
   recovery,
 }: {
   added: string;
-  /** Set when the patch runs despite the mismatch, so the card warns instead of reporting a fault. */
+  /** Set when the patch runs despite the mismatch. The card then warns instead of reporting a fault. */
   allowance?: WrongRomAllowance;
   /** The engine's own message, shown when the patch does not say which ROM it needs. */
   detail: string;
@@ -217,7 +215,9 @@ export const WrongRomWell = ({
       </dl>
       {needs || !detail ? null : <p className="pfault-detail">{detail}</p>}
       {recovery ? (
-        <WrongRomActions recovery={{ ...recovery, onAlwaysPatchAnyway: onAlwaysPatchAnyway && chooseAlways }} />
+        <WrongRomActions
+          recovery={{ ...recovery, onAlwaysPatchAnyway: onAlwaysPatchAnyway ? chooseAlways : undefined }}
+        />
       ) : null}
     </div>
   );
