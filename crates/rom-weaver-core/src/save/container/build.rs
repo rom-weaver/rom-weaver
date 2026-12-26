@@ -5,10 +5,11 @@ use tracing::trace;
 
 use super::{
     DESMUME_COOKIE, DESMUME_NOTICE, DEXDRIVE_HEADER_SIZE, DEXDRIVE_MAGIC, MEMORY_CARD_FRAME_SIZE,
-    PS1_SIGNATURE_SIZE, PSV_HEADER_SIZE, PSV_MAGIC, PSV_PRODUCT_OFFSET, PSV_SAVE_SIZE_OFFSET,
-    PSV_SAVE_TYPE_OFFSET, PSV_SAVE_TYPE_PS1, PSV_SEED_OFFSET, PSV_SIGNATURE_OFFSET, Ps1Signature,
-    SHARK_PORT_INFO_SIZE, SHARK_PORT_MAGIC, VGS_HEADER_SIZE, VGS_MAGIC, VMP_HEADER_SIZE, VMP_MAGIC,
-    VMP_SEED_OFFSET, VMP_SIGNATURE_OFFSET, ps1_signature, shark_port_checksum,
+    MEMORY_CARD_SAVE_BLOCKS, PS1_SIGNATURE_SIZE, PSV_HEADER_SIZE, PSV_MAGIC, PSV_PRODUCT_OFFSET,
+    PSV_SAVE_SIZE_OFFSET, PSV_SAVE_TYPE_OFFSET, PSV_SAVE_TYPE_PS1, PSV_SEED_OFFSET,
+    PSV_SIGNATURE_OFFSET, Ps1Signature, SHARK_PORT_INFO_SIZE, SHARK_PORT_MAGIC, VGS_HEADER_SIZE,
+    VGS_MAGIC, VMP_HEADER_SIZE, VMP_MAGIC, VMP_SEED_OFFSET, VMP_SIGNATURE_OFFSET, ps1_signature,
+    shark_port_checksum,
 };
 use crate::{Result, RomWeaverError, ValidationCodeError};
 
@@ -111,13 +112,12 @@ fn push_length_prefixed(out: &mut Vec<u8>, bytes: &[u8]) {
 /// <https://github.com/ShendoXT/memcardrex/blob/master/MemcardRex.Core/ps1card.cs>), with no comments.
 /// `card` MUST be a 128 KiB card.
 pub(in crate::save) fn build_dexdrive_card(card: &[u8]) -> Vec<u8> {
-    const SLOTS: usize = 15;
     let mut header = vec![0u8; DEXDRIVE_HEADER_SIZE];
     header[..DEXDRIVE_MAGIC.len()].copy_from_slice(DEXDRIVE_MAGIC);
     header[18] = 1;
     header[20] = 1;
     header[21] = b'M';
-    for slot in 0..SLOTS {
+    for slot in 0..MEMORY_CARD_SAVE_BLOCKS {
         let frame = &card[(slot + 1) * MEMORY_CARD_FRAME_SIZE..];
         header[22 + slot] = frame[0];
         header[38 + slot] = frame[8];
