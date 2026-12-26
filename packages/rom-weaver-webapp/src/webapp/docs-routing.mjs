@@ -161,6 +161,12 @@ const DOC_SOURCES = Object.freeze([
   }),
   Object.freeze({
     audience: "browser",
+    file: "how-to/edit-rom-headers-browser.md",
+    label: "Edit ROM headers (browser)",
+    slug: "docs/edit-rom-headers",
+  }),
+  Object.freeze({
+    audience: "browser",
     file: "how-to/checksum-roms-browser.md",
     label: "Checksum files (browser)",
     slug: "docs/checksum-roms-browser",
@@ -503,6 +509,14 @@ const DOC_SOURCES = Object.freeze([
   }),
   Object.freeze({
     audience: "browser",
+    englishSlug: "docs/convert-to-chd",
+    file: "es/how-to/convert-to-chd-browser.md",
+    label: "Comprimir ISO o BIN/CUE a CHD (navegador)",
+    locale: "es",
+    slug: "docs/es/convert-to-chd",
+  }),
+  Object.freeze({
+    audience: "browser",
     englishSlug: "docs/convert-rvz-to-iso",
     file: "es/how-to/convert-rvz-to-iso-browser.md",
     label: "Descomprimir RVZ a ISO (navegador)",
@@ -561,6 +575,13 @@ const DOC_LANGUAGE_NAMES = Object.freeze({
   es: "Español",
   id: "Bahasa Indonesia",
 });
+
+/**
+ * The language a translated guide is written in; undefined for English guides.
+ *
+ * @param {string} slug
+ */
+const docLocale = (slug) => DOC_SOURCES.find((source) => source.slug === slug)?.locale;
 
 /**
  * Every page that is the same guide as `slug` (itself, its English original, and its
@@ -671,6 +692,7 @@ const HOW_TO_NAVIGATION_GROUPS = Object.freeze({
   "docs/fix-permission-errors": "Troubleshooting",
   "docs/identify-and-hash-files": "ROM checks",
   "docs/identify-roms-browser": "ROM checks",
+  "docs/edit-rom-headers": "ROM checks",
   "docs/install": "Setup & offline",
   "docs/search-rom-checksums": "ROM checks",
   "docs/play-roms": "ROM checks",
@@ -791,6 +813,7 @@ export {
   DOC_SOURCES,
   docGroupTitle,
   docLanguageAlternates,
+  docLocale,
   DOC_LANGUAGE_NAMES,
   ENGLISH_DOC_SOURCES,
   groupDocNavigationRoutes,
