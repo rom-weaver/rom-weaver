@@ -176,7 +176,7 @@ Identify a ROM title from its checksums and local RWFP1 database packs.
 
 Archives are opened automatically. The command checks the raw ROM and its
 common header and byte-order variants. Repeat --database to search more than
-one system pack, or install packs with `identify database` and let the
+one system pack, or install packs with `database` and let the
 detected platform pick the pack. Nothing is uploaded."
         )
     )]
@@ -198,12 +198,19 @@ no setup. Running setup still installs a separate per-user copy.
 
 The download comes from this version's GitHub release and lands in the per-user
 data directory. Repeating setup reports the existing per-user copy;
-`identify database install-group` adds the optional packs."
+`database install-group` adds the optional packs."
         )
     )]
     // Database installation uses native data directories; the browser stages packs separately.
     #[cfg_attr(feature = "typescript-types", ts(skip))]
     Setup(SetupCommand),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(subcommand, about = "Manage the installed identify database packs")
+    )]
+    // The browser stages packs separately.
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    Database(IdentifyDatabaseCommands),
 
     #[cfg_attr(
         not(target_arch = "wasm32"),
@@ -388,7 +395,7 @@ pub enum PatchCommands {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
-            visible_alias = "weave",
+            alias = "weave",
             about = PATCH_APPLY_ABOUT,
             long_about = PATCH_APPLY_LONG_ABOUT,
             after_help = PATCH_APPLY_AFTER_HELP,

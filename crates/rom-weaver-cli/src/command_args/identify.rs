@@ -167,12 +167,16 @@ pub struct IdentifyCommand {
 pub enum IdentifySubcommands {
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(subcommand, about = "Manage the installed identify database packs")
+        command(
+            subcommand,
+            hide = true,
+            about = "Manage the installed identify database packs"
+        )
     )]
     Database(IdentifyDatabaseCommands),
 }
 
-/// `identify database` subcommands (native only; the browser build reports
+/// `database` subcommands (native only; the browser build reports
 /// them as unsupported).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(not(target_arch = "wasm32"), derive(Subcommand))]

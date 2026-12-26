@@ -60,7 +60,7 @@ Then identify as usual; the command finds the installed pack on its own:
 rom-weaver identify --input game.bin
 ```
 
-Check what is installed with `rom-weaver identify database list`. A result with `"condition": "database_required"` means the detected platform's pack is not installed; identify never downloads one itself. Install the database with `rom-weaver setup`, or point `--database-dir` at an existing one.
+Check what is installed with `rom-weaver database list`. A result with `"condition": "database_required"` means the detected platform's pack is not installed; identify never downloads one itself. Install the database with `rom-weaver setup`, or point `--database-dir` at an existing one.
 
 ## Install an optional group
 
@@ -71,7 +71,7 @@ The `optional-computers` group contains the supported computer systems.
 Install one group:
 
 ```bash
-rom-weaver identify database install-group optional-computers
+rom-weaver database install-group optional-computers
 ```
 
 Use `--from ARCHIVE` to import a downloaded group archive without network access.
@@ -84,7 +84,7 @@ Search one system's pack only, by canonical name or alias:
 rom-weaver identify --input dump.bin --system psx
 ```
 
-Use it when detection picks the wrong platform, or when a headerless dump detects nothing. `rom-weaver identify database list` prints the accepted names.
+Use it when detection picks the wrong platform, or when a headerless dump detects nothing. `rom-weaver database list` prints the accepted names.
 
 ## Find a game by name
 
