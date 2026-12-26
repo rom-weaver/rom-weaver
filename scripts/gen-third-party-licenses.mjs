@@ -598,6 +598,15 @@ function main() {
     },
     {
       kind: "source",
+      name: "superctr/buram",
+      version: "98c27a650be9c8f8e35271f44f5d127ba450edb6",
+      source:
+        "https://github.com/superctr/buram/blob/98c27a650be9c8f8e35271f44f5d127ba450edb6/buram.c",
+      license: "MIT",
+      licenseFiles: [path.join(REPO_ROOT, "crates/rom-weaver-core/src/save/schema/catalog/LICENSE-BURAM")],
+    },
+    {
+      kind: "source",
       name: "bucanero/apollo-ps3",
       version: "4d0bb83d2011048a23f652259d241bf6c3395d60",
       source:

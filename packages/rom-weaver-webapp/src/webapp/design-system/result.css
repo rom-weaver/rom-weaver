@@ -245,6 +245,12 @@
     padding-block-end: var(--emulator-controls-band, 240px);
   }
 }
+/* PlayStation 2 touch controls stack two sticks under the d-pad and face buttons. */
+@media (pointer: coarse) and (orientation: portrait) {
+  .rw-app .emulator-player-frame.has-two-sticks {
+    --emulator-controls-band: 300px;
+  }
+}
 .rw-app .emulator-player-frame:fullscreen {
   block-size: 100%;
   aspect-ratio: auto;

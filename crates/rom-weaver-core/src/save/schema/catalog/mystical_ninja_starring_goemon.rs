@@ -676,16 +676,19 @@ impl Slot {
     }
 }
 
-fn game(region: &(&str, &str, &str)) -> GameDefinition {
-    let (id, name, serial) = region;
-    let slots: Vec<Slot> = (0..SLOTS)
+fn slots() -> Vec<Slot> {
+    (0..SLOTS)
         .map(|index| Slot {
             base: index * SLOT_SIZE,
             number: index + 1,
         })
-        .collect();
+        .collect()
+}
+
+fn game(region: &(&str, &str, &str)) -> GameDefinition {
+    let (id, name, serial) = region;
+    let slots = slots();
     GameDefinition {
-        fields: slots.iter().flat_map(Slot::fields).collect(),
         description: "Edits the location, character roster and powers, items, castles, fortune dolls, and visited places of each occupied slot in a Controller Pak note or a raw note image, and repairs the slot CRC. Empty slots show no fields. The options record and the hidden story flags are unsupported. Requires a game-made template.".into(),
         runtime: runtime::Runtime {
  verifies_checksums: true,
@@ -707,7 +710,12 @@ fn game(region: &(&str, &str, &str)) -> GameDefinition {
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    build(REGIONS.iter().map(game).collect(), BTreeMap::new(), true)
+    build_shared_fields(
+        REGIONS.iter().map(game).collect(),
+        BTreeMap::new(),
+        true,
+        &|_| slots().iter().flat_map(Slot::fields).collect(),
+    )
 }
 
 #[cfg(test)]

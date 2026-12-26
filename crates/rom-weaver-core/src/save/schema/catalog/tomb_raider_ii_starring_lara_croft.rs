@@ -145,27 +145,28 @@ fn profile(region: &str, product: &'static str, block: usize) -> GameDefinition 
         product,
         block,
         1,
-        fields(base),
+        Vec::new(),
     );
     integrity(&mut game, base);
     game
 }
 
+const RELEASES: [(&str, &str); 6] = [
+    ("europe", "SLES-00718"),
+    ("usa", "SLUS-00437"),
+    ("japan", "SLPS-01200"),
+    ("france", "SLES-00719"),
+    ("germany", "SLES-00720"),
+    ("italy", "SLES-00107"),
+];
+
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    let mut games = Vec::new();
-    for block in 1..=15 {
-        for (region, product) in [
-            ("europe", "SLES-00718"),
-            ("usa", "SLUS-00437"),
-            ("japan", "SLPS-01200"),
-            ("france", "SLES-00719"),
-            ("germany", "SLES-00720"),
-            ("italy", "SLES-00107"),
-        ] {
-            games.push(profile(region, product, block));
-        }
-    }
-    build(games, BTreeMap::new(), true)
+    build_block_releases(
+        &RELEASES,
+        BTreeMap::new(),
+        |block| fields(block * BLOCK_SIZE),
+        |block, region, product| profile(region, product, block),
+    )
 }
 
 #[cfg(test)]
@@ -177,7 +178,9 @@ mod tests {
     const BASE: usize = BLOCK * BLOCK_SIZE;
 
     fn game() -> GameDefinition {
-        profile("usa", "SLUS-00437", BLOCK)
+        let mut game = profile("usa", "SLUS-00437", BLOCK);
+        game.fields = fields(BASE);
+        game
     }
 
     /// Independent restatement of the upstream rule: the checksum byte is zeroed, every byte of

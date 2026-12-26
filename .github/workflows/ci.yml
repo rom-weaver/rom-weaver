@@ -2202,8 +2202,7 @@ jobs:
   # Two parallel legs: one serial run took about 400 s. `a11y-app` runs the
   # accessible navigation, accessibility, and hydration audits; `docs-journeys`
   # runs the docs page audit and the journeys. Together they run what
-  # an unsharded WebKit run does. The matrix job's result is the worst leg's, so
-  # the gate reads it unchanged.
+  # an unsharded WebKit run does. The gate reads each leg by its name through the API.
   webapp-webkit-e2e:
     name: Webapp (WebKit E2E ${{ matrix.shard }})
     # Test the WebKit OPFS path on macOS because Linux WebKit hangs on real OPFS operations.
@@ -2266,7 +2265,15 @@ jobs:
   gate:
     name: CI gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # The WebKit step below can wait for a macOS runner and then for the tests. It ends in
+    # seconds when the change selects no WebKit run.
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      # The WebKit step reads this run's jobs.
+      actions: read
+    # `webapp-webkit-e2e` is absent on purpose: `needs` would hold the gate until GitHub
+    # cancels a leg that never gets a macOS runner. The WebKit step below checks it.
     # The release starts on merge and reuses only a completed run. The attest jobs are listed so
     # the gate finishes after them; no step checks them.
     needs:
@@ -2289,7 +2296,6 @@ jobs:
         webapp-lighthouse,
         webapp-browser,
         webapp-e2e,
-        webapp-webkit-e2e,
         wasm-attest,
         cli-release-attest,
         emulator-runtime-attest,
@@ -2401,15 +2407,6 @@ jobs:
           '${{ needs.changes.outputs.webapp_browser }}'
           'webapp-browser=${{ needs.webapp-browser.result }}'
 
-      # A pull request that changes only Vitest-only inputs also skips WebKit E2E.
-      - name: Verify WebKit E2E job
-        if: ${{ !cancelled() }}
-        run: >-
-          node scripts/ci/assert-jobs.mjs
-          '${{ needs.changes.result }}'
-          '${{ needs.changes.outputs.webkit_e2e }}'
-          'webapp-webkit-e2e=${{ needs.webapp-webkit-e2e.result }}'
-
       - name: Verify WASM runtime jobs
         if: ${{ !cancelled() }}
         run: >-
@@ -2417,6 +2414,22 @@ jobs:
           '${{ needs.changes.result }}'
           '${{ needs.changes.outputs.wasm_runtime }}'
           'webapp-wasm-browser=${{ needs.webapp-lighthouse.outputs.wasm-browser || needs.webapp-lighthouse.result }}'
+
+      # A pull request that changes only Vitest-only inputs also skips WebKit E2E.
+      # Last, so its wait never delays another group's error. `full_matrix` is false only on an
+      # ordinary pull request, the one event where a leg that got no macOS runner may pass.
+      # The legs MUST match the job's matrix.
+      - name: Verify WebKit E2E job
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/ci/assert-webkit-jobs.mjs
+          '${{ needs.changes.result }}'
+          '${{ needs.changes.outputs.webkit_e2e }}'
+          '${{ needs.changes.outputs.full_matrix }}'
+          'Webapp (WebKit E2E a11y-app)'
+          'Webapp (WebKit E2E docs-journeys)'
 
   # Saves the bundle the whole suite passed. The reuse rule is in
   # scripts/ci/reuse-webapp-bundle.mjs.
