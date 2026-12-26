@@ -2004,6 +2004,9 @@ mod weave_load;
 mod weave_apply;
 
 #[cfg(not(target_arch = "wasm32"))]
+mod download;
+
+#[cfg(not(target_arch = "wasm32"))]
 mod weave_download;
 
 mod weave_command;
