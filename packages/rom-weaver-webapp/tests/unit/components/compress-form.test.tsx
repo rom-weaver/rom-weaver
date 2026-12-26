@@ -124,6 +124,29 @@ describe("CompressForm", () => {
       await act(async () => saved());
       unmount();
     });
+
+    it("keeps the output that a run is saving by itself, and takes the file afterwards", async () => {
+      const saving = makeOutput("one.zip");
+      let saved: () => void = () => undefined;
+      saving.saveAs.mockReturnValueOnce(new Promise<undefined>((resolve) => (saved = () => resolve(undefined))));
+      service.compressFiles.mockResolvedValueOnce(saving);
+      const { rerender, unmount } = render(<CompressForm pageDrop={drop(1, "one.sfc")} />);
+      await ready();
+      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+      await waitFor(() => expect(saving.saveAs).toHaveBeenCalledOnce());
+      rerender(<CompressForm pageDrop={drop(2, "two.sfc")} />);
+      expect(saving.dispose).not.toHaveBeenCalled();
+      expect(await screen.findByText("Wait for the download to finish, then add the file again.")).toBeTruthy();
+      expect(screen.queryByText("two.sfc")).toBeNull();
+
+      await act(async () => saved());
+      expect(await screen.findByText("Done. one.zip is in your downloads.")).toBeTruthy();
+      rerender(<CompressForm pageDrop={drop(3, "two.sfc")} />);
+      expect(await screen.findByText("two.sfc")).toBeTruthy();
+      expect(screen.queryByText("Wait for the download to finish, then add the file again.")).toBeNull();
+      expect(saving.dispose).toHaveBeenCalledOnce();
+      unmount();
+    });
   });
 
   it("does not offer Trim for a source that is not an Xbox image", async () => {
