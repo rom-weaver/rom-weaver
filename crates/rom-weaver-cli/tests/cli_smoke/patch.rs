@@ -5994,9 +5994,24 @@ fn patch_apply_repair_checksum_writes_no_snes_checksum_into_another_system() {
             rom_with_snes_titles(0x2_0000, &[(0x8000, b"\x01CD001\x01")]),
         ),
     ];
+    // The same ROMs with an extension that names no system, so only the header can stop the write.
+    let headers_only = roms
+        .iter()
+        .filter(|(name, _)| {
+            [
+                "game.z64", "game.nds", "game.sms", "game.nes", "game.smd", "game.ngc",
+            ]
+            .contains(name)
+        })
+        .map(|(name, rom)| (format!("{name}.bin"), rom.clone()))
+        .collect::<Vec<_>>();
     let mut written = Vec::new();
-    for (name, rom) in roms {
-        let (repaired, _) = repair_with_empty_patch(&temp, name, &rom);
+    for (name, rom) in roms
+        .into_iter()
+        .map(|(name, rom)| (name.to_string(), rom))
+        .chain(headers_only)
+    {
+        let (repaired, _) = repair_with_empty_patch(&temp, &name, &rom);
         let touched = [0x7FDC, 0xFFDC]
             .iter()
             .any(|&offset| rom.get(offset..offset + 4) != repaired.get(offset..offset + 4));
@@ -6014,8 +6029,8 @@ fn patch_apply_repair_checksum_leaves_other_extensions_unchanged() {
     let mut changed = Vec::new();
     for extension in [
         "3ds", "3dsx", "a52", "app", "cci", "ccd", "chd", "cia", "ciso", "cso", "cxi", "dol",
-        "ecm", "gcz", "mdf", "mds", "nfs", "rvz", "tgc", "toc", "unf", "unif", "wia", "xiso",
-        "z3ds", "z3dsx", "zcci", "zcia", "zcxi", "zso",
+        "ecm", "gcz", "lyx", "mdf", "mds", "nfs", "rvz", "tgc", "toc", "unf", "unif", "wia",
+        "xiso", "z3ds", "z3dsx", "zcci", "zcia", "zcxi", "zso",
     ] {
         let (repaired, _) = repair_with_empty_patch(&temp, &format!("game.{extension}"), &rom);
         if repaired != rom {
@@ -6048,9 +6063,11 @@ fn patch_apply_repair_checksum_writes_msx_bytes_only_into_msx_roms() {
         assert_eq!(repaired[..16], rom[..16], "{name}");
     }
 
-    for name in ["game.rom", "game.mx2"] {
-        let (repaired, _) = repair_with_empty_patch(&temp, name, &marked(0x2_0000, &[]));
+    let msx = marked(0x2_0000, &[(0x7FC0, b"NOT A SNES ROM TITLE ")]);
+    for name in ["game.rom", "game.msx", "game.mx1", "game.mx2"] {
+        let (repaired, _) = repair_with_empty_patch(&temp, name, &msx);
         assert_eq!(&repaired[..16], b"ABCDEFGHIJ\0\0\0\0\0\0", "{name}");
+        assert_eq!(repaired[16..], msx[16..], "{name}");
     }
 }
 

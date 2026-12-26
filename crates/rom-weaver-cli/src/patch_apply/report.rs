@@ -1,7 +1,6 @@
 //! Report decoration for `patch apply`.
 
 use super::*;
-use crate::header_detection_and_finalize::pce_header_removal_note;
 
 pub(super) struct PatchApplyReportDecoration<'a> {
     pub(super) patch_count: usize,
@@ -15,6 +14,13 @@ pub(super) struct PatchApplyReportDecoration<'a> {
     pub(super) expected_output_checksums: &'a BTreeMap<String, String>,
     pub(super) raw_ready_output: &'a Path,
     pub(super) context: &'a OperationContext,
+}
+
+/// The repair note for a run whose only change dropped a PC Engine copier header, which is no
+/// checksum fix.
+fn pce_header_removal_note(repaired_profiles: &[&str]) -> Option<String> {
+    (repaired_profiles == ["pce-tg16"])
+        .then(|| format!("removed {ROM_HEADER_BYTES}-byte copier header (pce-tg16)"))
 }
 
 impl CliApp {
