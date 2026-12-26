@@ -1327,6 +1327,7 @@ function WebappRoot({
                     <ApplyPatchRoute
                       cheatsPage={workflowEntry === "apply-cheats"}
                       weaveSession={weaveSession}
+                      onAlwaysPatchAnyway={actions.onAlwaysPatchAnyway}
                       onWeavePackageChange={actions.onPatcherWeavePackageChange}
                       onInputsChange={actions.onPatcherInputsChange}
                       onPatchesChange={actions.onPatcherPatchesChange}
@@ -1343,6 +1344,7 @@ function WebappRoot({
                     <WeaveRoute
                       mode="weave"
                       weaveSession={weaveSession}
+                      onAlwaysPatchAnyway={actions.onAlwaysPatchAnyway}
                       onWeavePackageChange={actions.onPatcherWeavePackageChange}
                       onInputsChange={actions.onPatcherInputsChange}
                       onPatchesChange={actions.onPatcherPatchesChange}

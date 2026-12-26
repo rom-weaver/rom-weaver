@@ -3,7 +3,12 @@ import { fireEvent, render } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { createBrowserLocalizer } from "../../src/presentation/localization/index.ts";
-import { describeWrongRom, findWrongRomPatchIndex, isWrongRomPatch } from "../../src/public/react/apply-wrong-rom.ts";
+import {
+  describeWrongRom,
+  findWrongRomPatchIndex,
+  getWrongRomAllowance,
+  isWrongRomPatch,
+} from "../../src/public/react/apply-wrong-rom.ts";
 import { WrongRomWell } from "../../src/public/react/apply-wrong-rom-well.tsx";
 import type { PatchStackItemState } from "../../src/public/react/patcher-presentation.ts";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
@@ -97,31 +102,46 @@ describe("describeWrongRom", () => {
 const button = (container: HTMLElement, id: string) => container.querySelector<HTMLButtonElement>(`#${id}`);
 
 const Harness = ({
-  available = true,
+  available: initiallyAvailable = true,
   includesDamagedPatch = false,
   needs = "right.gba",
+  onAlwaysPatchAnyway,
   onChooseRom = () => undefined,
+  usedInLastRun: initiallyUsed = false,
 }: {
   available?: boolean;
   includesDamagedPatch?: boolean;
   needs?: string;
+  onAlwaysPatchAnyway?: () => void;
   onChooseRom?: () => void;
+  usedInLastRun?: boolean;
 }) => {
-  const [accepted, setAccepted] = useState(false);
+  const [override, setOverride] = useState<"off" | "on" | "used">(initiallyUsed ? "used" : "off");
+  const [available, setAvailable] = useState(initiallyAvailable);
+  const accepted = override === "on";
+  const recovery = {
+    accepted,
+    available,
+    disabled: false,
+    includesDamagedPatch,
+    onAcceptedChange: (next: boolean) => setOverride(next ? "on" : "off"),
+    onAlwaysPatchAnyway:
+      onAlwaysPatchAnyway &&
+      (() => {
+        setAvailable(false);
+        onAlwaysPatchAnyway();
+      }),
+    onChooseRom,
+    usedInLastRun: override === "used",
+  };
   return (
     <RomWeaverSettingsProvider settings={{}}>
       <WrongRomWell
         added="wrong.gba"
+        allowance={getWrongRomAllowance(recovery)}
         detail="Target window checksum mismatch"
         needs={needs}
-        recovery={{
-          accepted,
-          available,
-          disabled: false,
-          includesDamagedPatch,
-          onAcceptedChange: setAccepted,
-          onChooseRom,
-        }}
+        recovery={recovery}
       />
       <output>{String(accepted)}</output>
     </RomWeaverSettingsProvider>
@@ -157,15 +177,43 @@ describe("WrongRomWell", () => {
     fireEvent.click(button(container, "rom-weaver-button-patch-anyway-confirm") as HTMLElement);
     expect(accepted()).toBe("true");
     expect(container.textContent).toContain("You chose to patch it anyway");
+    expect(container.textContent).toContain("Made for a different ROM");
+    expect(container.textContent).not.toContain("This patch needs a different ROM");
     fireEvent.click(button(container, "rom-weaver-button-patch-anyway-back") as HTMLElement);
     expect(accepted()).toBe("false");
     expect(button(container, "rom-weaver-button-patch-anyway")).not.toBeNull();
+  });
+
+  it("saves the choice for every patch only when Always is ticked and confirmed", () => {
+    const onAlwaysPatchAnyway = vi.fn();
+    const { container } = render(<Harness onAlwaysPatchAnyway={onAlwaysPatchAnyway} />);
+    const press = (id: string) => fireEvent.click(button(container, id) as HTMLElement);
+    const always = () => container.querySelector<HTMLInputElement>("#rom-weaver-checkbox-always-patch-anyway");
+    expect(always()).toBeNull();
+    press("rom-weaver-button-patch-anyway");
+    fireEvent.click(always() as HTMLElement);
+    press("rom-weaver-button-patch-anyway-back");
+    press("rom-weaver-button-patch-anyway");
+    // Going back forgets the tick, so a later one-time confirm stays one-time.
+    expect(always()?.checked).toBe(false);
+    press("rom-weaver-button-patch-anyway-confirm");
+    expect(onAlwaysPatchAnyway).not.toHaveBeenCalled();
+    press("rom-weaver-button-patch-anyway-back");
+    press("rom-weaver-button-patch-anyway");
+    fireEvent.click(always() as HTMLElement);
+    press("rom-weaver-button-patch-anyway-confirm");
+    expect(onAlwaysPatchAnyway).toHaveBeenCalledTimes(1);
+    // The full card is gone, so focus moves to the one-line card.
+    expect(document.activeElement?.textContent).toContain("Patching anyway because of your settings.");
   });
 
   it("warns about a damaged patch that would run too", () => {
     const { container } = render(<Harness includesDamagedPatch />);
     fireEvent.click(button(container, "rom-weaver-button-patch-anyway") as HTMLElement);
     expect(container.textContent).toContain("uses the damaged patch as is");
+    expect(render(<Harness available={false} includesDamagedPatch />).container.textContent).toContain(
+      "uses the damaged patch as is",
+    );
   });
 
   it("shows the engine's message only when the patch does not name its ROM", () => {
@@ -175,9 +223,21 @@ describe("WrongRomWell", () => {
     expect(container.textContent).toContain("Target window checksum mismatch");
   });
 
-  it("offers no way past a check that is not enforced", () => {
+  it("still says the ROM was patched anyway after the run, and asks again before the next one", () => {
+    const { container } = render(<Harness usedInLastRun />);
+    expect(container.textContent).toContain("Made for a different ROM");
+    expect(container.textContent).toContain("You chose to patch it anyway");
+    fireEvent.click(button(container, "rom-weaver-button-patch-anyway") as HTMLElement);
+    expect(button(container, "rom-weaver-button-patch-anyway-confirm")).not.toBeNull();
+    // Going back does not undo a run that already happened.
+    fireEvent.click(button(container, "rom-weaver-button-patch-anyway-back") as HTMLElement);
+    expect(container.textContent).toContain("You chose to patch it anyway");
+  });
+
+  it("takes one line when the settings already allow the mismatch", () => {
     const { container } = render(<Harness available={false} />);
-    expect(button(container, "rom-weaver-button-choose-another-rom")).not.toBeNull();
-    expect(button(container, "rom-weaver-button-patch-anyway")).toBeNull();
+    expect(container.querySelector(".pfault")?.textContent).toBe(
+      "Made for a different ROM. Patching anyway because of your settings.",
+    );
   });
 });

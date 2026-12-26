@@ -209,6 +209,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.wrongPageBody"
+msgstr "{count, plural, one {Esta página não pode usar este arquivo.} other {Esta página não pode usar estes arquivos.}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.msu1.summary"
 msgstr "{count} {count, plural, one {trilha} other {trilhas}} de {pack}, com nomes baseados em {name}."
 
@@ -901,6 +906,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.home.alsoMore"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.always"
+msgstr "Sempre aplicar o patch mesmo assim, em todos os patches. Você pode mudar isso nas configurações."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4139,6 +4149,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.allowedTitle"
+msgstr "Feito para outra ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.allowedBySetting"
+msgstr "Feito para outra ROM. O patch será aplicado mesmo assim por causa das suas configurações."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.playlistThesis"
 msgstr ""
 
@@ -4821,6 +4841,11 @@ msgstr "Abrir no Converter"
 #: src/presentation/localization/messages.ts
 msgid "ui.convert.patchAction"
 msgstr "Abrir em Criar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.noteStayAnyway"
+msgstr "Abrir aqui mesmo assim."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8241,13 +8266,3 @@ msgstr "O download de ZIP não está disponível neste navegador."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z e weaves"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.wrongPageBody"
-msgstr "{count, plural, one {Esta página não pode usar este arquivo.} other {Esta página não pode usar estes arquivos.}}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.noteStayAnyway"
-msgstr "Abrir aqui mesmo assim."

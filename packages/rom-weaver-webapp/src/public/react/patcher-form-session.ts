@@ -64,12 +64,17 @@ import { clearApplyEntries } from "./emulator-session-store.ts";
 // chosen weave format) back to the defaults.
 const withoutWeavePackage = ({ weavePackage: _weave, bundlePackage: _bundle, ...rest }: Record<string, unknown> = {}) =>
   rest;
+// The app's flat settings hold requireInputChecksumMatch at the top level and under validation.
+// The wrong-ROM card saves it mid-job, so the session copies it over on its own.
+const withoutRequireMatch = ({ requireInputChecksumMatch: _match, ...rest }: Record<string, unknown> = {}) => rest;
 const createSettingsIdentityKey = (settings: ApplyPatchFormSettings) => {
   const output = withoutWeavePackage(settings.output);
-  return JSON.stringify(
-    { ...withoutWeavePackage(settings), output: Object.keys(output).length ? output : undefined },
-    (_key, value) => (typeof value === "function" ? "[function]" : value),
-  );
+  const identity = {
+    ...withoutRequireMatch(withoutWeavePackage(settings)),
+    output: Object.keys(output).length ? output : undefined,
+    validation: withoutRequireMatch(settings.validation),
+  };
+  return JSON.stringify(identity, (_key, value) => (typeof value === "function" ? "[function]" : value));
 };
 
 const sameStringSet = (left: ReadonlySet<string>, right: ReadonlySet<string>): boolean =>
@@ -130,7 +135,10 @@ const useLocalApplyPatchFormSession = ({
   const [internalSettings, setInternalSettings] = useState<ApplyPatchFormSettings>(defaultSettings);
   const defaultSettingsKey = useMemo(() => createSettingsIdentityKey(defaultSettings), [defaultSettings]);
   const appliedDefaultSettingsKeyRef = useRef(defaultSettingsKey);
-  const [checksumOverrideChecked, setChecksumOverrideChecked] = useState(false);
+  const [checksumOverride, setChecksumOverride] = useState<"off" | "on" | "used">("off");
+  const checksumOverrideChecked = checksumOverride === "on";
+  const setChecksumOverrideChecked = useCallback((checked: boolean) => setChecksumOverride(checked ? "on" : "off"), []);
+  const markChecksumOverrideUsed = useCallback(() => setChecksumOverride("used"), []);
   const session = useLocalPatcherSessionState();
   const {
     localState,
@@ -309,6 +317,18 @@ const useLocalApplyPatchFormSession = ({
     appliedDefaultSettingsKeyRef.current = defaultSettingsKey;
     setInternalSettings(defaultSettings);
   }, [defaultSettings, defaultSettingsKey, settings]);
+
+  const defaultRequireInputChecksumMatch = defaultSettings.validation?.requireInputChecksumMatch;
+  useEffect(() => {
+    setInternalSettings((current) =>
+      current.validation?.requireInputChecksumMatch === defaultRequireInputChecksumMatch
+        ? current
+        : {
+            ...current,
+            validation: { ...current.validation, requireInputChecksumMatch: defaultRequireInputChecksumMatch },
+          },
+    );
+  }, [defaultRequireInputChecksumMatch]);
 
   const clearPendingDownload = useCallback(() => {
     pendingDownloadFileNameRef.current = null;
@@ -550,7 +570,7 @@ const useLocalApplyPatchFormSession = ({
 
   useEffect(() => {
     if (hasStrictInputChecksumMismatch) return;
-    setChecksumOverrideChecked(false);
+    setChecksumOverride("off");
   }, [hasStrictInputChecksumMismatch]);
 
   const localUiState = useMemo(
@@ -559,6 +579,7 @@ const useLocalApplyPatchFormSession = ({
         busy,
         checksumOverrideChecked,
         checksumOverrideNamesDamagedPatch,
+        checksumOverrideUsed: checksumOverride === "used" && (busy || hasPendingDownload),
         disabled,
         effectiveOutputNoticeMessage,
         hasStrictInputChecksumMismatch,
@@ -574,10 +595,12 @@ const useLocalApplyPatchFormSession = ({
       }),
     [
       busy,
+      checksumOverride,
       checksumOverrideChecked,
       checksumOverrideNamesDamagedPatch,
       disabled,
       inputStaging,
+      hasPendingDownload,
       hasStrictInputChecksumMismatch,
       effectiveOutputNoticeMessage,
       inputNoticeMessage,
@@ -672,7 +695,7 @@ const useLocalApplyPatchFormSession = ({
 
   const updateSettings = useCallback(
     (nextSettings: ApplyPatchFormSettings, keepChecksumOverride = false) => {
-      if (!keepChecksumOverride) setChecksumOverrideChecked(false);
+      if (!keepChecksumOverride) setChecksumOverride("off");
       setApplyQueued(false);
       clearDismissibleErrors();
       invalidateCompletedOutputState();
@@ -683,7 +706,8 @@ const useLocalApplyPatchFormSession = ({
   );
   const commitSettings = useCallback(
     (nextSettings: ApplyPatchFormSettings) => {
-      setChecksumOverrideChecked(false);
+      // The finished output stays, so a spent override still describes it.
+      setChecksumOverride((current) => (current === "used" ? current : "off"));
       setApplyQueued(false);
       clearDismissibleErrors();
       if (settings === undefined) setInternalSettings(nextSettings);
@@ -706,7 +730,7 @@ const useLocalApplyPatchFormSession = ({
   }, [activeCompression, activeSettings, effectiveActiveCompression, outputCompressionEdited, updateSettings]);
   const updatePatches = useCallback(
     (nextPatches: BinarySource[]) => {
-      setChecksumOverrideChecked(false);
+      setChecksumOverride("off");
       patchChangePendingRef.current = true;
       setPatchChangePending(true);
       const previousPatchIds = new Set(getBinarySourceListStableIds(activePatches));
@@ -828,7 +852,7 @@ const useLocalApplyPatchFormSession = ({
   );
   const updateInputs = useCallback(
     (nextInputs: BinarySource[]) => {
-      setChecksumOverrideChecked(false);
+      setChecksumOverride("off");
       invalidateCompletedOutputState();
       setPatchInfoByKey((current) =>
         Object.fromEntries(
@@ -1360,7 +1384,7 @@ const useLocalApplyPatchFormSession = ({
       rememberActiveOutputCleanup,
       resetCompletedOutputState,
       setApplyQueued,
-      setChecksumOverrideChecked,
+      markChecksumOverrideUsed,
       setPendingDownloadReadyFileName,
       selectTestView: onSelectView ? () => onSelectView("test") : undefined,
     },
