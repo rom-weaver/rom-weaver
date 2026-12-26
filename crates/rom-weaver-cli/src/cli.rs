@@ -1471,17 +1471,21 @@ fn install_cancel_handler(mode: OutputMode) {
             rom_weaver_core::remove_live_temp_dirs();
             remove_in_progress_outputs();
             crate::render::clear_progress();
+            let message = cancelled_message(&rom_weaver_core::kept_originals_dirs());
             if mode.is_json() {
                 native_output::print_error(
                     mode,
                     "cli",
                     "cancel",
                     "operation.cancelled",
-                    "cancelled",
+                    &message,
                     130,
                 );
             } else {
-                crate::render::write_stderr(format_args!("cancelled\n"));
+                crate::render::write_stderr(format_args!(
+                    "{}\n",
+                    crate::render::display_text(&message)
+                ));
             }
             std::process::exit(130);
         }
@@ -1512,6 +1516,21 @@ fn install_cancel_handler(mode: OutputMode) {
             &format!("could not install the Ctrl-C handler ({error})"),
         );
     }
+}
+
+/// The message of a forced exit. It names the folders with originals that a run was replacing and
+/// did not put back in time.
+#[cfg(not(target_arch = "wasm32"))]
+fn cancelled_message(kept_originals: &[std::path::PathBuf]) -> String {
+    if kept_originals.is_empty() {
+        return "cancelled".to_string();
+    }
+    let folders = kept_originals
+        .iter()
+        .map(|path| format!("`{}`", path.display()))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("cancelled while replacing files; the original files are in {folders}")
 }
 
 /// SIGINT/SIGHUP/SIGTERM dispositions that were SIG_IGN when the process started.
@@ -1589,7 +1608,7 @@ fn run_apply_tui(
 #[cfg(test)]
 mod tests {
     use super::{
-        COMMAND_GROUPS, Cli, cli_command, color_override, default_progress,
+        COMMAND_GROUPS, Cli, cancelled_message, cli_command, color_override, default_progress,
         normalize_legacy_weave_args, progress_override,
     };
     use crate::native_output::OutputMode;
@@ -2125,6 +2144,15 @@ mod tests {
             "crc32",
         ]);
         assert!(matches.is_ok());
+    }
+
+    #[test]
+    fn a_forced_exit_names_the_folders_that_still_hold_originals() {
+        assert_eq!(cancelled_message(&[]), "cancelled");
+        assert_eq!(
+            cancelled_message(&["out/old".into()]),
+            "cancelled while replacing files; the original files are in `out/old`"
+        );
     }
 
     #[test]
