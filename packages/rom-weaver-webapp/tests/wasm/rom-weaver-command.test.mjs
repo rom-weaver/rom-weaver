@@ -56,6 +56,30 @@ describe("rom-weaver command boundary helpers", () => {
     expect(collectRomWeaverRunInputPaths(request)).toEqual(["/work/game.gba", "/work/gba.pack"]);
   });
 
+  it("collects the parent CHD beside the input for differential CHD commands", () => {
+    const extract = createRomWeaverCommand("extract", {
+      input: "/work/hack.chd",
+      output: "/work/out",
+      parent: "/work/game.chd",
+    });
+    expect(collectRomWeaverRunInputPaths(extract)).toEqual(["/work/hack.chd", "/work/game.chd"]);
+
+    const compress = createRomWeaverCommand("compress", {
+      format: "chd",
+      input: ["/work/hack.cue"],
+      output: "/work/hack.chd",
+      parent: "/work/game.chd",
+    });
+    expect(collectRomWeaverRunInputPaths(compress)).toEqual(["/work/hack.cue", "/work/game.chd"]);
+
+    const verify = createRomWeaverCommand("tools-chd-verify", {
+      input: "/work/hack.chd",
+      parent: "/work/game.chd",
+    });
+    expect(getRomWeaverCommandLabel(verify)).toBe("tools-chd-verify");
+    expect(collectRomWeaverRunInputPaths(verify)).toEqual(["/work/hack.chd", "/work/game.chd"]);
+  });
+
   it("builds generated save command branches", () => {
     const command = createRomWeaverCommand("save-set", {
       assignments: ["trainer.money=999999"],

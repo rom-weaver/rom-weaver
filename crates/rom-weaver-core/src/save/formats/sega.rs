@@ -66,6 +66,8 @@ const fn sms(
 /// block, so a libretro `.srm` is 64 KiB even for an 8 KiB chip.
 pub const FORMATS: &[SaveFormatDefinition] = &[
     genesis("genesis_sram_8k", "Cartridge SRAM 8 KiB", &[8 * 1024]),
+    // Gens writes only the address range that Landstalker's header names.
+    genesis("genesis_sram_8240", "Cartridge SRAM 8240 bytes", &[8240]),
     genesis("genesis_sram_16k", "Cartridge SRAM 16 KiB", &[16 * 1024]),
     genesis("genesis_sram_32k", "Cartridge SRAM 32 KiB", &[32 * 1024]),
     genesis("genesis_sram_64k", "Cartridge SRAM 64 KiB", &[64 * 1024]),

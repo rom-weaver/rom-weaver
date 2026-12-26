@@ -47,7 +47,7 @@ test(
 );
 
 test(
-  "the player repeats the PS2 core's speed line on the page's console",
+  "the player repeats the PS2 core's speed line on the page's console and shows the FPS setting's counter",
   async () => {
     // The app log records this page's console, not the player frame's.
     const perfLines = [];
@@ -72,6 +72,12 @@ test(
     expect(perfLines[0]).toMatch(
       /^\[tabstationtoo-perf\] speed \d+% \(\d+\.\d of \d+\.\d fps\), busy ms\/frame EE \d+\.\d .*, renderer (hardware|software)/,
     );
+    const { contentDocument, contentWindow } = document.querySelector(".emulator-player-frame iframe");
+    const game = contentDocument.getElementById("game");
+    contentWindow.EJS_emulator.menuOptionChanged("fps", "show");
+    await expect.poll(() => game.textContent, { timeout: 10_000 }).toMatch(/FPS: \d+\.\d/);
+    contentWindow.EJS_emulator.menuOptionChanged("fps", "hide");
+    expect(game.textContent).not.toMatch(/FPS: \d/);
   },
   BOOT_TIMEOUT_MS + 10_000,
 );

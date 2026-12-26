@@ -992,7 +992,10 @@
   margin-block-start: var(--sp-s);
 }
 .rw-app .pfault-help {
+  display: inline-flex;
+  align-items: center;
   align-self: flex-start;
+  min-block-size: 24px;
   margin-block-start: var(--sp-2xs);
   font-size: 0.74rem;
 }

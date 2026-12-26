@@ -18,6 +18,15 @@ impl<F: Read + Seek> Chd<F> {
             .raw_sha1()
             .or(self.header.sha1())
             .ok_or(Error::UnsupportedVersion)?;
+        self.overall_sha1_for_raw(raw_sha1)
+    }
+
+    /// Computes the overall SHA1 the CHD would carry if its data hashed to `raw_sha1`, from
+    /// its checksummed metadata. Verification passes the SHA1 of the decoded data here, so a
+    /// header whose data SHA1 is right but whose metadata changed still fails.
+    ///
+    /// As with [`overall_sha1`](Chd::overall_sha1), V3 CHDs exclude metadata.
+    pub fn overall_sha1_for_raw(&mut self, raw_sha1: [u8; 20]) -> Result<[u8; 20]> {
         match self.header {
             Header::V3Header(_) => Ok(raw_sha1),
             _ => Ok(self.metadata_list()?.overall_sha1(raw_sha1)),

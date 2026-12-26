@@ -1,7 +1,10 @@
 use super::*;
+use rom_weaver_checksum::parallel_hashing_pays_off;
 use tracing::{debug, trace};
 
-const CSO_EXTRACT_TASK_BYTES: u64 = 8 * 1024 * 1024;
+/// Decoded bytes per extract task. Twice as many decoded tasks as threads are in flight, so this sets
+/// peak memory.
+const CSO_EXTRACT_TASK_BYTES: u64 = 4 * 1024 * 1024;
 
 #[derive(Clone, Debug)]
 struct CsoExtractTask {
@@ -495,17 +498,23 @@ impl CsoContainerHandler {
         tasks
     }
 
+    /// Decode one task. `reader` starts empty. Opening the source can fail, so a worker's first task
+    /// fills it.
     fn decode_extract_task(
         &self,
+        reader: &mut Option<CsoImageReader>,
         source: &Path,
         layout: &Arc<CsoLayout>,
         task: &CsoExtractTask,
     ) -> Result<CsoDecodedExtractChunk> {
-        let mut reader = CsoReader {
-            source: self.open_source(source)?,
-            layout: Arc::clone(layout),
+        let reader = match reader {
+            Some(reader) => reader,
+            None => reader.insert(CsoReader {
+                source: self.open_source(source)?,
+                layout: Arc::clone(layout),
+            }),
         };
-        self.decode_extract_task_from_reader(source, &mut reader, task)
+        self.decode_extract_task_from_reader(source, reader, task)
     }
 
     fn decode_extract_task_from_reader(
@@ -623,6 +632,15 @@ impl ContainerHandlerOperations for CsoContainerHandler {
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
         }
+        let decode_threads = reserve_ordered_extract(
+            context,
+            &execution,
+            OrderedExtract {
+                parallel_hashing: parallel_hashing_pays_off(logical_bytes),
+                task_count: tasks.len(),
+                largest_task_bytes: CSO_EXTRACT_TASK_BYTES.min(logical_bytes),
+            },
+        )?;
         // Hash the decompressed output as it is written so a requested `--checksum` is computed
         // during extract instead of forcing the caller into a second full read of the output,
         // matching the libarchive/chd/rvz extract paths.
@@ -637,21 +655,21 @@ impl ContainerHandlerOperations for CsoContainerHandler {
         )?;
         let source = request.source.clone();
         // Workers MUST share the validated layout and open independent source handles.
-        // The OPFS proxy supports per-task reads for spawned WASM threads.
         let decode_result = if execution.used_parallelism {
             decode_tasks_ordered(
                 &tasks,
-                execution.effective_threads,
+                decode_threads,
                 Self::extract_pipeline_messages(),
                 |task: &CsoExtractTask| task.len,
-                |(), task| self.decode_extract_task(&source, &layout, &task),
+                |reader, task| self.decode_extract_task(reader, &source, &layout, &task),
                 |chunk: CsoDecodedExtractChunk, task_len| {
                     extract_writer.write(chunk.index, chunk.data, task_len)
                 },
             )
         } else {
+            let mut reader = None;
             tasks.iter().try_for_each(|task| {
-                let chunk = self.decode_extract_task(&source, &layout, task)?;
+                let chunk = self.decode_extract_task(&mut reader, &source, &layout, task)?;
                 extract_writer.write(chunk.index, chunk.data, task.len)
             })
         };
@@ -859,7 +877,7 @@ mod reader_regressions {
                         len: 1000,
                     };
                     let chunk = handler
-                        .decode_extract_task(&source, &layout, &task)
+                        .decode_extract_task(&mut None, &source, &layout, &task)
                         .expect("task must not reread the header or index");
                     assert_eq!(chunk.index, index);
                     assert_eq!(chunk.data, data[offset as usize..offset as usize + 1000]);

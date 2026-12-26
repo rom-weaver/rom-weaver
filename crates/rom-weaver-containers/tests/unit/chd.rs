@@ -8,6 +8,7 @@
 use super::*;
 use crate::chd_rs::cdrom::CD_MAX_SECTOR_DATA;
 use crate::chd_rs::compression::ecc::ErrorCorrectedSector;
+use crate::extract_support;
 
 #[test]
 fn split_checksum_workers_share_the_operation_thread_budget() {
@@ -20,24 +21,28 @@ fn split_checksum_workers_share_the_operation_thread_budget() {
 fn shared_pool_disc_extract_keeps_decode_and_checksum_workers_within_the_budget() {
     // 16 requested threads, a 3-track GD-ROM and crc32/md5/sha1: an unbudgeted run kept 16 decode
     // threads beside 3 x 3 checksum workers, past the 20-slot browser pool.
-    let split = disc_extract::split_disc_threads(16, 3, 3, true);
+    let split = extract_support::split_disc_threads(16, 3, 3, true);
     assert_eq!(
         split,
-        disc_extract::DiscThreadSplit {
+        extract_support::DiscThreadSplit {
             decode_threads: 10,
             checksum_threads: Some(2),
         }
     );
     // An "auto" budget on a 32-core host still fits the 20-slot pool.
     assert_eq!(
-        disc_extract::split_disc_threads(32, 3, 3, true),
-        disc_extract::split_disc_threads(16, 3, 3, true)
+        extract_support::split_disc_threads(32, 3, 3, true),
+        extract_support::split_disc_threads(16, 3, 3, true)
     );
     for operation_threads in 1..=64 {
         for outputs in 2..=8 {
             for algorithms in 0..=5 {
-                let split =
-                    disc_extract::split_disc_threads(operation_threads, outputs, algorithms, true);
+                let split = extract_support::split_disc_threads(
+                    operation_threads,
+                    outputs,
+                    algorithms,
+                    true,
+                );
                 let per_output = split.checksum_threads.unwrap();
                 let checksum_workers = if per_output > 1 {
                     per_output * outputs
@@ -62,8 +67,8 @@ fn shared_pool_single_output_extract_caps_decode_threads_only_past_the_pool_limi
     // A single-bin CD or raw extract at 18 threads kept 18 decode threads beside 3 checksum
     // workers, one past the 20-slot pool.
     assert_eq!(
-        disc_extract::split_disc_threads(18, 1, 3, true),
-        disc_extract::DiscThreadSplit {
+        extract_support::split_disc_threads(18, 1, 3, true),
+        extract_support::DiscThreadSplit {
             decode_threads: 13,
             checksum_threads: Some(3),
         }
@@ -71,38 +76,38 @@ fn shared_pool_single_output_extract_caps_decode_threads_only_past_the_pool_limi
     // Below the limit the requested decode budget and the default checksum workers stay as they
     // were: a 2 + 2 split at 4 threads ran a 128 MiB CD extract about 50% slower.
     assert_eq!(
-        disc_extract::split_disc_threads(4, 1, 3, true),
-        disc_extract::DiscThreadSplit {
+        extract_support::split_disc_threads(4, 1, 3, true),
+        extract_support::DiscThreadSplit {
             decode_threads: 4,
             checksum_threads: Some(3),
         }
     );
     assert_eq!(
-        disc_extract::split_disc_threads(13, 1, 3, true),
-        disc_extract::DiscThreadSplit {
+        extract_support::split_disc_threads(13, 1, 3, true),
+        extract_support::DiscThreadSplit {
             decode_threads: 13,
             checksum_threads: Some(3),
         }
     );
     // 14 decode threads plus 3 checksum workers would pass the 16-thread limit.
     assert_eq!(
-        disc_extract::split_disc_threads(14, 1, 3, true),
-        disc_extract::DiscThreadSplit {
+        extract_support::split_disc_threads(14, 1, 3, true),
+        extract_support::DiscThreadSplit {
             decode_threads: 13,
             checksum_threads: Some(3),
         }
     );
     // A one-thread budget hashes inline, so decode keeps its single thread.
     assert_eq!(
-        disc_extract::split_disc_threads(1, 1, 3, true),
-        disc_extract::DiscThreadSplit {
+        extract_support::split_disc_threads(1, 1, 3, true),
+        extract_support::DiscThreadSplit {
             decode_threads: 1,
             checksum_threads: Some(1),
         }
     );
     for operation_threads in 1..=64 {
         for algorithms in 0..=5 {
-            let split = disc_extract::split_disc_threads(operation_threads, 1, algorithms, true);
+            let split = extract_support::split_disc_threads(operation_threads, 1, algorithms, true);
             let per_output = split.checksum_threads.unwrap();
             let checksum_workers = if per_output > 1 { per_output } else { 0 };
             assert_eq!(per_output, algorithms.min(operation_threads).max(1));
@@ -128,8 +133,8 @@ fn shared_pool_single_output_extract_caps_decode_threads_only_past_the_pool_limi
 #[test]
 fn unbounded_host_disc_extract_keeps_the_full_decode_budget() {
     assert_eq!(
-        disc_extract::split_disc_threads(16, 3, 3, false),
-        disc_extract::DiscThreadSplit {
+        extract_support::split_disc_threads(16, 3, 3, false),
+        extract_support::DiscThreadSplit {
             decode_threads: 16,
             checksum_threads: None,
         }

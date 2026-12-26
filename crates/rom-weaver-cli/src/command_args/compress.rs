@@ -80,6 +80,13 @@ pub struct CompressCommand {
     pub level: CompressionLevelProfile,
     #[cfg_attr(
         not(target_arch = "wasm32"),
+        arg(long = "parent", value_name = "CHD", help = CHD_PARENT_CREATE_HELP)
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub parent: Option<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
         arg(
             long = "force",
             help = "Overwrite the output if it already exists (without this, the command stops instead)"
