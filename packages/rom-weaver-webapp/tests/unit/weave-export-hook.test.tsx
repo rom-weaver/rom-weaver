@@ -304,6 +304,109 @@ describe("useWeaveExport", () => {
     expect(result.current.progress).toBeNull();
   });
 
+  it("creates and saves one weave when the button is pressed twice", async () => {
+    let settle: () => void = () => undefined;
+    const pending = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    const { result } = renderHook(() => useWeaveExport(hookOptions({ waitForPendingWork: () => pending })));
+
+    let runs: Array<Promise<void>> = [];
+    act(() => {
+      runs = [result.current.runExport(), result.current.runExport()];
+    });
+    const busyWhileWaiting = result.current.busy;
+    act(() => void runs.push(result.current.runExport()));
+    settle();
+    await act(async () => {
+      await Promise.all(runs);
+    });
+
+    expect(weaveCreate).toHaveBeenCalledOnce();
+    expect(saveAs).toHaveBeenCalledOnce();
+    expect(busyWhileWaiting).toBe(true);
+    expect(result.current.busy).toBe(false);
+
+    // The finished weave stays on offer, and a double press downloads it once more, not twice.
+    await act(async () => {
+      await Promise.all([result.current.runExport(), result.current.runExport()]);
+    });
+    expect(saveAs).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops at once when it is cancelled while earlier work is pending", async () => {
+    const { result } = renderHook(() =>
+      useWeaveExport(hookOptions({ waitForPendingWork: () => new Promise(() => undefined) })),
+    );
+    let running: Promise<void> | undefined;
+    act(() => {
+      running = result.current.runExport();
+    });
+    act(() => result.current.cancelExport());
+    await act(async () => running);
+
+    expect(result.current.busy).toBe(false);
+    expect(result.current.error).toBe("");
+    expect(weaveCreate).not.toHaveBeenCalled();
+  });
+
+  it("does not keep a weave on offer when its sources changed while it was made", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    weaveCreate.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { result, rerender } = renderHook(
+      ({ revision }) => useWeaveExport(hookOptions({ sourcesRevision: revision })),
+      { initialProps: { revision: "one" } },
+    );
+    let running: Promise<void> | undefined;
+    act(() => {
+      running = result.current.runExport();
+    });
+    await waitFor(() => expect(weaveCreate).toHaveBeenCalledOnce());
+    rerender({ revision: "two" });
+    const stale = output("old.zip");
+    finish({ result: {}, weaveOutput: stale });
+    await act(async () => running);
+
+    expect(saveAs).toHaveBeenCalledWith(stale);
+    // The browser reads the download after saveAs returns, so the file outlives the export.
+    expect(stale.dispose).not.toHaveBeenCalled();
+    expect(result.current.downloadable).toBe(false);
+
+    await act(async () => result.current.runExport());
+    expect(stale.dispose).toHaveBeenCalledOnce();
+    expect(weaveCreate).toHaveBeenCalledTimes(2);
+    expect(result.current.downloadable).toBe(true);
+  });
+
+  it("stops compressing the ROM when it is cancelled", async () => {
+    compressionCreate.mockImplementation(
+      ({ options }: { options?: { signal?: AbortSignal } }) =>
+        new Promise((_resolve, reject) => {
+          options?.signal?.addEventListener("abort", () => reject(new Error("cancelled")), { once: true });
+        }),
+    );
+    const { result } = renderHook(() =>
+      useWeaveExport(
+        hookOptions({
+          initialWeaveRom: true,
+          getSessionSources: () => ({ rom: rom({ recommendedFormat: "rvz" }), patches: [patch()] }),
+        }),
+      ),
+    );
+    act(() => void result.current.runExport());
+    await waitFor(() => expect(compressionCreate).toHaveBeenCalledOnce());
+    act(() => result.current.cancelExport());
+
+    await waitFor(() => expect(result.current.busy).toBe(false));
+    expect(result.current.error).toBe("");
+    expect(weaveCreate).not.toHaveBeenCalled();
+  });
+
   it("keeps a chosen format when the ROM-inclusion default changes", () => {
     const { result, rerender } = renderHook(
       ({ initialWeaveRom }) => useWeaveExport(hookOptions({ initialWeaveRom, initialFormat: "zip" })),

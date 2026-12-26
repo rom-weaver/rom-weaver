@@ -1,4 +1,5 @@
 import { getWeaveRuntime } from "../../lib/runtime/bundle-runtime.ts";
+import { withAbortSignal } from "../../lib/errors.ts";
 import { validatePatchDependencies } from "../../lib/weave/weave-targets.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -297,6 +298,7 @@ const preparePackagedRom = async ({
   weaveRom,
   compressedRomOutputs,
   rom,
+  signal,
   stepProgress,
   wantsWeave,
 }: {
@@ -304,6 +306,7 @@ const preparePackagedRom = async ({
   weaveRom: boolean;
   compressedRomOutputs: PublicOutput[];
   rom: NonNullable<ApplyWorkflowWeaveSources["rom"]>;
+  signal?: AbortSignal;
   stepProgress: (label: string) => void;
   wantsWeave: boolean;
 }) => {
@@ -337,6 +340,7 @@ const preparePackagedRom = async ({
   const compressed = await createCompression({
     fileName: rom.fileName,
     format: targetFormat,
+    options: { signal },
     outputName,
     romSpecific: { [targetFormat]: { sourceFileName: rom.fileName } },
     source: rom.source,
@@ -378,6 +382,12 @@ const useWeaveExport = ({
   const [progress, setProgress] = useState<WeaveExportProgress | null>(null);
   const [downloadableOutput, setDownloadableOutput] = useState<PublicOutput | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  // `busy` reaches the button only after a render, so a second click needs its own lock.
+  const runningRef = useRef(false);
+  // Counts changes to what the weave packs. An export that one of them overtook is saved but not kept on offer.
+  const contentsRevisionRef = useRef(0);
+  // That export's file. The browser can still be reading its download, so it stays until the next export.
+  const overtakenOutputRef = useRef<PublicOutput | null>(null);
   const downloadableOutputRef = useRef<PublicOutput | null>(null);
   const weaveMetaByIdRef = useRef(weaveMetadataSignature(weaveMetaById));
   const patchBasisRef = useRef(patchBasis);
@@ -396,7 +406,8 @@ const useWeaveExport = ({
 
   const downloadExport = useCallback(async () => {
     const output = downloadableOutputRef.current;
-    if (!output) return;
+    if (!output || runningRef.current) return;
+    runningRef.current = true;
     setBusy(true);
     setError("");
     setProgress(
@@ -412,6 +423,7 @@ const useWeaveExport = ({
     } catch (downloadError) {
       setError(downloadError instanceof Error ? downloadError.message : String(downloadError));
     } finally {
+      runningRef.current = false;
       setProgress(null);
       setBusy(false);
     }
@@ -422,18 +434,22 @@ const useWeaveExport = ({
       await downloadExport();
       return;
     }
+    if (runningRef.current) return;
+    runningRef.current = true;
     const exportName = getName?.().trim() || "";
-    await waitForPendingWork?.();
+    const contentsRevision = contentsRevisionRef.current;
     const outputs: PublicOutput[] = [];
     const compressedRomOutputs: PublicOutput[] = [];
     const retainedOutputs = new Set<PublicOutput>();
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
+    disposeWeaveOutput(overtakenOutputRef.current);
+    overtakenOutputRef.current = null;
     setBusy(true);
     setError("");
     try {
-      abortController.signal.throwIfAborted();
-      const sources = await getSessionSources();
+      await withAbortSignal(Promise.resolve(waitForPendingWork?.()), abortController.signal);
+      const sources = await withAbortSignal(Promise.resolve(getSessionSources()), abortController.signal);
       const cheats = getCheats?.() || [];
       if (sources.error) {
         setError(sources.error);
@@ -496,6 +512,7 @@ const useWeaveExport = ({
         weaveRom,
         compressedRomOutputs,
         rom: exportRom,
+        signal: abortController.signal,
         stepProgress,
         wantsWeave: true,
       });
@@ -527,8 +544,10 @@ const useWeaveExport = ({
       outputs.push(weaveOutput, ...(archiveOutput ? [archiveOutput] : []));
       if (abortController.signal.aborted) return;
       const downloadOutput = archiveOutput || weaveOutput;
-      downloadableOutputRef.current = downloadOutput;
-      setDownloadableOutput(downloadOutput);
+      if (contentsRevisionRef.current === contentsRevision) {
+        downloadableOutputRef.current = downloadOutput;
+        setDownloadableOutput(downloadOutput);
+      } else overtakenOutputRef.current = downloadOutput;
       retainedOutputs.add(downloadOutput);
       onComplete?.(result);
       setProgress(
@@ -548,6 +567,7 @@ const useWeaveExport = ({
           .filter((output) => !retainedOutputs.has(output))
           .map((output) => output.dispose().catch(() => undefined)),
       );
+      runningRef.current = false;
       setProgress(null);
       setBusy(false);
     }
@@ -575,6 +595,7 @@ const useWeaveExport = ({
   // already-created export - the action drops back to "create" instead of
   // offering a download that no longer matches the selection.
   const clearDownloadable = useCallback(() => {
+    contentsRevisionRef.current += 1;
     const output = downloadableOutputRef.current;
     if (!output) return;
     downloadableOutputRef.current = null;
@@ -621,6 +642,8 @@ const useWeaveExport = ({
       const output = downloadableOutputRef.current;
       downloadableOutputRef.current = null;
       disposeWeaveOutput(output);
+      disposeWeaveOutput(overtakenOutputRef.current);
+      overtakenOutputRef.current = null;
     },
     [],
   );
