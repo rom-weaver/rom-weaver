@@ -180,23 +180,23 @@ rom-weaver patch apply -i "Game.sfc" --patch hack.bps -o "Game (Hack).sfc" --msu
 To rename a pack for a ROM you already have:
 
 ```sh
-rom-weaver tools msu1 -i "Game MSU-1 pack/" --rom "Game (Hack).sfc"
+rom-weaver rename -i "Game MSU-1 pack/" --rom "Game (Hack).sfc" -o .
 ```
 
-Both warn on missing tracks and bad tracks. Track checks catch invalid headers, empty audio, partial stereo frames, and out-of-range loop points. [`tools msu1`](../reference/cli.md#tools) lists the flags and checks.
+Both warn on missing tracks and bad tracks. Track checks catch invalid headers, empty audio, partial stereo frames, and out-of-range loop points. `rename` moves the pack files; add `--mode copy` to keep them. [`rename`](../reference/cli.md#rename) lists the flags and checks.
 
 ## Undo a PPF patch
 
 Use the patched ROM and the exact PPF3 patch that changed it. The patch must include undo data. Create one with `rom-weaver patch create --original original.bin --modified modified.bin -o change.ppf --ppf-undo`.
 
 ```sh
-rom-weaver tools ppf-undo -i patched.bin --patch change.ppf -o restored.bin --no-compress
+rom-weaver patch undo -i patched.bin --patch change.ppf -o restored.bin --no-compress
 ```
 
 To restore from archived ROM and patch inputs and compress the result:
 
 ```sh
-rom-weaver tools ppf-undo \
+rom-weaver patch undo \
   -i patched.zip --select game.bin \
   --patch change.zip --patch-select change.ppf \
   -o restored.zip
@@ -206,7 +206,7 @@ See [compression overrides](../reference/cli.md#output-and-compression) for othe
 
 Compare the restored file with the original's known checksum before you use it. If the patch lacks undo data, restore your backup instead.
 
-The [tools reference](../reference/cli.md#tools) lists the inputs and limits.
+The [`patch undo` reference](../reference/cli.md#undo-a-ppf3-patch) lists the inputs and limits.
 
 ## Where next
 

@@ -57,14 +57,15 @@ fn extract_heap_reserve_covers_the_frames_in_flight() {
         hash_workers,
     };
     // Four decoders hold eight 8 MiB frames, their stacks and scratch, and a 2 MiB window each.
+    // One more frame covers fragmentation.
     assert_eq!(
         z3ds_extract_heap_reserve(&threads(4, 0), 100, 8 * MIB, 2 * MIB),
-        (8 * 8 + 4 * (3 + 2) + 8) * MIB
+        (9 * 8 + 4 * (3 + 2) + 8) * MIB
     );
     // Checksum workers hold three more frames and their own stacks.
     assert_eq!(
         z3ds_extract_heap_reserve(&threads(4, 3), 100, 8 * MIB, 2 * MIB),
-        (11 * 8 + 4 * (3 + 2) + 3 * 2 + 8) * MIB
+        (12 * 8 + 4 * (3 + 2) + 3 * 2 + 8) * MIB
     );
     // An image with fewer frames never holds more than it has.
     assert_eq!(
@@ -75,6 +76,18 @@ fn extract_heap_reserve_covers_the_frames_in_flight() {
         z3ds_extract_heap_reserve(&threads(usize::MAX, 3), usize::MAX, 8 * MIB, 0),
         usize::MAX
     );
+}
+
+#[test]
+fn extract_threads_drop_decoders_until_the_heap_reserve_fits() {
+    const MIB: usize = 1024 * 1024;
+    for (frame_mib, decode) in [(8, 13), (32, 8), (512, 1)] {
+        let threads = Z3dsExtractThreads::split(20, 20, 3, true).fit_heap(768 * MIB, |threads| {
+            z3ds_extract_heap_reserve(threads, 100, frame_mib * MIB, 8 * MIB)
+        });
+        assert_eq!(threads.decode, decode, "{frame_mib} MiB frames");
+        assert_eq!(threads.hash_workers, 3, "{frame_mib} MiB frames");
+    }
 }
 
 #[test]

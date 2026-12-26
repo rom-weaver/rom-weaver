@@ -141,6 +141,7 @@ export type RomWeaverWorkerResponse =
   | RomWeaverWorkerErrorMessage;
 
 export type RomWeaverWorkerStreamMessage =
+  | RomWeaverWorkerErrorMessage
   | RomWeaverWorkerProgressEventMessage
   | RomWeaverWorkerNonJsonLineMessage
   | RomWeaverWorkerTraceEventMessage

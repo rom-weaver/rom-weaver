@@ -36,18 +36,18 @@ impl CliApp {
 
     pub(super) fn run_tools(&self, command: ToolsCommands) -> AppRunOutcome {
         match command {
-            ToolsCommands::PpfUndo(args) => self.run_ppf_undo(args),
+            ToolsCommands::PpfUndo(args) => self.run_ppf_undo(*args),
             ToolsCommands::ChdVerify(args) => self.run_chd_verify(args),
             ToolsCommands::Msu1(args) => self.run_msu1(args),
-            ToolsCommands::Lpl(args) => self.run_lpl(args),
+            ToolsCommands::Lpl(args) => self.run_playlist(args.into()),
         }
     }
 
-    /// `tools chd-verify`: decode every hunk of a CHD and check its stored SHA-1s, writing
+    /// `verify`: decode every hunk of a CHD and check its stored SHA-1s, writing
     /// nothing. The checking itself lives in the CHD handler so hosts other than this CLI can
     /// call it.
-    fn run_chd_verify(&self, args: ChdVerifyCommand) -> AppRunOutcome {
-        let command = "tools-chd-verify";
+    pub(super) fn run_chd_verify(&self, args: ChdVerifyCommand) -> AppRunOutcome {
+        let command = "verify";
         let format = Some(rom_weaver_containers::chd::CHD.name.to_string());
         trace!(
             input = %args.input.display(),
@@ -72,7 +72,7 @@ impl CliApp {
                         format,
                         "validate",
                         format!(
-                            "{label} `{}` is not a CHD file (no MComprHD signature)",
+                            "{label} `{}` is not a CHD file (no MComprHD signature); verify supports only CHD files",
                             path.display()
                         ),
                         None,
@@ -106,8 +106,8 @@ impl CliApp {
         self.finish(command, report)
     }
 
-    fn run_ppf_undo(&self, args: PpfUndoCommand) -> AppRunOutcome {
-        let command = "tools-ppf-undo";
+    pub(super) fn run_ppf_undo(&self, args: PpfUndoCommand) -> AppRunOutcome {
+        let command = "patch-undo";
         let execution = None;
         for (label, path) in [("ROM", &args.rom), ("PPF patch", &args.patch)] {
             if let Some(report) = self.require_readable_file(
@@ -178,7 +178,7 @@ impl CliApp {
                 select,
                 context,
                 AutoExtractResolutionLabels {
-                    command: "tools-ppf-undo",
+                    command: "patch-undo",
                     family: OperationFamily::Patch,
                     format: Some("PPF"),
                     source_label: label,
@@ -266,7 +266,7 @@ impl CliApp {
         )?;
         self.emit_running(
             OperationLabel {
-                command: "tools-ppf-undo",
+                command: "patch-undo",
                 family: OperationFamily::Patch,
                 format: Some("PPF"),
             },
@@ -311,7 +311,7 @@ impl CliApp {
                 (ready_output, Vec::new())
             };
             let (compressed, codec) = self.run_patch_apply_compression(
-                "tools-ppf-undo",
+                "patch-undo",
                 plan,
                 vec![compression_input],
                 &overrides,

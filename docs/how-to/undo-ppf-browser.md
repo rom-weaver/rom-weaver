@@ -28,4 +28,4 @@ If an input is invalid, replace it before restoring. If the patch lacks undo dat
 
 Compare the restored file's checksum with the known original using [Identify](identify-roms-browser.md#compare-a-checksum). Test the copy before replacing any file.
 
-For the terminal command, see [CLI tools](../reference/cli.md#tools). [PPF background](../explanation/patch-formats.md#ppf) explains the format.
+For the terminal command, see [`patch undo`](../reference/cli.md#undo-a-ppf3-patch). [PPF background](../explanation/patch-formats.md#ppf) explains the format.

@@ -8,6 +8,7 @@ Both protocols require a cross-origin-isolated page, `SharedArrayBuffer`, and `A
 ## Table of contents
 
 - [WASI thread-start barrier](#wasi-thread-start-barrier)
+  - [Trapped threads](#trapped-threads)
   - [Nested spawns](#nested-spawns)
 - [OPFS proxy channel](#opfs-proxy-channel)
   - [Control words](#control-words)
@@ -47,6 +48,10 @@ The state values are:
 | 6 | `SHUTDOWN` | The pool is stopping. |
 
 The caller writes the thread ID and argument, stores `REQUESTED`, and wakes the worker. It then blocks in 100 ms slices until the state changes to `RUNNING`, `IDLE`, or `FAILED`. Startup acknowledgement times out after 8 seconds. A worker shell has 5 seconds to report that it is ready. A synchronous spawn waits up to 250 ms for a free pooled worker before returning `EAGAIN` so the guest can retry; asynchronous pool selection and command teardown retain a 30 second limit.
+
+### Trapped threads
+
+A trap ends one WASI thread, or the engine itself, without waking the threads that wait on it. The runner worker then blocks for good, so the page has to learn of the trap another way. A trapped thread posts an `error` message on the run's stream channel. When the engine traps beside running threads, the runner posts the same message to its client before it waits for them. Either message rejects the run with a `rom-weaver engine crashed` error, and the command pool discards the runner.
 
 ### Nested spawns
 

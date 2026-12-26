@@ -36,6 +36,7 @@ const MODULE_IMPORT_FAILURE_MESSAGE_REGEX =
   /\b(importing a module script failed|failed to load module script|failed to fetch dynamically imported module|module script failed to load)\b/i;
 const OUT_OF_MEMORY_MESSAGE_REGEX =
   /\b(out of memory|cannot enlarge memory|memory allocation|not enough memory|bad alloc|ENOMEM|OOM)\b/i;
+const ENGINE_CRASH_MESSAGE_REGEX = /^rom-weaver engine crashed\b/;
 const STORAGE_FULL_MESSAGE_REGEX = /\b(no space left|quota|nospc|enospc|storage is full)\b|QuotaExceededError/i;
 const OUTPUT_WRITE_FAILURE_MESSAGE_REGEX =
   /\b(createwritable|writable|read\/write access|read\/write permission|destination file|output could not be written|modifications are not allowed)\b/i;
@@ -72,7 +73,8 @@ const getSimpleErrorCode = (lower: string): RomWeaverErrorCode | undefined => {
 };
 
 const getPatternErrorCode = (lower: string, message: string): RomWeaverErrorCode => {
-  if (MODULE_IMPORT_FAILURE_MESSAGE_REGEX.test(message)) return "WORKER_FAILED";
+  if (MODULE_IMPORT_FAILURE_MESSAGE_REGEX.test(message) || ENGINE_CRASH_MESSAGE_REGEX.test(message))
+    return "WORKER_FAILED";
   if (lower.includes("checksum")) return "CHECKSUM_MISMATCH";
   if (lower.includes("multi-file output")) return "INVALID_INPUT";
   if (OUT_OF_MEMORY_MESSAGE_REGEX.test(message)) return "OUT_OF_MEMORY";
@@ -133,6 +135,7 @@ const withAbortSignal = async <T>(operation: Promise<T>, signal?: AbortSignal): 
 };
 
 export {
+  ENGINE_CRASH_MESSAGE_REGEX,
   getEngineError,
   getErrorMessage,
   hasEngineErrorCode,

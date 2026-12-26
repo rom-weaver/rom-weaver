@@ -136,7 +136,8 @@ interface ApplyRunLifecycle {
   rememberActiveOutputCleanup: (cleanup: (() => Promise<void> | void) | null | undefined) => void;
   resetCompletedOutputState: () => void;
   setApplyQueued: Dispatch<SetStateAction<boolean>>;
-  setChecksumOverrideChecked: Dispatch<SetStateAction<boolean>>;
+  /** Spends the override: it covers one run, and the next run needs a new choice. */
+  markChecksumOverrideUsed: () => void;
   setPendingDownloadReadyFileName: (fileName: string) => void;
   selectTestView?: () => void;
 }
@@ -722,7 +723,7 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
           rememberAbortController,
           resetCompletedOutputState,
           setApplyQueued,
-          setChecksumOverrideChecked,
+          markChecksumOverrideUsed,
           selectTestView,
         } = lifecycle;
         const { applyPatches, downloadOutput, onApplyComplete, onError, onProgress } = workflow;
@@ -775,7 +776,7 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
         traceApplyPrimaryAction("starting apply");
         setApplyQueued(false);
         const useChecksumOverride = hasStrictInputChecksumMismatch && checksumOverrideChecked;
-        if (useChecksumOverride) setChecksumOverrideChecked(false);
+        if (useChecksumOverride) markChecksumOverrideUsed();
         const runtimeValidationSettings = useChecksumOverride
           ? {
               ...activeSettings.validation,

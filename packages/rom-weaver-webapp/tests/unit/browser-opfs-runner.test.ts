@@ -53,6 +53,7 @@ const harness = vi.hoisted(() => {
     startError: null as Error | null,
     startExitCode: 0,
     threadFailure: null as Error | null,
+    threadsRunning: false,
   };
   return state;
 });
@@ -140,6 +141,7 @@ vi.mock("../../src/wasm/browser-wasi-thread-pool.ts", async (importOriginal) => 
     createBrowserWasiThreadSpawner: vi.fn((args: { envList: string[] }) => {
       harness.spawnerArgs.push(args);
       return {
+        hasRunningWorkers: () => harness.threadsRunning,
         get ready() {
           return harness.spawnerReadyError ? Promise.reject(harness.spawnerReadyError) : Promise.resolve();
         },
@@ -223,6 +225,7 @@ function resetHarness() {
   harness.startError = null;
   harness.startExitCode = 0;
   harness.threadFailure = null;
+  harness.threadsRunning = false;
 }
 
 let instantiatedImports: WebAssembly.Imports | null = null;
@@ -545,6 +548,21 @@ describe("createRomWeaverBrowserOpfs run", () => {
 
     const result = await runner.run(compressCommand());
     expect((result.error as Error).message).toBe("thread 3 crashed");
+  });
+
+  it("reports an engine trap at once when threads still run, since draining them would block", async () => {
+    harness.startError = new Error("unreachable");
+    const runner = await createRunner();
+    const onEngineCrash = vi.fn();
+
+    await runner.run(compressCommand(), { onEngineCrash });
+    expect(onEngineCrash).not.toHaveBeenCalled();
+
+    harness.threadsRunning = true;
+    await runner.run(compressCommand(), { onEngineCrash });
+    expect(onEngineCrash).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: "rom-weaver engine crashed: unreachable" }),
+    );
   });
 
   it("drains the thread spawner and rethrows when the fd build fails", async () => {

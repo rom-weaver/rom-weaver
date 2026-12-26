@@ -3786,18 +3786,9 @@ fn tools_chd_verify_passes_intact_chds_and_children_with_their_parent() {
     let temp = setup_temp_dir();
     let (_, parent, child) = write_parent_child_pair(&temp);
 
-    let json = run_json_events(
-        &[
-            "tools",
-            "chd-verify",
-            "--input",
-            path_str(&parent),
-            "--jsonl",
-        ],
-        0,
-    )
-    .pop()
-    .expect("terminal event");
+    let json = run_json_events(&["verify", "--input", path_str(&parent), "--jsonl"], 0)
+        .pop()
+        .expect("terminal event");
     assert_eq!(json["status"], "succeeded");
     assert_eq!(json["details"]["chd"]["sha1_verified"], true);
     let label = json["label"].as_str().expect("label");
@@ -3809,8 +3800,7 @@ fn tools_chd_verify_passes_intact_chds_and_children_with_their_parent() {
 
     let child_json = run_json_events(
         &[
-            "tools",
-            "chd-verify",
+            "verify",
             "--input",
             path_str(&child),
             "--parent",
@@ -3841,16 +3831,7 @@ fn tools_chd_verify_fails_when_a_hunk_is_corrupted() {
     let corrupt = temp.child("corrupt.chd").path().to_path_buf();
     fs::write(&corrupt, &bytes).expect("corrupt chd");
 
-    let output = command_stdout(
-        &[
-            "tools",
-            "chd-verify",
-            "--input",
-            path_str(&corrupt),
-            "--jsonl",
-        ],
-        1,
-    );
+    let output = command_stdout(&["verify", "--input", path_str(&corrupt), "--jsonl"], 1);
     let json = parse_json_lines(&output).pop().expect("terminal event");
     assert_eq!(json["status"], "failed");
     let label = json["label"].as_str().expect("label");
@@ -3863,8 +3844,7 @@ fn tools_chd_verify_rejects_non_chd_input() {
     fs::write(temp.child("disc.bin").path(), [0_u8; 4096]).expect("fixture");
     let output = command_stdout(
         &[
-            "tools",
-            "chd-verify",
+            "verify",
             "--input",
             path_str(temp.child("disc.bin").path()),
             "--jsonl",
@@ -3879,6 +3859,39 @@ fn tools_chd_verify_rejects_non_chd_input() {
             .contains("is not a CHD file"),
         "{json}"
     );
+    assert!(
+        json["label"]
+            .as_str()
+            .expect("label")
+            .contains("verify supports only CHD files"),
+        "{json}"
+    );
+}
+
+#[test]
+fn old_tools_chd_verify_spelling_keeps_its_flags_and_reports_verify() {
+    let temp = setup_temp_dir();
+    let (_, parent, child) = write_parent_child_pair(&temp);
+    let json = run_json_events(
+        &[
+            "tools",
+            "chd-verify",
+            "-i",
+            path_str(&child),
+            "--parent",
+            path_str(&parent),
+            "-j",
+            "2",
+            "--progress",
+            "--jsonl",
+        ],
+        0,
+    );
+    // The CHD handler labels its own progress events.
+    for event in &json {
+        assert_eq!(event["command"], "verify", "{event}");
+    }
+    assert_eq!(json.last().expect("terminal event")["status"], "succeeded");
 }
 
 #[test]
@@ -3897,16 +3910,7 @@ fn tools_chd_verify_fails_when_the_stored_sha1_does_not_match_the_data() {
     let altered = temp.child("altered.chd").path().to_path_buf();
     fs::write(&altered, &bytes).expect("altered chd");
 
-    let output = command_stdout(
-        &[
-            "tools",
-            "chd-verify",
-            "--input",
-            path_str(&altered),
-            "--jsonl",
-        ],
-        1,
-    );
+    let output = command_stdout(&["verify", "--input", path_str(&altered), "--jsonl"], 1);
     let json = parse_json_lines(&output).pop().expect("terminal event");
     assert_eq!(json["status"], "failed");
     let label = json["label"].as_str().expect("label");

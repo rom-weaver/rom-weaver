@@ -15,7 +15,7 @@ use super::{
 
 const ZIP_FORMAT: &str = "zip";
 
-pub(super) fn is_pack_archive(path: &Path) -> bool {
+pub(crate) fn is_pack_archive(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
         .is_some_and(|extension| {
@@ -78,6 +78,7 @@ fn stage_zip(archive: &Path, temporary: &TempPathAllocator) -> Result<Vec<PackFi
             path: temporary.next_path("entry", None),
             source: format!("{}::{}", archive.display(), entry.path),
             name,
+            folder: crate::weave_apply::parent_dir(archive),
         };
         if stem_with_extension(&pack_file.name, DATA_EXTENSION).is_some()
             || parse_track_name(&pack_file.name).is_some()

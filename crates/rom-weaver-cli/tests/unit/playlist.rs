@@ -333,6 +333,18 @@ fn each_layout_places_the_playlist_discs_and_tracks() {
     }
 }
 
+/// Only a typed request can set `rename_in_place`, so no CLI test reaches this refusal.
+#[test]
+fn an_lpl_output_refuses_a_rename_in_place_request() {
+    let mut args = in_place_args(Path::new("games"), &["a.chd"], None);
+    args.output = Some(PathBuf::from("Games.lpl"));
+    let error = args.lpl_job().expect_err("refused");
+    assert!(
+        error.to_string().contains("--rename applies only to"),
+        "{error}"
+    );
+}
+
 #[test]
 fn rename_numbers_discs_in_playlist_order_and_refuses_mds() {
     let discs: Vec<_> = ["b.chd", "a.chd"]
@@ -406,14 +418,17 @@ fn in_place_args(dir: &Path, inputs: &[&str], name: Option<&str>) -> PlaylistCom
         input: inputs.iter().map(|input| dir.join(input)).collect(),
         output: None,
         name: name.map(str::to_string),
-        layout: PlaylistLayout::Flat,
+        layout: None,
         rename: false,
         compress: false,
         no_sort: false,
         flat: false,
         codec: None,
         rename_in_place: true,
+        mode: None,
         threads: rom_weaver_core::ThreadBudget::default(),
+        lpl: Default::default(),
+        from_tools_lpl: false,
     }
 }
 
@@ -563,6 +578,7 @@ fn bundle_args(dir: &Path, output: &str, rename: bool, codec: Option<&str>) -> P
         rename,
         codec: codec.map(str::to_string),
         rename_in_place: false,
+        mode: None,
         ..in_place_args(dir, &["Game CD2.cue", "Game CD1.cue"], Some("Game"))
     }
 }

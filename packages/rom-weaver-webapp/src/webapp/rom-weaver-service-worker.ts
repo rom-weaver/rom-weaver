@@ -938,10 +938,9 @@ const expectedEmulatorJsStamp = (pathname: string): string | undefined => {
   return relativePath ? EMULATORJS_FILES[relativePath] : undefined;
 };
 
-// EmulatorJS adds a `?v=` query to core and report URLs. The offline download uses the bare URL.
-// A listed file's SHA-256 is checked, so one bare-URL entry serves both URLs.
-const emulatorJsCacheUrl = (url: URL): string =>
-  expectedEmulatorJsStamp(url.pathname) ? `${url.origin}${url.pathname}` : url.href;
+// EmulatorJS adds a `v` query to cores and reports. The offline copy stores each file without one, and the
+// SHA-256 stamp already tells versions apart.
+const emulatorJsCacheUrl = (url: URL): string => new URL(url.pathname, url.origin).href;
 
 // `maximumFileSizeToCacheInBytes` below governs only the precache. Runtime
 // EmulatorJS assets use this dedicated cache and are intentionally unaffected.
@@ -1205,6 +1204,8 @@ const removeOutgoingBuildFilesWithoutTabs = async (newPageClientId: string | und
     logServiceWorker("kept outgoing build files; another tab is still open");
     return;
   }
+  // Tabs on the outgoing build also read the packs its own table lists.
+  await offlineWarmup.removeOutdatedIdentifyPacks();
   if (await caches.delete(OUTGOING_BUILD_CACHE_NAME))
     logServiceWorker("removed outgoing build files; no other tab runs them");
 };

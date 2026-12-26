@@ -1,4 +1,4 @@
-import { OUT_OF_MEMORY_MESSAGE_REGEX } from "../../lib/errors.ts";
+import { ENGINE_CRASH_MESSAGE_REGEX, OUT_OF_MEMORY_MESSAGE_REGEX } from "../../lib/errors.ts";
 import { createLogger } from "../../lib/logging.ts";
 import { markWasmFinished } from "../../lib/perf/op-perf-marks.ts";
 import { toThreadBudget } from "../../lib/runtime/compression-thread-budget.ts";
@@ -486,6 +486,7 @@ const FATAL_OPFS_PROXY_MESSAGE_REGEX = /^OPFS proxy (?:request timed out|is pois
 const isRunnerUnrecoverableError = (error: unknown): boolean => {
   if (!(error instanceof Error)) return false;
   return (
+    ENGINE_CRASH_MESSAGE_REGEX.test(error.message) ||
     OUT_OF_MEMORY_MESSAGE_REGEX.test(error.message) ||
     (error.name === "RangeError" && /memory/i.test(error.message)) ||
     FATAL_OPFS_PROXY_MESSAGE_REGEX.test(error.message)

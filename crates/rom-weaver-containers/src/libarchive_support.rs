@@ -32,7 +32,7 @@ use rom_weaver_core::{
     SharedThreadPool, ThreadCapability, ThreadExecution, bounded_items_for_threads,
     check_output_available, create_extract_output_file, decode_memory_budget_bytes,
     emit_container_running_progress, maybe_emit_container_byte_progress, normalize_archive_name,
-    select_kind_filter_matches, should_ignore_common_container_file,
+    select_kind_filter_matches, should_ignore_common_container_file, worker_builder,
 };
 use tracing::{debug, trace};
 
@@ -1801,31 +1801,36 @@ fn extract_libarchive_tasks_parallel(
     };
     let mut write_result = Ok(());
 
-    thread::scope(|scope| -> Result<()> {
-        let producer = thread::Builder::new()
-            .name("rom-weaver-libarchive-extract".to_string())
-            .stack_size(PARALLEL_COORDINATOR_STACK_SIZE_BYTES)
-            .spawn_scoped(scope, || {
-                pool.expect("parallel extract builds a worker pool")
-                    .install(|| {
-                        task_chunks
-                            .into_par_iter()
-                            .try_for_each_with(sender, |sender, chunk| {
-                                extract_libarchive_task_chunk_to_sender(
-                                    source,
-                                    chunk,
-                                    format_name,
-                                    sender,
-                                    &buffer_pool,
-                                )
-                            })
-                    })
-            })
-            .map_err(|error| {
-                RomWeaverError::Validation(format!(
-                    "failed to start parallel {format_name} extract coordinator: {error}"
-                ))
-            })?;
+    let coordinator_started = thread::scope(|scope| -> Result<bool> {
+        let coordinator = || {
+            pool.expect("parallel extract builds a worker pool")
+                .install(|| {
+                    task_chunks
+                        .into_par_iter()
+                        .try_for_each_with(sender, |sender, chunk| {
+                            extract_libarchive_task_chunk_to_sender(
+                                source,
+                                chunk,
+                                format_name,
+                                sender,
+                                &buffer_pool,
+                            )
+                        })
+                })
+        };
+        let spawned = worker_builder(0).and_then(|builder| {
+            builder
+                .name("rom-weaver-libarchive-extract".to_string())
+                .stack_size(PARALLEL_COORDINATOR_STACK_SIZE_BYTES)
+                .spawn_scoped(scope, coordinator)
+        });
+        let producer = match spawned {
+            Ok(producer) => producer,
+            Err(error) => {
+                debug!(format = format_name, %error, "parallel extract coordinator refused");
+                return Ok(false);
+            }
+        };
 
         let mut receiver = Some(receiver);
         while let Some(active_receiver) = receiver.as_ref() {
@@ -1855,8 +1860,12 @@ fn extract_libarchive_tasks_parallel(
                 output.archive_name
             )));
         }
-        Ok(())
+        Ok(true)
     })?;
+    if !coordinator_started {
+        // The browser pool can be full of parked rayon workers, so extract on this thread.
+        return extract_libarchive_tasks_serial(request, tasks, context, progress);
+    }
     Ok((writer.written_bytes, writer.output_checksums))
 }
 

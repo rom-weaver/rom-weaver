@@ -29,10 +29,10 @@ mod threads;
 
 pub use access::{access_advice, effective_ids, in_container};
 pub use cancel::{
-    CancellationToken, clear_in_progress_outputs, complete_in_progress_output,
-    process_cancellation_token, register_in_progress_output, register_live_temp_dir,
-    remove_in_progress_outputs, remove_live_temp_dirs, unregister_live_temp_dir,
-    with_output_creation,
+    CancellationToken, changes_committed, clear_in_progress_outputs, complete_in_progress_output,
+    mark_changes_committed, process_cancellation_token, register_in_progress_output,
+    register_live_temp_dir, remove_in_progress_outputs, remove_live_temp_dirs,
+    unregister_live_temp_dir, with_output_creation,
 };
 pub use common_files::{
     ArchiveEntryKindFilter, COMMON_CONTAINER_FILE_EXTENSIONS, CONTAINER_FILTER_FILE_EXTENSIONS,
@@ -53,7 +53,7 @@ pub use context::{
 pub use disc_sheet::{
     DiscSheetKind, DiscSheetRefs, detect_disc_sheet, enumerate_disc_sheet_file_names,
     enumerate_disc_sheet_refs, enumerate_gdi_file_offsets, parse_disc_sheet_refs_from_text,
-    sibling_gdi_path,
+    sibling_gdi_path, split_byte_order_mark,
 };
 pub use env::{app_version, env_u64, env_u64_opt};
 pub use error::{
@@ -80,9 +80,9 @@ pub use io::{
     SharedBlockCacheReader, StagedOutput, TempPathAllocator, bounded_items_for_threads,
     check_output_available, copy_cancelable, copy_file_naming_paths,
     copy_file_retrying_interrupted, copy_retrying_interrupted, create_extract_output_file,
-    ensure_output_available, file_starts_with, files_equal, native_file_identity_matches,
-    ordered_streaming_compress, overwrite_refusal, paths_refer_to_same_file, read_full, read_up_to,
-    retry_interrupted,
+    ensure_output_available, file_starts_with, files_equal, files_equal_cancelable,
+    native_file_identity_matches, ordered_streaming_compress, overwrite_refusal,
+    paths_refer_to_same_file, read_full, read_up_to, retry_interrupted,
 };
 pub use media_topology::{
     ComponentId, ComponentRole, DetectionConfidence, DetectionEvidence, MediaComponent, MediaKind,
@@ -92,7 +92,9 @@ pub use n64::{
     N64_BIG_ENDIAN_MAGIC, N64_BYTE_SWAPPED_MAGIC, N64_LITTLE_ENDIAN_MAGIC, N64ByteOrder,
 };
 pub use natural_order::{natural_cmp_by, natural_cmp_ignore_case};
-pub use parallel_heap::{parallel_heap_reserve, reserve_parallel_heap};
+pub use parallel_heap::{
+    PARALLEL_HEAP_RESERVE_MAX_BYTES, parallel_heap_reserve, reserve_parallel_heap,
+};
 pub use patch_support::{checksum_validation_suffix, require_single_patch_file};
 pub use progress::{
     ContainerByteProgress, NoopProgressSink, OperationFamily, OperationStatus, ProgressEvent,
@@ -131,7 +133,7 @@ pub use selection::{SelectionMatcher, normalize_archive_name};
 pub use suggest::{closest_name, did_you_mean_suffix};
 pub use threads::{
     SharedThreadPool, ThreadBudget, ThreadCapability, ThreadExecution, ThreadMode,
-    decode_memory_budget_bytes, physical_memory_bytes,
+    decode_memory_budget_bytes, physical_memory_bytes, set_test_worker_limit, worker_builder,
 };
 #[cfg(target_arch = "wasm32")]
 pub use threads::{WASM_MEMORY_BUDGET_BYTES, wasm_linear_memory_used_bytes};

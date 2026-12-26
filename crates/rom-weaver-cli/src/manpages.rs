@@ -147,8 +147,17 @@ pub fn write_man_pages(
     Ok(count)
 }
 
-/// Like [`page_name`], but maps alternate command names (`inspect`, `bundle`, ...) onto
-/// the canonical command the page is generated for.
+/// Hidden old command paths, which get no page, and the paths that replaced them.
+const MOVED_COMMANDS: &[(&[&str], &[&str])] = &[
+    (&["identify", "database"], &["database"]),
+    (&["tools", "ppf-undo"], &["patch", "undo"]),
+    (&["tools", "chd-verify"], &["verify"]),
+    (&["tools", "msu1"], &["rename"]),
+    (&["tools", "lpl"], &["playlist"]),
+];
+
+/// Like [`page_name`], but maps alternate names (`inspect`, `bundle`, ...) and
+/// [`MOVED_COMMANDS`] to canonical commands.
 pub fn page_name_with_aliases(topics: &[String]) -> String {
     let mut command = crate::cli::cli_command();
     command.build();
@@ -167,6 +176,13 @@ pub fn page_name_with_aliases(topics: &[String]) -> String {
         };
         canonical.push(sub.get_name().to_string());
         current = sub;
+    }
+    let moved = MOVED_COMMANDS.iter().find(|(old, _)| {
+        let start = canonical.iter().take(old.len()).map(String::as_str);
+        start.eq(old.iter().copied())
+    });
+    if let Some((old, new)) = moved {
+        canonical.splice(..old.len(), new.iter().map(ToString::to_string));
     }
     tracing::debug!(?topics, ?canonical, "resolved man page alias");
     page_name(&canonical)
