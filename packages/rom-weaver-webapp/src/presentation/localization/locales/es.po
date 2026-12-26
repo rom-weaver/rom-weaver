@@ -6670,6 +6670,11 @@ msgstr "Saltar al contenido principal"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.slot"
+msgstr "Ranura {n}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.slotIndex"
 msgstr "ranura {slot} · índice {index}"
 
