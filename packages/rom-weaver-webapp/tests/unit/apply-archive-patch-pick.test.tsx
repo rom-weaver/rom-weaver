@@ -68,7 +68,7 @@ const prepared = (fileName: string) => ({
   fileSize: 8,
 });
 const drop = async (container: HTMLElement, dropped: string | File) => {
-  const picker = container.querySelector("#rom-weaver-input-file-unified") as HTMLInputElement;
+  const picker = container.querySelector('input[id^="rom-weaver-input-file-unified"]') as HTMLInputElement;
   await act(async () => {
     Object.defineProperty(picker, "files", {
       configurable: true,
@@ -102,10 +102,10 @@ const appliedPatchNames = () =>
   );
 const archiveStagings = () => mocks.prepareInputFile.mock.calls.filter(([source]) => source.name === "pack.zip").length;
 
-const renderForm = () =>
+const renderForm = (props: Parameters<typeof ApplyPatchForm>[0] = {}) =>
   render(
     <RomWeaverSettingsProvider settings={{ postApplyDownloadBehavior: "show", postApplyTestBehavior: "hide" }}>
-      <ApplyPatchForm />
+      <ApplyPatchForm {...props} />
     </RomWeaverSettingsProvider>,
   ).container;
 
@@ -231,6 +231,30 @@ describe("one patch picked from an archive", () => {
     await press(container, "button-apply");
     await vi.waitFor(() => expect(appliedPatchNames()).toEqual([["one.ips"]]));
     expect(archiveStagings()).toBe(1);
+  });
+
+  it("is listed once on Create when a patch is added while a new ROM loads", async () => {
+    const container = renderForm({ mode: "create" });
+    await drop(container, "rom.sfc");
+    // The ROM and the archive MUST load in separate passes.
+    await pause(400);
+    await drop(container, "pack.zip");
+    await pick(["one.ips"]);
+    await waitForPatches(container, ["one.ips"]);
+    const assets = await mocks.prepareInputAssets();
+    let finishRom!: () => void;
+    mocks.prepareInputAssets.mockReset();
+    mocks.prepareInputAssets.mockReturnValue(
+      new Promise((resolve) => {
+        finishRom = () => resolve(assets);
+      }),
+    );
+    await drop(container, "new.sfc");
+    await vi.waitFor(() => expect(mocks.prepareInputAssets).toHaveBeenCalled());
+    await drop(container, "last.ips");
+    await pause(200);
+    await act(async () => finishRom());
+    await waitForPatches(container, ["one.ips", "last.ips"]);
   });
 
   it("is asked for again when the archive is removed and added again", async () => {

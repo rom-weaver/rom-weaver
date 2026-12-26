@@ -292,6 +292,11 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     (patches: BinarySource[]) => patches.map((patch) => pickedPatchesRef.current.get(patch) ?? patch),
     [],
   );
+  /** The reverse: the list keeps showing the archive, so a pick MUST NOT look like a newly found patch. */
+  const toListedPatches = useCallback((patches: BinarySource[]) => {
+    const listed = new Map([...pickedPatchesRef.current].map(([archive, picked]) => [picked, archive]));
+    return patches.map((patch) => listed.get(patch) ?? patch);
+  }, []);
   const workflowOutputOverridesKeyRef = useRef("");
   const prepareHandlersRef = useRef<ApplyWorkflowPrepareHandlers | null>(null);
   const { onSettingsChange } = props;
@@ -1562,7 +1567,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
           weaveSourcesRef.current = workflow.getWeaveExportSources();
           const infos = toStagedInputInfos(stagedInput, input.inputs);
           if (mode === "create" || !input.patches.length) {
-            const implicitPatchSources = workflow.getPatchSources().filter(isReactBinarySource);
+            const implicitPatchSources = toListedPatches(workflow.getPatchSources().filter(isReactBinarySource));
             if (implicitPatchSources.length) {
               const buildInfo = createPatchStageInfoMapper(infos);
               const implicitPatchInfos = workflow
@@ -1586,7 +1591,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         },
       );
     },
-    [enqueueStageBatch, mode],
+    [enqueueStageBatch, mode, toListedPatches],
   );
 
   const stagePatches = useCallback(
@@ -1626,21 +1631,18 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
               ...workflowSyncRef.current,
               patches: fannedPatchSources.slice(),
             };
+            const listedPatches = toListedPatches(fannedPatchSources);
             const fannedInfos = patches.map((patch, index) =>
-              buildInfo(
-                patch,
-                index,
-                getReactBinarySourceFileName(fannedPatchSources[index] || null, `Patch ${index + 1}`),
-              ),
+              buildInfo(patch, index, getReactBinarySourceFileName(listedPatches[index] || null, `Patch ${index + 1}`)),
             );
-            handlers.onImplicitPatches(fannedPatchSources, fannedInfos);
+            handlers.onImplicitPatches(listedPatches, fannedInfos);
             return fannedInfos;
           }
           return patches.map((patch, index) => buildInfo(patch, index, originalNames[index] || `Patch ${index + 1}`));
         },
       );
     },
-    [enqueueStageBatch],
+    [enqueueStageBatch, toListedPatches],
   );
 
   // The deep dry-run validation is deferred out of staging so the patch card can render its info +
