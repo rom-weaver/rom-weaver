@@ -946,6 +946,8 @@ const readPs2MemoryCard = async (session: EmulatorSaveSession): Promise<Uint8Arr
     logger.warn("could not read the stored PS2 memory card; playing an erased one that is not stored", {
       message: error instanceof Error ? error.message : String(error),
     });
+    // The player now holds the erased card, so its saves MUST NOT count as progress on the one it had before.
+    session.stored = undefined;
     setEmulatorSavePreview(PS2_MEMORY_CARD_ID, erased);
     return erased;
   }

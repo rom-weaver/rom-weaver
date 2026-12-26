@@ -642,10 +642,12 @@ const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId:
           request("request-load-sram");
           if (window.__romWeaverViewHidden) pauseWhileHidden(emulator);
         };
-        const sendSram = (data) => send("save-sram", data);
-        let onSram = sendSram;
         // Until the core holds the stored save, its memory is blank and MUST NOT replace that save.
         let saveLoaded = false;
+        const sendSram = (data) => {
+          if (saveLoaded) send("save-sram", data);
+        };
+        let onSram = sendSram;
         // The page calls this as it removes the player, because a message sent then would never arrive.
         window.__romWeaverTakeSave = () => {
           if (!saveLoaded) return null;

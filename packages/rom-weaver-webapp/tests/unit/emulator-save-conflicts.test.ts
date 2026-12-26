@@ -24,7 +24,7 @@ const stored = async (gameId = SHA1) => {
 };
 
 /** The game running in its own browser tab: a second copy of the storage module over the same database. */
-const openTab = async ({ core = "snes", saveId = SHA1 } = {}) => {
+const openTab = async ({ core = "snes", hideAtStart = false, saveId = SHA1 } = {}) => {
   vi.resetModules();
   const { registerEmulatorSaveBridge } = await import("../../src/storage/browser/emulator-saves.ts");
   const frame = document.createElement("iframe");
@@ -39,6 +39,7 @@ const openTab = async ({ core = "snes", saveId = SHA1 } = {}) => {
     frame.contentWindow?.postMessage({ gameId: saveId, kind, source: "rom-weaver-emulator" }, "*");
   const loadSave = async () => {
     player.start();
+    if (hideAtStart) sendVisibility("visibility-pause");
     await settle();
   };
   await loadSave();
@@ -192,6 +193,13 @@ describe("a stored save that changed while its game ran", () => {
 });
 
 describe("a stored save that only its own game changes", () => {
+  it("stays when the tab is hidden before the game has loaded it", async () => {
+    await importSave([1, 2]);
+    const player = await openTab({ hideAtStart: true });
+    expect(Array.from(player.memory())).toEqual([1, 2]);
+    expect([await stored(), await stored(COPY)]).toEqual([[1, 2], undefined]);
+  });
+
   it("takes each of several quick saves without a copy", async () => {
     await importSave([1, 2]);
     const player = await openTab();
