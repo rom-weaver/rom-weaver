@@ -17,6 +17,7 @@ import {
   type ThreadWorkerShutdownMessage,
 } from "./browser-wasi-thread-pool-protocol.ts";
 import {
+  measureSleepDuringWait,
   signalThreadStartState,
   THREAD_SLOT_ERROR_INDEX,
   THREAD_SLOT_START_ARG_INDEX,
@@ -412,7 +413,7 @@ export function createBrowserWasiThreadWorkerPool({
     poolSize: number,
     trace: ThreadPoolShell["trace"],
   ): Promise<ThreadPoolShell[]> => {
-    const deadline = Date.now() + THREAD_WORKER_BUSY_RETRY_TIMEOUT_MS;
+    let deadline = Date.now() + THREAD_WORKER_BUSY_RETRY_TIMEOUT_MS;
     while (true) {
       const available = workers.filter((shell) => !(shell.terminated || shell.currentCommand));
       if (available.length >= poolSize) return available.slice(0, poolSize);
@@ -425,7 +426,9 @@ export function createBrowserWasiThreadWorkerPool({
         if (busyShell) throw new Error(`browser wasi thread worker ${busyShell.index} is already busy`);
         throw new Error("browser wasi thread worker pool does not have enough available workers");
       }
+      const startedAt = Date.now();
       await new Promise((resolve) => setTimeout(resolve, THREAD_WORKER_BUSY_RETRY_INTERVAL_MS));
+      deadline += measureSleepDuringWait(startedAt, THREAD_WORKER_BUSY_RETRY_INTERVAL_MS);
     }
   };
 
