@@ -120,7 +120,13 @@ describe("a game opened from Apply", () => {
   it("stays when an older ROM on the Emulator page finishes loading after it", async () => {
     render(page(drop("mine.nes", 1)));
     const mine = await loadOf("mine.nes");
+    const input = document.querySelector('.emulator-test-view input[type="file"]') as HTMLInputElement;
+    expect(input.disabled).toBe(true);
     openResult();
+    // The older load stops at once. The page does not stay busy with it.
+    expect(mine.signal?.aborted).toBe(true);
+    expect(document.querySelector(".emulator-load-progress")).toBeNull();
+    expect(input.disabled).toBe(false);
     await (await loadOf("patched.chd")).finish();
     expect(playing()).toEqual(["patched.chd"]);
     await mine.finish();

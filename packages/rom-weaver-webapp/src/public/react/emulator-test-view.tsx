@@ -543,6 +543,13 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     void frame.requestFullscreen().catch(() => undefined);
   }, []);
 
+  const stopLoading = useCallback(() => {
+    loadAbortControllerRef.current?.abort();
+    loadAbortControllerRef.current = null;
+    setBusy(false);
+    setLoadProgress(null);
+  }, []);
+
   const handleFiles = useCallback(
     async (
       files: File[],
@@ -565,7 +572,10 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       loadAbortControllerRef.current?.abort();
       const abortController = new AbortController();
       loadAbortControllerRef.current = abortController;
-      const isNewest = startOpenRequest();
+      // A game opened from Apply can overtake this load, which MUST NOT keep the page busy until it ends.
+      const isNewest = startOpenRequest(() => {
+        if (loadAbortControllerRef.current === abortController) stopLoading();
+      });
       const cancelled = () =>
         abortController.signal.aborted || loadAbortControllerRef.current !== abortController || !isNewest();
       setBusy(true);
@@ -709,7 +719,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         }
       }
     },
-    [currentGameId, localizer],
+    [currentGameId, localizer, stopLoading],
   );
   // A drop can carry a ROM and its battery save together; the save rides along with the ROM.
   // A save dropped alone waits for the next ROM, like a save the Save editor hands over. It survives a
@@ -795,12 +805,9 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     if (!sampleAbortController) return;
     sampleAbortController.abort();
     sampleAbortControllerRef.current = null;
-    loadAbortControllerRef.current?.abort();
-    loadAbortControllerRef.current = null;
-    setBusy(false);
-    setLoadProgress(null);
+    stopLoading();
     setSampleLoading(false);
-  }, []);
+  }, [stopLoading]);
 
   const loadTestSample = useCallback(
     async (prepareAudio: boolean) => {

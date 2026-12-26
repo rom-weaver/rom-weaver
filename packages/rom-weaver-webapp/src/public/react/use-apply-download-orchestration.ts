@@ -48,7 +48,7 @@ import {
 } from "./emulator-session-store.ts";
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
 import { loadEmulatorRom, releaseLoadedEmulatorRom, renameRomToOutput } from "./components/emulator-load-rom.ts";
-import { startOpenRequest } from "./emulator-open-request.ts";
+import { startOpenRequest, watchOpenRequests } from "./emulator-open-request.ts";
 import { useRomWeaverSettings } from "./settings-context.tsx";
 import { useLatestRef } from "./use-latest-ref.ts";
 import { createIndeterminateWorkflowProgress } from "./workflow-run-hooks.ts";
@@ -107,6 +107,8 @@ interface ApplyRunRequest {
   activePatchOptions?: ApplyPatchRunOptions[];
   activeSettings: ApplyPatchFormSettings;
   applyQueueBlocked: boolean;
+  /** An earlier click waits to run. The session starts that run itself once it can. */
+  applyQueued: boolean;
   busy: boolean;
   canQueueApply: boolean;
   canStartApply: boolean;
@@ -364,6 +366,8 @@ type PostApplyActionsOptions = {
   focusDownload: () => void;
   /** False once the output was discarded, such as by a patch change while its download waits for the user. */
   isCurrent?: () => boolean;
+  /** False once the visitor asked for another game after the Apply click. That game stays. */
+  isNewestGame?: () => boolean;
   loadRom?: typeof loadEmulatorRom;
   onAutomaticActionFailed?: (action: "download" | "test") => void;
   onSelectTestView?: () => void;
@@ -402,6 +406,7 @@ const runPostApplyActions = async ({
   fileName,
   focusDownload,
   isCurrent = () => true,
+  isNewestGame = () => true,
   loadRom = loadEmulatorRom,
   onAutomaticActionFailed,
   onSelectTestView,
@@ -429,7 +434,7 @@ const runPostApplyActions = async ({
     }
   }
 
-  if (!(shouldTest && isCurrent())) return { downloaded, tested: false };
+  if (!(shouldTest && isCurrent() && isNewestGame())) return { downloaded, tested: false };
   if (!core) return { downloaded, tested: false };
 
   let entry = retainedEntry || null;
@@ -679,6 +684,7 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
   // Names this form's boot checks, so a hidden form cannot take them.
   const bootCheckOwner = useId();
   const postApplyResultRef = useRef<ApplyWorkflowResult | null>(null);
+  const isNewestGameRef = useRef<() => boolean>(() => true);
   return useMemo(
     () => ({
       bootCheckOwner,
@@ -747,6 +753,8 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
           patchChangePendingRef,
         } = refs;
         const pendingDownloadResult = pendingDownloadResultRef.current;
+        // A queued run counts from its click, not from when it starts.
+        if (!request.applyQueued) isNewestGameRef.current = watchOpenRequests();
         prepareApplyResources(currentContext, pendingDownloadResult, {
           enabledRef: verifyBootAfterApplyRef,
           owner: bootCheckOwner,
@@ -787,6 +795,7 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
         }
         traceApplyPrimaryAction("starting apply");
         setApplyQueued(false);
+        const isNewestGame = isNewestGameRef.current;
         const useChecksumOverride = hasStrictInputChecksumMismatch && checksumOverrideChecked;
         if (useChecksumOverride) markChecksumOverrideUsed();
         const runtimeValidationSettings = useChecksumOverride
@@ -862,6 +871,7 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
               fileName,
               focusDownload: focusPendingDownload,
               isCurrent,
+              isNewestGame,
               onAutomaticActionFailed: () => {
                 setPostApplyDownloadBehaviorOverride(
                   postApplyDownloadBehaviorWithFallback(postApplyDownloadBehaviorRef.current),
