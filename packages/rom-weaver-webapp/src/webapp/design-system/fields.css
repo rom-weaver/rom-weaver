@@ -390,6 +390,7 @@
   gap: 6px;
   align-items: center;
   width: 100%;
+  min-block-size: 24px;
   padding: 4px 2px;
   margin-block-start: var(--sp-xs);
   font-family: var(--font);

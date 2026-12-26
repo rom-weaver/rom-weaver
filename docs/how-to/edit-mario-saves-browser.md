@@ -22,6 +22,7 @@ Download an edited copy with its checksums repaired. Files stay on your device.
 | Game | Platform | Save file | Edits |
 | --- | --- | --- | --- |
 | Super Mario World | Super Nintendo | 2 KiB SRAM | Level and event flags, submaps, player positions, Switch Palaces, and exit count for each file |
+| Super Mario World 2: Yoshi's Island | Super Nintendo | 32 KiB or 64 KiB SRAM | Lives, and the high score of each open stage, in all three files |
 | Super Mario Kart | Super Nintendo | 2 KiB SRAM | Grand Prix trophies and time trial records |
 | Super Mario RPG | Super Nintendo | 32 KiB SRAM | Scalar fields of one slot; party stats, inventory, and equipment are omitted |
 | Super Mario 64 | Nintendo 64 | 512 B EEPROM, or padded to 2 KiB | One Mario file (A to D) |
@@ -36,6 +37,7 @@ Download an edited copy with its checksums repaired. Files stay on your device.
 | New Super Mario Bros. | Nintendo DS | 8 KiB raw save | Lives, coins, power-up, stored item, and Star Coins spent |
 | Mario & Luigi: Bowser's Inside Story | Nintendo DS | 8 KiB raw save | Coins, item counts, and the stats, level, and experience of Mario, Luigi, and Bowser |
 | Mario Kart DS | Nintendo DS | 256 KiB raw save | Nickname, unlocks, Grand Prix ranks, and mission ranks |
+| Mario Kart 7 | Nintendo 3DS | Decrypted `system0.dat` to `system2.dat` | Coins, StreetPass tags, online wins and losses, and VR points |
 | Wario Land: Super Mario Land 3 | Game Boy | 8 KiB SRAM | Gold, lives, and hearts as raw stored values in three slots |
 
 The [schema catalog](../../data/save-schemas/README.md) lists every field and omission for each game.
@@ -50,10 +52,12 @@ The [schema catalog](../../data/save-schemas/README.md) lists every field and om
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
 2. Add the save file. These games open without a game choice:
    - Super Mario World
+   - Super Mario World 2: Yoshi's Island
    - Super Mario 64 DS
    - New Super Mario Bros.
    - Mario & Luigi: Bowser's Inside Story
    - Mario Kart DS
+   - Mario Kart 7
    - Mario Kart: Double Dash!!
    - Mario Party 4
    - Mario Party 5

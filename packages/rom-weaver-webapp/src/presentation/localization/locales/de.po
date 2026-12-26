@@ -125,6 +125,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.home.routeDisc"
+#~ msgstr "Disc-Image komprimieren"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.routeDiscBody"
+#~ msgstr "Komprimiere ein Disc-Image in ein anderes Format neu, etwa CHD oder RVZ."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", eine Ausgabe-Endung. Die Formatauswahl fügt die Endung hinzu; entferne sie, um einen doppelten Namen zu vermeiden."
 
@@ -412,6 +422,11 @@ msgstr "{page} verwendet keine Patches."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.notUsedHere"
 msgstr "{page} verwendet diese Datei nicht"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.runtime.installingPercentDesc"
+msgstr "{percent} % fertig. Du kannst rom-weaver weiter benutzen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1425,11 +1440,6 @@ msgstr "Zwischengespeicherte Offline-Dateien"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.runtime.installingDesc"
-msgstr "Die App wird für die Offline-Nutzung zwischengespeichert…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.routeChecksumBody"
 msgstr "Berechne Prüfsummen, um zu sehen, ob zwei Dateien übereinstimmen, auch bei anderen Namen."
 
@@ -2150,8 +2160,8 @@ msgstr "Komprimieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeDisc"
-msgstr "Disc-Image komprimieren"
+msgid "ui.home.goCompress"
+msgstr "Komprimieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2267,6 +2277,11 @@ msgstr "Umwandeln"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeConvert"
 msgstr "Konvertieren"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.routeConvert"
+msgstr "Datei konvertieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2877,6 +2892,11 @@ msgstr "Download nach Anwenden"
 #: src/presentation/localization/messages.ts
 msgid "ui.finished.downloadAgain"
 msgstr "Erneut herunterladen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.runtime.downloadDetails"
+msgstr "Details zum Download"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3897,26 +3917,6 @@ msgstr "Installieren mit"
 #: src/presentation/localization/messages.ts
 msgid "ui.status.envPwa"
 msgstr "Installierte App (PWA)"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.installingApp"
-msgstr "App wird installiert"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.installingAppProgress"
-msgstr "App wird installiert: {percent} %"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.installing"
-msgstr "Offline-Kopie wird installiert"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.installingProgress"
-msgstr "Offline-Kopie wird installiert: {percent} %"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5165,6 +5165,11 @@ msgstr "ÜBERLAPPUNG"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.routesCompressBefore"
+msgstr "Dateien in ein ZIP oder 7z packen? Öffne"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.log.viewLabel"
 msgstr "Angezeigtes Protokoll"
 
@@ -5880,11 +5885,6 @@ msgstr "Vorabprüfung bestanden, nichts verglichen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeDiscBody"
-msgstr "Komprimiere ein Disc-Image in ein anderes Format neu, etwa CHD oder RVZ."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.refresh"
 msgstr "Emulator-Spielstände aktualisieren"
 
@@ -6305,6 +6305,11 @@ msgstr "rom-weaver ist ein kostenloser, quelloffener ROM-Patcher und ein ROM-Wer
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.runtime.installingDesc"
+msgstr "rom-weaver wird in diesem Browser gespeichert. Du kannst es weiter benutzen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.runtime.readyDesc"
 msgstr "rom-weaver ist in diesem Browser für die Offline-Nutzung zwischengespeichert. Wenn du online bist, kann die App neuere Inhalte laden."
 
@@ -6460,8 +6465,28 @@ msgstr "Spielstände & Speicher"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.runtime.installing"
+msgstr "Offline-Kopie wird gespeichert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.runtime.installingProgress"
+msgstr "Offline-Kopie wird gespeichert: {percent} %"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.supportNote"
 msgstr "Das Speichern in einen Ordner und das Umbenennen von Discs an Ort und Stelle erfordern Chrome oder Edge auf einem Computer. In jedem Browser kannst du eine ZIP-Datei mit der Playlist und den Discs herunterladen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.runtime.installingApp"
+msgstr "App wird gespeichert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.runtime.installingAppProgress"
+msgstr "App wird gespeichert: {percent} %"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7715,6 +7740,11 @@ msgstr "Wandle einen DeSmuME-DSV- oder GameShark-SP-Spielstand in eine rohe SAV-
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.routeConvertBody"
+msgstr "Wandle ein Disc-Image oder eine ROM in ein anderes Format um, etwa CHD, RVZ, ISO oder ZIP."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkSelectionAll"
 msgstr "Alle einschalten"
 
@@ -8072,6 +8102,11 @@ msgstr "Was rom-weaver kann"
 #: src/presentation/localization/messages.ts
 msgid "ui.console.logsDescription"
 msgstr "Was rom-weaver in diesem Tab getan hat."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.runtime.legend"
+msgstr "Was das Offline-Symbol zeigen kann"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

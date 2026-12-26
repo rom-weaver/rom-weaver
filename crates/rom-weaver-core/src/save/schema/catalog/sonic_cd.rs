@@ -8,19 +8,13 @@
 //! Directory encoding, facts only:
 //! <https://github.com/euan-forrester/save-file-converter/blob/cbb550b59068227c7b53bb055e3c1e2d5b0531d2/frontend/src/save-formats/SegaCd/SegaCd.js>.
 
+use super::sega_cd_backup::{BLOCK_SIZE, find_file};
 use super::*;
-use crate::save::formats::{SEGA_CD_JOINED_SIZE, is_sega_cd_backup_ram};
+use crate::save::formats::SEGA_CD_JOINED_SIZE;
 use tracing::debug;
 
-const BLOCK_SIZE: usize = 0x40;
 const FILE_SIZE: usize = 11 * BLOCK_SIZE;
 const FILE_NAME: &[u8; 11] = b"SONICCD____";
-/// A directory entry's bytes before and after it is encoded.
-const ENTRY_SIZE: usize = 16;
-const ENCODED_ENTRY_SIZE: usize = 0x20;
-/// The last block holds the volume name, the file count, and this signature.
-const FOOTER_SIZE: usize = BLOCK_SIZE;
-const FILE_COUNT_OFFSET: usize = 0x18;
 
 const TITLE_OPTIONS: usize = 0x2a8;
 /// The game treats a save with only this title option as empty.
@@ -72,22 +66,25 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     codec.decode_invalid = text::DecodeInvalid::Replacement {
         character: char::REPLACEMENT_CHARACTER,
     };
-    let fields = fields();
-    debug!(fields = fields.len(), "built Sonic CD save schema");
     let mut games: Vec<_> = VOLUMES
         .iter()
-        .map(|&(id, name, size)| definition(id, name, size, fields.clone()))
+        .map(|&(id, name, size)| definition(id, name, size))
         .collect();
     // The save in a joined file is in the internal half.
     games[0].padded_sizes = vec![SEGA_CD_JOINED_SIZE];
-    build(
+    build_shared_fields(
         games,
         BTreeMap::from([(INITIALS_CODEC.into(), codec)]),
         false,
+        &|_| {
+            let fields = fields();
+            debug!(fields = fields.len(), "built Sonic CD save schema");
+            fields
+        },
     )
 }
 
-fn definition(id: &str, name: &str, size: usize, fields: Vec<FieldDefinition>) -> GameDefinition {
+fn definition(id: &str, name: &str, size: usize) -> GameDefinition {
     // The file has no checksum. The cyclic redundancy check (CRC) of its directory entry locates it.
     let check = rules::Check::new(
         "sonic_cd_empty",
@@ -102,7 +99,6 @@ fn definition(id: &str, name: &str, size: usize, fields: Vec<FieldDefinition>) -
     let copies = layout::Copies::Located(layout::Locator::new(file_offset));
     runtime.layout = Some(file_layout(FILE_SIZE, copies));
     GameDefinition {
-        fields,
         runtime,
         description: "Edits the Time Attack records, the current round, unlocked zones, good \
             futures, Time Stones, and the next special stage. Finds the save through the backup \
@@ -112,49 +108,10 @@ fn definition(id: &str, name: &str, size: usize, fields: Vec<FieldDefinition>) -
     }
 }
 
-/// The offset of the Sonic CD file, from a directory entry whose CRC matches.
+/// The offset of the Sonic CD file, when it is plain and full size.
 fn file_offset(volume: &[u8]) -> Option<usize> {
-    let footer = volume.len().checked_sub(FOOTER_SIZE)?;
-    if !is_sega_cd_backup_ram(volume) {
-        return None;
-    }
-    let count = footer + FILE_COUNT_OFFSET;
-    let count = usize::from(u16::from_be_bytes([volume[count], volume[count + 1]]));
-    let entry = (1..=count.min(footer / ENCODED_ENTRY_SIZE)).find_map(|number| {
-        let entry = read_entry(volume, footer - number * ENCODED_ENTRY_SIZE)?;
-        entry.starts_with(FILE_NAME).then_some(entry)
-    })?;
-    // Byte 11 marks an encoded file. Bytes 12 to 15 hold the start block and the block count.
-    let word = |offset: usize| usize::from(u16::from_be_bytes([entry[offset], entry[offset + 1]]));
-    let start = word(12) * BLOCK_SIZE;
-    let is_plain = entry[11] == 0 && word(14) * BLOCK_SIZE == FILE_SIZE;
-    let is_inside = start >= BLOCK_SIZE && start + FILE_SIZE <= footer;
-    (is_plain && is_inside).then_some(start)
-}
-
-/// Decodes the entry at `offset`. An encoded block keeps 36 bytes in the top six bits of its first
-/// 48. They hold a CRC, two entries, and the inverted CRC.
-fn read_entry(volume: &[u8], offset: usize) -> Option<[u8; ENTRY_SIZE]> {
-    let block = offset - offset % BLOCK_SIZE;
-    let mut decoded = [0; 36];
-    for (input, output) in volume[block..block + 48]
-        .chunks_exact(4)
-        .zip(decoded.chunks_exact_mut(3))
-    {
-        let bits = input
-            .iter()
-            .fold(0u32, |bits, byte| bits << 6 | u32::from(byte >> 2));
-        output.copy_from_slice(&bits.to_be_bytes()[1..]);
-    }
-    let data = &decoded[2..34];
-    let crc = crc16_ccitt(0, data.iter().copied());
-    let stored = u16::from_be_bytes([decoded[0], decoded[1]]);
-    let inverted = !u16::from_be_bytes([decoded[34], decoded[35]]);
-    if crc != stored && crc != inverted {
-        return None;
-    }
-    let half = (offset - block) / ENCODED_ENTRY_SIZE * ENTRY_SIZE;
-    data[half..half + ENTRY_SIZE].try_into().ok()
+    let file = find_file(volume, FILE_NAME)?;
+    (!file.is_encoded && file.length() == FILE_SIZE).then_some(file.start)
 }
 
 fn fields() -> Vec<FieldDefinition> {
