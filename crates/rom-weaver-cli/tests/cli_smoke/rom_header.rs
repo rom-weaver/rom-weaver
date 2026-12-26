@@ -766,3 +766,111 @@ fn header_repair_fails_for_an_unsupported_n64_boot_chip() {
     assert!(label.contains("CIC-6105"), "{label}");
     assert!(!output.exists());
 }
+
+/// [`snes_lorom`] whose game data at the HiROM header offset reads as printable text.
+fn snes_lorom_with_text_at_hirom_offset() -> Vec<u8> {
+    let mut rom = snes_lorom();
+    rom[0xFFC0..0xFFF0].fill(b'A');
+    rom
+}
+
+#[test]
+fn snes_lorom_with_printable_game_data_is_not_read_as_hirom() {
+    let temp = setup_temp_dir();
+    let rom = snes_lorom_with_text_at_hirom_offset();
+    // Without an SNES extension the header also has to look plausible.
+    for name in ["game.sfc", "game.bin"] {
+        let input = write_fixture(&temp, name, &rom);
+        let event = run_tool(&["probe", "--input", path_str(&input)]);
+        let info = &event["details"]["rom_info"];
+        assert_eq!(info["title"], "SMOKE TEST CART", "{name}: {info}");
+        assert_eq!(info["header_offset"], 0x7FC0, "{name}");
+    }
+
+    let input = write_fixture(&temp, "game.sfc", &rom);
+    let output = temp.child("fixed.sfc").path().to_path_buf();
+    run_tool(&[
+        "header",
+        "repair",
+        "--input",
+        path_str(&input),
+        "--output",
+        path_str(&output),
+    ]);
+    let repaired = fs::read(&output).expect("repaired");
+    assert_eq!(&repaired[0xFFDC..0xFFE0], b"AAAA");
+    assert_ne!(&repaired[0x7FDC..0x7FE0], &rom[0x7FDC..0x7FE0]);
+}
+
+#[test]
+fn snes_header_offset_stays_at_hirom_unless_lorom_has_better_evidence() {
+    // Map mode, ROM size byte, and checksum complement and checksum.
+    type Header = (u8, u8, [u8; 4]);
+    const BLANK: Header = (0, 0, [0; 4]);
+    const PAIR: [u8; 4] = [0x34, 0x12, 0xCB, 0xED];
+    let cases: [(&str, Header, Header, usize); 5] = [
+        ("homebrew with nothing to go on", BLANK, BLANK, 0xFFC0),
+        ("spaces at LoROM", (0x20, 0x20, [0x20; 4]), BLANK, 0xFFC0),
+        (
+            "equal evidence",
+            (0x20, 0x09, PAIR),
+            (0x21, 0x09, PAIR),
+            0xFFC0,
+        ),
+        (
+            "HiROM with a wrong checksum",
+            BLANK,
+            (0x21, 0x0A, [0; 4]),
+            0xFFC0,
+        ),
+        (
+            "LoROM with a wrong checksum",
+            (0x20, 0x09, [0; 4]),
+            BLANK,
+            0x7FC0,
+        ),
+    ];
+    let temp = setup_temp_dir();
+    for (name, lorom, hirom, expected) in cases {
+        let mut rom = vec![0xA5_u8; 0x2_0000];
+        for (offset, (map_mode, rom_size, checksum)) in [(0x7FC0, lorom), (0xFFC0, hirom)] {
+            rom[offset..offset + 0x30].fill(0);
+            rom[offset..offset + 21].copy_from_slice(b"SELECTOR CASE        ");
+            rom[offset + 0x15] = map_mode;
+            rom[offset + 0x17] = rom_size;
+            rom[offset + 0x1C..offset + 0x20].copy_from_slice(&checksum);
+        }
+        let input = write_fixture(&temp, "game.sfc", &rom);
+        let output = temp.child("fixed.sfc").path().to_path_buf();
+        run_tool(&[
+            "header",
+            "repair",
+            "--force",
+            "--input",
+            path_str(&input),
+            "--output",
+            path_str(&output),
+        ]);
+        let repaired = fs::read(&output).expect("repaired");
+        let written: Vec<usize> = [0x7FC0, 0xFFC0]
+            .into_iter()
+            .filter(|at| repaired[at + 0x1C..at + 0x20] != rom[at + 0x1C..at + 0x20])
+            .collect();
+        assert_eq!(written, [expected], "{name}");
+    }
+}
+
+#[test]
+fn probe_ignores_the_mapper_high_nibble_of_a_diskdude_nes_header() {
+    let temp = setup_temp_dir();
+    let mut rom = vec![0_u8; 16 + 0x4000];
+    rom[..5].copy_from_slice(b"NES\x1A\x01");
+    rom[6] = 0x10;
+    rom[7..16].copy_from_slice(b"DiskDude!");
+    let input = write_fixture(&temp, "old.nes", &rom);
+    let event = run_tool(&["probe", "--input", path_str(&input)]);
+    let cartridge = event["details"]["rom_info"]["cartridge_type"]
+        .as_str()
+        .expect("cartridge type");
+    assert!(cartridge.starts_with("Mapper 1 "), "{cartridge}");
+}

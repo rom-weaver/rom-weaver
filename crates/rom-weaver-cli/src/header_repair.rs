@@ -22,7 +22,7 @@ const OTHER_SYSTEM_EXTENSIONS: &[&str] = &[
     "wsc", "xiso", "z3ds", "z3dsx", "z64", "zcci", "zcia", "zcxi", "zso",
 ];
 
-const SNES_EXTENSIONS: &[&str] = &["bs", "fig", "gd3", "gd7", "sfc", "smc", "swc"];
+pub(super) const SNES_EXTENSIONS: &[&str] = &["bs", "fig", "gd3", "gd7", "sfc", "smc", "swc"];
 
 /// Header signatures that positively name another system. GBA is checked by its whole boot
 /// logo instead, and MSX's two bytes are too weak to count.

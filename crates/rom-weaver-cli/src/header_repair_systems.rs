@@ -8,6 +8,72 @@
 
 use super::*;
 
+/// The bytes of an SNES internal header, from the title to the vectors the repair checks for.
+pub(super) const SNES_HEADER_BYTES: usize = 0x30;
+
+/// Where a LoROM and a HiROM image keep the internal header, and the low nibbles of the map mode
+/// byte that each mapping uses.
+const SNES_LOROM_HEADER: (usize, [u8; 3]) = (0x7FC0, [0x0, 0x2, 0x3]);
+const SNES_HIROM_HEADER: (usize, [u8; 3]) = (0xFFC0, [0x1, 0x5, 0xA]);
+
+/// Whether the map mode and ROM size bytes hold values an SNES header can have.
+pub(super) fn snes_header_is_plausible(header: &[u8]) -> bool {
+    (0x20..=0x3F).contains(&header[0x15]) && (0x07..=0x0D).contains(&header[0x17])
+}
+
+struct SnesHeaderCandidate {
+    offset: usize,
+    score: u8,
+    plausible: bool,
+}
+
+impl SnesHeaderCandidate {
+    fn new(offset: usize, mapping_nibbles: [u8; 3], header: &[u8]) -> Self {
+        let map_mode = header[0x15];
+        let evidence = [
+            (0x20..=0x3F).contains(&map_mode) && mapping_nibbles.contains(&(map_mode & 0x0F)),
+            (0x07..=0x0D).contains(&header[0x17]),
+            // The stored complement and checksum add up to 0xFFFF.
+            u16::from_le_bytes([header[0x1C], header[0x1D]])
+                == !u16::from_le_bytes([header[0x1E], header[0x1F]]),
+        ];
+        Self {
+            offset,
+            score: evidence.into_iter().map(u8::from).sum(),
+            plausible: snes_header_is_plausible(header),
+        }
+    }
+}
+
+/// The file offset of an SNES image's internal header: the HiROM place unless the LoROM place has
+/// better evidence, or `None` when neither holds a printable title. `read` returns the
+/// [`SNES_HEADER_BYTES`] at an offset, or `None` past the end of the file.
+pub(super) fn snes_header_offset(
+    copier_offset: usize,
+    mut read: impl FnMut(usize) -> Result<Option<Vec<u8>>>,
+) -> Result<Option<usize>> {
+    let mut candidate = |(offset, mapping_nibbles): (usize, [u8; 3])| -> Result<_> {
+        let offset = copier_offset.saturating_add(offset);
+        Ok(read(offset)?
+            .filter(|header| {
+                let title = header[..21].iter();
+                title.filter(|value| (0x20..=0x7E).contains(*value)).count() >= 10
+            })
+            .map(|header| SnesHeaderCandidate::new(offset, mapping_nibbles, &header)))
+    };
+    let hirom = candidate(SNES_HIROM_HEADER)?;
+    let lorom = candidate(SNES_LOROM_HEADER)?;
+    let chosen = match (lorom, hirom) {
+        (Some(lorom), Some(hirom)) => {
+            // One stray matching byte, such as a space read as a map mode, is not enough.
+            let lorom_wins = lorom.score > hirom.score && (lorom.score >= 2 || lorom.plausible);
+            Some(if lorom_wins { lorom } else { hirom })
+        }
+        (lorom, hirom) => hirom.or(lorom),
+    };
+    Ok(chosen.map(|candidate| candidate.offset))
+}
+
 impl CliApp {
     pub(super) fn repair_snes_checksum_file(
         file: &mut File,
@@ -28,17 +94,13 @@ impl CliApp {
             return Ok(HeaderRepairStatus::NotMatched);
         }
 
-        let lo_rom_header = copier_offset.saturating_add(0x7FC0);
-        let hi_rom_header = copier_offset.saturating_add(0xFFC0);
-        let header_offset = if hi_rom_header + 0x30 <= file_len
-            && Self::is_valid_snes_title_file(file, hi_rom_header, file_len)?
-        {
-            hi_rom_header
-        } else if lo_rom_header + 0x30 <= file_len
-            && Self::is_valid_snes_title_file(file, lo_rom_header, file_len)?
-        {
-            lo_rom_header
-        } else {
+        let header_offset = snes_header_offset(copier_offset, |offset| {
+            if offset.saturating_add(SNES_HEADER_BYTES) > file_len {
+                return Ok(None);
+            }
+            Ok(Some(read_vec_at(file, offset as u64, SNES_HEADER_BYTES)?))
+        })?;
+        let Some(header_offset) = header_offset else {
             return Ok(HeaderRepairStatus::NotMatched);
         };
 
@@ -79,22 +141,6 @@ impl CliApp {
         } else {
             Ok(HeaderRepairStatus::Repaired)
         }
-    }
-
-    pub(super) fn is_valid_snes_title_file(
-        file: &mut File,
-        offset: usize,
-        file_len: usize,
-    ) -> Result<bool> {
-        if offset + 21 > file_len {
-            return Ok(false);
-        }
-        let bytes = read_vec_at(file, offset as u64, 21)?;
-        let printable_count = bytes
-            .iter()
-            .filter(|value| (0x20..=0x7E).contains(*value))
-            .count();
-        Ok(printable_count >= 10)
     }
 
     pub(super) fn repair_nes_header_padding_file(

@@ -8,6 +8,10 @@
 //! Detection reads a [`RomHeaderSource`]: the first [`ROM_HEADER_SCAN_BYTES`], the last
 //! [`ROM_TAIL_BYTES`] and, for the GBA, the save-library marker found in the whole file.
 
+use super::header_repair::SNES_EXTENSIONS;
+use super::header_repair_systems::{
+    SNES_HEADER_BYTES, snes_header_is_plausible, snes_header_offset,
+};
 use super::*;
 
 /// How many bytes at the end of a file the Virtual Boy header needs.
@@ -141,6 +145,10 @@ pub struct RomHeaderInfo {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub has_copier_header_size: bool,
+    /// N64 only: the boot chip seeds the checksum in a way the repair does not.
+    #[serde(skip)]
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    unsupported_n64_cic: bool,
 }
 
 impl RomHeaderInfo {
@@ -165,6 +173,7 @@ impl RomHeaderInfo {
             extracted_name: None,
             extracted_path: None,
             has_copier_header_size: false,
+            unsupported_n64_cic: false,
         }
     }
 
@@ -185,17 +194,10 @@ impl RomHeaderInfo {
             "master-system" | "game-gear" => Some("sms-gg"),
             // The repair seeds every N64 checksum as CIC-6101/6102 does; other boot chips seed
             // it differently, so their stored value cannot be judged here.
-            "n64" if self.n64_checksum_seed_supported() => Some("n64"),
+            "n64" if !self.unsupported_n64_cic => Some("n64"),
             "nds" => Some("nds"),
             _ => None,
         }
-    }
-
-    fn n64_checksum_seed_supported(&self) -> bool {
-        self.fields
-            .iter()
-            .find(|field| field.name == "CIC")
-            .is_none_or(|field| matches!(field.value.as_str(), "6101" | "6102" | "7102"))
     }
 
     /// The checksum as stored, before it is compared with the repaired copy.
@@ -428,7 +430,12 @@ fn parse_nes(prefix: &[u8]) -> Option<RomHeaderInfo> {
     }
     let nes2 = header[7] & 0x0C == 0x08;
     let mut info = RomHeaderInfo::new("nes", "Nintendo Entertainment System", 0);
-    let mut mapper = u16::from(header[6] >> 4) | u16::from(header[7] & 0xF0);
+    // Old tools wrote text such as "DiskDude!" over bytes 7-15, which leaves no high nibble.
+    let has_overwritten_tail = !nes2 && header[12..16] != [0; 4];
+    let mut mapper = u16::from(header[6] >> 4);
+    if !has_overwritten_tail {
+        mapper |= u16::from(header[7] & 0xF0);
+    }
     if nes2 {
         mapper |= u16::from(header[8] & 0x0F) << 8;
     }
@@ -647,6 +654,7 @@ fn parse_n64(prefix: &[u8]) -> Option<RomHeaderInfo> {
     );
     if let Some(cic) = detect_n64_cic(prefix, order) {
         info.field("CIC", cic.label());
+        info.unsupported_n64_cic = !cic.uses_6102_algorithm();
     }
     info.field("Entry point", hex8(u32_be(&header, 0x08)?));
     info.field(
@@ -730,11 +738,11 @@ fn parse_nds(prefix: &[u8]) -> Option<RomHeaderInfo> {
     if header[0xC0..0xC4] != GBA_HEADER_MAGIC {
         return None;
     }
-    let (system, name) = match header[0x12] {
-        3 => ("nds", "Nintendo DSi"),
-        _ => ("nds", "Nintendo DS"),
+    let name = match header[0x12] {
+        3 => "Nintendo DSi",
+        _ => "Nintendo DS",
     };
-    let mut info = RomHeaderInfo::new(system, name, 0);
+    let mut info = RomHeaderInfo::new("nds", name, 0);
     info.title = header_text(&header[..12]);
     let code = &header[0x0C..0x10];
     if code.iter().all(u8::is_ascii_alphanumeric) {
@@ -1071,11 +1079,14 @@ fn parse_snes(
     if len <= ROM_HEADER_BYTES {
         return None;
     }
-    let snes_extension = source.extension.is_some_and(|value| {
-        [".sfc", ".smc", ".swc", ".fig", ".gd3", ".gd7", ".bs"]
-            .iter()
-            .any(|candidate| value.eq_ignore_ascii_case(candidate))
-    });
+    let snes_extension = source
+        .extension
+        .and_then(|value| value.strip_prefix('.'))
+        .is_some_and(|value| {
+            SNES_EXTENSIONS
+                .iter()
+                .any(|candidate| value.eq_ignore_ascii_case(candidate))
+        });
     // The same copier offset rule the checksum repair uses, so both read one header.
     let copier = if len as u64 % SNES_COPIER_HEADER_MODULUS == ROM_HEADER_BYTES as u64 {
         ROM_HEADER_BYTES
@@ -1085,31 +1096,18 @@ fn parse_snes(
     if removable.is_some_and(|header| header.kind == "pce-copier") {
         return None;
     }
-    let printable = |offset: usize| {
-        slice(prefix, offset, 21).is_some_and(|title| {
-            title
-                .iter()
-                .filter(|value| (0x20..=0x7E).contains(*value))
-                .count()
-                >= 10
-        })
-    };
-    let hi = copier + 0xFFC0;
-    let lo = copier + 0x7FC0;
-    let header_offset = if hi + 0x30 <= len && printable(hi) {
-        hi
-    } else if lo + 0x30 <= len && printable(lo) {
-        lo
-    } else {
-        return None;
-    };
-    let header = slice(prefix, header_offset, 0x30)?;
+    let header_offset = snes_header_offset(copier, |offset| {
+        Ok((offset + SNES_HEADER_BYTES <= len)
+            .then(|| slice(prefix, offset, SNES_HEADER_BYTES).map(<[u8]>::to_vec))
+            .flatten())
+    })
+    .ok()??;
+    let header = slice(prefix, header_offset, SNES_HEADER_BYTES)?;
     let map_mode = header[0x15];
     let rom_size = header[0x17];
     // A printable run alone is weak evidence in a non-SNES file, so require an SNES extension or
     // a plausible map mode and ROM size byte.
-    let plausible = (0x20..=0x3F).contains(&map_mode) && (0x07..=0x0D).contains(&rom_size);
-    if !snes_extension && !plausible {
+    if !snes_extension && !snes_header_is_plausible(header) {
         return None;
     }
     let mut info = RomHeaderInfo::new("snes", "Super Nintendo", header_offset);

@@ -315,12 +315,12 @@ fn n64_header_in_every_byte_order() {
 
 #[test]
 fn n64_checksum_only_judged_for_the_6102_seed() {
-    let mut info = parse(&n64_big_endian(), ".z64");
-    assert_eq!(info.checksum_profile(), Some("n64"));
-    info.fields.push(RomHeaderField {
-        name: "CIC".to_string(),
-        value: "6105".to_string(),
-    });
+    let mut rom = n64_big_endian();
+    assert_eq!(parse(&rom, ".z64").checksum_profile(), Some("n64"));
+    // Trailer bytes that give the boot code the CRC32 of CIC-6105.
+    rom[0x0FFC..0x1000].copy_from_slice(&[0x8F, 0xE6, 0x5E, 0x21]);
+    let info = parse(&rom, ".z64");
+    assert_eq!(field(&info, "CIC"), Some("6105"));
     assert_eq!(info.checksum_profile(), None);
 }
 
