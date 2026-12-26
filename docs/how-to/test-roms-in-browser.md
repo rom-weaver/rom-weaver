@@ -152,7 +152,7 @@ Use the fullscreen button above the player to enter or leave fullscreen. On iPho
 
 ## Load a save from another emulator
 
-1. Drop the save on the home page or in the Emulator. You can drop its ROM with it.
+1. Drop the save in the Emulator, or on the home page and select **Play with it**. You can drop its ROM with it; the home page then opens the Emulator without asking.
 2. If you dropped the save alone, add the ROM for that game in the Emulator, unless the game is already loaded.
 3. Check your progress in the game's own load menu.
 

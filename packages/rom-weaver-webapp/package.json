@@ -129,6 +129,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
+    "@fontsource/dejavu-sans": "6.0.0",
+    "@fontsource/inter": "6.0.0",
     "@jsquash/avif": "2.1.1",
     "@jsquash/webp": "1.5.0",
     "@lingui/babel-plugin-lingui-macro": "6.13.0",

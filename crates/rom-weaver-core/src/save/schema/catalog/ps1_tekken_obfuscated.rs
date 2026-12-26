@@ -434,7 +434,7 @@ struct Edition {
     product: &'static str,
 }
 
-fn definition(edition: &Edition, block: usize, fields: Vec<FieldDefinition>) -> GameDefinition {
+fn definition(edition: &Edition, block: usize) -> GameDefinition {
     let Edition {
         id,
         title,
@@ -442,7 +442,7 @@ fn definition(edition: &Edition, block: usize, fields: Vec<FieldDefinition>) -> 
         product,
     } = *edition;
     let base = block * BLOCK_SIZE;
-    let mut game = playstation_card::definition(id, title, region, product, block, 1, fields);
+    let mut game = playstation_card::definition(id, title, region, product, block, 1, Vec::new());
     game.runtime.codec = Some(runtime::ByteCodec {
         region: base + PAYLOAD..base + PAYLOAD + PAYLOAD_SIZE,
         decode: deobfuscate,
@@ -465,41 +465,66 @@ fn definition(edition: &Edition, block: usize, fields: Vec<FieldDefinition>) -> 
     game
 }
 
-pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    let mut games = Vec::new();
-    for block in 1..=15 {
-        let layout = Layout {
-            base: block * BLOCK_SIZE,
-        };
-        for (region, product) in [
+/// The releases of one title share one field list in each block.
+struct Title {
+    id: &'static str,
+    name: &'static str,
+    releases: [(&'static str, &'static str); 3],
+    fields: fn(&Layout) -> Vec<FieldDefinition>,
+}
+
+const TITLES: [Title; 2] = [
+    Title {
+        id: "tekken-2",
+        name: "Tekken 2",
+        releases: [
             ("europe", "SCES-00255"),
             ("usa", "SLUS-00213"),
             ("japan", "SLPS-00300"),
-        ] {
-            let edition = Edition {
-                id: "tekken-2",
-                title: "Tekken 2",
-                region,
-                product,
-            };
-            games.push(definition(&edition, block, tekken_2_fields(&layout)));
-        }
-        for (region, product) in [
+        ],
+        fields: tekken_2_fields,
+    },
+    Title {
+        id: "tekken-3",
+        name: "Tekken 3",
+        releases: [
             ("europe-australia", "SCES-01237"),
             ("usa", "SLUS-00402"),
             ("japan", "SLPS-01300"),
-        ] {
+        ],
+        fields: tekken_3_fields,
+    },
+];
+
+fn title_block(title: &Title, block: usize) -> Vec<SchemaSaveHandler> {
+    let layout = Layout {
+        base: block * BLOCK_SIZE,
+    };
+    let games = title
+        .releases
+        .iter()
+        .map(|&(region, product)| {
             let edition = Edition {
-                id: "tekken-3",
-                title: "Tekken 3",
+                id: title.id,
+                title: title.name,
                 region,
                 product,
             };
-            games.push(definition(&edition, block, tekken_3_fields(&layout)));
-        }
-    }
+            definition(&edition, block)
+        })
+        .collect();
     // The directory product code and checksum identify the game, so a card is recognized unselected.
-    build(games, BTreeMap::new(), false)
+    build_shared_fields(games, BTreeMap::new(), false, &|_| (title.fields)(&layout))
+}
+
+pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
+    (1..=playstation_card::BLOCKS)
+        .flat_map(|block| {
+            TITLES
+                .iter()
+                .flat_map(move |title| title_block(title, block))
+        })
+        .collect()
 }
 
 #[cfg(test)]

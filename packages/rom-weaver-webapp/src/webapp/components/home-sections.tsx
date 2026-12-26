@@ -60,7 +60,7 @@ const HOME_TOOLS: readonly HomeTool[] = [
   { body: "ui.home.routeEditedBody", slug: "create-rom-patch", swatch: "weft-2", title: "ui.home.routeEdited" },
   { body: "ui.home.routeWeaveBody", slug: "weave-rom-patches", swatch: "wefts", title: "ui.home.routeWeave" },
   { body: "ui.home.routeTestBody", slug: "rom-emulator", swatch: "verified", title: "ui.home.routeTest" },
-  { body: "ui.home.routeDiscBody", slug: "compress-files", swatch: "muted", title: "ui.home.routeDisc" },
+  { body: "ui.home.routeConvertBody", slug: "convert-files", swatch: "muted", title: "ui.home.routeConvert" },
   { body: "ui.home.routeExtractBody", slug: "extract-files", swatch: "muted", title: "ui.home.routeExtract" },
   { body: "ui.home.routeUnknownBody", slug: "identify-rom", swatch: "muted", title: "ui.home.routeUnknown" },
   { body: "ui.home.routeChecksumBody", slug: "file-checksum", swatch: "seam", title: "ui.home.routeChecksum" },
@@ -152,6 +152,8 @@ const HomeRoutes = ({ featuresHref, route }: HomeRoutesProps): React.ReactElemen
         ))}
       </div>
       <p className="home-routes-more">
+        {localizer.message("ui.home.routesCompressBefore")}{" "}
+        <a href={route("compress-files")}>{localizer.message("ui.home.goCompress")}</a>.{" "}
         {localizer.message("ui.home.routesMoreBefore")}{" "}
         <a href={route("ppf-undo")}>{localizer.message("ui.home.goPpfUndo")}</a>.
       </p>

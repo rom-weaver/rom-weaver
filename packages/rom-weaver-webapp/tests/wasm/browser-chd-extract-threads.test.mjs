@@ -1,23 +1,20 @@
 import { expect, it } from "vitest";
+import { MAX_BROWSER_THREAD_POOL_SIZE } from "../../src/wasm/browser-wasi-thread-sizing.ts";
 import { createRomWeaverCommand } from "../../src/wasm/rom-weaver-command.ts";
-import { assertRunJsonSucceeded, joinGuestPath, withTempFixture, writeGuestFile } from "./test-helpers.mjs";
+import {
+  assertRunJsonSucceeded,
+  extractWithinThreadPool,
+  joinGuestPath,
+  withTempFixture,
+  writeGuestFile,
+} from "./test-helpers.mjs";
 
-// 20 requested threads size the browser WASI pool to its 20-worker cap
-// (`MAX_BROWSER_THREAD_POOL_SIZE`), so a 20-thread decode wave beside the checksum workers overflows it.
-const THREADS = 20;
-const POOL_SIZE = 20;
 const CD_SECTOR_BYTES = 2352;
+// `extractWithinThreadPool` counts spawns, so each image MUST decode in one batch.
 // 400 CD hunks of 8 frames: one decode batch, which splits into one chunk per decode thread.
 const CD_SECTORS = 3200;
 // 1,024 raw hunks of 4 KiB: also one decode batch.
 const RAW_BYTES = 4 * 1024 * 1024;
-// With one decode batch, an extract's spawns are its decode wave plus its checksum workers, so their
-// count is the most pool workers it can hold at once. Counting them is deterministic, unlike waiting
-// for the pool to saturate, which these small chunks can finish before.
-const SPAWN_REQUEST_TRACE = /thread spawn requested/;
-// The spawner traces before it waits on a busy worker and before it refuses a spawn; each refusal
-// costs a 250 ms wait.
-const SATURATED_POOL_TRACE = /thread spawn (waiting for idle pooled worker|no idle pooled worker)/;
 
 function nextSeed(seed) {
   return (Math.imul(seed, 1103515245) + 12345) >>> 0;
@@ -50,33 +47,6 @@ function buildRawImage() {
   return image;
 }
 
-async function extractWithinThreadPool(worker, dir, chdPath, label) {
-  let spawnRequests = 0;
-  const saturationTraces = [];
-  const result = await worker.runJson(
-    createRomWeaverCommand("extract", {
-      checksum: ["crc32", "md5", "sha1"],
-      force: true,
-      input: chdPath,
-      output: joinGuestPath(dir, `${label}-out`),
-      threads: THREADS,
-    }),
-    {
-      onTraceNonJsonLine: (line) => {
-        const text = String(line);
-        if (SPAWN_REQUEST_TRACE.test(text)) spawnRequests += 1;
-        if (SATURATED_POOL_TRACE.test(text)) saturationTraces.push(text);
-      },
-    },
-  );
-  const terminal = assertRunJsonSucceeded(result, { command: "extract" });
-  expect(terminal.effective_threads, label).toBe(THREADS);
-  // A threaded decode wave ran at all, so the bound below is not met trivially.
-  expect(spawnRequests, label).toBeGreaterThan(THREADS / 2);
-  expect(spawnRequests, label).toBeLessThanOrEqual(POOL_SIZE);
-  expect(saturationTraces, label).toEqual([]);
-}
-
 it("single-output CHD extracts fit decode and checksum workers into the browser thread pool", async () => {
   await withTempFixture(async ({ dir, opfsHandle, worker }) => {
     const cuePath = joinGuestPath(dir, "disc.cue");
@@ -101,12 +71,17 @@ it("single-output CHD extracts fit decode and checksum workers into the browser 
             input: [input],
             level: "min",
             output: chdPath,
-            threads: THREADS,
+            threads: MAX_BROWSER_THREAD_POOL_SIZE,
           }),
         ),
         { command: "compress" },
       );
-      await extractWithinThreadPool(worker, dir, chdPath, label);
+      const terminal = await extractWithinThreadPool(worker, {
+        input: chdPath,
+        label,
+        output: joinGuestPath(dir, `${label}-out`),
+      });
+      expect(terminal.effective_threads, label).toBe(MAX_BROWSER_THREAD_POOL_SIZE);
     }
   });
 });

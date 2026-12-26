@@ -436,7 +436,7 @@ impl GameSchema {
             output.fields.retain(|field| {
                 self.fields
                     .iter()
-                    .find(|definition| definition.id == field.id)
+                    .find(|definition| *definition.id == *field.id)
                     .and_then(|definition| definition.behavior.group.as_deref())
                     .is_none_or(|id| {
                         layout
@@ -463,7 +463,7 @@ impl GameSchema {
                         if let Some(group_id) = self
                             .fields
                             .iter()
-                            .find(|definition| definition.id == field.id)
+                            .find(|definition| *definition.id == *field.id)
                             .and_then(|definition| definition.behavior.group.as_deref())
                             && let Some(index) =
                                 layout.groups.iter().position(|group| group.id == group_id)
@@ -598,13 +598,13 @@ impl GameSchema {
             let field = self
                 .fields
                 .iter()
-                .find(|field| field.id == edit.field)
+                .find(|field| *field.id == *edit.field)
                 .expect("validated schema field");
             field.write(&mut logical, &edit.value)?;
-            if let Some(group) = &field.behavior.group
-                && !touched.contains(group)
+            if let Some(group) = field.behavior.group.as_deref()
+                && !touched.iter().any(|seen| seen == group)
             {
-                touched.push(group.clone());
+                touched.push(group.to_owned());
             }
         }
         for effect in &self.runtime.after_edit {
@@ -655,7 +655,7 @@ impl GameSchema {
             if output
                 .fields
                 .iter()
-                .find(|field| field.id == edit.field)
+                .find(|field| *field.id == *edit.field)
                 .map(|field| &field.value)
                 != Some(&edit.value)
             {

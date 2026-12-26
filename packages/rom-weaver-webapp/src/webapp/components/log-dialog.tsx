@@ -84,7 +84,7 @@ const PREVIEW_STATE_LABELS: Record<RuntimeState, string> = {
   active: "Offline active",
   ready: "Offline ready",
   update: "Update ready",
-  installing: "Installing 40%",
+  installing: "Saving 40%",
   online: "Online only",
   disabled: "Offline disabled",
 };
@@ -309,6 +309,20 @@ const StatusRows = ({
           { size: localizer.formatBytes(transferredBytes) },
         )
       : null;
+  const downloading = runtimeState === "installing" && offlineProgress && !offlineProgress.ready;
+  const downloadDetails = [
+    downloading &&
+    typeof offlineProgress.cachedFiles === "number" &&
+    typeof offlineProgress.totalFiles === "number" &&
+    offlineProgress.totalFiles > 0
+      ? localizer.message("ui.runtime.detailFiles", {
+          cached: offlineProgress.cachedFiles,
+          total: offlineProgress.totalFiles,
+        })
+      : null,
+    downloading ? describeWarmupUnit(localizer, offlineProgress) : null,
+    transferDetail,
+  ].filter((detail): detail is string => Boolean(detail));
   const showRemove = (runtimeState !== "disabled" && offlineCopyEnabled) || removing || removeUnavailable;
   const OfflineActionIcon = showRemove ? Trash2 : Download;
   let actionLabel = localizer.message("ui.runtime.downloadOffline");
@@ -358,39 +372,35 @@ const StatusRows = ({
           </span>
         ) : null}
       </div>
-      {runtimeState === "installing" && offlineProgress && !offlineProgress.ready ? (
-        <>
-          {typeof offlineProgress.cachedFiles === "number" &&
-          typeof offlineProgress.totalFiles === "number" &&
-          offlineProgress.totalFiles > 0 ? (
-            <span className="sw-progress-detail">
-              {localizer.message("ui.runtime.detailFiles", {
-                cached: offlineProgress.cachedFiles,
-                total: offlineProgress.totalFiles,
-              })}
-            </span>
-          ) : null}
-          {(() => {
-            const detail = describeWarmupUnit(localizer, offlineProgress);
-            if (!detail) return null;
-            return <span className="sw-progress-detail">{detail}</span>;
-          })()}
-        </>
-      ) : null}
-      {transferDetail ? <span className="sw-progress-detail">{transferDetail}</span> : null}
     </div>
   );
   return (
     <section className="status-group offline-group">
       <h3 className="dlg-section-title">{localizer.message("ui.status.offline")}</h3>
-      <OfflineLegend
-        current={runtimeState}
+      <OfflineCurrentState
         localizer={localizer}
         offlineProgress={offlineProgress}
         onUpdate={onUpdate}
+        state={runtimeState}
       />
       {offlineStatus}
-      {children}
+      <div className="sw-drawers">
+        <OfflineLegend localizer={localizer} />
+        {downloadDetails.length > 0 ? (
+          <Drawer
+            bodyClassName="sw-progress-details"
+            className="sw-details-drawer"
+            label={localizer.message("ui.runtime.downloadDetails")}
+          >
+            {downloadDetails.map((detail) => (
+              <span className="sw-progress-detail" key={detail}>
+                {detail}
+              </span>
+            ))}
+          </Drawer>
+        ) : null}
+        {children}
+      </div>
     </section>
   );
 };
@@ -499,51 +509,90 @@ const AboutPanel = ({
   </>
 );
 
-const OfflineLegend = ({
-  current,
+const RuntimeStateRow = ({
+  children,
+  description,
+  localizer,
+  percent = null,
+  state,
+}: {
+  children?: ReactNode;
+  description?: string;
+  localizer: Localizer;
+  percent?: number | null;
+  state: RuntimeState;
+}) => {
+  const label = localizer.message(RUNTIME_MESSAGES[state].label);
+  const detail = description ?? localizer.message(RUNTIME_MESSAGES[state].description);
+  const iconName = `${label}: ${detail}`;
+  return (
+    <>
+      <span aria-label={iconName} className="sw-chip sw-legend-icon" data-sw={state} role="img" title={iconName}>
+        <RuntimeGlyph percent={percent} state={state} />
+      </span>
+      <div className="sw-legend-details">
+        <span className="sw-legend-label">{label}</span>
+        <span className="sw-legend-description">{detail}</span>
+        {children}
+      </div>
+    </>
+  );
+};
+
+/** The one state this browser is in, with install progress or the update action. */
+const OfflineCurrentState = ({
   localizer,
   offlineProgress,
   onUpdate,
+  state,
 }: {
-  current: RuntimeState;
   localizer: Localizer;
   offlineProgress?: OfflineWarmupDisplayProgress | null;
   onUpdate?: () => void;
-}) => (
-  <div className="sw-legend">
+  state: RuntimeState;
+}) => {
+  const percent = state === "installing" ? offlineWarmupPercent(offlineProgress ?? null) : null;
+  return (
+    <div className="sw-legend-row" data-current="">
+      <RuntimeStateRow
+        description={percent === null ? undefined : localizer.message("ui.runtime.installingPercentDesc", { percent })}
+        localizer={localizer}
+        percent={percent}
+        state={state}
+      >
+        {percent === null ? null : (
+          <span
+            aria-label={localizer.message(RUNTIME_MESSAGES[state].label)}
+            aria-valuemax={100}
+            aria-valuemin={0}
+            aria-valuenow={percent}
+            className="sw-progress-bar"
+            role="progressbar"
+          >
+            <span style={{ width: `${percent}%` }} />
+          </span>
+        )}
+        {state === "update" && onUpdate ? (
+          <button className="btn slim primary sw-update-action" onClick={onUpdate} type="button">
+            {localizer.message("ui.update.reloadNow")}
+          </button>
+        ) : null}
+      </RuntimeStateRow>
+    </div>
+  );
+};
+
+/** Key to every glyph the masthead status button can show. */
+const OfflineLegend = ({ localizer }: { localizer: Localizer }) => (
+  <Drawer bodyClassName="sw-legend" className="sw-legend-drawer" label={localizer.message("ui.runtime.legend")}>
     <ul>
-      {RUNTIME_STATES.map((state) => {
-        const description = `${localizer.message(RUNTIME_MESSAGES[state].label)}: ${localizer.message(RUNTIME_MESSAGES[state].description)}`;
-        return (
-          <li className="sw-legend-row" data-current={state === current ? "" : undefined} key={state}>
-            <span
-              aria-label={description}
-              className="sw-chip sw-legend-icon"
-              data-sw={state}
-              role="img"
-              title={description}
-            >
-              <RuntimeGlyph
-                percent={
-                  state === current && state === "installing" ? offlineWarmupPercent(offlineProgress ?? null) : null
-                }
-                state={state}
-              />
-            </span>
-            <div className="sw-legend-details">
-              <span className="sw-legend-label">{localizer.message(RUNTIME_MESSAGES[state].label)}</span>
-              <span className="sw-legend-description">{localizer.message(RUNTIME_MESSAGES[state].description)}</span>
-              {state === current && state === "update" && onUpdate ? (
-                <button className="btn slim primary sw-update-action" onClick={onUpdate} type="button">
-                  {localizer.message("ui.update.reloadNow")}
-                </button>
-              ) : null}
-            </div>
-          </li>
-        );
-      })}
+      {RUNTIME_STATES.map((state) => (
+        <li className="sw-legend-row" key={state}>
+          <RuntimeStateRow localizer={localizer} state={state} />
+        </li>
+      ))}
     </ul>
-  </div>
+  </Drawer>
 );
 
 // Path only: the cache name and revision/sha query params are noise in the

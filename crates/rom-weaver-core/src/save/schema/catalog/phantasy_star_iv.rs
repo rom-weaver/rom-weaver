@@ -165,31 +165,20 @@ fn character_stores(base: usize) -> Vec<Store> {
     stores
 }
 
-fn definition((size, lane): (usize, Lane)) -> GameDefinition {
+// An 8 KiB odd-byte file ends before slot 2.
+fn slot_count((size, lane): (usize, Lane)) -> usize {
     let capacity = match lane {
         Lane::Odd => size / 2,
         Lane::Packed => size,
     };
-    // An 8 KiB odd-byte file ends before slot 2.
-    let slots = (0..SLOTS)
+    (0..SLOTS)
         .filter(|slot| slot_base(*slot) + SLOT_SIZE <= capacity)
-        .count();
-    let logical_size = slot_base(slots);
-    let mut groups = vec![sram_group(
-        "header".into(),
-        0..HEADER_SIZE,
-        lane,
-        Vec::new(),
-    )];
+        .count()
+}
+
+fn fields(slots: usize) -> Vec<FieldDefinition> {
     let mut fields = Vec::new();
-    let mut stores = Vec::new();
     for slot in 0..slots {
-        groups.push(sram_group(
-            format!("block_{}", slot + 1),
-            slot_base(slot)..slot_base(slot) + SLOT_SIZE,
-            lane,
-            Vec::new(),
-        ));
         fields.push(
             FieldDefinition::new(
                 format!("slot_{}.party.meseta", slot + 1),
@@ -206,6 +195,29 @@ fn definition((size, lane): (usize, Lane)) -> GameDefinition {
         );
         for index in 0..NAMES.len() {
             fields.extend(character_fields(slot, index));
+        }
+    }
+    fields
+}
+
+fn definition((size, lane): (usize, Lane)) -> GameDefinition {
+    let slots = slot_count((size, lane));
+    let logical_size = slot_base(slots);
+    let mut groups = vec![sram_group(
+        "header".into(),
+        0..HEADER_SIZE,
+        lane,
+        Vec::new(),
+    )];
+    let mut stores = Vec::new();
+    for slot in 0..slots {
+        groups.push(sram_group(
+            format!("block_{}", slot + 1),
+            slot_base(slot)..slot_base(slot) + SLOT_SIZE,
+            lane,
+            Vec::new(),
+        ));
+        for index in 0..NAMES.len() {
             stores.extend(character_stores(
                 slot_base(slot) + CHARACTERS + index * CHARACTER_SIZE,
             ));
@@ -222,7 +234,6 @@ fn definition((size, lane): (usize, Lane)) -> GameDefinition {
         },
     );
     GameDefinition {
-        fields,
         description: "Edits meseta and character values in Phantasy Star IV cartridge SRAM and repairs the slot checksums. Level, equipment, and items are not edited. Requires a game-made save.".into(),
         runtime: runtime::Runtime {
             verifies_checksums: true,
@@ -241,19 +252,19 @@ fn definition((size, lane): (usize, Lane)) -> GameDefinition {
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    build(
-        [
-            (8192, Lane::Odd),
-            (8192, Lane::Packed),
-            (16384, Lane::Odd),
-            (65536, Lane::Odd),
-        ]
+    let files = [
+        (8192, Lane::Odd),
+        (8192, Lane::Packed),
+        (16384, Lane::Odd),
+        (65536, Lane::Odd),
+    ];
+    let games = files
         .into_iter()
-        .map(definition)
-        .collect(),
-        BTreeMap::new(),
-        false,
-    )
+        .map(|file| (slot_count(file), definition(file)))
+        .collect();
+    build_keyed_fields(games, BTreeMap::new(), false, &|index| {
+        fields(slot_count(files[index]))
+    })
 }
 
 #[cfg(test)]

@@ -566,7 +566,11 @@ describe("the unified dialog", () => {
     const { called, container } = await renderRoot({ detailedViewEnabled });
 
     const toggle = container.querySelector(".workflow-panel-head .panel-view-toggle input") as HTMLInputElement;
-    expect(toggle.closest("label")?.textContent).toBe(detailedViewEnabled ? "Detailed" : "Simple");
+    const words = Array.from(toggle.closest("label")?.querySelectorAll("span") ?? []);
+    expect(words.map((word) => word.textContent)).toEqual(["Simple", "Detailed"]);
+    expect(words.filter((word) => word.hasAttribute("data-current")).map((word) => word.textContent)).toEqual([
+      detailedViewEnabled ? "Detailed" : "Simple",
+    ]);
     expect(toggle.getAttribute("role")).toBe("switch");
     expect(toggle.checked).toBe(detailedViewEnabled);
     expect(toggle.getAttribute("aria-checked")).toBe(String(detailedViewEnabled));
@@ -852,7 +856,7 @@ describe("page-level drag and drop", () => {
     expect(drop.defaultPrevented).toBe(true);
     await waitFor(() => expect(within(container).queryByRole("button", { name: /Emulate/ })).toBeTruthy());
     expect(called("onSelectView")).not.toHaveBeenCalled();
-    fireEvent.click(within(container).getByRole("button", { name: /Apply Patches/ }));
+    fireEvent.click(within(container).getByRole("button", { name: /^Patch it/ }));
     await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("patcher"));
     expect(container.querySelector(".is-not-found")).toBeNull();
   });
@@ -999,14 +1003,17 @@ describe("page-level drag and drop", () => {
     expect(seen.some((className) => className.includes("rw-drop-routing"))).toBe(true);
   });
 
-  it("sends a save dropped alone on the landing page to Test", async () => {
-    const { called } = await renderRoot({ currentView: "home" });
+  it("asks whether to edit or play a save dropped alone on the landing page", async () => {
+    const { called, container } = await renderRoot({ currentView: "home" });
 
     act(() => {
       document.dispatchEvent(fileDragEvent("drop", document.body, [new File(["save"], "game.sav")]));
     });
 
-    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("test"));
+    await waitFor(() => expect(within(container).queryByRole("button", { name: /^Edit the save/ })).toBeTruthy());
+    expect(called("onSelectView")).not.toHaveBeenCalled();
+    fireEvent.click(within(container).getByRole("button", { name: /^Edit the save/ }));
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("save-editor"));
   });
 
   it("opens Saves & storage for a save backup dropped on the landing page", async () => {

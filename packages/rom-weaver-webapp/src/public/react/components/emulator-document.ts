@@ -510,6 +510,30 @@ const HOOK_PLAYER = `        // The core is built for EmulatorJS 4.2.3, which re
           },
         });`;
 
+const ps2ButtonIcon = (shape: string) =>
+  `url("data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#bcbcbc" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>`,
+  )}")`;
+
+/**
+ * Keeps the PlayStation touch controls within 300px of the player's bottom edge, which `--emulator-controls-band`
+ * leaves free below the picture. Select and Start move to the bottom edge where that row is over the picture or too
+ * narrow. The face buttons get drawn shapes, since fonts draw these characters at uneven sizes.
+ */
+const PS2_CONTROLS_STYLE = `
+      #game .ejs_virtualGamepad_parent{bottom:0}
+      #game .ejs_virtualGamepad_left,#game .ejs_virtualGamepad_right{bottom:135px}
+      #game .ejs_virtualGamepad_top{bottom:300px}
+      #game .ejs_virtualGamepad_bottom{bottom:270px}
+      @media (orientation:landscape),(max-width:290px){#game .ejs_virtualGamepad_bottom{bottom:4px}}
+      #game .b_l1,#game .b_l2,#game .b_r1,#game .b_r2{width:38px}
+      #game .b_select,#game .b_start{width:54px}
+      #game .b_triangle,#game .b_square,#game .b_circle,#game .b_cross{font-size:0!important;background-position:center;background-repeat:no-repeat;background-size:28px}
+      #game .b_triangle{background-image:${ps2ButtonIcon('<path d="M12 4 21 19.5H3Z"/>')}}
+      #game .b_square{background-image:${ps2ButtonIcon('<path d="M4.5 4.5h15v15h-15Z"/>')}}
+      #game .b_circle{background-image:${ps2ButtonIcon('<circle cx="12" cy="12" r="8.5"/>')}}
+      #game .b_cross{background-image:${ps2ButtonIcon('<path d="m5 5 14 14M19 5 5 19"/>')}}`;
+
 /**
  * EmulatorJS has no PlayStation 2 control scheme. This sets a PlayStation touch layout with both sticks and gives the
  * controls menu the names of the buttons the core reads each row as.
@@ -521,15 +545,15 @@ const PS2_CONTROLS = `
           { type: "button", text: "\u25a1", id: "square", location: "right", left: 0, top: 40, bold: true, input_value: 1 },
           { type: "button", text: "\u25cb", id: "circle", location: "right", left: 81, top: 40, bold: true, input_value: 8 },
           { type: "button", text: "\u2715", id: "cross", location: "right", left: 40, top: 80, bold: true, input_value: 0 },
-          { type: "zone", id: "left_stick", location: "left", left: "90%", top: "-50%", joystickInput: true, inputValues: [16, 17, 18, 19] },
+          { type: "zone", id: "left_stick", location: "left", left: "68%", top: "148%", joystickInput: true, inputValues: [16, 17, 18, 19] },
           { type: "dpad", id: "dpad", location: "left", left: "50%", top: "50%", joystickInput: false, inputValues: [4, 5, 6, 7] },
-          { type: "zone", id: "right_stick", location: "right", left: "10%", top: "-50%", joystickInput: true, inputValues: [20, 21, 22, 23] },
-          { type: "button", text: "Select", id: "select", location: "center", left: -5, top: -10, fontSize: 15, block: true, input_value: 2 },
-          { type: "button", text: "Start", id: "start", location: "center", left: 60, top: -10, fontSize: 15, block: true, input_value: 3 },
-          { type: "button", text: "L2", id: "l2", location: "top", left: 10, top: -40, bold: true, block: true, input_value: 12 },
-          { type: "button", text: "L1", id: "l1", location: "top", left: 10, bold: true, block: true, input_value: 10 },
-          { type: "button", text: "R2", id: "r2", location: "top", right: 10, top: -40, bold: true, block: true, input_value: 13 },
-          { type: "button", text: "R1", id: "r1", location: "top", right: 10, bold: true, block: true, input_value: 11 },
+          { type: "zone", id: "right_stick", location: "right", left: "35%", top: "146%", joystickInput: true, inputValues: [20, 21, 22, 23] },
+          { type: "button", text: "Select", id: "select", location: "center", left: 6, top: 0, fontSize: 15, block: true, input_value: 2 },
+          { type: "button", text: "Start", id: "start", location: "center", left: 64, top: 0, fontSize: 15, block: true, input_value: 3 },
+          { type: "button", text: "L2", id: "l2", location: "top", left: 10, fontSize: 20, bold: true, block: true, input_value: 12 },
+          { type: "button", text: "L1", id: "l1", location: "top", left: 51, fontSize: 20, bold: true, block: true, input_value: 10 },
+          { type: "button", text: "R2", id: "r2", location: "top", right: 10, fontSize: 20, bold: true, block: true, input_value: 13 },
+          { type: "button", text: "R1", id: "r1", location: "top", right: 51, fontSize: 20, bold: true, block: true, input_value: 11 },
         ];
         // Keyed by RetroArch button number, since the row labels may be translated.
         const buttonNames = { 0: "CROSS", 1: "SQUARE", 8: "CIRCLE", 9: "TRIANGLE", 10: "L1", 11: "R1" };
@@ -1028,7 +1052,7 @@ const createEmulatorDocument = (
 <html lang="en">
   <head>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <style>html,body,#game{width:100%;height:100%;margin:0;background:#000;overflow:hidden}#game{display:block;overflow:clip}</style>
+    <style>html,body,#game{width:100%;height:100%;margin:0;background:#000;overflow:hidden}#game{display:block;overflow:clip}${core === PS2_CORE ? PS2_CONTROLS_STYLE : ""}</style>
   </head>
   <body>
     <div id="game"></div>
