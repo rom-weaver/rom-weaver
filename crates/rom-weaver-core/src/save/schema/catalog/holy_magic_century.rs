@@ -340,16 +340,19 @@ impl Slot {
     }
 }
 
-fn game(region: &(&str, &str, &'static str)) -> GameDefinition {
-    let (id, name, serial) = region;
-    let slots: Vec<Slot> = (0..SLOTS)
+fn slots() -> Vec<Slot> {
+    (0..SLOTS)
         .map(|index| Slot {
             base: index * SLOT_SIZE,
             number: index + 1,
         })
-        .collect();
+        .collect()
+}
+
+fn game(region: &(&str, &str, &'static str)) -> GameDefinition {
+    let (id, name, serial) = region;
+    let slots = slots();
     GameDefinition {
-        fields: slots.iter().flat_map(Slot::fields).collect(),
         description: "Edits the status, location, inventory, bosses, and options of each used slot in a Controller Pak or in its notes joined into a raw image. Unused slots show no fields. The game stores no checksum. The chest and spirit flags are unsupported. Requires a game-made template.".into(),
         runtime: runtime::Runtime {
             checks: vec![Check {
@@ -380,7 +383,12 @@ fn game(region: &(&str, &str, &'static str)) -> GameDefinition {
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     // The region note serial identifies the game, so a pak is recognized unselected.
-    build(REGIONS.iter().map(game).collect(), BTreeMap::new(), false)
+    build_shared_fields(
+        REGIONS.iter().map(game).collect(),
+        BTreeMap::new(),
+        false,
+        &|_| slots().iter().flat_map(Slot::fields).collect(),
+    )
 }
 
 #[cfg(test)]

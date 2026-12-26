@@ -257,7 +257,7 @@ impl CliApp {
                     split_bin,
                     ignore_common_files: !args.no_ignore,
                     overwrite: args.force,
-                    parent: None,
+                    parent: args.parent.clone(),
                     containing_archive: None,
                 },
                 &context,

@@ -698,7 +698,7 @@ fn added_schema_fields_and_initializers_use_the_declared_storage() {
     let mut alias = game
         .fields
         .iter()
-        .find(|field| field.id == "trainer.money")
+        .find(|field| &*field.id == "trainer.money")
         .unwrap()
         .clone();
     alias.id = "extra.money_alias".into();

@@ -381,7 +381,7 @@ describe("Masthead", () => {
     const expected = [
       "View source on GitHub",
       "Support the project",
-      "Installing offline copy",
+      "Saving an offline copy",
       "Theme: Match system",
       "Accent: Madder",
       "Settings",
@@ -398,7 +398,7 @@ describe("Masthead", () => {
       const previousTool = previousTools.at(-1);
       expect(previousTool?.getAttribute("aria-label")).toBe("Support the project");
       expect(separator?.nextElementSibling?.querySelector(".tool")?.getAttribute("aria-label")).toBe(
-        "Installing offline copy",
+        "Saving an offline copy",
       );
       const docs = tools.querySelector('[aria-label="Docs"]');
       expect(docs).toBeNull();
@@ -595,10 +595,10 @@ describe("Masthead", () => {
     expect(container.querySelector(".sub-status-percent")?.textContent).toBe("25%");
     expect(container.querySelector(".header-runtime .sw-progress-ring-text")?.textContent).toBe("25");
     // The chip owns the percent; the wording beside it MUST NOT repeat it.
-    expect(container.querySelector(".sub-status-text")?.textContent).toBe("Installing offline copy");
+    expect(container.querySelector(".sub-status-text")?.textContent).toBe("Saving an offline copy");
     // The accessible name replaces the chip rather than adding to it, so it is
     // the one place that still has to carry the number.
-    expect(container.querySelector(".sub-status")?.getAttribute("aria-label")).toBe("Installing offline copy: 25%");
+    expect(container.querySelector(".sub-status")?.getAttribute("aria-label")).toBe("Saving an offline copy: 25%");
     expect(container.querySelector(".install-rule")).toBeNull();
 
     rerender(withSettings(<Masthead {...mastheadProps} serviceWorkerStatus="off" />));
