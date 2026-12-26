@@ -153,6 +153,34 @@ test("deep mutation plans shards dynamically, runs 1 worker per runner, and supp
   assert.equal(ciMutation.env.QUALITY_MUTATION_JOBS, "1");
 });
 
+test("rotating mutation lanes run weekly after the sweep and never raise its peak runner use", () => {
+  const plan = deep.jobs["plan-mutation"];
+  const rotation = plan.steps.find((step) => step.id === "rotation");
+  assert.equal(rotation.run, "node scripts/quality-deep-plan.mjs rotation");
+  assert.equal(rotation.env.GITHUB_EVENT_NAME, "${{ github.event_name }}");
+  assert.equal(deep.on.workflow_dispatch.inputs.mutation_rotation.default, "");
+  let runners = 0;
+  for (const [name, output, command] of [
+    ["mutation-wide", "wide_shards", 'quality-mutation wide "${{ matrix.shard.spec }}"'],
+    ["mutation-webapp", "webapp_shards", 'quality-mutation-webapp "${{ matrix.shard.spec }}"'],
+  ]) {
+    const job = deep.jobs[name];
+    assert.equal(plan.outputs[output], `\${{ steps.rotation.outputs.${output} }}`);
+    assert.equal(
+      job.strategy.matrix.shard,
+      `\${{ fromJSON(needs.plan-mutation.outputs.${output}) }}`,
+    );
+    // An empty matrix fails a job, so a dispatch without a rotation has to skip it.
+    assert.ok(job.if.includes(`needs.plan-mutation.outputs.${output} != '[]'`));
+    // A sweep with survivors fails, and that must not stop the other lanes.
+    assert.deepEqual(job.needs, ["plan-mutation", "mutation-sweep"]);
+    assert.ok(job.if.includes("!cancelled()"));
+    assert.ok(job.steps.find((step) => step.id === "mutation").run.includes(command));
+    runners += job.strategy["max-parallel"];
+  }
+  assert.ok(runners <= deep.jobs["mutation-sweep"].strategy["max-parallel"]);
+});
+
 test("quality evidence in hidden scratch directories is uploaded", () => {
   for (const job of [
     ci.jobs["quality-fast"],

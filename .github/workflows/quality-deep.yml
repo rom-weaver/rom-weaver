@@ -6,6 +6,10 @@ on:
         description: Zero-based i/n shard, comma-separated shard indices (e.g. 1,3,4), or all (64 shards, 20 at a time)
         type: string
         default: "0/64"
+      mutation_rotation:
+        description: Also run a week (0-7, or current) of the rotating archive, CLI, save, and webapp mutation lanes
+        type: string
+        default: ""
       mutation_only:
         description: Run only the selected mutation shards and skip the other deep quality lanes
         type: boolean
@@ -24,6 +28,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
+      wide_shards: ${{ steps.rotation.outputs.wide_shards }}
+      webapp_shards: ${{ steps.rotation.outputs.webapp_shards }}
     steps:
       - uses: actions/checkout@v7
       - name: Plan mutation shard matrix
@@ -32,6 +38,12 @@ jobs:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           MUTATION_SHARD: ${{ inputs.mutation_shard || '' }}
         run: node scripts/quality-deep-plan.mjs
+      - name: Plan this week's rotating shards
+        id: rotation
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          MUTATION_ROTATION: ${{ inputs.mutation_rotation || '' }}
+        run: node scripts/quality-deep-plan.mjs rotation
 
   assurance:
     name: Deep quality (${{ matrix.signal }})
@@ -143,6 +155,93 @@ jobs:
           path: |
             .agent/quality-mutation/summary.json
             .agent/quality-mutation/mutants.out/**
+          if-no-files-found: ignore
+
+  # Both rotating lanes wait for the sweep, so the weekly run never holds more
+  # than the sweep's 20 runners at once.
+  mutation-wide:
+    name: Deep quality (wide mutation ${{ matrix.shard.label }})
+    needs: [plan-mutation, mutation-sweep]
+    if: ${{ !cancelled() && needs.plan-mutation.result == 'success' && needs.plan-mutation.outputs.wide_shards != '[]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        shard: ${{ fromJSON(needs.plan-mutation.outputs.wide_shards) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build-env
+        with:
+          tools: node rust cargo-mutants
+          apt-packages: cmake ninja-build pkg-config clang-18 libclang-18-dev libclang-rt-18-dev
+          identify-data-cache: "true"
+          cache-save: "false"
+      - name: Mutation testing
+        id: mutation
+        env:
+          QUALITY_MUTATION_JOBS: "1"
+        run: mise run quality-mutation wide "${{ matrix.shard.spec }}"
+      - name: Report selected signal
+        if: ${{ !cancelled() }}
+        run: node scripts/quality-summary.mjs "mutation-wide=${{ steps.mutation.outcome }}"
+      - name: Upload evidence and counterexamples
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: deep-quality-mutation-wide-${{ matrix.shard.artifact }}
+          overwrite: true
+          include-hidden-files: true
+          path: |
+            .agent/quality-mutation/summary.json
+            .agent/quality-mutation/mutants.out/**
+          if-no-files-found: ignore
+
+  mutation-webapp:
+    name: Deep quality (webapp mutation ${{ matrix.shard.label }})
+    needs: [plan-mutation, mutation-sweep]
+    if: ${{ !cancelled() && needs.plan-mutation.result == 'success' && needs.plan-mutation.outputs.webapp_shards != '[]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: ${{ fromJSON(needs.plan-mutation.outputs.webapp_shards) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build-env
+        with:
+          tools: node rust
+          cargo-cache: "false"
+          webapp-deps: "true"
+          identify-data-cache: "true"
+          cache-save: "false"
+      - name: Install the webapp mutation tool
+        run: npm --prefix packages/rom-weaver-webapp/mutation ci --ignore-scripts --no-audit --no-fund
+      - name: Generate webapp attribution
+        run: node scripts/gen-third-party-licenses.mjs packages/rom-weaver-webapp/src/wasm --target webapp
+      - name: Generate accents
+        run: npm --prefix packages/rom-weaver-webapp run accents:generate
+      - name: Mutation testing
+        id: mutation
+        env:
+          QUALITY_MUTATION_JOBS: "4"
+        run: mise run quality-mutation-webapp "${{ matrix.shard.spec }}"
+      - name: Report selected signal
+        if: ${{ !cancelled() }}
+        run: node scripts/quality-summary.mjs "mutation-webapp=${{ steps.mutation.outcome }}"
+      - name: Upload evidence and counterexamples
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: deep-quality-mutation-webapp-${{ matrix.shard.artifact }}
+          overwrite: true
+          include-hidden-files: true
+          path: |
+            .agent/quality-mutation/summary.json
+            .agent/quality-mutation/stryker.json
           if-no-files-found: ignore
 
   browser:
