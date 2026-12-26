@@ -64,10 +64,7 @@ This view is for inspection. It includes checksum-only matches and candidates fo
 
 ## Read a ROM header or write a fixed copy
 
-1. Add your ROMs, or archives that hold one ROM, to [Identify](https://rom-weaver.com/identify-rom). Extract one ROM first from an archive that holds several. A compressed disc image, such as CHD or RVZ, is not unpacked.
-2. Open **ROM header** below the results. It lists what each ROM's own header says.
-3. Select the change you want. Only changes that apply to that ROM are offered: **Remove header**, **Add a blank copier header**, **Fix the checksum**, or **Convert to** another N64 byte order.
-4. The changed copy downloads, and your file stays as it was. Select **Download** to save the copy again.
+Open **ROM header** below the results to read a ROM\'s own header. To change one, see [Add or remove a ROM header](edit-rom-headers-browser.md).
 
 ## Make a RetroArch playlist
 
