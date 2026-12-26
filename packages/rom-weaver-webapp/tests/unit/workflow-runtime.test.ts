@@ -72,6 +72,7 @@ const state = vi.hoisted(() => {
       validatePatch: vi.fn(),
     })),
     createSharedTrim: vi.fn(() => ({ run: vi.fn() })),
+    abandonStalledDownloads: vi.fn(),
     download: vi.fn(async () => undefined),
     emitTrace: vi.fn(),
     identifyGroups: vi.fn(async () => ["nes"]),
@@ -190,6 +191,7 @@ vi.mock("../../src/workers/protocol/browser-opfs-worker-client.ts", () => ({
   requestBrowserOpfsStorage: state.storageRequest,
 }));
 vi.mock("../../src/platform/browser/identify-packs.ts", () => ({
+  abandonStalledIdentifyDownloads: state.abandonStalledDownloads,
   identifyGroupIdsForHints: state.identifyGroups,
   loadIdentifyPackSelection: state.identifySelection,
   selectIdentifySlugs: state.identifySlugs,
@@ -440,6 +442,24 @@ describe("browser ingest and weave runtime", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("stops an Identify run that waits for a stalled download when it is cancelled", async () => {
+    state.identifySelection.mockReturnValueOnce(new Promise(() => undefined));
+    const cancel = new AbortController();
+    const running = browserRuntime.ingest.run({
+      fileName: "game.nes",
+      identify: true,
+      identifyBounded: false,
+      signal: cancel.signal,
+      source: "bytes",
+    } as never);
+    await vi.waitFor(() => expect(state.identifySelection).toHaveBeenCalledOnce());
+    expect(state.resumeWarmup).not.toHaveBeenCalled();
+    cancel.abort();
+    await running;
+    expect(state.abandonStalledDownloads).toHaveBeenCalledOnce();
+    expect(state.resumeWarmup).toHaveBeenCalledOnce();
   });
 
   it.each([
