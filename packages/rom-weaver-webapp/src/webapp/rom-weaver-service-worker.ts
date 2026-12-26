@@ -1197,11 +1197,12 @@ const removeOutgoingBuildFilesWithoutTabs = async (newPageClientId: string | und
     logServiceWorker("removed outgoing build files; no other tab runs them");
 };
 
-// Download copies that older EmulatorJS builds wrote.
+// Download copies that EmulatorJS wrote while its cache was on. `EmulatorJS-Cache` never expires with the cache off.
 // `EmulatorJS-states` holds the user's save states and MUST NOT be listed here.
-const EMULATORJS_DOWNLOAD_DATABASES = ["EmulatorJS-core", "EmulatorJS-bios", "EmulatorJS-roms"];
+const EMULATORJS_DOWNLOAD_DATABASES = ["EmulatorJS-core", "EmulatorJS-bios", "EmulatorJS-roms", "EmulatorJS-Cache"];
+// Change this URL when the list changes, so browsers that already ran the cleanup run it again.
 const EMULATORJS_DATABASES_DELETED_URL = new URL(
-  "/__rom-weaver-emulatorjs-databases-deleted__",
+  "/__rom-weaver-emulatorjs-databases-deleted-2__",
   self.registration.scope,
 ).href;
 

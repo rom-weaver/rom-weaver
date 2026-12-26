@@ -2947,7 +2947,13 @@ describe("outgoing build files", () => {
     describe("EmulatorJS download databases", () => {
       type DeleteOutcome = "onsuccess" | "onblocked" | "onerror";
       const stubDatabases = () => {
-        const databases = new Set(["EmulatorJS-bios", "EmulatorJS-core", "EmulatorJS-roms", "EmulatorJS-states"]);
+        const databases = new Set([
+          "EmulatorJS-bios",
+          "EmulatorJS-Cache",
+          "EmulatorJS-core",
+          "EmulatorJS-roms",
+          "EmulatorJS-states",
+        ]);
         const control: { outcome: DeleteOutcome; deletes: number } = { deletes: 0, outcome: "onsuccess" };
         vi.stubGlobal("indexedDB", {
           databases: async () => [...databases].map((name) => ({ name, version: 1 })),
@@ -2975,7 +2981,23 @@ describe("outgoing build files", () => {
         // Another EmulatorJS app on this origin downloads its core again.
         databases.add("EmulatorJS-core");
         await Promise.all(await loadPage(harness));
-        expect(control.deletes).toBe(3);
+        expect(control.deletes).toBe(4);
+      });
+
+      it("deletes the newer cache in a browser that already ran the first cleanup", async () => {
+        const harness = await loadWorker({
+          seedCaches: async (cacheStorage) => {
+            const policy = await cacheStorage.open("precache-rom-weaver-offline-policy");
+            const firstCleanupUrl = new URL("/__rom-weaver-emulatorjs-databases-deleted__", OLD_CHUNK_URL);
+            await policy.put(new Request(firstCleanupUrl), new Response("true"));
+          },
+        });
+        const { databases } = stubDatabases();
+        harness.scope.clientList.splice(0, harness.scope.clientList.length, tab("new"));
+
+        await Promise.all(await loadPage(harness));
+
+        expect([...databases]).toEqual(["EmulatorJS-states"]);
       });
 
       it("leaves them alone while another tab stays open, also on activate", async () => {
@@ -3014,7 +3036,7 @@ describe("outgoing build files", () => {
 
         control.outcome = outcome;
         await Promise.all(await loadPage(harness));
-        expect(databases.size).toBe(4);
+        expect(databases.size).toBe(5);
         control.outcome = "onsuccess";
         await Promise.all(await loadPage(harness));
 
