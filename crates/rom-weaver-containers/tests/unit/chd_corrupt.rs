@@ -1,0 +1,444 @@
+//! Corrupt CHD input must return an error, never panic.
+//!
+//! In the browser a panic is a WebAssembly trap, which leaves the whole job without an answer.
+
+use std::io::{Cursor, Write};
+
+use crate::chd_rs::cdrom::CD_FRAME_SIZE;
+use crate::chd_rs::codecs::{
+    AVHuffCodec, CdLzmaCodec, CdZlibCodec, CdZstdCodec, CodecImplementation, HuffmanCodec,
+    RawFlacCodec,
+};
+use crate::chd_rs::header::{CodecType, Header, HeaderV5, Version};
+use crate::chd_rs::map::{CompressionTypeV5, Map, RawMapEntryV5};
+use crate::chd_rs::write::{ChdWriteOptions, ChdWriter};
+use crate::chd_rs::{Chd, Error, Result};
+
+type MemoryChd = Chd<Cursor<Vec<u8>>>;
+
+fn open(bytes: Vec<u8>) -> Result<MemoryChd> {
+    Chd::open(Cursor::new(bytes), None)
+}
+
+fn read_hunk(chd: &mut MemoryChd, hunk_num: u32) -> Result<Vec<u8>> {
+    let mut hunk = chd.get_hunksized_buffer();
+    chd.hunk(hunk_num)?
+        .read_hunk_in(&mut Vec::new(), &mut hunk)?;
+    Ok(hunk)
+}
+
+/// Pack `(value, bit count)` pairs, most significant bit first, padded to a byte.
+fn pack_bits(values: impl IntoIterator<Item = (u32, u32)>) -> Vec<u8> {
+    let bits: Vec<u8> = values
+        .into_iter()
+        .flat_map(|(value, count)| (0..count).rev().map(move |bit| (value >> bit & 1) as u8))
+        .collect();
+    bits.chunks(8)
+        .map(|byte| {
+            byte.iter()
+                .enumerate()
+                .fold(0, |packed, (index, bit)| packed | bit << (7 - index))
+        })
+        .collect()
+}
+
+/// An RLE Huffman tree for 16-bit codes where only codes 0 and 1 are used, one bit each.
+fn two_code_tree(num_codes: u32) -> Vec<u8> {
+    let mut values = vec![1, 1, 1, 1];
+    let mut unused = num_codes - 2;
+    while unused > 0 {
+        let run = unused.min(34);
+        values.extend([1, 0, run - 3]);
+        unused -= run;
+    }
+    pack_bits(values.into_iter().map(|value| (value, 5)))
+}
+
+fn v5_header(codec: CodecType, hunk_bytes: u32, unit_bytes: u32, hunk_count: u32) -> HeaderV5 {
+    let logical_bytes = u64::from(hunk_bytes) * u64::from(hunk_count);
+    HeaderV5 {
+        version: Version::ChdV5,
+        length: 124,
+        compression: [codec as u32, 0, 0, 0],
+        logical_bytes,
+        map_offset: 124,
+        meta_offset: 0,
+        hunk_bytes,
+        unit_bytes,
+        sha1: [0; 20],
+        parent_sha1: [0; 20],
+        raw_sha1: [0; 20],
+        unit_count: logical_bytes.div_ceil(u64::from(unit_bytes)),
+        hunk_count,
+        map_entry_bytes: 12,
+    }
+}
+
+/// A V5 CHD with the given map entries and no hunk data.
+fn chd_with_map(header: &HeaderV5, entries: Vec<RawMapEntryV5>) -> Vec<u8> {
+    let map = Map::new_compressed_v5(entries)
+        .to_bytes(&Header::V5Header(header.clone()))
+        .unwrap();
+    [&header.to_bytes()[..], &map].concat()
+}
+
+/// A V5 CHD whose compressed map holds `map_data`, starting with its Huffman tree.
+fn chd_with_map_data(map_data: &[u8]) -> Vec<u8> {
+    let mut chd = v5_header(CodecType::ZLibV5, 4096, 512, 1)
+        .to_bytes()
+        .to_vec();
+    chd.extend((map_data.len() as u32).to_be_bytes());
+    chd.extend([0; 12]);
+    chd.extend(map_data);
+    chd
+}
+
+#[test]
+fn cd_hunks_shorter_than_their_header_lengths_are_errors() {
+    fn check<Codec: CodecImplementation>(name: &str, frames: u32) {
+        let hunk_bytes = frames * CD_FRAME_SIZE;
+        let hunk: Vec<u8> = (0..hunk_bytes).map(|byte| (byte / 64) as u8).collect();
+        let mut codec = Codec::new(hunk_bytes).unwrap();
+        let mut compressed = vec![0; hunk.len()];
+        let len = codec.compress(&hunk, &mut compressed).unwrap();
+        compressed.truncate(len);
+
+        let mut output = vec![0; hunk.len()];
+        codec.decompress(&compressed, &mut output).unwrap();
+        assert!(output == hunk, "{name}: a valid hunk still decodes");
+
+        // The sector data length follows the ECC flags, in 3 bytes for hunks of 64 KiB and up.
+        let ecc_bytes = frames.div_ceil(8) as usize;
+        let len_bytes = if hunk_bytes < 65536 { 2 } else { 3 };
+        for len in 0..=ecc_bytes + len_bytes {
+            assert!(
+                matches!(
+                    codec.decompress(&compressed[..len], &mut output),
+                    Err(Error::DecompressionError)
+                ),
+                "{name}: hunk truncated to {len} bytes"
+            );
+        }
+        compressed[ecc_bytes..ecc_bytes + len_bytes].fill(0xff);
+        assert!(
+            matches!(
+                codec.decompress(&compressed, &mut output),
+                Err(Error::DecompressionError)
+            ),
+            "{name}: sector data past the end of the hunk"
+        );
+    }
+
+    for frames in [8, 27] {
+        check::<CdLzmaCodec>("cdlz", frames);
+        check::<CdZlibCodec>("cdzl", frames);
+        check::<CdZstdCodec>("cdzs", frames);
+    }
+}
+
+#[test]
+fn cd_chd_with_a_corrupt_sector_length_is_an_error() {
+    let hunk_bytes = 8 * CD_FRAME_SIZE;
+    let data: Vec<u8> = (0..2 * hunk_bytes).map(|byte| (byte / 64) as u8).collect();
+    let options = ChdWriteOptions::cd().compression(&[CodecType::LzmaCdV5]);
+    let mut writer = ChdWriter::new(Cursor::new(Vec::new()), options).unwrap();
+    writer.write_all(&data).unwrap();
+    let mut chd = writer.finish().unwrap().into_inner();
+    assert!(read_hunk(&mut open(chd.clone()).unwrap(), 0).unwrap() == data[..hunk_bytes as usize]);
+
+    let map_offset = u64::from_be_bytes(chd[40..48].try_into().unwrap()) as usize;
+    let mut first_hunk = [0; 8];
+    first_hunk[2..].copy_from_slice(&chd[map_offset + 4..map_offset + 10]);
+    let first_hunk = u64::from_be_bytes(first_hunk) as usize;
+    chd[first_hunk + 1..first_hunk + 3].fill(0xff);
+    let mut chd = open(chd).unwrap();
+    assert!(matches!(
+        read_hunk(&mut chd, 0),
+        Err(Error::DecompressionError)
+    ));
+    // The other hunk is not affected.
+    assert!(read_hunk(&mut chd, 1).unwrap() == data[hunk_bytes as usize..]);
+}
+
+#[test]
+fn flac_hunks_that_are_empty_or_mono_are_errors() {
+    use flacenc::component::BitRepr;
+    use flacenc::error::Verify;
+
+    let mut codec = RawFlacCodec::new(1024).unwrap();
+    let mut output = [0; 1024];
+    assert!(matches!(
+        codec.decompress(&[], &mut output),
+        Err(Error::DecompressionError)
+    ));
+
+    let samples: Vec<i32> = (0..256).collect();
+    let source = flacenc::source::MemSource::from_samples(&samples, 1, 16, 44100);
+    let mut config = flacenc::config::Encoder::default();
+    config.block_size = samples.len();
+    let config = config.into_verified().unwrap();
+    let stream = flacenc::encode_with_fixed_block_size(&config, source, samples.len()).unwrap();
+    let mut sink = flacenc::bitsink::ByteSink::new();
+    stream.frame(0).unwrap().write(&mut sink).unwrap();
+    let mono = [b"B", sink.as_slice()].concat();
+    assert!(matches!(
+        codec.decompress(&mono, &mut output),
+        Err(Error::DecompressionError)
+    ));
+}
+
+#[test]
+fn invalid_huffman_trees_are_errors() {
+    // A run of 18 code lengths in the 16-code tree of a hunk map.
+    let run_past_the_codes = pack_bits([(1, 4), (2, 4), (15, 4)]);
+    // 16 codes of one bit each, when only two such codes exist.
+    let too_many_codes = vec![0x11; 16];
+    for (name, tree) in [
+        ("run past the codes", run_past_the_codes),
+        ("too many codes", too_many_codes),
+    ] {
+        assert!(
+            matches!(
+                open(chd_with_map_data(&tree)),
+                Err(Error::DecompressionError)
+            ),
+            "{name}"
+        );
+    }
+
+    // The same excess of one-bit codes in the small tree that encodes a hunk's own tree.
+    let small_tree = pack_bits([(1, 3), (0, 3)].into_iter().chain([(1, 3); 23]));
+    assert!(matches!(
+        HuffmanCodec::new(64)
+            .unwrap()
+            .decompress(&small_tree, &mut [0; 64]),
+        Err(Error::DecompressionError)
+    ));
+}
+
+/// A compressed A/V hunk header. `data` is the metadata, the audio and then the video.
+fn av_hunk(
+    meta_size: u8,
+    samples: u16,
+    (width, height): (u16, u16),
+    tree_size: u16,
+    channel_sizes: &[u16],
+    data: &[u8],
+) -> Vec<u8> {
+    let mut hunk = vec![meta_size, channel_sizes.len() as u8];
+    for value in [samples, width, height, tree_size] {
+        hunk.extend(value.to_be_bytes());
+    }
+    for size in channel_sizes {
+        hunk.extend(size.to_be_bytes());
+    }
+    hunk.extend(data);
+    hunk
+}
+
+#[test]
+fn av_hunks_with_sizes_past_their_data_are_errors() {
+    const FLAC: u16 = 0xffff;
+    let audio_tree = [two_code_tree(256), two_code_tree(256)].concat();
+    let audio_tree_len = audio_tree.len() as u16;
+    let video_tree = two_code_tree(256 + 16);
+    let video = [&[0x80][..], &video_tree, &video_tree, &video_tree].concat();
+
+    let cases = [
+        ("no header", vec![0; 9], 64),
+        (
+            "too many channels",
+            av_hunk(0, 0, (0, 0), 0, &[0; 17], &[0]),
+            64,
+        ),
+        (
+            "output below the header",
+            av_hunk(0, 0, (0, 0), 0, &[], &[0]),
+            8,
+        ),
+        (
+            "metadata past the output",
+            av_hunk(200, 0, (0, 0), 0, &[], &[0; 201]),
+            64,
+        ),
+        (
+            "audio past the output",
+            av_hunk(0, 1000, (0, 0), 0, &[1], &[0; 2]),
+            64,
+        ),
+        (
+            "FLAC audio past the input",
+            av_hunk(10, 1, (0, 0), FLAC, &[20], &[0; 21]),
+            64,
+        ),
+        (
+            "raw audio past the input",
+            av_hunk(10, 1, (0, 0), 0, &[20], &[0; 21]),
+            64,
+        ),
+        (
+            "audio tree past the input",
+            av_hunk(10, 1, (0, 0), 20, &[0], &[0; 21]),
+            64,
+        ),
+        (
+            "Huffman audio past the input",
+            av_hunk(
+                4,
+                1,
+                (0, 0),
+                audio_tree_len,
+                &[4],
+                &[&[0; 4], &audio_tree[..], &[0; 1]].concat(),
+            ),
+            64,
+        ),
+        (
+            "Huffman audio past its own size",
+            av_hunk(
+                0,
+                8,
+                (2, 1),
+                audio_tree_len,
+                &[0, 0],
+                &[&audio_tree[..], &[0; 2]].concat(),
+            ),
+            64,
+        ),
+        ("no video", av_hunk(1, 0, (2, 1), 0, &[], &[0]), 64),
+        (
+            "video past the output",
+            av_hunk(0, 0, (1, 100), 0, &[], &video),
+            64,
+        ),
+        (
+            "wide video past the output",
+            av_hunk(0, 0, (40000, 1), 0, &[], &video),
+            64,
+        ),
+    ];
+    let mut codec = AVHuffCodec::new(64).unwrap();
+    for (name, input, output_len) in cases {
+        assert!(
+            matches!(
+                codec.decompress(&input, &mut vec![0; output_len]),
+                Err(Error::DecompressionError)
+            ),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn av_audio_deltas_wrap() {
+    // Raw audio stores the difference between samples: 0xffff, then two more.
+    let input = av_hunk(0, 2, (0, 0), 0, &[4], &[0xff, 0xff, 0x00, 0x02, 0x00]);
+    let mut output = [0; 16];
+    AVHuffCodec::new(16)
+        .unwrap()
+        .decompress(&input, &mut output)
+        .unwrap();
+    assert_eq!(output[12..], [0xff, 0xff, 0x00, 0x01]);
+}
+
+#[test]
+fn self_references_that_loop_are_errors() {
+    let reference =
+        |target| RawMapEntryV5::new(CompressionTypeV5::CompressionSelf as u8, 0, target, 0);
+    let header = v5_header(CodecType::ZLibV5, 4096, 512, 4);
+    // Hunk 0 copies itself, hunks 1 and 2 copy each other, and hunk 3 leads into that loop.
+    let chd = chd_with_map(&header, [0, 2, 1, 1].map(reference).to_vec());
+    let mut chd = open(chd).unwrap();
+    for hunk_num in 0..4 {
+        assert!(
+            matches!(read_hunk(&mut chd, hunk_num), Err(Error::InvalidData)),
+            "hunk {hunk_num}"
+        );
+    }
+
+    let mut chd = open(chd_with_map(&header, [9; 4].map(reference).to_vec())).unwrap();
+    assert!(matches!(read_hunk(&mut chd, 0), Err(Error::HunkOutOfRange)));
+}
+
+#[test]
+fn parent_references_need_whole_units_in_a_hunk() {
+    let options = ChdWriteOptions::new(4096, 512).compression(&[CodecType::ZLibV5]);
+    let mut writer = ChdWriter::new(Cursor::new(Vec::new()), options).unwrap();
+    writer.write_all(&[7; 3 * 4096]).unwrap();
+    let parent = writer.finish().unwrap().into_inner();
+    let parent_sha1 = open(parent.clone()).unwrap().header().sha1().unwrap();
+
+    // 512 is a valid size of a unit. A hunk holds 2.7 units of 1500 bytes, and no unit of 8192.
+    for unit_bytes in [512, 1500, 8192] {
+        let header = HeaderV5 {
+            parent_sha1,
+            ..v5_header(CodecType::ZLibV5, 4096, unit_bytes, 1)
+        };
+        let entry = RawMapEntryV5::new(CompressionTypeV5::CompressionParent as u8, 0, 1, 0);
+        let mut chd = Chd::open(
+            Cursor::new(chd_with_map(&header, vec![entry])),
+            Some(Box::new(open(parent.clone()).unwrap())),
+        )
+        .unwrap();
+        let hunk = read_hunk(&mut chd, 0);
+        if unit_bytes == 512 {
+            assert!(hunk.unwrap() == [7; 4096]);
+        } else {
+            assert!(matches!(hunk, Err(Error::InvalidData)), "{unit_bytes}");
+        }
+    }
+}
+
+#[test]
+fn legacy_headers_with_empty_hunks_or_units_are_errors() {
+    fn legacy(version: u32, hunk_bytes: u32, metadata: &[u8]) -> Vec<u8> {
+        let length: u32 = if version == 3 { 120 } else { 108 };
+        let meta_offset = if metadata.is_empty() { 0 } else { 124 };
+        let mut chd = b"MComprHD".to_vec();
+        for value in [length, version, 0, 1, 1] {
+            // header length, version, flags, zlib, total hunks
+            chd.extend(value.to_be_bytes());
+        }
+        chd.extend(4096_u64.to_be_bytes()); // logical bytes
+        chd.extend(u64::to_be_bytes(meta_offset));
+        if version == 3 {
+            chd.extend([0; 32]); // MD5 and parent MD5
+        }
+        chd.extend(hunk_bytes.to_be_bytes());
+        chd.resize(124, 0);
+        if !metadata.is_empty() {
+            chd.extend(b"GDDD");
+            chd.extend((metadata.len() as u32).to_be_bytes()); // no flags, 24-bit length
+            chd.extend(0_u64.to_be_bytes()); // no next entry
+            chd.extend(metadata);
+        }
+        chd
+    }
+
+    for version in [3, 4] {
+        for (name, chd) in [
+            ("hunk size", legacy(version, 0, &[])),
+            (
+                "sector size",
+                legacy(version, 4096, b"CYLS:1,HEADS:1,SECS:8,BPS:0\0"),
+            ),
+        ] {
+            assert!(
+                matches!(open(chd), Err(Error::InvalidData)),
+                "V{version} with a {name} of 0"
+            );
+        }
+    }
+}
+
+#[test]
+fn v1_geometry_past_64_bits_is_an_error() {
+    let mut chd = b"MComprHD".to_vec();
+    // header length, version, flags, zlib, hunk size in sectors, total hunks
+    for value in [76_u32, 1, 0, 1, 8, 1] {
+        chd.extend(value.to_be_bytes());
+    }
+    chd.extend([0xff; 12]); // cylinders, heads, sectors
+    chd.resize(124, 0);
+    assert!(matches!(open(chd), Err(Error::InvalidData)));
+}

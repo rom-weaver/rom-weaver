@@ -1,0 +1,403 @@
+diff --git a/chdfile.rs b/chdfile.rs
+index de73def..17a488a 100644
+--- a/chdfile.rs
++++ b/chdfile.rs
+@@ -205,6 +205,30 @@ impl<'a, F: Read + Seek> Hunk<'a, F> {
+         Ok(read)
+     }
+ 
++    /// Follow a copy-from-self reference to the hunk that stores the data.
++    ///
++    /// The references are followed here, and not by reading each hunk in turn, so that
++    /// references that loop return an error instead of overflowing the stack.
++    fn self_reference(&mut self, block_off: u64) -> Result<Hunk<'_, F>> {
++        let mut hunk_num = block_off as u32;
++        for _ in 0..self.inner.header.hunk_count() {
++            hunk_num = match self.inner.map().get_entry(hunk_num as usize) {
++                Some(MapEntry::V5Compressed(entry))
++                    if matches!(entry.hunk_type(), Ok(CompressionTypeV5::CompressionSelf)) =>
++                {
++                    entry.block_offset() as u32
++                }
++                Some(MapEntry::LegacyEntry(entry))
++                    if matches!(entry.hunk_type(), Ok(CompressionTypeLegacy::SelfHunk)) =>
++                {
++                    entry.block_offset() as u32
++                }
++                _ => return self.inner.hunk(hunk_num),
++            };
++        }
++        Err(Error::InvalidData)
++    }
++
+     fn read_hunk_legacy(&mut self, comp_buf: &mut Vec<u8>, dest: &mut [u8]) -> Result<usize> {
+         let map_entry = self
+             .inner
+@@ -253,7 +277,7 @@ impl<'a, F: Read + Seek> Hunk<'a, F> {
+                         Crc::<u32>::verify_block_checksum(block_crc, dest, bytes_read_into)
+                     }
+                     CompressionTypeLegacy::SelfHunk => {
+-                        let mut self_hunk = self.inner.hunk(block_off as u32)?;
++                        let mut self_hunk = self.self_reference(block_off)?;
+                         let res = self_hunk.read_hunk_in(comp_buf, dest)?;
+                         Ok(res)
+                     }
+@@ -310,13 +334,16 @@ impl<'a, F: Read + Seek> Hunk<'a, F> {
+                         Crc::<u16>::verify_block_checksum(block_crc, dest, res)
+                     }
+                     CompressionTypeV5::CompressionSelf => {
+-                        let mut self_hunk = self.inner.hunk(block_off as u32)?;
++                        let mut self_hunk = self.self_reference(block_off)?;
+                         let res = self_hunk.read_hunk_in(comp_buf, dest)?;
+                         Ok(res)
+                     }
+                     CompressionTypeV5::CompressionParent => {
+                         let hunk_bytes = self.inner.header().hunk_size();
+                         let unit_bytes = self.inner.header().unit_bytes();
++                        if !hunk_bytes.is_multiple_of(unit_bytes) {
++                            return Err(Error::InvalidData);
++                        }
+                         let units_in_hunk = hunk_bytes / unit_bytes;
+ 
+                         match self.inner.parent.as_deref_mut() {
+diff --git a/compression/avhuff.rs b/compression/avhuff.rs
+index 96e6df7..6c4febe 100644
+--- a/compression/avhuff.rs
++++ b/compression/avhuff.rs
+@@ -271,8 +271,9 @@ impl CodecImplementation for AVHuffCodec {
+         let width = input_cursor.read_u16::<BigEndian>()?;
+         let height = input_cursor.read_u16::<BigEndian>()?;
+ 
++        // The channel arrays hold at most 16 channels.
+         // Each channel length entry is u16 = 2 bytes.
+-        if input.len() < AVHU_COMP_HEADER_LEN + 2 * channels as usize {
++        if channels > 16 || input.len() < AVHU_COMP_HEADER_LEN + 2 * channels as usize {
+             return Err(Error::DecompressionError);
+         }
+ 
+@@ -298,6 +299,12 @@ impl CodecImplementation for AVHuffCodec {
+             return Err(Error::DecompressionError);
+         }
+ 
++        // Output length has to have enough space for the header, metadata, and audio.
++        let audio_len = 2 * samples as usize * channels as usize;
++        if AVHU_HEADER_LEN + meta_size as usize + audio_len > output.len() {
++            return Err(Error::DecompressionError);
++        }
++
+         // Write the MAME compressed AV header.
+         let header_result = avhuff_write_header(
+             <&mut [u8; AVHU_HEADER_LEN]>::try_from(&mut output[..AVHU_HEADER_LEN])?,
+@@ -369,7 +376,7 @@ impl CodecImplementation for AVHuffCodec {
+                 height,
+                 &input[result.total_in()..],
+                 video,
+-                (width * 2) as usize,
++                width as usize * 2,
+             )?;
+         }
+ 
+@@ -607,7 +614,9 @@ impl AVHuffCodec {
+                 // Split input array into slices.
+                 let mut input_slices: ArrayVec<&[u8], 16> = ArrayVec::new();
+                 for size in ch_comp_sizes {
+-                    let (slice, rest) = input.split_at(*size as usize);
++                    let (slice, rest) = input
++                        .split_at_checked(*size as usize)
++                        .ok_or(Error::DecompressionError)?;
+                     input_slices.push(slice);
+                     input = rest;
+                 }
+@@ -618,14 +627,16 @@ impl AVHuffCodec {
+                 let mut bytes_written = 0;
+                 for (channel, channel_dest) in dest.iter_mut().enumerate() {
+                     let size = ch_comp_sizes[channel];
+-                    let mut channel_input = &input[..size as usize];
++                    let (mut channel_input, rest) = input
++                        .split_at_checked(size as usize)
++                        .ok_or(Error::DecompressionError)?;
+                     let mut channel = channel_dest.deref_mut();
+ 
+-                    let mut prev_sample = 0;
++                    let mut prev_sample = 0u16;
+                     for _sample in 0..samples {
+                         let delta = channel_input.read_u16::<BigEndian>()?;
+ 
+-                        let new_sample = prev_sample + delta;
++                        let new_sample = prev_sample.wrapping_add(delta);
+                         prev_sample = new_sample;
+                         channel.write_u16::<BigEndian>(new_sample)?;
+                         bytes_written += 2;
+@@ -637,15 +648,17 @@ impl AVHuffCodec {
+                     }
+ 
+                     // Advance the slice
+-                    input = &input[size as usize..]
++                    input = rest;
+                 }
+                 Ok(DecompressResult::new(bytes_written, bytes_written))
+             }
+             tree_size => {
+-                let mut source = input;
++                let (trees, mut source) = input
++                    .split_at_checked(tree_size as usize)
++                    .ok_or(Error::DecompressionError)?;
+                 let mut bytes_written = 0;
+                 let mut bytes_read = 0;
+-                let mut bit_reader = BitReader::new(&source[..tree_size as usize]);
++                let mut bit_reader = BitReader::new(trees);
+ 
+                 let hi_decoder = Huffman8BitDecoder::from_tree_rle(&mut bit_reader)?;
+                 bit_reader.align(1)?;
+@@ -656,21 +669,23 @@ impl AVHuffCodec {
+                     return Err(Error::DecompressionError);
+                 }
+ 
+-                source = &source[tree_size as usize..];
+                 bytes_read += bit_reader.position() / 8;
+ 
+                 for (channel, channel_dest) in dest.iter_mut().enumerate() {
+                     let size = ch_comp_sizes[channel];
+                     let mut channel = channel_dest.deref_mut();
+ 
+-                    let mut prev_sample = 0;
+-                    let mut bit_reader = BitReader::new(source);
++                    let mut prev_sample = 0u16;
++                    let (channel_input, rest) = source
++                        .split_at_checked(size as usize)
++                        .ok_or(Error::DecompressionError)?;
++                    let mut bit_reader = BitReader::new(channel_input);
+ 
+                     for _sample in 0..samples {
+                         let mut delta: u16 = (hi_decoder.decode_one(&mut bit_reader)? << 8) as u16;
+                         delta |= lo_decoder.decode_one(&mut bit_reader)? as u16;
+ 
+-                        let new_sample = prev_sample + delta;
++                        let new_sample = prev_sample.wrapping_add(delta);
+                         prev_sample = new_sample;
+ 
+                         channel.write_u16::<BigEndian>(new_sample)?;
+@@ -683,7 +698,7 @@ impl AVHuffCodec {
+                     }
+ 
+                     bytes_read += bit_reader.position() / 8;
+-                    source = &source[size as usize..]
++                    source = rest;
+                 }
+                 Ok(DecompressResult::new(bytes_written, bytes_read as usize))
+             }
+@@ -698,13 +713,18 @@ impl AVHuffCodec {
+         output: &mut [u8],
+         stride: usize,
+     ) -> Result<DecompressResult> {
+-        if input[0] & 0x80 == 0 {
++        let (format, input) = input.split_first().ok_or(Error::DecompressionError)?;
++        if format & 0x80 == 0 {
+             // avhuff.cpp only supports lossless format.
+             return Err(Error::UnsupportedFormat);
+         }
++        // The product can overflow a 32-bit usize.
++        if stride as u64 * height as u64 > output.len() as u64 {
++            return Err(Error::DecompressionError);
++        }
+ 
+         // Skip first byte that indicates lossless.
+-        let mut bit_reader = BitReader::new(&input[1..]);
++        let mut bit_reader = BitReader::new(input);
+         let mut y_context = DeltaRleDecoder::new(DeltaRleHuffman::from_tree_rle(&mut bit_reader)?);
+         bit_reader.align(1)?;
+         let mut cb_context = DeltaRleDecoder::new(DeltaRleHuffman::from_tree_rle(&mut bit_reader)?);
+diff --git a/compression/cdrom.rs b/compression/cdrom.rs
+index 78e7f01..93b8c9d 100644
+--- a/compression/cdrom.rs
++++ b/compression/cdrom.rs
+@@ -200,22 +200,26 @@ impl<Engine: CodecImplementation, SubEngine: CodecImplementation> CodecImplement
+         let ecc_bytes = frames.div_ceil(8);
+         let header_bytes = ecc_bytes + complen_bytes;
+ 
++        let (header, data) = input
++            .split_at_checked(header_bytes)
++            .ok_or(Error::DecompressionError)?;
++
+         // Extract compressed length of base
+-        #[allow(clippy::identity_op)]
+-        let mut sector_compressed_len: u32 =
+-            (input[ecc_bytes + 0] as u32) << 8 | input[ecc_bytes + 1] as u32;
+-        if complen_bytes > 2 {
+-            sector_compressed_len = sector_compressed_len << 8 | input[ecc_bytes + 2] as u32;
+-        }
++        let sector_compressed_len = header[ecc_bytes..]
++            .iter()
++            .fold(0, |len, &byte| len << 8 | byte as usize);
++        let (sector_data, subcode_data) = data
++            .split_at_checked(sector_compressed_len)
++            .ok_or(Error::DecompressionError)?;
+ 
+         // decode frame data
+         let frame_res = self.engine.decompress(
+-            &input[header_bytes..][..sector_compressed_len as usize],
++            sector_data,
+             &mut self.buffer[..frames * CD_MAX_SECTOR_DATA as usize],
+         )?;
+ 
+         let sub_res = self.sub_engine.decompress(
+-            &input[header_bytes + sector_compressed_len as usize..],
++            subcode_data,
+             &mut self.buffer[frames * CD_MAX_SECTOR_DATA as usize..]
+                 [..frames * CD_MAX_SUBCODE_DATA as usize],
+         )?;
+@@ -249,7 +253,7 @@ impl<Engine: CodecImplementation, SubEngine: CodecImplementation> CodecImplement
+             let mut sector = <&mut [u8; CD_MAX_SECTOR_DATA as usize]>::try_from(
+                 &mut output[frame_num * CD_FRAME_SIZE as usize..][..CD_MAX_SECTOR_DATA as usize],
+             )?;
+-            if (input[frame_num / 8] & (1 << (frame_num % 8))) != 0 {
++            if (header[frame_num / 8] & (1 << (frame_num % 8))) != 0 {
+                 sector[0..12].copy_from_slice(&CD_SYNC_HEADER);
+                 sector.generate_ecc();
+             }
+diff --git a/compression/flac.rs b/compression/flac.rs
+index 891c43c..a71de24 100644
+--- a/compression/flac.rs
++++ b/compression/flac.rs
+@@ -147,7 +147,8 @@ impl<T: ByteOrder, const MAX_BLOCK_SIZE: u32, const CHANNELS: usize> CodecImplem
+         while samples_written < sample_len {
+             // Loop through all blocks until we have enough samples written.
+             match frame_read.read_next_or_eof(block_buf) {
+-                Ok(Some(block)) => {
++                // claxon's stereo_samples panics if there are not 2 channels.
++                Ok(Some(block)) if block.channels() == 2 => {
+                     // We assume 2 channels (by default), so we can use claxon's stereo_samples
+                     // iterator for slightly better performance.
+                     for (l, r) in block.stereo_samples() {
+@@ -237,9 +238,9 @@ impl CodecImplementation for RawFlacCodec {
+     }
+ 
+     fn decompress(&mut self, input: &[u8], output: &mut [u8]) -> Result<DecompressResult> {
+-        match input[0] {
+-            b'L' => self.le.decompress(&input[1..], output),
+-            b'B' => self.be.decompress(&input[1..], output),
++        match input.split_first() {
++            Some((b'L', input)) => self.le.decompress(input, output),
++            Some((b'B', input)) => self.be.decompress(input, output),
+             _ => Err(Error::DecompressionError),
+         }
+     }
+diff --git a/header/mod.rs b/header/mod.rs
+index d647c03..ce70556 100644
+--- a/header/mod.rs
++++ b/header/mod.rs
+@@ -829,8 +829,10 @@ fn read_v1_header(header: &RawHeaderV1, sector_length: Option<u32>) -> Result<He
+     let md5 = header.md5;
+     let parent_md5 = header.parent_md5;
+ 
+-    let logical_bytes =
+-        (cylinders as u64) * (heads as u64) * (sectors as u64) * (sector_length as u64);
++    let logical_bytes = (cylinders as u64 * heads as u64)
++        .checked_mul(sectors as u64)
++        .and_then(|sectors| sectors.checked_mul(sector_length as u64))
++        .ok_or(Error::InvalidData)?;
+ 
+     // verify assumptions about hunk sizes.
+     let hunk_bytes: u32 =
+@@ -878,6 +880,10 @@ fn read_v3_header<F: Read + Seek>(header: &RawHeaderV3, chd: &mut F) -> Result<H
+     let sha1 = header.sha1;
+     let parent_sha1 = header.parent_sha1;
+     let unit_bytes = guess_unit_bytes(chd, meta_offset).unwrap_or(hunk_bytes);
++    // guard divide by zero
++    if unit_bytes == 0 {
++        return Err(Error::InvalidData);
++    }
+     let unit_count = logical_bytes.div_ceil(unit_bytes as u64);
+     Ok(HeaderV3 {
+         version: Version::ChdV3,
+@@ -910,6 +916,10 @@ fn read_v4_header<F: Read + Seek>(header: &RawHeaderV4, chd: &mut F) -> Result<H
+     let raw_sha1 = header.raw_sha1;
+ 
+     let unit_bytes = guess_unit_bytes(chd, meta_offset).unwrap_or(hunk_bytes);
++    // guard divide by zero
++    if unit_bytes == 0 {
++        return Err(Error::InvalidData);
++    }
+     let unit_count = logical_bytes.div_ceil(unit_bytes as u64);
+     Ok(HeaderV4 {
+         version: Version::ChdV4,
+diff --git a/huffman/decode.rs b/huffman/decode.rs
+index edd7775..b23f251 100644
+--- a/huffman/decode.rs
++++ b/huffman/decode.rs
+@@ -77,11 +77,14 @@ impl<'a, const NUM_CODES: usize, const MAX_BITS: u8, const LOOKUP_ARRAY_LEN: usi
+                 continue;
+             }
+ 
+-            let rep_count = reader.read_u8(Self::RLE_NUM_BITS)? + 3;
+-            for _ in 0..rep_count {
+-                huffnode_array[curr_node].num_bits = node_bits;
+-                curr_node += 1;
++            let rep_end = curr_node + reader.read_u8(Self::RLE_NUM_BITS)? as usize + 3;
++            for node in huffnode_array
++                .get_mut(curr_node..rep_end)
++                .ok_or(HuffmanError::InvalidData)?
++            {
++                node.num_bits = node_bits;
+             }
++            curr_node = rep_end;
+         }
+ 
+         if curr_node != NUM_CODES {
+@@ -90,7 +93,7 @@ impl<'a, const NUM_CODES: usize, const MAX_BITS: u8, const LOOKUP_ARRAY_LEN: usi
+ 
+         let mut decoder = HuffmanDecoder::new();
+         assign_canonical_codes(&mut huffnode_array, MAX_BITS)?;
+-        decoder.build_lookup_table(&huffnode_array);
++        decoder.build_lookup_table(&huffnode_array)?;
+ 
+         Ok(decoder)
+     }
+@@ -114,7 +117,7 @@ impl<'a, const NUM_CODES: usize, const MAX_BITS: u8, const LOOKUP_ARRAY_LEN: usi
+         }
+ 
+         assign_canonical_codes(&mut huffnode_array, 6)?;
+-        small_huf.build_lookup_table(&huffnode_array);
++        small_huf.build_lookup_table(&huffnode_array)?;
+ 
+         // Process the rest of the data referring to the small tree.
+         let mut new_huffman = Self::new();
+@@ -148,7 +151,7 @@ impl<'a, const NUM_CODES: usize, const MAX_BITS: u8, const LOOKUP_ARRAY_LEN: usi
+         }
+ 
+         assign_canonical_codes(&mut huffnode_array, MAX_BITS)?;
+-        new_huffman.build_lookup_table(&huffnode_array);
++        new_huffman.build_lookup_table(&huffnode_array)?;
+ 
+         Ok(new_huffman)
+     }
+@@ -175,7 +178,10 @@ impl<'a, const NUM_CODES: usize, const MAX_BITS: u8, const LOOKUP_ARRAY_LEN: usi
+         ((code) << 5) | ((bits as u16) & 0x1f)
+     }
+ 
+-    fn build_lookup_table(&mut self, huffnode_array: &[HuffmanNode<'a>; NUM_CODES]) {
++    fn build_lookup_table(
++        &mut self,
++        huffnode_array: &[HuffmanNode<'a>; NUM_CODES],
++    ) -> Result<(), HuffmanError> {
+         for (curr_code, node) in huffnode_array.iter().enumerate().take(NUM_CODES) {
+             if node.num_bits > 0 {
+                 // Get entry
+@@ -185,11 +191,13 @@ impl<'a, const NUM_CODES: usize, const MAX_BITS: u8, const LOOKUP_ARRAY_LEN: usi
+                 let dest_idx = (node.bits << shift) as usize;
+                 let destend_idx = (((node.bits + 1) << shift) - 1) as usize;
+ 
+-                // Fill matching entries
+-                for lookup in &mut self.lookup_array[dest_idx..=destend_idx] {
+-                    *lookup = value
+-                }
++                // Fill matching entries. A tree with too many short codes runs past the table.
++                self.lookup_array
++                    .get_mut(dest_idx..=destend_idx)
++                    .ok_or(HuffmanError::InvalidData)?
++                    .fill(value);
+             }
+         }
++        Ok(())
+     }
+ }

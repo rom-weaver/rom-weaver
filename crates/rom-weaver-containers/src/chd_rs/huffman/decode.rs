@@ -77,11 +77,14 @@ impl<'a, const NUM_CODES: usize, const MAX_BITS: u8, const LOOKUP_ARRAY_LEN: usi
                 continue;
             }
 
-            let rep_count = reader.read_u8(Self::RLE_NUM_BITS)? + 3;
-            for _ in 0..rep_count {
-                huffnode_array[curr_node].num_bits = node_bits;
-                curr_node += 1;
+            let rep_end = curr_node + reader.read_u8(Self::RLE_NUM_BITS)? as usize + 3;
+            for node in huffnode_array
+                .get_mut(curr_node..rep_end)
+                .ok_or(HuffmanError::InvalidData)?
+            {
+                node.num_bits = node_bits;
             }
+            curr_node = rep_end;
         }
 
         if curr_node != NUM_CODES {
@@ -90,7 +93,7 @@ impl<'a, const NUM_CODES: usize, const MAX_BITS: u8, const LOOKUP_ARRAY_LEN: usi
 
         let mut decoder = HuffmanDecoder::new();
         assign_canonical_codes(&mut huffnode_array, MAX_BITS)?;
-        decoder.build_lookup_table(&huffnode_array);
+        decoder.build_lookup_table(&huffnode_array)?;
 
         Ok(decoder)
     }
@@ -114,7 +117,7 @@ impl<'a, const NUM_CODES: usize, const MAX_BITS: u8, const LOOKUP_ARRAY_LEN: usi
         }
 
         assign_canonical_codes(&mut huffnode_array, 6)?;
-        small_huf.build_lookup_table(&huffnode_array);
+        small_huf.build_lookup_table(&huffnode_array)?;
 
         // Process the rest of the data referring to the small tree.
         let mut new_huffman = Self::new();
@@ -148,7 +151,7 @@ impl<'a, const NUM_CODES: usize, const MAX_BITS: u8, const LOOKUP_ARRAY_LEN: usi
         }
 
         assign_canonical_codes(&mut huffnode_array, MAX_BITS)?;
-        new_huffman.build_lookup_table(&huffnode_array);
+        new_huffman.build_lookup_table(&huffnode_array)?;
 
         Ok(new_huffman)
     }
@@ -175,7 +178,10 @@ impl<'a, const NUM_CODES: usize, const MAX_BITS: u8, const LOOKUP_ARRAY_LEN: usi
         ((code) << 5) | ((bits as u16) & 0x1f)
     }
 
-    fn build_lookup_table(&mut self, huffnode_array: &[HuffmanNode<'a>; NUM_CODES]) {
+    fn build_lookup_table(
+        &mut self,
+        huffnode_array: &[HuffmanNode<'a>; NUM_CODES],
+    ) -> Result<(), HuffmanError> {
         for (curr_code, node) in huffnode_array.iter().enumerate().take(NUM_CODES) {
             if node.num_bits > 0 {
                 // Get entry
@@ -185,11 +191,13 @@ impl<'a, const NUM_CODES: usize, const MAX_BITS: u8, const LOOKUP_ARRAY_LEN: usi
                 let dest_idx = (node.bits << shift) as usize;
                 let destend_idx = (((node.bits + 1) << shift) - 1) as usize;
 
-                // Fill matching entries
-                for lookup in &mut self.lookup_array[dest_idx..=destend_idx] {
-                    *lookup = value
-                }
+                // Fill matching entries. A tree with too many short codes runs past the table.
+                self.lookup_array
+                    .get_mut(dest_idx..=destend_idx)
+                    .ok_or(HuffmanError::InvalidData)?
+                    .fill(value);
             }
         }
+        Ok(())
     }
 }

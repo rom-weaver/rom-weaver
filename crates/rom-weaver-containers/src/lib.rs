@@ -273,5 +273,9 @@ pub(crate) use z3ds::Z3dsContainerHandler;
 mod handlers_tests;
 
 #[cfg(test)]
+#[path = "../tests/unit/chd_corrupt.rs"]
+mod chd_corrupt_tests;
+
+#[cfg(test)]
 #[path = "../tests/unit/nod_regressions.rs"]
 mod nod_regressions_tests;

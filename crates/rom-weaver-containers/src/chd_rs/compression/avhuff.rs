@@ -271,8 +271,9 @@ impl CodecImplementation for AVHuffCodec {
         let width = input_cursor.read_u16::<BigEndian>()?;
         let height = input_cursor.read_u16::<BigEndian>()?;
 
+        // The channel arrays hold at most 16 channels.
         // Each channel length entry is u16 = 2 bytes.
-        if input.len() < AVHU_COMP_HEADER_LEN + 2 * channels as usize {
+        if channels > 16 || input.len() < AVHU_COMP_HEADER_LEN + 2 * channels as usize {
             return Err(Error::DecompressionError);
         }
 
@@ -295,6 +296,12 @@ impl CodecImplementation for AVHuffCodec {
 
         // Input length has to have enough data for all the channel data.
         if total_in >= input.len() {
+            return Err(Error::DecompressionError);
+        }
+
+        // Output length has to have enough space for the header, metadata, and audio.
+        let audio_len = 2 * samples as usize * channels as usize;
+        if AVHU_HEADER_LEN + meta_size as usize + audio_len > output.len() {
             return Err(Error::DecompressionError);
         }
 
@@ -369,7 +376,7 @@ impl CodecImplementation for AVHuffCodec {
                 height,
                 &input[result.total_in()..],
                 video,
-                (width * 2) as usize,
+                width as usize * 2,
             )?;
         }
 
@@ -607,7 +614,9 @@ impl AVHuffCodec {
                 // Split input array into slices.
                 let mut input_slices: ArrayVec<&[u8], 16> = ArrayVec::new();
                 for size in ch_comp_sizes {
-                    let (slice, rest) = input.split_at(*size as usize);
+                    let (slice, rest) = input
+                        .split_at_checked(*size as usize)
+                        .ok_or(Error::DecompressionError)?;
                     input_slices.push(slice);
                     input = rest;
                 }
@@ -618,14 +627,16 @@ impl AVHuffCodec {
                 let mut bytes_written = 0;
                 for (channel, channel_dest) in dest.iter_mut().enumerate() {
                     let size = ch_comp_sizes[channel];
-                    let mut channel_input = &input[..size as usize];
+                    let (mut channel_input, rest) = input
+                        .split_at_checked(size as usize)
+                        .ok_or(Error::DecompressionError)?;
                     let mut channel = channel_dest.deref_mut();
 
-                    let mut prev_sample = 0;
+                    let mut prev_sample = 0u16;
                     for _sample in 0..samples {
                         let delta = channel_input.read_u16::<BigEndian>()?;
 
-                        let new_sample = prev_sample + delta;
+                        let new_sample = prev_sample.wrapping_add(delta);
                         prev_sample = new_sample;
                         channel.write_u16::<BigEndian>(new_sample)?;
                         bytes_written += 2;
@@ -637,15 +648,17 @@ impl AVHuffCodec {
                     }
 
                     // Advance the slice
-                    input = &input[size as usize..]
+                    input = rest;
                 }
                 Ok(DecompressResult::new(bytes_written, bytes_written))
             }
             tree_size => {
-                let mut source = input;
+                let (trees, mut source) = input
+                    .split_at_checked(tree_size as usize)
+                    .ok_or(Error::DecompressionError)?;
                 let mut bytes_written = 0;
                 let mut bytes_read = 0;
-                let mut bit_reader = BitReader::new(&source[..tree_size as usize]);
+                let mut bit_reader = BitReader::new(trees);
 
                 let hi_decoder = Huffman8BitDecoder::from_tree_rle(&mut bit_reader)?;
                 bit_reader.align(1)?;
@@ -656,21 +669,23 @@ impl AVHuffCodec {
                     return Err(Error::DecompressionError);
                 }
 
-                source = &source[tree_size as usize..];
                 bytes_read += bit_reader.position() / 8;
 
                 for (channel, channel_dest) in dest.iter_mut().enumerate() {
                     let size = ch_comp_sizes[channel];
                     let mut channel = channel_dest.deref_mut();
 
-                    let mut prev_sample = 0;
-                    let mut bit_reader = BitReader::new(source);
+                    let mut prev_sample = 0u16;
+                    let (channel_input, rest) = source
+                        .split_at_checked(size as usize)
+                        .ok_or(Error::DecompressionError)?;
+                    let mut bit_reader = BitReader::new(channel_input);
 
                     for _sample in 0..samples {
                         let mut delta: u16 = (hi_decoder.decode_one(&mut bit_reader)? << 8) as u16;
                         delta |= lo_decoder.decode_one(&mut bit_reader)? as u16;
 
-                        let new_sample = prev_sample + delta;
+                        let new_sample = prev_sample.wrapping_add(delta);
                         prev_sample = new_sample;
 
                         channel.write_u16::<BigEndian>(new_sample)?;
@@ -683,7 +698,7 @@ impl AVHuffCodec {
                     }
 
                     bytes_read += bit_reader.position() / 8;
-                    source = &source[size as usize..]
+                    source = rest;
                 }
                 Ok(DecompressResult::new(bytes_written, bytes_read as usize))
             }
@@ -698,13 +713,18 @@ impl AVHuffCodec {
         output: &mut [u8],
         stride: usize,
     ) -> Result<DecompressResult> {
-        if input[0] & 0x80 == 0 {
+        let (format, input) = input.split_first().ok_or(Error::DecompressionError)?;
+        if format & 0x80 == 0 {
             // avhuff.cpp only supports lossless format.
             return Err(Error::UnsupportedFormat);
         }
+        // The product can overflow a 32-bit usize.
+        if stride as u64 * height as u64 > output.len() as u64 {
+            return Err(Error::DecompressionError);
+        }
 
         // Skip first byte that indicates lossless.
-        let mut bit_reader = BitReader::new(&input[1..]);
+        let mut bit_reader = BitReader::new(input);
         let mut y_context = DeltaRleDecoder::new(DeltaRleHuffman::from_tree_rle(&mut bit_reader)?);
         bit_reader.align(1)?;
         let mut cb_context = DeltaRleDecoder::new(DeltaRleHuffman::from_tree_rle(&mut bit_reader)?);
