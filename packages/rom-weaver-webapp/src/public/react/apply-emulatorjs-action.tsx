@@ -11,7 +11,8 @@ import {
 } from "./emulator-session-store.ts";
 import { prepareEmulatorAudioContext, requestEmulatorStartFromUserAction } from "./emulator-audio-context.ts";
 import { createEmulatorGameIdentity } from "./components/emulator-document.ts";
-import { loadEmulatorRom, renameRomToOutput } from "./components/emulator-load-rom.ts";
+import { loadEmulatorRom, releaseLoadedEmulatorRom, renameRomToOutput } from "./components/emulator-load-rom.ts";
+import { startOpenRequest } from "./emulator-open-request.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 
 /** Reuse the completed output for Test without requiring another file selection. */
@@ -52,11 +53,13 @@ export const EmulatorJsAction = ({
   const openInEmulator = async () => {
     setLoading(true);
     setError("");
+    const isNewest = startOpenRequest();
     try {
       let retained = getApplyEntry(fileName) || getApplyEntry();
       if (retained) {
         if (!retained.checksum) {
           await prepareEntry(retained.id);
+          if (!isNewest()) return;
           retained = getApplyEntry(fileName) || getApplyEntry();
         }
         if (!retained?.checksum) throw new Error(localizer.message("ui.apply.emulator.missingChecksum"));
@@ -77,6 +80,10 @@ export const EmulatorJsAction = ({
       const blob = await output.getBlob?.();
       if (!blob) throw new Error(localizer.message("ui.apply.emulator.unavailableOutput"));
       const loaded = await loadEmulatorRom(blob, output.fileName);
+      if (!isNewest()) {
+        releaseLoadedEmulatorRom(loaded);
+        return;
+      }
       const entry = {
         blob: loaded.blob,
         checksum: loaded.checksum,

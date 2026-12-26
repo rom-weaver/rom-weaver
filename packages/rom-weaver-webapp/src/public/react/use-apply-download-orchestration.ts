@@ -48,6 +48,7 @@ import {
 } from "./emulator-session-store.ts";
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
 import { loadEmulatorRom, releaseLoadedEmulatorRom, renameRomToOutput } from "./components/emulator-load-rom.ts";
+import { startOpenRequest } from "./emulator-open-request.ts";
 import { useRomWeaverSettings } from "./settings-context.tsx";
 import { useLatestRef } from "./use-latest-ref.ts";
 import { createIndeterminateWorkflowProgress } from "./workflow-run-hooks.ts";
@@ -432,6 +433,7 @@ const runPostApplyActions = async ({
   if (!core) return { downloaded, tested: false };
 
   let entry = retainedEntry || null;
+  const isNewest = startOpenRequest();
   if (!entry) {
     try {
       const playableOutput = output.output as EmulatorPlayableOutput;
@@ -444,7 +446,7 @@ const runPostApplyActions = async ({
       }
       const outputFileName = playableOutput.fileName || fileName;
       const loaded = await loadRom(blob, outputFileName);
-      if (!isCurrent()) {
+      if (!(isCurrent() && isNewest())) {
         releaseLoadedEmulatorRom(loaded);
         return { downloaded, tested: false };
       }
