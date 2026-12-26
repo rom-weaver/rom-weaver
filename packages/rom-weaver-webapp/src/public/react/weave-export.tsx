@@ -90,6 +90,9 @@ const CHECK_ALGORITHMS = ["crc32", "md5", "sha1"] as const;
 const hasSameIds = (left: ReadonlySet<string>, right: ReadonlySet<string>) =>
   left.size === right.size && [...left].every((id) => right.has(id));
 
+const hasSameOrder = (left: readonly string[], right: readonly string[]) =>
+  left.length === right.length && left.every((id, index) => id === right[index]);
+
 const disposeWeaveOutput = (output: PublicOutput | null | undefined) => {
   if (output) void output.dispose().catch(() => undefined);
 };
@@ -398,6 +401,9 @@ const useWeaveExport = ({
   const sourcesRevisionRef = useRef(sourcesRevision);
   const disabledPatchIdsRef = useRef(disabledPatchIds);
   disabledPatchIdsRef.current = disabledPatchIds;
+  // The patch list can change while a pressed export waits, so it reads the files of the latest render.
+  const getSessionSourcesRef = useRef(getSessionSources);
+  getSessionSourcesRef.current = getSessionSources;
   // The sources captured when the export ran, so the run stays aligned even if
   // the bench changes underneath it.
   const sourcesRef = useRef<WeaveExportSources>({ patches: [], rom: null });
@@ -454,26 +460,34 @@ const useWeaveExport = ({
     setBusy(true);
     setError("");
     try {
-      await withAbortSignal(Promise.resolve(waitForPendingWork?.()), abortController.signal);
-      const sources = await withAbortSignal(Promise.resolve(getSessionSources()), abortController.signal);
+      const readSources = async () => {
+        await withAbortSignal(Promise.resolve(waitForPendingWork?.()), abortController.signal);
+        // An edit made just before the press can still be on its way into the session. That is no change to the
+        // files, so the ones to compare with are taken once it has arrived.
+        await new Promise((resolve) => setTimeout(resolve));
+        abortController.signal.throwIfAborted();
+        const packedRevision = sourcesRevisionRef.current;
+        const patchIds = getPatchIds();
+        const sources = await withAbortSignal(Promise.resolve(getSessionSourcesRef.current()), abortController.signal);
+        return { packedRevision, patchIds, sources };
+      };
+      let session: Awaited<ReturnType<typeof readSources>>;
+      // The files and the patch IDs are matched by position, so a list that changed during the read is read again.
+      do session = await readSources();
+      while (!hasSameOrder(session.patchIds, getPatchIds()));
+      const { packedRevision, patchIds, sources } = session;
       const cheats = getCheats?.() || [];
       if (sources.error) {
         setError(sources.error);
         return;
       }
       sourcesRef.current = { patches: sources.patches.slice(), rom: sources.rom };
-      // An edit made just before the press can still be on its way into the session. That is no change to the
-      // files, so the ones to compare with are taken once it has arrived.
-      await new Promise((resolve) => setTimeout(resolve));
-      abortController.signal.throwIfAborted();
-      const packedRevision = sourcesRevisionRef.current;
       const isOvertaken = () =>
         contentsRevisionRef.current !== contentsRevision ||
         sourcesRevisionRef.current !== packedRevision ||
         !hasSameIds(disabledPatchIdsRef.current, disabledPatchIds);
       const { rom, patches } = sources;
       const items = getStackItems();
-      const patchIds = getPatchIds();
       const outputHeader = getOutputHeader?.();
       const browserRuntime = await loadBrowserRuntime();
       const create = getWeaveRuntime(browserRuntime)?.create;
@@ -593,7 +607,6 @@ const useWeaveExport = ({
     weaveRom,
     disabledPatchIds,
     format,
-    getSessionSources,
     getStackItems,
     getName,
     getOutputHeader,
