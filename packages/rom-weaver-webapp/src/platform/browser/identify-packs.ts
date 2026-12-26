@@ -220,22 +220,37 @@ const manifestUrl = (file: string) => new URL(`assets/${file}`, document.baseURI
 const STALLED_DOWNLOAD_MS = 5000;
 const TITLE_INDEX_DOWNLOAD = "title-index";
 
-type IdentifyDownload = { finished: boolean; promise: Promise<unknown>; startedAt: number };
+type IdentifyDownload = { promise: Promise<unknown>; startedAt: number; state: "running" | "stalled" | "done" };
 const downloads = new Map<string, IdentifyDownload>();
+
+/** Settle like `fresh`, unless `stalled` was only slow and brings a usable value first. */
+const preferFirst = <T>(stalled: Promise<T>, fresh: Promise<T>, usable: (value: T) => boolean) =>
+  new Promise<T>((resolve, reject) => {
+    fresh.then(resolve, reject);
+    stalled.then(
+      (value) => {
+        if (usable(value)) resolve(value);
+      },
+      // Only the fresh request reports a failure.
+      () => undefined,
+    );
+  });
 
 /**
  * Run `load` once per `key` and share its result with every lookup. A download that fails, or whose
- * result `keep` rejects, is dropped so that a later lookup requests it again.
+ * result `keep` rejects, is dropped so that a later lookup requests it again. One that looks stalled
+ * is requested again beside the old request, and the first to answer wins.
  */
 const shareDownload = <T>(key: string, load: () => Promise<T>, keep: (value: T) => boolean = () => true) => {
   const shared = downloads.get(key);
-  if (shared) return shared.promise as Promise<T>;
+  if (shared && shared.state !== "stalled") return shared.promise as Promise<T>;
   const drop = () => {
     if (downloads.get(key) === download) downloads.delete(key);
   };
-  const promise = load().then(
+  const fresh = load();
+  const promise = (shared ? preferFirst(shared.promise as Promise<T>, fresh, keep) : fresh).then(
     (value) => {
-      download.finished = true;
+      download.state = "done";
       if (!keep(value)) drop();
       return value;
     },
@@ -244,7 +259,7 @@ const shareDownload = <T>(key: string, load: () => Promise<T>, keep: (value: T) 
       throw error;
     },
   );
-  const download: IdentifyDownload = { finished: false, promise, startedAt: performance.now() };
+  const download: IdentifyDownload = { promise, startedAt: performance.now(), state: "running" };
   downloads.set(key, download);
   return promise;
 };
@@ -253,14 +268,16 @@ const shareDownload = <T>(key: string, load: () => Promise<T>, keep: (value: T) 
 const resetIdentifyPackCache = () => downloads.clear();
 
 /**
- * Stop sharing the downloads that look stalled, so that the next lookup requests them again. The old
- * requests are not aborted: one that was only slow still fills the caches for its own waiters.
+ * Make the next lookup request the running downloads again if one of them looks stalled. All of them,
+ * because a younger one may be waiting for the stalled one. The old requests keep running: one that
+ * was only slow can still answer first. A marked download no longer counts here, so that a lookup
+ * cancelled on every keystroke requests a file again at most once per `STALLED_DOWNLOAD_MS`.
  */
 const abandonStalledIdentifyDownloads = () => {
   const now = performance.now();
-  for (const [key, { finished, startedAt }] of downloads) {
-    if (!finished && now - startedAt >= STALLED_DOWNLOAD_MS) downloads.delete(key);
-  }
+  const running = [...downloads.values()].filter(({ state }) => state === "running");
+  if (!running.some(({ startedAt }) => now - startedAt >= STALLED_DOWNLOAD_MS)) return;
+  for (const download of running) download.state = "stalled";
 };
 
 // The index is the first thing a lookup touches, so a failure here is a lookup
@@ -711,7 +728,8 @@ type IdentifyTitleHit = {
 
 /** Validate the title index and attach catalog system names before WASM stages it. */
 const loadIdentifyTitleIndex = async (onProgress?: (progress: { message?: string }) => void) => {
-  if (!downloads.has(TITLE_INDEX_DOWNLOAD)) onProgress?.({ message: "Loading the game titles…" });
+  const shared = downloads.get(TITLE_INDEX_DOWNLOAD);
+  if (!shared || shared.state === "stalled") onProgress?.({ message: "Loading the game titles…" });
   return getTitleIndex();
 };
 
