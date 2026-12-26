@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createLogger } from "../../src/lib/logging.ts";
 import type { LogRecord } from "../../src/types/logging.ts";
 import {
@@ -83,6 +83,105 @@ describe("log store buffer", () => {
     // Oldest lines are dropped: the first kept entry is the (pushed - cap)th.
     expect(entries[0]?.message).toBe(`entry ${pushed - maxLogLines}`);
     expect(entries.at(-1)?.message).toBe(`entry ${pushed - 1}`);
+  });
+});
+
+/** The session log in localStorage, which a page that crashed is inspected by after the reload. */
+describe("log store persistence", () => {
+  const QUOTA = 5 * 1024 * 1024;
+
+  /** A page that draws a frame every 16 ms, with a storage whose writes take `writeMs` and that is full at 5 MB. */
+  const openStore = async ({ otherChars = 0, writeMs = 0 } = {}) => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+    vi.stubGlobal("requestIdleCallback", undefined);
+    vi.stubGlobal("requestAnimationFrame", (callback: () => void) => setTimeout(callback, 16));
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    let clock = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => Date.now() + clock);
+    const stored = new Map<string, string>();
+    let writes = 0;
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => stored.get(key) ?? null,
+      removeItem: (key: string) => stored.delete(key),
+      setItem: (key: string, value: string) => {
+        writes += 1;
+        clock += writeMs;
+        const others = [...stored].reduce((sum, [name, text]) => sum + (name === key ? 0 : text.length), otherChars);
+        if (others + value.length > QUOTA) throw new DOMException("full", "QuotaExceededError");
+        stored.set(key, value);
+      },
+    });
+    const logging = await import("../../src/lib/logging.ts");
+    const store = await import("../../src/webapp/log-store.ts");
+    store.installLogStore();
+    const log = logging.createLogger("persist-test");
+    return {
+      flush: () => vi.advanceTimersByTimeAsync(16),
+      messages: () => JSON.parse(stored.get("currentLog") ?? "[]").map(({ message }: LogRecord) => message) as string[],
+      stored,
+      warn: (index: number) => log.warn(`line ${index} ${"x".repeat(1_000)}`),
+      warnDetails: (details: Record<string, unknown>) => log.warn("odd details", details),
+      writes: () => writes,
+    };
+  };
+
+  it("keeps the newest lines when the log outgrows the storage", async () => {
+    const { flush, messages, stored, warn } = await openStore();
+    for (let index = 0; index < 8_000; index += 1) {
+      warn(index);
+      if (index % 500 === 499) await flush();
+    }
+    await flush();
+    expect(messages().at(-1)).toMatch(/^line 7999 /);
+    // Two sessions' logs and the settings share the storage.
+    expect(stored.get("currentLog")?.length).toBeLessThan(QUOTA / 3);
+    expect(messages().length).toBeGreaterThan(1_000);
+  });
+
+  it("makes room for the newest lines when something else fills the storage", async () => {
+    const { flush, messages, warn } = await openStore({ otherChars: QUOTA - 400_000 });
+    for (let index = 0; index < 1_000; index += 1) {
+      warn(index);
+      if (index % 100 === 99) await flush();
+    }
+    expect(messages().at(-1)).toMatch(/^line 999 /);
+    expect(messages().length).toBeGreaterThan(100);
+  });
+
+  it("spends a small part of the time on writes, and still stores every line soon", async () => {
+    const { flush, messages, warn, writes } = await openStore({ writeMs: 20 });
+    // A second of frames with one new line each.
+    for (let index = 0; index < 60; index += 1) {
+      warn(index);
+      await flush();
+    }
+    expect(writes()).toBeLessThan(10);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(messages()).toHaveLength(60);
+    window.dispatchEvent(new Event("pagehide"));
+    expect(messages()).toHaveLength(60);
+  });
+
+  it("stores each frame's lines at once while writes are quick", async () => {
+    const { flush, messages, warn } = await openStore();
+    for (let index = 0; index < 5; index += 1) {
+      warn(index);
+      await flush();
+      expect(messages()).toHaveLength(index + 1);
+    }
+  });
+
+  it("keeps a line whose details cannot be stored, without them", async () => {
+    const { flush, messages, warnDetails } = await openStore();
+    expect(() => warnDetails({ size: 5n })).not.toThrow();
+    await flush();
+    expect(messages()).toEqual(["odd details"]);
   });
 });
 

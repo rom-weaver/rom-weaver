@@ -213,6 +213,73 @@ describe("browser OPFS cleanup", () => {
     });
   });
 
+  describe("a tab that opens while another one sweeps", () => {
+    /** The other tab holds the exclusive lock until `finishSweep`, so this tab's lease has to wait for it. */
+    const lockHeldElsewhere = () => {
+      let finishSweep: () => void = () => undefined;
+      const swept = new Promise<void>((resolve) => {
+        finishSweep = resolve;
+      });
+      const request = async (name: string, options: LockOptions, callback: (lock: object | null) => unknown) => {
+        if (options.ifAvailable) return callback(null);
+        await swept;
+        return callback({ name });
+      };
+      vi.stubGlobal("navigator", { locks: { request } });
+      return { finishSweep };
+    };
+    const track = (wait: Promise<void>) => {
+      const outcome = { state: "waiting" };
+      wait.then(
+        () => (outcome.state = "ready"),
+        (error: { code?: string; message: string }) => (outcome.state = `${error.code}: ${error.message}`),
+      );
+      return outcome;
+    };
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.resetModules();
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("says so when that tab never finishes, sweeps nothing itself, and works once that tab is gone", async () => {
+      const { finishSweep } = lockHeldElsewhere();
+      const tab = await import("../../src/storage/browser/browser-opfs-cleanup.ts");
+      const first = track(tab.waitForBrowserOpfsBootCleanup());
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(first.state).toBe("waiting");
+      await vi.advanceTimersByTimeAsync(10_000);
+      const stalled = "STORAGE_UNAVAILABLE: Another rom-weaver tab has not finished clearing its old files.";
+      expect(first.state).toContain(stalled);
+      const second = track(tab.waitForBrowserOpfsBootCleanup());
+      await vi.advanceTimersByTimeAsync(0);
+      expect(second.state).toContain(stalled);
+      expect(requestBrowserOpfsStorage).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledOnce();
+
+      finishSweep();
+      await vi.advanceTimersByTimeAsync(0);
+      const third = track(tab.waitForBrowserOpfsBootCleanup());
+      await vi.advanceTimersByTimeAsync(0);
+      expect(third.state).toBe("ready");
+    });
+
+    it("waits for a sweep that finishes, and does not count time the device slept", async () => {
+      const { finishSweep } = lockHeldElsewhere();
+      const tab = await import("../../src/storage/browser/browser-opfs-cleanup.ts");
+      const wait = track(tab.waitForBrowserOpfsBootCleanup());
+      await vi.advanceTimersByTimeAsync(10_000);
+      vi.setSystemTime(Date.now() + 3_600_000);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(wait.state).toBe("waiting");
+      finishSweep();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(wait.state).toBe("ready");
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(warn).not.toHaveBeenCalled();
+    });
+  });
+
   it("preserves live-tab outputs and reclaims abandoned storage after the last tab closes", async () => {
     let liveTabs = 0;
     const locks = {

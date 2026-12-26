@@ -933,6 +933,23 @@ describe("page reset", () => {
     expect(latest().urlSession).toBeNull();
   });
 
+  it("still clears the page after a job failed to close a file", async () => {
+    mocks.resetRomWeaverRunner.mockRejectedValue(new Error("OPFS proxy failed to close its owned resources"));
+    onTestFinished(() => void mocks.resetRomWeaverRunner.mockImplementation(() => Promise.resolve()));
+    await loadWebapp();
+    latest().actions.onPatcherInputsChange([{ name: "rom.sfc" }]);
+    await flush();
+
+    latest().actions.onReset();
+    await flush();
+    latest().actions.onConfirmConfirmation();
+    await flush();
+
+    expect(latest().state.patcherSession.romFilePresent).toBe(false);
+    expect(mocks.resetBrowserTransientOpfs).toHaveBeenCalledTimes(1);
+    expect(consoleText()).toContain("Reset could not close every file");
+  });
+
   it("does nothing when the reset prompt is declined", async () => {
     await loadWebapp();
 
