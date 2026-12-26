@@ -821,6 +821,8 @@ function TrimPatchForm(props: TrimPatchFormProps) {
 
   const updateSource = (file: BinarySource | null) => {
     abortActiveOperation();
+    // The old run can take a while to stop. Letting go of it keeps it from clearing what the new ROM reports.
+    rememberAbortController(null);
     resetWorkflowOutput();
     stagedTrimWorkflowGenerationRef.current += 1;
     setDropNoticeRouting(null);
@@ -1072,6 +1074,7 @@ function TrimPatchForm(props: TrimPatchFormProps) {
         workflowId: trimWorkflow.id,
       });
       const handleProgress = (event: WorkflowProgress) => {
+        if (activeAbortControllerRef.current !== abortController) return;
         const details = getProgressDetails(event);
         if (details.stage === "compress" && markCompressionStart(trimExecutionTimingRef.current)) {
           const { compressionStartedAt, trimStartedAt } = trimExecutionTimingRef.current;

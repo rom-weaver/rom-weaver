@@ -1,13 +1,19 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
-import type { ReactElement } from "react";
+import { cloneElement, type ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CreatePatchForm } from "../../src/public/react/create-patch-form.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { TrimPatchForm } from "../../src/public/react/trim-form.tsx";
 import { PpfUndoForm } from "../../src/webapp/components/ppf-undo-form.tsx";
 
-const mocks = vi.hoisted(() => ({ ingest: vi.fn(), keptBytes: 0, run: vi.fn(), saveAs: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  ingest: vi.fn(),
+  keptBytes: 0,
+  loading: undefined as Promise<void> | undefined,
+  run: vi.fn(),
+  saveAs: vi.fn(),
+}));
 vi.mock("../../src/public/react/apply-patch-form.tsx", () => ({ ApplyPatchForm: () => null }));
 vi.mock("../../src/storage/browser/kept-roms.ts", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -30,12 +36,13 @@ const readySource = (file: File) => ({
   warnings: [],
 });
 
-/** A create or trim workflow that loads every ROM at once and runs through `mocks.run`. */
+/** A create or trim workflow that loads every ROM once `mocks.loading` ends and runs through `mocks.run`. */
 class FakeWorkflow {
   id = "fake-workflow";
   private readonly sources = new Map<string, ReturnType<typeof readySource>>();
   private readonly stage = async (role: string, source: File | File[]) => {
     const file = Array.isArray(source) ? source[0] : source;
+    await mocks.loading;
     if (file) this.sources.set(role, readySource(file));
   };
   abort = () => undefined;
@@ -114,6 +121,7 @@ const freeStorage = async (alert: HTMLElement) => {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.keptBytes = 100;
+  mocks.loading = undefined;
   mocks.saveAs.mockResolvedValue(undefined);
   mocks.ingest.mockImplementation(async ({ fileName }: { fileName: string }) => ({
     outputs: [],
@@ -162,3 +170,29 @@ describe.each(FORMS)("%s after a failed run", (_name, runLabel, form) => {
     expect(alert()).toBeNull();
   });
 });
+
+it.each(FORMS.slice(0, 2))(
+  "%s runs once when a run queued during loading fails at once",
+  async (_name, runLabel, form) => {
+    let finishLoading!: () => void;
+    mocks.loading = new Promise((resolve) => {
+      finishLoading = resolve;
+    });
+    mocks.run.mockRejectedValue(new Error("The engine failed"));
+    const onError = vi.fn();
+    const view = render(
+      <RomWeaverSettingsProvider settings={{ defaultCompression: "none" } as never}>
+        {cloneElement(form, { onError } as never)}
+      </RomWeaverSettingsProvider>,
+    );
+    const button = await view.findByRole("button", { name: runLabel });
+    await act(async () => fireEvent.click(button));
+    expect(mocks.run).not.toHaveBeenCalled();
+    // Outside act, so React paints on its own schedule, after the run has already failed.
+    finishLoading();
+    await waitFor(() => expect(view.queryByRole("alert")?.textContent).toContain("The engine failed"));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(mocks.run).toHaveBeenCalledOnce();
+    expect(onError).toHaveBeenCalledOnce();
+  },
+);

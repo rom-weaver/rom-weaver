@@ -11,17 +11,27 @@ import { TrimPatchForm } from "../../src/public/react/trim-form.tsx";
 vi.mock("../../src/public/react/apply-patch-form.tsx", () => ({ ApplyPatchForm: () => null }));
 
 // The real forms over the real controllers. Only the engine calls are fakes: staging answers at once, and
-// each run stays open until the test finishes it or its signal aborts.
-type EngineRun = { finish: () => void; signal?: AbortSignal };
+// each run stays open until the test finishes it or its signal aborts. With `slowStop`, an aborted run goes on
+// until the test fails it. A ROM named "bad" never loads.
+type EngineProgress = (progress: { label: string; percent: number }) => void;
+type EngineRun = {
+  fail: (error: Error) => void;
+  finish: () => void;
+  onProgress?: EngineProgress;
+  signal?: AbortSignal;
+};
+type EngineRunInput = { onProgress?: EngineProgress; outputName: string; signal?: AbortSignal };
 
-const createEngine = () => {
+const cancelled = () => new RomWeaverError("CANCELLED", "Workflow was cancelled");
+
+const createEngine = ({ slowStop = false } = {}) => {
   const runs: EngineRun[] = [];
   const saved: string[] = [];
   const stagedNames: string[] = [];
-  const startRun = async (fileName: string, signal?: AbortSignal) => {
+  const startRun = async ({ onProgress, outputName: fileName, signal }: EngineRunInput) => {
     await new Promise<void>((resolve, reject) => {
-      runs.push({ finish: resolve, signal });
-      signal?.addEventListener("abort", () => reject(new RomWeaverError("CANCELLED", "Workflow was cancelled")));
+      runs.push({ fail: reject, finish: resolve, onProgress, signal });
+      if (!slowStop) signal?.addEventListener("abort", () => reject(cancelled()));
     });
     const output = {
       dispose: async () => undefined,
@@ -37,6 +47,7 @@ const createEngine = () => {
     ingest: {
       run: async ({ fileName }: { fileName: string }) => {
         stagedNames.push(fileName);
+        if (fileName.startsWith("bad")) throw new RomWeaverError("ARCHIVE_READ_FAILED", "The ROM is damaged");
         const asset = {
           checksums: { crc32: "c6fb1252", md5: "0".repeat(32), sha1: "0".repeat(40) },
           copiedInPlace: true,
@@ -48,9 +59,9 @@ const createEngine = () => {
       },
     },
     patch: {
-      createPatch: async (input: { format: string; outputName: string; signal?: AbortSignal }) => ({
+      createPatch: async (input: EngineRunInput & { format: string }) => ({
         format: input.format,
-        ...(await startRun(input.outputName, input.signal)),
+        ...(await startRun(input)),
       }),
     },
     publicOutput: {
@@ -61,7 +72,7 @@ const createEngine = () => {
     },
     trim: {
       plan: async () => ({ trim: { wouldChange: true } }),
-      trim: (input: { outputName: string; signal?: AbortSignal }) => startRun(input.outputName, input.signal),
+      trim: startRun,
     },
     vfs: {},
     workerIo: { releaseSources: async () => undefined },
@@ -85,6 +96,7 @@ class EngineCreateWorkflow extends CreateWorkflowController<never, never> {
 type Settings = { language?: string; logging?: { level: string }; workers?: { threads: number } };
 
 const rom = (name: string) => new File([name.slice(0, 3)], name);
+const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
 const drop = (id: number, ...names: string[]) => ({ files: names.map(rom), id });
 const trimForm = (pageDrop: ReturnType<typeof drop>, settings: Settings = {}) => (
   <RomWeaverSettingsProvider settings={{ defaultCompression: "none", ...settings } as never}>
@@ -175,6 +187,34 @@ describe("a ROM replaced or removed during a run", () => {
   });
 
   it.each([
+    ["is cancelled", cancelled()],
+    ["fails", new Error("The engine failed")],
+  ])("Trim: a new ROM that fails to load keeps its error when the old run %s late", async (_end, error) => {
+    engine = createEngine({ slowStop: true });
+    const { text, view } = await startRun(FORMS.Trim);
+    view.rerender(trimForm(drop(2, "bad.gba")));
+    await vi.waitFor(() => expect(text()).toContain("the rom is damaged"));
+    await act(async () => engine.runs[0]?.fail(error));
+    await settle();
+    expect(text()).toContain("the rom is damaged");
+    expect(text()).not.toContain("the engine failed");
+  });
+
+  it("Trim: the old run's late progress does not show on the new ROM", async () => {
+    engine = createEngine({ slowStop: true });
+    const { pressRun, text, view } = await startRun(FORMS.Trim);
+    view.rerender(trimForm(drop(2, "six.gba")));
+    await vi.waitFor(() => expect(text()).toContain("bytes 3"));
+    await act(async () => engine.runs[0]?.onProgress?.({ label: "Old run", percent: 40 }));
+    expect(text()).not.toContain("old run");
+    await act(async () => engine.runs[0]?.fail(cancelled()));
+    await settle();
+    expect(text()).not.toContain("old run");
+    await pressRun();
+    await vi.waitFor(() => expect(engine.runs).toHaveLength(2));
+  });
+
+  it.each([
     ["Create", "Clear original ROM"],
     ["Create", "Clear modified ROM"],
     ["Trim", "Clear ROM"],
@@ -182,7 +222,7 @@ describe("a ROM replaced or removed during a run", () => {
     const { text, view } = await startRun(FORMS[name]);
     await act(async () => fireEvent.click(view.container.querySelector(`[aria-label="${label}"]`) as HTMLElement));
     expect(engine.runs[0]?.signal?.aborted).toBe(true);
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+    await settle();
     expect(text()).not.toContain("cancelled");
     expect(engine.saved).toEqual([]);
   });
@@ -198,7 +238,7 @@ describe("Cancel while a ROM is hashed again because its first pass gave no chec
       signals.push(signal);
       if (signals.length === 1) throw new Error("probe failed");
       return new Promise((_resolve, reject) => {
-        signal?.addEventListener("abort", () => reject(new RomWeaverError("CANCELLED", "Workflow was cancelled")));
+        signal?.addEventListener("abort", () => reject(cancelled()));
       });
     };
     const controller = createController();
@@ -210,4 +250,25 @@ describe("Cancel while a ROM is hashed again because its first pass gave no chec
     controller.abort();
     expect(await result).toMatchObject({ code: "CANCELLED" });
   });
+});
+
+it("Create: deletes the finished file of a run that still finishes after a cancel", async () => {
+  engine = createEngine({ slowStop: true });
+  const dispose = vi.fn(async () => undefined);
+  const { createPatch } = engine.runtime.patch;
+  engine.runtime.patch.createPatch = async (input) => {
+    const result = await createPatch(input);
+    return { ...result, output: { ...result.output, dispose } };
+  };
+  const { text, view } = await startRun(FORMS.Create);
+  await act(async () =>
+    fireEvent.click(view.container.querySelector('[aria-label="Cancel patch creation"]') as HTMLElement),
+  );
+  expect(engine.runs[0]?.signal?.aborted).toBe(true);
+  expect(dispose).not.toHaveBeenCalled();
+  await act(async () => engine.runs[0]?.finish());
+  await vi.waitFor(() => expect(dispose).toHaveBeenCalledOnce());
+  await settle();
+  expect(text()).not.toContain("cancelled");
+  expect(engine.saved).toEqual([]);
 });
