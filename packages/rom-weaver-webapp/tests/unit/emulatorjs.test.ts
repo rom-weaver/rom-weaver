@@ -212,9 +212,9 @@ describe("dolphin support", () => {
     expect(html).toContain(
       'EJS_externalFiles = { "/home/web_user/retroarch/system/": "https://rom-weaver.test/sys.zip" };',
     );
-    expect(html).toContain("EJS_CacheLimit = 0;");
+    expect(html).toContain("EJS_cacheConfig = { enabled: false }");
     const other = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", "nes");
-    expect(other).not.toContain("EJS_CacheLimit");
+    expect(other).toContain("EJS_cacheConfig = { enabled: false }");
     expect(other).not.toContain("EJS_externalFiles");
   });
 
