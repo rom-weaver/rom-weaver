@@ -52,6 +52,10 @@ mod platform {
         {
             return Some("a new file would drop or change extended attributes or ACLs");
         }
+        #[cfg(target_os = "macos")]
+        if let Some(reason) = macos::rename_would_lose(target, metadata, fresh) {
+            return Some(reason);
+        }
         let parent = target
             .parent()
             .filter(|parent| !parent.as_os_str().is_empty())
@@ -76,7 +80,7 @@ mod platform {
     }
 
     /// The extended attribute names and values on `path` (POSIX ACLs on Linux are among
-    /// them), or `None` when they cannot be read. A filesystem without extended
+    /// them; macOS leaves its ACLs out), or `None` when they cannot be read. A filesystem without extended
     /// attributes has none.
     #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
     fn extended_attributes(path: &Path) -> Option<Vec<(Vec<u8>, Vec<u8>)>> {
@@ -190,6 +194,72 @@ mod platform {
         // SAFETY: a successful `statvfs` filled `stats`.
         let stats = unsafe { stats.assume_init() };
         Some(widen(stats.f_bavail).saturating_mul(widen(stats.f_frsize)))
+    }
+
+    /// What macOS keeps outside the extended attributes it lists: ACLs and file flags.
+    #[cfg(target_os = "macos")]
+    mod macos {
+        use std::{
+            ffi::{CStr, c_char, c_int, c_void},
+            fs::{self, Metadata},
+            io,
+            os::macos::fs::MetadataExt,
+            path::Path,
+            ptr,
+        };
+
+        /// `ACL_TYPE_EXTENDED` in `<sys/acl.h>`, the only type macOS supports.
+        const ACL_TYPE_EXTENDED: c_int = 0x100;
+
+        // `<sys/acl.h>`, in the system library every program links.
+        unsafe extern "C" {
+            fn acl_get_file(path: *const c_char, kind: c_int) -> *mut c_void;
+            fn acl_to_text(acl: *mut c_void, len: *mut libc::ssize_t) -> *mut c_char;
+            fn acl_free(object: *mut c_void) -> c_int;
+        }
+
+        pub(super) fn rename_would_lose(
+            target: &Path,
+            metadata: &Metadata,
+            fresh: &Path,
+        ) -> Option<&'static str> {
+            let fresh_flags = fs::metadata(fresh).map(|fresh| fresh.st_flags()).ok();
+            if fresh_flags != Some(metadata.st_flags()) {
+                return Some("a new file would change the file flags");
+            }
+            match (acl_text(target), acl_text(fresh)) {
+                (Some(kept), Some(new)) if kept == new => None,
+                (Some(_), Some(_)) => Some("a new file would drop or change the ACL"),
+                _ => Some("the file's ACL could not be read"),
+            }
+        }
+
+        /// The ACL on `path` as text, empty when it has none, or `None` when it cannot be
+        /// read.
+        fn acl_text(path: &Path) -> Option<Vec<u8>> {
+            let path = super::c_path(path)?;
+            // SAFETY: `path` is a valid C string.
+            let acl = unsafe { acl_get_file(path.as_ptr(), ACL_TYPE_EXTENDED) };
+            if acl.is_null() {
+                let code = io::Error::last_os_error().raw_os_error();
+                let has_none = [libc::ENOENT, libc::ENOTSUP, libc::EOPNOTSUPP];
+                return code
+                    .is_some_and(|code| has_none.contains(&code))
+                    .then(Vec::new);
+            }
+            // SAFETY: `acl` came from `acl_get_file` and is freed once, after its last use.
+            // `text` is a C string until it is freed, once, after it is copied.
+            unsafe {
+                let text = acl_to_text(acl, ptr::null_mut());
+                let copy = (!text.is_null()).then(|| {
+                    let copy = CStr::from_ptr(text).to_bytes().to_vec();
+                    acl_free(text.cast());
+                    copy
+                });
+                acl_free(acl);
+                copy
+            }
+        }
     }
 
     /// `statvfs` field widths differ by platform; some are already `u64`.
