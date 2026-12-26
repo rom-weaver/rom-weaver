@@ -106,9 +106,9 @@ fn fetch(
     let mut reader = response.body_mut().with_config().limit(max_bytes).reader();
     let mut buffer = vec![0u8; READ_CHUNK_BYTES];
     loop {
-        let read = reader.read(&mut buffer).map_err(|error| {
-            read_timeout(&error).map_or_else(|| error.to_string(), |error| reason(error))
-        })?;
+        let read = reader
+            .read(&mut buffer)
+            .map_err(|error| read_timeout(&error).map_or_else(|| error.to_string(), reason))?;
         // The receiver is gone once the run is cancelled or could not store the data.
         if read == 0
             || events

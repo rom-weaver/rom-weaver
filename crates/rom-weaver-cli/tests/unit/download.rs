@@ -47,20 +47,15 @@ fn run(url: &str, stall: Duration, cancel: &CancellationToken) -> Result<Vec<u8>
 
 #[test]
 fn a_server_that_stops_sending_ends_the_download() {
-    let stalls: [(&str, fn(&mut TcpStream)); 3] = [
-        ("no response", |_| {}),
-        ("half a header", |stream| {
-            stream.write_all(b"HTTP/1.1 200").expect("send");
-        }),
-        ("half a body", |stream| {
-            stream.write_all(&header(1000)).expect("send");
-            stream.write_all(&[1; 100]).expect("send");
-        }),
+    let stalls = [
+        ("no response", Vec::new()),
+        ("half a header", b"HTTP/1.1 200".to_vec()),
+        ("half a body", [header(1000), vec![1; 100]].concat()),
     ];
-    for (name, respond) in stalls {
+    for (name, sent) in stalls {
         let started = Instant::now();
         let error = run(
-            &serve(respond),
+            &serve(move |stream| stream.write_all(&sent).expect("send")),
             Duration::from_millis(300),
             &CancellationToken::new(),
         )
