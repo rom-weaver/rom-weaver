@@ -27,6 +27,9 @@ const renderDialog = (
   return delivered;
 };
 
+/** The chooser's rows, top to bottom. */
+const choices = () => [...document.querySelectorAll(".pick-name")].map((row) => row.textContent);
+
 describe("DropRouteDialog", () => {
   it.each([
     ["Apply Patches", "patcher"],
@@ -44,13 +47,37 @@ describe("DropRouteDialog", () => {
   it.each([
     ["game.chd", "extract"],
     ["game.iso", "compress"],
-  ] as const)("offers Convert beside the usual choices for %s and sends it to %s", (name, view) => {
-    const delivered = renderDialog("home", files(name), { conversion: view });
+  ] as const)("puts Convert first for %s and opens the Convert page", (name, conversion) => {
+    const delivered = renderDialog("home", files(name), { conversion });
     expect(screen.getByText("What do you want to do with this disc?")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Apply Patches / })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Emulate / })).toBeTruthy();
+    expect(choices()).toEqual(["Convert", "Patch it", "Emulate", "Identify it"]);
     fireEvent.click(screen.getByRole("button", { name: /^Convert / }));
-    expect(delivered).toEqual([{ files: [name], view }]);
+    expect(delivered).toEqual([{ files: [name], view: "convert" }]);
+  });
+
+  it("brings a cue sheet's tracks along to the page that was picked", () => {
+    const delivered = renderDialog("home", files("game.cue", "game.bin"), { conversion: "compress" });
+    expect(choices()).toEqual(["Convert", "Patch it", "Emulate"]);
+    fireEvent.click(screen.getByRole("button", { name: /^Convert / }));
+    expect(delivered).toEqual([{ files: ["game.cue", "game.bin"], view: "convert" }]);
+  });
+
+  it.each([
+    ["Edit the save", "save-editor"],
+    ["Play with it", "test"],
+  ] as const)("asks about a save dropped alone and sends %s to %s", (label, view) => {
+    const delivered = renderDialog("home", files("game.sav"));
+    expect(screen.getByText("What do you want to do with this save?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${label} `) }));
+    expect(delivered).toEqual([{ files: ["game.sav"], view }]);
+  });
+
+  it("offers a playlist first for the discs of one game", () => {
+    const names = ["Moon (Disc 1).chd", "Moon (Disc 2).chd"];
+    const delivered = renderDialog("home", files(...names));
+    expect(choices()).toEqual(["Make a playlist", "Make a patch"]);
+    fireEvent.click(screen.getByRole("button", { name: /^Make a playlist / }));
+    expect(delivered).toEqual([{ files: names, view: "playlist" }]);
   });
 
   it("offers no Convert choice for an ordinary ROM", () => {

@@ -5,6 +5,7 @@ import { trackSelectionDelivery } from "../lib/input/selection-delivery.ts";
 import {
   Archive,
   BookOpen,
+  Cpu,
   FileDiff,
   FilePlus,
   Gamepad,
@@ -382,9 +383,20 @@ const PanelViewToggle = ({ detailed, onChange }: { detailed: boolean; onChange: 
   const localizer = useUiLocalizer();
   const simpleLabel = localizer.message("ui.view.simple");
   const detailedLabel = localizer.message("ui.view.detailed");
+  // A label click flips its switch, so a press on the word that is already on is stopped here.
+  const keepCurrentSide = (event: React.MouseEvent<HTMLLabelElement>) => {
+    // A scripted click, such as one replayed after hydration, has no position to read.
+    if (event.detail === 0 || event.target instanceof HTMLInputElement) return;
+    const detailedSide = event.currentTarget.querySelector("span:last-child")?.getBoundingClientRect();
+    // The compact switch hides one word, and then a press anywhere flips it.
+    const simpleSide = event.currentTarget.querySelector("span")?.getBoundingClientRect();
+    if (!(simpleSide?.width && detailedSide?.width)) return;
+    if (event.clientX >= detailedSide.left === detailed) event.preventDefault();
+  };
   // The switch keeps one accessible name; its checked state carries on/off.
   return (
-    <label className="panel-view-toggle">
+    // biome-ignore lint/a11y/useKeyWithClickEvents: The input inside takes the keys; this only filters pointer presses.
+    <label className="panel-view-toggle view-switch" onClick={keepCurrentSide}>
       <input
         aria-checked={detailed}
         aria-label={`${simpleLabel} / ${detailedLabel}`}
@@ -393,7 +405,8 @@ const PanelViewToggle = ({ detailed, onChange }: { detailed: boolean; onChange: 
         role="switch"
         type="checkbox"
       />
-      <span>{detailed ? detailedLabel : simpleLabel}</span>
+      <span data-current={detailed ? undefined : ""}>{simpleLabel}</span>
+      <span data-current={detailed ? "" : undefined}>{detailedLabel}</span>
     </label>
   );
 };
@@ -422,6 +435,7 @@ const PanelThreadCount = ({
       onPointerEnter={onPreloadSettings}
       type="button"
     >
+      <Cpu aria-hidden="true" className="panel-threads-icon" />
       <span className="panel-threads-text">
         <span className="panel-threads-count">{count}</span>{" "}
         <span className="panel-threads-word">{count === 1 ? singular : plural}</span>

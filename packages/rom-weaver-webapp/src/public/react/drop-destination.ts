@@ -9,6 +9,7 @@ import {
   isWeaveFileName,
 } from "./file-classification.ts";
 import { isPs2CardName, areAlphaToolsEnabled } from "./components/emulatorjs.ts";
+import { isDiscSet } from "./drop-choices.ts";
 
 /**
  * Pure routing for drops that pick a workflow: the landing page sends files to
@@ -20,13 +21,15 @@ import { isPs2CardName, areAlphaToolsEnabled } from "./components/emulatorjs.ts"
 const logger = createLogger("drop-destination");
 
 /** The workflows a drop can be sent to. Ids match `WebappView`. */
-type DropDestination = "creator" | "patcher" | "test" | "weave";
+type DropDestination = "creator" | "patcher" | "playlist" | "save-editor" | "test" | "weave";
 
 type DropFileKind = "backup" | "patch" | "rom" | "save" | "unknown";
 
 type DropCounts = {
   /** Exported Saves & storage backups, which belong to no workflow and count toward none of the others. */
   backups: number;
+  /** Every ROM is a numbered disc of one game, such as `Game (Disc 1).chd` and `Game (Disc 2).chd`. */
+  discSet: boolean;
   patches: number;
   weaves: number;
   /** Files with a known ROM or container name, cue/gdi tracks folded into their sheet. */
@@ -100,7 +103,17 @@ const classifyDropEntry = (entry: DropEntry): DropFileKind => {
  * is one ROM, so `.bin`/`.raw` tracks stop counting once a sheet is present.
  */
 const countDropEntries = (entries: readonly DropEntry[]): DropCounts => {
-  const counts: DropCounts = { backups: 0, patches: 0, weaves: 0, roms: 0, saves: 0, unknown: 0, unlistedArchives: 0 };
+  const counts: DropCounts = {
+    backups: 0,
+    discSet: false,
+    patches: 0,
+    roms: 0,
+    saves: 0,
+    unknown: 0,
+    unlistedArchives: 0,
+    weaves: 0,
+  };
+  const romNames: string[] = [];
   const hasSheet = entries.some((entry) => SHEET_NAME.test(entry.name));
   for (const entry of entries) {
     if (entry.weave || isWeaveFileName(entry.name)) counts.weaves += 1;
@@ -109,9 +122,13 @@ const countDropEntries = (entries: readonly DropEntry[]): DropCounts => {
     else if (kind === "patch") counts.patches += 1;
     else if (kind === "save") counts.saves += 1;
     else if (kind === "unknown") counts.unknown += 1;
-    else if (!(hasSheet && TRACK_NAME.test(entry.name) && !isArchiveFileName(entry.name))) counts.roms += 1;
+    else if (!(hasSheet && TRACK_NAME.test(entry.name) && !isArchiveFileName(entry.name))) {
+      counts.roms += 1;
+      romNames.push(baseName(entry.name));
+    }
     if (kind === "rom" && !entry.archiveBucket && isArchiveFileName(entry.name)) counts.unlistedArchives += 1;
   }
+  counts.discSet = isDiscSet(romNames);
   logger.trace("counted dropped entries", { ...counts, names: entries.map((entry) => entry.name) });
   return counts;
 };
@@ -123,19 +140,21 @@ const countDropEntries = (entries: readonly DropEntry[]): DropCounts => {
  * - a weave, with or without companion files → Apply or Weave
  * - patches only, or one ROM with patches → Apply
  * - one ROM with a save → Test, which loads the save with it
- * - saves only → Test, which holds the save for the next ROM
- * - one ROM → Apply or Test
+ * - saves only → the Save Editor, or Test, which holds the save for the next ROM
+ * - one ROM → Apply or Test, and whatever else `planRomChoices` finds for its name
+ * - the numbered discs of one game → Playlist or Create
  * - two or more ROMs → Create
  * - two or more ROMs with patches → Create or Apply, flagged as mixed
  */
-const planDropDestinations = ({ patches, weaves, roms, saves, unknown }: DropCounts): DropPlan => {
+const planDropDestinations = ({ discSet, patches, weaves, roms, saves, unknown }: DropCounts): DropPlan => {
   const inputs = roms + unknown;
   let plan: DropPlan;
   if (weaves > 0) plan = { destinations: ["patcher", "weave"], mixed: false };
-  else if (inputs === 0 && patches === 0) plan = { destinations: saves ? ["test"] : [], mixed: false };
+  else if (inputs === 0 && patches === 0) plan = { destinations: saves ? ["save-editor", "test"] : [], mixed: false };
   else if (inputs === 0) plan = { destinations: ["patcher"], mixed: false };
   else if (inputs === 1 && patches === 0 && saves > 0) plan = { destinations: ["test"], mixed: false };
   else if (inputs === 1) plan = { destinations: patches ? ["patcher"] : ["patcher", "test"], mixed: false };
+  else if (patches === 0 && discSet && unknown === 0) plan = { destinations: ["playlist", "creator"], mixed: false };
   else if (patches === 0) plan = { destinations: ["creator"], mixed: false };
   else plan = { destinations: ["creator", "patcher"], mixed: true };
   logger.trace("planned drop destinations", { inputs, patches, saves, ...plan });
@@ -159,8 +178,13 @@ const planDropRedirect = (view: string, { patches, roms, unlistedArchives }: Dro
 };
 
 const USABLE_KINDS: Record<string, readonly DropFileKind[]> = {
+  convert: ["rom", "unknown"],
   creator: ["patch", "rom", "unknown"],
+  extract: ["rom", "unknown"],
+  identify: ["rom", "unknown"],
   patcher: ["patch", "rom", "unknown"],
+  playlist: ["rom"],
+  "save-editor": ["save"],
   test: ["rom", "save", "unknown"],
   trim: ["rom", "unknown"],
 };
