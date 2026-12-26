@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { fireEvent, render } from "@testing-library/react";
+import { createEvent, fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DropZone, InfoPopover, NeedsInput, StepSection } from "../../../src/public/react/components/ds/layout.tsx";
 
@@ -112,6 +112,16 @@ describe("DropZone", () => {
     } finally {
       document.removeEventListener("drop", claim, true);
     }
+  });
+
+  it("claims a drag it will not take, so the browser does not open the file and leave the page", () => {
+    const { container } = render(<DropZone disabled label="Drop files" onFiles={() => undefined} />);
+    const drop = container.querySelector("label.drop") as HTMLElement;
+    const drag = createEvent.dragOver(drop, { dataTransfer: { dropEffect: "copy" } }) as DragEvent;
+    fireEvent(drop, drag);
+    expect(drag.defaultPrevented).toBe(true);
+    expect(drag.dataTransfer?.dropEffect).toBe("none");
+    expect(drop.classList.contains("dragging")).toBe(false);
   });
 
   it("duplicates the full format set for a seamless ticker", () => {

@@ -2296,3 +2296,253 @@ fn compress_create_failure_names_the_output_path_for_every_create_format() {
         );
     }
 }
+
+/// Runs the CLI with every file capped at `limit` bytes, so a longer write fails the way it
+/// does on a full disk.
+#[cfg(target_os = "linux")]
+fn output_with_file_size_limit(args: &[&str], limit: u64) -> std::process::Output {
+    use std::os::unix::process::CommandExt;
+
+    let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin!("rom-weaver"));
+    command.args(args);
+    // SAFETY: the closure runs in the forked child before exec and only calls signal and
+    // setrlimit, which are async-signal-safe.
+    unsafe {
+        command.pre_exec(move || {
+            libc::signal(libc::SIGXFSZ, libc::SIG_IGN);
+            let limit = libc::rlimit {
+                rlim_cur: limit,
+                rlim_max: limit,
+            };
+            if libc::setrlimit(libc::RLIMIT_FSIZE, &limit) == 0 {
+                Ok(())
+            } else {
+                Err(std::io::Error::last_os_error())
+            }
+        });
+    }
+    command.output().expect("run rom-weaver")
+}
+
+/// A create that runs out of disk leaves no broken file under the final name, and `--force`
+/// keeps the file it was going to replace.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_full_disk_leaves_no_broken_output_under_the_final_name() {
+    const LIMIT: u64 = 100_000;
+    let temp = setup_temp_dir();
+    let path = |name: &str| temp.child(name).path().to_str().expect("path").to_string();
+    fs::write(path("a.bin"), pseudo_random_bytes(400_000, 1)).expect("original");
+    fs::write(path("b.bin"), pseudo_random_bytes(400_000, 2)).expect("modified");
+    let mut disc = build_test_gamecube_iso(1024 * 1024);
+    let half = disc.len() / 2;
+    let noise = pseudo_random_bytes(disc.len() - half, 5);
+    disc[half..].copy_from_slice(&noise);
+    fs::write(path("disc.iso"), disc).expect("disc");
+    // Fits the limit until the archive adds its headers.
+    let small = pseudo_random_bytes(LIMIT as usize - 20, 3);
+    fs::write(path("small.bin"), &small).expect("small ROM");
+    fs::write(path("small.ips"), b"PATCH\0\0\0\0\x01\xaaEOF").expect("IPS patch");
+    let (a, b, disc) = (path("a.bin"), path("b.bin"), path("disc.iso"));
+    let (small, ips) = (path("small.bin"), path("small.ips"));
+
+    let mut cases: Vec<(&str, Vec<&str>)> = vec![
+        ("out.zip", vec!["compress", "--input", &a]),
+        ("out.7z", vec!["compress", "--input", &a]),
+        ("out.rvz", vec!["compress", "--input", &disc]),
+        ("convert.rvz", vec!["convert", "--input", &disc]),
+    ];
+    for name in ["p.gdiff", "p.apsgba", "p.bps"] {
+        cases.push((
+            name,
+            vec!["patch", "create", "--original", &a, "--modified", &b],
+        ));
+    }
+    for (name, args) in &cases {
+        let output = path(name);
+        for force in [false, true] {
+            if force {
+                fs::write(&output, b"original").expect("existing output");
+            }
+            let mut args = args.clone();
+            args.extend(["--output", &output]);
+            args.extend(force.then_some("--force"));
+            let result = output_with_file_size_limit(&args, LIMIT);
+            let stderr = String::from_utf8_lossy(&result.stderr);
+            assert_eq!(result.status.code(), Some(1), "{name}: {stderr}");
+            assert!(!stderr.contains(".rw-partial-"), "{name}: {stderr}");
+            if force {
+                let kept = fs::read(&output).expect("kept output");
+                assert_eq!(kept.len(), 8, "{name} --force damaged the existing file");
+                assert_eq!(kept, b"original", "{name}");
+                fs::remove_file(&output).expect("remove kept output");
+            } else {
+                assert!(!Path::new(&output).exists(), "{name} was left: {stderr}");
+            }
+        }
+    }
+
+    let applied = path("applied.zip");
+    let result = output_with_file_size_limit(
+        &[
+            "patch", "apply", "--input", &small, "--patch", &ips, "--output", &applied,
+        ],
+        LIMIT,
+    );
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(stderr.contains("compression failed"), "{stderr}");
+    assert!(
+        !Path::new(&applied).exists(),
+        "applied.zip was left: {stderr}"
+    );
+
+    let weave = path("set.zip");
+    let result = output_with_file_size_limit(
+        &[
+            "weave",
+            "create",
+            "--input",
+            &small,
+            "--patch",
+            &ips,
+            "--weave",
+            &weave,
+            "--output",
+            &path("set.json"),
+        ],
+        LIMIT,
+    );
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(!result.status.success(), "{stderr}");
+    assert!(!Path::new(&weave).exists(), "set.zip was left: {stderr}");
+    assert_eq!(
+        fs::read_dir(temp.path())
+            .expect("list")
+            .filter(|entry| {
+                let name = entry.as_ref().expect("entry").file_name();
+                name.to_string_lossy().starts_with(".rw-partial-")
+            })
+            .count(),
+        0
+    );
+}
+
+/// SOLID and DPS patches store their own file name, so building a replacement elsewhere first must
+/// not change what is stored.
+#[test]
+fn a_forced_patch_create_stores_the_name_of_the_final_file() {
+    let temp = setup_temp_dir();
+    let path = |name: &str| temp.child(name).path().to_str().expect("path").to_string();
+    fs::write(path("a.bin"), pseudo_random_bytes(4096, 1)).expect("original");
+    fs::write(path("b.bin"), pseudo_random_bytes(4096, 2)).expect("modified");
+    let (a, b) = (path("a.bin"), path("b.bin"));
+    for name in ["my hack.solid", "my hack.dps"] {
+        let output = path(name);
+        let args = [
+            "patch",
+            "create",
+            "--force",
+            "--original",
+            &a,
+            "--modified",
+            &b,
+            "--output",
+            &output,
+        ];
+        let fresh = isolated_json_event(&temp, &[&args[..], &["--json"]].concat(), 0);
+        let expected = fs::read(&output).expect("new patch");
+        assert!(
+            expected.windows(7).any(|window| window == b"my hack"),
+            "{name} stores its name"
+        );
+        fs::write(&output, b"old").expect("existing patch");
+
+        let replaced = isolated_json_event(&temp, &[&args[..], &["--json"]].concat(), 0);
+
+        assert_eq!(
+            fs::read(&output).expect("replaced patch"),
+            expected,
+            "{name}"
+        );
+        assert_eq!(replaced["label"], fresh["label"]);
+        assert_eq!(
+            replaced["details"]["emitted_files"],
+            fresh["details"]["emitted_files"]
+        );
+    }
+}
+
+/// A forced `patch create` over a file that a rename would change writes it in place: the hard
+/// link, its mode, and the name that SOLID and DPS store all stay.
+#[cfg(unix)]
+#[test]
+fn a_forced_patch_create_keeps_the_links_and_mode_of_the_old_patch() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let temp = setup_temp_dir();
+    let path = |name: &str| temp.child(name).path().to_str().expect("path").to_string();
+    fs::write(path("a.bin"), pseudo_random_bytes(4096, 1)).expect("original");
+    fs::write(path("b.bin"), pseudo_random_bytes(4096, 2)).expect("modified");
+    let (a, b) = (path("a.bin"), path("b.bin"));
+    fs::create_dir(path("links")).expect("links folder");
+    for name in ["p.bps", "p.ips", "p.solid", "p.dps"] {
+        let output = path(name);
+        let args = [
+            "patch",
+            "create",
+            "--force",
+            "--original",
+            &a,
+            "--modified",
+            &b,
+            "--output",
+            &output,
+            "--json",
+        ];
+        isolated_json_event(&temp, &args, 0);
+        let expected = fs::read(&output).expect("new patch");
+        let link = path(&format!("links/{name}"));
+        fs::write(&output, b"old").expect("existing patch");
+        fs::set_permissions(&output, fs::Permissions::from_mode(0o600)).expect("private patch");
+        fs::hard_link(&output, &link).expect("hard link");
+
+        isolated_json_event(&temp, &args, 0);
+
+        for file in [&output, &link] {
+            assert_eq!(fs::read(file).expect("replaced patch"), expected, "{file}");
+            let mode = fs::metadata(file).expect("metadata").permissions().mode();
+            assert_eq!(mode & 0o777, 0o600, "{file}");
+        }
+    }
+}
+
+/// A forced `patch create` needs no temporary folder, so it works from a folder that takes no
+/// new files. A file stands in for that folder, because root may write to a read-only one.
+#[test]
+fn a_forced_patch_create_works_where_no_temporary_folder_can_be_made() {
+    let temp = setup_temp_dir();
+    let path = |name: &str| temp.child(name).path().to_str().expect("path").to_string();
+    fs::write(path("a.bin"), pseudo_random_bytes(4096, 1)).expect("original");
+    fs::write(path("b.bin"), pseudo_random_bytes(4096, 2)).expect("modified");
+    let (a, b) = (path("a.bin"), path("b.bin"));
+    for name in ["p.bps", "p.ips", "p.gdiff", "p.ppf", "p.rup", "p.dps"] {
+        let output = path(name);
+        fs::write(&output, b"old").expect("existing patch");
+        let args = [
+            "patch",
+            "create",
+            "--force",
+            "--original",
+            &a,
+            "--modified",
+            &b,
+            "--output",
+            &output,
+            "--json",
+        ];
+
+        command_stdout_with_env(&args, &[("PWD", &a)], 0);
+
+        assert_ne!(fs::read(&output).expect("replaced patch"), b"old", "{name}");
+    }
+}

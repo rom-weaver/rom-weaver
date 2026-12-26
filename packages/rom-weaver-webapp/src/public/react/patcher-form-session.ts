@@ -1418,6 +1418,7 @@ const useLocalApplyPatchFormSession = ({
       activePatchOptions,
       activeSettings,
       applyQueueBlocked,
+      applyQueued,
       busy,
       canQueueApply,
       canStartApply,

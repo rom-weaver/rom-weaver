@@ -258,4 +258,19 @@ describe("runTrimWorkflow compressed outputs", () => {
       ),
     ).rejects.toThrow("Runtime disc compression create capability is unavailable");
   });
+
+  it("deletes the trimmed ROM when its compression fails or is cancelled", async () => {
+    const dispose = vi.fn(async () => undefined);
+    const runtime = {
+      ...baseRuntime,
+      trim: { trim: async () => ({ output: { dispose, fileName: "t.iso", path: "/work/raw", size: 50 } }) },
+    };
+    mocks.createPatchFileFromPublicOutput.mockResolvedValue({ fileName: "t.iso", fileSize: 50 });
+    mocks.romSpecificOutput.mockRejectedValue(new Error("cancelled"));
+    const options = { output: { compression: "chd", outputName: "t.chd" } };
+    await expect(
+      runTrimWorkflow({ options: options as never, source: source as never }, runtime as never),
+    ).rejects.toThrow("cancelled");
+    expect(dispose).toHaveBeenCalledOnce();
+  });
 });

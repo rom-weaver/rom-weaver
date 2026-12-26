@@ -8,10 +8,11 @@ use std::{
 use tracing::{debug, trace};
 
 use rom_weaver_core::{
-    DEFAULT_BLOCK_CACHE_MAX_BLOCKS, DEFAULT_BLOCK_CACHE_SIZE_BYTES, FormatDescriptor, IoOp,
-    IoResultExt, OperationContext, OperationFamily, OperationReport, PatchApplyRequest,
-    PatchCapabilities, PatchCreateRequest, PatchHandler, PatchValidateRequest, ProbeConfidence,
-    Result, RomWeaverError, SharedBlockCacheReader, SharedThreadPool, ValidationCodeError,
+    CancellationToken, DEFAULT_BLOCK_CACHE_MAX_BLOCKS, DEFAULT_BLOCK_CACHE_SIZE_BYTES,
+    FormatDescriptor, IoOp, IoResultExt, OperationContext, OperationFamily, OperationReport,
+    PatchApplyRequest, PatchCapabilities, PatchCreateRequest, PatchHandler, PatchValidateRequest,
+    ProbeConfidence, Result, RomWeaverError, SharedBlockCacheReader, SharedThreadPool,
+    ValidationCodeError,
 };
 
 use crate::checksum_validation_suffix;
@@ -277,6 +278,25 @@ impl PatchHandler for DpsPatchHandler {
         request: &PatchCreateRequest,
         context: &OperationContext,
     ) -> Result<OperationReport> {
+        self.create_with_options(request, None, context)
+    }
+
+    fn create_with_options(
+        &self,
+        request: &PatchCreateRequest,
+        options: Option<&rom_weaver_core::PatchCreateFormatOptions>,
+        context: &OperationContext,
+    ) -> Result<OperationReport> {
+        let final_path = match options {
+            Some(rom_weaver_core::PatchCreateFormatOptions::DpsFinalPath(path)) => path,
+            Some(_) => {
+                return Err(RomWeaverError::Validation(format!(
+                    "{} patch create does not accept format-specific options",
+                    self.descriptor.name
+                )));
+            }
+            None => &request.output,
+        };
         let source_len = fs::metadata(&request.original)?.len();
         let source_size = u32::try_from(source_len).map_err(|_| {
             RomWeaverError::ValidationCode(
@@ -308,9 +328,9 @@ impl PatchHandler for DpsPatchHandler {
             &request.modified,
             &pool,
             execution.used_parallelism,
+            context.cancel(),
         )?;
-        let patch_name = request
-            .output
+        let patch_name = final_path
             .file_name()
             .and_then(|value| value.to_str())
             .unwrap_or("rom-weaver.dps");
@@ -856,7 +876,11 @@ fn ensure_dps_target_len_supported(target_len: u64, max_supported: u32) -> Resul
     Ok(())
 }
 
-fn create_dps_records_streaming(source_path: &Path, target_path: &Path) -> Result<Vec<DpsRecord>> {
+fn create_dps_records_streaming(
+    source_path: &Path,
+    target_path: &Path,
+    cancel: &CancellationToken,
+) -> Result<Vec<DpsRecord>> {
     let source_len = fs::metadata(source_path)?.len();
     let target_len = fs::metadata(target_path)?.len();
     ensure_dps_target_len_supported(target_len, u32::MAX)?;
@@ -871,6 +895,7 @@ fn create_dps_records_streaming(source_path: &Path, target_path: &Path) -> Resul
     let mut offset = 0u64;
 
     while target_remaining > 0 {
+        cancel.check()?;
         let chunk_len =
             usize::try_from(target_remaining.min(DPS_IO_BUFFER_SIZE as u64)).map_err(|_| {
                 RomWeaverError::Validation("DPS target chunk length exceeded usize".into())
@@ -908,11 +933,12 @@ fn create_dps_records(
     target_path: &Path,
     pool: &SharedThreadPool,
     use_parallel_scan: bool,
+    cancel: &CancellationToken,
 ) -> Result<Vec<DpsRecord>> {
     if use_parallel_scan {
-        create_dps_records_parallel(source_path, target_path, pool)
+        create_dps_records_parallel(source_path, target_path, pool, cancel)
     } else {
-        create_dps_records_streaming(source_path, target_path)
+        create_dps_records_streaming(source_path, target_path, cancel)
     }
 }
 
@@ -920,13 +946,21 @@ fn create_dps_records_parallel(
     source_path: &Path,
     target_path: &Path,
     pool: &SharedThreadPool,
+    cancel: &CancellationToken,
 ) -> Result<Vec<DpsRecord>> {
     let source_len = fs::metadata(source_path)?.len();
     let target_len = fs::metadata(target_path)?.len();
 
     ensure_dps_target_len_supported(target_len, u32::MAX)?;
 
-    collect_dps_records_parallel(source_path, source_len, target_path, target_len, pool)
+    collect_dps_records_parallel(
+        source_path,
+        source_len,
+        target_path,
+        target_len,
+        pool,
+        cancel,
+    )
 }
 
 fn collect_dps_records_parallel(
@@ -935,6 +969,7 @@ fn collect_dps_records_parallel(
     target_path: &Path,
     target_len: u64,
     pool: &SharedThreadPool,
+    cancel: &CancellationToken,
 ) -> Result<Vec<DpsRecord>> {
     if target_len == 0 {
         return Ok(Vec::new());
@@ -942,12 +977,13 @@ fn collect_dps_records_parallel(
 
     let chunk_size = CREATE_THREAD_SCAN_CHUNK_BYTES as u64;
     // Each chunk scan is wrapped in `Ok(...)` so the shared fail-fast collect
-    // never engages: DPS keeps collecting every chunk and surfaces scan
+    // engages only for a cancel: DPS keeps collecting every chunk and surfaces scan
     // errors in chunk order from the merge loop below, exactly as before.
     let per_chunk = scan_create_chunks(
         chunk_count_for_len(target_len, chunk_size),
         pool,
         |chunk_index| {
+            cancel.check()?;
             let start = chunk_index as u64 * chunk_size;
             let end = start.saturating_add(chunk_size).min(target_len);
             Ok(collect_dps_chunk_records(

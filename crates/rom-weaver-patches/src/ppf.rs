@@ -299,6 +299,11 @@ impl PatchHandler for PpfPatchHandler {
                     "SOLID metadata options require --format solid or a .solid output".into(),
                 ));
             }
+            Some(PatchCreateFormatOptions::DpsFinalPath(_)) => {
+                return Err(RomWeaverError::Validation(
+                    "ppf patch create does not accept a DPS path".into(),
+                ));
+            }
             None => false,
         };
         let original_len = fs::metadata(&request.original)?.len();

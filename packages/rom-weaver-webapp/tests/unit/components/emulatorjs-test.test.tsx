@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { KeptRomPlayback } from "../../../src/storage/browser/kept-roms.ts";
 import { createKeptRomQuotaError } from "../kept-rom-quota-fixture.ts";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { getWorkbenchActivity } from "../../../src/lib/activity-store.ts";
 import { RomWeaverError } from "../../../src/lib/errors.ts";
 import type { WorkflowProgress } from "../../../src/platform/browser/browser-api.ts";
 import { EmulatorTestView } from "../../../src/public/react/emulator-test-view.tsx";
@@ -1376,6 +1377,58 @@ describe("fallback fullscreen game validation", () => {
   });
 });
 
+describe("work an app update must not interrupt", () => {
+  beforeEach(() => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+  });
+  const addRom = () =>
+    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
+      target: { files: [new File(["ROM"], "game.nes")] },
+    });
+
+  it("is reported while a ROM loads", async () => {
+    let finishLoad!: (rom: unknown) => void;
+    loadRomMock.mockReturnValueOnce(new Promise((resolve) => (finishLoad = resolve)));
+    render(withSettings(<EmulatorTestView />));
+    expect(getWorkbenchActivity().state).toBe("idle");
+    addRom();
+    await waitFor(() => expect(loadRomMock).toHaveBeenCalled());
+    expect(getWorkbenchActivity().state).toBe("staging");
+
+    // From here the open game itself keeps the page from reloading.
+    await act(async () => finishLoad({ blob: new Blob(["ROM"]), checksum: "b".repeat(40), fileName: "game.nes" }));
+    await waitFor(() => expect(getEmulatorSessionState().entries).toHaveLength(1));
+    expect(getWorkbenchActivity().state).toBe("idle");
+  });
+
+  it("is no longer reported once the view is gone", async () => {
+    loadRomMock.mockReturnValueOnce(new Promise(() => undefined));
+    const view = render(withSettings(<EmulatorTestView />));
+    addRom();
+    await waitFor(() => expect(getWorkbenchActivity().state).toBe("staging"));
+    view.unmount();
+    expect(getWorkbenchActivity().state).toBe("idle");
+  });
+
+  it("is reported while a held save is only in this page", async () => {
+    const held = { bytes: new Uint8Array([1]), fileName: "game.sav", updatedAt: 1 };
+    pendingSaveMocks.readPendingTestSave.mockResolvedValue({ ...held, memoryOnly: true });
+    render(withSettings(<EmulatorTestView />));
+    await screen.findByText("game.sav");
+    expect(getWorkbenchActivity().state).toBe("ready");
+    pendingSaveMocks.readPendingTestSave.mockResolvedValue(undefined);
+    fireEvent.click(screen.getByRole("button", { name: "Discard save" }));
+    await waitFor(() => expect(getWorkbenchActivity().state).toBe("idle"));
+    cleanup();
+
+    pendingSaveMocks.readPendingTestSave.mockResolvedValue(held);
+    render(withSettings(<EmulatorTestView />));
+    await screen.findByText("game.sav");
+    expect(getWorkbenchActivity().state).toBe("idle");
+  });
+});
+
 describe("keeping tested ROMs", () => {
   const load = async (
     enabled: boolean,
@@ -1556,6 +1609,36 @@ it("shows cleanup guidance for the worker's actual kept-ROM quota error", async 
   expect(await screen.findByRole("button", { name: "Open Saves & storage" })).toBeTruthy();
 });
 
+it("offers no ROM reload for a save that did not fit, because the game still runs", async () => {
+  stubObjectUrls();
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+  // happy-dom has no `window.origin`, which the save bridge checks on each message.
+  vi.stubGlobal("origin", window.location.origin);
+  vi.stubGlobal("indexedDB", {
+    open: () => {
+      throw new DOMException("The current transaction exceeded its quota limitations.", "QuotaExceededError");
+    },
+  });
+  keptRomMocks.listKeptRoms.mockResolvedValue([
+    { gameId: "a".repeat(40), fileName: "other.nes", size: 1000, status: "ready" },
+  ]);
+  render(withSettings(<EmulatorTestView />));
+  fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
+    target: { files: [new File(["ROM"], "game.nes")] },
+  });
+  await waitFor(() => expect(document.querySelector("iframe")).toBeTruthy());
+  const data = { data: new Uint8Array([9]), gameId: "b".repeat(40), kind: "save-state", source: "rom-weaver-emulator" };
+  const source = document.querySelector("iframe")?.contentWindow;
+  window.dispatchEvent(new MessageEvent("message", { data, origin: window.origin, source }));
+  const notice = (await screen.findByText("Your last save could not be stored.")).closest(".notice") as HTMLElement;
+  await within(notice).findByText(/Kept ROMs use/);
+  keptRomMocks.listKeptRoms.mockResolvedValue([]);
+  await act(async () => window.dispatchEvent(new Event("rom-weaver-kept-roms-changed")));
+  await within(notice).findByText(/Kept ROMs use 0/);
+  expect(within(notice).getByRole("button", { name: "Open Saves & storage" })).toBeTruthy();
+  expect(within(notice).queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
 it("shows storage recovery for a PBP storage-full failure whose message names no quota", async () => {
   stubObjectUrls();
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
@@ -1573,4 +1656,8 @@ it("shows storage recovery for a PBP storage-full failure whose message names no
     target: { files: [new File(["ROM"], "game.nes")] },
   });
   expect(await screen.findByRole("button", { name: "Open Saves & storage" })).toBeTruthy();
+  keptRomMocks.listKeptRoms.mockResolvedValue([]);
+  await act(async () => window.dispatchEvent(new Event("rom-weaver-kept-roms-changed")));
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(loadRomMock).toHaveBeenCalledTimes(2));
 });

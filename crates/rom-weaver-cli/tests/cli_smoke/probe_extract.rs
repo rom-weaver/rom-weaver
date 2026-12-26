@@ -3190,3 +3190,77 @@ fn ingest_leaves_no_empty_folder_for_a_nested_archive_with_nothing_to_use() {
     assert!(out.child("game.nes").path().is_file());
     assert!(!out.child("manual").path().exists());
 }
+
+/// Ctrl-C while a forced extract replaces files puts every original back, and a second one does
+/// not end the run with a file missing or its hidden folder left behind.
+#[cfg(unix)]
+#[test]
+fn ctrl_c_while_replacing_files_keeps_every_original() {
+    use std::os::unix::process::CommandExt;
+    use std::time::{Duration, Instant};
+
+    const FILES: usize = 2000;
+    let temp = setup_temp_dir();
+    let archive = temp.path().join("roms.zip");
+    let names = (0..FILES)
+        .map(|index| format!("{index}.bin"))
+        .collect::<Vec<_>>();
+    let entries = names
+        .iter()
+        .map(|name| (name.as_str(), b"new".as_slice()))
+        .collect::<Vec<_>>();
+    super::msu1::write_zip(&archive, &entries);
+    let mut put_back = 0;
+    for signals in [1, 2, 2, 2] {
+        let round = TempDir::new().expect("round");
+        for name in &names {
+            fs::write(round.path().join(name), b"old").expect("existing file");
+        }
+        let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin!("rom-weaver"));
+        command
+            .args(["extract", "--force", "--input"])
+            .arg(&archive)
+            .arg("--output")
+            .arg(round.path())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::piped());
+        // The runner can start tests with SIGINT ignored.
+        // SAFETY: only async-signal-safe signal() runs between fork and exec.
+        unsafe {
+            command.pre_exec(|| {
+                libc::signal(libc::SIGINT, libc::SIG_DFL);
+                Ok(())
+            });
+        }
+        let mut child = command.spawn().expect("spawn extract");
+        let deadline = Instant::now() + Duration::from_secs(60);
+        let backups = round
+            .path()
+            .join(format!(".rom-weaver-extract-{}-0/old", child.id()));
+        while !fs::read_dir(&backups).is_ok_and(|mut entries| entries.next().is_some()) {
+            assert!(Instant::now() < deadline, "no file was ever replaced");
+            assert!(child.try_wait().expect("status").is_none(), "ended early");
+        }
+        for _ in 0..signals {
+            // SAFETY: the child is not reaped yet and SIGINT is a valid signal.
+            unsafe { libc::kill(child.id() as i32, libc::SIGINT) };
+            std::thread::sleep(Duration::from_millis(3));
+        }
+        let output = child.wait_with_output().expect("wait");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+
+        let left = fs::read_dir(round.path()).expect("list").count();
+        assert_eq!(left, FILES, "{signals} signals: {stderr}");
+        let content = |name: &str| fs::read(round.path().join(name)).expect(name);
+        let first = content(&names[0]);
+        for name in &names {
+            assert_eq!(content(name), first, "{signals} signals: {name}: {stderr}");
+        }
+        // A loaded machine can finish replacing before the signal arrives.
+        if first == b"old" {
+            assert_eq!(output.status.code(), Some(130), "{signals}: {stderr}");
+            put_back += 1;
+        }
+    }
+    assert!(put_back > 0, "no run was cancelled in time");
+}

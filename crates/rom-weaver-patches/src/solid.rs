@@ -5,7 +5,7 @@ use std::{
 };
 
 use rayon::prelude::*;
-use rom_weaver_checksum::md5_file;
+use rom_weaver_checksum::md5_file_cancelable;
 use rom_weaver_core::{
     FormatDescriptor, IoOp, IoResultExt, OperationContext, OperationFamily, OperationReport,
     PatchApplyRequest, PatchCapabilities, PatchCreateFormatOptions, PatchCreateRequest,
@@ -150,7 +150,7 @@ impl PatchHandler for SolidPatchHandler {
         let parsed = parse_solid_patch_file(patch_path)?;
         let validate_checksums = context.validate_source_checks();
         if validate_checksums {
-            validate_source_checksum(parsed.source_md5, &request.input)?;
+            validate_source_checksum(parsed.source_md5, &request.input, context)?;
         }
         let write_plan = plan_patch_writes(
             &parsed,
@@ -209,7 +209,7 @@ impl PatchHandler for SolidPatchHandler {
         let parsed = parse_solid_patch_file(patch_path)?;
         let validate_checksums = context.validate_source_checks();
         if validate_checksums {
-            validate_source_checksum(parsed.source_md5, &request.input)?;
+            validate_source_checksum(parsed.source_md5, &request.input, context)?;
         }
         plan_patch_writes(
             &parsed,
@@ -253,6 +253,11 @@ impl PatchHandler for SolidPatchHandler {
                     "solid patch create does not accept PPF undo data".into(),
                 ));
             }
+            Some(PatchCreateFormatOptions::DpsFinalPath(_)) => {
+                return Err(RomWeaverError::Validation(
+                    "solid patch create does not accept a DPS path".into(),
+                ));
+            }
             None => None,
         };
         let original_len = fs::metadata(&request.original)?.len();
@@ -291,7 +296,7 @@ impl PatchHandler for SolidPatchHandler {
         let addr_param =
             build_created_addr_param(mod_action, uses_big_fields, descriptions.patch_info_flag);
         let primitive_count = primitives.len() as u64;
-        let source_md5 = md5_file(&request.original)?;
+        let source_md5 = md5_file_cancelable(&request.original, context.cancel())?;
         let date = current_patch_date();
 
         let mut patch = Vec::new();
@@ -365,9 +370,13 @@ impl PatchHandler for SolidPatchHandler {
             &replay_path,
             context,
         )?;
-        let replay_matches = rom_weaver_core::files_equal(&replay_path, &request.modified)?;
+        let replay_matches = rom_weaver_core::files_equal_cancelable(
+            &replay_path,
+            &request.modified,
+            context.cancel(),
+        );
         let _ = fs::remove_file(&replay_path);
-        if !replay_matches {
+        if !replay_matches? {
             return Err(RomWeaverError::Validation(
                 "created SOLID patch does not round-trip to modified input".into(),
             ));
@@ -960,8 +969,12 @@ fn build_primitive_write_plans(
     Ok((plans, required_output_len))
 }
 
-fn validate_source_checksum(expected: [u8; SOLID_MD5_LEN], input_path: &Path) -> Result<()> {
-    let actual = md5_file(input_path)?;
+fn validate_source_checksum(
+    expected: [u8; SOLID_MD5_LEN],
+    input_path: &Path,
+    context: &OperationContext,
+) -> Result<()> {
+    let actual = md5_file_cancelable(input_path, context.cancel())?;
     if actual != expected {
         return Err(RomWeaverError::ValidationCode(
             solid_validation_code("SOLID_SOURCE_MD5_MISMATCH")

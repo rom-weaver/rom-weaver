@@ -9,7 +9,7 @@ use clap::{
     parser::ValueSource,
 };
 
-use crate::{Commands, PatchCommands, ToolsCommands};
+use crate::{Commands, HeaderCommands, PatchCommands, ToolsCommands};
 
 const FILE: &str = "file";
 const INPUT_FORMS: &str = "input_forms";
@@ -26,6 +26,12 @@ pub(crate) fn decorate(command: Command) -> Command {
         .mut_subcommand("convert", decorate_scalar)
         .mut_subcommand("trim", decorate_many)
         .mut_subcommand("tools", |tools| tools.mut_subcommand("lpl", decorate_many))
+        .mut_subcommand("header", |header| {
+            header
+                .mut_subcommand("remove", decorate_scalar)
+                .mut_subcommand("add", decorate_scalar)
+                .mut_subcommand("repair", decorate_scalar)
+        })
         .mut_subcommand("playlist", |playlist| {
             decorate_many(playlist).mut_arg(FILE, |file| {
                 file.help("A game file; an alternative to -i, --input for a .lpl --output")
@@ -82,6 +88,15 @@ pub(crate) fn resolve(command: &mut Commands, matches: &ArgMatches) -> Result<()
             Some((_, lpl_matches)) => resolve_many(&mut args.input, lpl_matches),
             None => Ok(()),
         },
+        Commands::Header(HeaderCommands::Remove(args)) => {
+            resolve_nested_scalar(&mut args.input, command_matches)
+        }
+        Commands::Header(HeaderCommands::Add(args)) => {
+            resolve_nested_scalar(&mut args.input, command_matches)
+        }
+        Commands::Header(HeaderCommands::Repair(args)) => {
+            resolve_nested_scalar(&mut args.input, command_matches)
+        }
         Commands::Playlist(args) => {
             if command_matches.contains_id(FILE) && !args.writes_lpl() {
                 return Err(Error::raw(
@@ -188,6 +203,14 @@ fn resolve_checksum(
     }
     *more_inputs = files.cloned().collect();
     Ok(())
+}
+
+/// Resolves the positional alias of a subcommand nested one level down, such as `header remove`.
+fn resolve_nested_scalar(input: &mut PathBuf, matches: &ArgMatches) -> Result<(), Error> {
+    match matches.subcommand() {
+        Some((_, nested)) => resolve_scalar(input, nested),
+        None => Ok(()),
+    }
 }
 
 fn resolve_optional(input: &mut Option<PathBuf>, matches: &ArgMatches) -> Result<(), Error> {

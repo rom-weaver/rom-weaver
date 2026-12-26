@@ -12,12 +12,12 @@ use md5::{Digest, Md5};
 use rayon::prelude::*;
 #[cfg(test)]
 use rom_weaver_checksum::md5_bytes;
-use rom_weaver_checksum::{checksum_reader_values_with_progress, md5_file};
+use rom_weaver_checksum::{checksum_reader_values_with_progress, md5_file_cancelable};
 use rom_weaver_core::{
-    FormatDescriptor, IoOp, IoResultExt, N64ByteOrder, OperationContext, OperationFamily,
-    OperationReport, PatchApplyDirection, PatchApplyRequest, PatchCapabilities, PatchCreateRequest,
-    PatchEndpointSelection, PatchHandler, PatchValidateRequest, ProbeConfidence, Result,
-    RomWeaverError, SharedThreadPool, ThreadExecution, UnsupportedOp,
+    CancellationToken, FormatDescriptor, IoOp, IoResultExt, N64ByteOrder, OperationContext,
+    OperationFamily, OperationReport, PatchApplyDirection, PatchApplyRequest, PatchCapabilities,
+    PatchCreateRequest, PatchEndpointSelection, PatchHandler, PatchValidateRequest,
+    ProbeConfidence, Result, RomWeaverError, SharedThreadPool, ThreadExecution, UnsupportedOp,
 };
 
 use crate::checksum_validation_suffix;
@@ -323,6 +323,7 @@ impl PatchHandler for RupPatchHandler {
             &request.modified,
             &pool,
             execution.used_parallelism,
+            context.cancel(),
         )?;
         fs::write(&request.output, &created.bytes).io_op(IoOp::Create, &request.output)?;
 
@@ -899,7 +900,7 @@ fn apply_rup_entry(
     if verify_target {
         let expected_md5 = file.output_md5(undo);
         output.seek(SeekFrom::Start(0))?;
-        let actual_md5 = md5_open_file(&mut output)?;
+        let actual_md5 = md5_open_file(&mut output, context.cancel())?;
         if actual_md5 != expected_md5 {
             return Err(RomWeaverError::coded(
                 rom_weaver_core::ERROR_CODE_PATCH_CHECKSUM_MISMATCH,
@@ -2125,6 +2126,7 @@ fn read_inverted_overflow(
 fn create_rup_patch_streaming(
     original_path: &Path,
     modified_path: &Path,
+    cancel: &CancellationToken,
 ) -> Result<CreatedRupPatch> {
     let source_file_size = fs::metadata(original_path)?.len();
     let target_file_size = fs::metadata(modified_path)?.len();
@@ -2142,6 +2144,7 @@ fn create_rup_patch_streaming(
     let mut pending_xor = Vec::<u8>::new();
     let mut offset = 0u64;
     while offset < shared_len {
+        cancel.check()?;
         let chunk_len = usize::try_from((shared_len - offset).min(RUP_IO_BUFFER_SIZE as u64))
             .map_err(|_| RomWeaverError::Validation("RUP chunk length exceeded usize".into()))?;
         original.read_exact(&mut source_buffer[..chunk_len])?;
@@ -2231,11 +2234,12 @@ fn create_rup_patch(
     modified_path: &Path,
     pool: &SharedThreadPool,
     use_parallel_scan: bool,
+    cancel: &CancellationToken,
 ) -> Result<CreatedRupPatch> {
     if use_parallel_scan {
-        create_rup_patch_parallel(original_path, modified_path, pool)
+        create_rup_patch_parallel(original_path, modified_path, pool, cancel)
     } else {
-        create_rup_patch_streaming(original_path, modified_path)
+        create_rup_patch_streaming(original_path, modified_path, cancel)
     }
 }
 
@@ -2243,6 +2247,7 @@ fn create_rup_patch_parallel(
     original_path: &Path,
     modified_path: &Path,
     pool: &SharedThreadPool,
+    cancel: &CancellationToken,
 ) -> Result<CreatedRupPatch> {
     let source_file_size = fs::metadata(original_path)?.len();
     let target_file_size = fs::metadata(modified_path)?.len();
@@ -2254,10 +2259,11 @@ fn create_rup_patch_parallel(
         target_file_size,
         shared_len,
         pool,
+        cancel,
     )?;
 
-    let source_md5 = md5_file(original_path)?;
-    let target_md5 = md5_file(modified_path)?;
+    let source_md5 = md5_file_cancelable(original_path, cancel)?;
+    let target_md5 = md5_file_cancelable(modified_path, cancel)?;
 
     let (overflow_mode, overflow_data) = match source_file_size.cmp(&target_file_size) {
         Ordering::Less => (
@@ -2302,6 +2308,7 @@ fn collect_rup_records_parallel(
     target_size: u64,
     shared_len: u64,
     pool: &SharedThreadPool,
+    cancel: &CancellationToken,
 ) -> Result<Vec<RupRecord>> {
     if shared_len == 0 {
         return Ok(Vec::new());
@@ -2309,12 +2316,13 @@ fn collect_rup_records_parallel(
 
     let chunk_size = CREATE_THREAD_SCAN_CHUNK_BYTES as u64;
     // Each chunk scan is wrapped in `Ok(...)` so the shared fail-fast collect
-    // never engages: RUP keeps collecting every chunk and surfaces scan
+    // engages only for a cancel: RUP keeps collecting every chunk and surfaces scan
     // errors in chunk order from the merge loop below, exactly as before.
     let per_chunk = scan_create_chunks(
         chunk_count_for_len(shared_len, chunk_size),
         pool,
         |chunk_index| {
+            cancel.check()?;
             let start = chunk_index as u64 * chunk_size;
             let end = start.saturating_add(chunk_size).min(shared_len);
             Ok(collect_rup_chunk_records(
@@ -2547,10 +2555,11 @@ fn bytes_record_count(bytes: &[u8]) -> Result<usize> {
     Ok(patch.files.iter().map(|file| file.records.len()).sum())
 }
 
-fn md5_open_file(file: &mut File) -> Result<[u8; 16]> {
+fn md5_open_file(file: &mut File, cancel: &CancellationToken) -> Result<[u8; 16]> {
     let mut hasher = Md5::new();
     let mut buffer = vec![0u8; RUP_IO_BUFFER_SIZE];
     loop {
+        cancel.check()?;
         let read = file.read(&mut buffer)?;
         if read == 0 {
             break;

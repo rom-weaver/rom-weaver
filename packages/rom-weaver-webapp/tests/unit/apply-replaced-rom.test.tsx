@@ -33,6 +33,7 @@ const validatePatch = vi.fn(async ({ patches }: { patches: unknown[] }) => ({
   perPatch: patches.map((_, index) => ({ index, status: "valid" })),
   status: "valid",
 }));
+const workflows: unknown[] = [];
 vi.mock("../../src/platform/browser/browser-api.ts", async () => {
   const { ApplyWorkflowController } = await import("../../src/lib/workflow/apply-workflow-controller.ts");
   return {
@@ -47,6 +48,7 @@ vi.mock("../../src/platform/browser/browser-api.ts", async () => {
           } as never,
           options,
         );
+        workflows.push(this);
       }
     },
   };
@@ -178,6 +180,44 @@ describe("cancelling Apply while it prepares its files", () => {
     await vi.waitFor(() => expect(saveOutput).toHaveBeenCalledTimes(1));
     expect(mocks.runApplyWorkflow.mock.calls[0]?.[0].patches).toHaveLength(patchCount);
     expect(container.textContent).not.toContain("Waiting for other actions");
+  });
+});
+
+describe("switching a patch on and off", () => {
+  it("runs one more check after quick clicks, not one for each click", async () => {
+    const { container } = renderForm();
+    const check = validatePatch.getMockImplementation() as NonNullable<
+      ReturnType<typeof validatePatch.getMockImplementation>
+    >;
+    const checked: number[] = [];
+    let release!: () => void;
+    let released = Promise.resolve();
+    // An IPS patch has no checksum of its ROM, so its check ends without a verdict and is never reused.
+    validatePatch.mockImplementation(async ({ patches }) => {
+      checked.push(patches.length);
+      await released;
+      return { message: "not provable", perPatch: [], status: "mixed" };
+    });
+    await drop(container, [file("rom.sfc"), file("one.ips"), file("two.ips")]);
+    await vi.waitFor(() => expect(applyButton(container)?.disabled).toBe(false));
+    await pause(300);
+    checked.length = 0;
+    released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // Off, On, Off, On. The first click's check is still running when the others arrive.
+    for (let click = 0; click < 4; click += 1) {
+      const toggle = container.querySelectorAll("#rom-weaver-row-patch-stack .patch-enable input")[1];
+      await act(async () => fireEvent.click(toggle as HTMLElement));
+      await pause(30);
+    }
+    expect(checked).toEqual([1]);
+    release();
+    await pause(400);
+    validatePatch.mockImplementation(check);
+    expect(checked).toEqual([1, 2]);
+    expect(applyButton(container).disabled).toBe(false);
+    expect(container.textContent).not.toContain("Verifying");
   });
 });
 
@@ -319,5 +359,41 @@ describe("adding the same ROM again on Apply", () => {
     await drop(container, [file("rom.sfc")]);
     await pause(400);
     expect(patchList()).toContain("Checks failed");
+  });
+});
+
+describe("leaving Apply while a load is queued", () => {
+  it("does not load the queued files, or make a workflow that nothing disposes", async () => {
+    const { container, unmount } = renderForm();
+    const load = mocks.prepareInputAssets.getMockImplementation();
+    const roms: string[] = [];
+    let stop!: () => void;
+    const stopped = new Promise<void>((resolve) => {
+      stop = resolve;
+    });
+    mocks.prepareInputAssets.mockImplementation(
+      (input: File, options: { signal?: AbortSignal }, ...rest: unknown[]) => {
+        roms.push(input.name);
+        options.signal?.throwIfAborted();
+        if (input.name !== "slow.zip") return load?.(input, options, ...rest);
+        // The engine takes a moment to stop, so the next files are still queued when the form goes away.
+        return untilAborted(options.signal).catch(async (error) => {
+          await stopped;
+          throw error;
+        });
+      },
+    );
+    mocks.prepareInputFile.mockClear();
+    workflows.length = 0;
+    await drop(container, [file("slow.zip")]);
+    await vi.waitFor(() => expect(roms).toContain("slow.zip"));
+    await drop(container, [file("next.sfc", "different"), file("next.ips")]);
+    await pause(200);
+    unmount();
+    stop();
+    await pause(400);
+    expect(roms).not.toContain("next.sfc");
+    expect(mocks.prepareInputFile).not.toHaveBeenCalled();
+    expect(workflows).toHaveLength(1);
   });
 });

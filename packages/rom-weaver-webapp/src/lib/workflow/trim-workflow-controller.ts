@@ -367,6 +367,7 @@ class TrimWorkflowController<TSource, TDestination> extends BaseWorkflowControll
         progressId: `${this.id}:${stage.state.id}:${index}`,
         role: TRIM_INPUT_ROLE,
         runtime: this.runtime,
+        signal: this.abortController.signal,
         state: getAssetChecksumState(asset, stage, index),
         workflow: "trim",
       });
