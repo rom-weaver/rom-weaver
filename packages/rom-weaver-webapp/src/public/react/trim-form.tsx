@@ -668,7 +668,9 @@ function TrimPatchForm(props: TrimPatchFormProps) {
   const trimPreparationPending = sourceStaging || progress?.stage === "input" || (!!source && !sourceState);
   const trimUnsupported = sourceState?.trimSupported === false;
   // A click queued while the source stages is dropped once the support probe flags the input.
-  const trimQueueBlocked = !!message || !!errorCode || hasSourceQueueWarning(sourceState) || trimUnsupported;
+  // Only a failure to load the ROM blocks a run. After a failed run, the next one is the retry.
+  const sourceFailed = messagePlacement === "source" && !!message;
+  const trimQueueBlocked = sourceFailed || hasSourceQueueWarning(sourceState) || trimUnsupported;
   const trimReady = trimSourceReady && !trimPreparationPending;
   const actionDisabled =
     !!props.disabled || trimQueued || !(busy || completedOutput || source) || (trimUnsupported && !busy);
@@ -1034,6 +1036,7 @@ function TrimPatchForm(props: TrimPatchFormProps) {
   const runTrim = async () => {
     if (completedOutput) {
       setTrimQueued(false);
+      clearWorkflowMessage();
       await downloadCompletedTrimOutput({
         completedOutput,
         notifyError,

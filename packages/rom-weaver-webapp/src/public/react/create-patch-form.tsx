@@ -502,8 +502,10 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     createInputsSelected && originalState?.status === "ready" && modifiedState?.status === "ready";
   const createPreparationPending =
     !!stagingRole || progress?.stage === "input" || (createInputsSelected && !(originalState && modifiedState));
+  // Only a failure to load a ROM blocks a run. After a failed run, the next one is the retry.
+  const sourceFailed = messagePlacement !== "output" && !!message;
   const createQueueBlocked =
-    !!message || !!errorCode || hasSourceQueueWarning(originalState) || hasSourceQueueWarning(modifiedState);
+    sourceFailed || hasSourceQueueWarning(originalState) || hasSourceQueueWarning(modifiedState);
   const canStartCreate = createSourcesReady && !createPreparationPending;
   const canQueueCreate = createInputsSelected;
   const actionDisabled = !!props.disabled || createQueued || !(busy || completedOutput || canQueueCreate);
@@ -1092,6 +1094,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     }
     if (completedOutput) {
       setCreateQueued(false);
+      clearWorkflowMessage();
       try {
         await completedOutput.saveAs({ interactive: true });
         markSaveStarted(completedOutput.saveAs);
