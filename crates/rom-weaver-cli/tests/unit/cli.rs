@@ -280,7 +280,7 @@ fn z3ds_compressed_extension_mapping_covers_known_source_types() {
     );
     assert_eq!(
         CliApp::z3ds_compressed_extension_for_path(Path::new("disc.3ds")).as_deref(),
-        Some(".z3ds")
+        Some(".zcci")
     );
     assert_eq!(
         CliApp::z3ds_compressed_extension_for_path(Path::new("disc.3dsx")).as_deref(),
@@ -300,7 +300,7 @@ fn z3ds_extension_append_uses_hint_when_output_has_no_extension() {
         ("source.cci", "patched.zcci"),
         ("source.cxi", "patched.zcxi"),
         ("source.3dsx", "patched.z3dsx"),
-        ("source.3ds", "patched.z3ds"),
+        ("source.3ds", "patched.zcci"),
     ];
 
     for (source, expected) in cases {

@@ -204,7 +204,7 @@ test("apply output options label uncompressed output by its extracted contents, 
   expect(labels({ fileName: "game.bin" }).none).toBe(".bin");
   expect(labels({ fileName: "game.iso" }).none).toBe(".iso");
   const z3dsOptions = ["none", "zip", "z3ds"];
-  expect(labels({ fileName: "game.3ds" }, z3dsOptions)).toEqual({ none: ".3ds", z3ds: ".z3ds", zip: ".zip" });
+  expect(labels({ fileName: "game.3ds" }, z3dsOptions)).toEqual({ none: ".3ds", z3ds: ".zcci", zip: ".zip" });
   expect(labels({ fileName: "game.cia" }, z3dsOptions)).toEqual({ none: ".cia", z3ds: ".zcia", zip: ".zip" });
   expect(labels({ fileName: "game.z3ds" }, z3dsOptions).none).toBe(".3ds");
   expect(labels({ fileName: "game.zcia" }, z3dsOptions).none).toBe(".cia");

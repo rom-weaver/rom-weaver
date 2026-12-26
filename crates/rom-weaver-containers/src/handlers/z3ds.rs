@@ -30,7 +30,9 @@ pub struct Z3dsSubtypeMetadata {
 }
 
 /// The generic `.z3ds` subtype carries no distinguishing magic; its payload type is
-/// resolved from the underlying magic at extract time (else this row's default).
+/// resolved from the underlying magic at extract time (else this row's default). It
+/// comes last because its `3ds` extension is also a CCI alias, and the first match
+/// names a compressed output.
 pub(crate) const Z3DS_SUBTYPES: &[Z3dsSubtypeMetadata] = &[
     Z3dsSubtypeMetadata {
         underlying_extension: "cia",
@@ -40,7 +42,9 @@ pub(crate) const Z3DS_SUBTYPES: &[Z3dsSubtypeMetadata] = &[
     },
     Z3dsSubtypeMetadata {
         underlying_extension: "cci",
-        underlying_aliases: &[],
+        // Azahar lists and offers to open `.zcci` but not `.z3ds`, so a `.3ds` cartridge
+        // image compresses under the CCI name.
+        underlying_aliases: &["3ds"],
         compressed_extension: "zcci",
         underlying_magic: Some(*b"NCSD"),
     },

@@ -72,7 +72,10 @@ const extensionOf = (fileName: string) =>
  */
 const compressedPlayName = (sourceName: string, payloadName: string, platform: string | undefined) => {
   if (!isZ3dsCompressedExtension(extensionOf(sourceName))) return undefined;
-  const compressed = z3dsCompressedExtensionForSourceExtension(extensionOf(payloadName));
+  const payloadExtension = extensionOf(payloadName);
+  // Extract names a payload `.3ds` only when the Z3DS header does not say what it holds.
+  if (payloadExtension === "3ds") return undefined;
+  const compressed = z3dsCompressedExtensionForSourceExtension(payloadExtension);
   if (!compressed) return undefined;
   const name = `${sourceName.trim().replace(/\.[^./]+$/, "")}.${compressed}`;
   return coreReadsZ3ds(getEmulatorJsCore(platform, payloadName), name) ? name : undefined;

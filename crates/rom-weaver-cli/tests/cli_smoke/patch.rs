@@ -2235,7 +2235,7 @@ fn patch_apply_compresses_with_explicit_format_and_appends_extension() {
 fn patch_apply_z3ds_compression_uses_matching_container_suffix() {
     let temp = setup_temp_dir();
     let cases = [
-        ("3ds", "z3ds"),
+        ("3ds", "zcci"),
         ("cci", "zcci"),
         ("cia", "zcia"),
         ("cxi", "zcxi"),

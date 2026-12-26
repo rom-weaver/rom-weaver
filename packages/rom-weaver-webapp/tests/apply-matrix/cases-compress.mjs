@@ -447,7 +447,7 @@ export function compressCases() {
 
   // 3DS family -> Z3DS
   for (const [id, file, ext] of [
-    ["3ds", game3ds, "z3ds"],
+    ["3ds", game3ds, "zcci"],
     ["cci", cci, "zcci"],
     ["cxi", cxi, "zcxi"],
   ]) {

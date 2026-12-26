@@ -127,7 +127,7 @@ export function applyExtraCases() {
 
   // 3DS family -> Z3DS (and the other archive outputs) after patching
   for (const [id, name, ext] of [
-    ["3ds", "game.3ds", "z3ds"],
+    ["3ds", "game.3ds", "zcci"],
     ["cci", "game.cci", "zcci"],
     ["cxi", "game.cxi", "zcxi"],
   ]) {

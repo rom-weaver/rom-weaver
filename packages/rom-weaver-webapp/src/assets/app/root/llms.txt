@@ -50,7 +50,7 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Ubah RVZ ke ISO (Bahasa Indonesia)](https://rom-weaver.com/docs/id/convert-rvz-to-iso): Ekstrak ISO dari berkas RVZ GameCube atau Wii.
 - [Menerapkan patch ROM (Bahasa Indonesia)](https://rom-weaver.com/docs/id/apply-rom-patches): Terapkan patch BPS, IPS, UPS, dan xdelta di browser dan atasi galat checksum.
 - [Compress ISO to RVZ](https://rom-weaver.com/docs/convert-to-rvz): Create an RVZ from a GameCube or Wii disc image with the Compress tool.
-- [3DS to Z3DS and ZCCI: compress 3DS ROMs online](https://rom-weaver.com/docs/convert-to-z3ds): Compress `.3ds`, `.cci`, `.cxi`, `.app`, `.cia`, or `.3dsx` files to `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, or `.z3dsx`.
+- [3DS to Z3DS and ZCCI: compress 3DS ROMs online](https://rom-weaver.com/docs/convert-to-z3ds): Compress `.3ds`, `.cci`, `.cxi`, `.app`, `.cia`, or `.3dsx` files to `.zcci`, `.zcxi`, `.zcia`, or `.z3dsx`.
 - [Z3DS or ZCCI to CCI: decompress 3DS ROMs online](https://rom-weaver.com/docs/extract-z3ds): Decompress `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, or `.z3dsx` files to `.cci`, `.cxi`, `.cia`, or `.3dsx`.
 - [CIA to CCI: convert 3DS files online](https://rom-weaver.com/docs/convert-cia-to-cci): Convert a decrypted Nintendo 3DS `.cia` package to a `.cci` cartridge image.
 - [How to trim NDS, GBA and 3DS ROMs online](https://rom-weaver.com/docs/trim-roms-browser): Remove padding from Nintendo DS, Game Boy Advance, Nintendo 3DS, and Xbox XISO images, or restore it, and download a separate copy.
