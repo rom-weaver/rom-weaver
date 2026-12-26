@@ -1884,7 +1884,10 @@ fn root_help_groups_commands_in_order() {
                         "probe", "identify", "checksum", "verify", "cheat", "formats", "test"
                     ]
                 ),
-                ("Convert", vec!["convert", "extract", "compress", "trim", "header"]),
+                (
+                    "Convert",
+                    vec!["convert", "extract", "compress", "trim", "header"]
+                ),
                 ("Patch", vec!["patch", "weave"]),
                 ("Organize", vec!["rename", "playlist", "save"]),
                 (
