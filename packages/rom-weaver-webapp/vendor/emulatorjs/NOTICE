@@ -16,13 +16,13 @@ Self-hosted cores:
 @emulatorjs/core-snes9x (LICENSE)
 @emulatorjs/core-yabause
 tabstationtoo (GPL-3.0-or-later): PCSX2 compiled to WebAssembly and packed as an
-EmulatorJS core. Source: https://github.com/rom-weaver/TabStationToo/tree/emulatorjs-core-3dbc3a8
+EmulatorJS core. Source: https://github.com/rom-weaver/TabStationToo/tree/emulatorjs-core-b2fd56e
 
 Source: https://github.com/EmulatorJS/EmulatorJS
 
 The Azahar core (GPL-3.0-or-later; license.txt inside the core file) is rebuilt
 from Azahar 2127.1.1 with EmulatorJS's patches. Source and license:
-https://github.com/rom-weaver/azahar/releases/tag/emulatorjs-2127.1.1-rw7
+https://github.com/rom-weaver/azahar/releases/tag/emulatorjs-2127.1.1-rw8
 
 Self-hosted Dolphin core (GameCube):
 cores/dolphin-thread-wasm.data and dolphin/dolphin-sys.zip are a WebAssembly
@@ -42,4 +42,4 @@ Sega Saturn BIOS replacement, unmodified boot.rom from the release. Source and
 license: https://github.com/rom-weaver/saturn-open-bios/releases/tag/v0.2.0-rw.0
 data/cores/tabstationtoo-bios.bin is OpenPS2BIOS 0.8 (MIT) with PS2SDK modules
 (Academic Free License 2.0), a free PlayStation 2 BIOS replacement. Source and
-licenses: https://github.com/rom-weaver/OpenPS2BIOS/tree/rom-weaver-memory-cards-2ab9ad6
+licenses: https://github.com/rom-weaver/OpenPS2BIOS/tree/rom-weaver-memory-cards-5e6493f

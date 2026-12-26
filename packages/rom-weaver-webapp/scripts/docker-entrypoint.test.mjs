@@ -21,7 +21,7 @@ const readEntrypointFields = () => {
 };
 
 // Runs the entrypoint with a stub server that prints its arguments, writing host-config into a temp directory.
-const runEntrypoint = (env, { writable = true } = {}) => {
+const runEntrypoint = (env, { settingsFile, writable = true } = {}) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "docker-entrypoint-"));
   const bin = path.join(dir, "bin");
   const hostConfig = path.join(dir, "host-config");
@@ -29,8 +29,15 @@ const runEntrypoint = (env, { writable = true } = {}) => {
   fs.mkdirSync(hostConfig);
   fs.writeFileSync(path.join(bin, "static-web-server"), '#!/bin/sh\necho "static-web-server $*"\n', { mode: 0o755 });
   if (!writable) fs.chmodSync(hostConfig, 0o555);
+  const fileEnv = {};
+  if (settingsFile !== undefined) {
+    fileEnv.ROM_WEAVER_SETTINGS_FILE = path.join(dir, "settings.toml");
+    fs.writeFileSync(fileEnv.ROM_WEAVER_SETTINGS_FILE, settingsFile);
+  }
   const inherited = Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => !name.startsWith("ROM_WEAVER_DEFAULT_")),
+    Object.entries(process.env).filter(
+      ([name]) => !name.startsWith("ROM_WEAVER_DEFAULT_") && name !== "ROM_WEAVER_SETTINGS_FILE",
+    ),
   );
   const result = spawnSync("sh", [entrypoint, "--config-file", "/etc/sws.toml"], {
     encoding: "utf8",
@@ -40,6 +47,7 @@ const runEntrypoint = (env, { writable = true } = {}) => {
       HTTPS_PORT: "",
       PATH: `${bin}${path.delimiter}${process.env.PATH}`,
       ROM_WEAVER_TEST_HOST_CONFIG_DIR: hostConfig,
+      ...fileEnv,
       ...env,
     },
   });
@@ -114,7 +122,7 @@ test("ROM_WEAVER_DEFAULT_* becomes the app's settings in field order", () => {
     "zipCodec",
     "threads",
   ]);
-  assert.match(result.stderr, /ROM_WEAVER_DEFAULT_\*: visitors without a saved choice start from \{"language"/);
+  assert.match(result.stderr, /Seeded settings: visitors without a saved choice start from \{"language"/);
 });
 
 test("unknown names, non-boolean booleans and control characters stop the container", () => {
@@ -128,6 +136,71 @@ test("unknown names, non-boolean booleans and control characters stop the contai
     assert.match(result.stderr, message);
     assert.equal(result.stdout, "", "the server must not start");
   }
+});
+
+test("a settings file seeds the same settings, and ROM_WEAVER_DEFAULT_* wins over it", () => {
+  const result = runEntrypoint(
+    { ROM_WEAVER_DEFAULT_LANGUAGE: "es" },
+    {
+      settingsFile: [
+        "# Defaults for every visitor",
+        'language = "de"',
+        "byte_units = 'binary'   # literal string",
+        "onboarding_enabled = false",
+        "rvz_block_size = 262144",
+        'zip_codec = "zstd:\\"19\\\\"',
+        "",
+        'threads = "auto"\r',
+      ].join("\n"),
+    },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(seededJson(result.settings), {
+    byteUnits: "binary",
+    language: "es",
+    onboardingEnabled: false,
+    rvzBlockSize: "262144",
+    threads: "auto",
+    zipCodec: 'zstd:"19\\',
+  });
+  assert.match(result.stderr, /Seeded settings from .*settings\.toml and ROM_WEAVER_DEFAULT_\*/);
+});
+
+test("a settings file stops the container on any line it cannot use, naming the line", () => {
+  const result = runEntrypoint(
+    {},
+    {
+      settingsFile: [
+        'onboarding_enabled = "no"',
+        'langauge = "de"',
+        "[webapp]",
+        "language = de",
+        "fix_checksum = true",
+        "fix_checksum = false",
+        "threads = true",
+        'byte_units = "binary" trailing',
+      ].join("\n"),
+    },
+  );
+  assert.equal(result.status, 65);
+  assert.equal(result.stdout, "", "the server must not start");
+  for (const [line, message] of [
+    [1, /onboarding_enabled must be true or false/],
+    [2, /langauge is not a setting rom-weaver can seed/],
+    [3, /tables and arrays are not supported/],
+    [4, /language needs a quoted string, an integer, or true or false/],
+    [6, /fix_checksum is set more than once/],
+    [7, /threads must be a quoted string or an integer/],
+    [8, /byte_units needs a quoted string/],
+  ]) {
+    assert.match(result.stderr, new RegExp(`settings\\.toml:${line}: .*${message.source}`));
+  }
+});
+
+test("a named settings file must exist", () => {
+  const result = runEntrypoint({ ROM_WEAVER_SETTINGS_FILE: "/nonexistent/settings.toml" });
+  assert.equal(result.status, 66);
+  assert.match(result.stderr, /ROM_WEAVER_SETTINGS_FILE=\/nonexistent\/settings\.toml does not exist/);
 });
 
 // quality-reason: root bypasses directory permissions, so only an unprivileged run can see the refusal.

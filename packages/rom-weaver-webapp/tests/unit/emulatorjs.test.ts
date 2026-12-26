@@ -212,9 +212,9 @@ describe("dolphin support", () => {
     expect(html).toContain(
       'EJS_externalFiles = { "/home/web_user/retroarch/system/": "https://rom-weaver.test/sys.zip" };',
     );
-    expect(html).toContain("EJS_CacheLimit = 0;");
+    expect(html).toContain("EJS_cacheConfig = { enabled: false }");
     const other = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", "nes");
-    expect(other).not.toContain("EJS_CacheLimit");
+    expect(other).toContain("EJS_cacheConfig = { enabled: false }");
     expect(other).not.toContain("EJS_externalFiles");
   });
 
@@ -396,7 +396,7 @@ describe("createEmulatorDocument", () => {
     expect(document).toContain("ejs_threads: 'enabled'");
     expect(document).toContain("EJS_hideSettings = ['ejs_threads', 'webgl2Enabled']");
     expect(document).toContain("EJS_disableLocalStorage = false");
-    expect(document).toContain("EJS_disableDatabases = true");
+    expect(document).toContain("EJS_cacheConfig = { enabled: false }");
     expect(document).toContain("EJS_onSaveState");
     expect(document).toContain("EJS_onSaveSave");
     expect(document).toContain("navigator.audioSession.type = 'playback'");
@@ -409,7 +409,7 @@ describe("createEmulatorDocument", () => {
     const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes", { headless: true });
 
     expect(document).toContain("EJS_disableLocalStorage = true");
-    expect(document).toContain("EJS_disableDatabases = true");
+    expect(document).toContain("EJS_cacheConfig = { enabled: false }");
     expect(document).toContain("EJS_noAutoFocus = true");
     expect(document).toContain("EJS_volume = 0");
     expect(document).toContain("EJS_startOnLoaded = true");

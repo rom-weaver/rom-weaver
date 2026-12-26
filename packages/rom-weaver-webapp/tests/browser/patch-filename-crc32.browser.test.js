@@ -98,12 +98,12 @@ const stageInes = async (declaredCrc32) => {
 
 test("auto header strips when the filename crc32 names the headerless bytes", async () => {
   const headerSelect = await stageInes(crc32Hex(buildInesBytes().subarray(16)));
-  await expect.poll(() => headerSelect.options[0].textContent, { timeout: 60000 }).toBe("header auto (strip)");
+  await expect.poll(() => headerSelect.options[0].textContent, { timeout: 60000 }).toBe("Automatic (strip)");
 });
 
 test("auto header keeps the header when the filename crc32 names the headered bytes", async () => {
   const headerSelect = await stageInes(crc32Hex(buildInesBytes()));
-  await expect.poll(() => headerSelect.options[0].textContent, { timeout: 60000 }).toBe("header auto (keep)");
+  await expect.poll(() => headerSelect.options[0].textContent, { timeout: 60000 }).toBe("Automatic (keep)");
 });
 
 // tests/fixtures/archive_sources/multi-patch: change.ips turns game.bin into crc32 2cccfa33, which
@@ -201,7 +201,7 @@ test("Apply strips the header a filename crc32 names when the patch before it is
   toggles()[0].click();
   await expect
     .poll(() => document.getElementById("rom-weaver-patch-header-mode-1")?.options[0]?.textContent, { timeout: 60000 })
-    .toBe("header auto (strip)");
+    .toBe("Automatic (strip)");
   await waitForApplyButtonEnabled();
   await clickApplyButton();
   expect((await waitForApplyOutcome())?.kind).toBe("download");

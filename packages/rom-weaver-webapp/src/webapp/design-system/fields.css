@@ -39,6 +39,9 @@
   inset-inline-end: 0;
   color: currentcolor;
 }
+.rw-app .labeled-grp > .dropdown-select > .dropdown-arrow {
+  inset-inline-end: 8px;
+}
 .rw-app .dropdown-select > .dropdown-arrow {
   position: absolute;
   inset-inline-end: 10px;
@@ -100,6 +103,18 @@
   --sw-thumb: 10px;
   --sw-pad: 2px;
   --sw-travel: 10px;
+}
+/* Where both view words show, their fill replaces the drawn switch. The input
+   stays, out of the row, for keys and screen readers. */
+@media (min-width: 360px) {
+  .rw-app .workflow-panel-head:not([data-fit="3"], [data-fit="4"]) .view-switch input[type="checkbox"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    opacity: 0;
+  }
 }
 .rw-app input[type="checkbox"]::after {
   position: absolute;
@@ -390,6 +405,7 @@
   gap: 6px;
   align-items: center;
   width: 100%;
+  min-block-size: 24px;
   padding: 4px 2px;
   margin-block-start: var(--sp-xs);
   font-family: var(--font);

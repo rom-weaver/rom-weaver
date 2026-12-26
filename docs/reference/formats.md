@@ -317,7 +317,7 @@ The Emulator page supports these platforms:
 - `.dol` executables, which select the core by extension.
 - `.rvz`, `.wia`, `.gcz`, and `.ciso` containers, which reach the core without extraction when the probe reports a GameCube or Wii disc.
 
-The core reads the disc on demand in 1 MiB pieces, so no whole copy of it is held in memory. EmulatorJS keeps no cache copy of it (`EJS_CacheLimit = 0`).
+The core reads the disc on demand in 1 MiB pieces, so no whole copy of it is held in memory. EmulatorJS keeps no cache copy of it.
 
 A GameCube disc skips the whole-disc SHA-1, in a container or not. Its save identity is a SHA-1 of its disc ID, its byte size, its first 8 MiB, and 64 evenly spaced 64 KiB pieces. A patch that changes only bytes outside those pieces shares the original's saves.
 
