@@ -164,8 +164,8 @@
     "doctoc": "2.5.0",
     "lefthook": "2.3.3",
     "markdownlint-cli2": "0.25.0",
-    "oxlint": "1.98.0",
+    "oxlint": "1.99.0",
     "smol-toml": "1.9.1",
-    "tar": "8.1.10"
+    "tar": "8.1.12"
   }
 }
