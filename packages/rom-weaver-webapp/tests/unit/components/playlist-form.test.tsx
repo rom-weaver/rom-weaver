@@ -1175,6 +1175,29 @@ describe("PlaylistForm", () => {
     await waitFor(() => expect(onSessionChange).toHaveBeenLastCalledWith(false));
   });
 
+  it("says to add the discs again when they are dropped while a ZIP is being written", async () => {
+    planEveryFile();
+    support.writeZip.mockImplementation(
+      ({ signal }: { signal: AbortSignal }) =>
+        new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("cancelled")))),
+    );
+    const form = (id: number, ...names: string[]) => (
+      <PlaylistForm onSessionChange={vi.fn()} pageDrop={{ files: names.map((name) => new File(["x"], name)), id }} />
+    );
+    const { rerender } = render(form(1, "Game (Disc 1).cue", "Game (Disc 2).cue"));
+    fireEvent.click(await readyButton("Create Game.zip"));
+    await waitFor(() => expect(support.writeZip).toHaveBeenCalledOnce());
+    rerender(form(2, "Game (Disc 3).cue"));
+    expect(await screen.findByText("Wait for this to finish, then add the files again.")).toBeTruthy();
+    expect(support.writeZip.mock.calls[0]?.[0].signal.aborted).toBe(false);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel operation" }));
+    await readyButton("Create Game.zip");
+    rerender(form(3, "Game (Disc 3).cue"));
+    expect(await screen.findByText("Game (Disc 3).cue")).toBeTruthy();
+    expect(screen.queryByText("Wait for this to finish, then add the files again.")).toBeNull();
+  });
+
   it("keeps warning before leaving while the ZIP is kept for its download", async () => {
     support.writeZip.mockResolvedValue(zipOutput());
     const onSessionChange = vi.fn();

@@ -75,8 +75,8 @@ const getDiscCompanions = (
 type FolderTreeInput = {
   folderName: string;
   files: readonly PlaylistSourceFile[];
-  /** The listed discs, in playlist order. */
-  listed: readonly string[];
+  /** The number of each listed disc, by path. */
+  discNumbers: ReadonlyMap<string, number>;
   /** Discs the user removed from the playlist. */
   leftOut: ReadonlySet<string>;
   companions: ReadonlyMap<string, readonly PlaylistSourceFile[]>;
@@ -90,18 +90,18 @@ const comparePaths = (left: string, right: string) => {
 };
 
 /** The opened folder, with each disc's number and tracks noted and unused files marked. */
-const buildFolderTree = ({ companions, files, folderName, leftOut, listed, localizer }: FolderTreeInput) => {
+const buildFolderTree = ({ companions, discNumbers, files, folderName, leftOut, localizer }: FolderTreeInput) => {
   const tracks = new Set([...companions.values()].flatMap((track) => track.map((entry) => entry.path)));
   const getNote = (path: string) => {
-    const index = listed.indexOf(path);
-    if (index >= 0) return localizer.message("ui.playlist.discNumber", { n: index + 1 });
+    const number = discNumbers.get(path);
+    if (number !== undefined) return localizer.message("ui.playlist.discNumber", { n: number });
     if (leftOut.has(path)) return localizer.message("ui.playlist.noteLeftOut");
     return localizer.message(tracks.has(path) ? "ui.playlist.noteTrack" : "ui.playlist.noteNotUsed");
   };
   const entries = [...files]
     .sort((left, right) => comparePaths(left.path, right.path))
     .map((entry) => ({
-      leaf: listed.includes(entry.path),
+      leaf: discNumbers.has(entry.path),
       note: getNote(entry.path),
       path: entry.path,
       size: entry.file.size,

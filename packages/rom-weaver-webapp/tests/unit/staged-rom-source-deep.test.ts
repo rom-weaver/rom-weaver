@@ -203,6 +203,38 @@ describe("StagedRomSourceController stage construction", () => {
     expect(stage.state.warnings).toEqual([expect.objectContaining({ message: "cannot read source", role: "input" })]);
     expect(stage.state.status).toBe("ready");
   });
+
+  it.each([
+    ["the engine cannot read the archive", "ARCHIVE_READ_FAILED", { kind: "validation" }],
+    ["the engine rejects the file without its own code", "INVALID_INPUT", { kind: "validation" }],
+    ["the user cancels", "CANCELLED", { kind: "cancelled" }],
+  ])("prepares a source once when %s", async (_reason, code, fields) => {
+    const failure = Object.assign(new Error("preparation failed"), { code, ...fields });
+    prep.prepareInputAssets.mockReset().mockRejectedValue(failure);
+    const { controller } = makeController();
+    await expect(controller.stageSource(controller.createInitialSource("input", { name: "bad.zip" }, 0))).rejects.toBe(
+      failure,
+    );
+    expect(prep.prepareInputAssets).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["a worker crashed", { code: "WORKER_FAILED" }],
+    ["storage could not be read", { code: "INVALID_INPUT", kind: "io" }],
+    [
+      "the archive file could not be opened",
+      { code: "COMPRESSION_FAILED", details: { engineCode: "archive.storage_failed" }, kind: "validation" },
+    ],
+  ])("tries a source again when %s", async (_reason, fields) => {
+    prep.prepareInputAssets
+      .mockReset()
+      .mockRejectedValueOnce(Object.assign(new Error("preparation failed"), fields))
+      .mockResolvedValueOnce([makeAsset("game.bin")]);
+    const { controller } = makeController();
+    const stage = await controller.stageSource(controller.createInitialSource("input", { name: "game.zip" }, 0));
+    expect(stage.state.status).toBe("ready");
+    expect(prep.prepareInputAssets).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("StagedRomSourceController sessions and metadata", () => {

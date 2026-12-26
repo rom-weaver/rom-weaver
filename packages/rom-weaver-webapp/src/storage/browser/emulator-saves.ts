@@ -167,15 +167,30 @@ const openDatabase = (): Promise<IDBDatabase> => {
   });
 };
 
-const deleteBuiltinRecords = async (gameName: string): Promise<void> => {
+/**
+ * RetroArch's own save folder. The file system behind it names its database after the folder and each key after the
+ * file's whole path. A game started without an app save loads its file here, named after the game's SHA-1.
+ */
+const RETROARCH_SAVE_FOLDER = "/data/saves";
+
+const isBuiltinRecord = (databaseName: string, key: IDBValidKey, { gameId, gameName }: EmulatorSaveRecord): boolean => {
+  if (databaseName === "EmulatorJS-states") return key === `${gameName}.state`;
+  if (typeof key !== "string") return false;
+  // This folder holds every game's save, so only a file with this game's exact name may go.
+  if (databaseName === RETROARCH_SAVE_FOLDER) return key.slice(key.lastIndexOf("/") + 1).startsWith(`${gameId}.`);
+  return key.includes(gameName);
+};
+
+const deleteBuiltinRecords = async (record: EmulatorSaveRecord): Promise<void> => {
   const factory = assertStorage();
   const databaseNames = new Set<string>(["EmulatorJS-states"]);
   const databases = (factory as IDBFactory & { databases?: () => Promise<IDBDatabaseInfo[]> }).databases;
   if (databases) {
     for (const database of await databases.call(factory)) {
-      if (database.name?.startsWith("EM_FS_")) databaseNames.add(database.name);
+      if (database.name === RETROARCH_SAVE_FOLDER || database.name?.startsWith("EM_FS_"))
+        databaseNames.add(database.name);
     }
-  }
+  } else databaseNames.add(RETROARCH_SAVE_FOLDER);
   const currentPath = typeof location === "undefined" ? "/" : location.pathname;
   databaseNames.add(`EM_FS_${currentPath}`);
   await Promise.all(
@@ -198,10 +213,7 @@ const deleteBuiltinRecords = async (gameName: string): Promise<void> => {
             const keysRequest = store.getAllKeys();
             keysRequest.onerror = () => reject(requestError(keysRequest));
             keysRequest.onsuccess = () => {
-              const keys = keysRequest.result.filter((key) => {
-                if (databaseName === "EmulatorJS-states") return key === `${gameName}.state`;
-                return typeof key === "string" && key.includes(gameName);
-              });
+              const keys = keysRequest.result.filter((key) => isBuiltinRecord(databaseName, key, record));
               for (const key of keys) store.delete(key);
               if (databaseName === "EmulatorJS-states") {
                 const bookkeepingRequest = store.get("?EJS_KEYS!");
@@ -618,7 +630,7 @@ const deleteEmulatorSave = async (gameId: string): Promise<void> => {
   const previous = await readEmulatorSave(gameId);
   await runTransaction("readwrite", (store) => store.delete(gameId));
   if (previous) {
-    await deleteBuiltinRecords(previous.gameName).catch((error) => {
+    await deleteBuiltinRecords(previous).catch((error) => {
       logger.warn("EmulatorJS built-in save cleanup failed", {
         message: error instanceof Error ? error.message : String(error),
       });

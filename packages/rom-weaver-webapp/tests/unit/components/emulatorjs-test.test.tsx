@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { KeptRomPlayback } from "../../../src/storage/browser/kept-roms.ts";
 import { createKeptRomQuotaError } from "../kept-rom-quota-fixture.ts";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { getWorkbenchActivity } from "../../../src/lib/activity-store.ts";
 import { RomWeaverError } from "../../../src/lib/errors.ts";
 import type { WorkflowProgress } from "../../../src/platform/browser/browser-api.ts";
 import { EmulatorTestView } from "../../../src/public/react/emulator-test-view.tsx";
@@ -1373,6 +1374,58 @@ describe("fallback fullscreen game validation", () => {
     expect(document.body.style.overflow).toBe("hidden");
     view.unmount();
     expect(document.body.style.overflow).toBe(previousOverflow);
+  });
+});
+
+describe("work an app update must not interrupt", () => {
+  beforeEach(() => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+  });
+  const addRom = () =>
+    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
+      target: { files: [new File(["ROM"], "game.nes")] },
+    });
+
+  it("is reported while a ROM loads", async () => {
+    let finishLoad!: (rom: unknown) => void;
+    loadRomMock.mockReturnValueOnce(new Promise((resolve) => (finishLoad = resolve)));
+    render(withSettings(<EmulatorTestView />));
+    expect(getWorkbenchActivity().state).toBe("idle");
+    addRom();
+    await waitFor(() => expect(loadRomMock).toHaveBeenCalled());
+    expect(getWorkbenchActivity().state).toBe("staging");
+
+    // From here the open game itself keeps the page from reloading.
+    await act(async () => finishLoad({ blob: new Blob(["ROM"]), checksum: "b".repeat(40), fileName: "game.nes" }));
+    await waitFor(() => expect(getEmulatorSessionState().entries).toHaveLength(1));
+    expect(getWorkbenchActivity().state).toBe("idle");
+  });
+
+  it("is no longer reported once the view is gone", async () => {
+    loadRomMock.mockReturnValueOnce(new Promise(() => undefined));
+    const view = render(withSettings(<EmulatorTestView />));
+    addRom();
+    await waitFor(() => expect(getWorkbenchActivity().state).toBe("staging"));
+    view.unmount();
+    expect(getWorkbenchActivity().state).toBe("idle");
+  });
+
+  it("is reported while a held save is only in this page", async () => {
+    const held = { bytes: new Uint8Array([1]), fileName: "game.sav", updatedAt: 1 };
+    pendingSaveMocks.readPendingTestSave.mockResolvedValue({ ...held, memoryOnly: true });
+    render(withSettings(<EmulatorTestView />));
+    await screen.findByText("game.sav");
+    expect(getWorkbenchActivity().state).toBe("ready");
+    pendingSaveMocks.readPendingTestSave.mockResolvedValue(undefined);
+    fireEvent.click(screen.getByRole("button", { name: "Discard save" }));
+    await waitFor(() => expect(getWorkbenchActivity().state).toBe("idle"));
+    cleanup();
+
+    pendingSaveMocks.readPendingTestSave.mockResolvedValue(held);
+    render(withSettings(<EmulatorTestView />));
+    await screen.findByText("game.sav");
+    expect(getWorkbenchActivity().state).toBe("idle");
   });
 });
 

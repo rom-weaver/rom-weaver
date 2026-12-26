@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { runMain } from "./run-main.mjs";
 export function qualityPlan(paths, broad = false) {
   const shared = paths.some((path) =>
-    /^(?:Cargo\.(?:toml|lock)|\.cargo\/|\.config\/|\.github\/workflows\/(?:ci|quality-deep)\.yml|scripts\/quality-)/.test(
+    /^(?:Cargo\.(?:toml|lock)|\.cargo\/|\.config\/|\.github\/workflows\/(?:ci|quality-deep|quality-deep-rotation)\.yml|scripts\/quality-)/.test(
       path,
     ),
   );

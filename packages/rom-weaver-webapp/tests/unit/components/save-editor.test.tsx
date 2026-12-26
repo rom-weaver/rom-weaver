@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getWorkbenchActivity } from "../../../src/lib/activity-store.ts";
 import { preloadCatalog } from "../../../src/presentation/localization/index.ts";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 import { SaveEditor } from "../../../src/webapp/components/save-editor.tsx";
@@ -303,6 +304,57 @@ describe("SaveEditor", () => {
       ),
     );
     expect(onSelectTab).toHaveBeenCalledWith("test");
+  });
+  it.each(["unchanged", "edited"])("drops a Test of the old %s save when a new save is added", async (state) => {
+    let finishRead: (value: object) => void = () => undefined;
+    inspectSave.mockImplementation(({ rawSave }: { rawSave?: boolean }) =>
+      rawSave ? new Promise((resolve) => (finishRead = resolve)) : Promise.resolve(documentResult([textField()])),
+    );
+    setSaveFields.mockResolvedValueOnce({
+      output: {
+        dispose: vi.fn(),
+        path: "/work/edited.sav",
+        vfs: { getFile: async () => new File(["x"], "edited.sav") },
+      },
+    });
+    const onSelectTab = vi.fn();
+    const form = (id: number, ...names: string[]) => (
+      <SaveEditor
+        onSelectTab={onSelectTab}
+        onSessionChange={vi.fn()}
+        pageDrop={{ files: names.map((name) => new File(["save"], name)), id }}
+      />
+    );
+    const { rerender } = render(form(1, "old.sav"));
+    const test = (await screen.findByRole("button", { name: "Choose ROM and test" })) as HTMLButtonElement;
+    await waitFor(() => expect(test.disabled).toBe(false));
+    if (state === "edited") fireEvent.change(screen.getByLabelText("Name"), { target: { value: "MAY" } });
+    fireEvent.click(test);
+    const rawReads = () => inspectSave.mock.calls.filter(([input]) => input.rawSave).length;
+    await waitFor(() => expect(rawReads()).toBe(1));
+
+    // The new save is still being recognized when the old one's data arrives.
+    let finishIdentify: (value: object) => void = () => undefined;
+    identifySave.mockReturnValueOnce(new Promise((resolve) => (finishIdentify = resolve)));
+    rerender(form(2, "new.sav"));
+    await screen.findByText("new.sav");
+    await act(async () => finishRead({ rawSave: new Uint8Array([1]) }));
+    expect(stagePendingTestSave).not.toHaveBeenCalled();
+    expect(onSelectTab).not.toHaveBeenCalled();
+    expect(getWorkbenchActivity().state).toBe("running");
+
+    await act(async () =>
+      finishIdentify({
+        recognition: { candidates: [{ identity: { id: "pokemon-ruby" } }], outcome: { recognized: {} } },
+      }),
+    );
+    const testAgain = (await screen.findByRole("button", { name: "Choose ROM and test" })) as HTMLButtonElement;
+    await waitFor(() => expect(testAgain.disabled).toBe(false));
+    fireEvent.click(testAgain);
+    await waitFor(() => expect(rawReads()).toBe(2));
+    await act(async () => finishRead({ rawSave: new Uint8Array([2]) }));
+    await waitFor(() => expect(onSelectTab).toHaveBeenCalledWith("test"));
+    expect(stagePendingTestSave.mock.calls.map(([save]) => save.fileName)).toEqual(["new.sav"]);
   });
   it("generates supported fresh saves and downloads unchanged defaults", async () => {
     inspectSave.mockResolvedValueOnce({

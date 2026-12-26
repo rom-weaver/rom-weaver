@@ -59,6 +59,8 @@ export const EmulatorJsAction = ({
       let retained = getApplyEntry(fileName) || getApplyEntry();
       if (retained) {
         if (!retained.checksum) {
+          prepareEmulatorAudioContext();
+          releaseLargeEntries();
           await prepareEntry(retained.id);
           retained = getApplyEntry(fileName) || getApplyEntry();
         }

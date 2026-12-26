@@ -57,7 +57,7 @@ rom-weaver playlist \
 
 This writes the playlist and moves the discs and their track files into `roms/psx/Game/`. It also makes any missing folder. Use `folder` for MinUI and muOS, `m3u-folder` for ES-DE and RetroDECK, and the default `flat` for RetroArch and Batocera. The [CLI reference](../reference/cli.md#playlist) shows where each layout puts the files.
 
-Add `--mode copy` to leave the source files where they are. The command stops before changing anything when a file it would write already exists.
+Add `--mode copy` to leave the source files where they are. `--mode` needs a folder output or `--rename`. The command stops before changing anything when a file it would write already exists.
 
 ## Bundle the discs in a ZIP
 
@@ -73,13 +73,15 @@ When every disc has tracks with the same names, such as `track01.bin` beside eac
 
 ## Rename the discs
 
-`--rename` names the discs `<game> (Disc N)` in playlist order, and their track files to match:
+`--rename` names the discs `<game> (Disc N)`, and their track files to match:
 
 ```bash
 rom-weaver playlist --rename --name 'Final Fantasy VII' \
   -i ff7.disc01.cue -i ff7.disc02.cue -i ff7.disc03.cue \
   -o roms/psx/
 ```
+
+A disc keeps the number in its name, so `Disc 2` stays `Disc 2`. Discs without a number take the lowest free numbers. The playlist then lists discs by number, unless you pass `--no-sort`. The command stops when two discs have the same number.
 
 The discs become `Final Fantasy VII (Disc 1).cue` and so on. Each `.cue` names its renamed track files. Without `--name`, the game name comes from the first disc's name. A `.zip` output leaves the original files alone. Without `-o`, `--rename` renames the discs where they are. To rename without a playlist, see [`rename`](../reference/cli.md#rename).
 

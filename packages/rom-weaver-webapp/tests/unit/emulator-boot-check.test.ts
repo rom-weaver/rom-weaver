@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
+  bootCheckTimeoutMs,
   isBootFrame,
   sampleBootFrames,
   summarizeFrameColors,
@@ -56,6 +57,10 @@ describe("isBootFrame", () => {
     expect(isBootFrame(summarizeFrameColors(frame(0x000000, 0xffffff, 61)))).toBe(false);
     expect(isBootFrame(summarizeFrameColors(frame(0x000000, 0xffffff, 62)))).toBe(true);
   });
+});
+
+it("gives a core that starts slowly more time", () => {
+  expect(["nes", "dolphin", "tabstationtoo", "3ds"].map(bootCheckTimeoutMs)).toEqual([15_000, 45_000, 90_000, 90_000]);
 });
 
 describe("sampleBootFrames", () => {
@@ -167,6 +172,80 @@ describe("sampleBootFrames", () => {
       minCaptureMs: 500,
     });
     expect(outcome.status).toBe("boots");
+  });
+
+  describe("while the page is hidden", () => {
+    /** A page with a core that, as in a browser, draws no frames and takes no screenshot while it is hidden. */
+    const openPage = ({ drawsFrames = true } = {}) => {
+      vi.useFakeTimers();
+      const page = Object.assign(new EventTarget(), { hidden: false });
+      vi.stubGlobal("document", page);
+      onTestFinished(() => void vi.unstubAllGlobals());
+      let frames = 0;
+      const onFrame = (run: () => boolean) => {
+        const timer = setInterval(() => {
+          if (!page.hidden && run()) clearInterval(timer);
+        }, 16);
+      };
+      onFrame(() => {
+        if (drawsFrames) frames += 1;
+        return false;
+      });
+      const emulator = {
+        gameManager: {
+          getFrameNum: () => frames,
+          screenshot: () =>
+            new Promise<Uint8Array>((resolve) => {
+              const readyAt = frames + 30;
+              onFrame(() => {
+                if (frames < readyAt) return false;
+                resolve(png(PICTURE));
+                return true;
+              });
+            }),
+        },
+      };
+      const setHidden = (hidden: boolean) => {
+        page.hidden = hidden;
+        page.dispatchEvent(new Event("visibilitychange"));
+      };
+      const outcome = sampleBootFrames({
+        deadline: Date.now() + bootCheckTimeoutMs("nes"),
+        decode,
+        emulatorOf: () => emulator,
+        minFrames: 60,
+      });
+      return { outcome, setHidden };
+    };
+
+    // The game needs a second for its frames, then half a second for the capture.
+    it.each([300, 1_200])(
+      "waits, and judges the game after the visitor returns (left after %i ms)",
+      async (leftAfter) => {
+        const { outcome, setHidden } = openPage();
+        await vi.advanceTimersByTimeAsync(leftAfter);
+        setHidden(true);
+        await vi.advanceTimersByTimeAsync(600_000);
+        setHidden(false);
+        await vi.advanceTimersByTimeAsync(20_000);
+        await expect(outcome).resolves.toMatchObject({ status: "boots" });
+      },
+    );
+
+    it("still times out, by the time that the page was shown", async () => {
+      const { outcome, setHidden } = openPage({ drawsFrames: false });
+      const settled = vi.fn();
+      void outcome.then(settled);
+      for (const shownMs of [10_000, 4_000]) {
+        await vi.advanceTimersByTimeAsync(shownMs);
+        setHidden(true);
+        await vi.advanceTimersByTimeAsync(60_000);
+        setHidden(false);
+      }
+      expect(settled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(settled).toHaveBeenCalledWith({ frames: 0, loaded: true, status: "timeout" });
+    });
   });
 
   it("clears the capture timer once the capture wins", async () => {

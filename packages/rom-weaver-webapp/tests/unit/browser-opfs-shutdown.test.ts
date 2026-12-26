@@ -40,6 +40,26 @@ it("failed closure rejects all cleanup waiters and retains failed ownership", as
   await expect(waitForRomWeaverShutdown()).rejects.toThrow("closure failed");
 });
 
+it("reports a failed closure only after the other runners have closed", async () => {
+  vi.resetModules();
+  const { registerRomWeaverShutdown, waitForRomWeaverShutdown } =
+    await import("../../src/wasm/browser-opfs-shutdown.ts");
+  let closeOther!: () => void;
+  registerRomWeaverShutdown(Promise.reject(new Error("closure failed")));
+  registerRomWeaverShutdown(
+    new Promise<void>((resolve) => {
+      closeOther = resolve;
+    }),
+  );
+  const failed = vi.fn();
+  const waiting = waitForRomWeaverShutdown().catch(failed);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(failed).not.toHaveBeenCalled();
+  closeOther();
+  await waiting;
+  expect(failed).toHaveBeenCalledOnce();
+});
+
 it("stops waiting for an acknowledgement that never comes once the timeout passes", async () => {
   vi.useFakeTimers();
   try {

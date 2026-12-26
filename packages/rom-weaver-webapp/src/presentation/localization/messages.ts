@@ -743,6 +743,22 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.test.msu1.attached": msg({ id: "ui.test.msu1.attached", message: "MSU-1 pack attached" }),
   "ui.test.msu1.failed": msg({ id: "ui.test.msu1.failed", message: "Could not attach the MSU-1 pack." }),
   "ui.test.saveId": msg({ id: "ui.test.saveId", message: "Save ID" }),
+  "ui.test.playerFailed.summary": msg({
+    id: "ui.test.playerFailed.summary",
+    message: "The emulator could not be loaded.",
+  }),
+  "ui.test.playerFailed.detail": msg({
+    id: "ui.test.playerFailed.detail",
+    message: "Check your connection, then select Stop and load the game again.",
+  }),
+  "ui.test.playerSlow.summary": msg({
+    id: "ui.test.playerSlow.summary",
+    message: "The emulator is taking a long time to load.",
+  }),
+  "ui.test.playerSlow.detail": msg({
+    id: "ui.test.playerSlow.detail",
+    message: "Check your connection. The game starts as soon as it has loaded.",
+  }),
   "ui.test.msu1.readFailed": msg({ id: "ui.test.msu1.readFailed", message: "The MSU-1 pack could not be read." }),
   "ui.test.msu1.snesRequired": msg({
     id: "ui.test.msu1.snesRequired",
@@ -801,6 +817,50 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.lpl.download": msg({ id: "ui.lpl.download", message: "Download playlist" }),
   "ui.lpl.downloadFile": msg({ id: "ui.lpl.downloadFile", message: "Download {fileName}" }),
+  "ui.romHeader.title": msg({ id: "ui.romHeader.title", message: "ROM header" }),
+  "ui.romHeader.description": msg({
+    id: "ui.romHeader.description",
+    message:
+      "The details the game stores in its own header. The buttons write a copy with a header change and leave your file as it is.",
+  }),
+  "ui.romHeader.reading": msg({ id: "ui.romHeader.reading", message: "Reading the header…" }),
+  "ui.romHeader.system": msg({ id: "ui.romHeader.system", message: "System" }),
+  "ui.romHeader.gameTitle": msg({ id: "ui.romHeader.gameTitle", message: "Title" }),
+  "ui.romHeader.gameCode": msg({ id: "ui.romHeader.gameCode", message: "Game code" }),
+  "ui.romHeader.maker": msg({ id: "ui.romHeader.maker", message: "Maker" }),
+  "ui.romHeader.region": msg({ id: "ui.romHeader.region", message: "Region" }),
+  "ui.romHeader.version": msg({ id: "ui.romHeader.version", message: "Version" }),
+  "ui.romHeader.cartridge": msg({ id: "ui.romHeader.cartridge", message: "Cartridge" }),
+  "ui.romHeader.romSize": msg({ id: "ui.romHeader.romSize", message: "ROM size" }),
+  "ui.romHeader.saveType": msg({ id: "ui.romHeader.saveType", message: "Save type" }),
+  "ui.romHeader.saveSize": msg({ id: "ui.romHeader.saveSize", message: "Save size" }),
+  "ui.romHeader.byteOrder": msg({ id: "ui.romHeader.byteOrder", message: "Byte order" }),
+  "ui.romHeader.removableHeader": msg({ id: "ui.romHeader.removableHeader", message: "Copier header" }),
+  "ui.romHeader.removableHeaderValue": msg({
+    id: "ui.romHeader.removableHeaderValue",
+    message: "{kind}, {bytes} bytes",
+  }),
+  "ui.romHeader.checksum": msg({ id: "ui.romHeader.checksum", message: "Checksum" }),
+  "ui.romHeader.checksumValid": msg({ id: "ui.romHeader.checksumValid", message: "{stored}, correct" }),
+  "ui.romHeader.checksumInvalid": msg({
+    id: "ui.romHeader.checksumInvalid",
+    message: "{stored}, should be {expected}",
+  }),
+  "ui.romHeader.removeHeader": msg({ id: "ui.romHeader.removeHeader", message: "Remove {bytes}-byte header" }),
+  "ui.romHeader.addHeader": msg({ id: "ui.romHeader.addHeader", message: "Add a blank copier header" }),
+  "ui.romHeader.repairChecksum": msg({ id: "ui.romHeader.repairChecksum", message: "Fix the checksum" }),
+  "ui.romHeader.byteOrderAction": msg({ id: "ui.romHeader.byteOrderAction", message: "Convert to .{order}" }),
+  "ui.romHeader.working": msg({ id: "ui.romHeader.working", message: "Writing the copy…" }),
+  "ui.romHeader.download": msg({ id: "ui.romHeader.download", message: "Download {fileName}" }),
+  "ui.romHeader.nothingToFix": msg({ id: "ui.romHeader.nothingToFix", message: "The header needs no changes." }),
+  "ui.romHeader.severalRoms": msg({
+    id: "ui.romHeader.severalRoms",
+    message: "This archive holds several ROMs. Extract one of them first.",
+  }),
+  "ui.romHeader.noHeader": msg({
+    id: "ui.romHeader.noHeader",
+    message: "rom-weaver found no ROM header that it can read in {fileName}.",
+  }),
   "ui.combinedPatch.romChoice.title": msg({ id: "ui.combinedPatch.romChoice.title", message: "Use this ROM as" }),
   "ui.combinedPatch.romChoice.subtitle": msg({
     id: "ui.combinedPatch.romChoice.subtitle",
@@ -2536,6 +2596,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.about.saveEditorBody3",
     message:
       "The Save Editor support page lists every supported game, editable field, and integrity rule. Nothing is uploaded.",
+  }),
+  "ui.playlist.waitToAdd": msg({
+    id: "ui.playlist.waitToAdd",
+    message: "Wait for this to finish, then add the files again.",
   }),
   "ui.playlist.openFolder": msg({ id: "ui.playlist.openFolder", message: "Open game folder" }),
   "ui.playlist.gameFolder": msg({ id: "ui.playlist.gameFolder", message: "Game folder" }),

@@ -67,6 +67,7 @@ export const ROOT_LEAF_SCRIPTS = [
   "quality-kani",
   "quality-miri",
   "quality-mutation",
+  "quality-mutation-webapp",
   "quality-native-unaligned",
   "quality-plan",
   "quality-reference",

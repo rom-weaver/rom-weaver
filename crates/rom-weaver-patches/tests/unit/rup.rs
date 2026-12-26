@@ -2528,7 +2528,8 @@ fn parallel_create_encodes_both_overflow_directions() {
         .build_pool(parallel_chunked_capability(8, 4 * 1024 * 1024))
         .expect("pool");
 
-    let grown = create_rup_patch_parallel(&smaller, &larger, &pool).expect("append patch");
+    let grown = create_rup_patch_parallel(&smaller, &larger, &pool, &CancellationToken::new())
+        .expect("append patch");
     let parsed = parse_rup_bytes(&grown.bytes).expect("parse append");
     assert_eq!(parsed.files[0].overflow_mode, Some(RupOverflowMode::Append));
     assert_eq!(
@@ -2536,7 +2537,8 @@ fn parallel_create_encodes_both_overflow_directions() {
         b"EFGH".iter().map(|byte| byte ^ 0xff).collect::<Vec<_>>()
     );
 
-    let shrunk = create_rup_patch_parallel(&larger, &smaller, &pool).expect("minify patch");
+    let shrunk = create_rup_patch_parallel(&larger, &smaller, &pool, &CancellationToken::new())
+        .expect("minify patch");
     let parsed = parse_rup_bytes(&shrunk.bytes).expect("parse minify");
     assert_eq!(parsed.files[0].overflow_mode, Some(RupOverflowMode::Minify));
     assert_eq!(
@@ -2558,7 +2560,8 @@ fn parallel_record_collection_is_empty_when_the_files_share_no_bytes() {
         .expect("pool");
 
     let records =
-        collect_rup_records_parallel(&empty, 0, &target, 4, 0, &pool).expect("no shared bytes");
+        collect_rup_records_parallel(&empty, 0, &target, 4, 0, &pool, &CancellationToken::new())
+            .expect("no shared bytes");
     assert!(records.is_empty());
 }
 
@@ -3739,7 +3742,7 @@ fn streaming_create_scans_a_second_chunk_and_counts_its_records() {
     fs::write(&modified, &target).expect("fixture");
 
     let created = finishes_within_deadline(move || {
-        create_rup_patch_streaming(&original, &modified).expect("create")
+        create_rup_patch_streaming(&original, &modified, &CancellationToken::new()).expect("create")
     });
     let parsed = parse_rup_bytes(&created.bytes).expect("parse");
     let records = &parsed.files[0].records;
@@ -3760,7 +3763,8 @@ fn streaming_create_encodes_a_minify_overflow_for_a_shrinking_target() {
     fs::write(&original, b"long-source-bytes").expect("fixture");
     fs::write(&modified, b"short").expect("fixture");
 
-    let created = create_rup_patch_streaming(&original, &modified).expect("create");
+    let created = create_rup_patch_streaming(&original, &modified, &CancellationToken::new())
+        .expect("create");
     let parsed = parse_rup_bytes(&created.bytes).expect("parse");
     assert_eq!(parsed.files[0].overflow_mode, Some(RupOverflowMode::Minify));
     assert_eq!(
@@ -3784,9 +3788,11 @@ fn equal_sized_inputs_create_patches_without_an_overflow_block() {
         .build_pool(parallel_chunked_capability(8, 4 * 1024 * 1024))
         .expect("pool");
 
-    let streaming = create_rup_patch_streaming(&original, &modified).expect("streaming");
+    let streaming = create_rup_patch_streaming(&original, &modified, &CancellationToken::new())
+        .expect("streaming");
     let parallel = finishes_within_deadline(move || {
-        create_rup_patch_parallel(&original, &modified, &pool).expect("parallel")
+        create_rup_patch_parallel(&original, &modified, &pool, &CancellationToken::new())
+            .expect("parallel")
     });
     for created in [streaming, parallel] {
         let parsed = parse_rup_bytes(&created.bytes).expect("parse");
@@ -3841,4 +3847,32 @@ fn chunk_record_collection_zero_pads_every_chunk_that_runs_past_the_source() {
     assert_eq!(records[0].xor, vec![0xff; chunk + 4]);
     assert_eq!(records[1].offset, (chunk + 5) as u64);
     assert_eq!(records[1].xor, [0x01]);
+}
+
+#[test]
+fn a_cancelled_create_writes_no_patch() {
+    let temp = TestDir::new();
+    // Above the size that a single worker scans, so four threads scan in parallel.
+    let original = vec![1_u8; 9 << 20];
+    let mut modified = original.clone();
+    modified[5] = 2;
+    let request = PatchCreateRequest {
+        original: temp.child("original.bin"),
+        modified: temp.child("modified.bin"),
+        output: temp.child("out.rup"),
+        format: "RUP".into(),
+    };
+    fs::write(&request.original, &original).expect("write original");
+    fs::write(&request.modified, &modified).expect("write modified");
+    for threads in [1, 4] {
+        let context = test_context_with_threads(&temp, threads);
+        context.cancel().cancel();
+
+        let error = RupPatchHandler::new(&RUP)
+            .create(&request, &context)
+            .expect_err("a cancelled create stops");
+
+        assert!(matches!(error, rom_weaver_core::RomWeaverError::Cancelled));
+        assert!(!request.output.exists(), "{threads} threads");
+    }
 }

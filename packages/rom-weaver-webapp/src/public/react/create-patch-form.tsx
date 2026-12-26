@@ -502,8 +502,10 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     createInputsSelected && originalState?.status === "ready" && modifiedState?.status === "ready";
   const createPreparationPending =
     !!stagingRole || progress?.stage === "input" || (createInputsSelected && !(originalState && modifiedState));
+  // Only a failure to load a ROM blocks a run. After a failed run, the next one is the retry.
+  const sourceFailed = messagePlacement !== "output" && !!message;
   const createQueueBlocked =
-    !!message || !!errorCode || hasSourceQueueWarning(originalState) || hasSourceQueueWarning(modifiedState);
+    sourceFailed || hasSourceQueueWarning(originalState) || hasSourceQueueWarning(modifiedState);
   const canStartCreate = createSourcesReady && !createPreparationPending;
   const canQueueCreate = createInputsSelected;
   const actionDisabled = !!props.disabled || createQueued || !(busy || completedOutput || canQueueCreate);
@@ -599,17 +601,12 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     setQueued: setCreateQueued,
     setWorkflowOutputError: setOutputWorkflowMessage,
   });
-  const stagingSettingsKey = useMemo(
-    () =>
-      createSettingsDependencyKey({
-        input: settings.input,
-        language: settingsLanguage,
-        loggingLevel: settings.logging?.level,
-        workers: settings.workers,
-        threads: props.threads,
-      }),
-    [props.threads, settings.input, settings.logging?.level, settings.workers, settingsLanguage],
-  );
+  const latestStagingSettingsKey = createSettingsDependencyKey({ input: settings.input, language: settingsLanguage });
+  // Each run sends its own threads and log level, so they never restage the ROMs. A change to a setting
+  // that does waits until the active run ends, because restaging stops the run.
+  const stagingSettingsKeyRef = useRef(latestStagingSettingsKey);
+  if (!busy) stagingSettingsKeyRef.current = latestStagingSettingsKey;
+  const stagingSettingsKey = stagingSettingsKeyRef.current;
   const stagingSettings = useMemo(
     () =>
       toCreateWorkflowSettings(
@@ -706,6 +703,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
   }, [props.defaultSettings, props.settings, providerSettings]);
 
   const updateOriginal = (file: BinarySource | null) => {
+    abortActiveOperation();
     resetWorkflowOutput();
     setDropNoticeRouting(null);
     setPendingDuplicateDrop(null);
@@ -715,6 +713,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
   };
 
   const updateModified = (file: BinarySource | null) => {
+    abortActiveOperation();
     resetWorkflowOutput();
     setDropNoticeRouting(null);
     setPendingDuplicateDrop(null);
@@ -1095,6 +1094,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     }
     if (completedOutput) {
       setCreateQueued(false);
+      clearWorkflowMessage();
       try {
         await completedOutput.saveAs({ interactive: true });
         markSaveStarted(completedOutput.saveAs);

@@ -12,6 +12,7 @@ import { isZ3dsCompressedExtension } from "../../lib/compression/z3ds-subtypes.t
 import { removeKnownOutputExtension, withOutputExtension } from "../../lib/output/output-name-validation.ts";
 import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
 import { markTrimOutputStem, type TrimMode } from "../../lib/trim/trim-output-name.ts";
+import { throwIfAborted } from "../../lib/errors.ts";
 import { emitTraceLog } from "../../lib/logging.ts";
 import type {
   BrowserSaveDestination,
@@ -667,7 +668,9 @@ function TrimPatchForm(props: TrimPatchFormProps) {
   const trimPreparationPending = sourceStaging || progress?.stage === "input" || (!!source && !sourceState);
   const trimUnsupported = sourceState?.trimSupported === false;
   // A click queued while the source stages is dropped once the support probe flags the input.
-  const trimQueueBlocked = !!message || !!errorCode || hasSourceQueueWarning(sourceState) || trimUnsupported;
+  // Only a failure to load the ROM blocks a run. After a failed run, the next one is the retry.
+  const sourceFailed = messagePlacement === "source" && !!message;
+  const trimQueueBlocked = sourceFailed || hasSourceQueueWarning(sourceState) || trimUnsupported;
   const trimReady = trimSourceReady && !trimPreparationPending;
   const actionDisabled =
     !!props.disabled || trimQueued || !(busy || completedOutput || source) || (trimUnsupported && !busy);
@@ -758,16 +761,12 @@ function TrimPatchForm(props: TrimPatchFormProps) {
       settings,
       sourceFileName,
     );
-  const stagingSettingsKey = useMemo(
-    () =>
-      createSettingsDependencyKey({
-        input: settings.input,
-        loggingLevel: settings.logging?.level,
-        workers: settings.workers,
-        threads: props.threads,
-      }),
-    [props.threads, settings],
-  );
+  const latestStagingSettingsKey = createSettingsDependencyKey({ input: settings.input });
+  // Each run sends its own threads and log level, so they never restage the ROM. A change to a setting
+  // that does waits until the active run ends, because restaging stops the run.
+  const stagingSettingsKeyRef = useRef(latestStagingSettingsKey);
+  if (!busy) stagingSettingsKeyRef.current = latestStagingSettingsKey;
+  const stagingSettingsKey = stagingSettingsKeyRef.current;
   const stagingSettings = useMemo(
     () =>
       toCreateWorkflowSettings(
@@ -821,6 +820,9 @@ function TrimPatchForm(props: TrimPatchFormProps) {
   });
 
   const updateSource = (file: BinarySource | null) => {
+    abortActiveOperation();
+    // The old run can take a while to stop. Letting go of it keeps it from clearing what the new ROM reports.
+    rememberAbortController(null);
     resetWorkflowOutput();
     stagedTrimWorkflowGenerationRef.current += 1;
     setDropNoticeRouting(null);
@@ -1036,6 +1038,7 @@ function TrimPatchForm(props: TrimPatchFormProps) {
   const runTrim = async () => {
     if (completedOutput) {
       setTrimQueued(false);
+      clearWorkflowMessage();
       await downloadCompletedTrimOutput({
         completedOutput,
         notifyError,
@@ -1071,6 +1074,7 @@ function TrimPatchForm(props: TrimPatchFormProps) {
         workflowId: trimWorkflow.id,
       });
       const handleProgress = (event: WorkflowProgress) => {
+        if (activeAbortControllerRef.current !== abortController) return;
         const details = getProgressDetails(event);
         if (details.stage === "compress" && markCompressionStart(trimExecutionTimingRef.current)) {
           const { compressionStartedAt, trimStartedAt } = trimExecutionTimingRef.current;
@@ -1112,6 +1116,10 @@ function TrimPatchForm(props: TrimPatchFormProps) {
 
       trimExecutionTimingRef.current = { compressionStartedAt: null, trimStartedAt: Date.now() };
       const result = (await trimWorkflow.run()) as BrowserTrimResult;
+      if (abortController.signal.aborted) {
+        await result.output.dispose();
+        throwIfAborted(abortController.signal);
+      }
       const completedAt = Date.now();
       const { compressionStartedAt, trimStartedAt } = trimExecutionTimingRef.current;
       const { compressionTimeMs, operationTimeMs: trimTimeMs } = deriveWorkflowRunTiming({

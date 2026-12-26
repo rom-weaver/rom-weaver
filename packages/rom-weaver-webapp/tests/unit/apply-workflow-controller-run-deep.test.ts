@@ -154,6 +154,25 @@ describe("ApplyWorkflowController.run", () => {
     expect(runtimeOutput.dispose).toHaveBeenCalledTimes(1);
   });
 
+  it("disposes the outputs of a run that still finishes after a cancel", async () => {
+    const { controller } = makeController();
+    let finish: (result: unknown) => void = () => undefined;
+    mocks.runApplyWorkflow.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const run = controller.run();
+    await vi.waitFor(() => expect(mocks.runApplyWorkflow).toHaveBeenCalledOnce());
+    controller.abort();
+    await expect(run).rejects.toMatchObject({ code: "CANCELLED" });
+
+    const dispose = vi.fn(async () => undefined);
+    finish({ inputs: [], outputs: [{ dispose, fileName: "patched.sfc", size: 12 }], patches: [] });
+
+    await vi.waitFor(() => expect(dispose).toHaveBeenCalledOnce());
+  });
+
   it("uses the latest output name and rejects a missing output before running", async () => {
     const { controller } = makeController();
     controller.outputState.outputName = "";

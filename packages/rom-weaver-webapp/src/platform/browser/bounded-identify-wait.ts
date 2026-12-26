@@ -1,4 +1,6 @@
+import { withAbortSignal } from "../../lib/errors.ts";
 import { createLogger } from "../../lib/logging.ts";
+import { abandonStalledIdentifyDownloads } from "./identify-packs.ts";
 
 const logger = createLogger("identify-wait");
 
@@ -42,4 +44,20 @@ const boundIdentifyWait = <T, F>(
     );
   });
 
-export { boundIdentifyWait };
+/**
+ * Wait for identification data the user asked for, however long it takes, until they cancel. A cancel
+ * rejects at once and keeps the next lookup from waiting for the same stalled download.
+ */
+const waitForIdentifyDownload = async <T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> => {
+  // An already aborted signal rejects before `work` is awaited.
+  work.catch(() => undefined);
+  const abandon = () => abandonStalledIdentifyDownloads();
+  signal?.addEventListener("abort", abandon, { once: true });
+  try {
+    return await withAbortSignal(work, signal);
+  } finally {
+    signal?.removeEventListener("abort", abandon);
+  }
+};
+
+export { boundIdentifyWait, waitForIdentifyDownload };
