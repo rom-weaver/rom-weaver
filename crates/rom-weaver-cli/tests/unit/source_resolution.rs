@@ -773,7 +773,7 @@ fn ppf_disc_grouping_normalizes_sheet_track_paths() {
     let candidates = app
         .collect_checksum_extract_candidates(&root)
         .expect("candidates");
-    let grouped = CliApp::group_disc_extract_candidates(candidates).expect("grouped disc");
+    let grouped = CliApp::group_disc_extract_candidates(candidates, false).expect("grouped disc");
     let paths = grouped
         .iter()
         .map(|candidate| candidate.display_name.as_str())

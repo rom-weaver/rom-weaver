@@ -64,6 +64,12 @@ describe("createRomWeaverCommand", () => {
       args: { args: {}, type: "ppf-undo" },
       type: "tools",
     });
+    for (const type of ["add", "remove", "repair", "n64-byte-order"] as const) {
+      expect(createRomWeaverCommand(`header-${type}`, { input: "/rom.smc" } as never)).toEqual({
+        args: { args: { input: "/rom.smc" }, type },
+        type: "header",
+      });
+    }
   });
 
   it("refuses a label it does not know", () => {
@@ -285,6 +291,9 @@ describe("command readers", () => {
     expect(getRomWeaverCommandLabel(asCommand({ args: { args: {}, type: "ppf-undo" }, type: "tools" }))).toBe(
       "patch-undo",
     );
+    expect(getRomWeaverCommandLabel(asCommand({ args: { args: {}, type: "repair" }, type: "header" }))).toBe(
+      "header-repair",
+    );
   });
 
   it("refuses to label a branch it does not know", () => {
@@ -302,14 +311,17 @@ describe("command readers", () => {
     );
   });
 
-  it.each(["patch", "weave", "bundle", "tools", "save"])("rejects prototype method names under %s", (family) => {
-    for (const type of ["constructor", "toString", "__proto__", "__defineSetter__"]) {
-      const command = asCommand({ type: family, args: { type, args: {} } });
-      expect(() => getRomWeaverCommandLabel(command)).toThrow(
-        family === "tools" ? "unsupported tools command" : /Unhandled rom-weaver command shape|unsupported/,
-      );
-    }
-  });
+  it.each(["patch", "weave", "bundle", "tools", "save", "header"])(
+    "rejects prototype method names under %s",
+    (family) => {
+      for (const type of ["constructor", "toString", "__proto__", "__defineSetter__"]) {
+        const command = asCommand({ type: family, args: { type, args: {} } });
+        expect(() => getRomWeaverCommandLabel(command)).toThrow(
+          family === "tools" ? "unsupported tools command" : /Unhandled rom-weaver command shape|unsupported/,
+        );
+      }
+    },
+  );
 });
 
 describe("collectRomWeaverRunInputPaths", () => {
@@ -393,6 +405,16 @@ describe("collectRomWeaverRunInputPaths", () => {
         }),
       ),
     ).toEqual(["/a.sfc", "/b.sfc", "/snes.pack"]);
+    expect(
+      collectRomWeaverRunInputPaths(
+        asCommand({ args: { args: { from: "/headered.smc", input: "/rom.sfc" }, type: "add" }, type: "header" }),
+      ),
+    ).toEqual(["/rom.sfc", "/headered.smc"]);
+    for (const type of ["remove", "repair", "n64-byte-order"]) {
+      expect(
+        collectRomWeaverRunInputPaths(asCommand({ args: { args: { input: "/rom.z64" }, type }, type: "header" })),
+      ).toEqual(["/rom.z64"]);
+    }
   });
 
   it("collects the inputs and database packs of a playlist", () => {

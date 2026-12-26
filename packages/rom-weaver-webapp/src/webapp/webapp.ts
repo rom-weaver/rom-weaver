@@ -686,7 +686,12 @@ const renderWebappRoot = (): undefined => {
             title: localizer.message("ui.confirm.resetTitle"),
           });
           if (!accepted) return;
-          await resetRomWeaverRunner({ terminate: true });
+          // A file that one job failed to close MUST NOT keep the page from clearing. The sweep below skips it.
+          await resetRomWeaverRunner({ terminate: true }).catch((error: unknown) => {
+            logger.warn("Reset could not close every file", {
+              message: error instanceof Error ? error.message : String(error),
+            });
+          });
           // A game can read its ROM from a stored file that the sweep below removes, so close the games first.
           disposeAllEntries();
           const cleanup = resetBrowserTransientOpfs().catch((error: unknown) => {

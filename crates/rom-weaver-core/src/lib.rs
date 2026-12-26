@@ -14,6 +14,7 @@ mod io;
 mod media_topology;
 mod n64;
 mod natural_order;
+mod originals;
 mod output_replace;
 mod parallel_heap;
 mod patch_support;
@@ -66,7 +67,7 @@ pub use error_codes::{
     ERROR_CODE_CIA_UNSUPPORTED_TITLE, ERROR_CODE_CONTAINER_NOT_3DS,
     ERROR_CODE_DISC_NOT_GAMECUBE_WII, ERROR_CODE_EXTRACT_ALL_ENTRIES_IGNORED,
     ERROR_CODE_EXTRACT_AMBIGUOUS_ENTRIES, ERROR_CODE_EXTRACT_MAX_DEPTH_EXCEEDED,
-    ERROR_CODE_EXTRACT_NO_MATCHING_ENTRIES, ERROR_CODE_IO_STORAGE_FULL,
+    ERROR_CODE_EXTRACT_NO_MATCHING_ENTRIES, ERROR_CODE_IO_STORAGE_FULL, ERROR_CODE_NO_ROM_HEADER,
     ERROR_CODE_PATCH_CHECKSUM_MISMATCH, ERROR_CODE_PATCH_FILE_CHECKSUM_INVALID,
     ERROR_CODE_RESOURCE_OUT_OF_MEMORY, ERROR_CODE_SELECTION_CANCELLED,
     ERROR_CODE_TRIM_UNSUPPORTED_DISC, ERROR_CODE_TRIM_UNSUPPORTED_INPUT, ERROR_CODE_WORKFLOW_CODES,
@@ -92,6 +93,7 @@ pub use n64::{
     N64_BIG_ENDIAN_MAGIC, N64_BYTE_SWAPPED_MAGIC, N64_LITTLE_ENDIAN_MAGIC, N64ByteOrder,
 };
 pub use natural_order::{natural_cmp_by, natural_cmp_ignore_case};
+pub use originals::{kept_originals_dirs, register_originals_dir, unregister_originals_dir};
 pub use parallel_heap::{
     PARALLEL_HEAP_RESERVE_MAX_BYTES, parallel_heap_reserve, reserve_parallel_heap,
 };

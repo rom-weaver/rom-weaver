@@ -42,7 +42,10 @@ type PlanRecord = ReturnType<typeof asRecord>;
 
 const isOptionalString = (value: unknown) => value === undefined || value === null || typeof value === "string";
 
-const isPlannedDisc = (disc: PlanRecord) => typeof disc?.path === "string" && typeof disc.game === "string";
+const isPlannedDisc = (disc: PlanRecord) =>
+  typeof disc?.path === "string" &&
+  typeof disc.game === "string" &&
+  (disc.number === undefined || disc.number === null || typeof disc.number === "number");
 
 const isPlannedRename = (rename: PlanRecord) =>
   typeof rename?.from === "string" && typeof rename.to === "string" && isOptionalString(rename.text);
@@ -75,7 +78,6 @@ const runRomWeaverPlaylist = async (input: RuntimePlaylistInput, dryRun: boolean
   const command = createRomWeaverCommand("playlist", {
     input: input.inputs,
     staged_paths: Object.fromEntries(input.knownPaths.map((path) => [path, path])),
-    mode: "copy",
     ...(input.output ? { output: input.output } : {}),
     ...(input.name ? { name: input.name } : {}),
     ...(input.layout ? { layout: input.layout } : {}),

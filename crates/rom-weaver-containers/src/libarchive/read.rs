@@ -177,6 +177,9 @@ impl ReadArchive {
     /// own, so listing them would fabricate empty files; they are skipped with a warning instead.
     fn next_entry_ptr(&mut self, context: &str) -> Result<Option<NonNull<archive_entry>>> {
         loop {
+            // The process token is the native one; the browser has nothing to check here.
+            #[cfg(not(target_family = "wasm"))]
+            self.skip_compressed_entry(&rom_weaver_core::process_cancellation_token(), context)?;
             let mut entry = ptr::null_mut();
             let status = unsafe { archive_read_next_header(self.as_ptr(), &mut entry) };
             if status == ARCHIVE_EOF {
@@ -196,6 +199,34 @@ impl ReadArchive {
             // fail the whole archive.
             let pathname = entry.pathname().unwrap_or_else(|_| entry.pathname_lossy());
             self.warn_skipped_link(&pathname);
+        }
+    }
+
+    /// Skips the rest of the current entry of a compressed tar. The next header would do that too,
+    /// but it decodes all of the entry in one call, which a cancel could not stop.
+    #[cfg(not(target_family = "wasm"))]
+    pub(super) fn skip_compressed_entry(
+        &mut self,
+        cancel: &rom_weaver_core::CancellationToken,
+        context: &str,
+    ) -> Result<()> {
+        // libarchive knows the format only once it read a header, so there is an entry to skip.
+        if self.format() & ARCHIVE_FORMAT_BASE_MASK != ARCHIVE_FORMAT_TAR
+            || unsafe { archive_filter_code(self.as_ptr(), 0) } == sys::ARCHIVE_FILTER_NONE
+        {
+            return Ok(());
+        }
+        loop {
+            cancel.check()?;
+            let (mut block, mut len, mut offset) = (ptr::null(), 0, 0);
+            let status = unsafe {
+                sys::archive_read_data_block(self.as_ptr(), &mut block, &mut len, &mut offset)
+            };
+            match status {
+                ARCHIVE_OK => {}
+                ARCHIVE_EOF => return Ok(()),
+                status => return self.check_status(status, context),
+            }
         }
     }
 

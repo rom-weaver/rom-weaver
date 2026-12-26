@@ -12,7 +12,14 @@ import { checkGameName, GAME_NAME_NEEDED } from "../../storage/browser/playlist-
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import type { PlaylistLayout } from "../../wasm/generated/rom-weaver-rust-types.d.ts";
 import { useAgentWorkflow } from "../agent/workflow-registry.ts";
-import { getGameName, isAbort, isAllAtTop, keepsEveryName, resolveFormat } from "../playlist-planning.ts";
+import {
+  getGameName,
+  getNumberedDiscs,
+  isAbort,
+  isAllAtTop,
+  keepsEveryName,
+  resolveFormat,
+} from "../playlist-planning.ts";
 import { buildFolderTree, buildOutputTree, type PlaylistFormat } from "../playlist-trees.ts";
 import { usePlaylistCompanions } from "../use-playlist-companions.ts";
 import { usePlaylistSaves } from "../use-playlist-folder-actions.ts";
@@ -105,21 +112,24 @@ const useBusyAction = () => {
   return { busy, busyRef, done, error, runAction, setDone, setError };
 };
 
+type PlaylistDiscsInput = {
+  outputPlan: BrowserPlaylistPlan | null;
+  plan: BrowserPlaylistPlan | null;
+  source: PlaylistSource | null;
+  survey: BrowserPlaylistPlan | null;
+};
+
 /** What the page shows of the discs. Each listed disc gets a card with its size and its tracks. */
-const usePlaylistDiscs = (
-  source: PlaylistSource | null,
-  plan: BrowserPlaylistPlan | null,
-  survey: BrowserPlaylistPlan | null,
-) => {
+const usePlaylistDiscs = ({ outputPlan, plan, source, survey }: PlaylistDiscsInput) => {
   const discPaths = useMemo(() => new Set((survey?.discs ?? []).map((disc) => disc.path)), [survey]);
   const companions = usePlaylistCompanions(source?.files, discPaths);
   const discs = useMemo<PlaylistDisc[]>(() => {
     const sizes = new Map((source?.files ?? []).map((entry) => [entry.path, entry.file.size]));
-    return (plan?.discs ?? []).map((disc) => {
+    return getNumberedDiscs(plan, outputPlan).map((disc) => {
       const paths = [disc.path, ...(companions.get(disc.path) ?? []).map((track) => track.path)];
-      return { bytes: paths.reduce((total, path) => total + (sizes.get(path) ?? 0), 0), path: disc.path };
+      return { ...disc, bytes: paths.reduce((total, path) => total + (sizes.get(path) ?? 0), 0) };
     });
-  }, [companions, plan, source]);
+  }, [companions, outputPlan, plan, source]);
   return { companions, discs };
 };
 
@@ -183,7 +193,7 @@ const getStrayFiles = (source: PlaylistSource | null, shown: { plan: boolean; pl
 type PlaylistTreesInput = {
   companions: ReturnType<typeof usePlaylistCompanions>;
   format: PlaylistFormat;
-  listed: readonly string[];
+  discNumbers: ReadonlyMap<string, number>;
   localizer: Localizer;
   outputPlan: BrowserPlaylistPlan | null;
   plan: BrowserPlaylistPlan | null;
@@ -195,7 +205,7 @@ type PlaylistTreesInput = {
 const usePlaylistTrees = ({
   companions,
   format,
-  listed,
+  discNumbers,
   localizer,
   outputPlan,
   plan,
@@ -210,11 +220,11 @@ const usePlaylistTrees = ({
             files: source.files,
             folderName: source.folderName,
             leftOut: removed,
-            listed,
+            discNumbers,
             localizer,
           })
         : null,
-    [companions, listed, localizer, removed, source],
+    [companions, discNumbers, localizer, removed, source],
   );
   const previewTree = useMemo(
     () =>
@@ -311,7 +321,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
     typedName,
   });
   const { identification, identifiedName, outputPlan, outputReason, plan, planError, planning } = planned;
-  const { companions, discs } = usePlaylistDiscs(source, plan, planned.survey);
+  const { companions, discs } = usePlaylistDiscs({ outputPlan, plan, source, survey: planned.survey });
   const error = actionError || planError;
 
   const { createZip, disposeZip, downloadZip, forgetZip, keptZip, writtenZip, zipAbortRef, zipPercent } =
@@ -334,7 +344,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
     setActionError("");
   }, [forgetZip, setActionError, setDone]);
 
-  const listed = useMemo(() => (plan?.discs ?? []).map((disc) => disc.path), [plan]);
+  const discNumbers = useMemo(() => new Map(discs.map((disc) => [disc.path, disc.number])), [discs]);
   const { addFiles, folderInputRef, openFolder, openFolderFiles, reloadFolder, removeDisc, replaceSource } =
     usePlaylistSource({
       busyRef,
@@ -383,7 +393,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   const { folder, previewTree } = usePlaylistTrees({
     companions,
     format,
-    listed,
+    discNumbers,
     localizer,
     outputPlan,
     plan,

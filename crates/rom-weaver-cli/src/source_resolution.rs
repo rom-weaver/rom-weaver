@@ -606,7 +606,7 @@ impl CliApp {
         let select = options.select;
         let all_candidates = self.collect_checksum_extract_candidates(out_dir)?;
         let all_candidates = if options.group_disc_payloads {
-            Self::group_disc_extract_candidates(all_candidates)?
+            Self::group_disc_extract_candidates(all_candidates, options.no_ignore)?
         } else {
             all_candidates
         };
@@ -795,10 +795,12 @@ impl CliApp {
 
     fn group_disc_extract_candidates(
         candidates: Vec<ChecksumExtractCandidate>,
+        no_ignore: bool,
     ) -> Result<Vec<ChecksumExtractCandidate>> {
         let mut companions = BTreeSet::new();
         for candidate in &candidates {
-            if detect_disc_sheet(&candidate.source).is_none() {
+            // An ignored sheet, such as macOS metadata, is dropped later and need not parse.
+            if (candidate.ignored && !no_ignore) || detect_disc_sheet(&candidate.source).is_none() {
                 continue;
             }
             let parent = candidate.source.parent().unwrap_or_else(|| Path::new("."));
@@ -984,16 +986,29 @@ impl CliApp {
             candidates = %choices,
             "auto-extract failed: ambiguous candidates without interactive selection"
         );
-        Err(RomWeaverError::ValidationCode(
+        Err(Self::ambiguous_payload_error(
+            current_source,
+            source_label,
+            &choices,
+        ))
+    }
+
+    /// The failure for several payload candidates that nothing chose between.
+    pub(super) fn ambiguous_payload_error(
+        source: &Path,
+        source_label: &str,
+        choices: &str,
+    ) -> RomWeaverError {
+        RomWeaverError::ValidationCode(
             rom_weaver_core::ValidationCodeError::new(
                 rom_weaver_core::ERROR_CODE_EXTRACT_AMBIGUOUS_ENTRIES,
             )
             .with_message(format!(
                 "{source_label} payload resolution is ambiguous for `{}`; candidates: {choices}. Pass --select <pattern> to choose one payload",
-                current_source.display()
+                source.display()
             ))
-            .with_field("path", current_source.display().to_string()),
-        ))
+            .with_field("path", source.display().to_string()),
+        )
     }
 
     /// Best-effort removal of staged temp files/dirs. Missing paths and removal
