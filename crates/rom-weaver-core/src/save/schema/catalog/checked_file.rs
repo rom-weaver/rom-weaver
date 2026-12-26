@@ -161,6 +161,19 @@ pub(super) mod test_support {
         });
     }
 
+    /// Asserts that a selected save of one repeated byte is refused.
+    pub(in crate::save) fn assert_refuses_blank(
+        schemas: fn() -> Vec<SchemaSaveHandler>,
+        size: usize,
+    ) {
+        for fill in [0x00, 0xff, 0xa5] {
+            assert!(
+                apply(schemas, &vec![fill; size], &[]).is_err(),
+                "fill {fill:#x}"
+            );
+        }
+    }
+
     struct Contract<'a> {
         schemas: fn() -> Vec<SchemaSaveHandler>,
         valid: &'a [u8],

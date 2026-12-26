@@ -204,24 +204,25 @@ fn profile(region: &str, product: &'static str, block: usize) -> GameDefinition 
         product,
         block,
         1,
-        fields(base),
+        Vec::new(),
     );
     integrity(&mut game, base);
     game
 }
 
+const RELEASES: [(&str, &str); 3] = [
+    ("europe", "SCES-02105"),
+    ("usa", "SCUS-94426"),
+    ("japan", "SCPS-10118"),
+];
+
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    let mut games = Vec::new();
-    for block in 1..=15 {
-        for (region, product) in [
-            ("europe", "SCES-02105"),
-            ("usa", "SCUS-94426"),
-            ("japan", "SCPS-10118"),
-        ] {
-            games.push(profile(region, product, block));
-        }
-    }
-    build(games, BTreeMap::new(), true)
+    build_block_releases(
+        &RELEASES,
+        BTreeMap::new(),
+        |block| fields(block * BLOCK_SIZE),
+        |block, region, product| profile(region, product, block),
+    )
 }
 
 #[cfg(test)]
@@ -233,7 +234,9 @@ mod tests {
     const BASE: usize = BLOCK * BLOCK_SIZE;
 
     fn game() -> GameDefinition {
-        profile("usa", "SCUS-94426", BLOCK)
+        let mut game = profile("usa", "SCUS-94426", BLOCK);
+        game.fields = fields(BASE);
+        game
     }
 
     /// Byte-wise restatement of the same remainder: `r' = ((r << 8) | byte) mod G`, folding the

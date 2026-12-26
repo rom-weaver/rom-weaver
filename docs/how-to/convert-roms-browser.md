@@ -42,7 +42,7 @@ ZIP and 7z accept arbitrary file sets. CHD accepts CD, GD-ROM, and DVD disc imag
 1. Choose ZIP, 7z, CHD, RVZ, or Z3DS.
 2. Enter the output filename without its extension.
 3. Open **Options** to change the codec or compression level.
-4. Select **Compress**, then select **Download** when the output is ready.
+4. Select **Compress**. The output downloads when it is ready. For another copy, select **Download again**.
 
 <figure class="docs-screenshot">
   <picture>

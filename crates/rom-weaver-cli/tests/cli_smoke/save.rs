@@ -1854,3 +1854,241 @@ fn unselected_save_commands_read_the_directory_detection_chose() {
     assert_eq!(details["container"]["kind"], "ps2_memory_card");
     assert_eq!(details["save_size"], 0x64f8);
 }
+
+fn write_new_zelda_save(temp: &TempDir, name: &str) -> PathBuf {
+    let path = temp.child(name).path().to_path_buf();
+    run_single_json_event(
+        &[
+            "save",
+            "create",
+            "--game",
+            "zelda-a-link-to-the-past",
+            "--output",
+            path.to_str().unwrap(),
+            "--json",
+        ],
+        0,
+    );
+    path
+}
+
+fn save_field(save: &Path, field: &str) -> String {
+    run_single_json_event(&["save", "get", save.to_str().unwrap(), field, "--json"], 0)["label"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+fn files_in(directory: &Path) -> Vec<String> {
+    let mut names = fs::read_dir(directory)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect::<Vec<_>>();
+    names.sort();
+    names
+}
+
+#[test]
+fn save_set_writes_the_yes_no_and_choice_values_it_was_given() {
+    let temp = setup_temp_dir();
+    let mut source = write_new_zelda_save(&temp, "start.srm");
+    // Each step edits the last step's file, so every value has to flip a stored one.
+    for (step, (assignment, expected)) in [
+        ("slot_1.inventory.hookshot=YES", "true"),
+        ("slot_1.inventory.hookshot=no", "false"),
+        ("slot_1.inventory.hookshot=1", "true"),
+        ("slot_1.inventory.hookshot=0", "false"),
+        ("slot_1.inventory.hookshot=True", "true"),
+        ("slot_1.inventory.hookshot=False", "false"),
+        ("slot_1.inventory.bow=Silver_Bow", "silver_bow"),
+        ("slot_1.inventory.bow=bow_and_arrows", "bow_and_arrows"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let output = temp.child(format!("step-{step}.srm")).path().to_path_buf();
+        run_single_json_event(
+            &[
+                "save",
+                "set",
+                source.to_str().unwrap(),
+                assignment,
+                "--output",
+                output.to_str().unwrap(),
+                "--json",
+            ],
+            0,
+        );
+        let field = assignment.split_once('=').unwrap().0;
+        assert_eq!(save_field(&output, field), expected, "{assignment}");
+        source = output;
+    }
+}
+
+#[test]
+fn save_set_refuses_an_unclear_value_and_writes_nothing() {
+    let temp = setup_temp_dir();
+    let source = write_new_zelda_save(&temp, "start.srm");
+    let original = fs::read(&source).unwrap();
+    for (assignment, code) in [
+        ("slot_1.inventory.hookshot=maybe", "save_value_type_invalid"),
+        ("slot_1.inventory.hookshot=2", "save_value_type_invalid"),
+        ("slot_1.inventory.hookshot=", "save_value_type_invalid"),
+        ("slot_1.inventory.bow=crossbow", "save_enum_invalid"),
+        ("slot_1.resources.rupees=-1", "save_value_type_invalid"),
+        ("=1", "save_edit_conflict"),
+    ] {
+        let report = run_single_json_event(
+            &[
+                "save",
+                "set",
+                source.to_str().unwrap(),
+                assignment,
+                "--json",
+            ],
+            1,
+        );
+        assert_eq!(
+            report["details"]["save_editor"]["error"]["code"], code,
+            "{assignment}: {report}"
+        );
+        assert_eq!(files_in(temp.path()), ["start.srm"], "{assignment}");
+        assert_eq!(fs::read(&source).unwrap(), original);
+    }
+}
+
+#[test]
+fn save_set_names_each_new_edit_without_replacing_an_earlier_one() {
+    let temp = setup_temp_dir();
+    let source = write_new_zelda_save(&temp, "start.srm");
+    let original = fs::read(&source).unwrap();
+    for (rupees, output) in [
+        ("11", "start-edited.srm"),
+        ("22", "start-edited-1.srm"),
+        ("33", "start-edited-2.srm"),
+    ] {
+        let report = run_single_json_event(
+            &[
+                "save",
+                "set",
+                source.to_str().unwrap(),
+                &format!("slot_1.resources.rupees={rupees}"),
+                "--json",
+            ],
+            0,
+        );
+        assert_eq!(report["status"], "succeeded");
+        assert_eq!(
+            save_field(&temp.child(output), "slot_1.resources.rupees"),
+            rupees
+        );
+    }
+    assert_eq!(
+        save_field(&temp.child("start-edited.srm"), "slot_1.resources.rupees"),
+        "11"
+    );
+    assert_eq!(
+        files_in(temp.path()),
+        [
+            "start-edited-1.srm",
+            "start-edited-2.srm",
+            "start-edited.srm",
+            "start.srm",
+        ]
+    );
+    assert_eq!(fs::read(&source).unwrap(), original);
+}
+
+#[test]
+fn save_set_refuses_a_save_it_cannot_read_and_writes_nothing() {
+    let temp = setup_temp_dir();
+    let unknown = vec![0xA5; 65_536];
+    fs::write(temp.child("unknown.sav").path(), &unknown).unwrap();
+    let mut damaged = alttp_fixture();
+    // Break both copies of every slot, so there is no good copy to repair from.
+    for byte in damaged.iter_mut().skip(0x10).step_by(0x500) {
+        *byte ^= 0xFF;
+    }
+    fs::write(temp.child("damaged.srm").path(), &damaged).unwrap();
+
+    for (name, game, contents, reason) in [
+        ("unknown.sav", None, &unknown, "has no editor for this save"),
+        (
+            "damaged.srm",
+            Some("zelda-a-link-to-the-past"),
+            &damaged,
+            "failed its integrity checks",
+        ),
+    ] {
+        let save = temp.child(name).path().to_path_buf();
+        let output = temp.child("edited.srm").path().to_path_buf();
+        let mut args = vec![
+            "save",
+            "set",
+            save.to_str().unwrap(),
+            "slot_1.resources.rupees=999",
+            "--output",
+            output.to_str().unwrap(),
+            "--json",
+        ];
+        if let Some(game) = game {
+            args.extend(["--game", game]);
+        }
+        let report = run_single_json_event(&args, 1);
+        let label = report["label"].as_str().unwrap();
+        assert_eq!(report["status"], "failed", "{name}");
+        assert_eq!(report["stage"], "recognize", "{name}");
+        assert!(label.contains(reason), "{name}: {label}");
+        assert_eq!(files_in(temp.path()), ["damaged.srm", "unknown.sav"]);
+        assert_eq!(&fs::read(&save).unwrap(), contents);
+    }
+}
+
+#[test]
+fn save_set_refuses_a_folder_as_its_output_and_keeps_what_is_inside() {
+    let temp = setup_temp_dir();
+    let source = write_new_zelda_save(&temp, "start.srm");
+    let folder = temp.child("saves").path().to_path_buf();
+    fs::create_dir(&folder).unwrap();
+    fs::write(folder.join("other.srm"), b"another save").unwrap();
+    let report = run_single_json_event(
+        &[
+            "save",
+            "set",
+            source.to_str().unwrap(),
+            "slot_1.resources.rupees=999",
+            "--output",
+            folder.to_str().unwrap(),
+            "--force",
+            "--json",
+        ],
+        1,
+    );
+    assert_eq!(report["status"], "failed");
+    assert_eq!(files_in(temp.path()), ["saves", "start.srm"]);
+    assert_eq!(files_in(&folder), ["other.srm"]);
+    assert_eq!(fs::read(folder.join("other.srm")).unwrap(), b"another save");
+}
+
+#[test]
+fn save_set_leaves_only_the_finished_file_beside_the_source() {
+    let temp = setup_temp_dir();
+    let source = write_new_zelda_save(&temp, "start.srm");
+    let output = temp.child("done.srm").path().to_path_buf();
+    for (rupees, force) in [("5", None), ("6", Some("--force"))] {
+        let assignment = format!("slot_1.resources.rupees={rupees}");
+        let mut args = vec![
+            "save",
+            "set",
+            source.to_str().unwrap(),
+            &assignment,
+            "--output",
+            output.to_str().unwrap(),
+            "--json",
+        ];
+        args.extend(force);
+        run_single_json_event(&args, 0);
+        assert_eq!(save_field(&output, "slot_1.resources.rupees"), rupees);
+        assert_eq!(files_in(temp.path()), ["done.srm", "start.srm"]);
+    }
+}

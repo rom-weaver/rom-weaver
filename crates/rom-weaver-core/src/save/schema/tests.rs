@@ -52,6 +52,17 @@ fn padded_sizes_cannot_expand_the_editable_payload() {
 }
 
 #[test]
+fn a_behavior_keeps_the_settings_made_before_it() {
+    let built = field("name", 0, Storage::U8)
+        .text_codec("letters")
+        .presentation(field::Presentation::new(3, 7))
+        .behavior(field::FieldBehavior::default());
+    assert_eq!(built.behavior.text_codec.as_deref(), Some("letters"));
+    let presentation = built.behavior.presentation.unwrap();
+    assert_eq!((presentation.section_id, presentation.offset), (3, 7));
+}
+
+#[test]
 fn fields_with_equal_choices_share_one_list() {
     let item = |id: &str, offset: usize, names: [&str; 2]| {
         let choices = names.into_iter().zip(0..).map(|(name, value)| FieldChoice {
@@ -642,6 +653,28 @@ fn rejects_invalid_checksum_ranges_and_copy_collisions() {
 }
 
 #[test]
+fn masked_fields_overlap_only_where_they_share_a_bit() {
+    let masked = |storage, mask| field("masked", 4, storage).mask(mask);
+    let bit = || field("bit", 4, Storage::Bit).bit(3);
+    // For 16-bit storage, mask 0x0100 selects byte 1 in little-endian and byte 0 in big-endian.
+    for (first, other_offset, other_mask, overlaps) in [
+        (bit(), 4, 0x08, true),
+        (bit(), 4, 0x10, false),
+        (masked(Storage::U16Le, 0x0100), 5, 0x01, true),
+        (masked(Storage::U16Le, 0x0100), 4, 0x01, false),
+        (masked(Storage::U16Be, 0x0100), 4, 0x01, true),
+        (masked(Storage::U16Be, 0x0100), 5, 0x01, false),
+        (masked(Storage::U16Be, 0x0001), 5, 0x01, true),
+        (masked(Storage::U16Be, 0x0001), 4, 0x01, false),
+    ] {
+        let label = format!("{first:?} and byte {other_offset} mask {other_mask:#x}");
+        let other = field("other", other_offset, Storage::U8).mask(other_mask);
+        let built = GameSchema::build(game(vec![first, other], 16));
+        assert_eq!(built.is_err(), overlaps, "{label}");
+    }
+}
+
+#[test]
 fn overlapping_read_only_views_protect_editable_storage() {
     let mut view = field("view", 0, Storage::U16Le);
     view.editable = Some(false);
@@ -687,7 +720,7 @@ fn added_schema_fields_and_initializers_use_the_declared_storage() {
     let mut alias = game
         .fields
         .iter()
-        .find(|field| field.id == "trainer.money")
+        .find(|field| &*field.id == "trainer.money")
         .unwrap()
         .clone();
     alias.id = "extra.money_alias".into();

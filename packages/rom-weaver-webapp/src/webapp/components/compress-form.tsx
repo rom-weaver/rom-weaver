@@ -56,7 +56,7 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
   const [outputName, setOutputName] = useState("");
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const compressRun = useCompressRun(localizer);
-  const { busy, clearOutput, download, downloadBusy, error, output, progress, setError } = compressRun;
+  const { busy, clearOutput, download, downloadBusy, error, output, progress, saveStarted, setError } = compressRun;
   const inputInfo = useValidatedInputs(files, {
     getFormats: getCompressFormats,
     unvalidatedFormats: UNVALIDATED_FORMATS,
@@ -272,6 +272,7 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
             <OutputRunAction
               disabled={disabled || staging}
               download={output ? { name: output.fileName, size: formatByteSize(output.size) } : undefined}
+              finished={output ? { fileName: output.fileName, saveStarted } : undefined}
               icon={output ? <Download aria-hidden="true" /> : <FileArchive aria-hidden="true" />}
               onClick={() => void (output ? download() : run())}
               progress={

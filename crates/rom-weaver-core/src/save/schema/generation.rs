@@ -96,7 +96,7 @@ impl GameSchema {
                 let field = self
                     .fields
                     .iter()
-                    .find(|field| field.id == edit.field)
+                    .find(|field| *field.id == *edit.field)
                     .ok_or_else(|| {
                         super::validation(
                             "save_field_unknown",
@@ -159,7 +159,7 @@ impl GameSchema {
             if document
                 .fields
                 .iter()
-                .find(|field| field.id == edit.field)
+                .find(|field| *field.id == *edit.field)
                 .map(|field| &field.value)
                 != Some(&edit.value)
             {

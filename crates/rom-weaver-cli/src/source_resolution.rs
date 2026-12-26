@@ -54,6 +54,19 @@ struct AutoExtractResolutionOptions<'a> {
     kind_filter: ArchiveEntryKindFilter,
     mode: AutoExtractMode,
     stop_on_single_payload_codec: bool,
+    /// Extract a CD-format CHD as one BIN per track.
+    split_bin: bool,
+}
+
+/// How [`CliApp::resolve_convert_payload`] unpacks a `convert` input.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct ConvertPayloadOptions<'a> {
+    pub(super) select: &'a [String],
+    pub(super) no_ignore: bool,
+    pub(super) split_bin: bool,
+    /// Unpack one layer and return what it held, even when that is another container.
+    pub(super) one_layer: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -93,6 +106,7 @@ fn probe_auto_extract_source(
     let probe_request = ContainerProbeRequest {
         source: current_source.to_path_buf(),
         split_bin: false,
+        parent: None,
     };
     if let Err(error) = handler.probe_details(&probe_request, context) {
         // A short signature can match raw ROM bytes by chance. Only a
@@ -197,6 +211,7 @@ impl CliApp {
                     kind_filter: ArchiveEntryKindFilter::new(true, false),
                     mode: AutoExtractMode::SingleStepWithCompanions,
                     stop_on_single_payload_codec: true,
+                    split_bin: false,
                 },
             )?;
             if next.source == resolved.source {
@@ -277,6 +292,7 @@ impl CliApp {
                             kind_filter: ArchiveEntryKindFilter::default(),
                             mode: AutoExtractMode::SingleStep,
                             stop_on_single_payload_codec: false,
+                            split_bin: false,
                         },
                     )?;
                     cleanup_paths.extend(resolved.cleanup_paths);
@@ -294,6 +310,7 @@ impl CliApp {
                     &ContainerProbeRequest {
                         source: current.clone(),
                         split_bin: true,
+                        parent: None,
                     },
                     context,
                 )?;
@@ -389,7 +406,68 @@ impl CliApp {
                 kind_filter: flags.kind_filter,
                 mode: AutoExtractMode::Recursive,
                 stop_on_single_payload_codec: flags.stop_on_single_payload_codec,
+                split_bin: false,
             },
+        )
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn convert_resolution_options(
+        options: ConvertPayloadOptions<'_>,
+    ) -> AutoExtractResolutionOptions<'_> {
+        AutoExtractResolutionOptions {
+            select: options.select,
+            labels: AutoExtractResolutionLabels {
+                command: "convert",
+                family: OperationFamily::Container,
+                format: None,
+                source_label: "convert input",
+                temp_prefix: "convert-extract",
+            },
+            group_disc_payloads: true,
+            no_extract: false,
+            no_ignore: options.no_ignore,
+            kind_filter: ArchiveEntryKindFilter::default(),
+            mode: if options.one_layer {
+                AutoExtractMode::SingleStep
+            } else {
+                AutoExtractMode::Recursive
+            },
+            stop_on_single_payload_codec: false,
+            split_bin: options.split_bin,
+        }
+    }
+
+    /// The handler that unpacks `source` for `convert`, or `None` when `source` is itself the
+    /// ROM or disc image to convert. A file named as a container that cannot be read is an error.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn convertible_container(
+        &self,
+        source: &Path,
+        context: &OperationContext,
+    ) -> Result<Option<Arc<dyn ContainerHandler>>> {
+        let options = Self::convert_resolution_options(ConvertPayloadOptions::default());
+        let Some(handler) = self.auto_extract_handler(source, options) else {
+            return Ok(None);
+        };
+        let readable =
+            probe_auto_extract_source(handler.as_ref(), source, context, options.labels)?;
+        Ok(readable.then_some(handler))
+    }
+
+    /// Unpack `source` to the one ROM or disc image inside it, a disc sheet standing for its
+    /// tracks. Returns `source` itself when it is not a container.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn resolve_convert_payload(
+        &self,
+        source: &Path,
+        options: ConvertPayloadOptions<'_>,
+        context: &OperationContext,
+    ) -> Result<ResolvedChecksumSource> {
+        self.resolve_source_with_auto_extract_with_mode(
+            source,
+            context,
+            Self::convert_resolution_options(options),
         )
     }
 
@@ -665,11 +743,12 @@ impl CliApp {
                 } else {
                     options.kind_filter
                 },
-                split_bin: false,
+                split_bin: options.split_bin && handler.descriptor().matches_name("chd"),
                 ignore_common_files: false,
                 overwrite: true,
                 source_label: labels.source_label,
                 allow_multi_select: false,
+                parent: None,
             },
             context,
         )

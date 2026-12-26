@@ -74,6 +74,26 @@ Ultima: Quest of the Avatar follows facts from [hack4u](https://github.com/jdrat
 
 Phantasy Star II follows facts from [SEGA_ps2_disasm](https://github.com/jon13doe/SEGA_ps2_disasm/tree/9a83e6afd4e0592a310392fde9c0d43724c7485a), and Phantasy Star IV from [ps4disasm](https://github.com/squidfeatures/ps4disasm/tree/8a658314850904c6888969f90177779845133a7e). No code is copied.
 
+Dragon Warrior III follows facts from [DragonWarrior3](https://github.com/zeromus/DragonWarrior3/tree/b35d5fd). No code is copied.
+
+Dragon Warrior IV follows facts from [DW4_Disassembly](https://github.com/JEschete/DW4_Disassembly/tree/bbcf840) and the [Data Crystal RAM map](https://datacrystal.tcrf.net/wiki/Dragon_Warrior_IV/RAM_map). No code is copied.
+
+Final Fantasy III (Famicom) follows facts from [ff3](https://github.com/everything8215/ff3/tree/1acef8117120ff891003de249b1a74bc8d94d674). No code is copied.
+
+Final Fantasy II (Famicom) follows facts from [ff2](https://github.com/everything8215/ff2/tree/8d26190877e02151c57fd9124a7831377ab0d57b) and [SaveForge](https://github.com/Noxxionmurph/SaveForge/tree/4b04cbff5cc2019023c7a4a60942d227f71dec0c). No code is copied.
+
+EarthBound Beginnings follows facts from [mother](https://github.com/Nathan-R-Og/mother/tree/e62bf5c433d13baf28e196e30fd951256c373dd3) and the [Data Crystal RAM map](https://datacrystal.tcrf.net/wiki/EarthBound_Beginnings/RAM_map). No code is copied.
+
+Crystalis follows facts from [crystalisdisassembly](https://github.com/crystalisdisassembly/crystalisdisassembly/tree/b049e8be6238b6b790dd0ffdae41dd1d6048b9b2) and [crystalis-randomizer](https://github.com/crystalis-randomizer/crystalis-randomizer/tree/497731dfe666fd51f6e6335d8dcd67385c0b696b). No code is copied.
+
+Landstalker follows facts from [landstalker_disasm](https://github.com/lordmir/landstalker_disasm/tree/2193834022afcdf646c4c4083c4b33aa20ced31a) and [LSUSDISASM](https://github.com/LandstalkerCentral/LSUSDISASM/tree/09099fe72a1de8012518d0891bcf3893dc196b88). No code is copied.
+
+Shining in the Darkness follows facts from [SITDDISASM](https://github.com/ShiningForceCentral/SITDDISASM/tree/d790e3c8ac2d9c723266140ea9c6cdabf4a602df) and [ShiningEditor](https://github.com/Fuindin/ShiningEditor/tree/57a87b9ce25e2adabd5783d01cf5a5558642bd45). No code is copied.
+
+Sword of Vermilion follows facts from [sword-of-vermilion-disassembly](https://github.com/RAMPKORV/sword-of-vermilion-disassembly/tree/95cb975454ba5be5358dafbb926d8c89f5bacb00). No code is copied.
+
+Shining Force CD follows facts from [ShiningEditor](https://github.com/Fuindin/ShiningEditor/tree/57a87b9ce25e2adabd5783d01cf5a5558642bd45). The Sega CD block encoding is ported from [buram](https://github.com/superctr/buram/tree/98c27a650be9c8f8e35271f44f5d127ba450edb6) under its [MIT license](LICENSE-BURAM).
+
 Shining Force II follows facts from [SF2DISASM](https://github.com/ShiningForceCentral/SF2DISASM/tree/921163e4912b1d5c1239a46f51c4df848d393a1b). No code is copied.
 
 Super Mario 64 DS follows facts from [sm64ds-decomp](https://github.com/tangosdev/sm64ds-decomp/tree/3d7a941a1a6ac1c88f5b706ec2a058fdc69b65f0). New Super Mario Bros. follows facts from [NSMB-Code-Reference](https://github.com/MammaMiaTeam/NSMB-Code-Reference/tree/f0d558928cc0ba879c0f7f822251788773e89254), [New-Super-Mario-Bros-Save-Editor](https://github.com/newluigidev/New-Super-Mario-Bros-Save-Editor/tree/3d7360e), and [nsmbds](https://github.com/tylzars/nsmbds/tree/64a58d0c1b11c236cf0486a13df0820d34dfa0da). No code is copied.
@@ -95,6 +115,54 @@ Sonic Adventure and Sonic Adventure DX follow [Robert Hart's format notes](https
 Star Fox Adventures follows facts from [SFA-Decomp](https://github.com/zcanann/SFA-Decomp/tree/0c78175e0e339e2acf0ee2c9631c93c745075c6a), and Wave Race: Blue Storm from [wrbs-decomp](https://github.com/stuffed9/wrbs-decomp/tree/ea9b3586b5e47b93be7570286ebd75f8e097d625). No code is copied.
 
 The Legend of Zelda: Four Swords Adventures follows facts from [fsa](https://github.com/sh1ftmaker/fsa/tree/149e2d9990acaa898074eb3afae0f925060b040e), and Phantasy Star Online from [newserv](https://github.com/fuzziqersoftware/newserv/tree/4443ae975a291571f0cb8c5a99912eeaa2381d42). No code is copied.
+
+The Pokémon Mystery Dungeon: Explorers games follow facts from [SkyEditor](https://github.com/evandixon/SkyEditor.SaveEditor/tree/b351a59), [universal-save-editor](https://github.com/Lucasifium/universal-save-editor/tree/eb1c3d35b489c04e5fcd05b004aba149c754f937), [pmdsky-debug](https://github.com/UsernameFodder/pmdsky-debug/tree/f26d4835ffb3db4a27298b1fbbf260737b5ab239), and [pmd-sky](https://github.com/pret/pmd-sky/tree/0952645cc9ef21b19945f9c1fd36499704dabd81). Blue Rescue Team follows pmd-red for its layout. SkyEditor gives its USA and Europe differences and character codes. No code is copied.
+
+Dragon Quest IX follows facts from the [DQIX editor](https://github.com/DQIX/editor/tree/890f35e) and [dq9-rust](https://github.com/FabLrc/dq9-rust/tree/c0feeb2). No code is copied.
+
+Etrian Odyssey and Etrian Odyssey II follow facts from the [Etrian Odyssey save converter](https://github.com/Herdemus/etrian-odyssey-ds-to-hd/releases/tag/V1.5). No code is copied.
+
+Mario & Luigi: Bowser's Inside Story follows facts from [Cheatoglobin](https://github.com/MnL-Modding/Cheatoglobin/tree/daa427311f50995b6cc2cff5fa96cf867157fb9a). No code is copied.
+
+WWE SmackDown vs. Raw 2010 follows facts from [svr2010-nds-save-editor](https://github.com/lynchreborn/svr2010-nds-save-editor/tree/7579b2a7dfe1bf57ce3dd79799b13474917c00b7). No code is copied.
+
+Tomodachi Collection follows facts from [tomocolle](https://github.com/manta89640/tomocolle/tree/fdf19a6). No code is copied.
+
+Final Fantasy Tactics A2 follows facts from [ffta2-tool](https://github.com/izaac/ffta2-tool/tree/defcc7d2f873bf83e9635f2370059b13a32ff4b9). No code is copied.
+
+Dragon Quest IV and V (Nintendo DS) follow facts from [DQIV-DECOMP](https://github.com/GoldieLeGenie/DQIV-DECOMP/tree/ab3676c), [DQV-DECOMP](https://github.com/GoldieLeGenie/DQV-DECOMP/tree/16e6a94), and [dq4-immigrant-editor](https://github.com/IvanFerrel/dq4-immigrant-editor/tree/b097c49). No code is copied.
+
+Dragon Quest Monsters: Joker follows facts from [dqmjse](https://github.com/axx1611/dqmjse/tree/0ee8f84e9f43740e644bfa9315b6a76315a3d981), [dqmj1_save_editor](https://github.com/ExcaliburZero/dqmj1_save_editor/tree/013b80f), and [dqmj1_rom_editor](https://github.com/ExcaliburZero/dqmj1_rom_editor/tree/f5b4710). No code is copied.
+
+Dragon Quest Monsters: Joker 2 Professional follows facts from [DQMJ2Pro_Translation](https://github.com/saneezore07/DQMJ2Pro_Translation/tree/65b5bc99d9bdb12d8b399795abc108a01fa6cf55), [dqmj2p-save-editor](https://github.com/ovcr-Darktooth/dqmj2p-save-editor/tree/1f6f27d), and [dqmj2_save_files](https://github.com/ExcaliburZero/dqmj2_save_files/tree/61c0a2a7003065dd869ec77526cb118d1f181f7e). No code is copied.
+
+The Legend of Zelda: Spirit Tracks follows facts from [st](https://github.com/zeldaret/st/tree/1ef177200ad1bcedba7c09ec745eb6da05e113c0). No code is copied.
+
+Animal Crossing: Wild World follows facts from [acww-decomp](https://github.com/banatic/acww-decomp/tree/8d1504cbf76b1397771aef792abbc79409c4c641), [leaflet-wild-world](https://github.com/oddnebula/leaflet-wild-world/tree/f36f9e6a3030d86f24ed49c1cc7c93a9c1be6ea3), [ACSE](https://github.com/Cuyler36/ACSE/tree/23563b168f4afd705aa3b48da807978644c715df), and [WildEdit](https://github.com/Universal-Team/WildEdit/tree/b584943b2bd23ede9ab306dc4e3565ecc8d24167). No code is copied.
+
+Mario Kart DS follows facts from [mkds-re](https://github.com/XorTroll/mkds-re/tree/4124540cfc0526f4febed62fe3227518f0f64f47) and [MKDS-Save-Editor](https://github.com/SuuperW/MKDS-Save-Editor/tree/fb5ee28c75e3c133ee8b836447d610dd901955f2). No code is copied.
+
+For Nintendo DS, Final Fantasy III follows facts from [Thundaga](https://github.com/ff3saveedit/Thundaga/tree/f1c105734a8d0708b3eb2778c7959d150ce482d5). Final Fantasy IV follows [Final-Fantasy-4-DS-Save-Editor](https://github.com/KFenole/Final-Fantasy-4-DS-Save-Editor/tree/06bf0e0a02c0aef4619bb534409e2ea25e1fd51d). Chrono Trigger follows [ChronoTrigger](https://github.com/turtle-insect/ChronoTrigger/tree/c8330043ff458b2722a545db6d705729c5d86aaa). No code is copied.
+
+Mega Man Battle Network 4 to 6 follow facts from [tango](https://github.com/tangobattle/tango/tree/b387dc3ec9e8b3d9d4f01d423afda70a78607dbe), [MMBNSaveEditor](https://github.com/vgperson/MMBNSaveEditor/tree/3611239b68a4d9bf7f34ec10655df981bb7ab299), and [exe6edit-mod](https://github.com/Prof9/exe6edit-mod/tree/5b39c4938aece3392712cf482f82e4b0367ba3e7). No code is copied.
+
+Pokémon Pinball and Pokémon Pinball: Ruby & Sapphire follow facts from [pokepinball](https://github.com/pret/pokepinball/tree/9b67d9afaba83e02d5d238c29868db4142b3037d) and [pokepinballrs](https://github.com/pret/pokepinballrs/tree/eefd21836d6ca8fa74edd40c45b318f6e06d24af). No code is copied.
+
+Final Fantasy IV and V follow facts from [ff4](https://github.com/everything8215/ff4/tree/a360e2ea7ddc0dc5223bea1db74ebd1a9967280b) and [ff5](https://github.com/everything8215/ff5/tree/997c87d1d8fdff2c142d91050fe400b6cb293905). No code is copied.
+
+Seiken Densetsu 3 follows facts from [snessum](https://github.com/mikearnos/snessum/tree/5c2d71fcfc989b407f79c01eccdbae6034436824) and [sd3save_editor](https://github.com/rrooij/sd3save_editor/tree/aa100500a325bc1db4d82c27b0cd2c388545a889). No code is copied.
+
+Lufia & The Fortress of Doom follows facts from [SNES-SRM-Checksum-Fix](https://github.com/mogue/SNES-SRM-Checksum-Fix/tree/202ac478c6bd04de176f4973da0a3df47e31bcff) and [Super Famicom Development Wiki](https://wiki.superfamicom.org/lufia-and-the-fortress-of-doom). No code is copied.
+
+Yoshi's Island follows facts from [yoshisisland-disassembly](https://github.com/brunovalads/yoshisisland-disassembly/tree/fb79f7994fb19146de35c02fb98fee8af5877372). No code is copied.
+
+Metroid II follows facts from [M2RoS](https://github.com/alex-west/M2RoS/tree/031aea34cb1a6c6aae0f27b55dd2a6fe7c36b810). No code is copied.
+
+Dragon Warrior Monsters follows facts from [DWM_RE](https://github.com/jbperr/DWM_RE/tree/d39d073d3127ed4c06bc5bd3989ef9f8adb44d58). No code is copied.
+
+Perfect Dark follows facts from [perfect_dark](https://github.com/n64decomp/perfect_dark/tree/169ed48bdcbfb3b568b028bd5bebb27680073514). No code is copied.
+
+Kirby 64 follows facts from [kirby64](https://github.com/farisawan-2000/kirby64/tree/2844ceae4b9e61c56176851038bdb90fd26513e7), [kirby64_decomp](https://github.com/JR3DFUL/kirby64_decomp/tree/ea8acdc001187851a574135358843292117b7fe1), and [k64cs-project](https://github.com/shygoo/k64cs-project/tree/f81346f08d84e17021bc7871f408666891a18807). No code is copied.
 
 Knuckles' Chaotix follows the game code as disassembled in [chaotix](https://github.com/sonicretro/chaotix/tree/46300f42849ba83f440d4d7e06e70e5c88bb0674). Act and time-of-day names also follow [chaotix-save-editor](https://github.com/jcfieldsdev/chaotix-save-editor/tree/08326f7f3bf7d3e9e571f9448831d24d60353700). No code is copied from either project.
 
@@ -119,3 +187,31 @@ Gex 64 is not included because its fields are password-encoded.
 The GameCube, PlayStation 2, Dreamcast, Wii, PSP, Nintendo 3DS, and PC modules use revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5). Each module comment links its `saveEditor` directory, and the [source catalog](../../../../../../data/save-schemas/README.md#gamecube-playstation-2-and-other-platform-profiles) lists the modules, profile counts, and accepted storage. These profiles require explicit selection or container recognition and a game-made template.
 
 Fire Emblem: Path of Radiance and the GameCube versions of Ocarina of Time and Majora's Mask use revision [`40a7dbc6b3b34c05e06141f5312acacc8efbf434`](https://github.com/RyudoSynbios/game-tools-collection/tree/40a7dbc6b3b34c05e06141f5312acacc8efbf434) of the same source. The other GameCube games credited above use their own sources.
+
+Crash Bandicoot 2 follows facts from [PSDX](https://github.com/giuse94/PSDX/blob/bc99b5ba6921d5ee466fff0291519e2b6f8b4a31/PSDX/PsxSaveData.cs) and [tonyhax](https://github.com/socram8888/tonyhax/blob/6c9d18ccbdfd3ffc3dc5f0eb373a50600199e208/entrypoints/fix-crash-checksum.sh). No code is copied.
+
+Jak and Daxter and Jak II follow facts from [jak-project](https://github.com/open-goal/jak-project/tree/042158f89b86d971186c1dce94d6b03ef32ee180). No code is copied.
+
+Ratchet & Clank, Going Commando, and Up Your Arsenal follow facts from [slimseditor](https://github.com/RatchetModding/slimseditor/tree/e4cd47d2bb65566dca66799669f2672fd7a5f395). No code is copied.
+
+Persona 3 and Persona 3 FES follow facts from [Game Tools Collection](https://github.com/RyudoSynbios/game-tools-collection/tree/40a7dbc6b3b34c05e06141f5312acacc8efbf434/src/lib/templates/shin-megami-tensei-persona-3/saveEditor) and [Izanagi](https://github.com/Raikaru/Izanagi/blob/049379852c3a907620a32a30885af4ca30ef40dc/src/platform/memcard/save_image.c). No code is copied.
+
+Persona 4 follows facts from [Izanagi](https://github.com/Raikaru/Izanagi/tree/049379852c3a907620a32a30885af4ca30ef40dc). No code is copied.
+
+Breath of Fire III follows facts from [bof3-save-editor](https://github.com/glitch-in-the-herring/bof3-save-editor/tree/7c93fd3ef7328eae119594aaf1ed20e81a177e85/src/utils). No code is copied.
+
+Breath of Fire IV follows facts from [bof4-save-editor](https://github.com/glitch-in-the-herring/bof4-save-editor/tree/94b37a85af64c3a7a28d265afbc3efefcd5e4343). No code is copied.
+
+Mario Kart 7, Final Fantasy Explorers, and Rhythm Heaven Megamix follow facts from [savegame-editors](https://github.com/marcrobledo/savegame-editors/tree/2afd6b7). No code is copied.
+
+The Legend of Zelda: A Link Between Worlds follows facts from [TLOZ-A-Link-Between-Worlds-Save-Editor](https://github.com/Brionjv/TLOZ-A-Link-Between-Worlds-Save-Editor/blob/6b9dcc9/TLOZ-A-Link-Between-Worlds-Save-Editor/Form1.vb). No code is copied.
+
+Dragon Quest VII (3DS) follows facts from [DQ7](https://github.com/turtle-insect/DQ7/tree/f42b058/DQ7). No code is copied.
+
+Animal Crossing: New Leaf follows facts from [acnl-editor](https://github.com/marcrobledo/acnl-editor/tree/4db2946/js) and [ACSE](https://github.com/Cuyler36/ACSE/tree/23563b1/ACSE.Core). No code is copied.
+
+Kid Icarus: Uprising follows facts from [savegame-editors](https://github.com/marcrobledo/savegame-editors/blob/2afd6b7/kid-icarus-uprising/kid-icarus-uprising.js), [Kid-Icarus-Uprising-Save-Editor](https://github.com/GolyBidoof/Kid-Icarus-Uprising-Save-Editor/blob/e055e44e94/Form1.cs), and [KIUEdit](https://github.com/SchuyBlu/KIUEdit/blob/362eaa531b/src/file.c). No code is copied.
+
+Kirby's Blowout Blast follows facts from [KirbysBlowoutBlastSaveEditor](https://github.com/Xzonn/KirbysBlowoutBlastSaveEditor/blob/195bb6f6a3/KBB_Save_Editor.cs), [Kirby-Blowout-Blast-Save-Editor](https://github.com/newluigidev/Kirby-Blowout-Blast-Save-Editor/blob/90e8fdc563/Form1.cs), and [savegame-editors](https://github.com/marcrobledo/savegame-editors/blob/2afd6b7/kirbys-blowout-blast/kirbys-blowout-blast.js). No code is copied.
+
+Pokémon X, Y, Omega Ruby, and Alpha Sapphire follow facts from [PKHeX](https://github.com/kwsch/PKHeX/tree/3937423/PKHeX.Core/Saves). No code is copied.

@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { ApplyPatchForm } from "../../src/public/react/index.tsx";
 import {
+  isChecksumOverrideOn,
   clickApplyButton,
   installPatcherTestHooks,
   mount,
@@ -56,7 +57,7 @@ test.each(fixtures.flatMap((fixture) => ["forward", "reverse"].map((direction) =
     expect(expectedChecks?.querySelector(".ck-mark.ok")).not.toBeNull();
     expect(document.querySelector("#rom-weaver-list-input-stack .file.bad")).toBeNull();
     expect(document.querySelector("#rom-weaver-list-input-stack .file.ok")).not.toBeNull();
-    expect(document.getElementById("rom-weaver-checkbox-checksum-override")?.checked ?? false).toBe(false);
+    expect(isChecksumOverrideOn()).toBe(false);
     await clickApplyButton();
     expect((await waitForApplyOutcome())?.kind).toBe("download");
     await expect.poll(() => outputs.length).toBe(1);
@@ -81,5 +82,5 @@ test("strict UPS rejects an unrelated ROM", async () => {
   await expect
     .poll(() => document.getElementById("rom-weaver-button-apply")?.matches(':disabled, [aria-disabled="true"]'))
     .toBe(true);
-  expect(document.getElementById("rom-weaver-checkbox-checksum-override")?.checked ?? false).toBe(false);
+  expect(isChecksumOverrideOn()).toBe(false);
 });

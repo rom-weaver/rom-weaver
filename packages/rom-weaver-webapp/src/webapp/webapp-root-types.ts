@@ -19,13 +19,14 @@ type ConfirmationDialogState = {
   message: string;
   confirmLabel: string;
   cancelLabel: string;
-  level: "error" | "warning";
+  /** What confirming loses: `discard` throws work away here, `leave` does it by going elsewhere. */
+  level: "discard" | "leave";
 };
 
 const createEmptyConfirmationDialogState = (): ConfirmationDialogState => ({
   cancelLabel: "Cancel",
   confirmLabel: "Continue",
-  level: "warning",
+  level: "discard",
   message: "",
   open: false,
   title: "",
