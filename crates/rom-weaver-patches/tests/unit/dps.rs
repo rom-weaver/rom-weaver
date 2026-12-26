@@ -5,8 +5,8 @@ use std::{
 };
 
 use rom_weaver_core::{
-    PatchApplyRequest, PatchChecksumValidation, PatchCreateRequest, PatchHandler,
-    PatchValidateRequest, ProbeConfidence, ThreadCapability,
+    CancellationToken, PatchApplyRequest, PatchChecksumValidation, PatchCreateRequest,
+    PatchHandler, PatchValidateRequest, ProbeConfidence, ThreadCapability,
 };
 
 use super::{
@@ -23,7 +23,9 @@ use crate::{
 
 fn streaming_records(source: &Path, target: &Path) -> rom_weaver_core::Result<Vec<DpsRecord>> {
     let (source, target) = (source.to_path_buf(), target.to_path_buf());
-    finishes_within_deadline(move || super::create_dps_records_streaming(&source, &target))
+    finishes_within_deadline(move || {
+        super::create_dps_records_streaming(&source, &target, &CancellationToken::new())
+    })
 }
 
 fn chunk_records(
@@ -1281,8 +1283,15 @@ fn parallel_record_collection_returns_nothing_for_an_empty_target() {
     let (_, pool) = context
         .build_pool(ThreadCapability::parallel(Some(2)))
         .expect("pool");
-    let records = super::collect_dps_records_parallel(&source_path, 4, &target_path, 0, &pool)
-        .expect("collect");
+    let records = super::collect_dps_records_parallel(
+        &source_path,
+        4,
+        &target_path,
+        0,
+        &pool,
+        &CancellationToken::new(),
+    )
+    .expect("collect");
     assert!(records.is_empty());
 }
 
@@ -1320,8 +1329,13 @@ fn parallel_create_rejects_an_oversized_target_declaration() {
     let (_, pool) = context
         .build_pool(ThreadCapability::parallel(Some(2)))
         .expect("pool");
-    let error = super::create_dps_records_parallel(&source_path, &target_path, &pool)
-        .expect_err("oversized target");
+    let error = super::create_dps_records_parallel(
+        &source_path,
+        &target_path,
+        &pool,
+        &CancellationToken::new(),
+    )
+    .expect_err("oversized target");
     assert!(
         error.to_string().contains(OVERSIZED_TARGET_MESSAGE),
         "{error}"
@@ -1777,4 +1791,32 @@ fn streaming_apply_copies_source_ranges_and_embedded_data() {
             assert_eq!(fs::read(&output_path).expect("output"), b"ABCDXY");
         }
     });
+}
+
+#[test]
+fn a_cancelled_create_writes_no_patch() {
+    let temp = TestDir::new();
+    // Above the size that a single worker scans, so four threads scan in parallel.
+    let original = vec![1_u8; 9 << 20];
+    let mut modified = original.clone();
+    modified[5] = 2;
+    let request = PatchCreateRequest {
+        original: temp.child("original.bin"),
+        modified: temp.child("modified.bin"),
+        output: temp.child("out.dps"),
+        format: "DPS".into(),
+    };
+    fs::write(&request.original, &original).expect("write original");
+    fs::write(&request.modified, &modified).expect("write modified");
+    for threads in [1, 4] {
+        let context = test_context_with_threads(&temp, threads);
+        context.cancel().cancel();
+
+        let error = DpsPatchHandler::new(&DPS)
+            .create(&request, &context)
+            .expect_err("a cancelled create stops");
+
+        assert!(matches!(error, rom_weaver_core::RomWeaverError::Cancelled));
+        assert!(!request.output.exists(), "{threads} threads");
+    }
 }

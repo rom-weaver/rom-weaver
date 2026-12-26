@@ -2345,6 +2345,23 @@ fn direct_byte_and_file_hash_helpers_match_known_vectors() {
 }
 
 #[test]
+fn a_cancelled_md5_of_a_file_stops() {
+    let temp = TestDir::new();
+    let file = temp.path().join("sample.bin");
+    fs::write(&file, b"123456789").expect("write fixture");
+    let cancel = rom_weaver_core::CancellationToken::new();
+    assert_eq!(
+        crate::md5_file_cancelable(&file, &cancel).expect("md5"),
+        crate::md5_bytes(b"123456789")
+    );
+    cancel.cancel();
+    assert!(matches!(
+        crate::md5_file_cancelable(&file, &cancel),
+        Err(rom_weaver_core::RomWeaverError::Cancelled)
+    ));
+}
+
+#[test]
 fn progress_percent_and_tracker_enforce_boundaries() {
     assert_eq!(
         ChecksumProgress {
