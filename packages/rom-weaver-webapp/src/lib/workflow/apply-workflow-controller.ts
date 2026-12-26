@@ -169,6 +169,12 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
   private inputSession?: InputSession<TSource>;
   private onInputIdentified?: (input: ApplyWorkflowInputState | null) => void;
   private patches: Array<StagedSource<TSource>> = [];
+  /** Patches that a host staged before the pass that adds them, keyed by source. They are not in the
+   * patch list yet; `addPatch` and `replacePatchAt` take them from here. */
+  private readonly patchesStagedAhead = new Map<
+    TSource,
+    { stage: StagedSource<TSource>; stagedPromise: Promise<StagedSource<TSource>> }
+  >();
   /** Toggled-off patches from the latest validation pass; they are excluded from the run. Tracked by
    * stage, not index: re-staging (the run's enabled-only list) creates new stages, which none match. */
   private disabledPatches: ReadonlySet<StagedSource<TSource>> = new Set();
@@ -477,12 +483,8 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     } catch (error) {
       throw toRomWeaverError(error);
     }
-    const patchIndex = this.patches.length;
-    this.retainOwnedSources([patch]);
-    const stage = this.createInitialSource("patch", patch, patchIndex);
-    stage.outputLabel = createPatchOutputLabel(stage.state.fileName);
+    const { stage, stagedPromise } = this.beginPatchStage(patch, this.patches.length);
     this.patches.push(stage);
-    const stagedPromise = this.stagePatchEagerly(stage);
     return this.mutate("addPatch", async () => {
       try {
         const staged = await stagedPromise;
@@ -515,15 +517,12 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     } catch (error) {
       throw toRomWeaverError(error);
     }
-    this.retainOwnedSources([patch]);
-    const stage = this.createInitialSource("patch", patch, index);
+    const { stage, stagedPromise } = this.beginPatchStage(patch, index);
     // Id reuse keeps the chain fingerprint identical - siblings skip re-validation (see doc above).
     stage.state.id = previous.state.id;
-    stage.outputLabel = createPatchOutputLabel(stage.state.fileName);
     // Swap the loading stage in immediately so the row reflects it; the detached previous stage is
     // released once the new one is applied.
     this.patches[index] = stage;
-    const stagedPromise = this.stagePatchEagerly(stage);
     return this.mutate("replacePatchAt", async () => {
       try {
         const staged = await stagedPromise;
@@ -543,6 +542,61 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
         throw error;
       }
     });
+  }
+
+  /** Read `patches` now, and ask which entries of an archive to use, without adding them to the list.
+   * A host calls this for patches whose own pass waits for the ROM; that pass then adds them with
+   * {@link addPatch} or {@link replacePatchAt}. Patches that never get added MUST be given to
+   * {@link discardPatchesStagedAhead}. */
+  stagePatchesAhead(patches: TSource[]): void {
+    // This only saves time, so a cancelled or disposed workflow leaves the work to the pass.
+    if (this.disposed || this.disposing || this.abortController.signal.aborted) return;
+    for (const [offset, patch] of patches.entries()) {
+      if (this.patchesStagedAhead.has(patch)) continue;
+      try {
+        this.validateSources?.(patch);
+      } catch {
+        // The pass that adds this patch reports the error.
+        continue;
+      }
+      this.trace("patch.stage-ahead", { fileName: getSourceFileName(patch, "patch") });
+      this.patchesStagedAhead.set(patch, this.beginPatchStage(patch, this.patches.length + offset));
+    }
+  }
+
+  /** Release the patches in `patches` that {@link stagePatchesAhead} read and no pass added. */
+  discardPatchesStagedAhead(patches: Iterable<TSource> = [...this.patchesStagedAhead.keys()]): void {
+    for (const patch of patches) {
+      const ahead = this.patchesStagedAhead.get(patch);
+      if (!ahead) continue;
+      this.patchesStagedAhead.delete(patch);
+      // Staging can still be writing the prepared file, so release it only after that ends.
+      void ahead.stagedPromise
+        .catch(() => undefined)
+        .then(async () => {
+          await releasePreparedSourceAndWait(ahead.stage);
+          await this.releaseRuntimeSources([patch]);
+          await this.releaseOwnedSources([patch]);
+        })
+        .catch((error) => this.trace("patch.stage-ahead.discard-failed", { error }));
+    }
+  }
+
+  private beginPatchStage(
+    patch: TSource,
+    index: number,
+  ): { stage: StagedSource<TSource>; stagedPromise: Promise<StagedSource<TSource>> } {
+    const ahead = this.patchesStagedAhead.get(patch);
+    if (ahead) {
+      this.patchesStagedAhead.delete(patch);
+      ahead.stage.index = index;
+      ahead.stage.state.order = index;
+      return ahead;
+    }
+    this.retainOwnedSources([patch]);
+    const stage = this.createInitialSource("patch", patch, index);
+    stage.outputLabel = createPatchOutputLabel(stage.state.fileName);
+    return { stage, stagedPromise: this.stagePatchEagerly(stage) };
   }
 
   // Patch I/O and selection MUST start outside the mutation queue to overlap ROM staging.
@@ -1223,6 +1277,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     // releases below only cover what this workflow owns right now. Anything an
     // in-flight operation stages after them is left with no owner.
     await this.settleMutations();
+    this.discardPatchesStagedAhead();
     await this.releaseInputSession();
     await this.releasePatchSources();
     await this.flushPendingOwnedSourceReleases();
