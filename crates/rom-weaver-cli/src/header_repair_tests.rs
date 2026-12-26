@@ -384,7 +384,6 @@ fn repair_checksum_file_covers_19_profile_matrix() {
         "atari-lynx",
         "pce-tg16",
         "virtual-boy",
-        "neo-geo-pocket",
         "msx",
         "nds",
     ]
@@ -393,6 +392,7 @@ fn repair_checksum_file_covers_19_profile_matrix() {
     .collect();
     let expected_matched: BTreeSet<String> = [
         "fds",
+        "neo-geo-pocket",
         "atari-jaguar",
         "colecovision",
         "watara-supervision",

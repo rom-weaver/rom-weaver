@@ -38,6 +38,7 @@ type PlaylistSourceInput = {
   companions: ReadonlyMap<string, readonly PlaylistSourceFile[]>;
   busyRef: { current: boolean };
   runAction: (kind: "open", action: () => Promise<void>) => Promise<void>;
+  setError: (message: string) => void;
   /** Clears the written output and the notices. */
   clearOutput: () => void;
   /** Frees the written ZIP, for files that replace the ones on the page. */
@@ -60,6 +61,7 @@ const usePlaylistSource = ({
   resetPlan,
   runAction,
   setDismissedRefusal,
+  setError,
   setRemoved,
   setSource,
   source,
@@ -100,7 +102,11 @@ const usePlaylistSource = ({
 
   const addFiles = useCallback(
     (files: File[]) => {
-      if (busyRef.current || !files.length) return;
+      if (!files.length) return;
+      if (busyRef.current) {
+        setError(localizer.message("ui.playlist.waitToAdd"));
+        return;
+      }
       const directory = getDroppedDirectory(files);
       if (directory) {
         void runAction("open", () => reloadFolder(directory));
@@ -114,7 +120,7 @@ const usePlaylistSource = ({
       const merged = mergeFiles(source.files, files);
       if (merged) changeFiles(merged);
     },
-    [busyRef, changeFiles, reloadFolder, replaceSource, runAction, source],
+    [busyRef, changeFiles, localizer, reloadFolder, replaceSource, runAction, setError, source],
   );
 
   useEffect(() => {

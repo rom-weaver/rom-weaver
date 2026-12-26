@@ -1,5 +1,5 @@
 import { RotateCcw } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { createLogger } from "../../lib/logging.ts";
 import {
@@ -35,6 +35,7 @@ import type { CheatRomIdentity } from "../../lib/cheats/index.ts";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
 import { IdentifyCheatInspection } from "./identify-cheat-inspection.tsx";
 import { IdentifyLplJob } from "./identify-lpl-job.tsx";
+import { IdentifyRomHeaderJob } from "./identify-rom-header-job.tsx";
 
 type IdentifyEntry = {
   busy: boolean;
@@ -146,6 +147,9 @@ const CandidateResult = ({
     </>
   );
 };
+
+// Progress on one file re-renders the form. The other files' results stay as they are.
+const MemoCandidateResult = memo(CandidateResult);
 
 const IdentifyForm = ({
   containerId = "identify-container",
@@ -510,6 +514,7 @@ const IdentifyForm = ({
                   </Notice>
                 ) : null,
               )}
+              <IdentifyRomHeaderJob files={entries} />
               <IdentifyLplJob files={entries} />
               <div className="support-prompt-slot" />
             </>
@@ -539,7 +544,7 @@ const IdentifyForm = ({
                   <>
                     {!only && entryResult?.status === "unknown" ? noMatchNotice(entryResult) : null}
                     {entryCandidates.map((candidate) => (
-                      <CandidateResult
+                      <MemoCandidateResult
                         candidate={candidate}
                         {...(only && comparableChecks ? { expected: comparableChecks } : {})}
                         key={candidate.path}

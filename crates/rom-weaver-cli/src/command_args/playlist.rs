@@ -176,7 +176,7 @@ pub struct PlaylistCommand {
         arg(
             long,
             value_enum,
-            help = "Move the discs into a folder or to their new names (default), copy them, or hard link them. A .zip and --compress always copy"
+            help = "Move the discs into a folder or to their new names (default), copy them, or hard link them. A .zip --output and --compress only copy, so --mode move or hardlink is an error with them. A .m3u output takes it only with --rename"
         )
     )]
     #[serde(default)]
@@ -186,7 +186,7 @@ pub struct PlaylistCommand {
         not(target_arch = "wasm32"),
         arg(
             long,
-            help = "Name the discs `<game> (Disc N)` in playlist order, with track files, sheets, and a LibCrypt .sbi to match. Without a .zip or folder output, renames the discs where they are"
+            help = "Name the discs `<game> (Disc N)`, with track files, sheets, and a LibCrypt .sbi to match. Each keeps the disc number in its name; others take the lowest free numbers. The playlist follows the numbers unless --no-sort is given. Without a .zip or folder output, renames the discs where they are"
         )
     )]
     #[serde(default)]

@@ -549,6 +549,55 @@ mod tests {
         })
     }
     #[test]
+    fn skipping_an_entry_of_a_compressed_tar_stops_when_cancelled() -> Result<()> {
+        run_with_large_stack("tar-skip-cancel", || {
+            let temp = TempDir::new("tar-skip-cancel")?;
+            let mut tar = tar::Builder::new(Vec::new());
+            for (name, len) in [("big.bin", 1 << 20), ("small.bin", 3)] {
+                let mut header = tar::Header::new_gnu();
+                header.set_size(len);
+                header.set_mode(0o644);
+                tar.append_data(&mut header, name, io::repeat(7).take(len))?;
+            }
+            let tar = tar.into_inner()?;
+            let mut gzip =
+                flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+            gzip.write_all(&tar)?;
+            let cancelled = rom_weaver_core::CancellationToken::new();
+            cancelled.cancel();
+            for (name, bytes, stops) in [
+                ("roms.tar.gz", gzip.finish()?, true),
+                // A plain tar skips by seeking, which needs no check.
+                ("roms.tar", tar, false),
+            ] {
+                let source = temp.path().join(name);
+                fs::write(&source, bytes)?;
+                let mut reader = ReadArchive::new("tar reader alloc")?;
+                reader.support_regular_archives("tar reader setup")?;
+                reader.open_filename(&source, "tar source", 4096, "tar open")?;
+                assert!(reader.next_header("tar next header")?);
+
+                let skipped = reader.skip_compressed_entry(&cancelled, "tar skip");
+
+                assert_eq!(
+                    matches!(skipped, Err(RomWeaverError::Cancelled)),
+                    stops,
+                    "{name}: {skipped:?}"
+                );
+                assert!(reader.next_header("tar second header")?, "{name}");
+                assert!(!reader.next_header("tar end")?, "{name}");
+                reader.close("tar close", "tar release")?;
+                let listed = list_regular_archive_entries(&source, "tar")?;
+                assert_eq!(
+                    listed.iter().map(|entry| entry.size).collect::<Vec<_>>(),
+                    [Some(1 << 20), Some(3)]
+                );
+            }
+            Ok(())
+        })
+    }
+
+    #[test]
     fn archive_reader_preserves_distinct_unicode_normalizations() -> Result<()> {
         run_with_large_stack("unicode-normalization", || {
             let temp = TempDir::new("unicode-normalization")?;

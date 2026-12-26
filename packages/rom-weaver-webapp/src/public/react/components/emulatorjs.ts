@@ -264,6 +264,7 @@ const emulatorSystemZipUrl = (core: string): string | undefined =>
   core === "dolphin" ? emulatorAssetUrl(DOLPHIN_SYSTEM_ZIP_PATH) : undefined;
 
 export {
+  N3DS_CORE,
   PS2_CORE,
   coreReadsChd,
   coreReadsZ3ds,

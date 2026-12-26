@@ -2427,3 +2427,76 @@ fn markdown_documentation_beside_a_rom_is_a_common_file() {
         .collect();
     assert_eq!(kinds, ["rom", "common", "common"]);
 }
+
+/// The webapp has no `convert`, so it sends this command, which the command line does not offer.
+#[test]
+fn header_n64_byte_order_runs_from_a_json_command() {
+    let temp = assert_fs::TempDir::new().unwrap();
+    let mut z64 = vec![0_u8; 0x1000];
+    z64[..4].copy_from_slice(&[0x80, 0x37, 0x12, 0x40]);
+    z64[0x20..0x28].copy_from_slice(b"N64 TEST");
+    let input = temp.path().join("game.z64");
+    std::fs::write(&input, &z64).unwrap();
+    for (order, width) in [("v64", 2), ("n64", 4), ("z64", 1)] {
+        let output = temp.path().join(format!("out.{order}"));
+        let command: Commands = serde_json::from_value(json!({
+            "type": "header",
+            "args": {
+                "type": "n64-byte-order",
+                "args": { "input": input, "output": output, "to": order },
+            },
+        }))
+        .unwrap();
+        let outcome = test_app_with_prompt(Vec::new()).run(command);
+        assert_eq!(outcome.status, rom_weaver_core::OperationStatus::Succeeded);
+        let expected = z64
+            .chunks(width)
+            .flat_map(|word| word.iter().rev().copied())
+            .collect::<Vec<_>>();
+        assert!(std::fs::read(&output).unwrap() == expected, "{order}");
+    }
+}
+
+#[test]
+fn a_file_cut_short_while_it_is_hashed_is_an_error() {
+    let temp = assert_fs::TempDir::new().expect("temp dir");
+    let source = temp.path().join("game.bin");
+    std::fs::write(&source, vec![7_u8; 4 << 20]).expect("write ROM");
+    let app = test_app_with_prompt(Vec::new());
+    let context = OperationContext::new(
+        ThreadBudget::Fixed(1),
+        temp.path().join("work"),
+        Arc::new(NoopProgressSink),
+        rom_weaver_core::CancellationToken::new(),
+    );
+    let request = rom_weaver_core::ChecksumRequest {
+        source: source.clone(),
+        algorithms: vec!["crc32".to_string()],
+        start: None,
+        length: None,
+    };
+    let hash = |cut: bool| {
+        app.run_checksum_variants_with_progress(
+            &request,
+            &context,
+            "checksum",
+            "checksum",
+            None,
+            &mut |progress| {
+                // The first report comes after the first of four reads.
+                if cut && progress.processed_bytes < progress.total_bytes {
+                    std::fs::File::options()
+                        .write(true)
+                        .open(&source)
+                        .and_then(|file| file.set_len(2 << 20))
+                        .expect("cut the file short");
+                }
+            },
+        )
+    };
+
+    hash(false).expect("a whole file");
+    let error = hash(true).expect_err("half a file has another hash");
+
+    assert!(error.to_string().contains("ended before"), "{error}");
+}

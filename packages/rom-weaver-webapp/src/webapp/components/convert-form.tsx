@@ -117,7 +117,7 @@ const ConvertForm = ({ pageDrop, onSessionChange, onUseFilesInCreate }: ConvertF
   const error = validationError || compressRun.error || extractSession.error;
   const progress = isRaw ? extractSession.progress || extractSession.zipProgress : compressRun.progress;
 
-  const { clearOutput: clearCompressOutput, setError: setCompressError } = compressRun;
+  const { cancel: cancelCompress, clearOutput: clearCompressOutput, setError: setCompressError } = compressRun;
   const { reset: resetExtract, setError: setExtractError } = extractSession;
 
   const clearOutputs = useCallback(() => {
@@ -134,12 +134,17 @@ const ConvertForm = ({ pageDrop, onSessionChange, onUseFilesInCreate }: ConvertF
 
   const stageFiles = useCallback(
     (added: File[]) => {
-      if (!added.length || disabled) return;
+      if (!added.length) return;
+      if (downloadBusy) {
+        setValidationError(localizer.message("ui.extract.waitForDownload"));
+        return;
+      }
+      cancelCompress();
       clearOutputs();
       clearErrors();
       setStagedFiles((previous) => [...previous, ...added.map((file) => ({ file, id: ++nextFileId.current }))]);
     },
-    [clearErrors, clearOutputs, disabled],
+    [cancelCompress, clearErrors, clearOutputs, downloadBusy, localizer],
   );
 
   useEffect(() => {

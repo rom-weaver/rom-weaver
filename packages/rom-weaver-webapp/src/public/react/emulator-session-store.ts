@@ -20,6 +20,8 @@ type EmulatorSessionEntry = {
   core?: string;
   artifact?: Pick<RetainedRuntimeOutput, "dispose" | "getBlob" | "getFile">;
   source: EmulatorSessionSource;
+  /** A finished Apply result that nobody has opened in Test. The next one replaces it, played or not. */
+  offered?: true;
   originalFile?: File;
   sizeBytes: number;
   expandedSizeBytes?: number;
@@ -58,9 +60,13 @@ const disposeMsu1Pack = (pack: BrowserMsu1Plan | undefined) => {
   void pack?.dispose().catch((error: unknown) => console.warn("Could not release the MSU-1 pack", error));
 };
 
-const disposeEntryResources = (entry: EmulatorSessionEntry) => {
-  if (entry.core === PS2_CORE) clearEmulatorSavePreview(PS2_MEMORY_CARD_ID);
-  else if (entry.checksum) clearEmulatorSavePreview(entry.checksum);
+const disposeEntryResources = (entry: EmulatorSessionEntry, { currentGameId }: EmulatorSessionState) => {
+  // An entry that waits beside the current game MUST leave that game's preview alone, or the preview's saves
+  // would be stored over the real one.
+  if (entry.id === currentGameId) {
+    if (entry.core === PS2_CORE) clearEmulatorSavePreview(PS2_MEMORY_CARD_ID);
+    else if (entry.checksum) clearEmulatorSavePreview(entry.checksum);
+  }
   void Promise.resolve(entry.releaseRom?.()).catch(() => undefined);
   void Promise.resolve(entry.artifact?.dispose()).catch(() => undefined);
   disposeMsu1Pack(entry.msu1Pack);
@@ -108,11 +114,36 @@ const restartCurrentGameWithSave = (id: string) => {
 const addEntry = (entry: EmulatorSessionEntry) => {
   store.setState((state) => {
     for (const existing of state.entries) {
-      if (existing !== entry) disposeEntryResources(existing);
+      if (existing !== entry) disposeEntryResources(existing, state);
     }
     return { currentGameId: entry.id, entries: [entry] };
   });
   setClosedGameName(null);
+};
+
+let offerCounter = 0;
+
+/**
+ * Keep a finished Apply result ready for Test. It becomes the current game only when no other game is open, so a
+ * run that finishes never closes the game being played.
+ */
+const offerApplyEntry = (entry: Omit<EmulatorSessionEntry, "id" | "offered" | "source">) => {
+  offerCounter += 1;
+  const offer: EmulatorSessionEntry = {
+    ...entry,
+    id: `apply-${offerCounter}-${entry.fileName}`,
+    offered: true,
+    source: "apply",
+  };
+  store.setState((state) => {
+    const kept = state.entries.filter((existing) => !existing.offered);
+    for (const existing of state.entries) {
+      if (existing.offered) disposeEntryResources(existing, state);
+    }
+    const playing = kept.some((existing) => existing.id === state.currentGameId);
+    return { currentGameId: playing ? state.currentGameId : offer.id, entries: [...kept, offer] };
+  });
+  if (store.getState().currentGameId === offer.id) setClosedGameName(null);
 };
 
 const prepareEntry = async (id: string): Promise<Blob | null> => {
@@ -179,7 +210,7 @@ const releaseLargeEntries = ({ announce = false }: { announce?: boolean } = {}) 
   store.setState((state) => {
     const large = state.entries.filter(isLargeEntry);
     if (!large.length) return {};
-    for (const entry of large) disposeEntryResources(entry);
+    for (const entry of large) disposeEntryResources(entry, state);
     closedName = large[0]?.fileName;
     return {
       currentGameId: large.some((entry) => entry.id === state.currentGameId) ? null : state.currentGameId,
@@ -198,21 +229,28 @@ const getClosedGameName = () => closedGameStore.getState().fileName;
 
 const useClosedGameName = () => useSyncExternalStore(closedGameStore.subscribe, getClosedGameName, getClosedGameName);
 
+/** The newest Apply result, which can wait beside an older one that is being played. */
 const getApplyEntry = (fileName?: string) =>
-  store.getState().entries.find((entry) => entry.source === "apply" && (!fileName || entry.fileName === fileName));
+  store.getState().entries.findLast((entry) => entry.source === "apply" && (!fileName || entry.fileName === fileName));
 
-const setCurrentGame = (id: string | null) => {
+/** Open one of the entries in Test. Only one game is kept, so this closes the others. */
+const setCurrentGame = (id: string) => {
   store.setState((state) => {
-    if (id && !state.entries.some((entry) => entry.id === id)) return {};
-    return { currentGameId: id };
+    const entry = state.entries.find((candidate) => candidate.id === id);
+    if (!entry) return {};
+    for (const existing of state.entries) {
+      if (existing !== entry) disposeEntryResources(existing, state);
+    }
+    return { currentGameId: id, entries: [entry.offered ? { ...entry, offered: undefined } : entry] };
   });
+  if (store.getState().currentGameId === id) setClosedGameName(null);
 };
 
 const disposeEntry = (id: string) => {
   store.setState((state) => {
     const entry = state.entries.find((candidate) => candidate.id === id);
     if (!entry) return {};
-    disposeEntryResources(entry);
+    disposeEntryResources(entry, state);
     return {
       currentGameId: state.currentGameId === id ? null : state.currentGameId,
       entries: state.entries.filter((candidate) => candidate.id !== id),
@@ -224,7 +262,7 @@ const disposeEntry = (id: string) => {
 const disposeAllEntries = () => {
   store.setState((state) => {
     if (!state.entries.length) return {};
-    for (const entry of state.entries) disposeEntryResources(entry);
+    for (const entry of state.entries) disposeEntryResources(entry, state);
     return { currentGameId: null, entries: [] };
   });
   setClosedGameName(null);
@@ -234,7 +272,7 @@ const clearApplyEntries = () => {
   store.setState((state) => {
     const applyEntries = new Set(state.entries.filter((entry) => entry.source === "apply").map((entry) => entry.id));
     for (const entry of state.entries) {
-      if (entry.source === "apply") disposeEntryResources(entry);
+      if (entry.source === "apply") disposeEntryResources(entry, state);
     }
     return {
       currentGameId: state.currentGameId && applyEntries.has(state.currentGameId) ? null : state.currentGameId,
@@ -262,6 +300,7 @@ export {
   getClosedGameName,
   getEmulatorSessionState,
   isLargeEntry,
+  offerApplyEntry,
   prepareEntry,
   releaseLargeEntries,
   releaseLargeEntriesOnRunStart,

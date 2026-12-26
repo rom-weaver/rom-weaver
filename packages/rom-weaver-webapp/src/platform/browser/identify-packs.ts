@@ -215,19 +215,69 @@ const assetUrl = (name: string) => new URL(`${DATA_ROOT}${name}`, document.baseU
 // name, so a bundle always reads the manifest it was built against and the file
 // can be cached as immutable like every other asset.
 const manifestUrl = (file: string) => new URL(`assets/${file}`, document.baseURI);
-let indexPromise: Promise<IdentifyIndex> | undefined;
-let catalogPromise: Promise<IdentifyCatalog | undefined> | undefined;
-let checksumRouterPromise: Promise<ChecksumRouter> | undefined;
-let titleIndexPromise: Promise<LoadedTitleIndex> | undefined;
-const packPromises = new Map<string, Promise<BrowserIdentifyPack>>();
 
-/** Drop every cached index, catalog, and pack promise so a retry rereads local assets. */
-const resetIdentifyPackCache = () => {
-  indexPromise = undefined;
-  catalogPromise = undefined;
-  checksumRouterPromise = undefined;
-  titleIndexPromise = undefined;
-  packPromises.clear();
+/** How long a download may run before a cancelled lookup counts it as stalled. */
+const STALLED_DOWNLOAD_MS = 5000;
+const TITLE_INDEX_DOWNLOAD = "title-index";
+
+type IdentifyDownload = { promise: Promise<unknown>; startedAt: number; state: "running" | "stalled" | "done" };
+const downloads = new Map<string, IdentifyDownload>();
+
+/** Settle like `fresh`, unless `stalled` was only slow and brings a usable value first. */
+const preferFirst = <T>(stalled: Promise<T>, fresh: Promise<T>, usable: (value: T) => boolean) =>
+  new Promise<T>((resolve, reject) => {
+    fresh.then(resolve, reject);
+    stalled.then(
+      (value) => {
+        if (usable(value)) resolve(value);
+      },
+      // Only the fresh request reports a failure.
+      () => undefined,
+    );
+  });
+
+/**
+ * Run `load` once per `key` and share its result with every lookup. A download that fails, or whose
+ * result `keep` rejects, is dropped so that a later lookup requests it again. One that looks stalled
+ * is requested again beside the old request, and the first to answer wins.
+ */
+const shareDownload = <T>(key: string, load: () => Promise<T>, keep: (value: T) => boolean = () => true) => {
+  const shared = downloads.get(key);
+  if (shared && shared.state !== "stalled") return shared.promise as Promise<T>;
+  const drop = () => {
+    if (downloads.get(key) === download) downloads.delete(key);
+  };
+  const fresh = load();
+  const promise = (shared ? preferFirst(shared.promise as Promise<T>, fresh, keep) : fresh).then(
+    (value) => {
+      download.state = "done";
+      if (!keep(value)) drop();
+      return value;
+    },
+    (error: unknown) => {
+      drop();
+      throw error;
+    },
+  );
+  const download: IdentifyDownload = { promise, startedAt: performance.now(), state: "running" };
+  downloads.set(key, download);
+  return promise;
+};
+
+/** Drop every cached index, catalog, and pack download so a retry rereads local assets. */
+const resetIdentifyPackCache = () => downloads.clear();
+
+/**
+ * Make the next lookup request the running downloads again if one of them looks stalled. All of them,
+ * because a younger one may be waiting for the stalled one. The old requests keep running: one that
+ * was only slow can still answer first. A marked download no longer counts here, so that a lookup
+ * cancelled on every keystroke requests a file again at most once per `STALLED_DOWNLOAD_MS`.
+ */
+const abandonStalledIdentifyDownloads = () => {
+  const now = performance.now();
+  const running = [...downloads.values()].filter(({ state }) => state === "running");
+  if (!running.some(({ startedAt }) => now - startedAt >= STALLED_DOWNLOAD_MS)) return;
+  for (const download of running) download.state = "stalled";
 };
 
 // The index is the first thing a lookup touches, so a failure here is a lookup
@@ -317,28 +367,10 @@ const loadIdentifyIndexAndCatalog = async (): Promise<{
   return { index, catalog };
 };
 
-const getIndex = (): Promise<IdentifyIndex> => {
-  if (!indexPromise) {
-    indexPromise = loadIndex().catch((error) => {
-      indexPromise = undefined;
-      throw error;
-    });
-  }
-  return indexPromise;
-};
+const getIndex = (): Promise<IdentifyIndex> => shareDownload("index", loadIndex);
 
-const getCatalog = (): Promise<IdentifyCatalog | undefined> => {
-  if (!catalogPromise) {
-    // A catalog that resolves unavailable (HTTP or parse failure) must not stay cached; a later lookup
-    // retries. A stalled fetch has no deadline and never settles, so it is not retried.
-    const pending: Promise<IdentifyCatalog | undefined> = loadCatalog().then((catalog) => {
-      if (!catalog && catalogPromise === pending) catalogPromise = undefined;
-      return catalog;
-    });
-    catalogPromise = pending;
-  }
-  return catalogPromise;
-};
+// A catalog that resolves unavailable (HTTP or parse failure) must not stay cached; a later lookup retries.
+const getCatalog = (): Promise<IdentifyCatalog | undefined> => shareDownload("catalog", loadCatalog, Boolean);
 
 const identifyPackGroups = (index: IdentifyIndex): IdentifyPackGroup[] => {
   const groups = index.groups ?? index.packGroups ?? [];
@@ -502,20 +534,12 @@ const fetchPackBytes = async (system: IdentifySystem): Promise<ArrayBuffer> => {
   return response.arrayBuffer();
 };
 
-const loadPack = (system: IdentifySystem): Promise<BrowserIdentifyPack> => {
-  const existing = packPromises.get(system.file);
-  if (existing) return existing;
-  const pending = (async () => {
+const loadPack = (system: IdentifySystem): Promise<BrowserIdentifyPack> =>
+  shareDownload(`pack:${system.file}`, async () => {
     const bytes = await fetchPackBytes(system);
     await verifyPackBytes(system, bytes);
     return toBrowserPack(system, bytes);
-  })().catch((error) => {
-    packPromises.delete(system.file);
-    throw error;
   });
-  packPromises.set(system.file, pending);
-  return pending;
-};
 
 /** Catalog platforms that never made it into the shipped index still get a loadable system record. */
 const systemForSlug = (index: IdentifyIndex, catalog: IdentifyCatalog | undefined, slug: string) => {
@@ -606,15 +630,7 @@ const loadChecksumRouter = async (): Promise<ChecksumRouter> => {
   return router;
 };
 
-const getChecksumRouter = (): Promise<ChecksumRouter> => {
-  if (!checksumRouterPromise) {
-    checksumRouterPromise = loadChecksumRouter().catch((error) => {
-      checksumRouterPromise = undefined;
-      throw error;
-    });
-  }
-  return checksumRouterPromise;
-};
+const getChecksumRouter = (): Promise<ChecksumRouter> => shareDownload("checksum-router", loadChecksumRouter);
 
 /**
  * Fetch, verify, and parse `title-index.json`. A name search with no index is
@@ -701,15 +717,7 @@ const loadTitleIndex = async (): Promise<LoadedTitleIndex> => {
   return { blob: new Blob([searchable], { type: "application/json" }), fileName: entry.file };
 };
 
-const getTitleIndex = (): Promise<LoadedTitleIndex> => {
-  if (!titleIndexPromise) {
-    titleIndexPromise = loadTitleIndex().catch((error) => {
-      titleIndexPromise = undefined;
-      throw error;
-    });
-  }
-  return titleIndexPromise;
-};
+const getTitleIndex = (): Promise<LoadedTitleIndex> => shareDownload(TITLE_INDEX_DOWNLOAD, loadTitleIndex);
 
 /** One title hit: the base title and the one pack it was found in. */
 type IdentifyTitleHit = {
@@ -720,7 +728,8 @@ type IdentifyTitleHit = {
 
 /** Validate the title index and attach catalog system names before WASM stages it. */
 const loadIdentifyTitleIndex = async (onProgress?: (progress: { message?: string }) => void) => {
-  if (!titleIndexPromise) onProgress?.({ message: "Loading the game titles…" });
+  const shared = downloads.get(TITLE_INDEX_DOWNLOAD);
+  if (!shared || shared.state === "stalled") onProgress?.({ message: "Loading the game titles…" });
   return getTitleIndex();
 };
 
@@ -880,6 +889,7 @@ const loadIdentifyPackForPlatform = async (
 };
 
 export {
+  abandonStalledIdentifyDownloads,
   getIdentifyPackGroupState,
   identifyGroupIdsForHints,
   IdentifyDataUnavailableError,

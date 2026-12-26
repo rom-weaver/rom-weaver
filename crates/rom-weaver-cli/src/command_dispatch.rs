@@ -93,6 +93,7 @@ impl CliApp {
                 self.run_save(SaveCommands::Create(args))
             }
             Commands::Save(command) => self.run_save(command),
+            Commands::Header(command) => self.run_header(command),
             Commands::Tools(command) => self.run_tools(command),
             Commands::Verify(args) => self.run_chd_verify(args),
             Commands::PlanExtractBatch(args) => self.run_plan_extract_batch(args),
@@ -134,6 +135,10 @@ impl CliApp {
             Commands::Verify(_) | Commands::Tools(ToolsCommands::ChdVerify(_)) => "verify",
             Commands::Tools(ToolsCommands::Msu1(_)) => "rename",
             Commands::Tools(ToolsCommands::Lpl(_)) => "playlist",
+            Commands::Header(HeaderCommands::Remove(_)) => "header-remove",
+            Commands::Header(HeaderCommands::Add(_)) => "header-add",
+            Commands::Header(HeaderCommands::Repair(_)) => "header-repair",
+            Commands::Header(HeaderCommands::N64ByteOrder(_)) => "header-n64-byte-order",
             Commands::PlanExtractBatch(_) => "plan-extract-batch",
         }
     }

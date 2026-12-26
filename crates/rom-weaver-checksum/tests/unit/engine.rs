@@ -126,6 +126,26 @@ fn write_patterned_file(path: &Path, len: usize) {
     }
 }
 
+/// Random bytes, with a random length below `max_len`. `vec(any::<u8>(), ..)` builds and drops a
+/// proptest value per byte, which took over 20 seconds for each test that uses this.
+fn random_bytes(max_len: usize) -> impl Strategy<Value = Vec<u8>> {
+    (0..max_len, any::<u64>()).prop_map(|(len, seed)| splitmix64_bytes(len, seed))
+}
+
+fn splitmix64_bytes(len: usize, seed: u64) -> Vec<u8> {
+    let mut state = seed;
+    let mut bytes = Vec::with_capacity(len + 8);
+    while bytes.len() < len {
+        state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut word = state;
+        word = (word ^ (word >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        word = (word ^ (word >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        bytes.extend_from_slice(&(word ^ (word >> 31)).to_le_bytes());
+    }
+    bytes.truncate(len);
+    bytes
+}
+
 fn chunk_boundaries(data_len: usize, split_hints: &[u16]) -> Vec<usize> {
     let mut boundaries = Vec::with_capacity(split_hints.len() + 2);
     boundaries.push(0);
@@ -194,7 +214,7 @@ fn assert_parallel_range_for_algorithm(
 proptest! {
     #[test]
     fn crc32c_chunk_combine_matches_sequential(
-        data in proptest::collection::vec(any::<u8>(), 0..(512 * 1024)),
+        data in random_bytes(512 * 1024),
         split_hints in proptest::collection::vec(any::<u16>(), 0..32),
     ) {
         let boundaries = chunk_boundaries(data.len(), &split_hints);
@@ -215,7 +235,7 @@ proptest! {
 proptest! {
     #[test]
     fn crc16_chunk_combine_matches_sequential(
-        data in proptest::collection::vec(any::<u8>(), 0..(512 * 1024)),
+        data in random_bytes(512 * 1024),
         split_hints in proptest::collection::vec(any::<u16>(), 0..32),
     ) {
         let boundaries = chunk_boundaries(data.len(), &split_hints);
@@ -240,7 +260,7 @@ proptest! {
 proptest! {
     #[test]
     fn adler32_chunk_combine_matches_sequential(
-        data in proptest::collection::vec(any::<u8>(), 0..(512 * 1024)),
+        data in random_bytes(512 * 1024),
         split_hints in proptest::collection::vec(any::<u16>(), 0..32),
     ) {
         let boundaries = chunk_boundaries(data.len(), &split_hints);
@@ -879,7 +899,7 @@ fn combine_crc32_partials_empty_vec_returns_fresh_hasher() {
 proptest! {
     #[test]
     fn crc32_chunk_combine_matches_sequential(
-        data in proptest::collection::vec(any::<u8>(), 0..(512 * 1024)),
+        data in random_bytes(512 * 1024),
         split_hints in proptest::collection::vec(any::<u16>(), 0..32),
     ) {
         let boundaries = chunk_boundaries(data.len(), &split_hints);
@@ -2322,6 +2342,23 @@ fn direct_byte_and_file_hash_helpers_match_known_vectors() {
         values.get("md5").map(String::as_str),
         Some("25f9e794323b453885f5181f1b624d0b")
     );
+}
+
+#[test]
+fn a_cancelled_md5_of_a_file_stops() {
+    let temp = TestDir::new();
+    let file = temp.path().join("sample.bin");
+    fs::write(&file, b"123456789").expect("write fixture");
+    let cancel = rom_weaver_core::CancellationToken::new();
+    assert_eq!(
+        crate::md5_file_cancelable(&file, &cancel).expect("md5"),
+        crate::md5_bytes(b"123456789")
+    );
+    cancel.cancel();
+    assert!(matches!(
+        crate::md5_file_cancelable(&file, &cancel),
+        Err(rom_weaver_core::RomWeaverError::Cancelled)
+    ));
 }
 
 #[test]

@@ -14,6 +14,8 @@ const SHA1 = "a".repeat(40);
 const COPY = `${SHA1}-conflict`;
 const BLANK = [0xff, 0xff];
 
+let database: ReturnType<typeof createMemoryIndexedDb>;
+
 const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
 const importSave = async (bytes: number[]) => {
   await importEmulatorSavePart({ data: new Uint8Array(bytes), part: "sram", sha1: SHA1 });
@@ -24,7 +26,12 @@ const stored = async (gameId = SHA1) => {
 };
 
 /** The game running in its own browser tab: a second copy of the storage module over the same database. */
-const openTab = async ({ core = "snes", hideAtStart = false, saveId = SHA1 } = {}) => {
+const openTab = async ({
+  core = "snes",
+  hideAtStart = false,
+  onReadFailed = undefined as (() => void) | undefined,
+  saveId = SHA1,
+} = {}) => {
   vi.resetModules();
   const { registerEmulatorSaveBridge } = await import("../../src/storage/browser/emulator-saves.ts");
   const frame = document.createElement("iframe");
@@ -34,7 +41,7 @@ const openTab = async ({ core = "snes", hideAtStart = false, saveId = SHA1 } = {
   });
   document.body.append(frame);
   const player = attachPlayer(frame, BLANK);
-  const stop = registerEmulatorSaveBridge(frame, saveId);
+  const stop = registerEmulatorSaveBridge(frame, saveId, { onReadFailed });
   const sendVisibility = (kind: string) =>
     frame.contentWindow?.postMessage({ gameId: saveId, kind, source: "rom-weaver-emulator" }, "*");
   const loadSave = async () => {
@@ -62,7 +69,8 @@ const openTab = async ({ core = "snes", hideAtStart = false, saveId = SHA1 } = {
 };
 
 beforeEach(() => {
-  vi.stubGlobal("indexedDB", createMemoryIndexedDb().factory);
+  database = createMemoryIndexedDb();
+  vi.stubGlobal("indexedDB", database.factory);
   // happy-dom has no `window.origin`, which the save bridge checks on each message.
   vi.stubGlobal("origin", window.location.origin);
   // The fixture runs the player's bridge script, so the EmulatorJS loader stays out.
@@ -221,5 +229,69 @@ describe("a stored save that only its own game changes", () => {
     await player.hide();
     await idle.hide();
     expect([await stored(), await stored(COPY)]).toEqual([[3, 4], undefined]);
+  });
+});
+
+describe("a stored save that could not be read as its game started", () => {
+  /** Storage fails for as long as the page keeps trying to read the save, then works again. */
+  const openUnread = async (options: Parameters<typeof openTab>[0] = {}) => {
+    const onReadFailed = vi.fn();
+    database.failOpens(Number.POSITIVE_INFINITY);
+    const player = await openTab({ ...options, onReadFailed });
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    database.failOpens(0);
+    return { ...player, onReadFailed };
+  };
+
+  it("is loaded when a later try can read it", async () => {
+    await importSave([1, 2]);
+    const onReadFailed = vi.fn();
+    database.failOpens(1);
+    const player = await openTab({ onReadFailed });
+    await vi.waitFor(() => expect(Array.from(player.memory())).toEqual([1, 2]));
+    player.saveInGame([3, 4]);
+    await player.hide();
+    expect([await stored(), await stored(COPY)]).toEqual([[3, 4], undefined]);
+    expect(onReadFailed).not.toHaveBeenCalled();
+  });
+
+  it("stays, and what the game saves goes to a copy beside it", async () => {
+    await importSave([1, 2]);
+    const player = await openUnread();
+
+    await player.hide();
+    expect([await stored(), await stored(COPY)]).toEqual([[1, 2], undefined]);
+    player.saveInGame([3, 4]);
+    await player.hide();
+    player.saveInGame([5, 6]);
+    await player.stop();
+    expect([await stored(), await stored(COPY), await stored(`${COPY}-1`)]).toEqual([[1, 2], [5, 6], undefined]);
+    expect(player.onReadFailed).toHaveBeenCalledOnce();
+  });
+
+  it("does not keep the game from storing its first save when there was none", async () => {
+    const player = await openUnread();
+    player.saveInGame([3, 4]);
+    await player.hide();
+    expect([await stored(), await stored(COPY)]).toEqual([[3, 4], undefined]);
+  });
+
+  it("stays when it is the shared PlayStation 2 card, and the next game stores to it again", async () => {
+    const card = (first: number) => new Uint8Array(8_650_752).fill(first, 0, 2);
+    await importPs2MemoryCard(card(1));
+    const ps2 = { core: "tabstationtoo", saveId: PS2_MEMORY_CARD_ID };
+    const player = await openUnread(ps2);
+    expect(player.memory()).toHaveLength(8_650_752);
+    player.saveInGame(card(2));
+    await player.hide();
+    await vi.waitFor(async () => expect(await stored(`${PS2_MEMORY_CARD_ID}-conflict`)).toEqual([2, 2]));
+    expect(await stored(PS2_MEMORY_CARD_ID)).toEqual([1, 1]);
+    await player.stop();
+
+    const next = await openTab(ps2);
+    await vi.waitFor(() => expect(Array.from(next.memory().subarray(0, 2))).toEqual([1, 1]));
+    next.saveInGame(card(3));
+    await next.hide();
+    await vi.waitFor(async () => expect(await stored(PS2_MEMORY_CARD_ID)).toEqual([3, 3]));
   });
 });

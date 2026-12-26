@@ -1,4 +1,5 @@
 import { cleanupBrowserOpfsRunScratch } from "../../wasm/browser-opfs-run-cleanup.ts";
+import { RomWeaverError } from "../../lib/errors.ts";
 import { createLogger } from "../../lib/logging.ts";
 import { requestBrowserOpfsStorage, type BrowserOpfsEntry } from "../../workers/protocol/browser-opfs-worker-client.ts";
 
@@ -32,6 +33,16 @@ class BootSweepFailure extends Error {
 }
 let bootSweepFailureLogged = false;
 let bootCleanupPromise: Promise<void> | null = null;
+let bootCleanupSettled = false;
+// A sweep takes a second or two. A tab that holds it this long is suspended or stuck.
+const OTHER_TAB_SWEEP_LIMIT_MS = 20_000;
+const OTHER_TAB_SWEEP_CHECK_MS = 1_000;
+let reportOtherTabStall: (error: Error) => void = () => undefined;
+// Rejects once another tab has held up this page's boot for the limit above.
+const otherTabStall = new Promise<never>((_resolve, reject) => {
+  reportOtherTabStall = reject;
+});
+otherTabStall.catch(() => undefined);
 // In-flight user-requested reset sweeps; commands wait for them like they wait for the boot sweep.
 const pendingResetSweeps = new Set<Promise<void>>();
 const ownedTransientOpfsPaths = new Set<string>();
@@ -120,6 +131,25 @@ const sweepStaleLibarchiveTemps = async (): Promise<void> => {
   );
 };
 
+/**
+ * Another tab holds the exclusive boot lock. The browser can suspend that tab in the middle of its sweep, which it
+ * finishes once it wakes, so this page MUST NOT write scratch before then. It can only tell the visitor what it
+ * waits for. The time is counted in short waits, so a device that slept does not use it up.
+ */
+const watchOtherTabSweep = async (): Promise<void> => {
+  for (let waitedMs = 0; waitedMs < OTHER_TAB_SWEEP_LIMIT_MS; waitedMs += OTHER_TAB_SWEEP_CHECK_MS) {
+    await new Promise((resolve) => setTimeout(resolve, OTHER_TAB_SWEEP_CHECK_MS));
+    if (bootCleanupSettled) return;
+  }
+  logger.warn("Another tab holds the boot sweep; work waits for it", { waitedMs: OTHER_TAB_SWEEP_LIMIT_MS });
+  reportOtherTabStall(
+    new RomWeaverError(
+      "STORAGE_UNAVAILABLE",
+      "Another rom-weaver tab has not finished clearing its old files. Close that tab, then try again.",
+    ),
+  );
+};
+
 const startBrowserOpfsBootCleanup = (): Promise<void> => {
   if (!bootCleanupPromise) {
     const cleanup = async () => {
@@ -143,6 +173,8 @@ const startBrowserOpfsBootCleanup = (): Promise<void> => {
                   sweepFailed = true;
                   sweepError = error;
                 });
+              } else {
+                void watchOtherTabSweep();
               }
               void locks
                 .request(name, { mode: "shared" }, () => {
@@ -159,17 +191,23 @@ const startBrowserOpfsBootCleanup = (): Promise<void> => {
       : cleanup().catch((error: unknown) => {
           throw new BootSweepFailure(error);
         });
+    const settled = () => {
+      bootCleanupSettled = true;
+    };
+    bootCleanupPromise.then(settled, settled);
   }
   return bootCleanupPromise;
 };
 
 // Starts the boot sweep when no caller has yet, then waits for it and any in-flight reset sweep. A failed sweep
 // only leaves stale scratch behind, so it is logged and work proceeds; a reset sweep's own failure is reported
-// to whoever started it. The boot caller of `startBrowserOpfsBootCleanup` still sees the rejection.
+// to whoever started it. The boot caller of `startBrowserOpfsBootCleanup` still sees the rejection. While another
+// tab holds up the boot for too long this rejects too, and a later call works once that tab is out of the way.
 const waitForBrowserOpfsBootCleanup = async (): Promise<void> => {
   const resets = [...pendingResetSweeps].map((sweep) => sweep.catch(() => undefined));
   await Promise.all(resets);
-  await startBrowserOpfsBootCleanup().catch((error: unknown) => {
+  const boot = startBrowserOpfsBootCleanup();
+  await (bootCleanupSettled ? boot : Promise.race([boot, otherTabStall])).catch((error: unknown) => {
     // A failed lease request still rejects: without the lifetime lease another tab could sweep live scratch.
     if (!(error instanceof BootSweepFailure)) throw error;
     if (bootSweepFailureLogged) return;

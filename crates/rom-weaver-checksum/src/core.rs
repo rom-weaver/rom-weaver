@@ -22,8 +22,8 @@ use crc32c::crc32c_append;
 use crc32fast::Hasher as Crc32Hasher;
 use md5::{Digest as Md5Digest, Md5};
 use rom_weaver_core::{
-    ChecksumRequest, OperationContext, OperationFamily, OperationReport, Result, RomWeaverError,
-    ThreadCapability, ThreadExecution,
+    CancellationToken, ChecksumRequest, OperationContext, OperationFamily, OperationReport, Result,
+    RomWeaverError, ThreadCapability, ThreadExecution,
 };
 use serde_json::json;
 use sha1::Sha1;
@@ -818,10 +818,16 @@ pub fn md5_bytes(bytes: &[u8]) -> [u8; 16] {
 }
 
 pub fn md5_file(path: &Path) -> Result<[u8; 16]> {
+    md5_file_cancelable(path, &CancellationToken::new())
+}
+
+/// Like [`md5_file`], but checks `cancel` before each read.
+pub fn md5_file_cancelable(path: &Path, cancel: &CancellationToken) -> Result<[u8; 16]> {
     let mut file = File::open(path)?;
     let mut hasher = Md5::new();
     let mut buffer = vec![0u8; MD5_IO_BUFFER_SIZE];
     loop {
+        cancel.check()?;
         let read = file.read(&mut buffer)?;
         if read == 0 {
             break;

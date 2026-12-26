@@ -1,17 +1,17 @@
 use super::*;
 
 impl CliApp {
-    fn require_ppf_undo_outputs_available(outputs: &[PathBuf], force: bool) -> Result<()> {
+    pub(super) fn require_tool_outputs_available(outputs: &[PathBuf], force: bool) -> Result<()> {
         for output in outputs {
-            Self::check_ppf_undo_output(output, force)?;
+            Self::check_tool_output_available(output, force)?;
             ensure_output_available(output, force)?;
         }
         Ok(())
     }
 
     /// Refuses an occupied output without claiming the name, for a dry run too.
-    pub(super) fn check_ppf_undo_output(output: &Path, force: bool) -> Result<()> {
-        trace!(output = %output.display(), force, "checking PPF undo output availability");
+    pub(super) fn check_tool_output_available(output: &Path, force: bool) -> Result<()> {
+        trace!(output = %output.display(), force, "checking output availability");
         // `check_output_available` follows links and passes a dangling one, which
         // still occupies the name.
         let dangling = !output.exists() && fs::symlink_metadata(output).is_ok();
@@ -24,11 +24,15 @@ impl CliApp {
     /// Publishes a finished output. Without `--force` the install never clobbers; a
     /// forced run over an existing output replaces it through [`StagedOutput`], which
     /// keeps the original on failure when it can stage beside it.
-    fn publish_ppf_undo_output(source: &Path, destination: &Path, force: bool) -> Result<()> {
+    pub(super) fn publish_tool_output(
+        source: &Path,
+        destination: &Path,
+        force: bool,
+    ) -> Result<()> {
         if !force || fs::symlink_metadata(destination).is_err() {
             return Self::copy_to_new_output_file(source, destination);
         }
-        trace!(output = %destination.display(), "replacing existing PPF undo output");
+        trace!(output = %destination.display(), "replacing existing tool output");
         let staged = StagedOutput::new(destination)?;
         rom_weaver_core::copy_file_naming_paths(source, staged.path())?;
         staged.commit()
@@ -355,7 +359,7 @@ impl CliApp {
         context.cancel().check()?;
         // Preserve undo/compression diagnostics, then validate every destination
         // before publishing any part of a disc. Dangling links are occupied too.
-        Self::require_ppf_undo_outputs_available(&outputs, args.force)?;
+        Self::require_tool_outputs_available(&outputs, args.force)?;
         if let Some(parent) = output
             .parent()
             .filter(|parent| !parent.as_os_str().is_empty())
@@ -380,13 +384,13 @@ impl CliApp {
                 {
                     fs::create_dir_all(parent).io_op(IoOp::CreateDir, parent)?;
                 }
-                Self::publish_ppf_undo_output(source, destination, args.force)?;
+                Self::publish_tool_output(source, destination, args.force)?;
             }
             report
                 .label
                 .push_str(&format!("; wrote full disc beside `{}`", output.display()));
         } else {
-            Self::publish_ppf_undo_output(&ready_output, &output, args.force)?;
+            Self::publish_tool_output(&ready_output, &output, args.force)?;
         }
         Ok(Self::attach_emitted_files_details(
             report,
