@@ -153,7 +153,7 @@ Some dumps carry a copier header the patch author may or may not have included (
 
 The browser uses the engine's checksum variants to resolve headers without re-hashing. A `remove-header` row carries `transforms.removeHeader`, including `strippedBytes`, `retainOnOutput`, and the extension pair. When `lib/workflow/apply-header-resolution.ts` proves a headerless basis, staging strips the header and sends `removeHeader`. Otherwise it sends `auto`, including for the first patch, so the engine can infer the basis. The download filename follows the path the engine emits, including any extension change.
 
-`resolveApplyHeaderMode` returns `decided: false` when the browser cannot prove the basis. The header control shows `auto` through `formatHeaderAutoLabel` because the engine must resolve the result during apply.
+`resolveApplyHeaderMode` returns `decided: false` when the browser cannot prove the basis. The header control shows **Automatic** through `formatHeaderAutoLabel` because the engine must resolve the result during apply.
 
 ## Dreamcast `.dcp` patches (the filesystem-level apply path)
 

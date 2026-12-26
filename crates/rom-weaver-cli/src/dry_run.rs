@@ -62,6 +62,8 @@ impl CliApp {
                 Some(self.plan_patch_validate_dry_run(args))
             }
             Commands::Extract(args) => Some(self.plan_extract_dry_run(args)),
+            #[cfg(not(target_arch = "wasm32"))]
+            Commands::Convert(args) => Some(self.plan_convert_dry_run(args)),
             Commands::Ingest(args) => Some(self.plan_ingest_dry_run(args)),
             Commands::Patch(PatchCommands::Create(args)) => {
                 Some(self.plan_patch_create_dry_run(args))
@@ -210,6 +212,32 @@ impl CliApp {
                     .to_string(),
             ],
         )
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn plan_convert_dry_run(&self, args: &ConvertCommand) -> AppRunOutcome {
+        match self.plan_convert(args) {
+            Ok(plan) => self.plan_report(
+                "convert",
+                OperationFamily::Container,
+                &format!(
+                    "dry run: would convert `{}` to {}; nothing written",
+                    args.input.display(),
+                    plan.format
+                ),
+                PlanReportOptions {
+                    writes: plan
+                        .writes
+                        .iter()
+                        .map(|path| path.display().to_string())
+                        .collect(),
+                    notes: plan.notes,
+                    warnings: plan.warnings,
+                    ..PlanReportOptions::default()
+                },
+            ),
+            Err(report) => self.finish("convert", *report),
+        }
     }
 
     /// Fail an extract plan where the real run would without asking a question: no container

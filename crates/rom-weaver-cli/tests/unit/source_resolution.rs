@@ -96,6 +96,7 @@ fn options(
         kind_filter,
         mode,
         stop_on_single_payload_codec: false,
+        split_bin: false,
     }
 }
 

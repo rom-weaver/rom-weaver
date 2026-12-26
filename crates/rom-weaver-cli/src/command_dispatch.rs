@@ -63,6 +63,8 @@ impl CliApp {
                 args.dry_run |= self.dry_run;
                 self.run_compress(args)
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            Commands::Convert(args) => self.run_convert(args),
             Commands::Trim(mut args) => {
                 args.dry_run |= self.dry_run;
                 self.run_trim(args)
@@ -107,6 +109,8 @@ impl CliApp {
             Commands::Playlist(_) => "playlist",
             Commands::Cheat(_) => "cheat",
             Commands::Compress(_) => "compress",
+            #[cfg(not(target_arch = "wasm32"))]
+            Commands::Convert(_) => "convert",
             Commands::Trim(_) => "trim",
             Commands::Patch(PatchCommands::Apply(_)) => "patch-apply",
             Commands::Patch(PatchCommands::Validate(_)) => "patch-validate",

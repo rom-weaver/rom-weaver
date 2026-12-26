@@ -166,7 +166,7 @@ pub fn overwrite_refusal(output_path: &Path) -> RomWeaverError {
 /// cancelled leaves the original as it was. Dropping an uncommitted output removes the
 /// sibling. The output is written in place as before whenever a rename would lose
 /// something that writing in place keeps (other hard links, an owner, group, extended
-/// attribute, or ACL that a new file in the directory would not get, room for both
+/// attribute, ACL, or macOS file flag that a new file in the directory would not get, room for both
 /// copies) or no sibling can be made (an unwritable directory, a name too long for the
 /// prefix). Native only: the browser never replaces an existing output.
 #[derive(Debug)]

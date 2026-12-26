@@ -1882,7 +1882,7 @@ fn root_help_groups_commands_in_order() {
                     "Inspect",
                     vec!["probe", "identify", "checksum", "cheat", "formats", "test"]
                 ),
-                ("Convert", vec!["extract", "compress", "trim"]),
+                ("Convert", vec!["convert", "extract", "compress", "trim"]),
                 ("Patch", vec!["patch", "weave"]),
                 ("Organize", vec!["playlist", "save"]),
                 (

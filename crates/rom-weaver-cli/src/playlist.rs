@@ -431,6 +431,47 @@ fn plan_playlist(
     Ok(discs)
 }
 
+/// A disc or ROM and the files it needs beside it, each as (source, name beside the disc).
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) struct DiscFiles {
+    /// The disc sheet's text naming its renamed tracks; `None` when nothing was renamed or the
+    /// disc is not a sheet.
+    pub(super) sheet: Option<String>,
+    pub(super) companions: Vec<(PathBuf, String)>,
+}
+
+/// The files `disc` needs beside it. `stem` renames them after a disc of that name, as
+/// `playlist --rename` does.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn disc_files(disc: &Path, stem: Option<&str>) -> Result<DiscFiles> {
+    let planned = plan_playlist(&[disc.to_path_buf()], false, true, &BTreeMap::new())?;
+    let Some(planned) = planned.into_iter().next() else {
+        return Ok(DiscFiles {
+            sheet: None,
+            companions: Vec::new(),
+        });
+    };
+    let names = match stem {
+        Some(stem) => renamed_companions(&planned, stem),
+        None => planned
+            .companions
+            .iter()
+            .map(|companion| companion.name.clone())
+            .collect(),
+    };
+    let sheet = match copied_disc_source(&planned, &names, stem.is_some())? {
+        BundleSource::Sheet { text, .. } => Some(text),
+        _ => None,
+    };
+    let companions = planned
+        .companions
+        .into_iter()
+        .map(|companion| companion.source)
+        .zip(names)
+        .collect();
+    Ok(DiscFiles { sheet, companions })
+}
+
 enum BundleSource {
     File(PathBuf),
     Text(String),
