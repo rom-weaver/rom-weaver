@@ -922,9 +922,12 @@ fn a_second_ctrl_c_after_the_changes_still_lists_the_files() {
     use std::os::unix::process::CommandExt;
     use std::time::{Duration, Instant};
     let temp = setup_temp_dir();
-    let source = temp.path().join("d1.chd");
+    let dir = temp.path().join("discs");
+    fs::create_dir(&dir).expect("discs");
+    let source = dir.join("d1.chd");
     fs::write(&source, "disc").expect("source");
-    let target = temp.path().join("X (Disc 1).chd");
+    let target = dir.join("X (Disc 1).chd");
+    fs::write(&target, "old").expect("replaced file");
 
     let mut ends = [0; 2];
     // SAFETY: `ends` holds the two descriptors pipe() writes.
@@ -946,7 +949,7 @@ fn a_second_ctrl_c_after_the_changes_still_lists_the_files() {
 
     let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin("rom-weaver"));
     command
-        .args(["rename", "--name", "X", "-i"])
+        .args(["rename", "--name", "X", "--force", "-i"])
         .arg(&source)
         .stdout(std::process::Stdio::from(OwnedFd::from(writer)))
         .stderr(std::process::Stdio::piped());
@@ -962,8 +965,16 @@ fn a_second_ctrl_c_after_the_changes_still_lists_the_files() {
     // The command also holds the write end, which would keep the pipe from ending.
     drop(command);
     let deadline = Instant::now() + Duration::from_secs(60);
-    while source.exists() || !target.exists() {
-        assert!(Instant::now() < deadline, "the move never happened");
+    // The run keeps the replaced file under another name until its changes are final, so a folder
+    // with only the new file means that a Ctrl-C can no longer undo them. The move alone does not.
+    let names = || -> Vec<_> {
+        let entries = fs::read_dir(&dir).expect("list");
+        entries
+            .map(|entry| entry.expect("entry").file_name())
+            .collect()
+    };
+    while names() != ["X (Disc 1).chd"] {
+        assert!(Instant::now() < deadline, "the changes never became final");
         assert!(child.try_wait().expect("status").is_none(), "ended early");
         std::thread::sleep(Duration::from_millis(1));
     }
@@ -986,6 +997,7 @@ fn a_second_ctrl_c_after_the_changes_still_lists_the_files() {
         output.trim()
     );
     assert!(said.contains("already"), "{said}");
+    assert_eq!(text(&target), "disc");
 }
 
 /// The `.cue` names directly in `dir`, sorted.
