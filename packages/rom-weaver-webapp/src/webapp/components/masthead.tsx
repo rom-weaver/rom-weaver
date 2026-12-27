@@ -380,7 +380,7 @@ const Masthead = ({
         clear();
         return;
       }
-      const covered = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      const covered = Math.max(0, layoutHeight - viewport.height - viewport.offsetTop);
       root.style.setProperty("--keyboard-inset", `${Math.round(covered)}px`);
       root.style.setProperty("--keyboard-view-height", `${Math.round(viewport.height)}px`);
     };

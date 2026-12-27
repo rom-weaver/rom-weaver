@@ -230,9 +230,13 @@
   transform: none;
   animation: none;
 }
-/* Only a result list gives up height; the bare bar would slide over the tiles. */
+/* Only a result list gives up height; the bare bar would slide over the tiles.
+   With a query it is the sheet's only child, so the sheet's own edge and
+   rounded corners show. */
 .rw-app .find-palette.is-embedded[data-has-query] {
   flex-shrink: 1;
+  background: transparent;
+  border-block-start: 0;
 }
 .rw-app .find-palette.is-embedded .find-box {
   gap: 10px;
