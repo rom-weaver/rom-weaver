@@ -3,6 +3,7 @@ import {
   classifyDropEntry,
   countDropEntries,
   isEmulatorSaveExportName,
+  isSaveFileName,
   isWrongPageDrop,
   isUsableDropFile,
   planDropDestinations,
@@ -11,6 +12,7 @@ import {
   planRoutedDrop,
   readDropEntries,
 } from "../../src/public/react/drop-destination.ts";
+import { readConvertMode } from "../../src/webapp/convert-mode.ts";
 import { GUIDE_CONVERSIONS, guideFilesFor } from "../../src/webapp/guide-conversion.ts";
 
 const counts = (...names: string[]) => countDropEntries(names.map((name) => ({ name })));
@@ -25,6 +27,33 @@ describe("classifyDropEntry", () => {
     expect(classifyDropEntry({ name: "game.ssm" })).toBe("save");
     expect(classifyDropEntry({ name: "game.brm" })).toBe("save");
     expect(classifyDropEntry({ name: "readme.txt" })).toBe("unknown");
+  });
+
+  it("reads the save files that the player converts, and a DexDrive .n64 as a ROM", () => {
+    for (const name of [
+      "a.dsv",
+      "a.duc",
+      "a.sps",
+      "a.xps",
+      "a.gsv",
+      "a.gme",
+      "a.vmp",
+      "a.mcs",
+      "a.psv",
+      "a.gci",
+      "a.gcs",
+    ]) {
+      expect(classifyDropEntry({ name }), name).toBe("save");
+    }
+    expect(classifyDropEntry({ name: "a.n64" })).toBe("rom");
+    // PS2 is an alpha feature, so its saves are no saves while alpha tools are off.
+    expect(classifyDropEntry({ name: "a.psu" })).toBe("unknown");
+  });
+
+  it("reads Dolphin's own card image as a save, and any other .raw as a disc track", () => {
+    expect(classifyDropEntry({ name: "MemoryCardA.USA.raw" })).toBe("save");
+    expect(isSaveFileName("Card/MemoryCardB.raw")).toBe(true);
+    expect(isSaveFileName("track01.raw")).toBe(false);
   });
 
   it("counts an archive as a ROM unless its name or listing says patch", () => {
@@ -81,8 +110,27 @@ describe("planDropDestinations", () => {
     expect(plan("Pokemon Red.gb", "Pokemon Red.sav")).toEqual({ destinations: ["test"], mixed: false });
   });
 
-  it("asks whether to edit or play a save alone, and sends saves with patches to Apply", () => {
-    expect(plan("Pokemon Red.sav")).toEqual({ destinations: ["save-editor", "test"], mixed: false });
+  it("sends every save it offers to convert to the Saves side of Convert", () => {
+    const names = [
+      "a.sav",
+      "a.srm",
+      "a.mcr",
+      "a.dsv",
+      "a.sps",
+      "a.gsv",
+      "a.vmp",
+      "a.psv",
+      "a.gci",
+      "MemoryCardA.USA.raw",
+    ];
+    for (const name of names) {
+      expect(plan(name).destinations, name).toContain("convert");
+      expect(readConvertMode([new File([], name)]), name).toBe("saves");
+    }
+  });
+
+  it("asks whether to edit, convert, or play a save alone, and sends saves with patches to Apply", () => {
+    expect(plan("Pokemon Red.sav")).toEqual({ destinations: ["save-editor", "convert", "test"], mixed: false });
     expect(plan("Pokemon Red.sav", "fix.ips")).toEqual({ destinations: ["patcher"], mixed: false });
   });
 
@@ -184,6 +232,9 @@ describe("isWrongPageDrop", () => {
     ["playlist", "Game (Disc 1).chd"],
     ["ppf-undo", "undo.ppf"],
     ["save-editor", "game.sav"],
+    ["save-editor", "card.gcs"],
+    ["save-editor", "card.n64"],
+    ["save-editor", "vmu.bin"],
     ["test", "game.sfc"],
     ["test", "game.sav"],
     ["test", "game.zip"],
@@ -353,5 +404,7 @@ describe("isUsableDropFile", () => {
     expect(isUsableDropFile("save-editor", "game.sav")).toBe(true);
     expect(isUsableDropFile("save-editor", "game.sfc")).toBe(false);
     expect(isUsableDropFile("convert", "game.chd")).toBe(true);
+    expect(isUsableDropFile("convert", "game.sav")).toBe(true);
+    expect(isUsableDropFile("convert", "fix.ips")).toBe(false);
   });
 });

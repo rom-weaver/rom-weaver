@@ -57,9 +57,9 @@ The [format reference](formats.md) owns the complete container, codec, checksum,
 | Play and test a ROM | Play a supported game or check a patched result with the built-in emulator, with controller input and saves. | [Browser](../how-to/test-roms-in-browser.md); [supported systems](formats.md#browser-emulator-support) |
 | Boot-check a ROM | Start a ROM without a window for a fixed number of frames and save the last frame. No controller input or gameplay. | [CLI](../how-to/test-roms-cli.md) with the optional native emulator runtime for Linux x86-64, macOS, and Windows x64; flags in [Native ROM testing](cli.md#native-rom-testing) |
 | Store and export emulator saves | Keep progress in this browser and download a backup for another device. | [Browser only](../how-to/test-roms-in-browser.md#export-and-restore-a-save) |
-| Edit a game save | Change supported properties in the game's saved progress, then download a separate copy. | [Browser](../how-to/edit-gen3-saves.md) and [CLI](../how-to/cli-save.md) |
+| Edit a game save | Change supported properties in the game's saved progress, then download a separate copy. | [Browser](../how-to/edit-game-saves.md) and [CLI](../how-to/cli-save.md) |
 | Create a game save | Make a fresh supported save, or use an existing save as a template. | [Browser](../how-to/create-game-saves-browser.md) and [CLI](../how-to/create-game-saves-cli.md) |
-| Convert a game save | Move a save between emulator and flashcart layouts, join or split Nintendo 64 saves, and pad or trim a save. | [Browser](../how-to/convert-game-saves-browser.md) and [CLI](../how-to/convert-game-saves-cli.md) |
+| Convert a game save | Move a save between emulator, flashcart, and RetroArch layouts, split a memory card into its saves, join or split Nintendo 64 saves, and pad or trim a save. | [Browser](../how-to/convert-game-saves-browser.md) and [CLI](../how-to/convert-game-saves-cli.md) |
 
 The [Save Editor reference](save-editor.md) lists the exact games, layouts, fields, and generation limits. A game save and an emulator save state are different files. The editor does not edit save states.
 

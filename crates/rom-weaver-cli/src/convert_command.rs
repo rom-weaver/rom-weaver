@@ -102,6 +102,7 @@ impl ConvertRun<'_> {
             no_ignore: self.args.no_ignore,
             split_bin: self.args.split_bin,
             one_layer: false,
+            parent: self.args.parent.as_deref(),
         }
     }
 }
@@ -320,7 +321,7 @@ impl CliApp {
                 split_bin: false,
                 ignore_common_files: false,
                 overwrite: true,
-                parent: None,
+                parent: run.args.parent.clone(),
                 containing_archive: None,
             },
             run.context,
@@ -373,6 +374,25 @@ impl CliApp {
             &args.input,
             threads.clone(),
         ) {
+            return Err(Box::new(report));
+        }
+        if let Some(parent) = args.parent.as_deref()
+            && let Some(report) = self
+                .require_readable_file(
+                    OperationFamily::Container,
+                    format.clone(),
+                    parent,
+                    threads.clone(),
+                )
+                .or_else(|| {
+                    Self::reject_chd_parent_for_non_chd(
+                        COMMAND,
+                        self.containers.probe(&args.input).as_deref(),
+                        Some(parent),
+                        &args.input,
+                    )
+                })
+        {
             return Err(Box::new(report));
         }
         if args.output.exists() && paths_refer_to_same_file(&args.input, &args.output) {
@@ -610,6 +630,7 @@ impl CliApp {
                             ConvertPayloadOptions {
                                 one_layer: true,
                                 no_ignore: true,
+                                parent: run.args.parent.as_deref(),
                                 ..ConvertPayloadOptions::default()
                             },
                             run.context,

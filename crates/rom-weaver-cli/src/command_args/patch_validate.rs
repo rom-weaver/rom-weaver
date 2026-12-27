@@ -100,16 +100,24 @@ pub struct PatchValidateCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub expect_in: Vec<String>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long,
-            help = "Remove the ROM's copier header before checking (A78, LNX, NES, FDS, SMC signatures, plus the SNES and PCE size rules)"
-        )
-    )]
+    /// The browser's form of `--patch-header strip`.
+    #[cfg_attr(not(target_arch = "wasm32"), arg(skip))]
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub strip_header: bool,
+    /// Native-only, as `patch apply --patch-header`. Absent leaves `strip_header` in charge.
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long = "patch-header",
+            value_enum,
+            default_value = "auto",
+            help = "Check the ROM with or without its copier header: auto (work it out as `patch apply` does), keep, or strip"
+        )
+    )]
+    #[serde(skip)]
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    pub patch_header: Option<PatchApplyHeaderMode>,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(

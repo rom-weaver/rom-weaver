@@ -86,10 +86,10 @@ The editor lists retail games only. A Super Mario World or Super Mario 64 hack s
 
 ## Test the edited save
 
-Load the copy in your emulator, or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-gen3-saves.md#test-the-edited-copy) covers both.
+Load the copy in your emulator, or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
 
 ## Related
 
-- [How to use the online game save editor](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
+- [How to use the online game save editor](edit-game-saves.md): recognition, safety checks, and backups for every supported game.
 - [Games by platform](../reference/save-editor.md#games-by-platform): every supported game and its profiles.
 - [Edit a game save from the CLI](cli-save.md): the same edits from a terminal.

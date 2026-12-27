@@ -267,8 +267,8 @@ fn rename_copies_an_msu1_archive_only_when_asked() {
 }
 
 #[test]
-fn playlist_folder_output_moves_discs_unless_copy_is_asked() {
-    for (mode, stays) in [(&[][..], false), (&["--mode", "copy"], true)] {
+fn playlist_folder_output_copies_discs_unless_move_is_asked() {
+    for (mode, stays) in [(&[][..], true), (&["--mode", "move"], false)] {
         let temp = setup_temp_dir();
         let dir = temp.path().join("discs");
         let one = write_disc(&dir, "d1");
@@ -397,7 +397,7 @@ fn a_move_refuses_a_symlinked_disc_sheet_and_copy_keeps_the_link() {
             &["rename", "-i", link_text, "--name", "X", "--playlist"],
             &["rename", "-i", link_text, "--name", "X", "--dry-run"],
             &["playlist", "-i", link_text, "--rename", "--name", "X"],
-            &["playlist", "-i", link_text, "-o", &folder],
+            &["playlist", "-i", link_text, "-o", &folder, "--mode", "move"],
         ] {
             let json = run(args, 1);
 
@@ -720,7 +720,10 @@ fn a_byte_order_mark_does_not_hide_the_first_track() {
             run(&["rename", "-i", sheet, "--name", "Game", "--force"], 0);
             assert_tracks_and_sheet(&dir, extension, sheet_text);
         } else {
-            run(&["playlist", "-i", sheet, "-o", &out_arg], 0);
+            run(
+                &["playlist", "-i", sheet, "-o", &out_arg, "--mode", "move"],
+                0,
+            );
             assert_tracks_and_sheet(&out, extension, sheet_text);
             assert_eq!(
                 tree(&dir),
@@ -751,6 +754,8 @@ fn playlist_moves_zipped_discs() {
             discs[1].to_str().expect("utf-8"),
             "-o",
             out.to_str().expect("utf-8"),
+            "--mode",
+            "move",
         ],
         0,
     );

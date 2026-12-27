@@ -66,6 +66,7 @@ fn validate_command(input: &Path, patches: Vec<PathBuf>) -> PatchValidateCommand
         assume_in: Vec::new(),
         expect_in: Vec::new(),
         strip_header: false,
+        patch_header: None,
         n64_byte_order: None,
         ignore_checksum_validation: false,
         independent: false,

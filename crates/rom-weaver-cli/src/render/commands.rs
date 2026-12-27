@@ -102,12 +102,9 @@ pub(super) fn render_success(
     match event.command.as_str() {
         "probe" => render_container_or_patch(surface, event),
         "trim" if !has_emitted_files(event) => render_no_write(surface, event),
-        // A successful trim prints nothing on stdout. `render_verbose` (`-v`) and
-        // `output_confirmation_lines` (explicit `-o` on a terminal) report written files on stderr.
-        "trim" => {}
-        "extract" | "compress" | "convert" | "playlist" | "patch-apply" | "bundle-create"
-        | "save-convert" | "patch-undo" | "rename" | "header-remove" | "header-add"
-        | "header-repair" => {
+        "trim" | "extract" | "compress" | "convert" | "playlist" | "patch-apply"
+        | "weave-create" | "save-convert" | "patch-undo" | "rename" | "header-remove"
+        | "header-add" | "header-repair" => {
             render_emitted_files(surface, event, selection);
         }
         "patch-create" => {
@@ -123,7 +120,7 @@ pub(super) fn render_success(
             }
         }
         "patch-validate" => label_line(surface, event),
-        "bundle-parse" => render_weave_parse(surface, event),
+        "weave-parse" => render_weave_parse(surface, event),
         "checksum" => render_checksum(surface, event, selection),
         "database" => render_database(surface, event),
         "identify" => render_identify(surface, event),
@@ -189,7 +186,7 @@ const CONFIRMED_OUTPUT_COMMANDS: &[&str] = &[
     "compress",
     "convert",
     "playlist",
-    "bundle-create",
+    "weave-create",
     "save-convert",
     "save-create",
     "save-set",

@@ -3916,3 +3916,67 @@ fn tools_chd_verify_fails_when_the_stored_sha1_does_not_match_the_data() {
     let label = json["label"].as_str().expect("label");
     assert!(label.contains("the header's data sha1"), "{label}");
 }
+
+#[test]
+fn convert_takes_the_parent_of_a_differential_child() {
+    let temp = setup_temp_dir();
+    let (modified, parent, child) = write_parent_child_pair(&temp);
+    let output = temp.child("child.zip").path().to_path_buf();
+
+    let converted = run_json_events(
+        &[
+            "convert",
+            "--input",
+            path_str(&child),
+            "--parent",
+            path_str(&parent),
+            "--output",
+            path_str(&output),
+            "--jsonl",
+        ],
+        0,
+    );
+    assert_eq!(converted.last().expect("terminal")["status"], "succeeded");
+
+    let out_dir = temp.child("unzipped");
+    run_json_events(
+        &[
+            "extract",
+            "--input",
+            path_str(&output),
+            "--output",
+            path_str(out_dir.path()),
+            "--jsonl",
+        ],
+        0,
+    );
+    let restored = fs::read_dir(out_dir.path())
+        .expect("out dir")
+        .map(|entry| entry.expect("entry").path())
+        .find(|path| path.is_file())
+        .expect("extracted file");
+    assert_eq!(fs::read(restored).expect("restored"), modified);
+}
+
+#[test]
+fn convert_refuses_a_parent_for_an_input_that_is_not_a_chd() {
+    let temp = setup_temp_dir();
+    let (_, parent, _) = write_parent_child_pair(&temp);
+    let output = temp.child("base.zip").path().to_path_buf();
+
+    let refused = run_single_json_event(
+        &[
+            "convert",
+            "--input",
+            path_str(temp.child("base.bin").path()),
+            "--parent",
+            path_str(&parent),
+            "--output",
+            path_str(&output),
+            "--json",
+        ],
+        1,
+    );
+    assert_eq!(refused["status"], "failed");
+    assert!(!output.exists());
+}

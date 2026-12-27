@@ -31,7 +31,7 @@ Documentation images show real app controls with homebrew samples or a generated
 | `bundle-output` | [README](../../README.md#screenshots) | ROM inclusion and the separate sharing action |
 | `identify-checks` | [Identify a ROM](../how-to/identify-roms-browser.md) | An unknown homebrew ROM with usable checksums |
 | `cheat-step` | [Use cheats](../how-to/use-browser-cheats.md) | A manual ROM-write step in the patch order |
-| `save-editor` | [Edit a save](../how-to/edit-gen3-saves.md) | Filtered fields and a checked edit preview |
+| `save-editor` | [Edit a save](../how-to/edit-game-saves.md) | Filtered fields and a checked edit preview |
 | `test-player` | [Test a ROM](../how-to/test-roms-in-browser.md) | The homebrew player and its ROM fingerprint |
 | `patch-bps` | [Apply a BPS patch](../how-to/apply-bps-patch-browser.md) | A BPS patch whose checks match |
 | `patch-ips` | [Apply an IPS patch](../how-to/apply-ips-patch-browser.md) | An IPS patch with nothing to compare |

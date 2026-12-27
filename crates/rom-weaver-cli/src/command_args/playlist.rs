@@ -176,7 +176,7 @@ pub struct PlaylistCommand {
         arg(
             long,
             value_enum,
-            help = "Move the discs into a folder or to their new names (default), copy them, or hard link them. A .zip --output and --compress only copy, so --mode move or hardlink is an error with them. A .m3u output takes it only with --rename"
+            help = "Copy, move, or hard link the discs. A folder --output copies by default; renaming in place moves. A .zip --output and --compress only copy, so --mode move or hardlink is an error with them. A .m3u output takes it only with --rename"
         )
     )]
     #[serde(default)]

@@ -375,6 +375,11 @@ msgstr "{fileName} se cerró para liberar memoria."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.romHeader.removableHeaderValue"
+msgstr "{kind}, {bytes} bytes"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.defaultOption"
 msgstr "{label} (predeterminado)"
 
@@ -457,6 +462,16 @@ msgstr "{percent} % listo. Puedes seguir usando rom-weaver."
 #: src/presentation/localization/messages.ts
 msgid "ui.selection.count"
 msgstr "{selected} de {total} seleccionados"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.checksumValid"
+msgstr "{stored}, correcta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.checksumInvalid"
+msgstr "{stored}, debería ser {expected}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -792,6 +807,11 @@ msgstr "Añadir {name}"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.addCheck"
 msgstr "Añadir comprobación de {side}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.addHeader"
+msgstr "Añadir una cabecera de copiadora vacía"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1505,6 +1525,11 @@ msgstr "Orden de bytes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.romHeader.byteOrder"
+msgstr "Orden de bytes"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.n64Order.byte-swapped"
 msgstr "Bytes intercambiados (.v64)"
 
@@ -1622,6 +1647,11 @@ msgstr "No se puede probar esta ROM con EmulatorJS"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.cliFoot"
 msgstr "Cargo, cargo-binstall y mise instalan solo el ejecutable, por lo que necesitan rom-weaver setup para descargar las bases de datos de identify y de cheats. Todos los métodos de instalación, con sumas de verificación y completado de shell, están en la guía de instalación."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.cartridge"
+msgstr "Cartucho"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1760,6 +1790,21 @@ msgstr "Comprueba la ROM inicial"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.save.warnings"
+msgstr "Comprueba la partida en el juego: {warnings}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.playerFailed.detail"
+msgstr "Comprueba tu conexión, selecciona Stop y vuelve a cargar el juego."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.playerSlow.detail"
+msgstr "Comprueba tu conexión. El juego empieza en cuanto termine de cargarse."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.title"
 msgstr "Revisa tu ROM de partida"
 
@@ -1817,6 +1862,11 @@ msgstr "Se comprueba al aplicar: {input}"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.validationFailed"
 msgstr "La validación falló"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.checksum"
+msgstr "Suma de comprobación"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1917,6 +1967,11 @@ msgstr "Elige un paquete seguro"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseSupported"
 msgstr "Elige una partida compatible para inspeccionar sus campos."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.chooseSystem"
+msgstr "Elegir un sistema"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2410,6 +2465,11 @@ msgstr "Convertir a"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.romHeader.byteOrderAction"
+msgstr "Convertir a .{order}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.guidesConverting"
 msgstr "Guías de conversión"
 
@@ -2422,6 +2482,11 @@ msgstr "La conversión nunca cambia los archivos que añades. Añade varios arch
 #: src/presentation/localization/messages.ts
 msgid "ui.convert.running"
 msgstr "Convirtiendo…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.removableHeader"
+msgstr "Cabecera de copiadora"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2452,26 +2517,6 @@ msgstr "Copiar nombre {name}"
 #: src/presentation/localization/messages.ts
 msgid "ui.test.msu1.failed"
 msgstr "No se pudo añadir el paquete MSU-1."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.playerFailed.summary"
-msgstr "No se pudo cargar el emulador."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.playerFailed.detail"
-msgstr "Comprueba tu conexión, selecciona Stop y vuelve a cargar el juego."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.playerSlow.summary"
-msgstr "El emulador está tardando mucho en cargarse."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.playerSlow.detail"
-msgstr "Comprueba tu conexión. El juego empieza en cuanto termine de cargarse."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2940,6 +2985,11 @@ msgstr "Descargar {fileName}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.romHeader.download"
+msgstr "Descargar {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.downloadFormatAgain"
 msgstr "Descargar {format} de nuevo"
 
@@ -3216,7 +3266,7 @@ msgstr "Editar partidas guardadas"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeSaveBody"
-msgstr "Edítala o juégala con su juego."
+msgstr "Edítala, conviértela o juégala con su juego."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3645,6 +3695,11 @@ msgstr "Corregir orden"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.romHeader.repairChecksum"
+msgstr "Corregir la suma de comprobación"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.layoutFlat"
 msgstr "Plano"
 
@@ -3690,8 +3745,23 @@ msgstr "tabla completa"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.gba"
+msgstr "Game Boy Advance"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.rom"
 msgstr "ROM de Game Boy Advance"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.gb"
+msgstr "Game Boy y Game Boy Color"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.gameCode"
+msgstr "Código del juego"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3730,6 +3800,16 @@ msgstr "Juego, sistema o suma de verificación"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.gamecube"
+msgstr "GameCube"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.gci"
+msgstr "Partidas de GameCube (.gci)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.sps"
 msgstr "Partida de GameShark SP (.sps)"
 
@@ -3742,6 +3822,16 @@ msgstr "Instantánea de GameShark SP (.gsv)"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.supported.gamesharkSp"
 msgstr "Contenedores de GameShark SP"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.genesis"
+msgstr "Genesis y Mega Drive"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.genesisRom"
+msgstr "ROM de Genesis (opcional)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3967,6 +4057,11 @@ msgstr "Importar partida"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.importWarnings"
 msgstr "Advertencias de importación"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.importAddsToCard"
+msgstr "Importar añade esta partida a {label}, modificada por última vez el {date}, y reemplaza allí la partida del mismo juego. Exporta antes la tarjeta para conservarla."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4455,6 +4550,11 @@ msgstr "Crear lista de discos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.romHeader.maker"
+msgstr "Fabricante"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.manualDescription"
 msgstr "Truco manual"
 
@@ -4462,6 +4562,11 @@ msgstr "Truco manual"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.sourceManual"
 msgstr "Entrada manual"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.sms"
+msgstr "Master System y Game Gear"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4665,6 +4770,11 @@ msgstr "¿Necesitas deshacer un parche PPF3? Abre"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.nes"
+msgstr "NES"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.nested"
 msgstr "Los archivos anidados se descomprimen; las ROM y los parches se localizan automáticamente."
 
@@ -4702,6 +4812,16 @@ msgstr "Compilación nocturna"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.ninjaUnsupported"
 msgstr "Las cabeceras NINJA1 se reconocen, pero los parches NINJA1 no se pueden aplicar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.n64"
+msgstr "Nintendo 64"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.nds"
+msgstr "Nintendo DS"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5665,6 +5785,31 @@ msgstr "Jugador"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.psx"
+msgstr "PlayStation"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.ps2"
+msgstr "PlayStation 2"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.ps2"
+msgstr "Tarjeta de memoria de PlayStation 2 (.ps2)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.psu"
+msgstr "Partidas sueltas de PlayStation 2 (.psu)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.mcs"
+msgstr "Partidas sueltas de PlayStation (.mcs)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.candidates"
 msgstr "Candidatos"
 
@@ -5736,7 +5881,7 @@ msgstr "Pulsa Aplicar y descargar. La guía se cierra cuando empieza la descarga
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.output.tryIt"
-msgstr "Pulsa Crear y descargar. La guía se cierra cuando empieza la descarga."
+msgstr "Pulsa Create & download patch. La guía se cierra cuando empieza la descarga."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5817,6 +5962,11 @@ msgstr "Proteger partidas y ROMs del borrado automático"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.kindPs2Card"
 msgstr "Tarjeta de memoria de PS2"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.psv"
+msgstr "Partidas de PlayStation para PS3 (.psv)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5990,6 +6140,11 @@ msgstr "Leyendo las hojas de los discos…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.romHeader.reading"
+msgstr "Leyendo la cabecera…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.msu1.reading"
 msgstr "Leyendo el paquete…"
 
@@ -6050,6 +6205,11 @@ msgstr "Región"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.romHeader.region"
+msgstr "Región"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.profile"
 msgstr "Región y bloque de la tarjeta"
 
@@ -6102,6 +6262,11 @@ msgstr "Eliminar"
 #: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.remove"
 msgstr "Quitar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.removeHeader"
+msgstr "Quitar la cabecera de {bytes} bytes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6335,6 +6500,11 @@ msgstr "RetroArch muestra cada juego de la lista con el nombre que encontró Ide
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.retroarch"
+msgstr "Partida de RetroArch, según el sistema"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.retroArch"
 msgstr "Se admite la nomenclatura de parches suaves de RetroArch."
 
@@ -6385,6 +6555,11 @@ msgstr "Cabecera de la ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.romHeader.title"
+msgstr "Cabecera de la ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.headerHandling"
 msgstr "Gestión de la cabecera de la ROM antes de aplicar el parche"
 
@@ -6407,6 +6582,11 @@ msgstr "SHA-1 de la ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.fingerprint"
 msgstr "Huella de la ROM · SHA-1 {sha1}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.romSize"
+msgstr "Tamaño de la ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6457,6 +6637,11 @@ msgstr "Partida exportada por rom-weaver"
 #: src/presentation/localization/messages.ts
 msgid "ui.status.doneMsg"
 msgstr "rom-weaver terminó en {t}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.noHeader"
+msgstr "rom-weaver no encontró en {fileName} ninguna cabecera de ROM que pueda leer."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6540,6 +6725,16 @@ msgstr "Guía de RVZ a ISO"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.saturn32k"
+msgstr "RAM de respaldo de Saturn, 32 KiB"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.layout.saturn64k"
+msgstr "RAM de respaldo de Saturn, volcado de 64 KiB"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.save"
 msgstr "Guardar"
 
@@ -6575,8 +6770,28 @@ msgstr "Formato de la partida"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveId"
+msgstr "ID de la partida guardada"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.save.preview"
+msgstr "Partida cargada y juego reiniciado como vista previa: el progreso no se guarda. Impórtala en Partidas y almacenamiento para conservarla."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.save.cardPreview"
+msgstr "Partida cargada como vista previa: viene del editor de partidas, tu tarjeta de GameCube ya tiene esta partida o el almacenamiento de partidas está desactivado. El progreso en este juego no se guarda."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.saveToFolder"
 msgstr "Guardar la lista en la carpeta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.saveSize"
+msgstr "Tamaño del guardado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6607,6 +6822,11 @@ msgstr "Estado: {state} · SRAM: {sram}"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routeWeaveBody"
 msgstr "Fija el orden de los parches y las sumas en un paquete que otra persona pueda repetir."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.saveType"
+msgstr "Tipo de guardado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6747,6 +6967,11 @@ msgstr "Ver novedades"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.formatsEyebrow"
 msgstr "Ver formatos compatibles"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.saturn"
+msgstr "Sega Saturn"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7060,6 +7285,11 @@ msgstr "Strip aplica el parche a los bytes sin cabecera cuando el parche se cre�
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.snes"
+msgstr "Super Nintendo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.footer.donateShort"
 msgstr "Apoyar"
 
@@ -7150,7 +7380,17 @@ msgstr "Sistema"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.romHeader.system"
+msgstr "Sistema"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.system"
+msgstr "Sistema"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system"
 msgstr "Sistema"
 
 #. js-lingui-explicit-id
@@ -7335,13 +7575,13 @@ msgstr "El parche combinado no está disponible en este navegador."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.about.trimBody3"
-msgstr "La descarga usa por defecto ZIP para ROM de DS y GBA y Z3DS para ROM de 3DS. Los discos de GameCube y Wii no se pueden recortar; conviértelos a RVZ con Comprimir."
+msgid "ui.romHeader.description"
+msgstr "Los datos que el juego guarda en su propia cabecera. Los botones escriben una copia con la cabecera cambiada y dejan tu archivo como está."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.rawDataMissing"
-msgstr "La partida editada ya no contiene los datos de juego sin procesar esperados."
+msgid "ui.about.trimBody3"
+msgstr "La descarga usa por defecto ZIP para ROM de DS y GBA y Z3DS para ROM de 3DS. Los discos de GameCube y Wii no se pueden recortar; conviértelos a RVZ con Comprimir."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7350,8 +7590,18 @@ msgstr "La salida de la partida editada ya no está disponible."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.playerFailed.summary"
+msgstr "No se pudo cargar el emulador."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.failedToStart"
 msgstr "El emulador no pudo iniciar esta ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.playerSlow.summary"
+msgstr "El emulador está tardando mucho en cargarse."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7400,6 +7650,11 @@ msgstr "El juego se inició, pero no se pudo guardar la ROM. Libera espacio en P
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.romHeader.nothingToFix"
+msgstr "La cabecera no necesita cambios."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.unsupported"
 msgstr "Los datos de identificación no admiten esta entrada."
 
@@ -7422,11 +7677,6 @@ msgstr "La entrada coincide con lo que produce este parche."
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightMatched"
 msgstr "La entrada coincide con aquella para la que se creó este parche."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.saveId"
-msgstr "ID de la partida guardada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7655,6 +7905,11 @@ msgstr "Parecen los discos de un mismo juego."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.romHeader.severalRoms"
+msgstr "Este archivo contiene varias ROM. Extrae primero una de ellas."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.archiveRead"
 msgstr "Este archivo comprimido está dañado o no es compatible. Elige otro o extráelo primero en tu dispositivo."
 
@@ -7792,6 +8047,11 @@ msgstr "Hilos"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.timedOut"
 msgstr "Tiempo agotado"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.gameTitle"
+msgstr "Título"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8155,6 +8415,11 @@ msgstr "Comprobar arranque tras aplicar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.romHeader.version"
+msgstr "Versión"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.version"
 msgstr "Versión"
 
@@ -8445,6 +8710,11 @@ msgstr "escribe"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.romHeader.working"
+msgstr "Escribiendo la copia…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.msu1.working"
 msgstr "Escribiendo ZIP…"
 
@@ -8595,140 +8865,10 @@ msgstr "ZIP, 7z y paquetes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.romHeader.title"
-msgstr "Cabecera de la ROM"
+msgid "ui.drop.choiceConvertSave"
+msgstr "Convertir la partida"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.romHeader.description"
-msgstr "Los datos que el juego guarda en su propia cabecera. Los botones escriben una copia con la cabecera cambiada y dejan tu archivo como está."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.reading"
-msgstr "Leyendo la cabecera…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.system"
-msgstr "Sistema"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.gameTitle"
-msgstr "Título"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.gameCode"
-msgstr "Código del juego"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.maker"
-msgstr "Fabricante"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.region"
-msgstr "Región"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.version"
-msgstr "Versión"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.cartridge"
-msgstr "Cartucho"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.romSize"
-msgstr "Tamaño de la ROM"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.saveType"
-msgstr "Tipo de guardado"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.saveSize"
-msgstr "Tamaño del guardado"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.byteOrder"
-msgstr "Orden de bytes"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.removableHeader"
-msgstr "Cabecera de copiadora"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.removableHeaderValue"
-msgstr "{kind}, {bytes} bytes"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.checksum"
-msgstr "Suma de comprobación"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.checksumValid"
-msgstr "{stored}, correcta"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.checksumInvalid"
-msgstr "{stored}, debería ser {expected}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.removeHeader"
-msgstr "Quitar la cabecera de {bytes} bytes"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.addHeader"
-msgstr "Añadir una cabecera de copiadora vacía"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.repairChecksum"
-msgstr "Corregir la suma de comprobación"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.byteOrderAction"
-msgstr "Convertir a .{order}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.working"
-msgstr "Escribiendo la copia…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.download"
-msgstr "Descargar {fileName}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.nothingToFix"
-msgstr "La cabecera no necesita cambios."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.severalRoms"
-msgstr "Este archivo contiene varias ROM. Extrae primero una de ellas."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.noHeader"
-msgstr "rom-weaver no encontró en {fileName} ninguna cabecera de ROM que pueda leer."
+msgid "ui.drop.noteConvertSave"
+msgstr "Haz que se cargue en otro emulador o en una flashcart."

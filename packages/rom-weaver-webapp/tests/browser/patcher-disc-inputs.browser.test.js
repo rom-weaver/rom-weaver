@@ -21,6 +21,19 @@ import {
 
 installPatcherTestHooks();
 
+test("a CUE added without its tracks names the missing ones", async () => {
+  mount(createElement(ApplyPatchForm));
+  await expect.poll(() => document.getElementById("rom-weaver-input-file-unified")).not.toBeNull();
+  const cueText = 'FILE "lone-track.bin" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n';
+  selectFileInput(
+    document.getElementById("rom-weaver-input-file-unified"),
+    new File([cueText], "lone-disc.cue", { type: "application/x-cue" }),
+  );
+  await expect
+    .poll(() => document.body.textContent, { timeout: 30000 })
+    .toContain("CUE file references missing file(s): lone-track.bin");
+});
+
 test("direct CUE plus BIN upload shows the cue sheet on the bin row", async () => {
   mount(createElement(ApplyPatchForm));
 

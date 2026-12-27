@@ -123,11 +123,11 @@ impl CliApp {
         let thread_execution = context.single_thread_execution();
         if let Some(report) = self.require_readable_file(
             OperationFamily::Command,
-            Some("bundle-parse".to_string()),
+            Some("weave-parse".to_string()),
             &args.input,
             thread_execution.clone(),
         ) {
-            return self.finish("bundle-parse", report);
+            return self.finish("weave-parse", report);
         }
         let report = match self.weave_parse_inner(&args, &context) {
             Ok(result) => {
@@ -144,8 +144,8 @@ impl CliApp {
                 );
                 let mut report = OperationReport::succeeded(
                     OperationFamily::Command,
-                    Some("bundle-parse".to_string()),
-                    "bundle-parse",
+                    Some("weave-parse".to_string()),
+                    "weave-parse",
                     label,
                     Some(100.0),
                     thread_execution.clone(),
@@ -178,8 +178,8 @@ impl CliApp {
                     }
                     Err(error) => OperationReport::failed(
                         OperationFamily::Command,
-                        Some("bundle-parse".to_string()),
-                        "bundle-parse",
+                        Some("weave-parse".to_string()),
+                        "weave-parse",
                         format!("failed to serialize weave parse result: {error}"),
                         thread_execution,
                     ),
@@ -187,13 +187,13 @@ impl CliApp {
             }
             Err(error) => OperationReport::failed_with_error(
                 OperationFamily::Command,
-                Some("bundle-parse".to_string()),
-                "bundle-parse",
+                Some("weave-parse".to_string()),
+                "weave-parse",
                 error,
                 thread_execution,
             ),
         };
-        self.finish("bundle-parse", report)
+        self.finish("weave-parse", report)
     }
 
     pub(super) fn run_weave_schema(&self) -> AppRunOutcome {
@@ -201,8 +201,8 @@ impl CliApp {
         let thread_execution = context.single_thread_execution();
         let mut report = OperationReport::succeeded(
             OperationFamily::Command,
-            Some("bundle-schema".to_string()),
-            "bundle-schema",
+            Some("weave-schema".to_string()),
+            "weave-schema",
             "rom-weaver-weave.json schema".to_string(),
             Some(100.0),
             thread_execution,
@@ -210,7 +210,7 @@ impl CliApp {
         // The CLI prints the raw schema to stdout; the details carry it for the
         // wasm/JSON path.
         report.details = Some(json!({ "schema": WEAVE_JSON_SCHEMA }));
-        self.finish("bundle-schema", report)
+        self.finish("weave-schema", report)
     }
 
     fn weave_parse_inner(

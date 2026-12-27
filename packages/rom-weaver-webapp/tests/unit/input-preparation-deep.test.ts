@@ -13,11 +13,14 @@ import {
   prepareMultipleDirectInputAssets,
 } from "../../src/lib/input/input-preparation-service.ts";
 import { setWeaveRomProvenance } from "../../src/lib/input/weave-rom-provenance.ts";
+import { configureBrowserSourcePrimitives } from "../../src/storage/browser/browser-source-primitives.ts";
 import type { SourceRef } from "../../src/types/source.ts";
 
 vi.mock("../../src/workers/protocol/browser-opfs-worker-client.ts", () => ({
   readBrowserOpfsPrefix: async () => new Uint8Array(),
 }));
+
+configureBrowserSourcePrimitives();
 
 /**
  * How the web app prepares files a person adds: which name and bytes a source gets, how loose disc
@@ -73,9 +76,24 @@ describe("the name a source is staged under", () => {
     expect(await stagedName(file("game", tar))).toBe("game.tar");
   });
 
-  it("refuses a cue sheet without its tracks, and names it", async () => {
-    await expect(prepareInputAssets(file("game.cue", cueSheet(["one.bin"])), undefined, 0, runtime)).rejects.toThrow(
-      "game.cue",
+  it.each([
+    ["a file", (sheet: File) => sheet],
+    ["a file handle", (sheet: File) => ({ getFile: async () => sheet, kind: "file", name: sheet.name })],
+    ["a wrapped file", (sheet: File) => ({ fileName: sheet.name, source: sheet })],
+  ])("names the tracks a cue sheet is missing when it is added alone as %s", async (_case, wrap) => {
+    const onCandidatesFound = vi.fn();
+    const sheet = wrap(file("game.cue", cueSheet(["one.bin"], ["two.bin", "AUDIO"]))) as SourceRef;
+    await expect(prepareInputAssets(sheet, { onCandidatesFound }, 0, runtime)).rejects.toThrow(
+      "CUE file references missing file(s): one.bin, two.bin",
+    );
+    expect(onCandidatesFound.mock.calls[0]?.[0].warnings).toEqual([
+      "game.cue references missing file(s): one.bin, two.bin",
+    ]);
+  });
+
+  it("says so when a cue sheet lists no tracks", async () => {
+    await expect(prepareInputAssets(file("game.cue", "REM empty\n"), undefined, 0, runtime)).rejects.toThrow(
+      "game.cue does not list any track files",
     );
   });
 

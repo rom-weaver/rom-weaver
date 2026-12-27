@@ -23,7 +23,7 @@ struct WeaveArchiveInputs<'a> {
 const WEAVE_CREATE_DEFAULT_ALGORITHMS: [&str; 3] = ["crc32", "md5", "sha1"];
 
 const WEAVE_CREATE_OP: OperationLabel<'static> = OperationLabel {
-    command: "bundle-create",
+    command: "weave-create",
     family: OperationFamily::Command,
     format: None,
 };
@@ -66,11 +66,11 @@ impl CliApp {
         // unchanged.
         if let Err(error) = self.apply_weave_create_spec(&mut args) {
             return self.finish(
-                "bundle-create",
+                "weave-create",
                 OperationReport::failed_with_error(
                     OperationFamily::Command,
-                    Some("bundle-create".to_string()),
-                    "bundle-create",
+                    Some("weave-create".to_string()),
+                    "weave-create",
                     error,
                     thread_execution,
                 ),
@@ -108,8 +108,8 @@ impl CliApp {
                 );
                 let mut report = OperationReport::succeeded(
                     OperationFamily::Command,
-                    Some("bundle-create".to_string()),
-                    "bundle-create",
+                    Some("weave-create".to_string()),
+                    "weave-create",
                     label,
                     Some(100.0),
                     thread_execution.clone(),
@@ -133,8 +133,8 @@ impl CliApp {
                     }
                     Err(error) => OperationReport::failed(
                         OperationFamily::Command,
-                        Some("bundle-create".to_string()),
-                        "bundle-create",
+                        Some("weave-create".to_string()),
+                        "weave-create",
                         format!("failed to serialize weave create result: {error}"),
                         thread_execution,
                     ),
@@ -142,7 +142,7 @@ impl CliApp {
             }
             Err(report) => *report,
         };
-        self.finish("bundle-create", report)
+        self.finish("weave-create", report)
     }
 
     /// Hydrate a `weave create` command from a `--from` spec: read the file
@@ -379,8 +379,8 @@ impl CliApp {
         let failure = |error: RomWeaverError| {
             Box::new(OperationReport::failed_with_error(
                 OperationFamily::Command,
-                Some("bundle-create".to_string()),
-                "bundle-create",
+                Some("weave-create".to_string()),
+                "weave-create",
                 error,
                 thread_execution.clone(),
             ))
@@ -392,7 +392,7 @@ impl CliApp {
         for input in args.rom.iter().chain(&args.bundle_rom).chain(patch_paths) {
             if let Some(report) = self.require_readable_file(
                 OperationFamily::Command,
-                Some("bundle-create".to_string()),
+                Some("weave-create".to_string()),
                 input,
                 thread_execution.clone(),
             ) {
@@ -657,7 +657,7 @@ impl CliApp {
             member,
             context,
             AutoExtractResolutionLabels {
-                command: "bundle-create",
+                command: "weave-create",
                 family: OperationFamily::Command,
                 format: None,
                 source_label: "weave ROM member",

@@ -268,7 +268,7 @@ enum PlaylistOutput {
 }
 
 /// Whether `path` is an existing folder or ends in a separator.
-fn names_folder(path: &Path) -> bool {
+pub(super) fn names_folder(path: &Path) -> bool {
     path.is_dir()
         || path
             .as_os_str()
@@ -1466,7 +1466,14 @@ fn checked_mode(args: &PlaylistCommand, kind: PlaylistOutput) -> Result<Transfer
         }
         return Ok(TransferMode::Copy);
     }
-    Ok(args.mode.unwrap_or(TransferMode::Move))
+    // A folder output leaves the originals unless asked to move them. The browser's engine run
+    // keeps moving within the directory it staged.
+    let default = if kind == PlaylistOutput::Folder && !cfg!(target_arch = "wasm32") {
+        TransferMode::Copy
+    } else {
+        TransferMode::Move
+    };
+    Ok(args.mode.unwrap_or(default))
 }
 
 /// The ops that place a bundle's files under `destination`, or without one beside each disc.
