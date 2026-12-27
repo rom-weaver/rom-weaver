@@ -1102,6 +1102,15 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "Any stored save is unchanged. If there is one, an in-game save you make now is kept beside it in Saves & storage. Load the game again to retry.",
   }),
+  "ui.test.cardSetAside.summary": msg({
+    id: "ui.test.cardSetAside.summary",
+    message: "The stored memory card was the wrong size, so the game started with a new one.",
+  }),
+  "ui.test.cardSetAside.detail": msg({
+    id: "ui.test.cardSetAside.detail",
+    message:
+      "The old card is kept in Saves & storage as “PlayStation 2 memory card (wrong size)”. The new card saves as usual.",
+  }),
   "ui.test.saveNotStored.summary": msg({
     id: "ui.test.saveNotStored.summary",
     message: "Your last save could not be stored.",

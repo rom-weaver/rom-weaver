@@ -1065,6 +1065,16 @@ msgstr "Ein vorhandener Spielstand bleibt unverändert. Was du jetzt im Spiel sp
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.summary"
+msgstr "Die gespeicherte Speicherkarte hatte die falsche Größe, daher wurde das Spiel mit einer neuen gestartet."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.detail"
+msgstr "Die alte Karte liegt unter „Spielstände & Speicher“ als „PlayStation 2 memory card (wrong size)“. Die neue Karte speichert wie gewohnt."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.saveNotStored.summary"
 msgstr "Dein letzter Spielstand konnte nicht gespeichert werden."
 

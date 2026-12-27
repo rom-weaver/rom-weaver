@@ -982,6 +982,8 @@ type PlayerSaveKind = "save-sram" | "save-state";
 type EmulatorSaveBridgeEvents = {
   /** This player runs without its stored save, because that save could not be read. */
   onReadFailed?: () => void;
+  /** The stored card could not be used and was set aside, so this player runs on a new one. */
+  onCardSetAside?: () => void;
   /** A save this player made was not stored, for example because the storage is full. */
   onWriteFailed?: (error: unknown, kind: PlayerSaveKind) => void;
   /** Storage holds this player's latest save of this kind. */
@@ -1046,41 +1048,51 @@ const reportFailedRead = (session: EmulatorSaveSession, error: unknown) => {
 };
 
 /**
+ * Moves a stored card of the wrong size off the shared card's key, so it stays for export and the next card can be
+ * stored there. One transaction, so a card that another tab has since replaced stays where it is.
+ */
+const setAsidePs2MemoryCard = async (): Promise<void> => {
+  await runTransaction("readwrite", (store) => {
+    const request = store.get(PS2_MEMORY_CARD_ID);
+    request.onsuccess = () => {
+      const card = normalizeRecord(request.result);
+      if (!card?.sram || card.sram.byteLength === PS2_MEMORY_CARD_BYTES) return;
+      const gameName = `${PS2_MEMORY_CARD_ID}-conflict`;
+      const aside = { ...card, gameName, label: `${PS2_MEMORY_CARD_LABEL} (wrong size)` };
+      storeConflict(store, PS2_MEMORY_CARD_ID, aside, () => store.delete(PS2_MEMORY_CARD_ID));
+    };
+  });
+};
+
+/**
  * The card a PS2 game boots with: a dropped card playing as a preview, else the stored card, else an erased one,
- * which the game offers to format. A stored card of the wrong size plays as an erased preview, so the game's saves
- * never replace it. After a failed read the game's saves go beside the stored card, never over it.
+ * which the game offers to format. A stored card of the wrong size is set aside first. After a failed read the game's
+ * saves go beside the stored card, never over it.
  */
 const readPs2MemoryCard = async (session: EmulatorSaveSession): Promise<Uint8Array<ArrayBuffer>> => {
   const preview = savePreviews.get(PS2_MEMORY_CARD_ID);
   if (preview) return new Uint8Array(preview);
   const erased = new Uint8Array(PS2_MEMORY_CARD_BYTES).fill(0xff);
   if (!saveStorageEnabled) return erased;
+  if (finalSave) await finalSave;
+  if (session.write) await Promise.allSettled([session.write]);
+  let stored: Uint8Array | undefined;
   try {
-    if (finalSave) await finalSave;
-    if (session.write) await Promise.allSettled([session.write]);
-    let stored: Uint8Array | undefined;
-    try {
-      stored = (await readPlayerSave(PS2_MEMORY_CARD_ID))?.sram;
-    } catch (error) {
-      reportFailedRead(session, error);
-      session.stored = {};
-      session.conflictId = undefined;
-      return erased;
+    stored = (await readPlayerSave(PS2_MEMORY_CARD_ID))?.sram;
+    if (stored && stored.byteLength !== PS2_MEMORY_CARD_BYTES) {
+      await setAsidePs2MemoryCard();
+      stored = undefined;
+      if (isCurrentSession(session)) session.events.onCardSetAside?.();
     }
-    if (stored) assertPs2MemoryCard(stored);
-    session.stored = { sram: stored };
-    session.conflictId = undefined;
-    if (!stored) return erased;
-    return new Uint8Array(stored);
   } catch (error) {
-    logger.warn("could not read the stored PS2 memory card; playing an erased one that is not stored", {
-      message: error instanceof Error ? error.message : String(error),
-    });
-    // The player now holds the erased card, so its saves MUST NOT count as progress on the one it had before.
-    session.stored = undefined;
-    setEmulatorSavePreview(PS2_MEMORY_CARD_ID, erased);
+    reportFailedRead(session, error);
+    session.stored = {};
+    session.conflictId = undefined;
     return erased;
   }
+  session.stored = { sram: stored };
+  session.conflictId = undefined;
+  return stored ? new Uint8Array(stored) : erased;
 };
 
 /** Whether `bytes` hold a formatted card. Its size and geometry may still differ from the player's. */

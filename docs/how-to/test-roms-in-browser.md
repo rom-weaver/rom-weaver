@@ -209,6 +209,8 @@ When a game saves after another tab or an import changed its stored save, rom-we
 
 If the stored save cannot be read when a game starts, the page says so and the game starts without it. The stored save stays, and a new in-game save goes to a conflicting copy. A new save state still replaces the stored one.
 
+A stored PlayStation 2 card of the wrong size cannot be used. When a game starts, the card is kept in **Saves & storage** as **PlayStation 2 memory card (wrong size)**, and the game starts with a blank card that saves as usual. The page says so.
+
 To import a raw SRAM or save-state file:
 
 1. Open **Settings**, then select **Saves & storage**.

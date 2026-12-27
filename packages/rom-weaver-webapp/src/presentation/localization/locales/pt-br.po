@@ -969,6 +969,16 @@ msgstr "Um save armazenado não é alterado. O que você salvar agora dentro do 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.summary"
+msgstr "O cartão de memória armazenado tinha o tamanho errado, então o jogo começou com um novo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.detail"
+msgstr "O cartão antigo fica em Saves & storage como “PlayStation 2 memory card (wrong size)”. O novo salva normalmente."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.saveNotStored.summary"
 msgstr "Não foi possível armazenar seu último save."
 

@@ -1,3 +1,4 @@
+import type { MessageId } from "../../presentation/localization/catalog.ts";
 import type { ProgressViewModel } from "../../presentation/workflow-presentation.ts";
 import { ChecksumRow } from "./components/ds/checksum-list.tsx";
 import { FileProgress, Notice } from "./components/ds/feedback.tsx";
@@ -63,10 +64,10 @@ const TestNotices = ({
   invalidFds,
   onDismissError,
   onDismissIgnoredSaves,
-  onDismissSaveUnread,
+  onDismissSaveNotice,
   onRetry,
   retryFile,
-  saveUnread,
+  saveNotice,
 }: {
   closedGameName: string | null;
   currentGame: EmulatorSessionEntry | null;
@@ -75,10 +76,10 @@ const TestNotices = ({
   invalidFds: boolean;
   onDismissError: () => void;
   onDismissIgnoredSaves: () => void;
-  onDismissSaveUnread: () => void;
+  onDismissSaveNotice: () => void;
   onRetry: () => void;
   retryFile: File | undefined;
-  saveUnread: boolean;
+  saveNotice: { detail: MessageId; summary: MessageId } | undefined;
 }) => {
   const localizer = useUiLocalizer();
   return (
@@ -94,9 +95,9 @@ const TestNotices = ({
           <b>Only one save loads at a time.</b> Used {ignoredSaves.used}; ignored {ignoredSaves.names.join(", ")}.
         </Notice>
       ) : null}
-      {saveUnread ? (
-        <Notice id="emulator-test-save-unread" level="warn" onDismiss={onDismissSaveUnread}>
-          <b>{localizer.message("ui.test.saveUnread.summary")}</b> {localizer.message("ui.test.saveUnread.detail")}
+      {saveNotice ? (
+        <Notice id="emulator-test-save-unread" level="warn" onDismiss={onDismissSaveNotice}>
+          <b>{localizer.message(saveNotice.summary)}</b> {localizer.message(saveNotice.detail)}
         </Notice>
       ) : null}
       {invalidFds && currentGame ? (
