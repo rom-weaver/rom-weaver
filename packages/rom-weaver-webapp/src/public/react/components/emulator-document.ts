@@ -1,5 +1,12 @@
 import { EMULATOR_7Z_WORKER_SOURCE } from "../../../wasm/generated/emulator-7z-worker.ts";
 import { PS2_MEMORY_CARD_ID } from "../../../storage/browser/emulator-saves.ts";
+import {
+  HIDE_PLAYER_BUTTONS,
+  PLAYER_CONTROLS_STYLE,
+  SHOW_TOUCH_GAMEPAD,
+  createPlayerControlsScript,
+} from "./emulator-player-controls.ts";
+import { HIDE_PLAYER_SETTINGS } from "./emulator-player-menu-script.ts";
 import { PS2_CORE } from "./emulatorjs.ts";
 
 const toScriptString = (value: string) => JSON.stringify(value).replace(/</g, "\\u003c");
@@ -500,6 +507,9 @@ const createReportCoreErrors = (gameId: string) => `
         });
       })();`;
 
+const coreErrorsScript = (gameName: string, options: EmulatorDocumentOptions) => `
+    <script>${createReportCoreErrors(options.saveId || gameName)}</script>`;
+
 /** A slow connection MUST NOT end a load, so past this the page only says that it takes long. */
 const PLAYER_LOAD_SLOW_SECONDS = 120;
 
@@ -749,6 +759,7 @@ const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId:
           // three seconds. Closing it here means the game is the first thing on
           // screen; the menu button still opens it on demand.
           if (emulator && emulator.menu && typeof emulator.menu.close === "function") emulator.menu.close();
+          if (emulator && window.__romWeaverStartControls) window.__romWeaverStartControls(emulator);
           request("request-load-sram");
           if (window.__romWeaverViewHidden) pauseWhileHidden(emulator);
         };
@@ -842,7 +853,7 @@ const playerConfigScript = (gameName: string) => `
       // EmulatorJS creates its own context after the activation has expired.
       const romWeaverAudioBridge = window.parent !== window ? window.parent.__romWeaverEmulatorAudio : null;
       const romWeaverHasPreparedAudio = !!romWeaverAudioBridge && romWeaverAudioBridge.hasPrepared(${toScriptString(gameName)});
-      EJS_startOnLoaded = !(navigator.maxTouchPoints > 0) || romWeaverHasPreparedAudio;`;
+      EJS_startOnLoaded = !(navigator.maxTouchPoints > 0) || romWeaverHasPreparedAudio;${HIDE_PLAYER_BUTTONS}${HIDE_PLAYER_SETTINGS}${SHOW_TOUCH_GAMEPAD}`;
 
 const HEADLESS_CONFIG = `
       // A boot check MUST NOT touch the saved EmulatorJS settings, take focus
@@ -1085,6 +1096,9 @@ const createShippedCoresScript = (dataUrl: string) => `
         window.EJS_paths = { 'emulator.min.js': URL.createObjectURL(new Blob([wrapper], { type: 'text/javascript' })) };
       })();`;
 
+const playerControlsScript = (gameName: string, options: EmulatorDocumentOptions) =>
+  createPlayerControlsScript(toScriptString(options.saveId || gameName), toScriptString(options.gameLabel || gameName));
+
 /** A Wii disc keeps its saves in the console's own storage, so only a GameCube game gets the memory card. */
 const dolphinPlayerScripts = (gameName: string, { headless, saveId, wii }: EmulatorDocumentOptions) => `
     <script>${FORWARD_DOLPHIN_PERF_LINES}</script>
@@ -1098,12 +1112,7 @@ const dolphinPlayerScripts = (gameName: string, { headless, saveId, wii }: Emula
 const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, options: EmulatorDocumentOptions) => `
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
     <script>${PREPARE_EMULATORJS}</script>
-    <script>${createShippedCoresScript(dataUrl)}</script>${
-      core === "3ds"
-        ? `
-    <script>${createReportCoreErrors(options.saveId || gameName)}</script>`
-        : ""
-    }
+    <script>${createShippedCoresScript(dataUrl)}</script>${core === "3ds" ? coreErrorsScript(gameName, options) : ""}
     <script>${createFast7zScript()}</script>
     <script>${core === PS2_CORE ? createPs2DiscScript(!options.headless) : gameFileScript(gameName, core)}</script>${
       core === PS2_CORE
@@ -1123,7 +1132,8 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
         : `
     <script>${createMigrateBareSettings(options.gameId ?? hashString(gameName), options.saveId || gameName, gameName, core)}</script>
     <script>${CLEAR_HIDDEN_SETTINGS}</script>
-    <script>${createEmulatorBridgeScript(gameName, options.gameLabel || gameName, options.saveId || gameName)}</script>`
+    <script>${createEmulatorBridgeScript(gameName, options.gameLabel || gameName, options.saveId || gameName)}</script>
+    <script>${playerControlsScript(gameName, options)}</script>`
     }`;
 
 /**
@@ -1248,7 +1258,7 @@ const createEmulatorDocument = (
 <html lang="en">
   <head>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <style>html,body,#game{width:100%;height:100%;margin:0;background:#000;overflow:hidden}#game{display:block;overflow:clip}${core === PS2_CORE ? PS2_CONTROLS_STYLE : ""}</style>
+    <style>html,body,#game{width:100%;height:100%;margin:0;background:#000;overflow:hidden}#game{display:block;overflow:clip}${core === PS2_CORE ? PS2_CONTROLS_STYLE : ""}${options.headless ? "" : PLAYER_CONTROLS_STYLE}</style>
   </head>
   <body>
     <div id="game"></div>
