@@ -95,6 +95,17 @@ html:has(.rw-modal) {
 .rw-modal.select-modal .modal-body {
   padding-block-start: var(--sp-s);
 }
+/* Add files with a server on a wide screen: a sidebar, a table and a footer that stay put. */
+.rw-modal.server-files-modal.is-wide .rw-modal-card {
+  width: min(880px, 100%);
+  height: min(82dvh, 560px);
+}
+.rw-modal.server-files-modal.is-wide .modal-body {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
 /* Drop route dialog: roomy choice cards with a sans label and a chevron. */
 .rw-modal.route-modal .rw-modal-card {
   width: min(480px, 100%);

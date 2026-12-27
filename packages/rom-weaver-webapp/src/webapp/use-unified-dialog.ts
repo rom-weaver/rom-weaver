@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createLogger } from "../lib/logging.ts";
+import { OPEN_SETTINGS_EVENT } from "../lib/remote/remote-server.ts";
 import { requestPersistentStorage } from "../storage/browser/persistent-storage.ts";
 import type { LogDialogTab, SettingsFocusHint } from "./components/log-dialog.tsx";
 import type { WebappRootProps } from "./webapp-root-types.ts";
@@ -180,6 +181,11 @@ const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRoot
     window.addEventListener("rom-weaver-open-storage", openStorageTab);
     return () => window.removeEventListener("rom-weaver-open-storage", openStorageTab);
   }, [openStorageTab]);
+  useEffect(() => {
+    const openField = (event: Event) => openSettingsTab((event as CustomEvent<string>).detail);
+    window.addEventListener(OPEN_SETTINGS_EVENT, openField);
+    return () => window.removeEventListener(OPEN_SETTINGS_EVENT, openField);
+  }, [openSettingsTab]);
   const openLogsTab = useCallback(() => showTab("logs"), [showTab]);
   const openAboutTab = useCallback(() => showTab("about"), [showTab]);
   return {

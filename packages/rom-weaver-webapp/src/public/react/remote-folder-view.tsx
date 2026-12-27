@@ -1,0 +1,196 @@
+import { Check, ChevronRight, File, Folder, FolderOpen, Inbox, Play, Plus } from "lucide-react";
+import { useId } from "react";
+import type { RemoteEntry } from "../../lib/remote/remote-directory.ts";
+import { formatByteSize } from "../../presentation/workflow-presentation.ts";
+import type { ServerPicker } from "./components/ds/server-files-context.tsx";
+import { isArchiveFileName, isRomFileName } from "./file-classification.ts";
+import { useUiLocalizer } from "./settings-context.tsx";
+
+/** These name other files, which a single download does not bring along. */
+const NEEDS_COMPANION_FILES = /\.(cue|gdi|m3u)$/i;
+
+const isPlayableFileName = (name: string) =>
+  !NEEDS_COMPANION_FILES.test(name) && (isRomFileName(name) || (isArchiveFileName(name) && !/\.rar$/i.test(name)));
+
+const matchesAccept = (name: string, accept = "") => {
+  const extensions = accept
+    .split(",")
+    .map((token) => token.trim().toLowerCase())
+    .filter((token) => token.startsWith("."));
+  return !extensions.length || extensions.some((extension) => name.toLowerCase().endsWith(extension));
+};
+
+type Listing = { path: string; entries: RemoteEntry[] };
+
+/** Every folder, and the files this page can add or play. */
+const listedEntries = (listing: Listing | null, picker?: ServerPicker) => {
+  const listed = picker ? (name: string) => matchesAccept(name, picker.accept) : isPlayableFileName;
+  return listing?.entries.filter((entry) => entry.kind === "folder" || listed(entry.name)) ?? [];
+};
+
+type FolderActions = {
+  busy: boolean;
+  disabled: boolean;
+  picker?: ServerPicker;
+  /** Paths ticked to be added together. */
+  selected: ReadonlySet<string>;
+  /** Adds the columns a wide screen has room for. */
+  wide: boolean;
+  onOpen: (path: string) => void;
+  onToggle: (path: string) => void;
+  onUse: (entries: RemoteEntry[]) => void;
+};
+
+const ModifiedDate = ({ modifiedAt }: { modifiedAt: number | null }) => {
+  const localizer = useUiLocalizer();
+  return (
+    <span className="rfb-date">
+      {modifiedAt === null
+        ? "—"
+        : new Intl.DateTimeFormat(localizer.locale, { dateStyle: "medium" }).format(modifiedAt)}
+    </span>
+  );
+};
+
+const FolderRow = ({ busy, entry, onOpen, wide }: FolderActions & { entry: RemoteEntry }) => {
+  const localizer = useUiLocalizer();
+  return (
+    <button
+      aria-label={localizer.message("ui.remoteLibrary.openNamed", { fileName: entry.name })}
+      className="rfb-row is-folder"
+      disabled={busy}
+      type="button"
+      onClick={() => onOpen(entry.path)}
+    >
+      <Folder aria-hidden="true" />
+      <span className="rfb-name">{entry.name}</span>
+      {wide ? <ModifiedDate modifiedAt={entry.modifiedAt} /> : null}
+      {wide ? <span className="rfb-size" /> : <ChevronRight aria-hidden="true" />}
+    </button>
+  );
+};
+
+/** A tick where a page takes several files, else what one tap does. */
+const RowAction = ({ picker, ticked }: { picker?: ServerPicker; ticked: boolean }) => {
+  if (picker?.multiple) {
+    return (
+      <span aria-hidden="true" className="rfb-check">
+        {ticked ? <Check /> : null}
+      </span>
+    );
+  }
+  const Icon = picker ? Plus : Play;
+  return <Icon aria-hidden="true" />;
+};
+
+/** The label says what tapping a file does. */
+const fileActionLabel = (picker?: ServerPicker) => {
+  if (picker?.multiple) return "ui.remoteLibrary.selectNamed";
+  return picker ? "ui.remoteLibrary.pickNamed" : "ui.remoteLibrary.playNamed";
+};
+
+/** The whole row ticks a file, or adds or plays it. */
+const FileRow = ({
+  busy,
+  disabled,
+  entry,
+  onToggle,
+  onUse,
+  picker,
+  selected,
+  wide,
+}: FolderActions & { entry: RemoteEntry }) => {
+  const localizer = useUiLocalizer();
+  const detailsId = useId();
+  const multiple = !!picker?.multiple;
+  const ticked = multiple && selected.has(entry.path);
+  const action = <RowAction picker={picker} ticked={ticked} />;
+  return (
+    <button
+      aria-describedby={detailsId}
+      aria-label={localizer.message(fileActionLabel(picker), { fileName: entry.name })}
+      aria-pressed={multiple ? ticked : undefined}
+      className="rfb-row"
+      disabled={busy || (!multiple && disabled)}
+      type="button"
+      onClick={() => (multiple ? onToggle(entry.path) : onUse([entry]))}
+    >
+      {wide ? action : <File aria-hidden="true" />}
+      <span className="rfb-name">{entry.name}</span>
+      <span className="rfb-details" id={detailsId}>
+        {wide ? <ModifiedDate modifiedAt={entry.modifiedAt} /> : null}
+        <span className="rfb-size mono">{entry.size === null ? "" : formatByteSize(entry.size)}</span>
+      </span>
+      {wide ? null : action}
+    </button>
+  );
+};
+
+const EmptyFolder = ({ busy, path, picker, onOpen }: FolderActions & { path: string }) => {
+  const localizer = useUiLocalizer();
+  return (
+    <div className="rfb-empty">
+      <Inbox aria-hidden="true" />
+      <h4>{localizer.message(picker ? "ui.remoteLibrary.emptyTitle" : "ui.remoteLibrary.emptyPlayTitle")}</h4>
+      <p>{localizer.message(picker ? "ui.remoteLibrary.emptyFiles" : "ui.remoteLibrary.empty")}</p>
+      {path ? (
+        <button className="btn ghost" disabled={busy} type="button" onClick={() => onOpen("")}>
+          {localizer.message("ui.remoteLibrary.backToRoot")}
+        </button>
+      ) : null}
+    </div>
+  );
+};
+
+/** The open folder, or the row that first contacts a saved server. */
+const RemoteFolder = ({
+  entries,
+  listing,
+  ...actions
+}: FolderActions & { entries: RemoteEntry[]; listing: Listing | null }) => {
+  const localizer = useUiLocalizer();
+  const { busy, onOpen, wide } = actions;
+  // The server is contacted only on request, never just by opening the page.
+  if (!listing) {
+    return busy ? (
+      <p className="rfb-note" role="status">
+        {localizer.message("ui.player.loading")}
+      </p>
+    ) : (
+      <button className="rfb-row is-folder" type="button" onClick={() => onOpen("")}>
+        <FolderOpen aria-hidden="true" />
+        <span className="rfb-name">{localizer.message("ui.remoteLibrary.browse")}</span>
+        <ChevronRight aria-hidden="true" />
+      </button>
+    );
+  }
+  return (
+    <>
+      {wide ? (
+        <div aria-hidden="true" className="rfb-columns">
+          <span />
+          <span>{localizer.message("ui.remoteLibrary.columnName")}</span>
+          <span>{localizer.message("ui.remoteLibrary.columnModified")}</span>
+          <span className="rfb-size">{localizer.message("ui.remoteLibrary.columnSize")}</span>
+        </div>
+      ) : null}
+      {entries.length ? (
+        <ul className="rfb-list">
+          {entries.map((entry) => (
+            <li key={entry.path}>
+              {entry.kind === "folder" ? (
+                <FolderRow {...actions} entry={entry} />
+              ) : (
+                <FileRow {...actions} entry={entry} />
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyFolder {...actions} path={listing.path} />
+      )}
+    </>
+  );
+};
+
+export { type Listing, listedEntries, RemoteFolder };

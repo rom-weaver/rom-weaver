@@ -26,6 +26,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 - [Load a save from another emulator](#load-a-save-from-another-emulator)
 - [Export and restore a save](#export-and-restore-a-save)
 - [Keep tested ROMs across visits](#keep-tested-roms-across-visits)
+- [Play ROMs from your own server](#play-roms-from-your-own-server)
 - [Disable save storage](#disable-save-storage)
 - [Fix a game that does not start](#fix-a-game-that-does-not-start)
 
@@ -289,13 +290,40 @@ To load a save without the ROM's SHA-1, [drop it in the Emulator](#load-a-save-f
 4. After keeping finishes, reload the page. Find it under **Kept ROMs**.
 5. Select **Play** to prepare the original file again and load its matching save.
 
-The setting starts off. It keeps original files, including compressed archives, after the game starts. A failed copy shows a notice while the game keeps running. Apply outputs and created patches are excluded.
+The setting starts off. It keeps original files, including compressed archives, after the game starts. A failed copy shows a notice while the game keeps running. Apply outputs and created patches are excluded. ROMs played [from your own server](#play-roms-from-your-own-server) are kept whether the setting is on or off.
 
 Select **Delete** beside the ROM in the Emulator or in **Saves & storage**, then confirm. This keeps its save. Turning the setting off stops new copies and keeps existing ones.
 
 When storage fills, select **Open Saves & storage** in the job's error message. Delete unneeded kept ROMs, close **Saves & storage**, then select **Try again**. The app never evicts kept ROMs automatically. [Browser storage is full](browser-settings.md#browser-storage-is-full) lists other space you can free.
 
 Use **Protect saves and ROMs from automatic removal** in **Saves & storage** to request persistent storage separately. Browsers can decline. Back up saves before clearing site data; see [Privacy](../legal/privacy.md#what-your-browser-stores) for browser-removal limits.
+
+## Play ROMs from your own server
+
+The Emulator can list a folder on a WebDAV server, a web server that lists its folders, or a public S3 bucket, and play ROMs from it. Your browser connects to the server directly.
+
+1. Open **Settings** and find **Your server**.
+2. Choose the server type and enter the folder's address. For S3, enter the bucket's address.
+3. For WebDAV or a web folder that asks you to sign in, enter the user name and password. The password is forgotten when you close the tab.
+4. Close **Settings**. The fields save as you type.
+5. On the Emulator page, under **Load a game**, select **Browse**, then open a folder or select a ROM to play it.
+
+Once a server is set up, its folder shows under **Load a game** on the Emulator page. **Add files** on every page lists it too, as do the Home page, the guide pages, and the buttons that replace a patch or add MSU-1 files. To open a local file instead, select **Choose from this device** (on a wide screen, **This device**). Outside the Emulator, tick the files you want and select **Add**, or tap a file on a page that takes one. These downloads stay in browser storage until you next open the app.
+
+To edit or remove the server, select **Change server**, then edit the fields or select **Forget server**. Without a server, no server list shows anywhere.
+
+Each ROM you play from the server is also saved under **Kept ROMs**, so you can play it again offline from there. Selecting it in the server list downloads it again. **Remove** under **Kept ROMs** deletes only the copy in your browser.
+
+The server must allow requests from the rom-weaver site with [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS):
+
+- Allow the site's origin, the `GET` and `PROPFIND` methods, and the `Authorization`, `Content-Type`, and `Depth` request headers.
+- Answer the `OPTIONS` preflight request without asking for a sign-in.
+- Use HTTPS. A page served over HTTPS cannot read a plain HTTP server.
+- An S3 bucket must allow public listing and reading; requests are not signed.
+
+Nextcloud does not send these headers by default, so it needs server configuration first.
+
+In the Emulator, only ROM files and ZIP or 7z archives are listed, and a disc made of several files, such as a `.cue` with its `.bin` tracks, plays only from an archive. Other pages list the file types they accept. Saves are not synchronized with the server.
 
 ## Disable save storage
 

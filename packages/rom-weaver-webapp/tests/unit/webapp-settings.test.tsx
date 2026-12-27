@@ -29,12 +29,12 @@ describe("SettingsPanel sections", () => {
     const titles = () => Array.from(container.querySelectorAll(".setgroup .gtitle"), (title) => title.textContent);
 
     expect(container.querySelector("#settings-worker-threads")).toBeNull();
-    expect(titles()).toEqual(["Webapp", "Compression", "Behavior"]);
+    expect(titles()).toEqual(["Webapp", "Compression", "Behavior", "Your server"]);
     // The console's Advanced switch is the only control for these fields.
     expect(queryByRole("button", { name: /advanced/i })).toBeNull();
     act(() => setAdvancedSettings(true));
     expect(container.querySelector("#settings-worker-threads")).not.toBeNull();
-    expect(titles()).toEqual(["Webapp", "Codecs", "RVZ", "Compression", "Behavior"]);
+    expect(titles()).toEqual(["Webapp", "Codecs", "RVZ", "Compression", "Behavior", "Your server"]);
     act(() => setAdvancedSettings(false));
   });
 

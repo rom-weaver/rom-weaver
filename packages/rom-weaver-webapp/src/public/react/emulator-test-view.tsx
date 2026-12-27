@@ -97,6 +97,7 @@ import { useRomWeaverAssetBaseUrl, useRomWeaverSettings, useUiLocalizer } from "
 import { getErrorCode } from "../../presentation/errors.ts";
 import { keepTestRom } from "../../storage/browser/kept-roms.ts";
 import { KeptRomsPanel } from "./kept-roms-panel.tsx";
+import { RemoteLibraryPanel } from "./remote-library-panel.tsx";
 import { useEmulatorGameUrl } from "./use-emulator-game-url.ts";
 import { type SaveWarnings, useEmulatorSaveReport } from "./use-emulator-save-report.ts";
 import { useFdsCheck } from "./use-fds-check.ts";
@@ -112,6 +113,9 @@ const TEST_ACTIVITY_KEY = "test";
 /** `failedSave` of the report that Stop left the game running. */
 const STOP_FAILURE = "stop";
 const isMsu1Sidecar = (file: File) => /\.(msu|pcm|msu1)$/i.test(file.name);
+
+const shouldKeepRom = (keepingEnabled: boolean, alwaysKept: WeakSet<File>, file: File) =>
+  keepingEnabled || alwaysKept.has(file);
 
 const getTestSampleTutorialSteps = (localizer: ReturnType<typeof useUiLocalizer>): readonly SampleTutorialStep[] => [
   {
@@ -587,6 +591,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   const [sampleError, setSampleError] = useState("");
   const [keepNotice, setKeepNotice] = useState("");
   const keptFilesRef = useRef(new WeakSet<File>());
+  // Games from the visitor's server are cached for offline play, whatever the setting says.
+  const remoteFilesRef = useRef(new WeakSet<File>());
   const playbackDisposersRef = useRef(new WeakMap<File, () => Promise<void>>());
   const keepingEnabledRef = useRef(settings.keepTestedRomsEnabled === true);
   keepingEnabledRef.current = settings.keepTestedRomsEnabled === true;
@@ -632,7 +638,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     const file = currentGame.originalFile;
     let current = true;
     const started = (event: MessageEvent) => {
-      if (event.source !== iframeRef.current?.contentWindow || !keepingEnabledRef.current) return;
+      const wanted = shouldKeepRom(keepingEnabledRef.current, remoteFilesRef.current, file);
+      if (event.source !== iframeRef.current?.contentWindow || !wanted) return;
       const data = event.data as { source?: string; kind?: string; gameId?: string } | null;
       if (data?.source !== "rom-weaver-emulator" || data.kind !== "game-started" || data.gameId !== saveId) return;
       if (keptFilesRef.current.has(file)) return;
@@ -1257,6 +1264,21 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     }
   };
 
+  const beginLibraryPlayback = () => {
+    // Reading the ROM can outlast this tap, so the audio is unlocked now.
+    prepareEmulatorAudioContext();
+    loadAbortControllerRef.current?.abort();
+    const controller = new AbortController();
+    loadAbortControllerRef.current = controller;
+    return controller.signal;
+  };
+
+  const playRemote = ({ file, dispose }: { file: File; dispose: () => Promise<void> }) => {
+    remoteFilesRef.current.add(file);
+    playbackDisposersRef.current.set(file, dispose);
+    return handleFiles([file]);
+  };
+
   const getAgentStartButton = () => {
     const button = iframeRef.current?.contentDocument?.querySelector<HTMLElement>(".ejs_start_button");
     return button?.getClientRects().length ? button : null;
@@ -1325,6 +1347,15 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           <>
             <PendingSaveTray onDiscard={() => void discardPendingSave()} save={pendingSave} />
             <RomLoadProgress progress={loadProgress} />
+            {/* With a game up, the player takes this spot and Add files still reaches the server. */}
+            {currentGame ? null : (
+              <RemoteLibraryPanel
+                active={active}
+                disabled={loadingGame}
+                onPlay={playRemote}
+                onPlayStart={beginLibraryPlayback}
+              />
+            )}
           </>
         }
         beforeDropZone={
@@ -1371,6 +1402,18 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
             onStart={startTestSample}
           />
         }
+        renderServerFiles={(close) => (
+          <RemoteLibraryPanel
+            browseOnOpen
+            disabled={loadingGame}
+            onOpenSettings={close}
+            onPlay={(source) => {
+              close();
+              return playRemote(source);
+            }}
+            onPlayStart={beginLibraryPlayback}
+          />
+        )}
         supported={[
           { extensions: ROM_FILE_EXTENSIONS, label: "ROMs" },
           { extensions: ["zip", "7z"], label: "Archives" },
@@ -1381,14 +1424,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       <KeptRomsPanel
         active={active}
         disabled={loadingGame}
-        onPlayStart={() => {
-          // Reading the kept ROM can outlast this tap, so the audio is unlocked now.
-          prepareEmulatorAudioContext();
-          loadAbortControllerRef.current?.abort();
-          const controller = new AbortController();
-          loadAbortControllerRef.current = controller;
-          return controller.signal;
-        }}
+        onPlayStart={beginLibraryPlayback}
         onPlay={({ file, dispose }) => {
           // Replaying MUST NOT replace the kept original.
           keptFilesRef.current.add(file);

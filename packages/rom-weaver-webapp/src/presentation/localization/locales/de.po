@@ -540,6 +540,11 @@ msgstr "{count} ausstehend"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.selectedCount"
+msgstr "{count} ausgewählt"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "candidate.warningCount"
 msgstr "{count} Warnung(en)"
 
@@ -1035,8 +1040,18 @@ msgstr "Hinzufügen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.pick"
+msgstr "Hinzufügen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.selection.addSelected"
 msgstr "{count} ausgewählte hinzufügen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.pickNamed"
+msgstr "{fileName} hinzufügen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1152,6 +1167,11 @@ msgstr "Dateien hinzufügen"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.addFiles"
 msgstr "Dateien hinzufügen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.settingsNote"
+msgstr "„Dateien hinzufügen“ listet diesen Server auf jeder Seite auf, und der Emulator spielt ROMs davon ab. Änderungen hier werden beim Tippen gespeichert. Das Passwort wird vergessen, wenn du den Tab schließt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1690,6 +1710,11 @@ msgstr "Nach oben"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.backToRoot"
+msgstr "Zurück zu deinem Server"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.resumed"
 msgstr "Zurück an der Stelle, an der du gestoppt hast"
 
@@ -1782,6 +1807,11 @@ msgstr "Navigationspfad"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.bring"
 msgstr "Du brauchst"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.browse"
+msgstr "Durchsuchen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1935,6 +1965,11 @@ msgstr "Abbrechen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.cancel"
+msgstr "Abbrechen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.common.cancel"
 msgstr "Abbrechen"
 
@@ -2012,6 +2047,11 @@ msgstr "Spiel wechseln"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteEditSave"
 msgstr "Namen, Geld, Gegenstände und mehr ändern."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.edit"
+msgstr "Server ändern"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2422,6 +2462,11 @@ msgstr "Dateien wählen"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.chooseChecksumFiles"
 msgstr "Dateien für die Prüfsumme wählen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.fromDevice"
+msgstr "Von diesem Gerät wählen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3100,6 +3145,11 @@ msgstr "Die Übungsdateien konnten nicht geladen werden. Prüfe deine Verbindung
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.error.blocked"
+msgstr "Der Server ist nicht erreichbar. Prüfe die Adresse und ob der Server diese Website zulässt (CORS)."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "error.OUTPUT_WRITE_FAILED"
 msgstr "Das Ergebnis konnte nicht gespeichert werden. Wähle einen Ordner, in den der Browser schreiben darf."
 
@@ -3775,6 +3825,11 @@ msgstr "Lädt herunter"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.downloading"
+msgstr "{fileName} wird heruntergeladen: {size}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.runtime.downloadOfflineHint"
 msgstr "Lädt die fehlenden Dateien auch bei aktiviertem Datensparmodus herunter."
 
@@ -4047,6 +4102,11 @@ msgstr "Starten"
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.hashInvalid"
 msgstr "Gib 8 (CRC32), 32 (MD5) oder 40 (SHA-1) Hex-Zeichen oder einen Spielnamen ein."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.addressInvalid"
+msgstr "Gib eine vollständige Adresse ein, die mit https:// oder http:// beginnt. Sie ist noch nicht gespeichert."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4435,6 +4495,11 @@ msgstr "Flach"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.address"
+msgstr "Ordneradresse (https://…)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.lpl.pathPrefix"
 msgstr "Ordner auf dem Gerät"
 
@@ -4447,6 +4512,11 @@ msgstr "Ordner pro Disc"
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.local"
 msgstr "Wähle bei NFS die hif_*.nfs-Teile zusammen mit htk.bin aus. Wähle bei einem geteilten WBFS die .wbfs-Datei und alle Teile .wbf1, .wbf2, ... gemeinsam aus."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.forget"
+msgstr "Server vergessen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5675,6 +5745,11 @@ msgstr "Modus {mode}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.columnModified"
+msgstr "Geändert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.step.modified"
 msgstr "Modifiziert"
 
@@ -5786,6 +5861,11 @@ msgstr "Name"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.name"
+msgstr "Name"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.columnName"
 msgstr "Name"
 
 #. js-lingui-explicit-id
@@ -6105,6 +6185,16 @@ msgstr "Für diesen Durchlauf musst du nichts hinzufügen. Weiter."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.emptyTitle"
+msgstr "Hier gibt es nichts hinzuzufügen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.emptyPlayTitle"
+msgstr "Hier gibt es nichts zu spielen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.current"
 msgstr "Aktiv"
 
@@ -6245,8 +6335,18 @@ msgstr "Öffnen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.open"
+msgstr "Öffnen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.open"
 msgstr "Öffnen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.openNamed"
+msgstr "{fileName} öffnen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6562,6 +6662,11 @@ msgstr "Teilweise Übereinstimmung"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.integrity.partial"
 msgstr "Teilweise wiederherstellbar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.password"
+msgstr "Passwort"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6885,6 +6990,11 @@ msgstr "Spielen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.playNamed"
+msgstr "{fileName} spielen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.shelf.play"
 msgstr "Spielen & Testen"
 
@@ -7180,6 +7290,11 @@ msgstr "PSP- oder PS-Vita-Karte (.vmp)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.kindS3"
+msgstr "Öffentlicher S3-Bucket"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.status.pullRequest"
 msgstr "Pull Request"
 
@@ -7417,6 +7532,11 @@ msgstr "Aufnahme beendet"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.shelf.reference"
 msgstr "Referenz"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.refresh"
+msgstr "Aktualisieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8006,7 +8126,7 @@ msgstr "ROMs und Dateien"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.description"
-msgstr "Gespielte ROMs werden nur gespeichert, solange „Getestete ROMs auf diesem Gerät behalten“ eingeschaltet ist. Beim Ausschalten bleiben vorhandene Dateien erhalten."
+msgstr "Gespielte ROMs werden nur gespeichert, solange „Getestete ROMs auf diesem Gerät behalten“ eingeschaltet ist, ROMs von deinem Server immer. Beim Ausschalten bleiben vorhandene Dateien erhalten."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8415,6 +8535,11 @@ msgstr "Sega Saturn"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.selectNamed"
+msgstr "{fileName} auswählen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.selection.selectAll"
 msgstr "Alle auswählen"
 
@@ -8477,6 +8602,11 @@ msgstr "Tastatur direkt an das Spiel senden"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.n64Files"
 msgstr "Einzelne Nintendo-64-Dateien"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.kind"
+msgstr "Servertyp"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8606,6 +8736,11 @@ msgstr "Einfach"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.size"
+msgstr "Größe"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.columnSize"
 msgstr "Größe"
 
 #. js-lingui-explicit-id
@@ -9515,6 +9650,11 @@ msgstr "Die ausgewählten Eingaben scheinen dieselbe ROM zu sein. Als Original-R
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.error.denied"
+msgstr "Der Server hat die Anfrage abgelehnt. Prüfe Benutzernamen und Passwort."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.cardSetAside.summary"
 msgstr "Die gespeicherte Speicherkarte hatte die falsche Größe, daher wurde das Spiel mit einer neuen gestartet."
 
@@ -9650,6 +9790,11 @@ msgstr "Diese CUE markiert nicht, wo die Audiolücke beginnt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.thisDevice"
+msgstr "Dieses Gerät"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.dialogTitle"
 msgstr "Das wurde nicht geöffnet"
 
@@ -9657,6 +9802,16 @@ msgstr "Das wurde nicht geöffnet"
 #: src/presentation/localization/messages.ts
 msgid "error.CHECKSUM_MISMATCH"
 msgstr "Die Prüfsumme dieser Datei stimmt nicht mit der erwarteten überein. Prüfe, ob du die richtige ROM gewählt hast."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.emptyFiles"
+msgstr "Dieser Ordner enthält keine Dateien, die diese Seite verwenden kann."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.empty"
+msgstr "Dieser Ordner enthält keine ROMs, die du spielen kannst."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10090,6 +10245,11 @@ msgstr "Nicht unterstützt"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.up"
+msgstr "Eine Ebene höher"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.runtime.headerUpdate"
 msgstr "Update"
 
@@ -10142,6 +10302,11 @@ msgstr "Diese ROM verwenden als"
 #: src/presentation/localization/messages.ts
 msgid "ui.related.useRomInApply"
 msgstr "Diese ROM in Anwenden verwenden"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.username"
+msgstr "Benutzername"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10337,6 +10502,11 @@ msgstr "Patches als Weave bündeln"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.toolWeave"
 msgstr "ROM-Patches als Weave bündeln"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.kindHttp"
+msgstr "Verzeichnisliste im Web"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10717,6 +10887,11 @@ msgstr "Deine Spielstände werden nicht gespeichert."
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationAuthorityName"
 msgstr "deiner Suche"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.title"
+msgstr "Dein Server"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

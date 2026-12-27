@@ -27,13 +27,13 @@ Files stay in browser memory or browser storage while you work, and are gone onc
 
 The app keeps a few things locally so it works across reloads and can handle files too big to hold in memory:
 
-- **Local storage**: your preferences, such as theme and settings, plus update state and the logs of the current and previous session. A log can include file names.
-- **Session storage**: coordinates service-worker, update, and security-mode reloads, and the docs shelf state for the current tab. It counts an update's reloads of a hidden tab, at most three per tab session.
+- **Local storage**: your preferences, such as theme and settings, plus update state and the logs of the current and previous session. A log can include file names. If you connect your own server, its address and your user name.
+- **Session storage**: your server's password, if you entered one, until the tab closes. It also coordinates service-worker, update, and security-mode reloads, and holds the docs shelf state for the current tab. It counts an update's reloads of a hidden tab, at most three per tab session.
 - **Cache storage**: the app's own files, so it loads fast and works offline.
 - **IndexedDB**: emulator save states, SRAM, and the kept-ROM index. Saves and kept ROMs use the game's [save ID](../reference/formats.md#browser-save-ids), which is the ROM's SHA-1 for most systems. All PlayStation 2 games share one memory card, so exporting or deleting that save affects every one of them. A save can also record the game code or title from the ROM. File names are display labels. The app does not store a play history.
 - **Origin Private File System**: temporary working files and outputs, plus ROMs explicitly kept from the Emulator.
 
-**Keep tested ROMs on this device** is off by default. When enabled, it keeps original files played in the Emulator, including compressed archives. Apply outputs and created patches are excluded. Turning it off stops new copies; existing copies remain until you delete them. Failed copies do not stop the game.
+**Keep tested ROMs on this device** is off by default. When enabled, it keeps original files played in the Emulator, including compressed archives. ROMs you play from your own server are kept even when it is off. Apply outputs and created patches are excluded. Turning it off stops new copies; existing copies remain until you delete them. Failed copies do not stop the game.
 
 Enabling ROM keeping requests persistent browser storage for saves and ROMs. The protection control in **Saves & storage** makes the same request. A browser can decline it. Clearing site data still removes everything.
 
@@ -50,6 +50,8 @@ As with any website, whoever hosts and routes that traffic can see ordinary requ
 There are no analytics, advertising, or tracking scripts in the deployed app.
 
 If you open a sample workflow, a weave from a URL, or any other remote file, your browser fetches that one thing from wherever it lives, and that server sees the same ordinary request information.
+
+If you connect your own server, your browser talks to it only when you browse or play from it, which includes opening **Add files** on any page. The user name and password go to that server and nowhere else.
 
 ## Browser agents and MCP
 
