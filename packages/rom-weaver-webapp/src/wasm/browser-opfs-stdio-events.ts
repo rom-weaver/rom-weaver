@@ -479,6 +479,56 @@ export function monotonicNowMs(): number {
   return Date.now();
 }
 
+/** Read at `offset`, or at the fd's own position when it is null, and count the call. */
+function timedDirectRead(
+  fdObj: DirectIoReadableFd,
+  target: Uint8Array,
+  offset: bigint | null,
+  stats: DirectWasiFileIoStats,
+): DirectIoReadResult {
+  const callStartMs = monotonicNowMs();
+  const result = offset === null ? fdObj.fd_read_into(target) : fdObj.fd_pread_into(target, offset);
+  stats.readCalls += 1;
+  stats.readMs += monotonicNowMs() - callStartMs;
+  return result;
+}
+
+/** Write at `offset`, or at the fd's own position when it is null, and count the call. */
+function timedDirectWrite(
+  fdObj: DirectIoWritableFd,
+  source: Uint8Array,
+  offset: bigint | null,
+  stats: DirectWasiFileIoStats,
+): DirectIoWriteResult {
+  const callStartMs = monotonicNowMs();
+  const result = offset === null ? fdObj.fd_write(source) : fdObj.fd_pwrite(source, offset);
+  stats.writeCalls += 1;
+  stats.writeMs += monotonicNowMs() - callStartMs;
+  return result;
+}
+
+/** Report a proxy failure with the bytes moved so far. Any other error falls back to the shim when nothing moved. */
+function recoverFailedDirectIo({
+  buffer,
+  countPtr,
+  error,
+  original,
+  transferred,
+}: {
+  buffer: DataView;
+  countPtr: number;
+  error: unknown;
+  original: () => unknown;
+  transferred: number;
+}): unknown {
+  if (error instanceof OpfsProxyError) {
+    buffer.setUint32(countPtr, transferred, true);
+    return error.errno;
+  }
+  if (transferred === 0) return original();
+  throw error;
+}
+
 function directWasiFileRead({
   fdObj,
   iovsLen,
@@ -509,10 +559,7 @@ function directWasiFileRead({
   try {
     for (const iovec of iovecs) {
       const target = buffer8.subarray(iovec.buf, iovec.buf + iovec.buf_len);
-      const callStartMs = monotonicNowMs();
-      const result = currentOffset === null ? fdObj.fd_read_into(target) : fdObj.fd_pread_into(target, currentOffset);
-      stats.readCalls += 1;
-      stats.readMs += monotonicNowMs() - callStartMs;
+      const result = timedDirectRead(fdObj, target, currentOffset, stats);
       if (result.ret !== wasiShim.wasi.ERRNO_SUCCESS) {
         if (nread === 0 && result.ret === wasiShim.wasi.ERRNO_NOTSUP) return original();
         buffer.setUint32(nreadPtr, nread, true);
@@ -527,12 +574,7 @@ function directWasiFileRead({
     buffer.setUint32(nreadPtr, nread, true);
     return wasiShim.wasi.ERRNO_SUCCESS;
   } catch (error) {
-    if (error instanceof OpfsProxyError) {
-      buffer.setUint32(nreadPtr, nread, true);
-      return error.errno;
-    }
-    if (nread === 0) return original();
-    throw error;
+    return recoverFailedDirectIo({ buffer, countPtr: nreadPtr, error, original, transferred: nread });
   }
 }
 
@@ -566,10 +608,7 @@ function directWasiFileWrite({
   try {
     for (const iovec of iovecs) {
       const source = buffer8.subarray(iovec.buf, iovec.buf + iovec.buf_len);
-      const callStartMs = monotonicNowMs();
-      const result = currentOffset === null ? fdObj.fd_write(source) : fdObj.fd_pwrite(source, currentOffset);
-      stats.writeCalls += 1;
-      stats.writeMs += monotonicNowMs() - callStartMs;
+      const result = timedDirectWrite(fdObj, source, currentOffset, stats);
       if (result.ret !== wasiShim.wasi.ERRNO_SUCCESS) {
         if (nwritten === 0 && result.ret === wasiShim.wasi.ERRNO_NOTSUP) return original();
         buffer.setUint32(nwrittenPtr, nwritten, true);
@@ -584,12 +623,7 @@ function directWasiFileWrite({
     buffer.setUint32(nwrittenPtr, nwritten, true);
     return wasiShim.wasi.ERRNO_SUCCESS;
   } catch (error) {
-    if (error instanceof OpfsProxyError) {
-      buffer.setUint32(nwrittenPtr, nwritten, true);
-      return error.errno;
-    }
-    if (nwritten === 0) return original();
-    throw error;
+    return recoverFailedDirectIo({ buffer, countPtr: nwrittenPtr, error, original, transferred: nwritten });
   }
 }
 

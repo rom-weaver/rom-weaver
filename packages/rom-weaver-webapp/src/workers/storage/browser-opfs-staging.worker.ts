@@ -200,6 +200,13 @@ const listOpfsPaths = async (request: StorageRequest): Promise<StorageResponse> 
   const root = await navigator.storage.getDirectory();
   const includeFileSizes = request.action === "list";
   const entries: Array<{ kind: "directory" | "file"; path: string; size?: number }> = [];
+  const addFile = async (handle: FileSystemFileHandle, path: string): Promise<void> => {
+    try {
+      entries.push({ kind: "file", path, ...(includeFileSizes ? { size: (await handle.getFile()).size } : {}) });
+    } catch (error) {
+      if ((error as { name?: string })?.name !== "NotFoundError") throw error;
+    }
+  };
   const walk = async (directory: FileSystemDirectoryHandle, prefix: string): Promise<void> => {
     try {
       for await (const [name, handle] of directory.entries()) {
@@ -208,11 +215,7 @@ const listOpfsPaths = async (request: StorageRequest): Promise<StorageResponse> 
           entries.push({ kind: "directory", path });
           await walk(handle, path);
         } else {
-          try {
-            entries.push({ kind: "file", path, ...(includeFileSizes ? { size: (await handle.getFile()).size } : {}) });
-          } catch (error) {
-            if ((error as { name?: string })?.name !== "NotFoundError") throw error;
-          }
+          await addFile(handle, path);
         }
       }
     } catch (error) {

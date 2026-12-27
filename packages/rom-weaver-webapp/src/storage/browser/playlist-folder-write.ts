@@ -178,6 +178,46 @@ const preflight = async ({ directory, renames, playlist, planned }: RenamePlayli
   return handles;
 };
 
+/** Move each file to a temporary name first, then to its final name, recording every move in the journal. */
+const moveThroughTempNames = async (
+  journal: PlaylistRenameJournal,
+  renames: readonly PlaylistFolderRename[],
+  handles: readonly FileSystemFileHandle[],
+  runId: string,
+) => {
+  const { directory } = journal;
+  const step = async (from: string, to: string, handle: FileSystemFileHandle) => {
+    await assertAbsent(directory, to);
+    journal.pending = { from, to };
+    await moveFile(handle, to);
+    journal.moves.push({ from, to });
+    journal.pending = null;
+  };
+  const temps = renames.map((rename, index) => tempName(rename.from, runId, index));
+  for (const [index, rename] of renames.entries()) {
+    const handle = handles[index] as FileSystemFileHandle;
+    await step(rename.from, temps[index] as string, handle);
+  }
+  for (const [index, rename] of renames.entries()) {
+    await step(temps[index] as string, rename.to, handles[index] as FileSystemFileHandle);
+  }
+};
+
+/** Write the new text of each renamed sheet, recording its original bytes in the journal first. */
+const rewriteRenamedSheets = async (
+  journal: PlaylistRenameJournal,
+  renames: readonly PlaylistFolderRename[],
+  handles: readonly FileSystemFileHandle[],
+  originals: readonly (ArrayBuffer | undefined)[],
+) => {
+  for (const [index, rename] of renames.entries()) {
+    const bytes = originals[index];
+    if (typeof rename.text !== "string" || !bytes) continue;
+    journal.sheets.push({ name: rename.to, bytes });
+    await writeBlobToFileHandle(handles[index] as FileSystemFileHandle, new Blob([rename.text]));
+  }
+};
+
 /**
  * Rename files where they are, rewrite renamed sheets, and write the playlist. Each file moves to
  * a temporary name first, so swapped or case-only names never meet. On failure it puts back what
@@ -195,28 +235,9 @@ const renamePlaylistFolder = async (request: RenamePlaylistFolderRequest) => {
     );
     const runId = crypto.randomUUID().slice(0, 8);
     const journal: PlaylistRenameJournal = { directory, moves: [], pending: null, sheets: [] };
-    const step = async (from: string, to: string, handle: FileSystemFileHandle) => {
-      await assertAbsent(directory, to);
-      journal.pending = { from, to };
-      await moveFile(handle, to);
-      journal.moves.push({ from, to });
-      journal.pending = null;
-    };
     try {
-      const temps = renames.map((rename, index) => tempName(rename.from, runId, index));
-      for (const [index, rename] of renames.entries()) {
-        const handle = handles[index] as FileSystemFileHandle;
-        await step(rename.from, temps[index] as string, handle);
-      }
-      for (const [index, rename] of renames.entries()) {
-        await step(temps[index] as string, rename.to, handles[index] as FileSystemFileHandle);
-      }
-      for (const [index, rename] of renames.entries()) {
-        const bytes = originals[index];
-        if (typeof rename.text !== "string" || !bytes) continue;
-        journal.sheets.push({ name: rename.to, bytes });
-        await writeBlobToFileHandle(handles[index] as FileSystemFileHandle, new Blob([rename.text]));
-      }
+      await moveThroughTempNames(journal, renames, handles, runId);
+      await rewriteRenamedSheets(journal, renames, handles, originals);
       await createFolderFile(directory, playlist.fileName, playlist.text);
     } catch (error) {
       const failures = await undoJournal(journal);

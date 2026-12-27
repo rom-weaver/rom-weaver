@@ -208,16 +208,14 @@ class OpfsProxyServer {
     try {
       while (this.running) {
         // Notice a shutdown request here as well as through the async wait, which some engines leave unresolved.
-        if (this.shutdownControl && Atomics.load(this.shutdownControl, 0) > 0) {
+        if (this.isShutdownRequested()) {
           this.stop();
           break;
         }
         if (this.doorbellWaitFailed) throw this.doorbellWaitError;
         const seen = Atomics.load(global, OPFS_PROXY_GLOBAL_DOORBELL_INDEX);
         let servicedAny = false;
-        for (const slot of slots) {
-          if (!this.running || (this.shutdownControl && Atomics.load(this.shutdownControl, 0) > 0)) break;
-          if (!this.claimRequestedSlot(slot)) continue;
+        for (const slot of this.claimRequestedSlots(slots)) {
           await this.serviceSlot(slot);
           servicedAny = true;
         }
@@ -241,6 +239,18 @@ class OpfsProxyServer {
       this.poisonAndWakeConsumers();
       if (this.shutdownControl) acknowledgeOpfsShutdown(this.shutdownControl, this.closeFailed);
       this.trace?.("[browser-opfs] proxy server stopped");
+    }
+  }
+
+  private isShutdownRequested(): boolean {
+    return Boolean(this.shutdownControl && Atomics.load(this.shutdownControl, 0) > 0);
+  }
+
+  /** Claim each slot with a pending request just before it is serviced, until the server stops. */
+  private *claimRequestedSlots(slots: Iterable<OpfsProxyChannelSlot>): Generator<OpfsProxyChannelSlot, void> {
+    for (const slot of slots) {
+      if (!this.running || this.isShutdownRequested()) return;
+      if (this.claimRequestedSlot(slot)) yield slot;
     }
   }
 

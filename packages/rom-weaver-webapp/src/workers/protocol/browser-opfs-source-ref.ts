@@ -195,6 +195,47 @@ const isWebKitInputRuntime = () => {
   return isAppleMobileWebKit(environment) || isWebKitDesktopSafari(environment);
 };
 
+const getSourceFilePath = (directSource: unknown, source: unknown): string =>
+  (typeof directSource === "string" && directSource.trim() ? directSource : "") ||
+  getStringRecordValue(directSource, "filePath") ||
+  getStringRecordValue(source, "filePath");
+
+/** Turn a file handle or Blob into the File to register, or null when the source has neither. */
+const resolveVirtualSource = async ({
+  blob,
+  fallbackFileName,
+  fileHandle,
+  fileName,
+  trace,
+}: {
+  blob: ReturnType<typeof getBrowserSourceBlob>;
+  fallbackFileName: string;
+  fileHandle: ReturnType<typeof getBrowserSourceHandle>;
+  fileName: string;
+  trace: BrowserOpfsSourceTraceContext | undefined;
+}): Promise<{ virtualSize: number; virtualSource: File } | null> => {
+  if (fileHandle) {
+    const sourceFile = await fileHandle.getFile();
+    const virtualSource = toFileLike(sourceFile, fileName || fallbackFileName);
+    emitBrowserSourceRefTrace(trace, "using FileSystemFileHandle source", {
+      fileName: sourceFile.name || fileName || fallbackFileName,
+      size: sourceFile.size,
+    });
+    return { virtualSize: sourceFile.size, virtualSource };
+  }
+  if (blob) {
+    const resolvedFileName = fileName || fallbackFileName;
+    const virtualSource = toFileLike(blob, resolvedFileName);
+    emitBrowserSourceRefTrace(trace, "using Blob source", {
+      fileName: resolvedFileName,
+      size: blob.size,
+      sourceKind: getBrowserSourceTraceKind(blob),
+    });
+    return { virtualSize: blob.size, virtualSource };
+  }
+  return null;
+};
+
 const createBrowserOpfsSourceRef = async (
   source: unknown,
   fallbackFileName: string,
@@ -213,10 +254,7 @@ const createBrowserOpfsSourceRef = async (
     sizeHint,
     sourceKind: getBrowserSourceTraceKind(source),
   });
-  const filePath =
-    (typeof directSource === "string" && directSource.trim() ? directSource : "") ||
-    getStringRecordValue(directSource, "filePath") ||
-    getStringRecordValue(source, "filePath");
+  const filePath = getSourceFilePath(directSource, source);
   if (filePath) {
     emitBrowserSourceRefTrace(options.trace, "[perf] using existing OPFS path source (no staging needed)", {
       fileName,
@@ -236,27 +274,14 @@ const createBrowserOpfsSourceRef = async (
   }
   const fileHandle = getBrowserSourceHandle(directSource) || getBrowserSourceHandle(source);
   const blob = getBrowserSourceBlob(directSource) || getBrowserSourceBlob(source);
-  let virtualSource: Blob | null = null;
-  let virtualSize = sizeHint ?? undefined;
-  if (fileHandle) {
-    const sourceFile = await fileHandle.getFile();
-    virtualSource = toFileLike(sourceFile, fileName || fallbackFileName);
-    virtualSize = sourceFile.size;
-    emitBrowserSourceRefTrace(options.trace, "using FileSystemFileHandle source", {
-      fileName: sourceFile.name || fileName || fallbackFileName,
-      size: sourceFile.size,
-    });
-  } else if (blob) {
-    const resolvedFileName = fileName || fallbackFileName;
-    virtualSource = toFileLike(blob, resolvedFileName);
-    virtualSize = blob.size;
-    emitBrowserSourceRefTrace(options.trace, "using Blob source", {
-      fileName: resolvedFileName,
-      size: blob.size,
-      sourceKind: getBrowserSourceTraceKind(blob),
-    });
-  }
-  if (!virtualSource) {
+  const resolvedSource = await resolveVirtualSource({
+    blob,
+    fallbackFileName,
+    fileHandle,
+    fileName,
+    trace: options.trace,
+  });
+  if (!resolvedSource) {
     emitBrowserSourceRefTrace(options.trace, "source ref unsupported", {
       directSourceKind: getBrowserSourceTraceKind(directSource),
       fallbackFileName,
@@ -265,6 +290,7 @@ const createBrowserOpfsSourceRef = async (
     });
     throw new Error("Browser worker inputs must be File, Blob, FileSystemFileHandle, or OPFS path values");
   }
+  const { virtualSize, virtualSource } = resolvedSource;
 
   const virtualFileName = normalizeVirtualFileName(fileName || fallbackFileName, fallbackFileName || "input.bin");
   const virtualPath = createVirtualInputPath(options, virtualFileName);
