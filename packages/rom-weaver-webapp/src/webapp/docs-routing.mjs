@@ -269,7 +269,7 @@ const DOC_SOURCES = Object.freeze([
   }),
   Object.freeze({
     audience: "browser",
-    file: "how-to/edit-gen3-saves.md",
+    file: "how-to/edit-game-saves.md",
     label: "Edit a game save (browser)",
     slug: "docs/edit-gen3-saves",
   }),

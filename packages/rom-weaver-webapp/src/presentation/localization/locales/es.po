@@ -5736,7 +5736,7 @@ msgstr "Pulsa Aplicar y descargar. La guía se cierra cuando empieza la descarga
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.output.tryIt"
-msgstr "Pulsa Crear y descargar. La guía se cierra cuando empieza la descarga."
+msgstr "Pulsa Create & download patch. La guía se cierra cuando empieza la descarga."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

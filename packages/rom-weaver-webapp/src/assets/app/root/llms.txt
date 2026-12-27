@@ -145,7 +145,7 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Self-hosting](https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/hosting/self-hosting.md): Docker, static hosting, reverse proxies, subpaths, HTTPS, and browser isolation headers.
 - [Architecture](https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/development/ARCHITECTURE.md): Crate graph, registries, browser workers, OPFS, and the Rust-TypeScript boundary.
 - [Native emulator runtime](https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/development/emulator-runtime.md): Reproducible runtime builds, manifests, source distribution, and release gates.
-- [How to use the online game save editor](https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/how-to/edit-gen3-saves.md): Recognition, editing, previews, downloads, and testing with a matching ROM.
+- [How to use the online game save editor](https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/how-to/edit-game-saves.md): Recognition, editing, previews, downloads, and testing with a matching ROM.
 - [Save Editor development](https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/development/save-editor.md): Handler architecture, integrity rules, and the eight-step contributor flow.
 - [PBP emulator verification](https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/development/emulator-pbp-verification.md): Legal homebrew fixtures and real-core browser boot evidence.
 - [Release guide](https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/.github/RELEASING.md): Release automation, publishing channels, and retry procedures.

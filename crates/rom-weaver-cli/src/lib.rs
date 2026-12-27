@@ -335,7 +335,8 @@ List the cheat database's entries for a ROM.
 cheat-database directory, matches the game by checksum and then by title, and
 prints every cheat with whether it can be baked into the ROM.
 
-To use a cheat, bake it: `patch create --code`, then `patch apply`."
+To use a cheat, bake it into the ROM with `patch apply --cheat`, or make a
+patch from it with `patch create --code`."
         )
     )]
     // Boxed like the other large command structs so `CliCommand`'s flattened

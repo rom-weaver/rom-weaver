@@ -70,7 +70,7 @@ Find rom-weaver guides for ROM patching, checksum errors, supported files, priva
 
 ### Where is the Save Editor?
 
-Open [Save Editor](https://rom-weaver.com/rom-save-editor) from the app navigation. [Edit a game save](how-to/edit-gen3-saves.md) walks through it.
+Open [Save Editor](https://rom-weaver.com/rom-save-editor) from the app navigation. [Edit a game save](how-to/edit-game-saves.md) walks through it.
 
 ## Files and privacy
 

@@ -29,6 +29,6 @@ The card and its **File 1** button write the same bytes. For Zelda, the card off
 
 ## Start from an existing save
 
-Follow [Edit a game save](edit-gen3-saves.md) for recognition, previews, downloads, and testing with a matching ROM. The input stays unchanged.
+Follow [Edit a game save](edit-game-saves.md) for recognition, previews, downloads, and testing with a matching ROM. The input stays unchanged.
 
 The [support reference](../reference/save-editor.md) lists the games, editable fields, and generation limits. For terminal commands, use [Create saves with the CLI](create-game-saves-cli.md).

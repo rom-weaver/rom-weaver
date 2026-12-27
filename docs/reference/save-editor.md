@@ -620,7 +620,7 @@ Every write starts from a copy. The handler reparses the result before it return
 
 Generation III chooses the newest complete valid slot. Each slot has 14 sections with IDs, signatures, counters, and checksums. An empty backup slot permits editing with a warning and stays empty. A damaged backup slot blocks editing, even if the active slot passes. No complete valid slot means no editable save.
 
-Procedure: [How to use the online game save editor](../how-to/edit-gen3-saves.md).
+Procedure: [How to use the online game save editor](../how-to/edit-game-saves.md).
 
 ## Save generation
 
