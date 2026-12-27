@@ -110,7 +110,7 @@ Three permanent channels and one pull-request preview project use separate Cloud
 | --- | --- | --- | --- |
 | Production | `rom-weaver.com` | stable tag `vX.Y.Z` | `rom-weaver` |
 | Beta | `beta.rom-weaver.com` | any release tag, stable or prerelease | `rom-weaver-beta` |
-| Nightly | `nightly.rom-weaver.com` | every push to `main`, and any release tag | `rom-weaver-nightly` |
+| Nightly | `nightly.rom-weaver.com` | every webapp or runtime push to `main`, and any release tag | `rom-weaver-nightly` |
 | Preview | `pr-<n>.rom-weaver-preview.pages.dev` | every first-party pull-request commit | `rom-weaver-preview` |
 
 The three permanent channels are a stability ladder, and a deploy refreshes its own channel **plus every less-stable one below it**. A stable release therefore publishes to production, beta *and* nightly; a prerelease publishes to beta and nightly. Without that cascade a quiet stretch on `main` would leave beta and nightly serving code older than production - the opposite of what their names promise, and useless for reproducing a release-day bug.
