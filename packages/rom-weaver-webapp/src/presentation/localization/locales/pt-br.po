@@ -114,8 +114,18 @@ msgstr "Limpar tudo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.controlsDescription"
+msgstr "Selecione uma tecla ou um botão para alterar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.game"
 msgstr "Jogo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.gameDescription"
+msgstr "O jogo espera enquanto este menu está aberto."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -184,6 +194,11 @@ msgstr "Restaurar padrões"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.restartBody"
+msgstr "O progresso desde o último salvamento é perdido."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.restartNeeded"
 msgstr "Esta configuração vale depois de reiniciar o jogo. O progresso não salvo é perdido."
 
@@ -204,8 +219,23 @@ msgstr "Definir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.settingsDescription"
+msgstr "Ficam salvas neste navegador para este jogo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.sound"
+msgstr "Som"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.states"
 msgstr "Estados"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.statesDescription"
+msgstr "Nove estados para este jogo, salvos neste navegador."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2235,11 +2265,6 @@ msgstr "Limpar a ROM esperada"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.workflow.startOverTitle"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.close"
 msgstr ""
 
 #. js-lingui-explicit-id

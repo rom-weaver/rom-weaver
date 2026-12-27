@@ -41,7 +41,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 1. Open [ROM Emulator](https://rom-weaver.com/rom-emulator).
 2. Drop a ROM onto **Load a game**, or select that area to choose a file.
 3. If the player shows **START GAME**, select it. Touch devices can require this tap before playback starts.
-4. Use the control bar under the game, or above it on a touch device. **Menu** pauses the game and holds the save states, settings, controls, cheats, and game actions. Select **Resume** to go back.
+4. Use the control bar under the game, or above it on a touch device. **Menu** pauses the game and opens its sections: **Game**, **Saves**, **Settings**, **Controls**, and **Cheats**. Select **Resume** to go back.
 
 You can also add a ZIP or 7z archive. rom-weaver shows the extraction progress, then opens a supported ROM from the archive.
 
@@ -144,9 +144,9 @@ A paused game larger than 128 MiB, such as a disc image, closes when another act
 
 Select **Saves** in the player bar, then **Save** on a slot, to store a save state. Select **Load** on the slot to return to it. Each game has nine slots. The emulator's state hotkeys use the same slots.
 
-rom-weaver stores the game's in-game save (SRAM) as you play. To store it at once, select **Menu**, then **Game**, then **Store in-game save now**. Save states and SRAM stay in this browser.
+rom-weaver stores the game's in-game save (SRAM) as you play. To store it at once, select **Menu**, then **Store in-game save now**. Save states and SRAM stay in this browser.
 
-To use rewind, select **Menu**, then **Game**, then **Turn rewind on**. The game restarts, and a rewind button appears in the player bar. Hold it to go back.
+To use rewind, select **Menu**, then **Turn rewind on**, and confirm the restart. A rewind button appears in the player bar. Hold it to go back.
 
 Each save uses the ROM's SHA-1 checksum as its identity. The record also stores the file name as a display name. Thus, the same ROM finds its save after you rename the file. A PlayStation, Saturn, or GameCube disc also finds its save after you compress or extract it, for example from BIN to CHD or from ISO to RVZ. See [Browser save IDs](../reference/formats.md#browser-save-ids) for the formats that share a save.
 

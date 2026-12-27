@@ -205,8 +205,18 @@ msgstr "Clear all"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.controlsDescription"
+msgstr "Select a key or button to change it."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.game"
 msgstr "Game"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.gameDescription"
+msgstr "The game waits while this menu is open."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -275,6 +285,11 @@ msgstr "Reset to defaults"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.restartBody"
+msgstr "Progress since your last save is lost."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.restartNeeded"
 msgstr "This setting applies after the game restarts. Unsaved progress is lost."
 
@@ -295,8 +310,23 @@ msgstr "Set"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.settingsDescription"
+msgstr "Kept in this browser for this game."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.sound"
+msgstr "Sound"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.states"
 msgstr "Saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.statesDescription"
+msgstr "Nine save states for this game, kept in this browser."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2332,11 +2362,6 @@ msgstr "Clear the expected ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.workflow.startOverTitle"
 msgstr "Clear this page?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.close"
-msgstr "Close"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

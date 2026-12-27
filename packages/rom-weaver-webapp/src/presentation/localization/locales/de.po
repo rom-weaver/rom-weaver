@@ -205,8 +205,18 @@ msgstr "Alle leeren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.controlsDescription"
+msgstr "Wähle eine Belegung aus, um sie zu ändern."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.game"
 msgstr "Spiel"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.gameDescription"
+msgstr "Das Spiel wartet, solange dieses Menü offen ist."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -275,6 +285,11 @@ msgstr "Auf Standard zurücksetzen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.restartBody"
+msgstr "Der Fortschritt seit dem letzten Speichern geht verloren."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.restartNeeded"
 msgstr "Diese Einstellung gilt nach einem Neustart des Spiels. Nicht gespeicherter Fortschritt geht verloren."
 
@@ -295,8 +310,23 @@ msgstr "Belegen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.settingsDescription"
+msgstr "Sie bleiben für dieses Spiel in diesem Browser gespeichert."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.sound"
+msgstr "Ton"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.states"
 msgstr "Savestates"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.statesDescription"
+msgstr "Neun Savestates für dieses Spiel, gespeichert in diesem Browser."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2332,11 +2362,6 @@ msgstr "Erwartetes ROM löschen"
 #: src/presentation/localization/messages.ts
 msgid "ui.workflow.startOverTitle"
 msgstr "Diese Seite leeren?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.close"
-msgstr "Schließen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

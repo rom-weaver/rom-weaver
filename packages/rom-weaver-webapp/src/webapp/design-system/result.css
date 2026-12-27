@@ -200,9 +200,6 @@
   min-inline-size: 0;
   background: #000;
 }
-.rw-app .emulator-player-shell:has(> .emulator-menu) {
-  min-block-size: min(420px, 80svh);
-}
 .rw-app .emulator-player-frame {
   position: relative;
   box-sizing: content-box;
@@ -237,7 +234,7 @@
 }
 /**
  * The dialog provides a viewport-filling fallback when native element fullscreen is unavailable.
- * It includes an exit control because the normal header sits behind it.
+ * The player bar carries an exit control because the normal header sits behind it.
  */
 .rw-app .emulator-fullscreen-dialog {
   display: contents;
@@ -277,30 +274,17 @@
   aspect-ratio: auto;
   padding-block-end: 0;
 }
-/* A separate rule: a browser without `:fullscreen` would drop a selector list that names it. */
+/* A separate rule: a browser without `:fullscreen` would drop a selector list that names it.
+   The margins keep the on-screen gamepad out from under a sideways phone's notch. */
 .rw-app .emulator-player-shell.is-pseudo-fullscreen .emulator-player-frame {
   box-sizing: border-box;
   flex: 1 1 0;
-  width: 100%;
   block-size: auto;
   min-height: 0;
   max-height: none;
   aspect-ratio: auto;
   padding-block-end: 0;
-}
-/* Start side: the core parks its own menu button in the end corner. */
-.rw-app .emulator-pseudo-exit {
-  position: absolute;
-  inset-block-start: max(var(--sp-s), env(safe-area-inset-top));
-  inset-inline-start: max(var(--sp-s), env(safe-area-inset-left));
-  z-index: 1;
-  inline-size: 30px;
-  padding-inline: 0;
-  background: var(--plate);
-}
-.rw-app .emulator-pseudo-exit svg {
-  width: 15px;
-  height: 15px;
+  margin-inline: var(--safe-l) var(--safe-r);
 }
 /* Absolute so the frame's reserved band counts as emulator surface, not padding. */
 .rw-app .emulator-player-frame iframe {
@@ -311,260 +295,85 @@
   height: 100%;
   border: 0;
 }
+/* The player's controls: a strip of the card's own plate, on a seam against the picture. Its width, not the
+   window's, decides what fits, because the card shares the page with the sidebar. */
 .rw-app .emulator-bar {
-  position: relative;
   display: flex;
   gap: var(--sp-xs);
   align-items: center;
   min-inline-size: 0;
   padding: var(--sp-xs) var(--sp-s);
-  color: var(--ink);
+  container: emulator-bar / inline-size;
   background: var(--plate-2);
+  border-block-start: 1px solid var(--seam);
 }
 /* On touch the bar sits above the picture, away from the thumbs on the virtual gamepad. */
 @media (pointer: coarse) {
   .rw-app .emulator-bar {
     order: -1;
+    border-block-start: 0;
+    border-block-end: 1px solid var(--seam);
   }
+}
+/* A phone held sideways has little height, so the bar gives some of its own to the picture. */
+@media (max-height: 520px) {
+  .rw-app .emulator-bar {
+    --ctl: 44px;
+    padding-block: var(--sp-2xs);
+  }
+}
+.rw-app .emulator-player-shell:fullscreen .emulator-bar {
+  padding-block-start: max(var(--sp-xs), var(--safe-t));
+  padding-inline: max(var(--sp-s), var(--safe-l)) max(var(--sp-s), var(--safe-r));
 }
 .rw-app .emulator-player-shell.is-pseudo-fullscreen .emulator-bar {
-  padding-block-start: max(var(--sp-xs), env(safe-area-inset-top));
-  padding-block-end: max(var(--sp-xs), env(safe-area-inset-bottom));
-  padding-inline: max(46px, env(safe-area-inset-left)) max(var(--sp-s), env(safe-area-inset-right));
+  padding-block-start: max(var(--sp-xs), var(--safe-t));
+  padding-inline: max(var(--sp-s), var(--safe-l)) max(var(--sp-s), var(--safe-r));
 }
+/* A press held on rewind must not select text or open the callout. */
 .rw-app .emulator-bar-btn {
-  display: inline-flex;
-  flex: 0 0 auto;
-  gap: var(--sp-s);
-  align-items: center;
-  justify-content: center;
-  min-inline-size: var(--ctl);
-  block-size: var(--ctl);
+  flex: none;
+  min-inline-size: 44px;
   padding-inline: var(--sp-s);
-  font: inherit;
-  font-size: 0.8rem;
-  font-weight: 650;
-  color: var(--ink);
-  appearance: none;
-  cursor: pointer;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--r-s);
   touch-action: manipulation;
   user-select: none;
+  -webkit-user-select: none;
   -webkit-touch-callout: none;
-}
-@media (hover: hover) {
-  .rw-app .emulator-bar-btn:hover {
-    border-color: var(--seam-strong);
-  }
-}
-.rw-app .emulator-bar-btn:active {
-  border-color: var(--seam-strong);
-  transform: scale(0.97);
 }
 .rw-app .emulator-bar-btn svg {
   width: 17px;
   height: 17px;
 }
-.rw-app .emulator-bar-btn.is-main {
-  color: var(--thread-ink);
-  background: var(--thread-fill);
-}
 .rw-app .emulator-bar-btn[aria-pressed="true"] {
   color: var(--thread-text);
-  background: color-mix(in srgb, var(--thread) 20%, transparent);
-}
-.rw-app .emulator-bar-btn:disabled {
-  cursor: default;
-  opacity: 0.45;
+  background: color-mix(in oklab, var(--thread) 16%, transparent);
+  border-color: color-mix(in oklab, var(--thread) 42%, var(--seam-strong));
 }
 .rw-app .emulator-bar-space {
   flex: 1 1 0;
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 0.75rem;
+  font-size: 0.76rem;
   color: var(--ink-3);
   white-space: nowrap;
 }
 .rw-app .emulator-bar-volume {
   inline-size: 72px;
-  accent-color: var(--thread);
 }
-/* The menu covers the player, and the game waits under it, so nothing sits over a running picture. */
-.rw-app .emulator-menu {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  min-block-size: 0;
-  color: var(--ink);
-  background: var(--plate);
-}
-.rw-app .emulator-menu-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-s);
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--sp-s) var(--sp-m);
-  background: var(--plate-2);
-  border-block-end: 1px solid var(--seam);
-}
-.rw-app .emulator-menu-tabs {
-  flex-wrap: wrap;
-  max-inline-size: 100%;
-}
-.rw-app .emulator-menu-status {
-  padding: var(--sp-xs) var(--sp-m);
-  margin: 0;
-}
-.rw-app .emulator-menu-body {
-  flex: 1 1 0;
-  min-block-size: 0;
-  padding: var(--sp-m);
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.rw-app .emulator-menu-body > * {
-  max-inline-size: 640px;
-  margin-inline: auto;
-}
-.rw-app .emulator-menu-note {
-  color: var(--ink-2);
-}
-.rw-app .emulator-menu ul {
-  padding: 0;
-  list-style: none;
-}
-.rw-app .emulator-menu-slots {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: var(--sp-s);
-}
-.rw-app .emulator-menu-slots li {
-  display: grid;
-  gap: var(--sp-xs);
-  align-content: start;
-  padding: var(--sp-s);
-  border: 1px solid var(--seam-soft);
-  border-radius: var(--r-m);
-}
-.rw-app .emulator-menu-thumb {
-  display: block;
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-  background: #000;
-  border-radius: var(--r-m);
-}
-.rw-app .emulator-menu-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.rw-app .emulator-menu-row-actions,
-.rw-app .emulator-menu-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-xs);
-  align-items: center;
-}
-.rw-app .emulator-menu-actions {
-  margin-block-end: var(--sp-m);
-}
-.rw-app .emulator-menu-section {
-  border-block-end: 1px solid var(--seam-soft);
-}
-.rw-app .emulator-menu-section summary {
-  padding-block: var(--sp-s);
-  font-weight: 700;
-  cursor: pointer;
-}
-.rw-app .emulator-menu-field {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-xs) var(--sp-m);
-  align-items: center;
-  justify-content: space-between;
-  margin-block-end: var(--sp-s);
-}
-.rw-app .emulator-menu-field label {
-  display: grid;
-  flex: 1 1 160px;
-}
-.rw-app .emulator-menu-field small {
-  color: var(--ink-2);
-}
-.rw-app .emulator-menu-field input[type="range"] {
-  flex: 1 1 160px;
-  accent-color: var(--thread);
-}
-.rw-app .emulator-menu-restart {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-s);
-  align-items: center;
-  justify-content: space-between;
-  margin-block-end: var(--sp-m);
-}
-.rw-app .emulator-menu-players {
-  margin-block-end: var(--sp-m);
-}
-.rw-app .emulator-menu-controls li,
-.rw-app .emulator-menu-cheats li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-xs) var(--sp-s);
-  align-items: center;
-  justify-content: space-between;
-  padding-block: var(--sp-xs);
-  border-block-end: 1px solid var(--seam-soft);
-}
-.rw-app .emulator-menu-controls li.is-binding {
-  background: var(--plate-2);
-}
-.rw-app .emulator-menu-controls li > strong {
-  flex: 1 1 110px;
-}
-.rw-app .emulator-menu-keys {
-  display: flex;
-  gap: var(--sp-xs);
-}
-.rw-app .emulator-menu-keys kbd {
-  min-inline-size: 64px;
-  padding: 2px var(--sp-xs);
-  text-align: center;
-  border: 1px solid var(--seam-strong);
-  border-radius: var(--r-m);
-}
-.rw-app .emulator-menu-check {
-  display: flex;
-  gap: var(--sp-xs);
-  align-items: center;
-}
-.rw-app .emulator-menu-cheats code {
-  display: block;
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
-.rw-app .emulator-menu-cheat-form {
-  display: grid;
-  gap: var(--sp-xs);
-  margin-block-start: var(--sp-m);
-}
-.rw-app .emulator-menu-cheat-form button {
-  justify-self: start;
-}
-@media (max-width: 860px) {
-  .rw-app .emulator-bar-text {
+/* A narrow bar keeps play, speed, saves and the menu; the rest is in the menu. */
+@container emulator-bar (max-width: 36rem) {
+  .rw-app .emulator-bar > .is-wide {
     display: none;
   }
 }
-/* A phone's bar keeps play, speed, states and the menu; the rest is in the menu. */
-@media (max-width: 560px) {
-  .rw-app .emulator-bar > .is-wide {
+@container emulator-bar (max-width: 28rem) {
+  .rw-app .emulator-bar-btn:not(.emulator-bar-menu) .emulator-bar-text {
+    display: none;
+  }
+}
+@container emulator-bar (max-width: 21rem) {
+  .rw-app .emulator-bar-text {
     display: none;
   }
 }

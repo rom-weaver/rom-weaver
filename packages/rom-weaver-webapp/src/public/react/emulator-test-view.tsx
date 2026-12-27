@@ -1531,7 +1531,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                     <EmulatorPlayerBar
                       fileName={currentGame.fileName}
                       frameRef={iframeRef}
-                      fullscreen={fullscreen}
+                      fullscreen={fullscreen || pseudoFullscreen}
                       key={playerKey}
                       onBeforeRestartPlayer={() => prepareEmulatorAudioContext(currentIdentity.gameName)}
                       onRestartPlayer={restartPlayer}
@@ -1539,16 +1539,6 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                       saveId={currentIdentity.saveId}
                       storageEnabled={settings.emulatorSaveStorageEnabled !== false}
                     />
-                    {pseudoFullscreen ? (
-                      <button
-                        aria-label="Exit fullscreen"
-                        className="btn ghost slim emulator-pseudo-exit"
-                        onClick={() => setPseudoFullscreen(false)}
-                        type="button"
-                      >
-                        <Minimize aria-hidden="true" />
-                      </button>
-                    ) : null}
                   </div>
                 </dialog>
               ) : currentGame && currentCore && preparing ? (

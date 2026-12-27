@@ -248,5 +248,5 @@ const PLAYER_MENU_SCRIPT = `
           return { read, commands, cancelBinding };
         };`;
 
-export type { PlayerMenuData };
+export type { PlayerControl, PlayerMenuData, PlayerSetting };
 export { HIDE_PLAYER_SETTINGS, PLAYER_MENU_SCRIPT };

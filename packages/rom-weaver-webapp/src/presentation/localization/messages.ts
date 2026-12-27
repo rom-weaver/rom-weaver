@@ -740,6 +740,24 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Add one original ROM to create a combined patch.",
   }),
   "ui.player.menu": msg({ id: "ui.player.menu", message: "Menu" }),
+  "ui.player.controlsDescription": msg({
+    id: "ui.player.controlsDescription",
+    message: "Select a key or button to change it.",
+  }),
+  "ui.player.gameDescription": msg({
+    id: "ui.player.gameDescription",
+    message: "The game waits while this menu is open.",
+  }),
+  "ui.player.restartBody": msg({ id: "ui.player.restartBody", message: "Progress since your last save is lost." }),
+  "ui.player.settingsDescription": msg({
+    id: "ui.player.settingsDescription",
+    message: "Kept in this browser for this game.",
+  }),
+  "ui.player.sound": msg({ id: "ui.player.sound", message: "Sound" }),
+  "ui.player.statesDescription": msg({
+    id: "ui.player.statesDescription",
+    message: "Nine save states for this game, kept in this browser.",
+  }),
   "ui.player.states": msg({ id: "ui.player.states", message: "Saves" }),
   "ui.player.game": msg({ id: "ui.player.game", message: "Game" }),
   "ui.player.resume": msg({ id: "ui.player.resume", message: "Resume" }),
@@ -785,7 +803,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.player.unmute": msg({ id: "ui.player.unmute", message: "Unmute" }),
   "ui.player.volume": msg({ id: "ui.player.volume", message: "Volume" }),
   "ui.player.disc": msg({ id: "ui.player.disc", message: "Disc {disc} of {count}, switch disc" }),
-  "ui.player.close": msg({ id: "ui.player.close", message: "Close" }),
   "ui.player.exitFullscreen": msg({ id: "ui.player.exitFullscreen", message: "Exit fullscreen" }),
   "ui.player.controls": msg({ id: "ui.player.controls", message: "Controls" }),
   "ui.player.cheats": msg({ id: "ui.player.cheats", message: "Cheats" }),

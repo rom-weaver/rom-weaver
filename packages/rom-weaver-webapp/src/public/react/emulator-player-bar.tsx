@@ -1,24 +1,12 @@
-import {
-  Disc3,
-  FastForward,
-  Menu,
-  Minimize,
-  Pause,
-  Play,
-  Rewind,
-  RotateCcw,
-  Save,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
-import { useCallback, useEffect, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { Disc3, FastForward, Menu, Minimize, Pause, Play, Rewind, Save, Volume2, VolumeX } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { triggerBrowserDownload } from "../../platform/browser/browser-download.ts";
 import { listEmulatorStateSlots, type EmulatorStateSlot } from "../../storage/browser/emulator-saves.ts";
 import { EMULATOR_STATES_CHANGED_EVENT } from "../../storage/browser/emulator-state-slots.ts";
 import { join } from "./components/ds/cx.ts";
 import type { EmulatorPlayerCommand, EmulatorPlayerState } from "./components/emulator-player-controls.ts";
 import type { PlayerMenuData } from "./components/emulator-player-menu-script.ts";
-import { EmulatorPlayerMenu, type PlayerMenuTab } from "./emulator-player-menu.tsx";
+import { EmulatorPlayerMenu, type PlayerMenuTab, type PlayerStatus } from "./emulator-player-menu.tsx";
 import { useUiLocalizer } from "./settings-context.tsx";
 
 type EmulatorPlayerBarProps = {
@@ -28,6 +16,7 @@ type EmulatorPlayerBarProps = {
   /** Names a downloaded screenshot. */
   fileName: string;
   storageEnabled: boolean;
+  /** The player fills the screen, by the browser's own fullscreen or by the dialog that stands in for it. */
   fullscreen: boolean;
   onExitFullscreen: () => void;
   /** Runs on the press that changes rewind, while the browser still counts it as a user action. */
@@ -56,7 +45,7 @@ const useThumbnailUrls = (slots: readonly EmulatorStateSlot[]) => {
 
 const BarButton = ({
   children,
-  className,
+  className = "ghost",
   label,
   onClick,
   pressed,
@@ -74,7 +63,7 @@ const BarButton = ({
   <button
     aria-label={label}
     aria-pressed={pressed}
-    className={join("emulator-bar-btn", className)}
+    className={join("btn emulator-bar-btn", className)}
     disabled={disabled}
     onClick={onClick}
     title={label}
@@ -100,8 +89,9 @@ const EmulatorPlayerBar = ({
   const [menuTab, setMenuTab] = useState<PlayerMenuTab>();
   const [menuData, setMenuData] = useState<PlayerMenuData>();
   const [slots, setSlots] = useState<EmulatorStateSlot[]>([]);
-  const [status, setStatus] = useState("");
-  const [confirmRestart, setConfirmRestart] = useState(false);
+  const [status, setStatus] = useState<PlayerStatus>({ text: "" });
+  const [restartNeeded, setRestartNeeded] = useState(false);
+  const focusGameRef = useRef(false);
   const thumbnails = useThumbnailUrls(slots);
   const menuOpen = menuTab !== undefined;
 
@@ -109,7 +99,7 @@ const EmulatorPlayerBar = ({
   const send = useCallback(
     (command: EmulatorPlayerCommand, value?: unknown, focus = false) => {
       const frame = frameRef.current;
-      if (focus) frame?.focus();
+      if (focus) frame?.focus({ preventScroll: true });
       frame?.contentWindow?.postMessage(
         { command, focus, gameId: saveId, kind: "player-command", source: "rom-weaver-emulator", value },
         "*",
@@ -117,19 +107,21 @@ const EmulatorPlayerBar = ({
     },
     [frameRef, saveId],
   );
-  const press = (event: MouseEvent, command: EmulatorPlayerCommand, value?: boolean | number | string) => {
-    setConfirmRestart(false);
+  const press = (event: MouseEvent, command: EmulatorPlayerCommand, value?: boolean | number | string) =>
     send(command, value, event.detail > 0);
-  };
+  const fail = useCallback(
+    (reason: unknown) => setStatus({ failed: true, text: reason instanceof Error ? reason.message : String(reason) }),
+    [],
+  );
 
   const refreshSlots = useCallback(async () => {
     try {
       setSlots(await listEmulatorStateSlots(saveId));
     } catch (reason) {
       setSlots([]);
-      setStatus(reason instanceof Error ? reason.message : String(reason));
+      fail(reason);
     }
-  }, [saveId]);
+  }, [fail, saveId]);
 
   useEffect(() => {
     const receive = (event: MessageEvent) => {
@@ -146,7 +138,7 @@ const EmulatorPlayerBar = ({
       if (data?.source !== "rom-weaver-emulator" || data.gameId !== saveId) return;
       if (data.kind === "player-state" && data.state) setPlayer(data.state);
       if (data.kind === "menu-data" && data.menu) setMenuData(data.menu);
-      if (data.kind === "state-failed") setStatus(localizer.message("ui.player.stateFailed"));
+      if (data.kind === "state-failed") setStatus({ failed: true, text: localizer.message("ui.player.stateFailed") });
       if (data.kind === "rewind-saved") onRestartPlayer();
       if (data.kind === "screenshot" && data.data) {
         const format = data.format || "png";
@@ -157,12 +149,12 @@ const EmulatorPlayerBar = ({
           {
             interactive: true,
           },
-        ).catch((reason: unknown) => setStatus(reason instanceof Error ? reason.message : String(reason)));
+        ).catch(fail);
       }
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
-  }, [fileName, frameRef, localizer, onRestartPlayer, saveId]);
+  }, [fail, fileName, frameRef, localizer, onRestartPlayer, saveId]);
 
   useEffect(() => {
     const changed = (event: Event) => {
@@ -170,8 +162,8 @@ const EmulatorPlayerBar = ({
       if (detail.gameId !== saveId) return;
       setStatus(
         detail.ok
-          ? localizer.message("ui.player.stateSaved", { slot: detail.slot })
-          : localizer.message("ui.player.stateFailed"),
+          ? { text: localizer.message("ui.player.stateSaved", { slot: detail.slot }) }
+          : { failed: true, text: localizer.message("ui.player.stateFailed") },
       );
       // A failed save leaves the slots as they were, and the page already reports why it failed.
       if (detail.ok) void refreshSlots();
@@ -184,11 +176,12 @@ const EmulatorPlayerBar = ({
     if (menuTab === "states") void refreshSlots();
   }, [menuTab, refreshSlots]);
 
-  // The game waits while its menu is up.
+  // The game waits while its menu is up. The closing menu has let go of the page by the time this hands focus on.
   useEffect(() => {
     if (!menuOpen) return undefined;
+    focusGameRef.current = false;
     send("menu-open");
-    return () => send("menu-close");
+    return () => send("menu-close", undefined, focusGameRef.current);
   }, [menuOpen, send]);
 
   const ready = Boolean(player);
@@ -197,18 +190,13 @@ const EmulatorPlayerBar = ({
   const disc = player?.disc ?? 0;
   const volume = Math.round((player?.volume ?? 0) * 100);
   const openMenu = (tab: PlayerMenuTab) => {
-    setConfirmRestart(false);
-    setStatus("");
+    setStatus({ text: "" });
     setMenuTab(tab);
   };
-  const closeMenu = useCallback(() => setMenuTab(undefined), []);
-  const restart = (event: MouseEvent) => {
-    if (!confirmRestart) {
-      setConfirmRestart(true);
-      return;
-    }
-    press(event, "restart");
-  };
+  const closeMenu = useCallback((focusGame = false) => {
+    focusGameRef.current = focusGame;
+    setMenuTab(undefined);
+  }, []);
   const nextDisc = () => send("disc", (disc + 1) % discCount);
   const toggleRewind = () => {
     onBeforeRestartPlayer();
@@ -222,7 +210,6 @@ const EmulatorPlayerBar = ({
 
   const playLabel = localizer.message(player?.paused ? "ui.player.play" : "ui.player.pause");
   const muteLabel = localizer.message(player?.muted ? "ui.player.unmute" : "ui.player.mute");
-  const restartLabel = localizer.message(confirmRestart ? "ui.player.restartConfirm" : "ui.player.restart");
   const discLabel = localizer.message("ui.player.disc", { count: discCount, disc: disc + 1 });
 
   return (
@@ -230,16 +217,20 @@ const EmulatorPlayerBar = ({
       {menuTab ? (
         <EmulatorPlayerMenu
           data={menuData}
+          fullscreen={fullscreen}
           onClose={closeMenu}
+          onExitFullscreen={onExitFullscreen}
           onNextDisc={nextDisc}
           onRestartGame={() => {
             send("restart");
-            closeMenu();
+            closeMenu(true);
           }}
+          onRestartNeeded={() => setRestartNeeded(true)}
           onRestartPlayer={restartPlayer}
           onTabChange={openMenu}
           onToggleRewind={toggleRewind}
           player={player}
+          restartNeeded={restartNeeded}
           send={send}
           slots={slots}
           status={status}
@@ -250,26 +241,17 @@ const EmulatorPlayerBar = ({
       ) : null}
       <div className="emulator-bar" role="toolbar" aria-label={localizer.message("ui.player.toolbar")}>
         <BarButton
-          className="is-main"
+          className="primary"
           disabled={!ready}
           label={playLabel}
           onClick={(event) => press(event, player?.paused ? "play" : "pause")}
         >
           {player?.paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
         </BarButton>
-        <BarButton
-          className="is-wide"
-          disabled={!ready}
-          label={restartLabel}
-          onClick={restart}
-          text={confirmRestart ? restartLabel : undefined}
-        >
-          <RotateCcw aria-hidden="true" />
-        </BarButton>
         {player?.rewind ? (
           <button
             aria-label={localizer.message("ui.player.rewind")}
-            className="emulator-bar-btn"
+            className="btn emulator-bar-btn ghost"
             onBlur={() => holdRewind(false)}
             onKeyDown={(event) => {
               if (!event.repeat && (event.key === " " || event.key === "Enter")) send("rewind", true);
@@ -308,15 +290,15 @@ const EmulatorPlayerBar = ({
           </BarButton>
         ) : null}
         <span className="emulator-bar-space" role="status">
-          {menuOpen ? "" : status}
+          {menuOpen ? "" : status.text}
         </span>
         {discCount > 1 ? (
-          <BarButton className="is-wide" label={discLabel} onClick={nextDisc} text={String(disc + 1)}>
+          <BarButton className="ghost is-wide" label={discLabel} onClick={nextDisc} text={String(disc + 1)}>
             <Disc3 aria-hidden="true" />
           </BarButton>
         ) : null}
         <BarButton
-          className="is-wide"
+          className="ghost is-wide"
           disabled={!ready}
           label={muteLabel}
           onClick={(event) => press(event, "mute", !player?.muted)}
@@ -338,15 +320,20 @@ const EmulatorPlayerBar = ({
         </span>
         <BarButton
           disabled={!ready}
+          className="ghost emulator-bar-menu"
           label={localizer.message("ui.player.menu")}
-          onClick={() => openMenu("settings")}
+          onClick={() => openMenu("game")}
           text={localizer.message("ui.player.menu")}
         >
           <Menu aria-hidden="true" />
         </BarButton>
         {/* The header's button is out of reach while the player fills the screen. */}
         {fullscreen ? (
-          <BarButton label={localizer.message("ui.player.exitFullscreen")} onClick={onExitFullscreen}>
+          <BarButton
+            className="ghost emulator-pseudo-exit"
+            label={localizer.message("ui.player.exitFullscreen")}
+            onClick={onExitFullscreen}
+          >
             <Minimize aria-hidden="true" />
           </BarButton>
         ) : null}
