@@ -126,6 +126,15 @@ const createOfflineInstallProgressTracker = ({
     await loadStart();
     return withTail(sinceStart(state));
   };
+  /** Moves the start down to `state` when there is none yet or `state` is below it. */
+  const lowerStartTo = (state: InstallCounts) => {
+    const isBelowStart = start && (state.cachedBytes < start.cachedBytes || state.cachedFiles < start.cachedFiles);
+    if (start && !isBelowStart) return;
+    setStart({
+      cachedBytes: Math.min(state.cachedBytes, start?.cachedBytes ?? state.cachedBytes),
+      cachedFiles: Math.min(state.cachedFiles, start?.cachedFiles ?? state.cachedFiles),
+    });
+  };
   const record = async <T extends InstallCounts>(state: T): Promise<T & { fileTail?: OfflineInstallTail }> => {
     await loadStart();
     if (isInstallComplete(state)) {
@@ -133,13 +142,7 @@ const createOfflineInstallProgressTracker = ({
       tail = null;
       return state;
     }
-    const isBelowStart = start && (state.cachedBytes < start.cachedBytes || state.cachedFiles < start.cachedFiles);
-    if (!start || isBelowStart) {
-      setStart({
-        cachedBytes: Math.min(state.cachedBytes, start?.cachedBytes ?? state.cachedBytes),
-        cachedFiles: Math.min(state.cachedFiles, start?.cachedFiles ?? state.cachedFiles),
-      });
-    }
+    lowerStartTo(state);
     const shifted = sinceStart(state);
     const { cachedFiles, totalFiles } = shifted;
     const fraction = fractionOf(shifted);

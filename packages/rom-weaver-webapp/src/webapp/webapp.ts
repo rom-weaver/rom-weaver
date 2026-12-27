@@ -568,6 +568,51 @@ const readHydrationView = (): WebappView =>
 
 const readHydrationAlphaToolsEnabled = (): boolean => document.documentElement.dataset.alphaToolsEnabled === "true";
 
+/** Finds the mount element on the first render and creates the root there, unless its shell can be hydrated. */
+const prepareAppRoot = (): { appRootElement: HTMLElement | null; shouldHydrate: boolean } => {
+  const appRootElement = document.getElementById("webapp-root");
+  if (!appRootElement) return { appRootElement, shouldHydrate: false };
+  hadPrerenderedShell = appRootElement.childElementCount > 0;
+  // Without a prerendered shell nothing is on screen to keep settled, so the
+  // busy-phase CSS must not postpone panel-in until aria-busy releases.
+  if (!hadPrerenderedShell) appRootElement.dataset.shellAbsent = "true";
+  // Always drained, shell or not, so the inline capture listener stops here.
+  captureShellClicks();
+  // A not-found page over any other document has no markup to adopt.
+  const servedNotFoundDocument = document.documentElement.dataset.page === "not-found";
+  const shouldHydrate = hadPrerenderedShell && !weaveRouteWasReplaced && (!isNotFoundPage || servedNotFoundDocument);
+  if (!shouldHydrate) appRoot = createRoot(appRootElement);
+  return { appRootElement, shouldHydrate };
+};
+
+const createHydrationState = (state: WebappRootProps["state"]): WebappRootProps["state"] => {
+  const settings = {
+    // The prerendered shell knows only the built-in defaults; server defaults apply after hydration.
+    ...getBuiltInDefaultSettings(),
+    alphaToolsEnabled: readHydrationAlphaToolsEnabled(),
+    language: document.documentElement.dataset.shellLanguage || document.documentElement.lang || "en",
+    // index.html also paints the runtime chip from this flag, so the first client render must agree.
+    offlineCopyEnabled: document.documentElement.dataset.offlineCopyEnabled !== "false",
+    // index.html paints the thread count from saved settings alone, before host-config/settings.js runs.
+    threads: loadSettings(settingsStorage, getBuiltInDefaultSettings()).threads,
+  };
+  return {
+    ...state,
+    currentView: readHydrationView(),
+    draftSettings: { ...settings },
+    settings,
+    startup: { message: "", status: "ready" as const },
+  };
+};
+
+/** Forgets the URL's one-time view requests once another view is open, and takes them out of the address bar. */
+const dropServedUrlRequests = (currentView: WebappView, shouldHydrate: boolean) => {
+  if (currentView !== "creator") pendingCreatorMode = null;
+  if (!shouldHydrate) dropCreatorModeFromUrl();
+  if (currentView !== "compress") pendingRequestedOutput = null;
+  if (!shouldHydrate) dropRequestedOutputFromUrl();
+};
+
 const renderWebappRoot = (): undefined => {
   // Suppress all renders (including reactive ones from the service worker state machine) while the boot
   // gate is closed, so the un-isolated first document stays on the static background until the SW reload.
@@ -577,50 +622,13 @@ const renderWebappRoot = (): undefined => {
     renderQueuedWhileHydrating = true;
     return undefined;
   }
-  let appRootElement: HTMLElement | null = null;
-  let shouldHydrate = false;
-  if (!appRoot) {
-    appRootElement = document.getElementById("webapp-root");
-    if (appRootElement) {
-      hadPrerenderedShell = appRootElement.childElementCount > 0;
-      // Without a prerendered shell nothing is on screen to keep settled, so the
-      // busy-phase CSS must not postpone panel-in until aria-busy releases.
-      if (!hadPrerenderedShell) appRootElement.dataset.shellAbsent = "true";
-      // Always drained, shell or not, so the inline capture listener stops here.
-      captureShellClicks();
-      // A not-found page over any other document has no markup to adopt.
-      const servedNotFoundDocument = document.documentElement.dataset.page === "not-found";
-      shouldHydrate = hadPrerenderedShell && !weaveRouteWasReplaced && (!isNotFoundPage || servedNotFoundDocument);
-      if (!shouldHydrate) appRoot = createRoot(appRootElement);
-    }
-  }
+  const { appRootElement, shouldHydrate } = appRoot ? { appRootElement: null, shouldHydrate: false } : prepareAppRoot();
   const serviceWorkerCache = serviceWorkerClient.getState();
   const state = webappController.getState();
-  if (state.currentView !== "creator") pendingCreatorMode = null;
-  if (!shouldHydrate) dropCreatorModeFromUrl();
-  if (state.currentView !== "compress") pendingRequestedOutput = null;
-  if (!shouldHydrate) dropRequestedOutputFromUrl();
-  const hydrationSettings = shouldHydrate
-    ? {
-        // The prerendered shell knows only the built-in defaults; server defaults apply after hydration.
-        ...getBuiltInDefaultSettings(),
-        alphaToolsEnabled: readHydrationAlphaToolsEnabled(),
-        language: document.documentElement.dataset.shellLanguage || document.documentElement.lang || "en",
-        // index.html also paints the runtime chip from this flag, so the first client render must agree.
-        offlineCopyEnabled: document.documentElement.dataset.offlineCopyEnabled !== "false",
-        // index.html paints the thread count from saved settings alone, before host-config/settings.js runs.
-        threads: loadSettings(settingsStorage, getBuiltInDefaultSettings()).threads,
-      }
-    : state.settings;
-  const rootState: WebappRootProps["state"] = shouldHydrate
-    ? {
-        ...state,
-        currentView: readHydrationView(),
-        draftSettings: { ...hydrationSettings },
-        settings: hydrationSettings,
-        startup: { message: "", status: "ready" as const },
-      }
-    : state;
+  dropServedUrlRequests(state.currentView, shouldHydrate);
+  const rootState: WebappRootProps["state"] = shouldHydrate ? createHydrationState(state) : state;
+  // The prerendered shell cannot know the query, and a reset page MUST NOT load it again.
+  const isUrlSpent = shouldHydrate || pageResetKey > 0;
   const webappRoot = createElement(WebappClientRoot, {
     actions: {
       onCancelConfirmation: () => closeConfirmationDialog(false),
@@ -745,12 +753,12 @@ const renderWebappRoot = (): undefined => {
     workflowEntry: readWorkflowEntryFromPathname(window.location.pathname, APP_BASE_PATH),
     // The prerendered shell cannot know the query; the render after hydration applies it.
     creatorMode: shouldHydrate ? null : pendingCreatorMode,
-    requestedOutput: shouldHydrate || pageResetKey > 0 ? null : pendingRequestedOutput,
+    requestedOutput: isUrlSpent ? null : pendingRequestedOutput,
     notFound: isNotFoundPage,
     pageUpdate: getPageUpdateState({ ready: !shouldHydrate && isPageUpdateReady() }),
     serviceWorkerCache,
     state: rootState,
-    urlSession: shouldHydrate || pageResetKey > 0 ? null : urlSessionParse.request ? urlSessionParse : null,
+    urlSession: !isUrlSpent && urlSessionParse.request ? urlSessionParse : null,
     key: pageResetKey,
   });
   if (shouldHydrate && appRootElement) {

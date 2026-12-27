@@ -248,53 +248,46 @@ const ThemeSetting = () => {
   );
 };
 
-/** The control element (select / text / number input) for a non-toggle field. */
-const FieldControl = ({ fieldKey, draftSettings, uiState, validation, onDraftChange }: FieldRenderProps) => {
-  const localizer = useUiLocalizer();
+type FieldControlParts = { disabled: boolean; localizer: ReturnType<typeof useUiLocalizer>; props: FieldRenderProps };
+
+const renderSelectControl = ({ disabled, localizer, props }: FieldControlParts) => {
+  const { fieldKey, draftSettings, uiState, validation, onDraftChange } = props;
   const field = SETTINGS_FIELD_METADATA[fieldKey];
-  const disabled = isSettingsFieldDisabled(fieldKey, draftSettings, uiState);
-  if (fieldKey === "accent") {
-    return (
-      <AccentPicker
-        draftSettings={draftSettings}
-        fieldKey={fieldKey}
-        onDraftChange={onDraftChange}
-        uiState={uiState}
-        validation={validation}
-      />
-    );
-  }
-  if (field.kind === "select") {
-    const placeholder = getFieldPlaceholder(fieldKey, draftSettings, uiState, localizer);
-    const value = getFieldValue(fieldKey, draftSettings);
-    return (
-      <DropdownSelect
-        className={value === "" && placeholder ? "select settings-placeholder-value" : "select"}
-        disabled={disabled}
-        id={field.id}
-        onChange={(event) => handleSettingsEvent(event.currentTarget, onDraftChange)}
-        value={value}
-        {...isInvalid(validation, field.id)}
-      >
-        {placeholder ? <option value="">{placeholder}</option> : null}
-        {(field.options || []).map((option) => (
-          <option key={`${field.id}-${option.value}`} value={option.value}>
-            {getSelectOptionLabel(fieldKey, option, localizer)}
-          </option>
-        ))}
-      </DropdownSelect>
-    );
-  }
+  const placeholder = getFieldPlaceholder(fieldKey, draftSettings, uiState, localizer);
+  const value = getFieldValue(fieldKey, draftSettings);
+  return (
+    <DropdownSelect
+      className={value === "" && placeholder ? "select settings-placeholder-value" : "select"}
+      disabled={disabled}
+      id={field.id}
+      onChange={(event) => handleSettingsEvent(event.currentTarget, onDraftChange)}
+      value={value}
+      {...isInvalid(validation, field.id)}
+    >
+      {placeholder ? <option value="">{placeholder}</option> : null}
+      {(field.options || []).map((option) => (
+        <option key={`${field.id}-${option.value}`} value={option.value}>
+          {getSelectOptionLabel(fieldKey, option, localizer)}
+        </option>
+      ))}
+    </DropdownSelect>
+  );
+};
+
+const renderInputControl = ({ disabled, localizer, props }: FieldControlParts) => {
+  const { fieldKey, draftSettings, uiState, validation, onDraftChange } = props;
+  const field = SETTINGS_FIELD_METADATA[fieldKey];
   const inputType = field.kind === "number" && fieldKey !== "threads" ? "number" : "text";
   const placeholder = getFieldPlaceholder(fieldKey, draftSettings, uiState, localizer);
   const value = getFieldValue(fieldKey, draftSettings);
+  const className = value === "" && placeholder ? "input mono settings-placeholder-value" : "input mono";
   if (field.kind === "text" && isCompressionCodecFieldKey(fieldKey)) {
     return (
       <CodecCombobox
         disabled={disabled}
         forceInvalid={validation.invalidFields.includes(field.id)}
         id={field.id}
-        inputClassName={value === "" && placeholder ? "input mono settings-placeholder-value" : "input mono"}
+        inputClassName={className}
         label={getSettingsFieldLabel(fieldKey, localizer)}
         multiple={fieldKey === "chdCreateCdCodecs" || fieldKey === "chdCreateDvdCodecs"}
         onChange={(nextValue) => onDraftChange(fieldKey, nextValue)}
@@ -307,7 +300,7 @@ const FieldControl = ({ fieldKey, draftSettings, uiState, validation, onDraftCha
   }
   return (
     <input
-      className={value === "" && placeholder ? "input mono settings-placeholder-value" : "input mono"}
+      className={className}
       disabled={disabled}
       id={field.id}
       max={inputType === "number" ? getSettingsFieldMax(fieldKey, draftSettings, uiState) : undefined}
@@ -320,6 +313,26 @@ const FieldControl = ({ fieldKey, draftSettings, uiState, validation, onDraftCha
       {...isInvalid(validation, field.id)}
     />
   );
+};
+
+/** The control element (select / text / number input) for a non-toggle field. */
+const FieldControl = (props: FieldRenderProps) => {
+  const { fieldKey, draftSettings, uiState, validation, onDraftChange } = props;
+  const localizer = useUiLocalizer();
+  const disabled = isSettingsFieldDisabled(fieldKey, draftSettings, uiState);
+  if (fieldKey === "accent") {
+    return (
+      <AccentPicker
+        draftSettings={draftSettings}
+        fieldKey={fieldKey}
+        onDraftChange={onDraftChange}
+        uiState={uiState}
+        validation={validation}
+      />
+    );
+  }
+  const parts = { disabled, localizer, props };
+  return SETTINGS_FIELD_METADATA[fieldKey].kind === "select" ? renderSelectControl(parts) : renderInputControl(parts);
 };
 
 const SettingsRow = (props: FieldRenderProps) => {

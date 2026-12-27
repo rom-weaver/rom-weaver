@@ -26,6 +26,8 @@ const disposeOutput = (output: PublicOutput | null) => {
   void output?.dispose().catch((cause: unknown) => logger.warn("Output cleanup failed", { cause }));
 };
 
+const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
+
 /** New runs, clearOutput and unmount release the previous output. Late results are discarded. */
 const useCompressRun = (localizer: Localizer) => {
   const [output, setOutput] = useState<PublicOutput | null>(null);
@@ -55,6 +57,20 @@ const useCompressRun = (localizer: Localizer) => {
   );
 
   const cancel = useCallback(() => abortRef.current?.abort(), []);
+
+  const saveAutomatically = async (result: PublicOutput, runId: number) => {
+    // The forms MUST NOT release the output while it is being saved, by the run or by a download tap.
+    setDownloadBusy(true);
+    try {
+      // Not interactive: the run's tap is too old for a share sheet. The download tap opens one.
+      await result.saveAs({ fileName: result.fileName });
+      if (outputRef.current === result) setSaveStarted(true);
+    } catch (cause) {
+      logger.warn("Automatic download failed; the download button stays", { cause });
+    } finally {
+      if (runId === runIdRef.current) setDownloadBusy(false);
+    }
+  };
 
   const run = async ({ files, format, outputName, settings, validated }: CompressRunRequest) => {
     const runId = ++runIdRef.current;
@@ -93,17 +109,7 @@ const useCompressRun = (localizer: Localizer) => {
       setOutput(result);
       // Prepare the download now so a later tap can open an iOS share sheet in time.
       void result.prepareDownload?.().catch(() => undefined);
-      // The forms MUST NOT release the output while it is being saved, by the run or by a download tap.
-      setDownloadBusy(true);
-      try {
-        // Not interactive: the run's tap is too old for a share sheet. The download tap opens one.
-        await result.saveAs({ fileName: result.fileName });
-        if (outputRef.current === result) setSaveStarted(true);
-      } catch (cause) {
-        logger.warn("Automatic download failed; the download button stays", { cause });
-      } finally {
-        if (runId === runIdRef.current) setDownloadBusy(false);
-      }
+      await saveAutomatically(result, runId);
     } catch (cause) {
       if (!abort.signal.aborted && runId === runIdRef.current) setError(compressErrorMessage(localizer, cause));
     } finally {
@@ -125,7 +131,7 @@ const useCompressRun = (localizer: Localizer) => {
       await output.saveAs({ fileName: output.fileName, interactive: true });
       if (outputRef.current === output) setSaveStarted(true);
     } catch (cause) {
-      if (runId === runIdRef.current) setError(cause instanceof Error ? cause.message : String(cause));
+      if (runId === runIdRef.current) setError(errorText(cause));
     } finally {
       if (runId === runIdRef.current) setDownloadBusy(false);
     }
