@@ -44,6 +44,8 @@ ZIP and 7z accept arbitrary file sets. CHD accepts CD, GD-ROM, and DVD disc imag
 3. Open **Options** to change the codec or compression level.
 4. Select **Compress**. The output downloads when it is ready. For another copy, select **Download again**.
 
+ZIP and 7z output rewrite a multi-track CUE or GDI disc to one BIN and a CUE. To get one BIN per track, turn on **Split BIN by track** in **Options**; a GDI then stays a GDI. CHD output reads the disc as it is.
+
 <figure class="docs-screenshot">
   <picture>
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/compress-mobile-dark.webp" width="370" height="639">

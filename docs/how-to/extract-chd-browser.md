@@ -2,7 +2,7 @@
 
 Decompress CHD locally in your browser with this CHD to ISO converter, without uploading the disc. It also makes BIN/CUE and GDI.
 
-DVDs produce ISO, CDs BIN/CUE, and Dreamcast GD-ROMs GDI with tracks.
+DVDs produce ISO. CDs and Dreamcast GD-ROMs produce BIN/CUE.
 
 <a id="extract-chd-to-iso-bincue-or-gdi-online"></a>
 
@@ -20,8 +20,8 @@ DVDs produce ISO, CDs BIN/CUE, and Dreamcast GD-ROMs GDI with tracks.
 
 1. Open [Extract](https://rom-weaver.com/extract-files).
 2. Add one `.chd` file to **Archive**, or choose it with **Choose a CHD or RVZ file** on this page, or drop it here to open Extract with it.
-3. Wait until the extracted files appear in **Files**. A CD comes out as one BIN and a CUE.
-4. For one BIN per track of a multi-track CD, open **Options** in **Files** and turn on **Split BIN by track**.
+3. Wait until the extracted files appear in **Files**. A CD or GD-ROM comes out as one BIN and a CUE.
+4. For one BIN per track, open **Options** in **Files** and turn on **Split BIN by track**. A GD-ROM then comes out as GDI with track files.
 
 Extract accepts one archive or disc image. Cancel from the progress bar; select **Extract again** to restart.
 
