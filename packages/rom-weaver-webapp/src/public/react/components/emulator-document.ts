@@ -163,7 +163,8 @@ const CORE_DEFAULT_OPTIONS: Readonly<Record<string, Readonly<Record<string, stri
 };
 
 /**
- * Drop a previously saved "Disabled" choice for either hidden setting.
+ * Drop a previously saved "Disabled" choice for either hidden setting, and a
+ * saved core that is not shipped, which the Core row would show as "undefined".
  * EmulatorJS stores per game settings under `ejs-<id>-settings` and a stored
  * value beats `EJS_defaultOptions`, so hiding a row does not undo a choice
  * already made in it. Safe to delete once no such saved setting can be in the
@@ -172,6 +173,7 @@ const CORE_DEFAULT_OPTIONS: Readonly<Record<string, Readonly<Record<string, stri
 const CLEAR_HIDDEN_SETTINGS = `
       (() => {
         const hidden = ['ejs_threads', 'webgl2Enabled'];
+        const shipped = ${JSON.stringify(SHIPPED_CORES)};
         // One try per key: a single unparseable or hand-edited entry must not
         // stop the other games from being cleaned up.
         for (let index = 0; index < localStorage.length; index += 1) {
@@ -181,6 +183,8 @@ const CLEAR_HIDDEN_SETTINGS = `
             const stored = JSON.parse(localStorage.getItem(key));
             if (!stored || !(stored.settings instanceof Object)) continue;
             const stale = hidden.filter((name) => name in stored.settings);
+            const core = stored.settings.retroarch_core;
+            if (core && !shipped.includes(core)) stale.push('retroarch_core');
             if (!stale.length) continue;
             for (const name of stale) delete stored.settings[name];
             localStorage.setItem(key, JSON.stringify(stored));

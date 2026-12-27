@@ -183,6 +183,14 @@ const readEmulatorConfig = (system: string) => {
   return context as { EJS_threads: boolean; EJS_defaultOptions: Record<string, string> };
 };
 
+const pageScripts = (page: string): string[] =>
+  [...documentNodes(parseDocument(page))]
+    .filter((node) => node.tagName === "script" && node.sourceCodeLocation?.startTag)
+    .map((node) => {
+      const location = node.sourceCodeLocation;
+      return page.slice(location.startTag.endOffset, location.endTag?.startOffset ?? location.endOffset);
+    });
+
 /** Runs the page's player wrapper against a stand-in player module, the way the loader imports it. */
 const loadWrappedPlayer = async (cores: Record<string, string[]> = {}) => {
   const player = `export default class {
@@ -195,10 +203,7 @@ const loadWrappedPlayer = async (cores: Record<string, string[]> = {}) => {
     "game",
     "nes",
   );
-  const script = [...documentNodes(parseDocument(page))]
-    .filter((node) => node.tagName === "script" && node.sourceCodeLocation?.endTag)
-    .map((node) => page.slice(node.sourceCodeLocation.startTag.endOffset, node.sourceCodeLocation.endTag.startOffset))
-    .find((body) => body.includes("EJS_paths"));
+  const script = pageScripts(page).find((body) => body.includes("EJS_paths"));
   const blobs: Blob[] = [];
   const window: { EJS_paths?: Record<string, string> } = {};
   class PageUrl extends URL {
@@ -473,13 +478,7 @@ describe("createEmulatorDocument", () => {
     const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes")
       .replaceAll("<script>", openingTag)
       .replaceAll("</script>", closingTag);
-    const script = [...documentNodes(parseDocument(document))]
-      .filter((node) => node.tagName === "script" && node.sourceCodeLocation?.startTag)
-      .map((node) => {
-        const location = node.sourceCodeLocation;
-        return document.slice(location.startTag.endOffset, location.endTag?.startOffset ?? location.endOffset);
-      })
-      .find((body) => body.includes("wakeLock"));
+    const script = pageScripts(document).find((body) => body.includes("wakeLock"));
     expect(script).toBeDefined();
     const wakeLock = { request: vi.fn().mockRejectedValue(new DOMException("denied", "NotAllowedError")) };
     runInNewContext(script ?? "", { navigator: { wakeLock } });
@@ -640,6 +639,29 @@ describe("createEmulatorDocument", () => {
     expect(document).toContain("const hidden = ['ejs_threads', 'webgl2Enabled'];");
     expect(document).toContain("for (const name of stale) delete stored.settings[name];");
     expect(document.indexOf("const hidden = [")).toBeLessThan(document.indexOf("loader.js"));
+  });
+
+  it("drops only a saved core that is not shipped", () => {
+    const page = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.sms", "segaMS");
+    const script = pageScripts(page).find((body) => body.includes("const hidden = ["));
+    const saved = new Map([
+      ["ejs-1-segaMS-a-settings", JSON.stringify({ settings: { fps: "show", retroarch_core: "picodrive" } })],
+      ["ejs-2-segaMS-b-settings", JSON.stringify({ settings: { retroarch_core: "genesis_plus_gx" } })],
+    ]);
+    const localStorage = {
+      getItem: (key: string) => saved.get(key) ?? null,
+      key: (index: number) => [...saved.keys()][index] ?? null,
+      get length() {
+        return saved.size;
+      },
+      setItem: (key: string, value: string) => saved.set(key, value),
+    };
+    runInNewContext(script ?? "", { console, localStorage });
+
+    expect([...saved.values()].map((value) => JSON.parse(value).settings)).toEqual([
+      { fps: "show" },
+      { retroarch_core: "genesis_plus_gx" },
+    ]);
   });
 
   it("names every EmulatorJS bar button from its own text", () => {
@@ -835,14 +857,9 @@ describe("createEmulatorDocument", () => {
 
   it("turns on the core log as a 3DS game starts and passes Azahar's load error to the page", () => {
     const document = createEmulatorDocument("/data/", "blob:game", "abc.zcci", "3ds", { saveId: "abc" });
-    const scripts = [...documentNodes(parseDocument(document))]
-      .filter(
-        (node) => node.tagName === "script" && node.sourceCodeLocation?.startTag && node.sourceCodeLocation.endTag,
-      )
-      .map((node) =>
-        document.slice(node.sourceCodeLocation.startTag.endOffset, node.sourceCodeLocation.endTag.startOffset),
-      )
-      .filter((body) => body.includes("Object.defineProperty(window, 'EJS_emulator'"));
+    const scripts = pageScripts(document).filter((body) =>
+      body.includes("Object.defineProperty(window, 'EJS_emulator'"),
+    );
     const posted: unknown[] = [];
     const logged: string[] = [];
     const fakeConsole = { log: (...args: unknown[]) => logged.push(args.join(" ")) };
