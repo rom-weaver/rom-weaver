@@ -261,6 +261,34 @@ describe("identifyRom", () => {
 });
 
 describe("identifyChecks", () => {
+  it("does not load hack links for a caller that shows none", async () => {
+    loadIdentifyHackLinks.mockClear();
+    loadIdentifyPackSelection.mockResolvedValue({ packs: [{ blob: new Blob(["p"]), fileName: "1.pack" }] });
+    stageSources.mockResolvedValueOnce([{ cleanup: vi.fn().mockResolvedValue(undefined), filePath: "/db/1.pack" }]);
+    invokeRomWeaverIdentifyHashWorker.mockResolvedValue({ matches: [match("Known Game (USA)")], status: "matched" });
+
+    await identifyChecks({ checksums: { crc32: "deadbeef" } });
+
+    expect(loadIdentifyHackLinks).not.toHaveBeenCalled();
+  });
+
+  it("answers without hack links when their download stalls", async () => {
+    vi.useFakeTimers();
+    try {
+      loadIdentifyPackSelection.mockResolvedValue({ packs: [{ blob: new Blob(["p"]), fileName: "1.pack" }] });
+      loadIdentifyHackLinks.mockReturnValueOnce(new Promise(() => undefined));
+      stageSources.mockResolvedValueOnce([{ cleanup: vi.fn().mockResolvedValue(undefined), filePath: "/db/1.pack" }]);
+      invokeRomWeaverIdentifyHashWorker.mockResolvedValue({ matches: [match("Known Game (USA)")], status: "matched" });
+
+      const lookup = identifyChecks({ checksums: { crc32: "deadbeef" } }, { includeHackLinks: true });
+      await vi.advanceTimersByTimeAsync(5000);
+
+      await expect(lookup).resolves.toMatchObject({ status: "matched" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("hands the staged hack links to the command apart from the database packs", async () => {
     const cleanup = vi.fn().mockResolvedValue(undefined);
     loadIdentifyPackSelection.mockResolvedValue({ packs: [{ blob: new Blob(["p"]), fileName: "1.pack" }] });
@@ -270,7 +298,7 @@ describe("identifyChecks", () => {
       .mockResolvedValueOnce([{ cleanup, filePath: "/db/rom-hack-links.json" }]);
     invokeRomWeaverIdentifyHashWorker.mockResolvedValue({ matches: [match("Known Game (USA)")], status: "matched" });
 
-    await identifyChecks({ checksums: { crc32: "deadbeef" } });
+    await identifyChecks({ checksums: { crc32: "deadbeef" } }, { includeHackLinks: true });
 
     expect(invokeRomWeaverIdentifyHashWorker.mock.calls[0]?.[0]).toMatchObject({
       databasePaths: ["/db/1.pack"],

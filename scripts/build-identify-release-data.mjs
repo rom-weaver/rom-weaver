@@ -54,6 +54,33 @@ const run = (command, args, options = {}) => {
 
 const sha256File = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
 
+const verifyBrotliPair = (rawPath, brotliPath, label) => {
+  if (!existsSync(brotliPath)) {
+    throw new Error(`${brotliPath} is missing; rebuild the identify data with Brotli sidecars`);
+  }
+  let decompressed;
+  try {
+    decompressed = brotliDecompressSync(readFileSync(brotliPath));
+  } catch (error) {
+    throw new Error(`${brotliPath} is not valid Brotli: ${error.message}`);
+  }
+  if (!decompressed.equals(readFileSync(rawPath))) {
+    throw new Error(`${brotliPath} does not match ${label}`);
+  }
+};
+
+const verifyHackLinks = (input, hackLinks) => {
+  if (!hackLinks) return;
+  if (basename(hackLinks.file) !== hackLinks.file) {
+    throw new Error(`unsafe identify hack link path: ${hackLinks.file}`);
+  }
+  const inputLinks = join(input, hackLinks.file);
+  if (sha256File(inputLinks) !== hackLinks.sha256) {
+    throw new Error(`${hackLinks.file} does not match index.json`);
+  }
+  verifyBrotliPair(inputLinks, `${inputLinks}.br`, hackLinks.file);
+};
+
 // `tree: true` writes only the `share` trees and skips the `.tar.br` archives.
 // The archive step shells out to GNU tar (`--sort`, `--mtime`), so it runs
 // only on Linux; the trees are pure node and build on every runner.
@@ -106,20 +133,6 @@ export const buildIdentifyReleaseData = (options) => {
     });
   // Cheat shards ride in the group that owns their platform's pack, so one
   // group install brings both. The release tree keeps only the Brotli copy.
-  const verifyBrotliPair = (rawPath, brotliPath, label) => {
-    if (!existsSync(brotliPath)) {
-      throw new Error(`${brotliPath} is missing; rebuild the identify data with Brotli sidecars`);
-    }
-    let decompressed;
-    try {
-      decompressed = brotliDecompressSync(readFileSync(brotliPath));
-    } catch (error) {
-      throw new Error(`${brotliPath} is not valid Brotli: ${error.message}`);
-    }
-    if (!decompressed.equals(readFileSync(rawPath))) {
-      throw new Error(`${brotliPath} does not match ${label}`);
-    }
-  };
   const allCheats = (Array.isArray(index.cheats) ? [...index.cheats] : [])
     .sort((left, right) => compare(left.slug, right.slug))
     .map((entry) => {
@@ -134,16 +147,7 @@ export const buildIdentifyReleaseData = (options) => {
       return { ...entry, brotliFile: `cheats/${entry.slug}.json.br` };
     });
   const { hackLinks } = index;
-  if (hackLinks) {
-    if (basename(hackLinks.file) !== hackLinks.file) {
-      throw new Error(`unsafe identify hack link path: ${hackLinks.file}`);
-    }
-    const inputLinks = join(input, hackLinks.file);
-    if (sha256File(inputLinks) !== hackLinks.sha256) {
-      throw new Error(`${hackLinks.file} does not match index.json`);
-    }
-    verifyBrotliPair(inputLinks, `${inputLinks}.br`, hackLinks.file);
-  }
+  verifyHackLinks(input, hackLinks);
   // CC-BY-SA requires the license text to travel with the adapted data, so
   // every archive carries the copy the build placed in the data dir.
   const licenseFile = index.sources?.libretro?.licenseFile;

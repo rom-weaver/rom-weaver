@@ -457,6 +457,7 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
     checksumAlgorithms,
     identify,
     identifyAllRomEntries,
+    includeHackLinks,
     identifyBounded,
     preserveNestedFormats,
     select,
@@ -493,8 +494,7 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
       const identifySelection = getIdentifySelection(identifyAllRomEntries, select, identifyPacks.entryNames);
       const stagedPacks = await stageIdentifyPacks(workerIo, identifyPacks.packs, { logLevel, onLog });
       staged.push(...stagedPacks);
-      // Only the Identify page shows the links, and it is the one caller that identifies every ROM.
-      const hackLinks = identifyAllRomEntries && stagedPacks.length ? await stageHackLinks(workerIo, signal) : [];
+      const hackLinks = stagedPacks.length ? await stageHackLinks(workerIo, { includeHackLinks, signal }) : [];
       staged.push(...hackLinks);
       const result = await invokeRomWeaverIngestWorker(
         {

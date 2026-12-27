@@ -4675,11 +4675,6 @@ msgstr "Haz que se cargue en otro emulador o en una flashcart."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.noteConvertSave"
-msgstr "Haz que se cargue en otro emulador o en una flashcart."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.playlist.activityStage"
 msgstr "Crear lista de discos"
 
@@ -8047,11 +8042,6 @@ msgstr "El service worker está desactivado, así que rom-weaver necesita la red
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.activeDesc"
 msgstr "El service worker está activo y la copia sin conexión está lista. Puede haber solicitudes de red mientras tengas conexión."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.cardSetAside.detail"
-msgstr "La tarjeta antigua se conserva en Partidas y almacenamiento como «PlayStation 2 memory card (wrong size)». La nueva guarda como siempre."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

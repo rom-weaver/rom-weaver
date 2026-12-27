@@ -4579,11 +4579,6 @@ msgstr "Faça-o carregar em outro emulador ou em um flashcart."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.noteConvertSave"
-msgstr "Faça-o carregar em outro emulador ou em um flashcart."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.playlist.activityStage"
 msgstr ""
 
@@ -7951,11 +7946,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.activeDesc"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.cardSetAside.detail"
-msgstr "O cartão antigo fica em Saves & storage como “PlayStation 2 memory card (wrong size)”. O novo salva normalmente."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -7,9 +7,9 @@ const IdentifyHackLinks = ({ matches }: { matches: readonly ParsedIdentifyTitleM
   const linksByUrl = new Map(matches.flatMap((match) => match.hackLinks ?? []).map((link) => [link.url, link]));
   if (!linksByUrl.size) return null;
   return (
-    <nav aria-label={localizer.message("ui.identify.hackLinks")} className="identify-hack-links">
+    <div className="identify-hack-links">
       <div className="ck-group-head">{localizer.message("ui.identify.hackLinks")}</div>
-      <ul>
+      <ul aria-label={localizer.message("ui.identify.hackLinks")}>
         {[...linksByUrl.values()].map(({ label, site, url }) => (
           <li key={url}>
             <a className="rel-link" href={url} rel="noreferrer" target="_blank">
@@ -18,7 +18,7 @@ const IdentifyHackLinks = ({ matches }: { matches: readonly ParsedIdentifyTitleM
           </li>
         ))}
       </ul>
-    </nav>
+    </div>
   );
 };
 

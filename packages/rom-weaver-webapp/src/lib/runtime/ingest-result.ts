@@ -93,27 +93,30 @@ const parseHackLink = (value: unknown): ParsedIdentifyHackLink | undefined => {
   return { kind: link?.kind === "direct" ? "direct" : "search", label, site, url };
 };
 
+/** Like {@link parseRecordList}, but `undefined` instead of an empty list. */
+const parseFilledRecordList = <T>(value: unknown, parse: (entry: unknown) => T | undefined): T[] | undefined => {
+  const records = parseRecordList(value, parse);
+  return records.length ? records : undefined;
+};
+
 const parseIdentifyMatch = (value: unknown): ParsedIdentifyTitleMatch | undefined => {
   const match = asRecord(value) as WireRecord<IdentifyTitleMatch> | undefined;
   if (!match) return undefined;
   const name = toStringValue(match.name);
   const platform = toStringValue(match.platform);
   if (!(name && platform)) return undefined;
-  const provenance = parseRecordList(match.provenance, parseIdentifyProvenance);
-  const expectedComponents = parseRecordList(match.expected_components, parseExpectedComponent);
-  const hackLinks = parseRecordList(match.hack_links, parseHackLink);
   return omitUndefined<ParsedIdentifyTitleMatch>({
     algorithm: toStringValue(match.algorithm) || "",
     database: toStringValue(match.database) || "",
     name,
     platform,
     variant: toStringValue(match.variant) || "raw",
-    provenance: provenance.length ? provenance : undefined,
+    provenance: parseFilledRecordList(match.provenance, parseIdentifyProvenance),
     legacyVariant: match.legacy_variant === true ? true : undefined,
     dumpTags: toStringList(match.dump_tags),
     alternateNames: toStringList(match.alternate_names),
-    expectedComponents: expectedComponents.length ? expectedComponents : undefined,
-    hackLinks: hackLinks.length ? hackLinks : undefined,
+    expectedComponents: parseFilledRecordList(match.expected_components, parseExpectedComponent),
+    hackLinks: parseFilledRecordList(match.hack_links, parseHackLink),
     gameId: toStringValue(match.game_id),
     region: toStringValue(match.region),
     language: toStringValue(match.language),

@@ -82,34 +82,51 @@ const decodeHtml = (text) =>
     return HTML_ENTITIES[name.toLowerCase()] ?? entity;
   });
 
-/** Every row that the dump's INSERT statements give for `table`, as objects of string or null values. */
-export function parseSqlRows(sql, table) {
+// A quoted string, a bare value, or punctuation, after any whitespace.
+const SQL_TOKEN = /\s*(?:'((?:[^'\\]|\\[\s\S]|'')*)'|([^\s,()';]+)|([(),;]))/uy;
+
+/** The tokens of one INSERT's value list, from `start` through its closing semicolon. */
+function* sqlTokens(sql, table, start) {
+  let position = start;
+  for (;;) {
+    SQL_TOKEN.lastIndex = position;
+    const match = SQL_TOKEN.exec(sql);
+    if (!match) throw new Error(`invalid SQL in table ${table} at offset ${position}`);
+    position = SQL_TOKEN.lastIndex;
+    const [, text, bare, punctuation] = match;
+    yield { bare, punctuation, text };
+    if (punctuation === ";") return;
+  }
+}
+
+function toSqlRow(columns, values, table) {
+  if (values.length !== columns.length) {
+    throw new Error(
+      `table ${table} has a row of ${values.length} values for ${columns.length} columns`,
+    );
+  }
+  return Object.fromEntries(columns.map((column, index) => [column, values[index]]));
+}
+
+function parseInsertRows(sql, table, { columns, start }) {
   const rows = [];
-  const insert = new RegExp(`^INSERT INTO \`${table}\` \\(([^)]*)\\) VALUES\\s*`, "gimu");
-  const token = /'((?:[^'\\]|\\[\s\S]|'')*)'|([^\s,()';]+)|([(),;])/uy;
-  for (let header = insert.exec(sql); header; header = insert.exec(sql)) {
-    const columns = header[1].split(",").map((column) => column.trim().replaceAll("`", ""));
-    token.lastIndex = insert.lastIndex;
-    let values = [];
-    for (;;) {
-      while (/\s/u.test(sql[token.lastIndex] ?? "")) token.lastIndex += 1;
-      const position = token.lastIndex;
-      const match = token.exec(sql);
-      if (!match) throw new Error(`invalid SQL in table ${table} at offset ${position}`);
-      const [, text, bare, punctuation] = match;
-      if (punctuation === ";") break;
-      if (punctuation === "(") values = [];
-      else if (punctuation === ")") {
-        if (values.length !== columns.length) {
-          throw new Error(`table ${table} has a row of ${values.length} values for ${columns.length} columns`);
-        }
-        rows.push(Object.fromEntries(columns.map((column, index) => [column, values[index]])));
-      } else if (text !== undefined) values.push(unescapeSql(text));
-      else if (bare !== undefined) values.push(bare === "NULL" ? null : bare);
-    }
-    insert.lastIndex = token.lastIndex;
+  let values = [];
+  for (const { bare, punctuation, text } of sqlTokens(sql, table, start)) {
+    if (punctuation === "(") values = [];
+    else if (punctuation === ")") rows.push(toSqlRow(columns, values, table));
+    else if (text !== undefined) values.push(unescapeSql(text));
+    else if (bare !== undefined) values.push(bare === "NULL" ? null : bare);
   }
   return rows;
+}
+
+/** Every row that the dump's INSERT statements give for `table`, as objects of string or null values. */
+export function parseSqlRows(sql, table) {
+  const insert = new RegExp(`^INSERT INTO \`${table}\` \\(([^)]*)\\) VALUES`, "gimu");
+  return [...sql.matchAll(insert)].flatMap((header) => {
+    const columns = header[1].split(",").map((column) => column.trim().replaceAll("`", ""));
+    return parseInsertRows(sql, table, { columns, start: header.index + header[0].length });
+  });
 }
 
 /** The labelled CRC32 and SHA-1 values in one free-text `rominfo` field, in lowercase. */
@@ -172,8 +189,11 @@ export function buildHackLinks(sql, seed) {
   for (const row of parseSqlRows(sql, "gamedata")) {
     const platforms = PLATFORMS_BY_CONSOLE_ID[row.platformid];
     if (!platforms) continue;
-    if (!knownConsoles.has(row.platformid)) throw new Error(`game ${row.gamekey} names an unknown console`);
-    const titles = [row.gametitle, row.japtitle].map((title) => decodeHtml(title ?? "").trim()).filter(Boolean);
+    if (!knownConsoles.has(row.platformid))
+      throw new Error(`game ${row.gamekey} names an unknown console`);
+    const titles = [row.gametitle, row.japtitle]
+      .map((title) => decodeHtml(title ?? "").trim())
+      .filter(Boolean);
     const { crc32 = [], sha1 = [] } = hashes.get(row.gamekey) ?? {};
     games.push({
       id: Number(row.gamekey),
@@ -204,7 +224,8 @@ function readDump(file) {
   if (!file.endsWith(".zip")) return readFileSync(file, "utf8");
   const result = spawnSync("unzip", ["-p", file, DUMP_ENTRY], { maxBuffer: MAX_DUMP_BYTES });
   if (result.error) throw new Error(`cannot run unzip: ${result.error.message}`);
-  if (result.status !== 0) throw new Error(`cannot read ${file}: ${result.stderr.toString().trim()}`);
+  if (result.status !== 0)
+    throw new Error(`cannot read ${file}: ${result.stderr.toString().trim()}`);
   return result.stdout.toString("utf8");
 }
 
@@ -212,10 +233,15 @@ export function main(argv = process.argv.slice(2)) {
   if (argv.length !== 1 || argv[0].startsWith("-")) {
     throw new Error("usage: import-rom-hack-links.mjs <romhacking.sql.zip>");
   }
-  const links = buildHackLinks(readDump(resolve(argv[0])), JSON.parse(readFileSync(defaultSeed, "utf8")));
+  const links = buildHackLinks(
+    readDump(resolve(argv[0])),
+    JSON.parse(readFileSync(defaultSeed, "utf8")),
+  );
   writeFileSync(HACK_LINKS_SOURCE, encodeHackLinks(links));
   const hashed = links.games.filter((game) => game.crc32 || game.sha1).length;
-  console.log(`wrote ${links.games.length} games (${hashed} with hashes) and ${links.hubs.length} hubs`);
+  console.log(
+    `wrote ${links.games.length} games (${hashed} with hashes) and ${links.hubs.length} hubs`,
+  );
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

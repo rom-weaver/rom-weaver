@@ -101,6 +101,11 @@ type IngestCommandArgs = {
   threadArg: ReturnType<typeof toThreadBudget>;
 };
 
+const identifyDataArgs = (database: string[], hackLinksPath: string | undefined) => ({
+  ...(database.length ? { database } : {}),
+  ...(hackLinksPath ? { hack_links: hackLinksPath } : {}),
+});
+
 const createIngestCommand = (
   input: RomWeaverIngestWorkerInput,
   { checksum, database, outDirPath, select, sourcePath, threadArg }: IngestCommandArgs,
@@ -109,8 +114,7 @@ const createIngestCommand = (
     output: outDirPath,
     input: sourcePath,
     ...(input.inputName ? { input_name: input.inputName } : {}),
-    ...(database.length ? { database } : {}),
-    ...(input.hackLinksPath ? { hack_links: input.hackLinksPath } : {}),
+    ...identifyDataArgs(database, input.hackLinksPath),
     ...(select.length ? { select } : {}),
     ...(input.noIgnore ? { no_ignore: true } : {}),
     ...(input.noNestedExtract ? { no_nested_extract: true } : {}),
@@ -201,8 +205,7 @@ const invokeRomWeaverIdentifyHashWorker = async (
   const command = createRomWeaverCommand("identify", {
     hash,
     ...(size === undefined ? {} : { size: BigInt(size) }),
-    ...(database.length ? { database } : {}),
-    ...(input.hackLinksPath ? { hack_links: input.hackLinksPath } : {}),
+    ...identifyDataArgs(database, input.hackLinksPath),
   });
   emitRuntimeTrace({ logLevel: input.logLevel, onLog }, "runJson identify dispatch", {
     command,
@@ -262,8 +265,7 @@ const invokeRomWeaverIdentifyNameWorker = async (
       ? Math.floor(input.limit)
       : undefined;
   const command = createRomWeaverCommand("identify", {
-    database,
-    ...(input.hackLinksPath ? { hack_links: input.hackLinksPath } : {}),
+    ...identifyDataArgs(database, input.hackLinksPath),
     ...(limit === undefined ? {} : { limit }),
     name,
   });

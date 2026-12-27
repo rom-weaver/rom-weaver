@@ -110,6 +110,9 @@ const hasCurrentTitleIndex = (dataDir, entry) => hasIndexedFile(dataDir, entry, 
 const hasCurrentHackLinks = (dataDir, entry) =>
   hasIndexedFile(dataDir, entry, HACK_LINKS_FORMAT) && entry.sha256 === sha256(readFileSync(HACK_LINKS_SOURCE));
 
+const hasCurrentLookupFiles = (dataDir, index) =>
+  hasCurrentTitleIndex(dataDir, index.titleIndex) && hasCurrentHackLinks(dataDir, index.hackLinks);
+
 // Cheat shards are built from the same Libretro archive as the packs, so a data
 // dir that predates them, or whose shard set or bytes drifted, MUST be rebuilt.
 // The bytes every shard of the current format and revision starts with, the
@@ -174,8 +177,7 @@ export const hasCurrentData = (dataDir = defaultDataDir) => {
   if (!existsSync(licensePath) || readFileSync(licensePath).length === 0) return false;
   if (!hasCurrentCatalog(dataDir)) return false;
   if (!hasCurrentChecksumRouter(dataDir, index.checksumRoutes)) return false;
-  if (!hasCurrentTitleIndex(dataDir, index.titleIndex)) return false;
-  if (!hasCurrentHackLinks(dataDir, index.hackLinks)) return false;
+  if (!hasCurrentLookupFiles(dataDir, index)) return false;
   if (!hasCurrentCheats(dataDir, index.cheats)) return false;
   if (!Array.isArray(index.systems)) return false;
   if (

@@ -488,7 +488,7 @@ const IdentifyForm = ({
   pageDrop,
 }: IdentifyFormProps) => {
   const localizer = useUiLocalizer();
-  const romLookup = useRomLookup(ROM_LOOKUP_MESSAGES(localizer));
+  const romLookup = useRomLookup(ROM_LOOKUP_MESSAGES(localizer), { includeHackLinks: true });
   const applyLookupRef = useRef(romLookup.select);
   applyLookupRef.current = romLookup.select;
   useEffect(() => {
@@ -531,6 +531,7 @@ const IdentifyForm = ({
       try {
         const { identifyRom } = await import("../../platform/browser/browser-api.ts");
         const identified = await identifyRom(next, next.name, {
+          includeHackLinks: true,
           onProgress: (progress) => {
             if (live())
               updateEntry(id, { percent: progress.percent ?? null, stage: progress.message || progress.label || "" });

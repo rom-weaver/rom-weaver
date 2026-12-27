@@ -112,9 +112,8 @@ const isLighthouseInput = (path) =>
   (/^scripts\/[^/]+\.mjs$/.test(path) &&
     !path.endsWith(".test.mjs") &&
     !ROOT_LEAF_SCRIPT.test(path)) ||
-  path === "data/rom-hack-links.json" ||
   path.startsWith("design/") ||
-  /^(?:Cargo\.(?:toml|lock)|package(?:-lock)?\.json)$/.test(path);
+  /^(?:data\/rom-hack-links\.json|Cargo\.(?:toml|lock)|package(?:-lock)?\.json)$/.test(path);
 
 // Webapp files whose behaviour is WebKit-specific: the OPFS runtime and browser
 // storage that Linux WebKit cannot exercise, the WebKit platform shim, the E2E
@@ -415,8 +414,7 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
     }
 
     if (
-      path === "data/rom-hack-links.json" ||
-      /^(?:Cargo\.toml|Cargo\.lock|\.config\/deny\.toml|package\.json|package-lock\.json)$/.test(
+      /^(?:data\/rom-hack-links\.json|Cargo\.toml|Cargo\.lock|\.config\/deny\.toml|package\.json|package-lock\.json)$/.test(
         path,
       ) ||
       /^\.github\/workflows\/(?:npm-build|npm-publish|release)\.yml$/.test(path) ||
@@ -556,7 +554,7 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
       path.startsWith(".github/workflows/") ||
       path.startsWith(".github/actions/") ||
       /^\.github\/.*\.(?:yml|yaml)$/.test(path) ||
-      path === "data/rom-hack-links.json" ||
+      /^data\/rom-hack-links(?:-seed)?\.json$/.test(path) ||
       path === ".config/hadolint.yaml" ||
       path === ".oxlintrc.json" ||
       path === "package.json" ||

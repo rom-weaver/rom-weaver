@@ -4675,11 +4675,6 @@ msgstr "Damit er in einem anderen Emulator oder auf einer Flashcart lädt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.noteConvertSave"
-msgstr "Damit er in einem anderen Emulator oder auf einer Flashcart lädt."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.playlist.activityStage"
 msgstr "Playlist erstellen"
 
@@ -8047,11 +8042,6 @@ msgstr "Der Service Worker ist aus, sodass rom-weaver bei jedem Besuch das Netz 
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.activeDesc"
 msgstr "Der Service Worker ist aktiv und die Offline-Kopie ist bereit. Solange du online bist, sind weiterhin Netzwerkanfragen möglich."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.cardSetAside.detail"
-msgstr "Die alte Karte liegt unter „Spielstände & Speicher“ als „PlayStation 2 memory card (wrong size)“. Die neue Karte speichert wie gewohnt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

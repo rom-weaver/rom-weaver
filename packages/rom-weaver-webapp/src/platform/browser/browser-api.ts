@@ -118,6 +118,8 @@ type BrowserIngestRomOptions = {
   identify?: boolean;
   identifyAllRomEntries?: boolean;
   identifyBounded?: boolean;
+  /** Report ROM hack website links with each match. Only a page that shows them SHOULD ask. */
+  includeHackLinks?: boolean;
   interactiveSelectionEnabled?: boolean;
   preserveNestedFormats?: string[];
   /** For a multi-track CD: one BIN per track (true) or one merged BIN (false). Omit to ask. */
@@ -138,6 +140,7 @@ const ingestRom = async (source: Blob, fileName: string, options: BrowserIngestR
     identify: options.identify,
     identifyAllRomEntries: options.identifyAllRomEntries,
     identifyBounded: options.identifyBounded,
+    includeHackLinks: options.includeHackLinks,
     interactiveSelectionEnabled: options.interactiveSelectionEnabled,
     preserveNestedFormats: options.preserveNestedFormats,
     splitBin: options.splitBin,
@@ -270,6 +273,8 @@ const identifyRom = async (
 };
 
 type BrowserIdentifyHashOptions = {
+  /** Report ROM hack website links with each match. Only a page that shows them SHOULD ask. */
+  includeHackLinks?: boolean;
   onProgress?: (progress: { label?: string; message?: string; percent?: number | null }) => void;
   signal?: AbortSignal;
 };
@@ -363,7 +368,10 @@ const identifyChecks = async (
   );
   try {
     const databasePaths = staged.map((entry) => entry.filePath);
-    const hackLinks = await stageHackLinks(workerIo, options.signal);
+    const hackLinks = await stageHackLinks(workerIo, {
+      includeHackLinks: options.includeHackLinks,
+      signal: options.signal,
+    });
     staged.push(...hackLinks);
     const result = await invokeRomWeaverIdentifyHashWorker(
       {
@@ -440,7 +448,10 @@ const identifyName = async (
   ]);
   try {
     const databasePaths = staged.map((entry) => entry.filePath);
-    const hackLinks = await stageHackLinks(workerIo, options.signal);
+    const hackLinks = await stageHackLinks(workerIo, {
+      includeHackLinks: options.includeHackLinks,
+      signal: options.signal,
+    });
     staged.push(...hackLinks);
     const result = await invokeRomWeaverIdentifyNameWorker(
       {
