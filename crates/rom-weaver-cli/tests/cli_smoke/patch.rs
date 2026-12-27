@@ -1783,7 +1783,7 @@ fn patch_apply_can_ignore_checksum_validation_for_bps() {
         "update.bps",
         &patch,
         "BPS",
-        "Input checksum invalid",
+        "input checksum mismatch for crc32; expected",
         b"hello new world",
     );
 }
@@ -1797,7 +1797,7 @@ fn patch_apply_can_ignore_checksum_validation_for_dps() {
         "update.dps",
         &patch,
         "DPS",
-        "source size mismatch",
+        "input size mismatch; expected",
         b"hello new world + dps",
     );
 }
@@ -2108,7 +2108,7 @@ fn patch_create_label_for_format(temp: &TempDir, format: &str) -> String {
             format,
             "--jsonl",
         ],
-        1,
+        2,
     );
     let json = parse_single_json_line(&output);
     assert_eq!(json["status"], "failed");
@@ -2628,15 +2628,16 @@ fn patch_apply_no_extract_checks_an_archive_input_in_a_dry_run() {
         0,
     );
 
-    let cases: [(&str, &[&str], &str); 2] = [
-        ("out.z3ds", &["--format", "z3ds"], "is not a 3DS image"),
+    let cases: [(&str, &[&str], &str, i32); 2] = [
+        ("out.z3ds", &["--format", "z3ds"], "is not a 3DS image", 1),
         (
             "out.bin",
             &[],
             "neither a registered container nor the selected ROM leaf extension",
+            2,
         ),
     ];
-    for (name, extra_args, expected) in cases {
+    for (name, extra_args, expected, code) in cases {
         for dry_run in [true, false] {
             let output = temp.child(name);
             let mut args = vec![
@@ -2655,7 +2656,7 @@ fn patch_apply_no_extract_checks_an_archive_input_in_a_dry_run() {
             if dry_run {
                 args.push("--dry-run");
             }
-            let json = parse_single_json_line(&command_stdout(&args, 1));
+            let json = parse_single_json_line(&command_stdout(&args, code));
             assert_eq!(json["status"], "failed", "{name} dry_run={dry_run}");
             let label = json["label"].as_str().expect("label");
             assert!(
@@ -2963,7 +2964,7 @@ fn patch_apply_rejects_invalid_codec_before_patching() {
             "not-a-codec",
             "--jsonl",
         ],
-        1,
+        2,
     ));
     assert_eq!(apply_json["command"], "patch-apply");
     assert_eq!(apply_json["status"], "failed");
@@ -3036,7 +3037,7 @@ fn patch_apply_rejects_invalid_chd_codec_combination_before_patching() {
             "zstd,avhuff",
             "--jsonl",
         ],
-        1,
+        2,
     ));
     assert_eq!(apply_json["command"], "patch-apply");
     assert_eq!(apply_json["status"], "failed");
@@ -3075,7 +3076,7 @@ fn patch_apply_rejects_unknown_or_ambiguous_output_extensions() {
                 output.path().to_str().expect("path"),
                 "--jsonl",
             ],
-            1,
+            2,
         ));
         assert_eq!(apply_json["command"], "patch-apply");
         assert_eq!(apply_json["status"], "failed");
@@ -3205,7 +3206,7 @@ fn patch_apply_rejects_extensionless_output_without_format() {
             output_base.path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
     let apply_json = parse_single_json_line(&apply_output);
     assert_eq!(apply_json["command"], "patch-apply");
@@ -3269,7 +3270,7 @@ fn patch_apply_rejects_extract_only_output_extension() {
             output_base.path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
     let apply_json = parse_single_json_line(&apply_output);
     assert_eq!(apply_json["command"], "patch-apply");
@@ -3385,7 +3386,7 @@ fn patch_apply_rejects_no_compress_with_compress_flags() {
             "zip",
             "--jsonl",
         ],
-        1,
+        2,
     );
     let apply_json = parse_single_json_line(&apply_output);
     assert_eq!(apply_json["command"], "patch-apply");
@@ -4330,7 +4331,7 @@ fn patch_create_reports_pds_as_explicitly_unsupported() {
             temp.child("output.pds").path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -8952,7 +8953,7 @@ fn patch_validate_rejects_apsgba_checksum_mismatch() {
         json["label"]
             .as_str()
             .expect("label")
-            .contains("Source checksum invalid")
+            .contains("input checksum mismatch for crc16 at offset")
     );
 }
 
@@ -10761,7 +10762,7 @@ fn patch_apply_declared_basis_previous_overrides_base_inference() {
         json["label"]
             .as_str()
             .expect("label")
-            .contains("Input checksum invalid")
+            .contains("input checksum mismatch for crc32; expected")
     );
 }
 
@@ -11208,7 +11209,7 @@ fn probe_reports_pds_as_explicitly_unsupported() {
             temp.child("legacy.pds").path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -11273,7 +11274,7 @@ fn patch_create_rejects_extensionless_output_without_format() {
             patch.path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
     let json = parse_single_json_line(&output);
     assert_eq!(json["command"], "patch-create");
@@ -13869,7 +13870,7 @@ fn patch_validate_explains_that_stdin_input_is_unsupported() {
             patch.path().to_str().expect("patch path"),
             "--json",
         ],
-        1,
+        2,
     );
     assert_eq!(
         json["label"],
@@ -13896,7 +13897,7 @@ fn patch_apply_explains_that_stdin_input_is_unsupported() {
             "--json",
         ];
         args.extend_from_slice(extra);
-        let json = run_single_json_event(&args, 1);
+        let json = run_single_json_event(&args, 2);
         assert_eq!(
             json["label"],
             "patch apply does not read from stdin; pass a file path"
@@ -14734,7 +14735,7 @@ fn patch_checks_reject_min_size_in_apply_and_validate() {
             "min-size=10",
         ];
         for args in [apply.as_slice(), validate.as_slice()] {
-            let stderr = command_output_with_env(args, &[], 1).stderr;
+            let stderr = command_output_with_env(args, &[], 2).stderr;
             let stderr = String::from_utf8_lossy(&stderr);
             assert!(
                 stderr.contains(&format!("{flag} does not accept min-size=N")),
@@ -15073,12 +15074,16 @@ fn corrupt_solid_patch_fails_apply_without_output_and_fails_validate() {
         let result = Command::cargo_bin("rom-weaver")
             .expect("binary")
             .args(&args)
+            .arg("-v")
             .assert()
             .code(1)
             .get_output()
             .clone();
         let stderr = String::from_utf8_lossy(&result.stderr);
-        assert!(stderr.contains("patch.output_size_implausible"), "{stderr}");
+        assert!(
+            stderr.contains("code: patch.output_size_implausible"),
+            "{stderr}"
+        );
         assert!(!output.path().exists(), "{args:?} left an output");
     }
 }
@@ -15712,9 +15717,10 @@ fn patch_apply_ups_size_change_rejects_wrong_base_with_base_basis() {
         1,
     );
     assert!(
-        events.iter().any(|e| e["label"].as_str().is_some_and(|l| l
-            .contains("input checks do not match")
-            || l.contains("UPS input validation"))),
+        events.iter().any(|e| e["label"]
+            .as_str()
+            .is_some_and(|l| l.contains("input checks do not match")
+                || l.contains("input checksum mismatch for crc32; expected"))),
         "{events:?}"
     );
     assert!(!output.path().exists());
@@ -16247,7 +16253,7 @@ fn patch_apply_rejects_compress_level_with_no_compress() {
             output.path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
     let label = event["label"].as_str().expect("label");
     assert!(

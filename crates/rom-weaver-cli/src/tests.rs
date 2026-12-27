@@ -1352,7 +1352,9 @@ fn parse_patch_apply_checksum_values_rejects_malformed_inputs() {
         let error = CliApp::parse_patch_apply_checksum_values(&input, "--output-check")
             .expect_err("malformed checksum value should fail");
         assert!(
-            matches!(error, RomWeaverError::Validation(ref message) if message.contains(fragment)),
+            matches!(error, RomWeaverError::ValidationCode(ref coded)
+                if coded.code() == rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS
+                    && coded.message().is_some_and(|message| message.contains(fragment))),
             "input {input:?} expected `{fragment}`, got: {error:?}"
         );
     }
@@ -1384,7 +1386,9 @@ fn validate_patch_input_size_enforces_exact_and_minimum() {
     let error = CliApp::validate_patch_size(&path, "input", Some(128), None)
         .expect_err("size mismatch should fail");
     assert!(
-        matches!(error, RomWeaverError::Validation(ref message) if message.contains("input size mismatch")),
+        matches!(error, RomWeaverError::ValidationCode(ref coded)
+            if coded.code() == rom_weaver_core::ERROR_CODE_PATCH_SIZE_MISMATCH
+                && coded.message().is_some_and(|message| message.contains("input size mismatch"))),
         "unexpected error: {error:?}"
     );
 
@@ -1392,7 +1396,9 @@ fn validate_patch_input_size_enforces_exact_and_minimum() {
     let error = CliApp::validate_patch_size(&path, "input", None, Some(65))
         .expect_err("below minimum should fail");
     assert!(
-        matches!(error, RomWeaverError::Validation(ref message) if message.contains("below required minimum")),
+        matches!(error, RomWeaverError::ValidationCode(ref coded)
+            if coded.code() == rom_weaver_core::ERROR_CODE_PATCH_SIZE_MISMATCH
+                && coded.message().is_some_and(|message| message.contains("below required minimum"))),
         "unexpected error: {error:?}"
     );
     let label = CliApp::validate_patch_size(&path, "input", None, Some(64))

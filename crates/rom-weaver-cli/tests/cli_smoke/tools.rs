@@ -611,7 +611,7 @@ fn tools_ppf_undo_invalid_compression_options_preserve_existing_output() {
     for (name, options, expected) in cases {
         let output = temp.child(name);
         fs::write(output.path(), b"keep existing output").expect("output fixture");
-        let report = undo_report(&rom, &patch, output.path(), options, 1);
+        let report = undo_report(&rom, &patch, output.path(), options, 2);
         let label = report["label"].as_str().expect("label");
         assert!(label.contains(expected), "{name}: {label}");
         assert_eq!(
@@ -819,7 +819,7 @@ fn tools_ppf_undo_matching_bin_extension_requires_explicit_raw_output() {
     fs::copy(&rom, bin.path()).expect("BIN fixture");
     let output = temp.child("restored.bin");
     fs::write(output.path(), b"keep output").expect("output fixture");
-    let report = undo_report(bin.path(), &patch, output.path(), &[], 1);
+    let report = undo_report(bin.path(), &patch, output.path(), &[], 2);
     assert!(
         report["label"]
             .as_str()
@@ -1029,7 +1029,7 @@ fn tools_ppf_undo_disc_warnings_and_invalid_targets_match_apply() {
         patch.path(),
         invalid_output.path(),
         &["--no-compress", "--target", "track02.bin"],
-        1,
+        2,
     );
     assert!(
         report["label"]

@@ -345,7 +345,7 @@ fn playlist_zip_and_compress_refuse_an_explicit_move_or_hardlink() {
                 mode,
             ];
             args.extend(extra);
-            let json = run(&args, 1);
+            let json = run(&args, 2);
             assert!(json.to_string().contains("--mode copy"), "{json}");
         }
     }
@@ -1016,11 +1016,11 @@ fn cues(dir: &Path) -> Vec<String> {
 
 /// Run `args` as a dry run and for real; both fail naming every `expected` text, and no file
 /// under `dir` changes.
-fn assert_refused(dir: &Path, args: &[&str], expected: &[&str]) {
+fn assert_refused(code: i32, dir: &Path, args: &[&str], expected: &[&str]) {
     let before = tree(dir);
     for dry_run in [&["--dry-run"][..], &[]] {
         let args = [args, dry_run].concat();
-        let json = run(&args, 1);
+        let json = run(&args, code);
         for text in expected {
             assert!(json.to_string().contains(text), "{args:?}: {json}");
         }
@@ -1082,6 +1082,7 @@ fn two_discs_with_one_number_are_refused_before_anything_changes() {
     for command in [&["rename"][..], &["playlist", "--rename", "-o", &out]] {
         let args = [command, &inputs].concat();
         assert_refused(
+            1,
             &dir,
             &args,
             &["Game (Disc 2).cue", "Game (CD2).cue", "both Disc 2"],
@@ -1103,7 +1104,7 @@ fn playlist_refuses_a_mode_that_moves_nothing() {
         ("hardlink", &[]),
     ] {
         let args = [&["playlist", "-i", &one, "--mode", mode], output].concat();
-        assert_refused(&dir, &args, &["--rename", "folder --output"]);
+        assert_refused(2, &dir, &args, &["--rename", "folder --output"]);
     }
 }
 
@@ -1138,7 +1139,7 @@ fn a_forced_rename_keeps_a_track_the_sheet_does_not_list() {
             } else {
                 &["original file"]
             };
-            assert_refused(&dir, &args, expected);
+            assert_refused(1, &dir, &args, expected);
         }
     }
 }

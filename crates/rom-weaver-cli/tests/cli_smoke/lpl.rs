@@ -362,7 +362,7 @@ fn tools_lpl_refuses_a_bad_request_before_identifying() {
     let broken_pack = games.temp.path().join("broken.pack");
     fs::write(&broken_pack, b"not a pack").expect("broken pack");
 
-    let cases: [(&str, Vec<&str>, &str); 6] = [
+    let cases: [(&str, Vec<&str>, &str, i32); 6] = [
         (
             // A pack that cannot load fails the run, not each file. Nothing gets listed by file name.
             "a database pack that cannot load, even with --allow-unidentified",
@@ -376,16 +376,19 @@ fn tools_lpl_refuses_a_bad_request_before_identifying() {
                 path_str(&broken_pack),
             ],
             "invalid ROM identify pack",
+            1,
         ),
         (
             "an output without the .lpl extension",
             vec!["-i", path_str(&hello), "-o", path_str(&not_lpl)],
             "must end in .lpl",
+            2,
         ),
         (
             "an existing output",
             vec!["-i", path_str(&hello), "-o", path_str(&existing)],
             "refusing to overwrite",
+            1,
         ),
         (
             "two files that give one device path",
@@ -400,6 +403,7 @@ fn tools_lpl_refuses_a_bad_request_before_identifying() {
                 "/roms",
             ],
             "`/roms/hello.bin`",
+            1,
         ),
         (
             "a database name with a slash",
@@ -412,6 +416,7 @@ fn tools_lpl_refuses_a_bad_request_before_identifying() {
                 "Nintendo/SNES",
             ],
             "cannot name a RetroArch database",
+            2,
         ),
         (
             "an empty path prefix",
@@ -424,10 +429,11 @@ fn tools_lpl_refuses_a_bad_request_before_identifying() {
                 " ",
             ],
             "--path-prefix is empty",
+            2,
         ),
     ];
-    for (case, args, message) in cases {
-        let json = run_single_json_event(&games.args(&args), 1);
+    for (case, args, message, code) in cases {
+        let json = run_single_json_event(&games.args(&args), code);
         let label = json["label"].as_str().expect("label");
         assert!(label.contains(message), "{case}: {label}");
     }
@@ -620,7 +626,7 @@ fn playlist_refuses_flags_of_the_other_output() {
             if dry_run {
                 args.push("--dry-run");
             }
-            let json = run_single_json_event(&args, 1);
+            let json = run_single_json_event(&args, 2);
             let label = json["label"].as_str().expect("label");
             let message = format!("{} applies {expected}", flag[0]);
             assert!(label.contains(&message), "{flag:?}: {label}");

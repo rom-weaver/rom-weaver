@@ -539,7 +539,7 @@ impl ChdContainerHandler {
         }
 
         let Some(mode) = normalized.strip_prefix("chd-") else {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "unsupported chd format `{format}`; expected `chd` or `chd-<mode>` where mode is cd|gd|dvd|raw|hd|av|ld"
             )));
         };
@@ -561,7 +561,7 @@ impl ChdContainerHandler {
                     .map(|(name, _)| *name)
                     .collect::<Vec<_>>()
                     .join(", ");
-                Err(RomWeaverError::Validation(format!(
+                Err(RomWeaverError::usage(format!(
                     "unsupported chd mode `{mode}` in `{format}`; expected one of: {accepted}"
                 )))
             }

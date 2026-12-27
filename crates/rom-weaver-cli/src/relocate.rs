@@ -272,10 +272,13 @@ fn check_target(
     }
     Err(match force {
         Some(_) => rom_weaver_core::overwrite_refusal(target),
-        None => RomWeaverError::Validation(format!(
-            "refusing to overwrite existing output `{}`; choose a different --output path",
-            target.display()
-        )),
+        None => RomWeaverError::coded(
+            rom_weaver_core::ERROR_CODE_OUTPUT_EXISTS,
+            format!(
+                "refusing to overwrite existing output `{}`; choose a different --output path",
+                target.display()
+            ),
+        ),
     })
 }
 

@@ -27,7 +27,7 @@ impl RvzContainerHandler {
     pub(crate) fn validate_zstd_level(level: i32) -> Result<i8> {
         if !(Self::ZSTD_LEVEL_MIN..=Self::ZSTD_LEVEL_MAX).contains(&level) {
             debug!(level, "rvz rejected an out-of-range zstd level");
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "level `{level}` is invalid for {} codec `zstd` (expected {}..={})",
                 RVZ.name,
                 Self::ZSTD_LEVEL_MIN,
@@ -35,7 +35,7 @@ impl RvzContainerHandler {
             )));
         }
         i8::try_from(level).map_err(|_| {
-            RomWeaverError::Validation(format!("{} zstd level `{level}` is out of range", RVZ.name))
+            RomWeaverError::usage(format!("{} zstd level `{level}` is out of range", RVZ.name))
         })
     }
 

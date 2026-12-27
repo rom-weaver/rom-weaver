@@ -279,9 +279,8 @@ pub(super) fn names_folder(path: &Path) -> bool {
 impl PlaylistOutput {
     fn from_path(path: &Path) -> Result<Self> {
         if path == Path::new("-") {
-            return Err(RomWeaverError::Validation(
-                "playlist cannot write to stdout; give a .m3u, .zip, or folder --output"
-                    .to_string(),
+            return Err(RomWeaverError::usage(
+                "playlist cannot write to stdout; give a .m3u, .zip, or folder --output",
             ));
         }
         if names_folder(path) {
@@ -295,7 +294,7 @@ impl PlaylistOutput {
             Some("m3u" | "m3u8") => Ok(Self::M3u),
             Some("zip") => Ok(Self::Zip),
             None => Ok(Self::Folder),
-            Some(_) => Err(RomWeaverError::Validation(format!(
+            Some(_) => Err(RomWeaverError::usage(format!(
                 "playlist --output `{}` must end in .m3u (playlist alone) or .zip (playlist with its discs) or .lpl (RetroArch), or name a folder; end a folder path with `/`",
                 path.display()
             ))),
@@ -335,7 +334,7 @@ impl PlaylistCommand {
                 ("--database-dir", self.lpl.database_dir.is_some()),
             ];
             if let Some((flag, _)) = lpl_flags.iter().find(|(_, given)| *given) {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "{flag} applies only to a .lpl --output"
                 )));
             }
@@ -352,7 +351,7 @@ impl PlaylistCommand {
             ("--flat", self.flat),
         ];
         if let Some((flag, _)) = disc_flags.iter().find(|(_, given)| *given) {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "{flag} applies only to a .m3u, .zip, or folder output, not a .lpl playlist"
             )));
         }
@@ -1102,7 +1101,7 @@ fn resolve_game_name(
 ) -> Result<String> {
     match (&args.name, &args.output) {
         (Some(name), _) => checked_game_name(name).ok_or_else(|| {
-            RomWeaverError::Validation(format!(
+            RomWeaverError::usage(format!(
                 "--name `{name}` cannot name a file; leave out `/`, `\\`, `\"`, and on Windows `:`"
             ))
         }),
@@ -1136,9 +1135,8 @@ fn plan_rename_in_place(args: &PlaylistCommand) -> Result<PlaylistJob> {
     let copies_discs =
         args.layout.unwrap_or_default() != PlaylistLayout::Flat || args.rename || args.compress;
     if args.output.is_some() || copies_discs || args.flat {
-        return Err(RomWeaverError::Validation(
-            "renaming in place writes the playlist beside the discs; drop --output, --layout, --rename, --compress, and --flat"
-                .to_string(),
+        return Err(RomWeaverError::usage(
+            "renaming in place writes the playlist beside the discs; drop --output, --layout, --rename, --compress, and --flat",
         ));
     }
     check_inputs_are_files("playlist", &args.input)?;
@@ -1453,9 +1451,8 @@ pub(super) fn plan_job(
 fn checked_mode(args: &PlaylistCommand, kind: PlaylistOutput) -> Result<TransferMode> {
     if kind == PlaylistOutput::Zip || args.compress {
         if matches!(args.mode, Some(TransferMode::Move | TransferMode::Hardlink)) {
-            return Err(RomWeaverError::Validation(
-                "a .zip --output and --compress write new files and leave the originals; drop --mode or pass --mode copy"
-                    .to_string(),
+            return Err(RomWeaverError::usage(
+                "a .zip --output and --compress write new files and leave the originals; drop --mode or pass --mode copy",
             ));
         }
         return Ok(TransferMode::Copy);
@@ -1463,9 +1460,8 @@ fn checked_mode(args: &PlaylistCommand, kind: PlaylistOutput) -> Result<Transfer
     // A lone playlist leaves the discs where they are.
     if kind == PlaylistOutput::M3u && !args.rename {
         if args.mode.is_some() {
-            return Err(RomWeaverError::Validation(
-                "--mode has nothing to move, copy, or link for a .m3u playlist; add --rename or a folder --output, or drop --mode"
-                    .to_string(),
+            return Err(RomWeaverError::usage(
+                "--mode has nothing to move, copy, or link for a .m3u playlist; add --rename or a folder --output, or drop --mode",
             ));
         }
         return Ok(TransferMode::Copy);
@@ -1733,19 +1729,18 @@ fn checked_output_kind(args: &PlaylistCommand) -> Result<PlaylistOutput> {
     if kind == PlaylistOutput::M3u
         && (args.layout.unwrap_or_default() != PlaylistLayout::Flat || args.compress)
     {
-        return Err(RomWeaverError::Validation(
-            "--layout and --compress copy the discs, so they need a .zip or folder --output"
-                .to_string(),
+        return Err(RomWeaverError::usage(
+            "--layout and --compress copy the discs, so they need a .zip or folder --output",
         ));
     }
     if kind != PlaylistOutput::Zip && args.codec.is_some() {
-        return Err(RomWeaverError::Validation(
-            "--codec sets a .zip's compression, so it needs a .zip --output".to_string(),
+        return Err(RomWeaverError::usage(
+            "--codec sets a .zip's compression, so it needs a .zip --output",
         ));
     }
     if kind == PlaylistOutput::M3u && args.output.is_some() && args.name.is_some() {
-        return Err(RomWeaverError::Validation(
-            "the .m3u --output already names the playlist; drop --name".to_string(),
+        return Err(RomWeaverError::usage(
+            "the .m3u --output already names the playlist; drop --name",
         ));
     }
     Ok(kind)

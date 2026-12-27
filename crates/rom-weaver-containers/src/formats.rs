@@ -845,25 +845,25 @@ impl ContainerRegistry {
     /// Resolve a handler by name that can create archives, bundling the
     /// "not registered" and "extract-only" guards the compress flows repeated.
     /// Returns the registered, create-capable handler or a
-    /// [`RomWeaverError::Validation`] whose message matches what those flows
+    /// usage or unsupported error whose message matches what those flows
     /// produced inline: "requested output format is not registered" when no
     /// handler matches or the match exposes no real capabilities, and the
     /// [`extract_only_create_validation_message`] when the handler exists but
     /// cannot create.
     pub fn find_creatable_by_name(&self, name: &str) -> Result<Arc<dyn ContainerHandler>> {
         let Some(handler) = self.find_by_name(name) else {
-            return Err(RomWeaverError::Validation(
-                unregistered_output_format_message(name),
-            ));
+            return Err(RomWeaverError::usage(unregistered_output_format_message(
+                name,
+            )));
         };
         let capabilities = handler.capabilities();
         if !capabilities.probe_details && !capabilities.extract && !capabilities.create {
-            return Err(RomWeaverError::Validation(
-                unregistered_output_format_message(name),
-            ));
+            return Err(RomWeaverError::usage(unregistered_output_format_message(
+                name,
+            )));
         }
         if !capabilities.create {
-            return Err(RomWeaverError::Validation(
+            return Err(RomWeaverError::unsupported(
                 extract_only_create_validation_message(handler.descriptor().name),
             ));
         }

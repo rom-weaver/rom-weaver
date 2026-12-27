@@ -648,3 +648,20 @@ fn with_context_keeps_an_io_code_over_the_fallback_without_repeating_its_tag() {
     );
     assert_eq!(text.matches("[io.storage_full]").count(), 1, "{text}");
 }
+
+#[test]
+fn path_failures_carry_a_code_without_changing_their_text() {
+    let fail = |kind: io::ErrorKind, op: IoOp| {
+        Err::<(), _>(io::Error::from(kind))
+            .io_op(op, "/roms/game.iso")
+            .expect_err("failure")
+    };
+    let missing = fail(io::ErrorKind::NotFound, IoOp::Open);
+    assert_eq!(missing.code(), Some("input.not_found"));
+    assert!(!missing.to_string().contains('['), "{missing}");
+    let denied = fail(io::ErrorKind::PermissionDenied, IoOp::Write);
+    assert_eq!(denied.code(), Some("io.permission_denied"));
+    assert!(!denied.to_string().contains('['), "{denied}");
+    // A folder missing on the output side is not a missing input.
+    assert_eq!(fail(io::ErrorKind::NotFound, IoOp::Create).code(), None);
+}

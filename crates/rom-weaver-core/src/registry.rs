@@ -158,6 +158,12 @@ impl OperationReport {
         self
     }
 
+    /// Attach a stable error code when the report label is not an error's own text.
+    pub fn with_error_code(mut self, code: &'static str) -> Self {
+        self.error_code = Some(code.to_owned());
+        self
+    }
+
     /// Return the explicit kind when present, then classify legacy failure labels.
     pub fn resolved_error_kind(&self) -> Option<crate::RomWeaverErrorKind> {
         self.error_kind.or_else(|| match self.status {
@@ -368,16 +374,15 @@ impl ContainerCreateRequest {
             return Ok(());
         };
         if !format.eq_ignore_ascii_case("rvz") {
-            return Err(RomWeaverError::Validation(
-                "--rvz-block-size requires RVZ output format".to_string(),
+            return Err(RomWeaverError::usage(
+                "--rvz-block-size requires RVZ output format",
             ));
         }
         // RVZGroup reserves bit 31 for the compression flag, so block sizes MUST
         // fit in 31 bits; the largest valid power of two is 1 GiB.
         if !(32768..=1073741824).contains(&block_size) || !block_size.is_power_of_two() {
-            return Err(RomWeaverError::Validation(
-                "--rvz-block-size must be a power of two from 32768 to 1073741824 bytes"
-                    .to_string(),
+            return Err(RomWeaverError::usage(
+                "--rvz-block-size must be a power of two from 32768 to 1073741824 bytes",
             ));
         }
         Ok(())

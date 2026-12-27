@@ -56,7 +56,7 @@ impl SevenZContainerHandler {
         };
         let max_level = 9;
         if !(0..=max_level).contains(&level) {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "7z level `{level}` is out of range for codec `lzma2` (0..={max_level})"
             )));
         }

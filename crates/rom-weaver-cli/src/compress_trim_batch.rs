@@ -313,15 +313,19 @@ impl CliApp {
         context: &OperationContext,
         probe_threads: &Option<ThreadExecution>,
     ) -> std::result::Result<CompressPlan, Box<OperationReport>> {
-        let fail = |format: Option<String>, stage: &str, message: String| {
-            Box::new(OperationReport::failed(
-                OperationFamily::Container,
-                format,
-                stage,
-                message,
-                probe_threads.clone(),
-            ))
-        };
+        let fail_coded =
+            |format: Option<String>, stage: &str, code: &'static str, message: String| {
+                Box::new(
+                    OperationReport::failed(
+                        OperationFamily::Container,
+                        format,
+                        stage,
+                        message,
+                        probe_threads.clone(),
+                    )
+                    .with_error_code(code),
+                )
+            };
         let fail_error = |format: Option<String>, stage: &str, error: RomWeaverError| {
             Box::new(OperationReport::failed_with_error(
                 OperationFamily::Container,
@@ -357,24 +361,27 @@ impl CliApp {
         );
 
         let Some(handler) = self.containers.find_by_name(&resolved_format) else {
-            return Err(fail(
+            return Err(fail_coded(
                 Some(resolved_format.clone()),
                 "probe",
+                rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS,
                 unregistered_output_format_message(&resolved_format),
             ));
         };
         let capabilities = handler.capabilities();
         if !capabilities.probe_details && !capabilities.extract && !capabilities.create {
-            return Err(fail(
+            return Err(fail_coded(
                 Some(resolved_format.clone()),
                 "probe",
+                rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS,
                 unregistered_output_format_message(&resolved_format),
             ));
         }
         if !capabilities.create {
-            return Err(fail(
+            return Err(fail_coded(
                 Some(handler.descriptor().name.to_string()),
                 "validate",
+                rom_weaver_core::ERROR_CODE_OPERATION_UNSUPPORTED,
                 extract_only_create_validation_message(handler.descriptor().name),
             ));
         }
@@ -701,8 +708,8 @@ impl CliApp {
         if !rom_filter && filter_patches_only {
             return self.finish(
                 "trim",
-                fail_error("validate", RomWeaverError::Validation(
-                    "trim does not support a patch-only archive filter; omit --filter, or use --no-filter to consider every file".into(),
+                fail_error("validate", RomWeaverError::usage(
+                    "trim does not support a patch-only archive filter; omit --filter, or use --no-filter to consider every file",
                 )),
             );
         }

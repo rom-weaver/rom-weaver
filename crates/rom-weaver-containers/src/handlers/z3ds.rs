@@ -663,7 +663,7 @@ impl Z3dsContainerHandler {
     fn resolve_level(&self, codec: Option<&str>, level: Option<i32>) -> Result<i32> {
         let level = level.unwrap_or(Z3DS_DEFAULT_COMPRESSION_LEVEL);
         if !(Z3DS_MIN_COMPRESSION_LEVEL..=Z3DS_MAX_COMPRESSION_LEVEL).contains(&level) {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "z3ds level `{level}` is out of range; expected {}..={}",
                 Z3DS_MIN_COMPRESSION_LEVEL, Z3DS_MAX_COMPRESSION_LEVEL
             )));

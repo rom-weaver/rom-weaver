@@ -570,13 +570,14 @@ fn save_commands_name_an_unknown_game_and_point_to_list_games() {
         let result = Command::cargo_bin("rom-weaver")
             .expect("binary")
             .args(&args)
+            .arg("-v")
             .assert()
-            .code(1);
+            .code(2);
         let stderr = String::from_utf8_lossy(&result.get_output().stderr).into_owned();
-        assert!(stderr.contains("game=nope"), "{args:?}: {stderr}");
+        assert!(stderr.contains("`nope`"), "{args:?}: {stderr}");
         assert!(stderr.contains("save list-games"), "{args:?}: {stderr}");
         assert!(
-            stderr.contains("[save_game_unsupported]"),
+            stderr.contains("code: save_game_unsupported"),
             "{args:?}: {stderr}"
         );
         assert!(!output.path().exists());
@@ -657,7 +658,7 @@ fn alttp_fixture() -> Vec<u8> {
     bytes
 }
 
-fn pokemon_gen1_fixture() -> Vec<u8> {
+pub(crate) fn pokemon_gen1_fixture() -> Vec<u8> {
     let mut bytes = vec![0u8; 0x8000];
     bytes[0x2598..0x259c].copy_from_slice(&[0x80, 0x81, 0x82, 0x50]);
     bytes[0x25f6..0x25fa].copy_from_slice(&[0x86, 0x80, 0x93, 0x50]);
@@ -741,7 +742,7 @@ fn save_identify_reports_an_unknown_game_as_unrecognized_while_inspect_fails() {
             "no-such-game",
             "--json",
         ],
-        1,
+        2,
     );
     assert_eq!(inspect["status"], "failed");
 }
@@ -953,7 +954,7 @@ fn save_set_failure_to_stdout_writes_no_bytes_and_keeps_the_source() {
             "--output",
             "-",
         ],
-        1,
+        2,
     );
 
     assert!(stdout.is_empty(), "a failed edit must not write stdout");
@@ -1031,7 +1032,7 @@ fn save_set_rejects_bad_values_and_source_collisions() {
             "trainer.money=1000000",
             "--json",
         ],
-        1,
+        2,
     );
     assert_eq!(invalid["status"], "failed");
     assert!(
@@ -1117,7 +1118,7 @@ fn save_set_rejects_late_invalid_assignments_atomically_and_can_retry() {
                 "--force",
                 "--json",
             ],
-            1,
+            2,
         );
         assert_eq!(report["status"], "failed");
         assert!(report["label"].as_str().unwrap().contains(code), "{report}");
@@ -1298,7 +1299,7 @@ fn save_create_generates_zelda_and_requires_a_pokemon_template() {
             red.path().to_str().unwrap(),
             "--json",
         ],
-        1,
+        2,
     );
     assert_eq!(rejected["status"], "failed");
     assert_eq!(
@@ -1425,7 +1426,7 @@ fn save_create_templates_copy_edit_wrapped_data_and_reject_collisions() {
             temp.child("invalid-output.sav").path().to_str().unwrap(),
             "--json",
         ],
-        1,
+        2,
     );
     assert_eq!(invalid_result["status"], "failed");
 }
@@ -1723,7 +1724,7 @@ fn save_set_reports_an_out_of_range_integer() {
             "--dry-run",
             "--json",
         ],
-        1,
+        2,
     );
     assert!(report.to_string().contains("out of range"), "{report}");
 }
@@ -1781,7 +1782,7 @@ fn save_inspect_reports_integrity_failure_for_a_chosen_game_with_bad_checksums()
             "pokemon-emerald",
             "--json",
         ],
-        1,
+        2,
     );
     assert_eq!(json["status"], "failed");
     let label = json["label"].as_str().unwrap();
@@ -1946,7 +1947,7 @@ fn save_set_refuses_an_unclear_value_and_writes_nothing() {
                 assignment,
                 "--json",
             ],
-            1,
+            2,
         );
         assert_eq!(
             report["details"]["save_editor"]["error"]["code"], code,
@@ -2034,7 +2035,7 @@ fn save_set_refuses_a_save_it_cannot_read_and_writes_nothing() {
         if let Some(game) = game {
             args.extend(["--game", game]);
         }
-        let report = run_single_json_event(&args, 1);
+        let report = run_single_json_event(&args, 2);
         let label = report["label"].as_str().unwrap();
         assert_eq!(report["status"], "failed", "{name}");
         assert_eq!(report["stage"], "recognize", "{name}");

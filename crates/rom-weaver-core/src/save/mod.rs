@@ -988,7 +988,10 @@ pub fn validate_save_edits(
         if !seen.insert(&edit.field) {
             return Err(validation(
                 "save_edit_conflict",
-                "a save field can appear only once in an edit request",
+                format!(
+                    "save field `{}` is set more than once; keep one value",
+                    edit.field
+                ),
             ));
         }
         let field = document
@@ -996,12 +999,15 @@ pub fn validate_save_edits(
             .iter()
             .find(|field| field.id == edit.field)
             .ok_or_else(|| {
-                validation("save_field_unknown", "the requested save field is unknown")
+                validation(
+                    "save_field_unknown",
+                    format!("this save has no field `{}`", edit.field),
+                )
             })?;
         if !field.editable {
             return Err(validation(
                 "save_field_read_only",
-                "the requested save field is read-only",
+                format!("save field `{}` is read-only", edit.field),
             ));
         }
         let correct_kind = matches!(
@@ -1019,7 +1025,10 @@ pub fn validate_save_edits(
         if !correct_kind {
             return Err(validation(
                 "save_value_kind",
-                "the requested value has the wrong type",
+                format!(
+                    "the value for save field `{}` has the wrong type",
+                    edit.field
+                ),
             ));
         }
         let integer = match edit.value {
@@ -1027,24 +1036,33 @@ pub fn validate_save_edits(
             SaveValue::I32(value) => Some(i64::from(value)),
             _ => None,
         };
-        if integer.is_some_and(|value| {
-            field.constraints.min.is_some_and(|min| value < min)
-                || field.constraints.max.is_some_and(|max| value > max)
-        }) {
+        let out_of_range = integer.filter(|value| {
+            field.constraints.min.is_some_and(|min| *value < min)
+                || field.constraints.max.is_some_and(|max| *value > max)
+        });
+        if let Some(value) = out_of_range {
+            let limits = match (field.constraints.min, field.constraints.max) {
+                (Some(min), Some(max)) => format!("from {min} to {max}"),
+                (Some(min), None) => format!("at least {min}"),
+                (None, Some(max)) => format!("at most {max}"),
+                (None, None) => unreachable!("a value with no limits is in range"),
+            };
             return Err(validation(
                 "save_value_range",
-                "the requested save value is outside its allowed range",
+                format!("save field `{}` must be {limits}, not {value}", edit.field),
             ));
         }
         if let SaveValue::Text(value) = &edit.value
-            && field
-                .constraints
-                .max_length
-                .is_some_and(|max| value.chars().count() > usize::from(max))
+            && let Some(max) = field.constraints.max_length
+            && value.chars().count() > usize::from(max)
         {
             return Err(validation(
                 "save_name_length",
-                "the requested text is too long",
+                format!(
+                    "save field `{}` holds at most {max} characters; `{value}` has {}",
+                    edit.field,
+                    value.chars().count()
+                ),
             ));
         }
         if let SaveValue::Enum(value) = &edit.value
@@ -1057,7 +1075,11 @@ pub fn validate_save_edits(
         {
             return Err(validation(
                 "save_value_choice",
-                "the requested enum value is not allowed",
+                format!(
+                    "save field `{}` cannot be `{value}`; choose one of: {}",
+                    edit.field,
+                    field.constraints.choices.join(", ")
+                ),
             ));
         }
         if !touched.contains(&field.section_id) {
@@ -1085,9 +1107,9 @@ pub fn validate_save_edits(
 fn unsupported_game(game_id: &str) -> RomWeaverError {
     RomWeaverError::ValidationCode(
         ValidationCodeError::new("save_game_unsupported")
-            .with_message(
-                "the selected save game is unsupported; run `rom-weaver save list-games` to see the game ids",
-            )
+            .with_message(format!(
+                "save game `{game_id}` is not supported; run `rom-weaver save list-games` to see the game ids"
+            ))
             .with_field("game", game_id),
     )
 }
@@ -1100,7 +1122,7 @@ fn directory_invalid(selection: &str, message: String) -> RomWeaverError {
     )
 }
 
-fn validation(code: &'static str, message: &'static str) -> RomWeaverError {
+fn validation(code: &'static str, message: impl Into<Cow<'static, str>>) -> RomWeaverError {
     RomWeaverError::ValidationCode(ValidationCodeError::new(code).with_message(message))
 }
 

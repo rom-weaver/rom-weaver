@@ -4516,7 +4516,7 @@ fn armored_patch_verifies_source_and_target_digests() {
     assert!(
         wrong_source
             .to_string()
-            .contains("source file BLAKE3 mismatch"),
+            .contains("input checksum mismatch for blake3"),
         "{wrong_source}"
     );
     assert_eq!(
@@ -4532,7 +4532,7 @@ fn armored_patch_verifies_source_and_target_digests() {
     assert!(
         wrong_target
             .to_string()
-            .contains("target BLAKE3 mismatch after apply"),
+            .contains("output checksum mismatch for blake3"),
         "{wrong_target}"
     );
     assert_eq!(

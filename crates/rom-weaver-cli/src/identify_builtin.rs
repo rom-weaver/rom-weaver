@@ -983,7 +983,7 @@ pub(super) fn install_group(
         local_archive_bytes(path, "identify group archive")?
     } else {
         if !OPTIONAL_GROUPS.contains(&group) {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "unknown identify pack group `{group}`; valid groups: {}",
                 OPTIONAL_GROUPS.join(", ")
             )));

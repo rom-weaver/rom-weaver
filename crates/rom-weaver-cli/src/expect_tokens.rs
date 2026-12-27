@@ -97,13 +97,12 @@ pub fn parse_expect_tokens(
 ) -> Result<ExpectSpec> {
     let mut spec = ExpectSpec::default();
     for raw in values {
-        let token = parse_expect_token(raw).map_err(|message| {
-            RomWeaverError::Validation(format!("{flag_name} value {message}"))
-        })?;
+        let token = parse_expect_token(raw)
+            .map_err(|message| RomWeaverError::usage(format!("{flag_name} value {message}")))?;
         match token {
             ExpectToken::Checksum { algo, hex } => match spec.checksums.get(&algo) {
                 Some(existing) if existing != &hex => {
-                    return Err(RomWeaverError::Validation(format!(
+                    return Err(RomWeaverError::usage(format!(
                         "{flag_name} provides conflicting values for `{algo}`"
                     )));
                 }
@@ -114,12 +113,12 @@ pub fn parse_expect_tokens(
             },
             ExpectToken::Size(size) => {
                 if !allow_size {
-                    return Err(RomWeaverError::Validation(format!(
+                    return Err(RomWeaverError::usage(format!(
                         "{flag_name} does not accept size expectations"
                     )));
                 }
                 if spec.size.is_some_and(|existing| existing != size) {
-                    return Err(RomWeaverError::Validation(format!(
+                    return Err(RomWeaverError::usage(format!(
                         "{flag_name} provides conflicting size expectations"
                     )));
                 }
@@ -127,12 +126,12 @@ pub fn parse_expect_tokens(
             }
             ExpectToken::MinSize(min_size) => {
                 if !allow_size {
-                    return Err(RomWeaverError::Validation(format!(
+                    return Err(RomWeaverError::usage(format!(
                         "{flag_name} does not accept size expectations"
                     )));
                 }
                 if spec.min_size.is_some_and(|existing| existing != min_size) {
-                    return Err(RomWeaverError::Validation(format!(
+                    return Err(RomWeaverError::usage(format!(
                         "{flag_name} provides conflicting minimum-size expectations"
                     )));
                 }
@@ -156,7 +155,7 @@ pub(crate) fn parse_patch_check_value(value: &str, flag_name: &str) -> Result<Ex
         .collect();
     let spec = parse_expect_tokens(&tokens, flag_name, true)?;
     if spec.min_size.is_some() {
-        return Err(RomWeaverError::Validation(format!(
+        return Err(RomWeaverError::usage(format!(
             "{flag_name} does not accept min-size=N; use size=N for the exact byte length"
         )));
     }

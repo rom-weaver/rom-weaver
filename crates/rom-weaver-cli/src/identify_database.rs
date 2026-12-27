@@ -947,7 +947,7 @@ fn resolve_install_platform(provider: &IdentifyPackProvider, system: &str) -> Re
         }
         return Ok(entry.canonical_platform);
     }
-    Err(RomWeaverError::Validation(format!(
+    Err(RomWeaverError::usage(format!(
         "unknown Redump system `{system}`; run `rom-weaver database list`"
     )))
 }
@@ -1227,7 +1227,7 @@ fn identify_database_path(args: IdentifyDatabaseDirCommand) -> Result<OperationR
 fn identify_database_remove(args: IdentifyDatabaseSystemCommand) -> Result<OperationReport> {
     let provider = IdentifyPackProvider::new(args.directory.database_dir)?;
     let entry = provider.resolve_entry(&args.system).ok_or_else(|| {
-        RomWeaverError::Validation(format!(
+        RomWeaverError::usage(format!(
             "unknown system `{}`; run `rom-weaver database list` for the catalog",
             args.system
         ))
@@ -1329,8 +1329,8 @@ fn identify_database_install(args: IdentifyDatabaseInstallCommand) -> Result<Ope
         } else if let Some(system) = args.system.as_deref() {
             Some(resolve_install_platform(&provider, system)?)
         } else {
-            return Err(RomWeaverError::Validation(
-                "pass a system name or --all to `database install`".to_string(),
+            return Err(RomWeaverError::usage(
+                "pass a system name or --all to `database install`",
             ));
         };
         let (imported, skipped, over_caps) =
@@ -1350,8 +1350,8 @@ fn identify_database_install(args: IdentifyDatabaseInstallCommand) -> Result<Ope
     } else if let Some(system) = args.system {
         vec![resolve_install_platform(&provider, &system)?]
     } else {
-        return Err(RomWeaverError::Validation(
-            "pass a system name or --all to `database install`".to_string(),
+        return Err(RomWeaverError::usage(
+            "pass a system name or --all to `database install`",
         ));
     };
     let (imported, skipped, over_caps) =
