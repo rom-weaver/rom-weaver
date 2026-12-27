@@ -327,7 +327,11 @@ describe("dolphin support", () => {
   it("runs threaded and sets no dolphin-specific default option", () => {
     const config = readEmulatorConfig("dolphin");
     expect(config.EJS_threads).toBe(true);
-    expect(config.EJS_defaultOptions).toEqual({ ejs_threads: "enabled", webgl2Enabled: "enabled" });
+    expect(config.EJS_defaultOptions).toEqual({
+      ejs_threads: "enabled",
+      "save-state-location": "browser",
+      webgl2Enabled: "enabled",
+    });
   });
 });
 
@@ -396,7 +400,7 @@ describe("createEmulatorDocument", () => {
         gameLabel: `${checksum}.chd`,
         data: new Uint8Array([1, 2]),
       },
-      { source: "rom-weaver-emulator", kind: "request-load-sram", gameId: checksum, gameName: checksum },
+      { source: "rom-weaver-emulator", kind: "request-load-sram", gameId: checksum, gameName: checksum, history: true },
     ]);
   });
 
@@ -740,7 +744,8 @@ describe("createEmulatorDocument", () => {
       parent,
     };
 
-    runInNewContext(script, { window });
+    // Loading the save starts the save check's timer.
+    runInNewContext(script, { setTimeout: () => undefined, window });
     onMessage?.({
       source: parent,
       data: {

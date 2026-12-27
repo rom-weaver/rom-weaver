@@ -42,7 +42,9 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 1. Open [ROM Emulator](https://rom-weaver.com/rom-emulator).
 2. Drop a ROM onto **Load a game**, or select that area to choose a file.
 3. If the player shows **START GAME**, select it. Touch devices can require this tap before playback starts.
-4. Use the control bar under the game, or above it on a touch device. **Menu** pauses the game and opens its sections: **Game**, **Saves**, **Settings**, **Controls**, and **Cheats**. Select **Resume** to go back.
+4. Use the control bar under the game, or above it on a touch device. **Menu** pauses the game and opens beside it. Select **Resume**, or **Menu** again, to go back.
+
+   The menu has these sections: **Play**, **Save states**, **In-game save**, **Picture**, **Capture**, **Controls**, **Cheats**, and **Core options**. A narrow player picks the section from a list. **Find a setting** searches all of them.
 
 You can also add a ZIP or 7z archive. rom-weaver shows the extraction progress, then opens a supported ROM from the archive.
 
@@ -60,7 +62,9 @@ PlayStation 2 games run on the bundled [OpenPS2BIOS](https://github.com/rom-weav
 
 Saturn games run on the bundled [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios) BIOS. Earlier versions of rom-weaver used the emulator's built-in BIOS emulation instead, so a save state made with one of them may not resume correctly.
 
-Saturn games start with the 4 MB RAM expansion cartridge inserted, because some games need it to boot. If a game misbehaves with it, select **Menu**, then **Settings**, open **Core Options**, set **yabause addon cartridge** to `none`, then reload the page and start the game again. The **Restart** button keeps the cartridge. The browser remembers the choice for that game. In-game saves keep working, but loading a save state never restores the cartridge's memory, so a game that uses the cartridge can show broken graphics or freeze after you load one.
+Saturn games start with the 4 MB RAM expansion cartridge inserted. Some games need it to boot. In-game saves keep working, but a save state never restores the cartridge's memory. A game that uses the cartridge can then show broken graphics or freeze.
+
+If a game misbehaves with the cartridge, select **Menu**, then open **Core options**. Set **yabause addon cartridge** to `none`, then reload the page and start the game again. The **Restart** button keeps the cartridge. The browser remembers the choice for that game.
 
 [Browser emulator support](../reference/formats.md#browser-emulator-support) lists the platforms with bundled cores.
 
@@ -137,7 +141,14 @@ Two warnings can appear under **MSU-1 pack attached**:
 
 ## Switch games or stop
 
-Select **Choose another ROM** to replace the current game. Select **Stop** to unload the game and return to the Emulator start screen.
+Select **Choose another ROM** to replace the current game.
+
+Select **Stop** in the player bar to stop the game. rom-weaver stores your place and the in-game save, and keeps the ROM:
+
+- Select **Resume** to return to the same place.
+- Select **Start from the beginning** to start the game again.
+
+After you reload or close the page, add the same ROM to get **Resume** back. The next **Stop** replaces the stored place. A system without save states offers only **Start from the beginning**. Select **Stop** again on a stopped game, and confirm, to close it.
 
 The game pauses when you leave the Emulator page or hide the browser tab. It resumes when you return.
 
@@ -145,17 +156,41 @@ A paused game larger than 128 MiB, such as a disc image, closes when another act
 
 ## Use saves and fullscreen
 
-Select **Saves** in the player bar, then **Save** on a slot, to store a save state. Select **Load** on the slot to return to it. Each game has nine slots. The emulator's state hotkeys use the same slots.
+**Save** in the player bar stores a save state in the next free slot. When all nine slots are in use, **Save** replaces the outlined slot. Select **Load** to see the slots as pictures. Select a picture to return to it.
 
-rom-weaver stores the game's in-game save (SRAM) as you play. To store it at once, select **Menu**, then **Store in-game save now**. Save states and SRAM stay in this browser.
+In **Save states**:
 
-To use rewind, select **Menu**, then **Turn rewind on**, and confirm the restart. A rewind button appears in the player bar. Hold it to go back.
+- Select a slot's name to replace, download, or delete it. For an empty slot, **Save here next** makes the next **Save** write there.
+- Pick the picture size from the list above the slots.
+- **Where you stopped** holds the place that the last **Stop** kept.
+- **Load a state file** loads a downloaded state.
+- To get a file from **Save** instead, set **When you save a state** to **Download**.
+
+The emulator's state hotkeys use the same slots.
+
+A message confirms each save, load, delete, and restart. Select **Undo** in it to go back.
+
+rom-weaver stores the game's in-game save (static RAM, or SRAM) as you play. **In-game save** lists the recent saves and marks the one in use. Select an older one to restart the game from it. **Undo** takes you back to where you were.
+
+**Saves to keep** sets how many the list holds: 3, 5, 10, or 20. You can also export or import a save file there. The save age in the player's title opens this section.
+
+PlayStation 2, PSP, GameCube, Wii, and Nintendo 3DS games have no list. They save to a shared card or to folders.
+
+Save states and SRAM stay in this browser.
+
+To use rewind, select **Menu**, turn **Rewind** on under **Play**, and select **Restart to apply**. Hold the rewind button in the player bar, or in **Play**, to go back.
 
 Each save uses the ROM's SHA-1 checksum as its identity. The record also stores the file name as a display name. Thus, the same ROM finds its save after you rename the file. A PlayStation, Saturn, or GameCube disc also finds its save after you compress or extract it, for example from BIN to CHD or from ISO to RVZ. See [Browser save IDs](../reference/formats.md#browser-save-ids) for the formats that share a save.
 
 The panel above EmulatorJS shows the current file name and complete SHA-1, or the save ID of a disc. **Saves & storage** shows the same value as a ROM fingerprint. You only need these values when you troubleshoot a save mismatch.
 
-Use the fullscreen button above the player to enter fullscreen. The player bar stays on screen, with a button to leave. On iPhone and iPad, the button uses a full-viewport player because Safari does not offer fullscreen for this type of content.
+Select **Full** in the player bar to enter fullscreen, and **Exit** to leave. With a mouse, the bar floats over the picture. It hides after 3 seconds without movement.
+
+On iPhone and iPad, the button uses a full-viewport player. Safari does not offer fullscreen for this type of content.
+
+A narrow player shows fewer buttons. The other actions are in **Menu**.
+
+While the game is stopped, **Load** and **Menu** still open. Picking a state or a save there starts the game with it.
 
 ### Start a hack with the original game's save
 
@@ -165,9 +200,11 @@ A hack, another revision, or another region of a game is a different ROM, so it 
 2. Select **Copy save** beside the save that you want to start with. The game restarts with the copy.
 3. To go back, select **Undo** in the message over the game. The game restarts with the save it had before, or with none.
 
+If you dismiss the offer, or later, copy from **Menu**, then **In-game save**.
+
 The save that you copy from stays as it is, and later progress in one version does not change the other. A copy may not work when the versions store their saves differently, so check the game's Continue menu. Save states are not copied, because a state fits only the ROM that made it.
 
-If the game stored a save after you opened it, the Emulator asks before it overwrites that save. If the game stored progress between the copy and **Undo**, that progress stays in **Saves & storage** as a conflicting copy. See [Versions of a game](../reference/formats.md#versions-of-a-game) for how rom-weaver recognizes them.
+A copy does not delete any save. Saves stored before it, or between it and **Undo**, stay in the game's recent saves. See [Versions of a game](../reference/formats.md#versions-of-a-game) for how rom-weaver recognizes them.
 
 ## Load a save from another emulator
 
@@ -213,11 +250,13 @@ Restore the save in a browser that has the same ROM:
 3. Choose the exported rom-weaver ZIP file, then select **Import**.
 4. Confirm that the ROM name and SHA-1 appear under **Emulator saves**.
 5. Load the same ROM in the Emulator.
-6. In-game SRAM loads automatically; for a save state, select **Saves** in the player bar, then **Load** on its slot.
+6. The in-game save loads automatically. For a save state, select **Load** in the player bar, then the slot's picture.
 
 **Saves & storage** also accepts the older uncompressed JSON export.
 
 To back up every game, select **Export all saves** in **Saves & storage**. Keep the downloaded ZIP separately from browser data. It contains one JSON backup per game. Import the ZIP to restore every save in it; the page says how many were imported.
+
+A game that holds only the place from **Stop** shows as **Where you stopped**. It has no backup.
 
 You can also drop an exported ZIP or JSON file on any page. **Saves & storage** opens with the file ready to import; select **Import** to restore it. If the drop also holds ROMs, those are opened first.
 
@@ -264,7 +303,7 @@ Use **Protect saves and ROMs from automatic removal** in **Saves & storage** to 
 2. Clear **Store emulator saves on this device**.
 3. Select **Save**.
 
-New save states and SRAM are not stored while this setting is off, and the Emulator warns about it beside the game. Existing saves remain in **Saves & storage** until you delete them.
+New save states and SRAM are not stored while this setting is off. The Emulator warns about it beside the game. The player menu does not offer stored saves or save states then. Existing saves remain in **Saves & storage** until you delete them.
 
 Use the **Delete** action in **Saves & storage** to remove one game's saves. It asks first, and you can select **Export** in that question to keep a copy. Use your browser's site-data controls to remove all rom-weaver data.
 

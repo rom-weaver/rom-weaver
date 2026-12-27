@@ -6,6 +6,7 @@ import { EmulatorSavesPanel } from "../../../src/webapp/components/emulator-save
 vi.mock("../../../src/storage/browser/emulator-saves.ts", () => ({
   createEmulatorSaveExport: vi.fn(),
   deleteEmulatorSave: vi.fn(),
+  hasExportableSave: () => true,
   importEmulatorSavePart: vi.fn(),
   listEmulatorSaves: vi.fn(async () => []),
 }));

@@ -35,6 +35,7 @@ import {
 } from "./emulator-session-store.ts";
 import { createEmulatorGameIdentity } from "./components/emulator-document.ts";
 import { EmulatorPlayerArea, PlayerHeaderButtons } from "./emulator-player.tsx";
+import { usePlayerToast } from "./emulator-player-toast.tsx";
 import { readPlayerMessage } from "./emulator-player-message.ts";
 import {
   convertPlayerSave,
@@ -44,6 +45,7 @@ import {
   joinSaveParts,
   type PlayerSave,
 } from "./emulator-player-save.ts";
+import { useStoppedGame } from "./emulator-stopped-game.ts";
 import { prefersReducedMotion } from "./components/ds/flat-transition.ts";
 import { GhostSteps } from "./components/ds/ghost-steps.tsx";
 import { StepSection } from "./components/ds/layout.tsx";
@@ -107,6 +109,8 @@ import { guideLink, WORKFLOW_GUIDES } from "./workflow-guides.ts";
 const WEBGL2_ERROR = "EmulatorJS testing requires a browser with WebGL 2.";
 const TEST_SAMPLE_ASSET = "hello-world.nes";
 const TEST_ACTIVITY_KEY = "test";
+/** `failedSave` of the report that Stop left the game running. */
+const STOP_FAILURE = "stop";
 const isMsu1Sidecar = (file: File) => /\.(msu|pcm|msu1)$/i.test(file.name);
 
 const getTestSampleTutorialSteps = (localizer: ReturnType<typeof useUiLocalizer>): readonly SampleTutorialStep[] => [
@@ -470,6 +474,10 @@ const loadActivityOf = (loading: boolean, pendingSave: PendingTestSave | undefin
   return pendingSave?.memoryOnly ? "ready" : "idle";
 };
 
+/** A player has its place here once nothing is missing and nothing refuses the game. */
+const hasStage = (needed: readonly unknown[], refusals: readonly unknown[]) =>
+  needed.every(Boolean) && !refusals.some(Boolean);
+
 type EmulatorTestViewProps = {
   /** False while another workflow tab is shown; the running game pauses until the view returns. */
   active?: boolean;
@@ -590,10 +598,12 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   const heldCardSaveRef = useRef<PendingTestSave>(undefined);
   const dropTurnRef = useRef(0);
   const [ignoredSaves, setIgnoredSaves] = useState<{ names: string[]; used: string }>();
-  const [playerFrame, setPlayerFrame] = useState<HTMLDivElement | null>(null);
+  const [offerSlot, setOfferSlot] = useState<HTMLDivElement | null>(null);
+  const [copySlot, setCopySlot] = useState<HTMLElement | null>(null);
   // What to tell the running game's player about the stored save it did not start with.
   const [saveNotice, setSaveNotice] = useState<{ saveId: string; kind: keyof typeof SAVE_NOTICES }>();
   const saveId = currentIdentity?.saveId;
+  const playerToast = usePlayerToast(saveId);
   const romSha1 = currentIdentity?.checksum;
   const currentGameName = currentIdentity?.gameName;
   const pendingMsu1Files = currentGame?.pendingMsu1Files;
@@ -660,6 +670,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   }, [saveId]);
   // A ref, because a language change MUST NOT register the running player again.
   const localizerRef = useLatestRef(localizer);
+  // A ref, because the stopped game is read further down, after the player's state.
+  const takeResumeStateRef = useRef<(entryId: string | undefined) => Uint8Array | undefined>(undefined);
   const registerPlayerFrame = useCallback(
     (frame: HTMLIFrameElement | null) => {
       iframeRef.current = frame;
@@ -668,14 +680,24 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       const unregister = registerEmulatorSaveBridge(frame, saveId, {
         onReadFailed: () => setSaveNotice({ kind: "unread", saveId }),
         onCardSetAside: () => setSaveNotice({ kind: "cardSetAside", saveId }),
-        onWriteFailed: (reason, kind) =>
-          setError({
+        onWriteFailed: (reason, kind) => {
+          const report = {
             ...errorFields(reason, localizerRef.current.message("ui.test.saveNotStored.detail")),
             failedSave: `${saveId} ${kind}`,
             summary: localizerRef.current.message("ui.test.saveNotStored.summary"),
-          }),
+          };
+          // The player tries again every second. That MUST NOT hide why Stop left the game running.
+          setError((current) => (current?.failedSave === STOP_FAILURE ? current : report));
+        },
         // By kind, because hiding the game writes its in-game save, which does not make up for a lost save state.
-        onWriteStored: (kind) => setError((current) => (current?.failedSave === `${saveId} ${kind}` ? null : current)),
+        onWriteStored: (kind) =>
+          setError((current) => {
+            const isSolved = current?.failedSave === `${saveId} ${kind}`;
+            // Stop failed because of the in-game save, which is stored now.
+            const isStopSolved = kind === "save-sram" && current?.failedSave === STOP_FAILURE;
+            return isSolved || isStopSolved ? null : current;
+          }),
+        takeResumeState: () => takeResumeStateRef.current?.(currentGameId ?? undefined),
       });
       return () => {
         unregister();
@@ -684,7 +706,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         if (currentGameName) releaseEmulatorAudioContext(currentGameName);
       };
     },
-    [currentGameName, localizerRef, saveId],
+    [currentGameId, currentGameName, localizerRef, saveId],
   );
 
   useEffect(() => {
@@ -773,6 +795,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     setPendingSave,
   });
   const { setPreviewOnlyGameId, setSaveWarnings } = saveReport;
+  const storageEnabled = settings.emulatorSaveStorageEnabled !== false;
   const { gameUrl, msu1Files, restartPlayer } = useEmulatorGameUrl({
     currentBlob,
     msu1Pack,
@@ -1122,10 +1145,13 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   const webglBlocked = error?.blocksPlayer === true;
   // Every route into Test ends at currentGame, so this one check covers pickers, archives, URL sessions and Apply.
   const { fdsChecking, fdsStart, invalidFds } = useFdsCheck(currentGame, currentBlob);
-  const canPlay = Boolean(
-    currentGame && currentCore && gameUrl && currentIdentity && !webglBlocked && !fdsChecking && !invalidFds,
+  // The stage stays while the player restarts or is stopped, so fullscreen does too.
+  const showStage = hasStage(
+    [currentGame, currentBlob, currentCore, currentIdentity],
+    [pendingMsu1Files, webglBlocked, fdsChecking, invalidFds],
   );
-  const fullscreenDialogRef = useFullscreenDialog({ canPlay, invalidFds, pseudoFullscreen, setPseudoFullscreen });
+  const canPlay = showStage && Boolean(gameUrl);
+  const fullscreenDialogRef = useFullscreenDialog({ invalidFds, pseudoFullscreen, setPseudoFullscreen, showStage });
 
   const workflowEmpty = !(currentGame || busy);
   const shownSaveNotice = saveNoticeFor(currentGame, saveId, saveNotice);
@@ -1177,7 +1203,12 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     [],
   );
 
-  const stopGame = () => {
+  /** A chosen save restarts the player, and the offer that led to it is reported. */
+  const restartWithChangedSave = (entryId: string) => {
+    saveReport.expectOfferRestart(entryId);
+    restartCurrentGameWithSave(entryId);
+  };
+  const unloadGame = () => {
     loadAbortControllerRef.current?.abort();
     loadAbortControllerRef.current = null;
     if (currentGame) disposeEntry(currentGame.id);
@@ -1186,6 +1217,31 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     setError(null);
     setLoadProgress(null);
   };
+
+  const stoppedGame = useStoppedGame({
+    busy,
+    checksum: romSha1,
+    core: currentGame?.core,
+    entryId: currentGame?.id,
+    frameRef: iframeRef,
+    onLeave: () => prepareEmulatorAudioContext(currentGameName),
+    onStopFailed: (reason) => {
+      const summary = localizer.message("ui.player.stopFailed.summary");
+      const detail = errorFields(reason, localizer.message("ui.player.stopFailed.detail"));
+      setError({ ...detail, failedSave: STOP_FAILURE, summary });
+    },
+    onStopped: () => {
+      // The game has stopped, so the report that it still runs goes.
+      setError((current) => (current?.failedSave === STOP_FAILURE ? null : current));
+      restartPlayer();
+    },
+    onUnload: unloadGame,
+    revision: savePreviewRevision,
+    saveId,
+    storageEnabled,
+  });
+  const { stop: stopGame } = stoppedGame;
+  takeResumeStateRef.current = stoppedGame.takeResumeState;
 
   const discardPendingSave = async () => {
     try {
@@ -1236,14 +1292,18 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           button.click();
         },
       },
-      stop: { description: "Stop and unload the game", enabled: Boolean(currentGame || busy), execute: stopGame },
+      stop: {
+        description: "Stop the game, keeping its place; a stopped game is unloaded",
+        enabled: Boolean(currentGame || busy),
+        execute: stopGame,
+      },
       cancel: { description: "Cancel sample loading", enabled: sampleLoading, execute: cancelSampleLoad },
       discardSave: {
         description: "Remove the pending saved upload",
         enabled: Boolean(pendingSave),
         execute: discardPendingSave,
       },
-      fullscreen: { description: "Toggle emulator fullscreen", enabled: canPlay, execute: toggleFullscreen },
+      fullscreen: { description: "Toggle emulator fullscreen", enabled: showStage, execute: toggleFullscreen },
     },
   });
 
@@ -1341,11 +1401,9 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         <>
           <StepSection
             headerExtra={
-              <PlayerHeaderButtons
-                canPlay={canPlay}
-                fullscreen={fullscreen}
-                onStop={stopGame}
-                onToggleFullscreen={toggleFullscreen}
+              <PlayerHeaderButtons // The check of the ROM bytes is too short for a button to appear and leave again.
+                hasBar={showStage || fdsChecking}
+                onStop={unloadGame}
                 source={currentGame.source}
               />
             }
@@ -1373,11 +1431,10 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                   );
                   setError({ ...errorFields(reason, summary), summary });
                 }}
-                onSaveChanged={(entryId) => {
-                  saveReport.expectOfferRestart(entryId);
-                  restartCurrentGameWithSave(entryId);
-                }}
-                playerFrame={playerFrame}
+                onSaveChanged={restartWithChangedSave}
+                menuSlot={copySlot}
+                onDismissed={() => playerToast.showToast(localizer.message("ui.player.copyFromMenu"))}
+                playerFrame={offerSlot}
                 saveId={saveId}
               />
               <SaveStorageOffNotice storageEnabled={settings.emulatorSaveStorageEnabled !== false} />
@@ -1386,7 +1443,6 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
               <PlayerLoadNotice status={playerLoad} />
               <EmulatorPlayerArea
                 blocked={webglBlocked}
-                canPlay={canPlay}
                 core={currentCore}
                 dialogRef={fullscreenDialogRef}
                 fdsBios={fdsStart === "fds-bios"}
@@ -1396,16 +1452,23 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                 identity={currentIdentity}
                 iframeRef={iframeRef}
                 msu1Files={msu1Files}
+                offerSlotRef={setOfferSlot}
+                onCopySlot={setCopySlot}
                 onFrameLoad={sendVisibility}
+                onImportSave={(file) => stageOrApplyDroppedSave([file], [])}
                 onRestartPlayer={restartPlayer}
+                onRestartWithSave={() => restartWithChangedSave(currentGame.id)}
                 onToggleFullscreen={toggleFullscreen}
-                playerFrameRef={setPlayerFrame}
+                playerToast={playerToast}
                 preparing={preparing}
                 pseudoFullscreen={pseudoFullscreen}
                 registerFrame={registerPlayerFrame}
                 savePreviewRevision={savePreviewRevision}
                 shellRef={playerShellRef}
-                storageEnabled={settings.emulatorSaveStorageEnabled !== false}
+                showStage={showStage}
+                stoppedGame={stoppedGame}
+                storageEnabled={storageEnabled}
+                touch={isCoarsePointer()}
               />
             </div>
           </StepSection>

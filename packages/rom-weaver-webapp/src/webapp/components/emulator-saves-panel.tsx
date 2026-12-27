@@ -17,6 +17,7 @@ import { convertPlayerSave, MEMORY_CARD_SAVE_ERROR, readRawSave } from "../../pu
 import {
   createEmulatorSaveExport,
   deleteEmulatorSave,
+  hasExportableSave,
   deleteEmulatorStateSlot,
   importEmulatorSavePart,
   importPs2MemoryCard,
@@ -246,6 +247,19 @@ const ExtraSlotList = ({ save, onDelete }: { save: EmulatorSaveRecord; onDelete:
 type PendingDelete = { save: EmulatorSaveRecord; slot?: number };
 
 /** Also offers to export the save first, so it can be kept before it is deleted. */
+/** What a delete removes: one slot, only the place from Stop, or everything stored for the game. */
+const deleteText = ({ save, slot }: PendingDelete, localizer: Localizer) => {
+  const { label } = save;
+  if (slot !== undefined) return localizer.message("ui.saves.emulator.deleteSlotBody", { label, slot });
+  const holdsOnlyStop = save.stop && !hasExportableSave(save);
+  const text = localizer.message(holdsOnlyStop ? "ui.saves.emulator.deleteStopBody" : "ui.saves.emulator.deleteBody", {
+    label,
+  });
+  // The save in use is on the list too.
+  const hasEarlierSaves = (save.recent?.length ?? 0) > (save.sram ? 1 : 0);
+  return hasEarlierSaves ? `${text} ${localizer.message("ui.saves.emulator.deleteRecent")}` : text;
+};
+
 const DeleteSaveDialog = ({
   target,
   error,
@@ -267,14 +281,11 @@ const DeleteSaveDialog = ({
   const localizer = useUiLocalizer();
   if (!target) return null;
   const { save, slot } = target;
-  const { label } = save;
   return (
     <ConfirmDialog
       body={
         <>
-          {slot === undefined
-            ? localizer.message("ui.saves.emulator.deleteBody", { label })
-            : localizer.message("ui.saves.emulator.deleteSlotBody", { label, slot })}
+          {deleteText(target, localizer)}
           {error ? (
             <p className="emulator-saves-error" role="alert">
               {error}
@@ -287,18 +298,20 @@ const DeleteSaveDialog = ({
       confirmLabel={localizer.message("ui.saves.emulator.delete")}
       danger
       extraAction={
-        <button
-          aria-busy={exporting}
-          className="btn ghost"
-          disabled={exporting}
-          onClick={() => onExport(save)}
-          type="button"
-        >
-          <Download aria-hidden="true" />
-          {readyId === save.gameId
-            ? localizer.message("ui.common.download")
-            : localizer.message("ui.saves.emulator.export")}
-        </button>
+        hasExportableSave(save) ? (
+          <button
+            aria-busy={exporting}
+            className="btn ghost"
+            disabled={exporting}
+            onClick={() => onExport(save)}
+            type="button"
+          >
+            <Download aria-hidden="true" />
+            {readyId === save.gameId
+              ? localizer.message("ui.common.download")
+              : localizer.message("ui.saves.emulator.export")}
+          </button>
+        ) : null
       }
       onCancel={onCancel}
       onConfirm={() => onConfirm(target)}
@@ -476,7 +489,7 @@ const EmulatorSavesPanel = ({
         <div className="emulator-saves-actions">
           <button
             className="btn slim ghost"
-            disabled={!saves.length || exportingId !== null || importing}
+            disabled={!saves.some(hasExportableSave) || exportingId !== null || importing}
             onClick={() => void exportAll()}
             type="button"
           >
@@ -603,26 +616,30 @@ const EmulatorSavesPanel = ({
                   </span>
                 ) : null}
                 <span className="emulator-save-sizes">
-                  {localizer.message("ui.saves.emulator.sizes", {
-                    sram: formatSaveSize(save.sram, localizer),
-                    state: formatSaveSize(save.state, localizer),
-                  })}
+                  {save.stop && !hasExportableSave(save)
+                    ? localizer.message("ui.player.whereStopped")
+                    : localizer.message("ui.saves.emulator.sizes", {
+                        sram: formatSaveSize(save.sram, localizer),
+                        state: formatSaveSize(save.state, localizer),
+                      })}
                 </span>
                 <ExtraSlotList onDelete={(slot) => askDelete({ save, slot })} save={save} />
               </div>
               <div className="emulator-save-actions">
-                <button
-                  aria-busy={exportingId === save.gameId}
-                  className="btn slim ghost"
-                  disabled={exportingId !== null}
-                  onClick={() => void exportSave(save)}
-                  type="button"
-                >
-                  <Download aria-hidden="true" />{" "}
-                  {readyExport?.gameId === save.gameId
-                    ? localizer.message("ui.common.download")
-                    : localizer.message("ui.saves.emulator.export")}
-                </button>
+                {hasExportableSave(save) ? (
+                  <button
+                    aria-busy={exportingId === save.gameId}
+                    className="btn slim ghost"
+                    disabled={exportingId !== null}
+                    onClick={() => void exportSave(save)}
+                    type="button"
+                  >
+                    <Download aria-hidden="true" />{" "}
+                    {readyExport?.gameId === save.gameId
+                      ? localizer.message("ui.common.download")
+                      : localizer.message("ui.saves.emulator.export")}
+                  </button>
+                ) : null}
                 <button className="btn slim ghost" onClick={() => askDelete({ save })} type="button">
                   <Trash2 aria-hidden="true" /> {localizer.message("ui.saves.emulator.delete")}
                 </button>

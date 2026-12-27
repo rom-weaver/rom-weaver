@@ -58,21 +58,7 @@ it("copies the save that the visitor picks and restarts the game", async () => {
   await waitFor(() => expect(onSaveChanged).toHaveBeenCalledExactlyOnceWith("entry"));
   expect(saves.remember).toHaveBeenCalledExactlyOnceWith(hack, "gba:AXV");
   expect(saves.find).toHaveBeenCalledExactlyOnceWith({ gameId: hack, gameKey: "gba:AXV", sourceId: original });
-  expect(saves.copy).toHaveBeenCalledExactlyOnceWith(
-    { from: original, label: "hack.gba", to: hack },
-    { replace: false },
-  );
-});
-
-it("asks before it replaces a save that the game stored after the offer appeared", async () => {
-  saves.copy.mockResolvedValueOnce("exists");
-  render(offerFor());
-  fireEvent.click(await copyButton());
-  const replace = await screen.findByRole("button", { name: "Overwrite" });
-  expect(onSaveChanged).not.toHaveBeenCalled();
-  fireEvent.click(replace);
-  await waitFor(() => expect(onSaveChanged).toHaveBeenCalledOnce());
-  expect(saves.copy).toHaveBeenLastCalledWith(expect.anything(), { replace: true });
+  expect(saves.copy).toHaveBeenCalledExactlyOnceWith({ from: original, label: "hack.gba", to: hack });
 });
 
 it("undoes a copy, restarts the game, and offers the copy again", async () => {
@@ -109,30 +95,21 @@ it("drops Undo when the visitor loads another save after the copy", async () => 
   expect(screen.queryByRole("status")).toBeNull();
 });
 
-it("dismisses the offer and the replace question without copying", async () => {
-  const dismissNotice = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
-  const { rerender } = render(offerFor());
+it("dismisses the offer without copying", async () => {
+  render(offerFor());
   await copyButton();
-  dismissNotice("Dismiss");
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
   expect(screen.queryByRole("status")).toBeNull();
   expect(saves.copy).not.toHaveBeenCalled();
-
-  saves.copy.mockResolvedValueOnce("exists");
-  rerender(offerFor({ id: "next" }));
-  fireEvent.click(await copyButton());
-  await screen.findByRole("button", { name: "Overwrite" });
-  dismissNotice("Cancel");
-  expect(screen.queryByRole("status")).toBeNull();
-  expect(saves.copy).toHaveBeenCalledOnce();
 });
 
-it("stays dismissed when the copy finds a save afterwards", async () => {
-  let finishCopy: (outcome: string) => void = () => undefined;
+it("stays dismissed when the copy finishes afterwards", async () => {
+  let finishCopy: (outcome: object) => void = () => undefined;
   saves.copy.mockReturnValueOnce(new Promise((resolve) => (finishCopy = resolve)));
   render(offerFor());
   fireEvent.click(await copyButton());
   fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-  await act(async () => finishCopy("exists"));
+  await act(async () => finishCopy({}));
   expect(screen.queryByRole("status")).toBeNull();
 });
 
@@ -145,12 +122,15 @@ it("reports a failed copy and leaves the offer up", async () => {
   await copyButton();
 });
 
-it("offers nothing for a game that came with a save, and none on PlayStation 2", async () => {
+it("asks nothing for a game that came with a save, and offers none on PlayStation 2", async () => {
   const { rerender } = render(offerFor({ savePreviewRevision: 1 }));
   await waitFor(() => expect(saves.remember).toHaveBeenCalledOnce());
+  // The menu still lists the other versions, so they are looked up. No row asks.
+  await waitFor(() => expect(saves.find).toHaveBeenCalledOnce());
+  expect(screen.queryByRole("status")).toBeNull();
   rerender(offerFor({ blob: gbaRom("AXVE"), core: "tabstationtoo", id: "disc" }));
   await Promise.resolve();
-  expect(saves.find).not.toHaveBeenCalled();
+  expect(saves.find).toHaveBeenCalledOnce();
   expect(saves.remember).toHaveBeenCalledOnce();
 });
 

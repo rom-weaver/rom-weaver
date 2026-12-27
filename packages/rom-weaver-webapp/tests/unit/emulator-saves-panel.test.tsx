@@ -25,7 +25,9 @@ const mocks = vi.hoisted(() => ({
   triggerBrowserDownload: vi.fn(),
 }));
 
-vi.mock("../../src/storage/browser/emulator-saves.ts", () => ({
+vi.mock("../../src/storage/browser/emulator-saves.ts", async (importOriginal) => ({
+  hasExportableSave: (await importOriginal<typeof import("../../src/storage/browser/emulator-saves.ts")>())
+    .hasExportableSave,
   createEmulatorSaveExport: mocks.createEmulatorSaveExport,
   deleteEmulatorSave: mocks.deleteEmulatorSave,
   deleteEmulatorStateSlot: mocks.deleteEmulatorStateSlot,
@@ -107,6 +109,18 @@ describe("EmulatorSavesPanel listing", () => {
     await screen.findByText("Sample Game");
     expect(screen.getByText(`ROM SHA-1 ${SAVE.gameId}`)).toBeTruthy();
     expect(container.querySelector(".emulator-save-sizes")?.textContent).toBe("Save state 4.0 KB, in-game save 2.0 KB");
+  });
+
+  it("names a record that holds only the place Stop kept, and offers no export of it", async () => {
+    mocks.listEmulatorSaves.mockResolvedValue([
+      { ...SAVE, sram: undefined, state: undefined, stop: { key: "k", savedAt: 1, size: 1 } },
+    ]);
+    const { container } = render(<EmulatorSavesPanel />);
+
+    await screen.findByText("Sample Game");
+    expect(container.querySelector(".emulator-save-sizes")?.textContent).toBe("Where you stopped");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Export all saves" }).disabled).toBe(true);
+    expect(container.querySelector(".emulator-save-actions")?.textContent?.trim()).toBe("Delete");
   });
 
   it("reports 'none' for a save that is missing a part", async () => {
@@ -191,6 +205,32 @@ describe("EmulatorSavesPanel delete", () => {
 
     await waitFor(() => expect(mocks.listEmulatorSaves).toHaveBeenCalledTimes(2));
     expect(mocks.deleteEmulatorSave).toHaveBeenCalledWith(SAVE.gameId);
+  });
+
+  it("offers no export of a save that holds only the place from Stop", async () => {
+    mocks.listEmulatorSaves.mockResolvedValue([
+      { ...SAVE, sram: undefined, state: undefined, stop: { key: "k", savedAt: 1, size: 1 } },
+    ]);
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+
+    fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
+    expect(confirmDialog().getByText(/^The place where you stopped Sample Game is deleted/)).toBeTruthy();
+    expect(confirmDialog().queryByRole("button", { name: /Export/ })).toBeNull();
+  });
+
+  it.each([
+    [1, false],
+    [2, true],
+  ])("says whether earlier saves are deleted too, with %i on the list", async (count, isSaid) => {
+    const recent = Array.from({ length: count }, (_, index) => ({ key: `k${index}`, savedAt: index, size: 1 }));
+    mocks.listEmulatorSaves.mockResolvedValue([{ ...SAVE, recent }]);
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+
+    fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
+    expect(Boolean(confirmDialog().queryByText(/Its earlier in-game saves are deleted too/))).toBe(isSaid);
+    expect(confirmDialog().getByRole("button", { name: /Export/ })).toBeTruthy();
   });
 
   it("surfaces a delete failure as an alert", async () => {

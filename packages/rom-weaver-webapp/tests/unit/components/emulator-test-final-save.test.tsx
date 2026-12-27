@@ -63,7 +63,7 @@ const stored = async (gameId = SHA1) => Array.from((await readEmulatorSave(gameI
 const findFrame = async (fileName = "game.sfc") =>
   (await screen.findByTitle(`EmulatorJS test for ${fileName}`)) as HTMLIFrameElement;
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 60)));
-const stop = () => fireEvent.click(screen.getByRole("button", { name: "Stop and unload game" }));
+const stop = () => fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
 
 /** A game that is running with its stored save. */
 const play = async () => {
