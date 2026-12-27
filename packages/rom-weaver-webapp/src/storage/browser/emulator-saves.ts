@@ -37,6 +37,8 @@ const assertPs2MemoryCard = (bytes: Uint8Array) => {
 };
 
 const savePreviews = new Map<string, Uint8Array>();
+/** The erased preview that stands in for a stored PS2 card that cannot be used, so each game that boots it says so. */
+let cardStandIn: Uint8Array | undefined;
 
 const setEmulatorSavePreview = (gameId: string, bytes: Uint8Array) => {
   savePreviews.set(gameId, new Uint8Array(bytes));
@@ -975,6 +977,8 @@ type PlayerSaveKind = "save-sram" | "save-state";
 type EmulatorSaveBridgeEvents = {
   /** This player runs without its stored save, because that save could not be read. */
   onReadFailed?: () => void;
+  /** This player runs on an erased card that is not stored, because the stored card cannot be used. */
+  onCardUnusable?: () => void;
   /** A save this player made was not stored, for example because the storage is full. */
   onWriteFailed?: (error: unknown, kind: PlayerSaveKind) => void;
   /** Storage holds this player's latest save of this kind. */
@@ -1045,7 +1049,10 @@ const reportFailedRead = (session: EmulatorSaveSession, error: unknown) => {
  */
 const readPs2MemoryCard = async (session: EmulatorSaveSession): Promise<Uint8Array<ArrayBuffer>> => {
   const preview = savePreviews.get(PS2_MEMORY_CARD_ID);
-  if (preview) return new Uint8Array(preview);
+  if (preview) {
+    if (preview === cardStandIn) session.events.onCardUnusable?.();
+    return new Uint8Array(preview);
+  }
   const erased = new Uint8Array(PS2_MEMORY_CARD_BYTES).fill(0xff);
   if (!saveStorageEnabled) return erased;
   try {
@@ -1072,6 +1079,8 @@ const readPs2MemoryCard = async (session: EmulatorSaveSession): Promise<Uint8Arr
     // The player now holds the erased card, so its saves MUST NOT count as progress on the one it had before.
     session.stored = undefined;
     setEmulatorSavePreview(PS2_MEMORY_CARD_ID, erased);
+    cardStandIn = savePreviews.get(PS2_MEMORY_CARD_ID);
+    if (isCurrentSession(session)) session.events.onCardUnusable?.();
     return erased;
   }
 };

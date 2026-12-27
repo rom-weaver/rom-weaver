@@ -1065,6 +1065,11 @@ msgstr "Ein vorhandener Spielstand bleibt unverändert. Was du jetzt im Spiel sp
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveUnread.notStored"
+msgstr "Die gespeicherte Speicherkarte bleibt unverändert, und dein Fortschritt wird jetzt nicht gespeichert. Um wieder zu speichern, lösche die Karte unter „Spielstände & Speicher“ und lade die Seite neu."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.saveNotStored.summary"
 msgstr "Dein letzter Spielstand konnte nicht gespeichert werden."
 

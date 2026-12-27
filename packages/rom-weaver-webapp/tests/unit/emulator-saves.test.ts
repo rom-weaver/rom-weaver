@@ -1001,6 +1001,27 @@ describe("PS2 memory card", () => {
     await expect(importPs2MemoryCard(new Blob([new Uint8Array(3)]))).rejects.toThrow("this file has 3.");
   });
 
+  it("says so each time a game boots without a stored card it cannot use", async () => {
+    await writeEmulatorSave({
+      ...record,
+      gameId: "ps2-memory-card",
+      gameName: "ps2-memory-card",
+      sram: card(1).slice(1),
+    });
+    const onCardUnusable = vi.fn();
+    try {
+      for (const boots of [1, 2]) {
+        const { firstByte, frame } = setup();
+        const unregister = registerEmulatorSaveBridge(frame, "ps2-memory-card", { onCardUnusable });
+        expect(await firstByte()).toBe(0xff);
+        expect(onCardUnusable).toHaveBeenCalledTimes(boots);
+        unregister();
+      }
+    } finally {
+      clearEmulatorSavePreview("ps2-memory-card");
+    }
+  });
+
   it("refuses a backup whose card has the wrong size", async () => {
     const { blob: backup } = createEmulatorSaveExport({
       ...record,

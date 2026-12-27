@@ -969,6 +969,11 @@ msgstr "Um save armazenado não é alterado. O que você salvar agora dentro do 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveUnread.notStored"
+msgstr "O cartão armazenado não é alterado, e o progresso que você fizer agora não será salvo. Para voltar a salvar, exclua esse cartão em Saves & storage e recarregue a página."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.saveNotStored.summary"
 msgstr "Não foi possível armazenar seu último save."
 
