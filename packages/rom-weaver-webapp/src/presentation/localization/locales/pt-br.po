@@ -279,6 +279,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.source"
+msgstr "{fileName}, {date}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.romHeader.removableHeaderValue"
 msgstr ""
 
@@ -959,33 +964,8 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.test.saveUnread.summary"
-msgstr "Não foi possível ler o save armazenado, então o jogo começou sem ele."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.test.saveUnread.detail"
 msgstr "Um save armazenado não é alterado. O que você salvar agora dentro do jogo fica ao lado dele em Saves & storage. Carregue o jogo de novo para tentar outra vez."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.cardSetAside.summary"
-msgstr "O cartão de memória armazenado tinha o tamanho errado, então o jogo começou com um novo."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.cardSetAside.detail"
-msgstr "O cartão antigo fica em Saves & storage como “PlayStation 2 memory card (wrong size)”. O novo salva normalmente."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.saveNotStored.summary"
-msgstr "Não foi possível armazenar seu último save."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.saveNotStored.detail"
-msgstr "Libere espaço de armazenamento e salve de novo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2374,6 +2354,11 @@ msgstr "Converta ROMs e imagens de disco em uma etapa."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.choiceConvertSave"
+msgstr "Converter o save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.target"
 msgstr "Converter para"
 
@@ -2396,6 +2381,11 @@ msgstr "A conversão nunca altera os arquivos que você adiciona. Adicione vári
 #: src/presentation/localization/messages.ts
 msgid "ui.convert.running"
 msgstr "Convertendo…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.copied.summary"
+msgstr "Copiado de {fileName}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2429,6 +2419,26 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.summaryMany"
+msgstr "Copiar um destes saves?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.copy"
+msgstr "Copiar save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.copyNamed"
+msgstr "Copiar save de {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.summary"
+msgstr "Copiar este save?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.msu1.failed"
 msgstr ""
 
@@ -2439,6 +2449,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.failed"
+msgstr "Não foi possível copiar o save."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.prepareFailed"
 msgstr "Não foi possível preparar a saída para o EmulatorJS."
 
@@ -2446,6 +2461,11 @@ msgstr "Não foi possível preparar a saída para o EmulatorJS."
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.removeUnavailable"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.undoFailed"
+msgstr "Não foi possível desfazer a cópia."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3649,6 +3669,11 @@ msgstr "Encontrada pelo nome do jogo - adicione a ROM para verificá-la"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.detail"
+msgstr "Libere espaço de armazenamento e salve de novo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.support.starNote"
 msgstr ""
 
@@ -4354,16 +4379,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.urlSession.romKept"
-msgstr "A ROM que você adicionou foi mantida."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.urlSession.romKeptDetail"
-msgstr "A ROM deste link não foi usada."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.loading"
 msgstr "Carregando o banco de trapaças deste sistema…"
 
@@ -4456,6 +4471,11 @@ msgstr "Tornar todos opcionais"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.toolPlaylist"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.noteConvertSave"
+msgstr "Faça-o carregar em outro emulador ou em um flashcart."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5346,6 +5366,16 @@ msgstr "A saída não será verificada - os patches estão fora de ordem."
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.overlap"
 msgstr "SOBREPOSIÇÃO"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.replace"
+msgstr "Sobrescrever"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.summary"
+msgstr "Sobrescrever seu save?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7554,6 +7584,11 @@ msgstr "O jogo pode não iniciar ou falhar mais adiante."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.copied.detail"
+msgstr "O jogo foi reiniciado."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.body"
 msgstr ""
 
@@ -7616,6 +7651,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.activeDesc"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.detail"
+msgstr "O cartão antigo fica em Saves & storage como “PlayStation 2 memory card (wrong size)”. O novo salva normalmente."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7704,6 +7744,11 @@ msgstr "A ROM guardada não tem checksum SHA-1."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.urlSession.romKeptDetail"
+msgstr "A ROM deste link não foi usada."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.needsUnknown"
 msgstr "a ROM indicada na página de onde você baixou o patch"
 
@@ -7711,6 +7756,11 @@ msgstr "a ROM indicada na página de onde você baixou o patch"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.flowTestGet"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.urlSession.romKept"
+msgstr "A ROM que você adicionou foi mantida."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7736,6 +7786,16 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.duplicateBody"
 msgstr "As entradas selecionadas parecem ser a mesma ROM. Usá-las como original e modificada?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.summary"
+msgstr "O cartão de memória armazenado tinha o tamanho errado, então o jogo começou com um novo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveUnread.summary"
+msgstr "Não foi possível ler o save armazenado, então o jogo começou sem ele."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8146,6 +8206,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.unchanged"
 msgstr "Sem alterações"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.undo"
+msgstr "Desfazer"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8564,6 +8629,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.detail"
+msgstr "Com {fileName}, {date}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.option.postApply.show"
 msgstr ""
 
@@ -8739,6 +8809,11 @@ msgstr "Seus arquivos ainda estão na bancada. Remova-os primeiro para carregar 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.summary"
+msgstr "Não foi possível armazenar seu último save."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationAuthorityName"
 msgstr "sua pesquisa"
 
@@ -8776,13 +8851,3 @@ msgstr "O download de ZIP não está disponível neste navegador."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z e weaves"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.choiceConvertSave"
-msgstr "Converter o save"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.noteConvertSave"
-msgstr "Faça-o carregar em outro emulador ou em um flashcart."

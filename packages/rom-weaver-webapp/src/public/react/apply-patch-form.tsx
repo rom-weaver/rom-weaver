@@ -751,6 +751,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         fileName: request.fileName,
         platform: request.platform,
         sizeBytes: artifact.size,
+        sourceSha1: request.inputSha1,
       });
     } catch (error) {
       await artifact.dispose().catch(() => undefined);

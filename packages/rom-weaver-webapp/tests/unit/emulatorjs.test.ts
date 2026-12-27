@@ -16,6 +16,7 @@ import {
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   getSaveFileCore,
+  getSaveTargetCore,
   hasFdsDiskSignature,
   isDolphinDirectDiscName,
   isFdsGame,
@@ -53,6 +54,23 @@ describe("cores behind the alpha tools setting", () => {
     expect(getSaveFileCore("card.ps2")).toBe(core);
     expect(getEmulatorJsCore("Sony PlayStation", "game.chd")).toBe("psx");
     expect(getSaveFileCore("card.mcr")).toBe("psx");
+  });
+
+  it.each([
+    [undefined, undefined],
+    ["false", undefined],
+    ["true", "dolphin"],
+  ])("alpha tools %s: the core for a Wii disc is %s", (setting, core) => {
+    stubAlphaTools(setting);
+    expect(getEmulatorJsCore("Nintendo Wii", "game.iso")).toBe(core);
+    expect(getEmulatorJsCore("Nintendo Wii", "game.rvz")).toBe(core);
+    expect(getEmulatorJsCore("Nintendo GameCube", "game.iso")).toBe("dolphin");
+  });
+
+  it("gives a Wii game its own save target, so it takes no GameCube card save", () => {
+    expect(getSaveTargetCore("dolphin", "Nintendo Wii")).toBe("wii");
+    expect(getSaveTargetCore("dolphin", "Nintendo GameCube")).toBe("dolphin");
+    expect(getSaveTargetCore("dolphin", undefined)).toBe("dolphin");
   });
 });
 
@@ -288,6 +306,17 @@ describe("dolphin support", () => {
     const other = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", "nes");
     expect(other).toContain("EJS_cacheConfig = { enabled: false }");
     expect(other).not.toContain("EJS_externalFiles");
+  });
+
+  it("gives a Wii disc Wii Remote controls and no GameCube card", () => {
+    const gameCube = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", "dolphin");
+    expect(gameCube).toContain('id: "cstick"');
+    expect(gameCube).toContain("Could not put the save on the GameCube card");
+    const wii = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", "dolphin", { wii: true });
+    expect(wii).toContain('text: "Shake"');
+    expect(wii).toContain('13: "SHAKE", 15: "HOME"');
+    expect(wii).not.toContain('id: "cstick"');
+    expect(wii).not.toContain("Could not put the save on the GameCube card");
   });
 
   it("runs threaded and sets no dolphin-specific default option", () => {
