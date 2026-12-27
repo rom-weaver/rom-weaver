@@ -34,7 +34,7 @@
 .rw-app .emulator-player-stage {
   position: relative;
 }
-/* In fullscreen the frame takes its height from the stage, and centring it would leave the game none. */
+/* In fullscreen the frame takes its height from the stage. Centring it would leave the game none. */
 .rw-app .emulator-player-shell:not(.is-fullscreen) .emulator-player-stage.has-menu .emulator-player-frame {
   align-self: center;
 }
@@ -167,7 +167,7 @@
 .rw-app .emulator-menu :is(select, input, textarea) {
   font-size: 1rem;
 }
-/* A list takes a line of its own where its longest choice would not fit beside the name. */
+/* A list takes a line of its own where its longest choice would not fit. */
 .rw-app .emulator-menu-row[data-kind="select"] {
   display: flex;
   flex-wrap: wrap;
@@ -217,7 +217,7 @@
 .rw-app .emulator-menu .seg .seg-btn {
   padding-inline: 2px;
 }
-/* A long word for autofire stays on one line, spilling into the gaps beside its column. */
+/* A long word for autofire stays on one line. It spills into the gaps beside its column. */
 .rw-app .emulator-menu .emulator-binds .gtitle [aria-hidden="true"] {
   justify-self: center;
   white-space: nowrap;
@@ -417,7 +417,7 @@ button.emulator-tile-name {
     display: none;
   }
   .rw-app .emulator-menu-top .dropdown-select {
-    /* A longer language puts the search field on its own row instead of cutting off either text. */
+    /* A longer language puts the search field on its own row. Neither text is cut off then. */
     display: block;
     flex: 1 0 max-content;
     max-inline-size: 100%;

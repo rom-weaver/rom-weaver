@@ -597,8 +597,8 @@ const isConflictingCopy = (gameId: string) => CONFLICTING_COPY.test(gameId);
 
 /**
  * Deletes the blobs of `gameId`'s record that no record names any more. Only a conflicting copy shares its blobs, with
- * the record it copied. That record can have moved to any other ID, so blobs that a copy did not make itself are looked
- * for in every record.
+ * the record it copied. That record can have moved to any other ID. Blobs that a copy did not make itself are therefore
+ * looked for in every record.
  */
 const deleteUnreferenced = (
   { games, blobs }: { games: IDBObjectStore; blobs: IDBObjectStore },
@@ -695,8 +695,8 @@ const trimRecent = (
 };
 
 /**
- * Lists `additions` on `record`, writes it, and deletes the saves that fall off the list, all in the caller's
- * transaction. A save that no game has written to is not listed.
+ * Lists `additions` on `record`, writes it, and deletes the saves that fall off the list. All of it runs in the
+ * caller's transaction. A save that no game has written to is not listed.
  */
 const putRecordListing = (
   stores: SaveStores,
@@ -739,8 +739,8 @@ const putRecordListing = (
 };
 
 /**
- * The save that `next` takes the place of, which has to be listed before it is overwritten. The PS2 card keeps no
- * list, and a hidden copy of it would cost 8 MB.
+ * The save that `next` takes the place of. It has to be listed before it is overwritten. The PS2 card keeps no list. A
+ * hidden copy of it would cost 8 MB.
  */
 const replacedSave = (previous: EmulatorSaveRecord | undefined, next: EmulatorSaveRecord): RecentAddition[] =>
   previous?.sram &&
@@ -908,9 +908,9 @@ type EmulatorSaveCopy = {
 };
 
 /**
- * Copies the in-game save of one ROM to another. The source stays as it is, and its save state is not copied,
- * because a state holds the memory of the exact ROM that made it. A save that the target already has joins its list
- * of recent saves, in the same transaction.
+ * Copies the in-game save of one ROM to another. The source stays as it is. Its save state is not copied. A state holds
+ * the memory of the exact ROM that made it. A save that the target already has joins its list of recent saves. Both
+ * happen in the same transaction.
  */
 const copyEmulatorSaveSram = async (copy: { from: string; label: string; to: string }): Promise<EmulatorSaveCopy> => {
   const { from, label, to } = copy;
@@ -944,8 +944,8 @@ const copyEmulatorSaveSram = async (copy: { from: string; label: string; to: str
 
 /**
  * Puts back the in-game save from before a copy, or none when there was none. Only the in-game save changes, so
- * everything stored since the copy stays, and the save that the copy left in use joins the list. The caller MUST
- * restart the game, because its player still holds the copy.
+ * everything stored since the copy stays. The save that the copy left in use joins the list. The caller MUST restart
+ * the game, because its player still holds the copy.
  */
 const undoEmulatorSaveCopy = async ({ gameId, previous }: EmulatorSaveCopy): Promise<void> => {
   await runStateTransaction((stores) => {
@@ -1203,7 +1203,7 @@ const readEmulatorStopState = async (gameId: string): Promise<EmulatorStopState 
   return { data, savedAt: meta.savedAt, ...(thumbnail ? { thumbnail } : {}) };
 };
 
-/** One slot with its bytes, so a save over it or its deletion can be undone. */
+/** One slot with its bytes. A save over it, or its deletion, can then be undone. */
 const readEmulatorStateSlotData = async (gameId: string, slot: number): Promise<EmulatorStopState | undefined> => {
   const data = await readEmulatorStateSlot(gameId, slot);
   if (!data) return undefined;
@@ -1236,7 +1236,7 @@ const readEmulatorRecentSaveTime = async (gameId: string): Promise<number | unde
 
 /**
  * Removes one recent save from the list. The save in use stays in the record. A record left with no save at all is
- * removed and returned, so an undo can put it back.
+ * removed and returned. An undo can then put it back.
  */
 const deleteEmulatorRecentSave = async (gameId: string, key: string): Promise<EmulatorSaveRecord | undefined> => {
   let emptied: EmulatorSaveRecord | undefined;
@@ -1258,7 +1258,7 @@ const deleteEmulatorRecentSave = async (gameId: string, key: string): Promise<Em
   return emptied;
 };
 
-/** Lists a save again, with its own time: the undo of a deletion, and a save that stayed unchanged in a game. */
+/** Lists a save again, with its own time. Used to undo a deletion, and for a save that stayed unchanged in a game. */
 const addEmulatorRecentSave = async (
   gameId: string,
   addition: RecentAddition,
@@ -1975,7 +1975,7 @@ const readRequestedPart = async (
 const warnListing = (error: unknown) =>
   logger.warn("could not list a recent save", { message: error instanceof Error ? error.message : String(error) });
 
-/** Notes the save that a starting game loads. A save from before the list existed joins it here. */
+/** Notes the save that a starting game loads. A save that is not listed yet joins the list here. */
 const startSession = async (session: EmulatorSaveSession, record: EmulatorSaveRecord | undefined, history = false) => {
   session.stored = { sram: record?.sram };
   session.isUnlisted = false;
@@ -2049,7 +2049,7 @@ const choosePlayerSramTarget = (
   { current, isUndone, loaded }: { current?: Uint8Array; isUndone: boolean; loaded?: Uint8Array },
 ): "conflict" | "none" | "refused" | "save" => {
   const hasProgress = !isSameSram(data, loaded);
-  // Blank memory MUST NOT replace a save: an old state brings back the save memory of its own time.
+  // Blank memory MUST NOT replace a save. An old state brings back the save memory of its own time.
   if (current && isBlankSram(data) && !isBlankSram(current)) return "refused";
   const canStore = current ? isBlankSram(current) || isSameSram(current, loaded) : hasProgress;
   if (canStore && !isUndone) return "save";
@@ -2098,7 +2098,7 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
         return;
       }
       if (target === "conflict") {
-        // An import replaces a whole record, so the copy carries the save state for when it is put to use.
+        // An import replaces a whole record. The copy carries the save state for when it is put to use.
         storeConflict(stores.games, gameId, { ...previous, ...copy }, (storedId) => {
           nextConflictId = storedId;
         });
@@ -2120,7 +2120,7 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
 const announce = (name: string, detail: Record<string, unknown>) => {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(name, { detail }));
 };
-/** The views of a game listen for its own ID, also while its saves go to a conflicting copy. */
+/** The views of a game listen for its own ID. They also do so while its saves go to a conflicting copy. */
 const announceSaves = (gameId: string) =>
   announce(EMULATOR_SAVES_CHANGED_EVENT, { gameId: gameId.replace(CONFLICTING_COPY, "") });
 const announceStates = (gameId: string) => announce(EMULATOR_STATES_CHANGED_EVENT, { gameId, ok: true });
@@ -2179,8 +2179,8 @@ const storeFinalSave = async (message: EmulatorSaveMessage, session: EmulatorSav
   if (!session.stored) return false;
   const { sram } = session.stored;
   if (!(sram && bytesEqual(sram, data))) await storePlayerSram(message, data, session);
-  // No later check comes for this player, so a save it has not listed is listed now.
-  // The save itself is stored, so a list that cannot be written MUST NOT count as a lost save.
+  // No later check comes for this player. A save it has not listed is listed now. The save itself is stored. A list
+  // that cannot be written MUST NOT count as a lost save.
   if (message.history && session.isUnlisted) await listPlayerSave(session, data).catch(warnListing);
   return true;
 };
@@ -2212,16 +2212,16 @@ const takeFinalSave = (session: EmulatorSaveSession) => {
   }
 };
 
-/** The mounted players, so the page can take a player's save before it replaces the stored one. */
+/** The mounted players. The page takes a player's save before it replaces the stored one. */
 const players = new Map<string, EmulatorSaveSession>();
 
-/** The record that holds what the running game saves: its conflicting copy, once it has one. */
+/** The record that holds what the running game saves. That is its conflicting copy, once it has one. */
 const getRunningSaveId = (gameId: string): string => {
   const session = players.get(gameId);
   return (session && isCurrentSession(session) && session.conflictId) || gameId;
 };
 
-/** Stores what the running player of this game holds, so a save made a moment ago is not lost to a restart. */
+/** Stores what the running player of this game holds. A save made a moment ago then survives a restart. */
 const flushEmulatorPlayerSave = async (gameId: string): Promise<void> => {
   const session = players.get(gameId);
   if (!(session && saveStorageEnabled && isCurrentSession(session))) return;

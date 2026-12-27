@@ -659,7 +659,7 @@ describe("bar fit", () => {
     };
     // A bar that is not laid out yet hides nothing.
     const all = shown(0);
-    // Four narrow buttons fit 279px, but the fourth is wide and makes each of them 70px.
+    // Four narrow buttons fit 279px. The fourth is wide and makes each of them 70px.
     expect(shown(279)).toEqual(["stop", "play", "menu"]);
     expect(shown(280)).toEqual(["stop", "play", "menu", "full"]);
     // Each target is at least 44 pixels wide.
@@ -723,7 +723,7 @@ describe("player menu in-game saves", () => {
     await openSaves();
     fireEvent.change(screen.getByRole("combobox", { name: /Saves to keep/ }), { target: { value: "3" } });
     expect(JSON.parse(localStorage.getItem("rom-weaver-emulator-player") ?? "{}")).toMatchObject({ savesKept: 3 });
-    // The save in use is listed again, which drops the oldest over the new limit at once.
+    // The save in use is listed again. That drops the oldest over the new limit at once.
     expect(saved.add).toHaveBeenLastCalledWith("game", expect.objectContaining({ key: "new" }), { onlyInUse: true });
   });
 

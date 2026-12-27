@@ -71,7 +71,7 @@ const findResume = () =>
   });
 const storedSave = async () => Array.from((await readEmulatorSave(SHA1))?.sram ?? []);
 
-/** A running game whose place can be taken; `take` stands in for the frame's own function. */
+/** A running game whose place can be taken. `take` stands in for the frame's own function. */
 const play = async (take?: () => unknown, fileName?: string) => {
   const frame = await findFrame(fileName);
   const player = attachPlayer(frame, [0xff, 0xff]);
@@ -360,7 +360,7 @@ const stopGame = async (take?: () => unknown, settings?: Parameters<typeof view>
   player.saveInGame([2, 3]);
   pressStop();
   await findStartOver();
-  // The stopped view takes the focus in an effect, which MUST run before a test moves it.
+  // The stopped view takes the focus in an effect. That effect MUST run before a test moves the focus.
   await settle();
 };
 const findStartOver = () => screen.findByRole("button", { hidden: true, name: "Start from the beginning" });

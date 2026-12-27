@@ -4,8 +4,8 @@ import { useEffect, type RefObject } from "react";
 const IDLE_MS = 3000;
 
 /**
- * In fullscreen, marks the player `data-idle` after a while without activity, which hides its floating controls.
- * The frame reports its own mouse movement as `player-activity` messages.
+ * In fullscreen, marks the player `data-idle` after a while without activity. That hides its floating controls. The
+ * frame reports its own mouse movement as `player-activity` messages.
  */
 const useFullscreenIdle = ({
   shellRef,

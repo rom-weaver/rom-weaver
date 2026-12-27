@@ -3,8 +3,8 @@ import type { KeyboardEvent, PointerEvent } from "react";
 const HOLD_KEYS = new Set([" ", "Enter"]);
 
 /**
- * The handlers of a button that acts while it is held, by pointer or by Space or Enter. `fromPointer` is true when a
- * pointer ends the hold.
+ * The handlers of a button that acts while held, by pointer, Space, or Enter. `fromPointer` is true when a pointer ends
+ * the hold.
  */
 const holdToPressProps = (hold: (held: boolean, fromPointer: boolean) => void) => ({
   onBlur: () => hold(false, false),

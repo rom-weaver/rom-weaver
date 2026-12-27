@@ -720,7 +720,7 @@ ${KEEP_LENT_CONTEXT_OPEN}
         }, true);
       })();`;
 
-/** A resumed state is on screen once the core's frame number has counted up this many times. */
+/** A resumed state is on screen after the core's frame number rises this many times. */
 const RESUMED_FRAME_ADVANCES = 2;
 
 type BridgeScriptOptions = { core: string; gameLabel: string; saveId: string };
@@ -810,13 +810,13 @@ ${SAVE_CHECK_SCRIPT}
         };
         let isPreview = false;
         let resuming = false;
-        // A state taken now would hold a preview, a blank game, or the place from before a Resume.
+        // A state taken now would hold a preview or a blank game. During a Resume, it would hold the wrong place.
         window.__romWeaverCanStop = () => saveLoaded && !resuming && !isPreview && !window.__romWeaverSavePreview;
         const loadState = (bytes) => {
           window.EJS_emulator.gameManager.loadState(bytes);
           if (saveCheck) saveCheck.stateLoaded();
         };
-        // loadState reports no success, so the page hears of a Resume once frames advance after it.
+        // loadState reports no success. The page hears of a Resume once frames advance after it.
         const awaitResumedFrames = (manager) => {
           resuming = true;
           let frame = manager.getFrameNum();

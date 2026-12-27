@@ -122,7 +122,7 @@ const usePlayerSaves = ({
     [core, fileName, onFailed],
   );
 
-  /** Drops the oldest saves over the new limit at once, by listing the save in use again. */
+  /** Drops the oldest saves over the new limit at once. It lists the save in use again to do so. */
   const keep = useCallback(() => {
     const inUse = stored.recent.find((save) => save.inUse);
     if (inUse) void addEmulatorRecentSave(getRunningSaveId(saveId), inUse, { onlyInUse: true }).catch(onFailed);

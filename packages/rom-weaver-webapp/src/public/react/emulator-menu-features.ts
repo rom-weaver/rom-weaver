@@ -1,6 +1,6 @@
 /**
- * Which section of the player menu holds what. EmulatorJS's settings are placed by EmulatorJS's own name for them; one
- * that is not named here goes to Core options, so none can disappear. The order is that of the approved design.
+ * Which section of the player menu holds what. EmulatorJS's settings are placed by their own names. One that is not
+ * named here goes to Core options, so none can disappear.
  */
 import type { Localizer } from "../../presentation/localization/index.ts";
 import { EMULATOR_RECENT_SAVE_COUNTS } from "../../storage/browser/emulator-state-slots.ts";
@@ -57,7 +57,7 @@ type MenuContext = {
   fullscreen: boolean;
   send: (command: EmulatorPlayerCommand, value?: unknown) => void;
   changeSetting: (setting: PlayerSetting, value: string) => void;
-  /** What the rewind switch shows, which the running core picks up only when it starts again. */
+  /** What the rewind switch shows. The running core picks it up only when it starts again. */
   rewind: boolean;
   setRewind: (on: boolean) => void;
   holdRewind: (held: boolean) => void;
@@ -87,7 +87,7 @@ const ON_OFF_VALUES = [
   ["visible", "hidden"],
 ] as const;
 
-/** The two values of a setting that is only on or off, which the app shows as a switch. */
+/** The two values of an on/off setting, which the app shows as a switch. */
 const toggleValues = ({ choices, value }: PlayerSetting) => {
   if (choices.length !== 2 || !choices.some((choice) => choice.value === value)) return undefined;
   const named = (name: string) => choices.find((choice) => choice.value.toLowerCase() === name)?.value;
@@ -125,7 +125,7 @@ const settingRow = (context: MenuContext, setting: PlayerSetting, placement: Pla
   };
 };
 
-/** Settings the app draws in another way: the slot tiles choose the slot, and the Play section has its own switch. */
+/** Settings the app draws in another way. The slot tiles choose the slot. The Play section has its own switch. */
 const DRAWN_ELSEWHERE = new Set(["save-state-slot", "rewindEnabled"]);
 
 /** Hands out EmulatorJS's settings by name; `rest` is what no section asked for. */

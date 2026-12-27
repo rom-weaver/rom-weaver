@@ -98,7 +98,7 @@ const EmulatorPlayerBar = ({
   const { saveId, fileName, showToast } = game;
   const [player, setPlayer] = useState<EmulatorPlayerState>();
   const [slots, setSlots] = useState<EmulatorStateSlot[]>([]);
-  // A player reports only once its game has started, and each new player has a bar of its own.
+  // A player reports only once its game has started. Each new player has a bar of its own.
   const isRunning = player !== undefined && !stopped;
   // The slot the player picked for the next Save.
   const [chosenSlot, setChosenSlot] = useState<number>();
@@ -218,7 +218,7 @@ const EmulatorPlayerBar = ({
     if (menuTab === undefined || menuTab === "states") refresh();
   }, [menuTab, refresh]);
 
-  // Asked for once, so a search and a stopped game have the settings before the menu was ever opened.
+  // Asked for once. A search and a stopped game can need the settings before the menu was opened.
   const askedMenuRef = useRef(false);
   const reported = player !== undefined;
   useEffect(() => {

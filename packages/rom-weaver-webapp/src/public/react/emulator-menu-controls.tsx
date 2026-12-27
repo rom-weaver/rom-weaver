@@ -8,7 +8,7 @@ import { useUiLocalizer } from "./settings-context.tsx";
 
 type PlayerCommandSender = (command: EmulatorPlayerCommand, value?: unknown) => void;
 
-/** EmulatorJS names controls and buttons in capitals or in lower case; the menu shows them as sentences. */
+/** EmulatorJS names controls and buttons in capitals or lower case. The menu shows them as sentences. */
 const asSentence = (value: string) => {
   const words = value.replaceAll("_", " ");
   if (words.length <= 3) return words.length === 1 ? words.toUpperCase() : words;
@@ -100,7 +100,7 @@ const ControlsEditor = ({ data, send }: { data: PlayerMenuData; send: PlayerComm
   const { binding } = data;
   const waiting = binding !== null;
 
-  // A key pressed on the app's page never reaches the frame, so the page passes it on.
+  // A key pressed on the app's page never reaches the frame. The page passes it on.
   useEffect(() => {
     if (!waiting) return undefined;
     const capture = (event: KeyboardEvent) => {
@@ -199,7 +199,7 @@ const CheatsEditor = ({ data, send }: { data: PlayerMenuData; send: PlayerComman
   const id = useId();
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
-  // EmulatorJS knows a cheat by its place in the list, and two can share a name and a code.
+  // EmulatorJS knows a cheat by its place in the list. Two can share a name and a code.
   const seen = new Map<string, number>();
   const keys = data.cheats.map((cheat) => {
     const base = `${cheat.name}\n${cheat.code}`;

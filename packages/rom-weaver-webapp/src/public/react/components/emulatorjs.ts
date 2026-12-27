@@ -120,7 +120,7 @@ const getEmulatorJsAspectRatio = (core?: string): string =>
  */
 const CHD_CAPABLE_CORES: ReadonlySet<string> = new Set(["psx", "segaMD", PS2_CORE]);
 
-/** Cores whose saves are a shared card or folders, so they have no list of recent saves and no save check. */
+/** Cores whose saves are a shared card or folders. They have no list of recent saves and no save check. */
 const CORES_WITHOUT_SAVE_LIST: ReadonlySet<string> = new Set(["3ds", "dolphin", "psp", PS2_CORE]);
 const coreKeepsSaveList = (core: string) => !CORES_WITHOUT_SAVE_LIST.has(core);
 

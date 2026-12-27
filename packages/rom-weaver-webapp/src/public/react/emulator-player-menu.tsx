@@ -38,8 +38,8 @@ const nextTab = (key: string, tabs: readonly MenuTab[], tab: MenuTab) => {
 };
 
 /**
- * Moves the running game into the room beside the docked menu. It only transforms the frame: a paused core does not
- * redraw, so a canvas that changed size would stay blank.
+ * Moves the running game into the room beside the docked menu. It only transforms the frame. A paused core does not
+ * redraw, so a resized canvas would stay blank.
  */
 const usePictureBesideMenu = (menuRef: RefObject<HTMLElement | null>) => {
   useEffect(() => {
@@ -65,11 +65,11 @@ const usePictureBesideMenu = (menuRef: RefObject<HTMLElement | null>) => {
   }, [menuRef]);
 };
 
-/** Takes the focus for as long as the menu is open, then hands it back to what opened it. */
+/** Takes the focus while the menu is open. Then hands it back to what opened it. */
 const useMenuFocus = (menuRef: RefObject<HTMLElement | null>) => {
   useEffect(() => {
     const opener = document.activeElement;
-    // The menu itself takes the focus, so no control wears a ring before someone reaches it.
+    // The menu itself takes the focus. No control wears a ring before someone reaches it.
     menuRef.current?.focus({ preventScroll: true });
     return () => {
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
@@ -150,8 +150,8 @@ const SearchResults = ({
 };
 
 /**
- * The game's menu, docked beside the game inside the player: a list of sections beside the open one, or a dropdown of
- * them where the player is narrow, and a search over every setting.
+ * The game's menu, docked beside the game inside the player. Sections are a list beside the open one, or a dropdown in
+ * a narrow player. A search covers every setting.
  */
 const EmulatorPlayerMenu = ({
   tab,

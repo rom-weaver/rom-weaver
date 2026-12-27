@@ -33,8 +33,8 @@ type PlayerWindow = Window & {
 
 /**
  * `saved`: the place is stored. `page`: storage is off, so only this page holds it. `failed`: the place could not be
- * taken or stored. `unstored`: the in-game save could not be stored. A place that was taken but not stored still
- * comes with `resume`, which only this page holds. The other kinds offer no Resume.
+ * taken or stored. `unstored`: the in-game save could not be stored. A place that was taken but not stored still comes
+ * with `resume`. Only this page holds it. The other kinds offer no Resume.
  */
 type StopOutcome = {
   kind: "saved" | "page" | "noStates" | "unsaved" | "failed" | "unstored";
@@ -50,7 +50,7 @@ const playerWindow = (frame: HTMLIFrameElement | null) => (frame?.contentWindow 
 
 const hasStartedGame = (frame: HTMLIFrameElement | null) => playerWindow(frame)?.__romWeaverGameStarted === true;
 
-/** The running game's state: null when the player can't give one now, undefined when taking it failed. */
+/** The running game's state. It is null when the player can't give one now, undefined when taking it failed. */
 const takePlayerState = (frame: HTMLIFrameElement | null) => {
   try {
     return playerWindow(frame)?.__romWeaverTakeStopState?.() ?? null;
@@ -140,8 +140,8 @@ const storeStop = async (
 };
 
 /**
- * The stopped view of the loaded game: set by Stop, or by a stop state stored for a ROM that was just added.
- * `checking` is true until that lookup ends, and the player MUST NOT start before it does.
+ * The stopped view of the loaded game. Stop sets it, and so does a stored stop state when its ROM is added. `checking`
+ * is true until that lookup ends. The player MUST NOT start before it does.
  */
 const useStoppedGame = ({
   frameRef,
@@ -159,7 +159,7 @@ const useStoppedGame = ({
 }: {
   frameRef: RefObject<HTMLIFrameElement | null>;
   entryId: string | undefined;
-  /** Above zero once a save was loaded into this game, which the visitor wants to play. */
+  /** Above zero once a save was loaded into this game. The visitor wants to play that save. */
   revision: number;
   saveId: string | undefined;
   checksum: string | undefined;
@@ -168,11 +168,11 @@ const useStoppedGame = ({
   /** A ROM is loading, which Stop cancels. */
   busy: boolean;
   onUnload: () => void;
-  /** The player MUST be replaced: it is stopped, and EmulatorJS revoked the game URL it read. */
+  /** The player MUST be replaced. It is stopped, and EmulatorJS revoked the game URL it read. */
   onStopped: () => void;
   /** The in-game save could not be stored, so the game still runs. */
   onStopFailed: (reason: unknown) => void;
-  /** Runs on the press that leaves the stopped view, while the browser still counts it as a user action. */
+  /** Runs on the press that leaves the stopped view. The browser still counts it as a user action then. */
   onLeave: () => void;
 }) => {
   // PS2 games share one save ID, so each keeps its place under its ROM's checksum.
@@ -182,7 +182,7 @@ const useStoppedGame = ({
   const hasGame = Boolean(entryId && stopKey);
   const isUnchecked = checkedId !== entryId;
   const needsCheck = hasGame && storageEnabled && !revision && isUnchecked;
-  // A game whose player needs no lookup has started, and no later change MUST take that player away.
+  // A game whose player needs no lookup has started. A later change MUST NOT take that player away.
   if (hasGame && !needsCheck && isUnchecked) setCheckedId(entryId);
   useEffect(() => {
     if (!(needsCheck && entryId && stopKey)) return undefined;
@@ -208,7 +208,7 @@ const useStoppedGame = ({
   }, [entryId, needsCheck, revision, saveId, stopKey]);
 
   const stoppingRef = useRef(false);
-  // The game whose last Stop could not store its in-game save; its next Stop goes through.
+  // The game whose last Stop could not store its in-game save. Its next Stop goes through.
   const unstoredRef = useRef<string>(undefined);
   // The stopped view that was left last. Its game can be stopped again before it is back at its place.
   const leftRef = useRef<StoppedGame>(undefined);
@@ -251,7 +251,7 @@ const useStoppedGame = ({
     return held.data;
   };
   const shown = stopped && stopped.entryId === entryId && stopped.revision === revision ? stopped : undefined;
-  /** Stop on a game that does not run: back to the stopped view it is leaving, else the game is unloaded. */
+  /** Stop on a game that does not run. It goes back to the stopped view being left, else unloads the game. */
   const stopIdle = () => {
     resumeRef.current = undefined;
     const left = takeLeft();

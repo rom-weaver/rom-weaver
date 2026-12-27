@@ -11,8 +11,8 @@ const OPENER_TABS: Record<MenuOpener, MenuTab> = {
 };
 
 /**
- * Which section of the menu is open, and what the last player said the menu holds. A new player (`playerKey`) starts
- * with the menu closed; the settings stay, so the menu of a stopped game can still show them.
+ * The menu's open section, and what the last player said the menu holds. A new player (`playerKey`) starts with the
+ * menu closed. The settings stay, so a stopped game's menu can still show them.
  */
 const usePlayerMenu = (playerKey: string, saveId: string) => {
   const [open, setOpen] = useState<{ tab: MenuTab; opener: MenuOpener; playerKey: string }>();

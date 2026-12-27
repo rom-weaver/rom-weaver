@@ -1,11 +1,11 @@
 /**
- * The frame half of the once-a-second save check. The core keeps a new save in memory and EmulatorJS writes it only
- * every few minutes, so the frame reads it and posts it when its bytes change.
+ * The frame half of the once-a-second save check. The core keeps a new save in memory. EmulatorJS writes it only every
+ * few minutes. The frame reads it and posts it when its bytes change.
  */
 
 /**
  * Declares `createSaveCheck(getManager, settle)` inside the player bridge script. `settle` gets a posted save that the
- * next check finds unchanged, which keeps a save caught half-written off the list of recent saves.
+ * next check finds unchanged. That keeps half-written saves off the list of recent saves.
  */
 const SAVE_CHECK_SCRIPT = `
         const CHECK_INTERVAL_MS = 1000;
@@ -22,7 +22,7 @@ const SAVE_CHECK_SCRIPT = `
           const isBlank = (bytes) => bytes.every((value) => value === bytes[0]);
           const isPosted = (bytes) =>
             !!posted && posted.length === bytes.length && posted.every((value, index) => value === bytes[index]);
-          // Reads the save without an event, and without EmulatorJS writing its own copy to the browser's storage.
+          // Reads the save without an event or a write to the browser's storage.
           const peek = () => {
             const manager = getManager();
             const idbfs = manager.FS.filesystems.IDBFS;
@@ -37,7 +37,7 @@ const SAVE_CHECK_SCRIPT = `
           };
           const saveIfChanged = () => {
             const bytes = peek();
-            // Loading an old state brings back the blank memory of its time, which MUST NOT replace a save.
+            // Loading an old state brings back the blank memory of its time. That MUST NOT replace a save.
             if (!bytes || isBlank(bytes)) return false;
             if (!isPosted(bytes)) {
               getManager().saveSaveFiles();
@@ -92,7 +92,7 @@ const SAVE_CHECK_SCRIPT = `
             stateLoaded: () => {
               replaces = true;
             },
-            /** The page could not store the last post, so the next check sends the save again. */
+            /** The page could not store the last post. The next check sends the save again. */
             failed: () => {
               posted = null;
               unsettled = false;

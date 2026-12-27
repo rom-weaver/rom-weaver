@@ -444,7 +444,7 @@ const loadActivityOf = (loading: boolean, pendingSave: PendingTestSave | undefin
   return pendingSave?.memoryOnly ? "ready" : "idle";
 };
 
-/** A player has its place on the page once it has everything it needs, and nothing that refuses the game. */
+/** A player has its place here once nothing is missing and nothing refuses the game. */
 const hasStage = (needed: readonly unknown[], refusals: readonly unknown[]) =>
   needed.every(Boolean) && !refusals.some(Boolean);
 
@@ -656,7 +656,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
             failedSave: `${saveId} ${kind}`,
             summary: localizerRef.current.message("ui.test.saveNotStored.summary"),
           };
-          // The player tries again every second, which MUST NOT hide why Stop left the game running.
+          // The player tries again every second. That MUST NOT hide why Stop left the game running.
           setError((current) => (current?.failedSave === STOP_FAILURE ? current : report));
         },
         // By kind, because hiding the game writes its in-game save, which does not make up for a lost save state.

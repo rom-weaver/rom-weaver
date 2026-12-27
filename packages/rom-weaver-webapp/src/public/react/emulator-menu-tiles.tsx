@@ -36,7 +36,7 @@ const ToolButton = ({ tool, tile, large }: { tool: MenuTileTool; tile: MenuTile;
   );
 };
 
-/** Pictures to pick from. A small one has no room for its buttons, so its name opens them in a row of their own. */
+/** Pictures to pick from. A small one has no room for its buttons. Its name opens them in a row of their own. */
 const MenuTiles = ({ tiles, size }: { tiles: readonly MenuTile[]; size: SlotSize }) => {
   const [open, setOpen] = useState<string>();
   const small = size === "small";

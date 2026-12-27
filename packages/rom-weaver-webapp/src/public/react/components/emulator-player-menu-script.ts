@@ -49,8 +49,8 @@ const PLAYER_DEFAULT_SETTINGS = `
       EJS_defaultOptions = { ...(typeof EJS_defaultOptions === "object" ? EJS_defaultOptions : {}), "save-state-location": "browser" };`;
 
 /**
- * EmulatorJS's rows carry no name. It asks `hideSettings` about each name just before it creates that row, so both
- * calls are wrapped to write the name on the row. The script MUST run before `loader.js`.
+ * EmulatorJS's rows carry no name. It asks `hideSettings` about each name just before it creates that row. Both calls
+ * are wrapped to write the name on the row. The script MUST run before `loader.js`.
  */
 const TAG_PLAYER_SETTINGS = `
       (() => {

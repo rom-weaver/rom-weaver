@@ -292,7 +292,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* The file name comes first, so the system name gives up its room before the file name does. */
+/* The file name comes first. The system name gives up its room before the file name does. */
 .rw-app .emulator-player-title > span {
   flex: 0 1000 auto;
   min-inline-size: 0;
@@ -315,7 +315,7 @@
     display: inline;
   }
 }
-/* The picture and the stopped view share one cell, so a tall stopped card grows the stage instead of being cut. */
+/* The picture and the stopped view share one cell. A tall stopped card grows the stage instead of being cut. */
 .rw-app .emulator-player-stage {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -339,7 +339,7 @@
   object-fit: contain;
   filter: grayscale(0.85) brightness(0.4);
 }
-/* A narrow player is tall, and the card in its middle would cover the middle of the picture. */
+/* A narrow player is tall. The card in its middle would cover the middle of the picture. */
 @container emulator-player (max-width: 34rem) {
   .rw-app .emulator-stopped > img {
     object-position: center top;
@@ -530,7 +530,7 @@
   inset-inline-start: 0;
   visibility: hidden;
 }
-/* Over the picture: the copy row, then any short message under it, so neither moves a button. */
+/* Over the picture: the copy row, then any short message under it. Neither moves a button. */
 .rw-app .emulator-player-notes {
   position: absolute;
   inset: 0;
@@ -586,7 +586,7 @@
     font-size: 0.69rem;
   }
 }
-/* On touch the bar sits above the picture, away from the thumbs on the virtual gamepad. */
+/* On touch the bar sits above the picture, away from thumbs on the virtual gamepad. */
 @media (pointer: coarse) {
   .rw-app .emulator-player-title {
     order: -2;
@@ -598,7 +598,7 @@
     border-block-start: 0;
     border-block-end: 1px solid var(--seam);
   }
-  /* At the top of the picture, by the bar that asked for it; the foot of the player can be off screen. */
+  /* At the top of the picture, by the bar that asked for it. The foot of the player can be off screen. */
   .rw-app .emulator-toast {
     margin-block-start: 0;
   }
@@ -610,7 +610,7 @@
     display: none;
   }
 }
-/* A phone held sideways has little height, so the bar gives some of its own to the picture. */
+/* A phone held sideways has little height. The bar gives some of its own to the picture. */
 @media (max-height: 520px) {
   .rw-app .emulator-bar {
     padding-block: var(--sp-2xs);
@@ -619,7 +619,7 @@
     block-size: 44px;
   }
 }
-/* With a mouse, fullscreen controls float over the picture and leave it after a while without movement. */
+/* With a mouse, fullscreen controls float over the picture. They leave it after a while without movement. */
 @media (pointer: fine) {
   .rw-app .emulator-player-shell.is-fullscreen .emulator-deck {
     position: absolute;
@@ -651,7 +651,7 @@
     border-radius: var(--r-l);
     transition: opacity 0.3s;
   }
-  /* Fullscreen floats the title over the top of the picture and the bar over its foot. */
+  /* Fullscreen floats the title over the picture's top and the bar over its foot. */
   .rw-app .emulator-player-shell.is-fullscreen .emulator-player-notes {
     padding-block-end: 6rem;
   }

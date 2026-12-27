@@ -25,7 +25,7 @@ import type { Localizer } from "../../presentation/localization/index.ts";
 import { holdToPressProps } from "./emulator-hold-to-press.ts";
 import type { EmulatorPlayerState } from "./components/emulator-player-controls.ts";
 
-/** The button that opened the menu, which is the only one of those that lights up. */
+/** The button that opened the menu. It is the only one of those that lights up. */
 type MenuOpener = "load" | "controls" | "cheats" | "menu";
 
 type BarActions = {
@@ -68,9 +68,9 @@ type BarState = {
   touch: boolean;
 };
 
-/** A touch screen keeps the few buttons a thumb needs; the rest are in the menu. */
+/** A touch screen keeps the few buttons a thumb needs. The rest are in the menu. */
 const TOUCH_BUTTONS = new Set(["stop", "play", "fast", "rewind", "save", "load", "menu", "full"]);
-/** What still works while the game is stopped: Stop closes it, and the menu starts it with what is picked there. */
+/** What still works while the game is stopped. Stop closes it, and the menu starts it with what is picked there. */
 const STOPPED_BUTTONS = new Set(["stop", "play", "load", "controls", "cheats", "menu", "full"]);
 
 const speedCaption = (ratio: string, localizer: Localizer) => {

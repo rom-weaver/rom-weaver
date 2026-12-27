@@ -175,8 +175,8 @@ ${PLAYER_MENU_SCRIPT}
             console.warn("Could not read the EmulatorJS player state", error);
           }
         };
-        // The game alone. On a portrait canvas RetroArch draws it at the top (video_top_portrait_viewport), where
-        // EmulatorJS's own canvas screenshot, a centred crop, cuts it in half and adds the black below it.
+        // The game alone. On a portrait canvas, RetroArch draws it at the top (video_top_portrait_viewport).
+        // EmulatorJS's own screenshot is a centred crop. It cuts the picture in half and adds the black below it.
         const copyGame = () =>
           new Promise((resolve, reject) => {
             requestAnimationFrame(() => {
@@ -203,7 +203,7 @@ ${PLAYER_MENU_SCRIPT}
           context.drawImage(source, left, top, width, height, 0, 0, copy.width, copy.height);
           return copy;
         };
-        // As in EmulatorJS, an upscale of 0 is the core's own height and 1 the size on screen.
+        // As in EmulatorJS, an upscale of 0 is the core's own height. An upscale of 1 is the size on screen.
         const encodeGame = (game, { format = "png", upscale = 1 } = {}) =>
           new Promise((resolve, reject) => {
             const nativeScale = () => (emulator.gameManager.getVideoDimensions("height") || 224) / game.height;
@@ -219,7 +219,7 @@ ${PLAYER_MENU_SCRIPT}
             );
           });
         const takeGamePicture = async () => encodeGame(await copyGame());
-        // The core writes its own picture only while it runs, so a paused game runs until the picture is there.
+        // The core writes its own picture only while it runs. A paused game runs until the picture is there.
         const takeCorePicture = async () => {
           const wasPaused = emulator.paused;
           if (wasPaused) emulator.gameManager.toggleMainLoop(1);
@@ -262,7 +262,7 @@ ${PLAYER_MENU_SCRIPT}
           const thumbnail = (menuSession && menuSession.picture) || (await tryWithin(takeGamePicture));
           post("save-state", { data, slot, thumbnail, gameName: gameId, gameLabel });
         };
-        // The page calls this as it removes the player, and MUST wait for the picture before it does.
+        // The page calls this as it removes the player. It MUST wait for the picture first.
         window.__romWeaverTakeStopState = () => {
           if (!emulator || !window.__romWeaverCanStop() || !emulator.gameManager.supportsStates()) return null;
           const data = new Uint8Array(emulator.gameManager.getState());
@@ -270,7 +270,7 @@ ${PLAYER_MENU_SCRIPT}
           return { data, gameName: gameId, gameLabel, thumbnail };
         };
         let activityPostedAt = -Infinity;
-        // A mouse over the frame sends the app no events of its own, and its fullscreen bar hides without them.
+        // A mouse over the frame sends the app no events of its own. The app's fullscreen bar hides without them.
         const reportActivity = (event) => {
           if (event.pointerType !== "mouse" || performance.now() - activityPostedAt < ${ACTIVITY_INTERVAL_MS}) return;
           activityPostedAt = performance.now();
@@ -381,7 +381,7 @@ ${PLAYER_MENU_SCRIPT}
             (event) => {
               event.preventDefault();
               event.stopImmediatePropagation();
-              // A touch screen sends this for a long press, which holds a direction on its pad.
+              // A touch screen sends this for a long press. Such a press holds a direction on its pad.
               if (!navigator.maxTouchPoints) post("menu-request");
             },
             true,

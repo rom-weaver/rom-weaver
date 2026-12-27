@@ -39,7 +39,7 @@ type StateActionContext = {
   onFailed: (reason: unknown) => void;
 };
 
-/** Save, Load, Delete and Restart, each with a message that can undo it where there is something to undo. */
+/** Save, Load, Delete and Restart. Each shows a message, with an Undo where one is possible. */
 const usePlayerStateActions = ({
   frameRef,
   saveId,

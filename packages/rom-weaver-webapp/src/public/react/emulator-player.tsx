@@ -78,9 +78,9 @@ type EmulatorPlayerProps = {
 };
 
 /**
- * The player: its title, the picture and whatever lies over it, and the controls. The whole of it goes fullscreen,
- * inside a dialog that stands in for fullscreen where the browser has none. It stays mounted while the game restarts
- * or is stopped, so fullscreen does too.
+ * The player: its title, the picture and whatever lies over it, and the controls. The whole of it goes fullscreen.
+ * Where the browser has no fullscreen, a dialog stands in for it. It stays mounted while the game restarts or is
+ * stopped, so fullscreen does too.
  */
 const EmulatorPlayer = ({
   core,
@@ -109,7 +109,7 @@ const EmulatorPlayer = ({
   touch,
 }: EmulatorPlayerProps) => {
   const playerKey = `${game.id}:${gameUrl}:${savePreviewRevision}`;
-  // No player while the game is stopped, or its stop state is still being looked up.
+  // No player while the game is stopped, or while its stop state is looked up.
   const mounted = !(stoppedGame.checking || stoppedGame.stopped);
   const menuState = usePlayerMenu(playerKey, identity.saveId);
   const [menuHost, setMenuHost] = useState<HTMLDivElement | null>(null);
@@ -218,7 +218,7 @@ const EmulatorPlayer = ({
   );
 };
 
-/** The player once the game has its place on the page, and what holds that place until then. */
+/** The player once the game has its place on the page. Until then, what holds that place. */
 const EmulatorPlayerArea = ({
   blocked,
   core,

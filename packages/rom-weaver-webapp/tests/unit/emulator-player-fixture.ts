@@ -1,8 +1,8 @@
 import { runInNewContext } from "node:vm";
 
 /**
- * A minimal IndexedDB whose requests settle in later tasks. `version` and `storeNames` make a database that an
- * earlier build left behind: its upgrade runs only for a newer version.
+ * A minimal IndexedDB whose requests settle in later tasks. `version` and `storeNames` make a database that an earlier
+ * build left behind. Its upgrade runs only for a newer version.
  */
 export const createMemoryIndexedDb = ({ version = 0, storeNames = [] as string[] } = {}) => {
   const stores = new Map<string, Map<string, unknown>>(storeNames.map((name) => [name, new Map()]));
@@ -114,7 +114,7 @@ const SAVE_PATH = "/data/saves/game.srm";
 
 /**
  * Runs the bridge script of a mounted player frame against a fake EmulatorJS. Its `saveSaveFiles` writes the core's
- * memory to a file and hands that file to its listeners at once, as the vendored GameManager does. Its save state is
+ * memory to a file. It hands that file to its listeners at once, as the vendored GameManager does. Its save state is
  * the save memory of its time. Timers run only when the test says so.
  */
 export const attachPlayer = (frame: HTMLIFrameElement, blank: number[]) => {
@@ -132,7 +132,7 @@ export const attachPlayer = (frame: HTMLIFrameElement, blank: number[]) => {
   let interval: (() => void) | undefined;
   let frameNumber = 0;
   let browserCopies = 0;
-  // EmulatorJS's own copy of the save in the browser's storage, which each write of the file queues.
+  // EmulatorJS's own copy of the save in the browser's storage. Each write of the file queues it.
   const idbfs = {
     queuePersist: () => {
       browserCopies += 1;

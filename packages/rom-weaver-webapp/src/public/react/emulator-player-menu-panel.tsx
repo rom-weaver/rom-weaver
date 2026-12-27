@@ -57,8 +57,8 @@ type PlayerMenuPanelProps = {
 };
 
 /**
- * The rewind switch and the settings that wait for the core to start again. The core reads them only then, so the
- * running player still reports what it started with.
+ * The rewind switch and the settings that wait for the core to start again. The core reads them only then. The running
+ * player still reports what it started with.
  */
 const usePendingRestart = ({
   player,
@@ -75,7 +75,7 @@ const usePendingRestart = ({
       send("setting", { id: setting.id, value });
       if (setting.restart) setChanged(true);
     },
-    // The game waits under the menu, so it runs while the button is held, or nothing would be seen to rewind.
+    // The game waits under the menu, so it runs while the button is held. Otherwise nothing would be seen to rewind.
     holdRewind: (held: boolean) => {
       if (held === holdingRef.current) return;
       holdingRef.current = held;
@@ -141,7 +141,7 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
     setSlotSize: (slotSize) => change({ slotSize }),
     slotSize: preferences.slotSize,
     stop: () => {
-      // A stopped game asks first, and its menu stays so the focus can return to the row.
+      // A stopped game asks first. Its menu stays, so the focus can return to the row.
       if (!stopped) onClose();
       props.onStop();
     },

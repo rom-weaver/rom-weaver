@@ -125,7 +125,7 @@ it("reports a failed copy and leaves the offer up", async () => {
 it("asks nothing for a game that came with a save, and offers none on PlayStation 2", async () => {
   const { rerender } = render(offerFor({ savePreviewRevision: 1 }));
   await waitFor(() => expect(saves.remember).toHaveBeenCalledOnce());
-  // The menu still lists the other versions, so they are looked up, but no row asks.
+  // The menu still lists the other versions, so they are looked up. No row asks.
   await waitFor(() => expect(saves.find).toHaveBeenCalledOnce());
   expect(screen.queryByRole("status")).toBeNull();
   rerender(offerFor({ blob: gbaRom("AXVE"), core: "tabstationtoo", id: "disc" }));

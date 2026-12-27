@@ -37,7 +37,7 @@ const RowControl = ({
   const { control } = row;
   switch (control.kind) {
     case "toggle":
-      // The app's switch is smaller than a touch target, so its label takes the press around it.
+      // The app's switch is smaller than a touch target. Its label takes the press around it.
       return (
         <label className="emulator-switch">
           <input

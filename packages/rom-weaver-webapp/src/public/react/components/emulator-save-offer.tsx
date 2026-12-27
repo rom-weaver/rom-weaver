@@ -24,7 +24,7 @@ const MAX_OFFERED_SAVES = 5;
 type SaveOffer = {
   entryId: string;
   saves: EmulatorSaveSource[];
-  /** The row over the picture was dismissed, or never asked; the menu still lists the saves. */
+  /** The row over the picture was dismissed or never asked. The menu still lists the saves. */
   hidden?: boolean;
   /** The copy that the game plays since it restarted at this save revision. */
   copied?: { fileName: string; revision: number; undo: EmulatorSaveCopy };
@@ -71,7 +71,7 @@ const formatSaveDate = (updatedAt: number, locale: string) => {
   return date.toLocaleDateString(locale, { day: "numeric", month: "short", year });
 };
 
-/** A row over the top of the running game that offers a copy and can undo it; the menu lists the same copies. */
+/** A row over the running game offers a copy and can undo it. The menu lists the same copies. */
 const EmulatorSaveOffer = ({
   disabled,
   game,
@@ -121,7 +121,7 @@ const EmulatorSaveOffer = ({
   };
   const copy = (source: EmulatorSaveSource) =>
     run("copy", async () => {
-      // A copy from the menu brings the row back; a dismissal while it runs still holds.
+      // A copy from the menu brings the row back. A dismissal while it runs still holds.
       updateOffer({ hidden: false });
       const outcome = await copyEmulatorSaveSram({ from: source.gameId, label: game.fileName, to: saveId });
       updateOffer({
@@ -173,7 +173,7 @@ const EmulatorSaveOffer = ({
       menuSlot,
     );
   const offerRow = () => {
-    // A row the visitor dismissed stays away, and so does a question a dropped save has answered.
+    // A row the visitor dismissed stays away. So does a question that a dropped save has answered.
     if (!playerFrame || hidden || (offer.copied && !copied)) return null;
     if (copied) return copiedRow(playerFrame);
     return questionRow(playerFrame);

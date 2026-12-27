@@ -1,5 +1,5 @@
 /**
- * Native modal siblings are inert regardless of z-index, and nothing outside the fullscreen element is drawn. An owner
+ * Native modal siblings are inert whatever their z-index. Nothing outside the fullscreen element is drawn. An owner
  * scopes the modal lookup to its ancestors.
  */
 const getOverlayPortalTarget = (owner?: Element | null): Element =>

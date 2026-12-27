@@ -48,7 +48,7 @@ describe("recent in-game saves", () => {
   it("keeps as many as the visitor chose, from page load on", async () => {
     vi.stubGlobal("localStorage", { getItem: () => JSON.stringify({ savesKept: 20 }) });
     vi.resetModules();
-    // A page that has only loaded the storage, as the Save editor and an import do.
+    // A page that only loaded the storage, as the Save editor and an import do.
     const storage = await import("../../src/storage/browser/emulator-saves.ts");
     for (let value = 1; value <= 12; value += 1) {
       await storage.importEmulatorSavePart({ data: new Uint8Array([value, 0]), part: "sram", sha1: gameId });
@@ -99,7 +99,7 @@ describe("recent in-game saves", () => {
   it("keeps the save in use, however old it is", async () => {
     setEmulatorRecentSaveLimit(3);
     for (const value of [1, 2, 3]) await play(value);
-    // The save that the pick replaces is new to the list, which would push the picked one off.
+    // The save that the pick replaces is new to the list. Listing it would push the picked one off.
     await importEmulatorSavePart({ data: new Uint8Array([4, 0]), part: "sram", sha1: gameId });
     await replaceEmulatorSaveSram(gameId, new Uint8Array([1, 0]));
     expect(await listed()).toEqual([4, 3, 2, 1]);

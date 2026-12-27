@@ -28,7 +28,7 @@ const useCloseConfirm = ({
 
   useEffect(() => {
     if (!open) return undefined;
-    // Escape in the browser's fullscreen reaches no key handler, and the dialog's place goes with fullscreen.
+    // Escape in the browser's fullscreen reaches no key handler. The dialog's place goes with fullscreen.
     const cancel = () => setAsking(undefined);
     document.addEventListener("fullscreenchange", cancel);
     window.addEventListener("dragover", swallowDrop, true);
