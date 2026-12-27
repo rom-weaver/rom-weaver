@@ -64,9 +64,9 @@ use rom_weaver_checksum::{
 use rom_weaver_checksum::{checksum_reader_execution, checksum_reader_values_with_progress};
 use rom_weaver_containers::{
     CompressFormatRecommendation, ContainerRegistry, GAMECUBE_WII_DISC_HEADER_LEN,
-    ensure_split_wbfs_inputs_complete, extract_only_create_validation_message,
-    is_ambiguous_disc_image_extension, is_gamecube_wii_disc_header,
-    unregistered_output_format_message,
+    XISO_REBUILD_WARNING, ensure_split_wbfs_inputs_complete,
+    extract_only_create_validation_message, is_ambiguous_disc_image_extension,
+    is_gamecube_wii_disc_header, unregistered_output_format_message,
 };
 pub use rom_weaver_core::N64ByteOrder;
 use rom_weaver_core::{
@@ -353,11 +353,12 @@ patch from it with `patch create --cheat`. Both take the ID printed here.",
 Pack files into an archive, disc image, or ROM-specific compressed format.
 
 The format comes from the --output extension, so `--output game.chd` writes a
-CHD. Formats that can be written: zip, 7z, chd, rvz, z3ds, cso, and zso.
+CHD. Formats that can be written: zip, 7z, chd, rvz, z3ds, cso, zso, and xiso.
 
 Repeat --input to put several files in one archive. Single-payload formats take
 one input instead: point --input at the .cue or .gdi for a disc image, at a
-single 3DS ROM for Z3DS, or at a PSP or PS2 .iso for CSO or ZSO.
+single 3DS ROM for Z3DS, at a PSP or PS2 .iso for CSO or ZSO, or at an Xbox disc
+image for XISO.
 
   rom-weaver compress --input game.cue --output game.chd
 

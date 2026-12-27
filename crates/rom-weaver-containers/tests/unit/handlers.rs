@@ -3082,13 +3082,13 @@ mod tests {
     }
 
     #[test]
-    fn xiso_capabilities_allow_extract_but_disable_create() {
+    fn xiso_capabilities_allow_extract_and_create() {
         let registry = ContainerRegistry::new();
         let handler = registry.find_by_name("xiso").expect("xiso handler");
         let capabilities = handler.capabilities();
         assert!(!capabilities.probe_details);
         assert!(capabilities.extract);
-        assert!(!capabilities.create);
+        assert!(capabilities.create);
         assert_eq!(
             capabilities.extract_threads,
             ThreadCapability::single_threaded()
@@ -6951,7 +6951,7 @@ mod tests {
         fs::write(&sectors, vec![7; 4096]).expect("sector image");
         let partial_sector = temp_dir.join("partial.iso");
         fs::write(&partial_sector, vec![7; 4097]).expect("partial sector image");
-        let rejected: [Rejected<'_>; 17] = [
+        let rejected: [Rejected<'_>; 19] = [
             (
                 "zip",
                 &payload,
@@ -7071,6 +7071,14 @@ mod tests {
                 None,
                 "unsupported rvz codec `deflate`",
             ),
+            ("xiso", &payload, None, None, "not an Xbox XDVDFS image"),
+            (
+                "xiso",
+                &payload,
+                Some("deflate"),
+                None,
+                "takes no codec or level",
+            ),
         ];
         for (format, input, codec, level, expected) in rejected {
             let error = validate(format, input, codec, level)
@@ -7129,7 +7137,10 @@ mod tests {
             .map(|handler| handler.descriptor().name)
             .collect();
         creatable.sort_unstable();
-        assert_eq!(creatable, ["7z", "chd", "cso", "rvz", "z3ds", "zip", "zso"]);
+        assert_eq!(
+            creatable,
+            ["7z", "chd", "cso", "rvz", "xiso", "z3ds", "zip", "zso"]
+        );
     }
 
     fn garbage_archive_bytes() -> Vec<u8> {

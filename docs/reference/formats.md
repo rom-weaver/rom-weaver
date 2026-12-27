@@ -122,9 +122,9 @@ For everyday extract, convert, and compress steps, see [Extract, convert, and co
 | RVZ | none | `.rvz` | ✅ | ✅ | ✅ |
 | Z3DS | `3ds` | `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, `.z3dsx` | ✅ | ✅ | ✅ |
 | CIA | none | `.cia` | ❌ | ⚠️ ⁷ | ❌ |
-| XISO | none | `.xiso`, `.xiso.iso` | ❌ | ⚠️ ¹ | ❌ |
+| XISO | none | `.xiso`, `.xiso.iso` | ❌ | ⚠️ ¹ | ✅ ¹ |
 
-> ¹ XISO extraction rebuilds the detected XDVDFS filesystem as a normalized ISO. Detailed `probe` reports and `compress` to XISO are not supported; the CLI's [`convert`](cli.md#convert) and `trim` write one. `compress` to an XISO output from one XDVDFS image offers to run `trim` instead. `--yes` skips the prompt. Without a terminal or `--yes`, the run fails and names `trim`. `--dry-run` skips both. An XISO is not accepted as CHD input: `compress --format chd` and the browser Compress and Trim pages reject or omit CHD for it.
+> ¹ XISO extraction rebuilds the detected XDVDFS filesystem as a normalized ISO. Detailed `probe` reports are not supported. `compress` writes an XISO from one Xbox disc image, either a full dump with a video partition or an existing XISO. It rebuilds the files into a new XDVDFS filesystem, so the video partition and unused space are dropped. The run warns you to keep the original. It takes no codec or level. For a disc inside an archive or another container, use [`convert`](cli.md#convert). `trim` writes an XISO too, and `patch apply` with an `.xiso` output rebuilds the patched image the same way unless you pass `--no-compress`. An XISO is not accepted as CHD input: `compress --format chd` and the browser Compress and Trim pages reject or omit CHD for it. The browser pages do not offer XISO from Compress.
 >
 > ² The native CLI reads and writes differential CHDs with `--parent` on `probe`, `extract`, `convert`, `verify`, and `compress`; see [the CLI reference](cli.md#reaching-inside-archives). The browser does not offer them. `extract --split-bin` is for CD images; a DVD or GD-ROM CHD fails with it.
 >
