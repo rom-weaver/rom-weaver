@@ -1338,8 +1338,8 @@
   background: color-mix(in oklab, var(--chassis) 55%, transparent);
   border: 0;
 }
-/* masthead.tsx sets both --keyboard-* values while the on-screen keyboard is up,
-   so the sheet fills the space above it and covers the dock. */
+/* masthead.tsx sets both --keyboard-* values while the keyboard is up. They
+   place the sheet on top of the keyboard and over the dock. */
 .rw-app .menu-sheet {
   --sheet-floor: var(--keyboard-inset, var(--dock-h));
   position: fixed;

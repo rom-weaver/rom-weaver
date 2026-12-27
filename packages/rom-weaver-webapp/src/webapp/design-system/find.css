@@ -211,8 +211,8 @@
   }
 }
 /* Find inside the phone's Menu sheet: the sheet supplies the frame and the
-   position. The box is a filled, outlined field on its own bar, so it stands
-   out from the tiles that scroll behind the bar's edge. */
+   position. The filled, outlined box stands out from the tiles that scroll
+   behind its bar. */
 .rw-app .find-palette.is-embedded {
   position: static;
   flex: none;
@@ -231,8 +231,8 @@
   animation: none;
 }
 /* Only a result list gives up height; the bare bar would slide over the tiles.
-   With a query it is the sheet's only child, so the sheet's own edge and
-   rounded corners show. */
+   With a query, only the palette shows, so the sheet's top edge and corners
+   show. */
 .rw-app .find-palette.is-embedded[data-has-query] {
   flex-shrink: 1;
   background: transparent;

@@ -362,9 +362,8 @@ const Masthead = ({
 
   /* The on-screen keyboard covers the dock without resizing the layout
      viewport on iOS, so the sheet reads the visual viewport and sits on top of
-     the keyboard instead of behind it. iOS also pans the page, which can leave
-     the inset smaller than the dock: while the keyboard is up the inset alone
-     places the sheet, and it covers what is left of the dock. */
+     the keyboard instead of behind it. iOS also pans the page, so
+     the inset can be smaller than the dock. */
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!(menuOpen && viewport)) return undefined;
