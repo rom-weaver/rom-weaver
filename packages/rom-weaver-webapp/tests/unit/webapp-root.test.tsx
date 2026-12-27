@@ -266,6 +266,14 @@ describe("the workbench shell", () => {
     expect(document.documentElement.lang).toBe(language);
   });
 
+  it("keeps a translated guide's language on the page and the interface language on the app", async () => {
+    document.documentElement.lang = "es";
+    const { container } = await renderRoot({ currentView: "docs", docsSlug: "docs/es/extract-chd", language: "en" });
+
+    expect(document.documentElement.lang).toBe("es");
+    expect(container.querySelector(".rw-app")?.getAttribute("lang")).toBe("en");
+  });
+
   it("names the Save Editor row and page title in full, not Saves", async () => {
     const { container } = await renderRoot({ currentView: "save-editor" });
 
@@ -1268,6 +1276,15 @@ describe("the settings draft flow", () => {
       return dialog as HTMLDialogElement;
     });
   };
+
+  it("opens the Convert page ready for saves from its own navigation row", async () => {
+    const { container } = await renderRoot({ currentView: "convert", workflowEntry: "convert-save" });
+    await waitFor(() => expect(container.querySelector("#save-converter-input-picker")).not.toBeNull());
+    const row = container.querySelector("#tab-convert-save") as HTMLAnchorElement;
+    expect(row.getAttribute("href")).toBe("/convert-save");
+    expect(row.getAttribute("aria-current")).toBe("page");
+    expect(document.title).toContain("Convert game saves online");
+  });
 
   it("leaves a cheats page from the settings page's own bottom bar", async () => {
     const { called, container } = await renderRoot({ settingsDialogOpen: true, workflowEntry: "apply-cheats" });

@@ -13,16 +13,16 @@ use super::schema::is_controller_pak;
 // https://github.com/libretro/mupen64plus-libretro-nx/blob/develop/libretro/libretro_memory.h
 // Mupen64Plus' own `.mpk` is the four Controller Paks alone (`open_mpk_file` in
 // https://github.com/mupen64plus/mupen64plus-core/blob/master/src/main/main.c).
-const EEPROM_REGION: usize = 0x800;
-const PAK_SIZE: usize = 0x8000;
-const PAK_COUNT: usize = 4;
-const SRAM_SIZE: usize = 0x8000;
-const FLASH_SIZE: usize = 0x20000;
-const PAK_SET_SIZE: usize = PAK_SIZE * PAK_COUNT;
-const PAKS_OFFSET: usize = EEPROM_REGION;
-const SRAM_OFFSET: usize = PAKS_OFFSET + PAK_SET_SIZE;
-const FLASH_OFFSET: usize = SRAM_OFFSET + SRAM_SIZE;
-const WORD: usize = 4;
+pub(super) const EEPROM_REGION: usize = 0x800;
+pub(super) const PAK_SIZE: usize = 0x8000;
+pub(super) const PAK_COUNT: usize = 4;
+pub(super) const SRAM_SIZE: usize = 0x8000;
+pub(super) const FLASH_SIZE: usize = 0x20000;
+pub(super) const PAK_SET_SIZE: usize = PAK_SIZE * PAK_COUNT;
+pub(super) const PAKS_OFFSET: usize = EEPROM_REGION;
+pub(super) const SRAM_OFFSET: usize = PAKS_OFFSET + PAK_SET_SIZE;
+pub(super) const FLASH_OFFSET: usize = SRAM_OFFSET + SRAM_SIZE;
+pub(super) const WORD: usize = 4;
 
 pub(super) const PAK_SAVE_FORMAT: &str = "n64_controller_pak_32k";
 

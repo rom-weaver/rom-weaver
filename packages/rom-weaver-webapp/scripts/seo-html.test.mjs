@@ -51,6 +51,7 @@ test("workflow descriptions propagate to metadata and structured data", () => {
     trim: "Trim ROMs online: NDS, GBA, 3DS & Xbox",
     "apply-cheats": "Apply cheat codes to ROMs online",
     "create-rom-cheat-patch": "Create ROM patches from cheat codes online",
+    "convert-save": "Convert game saves online: SAV, SRM, DSV",
   };
   const routesByKey = { ...WORKFLOW_SEO_ROUTES, ...WORKFLOW_ENTRY_ROUTES };
   for (const [key, expectedName] of Object.entries(expectedNames)) {
@@ -322,6 +323,7 @@ test("workflow Markdown includes task instructions and limits from the published
       "Build from patches and cheats",
       "multi-file ROMs are unsupported",
     ],
+    [WORKFLOW_ENTRY_ROUTES["convert-save"], "Convert a save", "A smaller size only removes unused space."],
   ];
   for (const [route, heading, limitation] of cases) {
     const markdown = createWorkflowMarkdown(route);

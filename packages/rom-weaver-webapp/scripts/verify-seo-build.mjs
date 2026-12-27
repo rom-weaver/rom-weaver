@@ -745,7 +745,8 @@ for (const route of DOC_ROUTES) {
       `hreflang="x-default" href="https://rom-weaver.com/${route.englishSlug}"`,
       `${route.slug} x-default`,
     );
-    assertIncludes(docsHtml, `lang="${route.locale}"`, `${route.slug} article language`);
+    assertIncludes(docsHtml, `lang="${route.locale}" data-shell-language="en"`, `${route.slug} page language`);
+    assertIncludes(docsHtml, `"inLanguage":"${route.locale}"`, `${route.slug} structured data language`);
   }
   assertIncludes(
     docsHtml,
@@ -873,6 +874,7 @@ for (const [route, panel] of Object.entries({
   "file-checksum": "panel-checksum",
   "create-rom-patch": "panel-creator",
   "convert-files": "panel-convert",
+  "convert-save": "panel-convert",
   "extract-files": "panel-extract",
   "identify-rom": "panel-identify",
   "create-m3u-playlist": "panel-playlist",

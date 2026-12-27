@@ -1,0 +1,253 @@
+//! Joins separate Nintendo 64 device saves into the Mupen64Plus-Next combined save, and splits it.
+
+use tracing::trace;
+
+use super::convert::{SaveConvertInput, SaveLayout, convert_error};
+use super::formats::MUPEN64PLUS_COMBINED_SIZE;
+use super::n64_container::{
+    EEPROM_REGION, FLASH_OFFSET, FLASH_SIZE, PAK_COUNT, PAK_SET_SIZE, PAK_SIZE, PAKS_OFFSET,
+    SRAM_OFFSET, SRAM_SIZE, WORD, swap_words,
+};
+use super::schema::is_controller_pak;
+use crate::{Result, RomWeaverError, ValidationCodeError};
+
+/// What Mupen64Plus fills an unused EEPROM, SRAM, or FlashRAM with (`format_eeprom`, `format_sram`,
+/// and `format_flashram` in <https://github.com/mupen64plus/mupen64plus-core>).
+const BLANK: u8 = 0xff;
+const EEPROM_4K: usize = 512;
+
+pub(super) struct N64File {
+    pub(super) suffix: String,
+    pub(super) bytes: Vec<u8>,
+}
+
+/// The device one separate file belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum N64Part {
+    Eeprom,
+    Sram,
+    Flash,
+    /// This many Controller Paks back to back.
+    Paks(usize),
+}
+
+pub(super) fn is_combined(bytes: &[u8]) -> bool {
+    bytes.len() == MUPEN64PLUS_COMBINED_SIZE
+}
+
+/// Reverses each 32-bit word of a whole raw save.
+pub(super) fn swap_save_words(bytes: &mut [u8]) -> Result<()> {
+    if !bytes.len().is_multiple_of(WORD) {
+        return Err(convert_error(
+            "save_convert_swap_size",
+            "swapping words needs a save size that is a multiple of 4 bytes",
+        ));
+    }
+    swap_words(bytes);
+    Ok(())
+}
+
+/// The combined save of `inputs`: one combined file, or the separate files of one game. Devices with
+/// no file keep the template's bytes, or are blank. Returns the source's description too.
+pub(super) fn combine(
+    inputs: &[SaveConvertInput<'_>],
+    template: Option<&[u8]>,
+    swap: bool,
+) -> Result<(String, Vec<u8>)> {
+    if let [input] = inputs
+        && is_combined(input.bytes)
+    {
+        if template.is_some() {
+            return Err(convert_error(
+                "save_convert_template_invalid",
+                "a combined save already holds every device, so it takes no template",
+            ));
+        }
+        let mut combined = input.bytes.to_vec();
+        if swap {
+            swap_words(&mut combined[SRAM_OFFSET..]);
+        }
+        return Ok((SaveLayout::N64Srm.display_name().into(), combined));
+    }
+    let mut combined = match template {
+        None => blank_combined(),
+        Some(template) if is_combined(template) => template.to_vec(),
+        Some(_) => {
+            return Err(convert_error(
+                "save_convert_template_invalid",
+                "the template is not a 296,960-byte Mupen64Plus combined save",
+            ));
+        }
+    };
+    if inputs.is_empty() {
+        return Err(convert_error(
+            "save_convert_input_count",
+            "this target needs at least one save file",
+        ));
+    }
+    let mut names = Vec::new();
+    let mut paks = 0;
+    let mut filled = Vec::new();
+    for input in inputs {
+        let part = classify(input)?;
+        trace!(name = input.name, ?part, "classified an N64 save file");
+        let duplicate = filled.contains(&part) && !matches!(part, N64Part::Paks(_));
+        let next_pak = paks;
+        if let N64Part::Paks(count) = part {
+            paks += count;
+        }
+        if duplicate || paks > PAK_COUNT {
+            return Err(RomWeaverError::ValidationCode(
+                ValidationCodeError::new("save_convert_input_duplicate")
+                    .with_message("two files hold the same Nintendo 64 device")
+                    .with_field("file", input.name),
+            ));
+        }
+        filled.push(part);
+        names.push(part.name());
+        write_part(&mut combined, part, next_pak, input.bytes, swap);
+    }
+    names.dedup();
+    Ok((format!("Nintendo 64 {}", names.join(", ")), combined))
+}
+
+impl N64Part {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Eeprom => "EEPROM",
+            Self::Sram => "SRAM",
+            Self::Flash => "FlashRAM",
+            Self::Paks(_) => "Controller Pak",
+        }
+    }
+}
+
+/// The extension names the device. Any other extension falls back to the size and pak checksum.
+fn classify(input: &SaveConvertInput<'_>) -> Result<N64Part> {
+    let size = input.bytes.len();
+    let extension = input
+        .name
+        .rsplit_once('.')
+        .map(|(_, extension)| extension.to_ascii_lowercase())
+        .unwrap_or_default();
+    let holds_paks = input.bytes.chunks_exact(PAK_SIZE).any(is_controller_pak);
+    let part = match (extension.as_str(), size) {
+        ("eep", EEPROM_4K | EEPROM_REGION) => Some(N64Part::Eeprom),
+        ("sra", SRAM_SIZE) => Some(N64Part::Sram),
+        ("fla", FLASH_SIZE) => Some(N64Part::Flash),
+        ("mpk", PAK_SIZE | PAK_SET_SIZE) => Some(N64Part::Paks(size / PAK_SIZE)),
+        ("eep" | "sra" | "fla" | "mpk", _) => None,
+        (_, PAK_SIZE | PAK_SET_SIZE) if holds_paks => Some(N64Part::Paks(size / PAK_SIZE)),
+        (_, EEPROM_4K | EEPROM_REGION) => Some(N64Part::Eeprom),
+        (_, SRAM_SIZE) => Some(N64Part::Sram),
+        (_, FLASH_SIZE) => Some(N64Part::Flash),
+        _ => None,
+    };
+    part.ok_or_else(|| {
+        RomWeaverError::ValidationCode(
+            ValidationCodeError::new("save_convert_not_n64")
+                .with_message("the file is not a Nintendo 64 save of a known size")
+                .with_field("file", input.name)
+                .with_field("save_size", size),
+        )
+    })
+}
+
+fn write_part(combined: &mut [u8], part: N64Part, pak: usize, bytes: &[u8], swap: bool) {
+    let (offset, region) = match part {
+        N64Part::Eeprom => (0, EEPROM_REGION),
+        N64Part::Sram => (SRAM_OFFSET, SRAM_SIZE),
+        N64Part::Flash => (FLASH_OFFSET, FLASH_SIZE),
+        N64Part::Paks(_) => (PAKS_OFFSET + pak * PAK_SIZE, bytes.len()),
+    };
+    let region = &mut combined[offset..offset + region];
+    region.fill(BLANK);
+    region[..bytes.len()].copy_from_slice(bytes);
+    if swap && matches!(part, N64Part::Sram | N64Part::Flash) {
+        swap_words(region);
+    }
+}
+
+/// One file per device that differs from a blank one, so [`combine`] rebuilds the same bytes.
+pub(super) fn split(combined: &[u8], split_paks: bool) -> Result<Vec<N64File>> {
+    let mut files = Vec::new();
+    let mut push = |suffix: String, bytes: &[u8], blank: &[u8]| {
+        if bytes == blank {
+            trace!(suffix, "skipped a blank N64 device");
+        } else {
+            files.push(N64File {
+                suffix,
+                bytes: bytes.to_vec(),
+            });
+        }
+    };
+    let blank = blank_combined();
+    let mut region = |suffix: String, start: usize, size: usize| {
+        let range = start..start + size;
+        push(suffix, &combined[range.clone()], &blank[range]);
+    };
+    region(".eep".into(), 0, EEPROM_REGION);
+    if split_paks {
+        for pak in 0..PAK_COUNT {
+            region(
+                format!("-{}.mpk", pak + 1),
+                PAKS_OFFSET + pak * PAK_SIZE,
+                PAK_SIZE,
+            );
+        }
+    } else {
+        region(".mpk".into(), PAKS_OFFSET, PAK_SET_SIZE);
+    }
+    region(".sra".into(), SRAM_OFFSET, SRAM_SIZE);
+    region(".fla".into(), FLASH_OFFSET, FLASH_SIZE);
+    if files.is_empty() {
+        return Err(convert_error(
+            "save_convert_blank",
+            "every device in this save is blank, so there is nothing to write",
+        ));
+    }
+    Ok(files)
+}
+
+/// A combined save as Mupen64Plus-Next creates it for a new game (`format_saved_memory` in
+/// <https://github.com/libretro/mupen64plus-libretro-nx/blob/develop/libretro/libretro.c>).
+fn blank_combined() -> Vec<u8> {
+    let mut combined = vec![BLANK; MUPEN64PLUS_COMBINED_SIZE];
+    for pak in combined[PAKS_OFFSET..SRAM_OFFSET].chunks_exact_mut(PAK_SIZE) {
+        format_pak(pak);
+    }
+    combined
+}
+
+/// `format_mempak` in
+/// <https://github.com/mupen64plus/mupen64plus-core/blob/master/src/device/controllers/paks/mempak.c>,
+/// with a zero serial where Mupen64Plus writes a random one.
+fn format_pak(pak: &mut [u8]) {
+    const PAGE: usize = 0x100;
+    const ID_BLOCK: usize = 0x20;
+    const ID_COPIES: [usize; 4] = [0x20, 0x60, 0x80, 0xc0];
+    const DEVICE_AND_BANKS: [u8; 4] = [0x00, 0x01, 0x01, 0x00];
+    const FIRST_DATA_PAGE: usize = 5;
+    const FREE_PAGE: [u8; 2] = [0x00, 0x03];
+
+    pak.fill(0);
+    let mut id = [0u8; ID_BLOCK];
+    id[24..28].copy_from_slice(&DEVICE_AND_BANKS);
+    let sum = id.chunks_exact(2).fold(0u16, |sum, word| {
+        sum.wrapping_add(u16::from_be_bytes([word[0], word[1]]))
+    });
+    id[28..30].copy_from_slice(&sum.to_be_bytes());
+    id[30..32].copy_from_slice(&0xfff2u16.wrapping_sub(sum).to_be_bytes());
+    for offset in ID_COPIES {
+        pak[offset..offset + ID_BLOCK].copy_from_slice(&id);
+    }
+    let mut index = [0u8; PAGE];
+    for entry in index[FIRST_DATA_PAGE * 2..].chunks_exact_mut(2) {
+        entry.copy_from_slice(&FREE_PAGE);
+    }
+    index[1] = index[FIRST_DATA_PAGE * 2..]
+        .iter()
+        .fold(0u8, |sum, byte| sum.wrapping_add(*byte));
+    pak[PAGE..2 * PAGE].copy_from_slice(&index);
+    pak[2 * PAGE..3 * PAGE].copy_from_slice(&index);
+}

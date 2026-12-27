@@ -74,6 +74,7 @@ import {
   disposeEmulatorAudioContext,
   prepareEmulatorAudioContext,
   registerEmulatorStartRequestHandler,
+  releaseEmulatorAudioContext,
 } from "./emulator-audio-context.ts";
 import { startOpenRequest } from "./emulator-open-request.ts";
 import { resolveGuidedSampleHref } from "./guided-sample-start.ts";
@@ -269,6 +270,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   );
   const saveId = currentIdentity?.saveId;
   const romSha1 = currentIdentity?.checksum;
+  const currentGameName = currentIdentity?.gameName;
   const pendingMsu1Files = currentGame?.pendingMsu1Files;
   const msu1Pack = currentGame?.msu1Pack;
   useEffect(() => {
@@ -356,11 +358,12 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       return () => {
         unregister();
         iframeRef.current = null;
+        // A restart or reload of this game replaces the player, and the new one takes the same audio.
+        if (currentGameName) releaseEmulatorAudioContext(currentGameName);
       };
     },
-    [localizerRef, saveId],
+    [currentGameName, localizerRef, saveId],
   );
-  const currentGameName = currentIdentity?.gameName;
   const dataUrl = emulatorAssetUrl("emulatorjs/data/");
 
   useEffect(() => {
@@ -1162,7 +1165,9 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                       lastPickedRomRef.current && !error.failedSave
                         ? () => {
                             const file = lastPickedRomRef.current;
-                            if (file) void handleFiles([file]);
+                            if (!file) return;
+                            prepareEmulatorAudioContext();
+                            void handleFiles([file]);
                           }
                         : undefined
                     }
@@ -1216,6 +1221,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         active={active}
         disabled={busy || preparing}
         onPlayStart={() => {
+          // Reading the kept ROM can outlast this tap, so the audio is unlocked now.
+          prepareEmulatorAudioContext();
           loadAbortControllerRef.current?.abort();
           const controller = new AbortController();
           loadAbortControllerRef.current = controller;

@@ -1,4 +1,5 @@
 use super::cheats_apply::CheatApplySummary;
+use super::compress_trim_batch::rename_reported_path;
 use super::*;
 
 use rom_weaver_core::{PatchHandler, format_human_bytes};
@@ -60,6 +61,33 @@ fn fill_solid_comment_with_codes(
         && metadata.comment.is_none()
     {
         metadata.comment = Some(summary.comment(codes));
+    }
+}
+
+/// SOLID and DPS patches store the name of their own file. One that is written under a
+/// temporary name first must still store the name of `output`.
+fn keep_stored_patch_name(
+    options: &mut Option<PatchCreateFormatOptions>,
+    format_name: &str,
+    output: &Path,
+) {
+    match (format_name, options) {
+        ("DPS", options @ None) => {
+            *options = Some(PatchCreateFormatOptions::DpsFinalPath(output.to_path_buf()));
+        }
+        ("SOLID", options) => {
+            let options = options.get_or_insert_with(|| {
+                PatchCreateFormatOptions::Solid(SolidPatchMetadata::default())
+            });
+            if let PatchCreateFormatOptions::Solid(metadata) = options
+                && metadata.hack.is_none()
+            {
+                // The same fallback as the SOLID writer, for a name that is not UTF-8.
+                let hack = output.file_stem().and_then(|stem| stem.to_str());
+                metadata.hack = Some(hack.unwrap_or("patch").to_string());
+            }
+        }
+        _ => {}
     }
 }
 
@@ -332,6 +360,12 @@ impl CliApp {
     }
 
     pub(super) fn run_patch_create(&self, args: PatchCreateCommand) -> AppRunOutcome {
+        let report = self.patch_create_report(args);
+        self.finish("patch-create", report)
+    }
+
+    /// The whole of `patch create` up to its report, so `convert` can finish it under its own name.
+    pub(super) fn patch_create_report(&self, args: PatchCreateCommand) -> OperationReport {
         let mut solid_options = solid_create_options(&args);
         trace!(
             original = %args.original.display(),
@@ -350,13 +384,12 @@ impl CliApp {
         let base_context = self.context(args.threads);
         let probe_threads = base_context.single_thread_execution();
         if args.plan {
-            let report = self.run_patch_create_plan(
+            return self.run_patch_create_plan(
                 &args,
                 solid_options.is_some(),
                 &base_context,
                 probe_threads,
             );
-            return self.finish("patch-create", report);
         }
         let PatchCreateSetup {
             output,
@@ -370,7 +403,7 @@ impl CliApp {
             &probe_threads,
         ) {
             Ok(setup) => setup,
-            Err(report) => return self.finish("patch-create", *report),
+            Err(report) => return *report,
         };
 
         // Derive the modified ROM from cheat codes when `--code` or `--cheat` is
@@ -392,7 +425,7 @@ impl CliApp {
             Some(requested_format.clone()),
         ) {
             Ok(source) => source,
-            Err(report) => return self.finish("patch-create", *report),
+            Err(report) => return *report,
         };
         fill_solid_comment_with_codes(solid_options.as_mut(), cheat_summary.as_ref(), &args.codes);
         let handler = match self.resolve_patch_create_handler(
@@ -402,7 +435,7 @@ impl CliApp {
             &probe_threads,
         ) {
             Ok(handler) => handler,
-            Err(report) => return self.finish("patch-create", *report),
+            Err(report) => return *report,
         };
         let create_output = match self.patch_create_output_path(
             &args,
@@ -413,20 +446,56 @@ impl CliApp {
             &probe_threads,
         ) {
             Ok(create_output) => create_output,
-            Err(report) => return self.finish("patch-create", *report),
+            Err(report) => return *report,
         };
+        let create_failed = |error| {
+            OperationReport::failed_with_error(
+                OperationFamily::Patch,
+                Some(handler.descriptor().name.to_string()),
+                "create",
+                error,
+                context.single_thread_execution(),
+            )
+        };
+        // `--force` over an existing file builds a sibling first, so a failed or
+        // cancelled run keeps the original.
+        let staged_output = match StagedOutput::new(&create_output) {
+            Ok(staged_output) => staged_output,
+            Err(error) => return create_failed(error),
+        };
+        let mut format_options =
+            solid_options.or(args.ppf_undo.then_some(PatchCreateFormatOptions::PpfUndo));
+        if staged_output.is_staged() {
+            keep_stored_patch_name(
+                &mut format_options,
+                handler.descriptor().name,
+                &create_output,
+            );
+        }
         let request = PatchCreateRequest {
             original: args.original,
             modified: modified_path,
-            output: create_output.clone(),
+            output: staged_output.path().to_path_buf(),
             format: handler.descriptor().name.to_string(),
         };
-        let mut report = self.create_patch_with_handler(
-            handler.as_ref(),
-            &request,
-            solid_options.or(args.ppf_undo.then_some(PatchCreateFormatOptions::PpfUndo)),
-            &context,
-        );
+        let mut report =
+            self.create_patch_with_handler(handler.as_ref(), &request, format_options, &context);
+        if staged_output.is_staged() {
+            if report.status == OperationStatus::Succeeded {
+                // A cancel that lands after the create still keeps the original.
+                report = match context
+                    .cancel()
+                    .check()
+                    .and_then(|()| staged_output.commit())
+                {
+                    Ok(()) => report,
+                    Err(error) => create_failed(error),
+                };
+            }
+            report = rename_reported_path(report, &request.output, &create_output);
+        } else if report.status != OperationStatus::Succeeded {
+            discard_in_progress_output(&create_output);
+        }
         if report.status == OperationStatus::Succeeded {
             self.warn_patch_create_container_inputs(
                 &mut report,
@@ -461,7 +530,7 @@ impl CliApp {
         if report.status == OperationStatus::Succeeded {
             report = Self::attach_emitted_files_details(report, vec![create_output.clone()], None);
         }
-        self.finish("patch-create", report)
+        report
     }
 
     fn warn_patch_create_container_inputs(
@@ -1128,7 +1197,7 @@ impl CliApp {
     /// `patch create` diffs the original's own bytes, while `patch apply` opens
     /// containers and disc sheets. Refuse those, or the diff would compare a
     /// container with the ROM inside it.
-    fn check_patch_create_patch_inputs(
+    pub(super) fn check_patch_create_patch_inputs(
         &self,
         args: &PatchCreateCommand,
         context: &OperationContext,

@@ -82,7 +82,10 @@ type OfflineWarmupDisplayProgress = {
   cachedFiles?: number;
   /** Human description of the unit the progress event is about. */
   detail?: { kind: string; name: string } | null;
+  /** The percent to show, counted up by `useCountingPercent`; derived from the totals when absent. */
+  displayPercent?: number | null;
   fileTail?: OfflineInstallTail;
+  partialFiles?: number;
   /**
    * The install stage that emitted these combined precache and warm-up totals.
    */
@@ -107,7 +110,7 @@ type OfflineWarmupDisplayProgress = {
  * precache plus the warm-up set - so one percentage covers the whole install.
  */
 const offlineWarmupPercent = (progress: OfflineWarmupDisplayProgress | null): number | null =>
-  !progress || progress.ready ? null : offlineInstallPercent(progress);
+  !progress || progress.ready ? null : (progress.displayPercent ?? offlineInstallPercent(progress));
 
 /**
  * Human wording for a warm-up unit, for the status detail line. Prefers the
