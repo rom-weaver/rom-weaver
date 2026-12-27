@@ -12,6 +12,7 @@ import {
   planRoutedDrop,
   readDropEntries,
 } from "../../src/public/react/drop-destination.ts";
+import { readConvertMode } from "../../src/webapp/convert-mode.ts";
 import { GUIDE_CONVERSIONS, guideFilesFor } from "../../src/webapp/guide-conversion.ts";
 
 const counts = (...names: string[]) => countDropEntries(names.map((name) => ({ name })));
@@ -109,8 +110,27 @@ describe("planDropDestinations", () => {
     expect(plan("Pokemon Red.gb", "Pokemon Red.sav")).toEqual({ destinations: ["test"], mixed: false });
   });
 
-  it("asks whether to edit or play a save alone, and sends saves with patches to Apply", () => {
-    expect(plan("Pokemon Red.sav")).toEqual({ destinations: ["save-editor", "test"], mixed: false });
+  it("sends every save it offers to convert to the Saves side of Convert", () => {
+    const names = [
+      "a.sav",
+      "a.srm",
+      "a.mcr",
+      "a.dsv",
+      "a.sps",
+      "a.gsv",
+      "a.vmp",
+      "a.psv",
+      "a.gci",
+      "MemoryCardA.USA.raw",
+    ];
+    for (const name of names) {
+      expect(plan(name).destinations, name).toContain("convert");
+      expect(readConvertMode([new File([], name)]), name).toBe("saves");
+    }
+  });
+
+  it("asks whether to edit, convert, or play a save alone, and sends saves with patches to Apply", () => {
+    expect(plan("Pokemon Red.sav")).toEqual({ destinations: ["save-editor", "convert", "test"], mixed: false });
     expect(plan("Pokemon Red.sav", "fix.ips")).toEqual({ destinations: ["patcher"], mixed: false });
   });
 
@@ -384,5 +404,7 @@ describe("isUsableDropFile", () => {
     expect(isUsableDropFile("save-editor", "game.sav")).toBe(true);
     expect(isUsableDropFile("save-editor", "game.sfc")).toBe(false);
     expect(isUsableDropFile("convert", "game.chd")).toBe(true);
+    expect(isUsableDropFile("convert", "game.sav")).toBe(true);
+    expect(isUsableDropFile("convert", "fix.ips")).toBe(false);
   });
 });

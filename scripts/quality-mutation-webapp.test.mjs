@@ -91,7 +91,7 @@ test("mutants that no test reaches count as surviving, and skipped ones are repo
   assert.equal(summary.noCoverage, 1);
   assert.equal(summary.timeouts, 1);
   assert.equal(summary.unviable, 1);
-  assert.match(summary.exclusions, /^1 mutants in module-level code not run/);
+  assert.match(summary.exclusions, /^1 ignored mutants not run/);
   assert.deepEqual(
     summary.survivors.map(({ outcome }) => outcome),
     ["Survived", "NoCoverage", "Timeout"],

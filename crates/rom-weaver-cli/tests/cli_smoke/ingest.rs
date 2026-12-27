@@ -960,6 +960,87 @@ fn ingest_rom_archive_extracts_and_checksums() {
     assert_eq!(asset["platform"], "Nintendo Entertainment System");
 }
 
+fn compress_to_zip(inputs: &[&Path], archive: &Path) {
+    let mut args = vec!["compress", "--format", "zip", "--json"];
+    for input in inputs {
+        args.extend(["--input", input.to_str().expect("path")]);
+    }
+    args.extend(["--output", archive.to_str().expect("path")]);
+    command_stdout(&args, 0);
+}
+
+/// An extracted ROM reuses the checksums that extraction made: every variant a loose file has, and
+/// no second read.
+#[test]
+fn ingest_archived_rom_keeps_every_checksum_variant_without_another_read() {
+    let temp = setup_temp_dir();
+    let rom = temp.child("game.nes");
+    fs::write(rom.path(), with_nes_header(b"archived rom payload")).expect("rom fixture");
+    let archive = temp.child("game.zip");
+    compress_to_zip(&[rom.path()], archive.path());
+    let asset = |input: &Path, output: &str| {
+        let output = temp.child(output);
+        let terminal = ingest_terminal(&[
+            "ingest",
+            "--input",
+            input.to_str().expect("path"),
+            "--output",
+            output.path().to_str().expect("path"),
+            "--json",
+        ]);
+        terminal["details"]["ingest"]["assets"][0].clone()
+    };
+
+    let loose = asset(rom.path(), "loose");
+    let archived = asset(archive.path(), "archived");
+
+    let variants = loose["checksum_variants"].as_array().expect("variants");
+    assert!(variants.len() > 1, "{loose}");
+    assert_eq!(archived["checksum_variants"], loose["checksum_variants"]);
+    assert!(loose["checksum_ms"].is_u64(), "{loose}");
+    assert!(archived["checksum_ms"].is_null(), "{archived}");
+}
+
+/// `README.md` has a Mega Drive ROM extension.
+#[test]
+fn ingest_extracts_common_files_only_with_no_ignore() {
+    let temp = setup_temp_dir();
+    let rom = temp.child("game.nes");
+    let readme = temp.child("README.md");
+    fs::write(rom.path(), with_nes_header(b"rom payload")).expect("rom fixture");
+    fs::write(readme.path(), b"how to play").expect("readme fixture");
+    let archive = temp.child("game.zip");
+    compress_to_zip(&[rom.path(), readme.path()], archive.path());
+    let nested = temp.child("nested.zip");
+    compress_to_zip(&[archive.path()], nested.path());
+    for input in [&archive, &nested] {
+        for (extra, expected) in [
+            (&[][..], &["game.nes"][..]),
+            (&["--no-ignore"][..], &["README.md", "game.nes"][..]),
+        ] {
+            let output = setup_temp_dir();
+            let mut args = vec![
+                "ingest",
+                "--input",
+                input.path().to_str().expect("path"),
+                "--output",
+                output.path().to_str().expect("path"),
+                "--json",
+            ];
+            args.extend(extra);
+            let terminal = ingest_terminal(&args);
+            let mut names: Vec<_> = terminal["details"]["ingest"]["assets"]
+                .as_array()
+                .expect("assets")
+                .iter()
+                .map(|asset| asset["file_name"].as_str().expect("name"))
+                .collect();
+            names.sort_unstable();
+            assert_eq!(names, expected, "{}", input.path().display());
+        }
+    }
+}
+
 #[test]
 fn ingest_reports_small_rom_checksums_as_single_threaded() {
     let temp = setup_temp_dir();

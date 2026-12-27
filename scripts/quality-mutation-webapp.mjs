@@ -91,7 +91,7 @@ export function webappMutationSummary(report) {
     ...counts,
     noCoverage,
     equivalent: 0,
-    exclusions: `${notRun} mutants in module-level code not run; components, generated code and declarations out of scope`,
+    exclusions: `${notRun} ignored mutants not run; components, generated code and declarations out of scope`,
     survivors,
   };
 }

@@ -21,7 +21,7 @@ import { canPlay, isDiscSet } from "./drop-choices.ts";
 const logger = createLogger("drop-destination");
 
 /** The workflows a drop can be sent to. Ids match `WebappView`. */
-type DropDestination = "creator" | "patcher" | "playlist" | "save-editor" | "test" | "weave";
+type DropDestination = "convert" | "creator" | "patcher" | "playlist" | "save-editor" | "test" | "weave";
 
 type DropFileKind = "backup" | "patch" | "rom" | "save" | "unknown";
 
@@ -156,7 +156,7 @@ const countDropEntries = (entries: readonly DropEntry[]): DropCounts => {
  * - a weave, with or without companion files → Apply or Weave
  * - patches only, or one ROM with patches → Apply
  * - one ROM with a save → Test, which loads the save with it
- * - saves only → the Save Editor, or Test, which holds the save for the next ROM
+ * - saves only → the Save Editor, Convert, or Test, which holds the save for the next ROM
  * - one ROM → Apply or Test, and whatever else `planRomChoices` finds for its name
  * - the numbered discs of one game → Playlist or Create
  * - two or more ROMs → Create
@@ -166,7 +166,8 @@ const planDropDestinations = ({ discSet, patches, weaves, roms, saves, unknown }
   const inputs = roms + unknown;
   let plan: DropPlan;
   if (weaves > 0) plan = { destinations: ["patcher", "weave"], mixed: false };
-  else if (inputs === 0 && patches === 0) plan = { destinations: saves ? ["save-editor", "test"] : [], mixed: false };
+  else if (inputs === 0 && patches === 0)
+    plan = { destinations: saves ? ["save-editor", "convert", "test"] : [], mixed: false };
   else if (inputs === 0) plan = { destinations: ["patcher"], mixed: false };
   else if (inputs === 1 && patches === 0 && saves > 0) plan = { destinations: ["test"], mixed: false };
   else if (inputs === 1) plan = { destinations: patches ? ["patcher"] : ["patcher", "test"], mixed: false };
@@ -226,7 +227,7 @@ const isWrongPageDrop = (view: string, entries: readonly DropEntry[]): boolean =
 };
 
 const USABLE_KINDS: Record<string, readonly DropFileKind[]> = {
-  convert: ["rom", "unknown"],
+  convert: ["rom", "save", "unknown"],
   creator: ["patch", "rom", "unknown"],
   extract: ["rom", "unknown"],
   identify: ["rom", "unknown"],

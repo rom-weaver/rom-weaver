@@ -227,6 +227,42 @@ fn tui_recipe_replays_output_header_strip() {
 }
 
 #[test]
+fn tui_recipe_keeps_the_answers_for_each_patch() {
+    let temp = fixture();
+    let mut command = isolated_command(&temp);
+    command.args([
+        "patch",
+        "apply",
+        "--input",
+        "game.nes",
+        "--patch",
+        "main.ips",
+        "--tui",
+        "--output",
+        "out.nes",
+        "--no-compress",
+    ]);
+    let (status, transcript) = run_on_terminal(
+        command,
+        &[
+            ("  name", b"Better Colors\n"),
+            ("  version", b"1.2\n"),
+            ("  author", b"Ann\n"),
+            ("optional (starts deselected)?", b"y"),
+            ("Output file name", b"\n"),
+        ],
+    );
+    assert!(status.success(), "{transcript}");
+    let recipe = fs::read(temp.child("rom-weaver-weave.json").path()).expect("recipe");
+    let recipe: Value = serde_json::from_slice(&recipe).expect("recipe JSON");
+    let patch = &recipe["patches"][0];
+    assert_eq!(patch["name"], "Better Colors", "{recipe}");
+    assert_eq!(patch["version"], "1.2", "{recipe}");
+    assert_eq!(patch["author"], "Ann", "{recipe}");
+    assert_eq!(patch["optional"], true, "{recipe}");
+}
+
+#[test]
 fn tui_rejects_cheats_before_writing_outputs() {
     for extra in [
         vec!["--code", "AKE-LVS", "--code-kind", "game-genie"],
