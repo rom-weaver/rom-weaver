@@ -734,7 +734,7 @@ The script imports nothing outside Node, so the dry-run and publish jobs install
 | `cargo-publish-dry-run` | nothing - gates npm and draft publication on crates.io accepting Cargo metadata |
 | `emulator-runtime-reuse`, `emulator-runtime` | nothing - verify the release pull request's four runtimes, or build them from source when any does not verify |
 | `publish-emulator-runtime` | Linux, macOS Intel/Apple Silicon, and Windows x64 runtimes, SHA-256 sidecars, and corresponding source archives on the draft release |
-| `static-webapp` | `rom-weaver-webapp.zip` on the draft release + signed build provenance |
+| `static-webapp` | `rom-weaver-webapp.zip` and its `.sha256` on the draft release + signed build provenance |
 | `npm-build` | nothing registry-facing - builds and dry-runs the 9 platform packages, attaches the identify data and CLI documentation to the draft; runs beside `semver-check` |
 | `publish-npm` | 9 platform packages → launcher → unscoped alias, in that order; the one npm job that waits for `semver-check` |
 | `build-containers` | nothing registry-facing - the four single-architecture images as OCI archives, built beside `publish-npm` |

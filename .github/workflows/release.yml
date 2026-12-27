@@ -723,8 +723,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          sha256sum rom-weaver-webapp.zip > rom-weaver-webapp.zip.sha256
           gh release upload "v${{ needs.release.outputs.version }}" \
-            rom-weaver-webapp.zip \
+            rom-weaver-webapp.zip rom-weaver-webapp.zip.sha256 \
             --repo "$GITHUB_REPOSITORY" --clobber
 
       # Build provenance binds the ZIP digest to this workflow run and source commit.

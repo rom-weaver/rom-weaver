@@ -1896,6 +1896,7 @@ fn root_help_groups_commands_in_order() {
                         "setup",
                         "database",
                         "emulator",
+                        "serve",
                         "completions",
                         "man",
                         "help"

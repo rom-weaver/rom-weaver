@@ -9,6 +9,7 @@ Do not mount rom-weaver at the root of an origin that also serves other apps. At
 <!-- START doctoc -->
 ## Table of contents
 
+- [On one computer](#on-one-computer)
 - [Docker](#docker)
   - [Run the published image](#run-the-published-image)
   - [Run with Compose](#run-with-compose)
@@ -21,6 +22,16 @@ Do not mount rom-weaver at the root of an origin that also serves other apps. At
 - [Host integration](#host-integration)
 
 <!-- END doctoc -->
+
+## On one computer
+
+With the [CLI](../how-to/install-cli.md) installed, this runs the webapp at `http://localhost:8080/` without Docker or a certificate:
+
+```bash
+rom-weaver serve
+```
+
+It answers only this computer. The first run downloads the webapp; [Serve the web app](../reference/cli.md#serve-the-web-app) lists its flags.
 
 ## Docker
 

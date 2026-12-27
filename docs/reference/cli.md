@@ -12,6 +12,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 - [Binary pipelines](#binary-pipelines)
 - [Reaching inside archives](#reaching-inside-archives)
 - [Convert](#convert)
+- [Serve the web app](#serve-the-web-app)
 - [Native ROM testing](#native-rom-testing)
   - [Runtime cores](#runtime-cores)
 - [Identify](#identify)
@@ -91,6 +92,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 | `header repair` | Repair the checksums in a ROM's internal header. |
 | `playlist` | Write an `.m3u` disc-change playlist for a multi-disc game, or a RetroArch `.lpl` playlist that lists each file under the name Identify finds. |
 | `rename` | Rename discs or an MSU-1 audio pack, and check the pack's tracks. |
+| `serve` | Run the web app on this computer. |
 | `setup` | Install the offline identify and cheat databases. |
 | `database` | List, install, update, and remove identify database packs. |
 | `completions` | Print a tab-completion script for your shell. |
@@ -299,6 +301,17 @@ A differential CHD input needs `--parent PARENT.chd`, as `extract` does. Any oth
 A `convert` dry run checks a plain input completely. For a container input it checks the target, `--select`, and the output name, and notes that the contents are checked only by the real run.
 
 Unpacked files go to a private temporary directory in the working directory, so a conversion can need free space for the uncompressed disc as well as the output.
+
+## Serve the web app
+
+`rom-weaver serve` runs the web app at `http://localhost:8080/` until Ctrl-C. The browser does the work, so no file passes through the command. It listens on the loopback addresses `127.0.0.1` and `::1` only. Browsers grant the app's threads and storage to a plain HTTP page only on such an address; [self-hosting](../hosting/self-hosting.md) covers HTTPS for other devices.
+
+| Flag | Meaning |
+| --- | --- |
+| `--port PORT` | The port to listen on. The default is 8080. Browsers keep the app's settings and saves per port. |
+| `--web-dir DIR` | Serve an unpacked copy of `rom-weaver-webapp.zip`, or your own build, instead of downloading one. |
+
+The first run downloads this version's `rom-weaver-webapp.zip` and `.sha256` file from the matching GitHub release, about 100 MB, verifies the digest, and unpacks it into `web/VERSION` beside the native identify database. Later runs need no network access.
 
 ## Native ROM testing
 

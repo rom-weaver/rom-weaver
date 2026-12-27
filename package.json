@@ -101,6 +101,7 @@
     "docs/man/rom-weaver-save-inspect.1",
     "docs/man/rom-weaver-save-list-games.1",
     "docs/man/rom-weaver-save-set.1",
+    "docs/man/rom-weaver-serve.1",
     "docs/man/rom-weaver-setup.1",
     "docs/man/rom-weaver-test.1",
     "docs/man/rom-weaver-trim.1",

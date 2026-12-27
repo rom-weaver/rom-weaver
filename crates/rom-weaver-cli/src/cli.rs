@@ -288,6 +288,20 @@ enum CliCommand {
     Test(crate::rom_test::TestCommand),
     #[command(about = "Install or inspect the optional native emulator runtime")]
     Emulator(crate::emulator_runtime::EmulatorCommand),
+    #[command(
+        about = "Run the web app on this computer",
+        long_about = "\
+Run the web app on this computer at http://localhost:8080/ until you press
+Ctrl-C. The browser does the work, so your files are not sent anywhere.
+
+The first run downloads this version's web app from its GitHub release, about
+100 MB, checks its SHA-256, and keeps it in the per-user data directory.
+--web-dir serves a copy you unpacked or built yourself instead.
+
+It listens on this computer only. To reach the app from another device, host it
+over HTTPS; see the self-hosting guide."
+    )]
+    Serve(crate::serve::ServeCommand),
     /// Top-level spelling of `patch apply`. Normalized away in [`main_entry`]
     /// before dispatch, so it never reaches the shared `Commands` enum.
     #[command(
@@ -398,6 +412,7 @@ const COMMAND_GROUPS: &[(&str, &[&str])] = &[
             "setup",
             "database",
             "emulator",
+            "serve",
             "completions",
             "man",
             "help",
@@ -846,6 +861,8 @@ fn print_native_command_outcome(
                 "execute",
                 if cancelled {
                     "operation.cancelled"
+                } else if command == "serve" {
+                    "cli.serve"
                 } else {
                     "cli.emulator"
                 },
@@ -926,11 +943,15 @@ fn run_native_command(cli: &Cli, mode: OutputMode, command: &str) -> ExitCode {
         "running command"
     );
     tracing::debug!(options = ?cli, "native command options");
-    if matches!(cli.command, CliCommand::Test(_) | CliCommand::Emulator(_)) {
+    if matches!(
+        cli.command,
+        CliCommand::Test(_) | CliCommand::Emulator(_) | CliCommand::Serve(_)
+    ) {
         install_cancel_handler(mode);
         let result = match &cli.command {
             CliCommand::Test(args) => crate::rom_test::run(args, cli.dry_run),
             CliCommand::Emulator(args) => crate::emulator_runtime::run(args, cli.dry_run),
+            CliCommand::Serve(args) => crate::serve::run(args, cli.dry_run, mode),
             _ => unreachable!(),
         };
         return print_native_command_outcome(result, mode, command, cli.dry_run);
@@ -1189,6 +1210,7 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
     let native_command = match &cli.command {
         CliCommand::Test(_) => Some("test"),
         CliCommand::Emulator(_) => Some("emulator"),
+        CliCommand::Serve(_) => Some("serve"),
         CliCommand::Completions { .. } => Some("completions"),
         CliCommand::Man { .. } => Some("man"),
         CliCommand::Formats { .. } => Some("formats"),

@@ -36,6 +36,8 @@ mod rom_test;
 mod save_command;
 mod save_convert;
 #[cfg(not(target_arch = "wasm32"))]
+mod serve;
+#[cfg(not(target_arch = "wasm32"))]
 mod stdout_output;
 #[cfg(not(target_arch = "wasm32"))]
 mod streams;
