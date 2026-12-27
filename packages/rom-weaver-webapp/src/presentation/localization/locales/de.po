@@ -7280,6 +7280,11 @@ msgstr "Probiere deine ROM aus."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.hackLinks"
+msgstr "ROM-Hack-Websites"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.headerLabel"
 msgstr "ROM-Header"
 

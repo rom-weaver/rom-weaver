@@ -1150,7 +1150,7 @@ pub(super) fn describe_expected_state(
         return;
     }
     let Some(databases) = load_installed_identify_databases("expected-state lookup", || {
-        IdentifyDatabaseSet::load(&[])
+        IdentifyDatabaseSet::load(&[], None)
     }) else {
         return;
     };
@@ -1486,7 +1486,7 @@ mod tests {
     #[test]
     fn expected_rom_fields_add_the_title_and_the_missing_checksums() {
         let temp = TempDir::new().expect("temp dir");
-        let databases = IdentifyDatabaseSet::load(&[test_pack(temp.path())])
+        let databases = IdentifyDatabaseSet::load(&[test_pack(temp.path())], None)
             .expect("load")
             .expect("packs");
         let checks = WeaveChecks {
@@ -1620,7 +1620,7 @@ mod tests {
     #[test]
     fn expected_rom_fields_stay_silent_when_nothing_matches() {
         let temp = TempDir::new().expect("temp dir");
-        let databases = IdentifyDatabaseSet::load(&[test_pack(temp.path())])
+        let databases = IdentifyDatabaseSet::load(&[test_pack(temp.path())], None)
             .expect("load")
             .expect("packs");
         let checks = WeaveChecks {

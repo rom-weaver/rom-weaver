@@ -198,6 +198,42 @@ test("several dropped ROMs are each identified and get their own card", async ()
   expect(host.querySelectorAll(".workflow-file-list > *")).toHaveLength(2);
 });
 
+test("a dropped ROM and a checksum search both show the match's hack links", async () => {
+  // The lookups leave the links out unless the page asks for them.
+  const matchesFor = (options, url) => [
+    {
+      ...gbaMatch("Tetris (World) (Rev 1)"),
+      ...(options.includeHackLinks
+        ? { hackLinks: [{ kind: "direct", label: "Tetris: hacks", site: "Site", url }] }
+        : {}),
+    },
+  ];
+  const checksumUrl = "https://example.com/checksum";
+  const fileUrl = "https://example.com/file";
+  const isLinked = (url) => host.querySelector(`a[href="${url}"]`) !== null;
+  lookupExpectedRom.mockImplementation(async (_checks, options) => ({
+    matches: matchesFor(options, checksumUrl),
+    status: "matched",
+  }));
+  identifyRom.mockImplementation(async (file, _name, options) => ({
+    candidates: [candidate(file.name, "matched", matchesFor(options, fileUrl))],
+    input: file.name,
+    status: "matched",
+  }));
+  await mountIdentifyForm();
+  setHashInput("3610A686");
+  submitSearch();
+  await chooseRelease("Tetris (World) (Rev 1)");
+  await waitFor(() => isLinked(checksumUrl));
+
+  const input = host.querySelector("#identify-input-picker");
+  const transfer = new DataTransfer();
+  transfer.items.add(new File([new Uint8Array([1])], "tetris.gba"));
+  input.files = transfer.files;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  await waitFor(() => isLinked(fileUrl));
+});
+
 test("several unknown ROMs each show one calm no-match notice and no error", async () => {
   identifyRom.mockImplementation(async (file) => ({
     candidates: [candidate(file.name, "unknown")],

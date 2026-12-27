@@ -332,6 +332,7 @@ impl CliApp {
             input: source,
             output: out_dir,
             database,
+            hack_links,
             select,
             sidecar_names,
             sidecar_only,
@@ -372,7 +373,10 @@ impl CliApp {
                 return self.finish("ingest", report);
             }
         }
-        let identify_database = match IdentifyDatabaseSet::load(&database) {
+        let identify_database = match IdentifyDatabaseSet::load(
+            &database,
+            Some(identify_hack_links::HackLinkSource::new(hack_links, None)),
+        ) {
             Ok(identify_database) => identify_database,
             Err(error) => {
                 return self.finish(

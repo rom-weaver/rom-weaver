@@ -241,7 +241,7 @@ describe("loadIdentifyFindEntries", () => {
     ]);
     expect(identifyMocks.lookupExpectedRom).toHaveBeenCalledWith(
       { checksums: { crc32: "3337ec46" } },
-      { signal: undefined },
+      { includeHackLinks: true, signal: undefined },
     );
     expect(identifyMocks.searchExpectedRomTitles).not.toHaveBeenCalled();
   });

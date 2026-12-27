@@ -7280,6 +7280,11 @@ msgstr "ROM emulator online: play and test your ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.hackLinks"
+msgstr "ROM hack websites"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.headerLabel"
 msgstr "ROM header"
 
