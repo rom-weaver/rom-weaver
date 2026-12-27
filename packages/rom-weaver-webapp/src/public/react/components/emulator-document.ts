@@ -476,6 +476,9 @@ const createReportCoreErrors = (gameId: string) => `
         });
       })();`;
 
+const coreErrorsScript = (gameName: string, options: EmulatorDocumentOptions) => `
+    <script>${createReportCoreErrors(options.saveId || gameName)}</script>`;
+
 /** A slow connection MUST NOT end a load, so past this the page only says that it takes long. */
 const PLAYER_LOAD_SLOW_SECONDS = 120;
 
@@ -1046,12 +1049,7 @@ const dolphinPlayerScripts = (gameName: string, { headless, saveId, wii }: Emula
 
 const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDocumentOptions) => `
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
-    <script>${PREPARE_EMULATORJS}</script>${
-      core === "3ds"
-        ? `
-    <script>${createReportCoreErrors(options.saveId || gameName)}</script>`
-        : ""
-    }
+    <script>${PREPARE_EMULATORJS}</script>${core === "3ds" ? coreErrorsScript(gameName, options) : ""}
     <script>${createFast7zScript()}</script>
     <script>${core === PS2_CORE ? createPs2DiscScript(!options.headless) : gameFileScript(gameName, core)}</script>${
       core === PS2_CORE

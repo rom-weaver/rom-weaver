@@ -1,0 +1,206 @@
+import type { MessageId } from "../../presentation/localization/catalog.ts";
+import type { ProgressViewModel } from "../../presentation/workflow-presentation.ts";
+import { ChecksumRow } from "./components/ds/checksum-list.tsx";
+import { FileProgress, Notice } from "./components/ds/feedback.tsx";
+import { dismissClosedGameNotice, type EmulatorSessionEntry, removeMsu1Pack } from "./emulator-session-store.ts";
+import { useUiLocalizer } from "./settings-context.tsx";
+import { StorageFullRecovery } from "./storage-full-recovery.tsx";
+
+type EmulatorError = {
+  blocksPlayer?: boolean;
+  code?: string;
+  detail: string;
+  /** The game and kind of save that could not be stored. Loading a ROM again MUST NOT be offered for it. */
+  failedSave?: string;
+  summary: string;
+};
+
+const progressValue = (progress: ProgressViewModel) => {
+  if (progress.throughputText) return progress.throughputText;
+  return progress.percent === null ? "working" : `${progress.percent}%`;
+};
+
+const RomLoadProgress = ({ progress }: { progress: ProgressViewModel | null }) => {
+  if (!progress) return null;
+  return (
+    <div aria-live="polite" className="emulator-load-progress">
+      <FileProgress
+        indeterminate={progress.indeterminate}
+        label={progress.label || "Preparing the ROM..."}
+        percent={progress.visualPercent}
+        value={progressValue(progress)}
+      />
+    </div>
+  );
+};
+
+const TestErrorNotice = ({
+  error,
+  onDismiss,
+  onRetry,
+  retryFile,
+}: {
+  error: EmulatorError;
+  onDismiss: () => void;
+  onRetry: () => void;
+  retryFile: File | undefined;
+}) => (
+  <Notice id="emulator-test-error" level="error" onDismiss={error.blocksPlayer ? undefined : onDismiss}>
+    <b>{error.summary}</b> {error.detail}
+    <StorageFullRecovery
+      code={error.code}
+      message={error.detail}
+      onRetry={retryFile && !error.failedSave ? onRetry : undefined}
+    />
+  </Notice>
+);
+
+/** What the Test view has to say above its drop zone. */
+const TestNotices = ({
+  closedGameName,
+  currentGame,
+  error,
+  ignoredSaves,
+  invalidFds,
+  onDismissError,
+  onDismissIgnoredSaves,
+  onDismissSaveNotice,
+  onRetry,
+  retryFile,
+  saveNotice,
+}: {
+  closedGameName: string | null;
+  currentGame: EmulatorSessionEntry | null;
+  error: EmulatorError | null;
+  ignoredSaves: { names: string[]; used: string } | undefined;
+  invalidFds: boolean;
+  onDismissError: () => void;
+  onDismissIgnoredSaves: () => void;
+  onDismissSaveNotice: () => void;
+  onRetry: () => void;
+  retryFile: File | undefined;
+  saveNotice: { detail: MessageId; summary: MessageId } | undefined;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <>
+      {!currentGame && closedGameName ? (
+        <Notice id="emulator-test-closed-game" level="info" onDismiss={dismissClosedGameNotice}>
+          <b>{localizer.message("ui.test.closedGame.summary", { fileName: closedGameName })}</b>{" "}
+          {localizer.message("ui.test.closedGame.detail")}
+        </Notice>
+      ) : null}
+      {ignoredSaves ? (
+        <Notice id="emulator-test-ignored-saves" level="warn" onDismiss={onDismissIgnoredSaves}>
+          <b>Only one save loads at a time.</b> Used {ignoredSaves.used}; ignored {ignoredSaves.names.join(", ")}.
+        </Notice>
+      ) : null}
+      {saveNotice ? (
+        <Notice id="emulator-test-save-unread" level="warn" onDismiss={onDismissSaveNotice}>
+          <b>{localizer.message(saveNotice.summary)}</b> {localizer.message(saveNotice.detail)}
+        </Notice>
+      ) : null}
+      {invalidFds && currentGame ? (
+        <Notice id="emulator-test-invalid-fds" level="error">
+          <b>Cannot play {currentGame.fileName}.</b> The file does not contain a Famicom Disk System disk signature.
+          Choose a valid FDS disk image.
+        </Notice>
+      ) : null}
+      {error ? (
+        <TestErrorNotice error={error} onDismiss={onDismissError} onRetry={onRetry} retryFile={retryFile} />
+      ) : null}
+    </>
+  );
+};
+
+const GameChecksums = ({ game }: { game: EmulatorSessionEntry }) => {
+  const localizer = useUiLocalizer();
+  return (
+    <div className="cks emulator-player-copy">
+      <div className="ckrows">
+        <ChecksumRow label="NAME" value={game.fileName} />
+        {game.checksum ? (
+          <ChecksumRow label={game.saveIds ? localizer.message("ui.test.saveId") : "SHA-1"} value={game.checksum} />
+        ) : null}
+      </div>
+    </div>
+  );
+};
+
+const Msu1RemoveButton = ({ game }: { game: EmulatorSessionEntry }) => {
+  const localizer = useUiLocalizer();
+  if (!(game.msu1Pack || game.pendingMsu1Files)) return null;
+  return (
+    <button className="btn ghost slim" onClick={() => removeMsu1Pack(game.id)} type="button">
+      {localizer.message("ui.test.msu1.remove")}
+    </button>
+  );
+};
+
+/** Whether the game's MSU-1 pack is loading or attached, and what the pack lacks. */
+const Msu1Status = ({ game }: { game: EmulatorSessionEntry }) => {
+  const localizer = useUiLocalizer();
+  if (game.pendingMsu1Files) return <p role="status">{localizer.message("ui.test.msu1.loading")}</p>;
+  if (!game.msu1Pack) return null;
+  const { plan } = game.msu1Pack;
+  return (
+    <>
+      <p role="status">{localizer.message("ui.test.msu1.attached")}</p>
+      {plan.has_data_file ? null : (
+        <Notice level="warn">{localizer.message("ui.msu1.noDataFile", { file: `${plan.pack_name}.msu` })}</Notice>
+      )}
+      {plan.bad_tracks.length ? (
+        <Notice level="warn">{localizer.message("ui.msu1.badTracks", { tracks: plan.bad_tracks.join(", ") })}</Notice>
+      ) : null}
+    </>
+  );
+};
+
+const SaveWarningsNotice = ({ warnings }: { warnings: readonly string[] | undefined }) => {
+  const localizer = useUiLocalizer();
+  if (!warnings?.length) return null;
+  return <Notice level="warn">{localizer.message("ui.test.save.warnings", { warnings: warnings.join("; ") })}</Notice>;
+};
+
+const PlayerLoadNotice = ({ status }: { status: "failed" | "slow" | undefined }) => {
+  const localizer = useUiLocalizer();
+  if (status === "failed") {
+    return (
+      <Notice id="emulator-test-player-failed" level="error">
+        <b>{localizer.message("ui.test.playerFailed.summary")}</b> {localizer.message("ui.test.playerFailed.detail")}
+      </Notice>
+    );
+  }
+  if (status === "slow") {
+    return (
+      <Notice id="emulator-test-player-slow" level="warn">
+        <b>{localizer.message("ui.test.playerSlow.summary")}</b> {localizer.message("ui.test.playerSlow.detail")}
+      </Notice>
+    );
+  }
+  return null;
+};
+
+/** Holds the player's place while the game cannot play yet. */
+const PlayerPlaceholder = ({ blocked, preparing }: { blocked: boolean; preparing: boolean }) => {
+  if (preparing) {
+    return (
+      <div className="emulator-player-loading">
+        <FileProgress indeterminate label="Preparing the ROM..." value="working" />
+      </div>
+    );
+  }
+  return blocked ? null : <div className="emulator-player-loading" />;
+};
+
+export {
+  type EmulatorError,
+  GameChecksums,
+  Msu1RemoveButton,
+  Msu1Status,
+  PlayerLoadNotice,
+  PlayerPlaceholder,
+  RomLoadProgress,
+  SaveWarningsNotice,
+  TestNotices,
+};
