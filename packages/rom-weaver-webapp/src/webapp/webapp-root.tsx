@@ -576,14 +576,18 @@ const openFind = () => {
   document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "/" }));
 };
 
+// The address of a 404 page does not change while it is shown.
+const subscribeNever = () => () => undefined;
+
 const NotFoundPage = ({ onSelectTab }: { onSelectTab: (id: string) => void }) => {
   const localizer = useUiLocalizer();
   const appBaseUrl = useAppBaseUrl();
-  // One 404 document serves every address, so the docs version waits until after hydration.
-  const [missingGuide, setMissingGuide] = useState(false);
-  useEffect(() => {
-    setMissingGuide(window.location.pathname.startsWith(`${appPathHref("docs", appBaseUrl)}/`));
-  }, [appBaseUrl]);
+  // One 404 document serves every address, so hydration reads the general page and the docs version follows it.
+  const missingGuide = useSyncExternalStore(
+    subscribeNever,
+    () => window.location.pathname.startsWith(`${appPathHref("docs", appBaseUrl)}/`),
+    () => false,
+  );
   const homeLink = (
     <a
       className={`btn ${missingGuide ? "ghost" : "primary"} not-found-home`}
