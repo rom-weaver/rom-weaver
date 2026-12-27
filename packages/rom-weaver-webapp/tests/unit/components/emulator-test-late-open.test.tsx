@@ -199,7 +199,7 @@ it("lets a kept ROM be played after an Apply result has opened, and after Stop",
   await vi.waitFor(() => expect(playing()).toEqual(["patched.nes"]));
   await pause();
   expect(playKept()?.disabled).toBe(false);
-  host.querySelector<HTMLButtonElement>('[aria-label="Stop and unload game"]')?.click();
+  host.querySelector<HTMLButtonElement>('[aria-label="Stop"]')?.click();
   await pause();
   expect(playing()).toEqual([]);
   expect(playKept()?.disabled).toBe(false);

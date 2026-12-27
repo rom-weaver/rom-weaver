@@ -5,6 +5,8 @@
 
 type PlayerSetting = {
   id: string;
+  /** EmulatorJS's own name for the setting, such as `shader`; empty when it is not known. */
+  name: string;
   label: string;
   info: string;
   value: string;
@@ -42,15 +44,51 @@ type PlayerMenuData = {
   cheats: PlayerCheat[];
 };
 
-/** Settings the app's own controls make moot. */
-const HIDDEN_PLAYER_SETTINGS = ["save-state-location", "menu-bar-button", "menubarBehavior"] as const;
+/** EmulatorJS downloads a state by default; the app keeps its states in the browser. */
+const PLAYER_DEFAULT_SETTINGS = `
+      EJS_defaultOptions = { ...(typeof EJS_defaultOptions === "object" ? EJS_defaultOptions : {}), "save-state-location": "browser" };`;
 
-const HIDE_PLAYER_SETTINGS = `
-      EJS_hideSettings = [...(typeof EJS_hideSettings === "object" ? EJS_hideSettings : []), ${HIDDEN_PLAYER_SETTINGS.map((name) => `"${name}"`).join(", ")}];`;
+/**
+ * EmulatorJS's rows carry no name. It asks `hideSettings` about each name just before it creates that row. Both calls
+ * are wrapped to write the name on the row. The script MUST run before `loader.js`.
+ */
+const TAG_PLAYER_SETTINGS = `
+      (() => {
+        const tagRows = (player) => {
+          const hidden = player && player.config && player.config.hideSettings;
+          if (!Array.isArray(hidden) || typeof player.createElement !== "function") return;
+          let name = null;
+          hidden.includes = (candidate) => {
+            const found = Array.prototype.includes.call(hidden, candidate);
+            name = found ? null : candidate;
+            return found;
+          };
+          const createElement = player.createElement;
+          player.createElement = function (type) {
+            const element = createElement.apply(this, arguments);
+            if (name && type === "div") {
+              element.dataset.ejsSetting = name;
+              name = null;
+            }
+            return element;
+          };
+        };
+        let emulator;
+        const previous = Object.getOwnPropertyDescriptor(window, "EJS_emulator");
+        Object.defineProperty(window, "EJS_emulator", {
+          configurable: true,
+          get: () => emulator,
+          set: (value) => {
+            emulator = value;
+            if (previous && previous.set) previous.set(value);
+            tagRows(value);
+          },
+        });
+      })();`;
 
 /** Declares `createPlayerMenu(getEmulator)` inside the player controls script. */
 const PLAYER_MENU_SCRIPT = `
-        const createPlayerMenu = (getEmulator) => {
+        const createPlayerMenu = (getEmulator, { showSaveInterval }) => {
           const PLAYERS = 4;
           const all = (root, selector) => (root ? [...root.querySelectorAll(selector)] : []);
           const text = (node) => (node && node.textContent ? node.textContent.trim() : "");
@@ -83,6 +121,7 @@ const PLAYER_MENU_SCRIPT = `
               const selected = buttons.find((button) => button.classList.contains("ejs_option_row_selected"));
               section.settings.push({
                 id: sectionTitle + "/" + label,
+                name: row.dataset.ejsSetting || "",
                 label,
                 info: row.title || "",
                 value: selected ? selected.getAttribute("ejs_value") : "",
@@ -130,7 +169,9 @@ const PLAYER_MENU_SCRIPT = `
             return {
               sections: readPages().map((section) => ({
                 title: section.title,
-                settings: section.settings.map(({ buttons, ...setting }) => setting),
+                settings: section.settings
+                  .filter((setting) => showSaveInterval || setting.name !== "save-save-interval")
+                  .map(({ buttons, ...setting }) => setting),
               })),
               controls: controlRows('[data-index="0"]').map((row) => {
                 const id = Number(row.getAttribute("data-id"));
@@ -249,4 +290,4 @@ const PLAYER_MENU_SCRIPT = `
         };`;
 
 export type { PlayerControl, PlayerMenuData, PlayerSetting };
-export { HIDE_PLAYER_SETTINGS, PLAYER_MENU_SCRIPT };
+export { PLAYER_DEFAULT_SETTINGS, PLAYER_MENU_SCRIPT, TAG_PLAYER_SETTINGS };

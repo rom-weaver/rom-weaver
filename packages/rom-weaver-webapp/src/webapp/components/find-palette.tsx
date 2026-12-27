@@ -2,7 +2,7 @@ import { Search } from "lucide-react";
 import type { KeyboardEvent, RefObject } from "react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Localizer } from "../../presentation/localization/index.ts";
-import { RomSearchResultSummary } from "../../public/react/components/ds/rom-expectation-card.tsx";
+import { RomSearchResultSummary } from "../../public/react/components/ds/rom-search-result-summary.tsx";
 import type { FindAction, FindEntry, FindIndex, FindKind, FindResult, FindSources } from "../find-index.ts";
 import { createFindIndex, loadGuideRoutes, loadIdentifyFindEntries, searchFind } from "../find-index.ts";
 import { appPathHref } from "../app-routes.ts";

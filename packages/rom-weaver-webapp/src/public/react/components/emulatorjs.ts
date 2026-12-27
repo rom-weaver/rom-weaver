@@ -120,6 +120,10 @@ const getEmulatorJsAspectRatio = (core?: string): string =>
  */
 const CHD_CAPABLE_CORES: ReadonlySet<string> = new Set(["psx", "segaMD", PS2_CORE]);
 
+/** Cores whose saves are a shared card or folders. They have no list of recent saves and no save check. */
+const CORES_WITHOUT_SAVE_LIST: ReadonlySet<string> = new Set(["3ds", "dolphin", "psp", PS2_CORE]);
+const coreKeepsSaveList = (core: string) => !CORES_WITHOUT_SAVE_LIST.has(core);
+
 /**
  * Cores that play a disc both as a plain image and as a compressed copy, so both use one save. A PlayStation 2 game
  * is left out, because every one of them saves to the same memory card.
@@ -321,6 +325,7 @@ const emulatorSystemZipUrl = (core: string): string | undefined =>
 export {
   N3DS_CORE,
   PS2_CORE,
+  coreKeepsSaveList,
   coreReadsChd,
   coreReadsZ3ds,
   coreSharesDiscSaves,

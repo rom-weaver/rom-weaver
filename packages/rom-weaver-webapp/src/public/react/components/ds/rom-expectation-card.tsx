@@ -1,10 +1,9 @@
 import { Fragment, type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { identifyDumpTagLabel, identifyMatchCountLabel } from "../../../../presentation/identify-status.ts";
+import { identifyMatchCountLabel } from "../../../../presentation/identify-status.ts";
 import { uniqueIdentifyDisplayNames } from "../../../../presentation/identify-title.ts";
 import type { ParsedWeaveChecks } from "../../../../types/weave.ts";
 import type { ExpectedRomTitle } from "../../../../lib/apply/expected-rom-lookup.ts";
 import { identifyRecordChecks } from "../../../../lib/identify/identify-record-checks.ts";
-import { displayTitle } from "../../../../lib/identify/title-index.mjs";
 import type {
   ParsedIdentifyExpectedComponent,
   ParsedIdentifyResolution,
@@ -17,8 +16,12 @@ import type { RomLookupMessages, useRomLookup } from "../../use-rom-lookup.ts";
 import { ChecksumList, ChecksumRow } from "./checksum-list.tsx";
 import { ExtractName } from "./extraction-tree.tsx";
 import { FileCard } from "./file-card.tsx";
-import { PlatformName } from "./platform-name.tsx";
 import { RomIdentificationReadouts } from "./rom-identification-readouts.tsx";
+import {
+  EXPECTED_ROM_CHECK_ORDER,
+  releaseComponentName,
+  RomSearchResultSummary,
+} from "./rom-search-result-summary.tsx";
 
 const EXPECTED_ROM_CHECK_LABELS: Record<string, string> = {
   crc32: "CRC32",
@@ -27,21 +30,12 @@ const EXPECTED_ROM_CHECK_LABELS: Record<string, string> = {
   sha256: "SHA-256",
 };
 
-const EXPECTED_ROM_CHECK_ORDER = ["crc32", "md5", "sha1", "sha256"] as const;
-
 const expectedCheckLabel = (algorithm: string) => EXPECTED_ROM_CHECK_LABELS[algorithm] || algorithm.toUpperCase();
 
 const orderExpectedAlgorithms = (checksums: Record<string, string>) =>
   [...EXPECTED_ROM_CHECK_ORDER, ...Object.keys(checksums).sort()].filter(
     (algorithm, index, all) => checksums[algorithm] && all.indexOf(algorithm) === index,
   );
-
-const releaseComponentName = (component: ParsedIdentifyExpectedComponent) => {
-  if (component.filename) return component.filename;
-  if (component.track !== undefined) return `Track ${component.track}`;
-  if (component.role) return component.role.replaceAll("_", " ");
-  return `Component ${component.ordinal + 1}`;
-};
 
 /* Rows for one checksum set. BYTES rides directly after CRC32: the two short
    ck-half rows must sit adjacent for the ckrows grid to pair them, matching the
@@ -344,33 +338,6 @@ const RomExpectationCard = ({
 };
 
 /** The shared title/release content used by Identify and shell Find results. */
-const RomSearchResultSummary = (
-  props: { kind: "title"; title: ExpectedRomTitle } | { kind: "version"; match: ParsedIdentifyTitleMatch },
-) => {
-  if (props.kind === "title")
-    return (
-      <>
-        <span className="identify-search-result-name">{props.title.name}</span>
-        <span className="identify-search-result-meta">
-          <PlatformName name={props.title.platform} />
-        </span>
-      </>
-    );
-  const { match } = props;
-  const dumpKinds = (match.dumpTags || []).filter((tag) => tag.trim()).map(identifyDumpTagLabel);
-  const details = [match.region, match.revision, ...dumpKinds].filter(Boolean);
-  return (
-    <>
-      <span className="identify-search-result-name">{displayTitle(match.name)}</span>
-      <span className="identify-search-result-meta">
-        <PlatformName name={match.platform} />
-        {details.length ? ` · ${details.join(" · ")}` : null}
-      </span>
-      <ReleaseChecksums components={match.expectedComponents} />
-    </>
-  );
-};
-
 /* One title from a name search, on one platform. The index holds base titles,
    so the platform is what separates two rows with the same name. */
 const RomTitleRow = ({
@@ -398,40 +365,6 @@ const RomTitleRow = ({
     </button>
   </div>
 );
-
-const ReleaseChecksums = ({ components }: { components: ParsedIdentifyExpectedComponent[] | undefined }) => {
-  const localizer = useUiLocalizer();
-  const hasUnheaderedNes = components?.some((component) => /\.unh$/iu.test(component.filename || ""));
-  const componentName = (component: ParsedIdentifyExpectedComponent) => {
-    if (/\.unh$/iu.test(component.filename || "")) return localizer.message("ui.identify.unheaderedRom");
-    if (hasUnheaderedNes && /\.nes$/iu.test(component.filename || ""))
-      return localizer.message("ui.identify.headeredRom");
-    return releaseComponentName(component);
-  };
-  const available = (components || [])
-    .map((component) => ({
-      component,
-      hasChecksums: EXPECTED_ROM_CHECK_ORDER.some((algorithm) => component[algorithm]),
-    }))
-    .filter(({ hasChecksums }) => hasChecksums);
-  if (!available.length) return null;
-  const hasMultipleComponents = available.length > 1;
-  if (!(hasMultipleComponents || hasUnheaderedNes)) return null;
-  return (
-    <span className="identify-search-result-components">
-      {available.map(({ component }) => (
-        <span
-          className="identify-search-result-component"
-          key={`${component.ordinal}/${component.filename || component.role}`}
-        >
-          {hasMultipleComponents || hasUnheaderedNes ? (
-            <span className="identify-search-result-component-name">{componentName(component)}</span>
-          ) : null}
-        </span>
-      ))}
-    </span>
-  );
-};
 
 const ReleaseChecksumDetails = ({ components }: { components: ParsedIdentifyExpectedComponent[] | undefined }) => {
   const localizer = useUiLocalizer();
@@ -898,7 +831,6 @@ export {
   databaseOnlyChecks,
   ROM_LOOKUP_MESSAGES,
   RomExpectationCard,
-  RomSearchResultSummary,
   romLookupSource,
   RomSearch,
   type RomExpectation,

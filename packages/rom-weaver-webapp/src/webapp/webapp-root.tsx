@@ -45,7 +45,7 @@ import { getDefaultBrowserThreadCount } from "../platform/shared/compression-opt
 import { runFlatViewTransition } from "../public/react/components/ds/flat-transition.ts";
 import { ConfirmDialog } from "../public/react/components/ds/index.ts";
 import { StartOverProvider } from "../public/react/components/ds/start-over.tsx";
-import { resetApplySessionOverrides } from "../public/react/use-apply-download-orchestration.ts";
+import { resetApplySessionOverrides } from "../public/react/apply-session-overrides.ts";
 import { notifyGuidedSampleView } from "../public/react/guided-sample-start.ts";
 import { requestEmulatorStartFromUserAction } from "../public/react/emulator-audio-context.ts";
 import type { LinkedRom, PageFileDrop } from "../public/react/public-types.ts";

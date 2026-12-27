@@ -8,6 +8,7 @@ import {
   type KeptRomPlayback,
 } from "../../storage/browser/kept-roms.ts";
 import { requestPersistentStorage } from "../../storage/browser/persistent-storage.ts";
+import { ConfirmDialog } from "./components/ds/modal.tsx";
 import { useUiLocalizer } from "./settings-context.tsx";
 import { StorageFullRecovery } from "./storage-full-recovery.tsx";
 
@@ -25,6 +26,7 @@ const KeptRomsPanel = ({
   const localizer = useUiLocalizer();
   const [roms, setRoms] = useState<KeptRom[]>([]);
   const [error, setError] = useState("");
+  const [deleting, setDeleting] = useState<KeptRom | null>(null);
   const [busy, setBusy] = useState(false);
   const [persistence, setPersistence] = useState<"granted" | "denied" | null>(null);
   const actionRef = useRef(false);
@@ -95,6 +97,13 @@ const KeptRomsPanel = ({
         if (playbackAbortRef.current === controller) playbackAbortRef.current = null;
       }
     });
+  const deleteRom = (rom: KeptRom) => {
+    setDeleting(null);
+    void run(async () => {
+      await deleteKeptRom(rom.gameId);
+      window.dispatchEvent(new Event("rom-weaver-kept-roms-changed"));
+    });
+  };
   const titleId = onPlay ? "test-kept-roms-title" : "storage-kept-roms-title";
   return (
     <section aria-labelledby={titleId} aria-busy={busy} className="emulator-saves-panel">
@@ -154,14 +163,9 @@ const KeptRomsPanel = ({
                   className="btn slim ghost"
                   disabled={disabled || busy}
                   type="button"
-                  onClick={() =>
-                    void run(async () => {
-                      await deleteKeptRom(rom.gameId);
-                      window.dispatchEvent(new Event("rom-weaver-kept-roms-changed"));
-                    })
-                  }
+                  onClick={() => setDeleting(rom)}
                 >
-                  {localizer.message(onPlay ? "ui.keptRoms.remove" : "ui.keptRoms.delete")}
+                  {localizer.message("ui.keptRoms.delete")}
                 </button>
               </div>
             </li>
@@ -170,6 +174,18 @@ const KeptRomsPanel = ({
       ) : (
         <p>{localizer.message("ui.keptRoms.empty")}</p>
       )}
+      {deleting ? (
+        <ConfirmDialog
+          body={localizer.message("ui.keptRoms.deleteBody", { name: deleting.fileName })}
+          cancelLabel={localizer.message("ui.common.cancel")}
+          confirmLabel={localizer.message("ui.keptRoms.delete")}
+          danger
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => deleteRom(deleting)}
+          open={active}
+          title={localizer.message("ui.keptRoms.deleteConfirm")}
+        />
+      ) : null}
     </section>
   );
 };
