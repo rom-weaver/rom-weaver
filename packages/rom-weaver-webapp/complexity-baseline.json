@@ -1,3 +1,4 @@
 {
-  "src/public/react/emulator-test-view.tsx": [57]
+  "src/public/react/emulator-test-view.tsx": [57],
+  "src/storage/browser/emulator-saves.ts": [16]
 }

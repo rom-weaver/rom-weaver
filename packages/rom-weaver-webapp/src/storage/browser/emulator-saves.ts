@@ -1200,7 +1200,6 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
   const own = { gameId, gameName: update.gameName, label: update.label, sram: data, updatedAt: Date.now() };
   const copy = { ...own, gameName: `${gameId}-conflict`, label: `${update.label} (conflicting copy)` };
   const saveId = conflictId ?? gameId;
-  const written = conflictId ? copy : own;
   let nextConflictId = conflictId;
   await runTransaction("readwrite", (store) => {
     const request = store.get(saveId);
@@ -1209,7 +1208,7 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
       const current = previous?.sram;
       const isLoaded = (sram: Uint8Array) => !!stored.sram && bytesEqual(sram, stored.sram);
       if (current ? isBlankSram(current) || isLoaded(current) : !isLoaded(data)) {
-        store.put(copyRecord({ ...previous, ...written, gameId: saveId }), saveId);
+        store.put(copyRecord({ ...previous, ...(conflictId ? copy : own), gameId: saveId }), saveId);
         return;
       }
       // Without progress of its own, this player has nothing to keep.
