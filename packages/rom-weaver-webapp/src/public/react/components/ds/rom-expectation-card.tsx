@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { identifyDumpTagLabel, identifyMatchCountLabel } from "../../../../presentation/identify-status.ts";
 import { uniqueIdentifyDisplayNames } from "../../../../presentation/identify-title.ts";
 import type { ParsedWeaveChecks } from "../../../../types/weave.ts";
@@ -221,6 +221,71 @@ const compareRomExpectation = (
   return compared ? "ok" : undefined;
 };
 
+type ExpectationIdentityProps = { expectation: RomExpectation; identification?: ParsedIdentifyResolution };
+
+const getExpectationTitle = (
+  expectation: RomExpectation,
+  identification: ParsedIdentifyResolution | undefined,
+  localizer: ReturnType<typeof useUiLocalizer>,
+): string => {
+  const name = (identification && uniqueIdentifyDisplayNames(identification.matches)[0]) || expectation.name;
+  if (name) return name;
+  return identification?.status === "ambiguous"
+    ? identifyMatchCountLabel(identification.matches.length)
+    : localizer.message("ui.sourceInfo.expectedRom");
+};
+
+/** The components to list one by one, when the release has more than one to check. */
+const getComponentGroups = (
+  identification: ParsedIdentifyResolution | undefined,
+): ParsedIdentifyExpectedComponent[] => {
+  const headerVariants = headerVariantComponents(identification);
+  if (headerVariants.length > 1) return headerVariants;
+  const identified = identification?.status === "matched" ? identification.matches[0] : undefined;
+  const expectedComponents = identified?.expectedComponents || [];
+  return expectedComponents.length > 1 ? expectedComponents : [];
+};
+
+/** The expected checksums and size, as one group for each component or one for the whole ROM. */
+const ExpectedChecks = ({ expectation, identification }: ExpectationIdentityProps) => {
+  const localizer = useUiLocalizer();
+  const identified = identification?.status === "matched" ? identification.matches[0] : undefined;
+  const own = expectation.checks?.checksums || {};
+  const ownSize = expectation.checks?.size;
+  if (!identified) return <ExpectedCheckRows checksums={own} size={ownSize} />;
+  const databaseName = identified.database || localizer.message("ui.sourceInfo.identifyData");
+  const componentGroups = getComponentGroups(identification);
+  if (componentGroups.length > 1) {
+    return (
+      <ExpectedComponentCheckGroups
+        components={componentGroups}
+        database={databaseName}
+        ownChecks={own}
+        ownSize={ownSize}
+      />
+    );
+  }
+  // The check's own values win over the database's: only one of the two was
+  // authored as an expectation, and it is the one the run will verify against.
+  const database = databaseOnlyChecks(expectation.checks, identification);
+  const merged = { ...database?.checksums, ...own };
+  const mergedSize = ownSize ?? database?.size;
+  return (
+    <div className="ck-group">
+      {/* The head note says who asserted the checks and which database
+          filled in the rest, so nobody reads a hint as a check. */}
+      <div className="ck-group-head">
+        {localizer.message("ui.sourceInfo.expected")}
+        <span className="ck-head-note">
+          {localizer.message(ROM_EXPECTATION_AUTHORITY[expectation.source])}
+          {` · ${databaseName}`}
+        </span>
+      </div>
+      <ExpectedCheckRows checksums={merged} size={mergedSize} />
+    </div>
+  );
+};
+
 /**
  * "Provide this ROM" card for a rom check with no ROM behind it yet - a
  * patches-only weave, a patch that declares its source ROM, or a checksum the
@@ -236,36 +301,18 @@ const RomExpectationCard = ({
   identification,
   onRemove,
   removeLabel,
-}: {
-  expectation: RomExpectation;
+}: ExpectationIdentityProps & {
   /** Owner-scoped element id: the apply and identify panels stay mounted side by side. */
   id?: string;
-  identification?: ParsedIdentifyResolution;
   onRemove?: () => void;
   removeLabel?: string;
 }) => {
   const localizer = useUiLocalizer();
   const { detailedViewEnabled = false } = useRomWeaverSettings();
-  const identified = identification?.status === "matched" ? identification.matches[0] : undefined;
   // Several titles share the checksum: the drawer that lists them is the answer,
   // so it opens on arrival instead of hiding behind an untitled card.
   const ambiguous = identification?.status === "ambiguous";
-  const database = databaseOnlyChecks(expectation.checks, identification);
-  const own = expectation.checks?.checksums || {};
-  const title =
-    (identification ? uniqueIdentifyDisplayNames(identification.matches)[0] || "" : "") ||
-    expectation.name ||
-    (ambiguous
-      ? identifyMatchCountLabel(identification?.matches.length ?? 0)
-      : localizer.message("ui.sourceInfo.expectedRom"));
-  // The check's own values win over the database's: only one of the two was
-  // authored as an expectation, and it is the one the run will verify against.
-  const merged = { ...database?.checksums, ...own };
-  const mergedSize = expectation.checks?.size ?? database?.size;
-  const headerVariants = headerVariantComponents(identification);
-  const expectedComponents = identified?.expectedComponents || [];
-  const componentGroups =
-    headerVariants.length > 1 ? headerVariants : expectedComponents.length > 1 ? expectedComponents : [];
+  const title = getExpectationTitle(expectation, identification, localizer);
   // An identified title is a display name over the placeholder file name, so
   // the card reads like the ROM card it becomes once the file lands.
   const extractName = identification
@@ -289,29 +336,7 @@ const RomExpectationCard = ({
           sublabel={localizer.message("ui.sourceInfo.expected")}
           summary={detailedViewEnabled ? undefined : <RomIdentificationReadouts identification={identification} />}
         >
-          {componentGroups.length > 1 ? (
-            <ExpectedComponentCheckGroups
-              components={componentGroups}
-              database={identified?.database || localizer.message("ui.sourceInfo.identifyData")}
-              ownChecks={own}
-              ownSize={expectation.checks?.size}
-            />
-          ) : identified ? (
-            <div className="ck-group">
-              {/* The head note says who asserted the checks and which database
-                  filled in the rest, so nobody reads a hint as a check. */}
-              <div className="ck-group-head">
-                {localizer.message("ui.sourceInfo.expected")}
-                <span className="ck-head-note">
-                  {localizer.message(ROM_EXPECTATION_AUTHORITY[expectation.source])}
-                  {` · ${identified.database || localizer.message("ui.sourceInfo.identifyData")}`}
-                </span>
-              </div>
-              <ExpectedCheckRows checksums={merged} size={mergedSize} />
-            </div>
-          ) : (
-            <ExpectedCheckRows checksums={own} size={expectation.checks?.size} />
-          )}
+          <ExpectedChecks expectation={expectation} identification={identification} />
         </ChecksumList>
       </FileCard>
     </div>
@@ -486,6 +511,182 @@ const RomVersionRow = ({
 const versionKey = (match: ParsedIdentifyTitleMatch) =>
   `${match.database}/${match.name}/${match.variant}/${match.region || ""}/${match.revision || ""}`;
 
+type RomLookup = ReturnType<typeof useRomLookup>;
+type RomResultKind = "none" | "title" | "version";
+
+const getResultKind = (lookup: RomLookup): RomResultKind => {
+  if (lookup.versions.length) return "version";
+  return !lookup.title && lookup.titles.length ? "title" : "none";
+};
+
+const getResultCount = (lookup: RomLookup, kind: RomResultKind, visibleTitleCount: number): number => {
+  if (kind === "version") return lookup.versions.length;
+  return kind === "title" ? Math.min(lookup.titles.length, visibleTitleCount) : 0;
+};
+
+type RomSearchPartProps = { localizer: ReturnType<typeof useUiLocalizer>; lookup: RomLookup };
+type RomResultListProps = RomSearchPartProps & {
+  /** The buttons by result index, for scrolling the selected one into view. */
+  buttonsRef: RefObject<Array<HTMLButtonElement | null>>;
+  listId: string;
+  /** The keyboard selection. */
+  selectedIndex: number;
+};
+
+/** What the search is doing, or what is wrong with it. */
+const RomSearchStatus = ({ localizer, lookup, searching }: RomSearchPartProps & { searching: boolean }) => (
+  <>
+    {searching || (lookup.incompleteHash && !lookup.error) ? (
+      <p aria-live="polite" className="identify-search-status" role="status">
+        {searching
+          ? lookup.stage || localizer.message("ui.identify.searching")
+          : localizer.message("ui.identify.hashInvalid")}
+      </p>
+    ) : null}
+    {lookup.error ? (
+      <p className="identify-search-error" role="alert">
+        {lookup.error}
+      </p>
+    ) : null}
+  </>
+);
+
+const RomSearchResultsHead = ({ localizer, lookup }: RomSearchPartProps) => {
+  const chosen = lookup.title;
+  if (chosen) {
+    return (
+      <div className="identify-search-results-head">
+        <p className="identify-search-results-label">
+          {localizer.message("ui.identify.versionResults", { platform: chosen.platform, title: chosen.name })}
+        </p>
+        <button className="btn identify-search-back" onClick={lookup.leaveTitle} type="button">
+          {localizer.message("ui.identify.versionsBack")}
+        </button>
+      </div>
+    );
+  }
+  if (!lookup.titles.length) return null;
+  return (
+    <div className="identify-search-results-head">
+      <p className="identify-search-results-label">{localizer.message("ui.identify.titleResults")}</p>
+    </div>
+  );
+};
+
+/** The releases the search found, with the switch that lists their checksums. */
+const RomVersionResults = ({
+  buttonsRef,
+  listId,
+  localizer,
+  lookup,
+  selectedIndex,
+  setShowChecksums,
+  showChecksums,
+}: RomResultListProps & { setShowChecksums: (show: boolean) => void; showChecksums: boolean }) => (
+  <>
+    <label className="identify-search-checks-option">
+      <input
+        checked={showChecksums}
+        onChange={(event) => setShowChecksums(event.currentTarget.checked)}
+        type="checkbox"
+      />
+      {localizer.message("ui.identify.showChecksums")}
+    </label>
+    <div
+      aria-label={localizer.message("ui.identify.versionResultsList")}
+      className="identify-search-results"
+      id={listId}
+      role="listbox"
+    >
+      {lookup.versions.map((match, index) => (
+        <RomVersionRow
+          buttonRef={(button) => {
+            buttonsRef.current[index] = button;
+          }}
+          id={`${listId}-${index}`}
+          key={versionKey(match)}
+          match={match}
+          onChoose={() => lookup.choose(match)}
+          selected={selectedIndex === index}
+          showChecksums={showChecksums}
+        />
+      ))}
+    </div>
+  </>
+);
+
+/** The first `visibleCount` titles the search found, with the button that shows more. */
+const RomTitleResults = ({
+  buttonsRef,
+  listId,
+  localizer,
+  lookup,
+  onShowMore,
+  selectedIndex,
+  visibleCount,
+}: RomResultListProps & { onShowMore: () => void; visibleCount: number }) => (
+  <>
+    <div
+      aria-label={localizer.message("ui.identify.titleResults")}
+      className="identify-search-results"
+      id={listId}
+      role="listbox"
+    >
+      {lookup.titles.slice(0, visibleCount).map((title, index) => (
+        <RomTitleRow
+          buttonRef={(button) => {
+            buttonsRef.current[index] = button;
+          }}
+          id={`${listId}-${index}`}
+          key={`${title.slug}/${title.name}`}
+          onChoose={() => lookup.chooseTitle(title)}
+          selected={selectedIndex === index}
+          title={title}
+        />
+      ))}
+    </div>
+    {lookup.titles.length > visibleCount ? (
+      <button className="btn identify-search-more" onClick={onShowMore} type="button">
+        {localizer.message("ui.tools.more")} ({visibleCount} / {lookup.titles.length})
+      </button>
+    ) : null}
+  </>
+);
+
+/** The releases of the chosen title, or the titles to choose from. */
+const RomSearchResults = ({
+  onShowMore,
+  setShowChecksums,
+  showChecksums,
+  visibleTitleCount,
+  ...list
+}: RomResultListProps & {
+  onShowMore: () => void;
+  setShowChecksums: (show: boolean) => void;
+  showChecksums: boolean;
+  visibleTitleCount: number;
+}) => {
+  const { localizer, lookup, selectedIndex } = list;
+  const showTitles = !lookup.title && lookup.titles.length > 0;
+  return (
+    <>
+      <RomSearchResultsHead localizer={localizer} lookup={lookup} />
+      {lookup.versions.length ? (
+        <RomVersionResults {...list} setShowChecksums={setShowChecksums} showChecksums={showChecksums} />
+      ) : null}
+      {showTitles ? (
+        <RomTitleResults
+          {...list}
+          onShowMore={onShowMore}
+          // Releases take the keyboard selection when both lists show.
+          selectedIndex={lookup.versions.length ? -1 : selectedIndex}
+          visibleCount={visibleTitleCount}
+        />
+      ) : null}
+    </>
+  );
+};
+
 /**
  * Find the ROM this run needs without having the file: paste a checksum or
  * type a game name into the one box. Shared by the apply and identify pages -
@@ -505,7 +706,7 @@ const RomSearch = ({
 }: {
   /** Owner-scoped id prefix: the apply and identify panels stay mounted side by side. */
   idPrefix?: string;
-  lookup: ReturnType<typeof useRomLookup>;
+  lookup: RomLookup;
   localizer: ReturnType<typeof useUiLocalizer>;
   sampleChecksum?: string;
   variant?: "compact" | "hero" | "section";
@@ -518,8 +719,6 @@ const RomSearch = ({
   const resultListId = `${inputId}-results`;
   const compact = variant === "compact";
   const searching = lookup.busy || lookup.pending;
-  const searchingLabel = lookup.stage || localizer.message("ui.identify.searching");
-  const chosen = lookup.title;
   const inputRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const resultButtonsRef = useRef<Array<HTMLButtonElement | null>>([]);
@@ -553,16 +752,10 @@ const RomSearch = ({
     observer.observe(input);
     return () => observer.disconnect();
   }, [sampleLabel]);
-  const resultKind = lookup.versions.length ? "version" : !chosen && lookup.titles.length ? "title" : "none";
-  const resultCount =
-    resultKind === "version"
-      ? lookup.versions.length
-      : resultKind === "title"
-        ? Math.min(lookup.titles.length, visibleTitleCount)
-        : 0;
+  const resultKind = getResultKind(lookup);
+  const resultCount = getResultCount(lookup, resultKind, visibleTitleCount);
   const [selectedResult, setSelectedResult] = useState(0);
   const resultsExpanded = !resultsDismissed && resultCount > 0;
-  const showTitles = !(resultsDismissed || chosen);
   const boundedSelectedResult = resultCount ? Math.min(selectedResult, resultCount - 1) : 0;
   useEffect(() => {
     setSelectedResult((index) => (resultCount ? Math.min(index, resultCount - 1) : 0));
@@ -579,6 +772,20 @@ const RomSearch = ({
     }
     const title = lookup.titles[boundedSelectedResult];
     if (title) void lookup.chooseTitle(title);
+  };
+  const handleResultKey = (event: KeyboardEvent<HTMLFormElement>) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setResultsDismissed(false);
+      setSelectedResult((index) => (resultsExpanded ? (index + 1) % resultCount : 0));
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setResultsDismissed(false);
+      setSelectedResult((index) => (!resultsExpanded || index <= 0 ? resultCount - 1 : index - 1));
+    } else if (event.key === "Enter" && resultsExpanded) {
+      event.preventDefault();
+      chooseSelectedResult();
+    }
   };
   const setSearchText = (text: string, composing?: boolean) => {
     setResultsDismissed(false);
@@ -606,18 +813,7 @@ const RomSearch = ({
         }
         if (event.target !== inputRef.current) return;
         if (searching || !resultCount) return;
-        if (event.key === "ArrowDown") {
-          event.preventDefault();
-          setResultsDismissed(false);
-          setSelectedResult((index) => (resultsExpanded ? (index + 1) % resultCount : 0));
-        } else if (event.key === "ArrowUp") {
-          event.preventDefault();
-          setResultsDismissed(false);
-          setSelectedResult((index) => (!resultsExpanded || index <= 0 ? resultCount - 1 : index - 1));
-        } else if (event.key === "Enter" && resultsExpanded) {
-          event.preventDefault();
-          chooseSelectedResult();
-        }
+        handleResultKey(event);
       }}
       ref={formRef}
     >
@@ -666,92 +862,20 @@ const RomSearch = ({
           </button>
         ) : null}
       </div>
-      {searching || (lookup.incompleteHash && !lookup.error) ? (
-        <p aria-live="polite" className="identify-search-status" role="status">
-          {searching ? searchingLabel : localizer.message("ui.identify.hashInvalid")}
-        </p>
-      ) : null}
-      {lookup.error ? (
-        <p className="identify-search-error" role="alert">
-          {lookup.error}
-        </p>
-      ) : null}
-      {!resultsDismissed && chosen ? (
-        <div className="identify-search-results-head">
-          <p className="identify-search-results-label">
-            {localizer.message("ui.identify.versionResults", { platform: chosen.platform, title: chosen.name })}
-          </p>
-          <button className="btn identify-search-back" onClick={lookup.leaveTitle} type="button">
-            {localizer.message("ui.identify.versionsBack")}
-          </button>
-        </div>
-      ) : !resultsDismissed && lookup.titles.length ? (
-        <div className="identify-search-results-head">
-          <p className="identify-search-results-label">{localizer.message("ui.identify.titleResults")}</p>
-        </div>
-      ) : null}
-      {!resultsDismissed && lookup.versions.length ? (
-        <label className="identify-search-checks-option">
-          <input
-            checked={showChecksums}
-            onChange={(event) => setShowChecksums(event.currentTarget.checked)}
-            type="checkbox"
-          />
-          {localizer.message("ui.identify.showChecksums")}
-        </label>
-      ) : null}
-      {!resultsDismissed && lookup.versions.length ? (
-        <div
-          aria-label={localizer.message("ui.identify.versionResultsList")}
-          className="identify-search-results"
-          id={resultListId}
-          role="listbox"
-        >
-          {lookup.versions.map((match, index) => (
-            <RomVersionRow
-              buttonRef={(button) => {
-                resultButtonsRef.current[index] = button;
-              }}
-              id={`${resultListId}-${index}`}
-              key={versionKey(match)}
-              match={match}
-              onChoose={() => lookup.choose(match)}
-              selected={resultKind === "version" && boundedSelectedResult === index}
-              showChecksums={showChecksums}
-            />
-          ))}
-        </div>
-      ) : null}
-      {showTitles && lookup.titles.length ? (
-        <div
-          aria-label={localizer.message("ui.identify.titleResults")}
-          className="identify-search-results"
-          id={resultListId}
-          role="listbox"
-        >
-          {lookup.titles.slice(0, visibleTitleCount).map((title, index) => (
-            <RomTitleRow
-              buttonRef={(button) => {
-                resultButtonsRef.current[index] = button;
-              }}
-              id={`${resultListId}-${index}`}
-              key={`${title.slug}/${title.name}`}
-              onChoose={() => lookup.chooseTitle(title)}
-              selected={resultKind === "title" && boundedSelectedResult === index}
-              title={title}
-            />
-          ))}
-        </div>
-      ) : null}
-      {showTitles && lookup.titles.length > visibleTitleCount ? (
-        <button
-          className="btn identify-search-more"
-          onClick={() => setTitlePage({ titles: lookup.titles, count: visibleTitleCount + 50 })}
-          type="button"
-        >
-          {localizer.message("ui.tools.more")} ({visibleTitleCount} / {lookup.titles.length})
-        </button>
-      ) : null}
+      <RomSearchStatus localizer={localizer} lookup={lookup} searching={searching} />
+      {resultsDismissed ? null : (
+        <RomSearchResults
+          buttonsRef={resultButtonsRef}
+          listId={resultListId}
+          localizer={localizer}
+          lookup={lookup}
+          onShowMore={() => setTitlePage({ titles: lookup.titles, count: visibleTitleCount + 50 })}
+          selectedIndex={boundedSelectedResult}
+          setShowChecksums={setShowChecksums}
+          showChecksums={showChecksums}
+          visibleTitleCount={visibleTitleCount}
+        />
+      )}
     </form>
   );
 };

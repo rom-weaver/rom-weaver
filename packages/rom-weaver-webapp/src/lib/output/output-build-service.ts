@@ -509,12 +509,139 @@ const getPatchFilesRuntimeTimingMs = (files: PatchFileInstance[]): number | unde
   return hasTiming ? total : undefined;
 };
 
+type SessionOutputAsset = { asset: InputAsset; file: PatchFileInstance };
+type SessionOutputFiles = { compressionTimeMs?: number; files: PatchFileInstance[]; rawOutputSize: number };
+
+/** A multi-file output (a disc sheet and its tracks) that is packed into one container. */
+type DiscGroupOutput = {
+  baseName: string;
+  options: ApplyWorkflowOptions | undefined;
+  outputAssetCleanups: Array<() => Promise<void> | void>;
+  outputAssets: SessionOutputAsset[];
+  rawOutputSize: number;
+  runtime?: WorkflowRuntime;
+};
+
+const buildSingleSessionOutput = async (
+  onlyOutput: SessionOutputAsset,
+  compression: ReturnType<typeof OutputCompressionManager.resolveOutputCompression>,
+  options: ApplyWorkflowOptions | undefined,
+  runtime?: WorkflowRuntime,
+): Promise<SessionOutputFiles> => {
+  const requestedOutputName = getRequestedOutputName(options);
+  const onlyFile = onlyOutput.file;
+  if (requestedOutputName)
+    onlyFile.fileName =
+      compression === "none" || !isArchiveCompressionFormat(compression)
+        ? resolveRawRequestedOutputName(requestedOutputName, onlyOutput.asset.file)
+        : requestedOutputName;
+  if (compression === "none") return { files: [onlyFile], rawOutputSize: onlyFile.fileSize };
+  const builtFiles = await buildOutputFiles(onlyOutput.asset.file, onlyFile, options, runtime);
+  return {
+    compressionTimeMs: getPatchFilesRuntimeTimingMs(builtFiles),
+    files: builtFiles,
+    rawOutputSize: onlyFile.fileSize,
+  };
+};
+
+const buildDiscGroupArchiveOutput = async (
+  archiveCompression: Parameters<typeof createArchivePatchFileOutput>[0]["compression"],
+  entries: ArchiveOutputEntry[],
+  archiveOverrides: ArchiveCompressionOverrides | undefined,
+  { baseName, options, outputAssetCleanups, rawOutputSize, runtime }: DiscGroupOutput,
+): Promise<SessionOutputFiles> => {
+  const files = [
+    await createArchivePatchFileOutput({
+      compression: archiveCompression,
+      entries: entries.map((entry) => entry.entry),
+      options,
+      outputName: `${baseName}.${getCompressionOutputExtension(archiveCompression)}`,
+      ...(archiveOverrides ? { overrides: archiveOverrides } : {}),
+      runtime,
+      trace: (message, details) => traceOutputName(options, message, details),
+    }),
+  ];
+  await runPatchFileCleanups(outputAssetCleanups);
+  return {
+    compressionTimeMs: getPatchFilesRuntimeTimingMs(files),
+    files,
+    rawOutputSize,
+  };
+};
+
+const buildDiscGroupChdOutput = async ({
+  baseName,
+  options,
+  outputAssetCleanups,
+  outputAssets,
+  rawOutputSize,
+  runtime,
+}: DiscGroupOutput): Promise<SessionOutputFiles> => {
+  // The CHD replaces the disc sheet, so a typed `x.cue` names `x.chd`, not `x.cue.chd`.
+  const chdFileName = appendFileNameExtension(removeKnownOutputExtension(baseName) || baseName, "chd");
+  const cueOutput =
+    outputAssets.find(({ asset }) => asset.kind === "gdi") ?? outputAssets.find(({ asset }) => asset.kind === "cue");
+  const trackOutputs = outputAssets.filter(({ asset }) => asset.kind === "track");
+  if (!cueOutput || trackOutputs.length < 1) throw new Error("CHD output requires a disc sheet group with tracks");
+  const mode = getDiscSheetChdMode(cueOutput.asset);
+  if (!runtime?.compression.create) throw new Error("Runtime CHD compression capability is unavailable");
+  const cueFile = clonePatchFile(cueOutput.file, cueOutput.asset.fileName);
+  const source = createRuntimeSourceFromPatchFile(cueFile, cueOutput.asset.fileName);
+  const imageFiles = trackOutputs.map(({ asset, file }) => {
+    const imageFile = clonePatchFile(file, asset.fileName);
+    return {
+      fileName: asset.fileName,
+      source: createRuntimeSourceFromPatchFile(imageFile, asset.fileName),
+    };
+  });
+  const result = await runtime.compression.create({
+    fileName: cueOutput.asset.fileName,
+    format: "chd",
+    options: {
+      logLevel: getLogLevel(options),
+      onLog: options?.onLog,
+      onProgress: (progress: SharedProgressEvent) =>
+        reportProgress(options, {
+          details: progress as RuntimeValue as JsonValue,
+          label: createCompressionProgressLabel({
+            formatLabel: "CHD",
+            label: `Compressing ${cueOutput.asset.fileName} to CHD`,
+            // Negotiated effective thread count from the runtime report.
+            threads: getProgressEventThreadCount(progress),
+          }),
+          percent: getProgressEventPercent(progress),
+          stage: "output",
+        }),
+      signal: options?.signal,
+      threads: getThreads(options),
+    },
+    outputName: chdFileName,
+    romSpecific: {
+      chd: {
+        compressionCodecs: getChdCompressionCodecs(mode, options),
+        compressionProfile: getCompressionProfile(options),
+        imageFiles,
+        mode,
+      },
+    },
+    source,
+  });
+  const output = "output" in result ? result.output : result;
+  const file = await createPatchFileFromRuntimeOutput(output, chdFileName);
+  await runPatchFileCleanups(outputAssetCleanups);
+  return {
+    compressionTimeMs: getPatchFileRuntimeTimingMs(file),
+    files: [file],
+    rawOutputSize,
+  };
+};
+
 const buildSessionOutputFiles = async (
   assets: InputAsset[],
   patchedById: Map<string, PatchFileInstance>,
   options: ApplyWorkflowOptions | undefined,
   runtime?: WorkflowRuntime,
-): Promise<{ compressionTimeMs?: number; files: PatchFileInstance[]; rawOutputSize: number }> => {
+): Promise<SessionOutputFiles> => {
   const outputAssets = assets.map((asset) => {
     const patched = patchedById.get(asset.id);
     const file = patched ? patched : clonePatchFile(asset.file);
@@ -531,19 +658,7 @@ const buildSessionOutputFiles = async (
   if (outputAssets.length === 1) {
     const onlyOutput = outputAssets[0];
     if (!onlyOutput) throw new Error("No output file was produced");
-    const onlyFile = onlyOutput.file;
-    if (requestedOutputName)
-      onlyFile.fileName =
-        compression === "none" || !isArchiveCompressionFormat(compression)
-          ? resolveRawRequestedOutputName(requestedOutputName, onlyOutput.asset.file)
-          : requestedOutputName;
-    if (compression === "none") return { files: [onlyFile], rawOutputSize: onlyFile.fileSize };
-    const builtFiles = await buildOutputFiles(onlyOutput.asset.file, onlyFile, options, runtime);
-    return {
-      compressionTimeMs: getPatchFilesRuntimeTimingMs(builtFiles),
-      files: builtFiles,
-      rawOutputSize: onlyFile.fileSize,
-    };
+    return buildSingleSessionOutput(onlyOutput, compression, options, runtime);
   }
 
   const baseName = requestedOutputName || getOutputBaseName(assets);
@@ -556,84 +671,18 @@ const buildSessionOutputFiles = async (
   if (archiveCompression === "rvz") throw new Error("RVZ output is not supported for CD disc groups");
   if (archiveCompression === "z3ds") throw new Error("Z3DS output is not supported for CD disc groups");
 
+  const discGroup: DiscGroupOutput = {
+    baseName,
+    options,
+    outputAssetCleanups,
+    outputAssets,
+    rawOutputSize,
+    runtime,
+  };
   if (isArchiveCompressionFormat(archiveCompression)) {
-    const files = [
-      await createArchivePatchFileOutput({
-        compression: archiveCompression,
-        entries: entries.map((entry) => entry.entry),
-        options,
-        outputName: `${baseName}.${getCompressionOutputExtension(archiveCompression)}`,
-        ...(archiveOverrides ? { overrides: archiveOverrides } : {}),
-        runtime,
-        trace: (message, details) => traceOutputName(options, message, details),
-      }),
-    ];
-    await runPatchFileCleanups(outputAssetCleanups);
-    return {
-      compressionTimeMs: getPatchFilesRuntimeTimingMs(files),
-      files,
-      rawOutputSize,
-    };
+    return buildDiscGroupArchiveOutput(archiveCompression, entries, archiveOverrides, discGroup);
   }
-  if (archiveCompression === "chd") {
-    // The CHD replaces the disc sheet, so a typed `x.cue` names `x.chd`, not `x.cue.chd`.
-    const chdFileName = appendFileNameExtension(removeKnownOutputExtension(baseName) || baseName, "chd");
-    const cueOutput =
-      outputAssets.find(({ asset }) => asset.kind === "gdi") ?? outputAssets.find(({ asset }) => asset.kind === "cue");
-    const trackOutputs = outputAssets.filter(({ asset }) => asset.kind === "track");
-    if (!cueOutput || trackOutputs.length < 1) throw new Error("CHD output requires a disc sheet group with tracks");
-    const mode = getDiscSheetChdMode(cueOutput.asset);
-    if (!runtime?.compression.create) throw new Error("Runtime CHD compression capability is unavailable");
-    const cueFile = clonePatchFile(cueOutput.file, cueOutput.asset.fileName);
-    const source = createRuntimeSourceFromPatchFile(cueFile, cueOutput.asset.fileName);
-    const imageFiles = trackOutputs.map(({ asset, file }) => {
-      const imageFile = clonePatchFile(file, asset.fileName);
-      return {
-        fileName: asset.fileName,
-        source: createRuntimeSourceFromPatchFile(imageFile, asset.fileName),
-      };
-    });
-    const result = await runtime.compression.create({
-      fileName: cueOutput.asset.fileName,
-      format: "chd",
-      options: {
-        logLevel: getLogLevel(options),
-        onLog: options?.onLog,
-        onProgress: (progress: SharedProgressEvent) =>
-          reportProgress(options, {
-            details: progress as RuntimeValue as JsonValue,
-            label: createCompressionProgressLabel({
-              formatLabel: "CHD",
-              label: `Compressing ${cueOutput.asset.fileName} to CHD`,
-              // Negotiated effective thread count from the runtime report.
-              threads: getProgressEventThreadCount(progress),
-            }),
-            percent: getProgressEventPercent(progress),
-            stage: "output",
-          }),
-        signal: options?.signal,
-        threads: getThreads(options),
-      },
-      outputName: chdFileName,
-      romSpecific: {
-        chd: {
-          compressionCodecs: getChdCompressionCodecs(mode, options),
-          compressionProfile: getCompressionProfile(options),
-          imageFiles,
-          mode,
-        },
-      },
-      source,
-    });
-    const output = "output" in result ? result.output : result;
-    const file = await createPatchFileFromRuntimeOutput(output, chdFileName);
-    await runPatchFileCleanups(outputAssetCleanups);
-    return {
-      compressionTimeMs: getPatchFileRuntimeTimingMs(file),
-      files: [file],
-      rawOutputSize,
-    };
-  }
+  if (archiveCompression === "chd") return buildDiscGroupChdOutput(discGroup);
   throw new Error(`Unsupported multi-file output compression: ${String(archiveCompression)}`);
 };
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CREATE_ARCHIVE_COMPRESSION_FORMATS,
   CREATE_ROM_SPECIFIC_COMPRESSION_FORMATS,
@@ -85,6 +85,211 @@ const DEFAULT_COMPRESSION_OPTIONS = [
   ...CREATE_ARCHIVE_COMPRESSION_FORMATS,
   ...CREATE_ROM_SPECIFIC_COMPRESSION_FORMATS,
 ];
+
+const formatTotalTiming = (applyTimeMs: number | null, compressionTimeMs: number | null) =>
+  applyTimeMs === null && compressionTimeMs === null
+    ? ""
+    : formatElapsedTiming((applyTimeMs ?? 0) + (compressionTimeMs ?? 0));
+
+const getSectionNotices = ({
+  failureMessage,
+  failurePlacement,
+  outputErrorMessage,
+}: {
+  failureMessage: string;
+  failurePlacement: "input" | "output" | "patch" | null;
+  outputErrorMessage: string;
+}) => ({
+  inputNoticeMessage: failurePlacement === "input" ? failureMessage : "",
+  outputRuntimeNoticeMessage: outputErrorMessage || (failurePlacement === "output" ? failureMessage : ""),
+  patchNoticeMessage: failurePlacement === "patch" ? failureMessage : "",
+});
+
+type ManualNameNote = { manual: boolean; result: ApplyWorkflowResult };
+
+/**
+ * Whether the pending result was run under a manual name. Noted when a result is first seen, before
+ * the name can be cleared. A manually named run's resolved/result name must not leak back in as the
+ * automatic name afterwards.
+ */
+const noteManuallyNamedResult = (
+  noteRef: MutableRefObject<ManualNameNote | null>,
+  pendingResult: ApplyWorkflowResult | null,
+  requestedOutputName: string | undefined,
+): boolean => {
+  if (!pendingResult) return false;
+  if (noteRef.current?.result !== pendingResult) {
+    noteRef.current = { manual: !!sanitizeTypedOutputName(requestedOutputName), result: pendingResult };
+  }
+  return noteRef.current.manual;
+};
+
+/** The name the engine resolved, unless it was resolved for other sources than the current ones. */
+const getCurrentResolvedName = ({
+  hasRunSources,
+  outputSourceKey,
+  resolvedOutputName,
+  resolvedOutputNameKey,
+}: Pick<LocalApplyPatchFormSessionOptions, "resolvedOutputName" | "resolvedOutputNameKey"> & {
+  hasRunSources: boolean;
+  outputSourceKey: string;
+}) => {
+  if (!hasRunSources) return undefined;
+  return !resolvedOutputNameKey || resolvedOutputNameKey === outputSourceKey ? resolvedOutputName : undefined;
+};
+
+const getPatchVerdicts = (infos: StagedInputInfo[], strictInputChecksumValidation: boolean) => {
+  const mismatches = infos.filter((info) => info.checksumPreflightMismatch === true);
+  const hasStrictInputChecksumMismatch = strictInputChecksumValidation && mismatches.length > 0;
+  return {
+    // Only when every mismatching patch failed its own file CRC does the override row drop the wrong-ROM wording.
+    checksumOverrideNamesDamagedPatch:
+      hasStrictInputChecksumMismatch &&
+      mismatches.every((info) => isPatchFileChecksumFailure(info.validationErrorCode)),
+    // A DCP fault has no "Apply anyway" override, so the blocked reason must not offer one.
+    dcpPatchBlocked: infos.some((info) => info.dcp && info.validationState === "invalid"),
+    hasStrictInputChecksumMismatch,
+    patchValidationBlocked: infos.some(
+      (info) => info.validationState === "invalid" && info.checksumPreflightMismatch !== true,
+    ),
+  };
+};
+
+const hasStagingProgress = (
+  patchProgress: InputProgress | null,
+  patchProgressByKey: Record<string, InputProgress>,
+  romInputs: RomInputRowState[],
+) =>
+  !!patchProgress ||
+  Object.keys(patchProgressByKey).length > 0 ||
+  romInputs.some((entry) => entry.loading || !!entry.progress);
+
+type RomInputRowPatch = Omit<Partial<RomInputRowState>, "info"> & { info?: Partial<RomInputRowState["info"]> };
+
+const mergeRomRowInfo = (
+  existing: RomInputRowState["info"],
+  patch: RomInputRowPatch["info"],
+  info: StagedInputInfo,
+): RomInputRowState["info"] => {
+  const archiveName = info.archiveName || patch?.archiveName || existing.archiveName;
+  const fileName = resolveMergedRomFileName({
+    archiveName,
+    existingFileName: existing.fileName,
+    nextFileName: info.fileName ?? patch?.fileName,
+  });
+  return {
+    ...existing,
+    ...patch,
+    archiveName,
+    checksumTiming: info.checksumTiming ?? patch?.checksumTiming ?? existing.checksumTiming,
+    checksumVariants: info.checksumVariants ?? patch?.checksumVariants ?? existing.checksumVariants,
+    checksumVariantPlan: info.checksumVariantPlan ?? patch?.checksumVariantPlan ?? existing.checksumVariantPlan,
+    crc32: info.checksums?.crc32 ?? patch?.crc32 ?? existing.crc32,
+    fileName,
+    identification: info.identification ?? patch?.identification ?? existing.identification,
+    identificationStatus: info.identificationStatus ?? patch?.identificationStatus ?? existing.identificationStatus,
+    md5: info.checksums?.md5 ?? patch?.md5 ?? existing.md5,
+    romProbe: info.romProbe ?? patch?.romProbe ?? existing.romProbe,
+    romInfo: info.romInfo ?? patch?.romInfo ?? existing.romInfo,
+    romType: info.romType ?? existing.romType,
+    sha1: info.checksums?.sha1 ?? patch?.sha1 ?? existing.sha1,
+    validationPhase: patch?.validationPhase ?? existing.validationPhase,
+  };
+};
+
+const mergeRomRowDisc = (existing: RomInputRowState, patch: RomInputRowPatch, info: StagedInputInfo) => ({
+  chdCodecMode: info.chdCodecMode === undefined ? (patch.chdCodecMode ?? existing.chdCodecMode) : info.chdCodecMode,
+  chdMode: info.chdMode ?? patch.chdMode ?? existing.chdMode,
+  cueText: info.cueText ?? patch.cueText ?? existing.cueText,
+  gdiText: info.gdiText ?? patch.gdiText ?? existing.gdiText,
+});
+
+const findRomInputRow = (rows: RomInputRowState[], rowId: string, order: number | undefined) =>
+  rows.find((entry) => entry.id === rowId) ||
+  (typeof order === "number" ? rows.find((entry) => entry.order === order) : undefined);
+
+/** Fold a staging update into its row, or add the row when the list has none for it yet. */
+const mergeRomInputRow = (
+  current: RomInputRowState[],
+  rowId: string,
+  info: StagedInputInfo,
+  patch: RomInputRowPatch,
+): RomInputRowState[] => {
+  const existing =
+    findRomInputRow(current, rowId, info.order) ||
+    createRomInputRow({
+      id: rowId,
+      info: {
+        archiveName: info.archiveName || "",
+        fileName: info.fileName || "",
+      },
+      order: info.order ?? current.length,
+    });
+  const nextRow = createRomInputRow({
+    ...existing,
+    ...patch,
+    // Detail-less ticks (`probe-identity`, `probe-variant-plan`) parse to an empty array, not
+    // undefined, so `??` would blank a resolved archive path for a frame. Only a non-empty
+    // parse replaces it - matching how `archiveName` falls through on "".
+    archivePathEntries: info.parentCompressions?.length
+      ? info.parentCompressions
+      : ((patch as Partial<RomInputRowState>).archivePathEntries ?? existing.archivePathEntries),
+    ...mergeRomRowDisc(existing, patch, info),
+    decompressionTimeMs: info.decompressionTimeMs ?? patch.decompressionTimeMs ?? existing.decompressionTimeMs,
+    groupId: info.groupId ?? patch.groupId ?? existing.groupId,
+    id: rowId,
+    info: mergeRomRowInfo(existing.info, patch.info, info),
+    kind: info.kind ?? patch.kind ?? existing.kind,
+    order: info.order ?? patch.order ?? existing.order,
+    patchable: info.patchable ?? patch.patchable ?? existing.patchable,
+    size: info.size ?? patch.size ?? existing.size,
+    sourceSize: info.sourceSize ?? patch.sourceSize ?? existing.sourceSize,
+  });
+  const remaining = current.filter((entry) => entry.id !== rowId && entry.id !== existing.id);
+  return sortRomInputs([...remaining, nextRow]);
+};
+
+const sameKeyList = (left: readonly string[], right: readonly string[]) =>
+  left.length === right.length && left.every((key, index) => key === right[index]);
+
+type StageSync = { inputs: BinarySource[]; keys: string[]; settingsKey: string };
+type PatchStagePlan =
+  | { kind: "unchanged" }
+  /** Only the ROM changed: its own staging pass re-runs the deferred validation when it completes. */
+  | { kind: "input-only" }
+  /** Reordered or removed patches are already staged in OPFS, so only the order needs recording. */
+  | { kind: "rearranged" }
+  /** Exactly one slot was swapped for a new patch. */
+  | { index: number; kind: "replace" }
+  /** Stage the list; patches before `freshFromIndex` are staged already. */
+  | { freshFromIndex: number; kind: "stage" };
+
+const planPatchStage = (previous: StageSync, current: StageSync): PatchStagePlan => {
+  const inputsChanged = !sameBinarySourceLists(previous.inputs, current.inputs);
+  const patchesChanged = !sameKeyList(previous.keys, current.keys);
+  const settingsChanged = previous.settingsKey !== current.settingsKey;
+  const stageAll: PatchStagePlan = { freshFromIndex: 0, kind: "stage" };
+  if (settingsChanged) return stageAll;
+  if (inputsChanged) return patchesChanged ? stageAll : { kind: "input-only" };
+  if (!patchesChanged) return { kind: "unchanged" };
+
+  // Reordering and removing patches only rearrange/drop files already staged in OPFS;
+  // as long as no current patch is new, there is nothing to (re-)stage - just record order.
+  const previousPatchKeys = new Set(previous.keys);
+  if (current.keys.every((key) => previousPatchKeys.has(key))) return { kind: "rearranged" };
+  // A single in-place replace (same length, exactly one slot swapped): re-stage just that
+  // slot so the untouched cards keep their resolved state + verdicts. Multi-slot swaps fall
+  // back to the full re-stage (matching the controller's clear-and-re-add).
+  if (current.keys.length === previous.keys.length) {
+    const replaced = current.keys.flatMap((key, index) => (key === previous.keys[index] ? [] : [index]));
+    const [index] = replaced;
+    return replaced.length === 1 && index !== undefined ? { index, kind: "replace" } : stageAll;
+  }
+  // Appending patches keeps the existing prefix staged; only the new tail needs work.
+  const isAppended =
+    current.keys.length > previous.keys.length && previous.keys.every((key, index) => current.keys[index] === key);
+  return isAppended ? { freshFromIndex: previous.keys.length, kind: "stage" } : stageAll;
+};
 
 // Coalesce ROM- and patch-bucket staging that lands close together into ONE staging tick
 // so their archive extractions overlap (prepareWorkflow already fans out setInput + addPatch
@@ -198,7 +403,7 @@ const useLocalApplyPatchFormSession = ({
   const pendingDownloadFileNameRef = useRef<string | null>(null);
   const pendingDownloadResultRef = useRef<ApplyWorkflowResult | null>(null);
   // Whether the pending result was produced under a manual name, noted when it is first seen.
-  const pendingResultManualNameRef = useRef<{ manual: boolean; result: ApplyWorkflowResult } | null>(null);
+  const pendingResultManualNameRef = useRef<ManualNameNote | null>(null);
   const patchChangePendingRef = useRef(false);
   const previousPatchEnablementRef = useRef<ReadonlySet<string> | null>(null);
   const applyExecutionTimingRef = useRef<ApplyExecutionTimingTracker>({
@@ -364,23 +569,19 @@ const useLocalApplyPatchFormSession = ({
     identifiedOutputBase,
   );
   const requestedOutputName = outputNameEdited ? getRequestedOutputName(outputName) : undefined;
-  // Noted when a result is first seen, before the name can be cleared. A manually named
-  // run's resolved/result name must not leak back in as the automatic name afterwards.
-  const pendingDownloadResult = pendingDownloadResultRef.current;
-  if (pendingDownloadResult && pendingResultManualNameRef.current?.result !== pendingDownloadResult) {
-    pendingResultManualNameRef.current = {
-      manual: !!sanitizeTypedOutputName(requestedOutputName),
-      result: pendingDownloadResult,
-    };
-  }
-  const isPendingResultManuallyNamed = !!pendingDownloadResult && !!pendingResultManualNameRef.current?.manual;
-  const currentResolvedOutputName =
-    outputPatches.length && resolvedOutputName && (!resolvedOutputNameKey || resolvedOutputNameKey === outputSourceKey)
-      ? resolvedOutputName
-      : "";
-  const automaticResolvedOutputName = effectiveInputs.length
-    ? currentResolvedOutputName || generatedOutputName
-    : generatedOutputName;
+  const isPendingResultManuallyNamed = noteManuallyNamedResult(
+    pendingResultManualNameRef,
+    pendingDownloadResultRef.current,
+    requestedOutputName,
+  );
+  const currentResolvedOutputName = getCurrentResolvedName({
+    // Without both a ROM and an enabled patch there is no run whose resolved name could apply.
+    hasRunSources: effectiveInputs.length > 0 && outputPatches.length > 0,
+    outputSourceKey,
+    resolvedOutputName,
+    resolvedOutputNameKey,
+  });
+  const automaticResolvedOutputName = currentResolvedOutputName || generatedOutputName;
   const resolvedThreads = activeSettings.workers?.threads ?? getLegacyCompressionThreads(activeSettings) ?? threads;
   const automaticDisplayOutputName = buildCheatOutputBaseName(automaticResolvedOutputName, cheatNames);
   const effectiveResolvedOutputName = requestedOutputName || automaticDisplayOutputName;
@@ -442,22 +643,15 @@ const useLocalApplyPatchFormSession = ({
   const compressTimingText = formatElapsedTiming(completedCompressionTimeMs);
   // Download-button total: every action that produced the output (apply +
   // recompress), not just the apply pass.
-  const totalTimingText =
-    completedApplyTimeMs === null && completedCompressionTimeMs === null
-      ? ""
-      : formatElapsedTiming((completedApplyTimeMs ?? 0) + (completedCompressionTimeMs ?? 0));
+  const totalTimingText = formatTotalTiming(completedApplyTimeMs, completedCompressionTimeMs);
   const strictInputChecksumValidation = activeSettings.validation?.requireInputChecksumMatch === true;
-  const hasStrictInputChecksumMismatch =
-    strictInputChecksumValidation && stagedPatchInfos.some((info) => info.checksumPreflightMismatch === true);
-  // Only when every mismatching patch failed its own file CRC does the override row drop the wrong-ROM wording.
-  const checksumOverrideNamesDamagedPatch =
-    hasStrictInputChecksumMismatch &&
-    stagedPatchInfos
-      .filter((info) => info.checksumPreflightMismatch === true)
-      .every((info) => isPatchFileChecksumFailure(info.validationErrorCode));
-  const inputNoticeMessage = failurePlacement === "input" ? failureMessage : "";
-  const patchNoticeMessage = failurePlacement === "patch" ? failureMessage : "";
-  const outputRuntimeNoticeMessage = outputErrorMessage || (failurePlacement === "output" ? failureMessage : "");
+  const { checksumOverrideNamesDamagedPatch, dcpPatchBlocked, hasStrictInputChecksumMismatch, patchValidationBlocked } =
+    getPatchVerdicts(stagedPatchInfos, strictInputChecksumValidation);
+  const { inputNoticeMessage, outputRuntimeNoticeMessage, patchNoticeMessage } = getSectionNotices({
+    failureMessage,
+    failurePlacement,
+    outputErrorMessage,
+  });
   const effectiveOutputNoticeMessage = outputRuntimeNoticeMessage;
   const outputWarningMessage = localState.completedWarnings.join(" ");
   // Deferred patch validation has no staging progress, but its verdict still controls whether the
@@ -466,16 +660,9 @@ const useLocalApplyPatchFormSession = ({
     inputStaging ||
     patchStaging ||
     patchValidationPending ||
-    !!patchProgress ||
-    Object.keys(patchProgressByKey).length > 0 ||
-    romInputs.some((entry) => entry.loading || !!entry.progress);
+    hasStagingProgress(patchProgress, patchProgressByKey, romInputs);
   const strictInputChecksumBlocked =
     hasStrictInputChecksumMismatch && !checksumOverrideChecked && !applyPreparationPending;
-  const patchValidationBlocked = stagedPatchInfos.some(
-    (info) => info.validationState === "invalid" && info.checksumPreflightMismatch !== true,
-  );
-  // A DCP fault has no "Apply anyway" override, so the blocked reason must not offer one.
-  const dcpPatchBlocked = stagedPatchInfos.some((info) => info.dcp && info.validationState === "invalid");
   const applyQueueBlocked =
     !!applyValidationError ||
     !!failureMessage ||
@@ -784,76 +971,10 @@ const useLocalApplyPatchFormSession = ({
     [getInputKey],
   );
   const mergeRomInput = useCallback(
-    (
-      info: StagedInputInfo,
-      patch: Omit<Partial<RomInputRowState>, "info"> & { info?: Partial<RomInputRowState["info"]> } = {},
-    ) => {
+    (info: StagedInputInfo, patch: RomInputRowPatch = {}) => {
       const rowId = info.id || patch.id;
       if (!rowId) return;
-      setRomInputs((current) => {
-        const existing =
-          current.find((entry) => entry.id === rowId) ||
-          (typeof info.order === "number" ? current.find((entry) => entry.order === info.order) : undefined) ||
-          createRomInputRow({
-            id: rowId,
-            info: {
-              archiveName: info.archiveName || "",
-              fileName: info.fileName || "",
-            },
-            order: info.order ?? current.length,
-          });
-        const archiveName = info.archiveName || patch.info?.archiveName || existing.info.archiveName;
-        const fileName = resolveMergedRomFileName({
-          archiveName,
-          existingFileName: existing.info.fileName,
-          nextFileName: info.fileName ?? patch.info?.fileName,
-        });
-        const nextRow = createRomInputRow({
-          ...existing,
-          ...patch,
-          // Detail-less ticks (`probe-identity`, `probe-variant-plan`) parse to an empty array, not
-          // undefined, so `??` would blank a resolved archive path for a frame. Only a non-empty
-          // parse replaces it - matching how `archiveName` falls through on "".
-          archivePathEntries: info.parentCompressions?.length
-            ? info.parentCompressions
-            : ((patch as Partial<RomInputRowState>).archivePathEntries ?? existing.archivePathEntries),
-          chdCodecMode:
-            info.chdCodecMode === undefined ? (patch.chdCodecMode ?? existing.chdCodecMode) : info.chdCodecMode,
-          chdMode: info.chdMode ?? patch.chdMode ?? existing.chdMode,
-          cueText: info.cueText ?? patch.cueText ?? existing.cueText,
-          decompressionTimeMs: info.decompressionTimeMs ?? patch.decompressionTimeMs ?? existing.decompressionTimeMs,
-          gdiText: info.gdiText ?? patch.gdiText ?? existing.gdiText,
-          groupId: info.groupId ?? patch.groupId ?? existing.groupId,
-          id: rowId,
-          info: {
-            ...existing.info,
-            ...patch.info,
-            archiveName,
-            checksumTiming: info.checksumTiming ?? patch.info?.checksumTiming ?? existing.info.checksumTiming,
-            checksumVariants: info.checksumVariants ?? patch.info?.checksumVariants ?? existing.info.checksumVariants,
-            checksumVariantPlan:
-              info.checksumVariantPlan ?? patch.info?.checksumVariantPlan ?? existing.info.checksumVariantPlan,
-            crc32: info.checksums?.crc32 ?? patch.info?.crc32 ?? existing.info.crc32,
-            fileName,
-            identification: info.identification ?? patch.info?.identification ?? existing.info.identification,
-            identificationStatus:
-              info.identificationStatus ?? patch.info?.identificationStatus ?? existing.info.identificationStatus,
-            md5: info.checksums?.md5 ?? patch.info?.md5 ?? existing.info.md5,
-            romProbe: info.romProbe ?? patch.info?.romProbe ?? existing.info.romProbe,
-            romInfo: info.romInfo ?? patch.info?.romInfo ?? existing.info.romInfo,
-            romType: info.romType ?? existing.info.romType,
-            sha1: info.checksums?.sha1 ?? patch.info?.sha1 ?? existing.info.sha1,
-            validationPhase: patch.info?.validationPhase ?? existing.info.validationPhase,
-          },
-          kind: info.kind ?? patch.kind ?? existing.kind,
-          order: info.order ?? patch.order ?? existing.order,
-          patchable: info.patchable ?? patch.patchable ?? existing.patchable,
-          size: info.size ?? patch.size ?? existing.size,
-          sourceSize: info.sourceSize ?? patch.sourceSize ?? existing.sourceSize,
-        });
-        const remaining = current.filter((entry) => entry.id !== rowId && entry.id !== existing.id);
-        return sortRomInputs([...remaining, nextRow]);
-      });
+      setRomInputs((current) => mergeRomInputRow(current, rowId, info, patch));
     },
     [setRomInputs],
   );
@@ -1144,8 +1265,6 @@ const useLocalApplyPatchFormSession = ({
     // change here even though the debounce swallowed the intermediate empty list.
     const currentInputKeys = effectiveInputs.map((source) => getInputKey(source, effectiveInputs));
     const currentPatchKeys = activePatches.map((source) => getPatchKey(source, activePatches));
-    const sameKeyList = (left: string[], right: string[]) =>
-      left.length === right.length && left.every((key, index) => key === right[index]);
     // Mark preparation pending before the debounce fires so a click queues
     // instead of running against unstaged sources. Work remains deferred.
     if (
@@ -1232,69 +1351,43 @@ const useLocalApplyPatchFormSession = ({
     };
     const syncPatchStage = () => {
       const previousSync = patchStageSyncRef.current;
-      const inputsChanged = !sameBinarySourceLists(previousSync.inputs, effectiveInputs);
-      const patchesChanged = !sameKeyList(previousSync.keys, currentPatchKeys);
-      // Reordering and removing patches only rearrange/drop files already staged in OPFS;
-      // as long as no current patch is new, there is nothing to (re-)stage - just record order.
-      const previousPatchKeys = new Set(previousSync.keys);
-      const noNewPatches = patchesChanged && currentPatchKeys.every((key) => previousPatchKeys.has(key));
-      // Appending patches keeps the existing prefix staged; only the new tail needs work.
-      const patchesAppended =
-        patchesChanged &&
-        currentPatchKeys.length > previousSync.keys.length &&
-        previousSync.keys.every((key, index) => currentPatchKeys[index] === key);
-      const previousPatchCount = previousSync.patches.length;
-      const settingsChanged = previousSync.settingsKey !== stageSettingsKey;
-      if (!(inputsChanged || patchesChanged || settingsChanged)) {
+      const currentSync = { inputs: effectiveInputs.slice(), keys: currentPatchKeys, settingsKey: stageSettingsKey };
+      const plan = planPatchStage(previousSync, currentSync);
+      if (plan.kind === "unchanged") {
         settleIdlePatchStaging();
         return;
       }
       if (!activePatches.length) {
-        clearPatchStage(previousPatchCount);
+        clearPatchStage(previousSync.patches.length);
         return;
       }
 
-      patchStageSyncRef.current = {
-        inputs: effectiveInputs.slice(),
-        keys: currentPatchKeys,
-        patches: activePatches.slice(),
-        settingsKey: stageSettingsKey,
-      };
-      const skipForInputOnlyChange = inputsChanged && !patchesChanged && !settingsChanged;
-      const skipForReorderOrRemove = noNewPatches && !inputsChanged && !settingsChanged;
-      // A single in-place replace (same length, exactly one slot swapped): re-stage just that
-      // slot so the untouched cards keep their resolved state + verdicts. Multi-slot swaps fall
-      // back to the full re-stage below (matching the controller's clear-and-re-add).
-      const inPlaceReplaceIndices =
-        patchesChanged && !inputsChanged && !settingsChanged && currentPatchKeys.length === previousSync.keys.length
-          ? currentPatchKeys.flatMap((key, index) => (key === previousSync.keys[index] ? [] : [index]))
-          : [];
-      const singleReplaceIndex = inPlaceReplaceIndices.length === 1 ? (inPlaceReplaceIndices[0] ?? -1) : -1;
-      if (skipForReorderOrRemove) {
-        emitSessionTrace("patch reorder/remove skipped re-stage", { patchCount: activePatches.length });
-        settleIdlePatchStaging();
-        return;
+      patchStageSyncRef.current = { ...currentSync, patches: activePatches.slice() };
+      switch (plan.kind) {
+        case "rearranged":
+          emitSessionTrace("patch reorder/remove skipped re-stage", { patchCount: activePatches.length });
+          settleIdlePatchStaging();
+          return;
+        case "input-only":
+          return;
+        case "replace":
+          emitSessionTrace("patch replaced in place; re-staging one slot", {
+            index: plan.index,
+            patchCount: activePatches.length,
+          });
+          syncPatchFiles(createStageSnapshot(), { freshIndices: new Set([plan.index]) });
+          return;
+        case "stage": {
+          const { freshFromIndex } = plan;
+          if (freshFromIndex > 0) {
+            emitSessionTrace("patch append staged incrementally", {
+              freshFromIndex,
+              patchCount: activePatches.length,
+            });
+          }
+          syncPatchFiles(createStageSnapshot(), { freshFromIndex });
+        }
       }
-      if (skipForInputOnlyChange) return;
-
-      // An input-only change re-runs the deferred validation from syncRomInput's completion
-      // (race-free - after the ROM is staged and patch targets resolve), so it is skipped here.
-      if (singleReplaceIndex >= 0) {
-        emitSessionTrace("patch replaced in place; re-staging one slot", {
-          index: singleReplaceIndex,
-          patchCount: activePatches.length,
-        });
-        syncPatchFiles(createStageSnapshot(), { freshIndices: new Set([singleReplaceIndex]) });
-        return;
-      }
-      const freshFromIndex = patchesAppended && !inputsChanged && !settingsChanged ? previousPatchCount : 0;
-      if (freshFromIndex > 0) {
-        emitSessionTrace("patch append staged incrementally", {
-          freshFromIndex,
-          patchCount: activePatches.length,
-        });
-      }
-      syncPatchFiles(createStageSnapshot(), { freshFromIndex });
     };
     const handle = setTimeout(() => {
       if (stageInput) syncInputStage();

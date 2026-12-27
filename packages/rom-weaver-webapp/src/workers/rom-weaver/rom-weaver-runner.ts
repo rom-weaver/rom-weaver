@@ -526,6 +526,99 @@ const readWasmReportedElapsedMs = (result: RomWeaverRunnerRunJsonResult): number
   return undefined;
 };
 
+type RomWeaverRunnerLease = Awaited<ReturnType<RunnerPool<RomWeaverRunner, RunnerCreateOptions>["acquire"]>>;
+
+/** Take a runner for one run. A cancelled run stops waiting, and its runner ends if it still arrives. */
+const acquireRunnerLease = async (signal: AbortSignal | undefined): Promise<RomWeaverRunnerLease> => {
+  // Wait for warmup to release its lease so the first operation can reuse that runner.
+  if (runnerWarmupPromise)
+    await waitUnlessAborted(
+      runnerWarmupPromise.catch(() => undefined),
+      signal,
+    );
+  if (signal?.aborted) throw createRunnerAbortError();
+  // Without a warm runner this loads the engine too.
+  const acquiring = getRunnerPool().acquire({ threads: runnerCreateThreads });
+  return waitUnlessAborted(acquiring, signal).catch((error: unknown) => {
+    if (signal?.aborted)
+      void acquiring.then(
+        (late) => late.terminate(),
+        () => undefined,
+      );
+    throw error;
+  });
+};
+
+const noteRunScratchCleanup = (
+  result: RomWeaverRunnerRunJsonResult,
+  opfsRunId: string,
+  releaseRunScratch: () => void,
+) => {
+  if (result.scratchCleanupFailed) logger.debug("Run scratch cleanup failed; retained for Reset", { opfsRunId });
+  if (result.ok && !result.scratchCleanupFailed) releaseRunScratch();
+};
+
+/** Remove a compress run's temp directory. A failure is logged, never thrown. */
+const removeRunScratch = async (lease: RomWeaverRunnerLease, scratchPath: string, succeeded: boolean) => {
+  try {
+    if (succeeded) {
+      // A finished run closed its own temp files, so the runner stays warm and the scratch directory goes in the
+      // background, retrying while a just-closed handle is still being released.
+      void removeManagedOpfsPath(scratchPath, undefined, {
+        busyRetryDelaysMs: SCRATCH_REMOVE_BUSY_RETRY_DELAYS_MS,
+      }).catch((error: unknown) => {
+        logger.warn("compress scratch cleanup failed", { scratchPath, message: String(error) });
+      });
+    } else {
+      // A failed or cancelled run may leave unlinked spool files open, so end the runner and wait for its proxy
+      // to close them before removing the directory.
+      lease.terminate();
+      await waitForRomWeaverShutdown();
+      await removeManagedOpfsPath(scratchPath, undefined, {
+        busyRetryDelaysMs: SCRATCH_REMOVE_BUSY_RETRY_DELAYS_MS,
+        ignoreErrors: false,
+      });
+    }
+  } catch (error) {
+    logger.warn("compress scratch cleanup failed", { scratchPath, message: String(error) });
+  }
+};
+
+/** Return a runner after its run, or end it, by what the device can keep warm. */
+const releaseRunnerLease = (
+  lease: RomWeaverRunnerLease,
+  {
+    operationBytes,
+    operationThreads,
+    options,
+  }: { operationBytes: number; operationThreads: number; options: RomWeaverRunnerRunJsonOptions | undefined },
+) => {
+  if (isMobileRuntime()) {
+    // Mobile releases runners after heavy or threaded work. Light-operation runners remain for a short burst, then idle eviction releases them.
+    const mobileHeavyOp = operationBytes >= IDLE_RECYCLE_MIN_OP_BYTES || operationThreads > 1;
+    if (mobileHeavyOp) {
+      emitRunnerTraceLine(
+        options,
+        `runJson mobile heavy op; terminating runner bytes=${operationBytes} threads=${operationThreads}`,
+      );
+      lease.terminate();
+    } else {
+      emitRunnerTraceLine(
+        options,
+        `runJson mobile light op; reusing warm runner bytes=${operationBytes} threads=${operationThreads}`,
+      );
+      lease.release();
+      scheduleMobileIdleRunnerEviction();
+    }
+  } else {
+    // Return a usable runner to the pool. A terminated or stale runner is disposed.
+    lease.release();
+    // Restore a clean-heap baseline during the next idle gap so the next heavy operation does not start near its cap.
+    scheduleIdleRecycle(operationBytes);
+    scheduleDesktopIdleRunnerTrim();
+  }
+};
+
 const runRomWeaverJson = async (commandOrRequest: RomWeaverRunInput, options?: RomWeaverRunnerRunJsonOptions) => {
   const { signal, ...runOptionOverrides } = options || {};
   const activeVirtualFiles = getActiveBrowserVirtualFiles();
@@ -590,25 +683,41 @@ const runRomWeaverJson = async (commandOrRequest: RomWeaverRunInput, options?: R
     }
   };
 
+  const createLeaseRunOptions = (scratchPath: string | null, opfsRunId: string): RomWeaverRunnerRunJsonOptions => {
+    const leaseRunOptions: RomWeaverRunnerRunJsonOptions = scratchPath
+      ? ({
+          ...runOptions,
+          env: { ...(runOptions as { env?: Record<string, string> }).env, TMPDIR: scratchPath },
+        } as RomWeaverRunnerRunJsonOptions)
+      : runOptions;
+    leaseRunOptions.env = {
+      ...leaseRunOptions.env,
+      ROM_WEAVER_OPFS_RUN_ID: opfsRunId,
+      // The module's crate version is pinned (scripts/wasm/wasm-version-pin.mjs), so the page supplies it.
+      ...(APP_VERSION ? { ROM_WEAVER_APP_VERSION: APP_VERSION } : {}),
+    };
+    return leaseRunOptions;
+  };
+
+  // Force the scheduler's per-operation allotment so concurrent WASI pools do not each claim the full budget.
+  const createDispatchInput = (assignedThreads: number): RomWeaverRunInput => {
+    const forcedThreads = Math.max(1, Math.floor(assignedThreads));
+    const dispatchInput =
+      romWeaverCommandSupportsThreads(command) && forcedThreads < threadBudget
+        ? withRomWeaverForcedThreads(commandOrRequest, forcedThreads)
+        : commandOrRequest;
+    if (dispatchInput !== commandOrRequest) {
+      emitRunnerTraceLine(
+        options,
+        `runJson thread allotment threadsPerOp=${forcedThreads} threadBudget=${threadBudget}`,
+      );
+    }
+    return dispatchInput;
+  };
+
   const dispatchRun = async (assignedThreads: number): Promise<RomWeaverRunnerRunJsonResult> => {
     if (signal?.aborted) throw createRunnerAbortError();
-    // Wait for warmup to release its lease so the first operation can reuse that runner.
-    if (runnerWarmupPromise)
-      await waitUnlessAborted(
-        runnerWarmupPromise.catch(() => undefined),
-        signal,
-      );
-    if (signal?.aborted) throw createRunnerAbortError();
-    // Without a warm runner this loads the engine too.
-    const acquiring = getRunnerPool().acquire({ threads: runnerCreateThreads });
-    const lease = await waitUnlessAborted(acquiring, signal).catch((error: unknown) => {
-      if (signal?.aborted)
-        void acquiring.then(
-          (late) => late.terminate(),
-          () => undefined,
-        );
-      throw error;
-    });
+    const lease = await acquireRunnerLease(signal);
     if (signal?.aborted) {
       lease.terminate();
       throw createRunnerAbortError();
@@ -620,20 +729,9 @@ const runRomWeaverJson = async (commandOrRequest: RomWeaverRunInput, options?: R
     );
     let removeAbortListener: (() => void) | undefined;
     const scratchPath = await createRunScratchDir();
-    const leaseRunOptions: RomWeaverRunnerRunJsonOptions = scratchPath
-      ? ({
-          ...runOptions,
-          env: { ...(runOptions as { env?: Record<string, string> }).env, TMPDIR: scratchPath },
-        } as RomWeaverRunnerRunJsonOptions)
-      : runOptions;
     const opfsRunId = createVfsPathId();
     const releaseRunScratch = registerBrowserOpfsRunScratch(opfsRunId);
-    leaseRunOptions.env = {
-      ...leaseRunOptions.env,
-      ROM_WEAVER_OPFS_RUN_ID: opfsRunId,
-      // The module's crate version is pinned (scripts/wasm/wasm-version-pin.mjs), so the page supplies it.
-      ...(APP_VERSION ? { ROM_WEAVER_APP_VERSION: APP_VERSION } : {}),
-    };
+    const leaseRunOptions = createLeaseRunOptions(scratchPath, opfsRunId);
     const recycleUnrecoverableError = (error: unknown) => {
       if (isRunnerUnrecoverableError(error)) {
         emitRunnerTraceLine(options, "runJson unrecoverable failure; terminating runner");
@@ -661,24 +759,11 @@ const runRomWeaverJson = async (commandOrRequest: RomWeaverRunInput, options?: R
             return;
           }
         }
-        // Force the scheduler's per-operation allotment so concurrent WASI pools do not each claim the full budget.
-        const forcedThreads = Math.max(1, Math.floor(assignedThreads));
-        const dispatchInput =
-          romWeaverCommandSupportsThreads(command) && forcedThreads < threadBudget
-            ? withRomWeaverForcedThreads(commandOrRequest, forcedThreads)
-            : commandOrRequest;
-        if (dispatchInput !== commandOrRequest) {
-          emitRunnerTraceLine(
-            options,
-            `runJson thread allotment threadsPerOp=${forcedThreads} threadBudget=${threadBudget}`,
-          );
-        }
+        const dispatchInput = createDispatchInput(assignedThreads);
         lease.runner.runJson(dispatchInput, leaseRunOptions).then(
           (result) => {
             if (settled) return;
-            if (result.scratchCleanupFailed)
-              logger.debug("Run scratch cleanup failed; retained for Reset", { opfsRunId });
-            if (result.ok && !result.scratchCleanupFailed) releaseRunScratch();
+            noteRunScratchCleanup(result, opfsRunId, releaseRunScratch);
             settled = true;
             // Start the perceived-latency tail that ends when the result paints.
             markWasmFinished();
@@ -700,51 +785,9 @@ const runRomWeaverJson = async (commandOrRequest: RomWeaverRunInput, options?: R
       removeAbortListener?.();
     }
     try {
-      if (scratchPath && "result" in outcome && outcome.result.ok) {
-        // A finished run closed its own temp files, so the runner stays warm and the scratch directory goes in the
-        // background, retrying while a just-closed handle is still being released.
-        void removeManagedOpfsPath(scratchPath, undefined, {
-          busyRetryDelaysMs: SCRATCH_REMOVE_BUSY_RETRY_DELAYS_MS,
-        }).catch((error: unknown) => {
-          logger.warn("compress scratch cleanup failed", { scratchPath, message: String(error) });
-        });
-      } else if (scratchPath) {
-        // A failed or cancelled run may leave unlinked spool files open, so end the runner and wait for its proxy
-        // to close them before removing the directory.
-        lease.terminate();
-        await waitForRomWeaverShutdown();
-        await removeManagedOpfsPath(scratchPath, undefined, {
-          busyRetryDelaysMs: SCRATCH_REMOVE_BUSY_RETRY_DELAYS_MS,
-          ignoreErrors: false,
-        });
-      }
-    } catch (error) {
-      logger.warn("compress scratch cleanup failed", { scratchPath, message: String(error) });
+      if (scratchPath) await removeRunScratch(lease, scratchPath, "result" in outcome && Boolean(outcome.result.ok));
     } finally {
-      if (isMobileRuntime()) {
-        // Mobile releases runners after heavy or threaded work. Light-operation runners remain for a short burst, then idle eviction releases them.
-        const mobileHeavyOp = operationBytes >= IDLE_RECYCLE_MIN_OP_BYTES || operationThreads > 1;
-        if (mobileHeavyOp) {
-          emitRunnerTraceLine(
-            options,
-            `runJson mobile heavy op; terminating runner bytes=${operationBytes} threads=${operationThreads}`,
-          );
-          lease.terminate();
-        } else {
-          emitRunnerTraceLine(
-            options,
-            `runJson mobile light op; reusing warm runner bytes=${operationBytes} threads=${operationThreads}`,
-          );
-          lease.release();
-          scheduleMobileIdleRunnerEviction();
-        }
-      } else {
-        // Return a usable runner to the pool. A terminated or stale runner is disposed.
-        lease.release();
-        // Restore a clean-heap baseline during the next idle gap so the next heavy operation does not start near its cap.
-        scheduleIdleRecycle(operationBytes);
-        scheduleDesktopIdleRunnerTrim();
-      }
+      releaseRunnerLease(lease, { operationBytes, operationThreads, options });
     }
     if ("error" in outcome) throw outcome.error;
     return outcome.result;

@@ -179,6 +179,8 @@ const EMPTY_ENTRIES: readonly LogStoreEntry[] = [];
 const getEmptyEntries = () => EMPTY_ENTRIES;
 const noopUnsubscribe = () => undefined;
 const noopSubscribe = () => noopUnsubscribe;
+const LIVE_LOG = { getEntries: getLogEntries, subscribe: subscribeLogEntries };
+const IDLE_LOG = { getEntries: getEmptyEntries, subscribe: noopSubscribe };
 
 const lineClassName = (copied: boolean, failed: boolean) => {
   if (failed) return "ln copy-failed";
@@ -270,6 +272,44 @@ const FOCUS_HINT_MAX_FRAMES = 90;
 const GITHUB_BASE = GITHUB_URL.replace(/\/$/, "");
 const PR_NUMBER = CHANNEL_BADGE.match(/^pr-(\d+)$/i)?.[1];
 
+/** What a running install has fetched so far; empty while there is nothing to report. */
+const getDownloadDetails = (
+  localizer: Localizer,
+  runtimeState: RuntimeState,
+  offlineProgress: OfflineWarmupDisplayProgress | null | undefined,
+): string[] => {
+  const transferredBytes = offlineProgress?.transferredBytes;
+  const transferDetail =
+    typeof transferredBytes === "number" && Number.isFinite(transferredBytes) && transferredBytes >= 0
+      ? localizer.message(
+          offlineProgress?.transferBytesIncomplete ? "ui.runtime.transferredAtLeast" : "ui.runtime.transferred",
+          { size: localizer.formatBytes(transferredBytes) },
+        )
+      : null;
+  const downloading = runtimeState === "installing" && offlineProgress && !offlineProgress.ready;
+  return [
+    downloading &&
+    typeof offlineProgress.cachedFiles === "number" &&
+    typeof offlineProgress.totalFiles === "number" &&
+    offlineProgress.totalFiles > 0
+      ? localizer.message("ui.runtime.detailFiles", {
+          cached: offlineProgress.cachedFiles,
+          total: offlineProgress.totalFiles,
+        })
+      : null,
+    downloading ? describeWarmupUnit(localizer, offlineProgress) : null,
+    transferDetail,
+  ].filter((detail): detail is string => Boolean(detail));
+};
+
+const offlineActionLabel = (
+  localizer: Localizer,
+  { downloadRequested, removing, showRemove }: { downloadRequested: boolean; removing: boolean; showRemove: boolean },
+) => {
+  if (showRemove) return localizer.message(removing ? "ui.runtime.removingOffline" : "ui.runtime.removeOffline");
+  return localizer.message(downloadRequested ? "ui.runtime.downloadRequested" : "ui.runtime.downloadOffline");
+};
+
 /**
  * Offline controls MUST stay separate from the build facts so action notes
  * can use the full section width.
@@ -302,36 +342,10 @@ const StatusRows = ({
   children?: ReactNode;
 }) => {
   const removePointerDown = useRef(false);
-  const transferredBytes = offlineProgress?.transferredBytes;
-  const transferDetail =
-    typeof transferredBytes === "number" && Number.isFinite(transferredBytes) && transferredBytes >= 0
-      ? localizer.message(
-          offlineProgress?.transferBytesIncomplete ? "ui.runtime.transferredAtLeast" : "ui.runtime.transferred",
-          { size: localizer.formatBytes(transferredBytes) },
-        )
-      : null;
-  const downloading = runtimeState === "installing" && offlineProgress && !offlineProgress.ready;
-  const downloadDetails = [
-    downloading &&
-    typeof offlineProgress.cachedFiles === "number" &&
-    typeof offlineProgress.totalFiles === "number" &&
-    offlineProgress.totalFiles > 0
-      ? localizer.message("ui.runtime.detailFiles", {
-          cached: offlineProgress.cachedFiles,
-          total: offlineProgress.totalFiles,
-        })
-      : null,
-    downloading ? describeWarmupUnit(localizer, offlineProgress) : null,
-    transferDetail,
-  ].filter((detail): detail is string => Boolean(detail));
+  const downloadDetails = getDownloadDetails(localizer, runtimeState, offlineProgress);
   const showRemove = (runtimeState !== "disabled" && offlineCopyEnabled) || removing || removeUnavailable;
   const OfflineActionIcon = showRemove ? Trash2 : Download;
-  let actionLabel = localizer.message("ui.runtime.downloadOffline");
-  if (showRemove) {
-    actionLabel = localizer.message(removing ? "ui.runtime.removingOffline" : "ui.runtime.removeOffline");
-  } else if (downloadRequested) {
-    actionLabel = localizer.message("ui.runtime.downloadRequested");
-  }
+  const actionLabel = offlineActionLabel(localizer, { downloadRequested, removing, showRemove });
   const offlineStatus = (
     <div className="sw-status-cell">
       <span className="sr-only" role="status">
@@ -1105,6 +1119,31 @@ const rowAtOffset = (offsets: Float64Array, y: number) => {
   return low;
 };
 
+type CommittedTrace = {
+  clientHeight: number;
+  entries: readonly LogStoreEntry[];
+  offsets: Float64Array;
+  range: number;
+};
+
+/** The mounted rows whose height differs from the one on record, as `[entry id, height]`. */
+const getHeightUpdates = (rows: Iterable<HTMLElement>, heights: ReadonlyMap<number, number>) => {
+  const updates: Array<[number, number]> = [];
+  for (const row of rows) {
+    const id = Number(row.dataset.entryId);
+    const height = row.getBoundingClientRect().height;
+    if (height > 0 && Math.abs((heights.get(id) ?? 0) - height) > 0.5) updates.push([id, height]);
+  }
+  return updates;
+};
+
+// The viewport may have changed since that commit (a rotation) or been laid
+// out only after it (the first open), so either height can mark its bottom.
+const wasAtCommittedBottom = (committed: CommittedTrace, clientHeight: number, top: number) =>
+  [clientHeight, committed.clientHeight].some(
+    (viewport) => committed.range > viewport + 2 && Math.abs(top + viewport - committed.range) <= 2,
+  );
+
 /**
  * Which rows to mount and where they sit. Desktop rows share one fixed height.
  * A phone wraps every line under its time, level, and caller, so each row has
@@ -1137,12 +1176,7 @@ const useTraceWindow = ({
   // plus padding), and the viewport height then. A reader exactly at its bottom
   // stays pinned when only measured heights or the viewport changed since; a
   // rotation changes the padding and viewport in the same layout as the width.
-  const committedRef = useRef<{
-    clientHeight: number;
-    entries: readonly LogStoreEntry[];
-    offsets: Float64Array;
-    range: number;
-  } | null>(null);
+  const committedRef = useRef<CommittedTrace | null>(null);
   const offsets = useMemo(() => {
     if (!wrapped) return null;
     const result = new Float64Array(entries.length + 1);
@@ -1205,12 +1239,7 @@ const useTraceWindow = ({
     const rows = windowRef.current?.querySelectorAll<HTMLElement>(":scope > [data-entry-id]");
     const trace = traceRef.current;
     if (!(offsets && rows && trace) || virtualEnd <= virtualStart) return;
-    const updates: Array<[number, number]> = [];
-    for (const row of rows) {
-      const id = Number(row.dataset.entryId);
-      const height = row.getBoundingClientRect().height;
-      if (height > 0 && Math.abs((heights.get(id) ?? 0) - height) > 0.5) updates.push([id, height]);
-    }
+    const updates = getHeightUpdates(rows, heights);
     if (updates.length === 0) return;
     // Read against the offsets the rows were placed by, not scrollHeight: rows
     // taller than their estimate overflow the content box until they count.
@@ -1227,13 +1256,7 @@ const useTraceWindow = ({
     const top = trace.scrollTop;
     const bottom = top + trace.clientHeight;
     const atBottom = (height: number) => height + padding > trace.clientHeight + 2 && bottom >= height + padding - 2;
-    // The viewport may have changed since that commit (a rotation) or been laid
-    // out only after it (the first open), so either height can mark its bottom.
-    const wasAtBottom =
-      committed?.entries === entries &&
-      [trace.clientHeight, committed.clientHeight].some(
-        (viewport) => committed.range > viewport + 2 && Math.abs(top + viewport - committed.range) <= 2,
-      );
+    const wasAtBottom = committed?.entries === entries && wasAtCommittedBottom(committed, trace.clientHeight, top);
     const index = rowAtOffset(offsets, top);
     anchorRef.current = {
       delta: top - (offsets[index] ?? 0),
@@ -1510,6 +1533,200 @@ const LogsStoragePanel = ({
   );
 };
 
+/** Development only: shows any offline status without touching the cache or the service worker. */
+const OfflinePreviewControl = ({
+  onChange,
+  previewState,
+}: {
+  onChange: (state: RuntimeState | null) => void;
+  previewState: RuntimeState | null;
+}) => (
+  <section aria-label="Development" className="status-group sw-preview">
+    <h3 className="dlg-section-title">Development</h3>
+    <div className="sw-preview-control">
+      <label htmlFor="dev-offline-state">Offline status preview</label>
+      <span className="sw-preview-select">
+        <select
+          aria-describedby="dev-offline-state-help"
+          className="select"
+          id="dev-offline-state"
+          value={previewState ?? "actual"}
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            if (value === "actual") onChange(null);
+            else if ((RUNTIME_STATES as readonly string[]).includes(value)) {
+              onChange(value as RuntimeState);
+            }
+          }}
+        >
+          <option value="actual">Actual</option>
+          {RUNTIME_STATES.map((value) => (
+            <option key={value} value={value}>
+              {PREVIEW_STATE_LABELS[value]}
+            </option>
+          ))}
+        </select>
+      </span>
+    </div>
+    <p className="sw-cache-note" id="dev-offline-state-help">
+      Preview only. Resets on reload. Does not change the offline cache or service worker.
+    </p>
+  </section>
+);
+
+/** What the offline controls show. A preview stands in for the real copy's state, so it reports no work or errors. */
+const getOfflineControls = ({
+  downloadUnavailable,
+  offlineCopy,
+  offlineCopyEnabled,
+  previewState,
+}: {
+  downloadUnavailable: boolean;
+  offlineCopy: ReturnType<typeof getOfflineCopyState>;
+  offlineCopyEnabled: boolean;
+  previewState: RuntimeState | null;
+}) => {
+  if (previewState !== null)
+    return {
+      downloadRequested: false,
+      downloadUnavailable: false,
+      offlineCopyEnabled: previewState !== "online" && previewState !== "disabled",
+      removeUnavailable: false,
+      removing: false,
+    };
+  return {
+    downloadRequested: offlineCopy.downloadRequested,
+    downloadUnavailable: downloadUnavailable || (offlineCopy.enabled && !!offlineCopy.error),
+    offlineCopyEnabled,
+    removeUnavailable: !offlineCopy.enabled && !!offlineCopy.error,
+    removing: !offlineCopy.enabled && offlineCopy.pending,
+  };
+};
+
+const OfflinePanel = ({
+  advanced,
+  cachedFiles,
+  cachedFilesError,
+  cachedFilesLoading,
+  controls,
+  localizer,
+  offlineProgress,
+  onDownload,
+  onPreviewStateChange,
+  onRemove,
+  onUpdate,
+  previewState,
+  runtimeState,
+}: {
+  advanced: boolean;
+  cachedFiles: OfflineCachedFile[];
+  cachedFilesError: string | null;
+  cachedFilesLoading: boolean;
+  controls: ReturnType<typeof getOfflineControls>;
+  localizer: Localizer;
+  offlineProgress: OfflineWarmupDisplayProgress | null;
+  onDownload: () => void;
+  onPreviewStateChange?: (state: RuntimeState | null) => void;
+  onRemove: () => void;
+  onUpdate?: () => void;
+  previewState: RuntimeState | null;
+  runtimeState: RuntimeState;
+}) => (
+  <div aria-labelledby="logtab-offline" className="dlg-body status-panel" id="logpanel-offline" role="tabpanel">
+    <StatusRows
+      {...controls}
+      onRemove={onRemove}
+      onUpdate={onUpdate}
+      localizer={localizer}
+      offlineProgress={offlineProgress}
+      onDownload={onDownload}
+      runtimeState={runtimeState}
+    >
+      {advanced ? (
+        <OfflineCachedFiles
+          error={cachedFilesError}
+          files={cachedFiles}
+          loading={cachedFilesLoading}
+          localizer={localizer}
+        />
+      ) : null}
+    </StatusRows>
+    {isReactWebappDevelopmentMode() && onPreviewStateChange ? (
+      <OfflinePreviewControl onChange={onPreviewStateChange} previewState={previewState} />
+    ) : null}
+  </div>
+);
+
+/** The head over every section: its title, then the actions that belong to it, then Close. */
+const ConsoleHead = ({
+  advanced,
+  copyFeedback,
+  exportText,
+  localizer,
+  onClose,
+  onRestoreDefaults,
+  onSaveSettings,
+  showingExport,
+  showingPrevious,
+  tab,
+}: {
+  advanced: boolean;
+  copyFeedback: CopyFeedback;
+  exportText: string;
+  localizer: Localizer;
+  onClose: () => void;
+  onRestoreDefaults?: () => void;
+  onSaveSettings?: () => void;
+  showingExport: boolean;
+  showingPrevious: boolean;
+  tab: LogDialogTab;
+}) => (
+  <header className="dlg-head console-head">
+    <div className="console-titles">
+      <h2 className="console-title" id="console-pane-title">
+        {localizer.message(TAB_MESSAGES[tab])}
+      </h2>
+      <p className="console-description">{localizer.message(TAB_DESCRIPTIONS[tab])}</p>
+    </div>
+    <AdvancedSwitch advanced={advanced} id="console-advanced-phone" localizer={localizer} />
+    {tab === "settings" ? (
+      <SettingsHeadActions
+        localizer={localizer}
+        onRestoreDefaults={onRestoreDefaults}
+        onSaveSettings={onSaveSettings}
+      />
+    ) : null}
+    {showingExport ? (
+      <LogExportActions
+        copyFeedback={copyFeedback}
+        exportText={exportText}
+        localizer={localizer}
+        placement="head"
+        showingOpfs={tab === "storage"}
+        showingPrevious={showingPrevious}
+      />
+    ) : null}
+    <button
+      aria-label={localizer.message("ui.common.close")}
+      className="dlg-x"
+      onClick={(event) => {
+        event.currentTarget.focus();
+        onClose();
+      }}
+      title={localizer.message("ui.common.close")}
+      type="button"
+    >
+      <X aria-hidden="true" />
+    </button>
+  </header>
+);
+
+// Without Advanced the storage tab is the emulator saves alone, with no listing to export.
+const hasExport = (tab: LogDialogTab, advanced: boolean) => tab === "logs" || (tab === "storage" && advanced);
+
+const installPercent = (runtimeState: RuntimeState, offlineProgress: OfflineWarmupDisplayProgress | null) =>
+  runtimeState === "installing" ? offlineWarmupPercent(offlineProgress) : null;
+
 const LogDialog = ({
   dockTabs = [],
   open,
@@ -1688,11 +1905,8 @@ const LogDialog = ({
   }, [advanced, installing, offlineCopy.pending, open, tab]);
   // Subscribe to the live store only when actually showing it, so the previous/closed case doesn't
   // re-render every frame during trace-heavy runs.
-  const liveEntries = useSyncExternalStore(
-    open && tab === "logs" && !showingPrevious ? subscribeLogEntries : noopSubscribe,
-    open && tab === "logs" && !showingPrevious ? getLogEntries : getEmptyEntries,
-    getEmptyEntries,
-  );
+  const logSource = open && tab === "logs" && !showingPrevious ? LIVE_LOG : IDLE_LOG;
+  const liveEntries = useSyncExternalStore(logSource.subscribe, logSource.getEntries, getEmptyEntries);
   const entries = showingPrevious ? previousEntries : liveEntries;
 
   useEffect(() => {
@@ -1732,8 +1946,7 @@ const LogDialog = ({
     if (!query) return leafEntries;
     return leafEntries.filter((entry) => `${formatOpfsEntry(entry)} ${entry.path}`.toLowerCase().includes(query));
   }, [filter, opfsEntries]);
-  // Without Advanced the storage tab is the emulator saves alone, with no listing to export.
-  const showingExport = tab === "logs" || (tab === "storage" && advanced);
+  const showingExport = hasExport(tab, advanced);
   const exportText = useMemo(
     () => (showingExport ? logExportText(tab === "storage", visible, visibleOpfs) : ""),
     [showingExport, tab, visible, visibleOpfs],
@@ -1798,50 +2011,24 @@ const LogDialog = ({
         <ConsoleNav
           advanced={advanced}
           localizer={localizer}
-          offlinePercent={runtimeState === "installing" ? offlineWarmupPercent(offlineProgress) : null}
+          offlinePercent={installPercent(runtimeState, offlineProgress)}
           onSelect={selectTab}
           runtimeState={runtimeState}
           tab={tab}
         />
         <section aria-labelledby="console-pane-title" className="console-pane">
-          <header className="dlg-head console-head">
-            <div className="console-titles">
-              <h2 className="console-title" id="console-pane-title">
-                {localizer.message(TAB_MESSAGES[tab])}
-              </h2>
-              <p className="console-description">{localizer.message(TAB_DESCRIPTIONS[tab])}</p>
-            </div>
-            <AdvancedSwitch advanced={advanced} id="console-advanced-phone" localizer={localizer} />
-            {tab === "settings" ? (
-              <SettingsHeadActions
-                localizer={localizer}
-                onRestoreDefaults={onRestoreDefaults}
-                onSaveSettings={onSaveSettings}
-              />
-            ) : null}
-            {showingExport ? (
-              <LogExportActions
-                copyFeedback={copyFeedback}
-                exportText={exportText}
-                localizer={localizer}
-                placement="head"
-                showingOpfs={tab === "storage"}
-                showingPrevious={showingPrevious}
-              />
-            ) : null}
-            <button
-              aria-label={localizer.message("ui.common.close")}
-              className="dlg-x"
-              onClick={(event) => {
-                event.currentTarget.focus();
-                onClose();
-              }}
-              title={localizer.message("ui.common.close")}
-              type="button"
-            >
-              <X aria-hidden="true" />
-            </button>
-          </header>
+          <ConsoleHead
+            advanced={advanced}
+            copyFeedback={copyFeedback}
+            exportText={exportText}
+            localizer={localizer}
+            onClose={onClose}
+            onRestoreDefaults={onRestoreDefaults}
+            onSaveSettings={onSaveSettings}
+            showingExport={showingExport}
+            showingPrevious={showingPrevious}
+            tab={tab}
+          />
           {tab === "settings" ? (
             <div
               aria-labelledby="logtab-settings"
@@ -1853,74 +2040,26 @@ const LogDialog = ({
             </div>
           ) : null}
           {tab === "offline" ? (
-            <div
-              aria-labelledby="logtab-offline"
-              className="dlg-body status-panel"
-              id="logpanel-offline"
-              role="tabpanel"
-            >
-              <StatusRows
-                downloadRequested={previewRuntimeState === null && offlineCopy.downloadRequested}
-                downloadUnavailable={
-                  previewRuntimeState === null && (downloadUnavailable || (offlineCopy.enabled && !!offlineCopy.error))
-                }
-                offlineCopyEnabled={
-                  previewRuntimeState === null
-                    ? offlineCopyEnabled
-                    : previewRuntimeState !== "online" && previewRuntimeState !== "disabled"
-                }
-                removing={previewRuntimeState === null && !offlineCopy.enabled && offlineCopy.pending}
-                removeUnavailable={previewRuntimeState === null && !offlineCopy.enabled && !!offlineCopy.error}
-                onRemove={requestRemoval}
-                onUpdate={onReloadUpdate || onPreviewRuntimeStateChange ? requestUpdate : undefined}
-                localizer={localizer}
-                offlineProgress={offlineProgress}
-                onDownload={requestDownload}
-                runtimeState={runtimeState}
-              >
-                {advanced ? (
-                  <OfflineCachedFiles
-                    error={cachedFilesError}
-                    files={cachedFiles}
-                    loading={cachedFilesLoading}
-                    localizer={localizer}
-                  />
-                ) : null}
-              </StatusRows>
-              {isReactWebappDevelopmentMode() && onPreviewRuntimeStateChange ? (
-                <section aria-label="Development" className="status-group sw-preview">
-                  <h3 className="dlg-section-title">Development</h3>
-                  <div className="sw-preview-control">
-                    <label htmlFor="dev-offline-state">Offline status preview</label>
-                    <span className="sw-preview-select">
-                      <select
-                        aria-describedby="dev-offline-state-help"
-                        className="select"
-                        id="dev-offline-state"
-                        value={previewRuntimeState ?? "actual"}
-                        onChange={(event) => {
-                          const value = event.currentTarget.value;
-                          if (value === "actual") onPreviewRuntimeStateChange?.(null);
-                          else if ((RUNTIME_STATES as readonly string[]).includes(value)) {
-                            onPreviewRuntimeStateChange?.(value as RuntimeState);
-                          }
-                        }}
-                      >
-                        <option value="actual">Actual</option>
-                        {RUNTIME_STATES.map((value) => (
-                          <option key={value} value={value}>
-                            {PREVIEW_STATE_LABELS[value]}
-                          </option>
-                        ))}
-                      </select>
-                    </span>
-                  </div>
-                  <p className="sw-cache-note" id="dev-offline-state-help">
-                    Preview only. Resets on reload. Does not change the offline cache or service worker.
-                  </p>
-                </section>
-              ) : null}
-            </div>
+            <OfflinePanel
+              advanced={advanced}
+              cachedFiles={cachedFiles}
+              cachedFilesError={cachedFilesError}
+              cachedFilesLoading={cachedFilesLoading}
+              controls={getOfflineControls({
+                downloadUnavailable,
+                offlineCopy,
+                offlineCopyEnabled,
+                previewState: previewRuntimeState,
+              })}
+              localizer={localizer}
+              offlineProgress={offlineProgress}
+              onDownload={requestDownload}
+              onPreviewStateChange={onPreviewRuntimeStateChange}
+              onRemove={requestRemoval}
+              onUpdate={onReloadUpdate || onPreviewRuntimeStateChange ? requestUpdate : undefined}
+              previewState={previewRuntimeState}
+              runtimeState={runtimeState}
+            />
           ) : null}
           {tab === "logs" || tab === "storage" ? (
             <LogsStoragePanel

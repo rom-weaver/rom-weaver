@@ -57,6 +57,7 @@ import { requestBrowserOpfsStorage } from "../../workers/protocol/browser-opfs-w
 import { noteRomWeaverIoBatch, waitForRomWeaverShutdown } from "../../workers/rom-weaver/runner-control.ts";
 import { WORKER_OPFS_MOUNTPOINT } from "../../workers/shared/worker-storage/storage-layout.ts";
 import { triggerBrowserDownload } from "./browser-download.ts";
+import type { ParsedIngestRomAsset } from "../../types/ingest.ts";
 import type { BrowserIdentifyPack } from "./identify-packs.ts";
 import { createBrowserRuntimeVfsIo } from "./browser-runtime-vfs.ts";
 import { createBrowserArchiveRuntime, stageArchiveInputs } from "./workflow-runtime-archive.ts";
@@ -163,6 +164,9 @@ const createBrowserPublicOutputAdapter = (): RuntimePublicOutputAdapter => ({
     await triggerBrowserDownload(blob, output.fileName);
   },
 });
+
+const selectsSameSlugs = (left: readonly string[], right: readonly string[]): boolean =>
+  left.length === right.length && left.every((slug) => right.includes(slug));
 
 type IngestRunInput = Parameters<NonNullable<NonNullable<WorkflowRuntime["ingest"]>["run"]>>[0];
 
@@ -276,10 +280,7 @@ const prepareIngestIdentify = async ({
     });
     let selection: Awaited<ReturnType<typeof loadIdentifyPackSelection>>;
     const selectedSlugs = selectIdentifySlugs(hints);
-    const extensionSelectionStillApplies =
-      extensionSelection &&
-      extensionSlugs.length === selectedSlugs.length &&
-      extensionSlugs.every((slug) => selectedSlugs.includes(slug));
+    const extensionSelectionStillApplies = extensionSelection && selectsSameSlugs(extensionSlugs, selectedSlugs);
     if (extensionSelectionStillApplies) {
       const settled = await bounded(extensionSelection);
       if ("error" in settled) throw settled.error;
@@ -325,6 +326,116 @@ const unavailableIdentifyReason = (
   return !identifyPacks.packs.length || hasUnmatchedRomAsset(assets) ? identifyPacks.unavailable : undefined;
 };
 
+type IngestTraceContext = Pick<IngestRunInput, "logLevel" | "onLog">;
+type StagedIngestSource = Awaited<ReturnType<RuntimeWorkerIo["stageSource"]>>;
+
+// Stage the source, or a source and its companion files side by side. The source always comes first.
+const stageIngestInputs = async (
+  workerIo: RuntimeWorkerIo,
+  {
+    companionFiles,
+    fileName,
+    logLevel,
+    onLog,
+    source,
+  }: Pick<IngestRunInput, "companionFiles" | "fileName" | "logLevel" | "onLog" | "source">,
+): Promise<StagedIngestSource[]> => {
+  if (!companionFiles?.length)
+    return [
+      await workerIo.stageSource({
+        fallbackFileName: fileName || "input.bin",
+        pathPrefix: "ingest-input",
+        scope: "archive",
+        source,
+        trace: { logLevel, onLog },
+      }),
+    ];
+  if (!(source instanceof File)) throw new Error("Companion ingest requires a File source");
+  const stagedInputs = await stageArchiveInputs(workerIo, {
+    source,
+    companionFiles,
+    options: { logLevel, onLog },
+  });
+  return stagedInputs.sources;
+};
+
+const stageIdentifyPacks = async (
+  workerIo: RuntimeWorkerIo,
+  packs: BrowserIdentifyPack[],
+  trace: IngestTraceContext,
+): Promise<StagedIngestSource[]> => {
+  if (!packs.length) return [];
+  return workerIo.stageSources(
+    packs.map((pack, index) => ({
+      fallbackFileName: pack.fileName,
+      pathPrefix: `identify-pack-${index + 1}`,
+      pathPrefixInPath: true as const,
+      scope: "checksum" as const,
+      source: pack.blob,
+      trace,
+    })),
+  );
+};
+
+// The options the caller set. An absent option stays out of the command, so the engine applies its default.
+const ingestSelectionOptions = (
+  {
+    checksumAlgorithms,
+    interactiveSelectionEnabled,
+    select,
+    splitBin,
+  }: Pick<IngestRunInput, "checksumAlgorithms" | "interactiveSelectionEnabled" | "select" | "splitBin">,
+  identifySelection: string[],
+) => {
+  const selectedEntries = select?.length ? select : identifySelection;
+  return {
+    ...(checksumAlgorithms?.length ? { checksumAlgorithms } : {}),
+    ...(selectedEntries.length ? { select: selectedEntries } : {}),
+    ...(typeof interactiveSelectionEnabled === "boolean" ? { interactiveSelectionEnabled } : {}),
+    ...(typeof splitBin === "boolean" ? { splitBin } : {}),
+  };
+};
+
+// Archive-relative member path (folders kept) so the UI can name exactly which
+// member inside a container was identified.
+const assignMemberPaths = (assets: ParsedIngestRomAsset[], outputRootPath: string) => {
+  const memberPathPrefix = `${outputRootPath.replace(/\/+$/u, "")}/`;
+  for (const asset of assets) {
+    if (asset.copiedInPlace || !asset.path.startsWith(memberPathPrefix)) continue;
+    const memberPath = asset.path.slice(memberPathPrefix.length);
+    if (memberPath) asset.memberPath = memberPath;
+  }
+};
+
+const toIngestWorkerOutput = (
+  asset: ParsedIngestRomAsset,
+  assets: readonly ParsedIngestRomAsset[],
+  cleanup: (() => Promise<void>) | undefined,
+): Parameters<RuntimeWorkerIo["createWorkerOutput"]>[0] => {
+  // Rebase a split CD's primary track ("Game (Track 1).bin" -> "Game.bin") to match the
+  // descend/extract runtimes, which strip the same suffix; ingest emits the raw name. A
+  // GD-ROM keeps it: its `.gdi` names every track file, the first included.
+  const isRebasedPrimaryTrack = asset.trackNumber === 1 && !isGdiDiscTrack(asset, assets);
+  return {
+    checksums: asset.checksums,
+    checksumVariants: asset.checksumVariants,
+    cleanup,
+    ...(asset.cueText ? { cueText: asset.cueText } : {}),
+    ...(asset.discGroupId ? { discGroupId: asset.discGroupId } : {}),
+    fileName: isRebasedPrimaryTrack ? stripPrimaryChdTrackSuffix(asset.fileName) : asset.fileName,
+    filePath: asset.path,
+    ...(asset.gdiText ? { gdiText: asset.gdiText } : {}),
+    romType: romTypeFromEmittedFile({
+      discFormat: asset.discFormat,
+      platform: asset.platform,
+      recommendedFormat: asset.recommendedFormat,
+      chdCreateMode: asset.chdCreateMode,
+    }),
+    size: asset.sizeBytes,
+    ...(typeof asset.trackNumber === "number" ? { trackNumber: asset.trackNumber } : {}),
+  };
+};
+
 // Ingest a staged source and adopt extracted leaves as path-backed outputs. Bare ROMs are checksummed
 // in place and produce no output leaf.
 const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime["ingest"] => ({
@@ -346,26 +457,7 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
     onProgress,
     signal,
   }) => {
-    if (companionFiles?.length && !(source instanceof File)) {
-      throw new Error("Companion ingest requires a File source");
-    }
-    const stagedInputs = companionFiles?.length
-      ? (
-          await stageArchiveInputs(workerIo, {
-            source: source as File,
-            companionFiles,
-            options: { logLevel, onLog },
-          })
-        ).sources
-      : [
-          await workerIo.stageSource({
-            fallbackFileName: fileName || "input.bin",
-            pathPrefix: "ingest-input",
-            scope: "archive",
-            source,
-            trace: { logLevel, onLog },
-          }),
-        ];
+    const stagedInputs = await stageIngestInputs(workerIo, { companionFiles, fileName, logLevel, onLog, source });
     const stagedSource = stagedInputs[0];
     if (!stagedSource) throw new Error("Ingest source was not staged");
     const staged = [...stagedInputs];
@@ -388,27 +480,16 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
        is made here instead of being left to the interactive host prompt - which
        an identify run has no answer for and would cancel. */
       const identifySelection = identifyAllRomEntries && !select?.length ? identifyPacks.entryNames : [];
-      const stagedPacks = identifyPacks.packs.length
-        ? await workerIo.stageSources(
-            identifyPacks.packs.map((pack, index) => ({
-              fallbackFileName: pack.fileName,
-              pathPrefix: `identify-pack-${index + 1}`,
-              pathPrefixInPath: true as const,
-              scope: "checksum" as const,
-              source: pack.blob,
-              trace: { logLevel, onLog },
-            })),
-          )
-        : [];
+      const stagedPacks = await stageIdentifyPacks(workerIo, identifyPacks.packs, { logLevel, onLog });
       staged.push(...stagedPacks);
       const result = await invokeRomWeaverIngestWorker(
         {
           preserveNestedFormats,
-          ...(checksumAlgorithms?.length ? { checksumAlgorithms } : {}),
+          ...ingestSelectionOptions(
+            { checksumAlgorithms, interactiveSelectionEnabled, select, splitBin },
+            identifySelection,
+          ),
           ...(stagedPacks.length ? { databasePaths: stagedPacks.map((entry) => entry.filePath) } : {}),
-          ...(select?.length ? { select } : identifySelection.length ? { select: identifySelection } : {}),
-          ...(typeof interactiveSelectionEnabled === "boolean" ? { interactiveSelectionEnabled } : {}),
-          ...(typeof splitBin === "boolean" ? { splitBin } : {}),
           // The caller's name, not `stagedSource.fileName`: staging rewrites `:` to `_`.
           ...(fileName ? { inputName: fileName } : {}),
           knownInputPaths: staged.map((entry) => entry.filePath),
@@ -421,14 +502,7 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
         onProgress,
         onLog,
       );
-      // Archive-relative member path (folders kept) so the UI can name exactly which
-      // member inside a container was identified.
-      const memberPathPrefix = `${outputScope.rootPath.replace(/\/+$/u, "")}/`;
-      for (const asset of result.assets) {
-        if (asset.copiedInPlace || !asset.path.startsWith(memberPathPrefix)) continue;
-        const memberPath = asset.path.slice(memberPathPrefix.length);
-        if (memberPath) asset.memberPath = memberPath;
-      }
+      assignMemberPaths(result.assets, outputScope.rootPath);
       const extractedAssets = result.assets.filter((asset) => !asset.copiedInPlace);
       const extractedPatches = result.patches.filter((patch) => patch.leafPath !== stagedSource.filePath);
       const outputCleanups = await outputScope.createOutputCleanups(
@@ -438,30 +512,7 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
       const outputs = await Promise.all(
         extractedAssets.map((asset, index) =>
           workerIo.createWorkerOutput(
-            {
-              checksums: asset.checksums,
-              checksumVariants: asset.checksumVariants,
-              cleanup: outputCleanups[index],
-              ...(asset.cueText ? { cueText: asset.cueText } : {}),
-              ...(asset.discGroupId ? { discGroupId: asset.discGroupId } : {}),
-              // Rebase a split CD's primary track ("Game (Track 1).bin" -> "Game.bin") to match the
-              // descend/extract runtimes, which strip the same suffix; ingest emits the raw name. A
-              // GD-ROM keeps it: its `.gdi` names every track file, the first included.
-              fileName:
-                asset.trackNumber === 1 && !isGdiDiscTrack(asset, extractedAssets)
-                  ? stripPrimaryChdTrackSuffix(asset.fileName)
-                  : asset.fileName,
-              filePath: asset.path,
-              ...(asset.gdiText ? { gdiText: asset.gdiText } : {}),
-              romType: romTypeFromEmittedFile({
-                discFormat: asset.discFormat,
-                platform: asset.platform,
-                recommendedFormat: asset.recommendedFormat,
-                chdCreateMode: asset.chdCreateMode,
-              }),
-              size: asset.sizeBytes,
-              ...(typeof asset.trackNumber === "number" ? { trackNumber: asset.trackNumber } : {}),
-            },
+            toIngestWorkerOutput(asset, extractedAssets, outputCleanups[index]),
             asset.fileName,
             "ingest worker did not return browser output",
           ),
@@ -501,6 +552,31 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
     }
   },
 });
+
+type WeaveParseResult = Awaited<ReturnType<typeof invokeRomWeaverWeaveParseWorker>>;
+
+const collectExtractedPaths = (result: WeaveParseResult): Set<string> => {
+  const extractedPaths = new Set<string>();
+  if (result.romSource?.kind === "extracted") extractedPaths.add(result.romSource.extractedPath);
+  for (const patchSource of result.patchSources) {
+    if (patchSource.source.kind === "extracted") extractedPaths.add(patchSource.source.extractedPath);
+  }
+  for (const source of result.msu1Sources ?? []) {
+    if (source.kind === "extracted") extractedPaths.add(source.extractedPath);
+  }
+  return extractedPaths;
+};
+
+const openExtractedWeaveFile = async (extractedPath: string): Promise<File> => {
+  const storedFile = await browserVfs.getFile?.(extractedPath);
+  if (!storedFile) throw new Error(`Weave file is not available: ${extractedPath}`);
+  const file = new File([storedFile], getPathBaseName(extractedPath, "weave-entry.bin"), {
+    lastModified: storedFile.lastModified,
+    type: storedFile.type || "application/octet-stream",
+  });
+  Object.defineProperty(file, "filePath", { value: extractedPath });
+  return file;
+};
 
 // Parse a rom-weaver-weave.json source (plain/compressed/archive). Weaved ROM/patch leaves land under
 // a unique per-parse OPFS scope. Disk-backed File views carry their path into the normal drop pipeline;
@@ -636,14 +712,7 @@ const createBrowserWeaveRuntime = (
         onProgress,
         onLog,
       );
-      const extractedPaths = new Set<string>();
-      if (result.romSource?.kind === "extracted") extractedPaths.add(result.romSource.extractedPath);
-      for (const patchSource of result.patchSources) {
-        if (patchSource.source.kind === "extracted") extractedPaths.add(patchSource.source.extractedPath);
-      }
-      for (const source of result.msu1Sources ?? []) {
-        if (source.kind === "extracted") extractedPaths.add(source.extractedPath);
-      }
+      const extractedPaths = collectExtractedPaths(result);
       const extractedFiles = new Map<string, File>();
       const remainingPaths = new Set(extractedPaths);
       const removeExtractedPath = async (path: string) => {
@@ -658,13 +727,7 @@ const createBrowserWeaveRuntime = (
       };
       const extractedCleanups: Array<() => Promise<void>> = [];
       for (const extractedPath of extractedPaths) {
-        const storedFile = await browserVfs.getFile?.(extractedPath);
-        if (!storedFile) throw new Error(`Weave file is not available: ${extractedPath}`);
-        const file = new File([storedFile], getPathBaseName(extractedPath, "weave-entry.bin"), {
-          lastModified: storedFile.lastModified,
-          type: storedFile.type || "application/octet-stream",
-        });
-        Object.defineProperty(file, "filePath", { value: extractedPath });
+        const file = await openExtractedWeaveFile(extractedPath);
         const release = registerBrowserSourceCleanup(file, () => removeExtractedPath(extractedPath));
         extractedCleanups.push(release);
         extractedFiles.set(extractedPath, file);

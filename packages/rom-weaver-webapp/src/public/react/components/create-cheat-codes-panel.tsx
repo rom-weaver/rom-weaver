@@ -78,6 +78,72 @@ const appendCodes = (value: string, typedCodes: readonly string[], codes: readon
   return `${value.trimEnd()}${separator}${added.join("\n")}`;
 };
 
+const getBlockedReason = ({ error, record }: CreateCheatCodeEntry): string => {
+  if (error) return error;
+  return record?.resolution.type === "unsupported" ? record.resolution.reason : "";
+};
+
+/** One code from the textarea, with the ROM writes it resolved to or why it has none. */
+const CheatCodeCard = ({
+  disabled,
+  entry,
+  onRemove,
+}: {
+  disabled?: boolean;
+  entry: CreateCheatCodeEntry;
+  onRemove: () => void;
+}) => {
+  const localizer = useUiLocalizer();
+  const writes = getCheatCodeWrites(entry.record);
+  const blocked = getBlockedReason(entry);
+  return (
+    <FileCard
+      className="cheat-card create-cheat-code"
+      description={
+        writes.length ? null : (
+          <span className="create-cheat-code-blocked">{blocked || localizer.message("ui.cheats.checking")}</span>
+        )
+      }
+      meta={
+        <>
+          {entry.description ? <span className="rb mono">{entry.code}</span> : null}
+          {writes.flatMap((write) => {
+            const key = `${write.offset}:${write.value}`;
+            const compareLabel = getCheatCompareLabel(write, localizer);
+            return [
+              <span className="rb mono" key={key}>
+                {formatCheatWrite(write)}
+              </span>,
+              ...(compareLabel
+                ? [
+                    <span className="rb mono" key={`${key}:compare`}>
+                      {compareLabel}
+                    </span>,
+                  ]
+                : []),
+            ];
+          })}
+        </>
+      }
+      name={<span className={entry.description ? "nm" : "nm mono"}>{entry.description || entry.code}</span>}
+      onRemove={disabled ? undefined : onRemove}
+      removeLabel={localizer.message("ui.cheats.removeCode", { code: entry.code })}
+      {...(writes.length ? { state: "ok" as const } : blocked ? { state: "warn" as const } : {})}
+    />
+  );
+};
+
+/** The database's systems, plus the ROM's own system when no database covers it. */
+const getManualSystems = (activeIndex: CheatDatabaseIndex | undefined, manualSystem: CheatManualSystem | undefined) => {
+  const entries = activeIndex?.entries ?? [];
+  const systems = entries.map((entry) => ({
+    label: entry.platform,
+    value: entry.cheatSystem as CheatManualSystem,
+  }));
+  if (!manualSystem || entries.some((entry) => entry.cheatSystem === manualSystem)) return systems;
+  return [...systems, { label: manualSystem === "playstation" ? "PlayStation" : manualSystem, value: manualSystem }];
+};
+
 /**
  * The step 3 body in cheat-codes mode: a codes textarea, the classifier's
  * reading of those codes, one row per code showing the ROM writes it resolved
@@ -249,15 +315,7 @@ const CreateCheatCodesPanel = ({
     onValueChange(appendCodes(value, typedCodes, recordCodes(record)));
   };
 
-  const manualSystems = [
-    ...(database.activeIndex?.entries ?? []).map((entry) => ({
-      label: entry.platform,
-      value: entry.cheatSystem as CheatManualSystem,
-    })),
-    ...(manualSystem && !(database.activeIndex?.entries ?? []).some((entry) => entry.cheatSystem === manualSystem)
-      ? [{ label: manualSystem === "playstation" ? "PlayStation" : manualSystem, value: manualSystem }]
-      : []),
-  ];
+  const manualSystems = getManualSystems(database.activeIndex, manualSystem);
 
   return (
     <div className="create-cheat-codes">
@@ -268,49 +326,9 @@ const CreateCheatCodesPanel = ({
       ) : null}
       {entries.length ? (
         <div className="cards workflow-file-list create-cheat-codes-list">
-          {entries.map((entry, position) => {
-            const writes = getCheatCodeWrites(entry.record);
-            const blocked =
-              entry.error || (entry.record?.resolution.type === "unsupported" ? entry.record.resolution.reason : "");
-            return (
-              <FileCard
-                className="cheat-card create-cheat-code"
-                description={
-                  writes.length ? null : (
-                    <span className="create-cheat-code-blocked">
-                      {blocked || localizer.message("ui.cheats.checking")}
-                    </span>
-                  )
-                }
-                key={entry.id}
-                meta={
-                  <>
-                    {entry.description ? <span className="rb mono">{entry.code}</span> : null}
-                    {writes.flatMap((write) => {
-                      const key = `${write.offset}:${write.value}`;
-                      const compareLabel = getCheatCompareLabel(write, localizer);
-                      return [
-                        <span className="rb mono" key={key}>
-                          {formatCheatWrite(write)}
-                        </span>,
-                        ...(compareLabel
-                          ? [
-                              <span className="rb mono" key={`${key}:compare`}>
-                                {compareLabel}
-                              </span>,
-                            ]
-                          : []),
-                      ];
-                    })}
-                  </>
-                }
-                name={<span className={entry.description ? "nm" : "nm mono"}>{entry.description || entry.code}</span>}
-                onRemove={disabled ? undefined : () => removeCode(position)}
-                removeLabel={localizer.message("ui.cheats.removeCode", { code: entry.code })}
-                {...(writes.length ? { state: "ok" as const } : blocked ? { state: "warn" as const } : {})}
-              />
-            );
-          })}
+          {entries.map((entry, position) => (
+            <CheatCodeCard disabled={disabled} entry={entry} key={entry.id} onRemove={() => removeCode(position)} />
+          ))}
         </div>
       ) : null}
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
 import type { WeaveApplySession } from "../../lib/weave/weave-session-model.ts";
 import { loadLocalWeaveSession } from "../../lib/weave/local-weave-session.ts";
 import {
@@ -95,10 +95,157 @@ type DropRouteLifecycle = {
   rememberWeaveSourceCleanup?: (cleanup: () => Promise<void>) => void;
 };
 
+const isWeaveIndexEntry = (name: string) =>
+  normalizeArchivePath(name).toLowerCase() === ROM_WEAVER_WEAVE_FILE_NAMES.weave;
+
+const getArchiveSheet = (names: readonly string[]): PendingDrop["sheet"] => {
+  if (names.some((name) => /\.cue$/i.test(name))) return "CUE";
+  return names.some((name) => /\.gdi$/i.test(name)) ? "GDI" : undefined;
+};
+
+/** What an archive's listing adds to its pending row; a lone patch inside is shown by its own name. */
+const describeListedArchive = (names: string[], bucket: "patch" | "rom" | undefined): PendingDropUpdate => {
+  const patchNames = names.filter(isPatchFileName);
+  const patchName =
+    bucket === "patch" && patchNames.length === 1
+      ? normalizeArchivePath(patchNames[0] || "")
+          .split("/")
+          .pop()
+      : undefined;
+  return {
+    entryCount: names.length,
+    kind: bucket,
+    ...(patchName ? { name: patchName } : {}),
+    sheet: getArchiveSheet(names),
+  };
+};
+
+const hasPossibleWeave = (files: File[], classification: ReturnType<typeof classifyDroppedFiles>): boolean =>
+  classification.archives.length > 0 || files.some((file) => isJsonCandidateName(file.name));
+
 const getDropKind = (files: File[], classification: ReturnType<typeof classifyDroppedFiles>): ActiveDropKind => {
   const hasWeave = files.some((file) => isWeaveFileName(file.name));
   const hasRom = classification.inputs.length > 0 || files.some((file) => isRomFileName(file.name));
   return hasWeave ? "weave" : hasRom ? "rom" : classification.archives.length ? "unknown" : "patch";
+};
+
+type LoadedWeave = NonNullable<Awaited<ReturnType<typeof loadLocalWeaveSession>>>;
+
+// Deliver a loaded weave into the form: seed the session, then hand its ROM
+// (bundled, or a companion dropped alongside a checks-only weave) and its
+// patches to the input pipeline.
+const deliverLoadedWeave = async ({
+  companionRoms,
+  controller,
+  isStopped,
+  lifecycle,
+  loaded,
+  onWeaveSession,
+  selectFile,
+}: {
+  companionRoms: File[];
+  controller: UnifiedDropController;
+  isStopped: () => boolean;
+  lifecycle?: DropRouteLifecycle;
+  loaded: LoadedWeave;
+  onWeaveSession?: (session: WeaveApplySession) => void;
+  selectFile?: SelectFile;
+}) => {
+  let companionRom: File[] | undefined;
+  try {
+    companionRom = await chooseSingleRom(loaded.romFile ? [] : companionRoms, selectFile);
+  } catch (error) {
+    await loaded.cleanup();
+    throw error;
+  }
+  if (isStopped()) {
+    await loaded.cleanup();
+    return;
+  }
+  try {
+    onWeaveSession?.(loaded.session);
+    const romFiles = loaded.romFile ? [loaded.romFile] : companionRom;
+    if (romFiles?.length) controller.provideRomInputFiles?.(romFiles);
+    controller.providePatchInputFiles?.(loaded.patchFiles);
+    lifecycle?.rememberWeaveSourceCleanup?.(loaded.cleanup);
+    logger.debug("weave source cleanup registered with form owner", {
+      hasRom: !!romFiles?.length,
+      patchCount: loaded.patchFiles.length,
+    });
+  } catch (error) {
+    await loaded.cleanup();
+    throw error;
+  }
+};
+
+/** Screen the files of a drop that holds no weave, then hand its one ROM and its patches to the form. */
+const deliverLooseFiles = async ({
+  archives,
+  controller,
+  fileCount,
+  inputs,
+  isStopped,
+  lifecycle,
+  patches,
+  selectFile,
+  signal,
+}: {
+  archives: Array<{ bucket: "patch" | "rom" | undefined; entries: string[]; file: File }>;
+  controller: UnifiedDropController;
+  fileCount: number;
+  inputs: File[];
+  isStopped: () => boolean;
+  lifecycle?: DropRouteLifecycle;
+  patches: File[];
+  selectFile?: SelectFile;
+  signal?: AbortSignal;
+}) => {
+  const patchArchives = archives.filter(({ bucket }) => bucket === "patch").map(({ file }) => file);
+  const romBucketArchives = new Map(
+    archives.flatMap(({ bucket, entries, file }) => (bucket === "rom" ? [[file, entries] as const] : [])),
+  );
+  const screened = screenRomCandidates({
+    archives: romBucketArchives,
+    inputs,
+    sheetReferenced: new Set(
+      (await groupDirectDiscInputs(inputs)).filter((group) => group.files.length > 1).flatMap((group) => group.files),
+    ),
+  });
+  if (screened.rejection) lifecycle?.onRejected?.(screened.rejection);
+  const ingestRouted = await separateIngestPatches(
+    {
+      archives: new Map(screened.archives.map((archive) => [archive, romBucketArchives.get(archive) ?? []] as const)),
+      inputs: screened.inputs,
+    },
+    (file) => probeDroppedInputKind(file, signal),
+    isStopped,
+  );
+  if (isStopped()) return;
+  const romArchives = ingestRouted.archives;
+  const romInputs = [...ingestRouted.inputs, ...romArchives];
+  const patchInputs = [...patches, ...patchArchives, ...ingestRouted.patches];
+  logger.trace("unified apply drop routed files", {
+    archiveCount: archives.length,
+    fileCount,
+    patchArchiveCount: patchArchives.length,
+    patchInputCount: patchInputs.length,
+    romArchiveCount: romArchives.length,
+    romInputCount: romInputs.length,
+  });
+  const chosenRom = await chooseSingleRom(
+    romInputs.filter((file) => lifecycle?.acceptsRom?.(file) ?? true),
+    selectFile,
+  );
+  // The chooser stays open while newer drops arrive; a later ROM drop aborts this route.
+  if (isStopped()) return;
+  if (chosenRom) controller.provideRomInputFiles?.(chosenRom);
+  if (patchInputs.length) controller.providePatchInputFiles?.(patchInputs);
+};
+
+const findCanonicalWeave = (directWeaves: File[], weaveArchives: File[]): File | undefined => {
+  const canonicalWeaves = [...directWeaves, ...weaveArchives.filter((file) => !directWeaves.includes(file))];
+  if (canonicalWeaves.length > 1) throw new Error("Drop contains more than one weave");
+  return canonicalWeaves[0];
 };
 
 const routeUnifiedDrop = async (
@@ -111,7 +258,8 @@ const routeUnifiedDrop = async (
   lifecycle?: DropRouteLifecycle,
   selectFile?: SelectFile,
 ): Promise<void> => {
-  if (signal?.aborted || isCancelled?.()) return;
+  const isStopped = () => !!signal?.aborted || !!isCancelled?.();
+  if (isStopped()) return;
   const { archives, inputs, patches } = classifyDroppedFiles(files);
   const directWeaves = files.filter((file) => isWeaveFileName(file.name));
   const archiveEntries = await Promise.all(
@@ -119,92 +267,43 @@ const routeUnifiedDrop = async (
       isNfsPartName(archive.name) ? [] : listDroppedArchiveEntryNames(archive).catch(() => [] as string[]),
     ),
   );
-  if (signal?.aborted || isCancelled?.()) return;
-  const weaveArchives = archives.filter((_archive, index) =>
-    archiveEntries[index]?.some(
-      (name) => normalizeArchivePath(name).toLowerCase() === ROM_WEAVER_WEAVE_FILE_NAMES.weave,
-    ),
-  );
+  if (isStopped()) return;
+  const weaveArchives = archives.filter((_archive, index) => archiveEntries[index]?.some(isWeaveIndexEntry));
   const archiveBuckets = archives.map((archive, index) => classifyArchiveBucket(archive, archiveEntries[index] || []));
   archives.forEach((archive, index) => {
-    const names = archiveEntries[index] || [];
-    const patchNames = names.filter(isPatchFileName);
-    const patchName =
-      archiveBuckets[index] === "patch" && patchNames.length === 1
-        ? normalizeArchivePath(patchNames[0] || "")
-            .split("/")
-            .pop()
-        : undefined;
-    const sheet = names.some((name) => /\.cue$/i.test(name))
-      ? "CUE"
-      : names.some((name) => /\.gdi$/i.test(name))
-        ? "GDI"
-        : undefined;
-    onPendingUpdate?.(archive, {
-      entryCount: names.length,
-      kind: archiveBuckets[index],
-      ...(patchName ? { name: patchName } : {}),
-      sheet,
-    });
+    onPendingUpdate?.(archive, describeListedArchive(archiveEntries[index] || [], archiveBuckets[index]));
   });
   // Yield one task so React can paint the newly learned shape before routing
   // replaces the placeholder. This does not wait on a timer interval.
   if (archives.length && onPendingUpdate) await new Promise<void>((resolve) => setTimeout(resolve, 0));
-  if (signal?.aborted || isCancelled?.()) return;
-  // Deliver a loaded weave into the form: seed the session, then hand its ROM
-  // (bundled, or a companion dropped alongside a checks-only weave) and its
-  // patches to the input pipeline.
-  const applyLoadedWeave = async (
-    loaded: NonNullable<Awaited<ReturnType<typeof loadLocalWeaveSession>>>,
-    weaveFile: File,
-  ) => {
+  if (isStopped()) return;
+  const applyLoadedWeave = (loaded: LoadedWeave, weaveFile: File) => {
     // Companion ROMs route like a second drop: bare files plus ROM-bucket archives, with a
     // directly dropped disc sheet kept together with its tracks.
-    const companionRoms = loaded.romFile
-      ? []
-      : [...inputs, ...archives.filter((_archive, index) => archiveBuckets[index] === "rom")].filter(
-          (file) => file !== weaveFile,
-        );
-    let companionRom: File[] | undefined;
-    try {
-      companionRom = await chooseSingleRom(companionRoms, selectFile);
-    } catch (error) {
-      await loaded.cleanup();
-      throw error;
-    }
-    if (signal?.aborted || isCancelled?.()) {
-      await loaded.cleanup();
-      return;
-    }
-    try {
-      onWeaveSession?.(loaded.session);
-      const romFiles = loaded.romFile ? [loaded.romFile] : companionRom;
-      if (romFiles?.length) controller.provideRomInputFiles?.(romFiles);
-      controller.providePatchInputFiles?.(loaded.patchFiles);
-      lifecycle?.rememberWeaveSourceCleanup?.(loaded.cleanup);
-      logger.debug("weave source cleanup registered with form owner", {
-        hasRom: !!romFiles?.length,
-        patchCount: loaded.patchFiles.length,
-      });
-    } catch (error) {
-      await loaded.cleanup();
-      throw error;
-    }
+    const companionRoms = [...inputs, ...archives.filter((_archive, index) => archiveBuckets[index] === "rom")];
+    return deliverLoadedWeave({
+      companionRoms: companionRoms.filter((file) => file !== weaveFile),
+      controller,
+      isStopped,
+      lifecycle,
+      loaded,
+      onWeaveSession,
+      selectFile,
+    });
   };
 
   // 1) Canonical `rom-weaver-weave.json` (by name, direct or an archive root):
   // authoritative, so its parse errors surface.
-  const canonicalWeaves = [...directWeaves, ...weaveArchives.filter((file) => !directWeaves.includes(file))];
-  if (canonicalWeaves.length > 1) throw new Error("Drop contains more than one weave");
-  if (canonicalWeaves[0]) {
+  const canonicalWeave = findCanonicalWeave(directWeaves, weaveArchives);
+  if (canonicalWeave) {
     lifecycle?.onWeaveDetected?.();
-    onPendingUpdate?.(canonicalWeaves[0], { weave: true });
-    const loaded = await loadLocalWeaveSession(canonicalWeaves[0], files, { signal });
-    if (signal?.aborted || isCancelled?.()) {
+    onPendingUpdate?.(canonicalWeave, { weave: true });
+    const loaded = await loadLocalWeaveSession(canonicalWeave, files, { signal });
+    if (isStopped()) {
       await loaded.cleanup();
       return;
     }
-    await applyLoadedWeave(loaded, canonicalWeaves[0]);
+    await applyLoadedWeave(loaded, canonicalWeave);
     return;
   }
 
@@ -221,7 +320,7 @@ const routeUnifiedDrop = async (
   ];
   for (const candidate of probeCandidates) {
     const loaded = await loadLocalWeaveSession(candidate, files, { probe: true, signal });
-    if (signal?.aborted || isCancelled?.()) {
+    if (isStopped()) {
       await loaded?.cleanup();
       return;
     }
@@ -232,56 +331,50 @@ const routeUnifiedDrop = async (
     await applyLoadedWeave(loaded, candidate);
     return;
   }
-  if (signal?.aborted || isCancelled?.()) return;
+  if (isStopped()) return;
   await lifecycle?.beforeNonWeaveDelivery?.();
-  if (signal?.aborted || isCancelled?.()) return;
-  const patchArchives = archives.filter((_archive, index) => archiveBuckets[index] === "patch");
-  const romBucketArchives = new Map(
-    archives.flatMap((archive, index) =>
-      archiveBuckets[index] === "rom" ? [[archive, archiveEntries[index] || []] as const] : [],
-    ),
-  );
-  const screened = screenRomCandidates({
-    archives: romBucketArchives,
-    inputs,
-    sheetReferenced: new Set(
-      (await groupDirectDiscInputs(inputs)).filter((group) => group.files.length > 1).flatMap((group) => group.files),
-    ),
-  });
-  if (screened.rejection) lifecycle?.onRejected?.(screened.rejection);
-  const ingestRouted = await separateIngestPatches(
-    {
-      archives: new Map(screened.archives.map((archive) => [archive, romBucketArchives.get(archive) ?? []] as const)),
-      inputs: screened.inputs,
-    },
-    (file) => probeDroppedInputKind(file, signal),
-    () => !!signal?.aborted || !!isCancelled?.(),
-  );
-  if (signal?.aborted || isCancelled?.()) return;
-  const romArchives = ingestRouted.archives;
-  const romInputs = [...ingestRouted.inputs, ...romArchives];
-  const patchInputs = [...patches, ...patchArchives, ...ingestRouted.patches];
-  logger.trace("unified apply drop routed files", {
-    archiveCount: archives.length,
+  if (isStopped()) return;
+  await deliverLooseFiles({
+    archives: archives.map((file, index) => ({
+      bucket: archiveBuckets[index],
+      entries: archiveEntries[index] || [],
+      file,
+    })),
+    controller,
     fileCount: files.length,
-    patchArchiveCount: patchArchives.length,
-    patchInputCount: patchInputs.length,
-    romArchiveCount: romArchives.length,
-    romInputCount: romInputs.length,
-  });
-  const chosenRom = await chooseSingleRom(
-    romInputs.filter((file) => lifecycle?.acceptsRom?.(file) ?? true),
+    inputs,
+    isStopped,
+    lifecycle,
+    patches,
     selectFile,
-  );
-  // The chooser stays open while newer drops arrive; a later ROM drop aborts this route.
-  if (signal?.aborted || isCancelled?.()) return;
-  if (chosenRom) controller.provideRomInputFiles?.(chosenRom);
-  if (patchInputs.length) controller.providePatchInputFiles?.(patchInputs);
+    signal,
+  });
 };
 
 type RomDropGroup = { files: File[]; label: string; size: number };
 
 const leafName = (name: string) => name.replaceAll("\\", "/").split("/").at(-1)?.toLowerCase() || "";
+
+/** The sheet with the dropped files it references, and any GDI that describes the same tracks as a CUE. */
+const collectSheetFiles = async (sheet: File, candidates: Iterable<File>): Promise<File[]> => {
+  const isCue = isCueEntryFileName(sheet.name);
+  const text = await sheet.text();
+  const references = new Set(
+    (isCue ? parseCueFileReferences(text).map((reference) => reference.fileName) : parseGdiFileReferences(text)).map(
+      leafName,
+    ),
+  );
+  const files = [sheet];
+  for (const file of candidates) {
+    if (file === sheet) continue;
+    const isReferencedTrack = references.has(leafName(file.name));
+    const gdiReferences = isCue && isGdiEntryFileName(file.name) ? parseGdiFileReferences(await file.text()) : [];
+    const isMatchingGdi =
+      gdiReferences.length > 0 && gdiReferences.every((reference) => references.has(leafName(reference)));
+    if (isReferencedTrack || isMatchingGdi) files.push(file);
+  }
+  return files;
+};
 
 /** Disc sheets and their supplied tracks MUST stay together as one logical ROM. */
 const groupDirectDiscInputs = async (romInputs: readonly File[]): Promise<RomDropGroup[]> => {
@@ -303,23 +396,7 @@ const groupDirectDiscInputs = async (romInputs: readonly File[]): Promise<RomDro
   for (const sheet of sheets) {
     if (!unassigned.has(sheet)) continue;
     try {
-      const isCue = isCueEntryFileName(sheet.name);
-      const text = await sheet.text();
-      const references = new Set(
-        (isCue
-          ? parseCueFileReferences(text).map((reference) => reference.fileName)
-          : parseGdiFileReferences(text)
-        ).map(leafName),
-      );
-      const files = [sheet];
-      for (const file of unassigned) {
-        if (file === sheet) continue;
-        const isReferencedTrack = references.has(leafName(file.name));
-        const gdiReferences = isCue && isGdiEntryFileName(file.name) ? parseGdiFileReferences(await file.text()) : [];
-        const isMatchingGdi =
-          gdiReferences.length > 0 && gdiReferences.every((reference) => references.has(leafName(reference)));
-        if (isReferencedTrack || isMatchingGdi) files.push(file);
-      }
+      const files = await collectSheetFiles(sheet, unassigned);
       // Claim the files only after every read succeeded, so a failed read leaves them selectable.
       for (const file of files) unassigned.delete(file);
       groups.push({ files, label: sheet.name, size: files.reduce((total, file) => total + file.size, 0) });
@@ -365,6 +442,84 @@ const chooseSingleRom = async (romInputs: readonly File[], selectFile?: SelectFi
 };
 
 const normalizeArchivePath = (name: string) => name.replaceAll("\\", "/").replace(/^\.\//, "").replace(/^\//, "");
+
+/** A linked ROM gives way to one the form already holds. */
+const leaveOutSupersededRom = (files: File[], linkedRom: LinkedRom | undefined, controller: UnifiedDropController) => {
+  if (!(linkedRom && controller.hasRomInput?.())) return files;
+  linkedRom.onLeftOut();
+  return files.filter((file) => file !== linkedRom.file);
+};
+
+/** Abort the routes a new drop replaces. True when none is left, so the new route has no earlier one to wait for. */
+const supersedeActiveDrops = (activeDrops: Map<AbortController, ActiveDropKind>, dropKind: ActiveDropKind): boolean => {
+  if (dropKind === "weave") {
+    for (const activeController of activeDrops.keys()) activeController.abort();
+    activeDrops.clear();
+    return true;
+  }
+  if (dropKind !== "rom") return false;
+  // A later explicit ROM replaces an earlier explicit ROM/weave, but patch routes are additive.
+  // An archive of unknown contents stays ordered ahead of the ROM: it may itself be a patch weave.
+  for (const [activeController, activeKind] of activeDrops) {
+    if (activeKind !== "rom" && activeKind !== "weave") continue;
+    activeController.abort();
+    activeDrops.delete(activeController);
+  }
+  return !activeDrops.size;
+};
+
+/** Show a row for each file that is still being identified, until its drop settles. */
+const trackPendingDrops = ({
+  files,
+  mountedRef,
+  nextIdRef,
+  pendingTimersRef,
+  setPendingDrops,
+}: {
+  files: File[];
+  mountedRef: RefObject<boolean>;
+  nextIdRef: RefObject<number>;
+  pendingTimersRef: RefObject<Set<ReturnType<typeof setTimeout>>>;
+  setPendingDrops: Dispatch<SetStateAction<PendingDrop[]>>;
+}) => {
+  const pending: PendingDrop[] = files.map((file) => {
+    nextIdRef.current += 1;
+    return {
+      extracting: isArchiveFileName(file.name),
+      id: `pending-${nextIdRef.current}`,
+      kind: isRomFileName(file.name) ? "rom" : "patch",
+      name: file.name,
+    };
+  });
+  if (pending.length) setPendingDrops((current) => [...current, ...pending]);
+  const pendingIdsByFile = new Map(files.map((file, index) => [file, pending[index]?.id]));
+  const updatePending = (file: File, update: PendingDropUpdate) => {
+    const id = pendingIdsByFile.get(file);
+    if (id) setPendingDrops((current) => current.map((entry) => (entry.id === id ? { ...entry, ...update } : entry)));
+  };
+  const pendingIds = new Set(pending.map((entry) => entry.id));
+  const pendingStartedAt = performance.now();
+  const clear = () => {
+    if (!mountedRef.current) return;
+    setPendingDrops((current) => current.filter((entry) => !pendingIds.has(entry.id)));
+  };
+  const clearPending = () => {
+    // An aborted route's .finally() runs as a microtask after unmount cleanup has already
+    // emptied pendingTimersRef, so a timer scheduled here would never be cancelled.
+    if (!(pendingIds.size && mountedRef.current)) return;
+    const remaining = MIN_PENDING_DISPLAY_MS - (performance.now() - pendingStartedAt);
+    if (remaining <= 0) {
+      clear();
+      return;
+    }
+    const timer = setTimeout(() => {
+      pendingTimersRef.current.delete(timer);
+      clear();
+    }, remaining);
+    pendingTimersRef.current.add(timer);
+  };
+  return { clearPending, updatePending };
+};
 
 const useUnifiedApplyDrop = (
   controller: UnifiedDropController,
@@ -421,10 +576,8 @@ const useUnifiedApplyDrop = (
       onSettled?: () => void,
       linkedRom?: LinkedRom,
     ) => {
-      const keepsRom = !!linkedRom && !!controller.hasRomInput?.();
-      if (keepsRom) linkedRom.onLeftOut();
       const { rejection: splitWbfsRejection, remaining: files } = separateSplitWbfs(
-        keepsRom ? droppedFiles.filter((file) => file !== linkedRom.file) : droppedFiles,
+        leaveOutSupersededRom(droppedFiles, linkedRom, controller),
       );
       if (splitWbfsRejection) onRejected?.(splitWbfsRejection);
       if (!files.length) {
@@ -441,20 +594,7 @@ const useUnifiedApplyDrop = (
       // Dynamic weave promotion must mirror a direct canonical weave submitted at this moment:
       // it supersedes only routes that already existed, never newer user actions added while probing.
       const precedingDropControllers = new Set(activeDropsRef.current.keys());
-      if (dropKind === "weave") {
-        for (const activeController of activeDropsRef.current.keys()) activeController.abort();
-        activeDropsRef.current.clear();
-        dropQueueRef.current = Promise.resolve();
-      } else if (dropKind === "rom") {
-        // A later explicit ROM replaces an earlier explicit ROM/weave, but patch routes are additive.
-        // An archive of unknown contents stays ordered ahead of the ROM: it may itself be a patch weave.
-        for (const [activeController, activeKind] of activeDropsRef.current) {
-          if (activeKind !== "rom" && activeKind !== "weave") continue;
-          activeController.abort();
-          activeDropsRef.current.delete(activeController);
-        }
-        if (!activeDropsRef.current.size) dropQueueRef.current = Promise.resolve();
-      }
+      if (supersedeActiveDrops(activeDropsRef.current, dropKind)) dropQueueRef.current = Promise.resolve();
       const dropController = new AbortController();
       activeDropsRef.current.set(dropController, dropKind);
       const abortDrop = () => dropController.abort();
@@ -469,49 +609,16 @@ const useUnifiedApplyDrop = (
       // This drop supersedes whatever the last run produced. Retire it now rather than when routing
       // finally resolves: classification is async, and until it lands the completed run's "Download"
       // button is still enabled and would hand back output built from the PREVIOUS inputs.
-      if (files.length) controller.discardCompletedOutput?.();
-      const { archives } = classification;
-      const identifiedFiles = files.filter((file) => archives.includes(file) || isWeaveFileName(file.name));
-      const pending: PendingDrop[] = identifiedFiles.map((file) => {
-        nextIdRef.current += 1;
-        return {
-          extracting: isArchiveFileName(file.name),
-          id: `pending-${nextIdRef.current}`,
-          kind: isRomFileName(file.name) ? "rom" : "patch",
-          name: file.name,
-        };
+      controller.discardCompletedOutput?.();
+      const { clearPending, updatePending } = trackPendingDrops({
+        files: files.filter((file) => classification.archives.includes(file) || isWeaveFileName(file.name)),
+        mountedRef,
+        nextIdRef,
+        pendingTimersRef,
+        setPendingDrops,
       });
-      if (pending.length) setPendingDrops((current) => [...current, ...pending]);
-      const pendingIdsByFile = new Map(identifiedFiles.map((file, index) => [file, pending[index]?.id]));
-      const updatePending = (file: File, update: PendingDropUpdate) => {
-        const id = pendingIdsByFile.get(file);
-        if (id)
-          setPendingDrops((current) => current.map((entry) => (entry.id === id ? { ...entry, ...update } : entry)));
-      };
-      const pendingIds = new Set(pending.map((entry) => entry.id));
-      const pendingStartedAt = performance.now();
-      const clearPending = () => {
-        // An aborted route's .finally() runs as a microtask after unmount cleanup has already
-        // emptied pendingTimersRef, so a timer scheduled here would never be cancelled.
-        if (!(pendingIds.size && mountedRef.current)) return;
-        const clear = () => {
-          if (!mountedRef.current) return;
-          setPendingDrops((current) => current.filter((entry) => !pendingIds.has(entry.id)));
-        };
-        const remaining = MIN_PENDING_DISPLAY_MS - (performance.now() - pendingStartedAt);
-        if (remaining <= 0) {
-          clear();
-          return;
-        }
-        const timer = setTimeout(() => {
-          pendingTimersRef.current.delete(timer);
-          clear();
-        }, remaining);
-        pendingTimersRef.current.add(timer);
-      };
       const previousRoute = dropQueueRef.current.catch(() => undefined);
-      const mayContainWeave =
-        classification.archives.length > 0 || files.some((file) => isJsonCandidateName(file.name));
+      const mayContainWeave = hasPossibleWeave(files, classification);
       const promoteToWeave = () => {
         for (const activeController of precedingDropControllers) {
           if (!activeDropsRef.current.has(activeController)) continue;

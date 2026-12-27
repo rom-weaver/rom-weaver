@@ -1,5 +1,15 @@
 import { Hash } from "lucide-react";
-import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  memo,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { getBaseFileName } from "../../lib/input/path-utils.ts";
 import type {
   ChecksumWorkflowFile,
@@ -260,6 +270,90 @@ type ChecksumEntrySnapshot = {
   staging: boolean;
 };
 
+type ChecksumWorkflowInstance = InstanceType<typeof BrowserChecksumWorkflow>;
+type ChecksumProgressState = ReturnType<typeof useWorkflowProgressState>;
+
+type SourceFailureHandlers = { onError: (cause: unknown) => void; onSkipped: () => void };
+
+// A skipped selection drops the source and a cancel stays quiet; everything else is shown.
+const routeSourceFailure = (cause: unknown, code: string | undefined, handlers: SourceFailureHandlers) => {
+  if (code === "WORKFLOW_SELECTION_SKIPPED") handlers.onSkipped();
+  else if (code !== "CANCELLED") handlers.onError(cause);
+};
+
+type SourceStagingOptions = SourceFailureHandlers & {
+  assetBaseUrl: string | undefined;
+  autoExtract: boolean;
+  clearProgressForStage: ChecksumProgressState["clearProgressForStage"];
+  createProgressHandler: ChecksumProgressState["createProgressHandler"];
+  latest: RefObject<{ algorithms: string[]; settings: ReturnType<typeof useApplySettings> }>;
+  selectFile: (request: CandidateSelectionPrompt) => Promise<CandidateSelectionChoice>;
+  setInput: (input: ChecksumWorkflowSourceState | null) => void;
+  setStaging: (staging: boolean) => void;
+  sourceFile: File;
+  workflowId: string;
+  workflowRef: RefObject<ChecksumWorkflowInstance | null>;
+};
+
+/** Creates the workflow for one source and stages its file. Returns the teardown that disposes the workflow. */
+const startSourceStaging = ({
+  assetBaseUrl,
+  autoExtract,
+  clearProgressForStage,
+  createProgressHandler,
+  latest,
+  onError,
+  onSkipped,
+  selectFile,
+  setInput,
+  setStaging,
+  sourceFile,
+  workflowId,
+  workflowRef,
+}: SourceStagingOptions) => {
+  let current = true;
+  let workflow: ChecksumWorkflowInstance | null = null;
+  const handleProgress = createProgressHandler("input");
+  const stage = async () => {
+    const { ChecksumWorkflow } = await loadBrowserApi();
+    if (!current) return;
+    const { input: inputSettings, logging, workers } = latest.current.settings;
+    workflow = new ChecksumWorkflow({
+      ...(assetBaseUrl ? { assetBaseUrl } : {}),
+      id: workflowId,
+      selectFile,
+      settings: { input: inputSettings, logging, workers },
+    });
+    workflowRef.current = workflow;
+    workflow.on("progress", handleProgress);
+    setStaging(true);
+    logger.debug("staging ROM", { fileName: sourceFile.name, size: sourceFile.size });
+    try {
+      await workflow.setInput(sourceFile, { algorithms: latest.current.algorithms, autoExtract });
+      if (current) setInput(workflow.getInput());
+    } catch (cause) {
+      if (!current) return;
+      setInput(workflow.getInput());
+      const code = getErrorCode(cause);
+      logger.debug("staging failed", { code, fileName: sourceFile.name });
+      routeSourceFailure(cause, code, { onError, onSkipped });
+    } finally {
+      workflow.off("progress", handleProgress);
+      if (current) {
+        setStaging(false);
+        clearProgressForStage("input");
+      }
+    }
+  };
+  void stage();
+  return () => {
+    current = false;
+    workflow?.off("progress", handleProgress);
+    if (workflowRef.current === workflow) workflowRef.current = null;
+    void workflow?.dispose().catch(() => undefined);
+  };
+};
+
 const ChecksumSourceEntry = ({
   algorithms,
   autoExtract,
@@ -289,7 +383,7 @@ const ChecksumSourceEntry = ({
   const latest = useRef({ algorithms, localizer, settings });
   latest.current = { algorithms, localizer, settings };
   const { clearProgressForStage, createProgressHandler, progress, setProgress } = useWorkflowProgressState({});
-  const workflowRef = useRef<InstanceType<typeof BrowserChecksumWorkflow> | null>(null);
+  const workflowRef = useRef<ChecksumWorkflowInstance | null>(null);
   const workflowIdRef = useRef(createReactWorkflowId("react-checksum"));
   const { file: sourceFile, id: sourceId } = source;
   const selectFile = useCallback(
@@ -313,47 +407,21 @@ const ChecksumSourceEntry = ({
   // One workflow per staged file: leaving disposes it, which releases its extracted files.
   useEffect(() => {
     setInput(null);
-    let current = true;
-    let workflow: InstanceType<typeof BrowserChecksumWorkflow> | null = null;
-    const handleProgress = createProgressHandler("input");
-    void (async () => {
-      const { ChecksumWorkflow } = await loadBrowserApi();
-      if (!current) return;
-      const { input: inputSettings, logging, workers } = latest.current.settings;
-      workflow = new ChecksumWorkflow({
-        ...(assetBaseUrl ? { assetBaseUrl } : {}),
-        id: workflowIdRef.current,
-        selectFile,
-        settings: { input: inputSettings, logging, workers },
-      });
-      workflowRef.current = workflow;
-      workflow.on("progress", handleProgress);
-      setStaging(true);
-      logger.debug("staging ROM", { fileName: sourceFile.name, size: sourceFile.size });
-      try {
-        await workflow.setInput(sourceFile, { algorithms: latest.current.algorithms, autoExtract });
-        if (current) setInput(workflow.getInput());
-      } catch (cause) {
-        if (!current) return;
-        setInput(workflow.getInput());
-        const code = getErrorCode(cause);
-        logger.debug("staging failed", { code, fileName: sourceFile.name });
-        if (code === "WORKFLOW_SELECTION_SKIPPED") onSelectionSkipped(sourceId);
-        else if (code !== "CANCELLED") showError(cause);
-      } finally {
-        workflow.off("progress", handleProgress);
-        if (current) {
-          setStaging(false);
-          clearProgressForStage("input");
-        }
-      }
-    })();
-    return () => {
-      current = false;
-      workflow?.off("progress", handleProgress);
-      if (workflowRef.current === workflow) workflowRef.current = null;
-      void workflow?.dispose().catch(() => undefined);
-    };
+    return startSourceStaging({
+      assetBaseUrl,
+      autoExtract,
+      clearProgressForStage,
+      createProgressHandler,
+      latest,
+      onError: showError,
+      onSkipped: () => onSelectionSkipped(sourceId),
+      selectFile,
+      setInput,
+      setStaging,
+      sourceFile,
+      workflowId: workflowIdRef.current,
+      workflowRef,
+    });
   }, [
     assetBaseUrl,
     autoExtract,
@@ -386,9 +454,10 @@ const ChecksumSourceEntry = ({
     } catch (cause) {
       if (workflowRef.current === workflow) {
         setInput(workflow.getInput());
-        const code = getErrorCode(cause);
-        if (code === "WORKFLOW_SELECTION_SKIPPED") onSelectionSkipped(sourceId);
-        else if (code !== "CANCELLED") showError(cause);
+        routeSourceFailure(cause, getErrorCode(cause), {
+          onError: showError,
+          onSkipped: () => onSelectionSkipped(sourceId),
+        });
       }
     } finally {
       workflow.off("progress", handleProgress);
@@ -489,6 +558,145 @@ const ChecksumSourceEntry = ({
 // Progress on one file re-renders the form. The other files' cards stay as they are.
 const MemoChecksumSourceEntry = memo(ChecksumSourceEntry);
 
+// An algorithm counts as missing until every source reported a value (or a failure) for it.
+const getMissingAlgorithms = (algorithms: string[], sources: ChecksumSource[], entries: ChecksumEntrySnapshot[]) =>
+  algorithms.filter(
+    (algorithm) =>
+      sources.length > 0 &&
+      (entries.length < sources.length ||
+        entries.some((entry) => !entry.files.length || entry.files.some((file) => isPending(file, algorithm)))),
+  );
+
+const hasInputFault = (entries: ChecksumEntrySnapshot[]) =>
+  entries.some((entry) => hasSourceQueueWarning(entry.input)) ||
+  (entries.some((entry) => entry.error) && !entries.some((entry) => entry.files.length));
+
+/** The verdict for a pasted value that matches; empty when nothing matches. */
+const describeMatch = (compare: CompareResult, sets: ChecksumSet[]): string => {
+  const allMatchedSets = sets.filter((set) => compare?.matches?.some((entry) => entry.setId === set.id));
+  // A file whose own bytes match is named once, not again for each variant that shares those bytes.
+  const matchedSets = allMatchedSets.filter(
+    (set) =>
+      set.id.endsWith(":raw") ||
+      !allMatchedSets.some((other) => other.id === `${set.id.slice(0, set.id.lastIndexOf(":"))}:raw`),
+  );
+  if (!(compare?.match && matchedSets.length)) return "";
+  const matchedLabel = CHECKSUM_ALGORITHMS.find((entry) => entry.id === compare.match?.algorithm)?.label;
+  const matchedNames = matchedSets.map((set) => set.label);
+  const matchedText =
+    matchedNames.length > 3
+      ? `${matchedNames.slice(0, 2).join(", ")} and ${matchedNames.length - 2} other files`
+      : matchedNames.join(", ");
+  return matchedSets.length === 1
+    ? `Match: the ${matchedLabel} of this file${matchedText ? ` (${matchedText})` : ""}.`
+    : `Match: the ${matchedLabel} of ${matchedText}.`;
+};
+
+const ChecksumInputStep = ({
+  calculating,
+  fault,
+  hasFiles,
+  onFiles,
+}: {
+  calculating: boolean;
+  fault: boolean;
+  hasFiles: boolean;
+  onFiles: (files: File[]) => void;
+}) => (
+  <StepSection
+    fault={fault}
+    id="checksum-source"
+    info={
+      <InfoPopover title="File input">
+        <ul>
+          <li>When Auto extract is on, choose a file if an archive contains several.</li>
+          <li>Turn Auto extract off to checksum an archive without opening it.</li>
+        </ul>
+      </InfoPopover>
+    }
+    num="1"
+    title="Input"
+    woven={hasFiles}
+  >
+    <DropZone disabled={calculating} inputId="checksum-input-picker" label="Replace the file" onFiles={onFiles} />
+  </StepSection>
+);
+
+const ChecksumRunControl = ({
+  calculating,
+  missing,
+  onCancel,
+  onRun,
+  progress,
+}: {
+  calculating: boolean;
+  missing: string[];
+  onCancel: () => void;
+  onRun: () => void;
+  progress: ChecksumEntrySnapshot["progress"];
+}) =>
+  calculating ? (
+    <FileProgress
+      {...(toWorkflowChecksumProgressProps(progress) || { indeterminate: true, label: "Checksum" })}
+      cancelLabel="Cancel checksum"
+      id="checksum-calculate-progress"
+      onCancel={onCancel}
+    />
+  ) : (
+    <RunButton icon={<Hash aria-hidden="true" />} id="checksum-calculate" onClick={onRun}>
+      {`Calculate ${missing
+        .map((algorithm) => CHECKSUM_ALGORITHMS.find((entry) => entry.id === algorithm)?.label)
+        .join(", ")}`}
+    </RunButton>
+  );
+
+/** The comparison field, with the verdict on the pasted value under it. */
+const ChecksumCompareField = ({
+  expectedInvalid,
+  expectedText,
+  hasFiles,
+  matchedVerdict,
+  missNotice,
+  onExpectedChange,
+}: {
+  expectedInvalid: boolean;
+  expectedText: string;
+  hasFiles: boolean;
+  matchedVerdict: string;
+  missNotice: ReturnType<typeof compareMissNotice>;
+  onExpectedChange: (value: string) => void;
+}) => (
+  <>
+    <label className="checksum-compare" htmlFor="checksum-compare-input">
+      <span>Compare with an expected checksum</span>
+      <input
+        aria-invalid={expectedInvalid || undefined}
+        autoComplete="off"
+        className="input mono"
+        id="checksum-compare-input"
+        onChange={(event) => onExpectedChange(event.currentTarget.value)}
+        placeholder="Paste a CRC32, MD5, SHA-1, or other checksum"
+        spellCheck={false}
+        type="text"
+        value={expectedText}
+      />
+    </label>
+    {expectedInvalid ? (
+      <Notice level="error">A checksum contains only the digits 0-9 and the letters a-f.</Notice>
+    ) : null}
+    {matchedVerdict ? (
+      <p className="pdesc checksum-verdict" id="checksum-compare-verdict">
+        {matchedVerdict}
+      </p>
+    ) : null}
+    {missNotice && hasFiles ? (
+      <Notice id="checksum-compare-verdict" level={missNotice.level}>
+        {missNotice.message}
+      </Notice>
+    ) : null}
+  </>
+);
+
 const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
   const localizer = useUiLocalizer();
   const { candidateSelectionDialog, selectFile } = useCandidateSelection({
@@ -553,14 +761,10 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
   const files = entries.flatMap((entry) => entry.files);
   const staging = entries.some((entry) => entry.staging);
   const calculating = entries.some((entry) => entry.calculating);
+  const busy = staging || calculating;
   const errors = entries.filter((entry) => entry.error);
-  const missing = algorithms.filter(
-    (algorithm) =>
-      sources.length > 0 &&
-      (entries.length < sources.length ||
-        entries.some((entry) => !entry.files.length || entry.files.some((file) => isPending(file, algorithm)))),
-  );
-  const sourceWarning = entries.some((entry) => hasSourceQueueWarning(entry.input));
+  const missing = getMissingAlgorithms(algorithms, sources, entries);
+  const inputFault = hasInputFault(entries);
 
   const calculate = async () => {
     if (calculating) return;
@@ -574,7 +778,7 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
     setAlgorithms((previous) => (on ? [...previous, algorithm] : previous.filter((entry) => entry !== algorithm)));
 
   useWorkbenchActivity(workflowIdRef.current, {
-    busy: staging || calculating,
+    busy,
     completed: files.length > 0,
     queued: false,
   });
@@ -588,19 +792,7 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
     : compareChecksum({ algorithms, expected, pending: missing, sets, unavailable: getUnavailable(files, algorithms) });
   const missNotice = compareMissNotice(compare, expected.length);
   const fileWarnings = getFileWarnings(files, multiFile);
-  const allMatchedSets = sets.filter((set) => compare?.matches?.some((entry) => entry.setId === set.id));
-  // A file whose own bytes match is named once, not again for each variant that shares those bytes.
-  const matchedSets = allMatchedSets.filter(
-    (set) =>
-      set.id.endsWith(":raw") ||
-      !allMatchedSets.some((other) => other.id === `${set.id.slice(0, set.id.lastIndexOf(":"))}:raw`),
-  );
-  const matchedLabel = CHECKSUM_ALGORITHMS.find((entry) => entry.id === compare?.match?.algorithm)?.label;
-  const matchedNames = matchedSets.map((set) => set.label);
-  const matchedText =
-    matchedNames.length > 3
-      ? `${matchedNames.slice(0, 2).join(", ")} and ${matchedNames.length - 2} other files`
-      : matchedNames.join(", ");
+  const matchedVerdict = describeMatch(compare, sets);
   const activeProgress = entries.find((entry) => entry.calculating)?.progress ?? null;
   const notices = entries.flatMap((entry, index) => {
     const message = getSourceNoticeMessage(entry.input);
@@ -638,12 +830,12 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
     actions: {
       run: {
         description: "Calculate the selected missing checksums.",
-        enabled: entries.length > 0 && missing.length > 0 && !calculating && !staging,
+        enabled: entries.length > 0 && missing.length > 0 && !busy,
         execute: calculate,
       },
       cancel: {
         description: "Cancel staging or checksum calculation.",
-        enabled: staging || calculating,
+        enabled: busy,
         execute: abortAll,
       },
     },
@@ -670,28 +862,12 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
           title="Input"
         />
       ) : (
-        <StepSection
-          fault={sourceWarning || (errors.length > 0 && !files.length)}
-          id="checksum-source"
-          info={
-            <InfoPopover title="File input">
-              <ul>
-                <li>When Auto extract is on, choose a file if an archive contains several.</li>
-                <li>Turn Auto extract off to checksum an archive without opening it.</li>
-              </ul>
-            </InfoPopover>
-          }
-          num="1"
-          title="Input"
-          woven={files.length > 0}
-        >
-          <DropZone
-            disabled={calculating}
-            inputId="checksum-input-picker"
-            label="Replace the file"
-            onFiles={handleDrop}
-          />
-        </StepSection>
+        <ChecksumInputStep
+          calculating={calculating}
+          fault={inputFault}
+          hasFiles={files.length > 0}
+          onFiles={handleDrop}
+        />
       )}
       <StepSection
         headerExtra={
@@ -699,7 +875,7 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
             <label className="panel-view-toggle">
               <input
                 checked={autoExtract}
-                disabled={calculating || staging}
+                disabled={busy}
                 id="checksum-auto-extract"
                 onChange={(event) => setAutoExtract(event.currentTarget.checked)}
                 type="checkbox"
@@ -715,7 +891,7 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
         num="2"
         title={localizer.message("ui.output.options")}
       >
-        <fieldset className="checksum-algos" disabled={calculating || staging}>
+        <fieldset className="checksum-algos" disabled={busy}>
           <legend>Checksums to calculate</legend>
           <div className="checksum-algo-grid">
             {CHECKSUM_ALGORITHMS.map((algorithm) => (
@@ -756,20 +932,13 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
           woven={!!compare?.match}
         >
           {!staging && missing.length ? (
-            calculating ? (
-              <FileProgress
-                {...(toWorkflowChecksumProgressProps(activeProgress) || { indeterminate: true, label: "Checksum" })}
-                cancelLabel="Cancel checksum"
-                id="checksum-calculate-progress"
-                onCancel={abortAll}
-              />
-            ) : (
-              <RunButton icon={<Hash aria-hidden="true" />} id="checksum-calculate" onClick={() => void calculate()}>
-                {`Calculate ${missing
-                  .map((algorithm) => CHECKSUM_ALGORITHMS.find((entry) => entry.id === algorithm)?.label)
-                  .join(", ")}`}
-              </RunButton>
-            )
+            <ChecksumRunControl
+              calculating={calculating}
+              missing={missing}
+              onCancel={abortAll}
+              onRun={() => void calculate()}
+              progress={activeProgress}
+            />
           ) : null}
           <div className="cards workflow-file-list">
             {sources.map((entry) => (
@@ -796,39 +965,15 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
               {warning.message}
             </Notice>
           ))}
-          <label className="checksum-compare" htmlFor="checksum-compare-input">
-            <span>Compare with an expected checksum</span>
-            <input
-              aria-invalid={expectedInvalid || undefined}
-              autoComplete="off"
-              className="input mono"
-              id="checksum-compare-input"
-              onChange={(event) => setExpectedText(event.currentTarget.value)}
-              placeholder="Paste a CRC32, MD5, SHA-1, or other checksum"
-              spellCheck={false}
-              type="text"
-              value={expectedText}
-            />
-          </label>
-          {expectedInvalid ? (
-            <Notice level="error">A checksum contains only the digits 0-9 and the letters a-f.</Notice>
-          ) : null}
-          {compare?.match && matchedSets.length ? (
-            <p className="pdesc checksum-verdict" id="checksum-compare-verdict">
-              {matchedSets.length === 1
-                ? `Match: the ${matchedLabel} of this file${matchedText ? ` (${matchedText})` : ""}.`
-                : `Match: the ${matchedLabel} of ${matchedText}.`}
-            </p>
-          ) : null}
-          {missNotice && files.length ? (
-            <Notice id="checksum-compare-verdict" level={missNotice.level}>
-              {missNotice.message}
-            </Notice>
-          ) : null}
-          <StartOverButton
-            disabled={calculating || staging}
-            show={files.length > 0 && !calculating && !staging && !missing.length}
+          <ChecksumCompareField
+            expectedInvalid={expectedInvalid}
+            expectedText={expectedText}
+            hasFiles={files.length > 0}
+            matchedVerdict={matchedVerdict}
+            missNotice={missNotice}
+            onExpectedChange={setExpectedText}
           />
+          <StartOverButton disabled={busy} show={files.length > 0 && !busy && !missing.length} />
           <div className="support-prompt-slot" />
         </StepSection>
       )}

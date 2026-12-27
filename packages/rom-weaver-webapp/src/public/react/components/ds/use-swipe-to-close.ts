@@ -7,6 +7,16 @@ const logger = createLogger("swipe-to-close");
 const PHONE_QUERY = "(max-width: 720px), (max-width: 860px) and (max-height: 520px)";
 const SWIPE_HOLD_MS = 80;
 
+type SwipeDrag = {
+  id: number;
+  lastTime: number;
+  lastX: number;
+  on: boolean;
+  velocity: number;
+  x: number;
+  y: number;
+};
+
 /**
  * Phone only: drag the page's left edge to the right to close, the way a pushed page goes back. The frame follows the finger, and a
  * release past a quarter of the width, or a light flick, finishes the close so
@@ -17,15 +27,7 @@ const useSwipeToClose = (frameRef: RefObject<HTMLDivElement | null>, onClose: ()
     const frame = frameRef.current;
     if (!(open && frame)) return undefined;
     const phone = window.matchMedia(PHONE_QUERY);
-    let drag: {
-      id: number;
-      lastTime: number;
-      lastX: number;
-      on: boolean;
-      velocity: number;
-      x: number;
-      y: number;
-    } | null = null;
+    let drag: SwipeDrag | null = null;
     let suppressClick = false;
     const release = () => {
       frame.classList.remove("is-dragging");
@@ -46,24 +48,28 @@ const useSwipeToClose = (frameRef: RefObject<HTMLDivElement | null>, onClose: ()
         y: event.clientY,
       };
     };
-    const onMove = (event: PointerEvent) => {
-      if (!drag || event.pointerId !== drag.id) return;
-      const dx = event.clientX - drag.x;
-      if (!drag.on) {
-        if (Math.abs(dx) < 8) return;
-        if (Math.abs(event.clientY - drag.y) > Math.abs(dx)) {
-          drag = null;
-          return;
-        }
-        drag.on = true;
-        frame.classList.add("is-dragging");
-        frame.setPointerCapture(drag.id);
+    // False until the finger commits to a sideways move; one that goes further up or down ends the drag.
+    const startSwipe = (current: SwipeDrag, event: PointerEvent, dx: number) => {
+      if (Math.abs(dx) < 8) return false;
+      if (Math.abs(event.clientY - current.y) > Math.abs(dx)) {
+        drag = null;
+        return false;
       }
+      current.on = true;
+      frame.classList.add("is-dragging");
+      frame.setPointerCapture(current.id);
+      return true;
+    };
+    const onMove = (event: PointerEvent) => {
+      const current = drag;
+      if (!current || event.pointerId !== current.id) return;
+      const dx = event.clientX - current.x;
+      if (!(current.on || startSwipe(current, event, dx))) return;
       frame.style.transform = `translateX(${Math.max(0, dx)}px)`;
-      const elapsed = event.timeStamp - drag.lastTime;
-      if (elapsed > 0) drag.velocity = (event.clientX - drag.lastX) / elapsed;
-      drag.lastX = event.clientX;
-      drag.lastTime = event.timeStamp;
+      const elapsed = event.timeStamp - current.lastTime;
+      if (elapsed > 0) current.velocity = (event.clientX - current.lastX) / elapsed;
+      current.lastX = event.clientX;
+      current.lastTime = event.timeStamp;
     };
     const onUp = (event: PointerEvent) => {
       const current = drag;

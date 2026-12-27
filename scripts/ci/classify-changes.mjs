@@ -51,6 +51,7 @@ export const REPO_LINT_CI_HELPERS = new Set([
   "scripts/ci/release-notes-status.mjs",
   "scripts/ci/rerun-infra-failures.mjs",
   "scripts/ci/semver-plan.mjs",
+  "scripts/ci/wait-until-night.mjs",
 ]);
 
 // Root scripts that no build, image, or CI job imports or runs on a pull
@@ -154,6 +155,7 @@ const WASM_RUNTIME_SUPPORT = new Set([
   "packages/rom-weaver-webapp/src/lib/input/patch-archive-replacement.ts",
   "packages/rom-weaver-webapp/src/lib/input/path-utils.ts",
   "packages/rom-weaver-webapp/src/lib/input/rom-specific-file-utils.ts",
+  "packages/rom-weaver-webapp/src/lib/omit-undefined.ts",
   "packages/rom-weaver-webapp/src/lib/patch-format-classification.ts",
   "packages/rom-weaver-webapp/src/lib/path-utils.ts",
   "packages/rom-weaver-webapp/src/lib/perf/op-perf-marks.ts",

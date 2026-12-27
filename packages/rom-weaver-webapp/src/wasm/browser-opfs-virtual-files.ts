@@ -225,22 +225,14 @@ async function hydrateMountedInputPathFromOpfs({
   let directoryHandle = rootHandle;
   for (const part of relativeParts.slice(0, -1)) {
     let entry: wasiShim.Inode | null = entries.get(part) ?? null;
-    if (entry) {
-      try {
-        directoryHandle = (await directoryHandle.getDirectoryHandle(part, {
-          create: false,
-        })) as FileSystemDirectoryHandleLike;
-      } catch {
-        return false;
-      }
-    } else {
-      try {
-        directoryHandle = (await directoryHandle.getDirectoryHandle(part, {
-          create: false,
-        })) as FileSystemDirectoryHandleLike;
-      } catch {
-        return false;
-      }
+    try {
+      directoryHandle = (await directoryHandle.getDirectoryHandle(part, {
+        create: false,
+      })) as FileSystemDirectoryHandleLike;
+    } catch {
+      return false;
+    }
+    if (!entry) {
       entry = new wasiShim.Directory(new Map());
       entries.set(part, entry);
     }
@@ -287,17 +279,16 @@ function resolveMountedGuestPath(
   }
   const sortedMounts = [...runtimeMounts].sort((a, b) => b.length - a.length);
   for (const normalizedPath of candidatePaths) {
-    for (const mountPath of sortedMounts) {
-      if (normalizedPath !== mountPath && !normalizedPath.startsWith(`${mountPath}/`)) continue;
-      const handle = mountHandles[mountPath];
-      if (!handle) return null;
-      const relative = normalizedPath === mountPath ? "" : normalizedPath.slice(mountPath.length + 1);
-      return {
-        handle,
-        mountPath,
-        relativeParts: relative ? normalizeRelativePathParts(relative, { label: normalizedPath }) : [],
-      };
-    }
+    const mountPath = sortedMounts.find((mount) => normalizedPath === mount || normalizedPath.startsWith(`${mount}/`));
+    if (mountPath === undefined) continue;
+    const handle = mountHandles[mountPath];
+    if (!handle) return null;
+    const relative = normalizedPath === mountPath ? "" : normalizedPath.slice(mountPath.length + 1);
+    return {
+      handle,
+      mountPath,
+      relativeParts: relative ? normalizeRelativePathParts(relative, { label: normalizedPath }) : [],
+    };
   }
   return null;
 }

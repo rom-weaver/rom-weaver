@@ -5,6 +5,22 @@ import type { useUiLocalizer } from "./settings-context.tsx";
 import type { useApplyPatchEnablement } from "./use-apply-patch-enablement.ts";
 import type { useWeaveApplySession } from "./use-weave-apply-session.ts";
 
+const collectChainFindings = (chainPlans: ReadonlyMap<string, PatchValidationPlan>) => {
+  const finalEntries: Array<{ enforceable: boolean }> = [];
+  let orderIssue = false;
+  let inputIssue = false;
+  for (const plan of chainPlans.values()) {
+    for (const entry of plan.output_verification) {
+      if (entry.patch_index === plan.patch_count - 1) finalEntries.push(entry);
+    }
+    for (const verdict of plan.per_patch) {
+      if (verdict.expected_predecessor !== undefined) orderIssue = true;
+      if (verdict.input_verdict === "failed") inputIssue = true;
+    }
+  }
+  return { finalEntries, inputIssue, orderIssue };
+};
+
 export const getApplyOutputVerification = ({
   weaveChainStatus,
   weaveOutputChecksum,
@@ -19,18 +35,7 @@ export const getApplyOutputVerification = ({
   localizer: ReturnType<typeof useUiLocalizer>;
 }): { level: "warn"; message: string } | null => {
   if (enabledPatchCount <= 0) return null;
-  const finalEntries: Array<{ enforceable: boolean }> = [];
-  let orderIssue = false;
-  let inputIssue = false;
-  for (const plan of chainPlans.values()) {
-    for (const entry of plan.output_verification) {
-      if (entry.patch_index === plan.patch_count - 1) finalEntries.push(entry);
-    }
-    for (const verdict of plan.per_patch) {
-      if (verdict.expected_predecessor !== undefined) orderIssue = true;
-      if (verdict.input_verdict === "failed") inputIssue = true;
-    }
-  }
+  const { finalEntries, inputIssue, orderIssue } = collectChainFindings(chainPlans);
   if (finalEntries.length) {
     if (finalEntries.every((entry) => entry.enforceable)) return null;
     if (orderIssue) return { level: "warn", message: localizer.message("ui.output.outOfOrder") };

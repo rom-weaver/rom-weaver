@@ -71,6 +71,12 @@ const loadCheatDatabase = async (): Promise<{ index: CheatDatabaseIndex; catalog
 
 const matchGame = (match: CheatGameMatch) => ("game" in match ? match.game : undefined);
 
+/** The shard, unless it still belongs to another system. */
+const shardForSystem = (
+  shard: CheatSystemShard | undefined,
+  system: CheatDatabaseSystem | undefined,
+): CheatSystemShard | undefined => (shard?.system === system ? shard : undefined);
+
 const useCheatDatabaseRecords = ({
   rom,
   index,
@@ -194,8 +200,7 @@ const useCheatDatabaseRecords = ({
     };
   }, [entry, suppliedClient, suppliedShard]);
 
-  const availableShard = suppliedShard ?? loadedShard;
-  const shard = availableShard?.system === system ? availableShard : undefined;
+  const shard = shardForSystem(suppliedShard ?? loadedShard, system);
   const automaticMatch = useMemo(() => {
     const found = matchCheatGame(referenceRom ?? rom, entry, shard);
     // Reference checksums MUST NOT verify the staged ROM.

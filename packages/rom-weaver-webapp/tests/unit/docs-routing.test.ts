@@ -179,6 +179,8 @@ describe("translated guides", () => {
     "docs/convert-to-chd",
     "docs/convert-rvz-to-iso",
     "docs/apply-rom-patches",
+    "docs/extract-z3ds",
+    "docs/convert-to-rvz",
   ];
 
   it("translates the conversion and Apply guides under docs/pt-br/", () => {

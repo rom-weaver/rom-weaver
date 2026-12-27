@@ -294,15 +294,7 @@ export function collectRomWeaverRunInputPaths(
     case "checksum":
     case "identify":
     case "ingest":
-      if (command.type !== "ingest" || !command.args.sidecar_only) {
-        pushPathValue(paths, command.args.input);
-      }
-      if (command.type === "probe" || command.type === "extract") {
-        pushPathValue(paths, command.args.parent);
-      }
-      if (command.type === "identify" || command.type === "ingest") {
-        pushPathValues(paths, command.args.database);
-      }
+      collectRomWeaverSourceInputPaths(paths, command);
       break;
     case "cheat":
       pushPathValue(paths, command.args.input);
@@ -328,30 +320,14 @@ export function collectRomWeaverRunInputPaths(
       collectRomWeaverWeaveInputPaths(paths, command.args);
       break;
     case "tools":
-      if (command.args.type === "lpl") {
-        pushPathValues(paths, command.args.args.input);
-        pushPathValues(paths, command.args.args.database);
-        break;
-      }
-      if (command.args.type === "chd-verify") {
-        pushPathValue(paths, command.args.args.input);
-        pushPathValue(paths, command.args.args.parent);
-        break;
-      }
-      pushPathValue(paths, command.args.args.rom);
-      if (command.args.type === "msu1") pushPathValues(paths, command.args.args.input);
-      else pushPathValue(paths, command.args.args.patch);
+      collectRomWeaverToolsInputPaths(paths, command.args);
       break;
     case "header":
       pushPathValue(paths, command.args.args.input);
       if (command.args.type === "add") pushPathValue(paths, command.args.args.from);
       break;
     case "save":
-      if (command.args.type === "create") {
-        pushPathValue(paths, command.args.args.template);
-      } else if (command.args.type !== "list-games") {
-        pushPathValue(paths, command.args.args.input);
-      }
+      collectRomWeaverSaveInputPaths(paths, command.args);
       break;
     case "plan-extract-batch":
       // Pure planning over sizes passed in the args - no file inputs to reference.
@@ -489,29 +465,69 @@ function normalizeLegacyWeaveFields(args: Record<string, unknown>): void {
   }
 }
 
+function resolveNestedCommandType(
+  family: "patch" | "weave" | "tools" | "save" | "header",
+  rawType: unknown,
+  label: string,
+): unknown {
+  if (family === "patch" || family === "weave") {
+    const assertType = family === "patch" ? assertKnownRomWeaverPatchCommandType : assertKnownRomWeaverWeaveCommandType;
+    return assertType(rawType, label, "nested `type` field");
+  }
+  const type = family === "save" ? String(rawType || "") : rawType;
+  if (!isKnownNestedCommandType(family, type)) throw new TypeError(`unsupported ${family} command: ${String(type)}`);
+  return type;
+}
+
 function normalizeRomWeaverNestedCommand(
   family: "patch" | "weave" | "tools" | "save" | "header",
   command: unknown,
 ): CanonicalRomWeaverCommand {
   const label = `rom-weaver ${family} command`;
   if (!isObjectRecord(command)) throw new TypeError(`${label} requires an object \`args\` payload`);
-  let type = command.type;
-  if (family === "patch" || family === "weave") {
-    const assertType = family === "patch" ? assertKnownRomWeaverPatchCommandType : assertKnownRomWeaverWeaveCommandType;
-    type = assertType(type, label, "nested `type` field");
-  } else {
-    if (family === "save") type = String(type || "");
-    const isKnownType =
-      family === "save"
-        ? isKnownRomWeaverSaveCommandType
-        : family === "header"
-          ? isKnownRomWeaverHeaderCommandType
-          : isKnownRomWeaverToolsCommandType;
-    if (!isKnownType(type)) throw new TypeError(`unsupported ${family} command: ${String(type)}`);
-  }
+  const type = resolveNestedCommandType(family, command.type, label);
   const args = isObjectRecord(command.args) ? { ...command.args } : {};
   if (family === "weave" || (family === "patch" && type === "apply")) normalizeLegacyWeaveFields(args);
   return { args: { args, type }, type: family } as CanonicalRomWeaverCommand;
+}
+
+function collectRomWeaverSourceInputPaths(
+  paths: Set<string>,
+  command: Extract<RomWeaverCommand, { type: "probe" | "extract" | "checksum" | "identify" | "ingest" }>,
+) {
+  if (command.type !== "ingest" || !command.args.sidecar_only) {
+    pushPathValue(paths, command.args.input);
+  }
+  if (command.type === "probe" || command.type === "extract") {
+    pushPathValue(paths, command.args.parent);
+  }
+  if (command.type === "identify" || command.type === "ingest") {
+    pushPathValues(paths, command.args.database);
+  }
+}
+
+function collectRomWeaverToolsInputPaths(paths: Set<string>, command: RomWeaverToolsCommand) {
+  if (command.type === "lpl") {
+    pushPathValues(paths, command.args.input);
+    pushPathValues(paths, command.args.database);
+    return;
+  }
+  if (command.type === "chd-verify") {
+    pushPathValue(paths, command.args.input);
+    pushPathValue(paths, command.args.parent);
+    return;
+  }
+  pushPathValue(paths, command.args.rom);
+  if (command.type === "msu1") pushPathValues(paths, command.args.input);
+  else pushPathValue(paths, command.args.patch);
+}
+
+function collectRomWeaverSaveInputPaths(paths: Set<string>, command: RomWeaverSaveCommand) {
+  if (command.type === "create") {
+    pushPathValue(paths, command.args.template);
+  } else if (command.type !== "list-games") {
+    pushPathValue(paths, command.args.input);
+  }
 }
 
 function collectRomWeaverWeaveInputPaths(paths: Set<string>, command: RomWeaverWeaveCommand | RomWeaverBundleCommand) {

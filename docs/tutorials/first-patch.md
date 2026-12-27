@@ -118,6 +118,6 @@ You applied two independent patches, downloaded the result, and verified it with
 
 ## Next
 
-- [Apply a ROM patch](../how-to/apply-rom-patches.md) when someone hands you a real patch.
+- [How to patch a ROM](../how-to/apply-rom-patches.md) when someone hands you a real patch.
 - [How patching works](../explanation/how-patching-works.md) for what a checksum proves and why the exact starting file matters.
 - [Your first apply in the terminal](cli-first-weave.md) to do the same thing from a command line.

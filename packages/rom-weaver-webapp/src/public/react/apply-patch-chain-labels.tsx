@@ -6,6 +6,34 @@ import { useUiLocalizer } from "./settings-context.tsx";
 import type { PatchInputBasis } from "./patch-input-basis.ts";
 import { isPatchFileChecksumFailure } from "./patch-validation-failure.ts";
 
+type ChainChip = { text: string; warn?: boolean } | null;
+
+/** The chip when no neighbouring patch explains the input: what the check against `input` says. */
+const inputStateChip = (
+  validationState: PatchStackItemState["validationState"],
+  input: string,
+  localizer: Localizer,
+): ChainChip => {
+  if (validationState === "deferred") {
+    return { text: localizer.message("ui.patchChecks.deferred", { input }) };
+  }
+  if (validationState === "valid") {
+    return null;
+  }
+  if (validationState === "invalid") {
+    return { text: localizer.message("ui.patchChecks.failed", { input }), warn: true };
+  }
+  return { text: localizer.message("ui.patchChecks.unknown") };
+};
+
+/** The chip for an input that matched a known state: only a deferred check still needs one. */
+const matchedStateChip = (
+  validationState: PatchStackItemState["validationState"],
+  input: string,
+  localizer: Localizer,
+): ChainChip =>
+  validationState === "deferred" ? { text: localizer.message("ui.patchChecks.deferred", { input }) } : null;
+
 /** The chain chip: one plain-language line for what this patch's input was matched against.
  * Positions in the verdict are 0-based ENABLED-chain positions; `enabledIndexes` maps them to
  * the list numbering the drag handles use. A passed check has no chip: the drawer's check mark
@@ -16,7 +44,7 @@ export const chainChipText = (
   enabledIndexes: readonly number[],
   localizer: Localizer,
   patchLabels: readonly string[],
-): { text: string; warn?: boolean } | null => {
+): ChainChip => {
   const verdict = item.chainVerdict;
   if (item.validationState === "invalid" && isPatchFileChecksumFailure(item.validationErrorCode)) {
     return { text: localizer.message("ui.patchChecks.corrupt"), warn: true };
@@ -27,18 +55,7 @@ export const chainChipText = (
   const checkedTarget =
     targetLabel ||
     localizer.message(hasImplicitPredecessor ? "ui.patchChecks.precedingPatchOutput" : "ui.patchInputs.original");
-  if (!verdict) {
-    if (item.validationState === "deferred") {
-      return { text: localizer.message("ui.patchChecks.deferred", { input: checkedTarget }) };
-    }
-    if (item.validationState === "valid") {
-      return null;
-    }
-    if (item.validationState === "invalid") {
-      return { text: localizer.message("ui.patchChecks.failed", { input: checkedTarget }), warn: true };
-    }
-    return { text: localizer.message("ui.patchChecks.unknown") };
-  }
+  if (!verdict) return inputStateChip(item.validationState, checkedTarget, localizer);
   const displayNumber = (enabledPosition: number) => (enabledIndexes[enabledPosition] ?? enabledPosition) + 1;
   const displayPatch = (enabledPosition: number) => {
     const index = enabledIndexes[enabledPosition] ?? enabledPosition;
@@ -57,26 +74,10 @@ export const chainChipText = (
     return { text: localizer.message("ui.patchChecks.failed", { input: checkedTarget }), warn: true };
   }
   if (verdict.matched.kind === "patch_output") {
-    const predecessor = displayPatch(verdict.matched.index);
-    return item.validationState === "deferred"
-      ? { text: localizer.message("ui.patchChecks.deferred", { input: predecessor }) }
-      : null;
+    return matchedStateChip(item.validationState, displayPatch(verdict.matched.index), localizer);
   }
-  if (verdict.matched.kind === "base") {
-    return item.validationState === "deferred"
-      ? { text: localizer.message("ui.patchChecks.deferred", { input: checkedTarget }) }
-      : null;
-  }
-  if (item.validationState === "deferred") {
-    return { text: localizer.message("ui.patchChecks.deferred", { input: checkedTarget }) };
-  }
-  if (item.validationState === "valid") {
-    return null;
-  }
-  if (item.validationState === "invalid") {
-    return { text: localizer.message("ui.patchChecks.failed", { input: checkedTarget }), warn: true };
-  }
-  return { text: localizer.message("ui.patchChecks.unknown") };
+  if (verdict.matched.kind === "base") return matchedStateChip(item.validationState, checkedTarget, localizer);
+  return inputStateChip(item.validationState, checkedTarget, localizer);
 };
 
 export const resolvedBasisLabel = (

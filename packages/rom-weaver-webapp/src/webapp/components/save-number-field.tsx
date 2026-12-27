@@ -30,6 +30,50 @@ const SLIDER_MAX_STEPS = 1024;
 const sliderEnds = (low: number | null, high: number | null, step: number) =>
   low !== null && high !== null && (high - low) / step <= SLIDER_MAX_STEPS ? { high, low } : null;
 
+/** What a field's schema allows and where its current value sits in it. */
+const describeNumberField = (field: SaveField, text: string) => {
+  const { max, min } = field.constraints;
+  /* An unsigned field never goes below zero, even when its schema gives no minimum. */
+  const floor = min ?? (field.kind === "unsigned_integer" ? 0 : null);
+  const step = field.step && field.step > 0 ? field.step : 1;
+  const integer = field.kind === "unsigned_integer" || field.kind === "signed_integer";
+  const bounded = integer && min !== null && max !== null && max > min;
+  /* The highest value the step grid reaches; the slider ends there so its End key and right edge agree. */
+  const top = bounded ? snapSaveNumber(max, min, max, step) : null;
+  const current = parseSaveNumber(text);
+  const signed = min !== null && min < 0;
+  return { bounded, current, floor, max, min, signed, slider: sliderEnds(min, top, step), step, top };
+};
+
+/** Where the current value sits on the slider, and whether it has reached an end of its range. */
+const describeNumberPosition = ({ bounded, current, floor, max, min, top }: ReturnType<typeof describeNumberField>) => {
+  const high = top ?? max;
+  if (current === null) return { atMax: false, atMin: false, fraction: 0 };
+  return {
+    atMax: high !== null && current >= high,
+    atMin: floor !== null && current <= floor,
+    fraction: bounded && min !== null && high !== null ? saveNumberFraction(current, min, high) : 0,
+  };
+};
+
+/* Typed text stays on screen while the box has focus or its value is invalid; otherwise the formatted value shows. */
+const shownNumberText = ({
+  current,
+  draft,
+  format,
+  keepDraft,
+  text,
+}: {
+  current: number | null;
+  draft: string | null;
+  format: (value: number) => string;
+  keepDraft: boolean;
+  text: string;
+}) => {
+  if (draft !== null && keepDraft) return draft;
+  return current === null ? text : format(current);
+};
+
 type DragState = { grabbed: boolean; id: number; moved: boolean; offset: number; touch: boolean; x: number; y: number };
 
 /**
@@ -56,16 +100,8 @@ export const SaveNumberField = ({
   onChange: (value: string) => void;
   text: string;
 }) => {
-  const { max, min } = field.constraints;
-  /* An unsigned field never goes below zero, even when its schema gives no minimum. */
-  const floor = min ?? (field.kind === "unsigned_integer" ? 0 : null);
-  const step = field.step && field.step > 0 ? field.step : 1;
-  const integer = field.kind === "unsigned_integer" || field.kind === "signed_integer";
-  const bounded = integer && min !== null && max !== null && max > min;
-  /* The highest value the step grid reaches; the slider ends there so its End key and right edge agree. */
-  const top = bounded ? snapSaveNumber(max, min, max, step) : null;
-  const slider = sliderEnds(min, top, step);
-  const current = parseSaveNumber(text);
+  const model = describeNumberField(field, text);
+  const { current, max, min, slider, step, top } = model;
   const [draft, setDraft] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -91,11 +127,10 @@ export const SaveNumberField = ({
   );
 
   const format = (value: number) => value.toLocaleString(localizer.locale);
-  /* Typed text stays on screen while the box has focus or its value is invalid; otherwise the formatted value shows. */
-  const shown = draft !== null && (focused || error) ? draft : current === null ? text : format(current);
+  const shown = shownNumberText({ current, draft, format, keepDraft: focused || !!error, text });
   const stepLabel = format(step);
   const fitToRange = (value: number) => {
-    const low = floor ?? Number.NEGATIVE_INFINITY;
+    const low = model.floor ?? Number.NEGATIVE_INFINITY;
     const high = max ?? Number.POSITIVE_INFINITY;
     if (min !== null && max !== null) return snapSaveNumber(value, min, max, step);
     return Math.max(low, Math.min(high, value));
@@ -223,9 +258,7 @@ export const SaveNumberField = ({
     stepBy(event.key === "ArrowUp" ? 1 : -1, event.shiftKey ? 10 : 1);
   };
 
-  const atMin = floor !== null && current !== null && current <= floor;
-  const atMax = (top ?? max) !== null && current !== null && current >= (top ?? max ?? Number.POSITIVE_INFINITY);
-  const fraction = bounded && current !== null ? saveNumberFraction(current, min, top ?? max) : 0;
+  const { atMax, atMin, fraction } = describeNumberPosition(model);
   const style = { "--fraction": fraction } as CSSProperties;
   return (
     <div
@@ -255,7 +288,7 @@ export const SaveNumberField = ({
           className="save-number-value mono"
           disabled={disabled}
           id={id}
-          inputMode={min !== null && min < 0 ? "text" : "numeric"}
+          inputMode={model.signed ? "text" : "numeric"}
           onBlur={() => {
             setFocused(false);
             if (error) return;

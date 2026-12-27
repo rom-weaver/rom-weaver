@@ -25,6 +25,54 @@ const isOutOfMemory = (error: unknown): boolean => {
   return error instanceof RangeError || (error instanceof Error && OUT_OF_MEMORY_MESSAGE_REGEX.test(error.message));
 };
 
+type ExtractedPbpFiles = Awaited<ReturnType<typeof invokeRomWeaverExtractAllWorker>>;
+
+const splitExtractedDiscs = (extracted: ExtractedPbpFiles, discCount: number) => {
+  const cues = extracted.filter((entry) => /\.cue$/i.test(entry.fileName || ""));
+  const bins = extracted.filter((entry) => /\.bin$/i.test(entry.fileName || ""));
+  if (
+    cues.length !== discCount ||
+    bins.length !== discCount ||
+    extracted.length !== discCount * 2 ||
+    new Set(extracted.map((entry) => entry.filePath)).size !== extracted.length
+  ) {
+    throw new Error(`PBP extraction did not return every disc and cue sheet (${discCount} discs expected).`);
+  }
+  return { bins, cues };
+};
+
+const sumExtractedSizes = async (extracted: ExtractedPbpFiles): Promise<number> => {
+  const sizes = await Promise.all(
+    extracted.map(async (entry) => {
+      const size = entry.size ?? (await browserVfs.stat(entry.filePath))?.size;
+      if (typeof size !== "number" || !Number.isSafeInteger(size) || size < 0)
+        throw new Error("PBP extraction did not report every disc's complete size.");
+      return size;
+    }),
+  );
+  return sizes.reduce((total, size) => total + size, 0);
+};
+
+/** Name the storage or memory shortage behind a failed bundle. Any other error comes back unchanged. */
+const toPbpBundleError = async (error: unknown): Promise<unknown> => {
+  const storageError = await withBrowserOutputStorageFailureContext(error, { operationLabel: "Preparing PBP discs" });
+  if (storageError !== error || (error instanceof DOMException && error.name === "QuotaExceededError")) {
+    return new RomWeaverError(
+      "STORAGE_FULL",
+      "There is not enough browser storage to prepare every PBP disc. Free browser storage and try again.",
+      { cause: error },
+    );
+  }
+  if (isOutOfMemory(error)) {
+    return new RomWeaverError(
+      "OUT_OF_MEMORY",
+      "This PBP needs more memory to prepare all of its discs. Close other games or try a browser with more memory.",
+      { cause: error },
+    );
+  }
+  return error;
+};
+
 const preparePbpEmulatorBundle = async (
   workerIo: RuntimeWorkerIo,
   source: Blob,
@@ -57,25 +105,8 @@ const preparePbpEmulatorBundle = async (
       options.onProgress,
     );
     throwIfAborted(options.signal);
-    const cues = extracted.filter((entry) => /\.cue$/i.test(entry.fileName || ""));
-    const bins = extracted.filter((entry) => /\.bin$/i.test(entry.fileName || ""));
-    if (
-      cues.length !== discCount ||
-      bins.length !== discCount ||
-      extracted.length !== discCount * 2 ||
-      new Set(extracted.map((entry) => entry.filePath)).size !== extracted.length
-    ) {
-      throw new Error(`PBP extraction did not return every disc and cue sheet (${discCount} discs expected).`);
-    }
-    const sizes = await Promise.all(
-      extracted.map(async (entry) => {
-        const size = entry.size ?? (await browserVfs.stat(entry.filePath))?.size;
-        if (typeof size !== "number" || !Number.isSafeInteger(size) || size < 0)
-          throw new Error("PBP extraction did not report every disc's complete size.");
-        return size;
-      }),
-    );
-    const expandedSizeBytes = sizes.reduce((total, size) => total + size, 0);
+    const { bins, cues } = splitExtractedDiscs(extracted, discCount);
+    const expandedSizeBytes = await sumExtractedSizes(extracted);
     const checksumSource = discCount === 1 ? bins[0]?.filePath : staged.filePath;
     if (!checksumSource) throw new Error("PBP extraction returned no disc to checksum.");
     const { checksums } = await invokeRomWeaverChecksumWorker({
@@ -126,22 +157,7 @@ const preparePbpEmulatorBundle = async (
     };
     return { blob, checksum: checksums.sha1, discId: checksums[DISC_ID_ALGORITHM], expandedSizeBytes, release };
   } catch (error) {
-    const storageError = await withBrowserOutputStorageFailureContext(error, { operationLabel: "Preparing PBP discs" });
-    if (storageError !== error || (error instanceof DOMException && error.name === "QuotaExceededError")) {
-      throw new RomWeaverError(
-        "STORAGE_FULL",
-        "There is not enough browser storage to prepare every PBP disc. Free browser storage and try again.",
-        { cause: error },
-      );
-    }
-    if (isOutOfMemory(error)) {
-      throw new RomWeaverError(
-        "OUT_OF_MEMORY",
-        "This PBP needs more memory to prepare all of its discs. Close other games or try a browser with more memory.",
-        { cause: error },
-      );
-    }
-    throw error;
+    throw await toPbpBundleError(error);
   } finally {
     if (!keepScope) await scope.cleanup().catch(() => undefined);
     await staged?.cleanup().catch(() => undefined);
