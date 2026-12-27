@@ -52,7 +52,7 @@ included. To merge several patches into one, use `patch create --patch`."
     pub no_ignore: bool,
     #[arg(
         long,
-        help = "Write a CD as a CUE plus one Redump-style `<name> (Track N).bin` per track, rather than one merged BIN. Applies to CHD input"
+        help = "Write a CD as a CUE plus one Redump-style `<name> (Track N).bin` per track, rather than one merged BIN. Applies to CHD and PBP input"
     )]
     #[serde(default)]
     pub split_bin: bool,

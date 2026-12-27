@@ -598,3 +598,113 @@ fn ingest_preserves_nested_pbp_only_when_requested() {
         }
     }
 }
+
+fn extract_split(input: &Path, out_dir: &Path, extra: &[&str]) {
+    let mut args = vec![
+        "extract",
+        "--input",
+        path_str(input),
+        "--output",
+        path_str(out_dir),
+        "--split-bin",
+        "--jsonl",
+    ];
+    args.extend_from_slice(extra);
+    command_stdout(&args, 0);
+}
+
+fn file_names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .expect("output dir")
+        .map(|entry| {
+            entry
+                .expect("entry")
+                .file_name()
+                .into_string()
+                .expect("utf8")
+        })
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn extract_split_bin_writes_one_bin_per_track_of_each_pbp_disc() {
+    let fixture = multi_disc_pbp();
+    let out_dir = fixture.temp.child("split").path().to_path_buf();
+    extract_split(&fixture.pbp, &out_dir, &[]);
+    assert_eq!(
+        file_names(&out_dir),
+        [
+            "multi.disc01 (Track 1).bin",
+            "multi.disc01.cue",
+            "multi.disc02 (Track 1).bin",
+            "multi.disc02.cue",
+        ]
+    );
+    for (index, disc) in fixture.discs.iter().enumerate() {
+        let number = index + 1;
+        let bin = out_dir.join(format!("multi.disc{number:02} (Track 1).bin"));
+        assert_eq!(fs::read(bin).expect("track"), *disc);
+        let cue =
+            fs::read_to_string(out_dir.join(format!("multi.disc{number:02}.cue"))).expect("cue");
+        assert!(cue.contains(&format!("FILE \"multi.disc{number:02} (Track 1).bin\"")));
+    }
+}
+
+#[test]
+fn extract_split_bin_selects_one_track_of_a_pbp() {
+    let fixture = multi_disc_pbp();
+    let out_dir = fixture.temp.child("selected").path().to_path_buf();
+    extract_split(
+        &fixture.pbp,
+        &out_dir,
+        &["--select", "multi.disc02 (Track 1).bin"],
+    );
+    assert_eq!(file_names(&out_dir), ["multi.disc02 (Track 1).bin"]);
+}
+
+#[test]
+fn extract_and_convert_split_a_data_and_audio_pbp_at_the_audio_pregap() {
+    const TOC: usize = 0x100 + 0x800;
+    const SECTOR_BYTES: usize = 2352;
+    let temp = setup_temp_dir();
+    let iso = build_test_pbp_iso(400, 5);
+    let mut bytes = build_test_pbp_fixture(vec![("SLUS00001", iso.clone())]);
+    // A second, audio track with INDEX 01 at sector 300 (00:04:00).
+    bytes[TOC + 0x0A + 7] = 0x02;
+    bytes[TOC + 0x28..TOC + 0x28 + 6].copy_from_slice(&[0x01, 0, 0x02, 0x00, 0x04, 0x00]);
+    let pbp = temp.child("game.pbp").path().to_path_buf();
+    fs::write(&pbp, bytes).expect("pbp fixture");
+
+    let extracted = temp.child("extracted").path().to_path_buf();
+    extract_split(&pbp, &extracted, &[]);
+    let converted = temp.child("converted").path().to_path_buf();
+    fs::create_dir(&converted).expect("converted dir");
+    command_stdout(
+        &[
+            "convert",
+            "--input",
+            path_str(&pbp),
+            "--output",
+            path_str(&converted.join("game.cue")),
+            "--split-bin",
+            "--jsonl",
+        ],
+        0,
+    );
+
+    for out_dir in [extracted, converted] {
+        assert_eq!(
+            file_names(&out_dir),
+            ["game (Track 1).bin", "game (Track 2).bin", "game.cue"]
+        );
+        let track = |number: u32| {
+            fs::read(out_dir.join(format!("game (Track {number}).bin"))).expect("track")
+        };
+        assert_eq!(track(1), iso[..150 * SECTOR_BYTES]);
+        assert_eq!(track(2), iso[150 * SECTOR_BYTES..]);
+        let cue = fs::read_to_string(out_dir.join("game.cue")).expect("cue");
+        assert!(cue.contains("TRACK 02 AUDIO\n    INDEX 00 00:00:00\n    INDEX 01 00:02:00"));
+    }
+}

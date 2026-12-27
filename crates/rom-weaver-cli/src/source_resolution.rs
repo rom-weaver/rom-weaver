@@ -843,7 +843,7 @@ impl CliApp {
                 } else {
                     options.kind_filter
                 },
-                split_bin: options.split_bin && handler.descriptor().matches_name("chd"),
+                split_bin: options.split_bin && Self::honors_split_bin(handler),
                 ignore_common_files: false,
                 overwrite: true,
                 source_label: labels.source_label,

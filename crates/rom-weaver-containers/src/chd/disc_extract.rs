@@ -3,6 +3,7 @@ use super::*;
 #[path = "sheet_extract.rs"]
 mod sheet_extract;
 pub use sheet_extract::disc_sheet_extract_handler;
+pub(crate) use sheet_extract::split_cue_disc;
 
 /// Split tracks retain their checksum workers concurrently, so divide rather than duplicate the
 /// operation budget. A one-thread share hashes inline and consumes no WASI worker slot.
@@ -1220,7 +1221,7 @@ impl ChdContainerHandler {
         Ok(Some(disc_id::disc_id_from_hunk_crcs(crcs)))
     }
 
-    pub(super) fn track_output_name(&self, stem: &str, track_number: u32) -> String {
+    pub(crate) fn track_output_name(&self, stem: &str, track_number: u32) -> String {
         format!("{stem} (Track {track_number}).bin")
     }
 

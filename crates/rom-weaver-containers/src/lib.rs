@@ -37,6 +37,7 @@ use self::chd::ChdCodec;
 #[cfg(test)]
 use self::chd::ChdContainerHandler;
 pub use self::chd::disc_sheet_extract_handler;
+use self::chd::split_cue_disc;
 use crate::libarchive::{
     ReadFilter as LibarchiveReadFilter, RegularArchiveProbeFormat as LibarchiveProbeFormat,
     WriteFilter as LibarchiveCreateFilter, WriteFormat as LibarchiveCreateFormat,

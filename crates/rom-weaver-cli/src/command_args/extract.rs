@@ -52,7 +52,7 @@ pub struct ExtractCommand {
         not(target_arch = "wasm32"),
         arg(
             long,
-            help = "Write a CD-format CHD or a .cue/.gdi disc as one Redump-style `<name> (Track N).bin` per track, rather than one merged BIN. A split GDI stays a GDI"
+            help = "Write a CD-format CHD, PBP, or .cue/.gdi disc as one Redump-style `<name> (Track N).bin` per track, rather than one merged BIN. A split GDI stays a GDI"
         )
     )]
     #[serde(default)]

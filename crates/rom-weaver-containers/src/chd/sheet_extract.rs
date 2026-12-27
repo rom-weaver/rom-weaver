@@ -28,6 +28,27 @@ const DREAMCAST_MERGE_WARNING: &str = "some Dreamcast emulators may only load a 
 const MISSING_PREGAP_SPLIT_WARNING: &str = "this CUE has no INDEX 00; each audio gap stays at the \
      end of the track before it, so the split BINs may not match Redump checksums";
 
+/// The files one sheet rewrite produced.
+pub(crate) struct SheetOutputs {
+    sheet_path: PathBuf,
+    pub(crate) produced_outputs: Vec<PathBuf>,
+    pub(crate) output_checksums: Vec<ExtractedFileChecksum>,
+    pub(crate) warnings: Vec<&'static str>,
+}
+
+/// Split the disc of the CUE at `request.source` into `request.out_dir`, one BIN per track.
+pub(crate) fn split_cue_disc(
+    request: &ContainerExtractRequest,
+    context: &OperationContext,
+) -> Result<SheetOutputs> {
+    let handler = DiscSheetHandler {
+        kind: DiscSheetKind::Cue,
+        descriptor: &CUE_SHEET,
+    };
+    let execution = context.plan_threads(ThreadCapability::parallel(None));
+    handler.write(request, context, &execution)
+}
+
 /// The handler that extracts `source`, when it is a disc sheet. Sheets are not in the container
 /// registry: probing, ingest, and create MUST keep treating them as plain files.
 pub fn disc_sheet_extract_handler(source: &Path) -> Option<Arc<dyn ContainerHandler>> {
@@ -156,6 +177,70 @@ impl DiscSheetHandler {
         Ok(outputs)
     }
 
+    fn write(
+        &self,
+        request: &ContainerExtractRequest,
+        context: &OperationContext,
+        execution: &ThreadExecution,
+    ) -> Result<SheetOutputs> {
+        let chd = ChdContainerHandler;
+        let disc = self.load(&request.source)?;
+        self.planned_outputs(&disc, request)?;
+        let logical_bytes = disc.layout.logical_bytes()?;
+        debug!(
+            source = %request.source.display(),
+            tracks = disc.layout.tracks.len(),
+            split_bin = request.split_bin,
+            logical_bytes,
+            "disc sheet extract start"
+        );
+        fs::create_dir_all(&request.out_dir)?;
+        let stem = disc_output_stem(request);
+        let extract_progress = chd.progress_bytes_callback(
+            context,
+            execution,
+            (self.descriptor.name, "extract"),
+            "extract",
+            logical_bytes,
+            format!("extracting `{}`", self.descriptor.name),
+        );
+        let cleanup = ChdOutputCleanup::new();
+        let inputs = CdExtractInputs {
+            frames: DiscFrames::Sheet {
+                high_density_first: disc.high_density_first,
+            },
+            layout: &disc.layout,
+            request,
+            context,
+            execution,
+            extract_progress: &extract_progress,
+            allow_parallel_checksums: request.containing_archive.is_none(),
+        };
+        let (sheet_path, produced_outputs, output_checksums) = if self.writes_gdi(request) {
+            let sheet_path = request.out_dir.join(format!("{stem}.gdi"));
+            let plan = chd.plan_gd_selection(&disc.layout, request, stem)?;
+            let (_, produced, checksums) =
+                chd.write_gd_outputs(&inputs, &plan, &sheet_path, &cleanup)?;
+            (sheet_path, produced, checksums)
+        } else {
+            let sheet_path = request.out_dir.join(format!("{stem}.cue"));
+            let plan = chd.plan_cd_selection(&disc.layout, request, stem)?;
+            let outcome = chd.build_cd_extract_result(&inputs, &plan, &sheet_path, &cleanup)?;
+            (
+                sheet_path,
+                outcome.produced_outputs,
+                outcome.output_checksums,
+            )
+        };
+        cleanup.commit();
+        Ok(SheetOutputs {
+            sheet_path,
+            produced_outputs,
+            output_checksums,
+            warnings: self.warnings(&disc, request),
+        })
+    }
+
     fn warnings(&self, disc: &SheetDisc, request: &ContainerExtractRequest) -> Vec<&'static str> {
         let tracks = &disc.layout.tracks;
         // Fewer files than tracks: at least one file holds several tracks.
@@ -267,59 +352,14 @@ impl ContainerHandlerOperations for DiscSheetHandler {
         request: &ContainerExtractRequest,
         context: &OperationContext,
     ) -> Result<OperationReport> {
-        let chd = ChdContainerHandler;
         let execution = context.plan_threads(ThreadCapability::parallel(None));
-        let disc = self.load(&request.source)?;
-        self.planned_outputs(&disc, request)?;
-        let logical_bytes = disc.layout.logical_bytes()?;
-        debug!(
-            source = %request.source.display(),
-            tracks = disc.layout.tracks.len(),
-            split_bin = request.split_bin,
-            logical_bytes,
-            "disc sheet extract start"
-        );
-        fs::create_dir_all(&request.out_dir)?;
-        let stem = disc_output_stem(request);
-        let extract_progress = chd.progress_bytes_callback(
-            context,
-            &execution,
-            (self.descriptor.name, "extract"),
-            "extract",
-            logical_bytes,
-            format!("extracting `{}`", self.descriptor.name),
-        );
-        let cleanup = ChdOutputCleanup::new();
-        let inputs = CdExtractInputs {
-            frames: DiscFrames::Sheet {
-                high_density_first: disc.high_density_first,
-            },
-            layout: &disc.layout,
-            request,
-            context,
-            execution: &execution,
-            extract_progress: &extract_progress,
-            allow_parallel_checksums: request.containing_archive.is_none(),
-        };
-        let (sheet_path, produced_outputs, output_checksums) = if self.writes_gdi(request) {
-            let sheet_path = request.out_dir.join(format!("{stem}.gdi"));
-            let plan = chd.plan_gd_selection(&disc.layout, request, stem)?;
-            let (_, produced, checksums) =
-                chd.write_gd_outputs(&inputs, &plan, &sheet_path, &cleanup)?;
-            (sheet_path, produced, checksums)
-        } else {
-            let sheet_path = request.out_dir.join(format!("{stem}.cue"));
-            let plan = chd.plan_cd_selection(&disc.layout, request, stem)?;
-            let outcome = chd.build_cd_extract_result(&inputs, &plan, &sheet_path, &cleanup)?;
-            (
-                sheet_path,
-                outcome.produced_outputs,
-                outcome.output_checksums,
-            )
-        };
-        cleanup.commit();
+        let SheetOutputs {
+            sheet_path,
+            produced_outputs,
+            output_checksums,
+            warnings,
+        } = self.write(request, context, &execution)?;
 
-        let warnings = self.warnings(&disc, request);
         let mut label = format!(
             "extracted `{}` to `{}` ({})",
             request.source.display(),

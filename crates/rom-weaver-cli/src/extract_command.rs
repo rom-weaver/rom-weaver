@@ -190,7 +190,7 @@ impl CliApp {
 
     /// Whether `--split-bin` changes what `handler` writes.
     pub(super) fn honors_split_bin(handler: &dyn ContainerHandler) -> bool {
-        ["chd", "cue", "gdi"]
+        ["chd", "cue", "gdi", "pbp"]
             .iter()
             .any(|name| handler.descriptor().matches_name(name))
     }
