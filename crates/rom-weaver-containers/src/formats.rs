@@ -673,7 +673,7 @@ static CONTAINER_FORMAT_REGISTRY: &[ContainerFormatRegistration] = &[
         capabilities: RegisteredContainerCapabilities {
             probe_details: false,
             extract: true,
-            create: false,
+            create: true,
             extract_threads: SINGLE_THREADED,
             create_threads: SINGLE_THREADED,
         },

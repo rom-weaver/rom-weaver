@@ -100,6 +100,205 @@ fn xiso_extract_yields_the_source_image_byte_exact() {
     );
 }
 
+/// The XGD3 offset of the game partition in a full Xbox 360-era dump. It is the smallest of the
+/// video partition offsets, so it keeps the fixture small.
+const XGD3_PARTITION_OFFSET: u64 = 34_078_720;
+
+/// Every path in an XDVDFS image, with the content of each file and `None` for a directory.
+fn xdvdfs_tree(image: &Path) -> std::collections::BTreeMap<String, Option<Vec<u8>>> {
+    let reader = std::io::BufReader::new(File::open(image).expect("xdvdfs image"));
+    let mut device = XdvdfsOffsetWrapper::new(reader).expect("offset wrapper");
+    let volume =
+        rom_weaver_containers::xdvdfs::read::read_volume(&mut device).expect("xdvdfs volume");
+    let entries = volume
+        .root_table
+        .file_tree(&mut device)
+        .expect("xdvdfs file tree");
+    entries
+        .into_iter()
+        .map(|(parent, entry)| {
+            let name = entry.name_str::<std::io::Error>().expect("entry name");
+            let path = format!("{parent}/{name}");
+            let data = (!entry.node.dirent.is_directory()).then(|| {
+                entry
+                    .node
+                    .dirent
+                    .read_data_all(&mut device)
+                    .expect("file data")
+                    .into_vec()
+            });
+            (path, data)
+        })
+        .collect()
+}
+
+/// An XISO with nested, multi-sector, and empty entries.
+fn write_xiso_tree_fixture(temp: &assert_fs::TempDir, image: &Path) {
+    let tree = temp.child("tree");
+    fs::create_dir_all(tree.path().join("media").join("deep")).expect("nested directory");
+    fs::create_dir_all(tree.path().join("empty")).expect("empty directory");
+    let large: Vec<u8> = (0..70_000_u32).map(|index| (index % 251) as u8).collect();
+    fs::write(
+        tree.path().join("media").join("deep").join("big.bin"),
+        large,
+    )
+    .expect("large file");
+    fs::write(tree.path().join("zero.dat"), b"").expect("empty file");
+    write_xiso_fixture_from_directory(tree.path(), image);
+}
+
+#[test]
+fn xiso_compress_keeps_the_file_tree_through_extract() {
+    let temp = setup_temp_dir();
+    let game = temp.child("game.xiso");
+    write_xiso_tree_fixture(&temp, game.path());
+    let expected = xdvdfs_tree(game.path());
+    assert_eq!(
+        expected.get("/default.xbe"),
+        Some(&Some(b"XBE-STUB".to_vec()))
+    );
+    assert!(expected.contains_key("/media/deep/big.bin"), "{expected:?}");
+
+    // A full dump holds the game partition after a video partition.
+    let dump = temp.child("dump.iso");
+    let mut dump_file = File::create(dump.path()).expect("dump");
+    dump_file
+        .seek(std::io::SeekFrom::Start(XGD3_PARTITION_OFFSET))
+        .expect("seek past the video partition");
+    dump_file
+        .write_all(&fs::read(game.path()).expect("game partition"))
+        .expect("game partition copy");
+    drop(dump_file);
+
+    let output = temp.child("out.xiso");
+    let stdout = command_stdout(
+        &[
+            "compress",
+            "--input",
+            dump.path().to_str().expect("path"),
+            "--format",
+            "xiso",
+            "--output",
+            output.path().to_str().expect("path"),
+            "--json",
+        ],
+        0,
+    );
+    let terminal = parse_single_json_line(&stdout);
+    assert_eq!(terminal["command"], "compress", "{terminal}");
+    assert_eq!(terminal["format"], "xiso", "{terminal}");
+    assert_eq!(terminal["status"], "succeeded", "{terminal}");
+
+    let written = fs::read(output.path()).expect("xiso output");
+    assert_eq!(&written[32 * 2048..][..20], b"MICROSOFT*XBOX*MEDIA");
+    assert!((written.len() as u64) < XGD3_PARTITION_OFFSET);
+    assert_eq!(xdvdfs_tree(output.path()), expected);
+
+    let out_dir = temp.child("extract");
+    extract_to(output.path(), out_dir.path());
+    let extracted = find_file(out_dir.path(), "out.iso").expect("out.iso extracted");
+    assert_eq!(xdvdfs_tree(&extracted), expected);
+}
+
+#[test]
+fn xiso_compress_takes_the_format_from_the_output_name() {
+    let temp = setup_temp_dir();
+    let game = temp.child("game.iso");
+    write_xiso_tree_fixture(&temp, game.path());
+    for name in ["plain.xiso", "double.xiso.iso"] {
+        let output = temp.child(name);
+        command_stdout(
+            &[
+                "compress",
+                "--input",
+                game.path().to_str().expect("path"),
+                "--output",
+                output.path().to_str().expect("path"),
+                "--json",
+            ],
+            0,
+        );
+        assert_eq!(
+            xdvdfs_tree(output.path()),
+            xdvdfs_tree(game.path()),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn xiso_compress_refuses_what_it_cannot_rebuild_and_writes_nothing() {
+    let temp = setup_temp_dir();
+    let game = temp.child("game.iso");
+    write_xiso_tree_fixture(&temp, game.path());
+    let other = temp.child("other.iso");
+    fs::write(other.path(), vec![0x42_u8; 128 * 1024]).expect("not an Xbox disc");
+    let output = temp.child("out.xiso");
+    let game = game.path().to_str().expect("path");
+    let other = other.path().to_str().expect("path");
+    let target = output.path().to_str().expect("path");
+    for (args, message) in [
+        (vec!["--input", other], "not an Xbox XDVDFS image"),
+        (
+            vec!["--input", game, "--input", other],
+            "exactly one Xbox disc image",
+        ),
+        (
+            vec!["--input", game, "--codec", "zstd"],
+            "takes no codec or level",
+        ),
+    ] {
+        for dry_run in [false, true] {
+            let mut command = vec!["compress", "--output", target, "--json"];
+            command.extend(args.iter().copied());
+            if dry_run {
+                command.push("--dry-run");
+            }
+            let text = parse_single_json_line(&command_stdout(&command, 1)).to_string();
+            assert!(text.contains(message), "{message}: {text}");
+            assert!(!output.path().exists(), "{message}: left an output");
+        }
+    }
+}
+
+#[test]
+fn patch_apply_writes_the_patched_files_to_an_xiso_output() {
+    let temp = setup_temp_dir();
+    let game = temp.child("game.xiso");
+    write_xiso_tree_fixture(&temp, game.path());
+    let bytes = fs::read(game.path()).expect("game");
+    let offset = bytes
+        .windows(8)
+        .position(|window| window == b"XBE-STUB")
+        .expect("xbe data");
+    let mut ips = b"PATCH".to_vec();
+    ips.extend_from_slice(&u32::try_from(offset).expect("offset").to_be_bytes()[1..]);
+    ips.extend_from_slice(&[0, 1, b'Y']);
+    ips.extend_from_slice(b"EOF");
+    let patch = temp.child("patch.ips");
+    fs::write(patch.path(), ips).expect("patch");
+
+    let output = temp.child("patched.xiso");
+    command_stdout(
+        &[
+            "patch",
+            "apply",
+            "--input",
+            game.path().to_str().expect("path"),
+            "--patch",
+            patch.path().to_str().expect("path"),
+            "--output",
+            output.path().to_str().expect("path"),
+            "--jsonl",
+        ],
+        0,
+    );
+
+    let mut expected = xdvdfs_tree(game.path());
+    expected.insert("/default.xbe".to_string(), Some(b"YBE-STUB".to_vec()));
+    assert_eq!(xdvdfs_tree(output.path()), expected);
+}
+
 fn ecm_fixture() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../rom-weaver-containers/tests/fixtures/ecm/mixed-sectors.bin.ecm")
@@ -244,6 +443,7 @@ const CONTAINER_CREATE: &[(&str, &str)] = &[
     ("z3ds", "z3ds_compress_probe_and_extract_round_trip"),
     ("cso", "cso_and_zso_compress_probe_and_extract_round_trip"),
     ("zso", "cso_and_zso_compress_probe_and_extract_round_trip"),
+    ("xiso", "xiso_compress_keeps_the_file_tree_through_extract"),
 ];
 
 /// Patch formats that can be created: the named test runs `patch create` then `patch apply` and

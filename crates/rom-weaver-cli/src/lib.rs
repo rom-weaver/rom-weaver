@@ -352,11 +352,12 @@ patch from it with `patch create --code`.",
 Pack files into an archive, disc image, or ROM-specific compressed format.
 
 The format comes from the --output extension, so `--output game.chd` writes a
-CHD. Formats that can be written: zip, 7z, chd, rvz, z3ds, cso, and zso.
+CHD. Formats that can be written: zip, 7z, chd, rvz, z3ds, cso, zso, and xiso.
 
 Repeat --input to put several files in one archive. Single-payload formats take
 one input instead: point --input at the .cue or .gdi for a disc image, at a
-single 3DS ROM for Z3DS, or at a PSP or PS2 .iso for CSO or ZSO.
+single 3DS ROM for Z3DS, at a PSP or PS2 .iso for CSO or ZSO, or at an Xbox disc
+image for XISO.
 
   rom-weaver compress --input game.cue --output game.chd
 

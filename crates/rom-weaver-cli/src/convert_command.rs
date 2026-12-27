@@ -432,18 +432,18 @@ impl CliApp {
             Some(format) => self.containers.find_by_name(format),
             None => self.containers.find_by_output_extension(&args.output),
         };
-        if let Some(handler) = handler {
+        // XISO stays an uncompressed target here, so `convert` can rebuild one from inside a
+        // container.
+        if let Some(handler) = handler.filter(|handler| handler.descriptor().name != "xiso") {
             let name = handler.descriptor().name;
             if handler.capabilities().create {
                 // `plan_compress` words the mismatch warning for a container.
                 return Ok((ConvertTarget::Container(name), None));
             }
-            if name != "xiso" {
-                return Err(validation(format!(
-                    "rom-weaver can read {name} but not write it; it can write {}, or an uncompressed output such as .iso, .cue, or .cci",
-                    supported_create_formats_text()
-                )));
-            }
+            return Err(validation(format!(
+                "rom-weaver can read {name} but not write it; it can write {}, or an uncompressed output such as .iso, .cue, or .cci",
+                supported_create_formats_text()
+            )));
         }
         let Some(extension) = requested.clone().or_else(|| output_extension.clone()) else {
             return Err(validation(

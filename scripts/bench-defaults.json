@@ -122,7 +122,7 @@
       "wia": "intentionally unsupported: wia create is disabled",
       "tgc": "intentionally unsupported: tgc create is disabled",
       "wbfs": "intentionally unsupported: wbfs create is disabled",
-      "xiso": "intentionally unsupported: xiso is trim-only and not a compress format",
+      "xiso": "skipped: compress writes xiso only from an Xbox disc image, which the benchmark inputs are not",
       "pbp": "intentionally unsupported: pbp create is not supported",
       "gcz": "intentionally unsupported: gcz compression is not supported (use rvz)",
       "nfs": "intentionally unsupported: nfs compression is not supported"
