@@ -90,13 +90,7 @@ included. To merge several patches into one, use `patch create --patch`."
     )]
     #[serde(default)]
     pub force: bool,
-    #[arg(
-        short = 'j',
-        long,
-        default_value = "auto",
-        value_name = "auto|N",
-        help = THREADS_HELP
-    )]
-    #[serde(default)]
-    pub threads: ThreadBudget,
+    #[command(flatten)]
+    #[serde(flatten)]
+    pub threading: ThreadArgs,
 }
