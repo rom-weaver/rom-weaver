@@ -268,7 +268,7 @@ Joined archives extract normally, including complete archives with volume-like n
 
 `extract` also reads a `.cue` or `.gdi` disc sheet and rewrites its tracks as a CUE plus one merged BIN; CCD and MDS sheets are not read.
 
-`extract --split-bin` writes a CD-format CHD or a CUE disc as a CUE plus one Redump-style `<name> (Track N).bin` per track instead of one merged BIN, and writes a GDI as a GDI plus per-track files; it is ignored, with a warning, for other input, and a DVD or GD-ROM CHD fails with it. `convert --split-bin` behaves the same way. `probe --split-bin` lists the per-track BIN files of a CD-format CHD. `probe --trim-members` implies `--no-extract` and, for a container input, adds `trim_members` to the JSON details, decided without extracting anything: `extract` is empty when a `trim` of the input would extract nothing, and otherwise names the first member it would extract, where the check stops; `gamecube_wii_discs` counts the GameCube/Wii discs it recognized, which is every disc only when `extract` is empty. It is `null` when the container cannot list its members, and absent for inputs that are not containers.
+`extract --split-bin` writes a CD-format CHD, a PBP disc, or a CUE disc as a CUE plus one Redump-style `<name> (Track N).bin` per track instead of one merged BIN, and writes a GDI as a GDI plus per-track files; it is ignored, with a warning, for other input, and a DVD or GD-ROM CHD fails with it. `convert --split-bin` behaves the same way. `probe --split-bin` lists the per-track BIN files of a CD-format CHD or a PBP. `probe --trim-members` implies `--no-extract` and, for a container input, adds `trim_members` to the JSON details, decided without extracting anything: `extract` is empty when a `trim` of the input would extract nothing, and otherwise names the first member it would extract, where the check stops; `gamecube_wii_discs` counts the GameCube/Wii discs it recognized, which is every disc only when `extract` is empty. It is `null` when the container cannot list its members, and absent for inputs that are not containers.
 
 `extract` rejects an output that refers to its source file, even with `--force`. This includes symbolic links and native hard links.
 
@@ -285,7 +285,7 @@ Joined archives extract normally, including complete archives with volume-like n
 | `.rvz` | A GameCube or Wii disc in any [format rom-weaver reads](formats.md#container-and-compression-formats). |
 | `.cso`, `.zso` | A CD or DVD image that is not a GameCube, Wii, or Xbox disc; a CUE or BIN with one data track; or a container that holds one of these. |
 | `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, `.z3dsx` | A Nintendo 3DS image. Every extension except `.z3ds` accepts only its own kind of image. `.zcci` also accepts a CIA, converted to a CCI first. |
-| `.cue` | A CD-format CHD, a PBP disc, or an ISO that fits a CD. The tracks take the output's name, so an output that a track would overwrite, such as `game.bin`, is refused. `--split-bin` writes one BIN per track of a CHD. |
+| `.cue` | A CD-format CHD, a PBP disc, or an ISO that fits a CD. The tracks take the output's name, so an output that a track would overwrite, such as `game.bin`, is refused. `--split-bin` writes one BIN per track of a CHD or PBP. |
 | `.gdi` | A GD-ROM CHD. |
 | `.iso` | A container that holds an ISO; a CUE or BIN with one data track; an XISO, which is rebuilt; or a GameCube or Wii `.gcm`. |
 | `.gcm` | A GameCube or Wii `.iso`, or a container that holds one. |

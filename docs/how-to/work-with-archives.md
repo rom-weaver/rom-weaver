@@ -16,6 +16,8 @@ For the browser, use [Extract files](extract-files-browser.md) or [Compress](con
   - [Create a CHD from a CUE/BIN set](#create-a-chd-from-a-cuebin-set)
   - [Create a CSO or ZSO from an ISO](#create-a-cso-or-zso-from-an-iso)
   - [Extract a CHD](#extract-a-chd)
+  - [Merge or split a CUE or GDI disc](#merge-or-split-a-cue-or-gdi-disc)
+  - [Extract a PlayStation PBP](#extract-a-playstation-pbp)
   - [Check a CHD](#check-a-chd)
   - [Extract an ISO from RVZ](#extract-an-iso-from-rvz)
   - [Convert a 3DS CIA to CCI](#convert-a-3ds-cia-to-cci)
@@ -151,17 +153,45 @@ The disc inside the CHD decides which files you get. The names come from the CHD
 | CD | `disc.cue` and one `disc.bin` that holds every track |
 | Dreamcast GD-ROM | `disc.gdi` and one `disc (Track N).bin` per track |
 
-For a CD, this matches **One BIN file** in the [browser guide](extract-chd-browser.md). To match **One BIN file per track**, add `--split-bin`:
+For a CD, this matches Extract in the browser with **Split BIN by track** off. To get one BIN per track, add `--split-bin`:
 
 ```sh
 rom-weaver extract --input disc.chd --split-bin --output disc-tracks
 ```
 
-This writes `disc.cue`, `disc (Track 1).bin`, `disc (Track 2).bin`, and so on. Use `--split-bin` only for a CD. On a DVD or GD-ROM CHD, extraction fails.
+This writes `disc.cue`, `disc (Track 1).bin`, `disc (Track 2).bin`, and so on. On a DVD or GD-ROM CHD, `--split-bin` makes extraction fail.
 
 Keep the CUE or GDI sheet in the same folder as its BIN files, and open the sheet in your emulator.
 
 To check either command, extract the [practice disc](../samples/compressed-disc/practice-disc.chd). It is a CD with one track, so you get one BIN of 32,768 bytes with SHA-1 `ba1af47af57aed5590c30358f4b7dc247cf26e94`.
+
+### Merge or split a CUE or GDI disc
+
+Pass the sheet to `extract`, with its BIN files in the same folder. This writes one BIN and a CUE:
+
+```sh
+rom-weaver extract --input disc.cue --output merged
+```
+
+To write one BIN per track instead, add `--split-bin`:
+
+```sh
+rom-weaver extract --input disc.cue --split-bin --output tracks
+```
+
+The files take the sheet's name, and your source files stay as they are. A `.gdi` input gives a CUE when merged and stays a GDI when split. Some Dreamcast emulators may only load a GDI with one file per track.
+
+A CUE that keeps several tracks in one BIN needs `INDEX 00` lines to mark the gaps before audio tracks. Without them, each gap stays at the end of the track before it, so the split files may not match Redump checksums.
+
+### Extract a PlayStation PBP
+
+A PS1 `.pbp` extracts to a CUE and one BIN:
+
+```sh
+rom-weaver extract --input game.pbp --output game-disc
+```
+
+Add `--split-bin` to get one BIN per track, named `game (Track 1).bin` and so on. A PBP with several discs gives one set per disc, named `game.disc01`, `game.disc02`, and so on.
 
 ### Check a CHD
 

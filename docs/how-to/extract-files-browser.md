@@ -13,6 +13,7 @@ To decompress Nintendo 3DS files, follow [Extract Z3DS, ZCCI, ZCXI, ZCIA, and Z3
 
 - [Extract an archive](#extract-an-archive)
 - [Download the files](#download-the-files)
+- [Merge or split a disc's BIN files](#merge-or-split-a-discs-bin-files)
 - [Convert CHD to ISO or BIN/CUE](#convert-chd-to-iso-or-bincue)
 
 <!-- END doctoc -->
@@ -44,6 +45,18 @@ To stop a long extraction, cancel it from the progress bar. Select **Extract aga
 The extracted files stay in this browser until you add another file or leave the page.
 
 The [container table](../reference/formats.md#container-and-compression-formats) lists the formats that can be read.
+
+## Merge or split a disc's BIN files
+
+1. Open [Extract](https://rom-weaver.com/extract-files).
+2. Add a `.cue` or `.gdi` file together with every file it names, or add one CD `.chd` or PS1 `.pbp` file.
+3. Wait for the disc card, which lists the tracks, and for **Files** to fill. With the switch off, the disc comes out as one BIN and a CUE.
+4. For one BIN per track, open **Options** in **Files** and turn on **Split BIN by track**. Extract writes the files again.
+5. [Download the files](#download-the-files), and keep the sheet with its BIN files.
+
+A disc with one track has no switch. If the card marks a file as missing, add the sheet again with that file.
+
+A split GDI stays a GDI. A merged one becomes a CUE, which some Dreamcast emulators may not load.
 
 ## Convert CHD to ISO or BIN/CUE
 

@@ -19,10 +19,10 @@ Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di ba
 
 1. Buka [Extract](https://rom-weaver.com/extract-files).
 2. Tambahkan satu berkas `.chd` ke bagian **Archive**. Anda juga dapat memilihnya dengan **Choose a CHD or RVZ file** di halaman ini, atau meletakkannya di sini untuk membukanya di Extract.
-3. Untuk CD dengan beberapa trek, pilih **One BIN file** untuk menggabungkan semua trek. Pilih **One BIN file per track** untuk menyimpan setiap trek secara terpisah.
-4. Tunggu hingga hasil ekstraksi muncul di bagian **Files**.
+3. Tunggu hingga hasil ekstraksi muncul di bagian **Files**. CD menghasilkan satu berkas BIN dan satu CUE.
+4. Untuk menyimpan setiap trek CD secara terpisah, buka **Options** di **Files**, lalu aktifkan **Split BIN by track**.
 
-Untuk mengganti pilihan trek, batalkan ekstraksi melalui bilah kemajuan. Pilih **Extract again** untuk memulai kembali.
+Untuk membatalkan ekstraksi, gunakan bilah kemajuan. Pilih **Extract again** untuk memulai kembali.
 
 ## Unduh hasil ekstraksi
 
@@ -46,7 +46,7 @@ Simpan berkas CUE atau GDI bersama semua treknya dalam satu folder. Pertahankan 
 
 Untuk CD, gunakan BIN dan CUE yang dihasilkan. Mengganti ekstensi BIN menjadi ISO tidak mengubah susunan sektor cakram.
 
-Dalam [latihan dengan cakram contoh](../../tutorials/patch-compressed-disc.md) (bahasa Inggris), terapkan kedua patch terlebih dahulu. Dengan **One BIN file**, ukuran BIN hasil ekstraksi adalah 32.768 bita. Buka [Checksum](https://rom-weaver.com/file-checksum) dan periksa SHA-1 berkas BIN. Nilainya harus sama dengan `ebce631d802abe7c450e3f6cb658f9679701fdd6`.
+Dalam [latihan dengan cakram contoh](../../tutorials/patch-compressed-disc.md) (bahasa Inggris), terapkan kedua patch terlebih dahulu. Dengan **Split BIN by track** nonaktif, ukuran BIN hasil ekstraksi adalah 32.768 bita. Buka [Checksum](https://rom-weaver.com/file-checksum) dan periksa SHA-1 berkas BIN. Nilainya harus sama dengan `ebce631d802abe7c450e3f6cb658f9679701fdd6`.
 
 Pastikan semua trek tersedia dan uji gim di emulator sebelum menghapus CHD asli. Untuk menerapkan patch pada cakram PS2, Anda tidak perlu mengekstraknya dulu: [terapkan patch pada gim PS2](../../how-to/patch-ps2-games-browser.md) (bahasa Inggris) langsung dalam format CHD. Untuk membuat CHD kembali, ikuti [cara mengubah ISO atau BIN/CUE ke CHD](convert-to-chd-browser.md).
 
