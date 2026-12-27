@@ -238,6 +238,37 @@ type ManualCodeFormProps = {
   onAdd: (result: ManualCheatResult) => void;
 };
 
+/** What the classifier made of the checked code, with the button that adds it. */
+const ManualCodeResult = ({
+  onAdd,
+  result,
+  systems,
+}: Pick<ManualCodeFormProps, "onAdd" | "systems"> & { result: ManualCheatResult }) => {
+  const localizer = useUiLocalizer();
+  return (
+    <div className="manual-cheat-result" role="status">
+      <p>
+        {localizer.message("ui.cheats.detected", {
+          system: systems.find(({ value }) => value === result.detectedSystem)?.label ?? result.detectedSystem,
+          type: result.record.detectedKind ? CHEAT_KIND_LABELS[result.record.detectedKind] : result.detectedType,
+        })}
+      </p>
+      <p>{deliveryCopy(result.record, localizer).text}</p>
+      {result.record.resolution.type === "unsupported" && result.record.resolution.reason ? (
+        <p className="manual-cheat-reason">{result.record.resolution.reason}</p>
+      ) : null}
+      <button
+        className="btn primary"
+        disabled={!isSelectableCheat(result.record)}
+        onClick={() => onAdd(result)}
+        type="button"
+      >
+        {localizer.message("ui.cheats.addThis")}
+      </button>
+    </div>
+  );
+};
+
 const ManualCodeForm = ({ defaultSystem, systems, classifier, onAdd }: ManualCodeFormProps) => {
   const localizer = useUiLocalizer();
   const [open, setOpen] = useState(false);
@@ -380,30 +411,7 @@ const ManualCodeForm = ({ defaultSystem, systems, classifier, onAdd }: ManualCod
               {error}
             </p>
           ) : null}
-          {result ? (
-            <div className="manual-cheat-result" role="status">
-              <p>
-                {localizer.message("ui.cheats.detected", {
-                  system: systems.find(({ value }) => value === result.detectedSystem)?.label ?? result.detectedSystem,
-                  type: result.record.detectedKind
-                    ? CHEAT_KIND_LABELS[result.record.detectedKind]
-                    : result.detectedType,
-                })}
-              </p>
-              <p>{deliveryCopy(result.record, localizer).text}</p>
-              {result.record.resolution.type === "unsupported" && result.record.resolution.reason ? (
-                <p className="manual-cheat-reason">{result.record.resolution.reason}</p>
-              ) : null}
-              <button
-                className="btn primary"
-                disabled={!isSelectableCheat(result.record)}
-                onClick={() => onAdd(result)}
-                type="button"
-              >
-                {localizer.message("ui.cheats.addThis")}
-              </button>
-            </div>
-          ) : null}
+          {result ? <ManualCodeResult onAdd={onAdd} result={result} systems={systems} /> : null}
         </form>
       ) : null}
     </div>
@@ -473,6 +481,180 @@ const CheatCodeDetails = ({ entry }: { entry: ClassifiedCheatRecord | CheatDatab
   );
 };
 
+const showDialog = (dialog: HTMLDialogElement) => {
+  if (typeof dialog.showModal === "function") dialog.showModal();
+  else dialog.setAttribute("open", "");
+};
+
+const hideDialog = (dialog: HTMLDialogElement) => {
+  if (typeof dialog.close === "function") dialog.close();
+  else dialog.removeAttribute("open");
+};
+
+type CheatPickEntry = ClassifiedCheatRecord | CheatDatabaseRecord;
+type CheatPickRowActions = {
+  onAdd: (record: ClassifiedCheatRecord) => void;
+  onRemove: (record: ClassifiedCheatRecord) => void;
+};
+type CheatPickStatus = { text: string; error?: boolean };
+
+const getPickedSource = (entry: CheatPickEntry) => (isClassifiedCheat(entry) ? entry.record : entry);
+
+/** The button that adds a listed cheat to the stack, or takes it back out. */
+const CheatPickToggle = ({
+  added,
+  record,
+  rowActions,
+}: {
+  added: boolean;
+  record: ClassifiedCheatRecord;
+  rowActions: CheatPickRowActions;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <button
+      aria-label={localizer.message(added ? "ui.compress.removeFile" : "ui.cheats.addNamed", {
+        name: record.record.description,
+      })}
+      className={added ? "btn slim cheat-pick-btn is-added" : "btn slim cheat-pick-btn"}
+      disabled={!(added || isSelectableCheat(record))}
+      onClick={() => (added ? rowActions.onRemove(record) : rowActions.onAdd(record))}
+      type="button"
+    >
+      {added ? <X aria-hidden="true" /> : <Plus aria-hidden="true" />}
+      <span className="cheat-pick-btn-label">
+        {added ? localizer.message("ui.common.remove") : localizer.message("ui.patch.addCheckLabel")}
+      </span>
+    </button>
+  );
+};
+
+/** One cheat in the picker. `rowActions` is absent when the dialog only inspects records. */
+const CheatPickRow = ({
+  added,
+  entry,
+  rowActions,
+}: {
+  added: boolean;
+  entry: CheatPickEntry;
+  rowActions?: CheatPickRowActions;
+}) => {
+  const localizer = useUiLocalizer();
+  const source = getPickedSource(entry);
+  const classified = isClassifiedCheat(entry) ? entry : null;
+  const delivery = classified ? deliveryCopy(classified, localizer) : null;
+  return (
+    <li className={added ? "cheat-pick is-added" : "cheat-pick"}>
+      <div className="cheat-pick-text">
+        <span className="cheat-pick-name">{source.description}</span>
+        <span className="cheat-pick-badges">
+          {source.rawCode ? <span className="rb mono">{source.rawCode}</span> : null}
+          {delivery ? <span className="rb">{delivery.short}</span> : null}
+        </span>
+        <details className="cheat-inspection-details">
+          <summary>{localizer.message("ui.cheats.codeDetails")}</summary>
+          <CheatCodeDetails entry={entry} />
+        </details>
+      </div>
+      {rowActions && classified ? <CheatPickToggle added={added} record={classified} rowActions={rowActions} /> : null}
+    </li>
+  );
+};
+
+/** The picker's page of rows, or the line that says why there are none. */
+const CheatPickList = ({
+  addedIds,
+  emptyPrompt,
+  query,
+  rowActions,
+  rows,
+  status,
+}: {
+  addedIds: ReadonlySet<string>;
+  emptyPrompt?: string;
+  query: string;
+  rowActions?: CheatPickRowActions;
+  rows: readonly CheatPickEntry[];
+  status?: CheatPickStatus;
+}) => {
+  const localizer = useUiLocalizer();
+  if (status) {
+    return (
+      <p className="cheat-pick-empty" role={status.error ? "alert" : "status"}>
+        {status.text}
+      </p>
+    );
+  }
+  if (rows.length) {
+    return (
+      <ul className="cheat-pick-list">
+        {rows.map((entry) => {
+          const { id } = getPickedSource(entry);
+          return <CheatPickRow added={addedIds.has(id)} entry={entry} key={id} rowActions={rowActions} />;
+        })}
+      </ul>
+    );
+  }
+  return (
+    <p className="cheat-pick-empty" role="status">
+      {query ? localizer.message("ui.cheats.noMatch") : (emptyPrompt ?? localizer.message("ui.cheats.noneAvailable"))}
+      {rowActions ? ` ${localizer.message("ui.cheats.addManuallyBelow")}` : ""}
+    </p>
+  );
+};
+
+/** The picker's counts and pager. */
+const CheatPickFoot = ({
+  currentPage,
+  inspection,
+  pageCount,
+  setPage,
+  stackCount,
+  total,
+  visibleCount,
+}: {
+  currentPage: number;
+  inspection?: boolean;
+  pageCount: number;
+  setPage: (page: number) => void;
+  stackCount: number;
+  total: number;
+  visibleCount: number;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <div className="cheat-pick-foot">
+      <span className="cheat-pick-count">
+        {localizer.messageCount("ui.cheats.visibleOfTotal", total, {
+          visible: visibleCount,
+        })}
+        {inspection ? "" : ` · ${localizer.message("ui.cheats.inStack", { count: stackCount })}`}
+      </span>
+      <span className="cheat-pager">
+        <button
+          className="btn ghost slim"
+          disabled={currentPage === 0}
+          onClick={() => setPage(currentPage - 1)}
+          type="button"
+        >
+          {localizer.message("ui.cheats.previous")}
+        </button>
+        <span className="mono">
+          {currentPage + 1} / {pageCount}
+        </span>
+        <button
+          className="btn ghost slim"
+          disabled={currentPage >= pageCount - 1}
+          onClick={() => setPage(currentPage + 1)}
+          type="button"
+        >
+          {localizer.message("ui.cheats.next")}
+        </button>
+      </span>
+    </div>
+  );
+};
+
 type AddCheatsDialogCommonProps = {
   open: boolean;
   onClose: () => void;
@@ -480,7 +662,7 @@ type AddCheatsDialogCommonProps = {
   addedIds: ReadonlySet<string>;
   stackCount: number;
   /** Replaces the list while the shard loads or classifies, or when either failed. */
-  status?: { text: string; error?: boolean };
+  status?: CheatPickStatus;
   gamePicker?: ReactNode;
   emptyPrompt?: string;
   extras?: ReactNode;
@@ -521,11 +703,9 @@ export const AddCheatsDialog = (props: AddCheatsDialogProps) => {
       // visit would hide rows the user never filtered out this time.
       setQuery("");
       setPage(0);
-      if (typeof dialog.showModal === "function") dialog.showModal();
-      else dialog.setAttribute("open", "");
+      showDialog(dialog);
     } else if (!open && dialog.open) {
-      if (typeof dialog.close === "function") dialog.close();
-      else dialog.removeAttribute("open");
+      hideDialog(dialog);
     }
   }, [open]);
 
@@ -587,90 +767,24 @@ export const AddCheatsDialog = (props: AddCheatsDialogProps) => {
                 value={query}
               />
             </label>
-            {status ? (
-              <p className="cheat-pick-empty" role={status.error ? "alert" : "status"}>
-                {status.text}
-              </p>
-            ) : rows.length ? (
-              <ul className="cheat-pick-list">
-                {rows.map((entry) => {
-                  const source = isClassifiedCheat(entry) ? entry.record : entry;
-                  const classified = isClassifiedCheat(entry) ? entry : null;
-                  const delivery = classified ? deliveryCopy(classified, localizer) : null;
-                  const added = addedIds.has(source.id);
-                  return (
-                    <li className={added ? "cheat-pick is-added" : "cheat-pick"} key={source.id}>
-                      <div className="cheat-pick-text">
-                        <span className="cheat-pick-name">{source.description}</span>
-                        <span className="cheat-pick-badges">
-                          {source.rawCode ? <span className="rb mono">{source.rawCode}</span> : null}
-                          {delivery ? <span className="rb">{delivery.short}</span> : null}
-                        </span>
-                        <details className="cheat-inspection-details">
-                          <summary>{localizer.message("ui.cheats.codeDetails")}</summary>
-                          <CheatCodeDetails entry={entry} />
-                        </details>
-                      </div>
-                      {!props.inspection && classified ? (
-                        <button
-                          aria-label={localizer.message(added ? "ui.compress.removeFile" : "ui.cheats.addNamed", {
-                            name: source.description,
-                          })}
-                          className={added ? "btn slim cheat-pick-btn is-added" : "btn slim cheat-pick-btn"}
-                          disabled={!(added || isSelectableCheat(classified))}
-                          onClick={() => (added ? props.onRemove(classified) : props.onAdd(classified))}
-                          type="button"
-                        >
-                          {added ? <X aria-hidden="true" /> : <Plus aria-hidden="true" />}
-                          <span className="cheat-pick-btn-label">
-                            {added
-                              ? localizer.message("ui.common.remove")
-                              : localizer.message("ui.patch.addCheckLabel")}
-                          </span>
-                        </button>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className="cheat-pick-empty" role="status">
-                {query
-                  ? localizer.message("ui.cheats.noMatch")
-                  : (emptyPrompt ?? localizer.message("ui.cheats.noneAvailable"))}
-                {props.inspection ? "" : ` ${localizer.message("ui.cheats.addManuallyBelow")}`}
-              </p>
-            )}
+            <CheatPickList
+              addedIds={addedIds}
+              emptyPrompt={emptyPrompt}
+              query={query}
+              rowActions={props.inspection ? undefined : { onAdd: props.onAdd, onRemove: props.onRemove }}
+              rows={rows}
+              status={status}
+            />
             {props.records.length ? (
-              <div className="cheat-pick-foot">
-                <span className="cheat-pick-count">
-                  {localizer.messageCount("ui.cheats.visibleOfTotal", props.records.length, {
-                    visible: visible.length,
-                  })}
-                  {props.inspection ? "" : ` · ${localizer.message("ui.cheats.inStack", { count: stackCount })}`}
-                </span>
-                <span className="cheat-pager">
-                  <button
-                    className="btn ghost slim"
-                    disabled={currentPage === 0}
-                    onClick={() => setPage(currentPage - 1)}
-                    type="button"
-                  >
-                    {localizer.message("ui.cheats.previous")}
-                  </button>
-                  <span className="mono">
-                    {currentPage + 1} / {pageCount}
-                  </span>
-                  <button
-                    className="btn ghost slim"
-                    disabled={currentPage >= pageCount - 1}
-                    onClick={() => setPage(currentPage + 1)}
-                    type="button"
-                  >
-                    {localizer.message("ui.cheats.next")}
-                  </button>
-                </span>
-              </div>
+              <CheatPickFoot
+                currentPage={currentPage}
+                inspection={props.inspection}
+                pageCount={pageCount}
+                setPage={setPage}
+                stackCount={stackCount}
+                total={props.records.length}
+                visibleCount={visible.length}
+              />
             ) : null}
             {extras}
             {manualEntry ? <ManualCodeForm {...manualEntry} /> : null}
@@ -703,6 +817,82 @@ export type CheatDatabaseSectionProps = {
   validationMessage?: string;
   positionOffset?: number;
   renderStack?: (stack: CheatStackRenderState) => ReactNode;
+};
+
+type CheatDatabaseProgress = Pick<
+  ReturnType<typeof useCheatDatabaseRecords>,
+  "classificationError" | "classifying" | "loadError" | "loading"
+>;
+
+const getDatabaseStatusText = (
+  { classifying, loading }: Pick<CheatDatabaseProgress, "classifying" | "loading">,
+  localizer: Localizer,
+): string => {
+  if (loading) return localizer.message("ui.cheats.loading");
+  return classifying ? localizer.message("ui.cheats.classifying") : "";
+};
+
+/** What the picker shows in place of its list, if anything. */
+const getPickerStatus = (database: CheatDatabaseProgress, localizer: Localizer): CheatPickStatus | undefined => {
+  const { classificationError, loadError } = database;
+  if (loadError) return { error: true, text: localizer.message("ui.cheats.unavailable", { error: loadError }) };
+  if (classificationError) return { error: true, text: classificationError };
+  const text = getDatabaseStatusText(database, localizer);
+  return text ? { text } : undefined;
+};
+
+/** The status line, notices, and output summary under the add-cheats button. */
+const CheatStackMessages = ({
+  classificationError,
+  loadErrorMessage,
+  onDismissPatchError,
+  outputSummary,
+  patchError,
+  status,
+  validationMessage,
+}: Pick<CheatDatabaseSectionProps, "outputSummary" | "validationMessage"> & {
+  classificationError: string;
+  loadErrorMessage: string;
+  onDismissPatchError: () => void;
+  patchError: string;
+  status: string;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <>
+      {status ? (
+        <p aria-live="polite" className="cheat-status">
+          {status}
+        </p>
+      ) : null}
+      {patchError ? (
+        <Notice id="rom-weaver-cheat-patch-error" level="error" onDismiss={onDismissPatchError}>
+          {patchError}
+        </Notice>
+      ) : null}
+      {classificationError ? (
+        <Notice id="rom-weaver-cheat-classify-error" level="error">
+          {classificationError}
+        </Notice>
+      ) : null}
+      {validationMessage ? (
+        <Notice id="rom-weaver-cheat-notice-message" level="warn">
+          {validationMessage}
+        </Notice>
+      ) : null}
+      {loadErrorMessage ? (
+        <Notice id="rom-weaver-cheat-load-error" level="error">
+          {loadErrorMessage}
+        </Notice>
+      ) : null}
+
+      {outputSummary?.rom ? (
+        <div className="cheat-output-summary" role="status">
+          <p>{localizer.messageCount("ui.cheats.outputSummary", outputSummary.rom)}</p>
+        </div>
+      ) : null}
+    </>
+  );
 };
 
 export const CheatDatabaseSection = ({
@@ -760,10 +950,8 @@ export const CheatDatabaseSection = ({
   const {
     activeIndex,
     classificationError,
-    classifying,
     game,
     loadError,
-    loading,
     manualSystem,
     records: classifiedRecords,
     setManualGameId,
@@ -865,15 +1053,7 @@ export const CheatDatabaseSection = ({
     publish(nextSelected, [...classifiedRecords, ...nextRecords], nextAdded);
   };
 
-  const pickerStatus = loadError
-    ? { error: true, text: localizer.message("ui.cheats.unavailable", { error: loadError }) }
-    : classificationError
-      ? { error: true, text: classificationError }
-      : loading
-        ? { text: localizer.message("ui.cheats.loading") }
-        : classifying
-          ? { text: localizer.message("ui.cheats.classifying") }
-          : undefined;
+  const pickerStatus = getPickerStatus(database, localizer);
   const systems: SystemOption[] = [
     ...(activeIndex?.entries ?? []).map((candidate) => ({
       label: candidate.platform,
@@ -888,11 +1068,7 @@ export const CheatDatabaseSection = ({
   const searchInput = { database, rom };
   const searchStep = getCheatGameSearchStep(searchInput);
 
-  const status = loading
-    ? localizer.message("ui.cheats.loading")
-    : classifying
-      ? localizer.message("ui.cheats.classifying")
-      : "";
+  const status = getDatabaseStatusText(database, localizer);
   const loadErrorMessage = loadError ? localizer.message("ui.cheats.unavailableOffline", { error: loadError }) : "";
 
   if (!rom) return null;
@@ -986,37 +1162,15 @@ export const CheatDatabaseSection = ({
         </span>
       </button>
 
-      {status ? (
-        <p aria-live="polite" className="cheat-status">
-          {status}
-        </p>
-      ) : null}
-      {patchError ? (
-        <Notice id="rom-weaver-cheat-patch-error" level="error" onDismiss={() => setPatchError("")}>
-          {patchError}
-        </Notice>
-      ) : null}
-      {classificationError ? (
-        <Notice id="rom-weaver-cheat-classify-error" level="error">
-          {classificationError}
-        </Notice>
-      ) : null}
-      {validationMessage ? (
-        <Notice id="rom-weaver-cheat-notice-message" level="warn">
-          {validationMessage}
-        </Notice>
-      ) : null}
-      {loadErrorMessage ? (
-        <Notice id="rom-weaver-cheat-load-error" level="error">
-          {loadErrorMessage}
-        </Notice>
-      ) : null}
-
-      {outputSummary?.rom ? (
-        <div className="cheat-output-summary" role="status">
-          <p>{localizer.messageCount("ui.cheats.outputSummary", outputSummary.rom)}</p>
-        </div>
-      ) : null}
+      <CheatStackMessages
+        classificationError={classificationError}
+        loadErrorMessage={loadErrorMessage}
+        onDismissPatchError={() => setPatchError("")}
+        outputSummary={outputSummary}
+        patchError={patchError}
+        status={status}
+        validationMessage={validationMessage}
+      />
 
       <AddCheatsDialog
         addedIds={addedIds}

@@ -45,6 +45,75 @@ const FileTargetPill = ({ label, bad, onClick }: { label: ReactNode; bad?: boole
   );
 };
 
+type CardActionsProps = {
+  /** Drag handle button for reorderable rows, rendered in the action column. */
+  handle?: ReactNode;
+  /** Card actions menu button, rendered beside the drag handle / remove. */
+  menu?: ReactNode;
+  onRemove?: () => void;
+  /** Opens this ROM in the Test tab, as loaded. */
+  onTest?: () => void;
+  removeLabel?: string;
+  testLabel?: string;
+};
+
+/** The card's own remove button, for cards that can be removed. */
+const CardRemoveButton = ({ onRemove, removeLabel }: Pick<CardActionsProps, "onRemove" | "removeLabel">) => {
+  const localizer = useUiLocalizer();
+  if (!onRemove) return null;
+  return <RemoveButton label={removeLabel ?? localizer.message("ui.common.remove")} onClick={onRemove} />;
+};
+
+const CardActions = ({ handle, menu, onRemove, onTest, removeLabel, testLabel }: CardActionsProps) => {
+  const localizer = useUiLocalizer();
+  return (
+    <div className="card-actions">
+      <div className="card-btns">
+        {handle}
+        {menu}
+        {onTest ? (
+          <button className="btn slim ghost test-original" onClick={onTest} title={testLabel} type="button">
+            <Gamepad aria-hidden="true" />
+            {localizer.message("ui.file.test")}
+          </button>
+        ) : null}
+        <CardRemoveButton onRemove={onRemove} removeLabel={removeLabel} />
+      </div>
+    </div>
+  );
+};
+
+type CardProgressBarsProps = {
+  /**
+   * Progress bar on the card's top edge while staging: a determinate width
+   * (0–100) when the percent is known, or `"indeterminate"` for an animated
+   * sliding bar. Omit/null to render no bar - the bar is removed once the work
+   * finishes (the meta-line status is what carries completion).
+   */
+  stageBar?: number | "indeterminate" | null;
+  /**
+   * The second, verification phase (a patch's deferred dry-run against the ROM):
+   * an indeterminate bar on the top edge, shown after staging clears. Same orange
+   * accent as the staging bar - it just marks a later phase of the same card.
+   */
+  verifyBar?: boolean;
+};
+
+const CardProgressBars = ({ stageBar, verifyBar }: CardProgressBarsProps) => (
+  <>
+    {stageBar == null ? null : (
+      <div
+        aria-hidden="true"
+        className={join("stage-bar", stageBar === "indeterminate" && "is-indeterminate")}
+        style={stageBar === "indeterminate" ? undefined : { width: `${Math.max(0, Math.min(100, stageBar))}%` }}
+      />
+    )}
+    {stageBar == null && verifyBar ? (
+      <div aria-hidden="true" className="stage-bar verify-bar is-indeterminate" />
+    ) : null}
+  </>
+);
+
 const FileCard = ({
   state,
   inputMatch,
@@ -66,64 +135,34 @@ const FileCard = ({
   stageBar,
   verifyBar = false,
   children,
-}: {
-  state?: FileState;
-  inputMatch?: boolean;
-  index?: number;
-  hideName?: boolean;
-  onRemove?: () => void;
-  removeLabel?: string;
-  /** Opens this ROM in the Test tab, as loaded. */
-  onTest?: () => void;
-  testLabel?: string;
-  /** Optional inline source replacement action for patch cards. */
-  /** Card actions menu button, rendered beside the drag handle / remove. */
-  menu?: ReactNode;
-  /** Mark this as a patch row (reorderable unit). */
-  patch?: boolean;
-  /** Drag handle button for reorderable rows, rendered in the action column. */
-  handle?: ReactNode;
-  rootRef?: Ref<HTMLDivElement>;
-  className?: string;
-  style?: CSSProperties;
-  name: ReactNode;
-  /** Optional description line rendered directly under the name, above the metadata line. */
-  description?: ReactNode;
-  /** Optional metadata line under the name (`.card-meta` content). */
-  meta?: ReactNode;
-  /**
-   * Progress bar on the card's top edge while staging: a determinate width
-   * (0–100) when the percent is known, or `"indeterminate"` for an animated
-   * sliding bar. Omit/null to render no bar - the bar is removed once the work
-   * finishes (the meta-line status is what carries completion).
-   */
-  stageBar?: number | "indeterminate" | null;
-  /**
-   * The second, verification phase (a patch's deferred dry-run against the ROM):
-   * an indeterminate bar on the top edge, shown after staging clears. Same orange
-   * accent as the staging bar - it just marks a later phase of the same card.
-   */
-  verifyBar?: boolean;
-  children?: ReactNode;
-}) => {
-  const localizer = useUiLocalizer();
+}: CardActionsProps &
+  CardProgressBarsProps & {
+    state?: FileState;
+    inputMatch?: boolean;
+    index?: number;
+    hideName?: boolean;
+    /** Mark this as a patch row (reorderable unit). */
+    patch?: boolean;
+    rootRef?: Ref<HTMLDivElement>;
+    className?: string;
+    style?: CSSProperties;
+    name: ReactNode;
+    /** Optional description line rendered directly under the name, above the metadata line. */
+    description?: ReactNode;
+    /** Optional metadata line under the name (`.card-meta` content). */
+    meta?: ReactNode;
+    children?: ReactNode;
+  }) => {
   const hasActions = Boolean(handle || menu || onRemove || onTest);
   const actions = (
-    <div className="card-actions">
-      <div className="card-btns">
-        {handle}
-        {menu}
-        {onTest ? (
-          <button className="btn slim ghost test-original" onClick={onTest} title={testLabel} type="button">
-            <Gamepad aria-hidden="true" />
-            {localizer.message("ui.file.test")}
-          </button>
-        ) : null}
-        {onRemove ? (
-          <RemoveButton label={removeLabel ?? localizer.message("ui.common.remove")} onClick={onRemove} />
-        ) : null}
-      </div>
-    </div>
+    <CardActions
+      handle={handle}
+      menu={menu}
+      onRemove={onRemove}
+      onTest={onTest}
+      removeLabel={removeLabel}
+      testLabel={testLabel}
+    />
   );
   return (
     <div
@@ -138,20 +177,9 @@ const FileCard = ({
       ref={rootRef}
       style={style}
     >
-      {stageBar == null ? null : (
-        <div
-          aria-hidden="true"
-          className={join("stage-bar", stageBar === "indeterminate" && "is-indeterminate")}
-          style={stageBar === "indeterminate" ? undefined : { width: `${Math.max(0, Math.min(100, stageBar))}%` }}
-        />
-      )}
-      {stageBar == null && verifyBar ? (
-        <div aria-hidden="true" className="stage-bar verify-bar is-indeterminate" />
-      ) : null}
+      <CardProgressBars stageBar={stageBar} verifyBar={verifyBar} />
       {hideName ? (
-        onRemove ? (
-          <RemoveButton label={removeLabel ?? localizer.message("ui.common.remove")} onClick={onRemove} />
-        ) : null
+        <CardRemoveButton onRemove={onRemove} removeLabel={removeLabel} />
       ) : (
         <div className="card-top">
           {/* Patch cards float the actions on the right and let the name wrap
