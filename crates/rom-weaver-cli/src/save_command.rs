@@ -148,6 +148,7 @@ impl CliApp {
                 "container": container.as_ref().map(|(container, _)| json!({
                     "kind": container.kind().id(),
                     "name": container.kind().display_name(),
+                    "output_extension": container.output_extension(),
                 })),
                 "potential_format": potential_format,
                 "potential_formats": potential_formats,
@@ -335,7 +336,12 @@ impl CliApp {
         let mut output = None;
         if !args.dry_run && (result.preview.changed || create) {
             if create && !result.preview.changed {
-                result.bytes = Some(input.bytes.clone());
+                result.bytes = match unchanged_save(&input, &identity) {
+                    Ok(bytes) => Some(bytes),
+                    Err(error) => {
+                        return self.finish(command, save_error_report("serialize", error));
+                    }
+                };
             }
             let Some(bytes) = result.bytes.take() else {
                 return self.finish(
@@ -349,10 +355,12 @@ impl CliApp {
                     ),
                 );
             };
-            let output_path = match resolve_save_output(&args.input, args.output.as_deref()) {
-                Ok(path) => path,
-                Err(error) => return self.finish(command, save_error_report("output", error)),
-            };
+            let extension = edited_extension(&input, &identity);
+            let output_path =
+                match resolve_save_output(&args.input, args.output.as_deref(), extension) {
+                    Ok(path) => path,
+                    Err(error) => return self.finish(command, save_error_report("output", error)),
+                };
             if !args.input.as_os_str().is_empty()
                 && paths_refer_to_same_file(&args.input, &output_path)
             {
@@ -775,7 +783,34 @@ fn save_value_text(value: &SaveValue) -> String {
     }
 }
 
-fn resolve_save_output(input: &Path, requested: Option<&Path>) -> Result<PathBuf> {
+/// The input's bytes, or the save in the layout an edit writes when the input's is only read.
+fn unchanged_save(input: &SaveDetectionInput, identity: &SaveGameIdentity) -> Result<Vec<u8>> {
+    let selection = input.selected_game.as_deref().or(Some(&identity.id));
+    match rom_weaver_core::unwrap_save_container_for(&input.bytes, selection) {
+        Some((container, inner)) if container.output_extension().is_some() => {
+            container.wrap(&inner)
+        }
+        _ => Ok(input.bytes.clone()),
+    }
+}
+
+/// The extension of an edited save whose layout is only read, so that the output has another one.
+fn edited_extension(
+    input: &SaveDetectionInput,
+    identity: &SaveGameIdentity,
+) -> Option<&'static str> {
+    let selection = input.selected_game.as_deref().or(Some(&identity.id));
+    rom_weaver_core::unwrap_save_container_for(&input.bytes, selection)?
+        .0
+        .output_extension()
+}
+
+/// `game-edited.sav`, numbered when that name is taken. `extension` replaces the input's own.
+fn resolve_save_output(
+    input: &Path,
+    requested: Option<&Path>,
+    extension: Option<&str>,
+) -> Result<PathBuf> {
     if let Some(requested) = requested {
         return Ok(requested.to_path_buf());
     }
@@ -785,7 +820,7 @@ fn resolve_save_output(input: &Path, requested: Option<&Path>) -> Result<PathBuf
         .and_then(|value| value.to_str())
         .filter(|value| !value.is_empty())
         .unwrap_or("save");
-    let extension = input.extension().and_then(|value| value.to_str());
+    let extension = extension.or_else(|| input.extension().and_then(|value| value.to_str()));
     for suffix in 0u32..=u32::MAX {
         let middle = if suffix == 0 {
             "-edited".to_string()

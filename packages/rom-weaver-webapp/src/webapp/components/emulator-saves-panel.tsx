@@ -5,7 +5,14 @@ import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { triggerBrowserDownload } from "../../platform/browser/browser-download.ts";
 import { DropdownSelect } from "../../public/react/components/ds/dropdown-select.tsx";
-import { isPs2CardName, areAlphaToolsEnabled } from "../../public/react/components/emulatorjs.ts";
+import { Notice } from "../../public/react/components/ds/feedback.tsx";
+import {
+  areAlphaToolsEnabled,
+  getSaveFileCore,
+  isPs2CardName,
+  PS2_CORE,
+} from "../../public/react/components/emulatorjs.ts";
+import { convertPlayerSave, MEMORY_CARD_SAVE_ERROR, readRawSave } from "../../public/react/emulator-player-save.ts";
 import {
   createEmulatorSaveExport,
   deleteEmulatorSave,
@@ -16,6 +23,7 @@ import {
   parseEmulatorSaveFile,
   PS2_MEMORY_CARD_ID,
   readEmulatorSave,
+  readStoredPs2MemoryCard,
   type EmulatorSaveRecord,
 } from "../../storage/browser/emulator-saves.ts";
 import {
@@ -26,6 +34,29 @@ import {
 
 const formatSaveSize = (value: Uint8Array | undefined, localizer: Localizer) =>
   value ? formatByteSize(value.byteLength) : localizer.message("ui.saves.emulator.none");
+
+/** `warnings` say what the conversion could not check. */
+type ImportedSave = { bytes: Blob | Uint8Array; warnings: string[] };
+
+/**
+ * A save whose name says its system is converted to what that core reads. Any other is taken out of its wrapper. A
+ * PS2 or GameCube save belongs to no one ROM: it goes onto a memory card.
+ */
+const readImportedSave = async (file: File): Promise<ImportedSave> => {
+  const core = getSaveFileCore(file.name);
+  if (core === PS2_CORE) throw new Error(MEMORY_CARD_SAVE_ERROR);
+  const { bytes, warnings } = core ? await convertPlayerSave([file], { core }) : await readRawSave(file);
+  if (!bytes) throw new Error(MEMORY_CARD_SAVE_ERROR);
+  return { bytes, warnings };
+};
+
+/** A whole card replaces the stored one. An export of one save is added to a copy of it, not to a preview. */
+const readImportedCard = async (file: File): Promise<ImportedSave> => {
+  if (isPs2CardName(file.name)) return { bytes: file, warnings: [] };
+  const { bytes, warnings } = await convertPlayerSave([file], { core: PS2_CORE, readPs2Card: readStoredPs2MemoryCard });
+  if (!bytes) throw new Error(MEMORY_CARD_SAVE_ERROR);
+  return { bytes, warnings };
+};
 
 type ReadyEmulatorSaveExport = {
   blob: Blob;
@@ -57,6 +88,28 @@ const readSaveBackup = async (file: File) => (isZipFile(file) ? extractEmulatorS
 
 const importSaveBackup = async (file: File) => importEmulatorSave(await readSaveBackup(file));
 
+/** Stores an import, and returns what its conversion could not check. */
+const importPending = async ({ file, kind }: PendingImport, sha1: string): Promise<string[]> => {
+  if (kind === "combined") {
+    await importSaveBackup(file);
+    return [];
+  }
+  if (kind === "ps2Card") {
+    const card = await readImportedCard(file);
+    await importPs2MemoryCard(card.bytes);
+    return card.warnings;
+  }
+  const save = kind === "sram" ? await readImportedSave(file) : { bytes: file, warnings: [] };
+  await importEmulatorSavePart({ data: save.bytes, part: kind, sha1 });
+  return save.warnings;
+};
+
+const ImportWarnings = ({ warnings }: { warnings: readonly string[] }) => {
+  const localizer = useUiLocalizer();
+  if (!warnings.length) return null;
+  return <Notice level="warn">{localizer.message("ui.test.save.warnings", { warnings: warnings.join("; ") })}</Notice>;
+};
+
 /** The stored save an import would overwrite, so the form can say what is lost before it happens. */
 const findReplacedSave = async ({ file, kind }: PendingImport, sha1: string) => {
   if (kind === "combined") return readEmulatorSave((await parseEmulatorSaveFile(await readSaveBackup(file))).gameId);
@@ -85,6 +138,8 @@ const EmulatorSavesPanel = ({
   const [saves, setSaves] = useState<EmulatorSaveRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  /** What the conversion of the last import could not check. */
+  const [warnings, setWarnings] = useState<string[]>([]);
   const [exportingId, setExportingId] = useState<string | null>(null);
   const [readyExport, setReadyExport] = useState<ReadyEmulatorSaveExport | null>(null);
   const [allExport, setAllExport] = useState<{ blob: Blob; fileName: string } | null>(null);
@@ -177,7 +232,7 @@ const EmulatorSavesPanel = ({
     if (importingRef.current) return;
     let kind: ImportKind = "sram";
     if (/\.(json|zip)$/i.test(file.name) || file.type === "application/zip") kind = "combined";
-    else if (areAlphaToolsEnabled() && isPs2CardName(file.name)) kind = "ps2Card";
+    else if (getSaveFileCore(file.name) === PS2_CORE) kind = "ps2Card";
     else if (/\.(state|ss\d*|savestate)$/i.test(file.name)) kind = "state";
     setImportSha1("");
     setPendingImports([{ file, kind }]);
@@ -193,14 +248,9 @@ const EmulatorSavesPanel = ({
     importingRef.current = true;
     setImporting(true);
     setError("");
+    setWarnings([]);
     try {
-      if (pendingImport.kind === "combined") {
-        await importSaveBackup(pendingImport.file);
-      } else if (pendingImport.kind === "ps2Card") {
-        await importPs2MemoryCard(pendingImport.file);
-      } else {
-        await importEmulatorSavePart({ data: pendingImport.file, part: pendingImport.kind, sha1: importSha1 });
-      }
+      setWarnings(await importPending(pendingImport, importSha1));
       finishPendingImport(pendingImport);
       await refresh();
     } catch (reason) {
@@ -210,6 +260,8 @@ const EmulatorSavesPanel = ({
       setImporting(false);
     }
   };
+
+  const addsToCard = pendingImport?.kind === "ps2Card" && !isPs2CardName(pendingImport.file.name);
 
   return (
     <section aria-labelledby="emulator-saves-title" className="emulator-saves-panel">
@@ -254,6 +306,7 @@ const EmulatorSavesPanel = ({
           />
         </div>
       </div>
+      <ImportWarnings warnings={warnings} />
       {error ? (
         <p className="emulator-saves-error" role="alert">
           {error}
@@ -308,10 +361,13 @@ const EmulatorSavesPanel = ({
           ) : null}
           {replacedSave ? (
             <p className="emulator-saves-error">
-              {localizer.message("ui.saves.emulator.importReplaces", {
-                date: new Date(replacedSave.updatedAt).toLocaleString(localizer.locale),
-                label: replacedSave.label,
-              })}
+              {localizer.message(
+                addsToCard ? "ui.saves.emulator.importAddsToCard" : "ui.saves.emulator.importReplaces",
+                {
+                  date: new Date(replacedSave.updatedAt).toLocaleString(localizer.locale),
+                  label: replacedSave.label,
+                },
+              )}
             </p>
           ) : null}
           <div className="emulator-save-import-actions">
