@@ -133,9 +133,9 @@ To add a platform, add a `CHEAT_PLATFORMS` entry whose key is an identify platfo
 node scripts/import-rom-hack-links.mjs romhacking.sql.zip
 ```
 
-The identify build copies the file beside the packs, compresses it, and records it in `index.json` under `hackLinks`. The webapp downloads it with the default group. The CLI release tree stores `rom-hack-links.json.br` in the default archive only.
+The identify build copies the file beside the packs and compresses it. It records the file in `index.json` under `hackLinks`. The webapp downloads it with the default group. The CLI release tree stores `rom-hack-links.json.br` in the default archive only.
 
-Rust matches a title by CRC32 or SHA-1 first, then by platform and normalized title. A title with no match gets search links, and so does every title when the file is missing. A hash that the dump lists for two games is dropped.
+Rust matches a title by CRC32 or SHA-1 first, then by platform and normalized title. A title with no match gets search links. So does every title when the file is missing. A hash that the dump lists for two games is dropped.
 
 ## Determinism and provenance
 

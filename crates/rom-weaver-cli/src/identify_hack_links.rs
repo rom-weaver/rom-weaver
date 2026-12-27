@@ -1,5 +1,5 @@
-//! Links from an identified title to ROM hack websites. The database is optional data beside the
-//! identify packs; without it every title still gets search links.
+//! Links from an identified title to ROM hack websites. The database is optional and
+//! sits beside the identify packs. Without it, every title gets only search links.
 
 use std::cell::OnceCell;
 use std::collections::{BTreeSet, HashMap};

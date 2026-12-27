@@ -97,9 +97,8 @@ const hasIndexedFile = (dataDir, entry, format) => {
   return existsSync(brotliPath) && readFileSync(brotliPath).length === entry.brotliBytes;
 };
 
-// The browser routes a bare checksum through this file, so data built before
-// the router existed - or with a router that no longer matches index.json - is
-// stale and MUST be rebuilt.
+// The browser routes a bare checksum through this file. Data without a router
+// that matches index.json MUST be rebuilt.
 const hasCurrentChecksumRouter = (dataDir, entry) => hasIndexedFile(dataDir, entry, CHECKSUM_ROUTER_FORMAT);
 
 // The browser searches every platform's game names through this file, so data

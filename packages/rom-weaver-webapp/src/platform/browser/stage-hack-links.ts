@@ -5,8 +5,8 @@ import { loadIdentifyHackLinks } from "./identify-packs.ts";
 type StageHackLinksOptions = { includeHackLinks: boolean | undefined; signal: AbortSignal | undefined };
 
 /**
- * Stages the ROM hack link data for one command: one entry, or none when the caller shows no links or
- * the data does not load in time.
+ * Stages the ROM hack link data for one command as a single entry. Stages nothing when the caller
+ * shows no links or the data does not load in time.
  */
 const stageHackLinks = async (workerIo: RuntimeWorkerIo, { includeHackLinks, signal }: StageHackLinksOptions) => {
   if (!includeHackLinks) return [];

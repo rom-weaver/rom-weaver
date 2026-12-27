@@ -71,9 +71,8 @@ export const injectPrecacheManifest = async ({ distDir, swDest, swSrc }) => {
     // Hashed asset names already change with their bytes; only the rest need a revision.
     dontCacheBustURLsMatching: /^assets\//,
     globDirectory: distDir,
-    // The checksum router, title index, and ROM hack links are warm-up data like the
-    // packs, so neither the raw files nor their brotli sidecars join the
-    // precache.
+    // The checksum router, title index, and ROM hack links are warm-up data, like the
+    // packs. Their raw files and Brotli sidecars stay out of the precache.
     globIgnores: [
       "**/*.map",
       "assets/identify-*.pack.br",

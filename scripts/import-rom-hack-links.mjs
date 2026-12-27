@@ -139,7 +139,7 @@ export function parseRomInfoHashes(rominfo) {
   };
 }
 
-// A hash that two games claim names neither of them.
+// A hash that two or more games share identifies none of them, so it is dropped.
 function hashesByGame(entries) {
   const owners = { crc32: new Map(), sha1: new Map() };
   for (const entry of entries) {

@@ -546,7 +546,7 @@ const loadPack = (system: IdentifySystem): Promise<BrowserIdentifyPack> =>
 
 type LoadedHackLinks = { blob: Blob; fileName: string };
 
-/** The ROM hack link data, or `undefined` when it cannot load: the command then links to site searches. */
+/** The ROM hack link data, or `undefined` when it cannot load. The command then links to site searches. */
 const loadIdentifyHackLinks = async (): Promise<LoadedHackLinks | undefined> => {
   try {
     const { hackLinks } = await getIndex();
