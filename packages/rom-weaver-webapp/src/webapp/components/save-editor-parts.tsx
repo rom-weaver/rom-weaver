@@ -9,8 +9,34 @@ import {
 import type { Localizer } from "../../presentation/localization/index.ts";
 import { join } from "../../public/react/components/ds/cx.ts";
 import { Notice, RunButton } from "../../public/react/components/ds/feedback.tsx";
+import { ConfirmDialog } from "../../public/react/components/ds/modal.tsx";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { SaveGameBrowser, type BrowseFilter } from "./save-game-browser.tsx";
+
+/** Asks before an action throws away edits. */
+export const DiscardEditsDialog = ({
+  onCancel,
+  onConfirm,
+  open,
+}: {
+  onCancel: () => void;
+  onConfirm: () => void;
+  open: boolean;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <ConfirmDialog
+      body={localizer.message("ui.saves.editor.discardBody")}
+      cancelLabel={localizer.message("ui.confirm.discardCancel")}
+      confirmLabel={localizer.message("ui.confirm.discardConfirm")}
+      danger
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+      open={open}
+      title={localizer.message("ui.saves.editor.discardTitle")}
+    />
+  );
+};
 
 type SourceMode = "drop" | "browse";
 

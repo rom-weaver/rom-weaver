@@ -35,6 +35,7 @@ import { getEmulatorJsCore, getSaveTargetCore } from "../../public/react/compone
 import { restartCurrentGameWithSave, useEmulatorSession } from "../../public/react/emulator-session-store.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import {
+  DiscardEditsDialog,
   EmulatorSaveActions,
   SaveEditActions,
   SaveBrowsePanel,
@@ -47,7 +48,7 @@ import { type FieldErrors, groupFields, isReadOnly, SaveFieldsStep, validateSave
 import { resolveSaveNaming, SaveOutputStep } from "./save-editor-output.tsx";
 import { gameIdOf, SaveSourceCard, SaveSourcePicker } from "./save-editor-source.tsx";
 import { profileFitsSaveSize } from "./save-platform.ts";
-import { useRequestedProfile, useResetSnapshot, undoResetAction } from "./save-editor-state.ts";
+import { useDiscardGuard, useRequestedProfile, useResetSnapshot, undoResetAction } from "./save-editor-state.ts";
 import { useSaveDownload, type SaveCompression } from "../use-save-download.ts";
 import {
   isMissingChoice,
@@ -524,7 +525,6 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     void identifySelected(file, activeRequest, { requestedGame: requestedProfile?.id, romSha1 });
     clearRequestedProfile();
   };
-  selectSourceRef.current = selectSource;
   const generateSave = async (game: string) => {
     resetEditor();
     const activeRequest = startRequest();
@@ -560,6 +560,17 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   };
   const isChanged = (field: SaveField) => isFieldChanged(field, values, originalValues);
   const pendingChanges = getPendingChanges(document, values, originalValues);
+  const hasErrors = Object.values(errors).some(Boolean);
+  const discard = useDiscardGuard(pendingChanges.length > 0 || hasErrors);
+  /** Opens another file in place of the open save. A save state cannot be opened, so it leaves edits alone. */
+  const replaceSource = (file: File) => {
+    if (discard.hasEdits && EMULATOR_SAVE_STATE_EXTENSION.test(file.name)) {
+      setError(localizer.message("ui.saves.editor.saveStateUnsupported"));
+      return;
+    }
+    discard.guard(() => selectSource(file));
+  };
+  selectSourceRef.current = replaceSource;
   const undoResetAll = undoResetAction(resetSnapshot, pendingChanges.length, (saved) => {
     setValues({ ...saved });
     forgetReset();
@@ -567,7 +578,6 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     setPreview(null);
   });
   const assignments = pendingChanges.map(({ field, next }) => formatAssignment(field, saveValueToText(next)));
-  const hasErrors = Object.values(errors).some(Boolean);
   const { hasNothingToWrite, isTestBlocked, isWriteBlocked } = getActionBlocks({
     busy,
     document,
@@ -734,7 +744,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
         bytes = new Uint8Array(stat.size);
         await output.vfs.read(output.path, bytes);
       }
-      const replaced = await replaceEmulatorSaveSram(selectedSaveId, bytes, originalSram);
+      const replaced = await replaceEmulatorSaveSram(selectedSaveId, bytes, replacementSram ?? originalSram);
       setSaves((current) => current.map((record) => (record.gameId === replaced.gameId ? replaced : record)));
       setReplacementSram(bytes);
       setUndoAvailable(true);
@@ -868,16 +878,18 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
                 document={document}
                 fromEmulator={!!selectedSaveId}
                 kind={kind}
-                onBackToResults={backToResults}
+                onBackToResults={() => discard.guard(backToResults)}
                 openedFromBrowse={openedFromBrowse}
-                onChooseCandidate={(gameId) => {
-                  setRecognition(undefined);
-                  const activeRequest = startRequest();
-                  void inspectSelected(source, gameId, sourceRomSha1, activeRequest);
-                }}
+                onChooseCandidate={(gameId) =>
+                  discard.guard(() => {
+                    setRecognition(undefined);
+                    const activeRequest = startRequest();
+                    void inspectSelected(source, gameId, sourceRomSha1, activeRequest);
+                  })
+                }
                 onLoadProfiles={() => void loadProfiles()}
-                onOpenProfile={openProfile}
-                onRemove={resetEditor}
+                onOpenProfile={() => discard.guard(openProfile)}
+                onRemove={() => discard.guard(resetEditor)}
                 onSelectProfile={setSelectedProfile}
                 profiles={profiles}
                 recognition={recognition}
@@ -908,7 +920,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
           num="1"
           onFiles={(files) => {
             const selected = files.at(-1);
-            if (selected) selectSource(selected);
+            if (selected) replaceSource(selected);
           }}
           supported={SAVE_SUPPORTED_FILES.map((group) => ({
             extensions: group.extensions,
@@ -1014,7 +1026,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
                 busy={busy}
                 onCancelReplace={() => setPendingReplacement(false)}
                 onConfirmReplace={() => void replaceSelectedSram()}
-                onRemove={resetEditor}
+                onRemove={() => discard.guard(resetEditor)}
                 onRequestReplace={() => setPendingReplacement(true)}
                 onUndo={() => void undoReplacement()}
                 pendingReplacement={pendingReplacement}
@@ -1026,6 +1038,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       ) : (
         <GhostSteps steps={GHOST_STEPS.map((step) => ({ num: step.num, title: localizer.message(step.titleId) }))} />
       )}
+      <DiscardEditsDialog onCancel={discard.cancel} onConfirm={discard.confirm} open={discard.asking} />
     </section>
   );
 };

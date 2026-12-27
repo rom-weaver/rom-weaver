@@ -24,3 +24,21 @@ export const useRequestedProfile = () => {
   const clear = useCallback(() => setRequested(null), []);
   return { clear, request: setRequested, requested };
 };
+
+/** Holds back an action that throws away pending edits until the user confirms it. */
+export const useDiscardGuard = (hasEdits: boolean) => {
+  const [pending, setPending] = useState<{ run: () => void } | null>(null);
+  return {
+    asking: pending !== null,
+    cancel: () => setPending(null),
+    confirm: () => {
+      setPending(null);
+      pending?.run();
+    },
+    hasEdits,
+    guard: (run: () => void) => {
+      if (hasEdits) setPending({ run });
+      else run();
+    },
+  };
+};

@@ -60,7 +60,14 @@ type CheatGameSearchInput = {
   /** Offer the game list even after an exact checksum match that has ROM cheats. */
   alwaysBrowseGames?: boolean;
   inspection?: boolean;
+  /** Decides whether a choice of game or system goes ahead. MUST be stable. Without it, every choice does. */
+  changeGame?: ChangeCheatGame;
 };
+
+/** Runs `apply` for an accepted choice, or `keep` when the user stays with the current game. */
+export type ChangeCheatGame = (apply: () => void, keep?: () => void) => void;
+
+const changeGameNow: ChangeCheatGame = (apply) => apply();
 
 const hasNoRomCheats = (database: CheatDatabaseRecordsState): boolean =>
   !!database.game &&
@@ -80,7 +87,13 @@ export const getCheatGameSearchStep = ({
   return undefined;
 };
 
-const SystemSearch = ({ database }: { database: CheatDatabaseRecordsState }) => {
+const SystemSearch = ({
+  changeGame,
+  database,
+}: {
+  changeGame: ChangeCheatGame;
+  database: CheatDatabaseRecordsState;
+}) => {
   const localizer = useUiLocalizer();
   const [query, setQuery] = useState("");
   const options = useMemo(() => {
@@ -112,7 +125,7 @@ const SystemSearch = ({ database }: { database: CheatDatabaseRecordsState }) => 
             <button
               className="cheat-database-option"
               key={candidate.slug}
-              onClick={() => database.setManualEntrySlug(candidate.slug)}
+              onClick={() => changeGame(() => database.setManualEntrySlug(candidate.slug))}
               type="button"
             >
               <span>{candidate.platform}</span>
@@ -153,23 +166,33 @@ const systemWarning = ({ platform }: CheatRomIdentity, localizer: Localizer): st
     ? localizer.message("ui.cheats.warn.noDatabase", { platform })
     : localizer.message("ui.cheats.warn.unidentifiedSystem");
 
-const IdentifyCheatGame = ({ database }: { database: CheatDatabaseRecordsState }) => {
+const IdentifyCheatGame = ({
+  changeGame,
+  database,
+}: {
+  changeGame: ChangeCheatGame;
+  database: CheatDatabaseRecordsState;
+}) => {
   const localizer = useUiLocalizer();
   const id = useId();
   const lookup = useRomLookup(ROM_LOOKUP_MESSAGES(localizer));
-  const { result } = lookup;
+  const { clear: clearLookup, result } = lookup;
   const { referenceRom, setReferenceRom } = database;
   useEffect(() => {
     if (!result) return;
     const match = result.identification.matches[0];
     if (!match) return;
-    setReferenceRom({
-      key: match.name,
-      title: match.name,
-      platform: match.platform,
-      checksums: result.checks.checksums,
-    });
-  }, [result, setReferenceRom]);
+    changeGame(
+      () =>
+        setReferenceRom({
+          key: match.name,
+          title: match.name,
+          platform: match.platform,
+          checksums: result.checks.checksums,
+        }),
+      clearLookup,
+    );
+  }, [changeGame, clearLookup, result, setReferenceRom]);
   return (
     <>
       {referenceRom ? (
@@ -177,10 +200,12 @@ const IdentifyCheatGame = ({ database }: { database: CheatDatabaseRecordsState }
           {localizer.message("ui.cheats.selectedGame", { title: referenceRom.title })}{" "}
           <button
             className="btn ghost slim"
-            onClick={() => {
-              lookup.clear();
-              setReferenceRom(null);
-            }}
+            onClick={() =>
+              changeGame(() => {
+                clearLookup();
+                setReferenceRom(null);
+              })
+            }
             type="button"
           >
             {localizer.message("ui.cheats.useAutomatic")}
@@ -195,10 +220,10 @@ const IdentifyCheatGame = ({ database }: { database: CheatDatabaseRecordsState }
 /** Reference selections MUST remain separate from the staged ROM's identity. */
 export const CheatGameSearch = (input: CheatGameSearchInput) => {
   const localizer = useUiLocalizer();
-  const { rom, database } = input;
+  const { changeGame = changeGameNow, rom, database } = input;
   const step = getCheatGameSearchStep(input);
   if (!rom) return null;
-  const identify = step ? <IdentifyCheatGame key={rom.key} database={database} /> : null;
+  const identify = step ? <IdentifyCheatGame key={rom.key} changeGame={changeGame} database={database} /> : null;
   if (step === "system") {
     return (
       <>
@@ -206,7 +231,7 @@ export const CheatGameSearch = (input: CheatGameSearchInput) => {
         <Notice id="rom-weaver-cheat-system-warning" level="warn">
           {systemWarning(database.referenceRom ?? rom, localizer)}
         </Notice>
-        <SystemSearch database={database} />
+        <SystemSearch changeGame={changeGame} database={database} />
       </>
     );
   }
@@ -216,7 +241,7 @@ export const CheatGameSearch = (input: CheatGameSearchInput) => {
     manualEntrySlug && entry ? (
       <p className="cheat-pick-empty">
         {localizer.message("ui.cheats.choseByHand", { platform: entry.platform })}{" "}
-        <button className="btn ghost slim" onClick={() => setManualEntrySlug("")} type="button">
+        <button className="btn ghost slim" onClick={() => changeGame(() => setManualEntrySlug(""))} type="button">
           {localizer.message("ui.cheats.changeSystem")}
         </button>
       </p>
@@ -240,10 +265,12 @@ export const CheatGameSearch = (input: CheatGameSearchInput) => {
       {changeSystem}
       <CheatGamePicker
         games={shard.games}
-        onChange={(gameId) => {
-          if (!gameId) database.setReferenceRom(null);
-          setManualGameId(gameId);
-        }}
+        onChange={(gameId) =>
+          changeGame(() => {
+            if (!gameId) database.setReferenceRom(null);
+            setManualGameId(gameId);
+          })
+        }
         platform={entry.platform}
         unverified={match.kind === "title" || match.kind === "manual"}
         value={manualGameId || (database.referenceRom && database.game ? database.game.id : "")}

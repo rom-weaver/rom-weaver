@@ -386,6 +386,7 @@ describe("SaveEditor", () => {
     let finishIdentify: (value: object) => void = () => undefined;
     identifySave.mockReturnValueOnce(new Promise((resolve) => (finishIdentify = resolve)));
     rerender(form(2, "new.sav"));
+    if (state === "edited") fireEvent.click(await screen.findByRole("button", { name: "Discard changes" }));
     await screen.findByText("new.sav");
     await act(async () => finishConversion(converted(1)));
     expect(setEmulatorSavePreview).not.toHaveBeenCalled();
@@ -1409,6 +1410,159 @@ describe("SaveEditor", () => {
         new Uint8Array([9, 8]),
       ),
     );
+  });
+
+  it("replaces the in-game save a second time after another edit", async () => {
+    listEmulatorSaves.mockResolvedValueOnce([
+      { gameId: "pokemon-ruby", gameName: "Ruby", label: "Ruby", sram: new Uint8Array([1, 2]), updatedAt: 1 },
+    ]);
+    const written = (bytes: number[]) => ({
+      output: {
+        dispose: vi.fn(),
+        fileName: "edited.sav",
+        path: "/work/edited.sav",
+        saveAs: vi.fn(),
+        size: 2,
+        vfs: { getFile: async () => new File([new Uint8Array(bytes)], "edited.sav") },
+      },
+    });
+    setSaveFields.mockResolvedValueOnce(written([9, 8])).mockResolvedValueOnce(written([7, 6]));
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Ruby/ }));
+    const editAndReplace = async (name: string) => {
+      fireEvent.change(await screen.findByLabelText("Name"), { target: { value: name } });
+      fireEvent.click(screen.getByRole("button", { name: "Write edited copy" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Replace the selected in-game save" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+      await screen.findByRole("button", { name: "Undo replacement" });
+    };
+
+    await editAndReplace("MAY");
+    await editAndReplace("BRO");
+    await waitFor(() => expect(replaceEmulatorSaveSram).toHaveBeenCalledTimes(2));
+    // The stored save is now the first replacement, not the save that was opened.
+    expect(replaceEmulatorSaveSram).toHaveBeenLastCalledWith(
+      "pokemon-ruby",
+      new Uint8Array([7, 6]),
+      new Uint8Array([9, 8]),
+    );
+    await waitFor(() => expect((screen.getByLabelText("Name") as HTMLInputElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Undo replacement" }));
+    await waitFor(() =>
+      expect(replaceEmulatorSaveSram).toHaveBeenLastCalledWith(
+        "pokemon-ruby",
+        new Uint8Array([1, 2]),
+        new Uint8Array([7, 6]),
+      ),
+    );
+  });
+
+  describe("with pending edits", () => {
+    const nameBox = () => screen.queryByLabelText("Name") as HTMLInputElement | null;
+    const edit = () => fireEvent.change(screen.getByLabelText("Name"), { target: { value: "MAY" } });
+    const question = () => screen.queryByRole("dialog", { name: "Discard your edits?" });
+    const pickFile = (name: string) =>
+      fireEvent.change(document.querySelector("input[type=file]") as HTMLInputElement, {
+        target: { files: [new File(["save"], name)] },
+      });
+    const isEmpty = () => waitFor(() => expect(nameBox()).toBeNull());
+
+    const actions = [
+      { act: () => pickFile("other.sav"), done: () => screen.findByText("other.sav"), name: "Replace the save" },
+      {
+        act: () => fireEvent.click(screen.getByRole("button", { name: "Remove save" })),
+        done: isEmpty,
+        name: "Remove save",
+      },
+      {
+        act: () => fireEvent.click(screen.getByRole("button", { name: "Open profile" })),
+        done: () =>
+          waitFor(() =>
+            expect(inspectSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "zelda-a-link-to-the-past" })),
+          ),
+        name: "Open profile",
+        prepare: async () => {
+          fireEvent.click(screen.getByRole("button", { name: "Choose game profile" }));
+          fireEvent.change(await screen.findByRole("combobox", { name: "Game profile" }), {
+            target: { value: "zelda-a-link-to-the-past" },
+          });
+        },
+      },
+    ];
+
+    it.each(actions)("asks before $name discards them", async ({ act: run, done, prepare }) => {
+      render(<SaveEditor onSessionChange={vi.fn()} />);
+      await chooseFile();
+      await prepare?.();
+      edit();
+
+      run();
+      fireEvent.click(within(question() as HTMLElement).getByRole("button", { name: "Keep editing" }));
+      expect(question()).toBeNull();
+      expect(nameBox()?.value).toBe("MAY");
+
+      run();
+      fireEvent.click(within(question() as HTMLElement).getByRole("button", { name: "Discard changes" }));
+      await done();
+      expect(nameBox()?.value).not.toBe("MAY");
+    });
+
+    it.each(actions)("does not ask before $name when nothing was edited", async ({ act: run, done, prepare }) => {
+      render(<SaveEditor onSessionChange={vi.fn()} />);
+      await chooseFile();
+      await prepare?.();
+      run();
+      expect(question()).toBeNull();
+      await done();
+    });
+
+    it("asks before Back to results discards them", async () => {
+      await mockMarioAndZelda();
+      fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
+      await screen.findByLabelText("Name");
+      edit();
+      fireEvent.click(screen.getByRole("button", { name: "Back to results" }));
+      expect(nameBox()?.value).toBe("MAY");
+      fireEvent.click(within(question() as HTMLElement).getByRole("button", { name: "Discard changes" }));
+      await isEmpty();
+      expect(screen.getByLabelText("Search games")).toBeTruthy();
+    });
+
+    it("asks before a file dropped on the page replaces the save", async () => {
+      const onConsumed = vi.fn();
+      const view = render(<SaveEditor onSessionChange={vi.fn()} />);
+      await chooseFile();
+      edit();
+      view.rerender(
+        <SaveEditor
+          onSessionChange={vi.fn()}
+          pageDrop={{ files: [new File(["save"], "dropped.sav")], id: 1, onConsumed }}
+        />,
+      );
+      expect(onConsumed).toHaveBeenCalledOnce();
+      expect(nameBox()?.value).toBe("MAY");
+      expect(screen.queryByText("dropped.sav")).toBeNull();
+      fireEvent.click(within(question() as HTMLElement).getByRole("button", { name: "Discard changes" }));
+      expect(await screen.findByText("dropped.sav")).toBeTruthy();
+    });
+
+    it("keeps them and says why when a save state file is picked", async () => {
+      render(<SaveEditor onSessionChange={vi.fn()} />);
+      await chooseFile();
+      edit();
+      pickFile("game.state");
+      expect(question()).toBeNull();
+      expect(nameBox()?.value).toBe("MAY");
+      expect(screen.getByRole("alert").textContent).toMatch(/save state/i);
+    });
+
+    it("counts a value that is not valid yet as an edit", async () => {
+      render(<SaveEditor onSessionChange={vi.fn()} />);
+      await chooseFile();
+      fireEvent.change(screen.getByLabelText("Money"), { target: { value: "abc" } });
+      fireEvent.click(screen.getByRole("button", { name: "Remove save" }));
+      expect(question()).toBeTruthy();
+    });
   });
 });
 
