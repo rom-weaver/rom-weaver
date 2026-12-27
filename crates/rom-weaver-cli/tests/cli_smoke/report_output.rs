@@ -445,7 +445,7 @@ fn human_results_save_list_games_verbose_summarizes_without_repeating_the_listin
     let games = stdout.lines().count();
     assert!(games > 1, "{stdout}");
     assert!(
-        stderr.contains(&format!("save-list-games: {games} game(s)")),
+        stderr.contains(&format!("save list-games: {games} game(s)")),
         "{stderr}"
     );
     assert!(stderr.len() < 200, "{} bytes of stderr", stderr.len());

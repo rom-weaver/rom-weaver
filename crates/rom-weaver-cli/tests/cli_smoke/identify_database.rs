@@ -1431,6 +1431,88 @@ fn import_skips_records_over_pack_caps_and_reports_the_count() {
 }
 
 #[test]
+fn database_changes_say_what_they_did_on_stderr() {
+    let temp = setup_temp_dir();
+    let oversized_name = "A".repeat(5000);
+    let dat = redump_dat(&[
+        ("Good Game (USA)", b"good payload"),
+        (&oversized_name, b"oversized payload"),
+    ]);
+    let saturn = redump_dat_for("Sega - Saturn", &[("Saturn Game (USA)", b"saturn payload")]);
+    let dump = temp.child("redump.zip");
+    fs::write(
+        dump.path(),
+        store_zip(&[
+            ("Sony - PlayStation.dat", &dat),
+            ("Sega - Saturn.dat", &saturn),
+        ]),
+    )
+    .expect("dump fixture");
+    let dump = dump.path().to_str().expect("dump path");
+    let group = temp.child("group.tar.br");
+    fs::write(
+        group.path(),
+        identify_data_archive_for_group(
+            &[("Commodore 64", "commodore-64")],
+            Some("optional-computers"),
+            false,
+        ),
+    )
+    .expect("group fixture");
+    let group = group.path().to_str().expect("group path");
+    let dir = temp.child("identify-db");
+    fs::create_dir_all(dir.path()).expect("database dir");
+    let dir = dir.path().to_str().expect("dir path");
+
+    const SKIPPED: &str = "warning: skipped 1 game(s) over the size limits of an identify pack; `identify` will not recognize them\n";
+    const PLAYSTATION: &str = "installed the Sony PlayStation pack (1 game(s))\n";
+    for (args, warning, line) in [
+        (
+            &["import-redump", dump][..],
+            SKIPPED,
+            "installed 2 packs (2 game(s))\n",
+        ),
+        (&["install", "psx", "--from", dump], SKIPPED, PLAYSTATION),
+        (&["update", "psx", "--from", dump], SKIPPED, PLAYSTATION),
+        (
+            &["install", "Sega Saturn", "--from", dump],
+            "",
+            "installed the Sega Saturn pack (1 game(s))\n",
+        ),
+        (
+            &["install-group", "optional-computers", "--from", group],
+            "",
+            "installed 1 identify pack(s) from group `optional-computers`\n",
+        ),
+        (
+            &["remove", "psx"],
+            "",
+            "removed the Sony PlayStation pack\n",
+        ),
+    ] {
+        let args = [&["database"], args, &["--database-dir", dir]].concat();
+        let output = command_output_with_env(&args, &[], 0);
+        assert!(output.stdout.is_empty(), "{args:?}: {output:?}");
+        assert_eq!(
+            String::from_utf8_lossy(&output.stderr),
+            format!("{warning}{line}"),
+            "{args:?}"
+        );
+    }
+    let quiet = [
+        "database",
+        "import-redump",
+        dump,
+        "--database-dir",
+        dir,
+        "-q",
+    ];
+    let output = command_output_with_env(&quiet, &[], 0);
+    assert!(output.stdout.is_empty(), "{output:?}");
+    assert_eq!(String::from_utf8_lossy(&output.stderr), SKIPPED);
+}
+
+#[test]
 fn import_redump_builds_packs_and_identify_uses_them() {
     let temp = setup_temp_dir();
     let payload = b"imported redump payload".to_vec();

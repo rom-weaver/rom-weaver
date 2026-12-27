@@ -587,3 +587,59 @@ fn checksum_variant_results_keep_each_nonraw_digest_and_label() {
         ]
     );
 }
+
+#[test]
+fn command_spelling_only_splits_command_groups() {
+    for (command, spelling) in [
+        ("patch-apply", "patch apply"),
+        ("save-list-games", "save list-games"),
+        ("header-n64-byte-order", "header n64-byte-order"),
+        ("plan-extract-batch", "plan-extract-batch"),
+        ("compress", "compress"),
+    ] {
+        assert_eq!(command_spelling(command), spelling);
+    }
+}
+
+#[test]
+fn verify_verdict_drops_hashes_and_the_repeated_warning() {
+    let intact = event(
+        "verify",
+        "`a and matched the b.chd` is intact: decoded all 2 hunks and matched the data sha1 aa and the overall sha1 bb",
+        Some(json!({ "chd": { "sha1_verified": true } })),
+    );
+    assert_eq!(
+        verify_verdict(&intact, true),
+        "`a and matched the b.chd` is intact: decoded all 2 hunks and matched the checksums in its header"
+    );
+    let unchecked = event(
+        "verify",
+        "decoded all 2 hunks of `a and matched the b.chd`; warning: no sha1",
+        Some(json!({ "chd": { "sha1_verified": false }, "warnings": ["no sha1"] })),
+    );
+    assert_eq!(
+        verify_verdict(&unchecked, false),
+        "decoded all 2 hunks of `a and matched the b.chd`"
+    );
+}
+
+#[test]
+fn database_change_line_counts_packs_and_built_in_platforms() {
+    let mut change = event(
+        "database",
+        "label",
+        Some(json!({
+            "imported": [
+                { "platform": "Sony PlayStation", "games": 2 },
+                { "platform": "Sega Saturn", "games": 3 },
+            ],
+            "skipped_opengood": ["Nintendo 64"],
+        })),
+    );
+    assert_eq!(
+        database_change_line(&change),
+        "installed 2 packs (5 game(s)); left 1 platform(s) that rom-weaver already covers"
+    );
+    change.details = Some(json!({ "platform": "Sega Saturn" }));
+    assert_eq!(database_change_line(&change), "label");
+}
