@@ -91,126 +91,12 @@ export function createRunnerWorkerMessageQueue({ postMessage, initRunner }: Runn
 
     switch (message.type) {
       case "init": {
-        let initialized: RunnerWorkerInitResult;
-        try {
-          initialized = await initRunner({
-            mode: typeof message.mode === "string" ? message.mode : undefined,
-            options: message.options ?? {},
-          });
-        } catch (error) {
-          const buffer = message.options?.__shutdownControl;
-          if (buffer) {
-            const control = new Int32Array(buffer);
-            // Once bootstrap was posted, the proxy acknowledges closure itself; the runtime acknowledges
-            // only for a proxy that failed before it reported ready.
-            if (Atomics.load(control, 1) === 0) acknowledgeOpfsShutdown(control);
-            else requestOpfsShutdown(control);
-          }
-          throw error;
-        }
-        const { runner: nextRunner, mode } = initialized;
-        runner = nextRunner;
-        postMessage({
-          mode: String(mode),
-          requestId,
-          threaded: Boolean(nextRunner?.threaded),
-          type: "ready",
-          wasmUrl: nextRunner?.wasmUrl ?? null,
-        });
+        await handleInit(message, requestId);
         return;
       }
 
       case "runJson": {
-        postTraceLine(requestId, `[runner-worker] runJson received ${summarizeRunRequest(message)}`);
-        const activeRunner = requireRunner();
-        const runOptions: RunnerWorkerRunOptions = {
-          ...message.options,
-          // Synchronous host selection callback. The wasm app calls this (on this worker thread)
-          // when it needs the user to pick one or more candidates; it blocks the worker on a
-          // SharedArrayBuffer while the main thread resolves the choice via the worker client's
-          // selection handler. Returns the chosen 0-based indices, or [] to cancel (also on no
-          // handler). Single-select prompts resolve to a one-element array.
-          hostSelect(request: string): number[] {
-            const candidateCount = readSelectRequestCandidateCount(request);
-            postTraceLine(
-              requestId,
-              `[runner-worker] hostSelect prompting user to pick entries ${summarizeSelectRequest(request)}`,
-            );
-            // Size the control buffer to hold the header plus one index slot per candidate, the
-            // upper bound on a multi-select reply.
-            const control = new Int32Array(
-              new SharedArrayBuffer((SELECT_REQUEST_HEADER_LENGTH + candidateCount) * Int32Array.BYTES_PER_ELEMENT),
-            );
-            Atomics.store(control, SELECT_REQUEST_READY_INDEX, SELECT_REQUEST_PENDING);
-            Atomics.store(control, SELECT_REQUEST_COUNT_INDEX, SELECT_REQUEST_CANCEL_COUNT);
-            postMessage({
-              control: control.buffer,
-              request,
-              requestId,
-              type: "selectRequest",
-            });
-            postTraceLine(
-              requestId,
-              "[runner-worker] hostSelect posted selectRequest, blocking worker until the user responds",
-            );
-            // No timeout - block until the main thread resolves the selection. The user may take an
-            // arbitrarily long time to pick (or dismiss, which resolves to the cancel count).
-            Atomics.wait(control, SELECT_REQUEST_READY_INDEX, SELECT_REQUEST_PENDING);
-            const count = Atomics.load(control, SELECT_REQUEST_COUNT_INDEX);
-            if (count <= 0) {
-              postTraceLine(requestId, "[runner-worker] hostSelect woke cancelled (count<=0)");
-              return [];
-            }
-            const usableCount = Math.min(count, candidateCount);
-            const indices: number[] = [];
-            for (let slot = 0; slot < usableCount; slot += 1) {
-              indices.push(Atomics.load(control, SELECT_REQUEST_HEADER_LENGTH + slot));
-            }
-            postTraceLine(
-              requestId,
-              `[runner-worker] hostSelect woke with ${indices.length} selected index(es) [${indices.join(",")}]`,
-            );
-            return indices;
-          },
-          onEngineCrash(error: Error) {
-            postMessage({ error: serializeError(error, message), requestId, type: "error" });
-          },
-          onEvent(event: RomWeaverRunJsonEvent) {
-            postMessage({ event, requestId, type: "event" });
-          },
-          onNonJsonLine(line: string) {
-            postMessage({ line: String(line), requestId, type: "nonJsonLine" });
-          },
-          onTraceEvent(event: unknown) {
-            postMessage({ event, requestId, type: "traceEvent" });
-          },
-          onTraceNonJsonLine(line: string) {
-            postMessage({
-              line: String(line),
-              requestId,
-              type: "traceNonJsonLine",
-            });
-          },
-        };
-        const request = message.request;
-        traceRunOptionLine(
-          runOptions,
-          `[runner-worker] runJson invoking runner command=${formatCommandForTrace(readPayloadCommand(request))}`,
-        );
-        let result: RomWeaverRunJsonResult<RomWeaverRunJsonEvent, unknown>;
-        try {
-          result = await activeRunner.runJson(request, runOptions);
-        } catch (error) {
-          traceRunOptionLine(runOptions, `[runner-worker] runJson threw ${formatErrorForTrace(error)}`);
-          throw error;
-        }
-        traceRunOptionLine(runOptions, `[runner-worker] runJson runner returned ${summarizeRunResult(result)}`);
-        postMessage({
-          operation: "runJson",
-          requestId,
-          result,
-          type: "result",
-        });
+        await handleRunJson(message, requestId);
         return;
       }
 
@@ -225,6 +111,133 @@ export function createRunnerWorkerMessageQueue({ postMessage, initRunner }: Runn
       default:
         throw new Error(`unknown worker message type: ${String(type)}`);
     }
+  }
+
+  async function handleInit(message: Extract<RomWeaverWorkerRequest, { type: "init" }>, requestId: number | null) {
+    let initialized: RunnerWorkerInitResult;
+    try {
+      initialized = await initRunner({
+        mode: typeof message.mode === "string" ? message.mode : undefined,
+        options: message.options ?? {},
+      });
+    } catch (error) {
+      const buffer = message.options?.__shutdownControl;
+      if (buffer) {
+        const control = new Int32Array(buffer);
+        // Once bootstrap was posted, the proxy acknowledges closure itself; the runtime acknowledges
+        // only for a proxy that failed before it reported ready.
+        if (Atomics.load(control, 1) === 0) acknowledgeOpfsShutdown(control);
+        else requestOpfsShutdown(control);
+      }
+      throw error;
+    }
+    const { runner: nextRunner, mode } = initialized;
+    runner = nextRunner;
+    postMessage({
+      mode: String(mode),
+      requestId,
+      threaded: Boolean(nextRunner?.threaded),
+      type: "ready",
+      wasmUrl: nextRunner?.wasmUrl ?? null,
+    });
+  }
+
+  async function handleRunJson(
+    message: Extract<RomWeaverWorkerRequest, { type: "runJson" }>,
+    requestId: number | null,
+  ) {
+    postTraceLine(requestId, `[runner-worker] runJson received ${summarizeRunRequest(message)}`);
+    const activeRunner = requireRunner();
+    const runOptions: RunnerWorkerRunOptions = {
+      ...message.options,
+      hostSelect: (request: string) => promptHostSelection(request, requestId),
+      onEngineCrash(error: Error) {
+        postMessage({ error: serializeError(error, message), requestId, type: "error" });
+      },
+      onEvent(event: RomWeaverRunJsonEvent) {
+        postMessage({ event, requestId, type: "event" });
+      },
+      onNonJsonLine(line: string) {
+        postMessage({ line: String(line), requestId, type: "nonJsonLine" });
+      },
+      onTraceEvent(event: unknown) {
+        postMessage({ event, requestId, type: "traceEvent" });
+      },
+      onTraceNonJsonLine(line: string) {
+        postMessage({
+          line: String(line),
+          requestId,
+          type: "traceNonJsonLine",
+        });
+      },
+    };
+    const request = message.request;
+    traceRunOptionLine(
+      runOptions,
+      `[runner-worker] runJson invoking runner command=${formatCommandForTrace(readPayloadCommand(request))}`,
+    );
+    let result: RomWeaverRunJsonResult<RomWeaverRunJsonEvent, unknown>;
+    try {
+      result = await activeRunner.runJson(request, runOptions);
+    } catch (error) {
+      traceRunOptionLine(runOptions, `[runner-worker] runJson threw ${formatErrorForTrace(error)}`);
+      throw error;
+    }
+    traceRunOptionLine(runOptions, `[runner-worker] runJson runner returned ${summarizeRunResult(result)}`);
+    postMessage({
+      operation: "runJson",
+      requestId,
+      result,
+      type: "result",
+    });
+  }
+
+  // Synchronous host selection callback. The wasm app calls this (on this worker thread)
+  // when it needs the user to pick one or more candidates; it blocks the worker on a
+  // SharedArrayBuffer while the main thread resolves the choice via the worker client's
+  // selection handler. Returns the chosen 0-based indices, or [] to cancel (also on no
+  // handler). Single-select prompts resolve to a one-element array.
+  function promptHostSelection(request: string, requestId: number | null): number[] {
+    const candidateCount = readSelectRequestCandidateCount(request);
+    postTraceLine(
+      requestId,
+      `[runner-worker] hostSelect prompting user to pick entries ${summarizeSelectRequest(request)}`,
+    );
+    // Size the control buffer to hold the header plus one index slot per candidate, the
+    // upper bound on a multi-select reply.
+    const control = new Int32Array(
+      new SharedArrayBuffer((SELECT_REQUEST_HEADER_LENGTH + candidateCount) * Int32Array.BYTES_PER_ELEMENT),
+    );
+    Atomics.store(control, SELECT_REQUEST_READY_INDEX, SELECT_REQUEST_PENDING);
+    Atomics.store(control, SELECT_REQUEST_COUNT_INDEX, SELECT_REQUEST_CANCEL_COUNT);
+    postMessage({
+      control: control.buffer,
+      request,
+      requestId,
+      type: "selectRequest",
+    });
+    postTraceLine(
+      requestId,
+      "[runner-worker] hostSelect posted selectRequest, blocking worker until the user responds",
+    );
+    // No timeout - block until the main thread resolves the selection. The user may take an
+    // arbitrarily long time to pick (or dismiss, which resolves to the cancel count).
+    Atomics.wait(control, SELECT_REQUEST_READY_INDEX, SELECT_REQUEST_PENDING);
+    const count = Atomics.load(control, SELECT_REQUEST_COUNT_INDEX);
+    if (count <= 0) {
+      postTraceLine(requestId, "[runner-worker] hostSelect woke cancelled (count<=0)");
+      return [];
+    }
+    const usableCount = Math.min(count, candidateCount);
+    const indices: number[] = [];
+    for (let slot = 0; slot < usableCount; slot += 1) {
+      indices.push(Atomics.load(control, SELECT_REQUEST_HEADER_LENGTH + slot));
+    }
+    postTraceLine(
+      requestId,
+      `[runner-worker] hostSelect woke with ${indices.length} selected index(es) [${indices.join(",")}]`,
+    );
+    return indices;
   }
 
   function requireRunner(): RomWeaverBrowserOpfsRunner {

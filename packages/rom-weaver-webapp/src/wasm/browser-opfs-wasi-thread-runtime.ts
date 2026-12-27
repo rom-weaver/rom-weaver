@@ -96,6 +96,44 @@ const toWasiArgs = (value: unknown): string[] => {
   return args.length > 0 ? args : ["rom-weaver"];
 };
 
+/** Release what one thread run opened. Returns the first teardown failure, for the caller to throw. */
+const closeThreadRun = async ({
+  closeables,
+  invalidateMountCacheAfterRun,
+  mounts,
+  succeeded,
+  tidLabel,
+  trace,
+}: {
+  closeables: unknown[];
+  invalidateMountCacheAfterRun: boolean;
+  mounts: Awaited<ReturnType<typeof buildBrowserOpfsWasiFds>>["mounts"];
+  succeeded: boolean;
+  tidLabel: number | "unknown";
+  trace: TraceLine;
+}): Promise<{ error: unknown } | undefined> => {
+  let failure: { error: unknown } | undefined;
+  trace(`[browser-opfs-thread] cleanup start tid=${tidLabel} succeeded=${succeeded}`);
+  try {
+    closeSyncFiles(closeables);
+  } catch (error) {
+    failure = { error };
+  }
+  try {
+    await Promise.resolve(cleanupBrowserOpfsMounts(mounts));
+  } catch (error) {
+    failure ??= { error };
+  }
+  try {
+    if (!succeeded || failure || invalidateMountCacheAfterRun) await THREAD_WORKER_MOUNT_CACHE.invalidateMounts(mounts);
+  } catch (error) {
+    trace(`[browser-opfs-thread] invalidate mounts failed tid=${tidLabel} ${formatErrorForTrace(error)}`);
+    failure ??= { error };
+  }
+  trace(`[browser-opfs-thread] cleanup done tid=${tidLabel}`);
+  return failure;
+};
+
 export async function __runRomWeaverBrowserWasiThread(payload: BrowserWasiThreadRunPayload = {}) {
   assertDedicatedWorkerRuntime();
 
@@ -230,26 +268,14 @@ export async function __runRomWeaverBrowserWasiThread(payload: BrowserWasiThread
     if (!startAcked) signalThreadStartState(startControl, THREAD_SLOT_STATE_FAILED);
     throw error;
   } finally {
-    trace(`[browser-opfs-thread] cleanup start tid=${tidLabel} succeeded=${runSucceeded}`);
-    try {
-      closeSyncFiles(closeables);
-    } catch (error) {
-      teardownFailure = { error };
-    }
-    try {
-      await Promise.resolve(cleanupBrowserOpfsMounts(mounts));
-    } catch (error) {
-      teardownFailure ??= { error };
-    }
-    if (teardownFailure) runSucceeded = false;
-    try {
-      if (!runSucceeded || runtime?.invalidateMountCacheAfterRun)
-        await THREAD_WORKER_MOUNT_CACHE.invalidateMounts(mounts);
-    } catch (error) {
-      trace(`[browser-opfs-thread] invalidate mounts failed tid=${tidLabel} ${formatErrorForTrace(error)}`);
-      teardownFailure ??= { error };
-    }
-    trace(`[browser-opfs-thread] cleanup done tid=${tidLabel}`);
+    teardownFailure = await closeThreadRun({
+      closeables,
+      invalidateMountCacheAfterRun: Boolean(runtime?.invalidateMountCacheAfterRun),
+      mounts,
+      succeeded: runSucceeded,
+      tidLabel,
+      trace,
+    });
   }
   if (teardownFailure) throw teardownFailure.error;
 }
