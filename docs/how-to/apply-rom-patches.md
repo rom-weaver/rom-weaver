@@ -78,7 +78,7 @@ Files dropped on Home, Docs, or What's New offer matching workflows.
 
 The resulting cards separate **ROM**, **Patches & Cheats**, and **Apply** controls. To change only the container, use [Compress](convert-roms-browser.md).
 
-New here? **Try with sample files**, beside the Apply link at the top of this guide or in the empty Apply workflow's practice menu, [stages the practice ROM and patches](https://rom-weaver.com/apply-rom-patches?guide=apply-sample) at once. Nothing is applied or downloaded until you choose **Apply**, and it never replaces files you already added. [Your first patch](../tutorials/first-patch.md) supplies homebrew files. [Guided Apply](https://rom-weaver.com/apply-rom-patches?guide=apply) waits for your files; **Continue** with none, past the Identify search, loads samples. The [cheats tour](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) supplies a sample code. [Input routes](../reference/guided-runs.md#ways-files-get-into-apply) lists other ways to add files. The [cheats tour](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) supplies a sample code. [Input routes](../reference/guided-runs.md#ways-files-get-into-apply) lists other ways to add files.
+New here? **Try with sample files**, beside the Apply link at the top of this guide or in the empty Apply workflow's practice menu, [stages the practice ROM and patches](https://rom-weaver.com/apply-rom-patches?guide=apply-sample) at once. Nothing is applied or downloaded until you choose **Apply**, and it never replaces files you already added. [Your first patch](../tutorials/first-patch.md) supplies homebrew files. [Guided Apply](https://rom-weaver.com/apply-rom-patches?guide=apply) waits for your files; **Continue** with none, past the Identify search, loads samples. The [cheats tour](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) supplies a sample code. [Input routes](../reference/guided-runs.md#ways-files-get-into-apply) lists other ways to add files.
 
 ## Apply a BPS patch
 
@@ -209,6 +209,10 @@ A weave ZIP dropped on Home, Docs, or What's New opens in **Apply Patches** or *
 Add the [weave recipe](../explanation/bundles.md) to **Inputs**, or open the author's preload link. Supply the matching ROM for a patch-only weave, review optional switches, and use **Apply & download**. To publish one, follow [Create a weave](create-bundles.md).
 
 ## If the ROM does not match
+
+Apply shows **This patch needs a different ROM** and stops. Select **Choose another ROM** and add the release the patch names.
+
+**Patch it anyway** skips the check after a confirmation. The game may not start, or may break later. **Only patch ROMs whose checksum matches** in **Settings** is on by default; turning it off patches without stopping.
 
 [Fix checksum errors](fix-checksum-errors.md) checks region, revision, archive selection, headers, byte order, patch order, and earlier edits. Do not bypass a mismatch to repair it.
 

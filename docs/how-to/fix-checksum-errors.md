@@ -2,7 +2,7 @@
 
 A source ROM checksum mismatch means your ROM is not the file the patch expects: usually the wrong region or revision, a header, or an already patched copy.
 
-Find the cause, then fix the input. An override skips the check; it does not repair the ROM.
+Find the cause, then fix the input. **Patch it anyway** skips the check; it does not repair the ROM.
 
 <a id="fix-a-rom-checksum-mismatch-in-the-browser"></a>
 
@@ -45,6 +45,8 @@ For IPS, xdelta, and other formats, take the expected checksum from the author's
 ## Which messages are strict?
 
 Open the cards' **Checks**. A different filename is advisory if size and checksums match. A size or checksum mismatch needs investigation.
+
+Apply stops on a mismatch while **Only patch ROMs whose checksum matches** is on in **Settings**, which it is by default. To patch one time anyway, select **Patch it anyway** on the card and confirm. **Always patch anyway, for every patch** in that confirmation turns the setting off.
 
 ## Check these causes in order
 

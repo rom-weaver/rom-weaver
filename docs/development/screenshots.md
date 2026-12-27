@@ -130,7 +130,7 @@ npm --prefix packages/rom-weaver-webapp run capture:video
 
 Install FFmpeg and `bsdtar` first (`ffmpeg` and `libarchive-tools` on Ubuntu). Set `ROM_WEAVER_VIDEO_BASE_URL` when the preview uses a different address. Set `ROM_WEAVER_FFMPEG` when FFmpeg is outside your executable search path. The default preview address is `https://localhost:4173/`.
 
-The capture imports the bundled test archive, applies both patches, and selects 7z. It then opens the result in the Test tab. It waits for the game to start, then returns to Apply. It ends by downloading the archive, then verifies its ROM bytes.
+The capture imports the bundled test archive, applies both patches, and selects 7z. It then opens the result in the Emulator. It waits for the game to start, then returns to Apply. It ends by downloading the archive, then verifies its ROM bytes.
 
 The MP4 uses H.264, 30 fps, and 1200 × 900 pixels. Output and capture evidence live under `.cache/agents/scratch/release-video/`.
 

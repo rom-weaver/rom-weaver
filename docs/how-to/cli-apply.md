@@ -8,11 +8,13 @@ New to the CLI? Start with [your first apply](../tutorials/cli-first-weave.md). 
 ## Table of contents
 
 - [Apply one or more patches](#apply-one-or-more-patches)
+- [Patch one track of a disc](#patch-one-track-of-a-disc)
 - [Apply a Dreamcast DCP patch](#apply-a-dreamcast-dcp-patch)
 - [Pipe the patched ROM to another program](#pipe-the-patched-rom-to-another-program)
 - [Pick one patch out of an archive](#pick-one-patch-out-of-an-archive)
 - [Verify the ROM before and after](#verify-the-rom-before-and-after)
 - [Apply a patch made for a headerless ROM](#apply-a-patch-made-for-a-headerless-rom)
+- [Remove, add, or repair a ROM header](#remove-add-or-repair-a-rom-header)
 - [Apply an N64 patch regardless of byte order](#apply-an-n64-patch-regardless-of-byte-order)
 - [Validate a patch chain](#validate-a-patch-chain)
 - [Bring an MSU-1 audio pack along](#bring-an-msu-1-audio-pack-along)
@@ -45,6 +47,17 @@ An output extension matching the selected ROM leaf writes a plain ROM, so `trans
 For an ordinary file apply, omit `--output` to write a sibling such as `original-patched.sfc`. Existing names are preserved by adding a numeric suffix. Weave applies keep their weave-provided output name; a weave without one still requires `--output`.
 
 Formats that carry their own checksums are verified strictly, so a wrong original ROM stops the run - see [Fix a checksum error](fix-checksum-errors.md) when that happens.
+
+## Patch one track of a disc
+
+Pass the `.cue` or `.gdi` sheet as the input. Keep every track it names beside it. When the disc has several tracks and the patch cannot pick one by its checksum, name the track with `--target`:
+
+```sh
+rom-weaver patch apply --input game.cue --patch translation.ppf \
+  --target '*Track 2*' --output patched.chd
+```
+
+The pattern matches track file names and must hit exactly one. The other tracks are carried over unchanged.
 
 ## Apply a Dreamcast DCP patch
 
@@ -135,6 +148,18 @@ rom-weaver patch apply \
   --output-header strip \
   --repair-checksum
 ```
+
+## Remove, add, or repair a ROM header
+
+To change a header without patching, use the `header` commands. Each writes a new ROM and leaves the input as it is:
+
+```bash
+rom-weaver header remove -i game.smc -o game.sfc
+rom-weaver header add -i game.sfc --from game.smc -o game-headered.smc
+rom-weaver header repair -i game.sfc -o game-repaired.sfc
+```
+
+`header add --from` copies the header of another ROM. Use `--blank snes` or `--blank pce` instead for a 512-byte copier header of zeros. [Header commands](../reference/cli.md#header-commands) lists the flags and limits.
 
 ## Apply an N64 patch regardless of byte order
 

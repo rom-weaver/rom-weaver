@@ -23,6 +23,8 @@ The browser needs no account or installation. The CLI is the terminal version, u
 | Ordered patches | Run several changes in order, with input and output checks when available. | [Patch order](../how-to/apply-rom-patches.md#apply-multiple-patches-in-order) | [Patch chains](../how-to/cli-apply.md) |
 | Cheat codes | Bake supported codes into a ROM, or turn them into a patch. | [Cheats](../how-to/use-browser-cheats.md) | [Cheats](../how-to/bake-cheat-codes.md) |
 | Patch weaves | Package patches with their order, names, choices, and expected ROM checks. | [Weaves](../how-to/create-bundles.md) | [Weaves](../how-to/cli-bundles.md) |
+| Convert a patch format | Turn a patch into another format, using the original ROM it was made for. | [Convert a patch](../how-to/convert-patch-format-browser.md) | [Convert a patch](../how-to/cli-create.md#convert-a-patch-to-another-format) |
+| MSU-1 audio packs | Rename a Super Nintendo audio pack to match its ROM. | [Rename a pack](../how-to/apply-rom-patches.md#rename-an-msu-1-audio-pack) | [`rename`](cli.md#rename) |
 
 Applying and creating have different format limits. The [patch format table](formats.md#patch-formats) lists both, including Dreamcast DCP, which rebuilds a whole GD-ROM disc in the browser or the CLI.
 
@@ -38,6 +40,9 @@ Cheat support covers writes to the ROM. Codes that need live game memory cannot 
 | Compress and convert | Put a ROM into a smaller container, or change its container. This does not port a game to another console. | [How to compress ROMs to CHD, RVZ or Z3DS](../how-to/convert-roms-browser.md); one-step [Convert](../how-to/convert-files-browser.md) | [Archives and disc images](../how-to/work-with-archives.md); one-step [`convert`](../how-to/work-with-archives.md#convert-a-rom-or-disc-image) |
 | Trim | Remove padding from supported files, or restore it. Padding is space around the useful data. | [Trim and restore padding](../how-to/trim-roms-browser.md) | [Trim and restore padding](../how-to/cli-trim.md) |
 | Headers and byte order | Handle supported dump layouts so patches receive the bytes they expect. | [Resolve layout differences](../how-to/fix-checksum-errors.md#cartridge-header-differences) | [Header options](cli.md#header-and-byte-order-flags) |
+| CIA to CCI | Turn a decrypted Nintendo 3DS install package into a cartridge image. | [Convert CIA to CCI](../how-to/convert-cia-to-cci-browser.md) | [Convert CIA to CCI](../how-to/work-with-archives.md#convert-a-3ds-cia-to-cci) |
+| Verify a CHD | Check a CHD's data against the checksums in its header. `--parent` reads a differential CHD. | No browser tool | [`verify`](cli.md#verify) |
+| Rename disc sets | Give every disc of a game a matching name. | [Rename the discs](../how-to/make-playlist-browser.md#rename-the-discs) | [`rename`](cli.md#rename) |
 | M3U playlist | Write an `.m3u` for a multi-disc game, ordering discs from names such as `Disc 1` and `.disc02`, alone or in a ZIP with the discs, renamed and arranged for a frontend. | [Make a playlist](../how-to/make-playlist-browser.md); saving into a folder and renaming discs in place in Chrome and Edge only | [Playlist](../how-to/cli-playlist.md) |
 | PPF undo | Restore bytes saved inside a PPF3 patch that includes undo data; unpack ROM and patch inputs and compress the restored output. | [Undo PPF](../how-to/undo-ppf-browser.md) | [Undo a PPF3 patch](cli.md#undo-a-ppf3-patch) |
 
@@ -66,6 +71,7 @@ Patching support, emulator support, cheat support, and save editing support are 
 | --- | --- |
 | Offline use | The offline copy caches the app, every emulator core, and selected databases. Remote links and unselected databases need a connection. [Offline setup](../how-to/browser-settings.md#prepare-for-offline-use). |
 | Browser preferences | Theme, accent, language, byte units, guided help, output defaults, compression settings, and worker threads. [Settings](../how-to/browser-settings.md). |
+| Browser agents and MCP | A browser agent can set up workflows and asks you to approve each action. The MCP endpoint searches the docs and lists formats. [Use MCP and browser agents](../how-to/use-mcp.md). |
 | Guided practice runs | Step-by-step cards for Apply, Create, Weave, the Emulator, and the two cheat workflows, using homebrew practice files. Guided Apply waits for you to add files. [Guided practice runs](guided-runs.md). |
 | Scripts and pipelines | The CLI has file selection, dry runs, standard input/output, JSON results, JSON event streams, shell completions, and man pages. [CLI reference](cli.md). |
 | Hosting and integration | Static or Docker hosting, subpaths, URL-loaded ROMs and patches, weaves, and same-origin file integration. [Hosting](../hosting/self-hosting.md), [integration](../hosting/webapp-integration.md). |

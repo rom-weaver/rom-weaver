@@ -15,6 +15,7 @@ For the browser, use [Extract files](extract-files-browser.md) or [Compress](con
 - [Compress a ROM or disc image instead](#compress-a-rom-or-disc-image-instead)
   - [Create a CHD from a CUE/BIN set](#create-a-chd-from-a-cuebin-set)
   - [Extract a CHD](#extract-a-chd)
+  - [Check a CHD](#check-a-chd)
   - [Extract an ISO from RVZ](#extract-an-iso-from-rvz)
   - [Convert a 3DS CIA to CCI](#convert-a-3ds-cia-to-cci)
 - [Look up what is supported](#look-up-what-is-supported)
@@ -143,6 +144,16 @@ This writes `disc.cue`, `disc (Track 1).bin`, `disc (Track 2).bin`, and so on. U
 Keep the CUE or GDI sheet in the same folder as its BIN files, and open the sheet in your emulator.
 
 To check either command, extract the [practice disc](../samples/compressed-disc/practice-disc.chd). It is a CD with one track, so you get one BIN of 32,768 bytes with SHA-1 `ba1af47af57aed5590c30358f4b7dc247cf26e94`.
+
+### Check a CHD
+
+Check that a CHD still matches the checksums stored in its header. This writes no file:
+
+```sh
+rom-weaver verify --input disc.chd
+```
+
+A differential CHD also needs its parent: add `--parent parent.chd`. See [`verify`](../reference/cli.md#verify) for what a failure reports.
 
 ### Extract an ISO from RVZ
 

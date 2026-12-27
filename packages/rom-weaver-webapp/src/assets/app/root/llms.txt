@@ -131,6 +131,7 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Convert game saves in the browser](https://rom-weaver.com/docs/convert-game-saves-browser): Browser steps to convert a DeSmuME .dsv, GameShark SP, PlayStation card, or Nintendo 64 save to another emulator's or flashcart's format or size.
 - [Convert game saves with the CLI](https://rom-weaver.com/docs/convert-game-saves-cli): The same conversions with save convert.
 - [Save Editor development](https://rom-weaver.com/docs/game-save-development): Shared save handler architecture, integrity boundary, and contributor flow.
+- [Native emulator runtime](https://rom-weaver.com/docs/emulator-runtime-development): Reproducible runtime builds, manifests, source distribution, and release gates.
 
 ## Documentation
 

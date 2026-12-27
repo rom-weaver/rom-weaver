@@ -10,6 +10,7 @@ The [Save Editor support reference](../reference/save-editor.md) lists the exact
 ## Table of contents
 
 - [Check the input file](#check-the-input-file)
+- [Console saves](#console-saves)
 - [Use the browser](#use-the-browser)
 - [Test the edited copy](#test-the-edited-copy)
 - [Read the recognition result](#read-the-recognition-result)
@@ -23,11 +24,24 @@ The [Save Editor support reference](../reference/save-editor.md) lists the exact
 
 ## Check the input file
 
-Export the game's battery save or SRAM from your emulator. Do not use an emulator save state.
+Export the game's battery save or SRAM from your emulator. For a console game, see [Console saves](#console-saves). Do not use an emulator save state.
 
 Check the [supported games and input sizes](../reference/save-editor.md#supported-games). A matching size alone does not prove support.
 
 The editor also accepts the [supported save containers](../reference/save-editor.md#save-containers). Keep their original extension when you restore the edited copy.
+
+## Console saves
+
+Some consoles keep saves in a card or a folder rather than one battery file.
+
+| Console | Add this | Notes |
+| --- | --- | --- |
+| GameCube | One save exported as a `.gci` file | A raw memory card image does not open. |
+| PlayStation 2 | A `.ps2` memory card, a `.psu`, or a PS2 `.psv` | An edited `.psv` keeps its old signature and needs re-signing. The editor warns you. |
+| PSP | The game's decrypted `SAVEDATA` data file | The editor does not decrypt saves. |
+| Wii | The decrypted data file from the save, such as `GameData.bin` or `zeldaTp.dat` | The console-encrypted `data.bin` does not open. Some games ask you to choose a game profile. |
+
+[Games by platform](../reference/save-editor.md#games-by-platform) lists the supported titles. Support covers only the listed fields of each game.
 
 ## Use the browser
 

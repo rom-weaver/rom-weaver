@@ -34,12 +34,16 @@ Download an edited copy with its checksums repaired. Files stay on your device.
 | Ocarina of Time, Ocarina of Time Master Quest | GameCube | `.gci` | Death count and rupees |
 | Majora's Mask | GameCube, Collector's Edition | `.gci` | The same fields as the Nintendo 64 version |
 | Four Swords Adventures | GameCube | `.gci` | Levels cleared and stored fairies in each file |
+| The Wind Waker | GameCube | `.gci` | Death count in each used slot |
+| Twilight Princess | GameCube | `.gci` | Death count and slingshot seeds in each used slot |
+| Twilight Princess | Wii | Decrypted `zeldaTp.dat` | Death count in each used slot |
 
 The Oracle games do not expose item slots, seed counts, names, or location. [Save Editor support](../reference/save-editor.md#unsupported-data) lists the limits for each game.
 
 ## What do you need?
 
 - The game's battery save from your emulator, such as a `.sav`, `.srm`, `.sra`, `.fla`, or `.gci` file. An emulator save state does not work.
+- For Twilight Princess on Wii, the decrypted `zeldaTp.dat`. The console-encrypted `data.bin` does not open.
 - For the Nintendo 64 games, the libretro Mupen64Plus-Next combined `.srm` also opens.
 - Ocarina of Time needs the canonical big-endian byte order. The Minish Cap needs the EEPROM with its eight-byte words reversed. For those two games, the editor rejects other byte orders.
 
@@ -53,6 +57,8 @@ The Oracle games do not expose item slots, seed counts, names, or location. [Sav
    - Majora's Mask
    - Ocarina of Time and Majora's Mask on GameCube
    - Four Swords Adventures
+   - The Wind Waker
+   - Twilight Princess on GameCube
    - Spirit Tracks
    - A Link Between Worlds
 
