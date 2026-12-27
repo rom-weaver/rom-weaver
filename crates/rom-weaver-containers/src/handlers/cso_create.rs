@@ -259,7 +259,7 @@ impl CsoContainerHandler {
         resolve_create_codec(name, request.codec.as_deref(), &[codec], codec)?;
         let level = request.level.unwrap_or(default_level);
         if !levels.contains(&level) {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "{name} level `{level}` is out of range; expected {}..={}",
                 levels.start(),
                 levels.end()

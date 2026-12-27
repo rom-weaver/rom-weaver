@@ -463,10 +463,13 @@ fn check_weave_destination(path: &Path, leaf: bool, overwrite: bool) -> Result<(
             path.display()
         ))),
         Ok(_) if leaf && overwrite => Ok(()),
-        Ok(_) if leaf => Err(RomWeaverError::Validation(format!(
-            "refusing to overwrite existing weave output `{}` (pass --force to overwrite it)",
-            path.display()
-        ))),
+        Ok(_) if leaf => Err(RomWeaverError::coded(
+            rom_weaver_core::ERROR_CODE_OUTPUT_EXISTS,
+            format!(
+                "refusing to overwrite existing weave output `{}` (pass --force to overwrite it)",
+                path.display()
+            ),
+        )),
         Ok(metadata) if !metadata.is_dir() => Err(RomWeaverError::Validation(format!(
             "weave output parent is not a directory: `{}`",
             path.display()

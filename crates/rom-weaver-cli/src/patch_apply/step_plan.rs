@@ -123,7 +123,7 @@ impl CliApp {
         }
         if cli_basis_count > 0 {
             if !aligned(cli_basis_count) {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "--patch-basis must be given once per --patch (or not at all); got {} value(s) for {user_count} patch(es)",
                     cli_basis_count
                 )));

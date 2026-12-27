@@ -67,9 +67,7 @@ pub(super) fn search_title_index(
     limit: Option<u32>,
 ) -> Result<OperationReport> {
     if limit == Some(0) {
-        return Err(RomWeaverError::Validation(
-            "--limit must be at least 1".to_string(),
-        ));
+        return Err(RomWeaverError::usage("--limit must be at least 1"));
     }
     let bytes = fs::read(path).map_err(|error| {
         RomWeaverError::Validation(format!(

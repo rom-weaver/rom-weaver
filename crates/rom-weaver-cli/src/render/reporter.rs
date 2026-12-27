@@ -7,12 +7,12 @@ use std::time::{Duration, Instant};
 
 use indicatif::{ProgressBar, ProgressStyle};
 use rom_weaver_core::{
-    OperationStatus, ProgressEvent, ProgressSink, RomWeaverErrorKind, changes_committed,
-    process_cancellation_token,
+    OperationStatus, ProgressEvent, ProgressSink, changes_committed, process_cancellation_token,
 };
 
 use super::{
-    HumanStyle, Surface, commands, display_text, terminal_supports_progress, write_stderr,
+    HumanStyle, Surface, commands, display_text, human_error_text, human_event_error, next_step,
+    terminal_supports_progress, write_stderr,
 };
 
 struct PlainProgress {
@@ -204,6 +204,22 @@ impl HumanReporter {
         }
     }
 
+    /// The next step for a failure that has one, and its code with `-v`.
+    fn explain_failure(&self, event: &ProgressEvent) {
+        let diagnostics = self.surface.diagnostics();
+        if let Some(hint) = next_step(event) {
+            diagnostics.line(&format!("hint: {hint}"));
+        }
+        if self.verbose
+            && let Some(code) = event
+                .error_code
+                .as_deref()
+                .or_else(|| event.details.as_ref()?["error"]["code"].as_str())
+        {
+            diagnostics.line(&format!("code: {code}"));
+        }
+    }
+
     fn render_terminal(&self, event: &ProgressEvent) {
         // A cancel after the changes are made MUST NOT hide what they were.
         if process_cancellation_token().is_cancelled() && !changes_committed() {
@@ -228,36 +244,34 @@ impl HumanReporter {
                     self.surface
                         .error(&format!("error: {}", human_error_text(&error)));
                 }
+                self.explain_failure(event);
             }
             OperationStatus::Succeeded => self.render_succeeded(event),
             OperationStatus::Failed => match commands::trim_failure_lines(event) {
-                Some(lines) => lines.iter().for_each(|line| self.surface.error(line)),
-                None => self
-                    .surface
-                    .error(&format!("error: {}", human_error_text(&event.label))),
+                Some(lines) => {
+                    lines.iter().for_each(|line| self.surface.error(line));
+                    self.explain_failure(event);
+                }
+                None => {
+                    self.surface
+                        .error(&format!("error: {}", human_event_error(event)));
+                    self.explain_failure(event);
+                }
             },
             OperationStatus::Unsupported if event.command == "save-identify" => {
                 self.warn_unsupported_lines(&event.label);
             }
-            OperationStatus::Unsupported => self
-                .surface
-                .warn(&format!("unsupported: {}", human_error_text(&event.label))),
+            OperationStatus::Unsupported => {
+                self.surface
+                    .warn(&format!("unsupported: {}", human_event_error(event)));
+                self.explain_failure(event);
+            }
             OperationStatus::Cancelled => self
                 .surface
                 .cancelled(&format!("cancelled: {}", event.label)),
             OperationStatus::Pending | OperationStatus::Running => {}
         }
     }
-}
-
-/// Drop the standard `validation failed: ` prefix, which only repeats the `error:` label. The
-/// event text keeps it because `classify_message` and JSON consumers match on it.
-pub(crate) fn human_error_text(label: &str) -> &str {
-    RomWeaverErrorKind::MESSAGE_PREFIXES
-        .iter()
-        .find(|(_, kind)| *kind == RomWeaverErrorKind::Validation)
-        .and_then(|(prefix, _)| label.strip_prefix(prefix))
-        .map_or(label, str::trim_start)
 }
 
 impl ProgressSink for HumanReporter {

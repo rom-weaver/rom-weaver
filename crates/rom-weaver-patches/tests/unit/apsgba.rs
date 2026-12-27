@@ -248,7 +248,11 @@ fn apply_rejects_source_checksum_mismatch() {
         )
         .expect_err("checksum mismatch");
 
-    assert!(error.to_string().contains("Source checksum invalid"));
+    assert!(
+        error
+            .to_string()
+            .contains("input checksum mismatch for crc16 at offset")
+    );
 }
 
 #[test]
@@ -296,7 +300,7 @@ fn apply_reports_same_checksum_error_in_parallel_and_single_thread_modes() {
 
     let single_message = single_error.to_string();
     let parallel_message = parallel_error.to_string();
-    assert!(single_message.contains("Source checksum invalid"));
+    assert!(single_message.contains("input checksum mismatch for crc16 at offset"));
     assert_eq!(single_message, parallel_message);
 }
 
@@ -413,7 +417,11 @@ fn apply_in_memory_rejects_a_source_checksum_mismatch() {
             &test_context_with_threads(&temp, 1).with_patch_apply_in_memory_limit(1 << 24),
         )
         .expect_err("in-memory apply must reject a bad source crc16");
-    assert!(error.to_string().contains("Source checksum invalid"));
+    assert!(
+        error
+            .to_string()
+            .contains("input checksum mismatch for crc16 at offset")
+    );
 }
 
 #[test]
@@ -445,7 +453,11 @@ fn apply_in_memory_rejects_a_target_checksum_mismatch() {
             &test_context_with_threads(&temp, 1).with_patch_apply_in_memory_limit(1 << 24),
         )
         .expect_err("in-memory apply must reject a bad target crc16");
-    assert!(error.to_string().contains("Target checksum invalid"));
+    assert!(
+        error
+            .to_string()
+            .contains("output checksum mismatch for crc16 at offset")
+    );
 }
 
 #[test]
@@ -472,7 +484,7 @@ fn apply_rejects_an_input_size_mismatch() {
             &test_context_with_threads(&temp, 1),
         )
         .expect_err("a short input must be rejected");
-    assert!(error.to_string().contains("APSGBA input size invalid"));
+    assert!(error.to_string().contains("input size mismatch; expected"));
 }
 
 #[test]
@@ -527,7 +539,11 @@ fn validate_rejects_a_source_checksum_mismatch() {
             &test_context_with_threads(&temp, 1),
         )
         .expect_err("validate must reject a bad source crc16");
-    assert!(error.to_string().contains("Source checksum invalid"));
+    assert!(
+        error
+            .to_string()
+            .contains("input checksum mismatch for crc16 at offset")
+    );
 }
 
 #[test]
@@ -551,7 +567,7 @@ fn validate_rejects_an_input_size_mismatch() {
             &test_context_with_threads(&temp, 1),
         )
         .expect_err("a short input must be rejected");
-    assert!(error.to_string().contains("APSGBA input size invalid"));
+    assert!(error.to_string().contains("input size mismatch; expected"));
 }
 
 #[test]
@@ -667,7 +683,9 @@ fn apply_streaming_rejects_a_target_checksum_mismatch() {
             )
             .expect_err("a bad target crc16 must be rejected");
         assert!(
-            error.to_string().contains("Target checksum invalid"),
+            error
+                .to_string()
+                .contains("output checksum mismatch for crc16 at offset"),
             "unexpected error at {threads} thread(s): {error}"
         );
     }
@@ -761,7 +779,7 @@ fn past_eof_source_checksum_errors_match_across_apply_paths() {
         &source,
         &patch,
         Some(
-            "validation failed: Source checksum invalid at offset 74; expected: 1d0e, Actual: 1d0f [patch.checksum_mismatch]",
+            "validation failed: input checksum mismatch for crc16 at offset 74; expected 1d0e, actual 1d0f [patch.checksum_mismatch]",
         ),
     );
 }
@@ -776,7 +794,7 @@ fn past_eof_target_checksum_errors_match_across_apply_paths() {
         &source,
         &patch,
         Some(
-            "validation failed: Target checksum invalid at offset 74; expected: 1d0e, Actual: 1d0f [patch.checksum_mismatch]",
+            "validation failed: output checksum mismatch for crc16 at offset 74; expected 1d0e, actual 1d0f [patch.checksum_mismatch]",
         ),
     );
 }
@@ -1267,13 +1285,13 @@ fn stored_crc_patch(case: &StoredCrcCase) -> (Vec<u8>, Vec<u8>, Vec<u8>, Option<
         let refused = [
             (
                 case.source_crc.is_refused(),
-                "Source",
+                "input",
                 source_crc,
                 &source_block,
             ),
             (
                 case.target_crc.is_refused(),
-                "Target",
+                "output",
                 target_crc,
                 &target_block,
             ),
@@ -1282,7 +1300,7 @@ fn stored_crc_patch(case: &StoredCrcCase) -> (Vec<u8>, Vec<u8>, Vec<u8>, Option<
         .find(|(refused, ..)| *refused);
         if let (None, Some((_, label, stored, bytes))) = (&error, refused) {
             error = Some(format!(
-                "validation failed: {label} checksum invalid at offset {offset}; expected: {stored:04x}, Actual: {:04x} [patch.checksum_mismatch]",
+                "validation failed: {label} checksum mismatch for crc16 at offset {offset}; expected {stored:04x}, actual {:04x} [patch.checksum_mismatch]",
                 reference_block_crc16(bytes)
             ));
         }

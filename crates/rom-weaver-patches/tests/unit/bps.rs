@@ -316,8 +316,10 @@ fn apply_fails_when_input_checksum_does_not_match() {
         .expect_err("checksum mismatch should fail");
 
     assert!(
-        error.to_string().contains("Input size invalid")
-            || error.to_string().contains("Input checksum invalid")
+        error.to_string().contains("input size mismatch; expected")
+            || error
+                .to_string()
+                .contains("input checksum mismatch for crc32; expected")
     );
 }
 
@@ -1053,7 +1055,11 @@ fn apply_fails_when_input_checksum_mismatches_at_matching_size() {
             &test_context_with_threads(&temp, 1),
         )
         .expect_err("input checksum mismatch should fail");
-    assert!(error.to_string().contains("Input checksum invalid"));
+    assert!(
+        error
+            .to_string()
+            .contains("input checksum mismatch for crc32; expected")
+    );
 }
 
 #[test]
@@ -1098,7 +1104,11 @@ fn apply_fails_when_output_checksum_mismatches() {
             &test_context_with_threads(&temp, 1),
         )
         .expect_err("output checksum mismatch should fail");
-    assert!(error.to_string().contains("Output checksum invalid"));
+    assert!(
+        error
+            .to_string()
+            .contains("output checksum mismatch for crc32; expected")
+    );
 }
 
 #[test]

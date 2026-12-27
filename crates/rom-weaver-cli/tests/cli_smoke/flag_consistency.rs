@@ -145,7 +145,7 @@ fn select_without_an_archive_is_refused_in_the_real_run_and_the_dry_run() {
     }
     files.fails(
         &["checksum", "roms.zip", "-s", "a.bin", "--no-extract"],
-        1,
+        2,
         "--no-extract opens none",
     );
     files.fails(
@@ -385,7 +385,7 @@ fn playlist_force_replaces_every_kind_of_output() {
     run("Game.zip", &[], 1);
     assert_eq!(fs::read(files.path("Game.zip")).unwrap(), b"old archive");
     // A run that fails after it accepted the output keeps the old one.
-    run("Game.zip", &["--force", "--codec", "bogus"], 1);
+    run("Game.zip", &["--force", "--codec", "bogus"], 2);
     assert_eq!(fs::read(files.path("Game.zip")).unwrap(), b"old archive");
     run("Game.zip", &["--force"], 0);
     files.run(&["extract", "Game.zip", "-o", "unpacked"], 0);
@@ -541,7 +541,7 @@ fn patch_commands_accept_the_short_format_flag() {
             "-o",
             "o",
         ],
-        1,
+        2,
         "requested output format is not registered",
     );
     for command in ["apply", "undo"] {
@@ -618,7 +618,7 @@ fn checksum_reports_every_file_and_then_fails() {
     // An option that suits no file is reported once.
     let output = files.run(
         &["checksum", "game.bin", "last.bin", "--expect-in", "size=16"],
-        1,
+        2,
     );
     assert!(output.stdout.is_empty());
     let stderr = String::from_utf8_lossy(&output.stderr);

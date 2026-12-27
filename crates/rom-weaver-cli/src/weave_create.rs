@@ -338,9 +338,8 @@ impl CliApp {
             return Ok(cheats);
         }
         let Some(rom) = args.rom.as_deref() else {
-            return Err(RomWeaverError::Validation(
-                "--cheat needs --input so the selection can be classified against the ROM"
-                    .to_string(),
+            return Err(RomWeaverError::usage(
+                "--cheat needs --input so the selection can be classified against the ROM",
             ));
         };
         let resolved = self.resolve_cheat_selection(rom, selection, context)?;
@@ -422,8 +421,8 @@ impl CliApp {
         let patch_basis = args.default_patch_basis.unwrap_or(PatchBasisMode::Auto);
         let cheats = self.weave_create_cheat_entries(args, context)?;
         if specs.is_empty() && cheats.is_empty() {
-            return Err(RomWeaverError::Validation(
-                "weave create requires at least one --patch or --cheat".to_string(),
+            return Err(RomWeaverError::usage(
+                "weave create requires at least one --patch or --cheat",
             ));
         }
         let algorithms = weave_create_algorithms(args)?;
@@ -515,14 +514,13 @@ impl CliApp {
         warnings: &mut Vec<String>,
     ) -> Result<Option<WeaveRom>> {
         if args.bundle_rom.is_some() && args.no_bundle_rom {
-            return Err(RomWeaverError::Validation(
-                "--weave-rom cannot be combined with --no-weave-rom".to_string(),
+            return Err(RomWeaverError::usage(
+                "--weave-rom cannot be combined with --no-weave-rom",
             ));
         }
         if args.bundle_rom.is_some() && args.rom.is_none() {
-            return Err(RomWeaverError::Validation(
-                "--weave-rom requires --input so the recorded checksums describe the real ROM"
-                    .to_string(),
+            return Err(RomWeaverError::usage(
+                "--weave-rom requires --input so the recorded checksums describe the real ROM",
             ));
         }
 
@@ -680,15 +678,13 @@ impl CliApp {
         specs: &[WeaveCreatePatchSpec],
     ) -> Result<()> {
         if !args.msu1.is_empty() && args.bundle.is_none() {
-            return Err(RomWeaverError::Validation(
-                "--msu1 requires a --weave archive".to_string(),
-            ));
+            return Err(RomWeaverError::usage("--msu1 requires a --weave archive"));
         }
         ensure_weave_create_sources_preserved(args, specs)?;
         if let Some(weave) = args.bundle.as_deref() {
             if weave_create_outputs_alias(&args.output, weave) {
-                return Err(RomWeaverError::Validation(
-                    "--output and --weave must name different files".to_string(),
+                return Err(RomWeaverError::usage(
+                    "--output and --weave must name different files",
                 ));
             }
             ensure_output_available(weave, args.force)?;
@@ -696,9 +692,8 @@ impl CliApp {
                 .extension()
                 .and_then(|extension| extension.to_str())
                 .ok_or_else(|| {
-                    RomWeaverError::Validation(
-                        "--weave path needs a creatable archive extension (for example .zip)"
-                            .to_string(),
+                    RomWeaverError::usage(
+                        "--weave path needs a creatable archive extension (for example .zip)",
                     )
                 })?;
             self.containers.find_creatable_by_name(format)?;
@@ -719,8 +714,8 @@ impl CliApp {
         if let Some(weave) = args.bundle.as_deref()
             && weave_create_outputs_alias_after_parent_checks(&args.output, weave)
         {
-            return Err(RomWeaverError::Validation(
-                "--output and --weave must name different files".to_string(),
+            return Err(RomWeaverError::usage(
+                "--output and --weave must name different files",
             ));
         }
         Ok(())
@@ -841,9 +836,8 @@ impl CliApp {
             .extension()
             .and_then(|extension| extension.to_str())
             .ok_or_else(|| {
-                RomWeaverError::Validation(
-                    "--weave path needs a creatable archive extension (for example .zip)"
-                        .to_string(),
+                RomWeaverError::usage(
+                    "--weave path needs a creatable archive extension (for example .zip)",
                 )
             })?;
         let handler = self.containers.find_creatable_by_name(format)?;
@@ -1370,7 +1364,7 @@ pub(crate) fn aligned_metadata<T: Clone>(
             .join(", ");
         format!("value(s) {extra} have no matching --patch")
     };
-    Err(RomWeaverError::Validation(format!(
+    Err(RomWeaverError::usage(format!(
         "{flag} must follow its --patch, once per --patch (or be left out entirely); got {} value(s) for {count} patch(es): {positions}",
         values.len()
     )))

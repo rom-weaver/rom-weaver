@@ -1279,7 +1279,11 @@ fn apply_rejects_input_that_matches_neither_source_nor_target() {
             )
             .expect_err("expected mismatch");
 
-        assert!(error.to_string().contains("RUP input validation failed"));
+        assert!(
+            error
+                .to_string()
+                .contains("input checksum mismatch for md5; expected")
+        );
     });
 }
 
@@ -1812,7 +1816,7 @@ fn apply_rejects_a_selected_endpoint_whose_checksum_does_not_match() {
     assert!(
         error
             .to_string()
-            .contains("RUP selected reverse endpoint checksum mismatch"),
+            .contains("input checksum mismatch for md5 to undo the patch"),
         "unexpected error: {error}"
     );
 }
@@ -1928,7 +1932,9 @@ fn apply_rejects_a_patch_whose_target_checksum_does_not_match_the_result() {
         )
         .expect_err("a wrong target md5 should fail");
     assert!(
-        error.to_string().contains("RUP target checksum mismatch"),
+        error
+            .to_string()
+            .contains("output checksum mismatch for md5; expected"),
         "unexpected error: {error}"
     );
 }

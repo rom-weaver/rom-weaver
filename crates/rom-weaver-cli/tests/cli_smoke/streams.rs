@@ -1558,14 +1558,14 @@ fn trim_stdout_explains_when_no_input_is_eligible() {
     let source = b"not a ROM";
     fs::write(input.path(), source).unwrap();
     let output = binary()
-        .args(["trim", input.path().to_str().unwrap(), "-o", "-"])
+        .args(["trim", input.path().to_str().unwrap(), "-o", "-", "-v"])
         .output()
         .unwrap();
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stdout.is_empty());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("no trim-eligible inputs found"), "{stderr}");
-    assert!(stderr.contains("[trim.unsupported_input]"), "{stderr}");
+    assert!(stderr.contains("code: trim.unsupported_input"), "{stderr}");
     assert_eq!(fs::read(input.path()).unwrap(), source);
 }
 

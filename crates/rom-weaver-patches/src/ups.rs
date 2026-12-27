@@ -23,7 +23,7 @@ use rom_weaver_core::{
     DEFAULT_BLOCK_CACHE_MAX_BLOCKS, DEFAULT_BLOCK_CACHE_SIZE_BYTES, FormatDescriptor, IoOp,
     IoResultExt, OperationContext, OperationReport, PatchApplyRequest, PatchCapabilities,
     PatchCreateRequest, PatchHandler, PatchValidateRequest, ProbeConfidence, Result,
-    RomWeaverError, SharedBlockCacheReader, SharedThreadPool,
+    RomWeaverError, SharedBlockCacheReader, SharedThreadPool, patch_checksum_mismatch,
 };
 
 const UPS_MAGIC: &[u8; 4] = b"UPS1";
@@ -145,11 +145,11 @@ impl PatchHandler for UpsPatchHandler {
         if scopes.target {
             let actual_output_checksum = crc32_path_cached(&request.output, context)?;
             if actual_output_checksum != output_checksum {
-                return Err(RomWeaverError::coded(
-                    rom_weaver_core::ERROR_CODE_PATCH_CHECKSUM_MISMATCH,
-                    format!(
-                        "Output checksum invalid; expected: {output_checksum:08x}, Actual: {actual_output_checksum:08x}"
-                    ),
+                return Err(patch_checksum_mismatch(
+                    "output",
+                    "crc32",
+                    format_args!("{output_checksum:08x}"),
+                    format_args!("{actual_output_checksum:08x}"),
                 ));
             }
         }
@@ -459,17 +459,14 @@ fn resolve_apply_target(
         }
     }
 
-    Err(RomWeaverError::coded(
-        rom_weaver_core::ERROR_CODE_PATCH_CHECKSUM_MISMATCH,
-        format!(
-            "UPS input validation failed; expected source size/checksum {} / {:08x} or target size/checksum {} / {:08x}, got {} / {:08x}",
-            patch.source_size,
-            patch.source_checksum,
-            patch.target_size,
-            patch.target_checksum,
-            input_len,
-            input_checksum
+    Err(patch_checksum_mismatch(
+        "input",
+        "crc32",
+        format_args!(
+            "{:08x} ({} bytes), or {:08x} ({} bytes) to undo the patch",
+            patch.source_checksum, patch.source_size, patch.target_checksum, patch.target_size,
         ),
+        format_args!("{input_checksum:08x} ({input_len} bytes)"),
     ))
 }
 

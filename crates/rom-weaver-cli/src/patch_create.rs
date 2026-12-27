@@ -893,20 +893,31 @@ impl CliApp {
         }
 
         let Some(handler) = self.patches.find_by_name(&requested_format) else {
-            let label = explicitly_unsupported_patch_reason_for_name(&requested_format)
-                .map(|reason| {
+            let (label, code) = match explicitly_unsupported_patch_reason_for_name(
+                &requested_format,
+            ) {
+                Some(reason) => (
                     format!(
                         "requested patch format `{requested_format}` is explicitly not supported: {reason}"
-                    )
-                })
-                .unwrap_or_else(|| self.patches.unregistered_create_format_message(&requested_format));
-            return Err(Box::new(OperationReport::failed(
-                OperationFamily::Patch,
-                Some(requested_format),
-                "probe",
-                label,
-                probe_threads.clone(),
-            )));
+                    ),
+                    rom_weaver_core::ERROR_CODE_OPERATION_UNSUPPORTED,
+                ),
+                None => (
+                    self.patches
+                        .unregistered_create_format_message(&requested_format),
+                    rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS,
+                ),
+            };
+            return Err(Box::new(
+                OperationReport::failed(
+                    OperationFamily::Patch,
+                    Some(requested_format),
+                    "probe",
+                    label,
+                    probe_threads.clone(),
+                )
+                .with_error_code(code),
+            ));
         };
         let sizes = self.inspect_patch_create_input_sizes(
             "patch-create",

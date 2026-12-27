@@ -833,7 +833,7 @@ fn identify_rejects_an_unknown_system_name() {
             "not-a-real-console",
             "--json",
         ],
-        1,
+        2,
     );
     let json = parse_single_json_line(&output);
     assert_eq!(json["status"], "failed");
@@ -1800,7 +1800,7 @@ fn database_install_group_rejects_unknown_groups_before_downloading() {
             temp.path().to_str().unwrap(),
             "--json",
         ],
-        1,
+        2,
     ));
     let text = report.to_string();
     assert!(text.contains("unknown identify pack group"), "{report}");

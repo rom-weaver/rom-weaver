@@ -151,14 +151,7 @@ pub(crate) fn run(
 ) -> ExitCode {
     let command_name = crate::CliApp::command_name(&command);
     if let Err(error) = validate(&command, &options, stdin_name) {
-        report_error(
-            &reporter,
-            options.json,
-            command_name,
-            "cli.invalid_stream",
-            &error,
-            2,
-        );
+        report_error(&reporter, command_name, "cli.invalid_stream", &error, 2);
         return ExitCode::from(2);
     }
     crate::init_logging(options.log_level, options.dep_trace, options.json);
@@ -171,43 +164,28 @@ pub(crate) fn run(
     ) {
         Ok(status) => status,
         Err(error) => {
-            report_error(
-                &reporter,
-                options.json,
-                command_name,
-                "cli.stream",
-                &error,
-                1,
-            );
-            ExitCode::FAILURE
+            let status = rom_weaver_core::failure_exit_code(Some(error.kind()), error.code());
+            report_error(&reporter, command_name, "cli.stream", &error, status);
+            ExitCode::from(status)
         }
     }
 }
 
 fn report_error(
     reporter: &Arc<dyn ProgressSink>,
-    json: bool,
     command: &str,
     code: &str,
     error: &RomWeaverError,
     status: u8,
 ) {
-    if json {
-        let mut event =
-            crate::native_output::error_event(command, "stream", code, &error.to_string(), status);
-        if event.status == OperationStatus::Failed {
-            event.error_kind = Some(error.kind());
-            event.error_code = error.code().map(str::to_owned);
-            event.error_fields = error.fields_json();
-        }
-        reporter.emit(event);
-    } else {
-        let message = error.to_string();
-        crate::render::write_stderr(format_args!(
-            "error: {}\n",
-            crate::render::display_text(crate::render::human_error_text(&message))
-        ));
+    let mut event =
+        crate::native_output::error_event(command, "stream", code, &error.to_string(), status);
+    if event.status == OperationStatus::Failed {
+        event.error_kind = Some(error.kind());
+        event.error_code = error.code().map(str::to_owned);
+        event.error_fields = error.fields_json();
     }
+    reporter.emit(event);
 }
 
 #[cfg(test)]

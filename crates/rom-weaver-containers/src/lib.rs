@@ -138,7 +138,7 @@ fn unsupported_create_codec_error(
     codec_name: &str,
     supported_codecs: &[&str],
 ) -> RomWeaverError {
-    RomWeaverError::Validation(format!(
+    RomWeaverError::usage(format!(
         "unsupported {format_name} codec `{codec_name}`; {}",
         supported_codec_clause(supported_codecs)
     ))

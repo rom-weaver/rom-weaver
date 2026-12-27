@@ -3247,7 +3247,11 @@ mod tests {
             ] {
                 let error = result.expect_err("invalid RVZ block size must fail");
                 assert!(
-                    matches!(error, RomWeaverError::Validation(ref message) if message.contains("--rvz-block-size must be a power of two from 32768 to 1073741824 bytes")),
+                    matches!(error, RomWeaverError::ValidationCode(_))
+                        && error.code() == Some("cli.invalid_arguments")
+                        && error.to_string().contains(
+                            "--rvz-block-size must be a power of two from 32768 to 1073741824 bytes"
+                        ),
                     "unexpected error: {error}"
                 );
                 assert!(!request.output.parent().expect("output parent").exists());
@@ -6552,7 +6556,11 @@ mod tests {
             )
             .expect_err("out-of-range level should fail");
         assert!(
-            matches!(error, RomWeaverError::Validation(ref message) if message.contains("z3ds level `1000` is out of range")),
+            matches!(error, RomWeaverError::ValidationCode(_))
+                && error.code() == Some("cli.invalid_arguments")
+                && error
+                    .to_string()
+                    .contains("z3ds level `1000` is out of range"),
             "unexpected error: {error:?}"
         );
 
@@ -6583,7 +6591,9 @@ mod tests {
             )
             .expect_err("unsupported codec should fail");
         assert!(
-            matches!(error, RomWeaverError::Validation(ref message) if message.contains("unsupported z3ds codec `lzma2`")),
+            matches!(error, RomWeaverError::ValidationCode(_))
+                && error.code() == Some("cli.invalid_arguments")
+                && error.to_string().contains("unsupported z3ds codec `lzma2`"),
             "unexpected error: {error:?}"
         );
 
@@ -6907,7 +6917,11 @@ mod tests {
             let error = RvzContainerHandler::validate_zstd_level(level)
                 .expect_err("level outside -7..=22 must be rejected");
             assert!(
-                matches!(error, RomWeaverError::Validation(ref message) if message.contains(&format!("level `{level}` is invalid for rvz codec `zstd` (expected -7..=22)"))),
+                matches!(error, RomWeaverError::ValidationCode(_))
+                    && error.code() == Some("cli.invalid_arguments")
+                    && error.to_string().contains(&format!(
+                        "level `{level}` is invalid for rvz codec `zstd` (expected -7..=22)"
+                    )),
                 "unexpected error: {error:?}"
             );
         }
@@ -7269,7 +7283,9 @@ mod tests {
             .parse_codec(Some("lzma2"), Some(-1), &execution)
             .expect_err("level -1 should fail");
         assert!(
-            matches!(error, RomWeaverError::Validation(ref message) if message.contains("out of range")),
+            matches!(error, RomWeaverError::ValidationCode(_))
+                && error.code() == Some("cli.invalid_arguments")
+                && error.to_string().contains("out of range"),
             "unexpected error: {error:?}"
         );
 

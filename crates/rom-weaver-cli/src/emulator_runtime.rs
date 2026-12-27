@@ -609,7 +609,9 @@ fn install(args: &InstallCommand, dry_run: bool) -> Result<Value> {
     if let Some(digest) = &args.sha256
         && !hex_digest(digest, 64)
     {
-        return Err(invalid("--sha256 requires exactly 64 hexadecimal digits"));
+        return Err(RomWeaverError::usage(
+            "--sha256 requires exactly 64 hexadecimal digits",
+        ));
     }
     if dry_run {
         return Ok(
@@ -641,7 +643,7 @@ fn install(args: &InstallCommand, dry_run: bool) -> Result<Value> {
             read_bounded(path, MAX_ARCHIVE_BYTES)?,
             args.sha256
                 .clone()
-                .ok_or_else(|| invalid("--archive requires --sha256"))?,
+                .ok_or_else(|| RomWeaverError::usage("--archive requires --sha256"))?,
         )
     } else {
         let checksum = download(&format!("{url}.sha256"), 1024)?;

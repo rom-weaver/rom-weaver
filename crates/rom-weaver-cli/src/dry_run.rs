@@ -608,14 +608,14 @@ impl CliApp {
             return self.plan_failed(command, OperationFamily::Patch, message);
         }
         if args.modified.is_some() && !args.codes.is_empty() {
-            return self.plan_failed(
+            return self.plan_usage_failed(
                 command,
                 OperationFamily::Patch,
                 "--modified cannot be combined with --code",
             );
         }
         if !args.plan && args.output.is_none() {
-            return self.plan_failed(
+            return self.plan_usage_failed(
                 command,
                 OperationFamily::Patch,
                 "patch create requires --output unless --plan is used",
@@ -1151,6 +1151,20 @@ impl CliApp {
         self.finish(
             command,
             OperationReport::failed(family, None, "validate", label.to_string(), None),
+        )
+    }
+
+    /// [`Self::plan_failed`] for a command line the real run refuses with the same exit code.
+    fn plan_usage_failed(
+        &self,
+        command: &str,
+        family: OperationFamily,
+        label: &str,
+    ) -> AppRunOutcome {
+        self.finish(
+            command,
+            OperationReport::failed(family, None, "validate", label.to_string(), None)
+                .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
         )
     }
 

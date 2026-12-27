@@ -158,9 +158,12 @@ pub(super) fn select_without_archive(
     source: &Path,
     no_extract: bool,
 ) -> RomWeaverError {
-    RomWeaverError::Validation(if no_extract {
-        format!("{flag} picks a file inside an archive, but --no-extract opens none; drop one")
-    } else if source.as_os_str() == "-" {
+    if no_extract {
+        return RomWeaverError::usage(format!(
+            "{flag} picks a file inside an archive, but --no-extract opens none; drop one"
+        ));
+    }
+    RomWeaverError::Validation(if source.as_os_str() == "-" {
         format!("{flag} picks a file inside an archive, and standard input is not one")
     } else {
         format!(
@@ -261,7 +264,7 @@ impl CliApp {
     ) -> Result<ResolvedChecksumSource> {
         let member = super::weave_parse::normalized_member_path(member, labels.source_label)?;
         if flags.no_extract {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "{} `{member}` requires extraction; remove --no-extract",
                 labels.source_label
             )));

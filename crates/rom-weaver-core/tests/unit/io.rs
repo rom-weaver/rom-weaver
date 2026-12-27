@@ -412,8 +412,11 @@ fn create_extract_output_file_separates_overwrite_refusal_from_other_failures() 
         .map(|_| ())
         .expect_err("an existing output must be refused");
     assert!(
-        matches!(&refusal, RomWeaverError::Validation(message)
-            if message.starts_with("refusing to overwrite existing output `")),
+        matches!(&refusal, RomWeaverError::ValidationCode(coded)
+        if coded.code() == "output.exists"
+            && coded.message().is_some_and(|message| {
+                message.starts_with("refusing to overwrite existing output `")
+            })),
         "{refusal}"
     );
     assert!(create_extract_output_file(&existing, true).is_ok());

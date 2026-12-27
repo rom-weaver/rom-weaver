@@ -220,10 +220,10 @@ impl CliApp {
     ) -> Result<WeaveParseResult> {
         let source = args.input.as_path();
         if !source.exists() {
-            return Err(RomWeaverError::Validation(format!(
-                "input path does not exist: `{}`",
-                source.display()
-            )));
+            return Err(RomWeaverError::coded(
+                rom_weaver_core::ERROR_CODE_INPUT_NOT_FOUND,
+                format!("input path does not exist: `{}`", source.display()),
+            ));
         }
         let loaded = self.load_weave_source(source)?;
         let weave = parse_weave_bytes(&loaded.bytes)?;

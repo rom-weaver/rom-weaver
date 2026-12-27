@@ -808,16 +808,17 @@ fn json_missing_subcommand_error_hides_internal_commands() {
         let json = run_single_json_event(&args, 2);
         let message = json["error"]["message"].as_str().expect("message");
         assert!(message.contains("requires a subcommand"), "{message}");
+        let error = json["error"].to_string();
         for hidden in ["ingest", "plan-extract-batch", "legacy-weave-apply"] {
-            assert!(!message.contains(hidden), "{hidden} leaked: {message}");
+            assert!(!error.contains(hidden), "{hidden} leaked: {error}");
         }
     }
     let json = run_single_json_event(&["--json"], 2);
     assert!(
-        json["error"]["message"]
-            .as_str()
-            .expect("message")
-            .contains("compress")
+        json["error"]["valid_values"]
+            .as_array()
+            .expect("valid values")
+            .contains(&serde_json::json!("compress"))
     );
 }
 
