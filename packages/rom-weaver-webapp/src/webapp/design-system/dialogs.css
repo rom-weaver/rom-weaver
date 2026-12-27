@@ -982,6 +982,9 @@
   font-size: 0.85rem;
   color: var(--ink-3);
 }
+.rw-app .unified-drop-step .rfb {
+  margin-block-start: var(--sp-m);
+}
 /* The wide dialog: places to add from, the open folder as a table, and its actions. */
 .rw-app .rfb-wide {
   flex: 1 1 auto;
@@ -1098,6 +1101,12 @@
 }
 .rw-app .rfb-wide .rfb-details {
   display: contents;
+}
+/* Both reserve the scrollbar's width, so the headings stay over their columns. */
+.rw-app .rfb-columns,
+.rw-app .rfb-wide .rfb-list {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .rw-app .rfb-columns .rfb-size,
 .rw-app .rfb-wide .rfb-size {
