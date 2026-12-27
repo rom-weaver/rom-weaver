@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { createLogger } from "../../../lib/logging.ts";
 import {
   copyEmulatorSaveSram,
+  type EmulatorSaveCopy,
   type EmulatorSaveSource,
   findSavesOfOtherVersions,
   rememberEmulatorGameKey,
+  undoEmulatorSaveCopy,
 } from "../../../storage/browser/emulator-saves.ts";
 import type { EmulatorSessionEntry } from "../emulator-session-store.ts";
 import { useUiLocalizer } from "../settings-context.tsx";
@@ -23,6 +26,8 @@ type SaveOffer = {
   saves: EmulatorSaveSource[];
   /** The save that the visitor chose, when the game stored a save of its own after the offer appeared. */
   replacement?: EmulatorSaveSource;
+  /** The copy that the game plays since it restarted at this save revision. */
+  copied?: { fileName: string; revision: number; undo: EmulatorSaveCopy };
 };
 
 type SaveOfferGame = Pick<
@@ -60,94 +65,135 @@ const useEmulatorSaveOffer = (game: SaveOfferGame | null, saveId: string | undef
   return { offer: offer && offer.entryId === id ? offer : undefined, setOffer };
 };
 
+/** The day of a save, with the year only when it is not this year. */
+const formatSaveDate = (updatedAt: number, locale: string) => {
+  const date = new Date(updatedAt);
+  const year = date.getFullYear() === new Date().getFullYear() ? undefined : "numeric";
+  return date.toLocaleDateString(locale, { day: "numeric", month: "short", year });
+};
+
+/** A row over the top of the running game that offers a copy, asks before it overwrites a save, and can undo it. */
 const EmulatorSaveOffer = ({
   disabled,
   game,
-  onCopied,
   onFailed,
+  onSaveChanged,
+  playerFrame,
   saveId,
 }: {
   disabled: boolean;
   game: SaveOfferGame | null;
-  onCopied: (entryId: string) => void;
-  onFailed: (reason: unknown) => void;
+  onFailed: (reason: unknown, action: "copy" | "undo") => void;
+  /** The stored save changed, so the caller MUST restart the game. */
+  onSaveChanged: (entryId: string) => void;
+  /** The element that holds the player. It goes away while the game restarts, and this component stays. */
+  playerFrame: Element | null;
   saveId: string | undefined;
 }) => {
   const localizer = useUiLocalizer();
   const { offer, setOffer } = useEmulatorSaveOffer(game, saveId);
-  const [copying, setCopying] = useState(false);
-  if (!(game && offer && saveId)) return null;
+  const [busy, setBusy] = useState(false);
+  if (!(game && offer && playerFrame && saveId)) return null;
+  const { copied, entryId, replacement, saves } = offer;
+  // A save that the visitor dropped since the copy is what the game plays now.
+  if (copied && copied.revision !== (game.savePreviewRevision ?? 0)) return null;
   const dismiss = () => setOffer(undefined);
-  const copy = async (source: EmulatorSaveSource, replace = false) => {
-    setCopying(true);
+  // The visitor can dismiss the offer, or load another game, while a copy runs.
+  const updateOffer = (change: Pick<SaveOffer, "copied" | "replacement">) =>
+    setOffer((current) => (current?.entryId === entryId ? { entryId, saves, ...change } : current));
+  const run = async (action: "copy" | "undo", change: () => Promise<void>) => {
+    setBusy(true);
     try {
+      await change();
+    } catch (reason) {
+      onFailed(reason, action);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const copy = (source: EmulatorSaveSource, replace = false) =>
+    run("copy", async () => {
       const outcome = await copyEmulatorSaveSram(
         { from: source.gameId, label: game.fileName, to: saveId },
         { replace },
       );
       if (outcome === "exists") {
-        // The visitor can dismiss the offer, or load another game, while the copy runs.
-        setOffer((current) => (current?.entryId === offer.entryId ? { ...current, replacement: source } : current));
+        updateOffer({ replacement: source });
         return;
       }
-      dismiss();
-      onCopied(offer.entryId);
-    } catch (reason) {
-      onFailed(reason);
-    } finally {
-      setCopying(false);
-    }
-  };
-  const { replacement } = offer;
-  if (replacement) {
-    return (
-      <Notice className="emulator-save-offer" id="emulator-save-offer" level="warn" onDismiss={dismiss}>
+      updateOffer({
+        copied: { fileName: source.label, revision: (game.savePreviewRevision ?? 0) + 1, undo: outcome },
+      });
+      onSaveChanged(entryId);
+    });
+  const undo = (saveCopy: EmulatorSaveCopy) =>
+    run("undo", async () => {
+      await undoEmulatorSaveCopy(saveCopy);
+      updateOffer({});
+      onSaveChanged(entryId);
+    });
+  const describe = (source: EmulatorSaveSource) => ({
+    date: formatSaveDate(source.updatedAt, localizer.locale),
+    fileName: source.label,
+  });
+  const isDisabled = disabled || busy;
+
+  if (copied) {
+    return createPortal(
+      <Notice className="emulator-save-offer" id="emulator-save-offer" level="info" onDismiss={dismiss}>
         <span className="emulator-save-offer-text">
-          <b>{localizer.message("ui.test.saveOffer.exists.summary")}</b>
-          <span className="emulator-save-offer-detail">
-            {localizer.message("ui.test.saveOffer.exists.detail", { fileName: replacement.label })}
-          </span>
+          <b>{localizer.message("ui.test.saveOffer.copied.summary", { fileName: copied.fileName })}</b>
+          <span>{localizer.message("ui.test.saveOffer.copied.detail")}</span>
         </span>
-        <span className="emulator-save-offer-actions">
-          <button
-            className="btn slim danger"
-            disabled={disabled || copying}
-            onClick={() => void copy(replacement, true)}
-            type="button"
-          >
-            {localizer.message("ui.test.saveOffer.exists.replace")}
-          </button>
-          <button className="btn slim ghost" disabled={copying} onClick={dismiss} type="button">
-            {localizer.message("ui.test.saveOffer.exists.keep")}
-          </button>
-        </span>
-      </Notice>
+        <button className="btn slim ghost" disabled={isDisabled} onClick={() => void undo(copied.undo)} type="button">
+          {localizer.message("ui.test.saveOffer.undo")}
+        </button>
+      </Notice>,
+      playerFrame,
     );
   }
-  return (
+  if (replacement) {
+    return createPortal(
+      <Notice
+        className="emulator-save-offer"
+        dismissLabel={localizer.message("ui.common.cancel")}
+        id="emulator-save-offer"
+        level="warn"
+        onDismiss={dismiss}
+      >
+        <span className="emulator-save-offer-text">
+          <b>{localizer.message("ui.test.saveOffer.exists.summary")}</b>
+          <span>{localizer.message("ui.test.saveOffer.exists.detail", describe(replacement))}</span>
+        </span>
+        <button
+          className="btn slim danger"
+          disabled={isDisabled}
+          onClick={() => void copy(replacement, true)}
+          type="button"
+        >
+          {localizer.message("ui.test.saveOffer.exists.replace")}
+        </button>
+      </Notice>,
+      playerFrame,
+    );
+  }
+  const title = (
+    <b>{localizer.message(saves.length > 1 ? "ui.test.saveOffer.summaryMany" : "ui.test.saveOffer.summary")}</b>
+  );
+  return createPortal(
     <Notice className="emulator-save-offer" id="emulator-save-offer" level="info" onDismiss={dismiss}>
-      <span className="emulator-save-offer-text">
-        <b>{localizer.message("ui.test.saveOffer.summary")}</b>
-        <span className="emulator-save-offer-detail">{localizer.message("ui.test.saveOffer.detail")}</span>
-      </span>
+      {saves.length > 1 ? title : null}
       <ul>
-        {offer.saves.map((source) => (
+        {saves.map((source) => (
           <li key={source.gameId}>
-            <span>
-              <span className="mono">{source.label}</span>
-              <span className="emulator-save-offer-detail">
-                {localizer.message("ui.test.saveOffer.savedAt", {
-                  date: new Date(source.updatedAt).toLocaleString(localizer.locale, {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  }),
-                })}
-              </span>
+            <span className="emulator-save-offer-text">
+              {saves.length > 1 ? null : title}
+              <span>{localizer.message("ui.test.saveOffer.source", describe(source))}</span>
             </span>
             <button
               aria-label={localizer.message("ui.test.saveOffer.copyNamed", { fileName: source.label })}
               className="btn slim primary"
-              disabled={disabled || copying}
+              disabled={isDisabled}
               onClick={() => void copy(source)}
               type="button"
             >
@@ -156,7 +202,8 @@ const EmulatorSaveOffer = ({
           </li>
         ))}
       </ul>
-    </Notice>
+    </Notice>,
+    playerFrame,
   );
 };
 

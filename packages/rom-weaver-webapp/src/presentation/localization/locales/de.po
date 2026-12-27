@@ -155,6 +155,21 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.test.saveOffer.detail"
+#~ msgstr "Kopiere ihn, um dort weiterzuspielen. Das Spiel startet neu, und der andere Spielstand bleibt unverändert. Die Kopie funktioniert eventuell nicht, wenn die Versionen Spielstände unterschiedlich speichern."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.test.saveOffer.exists.keep"
+#~ msgstr "Spielstand behalten"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.test.saveOffer.savedAt"
+#~ msgstr "gespeichert am {date}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", eine Ausgabe-Endung. Die Formatauswahl fügt die Endung hinzu; entferne sie, um einen doppelten Namen zu vermeiden."
 
@@ -372,6 +387,11 @@ msgstr "{fileName} ist im Emulator pausiert."
 #: src/presentation/localization/messages.ts
 msgid "ui.test.closedGame.summary"
 msgstr "{fileName} wurde geschlossen, um Speicher freizugeben."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.source"
+msgstr "{fileName}, {date}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1055,23 +1075,8 @@ msgstr "Während es pausiert war, wurde eine andere Aktion gestartet oder mehr a
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.test.saveUnread.summary"
-msgstr "Der gespeicherte Spielstand konnte nicht gelesen werden, daher wurde das Spiel ohne ihn gestartet."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.test.saveUnread.detail"
 msgstr "Ein vorhandener Spielstand bleibt unverändert. Was du jetzt im Spiel speicherst, wird daneben unter „Spielstände & Speicher“ abgelegt. Lade das Spiel erneut, um es noch einmal zu versuchen."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.saveNotStored.summary"
-msgstr "Dein letzter Spielstand konnte nicht gespeichert werden."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.saveNotStored.detail"
-msgstr "Gib Speicherplatz frei und speichere dann erneut."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2460,6 +2465,11 @@ msgstr "ROMs und Disc-Images in einem Schritt umwandeln."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.choiceConvertSave"
+msgstr "Spielstand umwandeln"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.target"
 msgstr "Umwandeln in"
 
@@ -2482,6 +2492,11 @@ msgstr "Beim Umwandeln bleiben deine Dateien unverändert. Mehrere Dateien gehen
 #: src/presentation/localization/messages.ts
 msgid "ui.convert.running"
 msgstr "Wird umgewandelt…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.copied.summary"
+msgstr "Kopiert von {fileName}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2510,13 +2525,13 @@ msgstr "Alles kopieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.test.saveOffer.detail"
-msgstr "Kopiere ihn, um dort weiterzuspielen. Das Spiel startet neu, und der andere Spielstand bleibt unverändert. Die Kopie funktioniert eventuell nicht, wenn die Versionen Spielstände unterschiedlich speichern."
+msgid "ui.identifyDrawer.copyName"
+msgstr "Name {name} kopieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identifyDrawer.copyName"
-msgstr "Name {name} kopieren"
+msgid "ui.test.saveOffer.summaryMany"
+msgstr "Einen dieser Spielstände kopieren?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2527,6 +2542,11 @@ msgstr "Spielstand kopieren"
 #: src/presentation/localization/messages.ts
 msgid "ui.test.saveOffer.copyNamed"
 msgstr "Spielstand von {fileName} kopieren"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.summary"
+msgstr "Diesen Spielstand kopieren?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2552,6 +2572,11 @@ msgstr "Die Ausgabe konnte nicht für EmulatorJS vorbereitet werden."
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.removeUnavailable"
 msgstr "Die Offline-Kopie konnte nicht entfernt werden. Versuche es erneut."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.undoFailed"
+msgstr "Das Kopieren konnte nicht rückgängig gemacht werden."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3755,6 +3780,11 @@ msgstr "Per Spielname gefunden – füge die ROM zur Prüfung hinzu"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.detail"
+msgstr "Gib Speicherplatz frei und speichere dann erneut."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.support.starNote"
 msgstr "Kostenlos, und es hilft anderen, rom-weaver zu finden."
 
@@ -4295,11 +4325,6 @@ msgstr "Diese offline vorhalten. Ausgeschaltete Datenbanken werden weiterhin gel
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.test.saveOffer.exists.keep"
-msgstr "Spielstand behalten"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.titleEmphasis"
 msgstr "Deine Dateien bleiben auf deinem Gerät."
 
@@ -4465,16 +4490,6 @@ msgstr "Geteilte Sitzung wird geladen…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.urlSession.romKept"
-msgstr "Die von dir hinzugefügte ROM wurde behalten."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.urlSession.romKeptDetail"
-msgstr "Die ROM aus diesem Link wurde nicht verwendet."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.loading"
 msgstr "Cheat-Datenbank dieses Systems wird geladen…"
 
@@ -4567,6 +4582,11 @@ msgstr "Alle optional machen"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.toolPlaylist"
 msgstr "Disc-Playlists erstellen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.noteConvertSave"
+msgstr "Damit er in einem anderen Emulator oder auf einer Flashcart lädt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5457,6 +5477,16 @@ msgstr "Die Ausgabe wird nicht überprüft - die Patches sind in falscher Reihen
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.overlap"
 msgstr "ÜBERLAPPUNG"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.replace"
+msgstr "Überschreiben"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.summary"
+msgstr "Deinen Spielstand überschreiben?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6445,11 +6475,6 @@ msgstr "Patch ersetzen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.test.saveOffer.exists.replace"
-msgstr "Spielstand ersetzen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.extract.replaceFile"
 msgstr "Datei ersetzen"
 
@@ -6477,11 +6502,6 @@ msgstr "Ausgewähltes SRAM ersetzen"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.replacementInput"
 msgstr "Ersatz-Patch-Datei oder Archiv"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.saveOffer.exists.detail"
-msgstr "Wenn du ihn durch den Spielstand von {fileName} ersetzt, wird er gelöscht."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6857,11 +6877,6 @@ msgstr "Savestate: {state} · SRAM: {sram}"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routeWeaveBody"
 msgstr "Lege Patch-Reihenfolge und Prüfsummen in einem Weave fest, das jemand nachspielen kann."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.saveOffer.savedAt"
-msgstr "gespeichert am {date}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7680,6 +7695,11 @@ msgstr "Das Spiel startet vielleicht nicht oder geht später kaputt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.copied.detail"
+msgstr "Das Spiel wurde neu gestartet."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.body"
 msgstr "Das Spiel läuft in deinem Browser. Das Player-Menü enthält Steuerung, Speicherstände und Spielstände."
 
@@ -7830,6 +7850,11 @@ msgstr "Das gespeicherte ROM hat keine SHA-1-Prüfsumme."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.urlSession.romKeptDetail"
+msgstr "Die ROM aus diesem Link wurde nicht verwendet."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.needsUnknown"
 msgstr "die ROM, die auf der Download-Seite des Patches genannt wird"
 
@@ -7837,6 +7862,11 @@ msgstr "die ROM, die auf der Download-Seite des Patches genannt wird"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.flowTestGet"
 msgstr "Sie läuft in diesem Tab in EmulatorJS, damit du den Patch prüfen kannst, bevor du ihn speicherst."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.urlSession.romKept"
+msgstr "Die von dir hinzugefügte ROM wurde behalten."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7862,6 +7892,11 @@ msgstr "Die Suche ist fehlgeschlagen."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.duplicateBody"
 msgstr "Die ausgewählten Eingaben scheinen dieselbe ROM zu sein. Als Original-ROM und modifizierte ROM verwenden?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveUnread.summary"
+msgstr "Der gespeicherte Spielstand konnte nicht gelesen werden, daher wurde das Spiel ohne ihn gestartet."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7987,16 +8022,6 @@ msgstr "Dieses CHD enthält eine CD mit mehr als einem Track. Wähle, wie die Tr
 #: src/presentation/localization/messages.ts
 msgid "error.CHECKSUM_MISMATCH"
 msgstr "Die Prüfsummen-Validierung ist fehlgeschlagen."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.saveOffer.summary"
-msgstr "Dieses Spiel hat noch keinen Spielstand, aber eine andere Version davon hat einen."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.saveOffer.exists.summary"
-msgstr "Dieses Spiel hat seit dem Öffnen einen Spielstand gespeichert."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8282,6 +8307,11 @@ msgstr "Codes eingeben"
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.unchanged"
 msgstr "Unverändert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.undo"
+msgstr "Rückgängig"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8700,6 +8730,11 @@ msgstr "Windows reserviert den Namen „{name}“."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.detail"
+msgstr "Mit {fileName}, {date}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.option.postApply.show"
 msgstr "Nur Schaltfläche"
 
@@ -8875,6 +8910,11 @@ msgstr "Deine Dateien liegen noch auf der Arbeitsfläche. Entferne sie zuerst, u
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.summary"
+msgstr "Dein letzter Spielstand konnte nicht gespeichert werden."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationAuthorityName"
 msgstr "deiner Suche"
 
@@ -8912,13 +8952,3 @@ msgstr "ZIP-Downloads sind in diesem Browser nicht verfügbar."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z und Weaves"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.choiceConvertSave"
-msgstr "Spielstand umwandeln"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.noteConvertSave"
-msgstr "Damit er in einem anderen Emulator oder auf einer Flashcart lädt."

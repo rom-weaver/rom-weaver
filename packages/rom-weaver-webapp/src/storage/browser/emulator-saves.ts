@@ -37,6 +37,8 @@ const assertPs2MemoryCard = (bytes: Uint8Array) => {
 };
 
 const savePreviews = new Map<string, Uint8Array>();
+/** Games whose copied save was undone while a player still holds it. The next player to load the save ends this. */
+const undoneCopies = new Set<string>();
 
 const setEmulatorSavePreview = (gameId: string, bytes: Uint8Array) => {
   savePreviews.set(gameId, new Uint8Array(bytes));
@@ -524,6 +526,13 @@ const findSavesOfOtherVersions = async (game: {
     .map((record) => ({ gameId: record.gameId, label: record.label, updatedAt: record.updatedAt }));
 };
 
+/** What [undoEmulatorSaveCopy] needs to put back the save that a copy took the place of. */
+type EmulatorSaveCopy = {
+  gameId: string;
+  sram: Uint8Array;
+  previous?: EmulatorSaveRecord;
+};
+
 /**
  * Copies the in-game save of one ROM to another. The source stays as it is, and its save state is not copied,
  * because a state holds the memory of the exact ROM that made it. `exists` means that the target has a save of its
@@ -532,9 +541,9 @@ const findSavesOfOtherVersions = async (game: {
 const copyEmulatorSaveSram = async (
   copy: { from: string; label: string; to: string },
   { replace = false }: { replace?: boolean } = {},
-): Promise<"copied" | "exists"> => {
+): Promise<EmulatorSaveCopy | "exists"> => {
   const { from, label, to } = copy;
-  let outcome: "copied" | "exists" | undefined;
+  let outcome: EmulatorSaveCopy | "exists" | undefined;
   await runTransaction("readwrite", (store) => {
     const source = store.get(from);
     source.onsuccess = () => {
@@ -549,14 +558,54 @@ const copyEmulatorSaveSram = async (
         }
         const next = { ...previous, gameId: to, gameName: to, label, sram, ...gameKeyField(to, previous) };
         store.put(copyRecord({ ...next, updatedAt: Date.now() }), to);
-        outcome = "copied";
+        outcome = { gameId: to, previous, sram };
       };
     };
   });
   if (!outcome) throw new Error("The save to copy no longer exists.");
-  if (outcome === "copied") clearEmulatorSavePreview(to);
-  logger.debug("copied SRAM from another version of the game", { from, outcome, replace, to });
+  const copied = outcome !== "exists";
+  if (copied) {
+    undoneCopies.delete(to);
+    clearEmulatorSavePreview(to);
+  }
+  logger.debug("copied SRAM from another version of the game", { copied, from, replace, to });
   return outcome;
+};
+
+/** The record from before a copy, with the save state that the game has now, or none when nothing is left. */
+const withoutSaveCopy = (
+  current: EmulatorSaveRecord | undefined,
+  previous: EmulatorSaveRecord | undefined,
+): EmulatorSaveRecord | undefined => {
+  const state = current?.state;
+  if (previous?.sram) return { ...previous, state };
+  return current && state ? { ...current, sram: undefined } : undefined;
+};
+
+/**
+ * Puts back the in-game save from before a copy, or none when there was none. Progress that the game stored since
+ * the copy stays as a conflicting copy. The caller MUST restart the game, because its player still holds the copy.
+ */
+const undoEmulatorSaveCopy = async ({ gameId, previous, sram }: EmulatorSaveCopy): Promise<void> => {
+  await runTransaction("readwrite", (store) => {
+    const request = store.get(gameId);
+    request.onsuccess = () => {
+      const current = normalizeRecord(request.result);
+      if (current?.sram && !isEmptySram(current.sram) && !bytesEqual(current.sram, sram)) {
+        storeConflict(store, gameId, {
+          ...current,
+          gameName: `${gameId}-conflict`,
+          label: `${current.label} (conflicting copy)`,
+        });
+      }
+      const restored = withoutSaveCopy(current, previous);
+      if (restored) store.put(copyRecord(restored), gameId);
+      else store.delete(gameId);
+    };
+  });
+  undoneCopies.add(gameId);
+  clearEmulatorSavePreview(gameId);
+  logger.debug("undid an SRAM copy", { gameId, restored: !!previous?.sram });
 };
 
 type UpdatePartResult = { record: EmulatorSaveRecord; written: boolean };
@@ -1254,6 +1303,7 @@ const answerSaveRequest = async (session: EmulatorSaveSession, kind: "load-sram"
   if (kind === "load-sram") {
     session.stored = { sram: record?.sram };
     session.conflictId = undefined;
+    undoneCopies.delete(gameId);
   }
   reply(copyBytes(kind === "load-state" ? record?.state : record?.sram) ?? null);
 };
@@ -1263,6 +1313,21 @@ const createSramUpdate = ({ gameId, gameLabel, gameName }: EmulatorSaveMessage, 
   if (isPs2Card) assertPs2MemoryCard(data);
   const name = gameName || gameId;
   return { data, gameId, gameName: name, label: isPs2Card ? PS2_MEMORY_CARD_LABEL : gameLabel || name };
+};
+
+const isSameSram = (sram: Uint8Array, other: Uint8Array | undefined) => !!other && bytesEqual(sram, other);
+
+/** Where a player's SRAM goes, given what storage holds now and what the player last read or wrote. */
+const choosePlayerSramTarget = (
+  data: Uint8Array,
+  { current, isUndone, loaded }: { current?: Uint8Array; isUndone: boolean; loaded?: Uint8Array },
+): "conflict" | "none" | "save" => {
+  const hasProgress = !isSameSram(data, loaded);
+  const canStore = current ? isBlankSram(current) || isSameSram(current, loaded) : hasProgress;
+  if (canStore && !isUndone) return "save";
+  // Without progress of its own, this player has nothing to keep.
+  if (!hasProgress || isEmptySram(data) || isSameSram(data, current)) return "none";
+  return "conflict";
 };
 
 /**
@@ -1287,19 +1352,19 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
   };
   const copy = { ...own, gameName: `${gameId}-conflict`, label: `${update.label} (conflicting copy)` };
   const saveId = conflictId ?? gameId;
+  // A player that still holds an undone copy MUST NOT bring it back.
+  const isUndone = !conflictId && undoneCopies.has(gameId);
   let nextConflictId = conflictId;
   await runTransaction("readwrite", (store) => {
     const request = store.get(saveId);
     request.onsuccess = () => {
       const previous = normalizeRecord(request.result);
-      const current = previous?.sram;
-      const isLoaded = (sram: Uint8Array) => !!stored.sram && bytesEqual(sram, stored.sram);
-      if (current ? isBlankSram(current) || isLoaded(current) : !isLoaded(data)) {
+      const target = choosePlayerSramTarget(data, { current: previous?.sram, isUndone, loaded: stored.sram });
+      if (target === "none") return;
+      if (target === "save") {
         store.put(copyRecord({ ...previous, ...(conflictId ? copy : own), gameId: saveId }), saveId);
         return;
       }
-      // Without progress of its own, this player has nothing to keep.
-      if (!current || isEmptySram(data) || isLoaded(data) || bytesEqual(data, current)) return;
       // An import replaces a whole record, so the copy carries the save state for when it is put to use.
       storeConflict(store, gameId, { ...previous, ...copy }, (storedId) => {
         nextConflictId = storedId;
@@ -1421,7 +1486,7 @@ const configureEmulatorSaveStorage = (enabled: boolean) => {
   saveStorageEnabled = enabled;
 };
 
-export type { EmulatorCardFile, EmulatorSaveRecord, EmulatorSaveSource, PendingTestSave };
+export type { EmulatorCardFile, EmulatorSaveCopy, EmulatorSaveRecord, EmulatorSaveSource, PendingTestSave };
 export {
   adoptEmulatorSave,
   isPs2MemoryCard,
@@ -1432,6 +1497,7 @@ export {
   clearPendingTestSave,
   clearEmulatorSavePreview,
   copyEmulatorSaveSram,
+  undoEmulatorSaveCopy,
   createEmulatorSaveExport,
   configureEmulatorSaveStorage,
   deleteEmulatorSave,

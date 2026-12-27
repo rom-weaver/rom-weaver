@@ -157,10 +157,11 @@ A hack, another revision, or another region of a game is a different ROM, so it 
 
 1. Load the hack or the other version in the Emulator.
 2. Select **Copy save** beside the save that you want to start with. The game restarts with the copy.
+3. To go back, select **Undo** in the message over the game. The game restarts with the save it had before, or with none.
 
 The save that you copy from stays as it is, and later progress in one version does not change the other. A copy may not work when the versions store their saves differently, so check the game's Continue menu. Save states are not copied, because a state fits only the ROM that made it.
 
-If the game stored a save after you opened it, the Emulator asks before it replaces that save. See [Versions of a game](../reference/formats.md#versions-of-a-game) for how rom-weaver recognizes them.
+If the game stored a save after you opened it, the Emulator asks before it overwrites that save. If the game stored progress between the copy and **Undo**, that progress stays in **Saves & storage** as a conflicting copy. See [Versions of a game](../reference/formats.md#versions-of-a-game) for how rom-weaver recognizes them.
 
 ## Load a save from another emulator
 

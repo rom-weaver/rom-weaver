@@ -4,13 +4,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EmulatorSaveOffer } from "../../../src/public/react/components/emulator-save-offer.tsx";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 
-const saves = vi.hoisted(() => ({ copy: vi.fn(), find: vi.fn(), remember: vi.fn() }));
+const saves = vi.hoisted(() => ({ copy: vi.fn(), find: vi.fn(), remember: vi.fn(), undo: vi.fn() }));
 
 vi.mock("../../../src/storage/browser/emulator-saves.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../src/storage/browser/emulator-saves.ts")>()),
   copyEmulatorSaveSram: saves.copy,
   findSavesOfOtherVersions: saves.find,
   rememberEmulatorGameKey: saves.remember,
+  undoEmulatorSaveCopy: saves.undo,
 }));
 
 const original = "a".repeat(40);
@@ -22,7 +23,8 @@ const gbaRom = (code: string) => {
 };
 const game = { blob: gbaRom("AXVE"), core: "gba", fileName: "hack.gba", id: "entry" };
 const source = { gameId: original, label: "original.gba", updatedAt: 1 };
-const onCopied = vi.fn();
+const saveCopy = { gameId: hack, sram: new Uint8Array([1]) };
+const onSaveChanged = vi.fn();
 const onFailed = vi.fn();
 
 const offerFor = (overrides: Partial<Parameters<typeof EmulatorSaveOffer>[0]["game"]> = {}) => (
@@ -30,8 +32,9 @@ const offerFor = (overrides: Partial<Parameters<typeof EmulatorSaveOffer>[0]["ga
     <EmulatorSaveOffer
       disabled={false}
       game={{ ...game, ...overrides }}
-      onCopied={onCopied}
       onFailed={onFailed}
+      onSaveChanged={onSaveChanged}
+      playerFrame={document.body}
       saveId={hack}
     />
   </RomWeaverSettingsProvider>
@@ -41,7 +44,8 @@ const copyButton = () => screen.findByRole("button", { name: "Copy save from ori
 
 beforeEach(() => {
   vi.clearAllMocks();
-  saves.copy.mockResolvedValue("copied");
+  saves.copy.mockResolvedValue(saveCopy);
+  saves.undo.mockResolvedValue(undefined);
   saves.find.mockResolvedValue([source]);
   saves.remember.mockResolvedValue(undefined);
 });
@@ -51,49 +55,73 @@ afterEach(cleanup);
 it("copies the save that the visitor picks and restarts the game", async () => {
   render(offerFor({ sourceSha1: original.toUpperCase() }));
   fireEvent.click(await copyButton());
-  await waitFor(() => expect(onCopied).toHaveBeenCalledExactlyOnceWith("entry"));
+  await waitFor(() => expect(onSaveChanged).toHaveBeenCalledExactlyOnceWith("entry"));
   expect(saves.remember).toHaveBeenCalledExactlyOnceWith(hack, "gba:AXV");
   expect(saves.find).toHaveBeenCalledExactlyOnceWith({ gameId: hack, gameKey: "gba:AXV", sourceId: original });
   expect(saves.copy).toHaveBeenCalledExactlyOnceWith(
     { from: original, label: "hack.gba", to: hack },
     { replace: false },
   );
-  expect(screen.queryByRole("status")).toBeNull();
 });
 
 it("asks before it replaces a save that the game stored after the offer appeared", async () => {
   saves.copy.mockResolvedValueOnce("exists");
   render(offerFor());
   fireEvent.click(await copyButton());
-  const replace = await screen.findByRole("button", { name: "Replace save" });
-  expect(onCopied).not.toHaveBeenCalled();
+  const replace = await screen.findByRole("button", { name: "Overwrite" });
+  expect(onSaveChanged).not.toHaveBeenCalled();
   fireEvent.click(replace);
-  await waitFor(() => expect(onCopied).toHaveBeenCalledOnce());
+  await waitFor(() => expect(onSaveChanged).toHaveBeenCalledOnce());
   expect(saves.copy).toHaveBeenLastCalledWith(expect.anything(), { replace: true });
 });
 
-it("keeps the game's own save when the visitor says so", async () => {
-  saves.copy.mockResolvedValueOnce("exists");
-  render(offerFor());
+it("undoes a copy, restarts the game, and offers the copy again", async () => {
+  const { rerender } = render(offerFor());
   fireEvent.click(await copyButton());
-  fireEvent.click(await screen.findByRole("button", { name: "Keep this save" }));
+  await waitFor(() => expect(onSaveChanged).toHaveBeenCalledOnce());
+  rerender(offerFor({ savePreviewRevision: 1 }));
+  expect(screen.getByRole("status").textContent).toContain("Copied from original.gba");
+  fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+  await waitFor(() => expect(onSaveChanged).toHaveBeenCalledTimes(2));
+  expect(saves.undo).toHaveBeenCalledExactlyOnceWith(saveCopy);
+  rerender(offerFor({ savePreviewRevision: 2 }));
+  await copyButton();
+});
+
+it("keeps Undo available when it fails", async () => {
+  const reason = new Error("full");
+  saves.undo.mockRejectedValueOnce(reason);
+  const { rerender } = render(offerFor());
+  fireEvent.click(await copyButton());
+  await waitFor(() => expect(onSaveChanged).toHaveBeenCalledOnce());
+  rerender(offerFor({ savePreviewRevision: 1 }));
+  fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+  await waitFor(() => expect(onFailed).toHaveBeenCalledExactlyOnceWith(reason, "undo"));
+  expect(onSaveChanged).toHaveBeenCalledOnce();
+  screen.getByRole("button", { name: "Undo" });
+});
+
+it("drops Undo when the visitor loads another save after the copy", async () => {
+  const { rerender } = render(offerFor());
+  fireEvent.click(await copyButton());
+  await waitFor(() => expect(onSaveChanged).toHaveBeenCalledOnce());
+  rerender(offerFor({ savePreviewRevision: 2 }));
   expect(screen.queryByRole("status")).toBeNull();
-  expect(saves.copy).toHaveBeenCalledOnce();
 });
 
 it("dismisses the offer and the replace question without copying", async () => {
-  const dismissNotice = () => fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+  const dismissNotice = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
   const { rerender } = render(offerFor());
   await copyButton();
-  dismissNotice();
+  dismissNotice("Dismiss");
   expect(screen.queryByRole("status")).toBeNull();
   expect(saves.copy).not.toHaveBeenCalled();
 
   saves.copy.mockResolvedValueOnce("exists");
   rerender(offerFor({ id: "next" }));
   fireEvent.click(await copyButton());
-  await screen.findByRole("button", { name: "Replace save" });
-  dismissNotice();
+  await screen.findByRole("button", { name: "Overwrite" });
+  dismissNotice("Cancel");
   expect(screen.queryByRole("status")).toBeNull();
   expect(saves.copy).toHaveBeenCalledOnce();
 });
@@ -113,7 +141,7 @@ it("reports a failed copy and leaves the offer up", async () => {
   saves.copy.mockRejectedValueOnce(reason);
   render(offerFor());
   fireEvent.click(await copyButton());
-  await waitFor(() => expect(onFailed).toHaveBeenCalledExactlyOnceWith(reason));
+  await waitFor(() => expect(onFailed).toHaveBeenCalledExactlyOnceWith(reason, "copy"));
   await copyButton();
 });
 

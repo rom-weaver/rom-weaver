@@ -380,7 +380,7 @@ describe("a stored save when a player is removed", () => {
 describe("a save copied from another version while the game runs", () => {
   const ORIGINAL = "b".repeat(40);
   const copyOriginal = async () => {
-    fireEvent.click(await screen.findByRole("button", { name: "Copy save from Imported save" }));
+    fireEvent.click(await screen.findByLabelText("Copy save from Imported save"));
     await settle();
   };
   const openHack = async () => {
@@ -426,6 +426,6 @@ describe("a save copied from another version while the game runs", () => {
     act(() =>
       addEntry(entry({ blob: new Blob([rom]), checksum: ORIGINAL, core: "gba", fileName: "hack.gba", id: "hack" })),
     );
-    await screen.findByRole("button", { name: "Copy save from game.gba" });
+    await screen.findByLabelText("Copy save from game.gba");
   });
 });

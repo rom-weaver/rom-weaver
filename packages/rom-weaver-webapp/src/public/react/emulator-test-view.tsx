@@ -275,6 +275,12 @@ type EmulatorTestViewProps = {
   pageDrop?: PageFileDrop | null;
 };
 
+/** The save offer reports the restarts it makes, except when the player could not take the save. */
+const isReportedByOffer = (
+  isOfferRestart: boolean,
+  { isPreviewOnly, saveLoadStatus }: { isPreviewOnly: boolean; saveLoadStatus: "failed" | "loaded" | undefined },
+) => isOfferRestart && !isPreviewOnly && saveLoadStatus !== "failed";
+
 const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) => {
   const { currentGameId, entries } = useEmulatorSession();
   const closedGameName = useClosedGameName();
@@ -318,6 +324,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     status: "loaded" | "failed";
   }>();
   const [dismissedSaveMessage, setDismissedSaveMessage] = useState<string>();
+  const [offerRestart, setOfferRestart] = useState<string>();
+  const [playerFrame, setPlayerFrame] = useState<HTMLDivElement | null>(null);
   // The running game whose stored save could not be read.
   const [unreadSaveId, setUnreadSaveId] = useState<string>();
   const [fullscreen, setFullscreen] = useState(false);
@@ -405,6 +413,10 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   loadedGameRef.current = currentGame && currentIdentity ? { game: currentGame, identity: currentIdentity } : undefined;
   // A ref, because a language change MUST NOT register the running player again.
   const localizerRef = useLatestRef(localizer);
+  const attachPlayerFrame = useCallback((frame: HTMLDivElement | null) => {
+    playerFrameRef.current = frame;
+    setPlayerFrame(frame);
+  }, []);
   const registerPlayerFrame = useCallback(
     (frame: HTMLIFrameElement | null) => {
       iframeRef.current = frame;
@@ -544,6 +556,13 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       : undefined;
   // The status is part of the key, so a failure still shows after the visitor dismisses the wait.
   const saveMessageKey = `${currentGame?.id}:${savePreviewRevision}:${saveLoadStatus}`;
+  const showSaveMessage =
+    savePreviewRevision > 0 &&
+    dismissedSaveMessage !== saveMessageKey &&
+    !isReportedByOffer(offerRestart === `${currentGame?.id}:${savePreviewRevision}`, {
+      isPreviewOnly: previewOnlyGameId === currentGame?.id,
+      saveLoadStatus,
+    });
   let saveLoadMessage = "Waiting for EmulatorJS to load the save bytes.";
   if (saveLoadStatus === "loaded") {
     saveLoadMessage =
@@ -1466,19 +1485,21 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
               <EmulatorSaveOffer
                 disabled={loadingGame}
                 game={currentGame}
-                onCopied={(entryId) => {
+                onFailed={(reason, action) => {
+                  const summary = localizer.message(
+                    action === "undo" ? "ui.test.saveOffer.undoFailed" : "ui.test.saveOffer.failed",
+                  );
+                  setError({ ...errorFields(reason, summary), summary });
+                }}
+                onSaveChanged={(entryId) => {
                   setPreviewOnlyGameId(undefined);
+                  setOfferRestart(`${entryId}:${savePreviewRevision + 1}`);
                   restartCurrentGameWithSave(entryId);
                 }}
-                onFailed={(reason) =>
-                  setError({
-                    ...errorFields(reason, localizer.message("ui.test.saveOffer.failed")),
-                    summary: localizer.message("ui.test.saveOffer.failed"),
-                  })
-                }
+                playerFrame={playerFrame}
                 saveId={saveId}
               />
-              {savePreviewRevision && dismissedSaveMessage !== saveMessageKey ? (
+              {showSaveMessage ? (
                 <div className="emulator-save-status">
                   <p
                     className={join(
@@ -1527,7 +1548,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                     ]
                       .filter(Boolean)
                       .join(" ")}
-                    ref={playerFrameRef}
+                    ref={attachPlayerFrame}
                     style={{ "--emulator-aspect": getEmulatorJsAspectRatio(currentCore) } as CSSProperties}
                   >
                     <iframe

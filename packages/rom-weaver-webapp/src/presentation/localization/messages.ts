@@ -1095,16 +1095,43 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.test.saveOffer.summary": msg({
     id: "ui.test.saveOffer.summary",
-    message: "This game has no save yet, but another version of it does.",
+    message: "Copy this save?",
   }),
-  "ui.test.saveOffer.detail": msg({
-    id: "ui.test.saveOffer.detail",
-    message:
-      "Copy it to start from there. The game restarts, and the other save stays as it is. The copy may not work if the versions store saves differently.",
+  "ui.test.saveOffer.summaryMany": msg({
+    id: "ui.test.saveOffer.summaryMany",
+    message: "Copy one of these saves?",
   }),
-  "ui.test.saveOffer.savedAt": msg({
-    id: "ui.test.saveOffer.savedAt",
-    message: "saved {date}",
+  "ui.test.saveOffer.source": msg({
+    id: "ui.test.saveOffer.source",
+    message: "{fileName}, {date}",
+  }),
+  "ui.test.saveOffer.exists.summary": msg({
+    id: "ui.test.saveOffer.exists.summary",
+    message: "Overwrite your save?",
+  }),
+  "ui.test.saveOffer.exists.detail": msg({
+    id: "ui.test.saveOffer.exists.detail",
+    message: "With {fileName}, {date}",
+  }),
+  "ui.test.saveOffer.exists.replace": msg({
+    id: "ui.test.saveOffer.exists.replace",
+    message: "Overwrite",
+  }),
+  "ui.test.saveOffer.copied.summary": msg({
+    id: "ui.test.saveOffer.copied.summary",
+    message: "Copied from {fileName}",
+  }),
+  "ui.test.saveOffer.copied.detail": msg({
+    id: "ui.test.saveOffer.copied.detail",
+    message: "The game restarted.",
+  }),
+  "ui.test.saveOffer.undo": msg({
+    id: "ui.test.saveOffer.undo",
+    message: "Undo",
+  }),
+  "ui.test.saveOffer.undoFailed": msg({
+    id: "ui.test.saveOffer.undoFailed",
+    message: "Could not undo the copy.",
   }),
   "ui.test.saveOffer.copy": msg({
     id: "ui.test.saveOffer.copy",
@@ -1113,22 +1140,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.test.saveOffer.copyNamed": msg({
     id: "ui.test.saveOffer.copyNamed",
     message: "Copy save from {fileName}",
-  }),
-  "ui.test.saveOffer.exists.summary": msg({
-    id: "ui.test.saveOffer.exists.summary",
-    message: "This game has stored a save since you opened it.",
-  }),
-  "ui.test.saveOffer.exists.detail": msg({
-    id: "ui.test.saveOffer.exists.detail",
-    message: "Replacing it with the save from {fileName} deletes it.",
-  }),
-  "ui.test.saveOffer.exists.replace": msg({
-    id: "ui.test.saveOffer.exists.replace",
-    message: "Replace save",
-  }),
-  "ui.test.saveOffer.exists.keep": msg({
-    id: "ui.test.saveOffer.exists.keep",
-    message: "Keep this save",
   }),
   "ui.test.saveOffer.failed": msg({
     id: "ui.test.saveOffer.failed",
