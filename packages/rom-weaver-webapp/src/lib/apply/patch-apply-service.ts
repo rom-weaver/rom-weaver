@@ -11,6 +11,7 @@ import {
   type PatchFileInstance,
 } from "../input/binary-service.ts";
 import type { InputAsset } from "../input/input-assets.ts";
+import { omitUndefined } from "../omit-undefined.ts";
 import { isXdeltaPatchExtension } from "../patch-format-classification.ts";
 import { getExpectedPatchHeaderMagic } from "../patch-header-magic.ts";
 import { getFileNameExtension } from "../path-utils.ts";
@@ -165,44 +166,24 @@ const patchProbeRequirementsFromDescriptor = (
 ): PatchProbeRequirements | undefined => {
   if (!descriptor) return undefined;
   const format = descriptor.format && descriptor.format !== "unknown" ? descriptor.format.toUpperCase() : undefined;
-  const minimumSourceSize = toOptionalFiniteInt(descriptor.minimumSourceSize);
-  const sourceSize = toOptionalFiniteInt(descriptor.sourceSize);
-  const targetSize = toOptionalFiniteInt(descriptor.targetSize);
-  const recordCount = toOptionalFiniteInt(descriptor.recordCount);
-  const sourceCrc32 = toOptionalCrc32Hex(descriptor.sourceCrc32);
-  const targetCrc32 = toOptionalCrc32Hex(descriptor.targetCrc32);
-  const patchCrc32 = toOptionalCrc32Hex(descriptor.patchCrc32);
-  const filenameCrc32 = toOptionalCrc32Hex(descriptor.filenameChecksums?.crc32);
-  const hasSourceChecksums = !!descriptor.sourceChecksumVariants?.length;
   const sourceTitles = [
     ...new Set(descriptor.sourceIdentification?.matches.map((match) => match.name.trim()).filter(Boolean) || []),
   ];
-  if (!(
-    format ||
-    hasSourceChecksums ||
-    minimumSourceSize !== undefined ||
-    sourceSize !== undefined ||
-    targetSize !== undefined ||
-    sourceCrc32 ||
-    targetCrc32 ||
-    patchCrc32 ||
-    filenameCrc32 ||
-    sourceTitles.length
-  ))
-    return undefined;
-  return {
-    ...(filenameCrc32 ? { filenameCrc32 } : {}),
-    ...(format ? { format } : {}),
-    ...(hasSourceChecksums ? { hasSourceChecksums } : {}),
-    ...(minimumSourceSize === undefined ? {} : { minimumSourceSize }),
-    ...(patchCrc32 ? { patchCrc32 } : {}),
-    ...(recordCount === undefined ? {} : { recordCount }),
-    ...(sourceCrc32 ? { sourceCrc32 } : {}),
-    ...(sourceTitles.length ? { sourceTitles } : {}),
-    ...(sourceSize === undefined ? {} : { sourceSize }),
-    ...(targetCrc32 ? { targetCrc32 } : {}),
-    ...(targetSize === undefined ? {} : { targetSize }),
-  };
+  const requirements = omitUndefined<PatchProbeRequirements>({
+    filenameCrc32: toOptionalCrc32Hex(descriptor.filenameChecksums?.crc32),
+    format,
+    hasSourceChecksums: descriptor.sourceChecksumVariants?.length ? true : undefined,
+    minimumSourceSize: toOptionalFiniteInt(descriptor.minimumSourceSize),
+    patchCrc32: toOptionalCrc32Hex(descriptor.patchCrc32),
+    recordCount: toOptionalFiniteInt(descriptor.recordCount),
+    sourceCrc32: toOptionalCrc32Hex(descriptor.sourceCrc32),
+    sourceTitles: sourceTitles.length ? sourceTitles : undefined,
+    sourceSize: toOptionalFiniteInt(descriptor.sourceSize),
+    targetCrc32: toOptionalCrc32Hex(descriptor.targetCrc32),
+    targetSize: toOptionalFiniteInt(descriptor.targetSize),
+  });
+  // A record count alone requires nothing of the source.
+  return Object.keys(requirements).some((key) => key !== "recordCount") ? requirements : undefined;
 };
 
 // Resolve a staged patch's apply-preflight requirements from the consolidated `ingest` command
@@ -335,6 +316,89 @@ const resolveMemberTarget = (
   );
 };
 
+/** What the per-patch target rules read; `targets` fills up in patch order. */
+type PatchTargetContext = {
+  patchableAssets: InputAsset[];
+  patchIndexById: Map<string, number>;
+  rule: BareMemberRule;
+  targets: InputAsset[];
+};
+
+const indexPatchIds = (patchCount: number, patchIds: Array<string | undefined> | undefined): Map<string, number> => {
+  const patchIndexById = new Map<string, number>();
+  for (let index = 0; index < patchCount; index++) {
+    const id = patchIds?.[index]?.trim();
+    if (!id) continue;
+    if (patchIndexById.has(id)) throw new Error(`Patch id is duplicated: ${id}`);
+    patchIndexById.set(id, index);
+  }
+  return patchIndexById;
+};
+
+/** The ROM target of the earlier patch a reference names. */
+const resolveProducerTarget = (
+  index: number,
+  producerId: string,
+  referenceKind: "input" | "target",
+  { patchIndexById, targets }: PatchTargetContext,
+): InputAsset => {
+  const producerIndex = patchIndexById.get(producerId);
+  if (producerIndex === undefined || producerIndex >= index)
+    throw new Error(`Patch ${index + 1} ${referenceKind} producer is unavailable: ${producerId}`);
+  const producerTarget = targets[producerIndex];
+  if (!producerTarget)
+    throw new Error(`Patch ${index + 1} ${referenceKind} producer has no resolved ROM target: ${producerId}`);
+  return producerTarget;
+};
+
+/** The leaf a patch's lane reference names, or undefined when the reference names no leaf. */
+const resolveReferencedTarget = (
+  index: number,
+  targetRef: PatchInputRef | undefined,
+  inputRef: PatchInputRef | undefined,
+  context: PatchTargetContext,
+): InputAsset | undefined => {
+  const laneRef = targetRef || inputRef;
+  if (!laneRef) return undefined;
+  if ("patch" in laneRef) return resolveProducerTarget(index, laneRef.patch, targetRef ? "target" : "input", context);
+  if ("rom" in laneRef && laneRef.member)
+    return resolveMemberTarget(index, laneRef.member, context.patchableAssets, context.rule);
+  return undefined;
+};
+
+const resolveReadTarget = (
+  index: number,
+  inputRef: PatchInputRef,
+  context: PatchTargetContext,
+): InputAsset | undefined => {
+  if ("patch" in inputRef) return resolveProducerTarget(index, inputRef.patch, "input", context);
+  if (!inputRef.member) return undefined;
+  const { patchableAssets, rule } = context;
+  const readTarget = findMemberTarget(index, inputRef.member, patchableAssets, rule);
+  // The worker receives the lone leaf as a bare file and would bind the unknown member to it,
+  // so reject a member the leaf does not stand in for, as the CLI does.
+  const unbound = readTarget ? undefined : describeUnboundInputMember(inputRef.member, patchableAssets, rule);
+  if (unbound) throw new Error(`Patch ${index + 1} ROM member was not found: ${inputRef.member}; ${unbound}`);
+  // Otherwise an unknown member stays with the worker, which resolves members
+  // against the leaf it receives.
+  return readTarget;
+};
+
+/** Rejects a patch that reads one known leaf and writes another. */
+const assertReadsFromWriteTarget = (index: number, inputRef: PatchInputRef, context: PatchTargetContext): void => {
+  const writeTarget = context.targets[index];
+  if (!writeTarget) throw new Error(`Patch ${index + 1} target was not resolved`);
+  const readTarget = resolveReadTarget(index, inputRef, context);
+  if (!readTarget || readTarget.id === writeTarget.id) return;
+  // The worker receives one leaf file per target, so a read from another
+  // known leaf can only fail inside the worker. Reject it here instead.
+  throw new Error(
+    `Patch ${index + 1} source ${describeAssetLeaf(readTarget)} and target ${describeAssetLeaf(
+      writeTarget,
+    )} are different; the browser cannot apply this reference`,
+  );
+};
+
 const resolvePatchTargets = async (
   assets: InputAsset[],
   patches: ParsedPatchLike[],
@@ -353,65 +417,22 @@ const resolvePatchTargets = async (
       patches.map((_, index) => ({ input: patchInputs?.[index], target: patchTargetRefs?.[index] })),
     );
   const targets: InputAsset[] = [];
-  const patchIndexById = new Map<string, number>();
+  const context: PatchTargetContext = {
+    patchableAssets,
+    patchIndexById: indexPatchIds(patches.length, patchIds),
+    rule,
+    targets,
+  };
   for (let index = 0; index < patches.length; index++) {
-    const id = patchIds?.[index]?.trim();
-    if (!id) continue;
-    if (patchIndexById.has(id)) throw new Error(`Patch id is duplicated: ${id}`);
-    patchIndexById.set(id, index);
-  }
-  for (let index = 0; index < patches.length; index++) {
-    const targetRef = patchTargetRefs?.[index];
-    const laneRef = targetRef || patchInputs?.[index];
-    const referenceKind = targetRef ? "target" : "input";
-    if (laneRef && "patch" in laneRef) {
-      const producerIndex = patchIndexById.get(laneRef.patch);
-      if (producerIndex === undefined || producerIndex >= index)
-        throw new Error(`Patch ${index + 1} ${referenceKind} producer is unavailable: ${laneRef.patch}`);
-      const producerTarget = targets[producerIndex];
-      if (!producerTarget)
-        throw new Error(`Patch ${index + 1} ${referenceKind} producer has no resolved ROM target: ${laneRef.patch}`);
-      targets.push(producerTarget);
-      continue;
-    }
-    if (laneRef && "rom" in laneRef && laneRef.member) {
-      targets.push(resolveMemberTarget(index, laneRef.member, patchableAssets, rule));
-      continue;
-    }
-    targets.push(await resolvePatchTarget(index, patches[index], patchableAssets, patchTargets?.[index]));
+    targets.push(
+      resolveReferencedTarget(index, patchTargetRefs?.[index], patchInputs?.[index], context) ??
+        (await resolvePatchTarget(index, patches[index], patchableAssets, patchTargets?.[index])),
+    );
   }
 
   for (let index = 0; index < patches.length; index++) {
-    const targetRef = patchTargetRefs?.[index];
     const inputRef = patchInputs?.[index];
-    if (!(targetRef && inputRef)) continue;
-    const writeTarget = targets[index];
-    if (!writeTarget) throw new Error(`Patch ${index + 1} target was not resolved`);
-    let readTarget: InputAsset | undefined;
-    if ("patch" in inputRef) {
-      const producerIndex = patchIndexById.get(inputRef.patch);
-      if (producerIndex === undefined || producerIndex >= index)
-        throw new Error(`Patch ${index + 1} input producer is unavailable: ${inputRef.patch}`);
-      readTarget = targets[producerIndex];
-      if (!readTarget)
-        throw new Error(`Patch ${index + 1} input producer has no resolved ROM target: ${inputRef.patch}`);
-    } else if (inputRef.member) {
-      readTarget = findMemberTarget(index, inputRef.member, patchableAssets, rule);
-      // The worker receives the lone leaf as a bare file and would bind the unknown member to it,
-      // so reject a member the leaf does not stand in for, as the CLI does.
-      const unbound = readTarget ? undefined : describeUnboundInputMember(inputRef.member, patchableAssets, rule);
-      if (unbound) throw new Error(`Patch ${index + 1} ROM member was not found: ${inputRef.member}; ${unbound}`);
-      // Otherwise an unknown member stays with the worker, which resolves members
-      // against the leaf it receives.
-    }
-    if (!readTarget || readTarget.id === writeTarget.id) continue;
-    // The worker receives one leaf file per target, so a read from another
-    // known leaf can only fail inside the worker. Reject it here instead.
-    throw new Error(
-      `Patch ${index + 1} source ${describeAssetLeaf(readTarget)} and target ${describeAssetLeaf(
-        writeTarget,
-      )} are different; the browser cannot apply this reference`,
-    );
+    if (patchTargetRefs?.[index] && inputRef) assertReadsFromWriteTarget(index, inputRef, context);
   }
   return targets;
 };

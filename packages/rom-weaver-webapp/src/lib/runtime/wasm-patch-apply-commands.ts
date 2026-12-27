@@ -62,57 +62,36 @@ const getPatchApplyOutputHeader = (
   return outputHeader === "keep" || outputHeader === "strip" ? outputHeader : "auto";
 };
 
+/** Reads a list option by its camelCase name, falling back to its wire name. */
+const getListOption = (options: Record<string, unknown> | null, name: string, wireName: string) => {
+  const value = options?.[name];
+  if (Array.isArray(value)) return value;
+  const wireValue = options?.[wireName];
+  return Array.isArray(wireValue) ? wireValue : [];
+};
+
+const getTextListOption = (options: Record<string, unknown> | null, name: string, wireName: string) =>
+  getListOption(options, name, wireName).map((value) => String(value || ""));
+
 const getPatchApplyCommandOptions = (input: RuntimePatchApplyWorkerInput) => {
   const options = asRecord(input.options);
   const removeHeader = Boolean((input.options as { removeHeader?: unknown } | undefined)?.removeHeader);
   const addHeader = Boolean((input.options as { addHeader?: unknown } | undefined)?.addHeader);
   return {
-    cheatRecords: Array.isArray(options?.cheatRecords)
-      ? options.cheatRecords
-      : Array.isArray(options?.cheat_records)
-        ? options.cheat_records
-        : [],
-    cheatPositions: Array.isArray(options?.cheatPositions)
-      ? options.cheatPositions
-      : Array.isArray(options?.cheat_positions)
-        ? options.cheat_positions
-        : [],
+    cheatRecords: getListOption(options, "cheatRecords", "cheat_records"),
+    cheatPositions: getListOption(options, "cheatPositions", "cheat_positions"),
     headerModes: getPatchApplyHeaderModes(options, removeHeader),
     ignoreChecksumValidation:
       (input.options as { requireInputChecksumMatch?: unknown } | undefined)?.requireInputChecksumMatch !== true,
     n64ByteOrders: getPatchApplyN64ByteOrders(options).map((mode) => normalizeN64ByteOrder(mode) || "auto"),
     outputHeader: getPatchApplyOutputHeader(options, removeHeader, addHeader),
     defaultPatchBasis: normalizePatchApplyDefaultBasis(input.options),
-    patchBasis: Array.isArray(options?.patchBasis)
-      ? (options.patchBasis as PatchBasisMode[])
-      : Array.isArray(options?.patch_basis)
-        ? (options.patch_basis as PatchBasisMode[])
-        : [],
-    patchIds: Array.isArray(options?.patchIds)
-      ? options.patchIds.map((value) => String(value || ""))
-      : Array.isArray(options?.patch_id)
-        ? options.patch_id.map((value) => String(value || ""))
-        : [],
-    patchInputs: Array.isArray(options?.patchInputs)
-      ? options.patchInputs
-      : Array.isArray(options?.patch_input)
-        ? options.patch_input
-        : [],
-    patchTargets: Array.isArray(options?.patchTargets)
-      ? options.patchTargets
-      : Array.isArray(options?.patch_target)
-        ? options.patch_target
-        : [],
-    patchInputChecks: Array.isArray(options?.patchInputChecks)
-      ? options.patchInputChecks.map((value) => String(value || ""))
-      : Array.isArray(options?.patch_input_check)
-        ? options.patch_input_check.map((value) => String(value || ""))
-        : [],
-    patchOutputChecks: Array.isArray(options?.patchOutputChecks)
-      ? options.patchOutputChecks.map((value) => String(value || ""))
-      : Array.isArray(options?.patch_output_check)
-        ? options.patch_output_check.map((value) => String(value || ""))
-        : [],
+    patchBasis: getListOption(options, "patchBasis", "patch_basis") as PatchBasisMode[],
+    patchIds: getTextListOption(options, "patchIds", "patch_id"),
+    patchInputs: getListOption(options, "patchInputs", "patch_input"),
+    patchTargets: getListOption(options, "patchTargets", "patch_target"),
+    patchInputChecks: getTextListOption(options, "patchInputChecks", "patch_input_check"),
+    patchOutputChecks: getTextListOption(options, "patchOutputChecks", "patch_output_check"),
     repairChecksum: Boolean((input.options as { fixChecksum?: unknown } | undefined)?.fixChecksum),
     requestedThreadArg: toThreadBudget((input.options as { threads?: unknown } | undefined)?.threads),
     validateWithChecksums: normalizePatchValidationChecksumEntries(
@@ -168,6 +147,17 @@ const throwPatchApplyFailure = async ({
   throw withRomWeaverFailure(new Error(`${failureMessage}${traceContext}`), result);
 };
 
+/** The per-patch chain arguments: basis, identity, input and output lanes, and their checks. */
+const getPatchChainArgs = (commandOptions: ReturnType<typeof getPatchApplyCommandOptions>) => ({
+  ...(commandOptions.defaultPatchBasis ? { default_patch_basis: commandOptions.defaultPatchBasis } : {}),
+  ...(commandOptions.patchBasis.length ? { patch_basis: commandOptions.patchBasis } : {}),
+  ...(commandOptions.patchIds.length ? { patch_id: commandOptions.patchIds } : {}),
+  ...(commandOptions.patchInputs.length ? { patch_input: commandOptions.patchInputs } : {}),
+  ...(commandOptions.patchTargets.length ? { patch_target: commandOptions.patchTargets } : {}),
+  ...(commandOptions.patchInputChecks.length ? { patch_input_check: commandOptions.patchInputChecks } : {}),
+  ...(commandOptions.patchOutputChecks.length ? { patch_output_check: commandOptions.patchOutputChecks } : {}),
+});
+
 const getPatchApplyExecution = (input: RuntimePatchApplyWorkerInput, outputPath: string) => {
   const commandOptions = getPatchApplyCommandOptions(input);
   const threadOptions = resolvePatchApplyThreadArg(
@@ -185,13 +175,7 @@ const getPatchApplyExecution = (input: RuntimePatchApplyWorkerInput, outputPath:
     ignore_checksum_validation: commandOptions.ignoreChecksumValidation,
     input: input.romFilePath,
     output_header: commandOptions.outputHeader,
-    ...(commandOptions.defaultPatchBasis ? { default_patch_basis: commandOptions.defaultPatchBasis } : {}),
-    ...(commandOptions.patchBasis.length ? { patch_basis: commandOptions.patchBasis } : {}),
-    ...(commandOptions.patchIds.length ? { patch_id: commandOptions.patchIds } : {}),
-    ...(commandOptions.patchInputs.length ? { patch_input: commandOptions.patchInputs } : {}),
-    ...(commandOptions.patchTargets.length ? { patch_target: commandOptions.patchTargets } : {}),
-    ...(commandOptions.patchInputChecks.length ? { patch_input_check: commandOptions.patchInputChecks } : {}),
-    ...(commandOptions.patchOutputChecks.length ? { patch_output_check: commandOptions.patchOutputChecks } : {}),
+    ...getPatchChainArgs(commandOptions),
     ...(commandOptions.n64ByteOrders.length ? { n64_byte_order: commandOptions.n64ByteOrders } : {}),
     no_compress: true,
     output: outputPath,

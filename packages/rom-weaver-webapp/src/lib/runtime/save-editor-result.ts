@@ -125,35 +125,31 @@ const containerFields = (
   };
 };
 
+/** A save document with its unreadable fields dropped, when the value holds a field list. */
+const readSaveDocument = (value: unknown): SaveDocument | undefined => {
+  if (!(isRecord(value) && Array.isArray(value.fields))) return undefined;
+  const fields = value.fields.map(readSaveField).filter((field): field is SaveField => !!field);
+  return { ...value, fields } as unknown as SaveDocument;
+};
+
+const readSavePreview = (value: unknown): SavePreview | undefined =>
+  isRecord(value) ? (value as unknown as SavePreview) : undefined;
+
 const parseSaveEditorResult = (details: unknown): SaveEditorResult => {
   const value = readSaveEditorDetails(details);
   if (!value) throw new Error("Save editor result was missing details.save_editor");
-  const fields =
-    isRecord(value.document) && Array.isArray(value.document.fields)
-      ? value.document.fields.map(readSaveField).filter((field): field is SaveField => !!field)
-      : undefined;
-  const document =
-    fields && isRecord(value.document) ? ({ ...value.document, fields } as unknown as SaveDocument) : undefined;
   const result = isRecord(value.result) ? value.result : undefined;
-  const resultFields =
-    result && isRecord(result.document) && Array.isArray(result.document.fields)
-      ? result.document.fields.map(readSaveField).filter((field): field is SaveField => !!field)
-      : undefined;
-  const resultDocument =
-    resultFields && result && isRecord(result.document)
-      ? ({ ...result.document, fields: resultFields } as unknown as SaveDocument)
-      : undefined;
+  const document = readSaveDocument(result?.document) ?? readSaveDocument(value.document);
+  const preview = readSavePreview(result?.preview) ?? readSavePreview(value.preview);
   const field = readSaveField(value.field);
-  const preview = isRecord(value.preview) ? (value.preview as unknown as SavePreview) : undefined;
   return {
     ...(Array.isArray(value.games) ? { games: value.games as SaveGameDefinition[] } : {}),
     ...(Array.isArray(value.generation_games)
       ? { generationGames: value.generation_games.filter((id): id is string => typeof id === "string") }
       : {}),
     ...(isRecord(value.recognition) ? { recognition: value.recognition as unknown as SaveRecognition } : {}),
-    ...(resultDocument ? { document: resultDocument } : document ? { document } : {}),
-    ...(result && isRecord(result.preview) ? { preview: result.preview as unknown as SavePreview } : {}),
-    ...(preview && !(result && isRecord(result.preview)) ? { preview } : {}),
+    ...(document ? { document } : {}),
+    ...(preview ? { preview } : {}),
     ...(field ? { field } : {}),
     ...(value.schema === undefined ? {} : { schema: value.schema }),
     ...(typeof value.save_size === "number" ? { saveSize: value.save_size } : {}),
