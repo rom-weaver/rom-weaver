@@ -396,7 +396,7 @@ Native identify performs no network access.
 - `--system NAME` searches only one system's pack. It takes a canonical platform name or a common alias (`snes`, `nes`). The names available depend on the installed identify index (for example `psx` resolves only once the index is installed). An unknown name is an error.
 - `--database-dir DIR` names the directory of installed packs (`*.pack` plus an optional `catalog.json`, or the `full-v1/` tree installed by `setup`).
 - `--exhaustive-database-search` searches every installed pack instead of only the packs the detected platform routes to.
-- `--offline` asserts that identify performs no network access. Natively it never does; the flag records the guarantee in the log.
+- `--offline` is accepted for compatibility and changes nothing. Identify never uses the network.
 
 ### Identify database directory
 
@@ -425,7 +425,7 @@ Native builds only; the browser build reports them as unsupported. Every subcomm
 | `path` | Print the identify database directory. |
 | `remove <SYSTEM>` | Remove one system's installed packs and cheat shards from the user database directory. |
 | `install-all` | Install the default database for this rom-weaver version. The same as [`setup`](#setup), with the same flags. |
-| `install-group <GROUP> [--from <ARCHIVE>]` | Download or import one optional pack group. |
+| `install-group <GROUP> [--from <ARCHIVE>]` | Download or import one optional pack group: `optional-arcade`, `optional-computers`, `optional-engines`, `optional-mobile`, or `optional-extended`. |
 | `import-redump <ZIP>` | Build a pack from a local Redump DAT ZIP. |
 | `install <SYSTEM> \| --all [--from <ZIP>]` | Install one Redump system pack, or every platform in the dump with `--all`. Without `--from`, download the DAT from Redump. |
 | `update [SYSTEM] [--from <ZIP>]` | Update one or all installed Redump packs. Without `--from`, download current DAT files. |
@@ -446,7 +446,7 @@ The subcommands that change the database (`install-all`, `install-group`, `impor
 The terminal report has the `matched`, `ambiguous`, or `unknown` status. JSON reports put the typed result in `details.identify`. Optional result fields, present when known:
 
 - `quality`: `exact`, `partial`, or `metadata_only`.
-- `condition`: `database_required` (the detected platform's pack is not installed) or `unsupported_media_profile` (the detected or `--system` platform's pack expects per-track hashes but the input was hashed as one payload). When no platform is detected or requested, identify reports neither condition. Both come with a `hint` naming the cause; identify never downloads a pack itself, so a missing database is installed with `rom-weaver setup`. `status` stays `unknown`.
+- `condition`: `database_required` (the detected platform's pack is not installed, or a `--hash` lookup found no pack to search) or `unsupported_media_profile` (the detected or `--system` platform's pack expects per-track hashes but the input was hashed as one payload). For a ROM file with no detected or requested platform, identify reports neither condition. Both come with a `hint` naming the cause; identify never downloads a pack itself, so a missing database is installed with `rom-weaver setup`. `status` stays `unknown`.
 - `platform_candidates`: detected platforms with `confidence` and `evidence`.
 - `media`, `components`: the input's media kind and hashed components.
 - `database`: the pack that answered - `source`, `pack_format` (`RWFP1`), and `canonicalization_profile`.
@@ -560,7 +560,7 @@ The directory layout is in [Cheat database reference](cheat-database.md). The re
 
 The flags shared by `patch apply` (also spelled `patch weave` or legacy `weave --input`) and `patch validate`. The task-shaped recipes live in [Apply patches from the CLI](../how-to/cli-apply.md).
 
-Under `Basic`, `patch apply --help` puts the common `--input`, `--patch`, and `--output` task first. The complete list uses the `Basic`, `Archive/weave`, `Compatibility`, `Diagnostics/authoring`, and `Performance` headings.
+Under `Basic`, `patch apply --help` puts the common `--input`, `--patch`, and `--output` task first. The complete list uses the `Basic`, `Archives and weaves`, `Checksums`, `Compatibility`, `Cheats`, and `Performance` headings.
 
 ### Inputs
 
@@ -622,7 +622,7 @@ A named producer must be selected and precede its consumer. Member selection app
 - `--expect-in ALGO=HEX` stops unless the ROM about to be patched matches.
 - `--expect-out ALGO=HEX` fails unless the finished ROM matches.
 - `--assume-in ALGO=HEX` takes a checksum on trust rather than reading the ROM to compute it. It is a speed option for scripts and verifies nothing.
-- `--patch-input-check ALGO=HEX` and `--patch-output-check ALGO=HEX` check the bytes before and after the preceding `--patch`.
+- `--patch-input-check ALGO=HEX` and `--patch-output-check ALGO=HEX` check the bytes before and after the preceding `--patch`. They also accept an exact size, `size=N`.
 
 ### Header and byte-order flags
 
@@ -729,7 +729,7 @@ SOLID output accepts `--solid-system`, `--solid-game`, and `--solid-hack` for it
 | `--output-header auto\|keep\|strip` | Header policy for the finished ROM, recorded in the weave. |
 | `--checksum ALGO`, `--algo ALGO` | Checksums to record for the ROM. Repeatable or comma-separated. The default is `crc32,md5,sha1`. |
 | `--patch-input-check`, `--patch-output-check` | Expected checks around the preceding patch. The earlier spellings `--patch-expect-in` and `--patch-expect-out` still work but are hidden from `--help`. |
-| `--assume-in` | Supplied ROM checksums used without reading the file to verify them. |
+| `--assume-in` | Supplied ROM checksums, and optionally the exact size as `size=N`, used without reading the file to verify them. |
 | `--weave ARCHIVE`, `--weave-rom ROM`, `--no-weave-rom` | Archive packaging, the file packed as the ROM, and exclusion of ROM bytes. `--weave-rom` and `--no-weave-rom` conflict. |
 | `--msu1 PATH` | Packs MSU-1 audio into the `--weave` archive. Accepts a folder, a `.zip` or `.msu1` archive, or `.msu` and `.pcm` files. Repeat for each file. |
 | `--schema-ref URL` | Adds a `$schema` URL; omitted by default. |
@@ -894,7 +894,7 @@ A folder output copies the discs into it; `--mode move` moves them and `--mode h
 | `--name GAME` | The game's name. Defaults to the `.zip` name, else the first disc's name without its extension and disc marker. Not valid with an `.m3u` output, which names the playlist itself. |
 | `--layout LAYOUT` | How a ZIP or folder output arranges the files (default `flat`). |
 | `--rename` | Name the discs `<game> (Disc N)`, with their track files, sheets, and LibCrypt `.sbi` to match. Without a ZIP or folder output, renames the discs in place. |
-| `--mode MODE` | `move` (default), `copy`, or `hardlink`. A ZIP output and `--compress` only copy. Not allowed for a plain `.m3u` output, or no output, without `--rename`. |
+| `--mode MODE` | `copy`, `move`, or `hardlink`. A folder output defaults to `copy`; `--rename` without a folder or ZIP output defaults to `move`. A ZIP output and `--compress` only copy. Not allowed for a plain `.m3u` output, or no output, without `--rename`. |
 | `-j`, `--threads auto\|N` | Threads for `--compress` and `zstd` ZIP output. Default `auto`. |
 | `--compress` | Compress each disc: RVZ for GameCube and Wii, CHD for other discs. Lists the compressed files. Needs a ZIP or folder output. |
 | `--codec CODEC` | Compression of a ZIP output: `store`, `deflate`, or `zstd` (default `deflate`). Not valid with another output. |

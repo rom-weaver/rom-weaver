@@ -939,6 +939,10 @@ fn download_archive_bytes(url: &str) -> Result<Vec<u8>> {
     )
 }
 
+/// Help for the `install-group` argument. A test keeps it in step with [`OPTIONAL_GROUPS`].
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) const OPTIONAL_GROUPS_HELP: &str = "Group to install: optional-arcade, optional-computers, optional-engines, optional-mobile, or optional-extended";
+
 /// The optional groups the release publishes archives for.
 #[cfg(not(target_arch = "wasm32"))]
 const OPTIONAL_GROUPS: [&str; 5] = [
@@ -1729,6 +1733,9 @@ mod tests {
             .filter_map(|line| line.split("id: \"").nth(1)?.split('"').next())
             .collect();
         assert_eq!(published, OPTIONAL_GROUPS);
+        for group in OPTIONAL_GROUPS {
+            assert!(OPTIONAL_GROUPS_HELP.contains(group), "help omits {group}");
+        }
     }
 
     #[test]

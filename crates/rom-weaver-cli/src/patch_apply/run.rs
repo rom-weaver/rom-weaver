@@ -488,7 +488,7 @@ impl CliApp {
         if run.args.patches.is_empty() && !run.has_cheats {
             return Err(run.fail(
                     "validate",
-                    "patch apply requires at least one --patch file, --code, or RetroArch-style sidecar patch inside the input archive".to_string(),
+                    "patch apply requires at least one --patch file, --code, --cheat, or RetroArch-style sidecar patch inside the input archive".to_string(),
                 ));
         }
         // Input-check precedence is CLI > weave > file name; any conflict

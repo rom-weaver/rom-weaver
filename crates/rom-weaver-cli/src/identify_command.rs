@@ -1310,9 +1310,12 @@ impl CliApp {
                 return self.finish("identify", hash_failed_error(error));
             }
         };
+        // Nothing was searched, so "no title matched" would mislead.
+        let no_packs = databases.packs.is_empty();
         let label = match lookup.status {
             IdentifyStatus::Matched => format!("identified {}", lookup.matches[0].name),
             IdentifyStatus::Ambiguous => format!("found {} possible titles", lookup.matches.len()),
+            IdentifyStatus::Unknown if no_packs => "no identify pack installed".to_string(),
             IdentifyStatus::Unknown => "no title matched the supplied database".to_string(),
         };
         // Without a file there are no input components; the record's own
@@ -1341,8 +1344,12 @@ impl CliApp {
             components,
             database: None,
             evidence: None,
-            condition: None,
-            hint: None,
+            condition: no_packs.then(|| "database_required".to_string()),
+            hint: no_packs.then(|| {
+                "no identify pack is installed to search; run `rom-weaver setup` to install \
+                 the database, or pass `--database-dir` with an existing one"
+                    .to_string()
+            }),
         };
         let mut report = OperationReport::succeeded(
             OperationFamily::Command,

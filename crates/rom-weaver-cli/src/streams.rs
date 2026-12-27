@@ -20,71 +20,61 @@ use crate::{
     SaveCommands, SaveConvertCommand, WeaveCommands, run_command_outcome,
 };
 
+/// Adds the `-` forms and `--stdin-name` to the native help. The notes extend each flag's own
+/// help, so what the flag means is written once, on the argument.
 pub(crate) fn decorate(command: clap::Command) -> clap::Command {
-    let command = [
-        ("extract", "Output directory; - writes the one extracted file to stdout"),
-        ("compress", "Output path; - writes the result to stdout (requires --format)"),
-        ("convert", "Output path; its extension sets the format. - writes the result to stdout (requires --format)"),
-    ]
-    .into_iter()
-    .fold(command, |command, (name, output_help)| {
-        command.mut_subcommand(name, |command| {
-            command
-                .arg(clap::Arg::new("stdin_name").long("stdin-name").value_name("NAME")
-                    .help("Filename for input - (default: stdin.bin); one filename, no directories"))
-                .mut_arg("input", |arg| arg.help("Input path; - reads stdin using a temporary file"))
-                .mut_arg("output", |arg| arg.help(output_help))
-        })
+    const STDOUT: &str = "Use - to write to stdout";
+    const STDOUT_WITH_FORMAT: &str = "Use - to write to stdout (requires --format)";
+    const STDOUT_WITH_COMPRESSION: &str =
+        "Use - to write to stdout (requires --no-compress or --compress-format)";
+    const STDOUT_NOTES: &[(&[&str], &str)] = &[
+        (
+            &["extract"],
+            "Use - to write the one extracted file to stdout",
+        ),
+        (&["compress"], STDOUT_WITH_FORMAT),
+        (&["convert"], STDOUT_WITH_FORMAT),
+        (&["trim"], STDOUT),
+        (&["legacy-weave-apply"], STDOUT_WITH_COMPRESSION),
+        (&["patch", "apply"], STDOUT_WITH_COMPRESSION),
+        (&["patch", "create"], STDOUT_WITH_FORMAT),
+        (&["patch", "undo"], STDOUT_WITH_COMPRESSION),
+        (&["tools", "ppf-undo"], STDOUT_WITH_COMPRESSION),
+        (&["header", "remove"], STDOUT),
+        (&["header", "add"], STDOUT),
+        (&["header", "repair"], STDOUT),
+        (&["weave", "create"], STDOUT),
+        (&["save", "create"], STDOUT),
+        (&["save", "set"], STDOUT),
+        (&["save", "convert"], STDOUT),
+    ];
+    let command = STDOUT_NOTES.iter().fold(command, |command, (path, note)| {
+        extend_help(command, path, "output", note)
     });
-    command
-        .mut_subcommand("trim", |command| {
-            command.mut_arg("output", |arg| {
-                arg.help("Output path; - writes one completed binary file to stdout. Only valid with a single trimmable input")
+    ["extract", "compress", "convert"]
+        .into_iter()
+        .fold(command, |command, name| {
+            let command = extend_help(command, &[name], "input", "Use - to read from stdin");
+            command.mut_subcommand(name, |command| {
+                command.arg(
+                    clap::Arg::new("stdin_name")
+                        .long("stdin-name")
+                        .value_name("NAME")
+                        .help("Filename for input - (default: stdin.bin); one filename, no directories"),
+                )
             })
-        })
-        .mut_subcommand("legacy-weave-apply", decorate_output)
-        .mut_subcommand("patch", |command| {
-            command
-                .mut_subcommand("apply", decorate_output)
-                .mut_subcommand("create", decorate_output)
-                .mut_subcommand("undo", decorate_output)
-        })
-        .mut_subcommand("header", |command| {
-            command
-                .mut_subcommand("remove", decorate_output)
-                .mut_subcommand("add", decorate_output)
-                .mut_subcommand("repair", decorate_output)
-        })
-        .mut_subcommand("weave", |command| {
-            command.mut_subcommand("create", |command| {
-                command.mut_arg("output", |arg| {
-                    arg.help("Where to write the weave, or - for stdout. Name it rom-weaver-weave.json, or add .gz or .zst to compress it")
-                })
-            })
-        })
-        .mut_subcommand("save", |command| {
-            command
-                .mut_subcommand("create", |command| {
-                    command.mut_arg("output", |arg| {
-                        arg.help("Where to write the new save, or - for stdout. Required unless --dry-run is used")
-                    })
-                })
-                .mut_subcommand("set", decorate_output)
-                .mut_subcommand("convert", |command| {
-                    command.mut_arg("output", |arg| {
-                        arg.help("Where to write the converted save, or - for stdout; a folder for n64-files, or when a memory card holds several saves [default: beside the input]")
-                    })
-                })
-        })
-        .mut_subcommand("tools", |command| {
-            command.mut_subcommand("ppf-undo", decorate_output)
         })
 }
 
-fn decorate_output(command: clap::Command) -> clap::Command {
-    command.mut_arg("output", |arg| {
-        arg.help("Output path; - writes one completed binary file to stdout")
-    })
+/// Adds `note` as a last sentence to the help of `arg` in the command at `path`.
+fn extend_help(command: clap::Command, path: &[&str], arg: &str, note: &str) -> clap::Command {
+    let Some((name, rest)) = path.split_first() else {
+        return command.mut_arg(arg, |arg| {
+            let help = arg.get_help().map(ToString::to_string).unwrap_or_default();
+            arg.help(format!("{help}. {note}"))
+        });
+    };
+    command.mut_subcommand(*name, |command| extend_help(command, rest, arg, note))
 }
 
 /// A memory card can hold several saves, so standard output might not take them all.

@@ -129,7 +129,7 @@ pub struct ChecksumCommand {
             long = "expect-in",
             value_name = "ALGO=HEX",
             value_delimiter = ',',
-            value_parser = crate::expect_tokens::validate_expect_token,
+            value_parser = crate::expect_tokens::validate_checksum_token,
             help = "Fail unless the hashed bytes have this checksum, as in crc32=1234abcd (repeatable, comma-separable)"
         )
     )]

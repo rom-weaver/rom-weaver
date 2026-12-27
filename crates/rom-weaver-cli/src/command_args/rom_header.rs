@@ -30,7 +30,7 @@ pub struct HeaderRemoveCommand {
         arg(
             short = 's',
             long,
-            help = "Pick the ROM archive payload by name, folder, or glob (repeatable)"
+            help = SELECT_HELP
         )
     )]
     #[serde(default)]
@@ -132,7 +132,7 @@ pub struct HeaderAddCommand {
         arg(
             short = 's',
             long,
-            help = "Pick the ROM archive payload by name, folder, or glob (repeatable)"
+            help = SELECT_HELP
         )
     )]
     #[serde(default)]
@@ -231,7 +231,7 @@ pub struct HeaderRepairCommand {
         arg(
             short = 's',
             long,
-            help = "Pick the ROM archive payload by name, folder, or glob (repeatable)"
+            help = SELECT_HELP
         )
     )]
     #[serde(default)]

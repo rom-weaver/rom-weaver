@@ -177,7 +177,7 @@ match a file that is stored slightly differently."
         command(
             about = "Identify a ROM title from its checksums",
             long_about = "\
-Identify a ROM title from its checksums and local RWFP1 database packs.
+Identify a ROM title from its checksums, using title data on this computer.
 
 Archives are opened automatically. The command checks the raw ROM and its
 common header and byte-order variants. Repeat --database to search more than
@@ -256,8 +256,8 @@ A .zip --output holds the playlist and its discs, with the files each .cue,
 (ending in `/`, or without an extension) holds the same files. The discs are
 copied into it; --mode move moves them and --mode hardlink links them. --layout
 arranges both for a frontend, --rename names the discs `<game> (Disc N)` keeping
-each disc's number, and --compress compresses each disc, to RVZ for GameCube and Wii and to CHD for
-other discs:
+each disc's number, and --compress compresses each disc, to RVZ for GameCube and
+Wii and to CHD for other discs:
 
   rom-weaver playlist -i 'FF7 (Disc 1).cue' -i 'FF7 (Disc 2).cue' \\
     -o roms/psx --layout folder
@@ -338,7 +338,7 @@ prints every cheat, or only those --cheat names, with whether it can be baked
 into the ROM.
 
 To use a cheat, bake it into the ROM with `patch apply --cheat`, or make a
-patch from it with `patch create --code`.",
+patch from it with `patch create --cheat`.",
             subcommand_required = true,
             arg_required_else_help = true
         )
@@ -421,7 +421,7 @@ footer recording what was cut."
     Trim(TrimCommand),
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(subcommand, about = "Apply, create, or check ROM patches")
+        command(subcommand, about = "Apply, create, check, or undo ROM patches")
     )]
     Patch(PatchCommands),
     #[cfg_attr(
@@ -438,7 +438,7 @@ footer recording what was cut."
     Bundle(WeaveCommands),
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(subcommand, about = "Inspect and edit supported persistent game saves")
+        command(subcommand, about = "Inspect, edit, create, and convert game saves")
     )]
     Save(SaveCommands),
     #[cfg_attr(
@@ -556,8 +556,8 @@ Extract both ROMs first to create a patch for their payloads. For a raw containe
 patch, apply with --no-extract --no-compress to reconstruct Modified exactly.
 
 Instead of a second ROM, --patch converts an existing patch to the output
-format, and --code builds the patch from Game Genie or GameShark/Pro Action
-Replay codes."
+format. --code builds the patch from Game Genie or GameShark/Pro Action Replay
+codes, and --cheat from entries of the cheat database."
         )
     )]
     Create(Box<PatchCreateCommand>),
@@ -816,7 +816,7 @@ impl N64ByteOrderTarget {
 pub enum SaveCommands {
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(about = "List supported games and fresh save generation support")
+        command(about = "List supported games and whether each can be created without a template")
     )]
     ListGames(SaveListGamesCommand),
     #[cfg_attr(

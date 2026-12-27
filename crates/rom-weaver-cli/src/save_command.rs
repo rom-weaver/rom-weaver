@@ -607,7 +607,7 @@ fn unsupported_save_message(
                 "This save failed its integrity checks for {game_name}. It may be blank, corrupt, or from another game."
             )
         }
-        _ => "unsupported operation: ROMWeaver has no editor for this save".to_string(),
+        _ => "unsupported operation: rom-weaver has no editor for this save".to_string(),
     }
 }
 

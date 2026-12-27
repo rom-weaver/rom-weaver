@@ -22,6 +22,10 @@ pub struct ExpectSpec {
     pub min_size: Option<u64>,
 }
 
+const CHECKSUM_TOKEN: &str = "ALGO=HEX, as in crc32=1234abcd";
+const EXACT_TOKEN: &str = "ALGO=HEX or size=N";
+const ANY_TOKEN: &str = "ALGO=HEX, size=N, or min-size=N";
+
 fn parse_size_value(kind: &str, raw: &str) -> std::result::Result<u64, String> {
     raw.trim()
         .parse::<u64>()
@@ -31,13 +35,18 @@ fn parse_size_value(kind: &str, raw: &str) -> std::result::Result<u64, String> {
 /// Parse and validate one raw token. Shared by the clap `value_parser`
 /// (early errors) and the handler-side folding parser below.
 pub fn parse_expect_token(raw: &str) -> std::result::Result<ExpectToken, String> {
+    parse_token(raw, ANY_TOKEN)
+}
+
+/// `syntax` names the token forms the caller's flag takes, for the error.
+fn parse_token(raw: &str, syntax: &str) -> std::result::Result<ExpectToken, String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
-        return Err("token cannot be empty; expected ALGO=HEX, size=N, or min-size=N".to_string());
+        return Err(format!("token cannot be empty; expected {syntax}"));
     }
-    let (key_raw, value_raw) = trimmed.split_once('=').ok_or_else(|| {
-        format!("`{trimmed}` is invalid; expected ALGO=HEX, size=N, or min-size=N")
-    })?;
+    let (key_raw, value_raw) = trimmed
+        .split_once('=')
+        .ok_or_else(|| format!("`{trimmed}` is invalid; expected {syntax}"))?;
     let key = key_raw.trim().to_ascii_lowercase();
     let value = value_raw.trim();
     match key.as_str() {
@@ -87,6 +96,26 @@ pub fn validate_expect_token(raw: &str) -> std::result::Result<String, String> {
     Ok(raw.to_string())
 }
 
+/// [`validate_expect_token`] for a flag that takes a checksum or an exact size.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn validate_exact_token(raw: &str) -> std::result::Result<String, String> {
+    match parse_token(raw, EXACT_TOKEN)? {
+        ExpectToken::MinSize(_) => Err(format!(
+            "a minimum size is not accepted; expected {EXACT_TOKEN}"
+        )),
+        _ => Ok(raw.to_string()),
+    }
+}
+
+/// [`validate_expect_token`] for a flag that takes checksums only.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn validate_checksum_token(raw: &str) -> std::result::Result<String, String> {
+    match parse_token(raw, CHECKSUM_TOKEN)? {
+        ExpectToken::Checksum { .. } => Ok(raw.to_string()),
+        _ => Err(format!("a size is not accepted; expected {CHECKSUM_TOKEN}")),
+    }
+}
+
 /// Fold a token list into an [`ExpectSpec`]. When `allow_size` is false (the
 /// `--expect-out` case), size/min-size tokens are rejected. Rejects duplicate
 /// or conflicting values for the same algorithm and repeated size gates.
@@ -95,9 +124,23 @@ pub fn parse_expect_tokens(
     flag_name: &str,
     allow_size: bool,
 ) -> Result<ExpectSpec> {
+    let syntax = if allow_size {
+        ANY_TOKEN
+    } else {
+        CHECKSUM_TOKEN
+    };
+    fold_tokens(values, flag_name, allow_size, syntax)
+}
+
+fn fold_tokens(
+    values: &[String],
+    flag_name: &str,
+    allow_size: bool,
+    syntax: &str,
+) -> Result<ExpectSpec> {
     let mut spec = ExpectSpec::default();
     for raw in values {
-        let token = parse_expect_token(raw)
+        let token = parse_token(raw, syntax)
             .map_err(|message| RomWeaverError::usage(format!("{flag_name} value {message}")))?;
         match token {
             ExpectToken::Checksum { algo, hex } => match spec.checksums.get(&algo) {
@@ -114,7 +157,7 @@ pub fn parse_expect_tokens(
             ExpectToken::Size(size) => {
                 if !allow_size {
                     return Err(RomWeaverError::usage(format!(
-                        "{flag_name} does not accept size expectations"
+                        "{flag_name} does not accept a size; expected {syntax}"
                     )));
                 }
                 if spec.size.is_some_and(|existing| existing != size) {
@@ -127,7 +170,7 @@ pub fn parse_expect_tokens(
             ExpectToken::MinSize(min_size) => {
                 if !allow_size {
                     return Err(RomWeaverError::usage(format!(
-                        "{flag_name} does not accept size expectations"
+                        "{flag_name} does not accept a size; expected {syntax}"
                     )));
                 }
                 if spec.min_size.is_some_and(|existing| existing != min_size) {
@@ -153,18 +196,24 @@ pub(crate) fn parse_patch_check_value(value: &str, flag_name: &str) -> Result<Ex
         .filter(|token| !token.is_empty())
         .map(str::to_owned)
         .collect();
-    let spec = parse_expect_tokens(&tokens, flag_name, true)?;
-    if spec.min_size.is_some() {
-        return Err(RomWeaverError::usage(format!(
-            "{flag_name} does not accept min-size=N; use size=N for the exact byte length"
-        )));
-    }
+    let spec = parse_exact_tokens(&tokens, flag_name)?;
     tracing::trace!(
         flag = flag_name,
         tokens = tokens.len(),
         size = ?spec.size,
         "parsed patch check value"
     );
+    Ok(spec)
+}
+
+/// [`parse_expect_tokens`] for a flag that takes checksums and an exact `size=N`.
+pub(crate) fn parse_exact_tokens(values: &[String], flag_name: &str) -> Result<ExpectSpec> {
+    let spec = fold_tokens(values, flag_name, true, EXACT_TOKEN)?;
+    if spec.min_size.is_some() {
+        return Err(RomWeaverError::usage(format!(
+            "{flag_name} does not accept min-size=N; use size=N for the exact byte length"
+        )));
+    }
     Ok(spec)
 }
 
@@ -219,6 +268,35 @@ mod tests {
         );
         assert!(parse_expect_token("size=-1").is_err());
         assert!(parse_expect_token("size=abc").is_err());
+    }
+
+    #[test]
+    fn errors_name_only_the_token_forms_the_flag_takes() {
+        let error = |result: Result<ExpectSpec>| result.unwrap_err().to_string();
+        let bad = ["crc32".to_string()];
+        let size = ["size=4".to_string()];
+        for values in [&bad, &size] {
+            let error = error(parse_expect_tokens(values, "--expect-out", false));
+            assert!(
+                error.contains("expected ALGO=HEX, as in crc32=1234abcd"),
+                "{error}"
+            );
+            assert!(!error.contains("size=N"), "{error}");
+        }
+        let any = error(parse_expect_tokens(&bad, "--expect-in", true));
+        assert!(any.contains("ALGO=HEX, size=N, or min-size=N"), "{any}");
+        let exact = error(parse_patch_check_value("crc32", "--patch-input-check"));
+        assert!(exact.contains("expected ALGO=HEX or size=N"), "{exact}");
+        assert!(!exact.contains("min-size"), "{exact}");
+
+        assert!(validate_checksum_token("crc32=1234abcd").is_ok());
+        assert!(
+            validate_checksum_token("size=4")
+                .unwrap_err()
+                .contains("expected ALGO=HEX")
+        );
+        assert!(validate_exact_token("size=4").is_ok());
+        assert!(validate_exact_token("min-size=4").is_err());
     }
 
     #[test]

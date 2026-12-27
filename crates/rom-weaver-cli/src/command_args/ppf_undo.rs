@@ -50,7 +50,7 @@ pub struct PpfUndoCommand {
         arg(
             short = 's',
             long,
-            help = "Pick the ROM archive payload by name, folder, or glob (repeatable)"
+            help = "Pick which file inside the ROM archive to use, by exact name, folder, or glob (repeatable)"
         )
     )]
     #[serde(default)]
@@ -60,7 +60,7 @@ pub struct PpfUndoCommand {
         not(target_arch = "wasm32"),
         arg(
             long,
-            help = "Pick the PPF archive payload by name, folder, or glob (repeatable)"
+            help = "Pick which file inside the patch archive to use, by exact name, folder, or glob (repeatable)"
         )
     )]
     #[serde(default)]
@@ -85,7 +85,6 @@ pub struct PpfUndoCommand {
         arg(
             long,
             visible_alias = "raw",
-            help_heading = "Basic",
             help = "Write a plain ROM instead of compressing the result"
         )
     )]
@@ -100,7 +99,6 @@ pub struct PpfUndoCommand {
             ignore_case = true,
             value_parser = CreateFormatValueParser,
             visible_alias = "format",
-            help_heading = "Basic",
             help = "Format to compress the restored ROM into [default: from the --output extension]",
             long_help = "\
 Format to compress the restored ROM into, such as zip, 7z, chd, rvz, z3ds,
@@ -123,7 +121,6 @@ a plain ROM instead."
             value_delimiter = ',',
             ignore_case = true,
             value_parser = CodecValueParser,
-            help_heading = "Basic",
             help = CODEC_HELP,
             long_help = "\
 Compression method for the restored ROM, written as codec or codec:level.
@@ -145,7 +142,6 @@ Without :level, a codec follows the --compress-level profile."
             long = "compress-level",
             visible_alias = "level",
             value_enum,
-            help_heading = "Basic",
             help = "How hard to compress: min, very-low, low, medium, high, very-high, or max [default: max]"
         )
     )]

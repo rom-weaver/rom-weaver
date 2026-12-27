@@ -66,7 +66,6 @@ pub struct PatchValidateCommand {
             long = "patch-select",
             value_name = "GLOB",
             action = clap::ArgAction::Append,
-            help_heading = "Archive/weave",
             help = "Pick which file to use inside the --patch archive before it. Repeatable, one per --patch; falls back to --select"
         )
     )]
@@ -79,7 +78,7 @@ pub struct PatchValidateCommand {
             long = "assume-in",
             value_name = "ALGO=HEX",
             value_delimiter = ',',
-            value_parser = crate::expect_tokens::validate_expect_token,
+            value_parser = crate::expect_tokens::validate_checksum_token,
             help = ASSUME_IN_HELP,
             long_help = ASSUME_IN_LONG_HELP
         )

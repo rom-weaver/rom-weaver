@@ -118,6 +118,9 @@ mod dry_run;
 #[path = "cli_smoke/flag_consistency.rs"]
 mod flag_consistency;
 
+#[path = "cli_smoke/help_text.rs"]
+mod help_text;
+
 #[path = "cli_smoke/playlist.rs"]
 mod playlist;
 
