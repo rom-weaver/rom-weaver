@@ -1392,7 +1392,7 @@ fn weave_create_outputs_alias(left: &Path, right: &Path) -> bool {
     left == right || rom_weaver_core::native_file_identity_matches(left, right)
 }
 
-fn ensure_weave_create_sources_preserved(
+pub(super) fn ensure_weave_create_sources_preserved(
     args: &WeaveCreateCommand,
     specs: &[WeaveCreatePatchSpec],
 ) -> Result<()> {
@@ -1440,7 +1440,7 @@ fn ensure_weave_create_sources_preserved(
     Ok(())
 }
 
-fn weave_create_outputs_alias_after_parent_checks(left: &Path, right: &Path) -> bool {
+pub(super) fn weave_create_outputs_alias_after_parent_checks(left: &Path, right: &Path) -> bool {
     weave_create_outputs_alias(left, right)
         || matches!(
             (output_path_identity(left), output_path_identity(right)),

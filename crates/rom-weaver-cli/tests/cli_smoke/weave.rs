@@ -1002,7 +1002,7 @@ fn write_offset_ips(temp: &TempDir, name: &str, offset: u32, value: u8) -> PathB
     patch.path().to_path_buf()
 }
 
-fn create_patch_file(original: &Path, modified: &Path, format: &str, output: &Path) {
+pub(super) fn create_patch_file(original: &Path, modified: &Path, format: &str, output: &Path) {
     command_stdout(
         &[
             "patch",
@@ -7270,4 +7270,48 @@ fn one_ctrl_c_ends_a_weave_download_that_stalled() {
         .map(|entry| entry.expect("entry").file_name())
         .collect::<Vec<_>>();
     assert_eq!(left, ["rom.bin"]);
+}
+
+#[test]
+fn weave_create_stdout_matches_file_output_and_writes_no_dash_file() {
+    let temp = setup_temp_dir();
+    fs::write(temp.child("game.bin").path(), b"hello world").expect("rom");
+    fs::write(
+        temp.child("change.ips").path(),
+        b"PATCH\x00\x00\x00\x00\x01HEOF",
+    )
+    .expect("patch");
+    let run = |output: &str, extra: &[&str], code: i32| {
+        Command::cargo_bin("rom-weaver")
+            .expect("binary")
+            .current_dir(temp.path())
+            .args([
+                "weave",
+                "create",
+                "-i",
+                "game.bin",
+                "--patch",
+                "change.ips",
+                "-o",
+                output,
+            ])
+            .args(extra)
+            .assert()
+            .code(code)
+            .get_output()
+            .clone()
+    };
+    run("weave.json", &[], 0);
+    let streamed = run("-", &["--quiet"], 0);
+    assert_eq!(
+        streamed.stdout,
+        fs::read(temp.child("weave.json").path()).expect("weave")
+    );
+    assert!(streamed.stderr.is_empty(), "{streamed:?}");
+    for extra in [vec!["--weave", "pack.zip"], vec!["--dry-run"]] {
+        let refused = run("-", &extra, 2);
+        assert!(refused.stdout.is_empty(), "{refused:?}");
+    }
+    assert!(!temp.child("pack.zip").path().exists());
+    assert!(!temp.child("-").path().exists());
 }

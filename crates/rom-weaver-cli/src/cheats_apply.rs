@@ -191,7 +191,7 @@ impl CliApp {
     }
 
     /// Decode + resolve every code against the ROM bytes into concrete writes.
-    fn resolve_cheat_writes(
+    pub(super) fn resolve_cheat_writes(
         rom: &[u8],
         system: CheatSystem,
         codes: &[String],

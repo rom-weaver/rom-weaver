@@ -1047,6 +1047,15 @@ impl CliApp {
                 temp_paths: &mut run.temp_paths,
             }) {
                 Ok((cheat_patch, summary)) => {
+                    // The code patch runs before the database cheats, so its entries come first.
+                    #[cfg(not(target_arch = "wasm32"))]
+                    applied_cheats.splice(
+                        0..0,
+                        crate::weave_cheats::device_code_entries(
+                            &run.args.codes,
+                            &run.args.code_kind,
+                        ),
+                    );
                     run.cheat_summary = Some(summary);
                     run.resolved_patches.push(ResolvedPatch {
                         source: cheat_patch.clone(),
@@ -1120,11 +1129,29 @@ impl CliApp {
         has_database_cheats: bool,
         emit_steps: Option<&mut Vec<PatchApplyStepMetadata>>,
     ) -> OperationReport {
+        let emits_weave = emit_steps.is_some();
         let mut chain = match self.plan_patch_apply_chain(run, has_database_cheats, emit_steps) {
             Ok(chain) => chain,
             Err(report) => return *report,
         };
         let is_disc = run.is_disc();
+        #[cfg(not(target_arch = "wasm32"))]
+        let check_code_input = |code_input: &Path| {
+            self.ensure_weave_replays_codes(crate::weave_cheats::CodeReplay {
+                original_rom: &run.resolved_input,
+                code_input,
+                codes: &run.args.codes,
+                code_system: run.args.code_system.as_deref(),
+                code_kind: &run.args.code_kind,
+                later_records: &run.args.cheat_records,
+                allow_conflicts: run.args.cheat_selection.allow_cheat_conflicts,
+            })
+        };
+        // `--emit-weave` is native-only.
+        #[cfg(target_arch = "wasm32")]
+        let check_code_input = |_: &Path| Ok(());
+        let check_code_input: Option<&dyn Fn(&Path) -> Result<()>> =
+            (emits_weave && run.has_manual_cheats).then_some(&check_code_input);
         let PatchApplyLoopOutcome {
             mut report,
             applied_formats,
@@ -1153,6 +1180,7 @@ impl CliApp {
             cheat_records: &run.args.cheat_records,
             cheat_positions: &run.args.cheat_positions,
             allow_cheat_conflicts: run.args.cheat_selection.allow_cheat_conflicts,
+            check_code_input,
         }) {
             Ok(outcome) => outcome,
             Err(report) => return *report,
