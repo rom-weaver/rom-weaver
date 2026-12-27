@@ -100,7 +100,7 @@ If an archive holds more than one ROM, pick one with `--select`:
 rom-weaver convert collection.7z --select 'Game (USA).cue' --output game.chd
 ```
 
-A conversion that makes no sense stops and lists the formats the file can become. The [convert reference](../reference/cli.md#convert) has every output and what it accepts.
+A conversion that makes no sense stops and lists the formats the file can become. The [convert reference](../reference/cli.md#convert) has every output and what it accepts. To change a patch's format, see [Convert a patch to another format](cli-create.md#convert-a-patch-to-another-format).
 
 ## Compress a ROM or disc image instead
 
