@@ -250,6 +250,11 @@ msgstr "{count, plural, one {# archivo} other {# archivos}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.importFailed"
+msgstr "{count, plural, one {No se pudo importar # archivo} other {No se pudieron importar # archivos}}: {names}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseFormatHint"
 msgstr "{count, plural, one {# juego usa} other {# juegos comparten}} este formato de partida, así que el archivo por sí solo no indica cuál lo escribió."
 
@@ -277,6 +282,11 @@ msgstr "{count, plural, one {# desactivado} other {# desactivados}}"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.offCount"
 msgstr "{count, plural, one {# parche está desactivado - actívalo para incluirlo} other {# parches están desactivados - actívalos para incluirlos}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.imported"
+msgstr "{count, plural, one {# partida importada.} other {# partidas importadas.}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -417,6 +427,11 @@ msgstr "{name} es un paquete de Nintendo 3DS, no un archivo comprimido. Converti
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaUnsupportedTitle"
 msgstr "{name} es una actualización, contenido descargable o un título del sistema. Solo los juegos, las demos y el homebrew se convierten a CCI."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.keptRoms.deleteBody"
+msgstr "{name} se elimina de este dispositivo. Esta acción no se puede deshacer. Sus partidas guardadas se conservan."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2865,6 +2880,21 @@ msgstr "Eliminar la ranura {slot}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.keptRoms.deleteConfirm"
+msgstr "¿Eliminar esta ROM?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteSlotConfirm"
+msgstr "¿Eliminar este estado guardado?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteConfirm"
+msgstr "¿Eliminar esta partida guardada?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.weaveTutorial.patches.title"
 msgstr "Describe la receta de parches"
 
@@ -4182,6 +4212,11 @@ msgstr "Importar añade esta partida a {label}, modificada por última vez el {d
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.importReplaces"
 msgstr "Importar reemplaza la partida guardada de {label}, modificada por última vez el {date}. Expórtala antes para conservarla."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.importReplacesMany"
+msgstr "Importar reemplaza las partidas guardadas de {count} juegos. Exporta antes todas las partidas para conservarlas."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6470,11 +6505,6 @@ msgstr "Eliminar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.keptRoms.remove"
-msgstr "Quitar"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.romHeader.removeHeader"
 msgstr "Quitar la cabecera de {bytes} bytes"
 
@@ -7072,6 +7102,11 @@ msgstr "Estado guardado"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.sizes"
 msgstr "Estado: {state} · SRAM: {sram}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.storageOff.detail"
+msgstr "El almacenamiento de partidas está desactivado, así que las partidas se pierden al cerrar el juego. Para conservarlas, activa «Guardar las partidas del emulador en este dispositivo» en Ajustes."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8010,6 +8045,11 @@ msgstr "Los datos de identificación no están disponibles en este dispositivo, 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteBody"
+msgstr "La partida guardada del juego y todos los estados guardados de {label} se eliminan de este dispositivo. Esta acción no se puede deshacer. Expórtalos antes para conservarlos."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightMatchedReverse"
 msgstr "La entrada coincide con lo que produce este parche."
 
@@ -8172,6 +8212,11 @@ msgstr "La página de compatibilidad del editor de partidas guardadas enumera ca
 #: src/presentation/localization/messages.ts
 msgid "ui.player.stateFailed"
 msgstr "No se pudo guardar el estado."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteSlotBody"
+msgstr "El estado guardado en la ranura {slot} de {label} se elimina de este dispositivo. Esta acción no se puede deshacer."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9237,6 +9282,11 @@ msgstr "Tus archivos siguen en la mesa de trabajo. Quítalos primero para cargar
 #: src/presentation/localization/messages.ts
 msgid "ui.test.saveNotStored.summary"
 msgstr "No se pudo guardar tu última partida."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.storageOff.summary"
+msgstr "Tus partidas no se están guardando."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -1,5 +1,10 @@
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
-import { createEmulatorSaveExport, listEmulatorSaves, loadEmulatorSaveSlots } from "./emulator-saves.ts";
+import {
+  createEmulatorSaveExport,
+  importEmulatorSave,
+  listEmulatorSaves,
+  loadEmulatorSaveSlots,
+} from "./emulator-saves.ts";
 
 type EmulatorSaveExport = {
   blob: Blob;
@@ -68,7 +73,13 @@ const compressSaveExports = async (sources: EmulatorSaveExport[], outputName: st
   };
 };
 
-const extractEmulatorSaveExport = async (source: Blob): Promise<Blob> => {
+type EmulatorSaveBackup = { blob: Blob; name: string };
+
+/** A ZIP made on macOS holds a `._` twin of each file, which is not a save. */
+const isSaveJsonName = (name: string) => /\.json$/i.test(name) && !/(^|\/)\._[^/]*$/.test(name);
+
+/** Every save export in a ZIP: one for a single save, or one per game for Export all saves. */
+const extractEmulatorSaveExports = async (source: Blob): Promise<EmulatorSaveBackup[]> => {
   const { browserRuntime } = await import("../../platform/browser/workflow-runtime.ts");
   const probe = browserRuntime.compression.probe;
   const extract = browserRuntime.compression.extract;
@@ -79,19 +90,48 @@ const extractEmulatorSaveExport = async (source: Blob): Promise<Blob> => {
     options: { interactiveSelectionEnabled: false },
     source,
   });
-  const entry = probed.entries.find((candidate) => /\.json$/i.test(getEntryName(candidate)));
-  const entryName = entry ? getEntryName(entry) : "";
-  if (!entryName) throw new Error("The compressed file contains no save export JSON.");
+  const names = probed.entries.map(getEntryName).filter(isSaveJsonName);
+  if (!names.length) throw new Error("The compressed file contains no save export JSON.");
 
-  const result = await extract({
-    entries: [entryName],
-    format: "zip",
-    options: { directExtract: true },
-    source,
-  });
-  const output = result.output || result.outputs[0];
-  if (!output) throw new Error("The compressed file contains no extractable save export.");
-  return readPublicOutputBlob(browserRuntime, output);
+  const backups: EmulatorSaveBackup[] = [];
+  // A direct extract takes one entry at a time.
+  for (const name of names) {
+    const result = await extract({
+      entries: [name],
+      format: "zip",
+      options: { directExtract: true },
+      source,
+    });
+    const output = result.output || result.outputs[0];
+    if (!output) throw new Error("The compressed file contains no extractable save export.");
+    backups.push({ blob: await readPublicOutputBlob(browserRuntime, output), name });
+  }
+  return backups;
 };
 
-export { compressEmulatorSaveExport, exportAllEmulatorSaves, extractEmulatorSaveExport, getCompressedFileName };
+/** Stores each backup. One that cannot be stored does not stop the rest, but it is an error when none can. */
+const importEmulatorSaveBackups = async (
+  backups: readonly EmulatorSaveBackup[],
+): Promise<{ failed: string[]; imported: number }> => {
+  const failed: string[] = [];
+  let firstError: unknown;
+  for (const { blob, name } of backups) {
+    try {
+      await importEmulatorSave(blob);
+    } catch (error) {
+      firstError ??= error;
+      failed.push(name);
+    }
+  }
+  if (failed.length && failed.length === backups.length) throw firstError;
+  return { failed, imported: backups.length - failed.length };
+};
+
+export {
+  compressEmulatorSaveExport,
+  exportAllEmulatorSaves,
+  extractEmulatorSaveExports,
+  getCompressedFileName,
+  importEmulatorSaveBackups,
+  type EmulatorSaveBackup,
+};

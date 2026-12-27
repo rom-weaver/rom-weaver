@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { preloadCatalog } from "../../src/presentation/localization/index.ts";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
@@ -13,8 +13,9 @@ const mocks = vi.hoisted(() => ({
   exportAllEmulatorSaves: vi.fn(),
   createEmulatorSaveExport: vi.fn(),
   deleteEmulatorSave: vi.fn(),
-  extractEmulatorSaveExport: vi.fn(),
-  importEmulatorSave: vi.fn(),
+  deleteEmulatorStateSlot: vi.fn(),
+  extractEmulatorSaveExports: vi.fn(),
+  importEmulatorSaveBackups: vi.fn(),
   importEmulatorSavePart: vi.fn(),
   importPs2MemoryCard: vi.fn(),
   readStoredPs2MemoryCard: vi.fn(),
@@ -27,7 +28,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../src/storage/browser/emulator-saves.ts", () => ({
   createEmulatorSaveExport: mocks.createEmulatorSaveExport,
   deleteEmulatorSave: mocks.deleteEmulatorSave,
-  importEmulatorSave: mocks.importEmulatorSave,
+  deleteEmulatorStateSlot: mocks.deleteEmulatorStateSlot,
   importEmulatorSavePart: mocks.importEmulatorSavePart,
   importPs2MemoryCard: mocks.importPs2MemoryCard,
   readStoredPs2MemoryCard: mocks.readStoredPs2MemoryCard,
@@ -40,7 +41,8 @@ vi.mock("../../src/storage/browser/emulator-saves.ts", () => ({
 vi.mock("../../src/storage/browser/emulator-save-export.ts", () => ({
   compressEmulatorSaveExport: mocks.compressEmulatorSaveExport,
   exportAllEmulatorSaves: mocks.exportAllEmulatorSaves,
-  extractEmulatorSaveExport: mocks.extractEmulatorSaveExport,
+  extractEmulatorSaveExports: mocks.extractEmulatorSaveExports,
+  importEmulatorSaveBackups: mocks.importEmulatorSaveBackups,
 }));
 
 vi.mock("../../src/public/react/emulator-player-save.ts", () => ({
@@ -82,11 +84,18 @@ beforeEach(() => {
   mocks.exportAllEmulatorSaves.mockResolvedValue(EXPORT_BLOB);
   mocks.triggerBrowserDownload.mockResolvedValue(undefined);
   mocks.deleteEmulatorSave.mockResolvedValue(undefined);
-  mocks.importEmulatorSave.mockResolvedValue(SAVE);
+  mocks.deleteEmulatorStateSlot.mockResolvedValue(undefined);
+  mocks.importEmulatorSaveBackups.mockImplementation(async (backups: unknown[]) => ({
+    failed: [],
+    imported: backups.length,
+  }));
   mocks.importEmulatorSavePart.mockResolvedValue(SAVE);
   mocks.parseEmulatorSaveFile.mockResolvedValue(SAVE);
   mocks.readEmulatorSave.mockResolvedValue(undefined);
 });
+
+const backupOf = (file: File) => [{ blob: file, name: file.name }];
+const confirmDialog = () => within(screen.getByRole("dialog"));
 
 const submitImportForm = () =>
   fireEvent.submit(screen.getByRole("button", { name: "Import" }).closest("form") as HTMLFormElement);
@@ -176,6 +185,9 @@ describe("EmulatorSavesPanel delete", () => {
     await screen.findByText("Sample Game");
 
     fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
+    expect(mocks.deleteEmulatorSave).not.toHaveBeenCalled();
+    expect(confirmDialog().getByText(/The in-game save and all save states of Sample Game are deleted/)).toBeTruthy();
+    fireEvent.click(confirmDialog().getByRole("button", { name: "Delete" }));
 
     await waitFor(() => expect(mocks.listEmulatorSaves).toHaveBeenCalledTimes(2));
     expect(mocks.deleteEmulatorSave).toHaveBeenCalledWith(SAVE.gameId);
@@ -187,15 +199,41 @@ describe("EmulatorSavesPanel delete", () => {
     await screen.findByText("Sample Game");
 
     fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
+    fireEvent.click(confirmDialog().getByRole("button", { name: "Delete" }));
 
     expect((await screen.findByRole("alert")).textContent).toBe("Save is locked");
+  });
+
+  it("keeps the save when the confirmation is cancelled", async () => {
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+
+    fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
+    fireEvent.click(confirmDialog().getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(mocks.deleteEmulatorSave).not.toHaveBeenCalled();
+  });
+
+  it("asks before it deletes one save-state slot", async () => {
+    mocks.listEmulatorSaves.mockResolvedValue([{ ...SAVE, slots: [{ savedAt: 1, size: 10, slot: 3 }] }]);
+    render(<EmulatorSavesPanel />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Delete slot 3" }));
+    expect(mocks.deleteEmulatorStateSlot).not.toHaveBeenCalled();
+    expect(confirmDialog().getByText(/The save state in slot 3 of Sample Game is deleted/)).toBeTruthy();
+    fireEvent.click(confirmDialog().getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(mocks.listEmulatorSaves).toHaveBeenCalledTimes(2));
+    expect(mocks.deleteEmulatorStateSlot).toHaveBeenCalledWith(SAVE.gameId, 3);
+    expect(mocks.deleteEmulatorSave).not.toHaveBeenCalled();
   });
 });
 
 describe("EmulatorSavesPanel dropped backups", () => {
   it("asks before importing each dropped backup, one at a time", async () => {
-    const extracted = new Blob(["json"]);
-    mocks.extractEmulatorSaveExport.mockResolvedValue(extracted);
+    const extracted = [{ blob: new Blob(["json"]), name: "a.json" }];
+    mocks.extractEmulatorSaveExports.mockResolvedValue(extracted);
     const zip = new File(["zip"], "a.rw-emulator-save.zip");
     const json = new File(["{}"], "b.rw-emulator-save.json");
     const request = { files: [zip, json], id: 1 };
@@ -204,28 +242,28 @@ describe("EmulatorSavesPanel dropped backups", () => {
 
     await screen.findByText("Import a.rw-emulator-save.zip");
     expect(onImportStarted).toHaveBeenCalledTimes(1);
-    expect(mocks.importEmulatorSave).not.toHaveBeenCalled();
+    expect(mocks.importEmulatorSaveBackups).not.toHaveBeenCalled();
     expect((screen.getByLabelText("File type") as HTMLSelectElement).value).toBe("combined");
 
     submitImportForm();
-    await waitFor(() => expect(mocks.importEmulatorSave).toHaveBeenCalledWith(extracted));
+    await waitFor(() => expect(mocks.importEmulatorSaveBackups).toHaveBeenCalledWith(extracted));
     await screen.findByText("Import b.rw-emulator-save.json");
-    expect(mocks.importEmulatorSave).toHaveBeenCalledTimes(1);
+    expect(mocks.importEmulatorSaveBackups).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByLabelText("File type")).toBeNull();
-    expect(mocks.importEmulatorSave).toHaveBeenCalledTimes(1);
+    expect(mocks.importEmulatorSaveBackups).toHaveBeenCalledTimes(1);
 
     view.rerender(<EmulatorSavesPanel importRequest={request} onImportStarted={vi.fn()} />);
     expect(screen.queryByLabelText("File type")).toBeNull();
   });
 
   it("keeps the next backup queued during overlapping import actions", async () => {
-    let complete!: (save: EmulatorSaveRecord) => void;
-    const pending = new Promise<EmulatorSaveRecord>((resolve) => {
+    let complete!: (result: { failed: string[]; imported: number }) => void;
+    const pending = new Promise<{ failed: string[]; imported: number }>((resolve) => {
       complete = resolve;
     });
-    mocks.importEmulatorSave.mockReturnValue(pending);
+    mocks.importEmulatorSaveBackups.mockReturnValue(pending);
     const first = new File(["{}"], "first.rw-emulator-save.json");
     const second = new File(["{}"], "second.rw-emulator-save.json");
     render(<EmulatorSavesPanel importRequest={{ files: [first, second], id: 1 }} />);
@@ -234,14 +272,14 @@ describe("EmulatorSavesPanel dropped backups", () => {
       submitImportForm();
       submitImportForm();
       fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-      await waitFor(() => expect(mocks.importEmulatorSave).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(mocks.importEmulatorSaveBackups).toHaveBeenCalledTimes(1));
       expect((screen.getByRole("button", { name: "Cancel" }) as HTMLButtonElement).disabled).toBe(true);
     } finally {
-      complete(SAVE);
+      complete({ failed: [], imported: 1 });
     }
     await screen.findByText("Import second.rw-emulator-save.json");
-    expect(mocks.importEmulatorSave).toHaveBeenCalledWith(first);
-    expect(mocks.importEmulatorSave).toHaveBeenCalledTimes(1);
+    expect(mocks.importEmulatorSaveBackups).toHaveBeenCalledWith(backupOf(first));
+    expect(mocks.importEmulatorSaveBackups).toHaveBeenCalledTimes(1);
   });
 
   it("names the stored save a dropped backup would replace", async () => {
@@ -261,7 +299,7 @@ describe("EmulatorSavesPanel dropped backups", () => {
     await waitFor(() => expect(mocks.parseEmulatorSaveFile).toHaveBeenCalled());
 
     expect(screen.queryByText(/replaces the stored save/)).toBeNull();
-    mocks.importEmulatorSave.mockRejectedValue(new Error("Invalid save export"));
+    mocks.importEmulatorSaveBackups.mockRejectedValue(new Error("Invalid save export"));
     submitImportForm();
     expect((await screen.findByRole("alert")).textContent).toBe("Invalid save export");
   });
@@ -281,7 +319,7 @@ describe("EmulatorSavesPanel import", () => {
   });
 
   it("classifies a zip as a rom-weaver export and unpacks it before importing", async () => {
-    mocks.extractEmulatorSaveExport.mockResolvedValue(new Blob(["json"]));
+    mocks.extractEmulatorSaveExports.mockResolvedValue([{ blob: new Blob(["json"]), name: "a.json" }]);
     render(<EmulatorSavesPanel />);
     await screen.findByText("Sample Game");
 
@@ -291,10 +329,39 @@ describe("EmulatorSavesPanel import", () => {
 
     fireEvent.submit(screen.getByRole("button", { name: "Import" }).closest("form") as HTMLFormElement);
 
-    await waitFor(() => expect(mocks.importEmulatorSave).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocks.importEmulatorSaveBackups).toHaveBeenCalledTimes(1));
     // Once to check which stored save it replaces, once to import it.
-    expect(mocks.extractEmulatorSaveExport).toHaveBeenCalledTimes(2);
+    expect(mocks.extractEmulatorSaveExports).toHaveBeenCalledTimes(2);
     expect(mocks.listEmulatorSaves).toHaveBeenCalledTimes(2);
+  });
+
+  it("restores every save of an Export all saves ZIP and says how many", async () => {
+    const backups = ["a", "b", "c"].map((name) => ({ blob: new Blob([name]), name: `${name}.json` }));
+    mocks.extractEmulatorSaveExports.mockResolvedValue(backups);
+    mocks.readEmulatorSave.mockResolvedValueOnce(SAVE).mockResolvedValueOnce(undefined).mockResolvedValueOnce(SAVE);
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+
+    selectFile(new File(["zip"], "rom-weaver-all-saves.zip"));
+    expect(await screen.findByText(/replaces the stored saves for 2 games/)).toBeTruthy();
+    submitImportForm();
+
+    expect(await screen.findByText("3 saves imported.")).toBeTruthy();
+    expect(mocks.importEmulatorSaveBackups).toHaveBeenCalledWith(backups);
+  });
+
+  it("names the files of a ZIP that could not be imported", async () => {
+    mocks.extractEmulatorSaveExports.mockResolvedValue([{ blob: new Blob(["a"]), name: "a.json" }]);
+    mocks.importEmulatorSaveBackups.mockResolvedValue({ failed: ["b.json"], imported: 1 });
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+
+    selectFile(new File(["zip"], "backup.zip"));
+    await screen.findByText("Import backup.zip");
+    submitImportForm();
+
+    expect(await screen.findByText("1 save imported.")).toBeTruthy();
+    expect(screen.getByText("1 file could not be imported: b.json")).toBeTruthy();
   });
 
   it("imports a json export without unpacking it", async () => {
@@ -305,8 +372,8 @@ describe("EmulatorSavesPanel import", () => {
     selectFile(file);
     fireEvent.submit(screen.getByRole("button", { name: "Import" }).closest("form") as HTMLFormElement);
 
-    await waitFor(() => expect(mocks.importEmulatorSave).toHaveBeenCalledWith(file));
-    expect(mocks.extractEmulatorSaveExport).not.toHaveBeenCalled();
+    await waitFor(() => expect(mocks.importEmulatorSaveBackups).toHaveBeenCalledWith(backupOf(file)));
+    expect(mocks.extractEmulatorSaveExports).not.toHaveBeenCalled();
   });
 
   it("classifies a save state and requires the ROM SHA-1 before importing", async () => {

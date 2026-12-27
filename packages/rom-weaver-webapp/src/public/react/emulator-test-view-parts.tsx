@@ -287,6 +287,17 @@ const SaveWarningsNotice = ({ warnings }: { warnings: readonly string[] | undefi
   return <Notice level="warn">{localizer.message("ui.test.save.warnings", { warnings: warnings.join("; ") })}</Notice>;
 };
 
+/** With save storage off the game saves as usual, so nothing in it shows that the save is lost. */
+const SaveStorageOffNotice = ({ storageEnabled }: { storageEnabled: boolean }) => {
+  const localizer = useUiLocalizer();
+  if (storageEnabled) return null;
+  return (
+    <Notice id="emulator-test-storage-off" level="warn">
+      <b>{localizer.message("ui.test.storageOff.summary")}</b> {localizer.message("ui.test.storageOff.detail")}
+    </Notice>
+  );
+};
+
 const PlayerLoadNotice = ({ status }: { status: "failed" | "slow" | undefined }) => {
   const localizer = useUiLocalizer();
   if (status === "failed") {
@@ -328,6 +339,7 @@ export {
   PlayerPlaceholder,
   RomLoadProgress,
   SaveLoadMessage,
+  SaveStorageOffNotice,
   SaveWarningsNotice,
   TestNotices,
 };

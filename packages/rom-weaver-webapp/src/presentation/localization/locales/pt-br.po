@@ -154,6 +154,11 @@ msgstr "{count, plural, one {# arquivo} other {# arquivos}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.importFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseFormatHint"
 msgstr "{count, plural, one {# jogo compartilha} other {# jogos compartilham}} este layout de save, então o arquivo sozinho não permite saber qual deles o gravou."
 
@@ -181,6 +186,11 @@ msgstr "{count, plural, one {# desativado} other {# desativados}}"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.offCount"
 msgstr "{count, plural, one {# patch está desativado - ative-o para incluí-lo} other {# patches estão desativados - ative-os para incluí-los}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.imported"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -321,6 +331,11 @@ msgstr "{name} é um pacote de Nintendo 3DS, não um arquivo compactado. O Conve
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaUnsupportedTitle"
 msgstr "{name} é uma atualização, conteúdo para download ou um título do sistema. Só jogos, demos e homebrew podem ser convertidos para CCI."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.keptRoms.deleteBody"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2769,6 +2784,21 @@ msgstr "Excluir o slot {slot}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.keptRoms.deleteConfirm"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteSlotConfirm"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteConfirm"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.weaveTutorial.patches.title"
 msgstr "Descreva a receita de patches"
 
@@ -4086,6 +4116,11 @@ msgstr "A importação adiciona este save a {label}, alterado pela última vez e
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.importReplaces"
 msgstr "A importação substitui o save armazenado de {label}, alterado pela última vez em {date}. Exporte-o antes para guardá-lo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.importReplacesMany"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6374,11 +6409,6 @@ msgstr "Remover"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.keptRoms.remove"
-msgstr "Remover"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.romHeader.removeHeader"
 msgstr "Remover o cabeçalho de {bytes} bytes"
 
@@ -6976,6 +7006,11 @@ msgstr "Save state"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.sizes"
 msgstr "Save state {state}, save do jogo {sram}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.storageOff.detail"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7914,6 +7949,11 @@ msgstr "Os dados de identificação não estão disponíveis neste dispositivo, 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightMatchedReverse"
 msgstr "A entrada corresponde ao que este patch produz."
 
@@ -8076,6 +8116,11 @@ msgstr "A página de compatibilidade do Editor de saves lista todos os jogos, ca
 #: src/presentation/localization/messages.ts
 msgid "ui.player.stateFailed"
 msgstr "Não foi possível guardar o estado salvo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteSlotBody"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9141,6 +9186,11 @@ msgstr "Seus arquivos ainda estão na bancada. Remova-os primeiro para carregar 
 #: src/presentation/localization/messages.ts
 msgid "ui.test.saveNotStored.summary"
 msgstr "Não foi possível armazenar seu último save."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.storageOff.summary"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

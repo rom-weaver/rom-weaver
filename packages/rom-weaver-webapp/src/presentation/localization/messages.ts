@@ -1247,6 +1247,15 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "The old card is kept in Saves & storage as “PlayStation 2 memory card (wrong size)”. The new card saves as usual.",
   }),
+  "ui.test.storageOff.summary": msg({
+    id: "ui.test.storageOff.summary",
+    message: "Your saves are not being kept.",
+  }),
+  "ui.test.storageOff.detail": msg({
+    id: "ui.test.storageOff.detail",
+    message:
+      "Save storage is off, so in-game saves are lost when the game closes. To keep them, turn on “Store emulator saves on this device” in Settings.",
+  }),
   "ui.test.saveNotStored.summary": msg({
     id: "ui.test.saveNotStored.summary",
     message: "Your last save could not be stored.",
@@ -1993,8 +2002,12 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.keptRoms.removed": msg({ id: "ui.keptRoms.removed", message: "Removed by the browser" }),
   "ui.keptRoms.unreadable": msg({ id: "ui.keptRoms.unreadable", message: "Can't read this version" }),
   "ui.keptRoms.play": msg({ id: "ui.keptRoms.play", message: "Play" }),
-  "ui.keptRoms.remove": msg({ id: "ui.keptRoms.remove", message: "Remove" }),
   "ui.keptRoms.delete": msg({ id: "ui.keptRoms.delete", message: "Delete" }),
+  "ui.keptRoms.deleteConfirm": msg({ id: "ui.keptRoms.deleteConfirm", message: "Delete this ROM?" }),
+  "ui.keptRoms.deleteBody": msg({
+    id: "ui.keptRoms.deleteBody",
+    message: "{name} is deleted from this device. This cannot be undone. Its saves are kept.",
+  }),
   "ui.keptRoms.empty": msg({ id: "ui.keptRoms.empty", message: "No ROMs are kept on this device." }),
   "ui.keptRoms.keepFailed": msg({
     id: "ui.keptRoms.keepFailed",
@@ -3741,6 +3754,18 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.saves.emulator.importReplaces",
     message: "Importing replaces the stored save for {label}, last changed {date}. Export it first to keep it.",
   }),
+  "ui.saves.emulator.importReplacesMany": msg({
+    id: "ui.saves.emulator.importReplacesMany",
+    message: "Importing replaces the stored saves for {count} games. Export all saves first to keep them.",
+  }),
+  "ui.saves.emulator.imported": msg({
+    id: "ui.saves.emulator.imported",
+    message: "{count, plural, one {# save imported.} other {# saves imported.}}",
+  }),
+  "ui.saves.emulator.importFailed": msg({
+    id: "ui.saves.emulator.importFailed",
+    message: "{count, plural, one {# file} other {# files}} could not be imported: {names}",
+  }),
   "ui.saves.emulator.importAddsToCard": msg({
     id: "ui.saves.emulator.importAddsToCard",
     message:
@@ -3764,6 +3789,20 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.emulator.sizes": msg({ id: "ui.saves.emulator.sizes", message: "Save state {state}, in-game save {sram}" }),
   "ui.saves.emulator.export": msg({ id: "ui.saves.emulator.export", message: "Export" }),
   "ui.saves.emulator.delete": msg({ id: "ui.saves.emulator.delete", message: "Delete" }),
+  "ui.saves.emulator.deleteConfirm": msg({ id: "ui.saves.emulator.deleteConfirm", message: "Delete this save?" }),
+  "ui.saves.emulator.deleteBody": msg({
+    id: "ui.saves.emulator.deleteBody",
+    message:
+      "The in-game save and all save states of {label} are deleted from this device. This cannot be undone. Export the save first to keep it.",
+  }),
+  "ui.saves.emulator.deleteSlotConfirm": msg({
+    id: "ui.saves.emulator.deleteSlotConfirm",
+    message: "Delete this save state?",
+  }),
+  "ui.saves.emulator.deleteSlotBody": msg({
+    id: "ui.saves.emulator.deleteSlotBody",
+    message: "The save state in slot {slot} of {label} is deleted from this device. This cannot be undone.",
+  }),
   "ui.saves.generator.gameLabel": msg({ id: "ui.saves.generator.gameLabel", message: "Game for the new save" }),
   "ui.saves.generator.none": msg({ id: "ui.saves.generator.none", message: "No games can generate a fresh save yet." }),
   "ui.saves.generator.loading": msg({ id: "ui.saves.generator.loading", message: "Loading games…" }),
