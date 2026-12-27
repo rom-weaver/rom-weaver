@@ -375,7 +375,7 @@ impl CliApp {
         }
         let descriptor = handler.descriptor();
         // The real run ignores --split-bin, with a warning, for any other container.
-        let split_bin = args.split_bin && descriptor.matches_name("chd");
+        let split_bin = args.split_bin && Self::honors_split_bin(handler.as_ref());
         Self::expanded_extract_selections(
             handler.as_ref(),
             &args.input,

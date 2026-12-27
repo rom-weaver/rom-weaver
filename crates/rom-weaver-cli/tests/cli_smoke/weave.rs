@@ -7315,3 +7315,29 @@ fn weave_create_stdout_matches_file_output_and_writes_no_dash_file() {
     assert!(!temp.child("pack.zip").path().exists());
     assert!(!temp.child("-").path().exists());
 }
+
+#[test]
+fn weave_create_resolves_the_merged_bin_member_of_a_pbp() {
+    let temp = setup_temp_dir();
+    fs::write(
+        temp.path().join("game.pbp"),
+        build_test_pbp_fixture(vec![("SLUS00001", build_test_pbp_iso(72, 7))]),
+    )
+    .expect("PBP fixture");
+    write_min_ips(&temp, "fix.ips");
+    weave_create_test_command(&temp)
+        .args([
+            "weave",
+            "create",
+            "--input",
+            "game.pbp",
+            "--rom-member",
+            "game.bin",
+            "--patch",
+            "fix.ips",
+            "--output",
+            "weave.json",
+        ])
+        .assert()
+        .code(0);
+}

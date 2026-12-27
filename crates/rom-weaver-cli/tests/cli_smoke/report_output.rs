@@ -47,7 +47,7 @@ fn report_output_extract_preserves_warnings_and_emitted_files() {
         result["details"]["warnings"][0]
             .as_str()
             .expect("split-bin warning")
-            .contains("ignored --split-bin for non-CHD input")
+            .contains("ignored --split-bin for non-disc input")
     );
     let files = emitted_paths(&result);
     assert_eq!(

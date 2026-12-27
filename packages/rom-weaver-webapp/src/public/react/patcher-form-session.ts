@@ -1593,6 +1593,9 @@ const useLocalApplyPatchFormSession = ({
           output: { ...activeSettings.output, header: value },
         });
       },
+      setOutputSplitBin: (split: boolean) => {
+        updateSettings({ ...activeSettings, output: { ...activeSettings.output, splitBin: split } });
+      },
       subscribe: localOutputStoreController.subscribe,
     }),
     [

@@ -171,7 +171,7 @@ If **Apply & download** is disabled, wait for checksumming and resolve the nearb
 
 1. Enter a filename without an extension. Characters Windows rejects in file names (`< > : " / \ | ? *`) become spaces, and control characters are removed, in the saved file, archive entries, and cue sheet references; the field keeps what you typed. A name with nothing usable left gets the automatic name.
 2. The format selector starts on the ROM's own extension, such as **.gba**, or a ROM-specific format for disc images such as **.chd**. A **.bin** starts on **.chd** only when its contents show a CD image ([content check](../reference/formats.md#container-and-compression-formats)) or a supplied cue sheet names it; a cartridge **.bin** stays on **.bin**. To keep the raw output, pick its own extension, such as **.bin**; a disc with a cue or gdi sheet has several raw files, so its raw choice names them, such as **.bin/.cue** or **.gdi**, and saves them together in one uncompressed **.zip**. Pick **.zip** or **.7z** only if you need a compressed archive; the selector adds the extension.
-3. Open **Options** for compression, output header, or post-apply download and test settings when needed.
+3. Open **Options** for compression, output header, or post-apply download and test settings when needed. For a disc with more than one track, **Options** also has **Split BIN by track**. Off, the disc saves as one BIN and a CUE. On, it saves one BIN per track, and a GDI disc stays a GDI. CHD output has no switch. With one disc, the saved CUE or GDI takes the output filename. The BINs of a CUE disc do too. GDI track files keep their names, which some Dreamcast loaders require.
 4. Choose **Apply & download**, wait, and save the new file.
 
 <figure class="docs-screenshot">

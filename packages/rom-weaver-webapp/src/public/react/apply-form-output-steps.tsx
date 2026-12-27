@@ -8,6 +8,7 @@ import { ApplySecondaryJob, SecondaryOutputJob, WeaveOutputStep, WeaveSecondaryJ
 import { ReviewOutputShortcut } from "./apply-review-output-shortcut.tsx";
 import { SectionNotice } from "./apply-section-notice.tsx";
 import { buildOutputCompressionPanel } from "./components/ds/compress-panel.tsx";
+import { type buildDiscOptions, YoullGet } from "./components/ds/disc-card.tsx";
 import { Notice } from "./components/ds/feedback.tsx";
 import { InfoPopover } from "./components/ds/layout.tsx";
 import { OutputCard, type OutputCardProps } from "./components/ds/output-card.tsx";
@@ -25,6 +26,7 @@ export const buildApplyOutputProps = ({
   action,
   controller,
   disabled,
+  discOptions,
   extraFields,
   header,
   localizer,
@@ -34,13 +36,19 @@ export const buildApplyOutputProps = ({
   action: ReactNode;
   controller: PatcherOutputController;
   disabled: boolean;
+  discOptions: ReturnType<typeof buildDiscOptions>;
   extraFields: ReactNode;
   header: { headeredExtension?: string; headerlessExtension?: string };
   localizer: ReturnType<typeof useUiLocalizer>;
   outputState: OutputState;
   romInputs: RomInputRowState[];
 }): OutputCardProps => ({
-  action,
+  action: (
+    <>
+      <YoullGet rows={discOptions.rows} />
+      {action}
+    </>
+  ),
   compress: buildOutputCompressionPanel({
     disabled,
     extraChildren: extraFields,
@@ -48,7 +56,12 @@ export const buildApplyOutputProps = ({
     fields: outputState.compress?.fields,
     note: outputState.compress?.note,
     onFieldChange: (key, value, updates) => controller.setOutputCompressOption?.(key, value, updates),
-    readouts: buildTotalTimeReadout(outputState.totalTiming, localizer),
+    readouts: (
+      <>
+        {discOptions.readout}
+        {buildTotalTimeReadout(outputState.totalTiming, localizer)}
+      </>
+    ),
   }),
   details: buildApplyOutputDetails(outputState),
   disabled,

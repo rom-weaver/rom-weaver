@@ -75,6 +75,8 @@ type RomInputRowState = {
   chdCodecMode?: "dvd" | null;
   cueText?: string;
   gdiText?: string;
+  cueFileName?: string;
+  gdiFileName?: string;
   decompressionTimeMs?: number;
 };
 

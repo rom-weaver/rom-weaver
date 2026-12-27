@@ -22,7 +22,7 @@ pub struct ProbeCommand {
         not(target_arch = "wasm32"),
         arg(
             long = "split-bin",
-            help = "List per-track BIN files for a CD-format CHD"
+            help = "List per-track BIN files for a CD-format CHD or a PBP"
         )
     )]
     #[serde(default)]

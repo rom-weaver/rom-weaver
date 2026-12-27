@@ -86,6 +86,7 @@ type PatcherOutputController = StoreController<PatcherOutputState> & {
   setOutputCompression: (value: string) => void;
   /** ROM copier-header handling on the patched output (auto|keep|strip). */
   setOutputHeader?: (value: "auto" | "keep" | "strip") => void;
+  setOutputSplitBin?: (split: boolean) => void;
   /** Apply a per-job compression override (settings key → value) from the output Options panel. */
   setOutputCompressOption?: (key: string, value: string, updates?: Record<string, string>) => void;
   runPrimaryAction: () => void;

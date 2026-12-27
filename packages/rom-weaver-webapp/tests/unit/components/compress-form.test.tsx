@@ -12,6 +12,8 @@ const service = vi.hoisted(() => ({
   extractCompressEntries: vi.fn(),
   listCompressInput: vi.fn(),
 }));
+const discRewrite = vi.hoisted(() => ({ layOutDiscFiles: vi.fn() }));
+vi.mock("../../../src/lib/disc/disc-rewrite.ts", () => discRewrite);
 vi.mock("../../../src/webapp/compress-service.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../src/webapp/compress-service.ts")>()),
   compressFiles: service.compressFiles,
@@ -38,6 +40,42 @@ const ready = async () =>
 
 describe("CompressForm", () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it("offers Cancel while a disc is written, and refuses a dropped file until then", async () => {
+    let signal: AbortSignal | undefined;
+    let stopWriting: () => void = () => undefined;
+    discRewrite.layOutDiscFiles.mockImplementation(
+      (_files, _split, _compression, options: { signal: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          signal = options.signal;
+          stopWriting = () => reject(new Error("aborted"));
+        }),
+    );
+    render(<CompressForm />);
+    const cue = "FILE track.bin BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n";
+    addFiles([new File([cue], "disc.cue"), new File([new Uint8Array(2352)], "track.bin")]);
+    await ready();
+    await waitFor(() => expect(document.querySelector(".disc-card")).not.toBeNull());
+    // CHD reads the disc as it is; ZIP writes it first.
+    fireEvent.change(screen.getByRole("combobox", { name: "Output format" }), { target: { value: "zip" } });
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+    expect(await screen.findByRole("button", { name: /cancel/i })).toBeTruthy();
+
+    await waitFor(() => expect(signal).toBeDefined());
+    addFiles([new File(["x"], "notes.txt")]);
+
+    expect(screen.queryByText("notes.txt")).toBeNull();
+    expect(signal?.aborted).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
+    expect(signal?.aborted).toBe(true);
+    // The cancelled write is still winding down, and a file can already be added.
+    addFiles([new File(["x"], "notes.txt")]);
+    expect(await screen.findByText("notes.txt")).toBeTruthy();
+    await act(async () => stopWriting());
+    await waitFor(() => expect(screen.queryByRole("button", { name: /cancel/i })).toBeNull());
+    expect(service.compressFiles).not.toHaveBeenCalled();
+  });
 
   it("stages files, uses the shared options, and retains output until the input changes", async () => {
     const output = makeOutput();

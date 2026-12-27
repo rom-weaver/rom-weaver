@@ -67,6 +67,7 @@ const inertOutputController: PatcherOutputController = {
   setOutputCompression: () => undefined,
   setOutputCompressOption: () => undefined,
   setOutputHeader: () => undefined,
+  setOutputSplitBin: () => undefined,
   setUseIdentifiedName: () => undefined,
 };
 

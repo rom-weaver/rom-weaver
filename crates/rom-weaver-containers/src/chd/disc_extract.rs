@@ -1,5 +1,10 @@
 use super::*;
 
+#[path = "sheet_extract.rs"]
+mod sheet_extract;
+pub use sheet_extract::disc_sheet_extract_handler;
+pub(crate) use sheet_extract::split_cue_disc;
+
 /// Split tracks retain their checksum workers concurrently, so divide rather than duplicate the
 /// operation budget. A one-thread share hashes inline and consumes no WASI worker slot.
 pub(super) fn split_checksum_thread_budget(operation_threads: usize, output_count: usize) -> usize {
@@ -121,10 +126,29 @@ struct CdSelectionPlan {
     write_split_tracks: Vec<bool>,
 }
 
+/// Where the writers read a disc's frames from.
+#[derive(Clone, Copy)]
+enum DiscFrames<'a> {
+    Chd(&'a ChdReadSession),
+    /// The track files the layout names. `high_density_first` becomes a `REM` line in the cue.
+    Sheet {
+        high_density_first: Option<u32>,
+    },
+}
+
+impl DiscFrames<'_> {
+    fn high_density_first(self) -> Option<u32> {
+        match self {
+            Self::Chd(_) => None,
+            Self::Sheet { high_density_first } => high_density_first,
+        }
+    }
+}
+
 /// Read-only inputs shared by the CD single-bin and split-track writer paths,
 /// grouped so those helpers take a single borrow instead of a long argument list.
 struct CdExtractInputs<'a> {
-    chd: &'a ChdReadSession,
+    frames: DiscFrames<'a>,
     layout: &'a DiscLayout,
     request: &'a ContainerExtractRequest,
     context: &'a OperationContext,
@@ -1197,8 +1221,41 @@ impl ChdContainerHandler {
         Ok(Some(disc_id::disc_id_from_hunk_crcs(crcs)))
     }
 
-    pub(super) fn track_output_name(&self, stem: &str, track_number: u32) -> String {
+    pub(crate) fn track_output_name(&self, stem: &str, track_number: u32) -> String {
         format!("{stem} (Track {track_number}).bin")
+    }
+
+    /// Call `on_frame` with every frame of the disc, in layout order.
+    fn stream_disc_frames<F>(
+        &self,
+        inputs: &CdExtractInputs<'_>,
+        decode_threads: usize,
+        mut on_frame: F,
+    ) -> Result<()>
+    where
+        F: FnMut(&[u8]) -> Result<()>,
+    {
+        let chd = match inputs.frames {
+            DiscFrames::Chd(chd) => chd,
+            DiscFrames::Sheet { .. } => {
+                let mut reader = DiscImageReader::new(inputs.layout);
+                let mut frame = vec![0_u8; Self::CD_FRAME_BYTES as usize];
+                // The reader fills whole frames, and reads nothing only at the end of the disc.
+                while reader.read(&mut frame)? != 0 {
+                    inputs.context.cancel().check()?;
+                    on_frame(&frame)?;
+                    (inputs.extract_progress)(u64::from(Self::CD_FRAME_BYTES));
+                }
+                return Ok(());
+            }
+        };
+        self.stream_chd_frames_with_progress(
+            chd,
+            decode_threads,
+            Some(inputs.extract_progress),
+            inputs.context.cancel(),
+            on_frame,
+        )
     }
 
     pub(super) fn stream_chd_frames_with_progress<F>(
@@ -1290,7 +1347,7 @@ impl ChdContainerHandler {
         let cleanup = ChdOutputCleanup::new();
 
         let inputs = CdExtractInputs {
-            chd: &chd,
+            frames: DiscFrames::Chd(&chd),
             layout: &layout,
             request,
             context,
@@ -1320,7 +1377,7 @@ impl ChdContainerHandler {
             written_bytes, omitted_subcode, "chd extract cd done"
         );
         Ok(disc_extract_report(
-            label,
+            (CHD.name, label),
             &execution,
             &produced_outputs,
             (file_count, written_bytes),
@@ -1338,7 +1395,7 @@ impl ChdContainerHandler {
         self.progress_bytes_callback(
             context,
             execution,
-            "extract",
+            (CHD.name, "extract"),
             "extract",
             header.logical_bytes,
             format!("extracting `{}`", CHD.name),
@@ -1575,11 +1632,10 @@ impl ChdContainerHandler {
         sink: &mut CdExtractSink<'_>,
     ) -> Result<()> {
         let CdExtractInputs {
-            chd,
+            frames,
             layout,
             request,
             context,
-            extract_progress,
             allow_parallel_checksums,
             ..
         } = *inputs;
@@ -1607,34 +1663,29 @@ impl ChdContainerHandler {
             write_single_bin && layout.tracks.len() > 1 && single_bin_checksum.is_some(),
         );
         if let Some(writer) = sink.cue_writer.as_mut() {
-            self.write_single_bin_cue(writer, layout, single_bin_name)?;
+            let marker = frames.high_density_first();
+            self.write_single_bin_cue(writer, layout, single_bin_name, marker)?;
         }
 
         let expected_frames = DiscFrameRouter::expected_frames(&layout.tracks);
         let mut router = DiscFrameRouter::new(&layout.tracks);
         let omitted_subcode = &mut *sink.omitted_subcode;
-        self.stream_chd_frames_with_progress(
-            chd,
-            split.decode_threads,
-            Some(extract_progress),
-            context.cancel(),
-            |frame| {
-                router.route_frame(frame, |_track_index, track, data| {
-                    if write_single_bin && track.has_subcode {
-                        *omitted_subcode = true;
+        self.stream_disc_frames(inputs, split.decode_threads, |frame| {
+            router.route_frame(frame, |_track_index, track, data| {
+                if write_single_bin && track.has_subcode {
+                    *omitted_subcode = true;
+                }
+                if let Some(writer) = bin_writer.as_mut() {
+                    let data = cook_disc_frame_payload(track, data);
+                    writer.write_all(data.as_ref())?;
+                    if let Some(checksum) = single_bin_checksum.as_mut() {
+                        checksum.update(data.as_ref())?;
                     }
-                    if let Some(writer) = bin_writer.as_mut() {
-                        let data = cook_disc_frame_payload(track, data);
-                        writer.write_all(data.as_ref())?;
-                        if let Some(checksum) = single_bin_checksum.as_mut() {
-                            checksum.update(data.as_ref())?;
-                        }
-                        track_checksums.update(context, track.number, data.as_ref())?;
-                    }
-                    Ok(())
-                })
-            },
-        )?;
+                    track_checksums.update(context, track.number, data.as_ref())?;
+                }
+                Ok(())
+            })
+        })?;
         ensure_router_finished(&router, expected_frames, "cd")?;
         if let Some(writer) = bin_writer.as_mut() {
             writer.flush()?;
@@ -1655,10 +1706,14 @@ impl ChdContainerHandler {
         writer: &mut BufWriter<File>,
         layout: &DiscLayout,
         single_bin_name: &str,
+        high_density_first: Option<u32>,
     ) -> Result<()> {
         writer.write_all(format!("FILE \"{single_bin_name}\" BINARY\n").as_bytes())?;
         let mut output_frame_offset = 0_u32;
         for track in &layout.tracks {
+            if high_density_first == Some(track.number) {
+                writer.write_all(b"REM HIGH-DENSITY AREA\n")?;
+            }
             writer.write_all(
                 format!("  TRACK {:02} {}\n", track.number, track.mode.cue_label()).as_bytes(),
             )?;
@@ -1716,7 +1771,12 @@ impl ChdContainerHandler {
         let split_track_names = &plan.split_track_names;
         let write_split_tracks = &plan.write_split_tracks;
         if let Some(writer) = sink.cue_writer.as_mut() {
-            self.write_split_track_cue(writer, layout, split_track_names, write_split_tracks)?;
+            self.write_split_track_cue(
+                writer,
+                layout,
+                (split_track_names, write_split_tracks),
+                inputs.frames.high_density_first(),
+            )?;
         }
 
         let selected_outputs = write_split_tracks
@@ -1766,12 +1826,15 @@ impl ChdContainerHandler {
         &self,
         writer: &mut BufWriter<File>,
         layout: &DiscLayout,
-        split_track_names: &[String],
-        write_split_tracks: &[bool],
+        (split_track_names, write_split_tracks): (&[String], &[bool]),
+        high_density_first: Option<u32>,
     ) -> Result<()> {
         for (track_index, track) in layout.tracks.iter().enumerate() {
             if !write_split_tracks[track_index] {
                 continue;
+            }
+            if high_density_first == Some(track.number) {
+                writer.write_all(b"REM HIGH-DENSITY AREA\n")?;
             }
             let track_name = &split_track_names[track_index];
             writer.write_all(format!("FILE \"{track_name}\" BINARY\n").as_bytes())?;
@@ -1841,7 +1904,7 @@ impl ChdContainerHandler {
         let cleanup = ChdOutputCleanup::new();
 
         let inputs = CdExtractInputs {
-            chd: &chd,
+            frames: DiscFrames::Chd(&chd),
             layout: &layout,
             request,
             context,
@@ -1883,7 +1946,7 @@ impl ChdContainerHandler {
             written_bytes, omitted_subcode, "chd extract gd done"
         );
         Ok(disc_extract_report(
-            label,
+            (CHD.name, label),
             &execution,
             &produced_outputs,
             (file_count, written_bytes),
@@ -2102,29 +2165,23 @@ impl PerTrackOutputs {
         let layout = inputs.layout;
         let expected_frames = DiscFrameRouter::expected_frames(&layout.tracks);
         let mut router = DiscFrameRouter::new(&layout.tracks);
-        handler.stream_chd_frames_with_progress(
-            inputs.chd,
-            decode_threads,
-            Some(inputs.extract_progress),
-            inputs.context.cancel(),
-            |frame| {
-                router.route_frame(frame, |track_index, track, data| {
-                    if write_tracks[track_index] {
-                        if track.has_subcode {
-                            *omitted_subcode = true;
-                        }
-                        let data = cook_disc_frame_payload(track, data);
-                        if let Some(writer) = self.writers[track_index].as_mut() {
-                            writer.write_all(data.as_ref())?;
-                            if let Some(checksum) = self.checksums[track_index].as_mut() {
-                                checksum.update(data.as_ref())?;
-                            }
+        handler.stream_disc_frames(inputs, decode_threads, |frame| {
+            router.route_frame(frame, |track_index, track, data| {
+                if write_tracks[track_index] {
+                    if track.has_subcode {
+                        *omitted_subcode = true;
+                    }
+                    let data = cook_disc_frame_payload(track, data);
+                    if let Some(writer) = self.writers[track_index].as_mut() {
+                        writer.write_all(data.as_ref())?;
+                        if let Some(checksum) = self.checksums[track_index].as_mut() {
+                            checksum.update(data.as_ref())?;
                         }
                     }
-                    Ok(())
-                })
-            },
-        )?;
+                }
+                Ok(())
+            })
+        })?;
         ensure_router_finished(&router, expected_frames, media_label)
     }
 
@@ -2323,7 +2380,7 @@ fn written_output_totals(produced_outputs: &[PathBuf]) -> (usize, u64) {
 
 /// Build the succeeded extract report with its file, byte, checksum, and path details.
 fn disc_extract_report(
-    label: String,
+    (format, label): (&str, String),
     execution: &ThreadExecution,
     produced_outputs: &[PathBuf],
     (file_count, written_bytes): (usize, u64),
@@ -2331,7 +2388,7 @@ fn disc_extract_report(
 ) -> OperationReport {
     let report = OperationReport::succeeded(
         OperationFamily::Container,
-        Some(CHD.name.to_string()),
+        Some(format.to_string()),
         "extract",
         label,
         Some(100.0),

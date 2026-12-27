@@ -107,7 +107,7 @@ pub struct IngestCommand {
             long = "split-bin",
             num_args = 0..=1,
             default_missing_value = "true",
-            help = "For a multi-track CD-format CHD, write one BIN per track (--split-bin) or one merged BIN (--split-bin false). Omit to be asked"
+            help = "Write one BIN per track (--split-bin) or one merged BIN (--split-bin false) from a CD-format CHD or a PBP. Omit to be asked about a multi-track CHD"
         )
     )]
     #[serde(default)]

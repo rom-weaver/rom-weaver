@@ -10,7 +10,7 @@ pub struct ExtractCommand {
             short = 'i',
             long = "input",
             value_name = "INPUT",
-            help = "Archive or single-payload compressed format to unpack"
+            help = "Archive or single-payload compressed format to unpack, or a .cue/.gdi disc sheet to rewrite"
         )
     )]
     pub input: PathBuf,
@@ -52,7 +52,7 @@ pub struct ExtractCommand {
         not(target_arch = "wasm32"),
         arg(
             long,
-            help = "Write a CD-format CHD as a CUE plus one Redump-style `<name> (Track N).bin` per track, rather than one merged BIN"
+            help = "Write a CD-format CHD, PBP, or .cue/.gdi disc as one Redump-style `<name> (Track N).bin` per track, rather than one merged BIN. A split GDI stays a GDI"
         )
     )]
     #[serde(default)]

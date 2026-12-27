@@ -335,10 +335,13 @@ impl CliApp {
                     current = resolved.source;
                     continue;
                 }
+                // CHD member names are per track. PBP members keep their merged `.bin`
+                // names, which existing bundles and weaves refer to.
+                let split_bin = !handler.descriptor().matches_name("pbp");
                 let entries = handler.list_entries(
                     &ContainerProbeRequest {
                         source: current.clone(),
-                        split_bin: true,
+                        split_bin,
                         parent: None,
                     },
                     context,
@@ -376,7 +379,7 @@ impl CliApp {
                         selections: vec![selection],
                         kind_filter: ArchiveEntryKindFilter::default(),
                         out_dir: out_dir.clone(),
-                        split_bin: true,
+                        split_bin,
                         ignore_common_files: false,
                         overwrite: true,
                         parent: None,
@@ -843,7 +846,7 @@ impl CliApp {
                 } else {
                     options.kind_filter
                 },
-                split_bin: options.split_bin && handler.descriptor().matches_name("chd"),
+                split_bin: options.split_bin && Self::honors_split_bin(handler),
                 ignore_common_files: false,
                 overwrite: true,
                 source_label: labels.source_label,

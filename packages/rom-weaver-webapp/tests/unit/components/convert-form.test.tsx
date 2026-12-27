@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConvertForm } from "../../../src/webapp/components/convert-form.tsx";
 
-const runtime = vi.hoisted(() => ({ create: vi.fn(), extract: vi.fn(), probe: vi.fn() }));
+const runtime = vi.hoisted(() => ({ create: vi.fn(), extract: vi.fn(), probe: vi.fn(async () => undefined) }));
 const service = vi.hoisted(() => ({ compressFiles: vi.fn() }));
 vi.mock("../../../src/platform/browser/workflow-runtime.ts", () => ({ browserRuntime: { compression: runtime } }));
 vi.mock("../../../src/webapp/compress-service.ts", async (importOriginal) => ({

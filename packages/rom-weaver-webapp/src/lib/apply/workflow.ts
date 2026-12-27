@@ -1122,7 +1122,7 @@ const runApplyWorkflowSteps = async (
       patchedCount: patchedById.size,
     }),
   );
-  const { compressionTimeMs, files: outputFiles, rawOutputSize } = materialized;
+  const { compressionTimeMs, files: outputFiles, rawOutputSize, warnings: layoutWarnings = [] } = materialized;
   const outputs = await Promise.all(outputFiles.map((file) => toPublicOutput(file, runtime)));
   const primaryInput = targets[0] || getPrimaryInputAsset(inputAssets);
   if (!primaryInput) throw new Error("No input file provided");
@@ -1136,9 +1136,8 @@ const runApplyWorkflowSteps = async (
     romCheatCount,
   });
 
-  const warnings = [
-    ...new Set([...workerOutputsById.values()].flatMap((workerOutput) => workerOutput._applySummary?.warnings ?? [])),
-  ];
+  const patchWarnings = [...workerOutputsById.values()].flatMap((output) => output._applySummary?.warnings ?? []);
+  const warnings = [...new Set([...patchWarnings, ...layoutWarnings])];
 
   return {
     ...(romCheatCount ? { cheats: { rom: romCheatCount } } : {}),

@@ -37,7 +37,7 @@ impl ChdContainerHandler {
         let progress = self.progress_bytes_callback(
             context,
             &execution,
-            "verify",
+            (CHD.name, "verify"),
             "verify",
             header.logical_bytes,
             format!("verifying `{}`", source.display()),

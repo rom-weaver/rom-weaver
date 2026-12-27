@@ -73,6 +73,13 @@ const mergeRowInfo = ({
   validationPhase: finalized ? "idle" : existing?.info.validationPhase || "idle",
 });
 
+const mergeSheetFields = (info: StagedInputInfo, existing: RomInputRowState | undefined) => ({
+  cueFileName: info.cueFileName ?? existing?.cueFileName,
+  cueText: info.cueText ?? existing?.cueText,
+  gdiFileName: info.gdiFileName ?? existing?.gdiFileName,
+  gdiText: info.gdiText ?? existing?.gdiText,
+});
+
 const buildFinalRomInputRow = ({
   current,
   finalized,
@@ -101,8 +108,7 @@ const buildFinalRomInputRow = ({
     archivePathEntries: info.parentCompressions ?? existing?.archivePathEntries,
     chdCodecMode: resolveChdCodecMode(info, existing, finalized),
     chdMode: info.chdMode ?? existing?.chdMode,
-    cueText: info.cueText ?? existing?.cueText,
-    gdiText: info.gdiText ?? existing?.gdiText,
+    ...mergeSheetFields(info, existing),
     groupId: info.groupId ?? existing?.groupId,
     id,
     info: mergeRowInfo({ existing, finalized, index, info }),

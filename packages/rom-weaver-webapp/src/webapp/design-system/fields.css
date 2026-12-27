@@ -277,6 +277,10 @@
 .rw-app .opts-extra-fields {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.rw-app .opts-extra-fields > .disc-split,
+.rw-app .opts-extra-fields > .disc-flow {
+  grid-column: 1 / -1;
+}
 .rw-app .optsgroup + .optsgroup {
   padding-block-start: var(--sp-m);
   border-block-start: 1px solid var(--seam-soft);
@@ -530,7 +534,7 @@
 }
 .rw-app .patch-shared-meta-heading span {
   font-size: var(--fs-xs);
-  color: var(--muted);
+  color: var(--ink-3);
 }
 .rw-app .patch-shared-meta-field {
   display: flex;
@@ -538,7 +542,7 @@
   gap: 4px;
   font-size: var(--fs-xs);
   font-weight: 700;
-  color: var(--muted);
+  color: var(--ink-3);
 }
 .rw-app .patch-shared-meta-field .input {
   grid-column: 1 / -1;
@@ -1000,4 +1004,43 @@
 .rw-app .btn.run,
 .rw-app .runprog {
   margin-block-start: 2px;
+}
+
+.rw-app .disc-tracks,
+.rw-app .youll-get ul {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  list-style: none;
+}
+
+.rw-app .disc-tracks li {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+}
+
+.rw-app .disc-track-missing {
+  color: var(--fault);
+}
+
+.rw-app .disc-origin,
+.rw-app .disc-flow,
+.rw-app .youll-get > p {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-3);
+}
+
+.rw-app .youll-get li {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.rw-app .youll-get li > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

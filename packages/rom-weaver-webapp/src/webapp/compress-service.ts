@@ -9,7 +9,7 @@ import {
 import { toPublicOutput } from "../lib/apply/patch-apply-service.ts";
 import { createBlobBackedPatchFile, getPatchFileCleanup } from "../lib/input/binary-service.ts";
 import { parseCueFileReferences, parseGdiFileReferences } from "../lib/input/archive.ts";
-import { replaceGdiFileReferences } from "../workers/protocol/gdi-file-utils.ts";
+import { rewriteSheetReferences } from "../lib/disc/sheet-references.ts";
 import type { InputAsset } from "../lib/input/input-assets.ts";
 import { buildSessionOutputFiles, createSingleFileRomSpecificOutput } from "../lib/output/output-build-service.ts";
 import { createArchiveOutput } from "../lib/output/archive-output-service.ts";
@@ -18,7 +18,6 @@ import { sanitizeTypedOutputName } from "../lib/path-utils.ts";
 import { isAmbiguousDiscImageExtension, isLikelyDiscImageSize } from "../lib/compression/disc-image-policy.ts";
 import { ROM_SPECIFIC_DECOMPRESSION_INPUT_EXTENSIONS } from "../lib/compression/rom-specific-format-support.ts";
 import { createLogger } from "../lib/logging.ts";
-import { MAX_SHEET_BYTES, replaceCueFileReferences } from "../workers/protocol/cue-file-utils.ts";
 import { isArchiveFileName } from "../public/react/file-classification.ts";
 import type { Localizer } from "../presentation/localization/index.ts";
 import type { WorkflowRuntime } from "../types/workflow-runtime-adapter.ts";
@@ -363,40 +362,6 @@ const resolveSheetReference = (cuePath: string, reference: string): string => {
   return parts.join("/");
 };
 
-// CUE text is decoded one byte per character so every byte the rewrite does not touch round-trips
-// exactly, whatever code page the sheet was written in. Replacement names outside Latin-1 are UTF-8.
-const decodeBytes = (bytes: Uint8Array): string => Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
-const encodeBytes = (text: string): Uint8Array<ArrayBuffer> => {
-  const bytes: number[] = [];
-  for (const character of text) {
-    const code = character.codePointAt(0) ?? 0;
-    if (code < 256) bytes.push(code);
-    else bytes.push(...new TextEncoder().encode(character));
-  }
-  return new Uint8Array(bytes);
-};
-
-// Disc sheets MUST reference staged names after archive entries are flattened or renamed.
-const rewriteSheetReferences = async (
-  cue: File,
-  cuePath: string,
-  resolveName: (path: string) => string | undefined,
-): Promise<File> => {
-  if (cue.size > MAX_SHEET_BYTES) return cue;
-  const text = decodeBytes(new Uint8Array(await cue.arrayBuffer()));
-  let changed = false;
-  const replaceReferences = /\.gdi$/i.test(cue.name) ? replaceGdiFileReferences : replaceCueFileReferences;
-  const rewritten = replaceReferences(text, (reference) => {
-    const name = resolveName(resolveSheetReference(cuePath, reference));
-    if (!name || name === reference) return undefined;
-    changed = true;
-    return name;
-  });
-  if (!changed) return cue;
-  logger.trace("cue.references-rewritten", { cuePath });
-  return new File([encodeBytes(rewritten)], cue.name, { lastModified: cue.lastModified, type: cue.type });
-};
-
 const toOpenedEntries = async (
   picked: Array<{ output: PublicOutput; path: string }>,
 ): Promise<OpenedCompressEntry[]> => {
@@ -426,7 +391,9 @@ const toOpenedEntries = async (
     });
     entries.push({
       file: /\.(cue|gdi)$/i.test(path)
-        ? await rewriteSheetReferences(file, normalizeEntryPath(path), resolveName)
+        ? await rewriteSheetReferences(file, (reference) =>
+            resolveName(resolveSheetReference(normalizeEntryPath(path), reference)),
+          )
         : file,
       output,
       path,
@@ -607,6 +574,8 @@ const compressFiles = async (
       entries: files.map((file) => ({ file, filename: file.name })),
       options,
       outputName: `${baseName}.${compression}`,
+      // Two discs from one archive can share file names, which only their folders in a ZIP tell apart.
+      overrides: { preservePaths: true },
       runtime,
     });
   }
@@ -638,6 +607,7 @@ export {
   disposeOpenedOutputs,
   getCompressFormats,
   getDefaultCompressFormat,
+  hasBinDiscEvidence,
   extractCompressEntries,
   isOpenableCompressInput,
   listCompressInput,
