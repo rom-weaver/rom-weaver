@@ -301,7 +301,7 @@ Unpacked files go to a private temporary directory in the working directory, so 
 
 ## Native ROM testing
 
-`rom-weaver test INPUT` (or `test --input INPUT`) runs a bounded emulator smoke test on Linux x86-64 with GNU libc 2.39 or later, macOS Intel/Apple Silicon, and Windows x64. The installed runtime defines the accepted systems and extensions. FCEUmm `.nes` inputs also receive an iNES or NES 2.0 header check.
+`rom-weaver test INPUT` (or `test --input INPUT`) runs a bounded emulator smoke test on Linux x86-64 with GNU libc 2.35 or later, macOS Intel/Apple Silicon, and Windows x64. The installed runtime defines the accepted systems and extensions. FCEUmm `.nes` inputs also receive an iNES or NES 2.0 header check.
 
 The command uses a matching optional runtime containing headless RetroArch and libretro cores. The RetroArch frontend is built without networking. It isolates configuration, cache, data, saves, states, system files, and input. A custom `--runtime-dir` can contain a different executable. rom-weaver does not add an operating-system network sandbox. A successful result means that the core started and produced a PNG after the requested frame budget. It does not guarantee controller input, later gameplay, or game completion.
 

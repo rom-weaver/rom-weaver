@@ -109,6 +109,13 @@ export function areAptPackagesInstalled(packages, run = execFileSync) {
   });
 }
 
+// Ubuntu 24.04 lists its own archive in ubuntu.sources. 22.04 still uses sources.list.
+export function ubuntuSourceList(exists = existsSync) {
+  const deb822 = "/etc/apt/sources.list.d/ubuntu.sources";
+  const legacy = "/etc/apt/sources.list";
+  return !exists(deb822) && exists(legacy) ? legacy : deb822;
+}
+
 export function installAptPackages(
   packages,
   run = execFileSync,
@@ -124,7 +131,7 @@ export function installAptPackages(
   // See https://manpages.ubuntu.com/manpages/noble/man5/apt.conf.5.html for source selection.
   const sourceOptions = [
     "-o",
-    "Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources",
+    `Dir::Etc::sourcelist=${ubuntuSourceList()}`,
     "-o",
     "Dir::Etc::sourceparts=-",
     "-o",

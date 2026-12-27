@@ -12,6 +12,7 @@ import {
   parseDarwinDependencies,
   parseWindowsDependencies,
   unexpectedDarwinDependencies,
+  unexpectedLinuxSymbolVersions,
   unexpectedWindowsDependencies,
 } from "./emulator-runtime/verify-dependencies.mjs";
 
@@ -455,5 +456,21 @@ Load command 4
   assert.deepEqual(unexpectedDarwinDependencies(imports), [
     "/opt/homebrew/opt/zlib/lib/libz.1.dylib",
     "@rpath/libavcodec.dylib",
+  ]);
+});
+
+test("Linux dependency inspection rejects symbols newer than Ubuntu 22.04 provides", () => {
+  const symbols = [
+    "0000 DF *UND* 0000 (GLIBC_2.2.5) memcpy",
+    "0000 DF *UND* 0000 (GLIBC_2.35) hypot",
+    "0000 DF *UND* 0000 (GLIBCXX_3.4.30) _ZSt4cout",
+    "0000 DF *UND* 0000 (GLIBC_2.38) __isoc23_strtol",
+    "0000 DF *UND* 0000 (GLIBCXX_3.4.32) _ZSt21ios_base_library_initv",
+    "0000 DF *UND* 0000 (CXXABI_1.3.14) __cxa_call_terminate",
+  ].join("\n");
+  assert.deepEqual(unexpectedLinuxSymbolVersions(symbols), [
+    "GLIBC_2.38",
+    "GLIBCXX_3.4.32",
+    "CXXABI_1.3.14",
   ]);
 });

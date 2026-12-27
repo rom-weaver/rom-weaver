@@ -4,7 +4,7 @@ Use the native CLI to start a ROM for a fixed frame count and capture the final 
 
 It proves that the ROM starts in the packaged emulator core. It does not test controller input, later gameplay, or game completion.
 
-Native testing supports Linux x86-64 with GNU libc 2.39 or later, macOS on Intel and Apple Silicon, and Windows x64. The packaged runtime uses headless RetroArch and libretro cores. The RetroArch frontend is built without networking.
+Native testing supports Linux x86-64 with GNU libc 2.35 or later (Ubuntu 22.04 and Debian 12 qualify), macOS on Intel and Apple Silicon, and Windows x64. The packaged runtime uses headless RetroArch and libretro cores. The RetroArch frontend is built without networking.
 
 <!-- START doctoc -->
 ## Table of contents
