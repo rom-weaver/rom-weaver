@@ -2444,6 +2444,8 @@ fn ingest_nfs_archive(
             archive.path().to_str().expect("archive path"),
             "--output",
             output.path().to_str().expect("output path"),
+            // Some cases ingest twice into the same folder.
+            "--force",
             "--json",
         ],
         expected_code,
@@ -2759,6 +2761,8 @@ fn ingest_refuses_to_extract_an_extensionless_dump_over_its_own_source() {
                 source.to_str().expect("path"),
                 "--output",
                 dir.to_str().expect("path"),
+                // The source's own folder holds the source; --force reaches the guard under test.
+                "--force",
                 "--json",
             ],
             1,
@@ -4002,4 +4006,41 @@ fn ingest_reports_no_chd_create_mode_for_an_xbox_xiso() {
         asset.get("recommended_format").is_none_or(Value::is_null),
         "{asset}"
     );
+}
+
+#[test]
+fn ingest_refuses_a_folder_that_is_not_empty_without_force() {
+    let temp = setup_temp_dir();
+    let rom = temp.child("game.gba");
+    fs::write(rom.path(), [7_u8; 64]).expect("rom fixture");
+    let archive = temp.child("game.tar.gz");
+    write_tar_gz_fixture(&[(rom.path(), "game.gba")], archive.path());
+    let output = temp.child("out");
+    fs::create_dir(output.path()).expect("out dir");
+    fs::write(output.child("game.gba").path(), b"keep me").expect("existing file");
+
+    let mut args = vec![
+        "ingest",
+        "--input",
+        archive.path().to_str().expect("path"),
+        "--output",
+        output.path().to_str().expect("path"),
+        "--json",
+    ];
+    let refused = run_single_json_event(&args, 1);
+    assert_eq!(refused["status"], "failed");
+    assert!(
+        refused["label"]
+            .as_str()
+            .expect("label")
+            .contains("--force"),
+        "{refused}"
+    );
+    assert_eq!(
+        fs::read(output.child("game.gba").path()).expect("existing"),
+        b"keep me"
+    );
+
+    args.push("--force");
+    assert_eq!(run_single_json_event(&args, 0)["status"], "succeeded");
 }

@@ -55,6 +55,9 @@ included. To merge several patches into one, use `patch create --patch`."
     )]
     #[serde(default)]
     pub split_bin: bool,
+    #[arg(long = "parent", value_name = "CHD", help = CHD_PARENT_READ_HELP)]
+    #[serde(default)]
+    pub parent: Option<PathBuf>,
     #[arg(
         long,
         action = ArgAction::Append,

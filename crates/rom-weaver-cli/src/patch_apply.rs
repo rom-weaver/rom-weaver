@@ -32,6 +32,7 @@ mod step_plan;
 use self::chain_source::*;
 use self::cheat_stage::*;
 use self::compression::*;
+pub(super) use self::header::AutoHeaderEvidence;
 use self::header::*;
 use self::input_prep::*;
 pub(super) use self::n64::{

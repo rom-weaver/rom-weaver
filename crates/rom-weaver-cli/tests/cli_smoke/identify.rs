@@ -599,7 +599,7 @@ fn identify_rejects_an_invalid_hash_length() {
 
 #[test]
 fn identify_requires_an_input_or_a_hash() {
-    let output = command_stdout(&["identify", "--json"], 1);
+    let output = command_stdout(&["identify", "--json"], 2);
     let json = parse_single_json_line(&output);
 
     assert_eq!(json["status"], "failed");
@@ -607,7 +607,7 @@ fn identify_requires_an_input_or_a_hash() {
         json["label"]
             .as_str()
             .expect("label")
-            .contains("exactly one of --input or --hash")
+            .contains("identify needs a ROM, --hash, or --name")
     );
 }
 
@@ -703,7 +703,7 @@ fn identify_by_name_needs_a_pack_selection() {
         .expect("binary")
         .args(["identify", "--name", "mario"])
         .assert()
-        .code(1)
+        .code(2)
         .get_output()
         .stderr
         .clone();

@@ -97,6 +97,7 @@ fn options(
         mode,
         stop_on_single_payload_codec: false,
         split_bin: false,
+        parent: None,
     }
 }
 

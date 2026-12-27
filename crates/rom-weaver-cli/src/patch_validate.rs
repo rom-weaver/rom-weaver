@@ -3,7 +3,8 @@ use super::*;
 use rayon::prelude::*;
 
 use super::patch_apply::{
-    ChainN64TransitionPlan, N64AutoInference, N64TargetRequest, N64TargetResolution, PatchSelectors,
+    AutoHeaderEvidence, ChainN64TransitionPlan, N64AutoInference, N64TargetRequest,
+    N64TargetResolution, PatchSelectors,
 };
 use super::patch_commands::{
     PatchApplyProgressSink, PatchApplyProgressTracker, patch_progress_segment_start,
@@ -35,6 +36,7 @@ impl CliApp {
             assume_in = args.assume_in.len(),
             expect_in = args.expect_in.len(),
             strip_header = args.strip_header,
+            patch_header = ?args.patch_header,
             n64_byte_order = ?args.n64_byte_order,
             ignore_checksum_validation = args.ignore_checksum_validation,
             independent = args.independent,
@@ -71,6 +73,7 @@ impl CliApp {
             assume_in,
             expect_in,
             strip_header,
+            patch_header,
             n64_byte_order,
             ignore_checksum_validation,
             independent,
@@ -180,6 +183,7 @@ impl CliApp {
                     validate_with_min_size,
                     n64_byte_order,
                     strip_header,
+                    patch_header,
                     plan,
                     independent,
                     plan_flags: PlanFlagInputs {
@@ -285,16 +289,17 @@ impl CliApp {
         context: &OperationContext,
         temp_paths: &mut Vec<PathBuf>,
     ) -> OperationReport {
-        let (validate_input, n64_order) =
+        let (validate_input, n64_order, header_note) =
             match self.prepare_patch_validate_input(&run, context, temp_paths) {
                 Ok(prepared) => prepared,
                 Err(report) => return *report,
             };
-        let validation_labels =
+        let mut validation_labels =
             match self.check_patch_validate_input(&run, &validate_input, context) {
                 Ok(labels) => labels,
                 Err(report) => return *report,
             };
+        validation_labels.extend(header_note);
         let PatchValidateRun {
             resolved_patches,
             extracted_archives,
@@ -432,7 +437,6 @@ impl CliApp {
             }
         }
 
-        let mut validation_labels = validation_labels;
         if extracted_archives > 0 {
             validation_labels.push(format!(
                 "input resolved via {extracted_archives} container extract step(s)"
@@ -462,7 +466,7 @@ impl CliApp {
         run: &PatchValidateRun,
         context: &OperationContext,
         temp_paths: &mut Vec<PathBuf>,
-    ) -> std::result::Result<(PathBuf, Option<N64ByteOrderTransform>), Box<OperationReport>> {
+    ) -> std::result::Result<PreparedValidateInput, Box<OperationReport>> {
         let compat_failed = |error: RomWeaverError| {
             Box::new(OperationReport::failed_with_error(
                 OperationFamily::Patch,
@@ -472,7 +476,27 @@ impl CliApp {
                 context.single_thread_execution(),
             ))
         };
-        let validate_input = if run.strip_header {
+        let (strip_header, header_note) = match run.patch_header {
+            Some(PatchApplyHeaderMode::Strip) => (true, None),
+            Some(PatchApplyHeaderMode::Keep) => (false, None),
+            // `--plan` weighs the headered and headerless forms of the ROM itself.
+            Some(PatchApplyHeaderMode::Auto) if run.plan => (false, None),
+            Some(PatchApplyHeaderMode::Auto) => self.auto_header_strip_decision(
+                &run.resolved_input,
+                run.resolved_patches
+                    .first()
+                    .map(|patch| patch.resolved.as_path()),
+                AutoHeaderEvidence {
+                    expected_input_checksums: &run.expected_input_checksums,
+                    cached_input_checksums: &run.cached_input_checksums,
+                    weave_rom_headerless: false,
+                },
+                context,
+                temp_paths,
+            ),
+            None => (run.strip_header, None),
+        };
+        let validate_input = if strip_header {
             self.emit_running(
                 OperationLabel {
                     command: "patch-validate",
@@ -520,14 +544,14 @@ impl CliApp {
             ..
         }) = resolution
         else {
-            return Ok((validate_input, None));
+            return Ok((validate_input, None, header_note));
         };
         let n64_order = Some(N64ByteOrderTransform {
             from: target_order,
             to: source_order,
         });
         if source_order == target_order {
-            return Ok((validate_input, n64_order));
+            return Ok((validate_input, n64_order, header_note));
         }
         self.emit_running(
             OperationLabel {
@@ -551,7 +575,7 @@ impl CliApp {
         )
         .map_err(compat_failed)?;
         temp_paths.push(transformed_path.clone());
-        Ok((transformed_path, n64_order))
+        Ok((transformed_path, n64_order, header_note))
     }
 
     /// Checks the input's expected size and checksums and returns their validation labels.
@@ -668,6 +692,10 @@ struct PatchValidateSourceArgs<'a> {
 }
 
 /// Resolved inputs and flags for one `patch validate` run.
+/// The input validation reads, the N64 byte order it was put in, and why `--patch-header auto`
+/// stripped the header on evidence short of a checksum.
+type PreparedValidateInput = (PathBuf, Option<N64ByteOrderTransform>, Option<String>);
+
 struct PatchValidateRun {
     resolved_input: PathBuf,
     extracted_archives: usize,
@@ -679,6 +707,7 @@ struct PatchValidateRun {
     validate_with_min_size: Option<u64>,
     n64_byte_order: PatchN64ByteOrderMode,
     strip_header: bool,
+    patch_header: Option<PatchApplyHeaderMode>,
     plan: bool,
     independent: bool,
     plan_flags: PlanFlagInputs,

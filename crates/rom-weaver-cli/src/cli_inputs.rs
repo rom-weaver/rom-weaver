@@ -9,7 +9,10 @@ use clap::{
     parser::ValueSource,
 };
 
-use crate::{Commands, HeaderCommands, PatchCommands, ToolsCommands};
+use crate::{
+    CheatAction, CheatSubcommand, Commands, HeaderCommands, PatchCommands, ToolsCommands,
+    WeaveCommands,
+};
 
 const FILE: &str = "file";
 const INPUT_FORMS: &str = "input_forms";
@@ -25,6 +28,11 @@ pub(crate) fn decorate(command: Command) -> Command {
         .mut_subcommand("compress", decorate_many)
         .mut_subcommand("convert", decorate_scalar)
         .mut_subcommand("trim", decorate_many)
+        .mut_subcommand("rename", decorate_many)
+        .mut_subcommand("verify", decorate_scalar)
+        .mut_subcommand("weave", |weave| {
+            weave.mut_subcommand("parse", decorate_scalar)
+        })
         .mut_subcommand("tools", |tools| tools.mut_subcommand("lpl", decorate_many))
         .mut_subcommand("header", |header| {
             header
@@ -42,16 +50,13 @@ pub(crate) fn decorate(command: Command) -> Command {
         .mut_subcommand("patch", |patch| {
             patch
                 .mut_subcommand("apply", |apply| keep_arg_order(apply, decorate_scalar))
+                .mut_subcommand("undo", |undo| keep_arg_order(undo, decorate_scalar))
                 .mut_subcommand("validate", |validate| {
                     keep_arg_order(validate, decorate_scalar)
                 })
         })
-        // `cheat list FILE`: the ACTION positional already holds index 1.
-        // clap lists the required input group before ACTION in the usage line,
-        // but the positional FILE follows it, so the usage is spelled out.
         .mut_subcommand("cheat", |cheat| {
-            keep_arg_order(cheat, |cheat| decorate_scalar_at(cheat, 2))
-                .override_usage("rom-weaver cheat [OPTIONS] <ACTION> <FILE|--input <ROM>>")
+            cheat.mut_subcommand("list", |list| keep_arg_order(list, decorate_scalar))
         })
 }
 
@@ -114,18 +119,29 @@ pub(crate) fn resolve(command: &mut Commands, matches: &ArgMatches) -> Result<()
             Some((_, validate_matches)) => resolve_scalar(&mut args.input, validate_matches),
             None => Ok(()),
         },
-        Commands::Cheat(args) => resolve_scalar(&mut args.input, command_matches),
+        Commands::Cheat(args) => {
+            let Some(CheatSubcommand::List(mut list)) = args.subcommand.take() else {
+                return Ok(());
+            };
+            resolve_nested_scalar(&mut list.input, command_matches)?;
+            args.input = list.input;
+            args.selection = list.selection;
+            args.action = CheatAction::List;
+            Ok(())
+        }
+        Commands::Rename(args) => resolve_many(&mut args.input, command_matches),
+        Commands::Verify(args) => resolve_scalar(&mut args.input, command_matches),
+        Commands::Bundle(WeaveCommands::Parse(args)) => {
+            resolve_nested_scalar(&mut args.input, command_matches)
+        }
+        Commands::Patch(PatchCommands::Undo(args)) => {
+            resolve_nested_scalar(&mut args.rom, command_matches)
+        }
         _ => Ok(()),
     }
 }
 
 fn decorate_scalar(command: Command) -> Command {
-    decorate_scalar_at(command, 1)
-}
-
-/// `index` is the positional slot FILE takes; a command with its own leading
-/// positional (such as `cheat ACTION`) puts FILE after it.
-fn decorate_scalar_at(command: Command, index: usize) -> Command {
     // Shared PathBuf fields need a value during clap derivation. Callers MUST
     // resolve the positional alias before dispatch so this placeholder is never used.
     command
@@ -134,13 +150,17 @@ fn decorate_scalar_at(command: Command, index: usize) -> Command {
                 .default_value_if(FILE, ArgPredicate::IsPresent, PLACEHOLDER_INPUT)
                 .hide_default_value(true)
         })
-        .arg(file_arg().index(index))
+        .arg(file_arg())
         .group(input_forms())
 }
 
-/// `checksum` takes one `-i, --input`, or one or more `FILE`s (as a shell glob expands them).
+/// `checksum` takes repeated `-i, --input`, or one or more `FILE`s (as a shell glob expands them).
 fn decorate_checksum(command: Command) -> Command {
-    decorate_scalar(command).mut_arg(FILE, |arg| {
+    let command = decorate_scalar(command).mut_arg("input", |arg| {
+        arg.action(ArgAction::Append)
+            .help("File to hash. Use - to read from stdin. Repeat to hash several files")
+    });
+    command.mut_arg(FILE, |arg| {
         arg.action(ArgAction::Append)
             .num_args(1..)
             .help("File input; an alternative to -i, --input. Repeat to hash several files")
@@ -148,7 +168,7 @@ fn decorate_checksum(command: Command) -> Command {
 }
 
 fn decorate_identify(command: Command) -> Command {
-    command.arg(file_arg())
+    command.arg(file_arg().conflicts_with_all(["name", "hash"]))
 }
 
 fn decorate_many(command: Command) -> Command {
@@ -193,6 +213,13 @@ fn resolve_checksum(
     matches: &ArgMatches,
 ) -> Result<(), Error> {
     let Some(mut files) = matches.get_many::<PathBuf>(FILE) else {
+        *more_inputs = matches
+            .get_many::<PathBuf>("input")
+            .into_iter()
+            .flatten()
+            .skip(1)
+            .cloned()
+            .collect();
         return Ok(());
     };
     if matches.value_source("input") == Some(ValueSource::CommandLine) {

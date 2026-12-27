@@ -119,6 +119,17 @@ pub struct IngestCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub checksum: Vec<String>,
+    /// Native-only: the browser stages every ingest in a directory it owns.
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long = "force",
+            help = "Unpack into an output directory that already holds files, replacing any with the same names (without this, the command stops instead)"
+        )
+    )]
+    #[serde(skip)]
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    pub force: bool,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
