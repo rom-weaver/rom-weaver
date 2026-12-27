@@ -11,7 +11,7 @@ const SCHEDULED_HALVES = { "0 8 * * 3": 0, "0 8 * * 4": 1 };
 
 // The rotating lanes are too large for one week on a 20-runner pool, so each
 // weekly run takes every ROTATION_WEEKS-th shard and the next week moves on.
-export const ROTATION_WEEKS = 8;
+export const ROTATION_WEEKS = 11;
 const ROTATING_SHARD_COUNTS = { wide: 240, webapp: 64 };
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
