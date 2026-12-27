@@ -1,5 +1,5 @@
 import { describeAgentSource, useAgentWorkflow } from "../../webapp/agent/workflow-registry.ts";
-import { ArrowLeft, Maximize, Minimize, Music } from "lucide-react";
+import { ArrowLeft, Maximize, Minimize, Music, Save, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import {
@@ -85,7 +85,6 @@ import {
   GameChecksums,
   Msu1RemoveButton,
   Msu1Status,
-  PendingSaveTray,
   PlayerLoadNotice,
   PlayerPlaceholder,
   RomLoadProgress,
@@ -1380,7 +1379,34 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         addLabel="Choose another ROM"
         afterDropZone={
           <>
-            <PendingSaveTray onDiscard={() => void discardPendingSave()} save={pendingSave} />
+            {pendingSave ? (
+              <div className="drop-tray emulator-pending-save">
+                <div className="drop-tray-row">
+                  <span className="drop-tray-label">
+                    <Save aria-hidden="true" /> Save to load
+                  </span>
+                  <div className="drop-tray-control">
+                    <span className="emulator-pending-file">
+                      <span className="mono">{pendingSave.fileName}</span>
+                      <button
+                        aria-label="Discard save"
+                        className="emulator-pending-discard"
+                        onClick={() => void discardPendingSave()}
+                        type="button"
+                      >
+                        <X aria-hidden="true" />
+                      </button>
+                    </span>
+                    <p className="save-status">Add the ROM of the game that made this save.</p>
+                    {pendingSave.memoryOnly ? (
+                      <p className="save-status is-failed">
+                        Save storage is off, so reloading or closing this page loses this save.
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            ) : null}
             <RomLoadProgress progress={loadProgress} />
           </>
         }

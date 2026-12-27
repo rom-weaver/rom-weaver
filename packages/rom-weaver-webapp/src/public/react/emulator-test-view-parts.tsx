@@ -1,6 +1,4 @@
-import { Save, X } from "lucide-react";
 import type { ProgressViewModel } from "../../presentation/workflow-presentation.ts";
-import type { PendingTestSave } from "../../storage/browser/emulator-saves.ts";
 import { ChecksumRow } from "./components/ds/checksum-list.tsx";
 import { FileProgress, Notice } from "./components/ds/feedback.tsx";
 import { dismissClosedGameNotice, type EmulatorSessionEntry, removeMsu1Pack } from "./emulator-session-store.ts";
@@ -19,33 +17,6 @@ type EmulatorError = {
 const progressValue = (progress: ProgressViewModel) => {
   if (progress.throughputText) return progress.throughputText;
   return progress.percent === null ? "working" : `${progress.percent}%`;
-};
-
-const PendingSaveTray = ({ onDiscard, save }: { onDiscard: () => void; save: PendingTestSave | undefined }) => {
-  if (!save) return null;
-  return (
-    <div className="drop-tray emulator-pending-save">
-      <div className="drop-tray-row">
-        <span className="drop-tray-label">
-          <Save aria-hidden="true" /> Save to load
-        </span>
-        <div className="drop-tray-control">
-          <span className="emulator-pending-file">
-            <span className="mono">{save.fileName}</span>
-            <button aria-label="Discard save" className="emulator-pending-discard" onClick={onDiscard} type="button">
-              <X aria-hidden="true" />
-            </button>
-          </span>
-          <p className="save-status">Add the ROM of the game that made this save.</p>
-          {save.memoryOnly ? (
-            <p className="save-status is-failed">
-              Save storage is off, so reloading or closing this page loses this save.
-            </p>
-          ) : null}
-        </div>
-      </div>
-    </div>
-  );
 };
 
 const RomLoadProgress = ({ progress }: { progress: ProgressViewModel | null }) => {
@@ -226,7 +197,6 @@ export {
   GameChecksums,
   Msu1RemoveButton,
   Msu1Status,
-  PendingSaveTray,
   PlayerLoadNotice,
   PlayerPlaceholder,
   RomLoadProgress,
