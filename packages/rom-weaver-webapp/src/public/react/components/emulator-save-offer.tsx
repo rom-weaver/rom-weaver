@@ -102,20 +102,22 @@ const EmulatorSaveOffer = ({
   if (replacement) {
     return (
       <Notice className="emulator-save-offer" id="emulator-save-offer" level="warn" onDismiss={dismiss}>
-        <b>{localizer.message("ui.test.saveOffer.exists.summary")}</b>
-        <span className="emulator-save-offer-detail">
-          {localizer.message("ui.test.saveOffer.exists.detail", { fileName: replacement.label })}
+        <span className="emulator-save-offer-text">
+          <b>{localizer.message("ui.test.saveOffer.exists.summary")}</b>
+          <span className="emulator-save-offer-detail">
+            {localizer.message("ui.test.saveOffer.exists.detail", { fileName: replacement.label })}
+          </span>
         </span>
         <span className="emulator-save-offer-actions">
           <button
-            className="btn danger"
+            className="btn slim danger"
             disabled={disabled || copying}
             onClick={() => void copy(replacement, true)}
             type="button"
           >
             {localizer.message("ui.test.saveOffer.exists.replace")}
           </button>
-          <button className="btn ghost" disabled={copying} onClick={dismiss} type="button">
+          <button className="btn slim ghost" disabled={copying} onClick={dismiss} type="button">
             {localizer.message("ui.test.saveOffer.exists.keep")}
           </button>
         </span>
@@ -124,8 +126,10 @@ const EmulatorSaveOffer = ({
   }
   return (
     <Notice className="emulator-save-offer" id="emulator-save-offer" level="info" onDismiss={dismiss}>
-      <b>{localizer.message("ui.test.saveOffer.summary")}</b>
-      <span className="emulator-save-offer-detail">{localizer.message("ui.test.saveOffer.detail")}</span>
+      <span className="emulator-save-offer-text">
+        <b>{localizer.message("ui.test.saveOffer.summary")}</b>
+        <span className="emulator-save-offer-detail">{localizer.message("ui.test.saveOffer.detail")}</span>
+      </span>
       <ul>
         {offer.saves.map((source) => (
           <li key={source.gameId}>
@@ -142,7 +146,7 @@ const EmulatorSaveOffer = ({
             </span>
             <button
               aria-label={localizer.message("ui.test.saveOffer.copyNamed", { fileName: source.label })}
-              className="btn primary"
+              className="btn slim primary"
               disabled={disabled || copying}
               onClick={() => void copy(source)}
               type="button"

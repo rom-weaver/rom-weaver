@@ -317,6 +317,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     revision: number;
     status: "loaded" | "failed";
   }>();
+  const [dismissedSaveMessage, setDismissedSaveMessage] = useState<string>();
   // The running game whose stored save could not be read.
   const [unreadSaveId, setUnreadSaveId] = useState<string>();
   const [fullscreen, setFullscreen] = useState(false);
@@ -541,6 +542,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     saveLoadResult?.gameName === currentIdentity?.gameName && saveLoadResult?.revision === savePreviewRevision
       ? saveLoadResult.status
       : undefined;
+  // The status is part of the key, so a failure still shows after the visitor dismisses the wait.
+  const saveMessageKey = `${currentGame?.id}:${savePreviewRevision}:${saveLoadStatus}`;
   let saveLoadMessage = "Waiting for EmulatorJS to load the save bytes.";
   if (saveLoadStatus === "loaded") {
     saveLoadMessage =
@@ -1475,17 +1478,28 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                 }
                 saveId={saveId}
               />
-              {currentGame?.savePreviewRevision ? (
-                <p
-                  className={join(
-                    "save-status emulator-save-status",
-                    saveLoadStatus === "loaded" && "is-ready",
-                    saveLoadStatus === "failed" && "is-failed",
-                  )}
-                  role="status"
-                >
-                  {saveLoadMessage}
-                </p>
+              {savePreviewRevision && dismissedSaveMessage !== saveMessageKey ? (
+                <div className="emulator-save-status">
+                  <p
+                    className={join(
+                      "save-status",
+                      saveLoadStatus === "loaded" && "is-ready",
+                      saveLoadStatus === "failed" && "is-failed",
+                    )}
+                    role="status"
+                  >
+                    {saveLoadMessage}
+                  </p>
+                  <button
+                    aria-label={localizer.message("ui.common.dismiss")}
+                    className="emulator-pending-discard"
+                    onClick={() => setDismissedSaveMessage(saveMessageKey)}
+                    title={localizer.message("ui.common.dismiss")}
+                    type="button"
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                </div>
               ) : null}
               {shownSaveWarnings?.length ? (
                 <Notice level="warn">

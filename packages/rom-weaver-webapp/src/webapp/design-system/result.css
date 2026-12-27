@@ -164,22 +164,40 @@
 }
 .rw-app .emulator-save-status {
   display: flex;
-  padding: var(--sp-s) var(--sp-m);
+  align-items: center;
+  padding: var(--sp-s) var(--sp-s) var(--sp-s) var(--sp-m);
   border-block-end: 1px solid var(--seam-soft);
 }
+/* The negative margin keeps the larger tap area from making the row taller. */
+.rw-app .emulator-save-status > button {
+  width: 44px;
+  height: 36px;
+  margin-block: -9px;
+  color: var(--ink-2);
+  border-radius: var(--r-s);
+}
+.rw-app .emulator-save-status > button svg {
+  width: 18px;
+  height: 18px;
+}
 .rw-app .emulator-save-offer {
+  position: relative;
+  gap: var(--sp-s);
   align-items: flex-start;
-  padding: var(--sp-l);
-  margin: var(--sp-m);
+  padding: var(--sp-s) 44px var(--sp-s) var(--sp-m);
+  margin: var(--sp-s);
+  font-size: 0.8rem;
+  line-height: 1.4;
 }
 .rw-app .emulator-save-offer > svg {
-  margin-block-start: 3px;
+  margin-block-start: 1px;
 }
 .rw-app .emulator-save-offer .notice-x {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
   width: 44px;
   height: 44px;
-  margin-block-start: calc(var(--sp-l) * -1);
-  margin-inline-end: calc(var(--sp-l) * -1);
   opacity: 1;
 }
 .rw-app .emulator-save-offer .notice-x svg {
@@ -187,45 +205,55 @@
   height: 18px;
   color: var(--ink-2);
 }
-.rw-app .emulator-save-offer b {
-  display: block;
-  margin-block-end: var(--sp-xs);
-  font-size: 0.95rem;
+.rw-app .emulator-save-offer .notice-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-s) var(--sp-l);
+  align-items: center;
 }
+.rw-app .emulator-save-offer-text {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+.rw-app .emulator-save-offer b,
 .rw-app .emulator-save-offer-detail {
   display: block;
+}
+.rw-app .emulator-save-offer-detail {
   color: var(--ink-2);
 }
 .rw-app .emulator-save-offer ul {
   display: grid;
   gap: var(--sp-s);
   padding: 0;
-  margin: var(--sp-m) 0 0;
+  margin: 0;
   list-style: none;
 }
 .rw-app .emulator-save-offer li,
 .rw-app .emulator-save-offer-actions {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--sp-s);
   align-items: center;
 }
 .rw-app .emulator-save-offer li {
-  padding: var(--sp-s) var(--sp-m);
-  background: var(--well);
-  border: 1px solid var(--seam);
-  border-radius: var(--r-s);
+  gap: var(--sp-m);
+  justify-content: space-between;
 }
 .rw-app .emulator-save-offer li > span {
-  flex: 1 1 10rem;
   min-width: 0;
 }
-.rw-app .emulator-save-offer-actions {
-  margin-block-start: var(--sp-m);
+.rw-app .emulator-save-offer .btn {
+  flex: none;
 }
-@media (max-width: 640px) {
-  .rw-app .emulator-save-offer .btn {
-    flex: 1 1 auto;
+@media (max-width: 720px) {
+  .rw-app .emulator-save-offer {
+    padding-inline-end: var(--sp-m);
+  }
+  .rw-app .emulator-save-offer b {
+    padding-inline-end: 32px;
+  }
+  .rw-app .emulator-save-offer ul {
+    flex: 1 1 100%;
   }
 }
 .rw-app .emulator-player-copy {

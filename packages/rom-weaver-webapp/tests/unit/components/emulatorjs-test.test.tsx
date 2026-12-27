@@ -369,6 +369,46 @@ describe("EmulatorTestView", () => {
     expect(screen.queryByText("zelda.srm")).toBeNull();
   });
 
+  it("dismisses each save message until the next one", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    pendingSaveMocks.readPendingTestSave.mockResolvedValue({
+      bytes: new Uint8Array([1, 2, 3, 4]),
+      fileName: "zelda.srm",
+      gameId: "zelda-a-link-to-the-past",
+      platform: "snes",
+      updatedAt: 1,
+    });
+    loadRomMock.mockImplementation(async (blob: Blob) => ({
+      blob,
+      checksum: "b".repeat(40),
+      fileName: "zelda.sfc",
+      platform: "snes",
+    }));
+    const dismissMessage = () => fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+
+    render(withSettings(<EmulatorTestView />));
+    await screen.findByText("zelda.srm");
+    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
+      target: { files: [new File(["rom"], "zelda.sfc")] },
+    });
+    await screen.findByText("Waiting for EmulatorJS to load the save bytes.");
+    dismissMessage();
+    expect(screen.queryByText("Waiting for EmulatorJS to load the save bytes.")).toBeNull();
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: { gameId: "b".repeat(40), kind: "sram-loaded", source: "rom-weaver-emulator" },
+          source: document.querySelector("iframe")?.contentWindow,
+        }),
+      );
+    });
+    expect(screen.getByText(/^Save loaded and game restarted/)).toBeTruthy();
+    dismissMessage();
+    expect(screen.queryByText(/^Save loaded and game restarted/)).toBeNull();
+  });
+
   it("loads a held save that names a disc by the ID its file had before formats shared one", async () => {
     stubObjectUrls();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
