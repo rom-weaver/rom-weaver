@@ -181,7 +181,7 @@ const createMigrateBareSettings = (gameId: number, saveId: string, gameName: str
         const named = ${toScriptString(gameName)};
         if (named === bare) return;
         const prefix = 'ejs-' + ${gameId} + '-';
-        const names = ${core === "psx" && gameName === `${saveId}.zip` ? "[bare + '.bin', bare]" : "[bare]"};
+        const names = ${(core === "psx" || core === "segaSaturn") && gameName === `${saveId}.zip` ? "[bare + '.bin', bare]" : "[bare]"};
         try {
           for (const name of names) {
             const oldTail = '-' + name + '-settings';
