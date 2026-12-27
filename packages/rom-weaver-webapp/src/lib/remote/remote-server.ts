@@ -1,6 +1,6 @@
 /**
- * The server a visitor connected for the remote library. The address and user name
- * stay in local storage; the password stays in session storage, so it ends with the tab.
+ * The server a visitor set up in Settings for the remote library. The address and user
+ * name stay in local storage; the password stays in session storage, so it ends with the tab.
  */
 
 import { createLogger } from "../logging.ts";
@@ -12,6 +12,32 @@ const PASSWORD_STORAGE_KEY = "rom-weaver-remote-server-password";
 const REMOTE_SOURCE_KINDS: readonly RemoteSourceKind[] = ["webdav", "http-index", "s3"];
 
 type RemoteServer = { kind: RemoteSourceKind; rootUrl: string; username: string };
+
+/** The settings row the Emulator opens Settings on. */
+const REMOTE_SERVER_FIELD_ID = "remote-server-kind";
+/** Fired by the Emulator; the app shell answers by opening Settings on the server. */
+const OPEN_SETTINGS_EVENT = "rom-weaver-open-settings";
+
+/** Lets the Emulator reread the server after Settings changes it. */
+const listeners = new Set<() => void>();
+let revision = 0;
+const subscribeRemoteServer = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+const readRemoteServerRevision = () => revision;
+
+/** A whole HTTP(S) address without a sign-in in it. */
+const isRemoteServerAddress = (value: string): boolean => {
+  try {
+    const url = new URL(value);
+    return (url.protocol === "https:" || url.protocol === "http:") && !(url.username || url.password);
+  } catch {
+    return false;
+  }
+};
 
 const isRemoteSourceKind = (value: unknown): value is RemoteSourceKind =>
   REMOTE_SOURCE_KINDS.some((kind) => kind === value);
@@ -47,6 +73,8 @@ const saveRemoteServer = (server: RemoteServer | null, password = ""): void => {
   } catch (error) {
     logger.debug("server could not be saved", { error: String(error) });
   }
+  revision += 1;
+  for (const listener of listeners) listener();
 };
 
 /** HTTP Basic, over UTF-8. An S3 bucket is read without signing, so it gets no header. */
@@ -57,4 +85,15 @@ const remoteAuthorization = (server: RemoteServer, password: string): string | u
 };
 
 export type { RemoteServer };
-export { isRemoteSourceKind, readRemotePassword, readRemoteServer, remoteAuthorization, saveRemoteServer };
+export {
+  isRemoteServerAddress,
+  isRemoteSourceKind,
+  OPEN_SETTINGS_EVENT,
+  REMOTE_SERVER_FIELD_ID,
+  readRemotePassword,
+  readRemoteServer,
+  readRemoteServerRevision,
+  remoteAuthorization,
+  saveRemoteServer,
+  subscribeRemoteServer,
+};

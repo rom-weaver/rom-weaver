@@ -4,6 +4,7 @@ import type { MessageId } from "../presentation/localization/catalog.ts";
 import type { Localizer } from "../presentation/localization/index.ts";
 import { CodecCombobox } from "../public/react/components/ds/codec-combobox.tsx";
 import { CompressInfoContent } from "../public/react/components/ds/compress-panel.tsx";
+import { RemoteServerSettings } from "../public/react/remote-server-settings.tsx";
 import { DropdownSelect } from "../public/react/components/ds/dropdown-select.tsx";
 import { COMPRESSION_PROFILE_FIELD_INFO } from "../public/react/compress-options.ts";
 import { ACCENTS } from "./accent.ts";
@@ -538,6 +539,7 @@ function SettingsPanel({ draftSettings, uiState, validation, onDraftChange }: Se
       {SETTINGS_PANEL_SECTIONS.map((section) => (
         <SettingsGroup key={section.title} section={section} {...shared} />
       ))}
+      <RemoteServerSettings />
       <IdentifyPackSettings />
       {validation.messages.length ? (
         <div aria-live="polite" className="validation bad" id="settings-validation-message" role="alert">

@@ -2017,7 +2017,15 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.remoteLibrary.address": msg({ id: "ui.remoteLibrary.address", message: "Folder address (https://…)" }),
   "ui.remoteLibrary.username": msg({ id: "ui.remoteLibrary.username", message: "User name" }),
   "ui.remoteLibrary.password": msg({ id: "ui.remoteLibrary.password", message: "Password" }),
-  "ui.remoteLibrary.connect": msg({ id: "ui.remoteLibrary.connect", message: "Connect" }),
+  "ui.remoteLibrary.settingsNote": msg({
+    id: "ui.remoteLibrary.settingsNote",
+    message:
+      "The Emulator lists and plays ROMs from this server. Changes here save as you type. The password is forgotten when you close the tab.",
+  }),
+  "ui.remoteLibrary.addressInvalid": msg({
+    id: "ui.remoteLibrary.addressInvalid",
+    message: "Enter a full address that starts with https:// or http://. It is not saved yet.",
+  }),
   "ui.remoteLibrary.browse": msg({ id: "ui.remoteLibrary.browse", message: "Browse" }),
   "ui.remoteLibrary.up": msg({ id: "ui.remoteLibrary.up", message: "Up one folder" }),
   "ui.remoteLibrary.refresh": msg({ id: "ui.remoteLibrary.refresh", message: "Refresh" }),

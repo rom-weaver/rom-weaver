@@ -9810,8 +9810,13 @@ msgstr "Password"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.connect"
-msgstr "Connect"
+msgid "ui.remoteLibrary.settingsNote"
+msgstr "The Emulator lists and plays ROMs from this server. Changes here save as you type. The password is forgotten when you close the tab."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.addressInvalid"
+msgstr "Enter a full address that starts with https:// or http://. It is not saved yet."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

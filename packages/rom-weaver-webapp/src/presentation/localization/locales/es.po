@@ -9810,8 +9810,13 @@ msgstr "Contraseña"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.connect"
-msgstr "Conectar"
+msgid "ui.remoteLibrary.settingsNote"
+msgstr "El Emulador muestra y ejecuta las ROM de este servidor. Los cambios se guardan mientras escribes. La contraseña se olvida al cerrar la pestaña."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.addressInvalid"
+msgstr "Escribe una dirección completa que empiece por https:// o http://. Todavía no está guardada."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

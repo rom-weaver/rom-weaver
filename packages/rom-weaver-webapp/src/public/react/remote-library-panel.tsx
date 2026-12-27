@@ -1,13 +1,15 @@
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { listRemoteFolder, type RemoteEntry } from "../../lib/remote/remote-directory.ts";
 import { fetchRemoteFile, RemoteFetchError, type RemoteFile } from "../../lib/remote/remote-file-fetch.ts";
 import {
-  isRemoteSourceKind,
+  OPEN_SETTINGS_EVENT,
+  REMOTE_SERVER_FIELD_ID,
   readRemotePassword,
   readRemoteServer,
+  readRemoteServerRevision,
   remoteAuthorization,
-  saveRemoteServer,
+  subscribeRemoteServer,
   type RemoteServer,
 } from "../../lib/remote/remote-server.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
@@ -26,83 +28,6 @@ const parentPath = (path: string) => path.replace(/[^/]+\/$/, "");
 
 type Listing = { path: string; entries: RemoteEntry[] };
 type Download = { path: string; name: string; loadedBytes: number; totalBytes: number | null };
-
-const ServerForm = ({
-  busy,
-  server,
-  password: savedPassword,
-  onConnect,
-}: {
-  busy: boolean;
-  server: RemoteServer | null;
-  password: string;
-  onConnect: (server: RemoteServer, password: string) => void;
-}) => {
-  const localizer = useUiLocalizer();
-  const [kind, setKind] = useState<RemoteServer["kind"]>(server?.kind ?? "webdav");
-  const [rootUrl, setRootUrl] = useState(server?.rootUrl ?? "");
-  const [username, setUsername] = useState(server?.username ?? "");
-  const [password, setPassword] = useState(savedPassword);
-  const signsIn = kind !== "s3";
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    onConnect({ kind, rootUrl: rootUrl.trim(), username: signsIn ? username : "" }, signsIn ? password : "");
-  };
-
-  return (
-    <form className="emulator-saves-actions" onSubmit={submit}>
-      <select
-        aria-label={localizer.message("ui.remoteLibrary.kind")}
-        className="select"
-        value={kind}
-        onChange={(event) => {
-          if (isRemoteSourceKind(event.currentTarget.value)) setKind(event.currentTarget.value);
-        }}
-      >
-        <option value="webdav">WebDAV</option>
-        <option value="http-index">{localizer.message("ui.remoteLibrary.kindHttp")}</option>
-        <option value="s3">{localizer.message("ui.remoteLibrary.kindS3")}</option>
-      </select>
-      <input
-        aria-label={localizer.message("ui.remoteLibrary.address")}
-        className="input"
-        placeholder={localizer.message("ui.remoteLibrary.address")}
-        required
-        type="url"
-        value={rootUrl}
-        onChange={(event) => setRootUrl(event.currentTarget.value)}
-      />
-      {signsIn ? (
-        <>
-          <input
-            aria-label={localizer.message("ui.remoteLibrary.username")}
-            autoCapitalize="none"
-            autoComplete="username"
-            className="input"
-            placeholder={localizer.message("ui.remoteLibrary.username")}
-            spellCheck={false}
-            type="text"
-            value={username}
-            onChange={(event) => setUsername(event.currentTarget.value)}
-          />
-          <input
-            aria-label={localizer.message("ui.remoteLibrary.password")}
-            autoComplete="current-password"
-            className="input"
-            placeholder={localizer.message("ui.remoteLibrary.password")}
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.currentTarget.value)}
-          />
-        </>
-      ) : null}
-      <button className="btn slim" disabled={busy} type="submit">
-        {localizer.message("ui.remoteLibrary.connect")}
-      </button>
-    </form>
-  );
-};
 
 type FolderActions = {
   busy: boolean;
@@ -183,21 +108,22 @@ const RemoteFolder = ({ listing, ...actions }: FolderActions & { listing: Listin
   );
 };
 
-const RemoteLibraryPanel = ({
-  active = true,
-  disabled = false,
-  onPlay,
-  onPlayStart,
-}: {
+const openServerSettings = () => {
+  window.dispatchEvent(new CustomEvent(OPEN_SETTINGS_EVENT, { detail: REMOTE_SERVER_FIELD_ID }));
+};
+
+type RemoteLibraryProps = {
   active?: boolean;
   disabled?: boolean;
   onPlay: (source: { file: File; dispose: () => Promise<void> }) => Promise<unknown>;
   onPlayStart?: () => AbortSignal;
-}) => {
+};
+
+/** The saved server's folders. Remounted when Settings changes the server. */
+const RemoteLibrary = ({ active = true, disabled = false, onPlay, onPlayStart }: RemoteLibraryProps) => {
   const localizer = useUiLocalizer();
-  const [server, setServer] = useState<RemoteServer | null>(readRemoteServer);
-  const [editing, setEditing] = useState(false);
-  const [password, setPassword] = useState(readRemotePassword);
+  const [server] = useState<RemoteServer | null>(readRemoteServer);
+  const [password] = useState(readRemotePassword);
   const [listing, setListing] = useState<Listing | null>(null);
   const [download, setDownload] = useState<Download | null>(null);
   const [busy, setBusy] = useState(false);
@@ -253,34 +179,15 @@ const RemoteLibraryPanel = ({
     }
   };
 
-  const open = (target: RemoteServer, path: string, secret = password) =>
+  const open = (target: RemoteServer, path: string) =>
     run(async (signal) => {
       const entries = await listRemoteFolder(
-        { authorization: remoteAuthorization(target, secret), kind: target.kind, rootUrl: target.rootUrl },
+        { authorization: remoteAuthorization(target, password), kind: target.kind, rootUrl: target.rootUrl },
         path,
         signal,
       );
       if (!signal.aborted) setListing({ entries, path });
     });
-
-  const connect = (next: RemoteServer, secret: string) => {
-    saveRemoteServer(next, secret);
-    setServer(next);
-    setPassword(secret);
-    setEditing(false);
-    setListing(null);
-    void open(next, "", secret);
-  };
-
-  const forget = () => {
-    abortRef.current?.abort();
-    saveRemoteServer(null);
-    setServer(null);
-    setEditing(false);
-    setListing(null);
-    setPassword("");
-    setError("");
-  };
 
   const play = (target: RemoteServer, entry: RemoteEntry) => {
     const parentSignal = onPlayStart?.();
@@ -315,22 +222,10 @@ const RemoteLibraryPanel = ({
           </h3>
           <p>{localizer.message("ui.remoteLibrary.description")}</p>
         </div>
-        {server ? (
-          <div className="emulator-saves-actions">
-            <button className="btn slim ghost" disabled={busy} type="button" onClick={() => setEditing(!editing)}>
-              {localizer.message(editing ? "ui.remoteLibrary.cancel" : "ui.remoteLibrary.edit")}
-            </button>
-            <button className="btn slim ghost" type="button" onClick={forget}>
-              {localizer.message("ui.remoteLibrary.forget")}
-            </button>
-          </div>
-        ) : editing ? null : (
-          <button className="btn slim ghost" type="button" onClick={() => setEditing(true)}>
-            {localizer.message("ui.remoteLibrary.add")}
-          </button>
-        )}
+        <button className="btn slim ghost" type="button" onClick={openServerSettings}>
+          {localizer.message(server ? "ui.remoteLibrary.edit" : "ui.remoteLibrary.add")}
+        </button>
       </div>
-      {editing ? <ServerForm busy={busy} password={password} server={server} onConnect={connect} /> : null}
       {error ? (
         <p className="emulator-saves-error" role="status">
           {error}
@@ -348,7 +243,7 @@ const RemoteLibraryPanel = ({
           </button>
         </p>
       ) : null}
-      {server && !editing ? (
+      {server ? (
         <RemoteFolder
           busy={busy}
           disabled={disabled}
@@ -359,6 +254,11 @@ const RemoteLibraryPanel = ({
       ) : null}
     </section>
   );
+};
+
+const RemoteLibraryPanel = (props: RemoteLibraryProps) => {
+  const revision = useSyncExternalStore(subscribeRemoteServer, readRemoteServerRevision);
+  return <RemoteLibrary key={revision} {...props} />;
 };
 
 export { RemoteLibraryPanel };

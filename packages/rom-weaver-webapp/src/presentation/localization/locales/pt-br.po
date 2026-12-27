@@ -9714,8 +9714,13 @@ msgstr "Senha"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.connect"
-msgstr "Conectar"
+msgid "ui.remoteLibrary.settingsNote"
+msgstr "O Emulador lista e executa as ROMs deste servidor. As alterações são salvas enquanto você digita. A senha é esquecida quando você fecha a aba."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.addressInvalid"
+msgstr "Digite um endereço completo que comece com https:// ou http://. Ele ainda não foi salvo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RemoteFetchError } from "../../../src/lib/remote/remote-file-fetch.ts";
 import { RemoteLibraryPanel } from "../../../src/public/react/remote-library-panel.tsx";
+import { RemoteServerSettings } from "../../../src/public/react/remote-server-settings.tsx";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 
 const listRemoteFolder = vi.hoisted(() => vi.fn());
@@ -27,16 +28,16 @@ const renderPanel = () =>
   render(
     <RomWeaverSettingsProvider settings={{}}>
       <RemoteLibraryPanel onPlay={onPlay} />
+      <RemoteServerSettings />
     </RomWeaverSettingsProvider>,
   );
 const connect = () => {
-  fireEvent.click(screen.getByRole("button", { name: "Add a server" }));
   fireEvent.change(screen.getByLabelText("Folder address (https://…)"), {
     target: { value: "https://host.example/roms/" },
   });
   fireEvent.change(screen.getByLabelText("User name"), { target: { value: "ash" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "pikachu" } });
-  fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+  fireEvent.click(screen.getByRole("button", { name: "Browse" }));
 };
 const authorization = `Basic ${btoa("ash:pikachu")}`;
 
@@ -83,6 +84,33 @@ describe("RemoteLibraryPanel", () => {
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
     expect(screen.getByRole("button", { name: "Add a server" })).toBeTruthy();
+  });
+
+  it("opens Settings on the server to add or change it", () => {
+    const opened = vi.fn();
+    const listener = (event: Event) => opened((event as CustomEvent<string>).detail);
+    window.addEventListener("rom-weaver-open-settings", listener);
+    renderPanel();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add a server" }));
+    fireEvent.change(screen.getByLabelText("Folder address (https://…)"), {
+      target: { value: "https://host.example/roms/" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Change server" }));
+
+    expect(opened.mock.calls).toEqual([["remote-server-kind"], ["remote-server-kind"]]);
+    window.removeEventListener("rom-weaver-open-settings", listener);
+  });
+
+  it("keeps the saved address while a new one is unfinished", () => {
+    renderPanel();
+    const address = screen.getByLabelText("Folder address (https://…)");
+    fireEvent.change(address, { target: { value: "https://host.example/roms/" } });
+    fireEvent.change(address, { target: { value: "https:" } });
+    fireEvent.blur(address);
+
+    expect(screen.getByRole("alert").textContent).toContain("not saved");
+    expect(localStorage.getItem("rom-weaver-remote-server")).toContain("https://host.example/roms/");
   });
 
   it("downloads a file with the sign-in and hands it to the player", async () => {
