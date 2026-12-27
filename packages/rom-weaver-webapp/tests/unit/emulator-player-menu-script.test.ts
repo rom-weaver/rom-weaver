@@ -3,6 +3,7 @@ import { runInNewContext } from "node:vm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   PLAYER_MENU_SCRIPT,
+  TAG_PLAYER_SETTINGS,
   type PlayerMenuData,
 } from "../../src/public/react/components/emulator-player-menu-script.ts";
 
@@ -18,12 +19,16 @@ const option = (value: string, label: string, selected = false) =>
   `<button class="ejs_option_row${selected ? " ejs_option_row_selected" : ""}" ejs_value="${value}">${label}</button>`;
 
 /** The parts of EmulatorJS's menus the script reads, shaped as EmulatorJS builds them. */
-const startMenu = () => {
+const startMenu = ({ showSaveInterval = false, settingName = "" } = {}) => {
   const settingsMenu = document.createElement("div");
   settingsMenu.innerHTML = `<div class="ejs_settings_transition"><div class="ejs_setting_menu">${row("Virtual Gamepad")}</div>${page(
     "Virtual Gamepad",
     row("Virtual Gamepad", "Enabled"),
   )}${page("Virtual Gamepad", option("enabled", "Enabled", true) + option("disabled", "Disabled"))}</div>`;
+  if (settingName) {
+    const named = settingsMenu.querySelector<HTMLElement>("[hidden] .ejs_settings_main_bar");
+    if (named) named.dataset.ejsSetting = settingName;
+  }
   const controlMenu = document.createElement("div");
   controlMenu.innerHTML = `<div class="ejs_control_bar" data-index="0" data-id="8" data-label="A"></div>`;
   let target: { player: string; num: string } | null = null;
@@ -50,17 +55,45 @@ const startMenu = () => {
     keyMap: { 65: "a" },
     saveSettings: vi.fn(),
   };
-  const menu = runInNewContext(`${PLAYER_MENU_SCRIPT}; createPlayerMenu(() => emulator);`, {
-    emulator,
-    Event,
-    MouseEvent,
-  }) as { read: () => PlayerMenuData; commands: Commands };
+  const menu = runInNewContext(
+    `${PLAYER_MENU_SCRIPT}; createPlayerMenu(() => emulator, { showSaveInterval: ${showSaveInterval} });`,
+    {
+      emulator,
+      Event,
+      MouseEvent,
+    },
+  ) as { read: () => PlayerMenuData; commands: Commands };
   return { emulator, menu, settingsMenu };
 };
 
 afterEach(() => vi.restoreAllMocks());
 
 describe("player menu frame script", () => {
+  it("sends a setting's EmulatorJS name, and the save interval only where the core depends on it", () => {
+    const settingName = "save-save-interval";
+    const names = (options: { showSaveInterval: boolean }) =>
+      startMenu({ ...options, settingName })
+        .menu.read()
+        .sections.flatMap((section) => section.settings.map((setting) => setting.name));
+    expect(names({ showSaveInterval: true })).toEqual([settingName]);
+    expect(names({ showSaveInterval: false })).toEqual([]);
+  });
+
+  it("names each settings row that EmulatorJS builds, but not a hidden setting's neighbour", () => {
+    const player = {
+      config: { hideSettings: ["webgl2Enabled"] },
+      createElement: (type: string) => document.createElement(type),
+    };
+    const frame: { EJS_emulator?: typeof player } = {};
+    runInNewContext(TAG_PLAYER_SETTINGS, { window: frame });
+    frame.EJS_emulator = player;
+    // EmulatorJS asks about the name, then builds the row unless it is hidden.
+    const build = (name: string) => (player.config.hideSettings.includes(name) ? null : player.createElement("div"));
+    expect(build("shader")?.dataset.ejsSetting).toBe("shader");
+    expect(build("webgl2Enabled")).toBeNull();
+    expect(player.createElement("div").dataset.ejsSetting).toBeUndefined();
+  });
+
   it("reads a setting whose category has the same name, and picks an option by pressing it", () => {
     const { menu, settingsMenu } = startMenu();
     expect(menu.read().sections).toEqual([
@@ -72,6 +105,8 @@ describe("player menu frame script", () => {
               { label: "Disabled", value: "disabled" },
             ],
             id: "Virtual Gamepad/Virtual Gamepad",
+            // The fake rows carry no EmulatorJS name, and the setting is still sent.
+            name: "",
             info: "",
             label: "Virtual Gamepad",
             restart: false,

@@ -1,5 +1,5 @@
-import { ArrowLeft, Maximize, Minimize } from "lucide-react";
-import type { CSSProperties, Ref, RefCallback, RefObject } from "react";
+import { ArrowLeft } from "lucide-react";
+import { type CSSProperties, type Ref, type RefCallback, type RefObject, useState } from "react";
 import { join } from "./components/ds/cx.ts";
 import { createEmulatorDocument, type createEmulatorGameIdentity } from "./components/emulator-document.ts";
 import {
@@ -12,20 +12,21 @@ import {
 } from "./components/emulatorjs.ts";
 import { prepareEmulatorAudioContext } from "./emulator-audio-context.ts";
 import { EmulatorPlayerBar } from "./emulator-player-bar.tsx";
+import { PlayerToastView, type usePlayerToast } from "./emulator-player-toast.tsx";
+import { PlayerTitleRow } from "./emulator-player-title.tsx";
 import type { EmulatorSessionEntry } from "./emulator-session-store.ts";
+import type { useStoppedGame } from "./emulator-stopped-game.ts";
+import { StoppedView } from "./emulator-stopped-view.tsx";
 import { PlayerPlaceholder } from "./emulator-test-view-parts.tsx";
+import { usePlayerMenu } from "./use-player-menu.ts";
 
 const PlayerHeaderButtons = ({
-  canPlay,
-  fullscreen,
+  hasBar,
   onStop,
-  onToggleFullscreen,
   source,
 }: {
-  canPlay: boolean;
-  fullscreen: boolean;
+  hasBar: boolean;
   onStop: () => void;
-  onToggleFullscreen: () => void;
   source: EmulatorSessionEntry["source"];
 }) => (
   <div className="step-head-buttons">
@@ -34,19 +35,12 @@ const PlayerHeaderButtons = ({
         <ArrowLeft aria-hidden="true" /> Back to Apply
       </a>
     ) : null}
-    <button aria-label="Stop and unload game" className="btn ghost slim" onClick={onStop} type="button">
-      Stop
-    </button>
-    {canPlay ? (
-      <button
-        aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-        className="btn ghost slim emulator-fullscreen-btn"
-        onClick={onToggleFullscreen}
-        type="button"
-      >
-        {fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}
+    {/* A game without a player has no bar to stop it from. */}
+    {hasBar ? null : (
+      <button className="btn ghost slim" onClick={onStop} type="button">
+        Stop
       </button>
-    ) : null}
+    )}
   </div>
 );
 
@@ -56,23 +50,36 @@ type EmulatorPlayerProps = {
   fdsBios: boolean;
   fullscreen: boolean;
   game: EmulatorSessionEntry;
-  gameUrl: string;
+  /** Null while the player restarts. */
+  gameUrl: string | null;
   identity: ReturnType<typeof createEmulatorGameIdentity>;
   iframeRef: RefObject<HTMLIFrameElement | null>;
   msu1Files: Record<string, string> | undefined;
   onFrameLoad: () => void;
   onRestartPlayer: () => void;
   onToggleFullscreen: () => void;
-  /** The element that holds the game picture, which the save offer is portalled into. */
-  playerFrameRef: RefCallback<HTMLDivElement>;
+  /** The element over the game picture that the save offer is portalled into. */
+  offerSlotRef: RefCallback<HTMLDivElement>;
+  /** Holds the menu's copies from other versions of the game. */
+  onCopySlot: (element: HTMLElement | null) => void;
+  onImportSave: (file: File) => void;
+  onRestartWithSave: () => void;
+  playerToast: ReturnType<typeof usePlayerToast>;
   pseudoFullscreen: boolean;
   registerFrame: RefCallback<HTMLIFrameElement>;
   savePreviewRevision: number;
-  /** The element that goes fullscreen: the game picture and the player bar. */
-  shellRef: Ref<HTMLDivElement>;
+  /** The element that goes fullscreen: the title, the game picture and the player bar. */
+  shellRef: RefObject<HTMLDivElement | null>;
+  stoppedGame: ReturnType<typeof useStoppedGame>;
   storageEnabled: boolean;
+  touch: boolean;
 };
 
+/**
+ * The player: its title, the picture and whatever lies over it, and the controls. The whole of it goes fullscreen,
+ * inside a dialog that stands in for fullscreen where the browser has none. It stays mounted while the game restarts
+ * or is stopped, so fullscreen does too.
+ */
 const EmulatorPlayer = ({
   core,
   dialogRef,
@@ -86,77 +93,135 @@ const EmulatorPlayer = ({
   onFrameLoad,
   onRestartPlayer,
   onToggleFullscreen,
-  playerFrameRef,
+  offerSlotRef,
+  onCopySlot,
+  onImportSave,
+  onRestartWithSave,
+  playerToast,
   pseudoFullscreen,
   registerFrame,
   savePreviewRevision,
   shellRef,
+  stoppedGame,
   storageEnabled,
+  touch,
 }: EmulatorPlayerProps) => {
   const playerKey = `${game.id}:${gameUrl}:${savePreviewRevision}`;
+  // No player while the game is stopped, or its stop state is still being looked up.
+  const mounted = !(stoppedGame.checking || stoppedGame.stopped);
+  const menuState = usePlayerMenu(playerKey, identity.saveId);
+  const [menuHost, setMenuHost] = useState<HTMLDivElement | null>(null);
+  const { stopped, stopKey } = stoppedGame;
+  const menuGame = {
+    core,
+    fileName: game.fileName,
+    frameRef: iframeRef,
+    // With storage off, only the stopped view holds the place.
+    heldPlace: stopped?.resume && { data: stopped.resume, thumbnail: stopped.thumbnail },
+    onCopySlot,
+    onImportSave,
+    onRestartWithSave: () => {
+      prepareEmulatorAudioContext(identity.gameName);
+      onRestartWithSave();
+    },
+    resumeWith: stoppedGame.resumeWith,
+    saveId: identity.saveId,
+    showToast: playerToast.showToast,
+    stopKey,
+  };
   return (
     <dialog className="emulator-fullscreen-dialog" ref={dialogRef}>
-      <div className={join("emulator-player-shell", pseudoFullscreen && "is-pseudo-fullscreen")} ref={shellRef}>
-        <div
-          className={join("emulator-player-frame", core === PS2_CORE && "has-two-sticks")}
-          ref={playerFrameRef}
-          style={{ "--emulator-aspect": getEmulatorJsAspectRatio(core) } as CSSProperties}
-        >
-          <iframe
-            allow="autoplay; fullscreen; gamepad"
-            allowFullScreen
-            key={playerKey}
-            // The view can be hidden before the player exists to hear about it.
-            onLoad={onFrameLoad}
-            ref={registerFrame}
-            referrerPolicy="no-referrer"
-            srcDoc={createEmulatorDocument(emulatorAssetUrl("emulatorjs/data/"), gameUrl, identity.gameName, core, {
-              gameId: identity.gameId,
-              saveId: identity.saveId,
-              gameLabel: game.fileName,
-              biosUrl: emulatorBiosUrl(core, fdsBios),
-              systemZipUrl: emulatorSystemZipUrl(core),
-              msu1Files,
-              wii: isWiiPlatform(game.platform),
-            })}
-            title={`EmulatorJS test for ${game.fileName}`}
-          />
+      <div
+        className={join(
+          "emulator-player-shell",
+          fullscreen && "is-fullscreen",
+          pseudoFullscreen && "is-pseudo-fullscreen",
+        )}
+        ref={shellRef}
+      >
+        <PlayerTitleRow
+          onOpenSaves={() => menuState.open("menu", "save")}
+          saveId={identity.saveId}
+          system={game.platform || core.toUpperCase()}
+          title={game.fileName}
+        />
+        <div className={join("emulator-player-stage", menuState.menu && "has-menu")}>
+          <div
+            className={join("emulator-player-frame", core === PS2_CORE && "has-two-sticks")}
+            style={{ "--emulator-aspect": getEmulatorJsAspectRatio(core) } as CSSProperties}
+          >
+            {mounted && gameUrl ? (
+              <iframe
+                allow="autoplay; fullscreen; gamepad"
+                allowFullScreen
+                key={playerKey}
+                // The view can be hidden before the player exists to hear about it.
+                onLoad={onFrameLoad}
+                ref={registerFrame}
+                referrerPolicy="no-referrer"
+                srcDoc={createEmulatorDocument(emulatorAssetUrl("emulatorjs/data/"), gameUrl, identity.gameName, core, {
+                  gameId: identity.gameId,
+                  saveId: identity.saveId,
+                  gameLabel: game.fileName,
+                  biosUrl: emulatorBiosUrl(core, fdsBios),
+                  systemZipUrl: emulatorSystemZipUrl(core),
+                  msu1Files,
+                  wii: isWiiPlatform(game.platform),
+                })}
+                title={`EmulatorJS test for ${game.fileName}`}
+              />
+            ) : null}
+          </div>
+          {stopped ? (
+            <StoppedView onResume={stoppedGame.resume} onStartOver={stoppedGame.startOver} stopped={stopped} />
+          ) : null}
+          {/* A message lies just under the copy row, so it never moves a button. */}
+          <div className="emulator-player-notes">
+            <div className="emulator-offer-slot" ref={offerSlotRef} />
+            <PlayerToastView onDone={playerToast.hideToast} toast={playerToast.toast} />
+          </div>
+          <div className="emulator-menu-host" ref={setMenuHost} />
         </div>
         <EmulatorPlayerBar
-          fileName={game.fileName}
+          canResume={Boolean(stopped?.resume)}
           frameRef={iframeRef}
           fullscreen={fullscreen}
+          game={menuGame}
           key={playerKey}
+          menuHost={menuHost}
+          menuState={menuState}
           onBeforeRestartPlayer={() => prepareEmulatorAudioContext(identity.gameName)}
           onRestartPlayer={onRestartPlayer}
-          onExitFullscreen={onToggleFullscreen}
-          saveId={identity.saveId}
+          onResume={stoppedGame.resume}
+          onStop={() => void stoppedGame.stop()}
+          onToggleFullscreen={onToggleFullscreen}
+          shellRef={shellRef}
+          stopped={Boolean(stopped)}
           storageEnabled={storageEnabled}
+          touch={touch}
         />
       </div>
     </dialog>
   );
 };
 
-/** The player once the game can play, and what holds its place until then. */
+/** The player once the game has its place on the page, and what holds that place until then. */
 const EmulatorPlayerArea = ({
   blocked,
-  canPlay,
   core,
-  gameUrl,
   identity,
   preparing,
+  showStage,
   ...player
-}: Omit<EmulatorPlayerProps, "core" | "gameUrl" | "identity"> & {
+}: Omit<EmulatorPlayerProps, "core" | "identity"> & {
   blocked: boolean;
-  canPlay: boolean;
   core: string | null | undefined;
-  gameUrl: string | null;
   identity: EmulatorPlayerProps["identity"] | null;
   preparing: boolean;
+  showStage: boolean;
 }) =>
-  canPlay && core && gameUrl && identity ? (
-    <EmulatorPlayer {...player} core={core} gameUrl={gameUrl} identity={identity} />
+  showStage && core && identity ? (
+    <EmulatorPlayer {...player} core={core} identity={identity} />
   ) : (
     <PlayerPlaceholder blocked={blocked} preparing={Boolean(core && preparing)} />
   );

@@ -1,12 +1,20 @@
 import { runInNewContext } from "node:vm";
 
-/** A minimal IndexedDB whose requests settle in later tasks. */
-export const createMemoryIndexedDb = () => {
-  const stores = new Map<string, Map<string, unknown>>();
+/**
+ * A minimal IndexedDB whose requests settle in later tasks. `version` and `storeNames` make a database that an
+ * earlier build left behind: its upgrade runs only for a newer version.
+ */
+export const createMemoryIndexedDb = ({ version = 0, storeNames = [] as string[] } = {}) => {
+  const stores = new Map<string, Map<string, unknown>>(storeNames.map((name) => [name, new Map()]));
+  let current = version;
   const delays: number[] = [];
   let failures = 0;
-  const transaction = (storeName: string) => {
-    const values = stores.get(storeName) ?? new Map<string, unknown>();
+  let writes = 0;
+  const write = (operation: () => unknown) => {
+    writes += 1;
+    return operation();
+  };
+  const transaction = (names: string | string[]) => {
     let pending = 0;
     let aborted = false;
     const events = {
@@ -15,13 +23,16 @@ export const createMemoryIndexedDb = () => {
         setTimeout(() => events.onabort?.());
       },
       error: null,
-      objectStore: () => ({
-        delete: (key: string) => request(() => values.delete(key)),
-        getAll: () => request(() => [...values.values()].map((value) => structuredClone(value))),
-        getAllKeys: () => request(() => [...values.keys()]),
-        get: (key: string) => request(() => structuredClone(values.get(key))),
-        put: (value: unknown, key: string) => request(() => values.set(key, structuredClone(value))),
-      }),
+      objectStore: (name: string = [names].flat()[0] ?? "") => {
+        const values = stores.get(name) ?? new Map<string, unknown>();
+        return {
+          delete: (key: string) => request(() => write(() => values.delete(key))),
+          getAll: () => request(() => [...values.values()].map((value) => structuredClone(value))),
+          getAllKeys: () => request(() => [...values.keys()]),
+          get: (key: string) => request(() => structuredClone(values.get(key))),
+          put: (value: unknown, key: string) => request(() => write(() => values.set(key, structuredClone(value)))),
+        };
+      },
       onabort: undefined as (() => void) | undefined,
       oncomplete: undefined as (() => void) | undefined,
     };
@@ -45,7 +56,7 @@ export const createMemoryIndexedDb = () => {
     objectStoreNames: { contains: (name: string) => stores.has(name) },
     transaction,
   };
-  const open = () => {
+  const open = (_name: string, requested = 1) => {
     const request = {
       error: null as Error | null,
       onerror: undefined as (() => void) | undefined,
@@ -60,7 +71,10 @@ export const createMemoryIndexedDb = () => {
         request.onerror?.();
         return;
       }
-      request.onupgradeneeded?.();
+      if (requested > current) {
+        current = requested;
+        request.onupgradeneeded?.();
+      }
       request.onsuccess?.();
     }, delays.shift());
     return request;
@@ -69,6 +83,8 @@ export const createMemoryIndexedDb = () => {
     /** Makes the next request to open the database take this long. */
     delayNextOpen: (ms: number) => delays.push(ms),
     factory: { open } as unknown as IDBFactory,
+    /** How many records have been written or deleted. */
+    writes: () => writes,
     /** Makes this many of the next requests to open the database fail. */
     failOpens: (count: number) => {
       failures = count;
@@ -80,7 +96,8 @@ const SAVE_PATH = "/data/saves/game.srm";
 
 /**
  * Runs the bridge script of a mounted player frame against a fake EmulatorJS. Its `saveSaveFiles` writes the core's
- * memory to a file and hands that file to its listeners at once, as the vendored GameManager does.
+ * memory to a file and hands that file to its listeners at once, as the vendored GameManager does. Its save state is
+ * the save memory of its time. Timers run only when the test says so.
  */
 export const attachPlayer = (frame: HTMLIFrameElement, blank: number[]) => {
   const frameWindow = frame.contentWindow;
@@ -89,33 +106,58 @@ export const attachPlayer = (frame: HTMLIFrameElement, blank: number[]) => {
   const marker = html.indexOf('const source = "rom-weaver-emulator"');
   const script = html.slice(html.lastIndexOf("(() => {", marker), html.indexOf("})();", marker) + 5);
   const files = new Map<string, Uint8Array>();
-  const saveListeners: ((data: Uint8Array | undefined) => void)[] = [];
+  const saveListeners: ((data: Uint8Array | null) => void)[] = [];
+  const posted: Record<string, unknown>[] = [];
   let memory = new Uint8Array(blank);
   let onMessage: ((event: { data: unknown; source: unknown }) => void) | undefined;
-  const emulator = {
-    gameManager: {
-      FS: {
-        analyzePath: (path: string) => ({ exists: !path.endsWith(".srm") || files.has(path) }),
-        unlink: (path: string) => files.delete(path),
-        writeFile: (path: string, data: Uint8Array) => files.set(path, new Uint8Array(data)),
-      },
-      getSaveFilePath: () => SAVE_PATH,
-      loadSaveFiles: () => {
-        memory = new Uint8Array(files.get(SAVE_PATH) ?? blank);
-      },
-      restart: () => undefined,
+  let nextTimeout: (() => void) | undefined;
+  let interval: (() => void) | undefined;
+  let frameNumber = 0;
+  let browserCopies = 0;
+  // EmulatorJS's own copy of the save in the browser's storage, which each write of the file queues.
+  const idbfs = {
+    queuePersist: () => {
+      browserCopies += 1;
+    },
+  };
+  const gameManager = {
+    FS: {
+      analyzePath: (path: string) => ({ exists: !path.endsWith(".srm") || files.has(path) }),
+      filesystems: { IDBFS: idbfs },
+      unlink: (path: string) => files.delete(path),
+      writeFile: (path: string, data: Uint8Array) => files.set(path, new Uint8Array(data)),
+    },
+    functions: {
       saveSaveFiles: () => {
         files.set(SAVE_PATH, new Uint8Array(memory));
-        for (const listener of saveListeners) listener(files.get(SAVE_PATH));
+        idbfs.queuePersist();
       },
     },
-    on: (_name: string, listener: (data: Uint8Array | undefined) => void) => saveListeners.push(listener),
+    getFrameNum: () => frameNumber,
+    getSaveFile: () => files.get(SAVE_PATH) ?? null,
+    getSaveFilePath: () => SAVE_PATH,
+    loadSaveFiles: () => {
+      memory = new Uint8Array(files.get(SAVE_PATH) ?? blank);
+    },
+    loadState: (state: Uint8Array) => {
+      memory = new Uint8Array(state);
+    },
+    restart: () => undefined,
+    saveSaveFiles: () => {
+      gameManager.functions.saveSaveFiles();
+      for (const listener of saveListeners) listener(gameManager.getSaveFile());
+    },
+  };
+  const emulator = {
+    gameManager,
+    on: (_name: string, listener: (data: Uint8Array | null) => void) => saveListeners.push(listener),
     pause: () => undefined,
     started: false,
   };
   const parent = {
     postMessage: (message: unknown) => {
-      const data = structuredClone(message);
+      const data = structuredClone(message) as Record<string, unknown>;
+      posted.push(data);
       setTimeout(() =>
         window.dispatchEvent(
           new MessageEvent("message", { data, origin: window.location.origin, source: frameWindow }),
@@ -124,7 +166,17 @@ export const attachPlayer = (frame: HTMLIFrameElement, blank: number[]) => {
     },
   };
   const scope: Record<string, unknown> & { window: Record<string, unknown> } = {
+    clearInterval: () => {
+      interval = undefined;
+    },
     console,
+    performance: { now: () => 0 },
+    setInterval: (callback: () => void) => {
+      interval = callback;
+    },
+    setTimeout: (callback: () => void) => {
+      nextTimeout = callback;
+    },
     window: {
       EJS_emulator: emulator,
       addEventListener: (_kind: string, listener: typeof onMessage) => {
@@ -139,9 +191,26 @@ export const attachPlayer = (frame: HTMLIFrameElement, blank: number[]) => {
     postMessage: (data: unknown) => setTimeout(() => onMessage?.({ data, source: parent })),
   });
   return {
-    gameManager: emulator.gameManager,
+    /** How often EmulatorJS's own copy of the save was rewritten. */
+    browserCopies: () => browserCopies,
+    canStop: () => (scope.window.__romWeaverCanStop as () => boolean)(),
+    /** Runs the save check that is due. */
+    check: () => {
+      const callback = nextTimeout;
+      if (!callback) throw new Error("No save check is due");
+      nextTimeout = undefined;
+      callback();
+    },
+    gameManager,
     /** The save the running game sees. */
     memory: () => memory,
+    /** The messages of one kind that the frame has posted. */
+    posted: (kind: string) => posted.filter((message) => message.kind === kind),
+    /** The core runs one frame, then the frame's repeating timer fires. */
+    runFrame: () => {
+      frameNumber += 1;
+      interval?.();
+    },
     /** The visitor saves inside the game. Only the core's memory changes. */
     saveInGame: (bytes: ArrayLike<number>) => {
       memory = new Uint8Array(bytes);

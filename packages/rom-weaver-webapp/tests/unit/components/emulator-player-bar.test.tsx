@@ -1,14 +1,36 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createRef, type ComponentProps } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EmulatorPlayerState } from "../../../src/public/react/components/emulator-player-controls.ts";
 import { EmulatorPlayerBar } from "../../../src/public/react/emulator-player-bar.tsx";
+import { PlayerToastView, usePlayerToast } from "../../../src/public/react/emulator-player-toast.tsx";
+import { usePlayerMenu } from "../../../src/public/react/use-player-menu.ts";
 
 const listEmulatorStateSlots = vi.hoisted(() => vi.fn());
+const deleteEmulatorStateSlot = vi.hoisted(() => vi.fn(async () => undefined));
+const saved = vi.hoisted(() => ({
+  add: vi.fn(async () => undefined),
+  list: vi.fn(async () => [] as unknown[]),
+  remove: vi.fn(async () => undefined),
+  replace: vi.fn(async () => ({})),
+  saveSlot: vi.fn(async () => undefined),
+  slotData: vi.fn(async () => undefined as unknown),
+  stopState: vi.fn(async () => undefined as unknown),
+}));
 vi.mock("../../../src/storage/browser/emulator-saves.ts", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  deleteEmulatorStateSlot,
   listEmulatorStateSlots,
+  addEmulatorRecentSave: saved.add,
+  deleteEmulatorRecentSave: saved.remove,
+  flushEmulatorPlayerSave: async () => undefined,
+  listEmulatorRecentSaves: saved.list,
+  readEmulatorSave: async () => ({ sram: new Uint8Array([1, 9]) }),
+  readEmulatorStateSlotData: saved.slotData,
+  readEmulatorStopState: saved.stopState,
+  replaceEmulatorSaveSram: saved.replace,
+  saveEmulatorStateSlot: saved.saveSlot,
 }));
 
 // happy-dom does not know `:modal`, by which a confirmation finds the dialog it opens in.
@@ -16,10 +38,22 @@ vi.mock("../../../src/presentation/react/overlay-portal.ts", () => ({
   getOverlayPortalTarget: () => document.querySelector("dialog[open]") ?? document.body,
 }));
 
-const startBar = (
-  props: Partial<ComponentProps<typeof EmulatorPlayerBar>> = {},
-  state: Partial<EmulatorPlayerState> = {},
-) => {
+type BarProps = ComponentProps<typeof EmulatorPlayerBar>;
+type HostProps = Omit<BarProps, "game" | "menuState"> & { game: Omit<BarProps["game"], "showToast"> };
+
+/** The bar with the menu and message state that the player holds for it. */
+const BarHost = ({ game, ...props }: HostProps) => {
+  const menuState = usePlayerMenu("player", game.saveId);
+  const toast = usePlayerToast();
+  return (
+    <>
+      <PlayerToastView onDone={toast.hideToast} toast={toast.toast} />
+      <EmulatorPlayerBar {...props} game={{ ...game, showToast: toast.showToast }} menuState={menuState} />
+    </>
+  );
+};
+
+const startBar = (props: Partial<HostProps> = {}, state: Partial<EmulatorPlayerState> = {}, core = "nes") => {
   const frame = document.createElement("iframe");
   document.body.append(frame);
   const sent: { command: string; focus?: boolean; value?: unknown }[] = [];
@@ -27,14 +61,35 @@ const startBar = (
   Object.defineProperty(frame, "contentWindow", { value: frameWindow });
   const frameRef = createRef<HTMLIFrameElement>();
   Object.defineProperty(frameRef, "current", { value: frame });
-  const handlers = { onBeforeRestartPlayer: vi.fn(), onExitFullscreen: vi.fn(), onRestartPlayer: vi.fn() };
+  const handlers = {
+    onBeforeRestartPlayer: vi.fn(),
+    onRestartPlayer: vi.fn(),
+    onResume: vi.fn(),
+    onStop: vi.fn(),
+    onToggleFullscreen: vi.fn(),
+  };
+  const game = {
+    core,
+    fileName: "game.sfc",
+    frameRef,
+    heldPlace: undefined,
+    onCopySlot: vi.fn(),
+    onImportSave: vi.fn(),
+    onRestartWithSave: vi.fn(),
+    resumeWith: vi.fn(),
+    saveId: "game",
+    stopKey: "game",
+  };
   render(
-    <EmulatorPlayerBar
-      fileName="game.sfc"
+    <BarHost
+      canResume={false}
       frameRef={frameRef}
       fullscreen={false}
-      saveId="game"
+      game={game}
+      shellRef={createRef<HTMLElement>()}
+      stopped={false}
       storageEnabled={false}
+      touch={false}
       {...handlers}
       {...props}
     />,
@@ -59,11 +114,12 @@ const startBar = (
       paused: false,
       recording: false,
       rewind: false,
+      stateDownload: false,
       volume: 0.5,
       ...state,
     },
   });
-  return { ...handlers, commands, frame, receive, sent };
+  return { ...handlers, commands, frame, game, receive, sent };
 };
 
 const menu = {
@@ -76,24 +132,37 @@ const menu = {
 };
 
 const press = (role: string, name: string, detail = 1) => fireEvent.click(screen.getByRole(role, { name }), { detail });
-const confirmation = () => document.querySelector<HTMLElement>(".confirm-card");
+/** The bar has buttons of the same name as some in the menu. */
+const pressInMenu = (name: string) =>
+  fireEvent.click(within(screen.getByRole("tabpanel")).getByRole("button", { name }), { detail: 1 });
 
 afterEach(() => {
   cleanup();
   document.body.replaceChildren();
   vi.unstubAllGlobals();
   listEmulatorStateSlots.mockReset();
+  for (const mock of Object.values(saved)) mock.mockClear();
+  saved.list.mockResolvedValue([]);
+  saved.slotData.mockResolvedValue(undefined);
+  saved.stopState.mockResolvedValue(undefined);
+  localStorage.clear();
 });
+
+beforeEach(() => {
+  listEmulatorStateSlots.mockResolvedValue([]);
+});
+
+const openMenu = () => screen.queryByRole("region", { name: "Menu" });
 
 describe("player menu", () => {
   it("holds the game while it is open and lets it go on closing", () => {
     const bar = startBar();
     fireEvent.click(screen.getByRole("button", { name: "Menu" }));
     expect(bar.commands()).toContain("menu-open");
-    expect(screen.getByRole("dialog", { name: "Menu" })).toBeTruthy();
+    expect(openMenu()).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));
     expect(bar.commands().at(-1)).toBe("menu-close");
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(openMenu()).toBeNull();
   });
 
   it("draws the frame's controls and passes a key on while one waits", () => {
@@ -122,215 +191,484 @@ describe("player menu", () => {
     expect(bar.sent.at(-1)).toMatchObject({ command: "menu-close", focus: true });
   });
 
-  it("opens on the game's actions and moves between sections with the arrow keys", () => {
+  it("opens on Play and moves between sections with the arrow keys or the dropdown", () => {
     startBar();
     press("button", "Menu");
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "Game",
-      "Saves",
-      "Settings",
+      "Play",
+      "Save states",
+      "In-game save",
+      "Picture",
+      "Capture",
       "Controls",
       "Cheats",
+      "Core options",
     ]);
-    expect(screen.getByRole("tab", { name: "Game" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Play" }).getAttribute("aria-selected")).toBe("true");
     fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowUp" });
-    expect(screen.getByRole("tab", { name: "Cheats" }).getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Cheats" }));
-    fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowDown" });
-    expect(screen.getByRole("heading", { name: "Game" })).toBeTruthy();
-    // The phone's dock opens the same sections.
-    fireEvent.click(within(screen.getByRole("navigation", { name: "Menu" })).getByRole("button", { name: "Settings" }));
-    expect(screen.getByRole("heading", { name: "Settings" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Core options" }).getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Core options" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Menu section" }), { target: { value: "picture" } });
+    expect(screen.getByRole("tabpanel", { name: "Picture" })).toBeTruthy();
   });
 
   it("leaves out the save states of a core that has none", () => {
     startBar({}, { canSaveState: false });
-    expect(screen.queryByRole("button", { name: "Saves" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Load a save state" })).toBeNull();
     press("button", "Menu");
-    expect(screen.queryByRole("tab", { name: "Saves" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Save states" })).toBeNull();
   });
 
-  it("closes on Escape", () => {
+  it("closes on Escape, and on a second press of its button", () => {
     const bar = startBar();
     press("button", "Menu");
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.keyDown(openMenu() as HTMLElement, { key: "Escape" });
+    expect(openMenu()).toBeNull();
     expect(bar.commands().at(-1)).toBe("menu-close");
-  });
-
-  it("closes when a phone's page is dragged off by its left edge", () => {
-    vi.stubGlobal("matchMedia", () => ({ matches: true }));
-    const bar = startBar();
     press("button", "Menu");
-    const edge = document.querySelector(".console-edge") as HTMLElement;
-    const page = edge.closest(".dlg-frame") as HTMLElement;
-    page.setPointerCapture = vi.fn();
-    fireEvent.pointerDown(edge, { button: 0, clientX: 4, clientY: 200, pointerId: 1 });
-    fireEvent.pointerMove(page, { clientX: 160, clientY: 200, pointerId: 1 });
-    fireEvent.pointerUp(page, { clientX: 300, clientY: 200, pointerId: 1 });
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(bar.commands().at(-1)).toBe("menu-close");
+    press("button", "Menu");
+    expect(openMenu()).toBeNull();
   });
 });
 
-describe("player menu game section", () => {
-  it("restarts the game only after a confirmation", () => {
+describe("player bar", () => {
+  const pressed = () =>
+    [...document.querySelectorAll<HTMLButtonElement>('.emulator-bar [aria-pressed="true"]')].map(
+      (button) => button.dataset.barId,
+    );
+
+  it("highlights only the button that opened the menu, and none once it is closed", () => {
+    startBar();
+    expect(pressed()).toEqual([]);
+    press("button", "Controls");
+    expect(pressed()).toEqual(["controls"]);
+    fireEvent.click(screen.getByRole("tab", { name: "Cheats" }));
+    expect(pressed()).toEqual(["menu"]);
+    press("button", "Resume");
+    expect(pressed()).toEqual([]);
+    press("button", "Load a save state");
+    expect(pressed()).toEqual(["load"]);
+  });
+
+  it("restarts at once, and Undo puts the game back where it was", () => {
     const bar = startBar();
+    const state = new Uint8Array([4]);
+    (bar.frame.contentWindow as Window & Record<string, unknown>).__romWeaverTakeStopState = () => ({ data: state });
+    press("button", "Restart");
+    expect(bar.commands().at(-1)).toBe("restart");
+    press("button", "Undo");
+    expect(bar.sent.at(-1)).toMatchObject({ data: state, kind: "load-state" });
+  });
+
+  it("saves to the free slot, and Undo takes that save away again", async () => {
+    listEmulatorStateSlots.mockResolvedValue([{ savedAt: 1, size: 1, slot: 1 }]);
+    const bar = startBar({ storageEnabled: true });
+    press("button", "Save state to slot 1");
+    await waitFor(() => expect(bar.sent.at(-1)).toMatchObject({ command: "save-state", value: 2 }));
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("rom-weaver-emulator-states-changed", { detail: { gameId: "game", ok: true, slot: 2 } }),
+      );
+    });
+    expect(screen.getByText("Saved to slot 2")).toBeTruthy();
+    press("button", "Undo");
+    await waitFor(() => expect(deleteEmulatorStateSlot).toHaveBeenCalledWith("game", 2));
+  });
+
+  it("says nothing about the state that Stop keeps outside the slots", () => {
+    startBar({ storageEnabled: true });
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("rom-weaver-emulator-states-changed", { detail: { gameId: "game", ok: true } }),
+      );
+    });
+    expect(screen.queryByText(/Saved to slot/)).toBeNull();
+  });
+
+  it("opens the menu while stopped, with what needs a running game disabled", () => {
+    const bar = startBar({ canResume: true, stopped: true });
+    const enabled = [...document.querySelectorAll<HTMLButtonElement>(".emulator-bar button:not(:disabled)")];
+    expect(enabled.map((button) => button.dataset.barId)).toEqual([
+      "play",
+      "load",
+      "controls",
+      "cheats",
+      "menu",
+      "full",
+    ]);
+    press("button", "Resume");
+    expect(bar.onResume).toHaveBeenCalledOnce();
     press("button", "Menu");
-    press("button", "Restart");
-    expect(confirmation()?.textContent).toContain("Restart now?");
-    fireEvent.click(within(confirmation() as HTMLElement).getByRole("button", { name: "Cancel" }));
-    expect(confirmation()).toBeNull();
-    expect(bar.commands()).not.toContain("restart");
-    press("button", "Restart");
-    fireEvent.click(within(confirmation() as HTMLElement).getByRole("button", { name: "Restart" }));
+    expect(screen.getByText("Start the game to use these.")).toBeTruthy();
+    const panel = within(screen.getByRole("tabpanel"));
+    expect((panel.getByRole("button", { name: "Restart" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((panel.getByRole("button", { name: "Enter" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+const setting = (name: string, label: string, choices: [string, string][], value: string, restart = false) => ({
+  choices: choices.map(([choice, text]) => ({ label: text, value: choice })),
+  id: `Core Options/${label}`,
+  info: "",
+  label,
+  name,
+  restart,
+  value,
+});
+
+const ON_OFF: [string, string][] = [
+  ["enabled", "Enabled"],
+  ["disabled", "Disabled"],
+];
+
+const menuWith = (...settings: ReturnType<typeof setting>[]) => ({
+  ...menu,
+  sections: [{ settings, title: "Core Options" }],
+});
+
+const openTab = (tab: string) => {
+  press("button", "Menu");
+  press("tab", tab);
+};
+
+describe("player menu play section", () => {
+  it("restarts at once from the menu, with Undo", () => {
+    const bar = startBar();
+    const state = new Uint8Array([4]);
+    (bar.frame.contentWindow as Window & Record<string, unknown>).__romWeaverTakeStopState = () => ({ data: state });
+    press("button", "Menu");
+    pressInMenu("Restart");
     expect(bar.commands().slice(-2)).toEqual(["restart", "menu-close"]);
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(openMenu()).toBeNull();
+    press("button", "Undo");
+    expect(bar.sent.at(-1)).toMatchObject({ data: state, kind: "load-state" });
   });
 
-  it("gives Escape to an open confirmation before the menu", () => {
+  it("offers the restart that rewind needs, and takes the offer back with the switch", () => {
     const bar = startBar();
     press("button", "Menu");
-    press("button", "Restart");
-    expect(confirmation()?.closest("dialog")).toBe(document.querySelector(".emulator-menu"));
-    fireEvent.keyDown(confirmation() as HTMLElement, { key: "Escape" });
-    expect(confirmation()).toBeNull();
-    expect(screen.getByRole("dialog", { name: "Menu" })).toBeTruthy();
-    expect(bar.commands()).not.toContain("menu-close");
+    const rewind = screen.getByRole<HTMLInputElement>("switch", { name: /^Rewind/ });
+    fireEvent.click(rewind);
+    expect(bar.sent.at(-1)).toMatchObject({ command: "rewind-setting", value: true });
+    expect(screen.getByRole("button", { name: "Restart to apply" })).toBeTruthy();
+    fireEvent.click(rewind);
+    expect(screen.queryByRole("button", { name: "Restart to apply" })).toBeNull();
   });
 
-  it("confirms a rewind change too, because it starts the player again", () => {
+  it("runs the game for as long as the rewind button in the menu is held", () => {
     const bar = startBar({}, { rewind: true });
     press("button", "Menu");
-    press("button", "Turn rewind off (restarts the game)");
-    expect(bar.commands()).not.toContain("rewind-setting");
-    fireEvent.click(within(confirmation() as HTMLElement).getByRole("button", { name: "Restart" }));
-    expect(bar.onBeforeRestartPlayer).toHaveBeenCalledTimes(1);
-    expect(bar.sent.at(-1)).toMatchObject({ command: "rewind-setting", value: false });
+    const hold = within(screen.getByRole("tabpanel")).getByRole("button", { name: "Rewind" });
+    fireEvent.pointerDown(hold);
+    fireEvent.pointerUp(hold);
+    expect(bar.sent.slice(-4).map(({ command, value }) => [command, value])).toEqual([
+      ["play", undefined],
+      ["rewind", true],
+      ["rewind", false],
+      ["pause", undefined],
+    ]);
   });
 
   it("sends the other actions, and leaves fullscreen from the menu", () => {
-    const bar = startBar({ fullscreen: true }, { disc: 1, discCount: 3 });
+    const bar = startBar({ fullscreen: true });
     press("button", "Menu");
     const actions = within(screen.getByRole("tabpanel"));
-    fireEvent.click(actions.getByRole("button", { name: "Screenshot" }));
-    fireEvent.click(actions.getByRole("button", { name: "Start recording" }));
-    fireEvent.click(actions.getByRole("button", { name: "Store in-game save now" }));
-    fireEvent.click(actions.getByRole("button", { name: "Disc 2 of 3, switch disc" }));
-    fireEvent.click(actions.getByRole("checkbox", { name: "Mute" }));
+    fireEvent.click(actions.getByRole("switch", { name: "Mute" }));
     fireEvent.change(actions.getByRole("slider", { name: "Volume" }), { target: { value: "20" } });
-    expect(bar.sent.slice(-6).map(({ command, value }) => [command, value])).toEqual([
-      ["screenshot", undefined],
-      ["record", true],
-      ["store-save", undefined],
-      ["disc", 2],
+    expect(bar.sent.slice(-2).map(({ command, value }) => [command, value])).toEqual([
       ["mute", true],
       ["volume", 0.2],
     ]);
-    fireEvent.click(actions.getByRole("button", { name: "Exit fullscreen" }));
-    expect(bar.onExitFullscreen).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-});
-
-describe("player menu save states", () => {
-  it("lists nine slots, saves to any of them and loads a stored one", async () => {
-    listEmulatorStateSlots.mockResolvedValue([{ savedAt: "2026-01-02T03:04:00Z", size: 10, slot: 2 }]);
-    const bar = startBar({ storageEnabled: true });
-    press("button", "Saves");
-    const load = (slot: number) => screen.getByRole<HTMLButtonElement>("button", { name: `Load: Slot ${slot}` });
-    await waitFor(() => expect(load(2).disabled).toBe(false));
-    expect(screen.getAllByRole("listitem")).toHaveLength(9);
-    expect(load(1).disabled).toBe(true);
-    press("button", "Save: Slot 9");
-    expect(bar.sent.at(-1)).toMatchObject({ command: "save-state", value: 9 });
-    fireEvent.click(load(2), { detail: 1 });
-    expect(bar.sent.slice(-2)).toMatchObject([{ command: "load-state", value: 2 }, { command: "menu-close" }]);
-  });
-
-  it("says that save storage is off instead of offering the slots", () => {
-    startBar();
-    press("button", "Saves");
-    expect(screen.getByRole("dialog").textContent).toContain("Save storage is off");
-    expect(screen.queryByRole("button", { name: "Save: Slot 1" })).toBeNull();
-  });
-
-  it("keeps a failed save in view", async () => {
-    listEmulatorStateSlots.mockResolvedValue([]);
-    const bar = startBar({ storageEnabled: true });
-    press("button", "Saves");
-    bar.receive({ kind: "state-failed" });
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("could not be stored"));
+    press("tab", "Capture");
+    press("button", "Take");
+    fireEvent.click(screen.getByRole("switch", { name: /record/i }));
+    expect(bar.sent.slice(-2).map(({ command, value }) => [command, value])).toEqual([
+      ["screenshot", undefined],
+      ["record", true],
+    ]);
+    press("tab", "Play");
+    fireEvent.click(within(screen.getByRole("tabpanel")).getByRole("button", { name: "Exit" }));
+    expect(bar.onToggleFullscreen).toHaveBeenCalledTimes(1);
+    expect(openMenu()).toBeNull();
   });
 });
 
 describe("player menu settings", () => {
-  const setting = (label: string, choices: [string, string][], value: string, restart = false) => ({
-    choices: choices.map(([choice, text]) => ({ label: text, value: choice })),
-    id: `Core Options/${label}`,
-    info: "",
-    label,
-    restart,
-    value,
-  });
   const openSettings = () => {
     const bar = startBar();
-    press("button", "Menu");
-    press("tab", "Settings");
+    openTab("Core options");
+    bar.receive({
+      kind: "menu-data",
+      menu: menuWith(
+        setting("brand_new_setting", "Smoothing", ON_OFF, "enabled"),
+        setting(
+          "",
+          "Region",
+          [
+            ["ntsc", "NTSC"],
+            ["pal", "PAL"],
+          ],
+          "ntsc",
+          true,
+        ),
+        setting("shader", "Shaders", [["off", "None"]], "off"),
+      ),
+    });
+    return bar;
+  };
+
+  it("puts a setting it does not know under Core options, and a known one in its section", () => {
+    openSettings();
+    const panel = () => within(screen.getByRole("tabpanel"));
+    expect(panel().getByRole("switch", { name: "Smoothing" })).toBeTruthy();
+    expect(panel().getByRole("combobox", { name: "Region" })).toBeTruthy();
+    expect(panel().queryByRole("combobox", { name: "Screen filter" })).toBeNull();
+    press("tab", "Picture");
+    expect(panel().getByRole("combobox", { name: "Screen filter" })).toBeTruthy();
+    expect(panel().queryByRole("switch", { name: "Smoothing" })).toBeNull();
+  });
+
+  it("finds a setting of any section, by its name or EmulatorJS's", () => {
+    openSettings();
+    const search = screen.getByRole("searchbox", { name: "Find a setting" });
+    const panel = () => within(screen.getByRole("tabpanel"));
+    fireEvent.change(search, { target: { value: "shaders" } });
+    expect(panel().getByRole("combobox", { name: "Screen filter" })).toBeTruthy();
+    expect(panel().queryByRole("switch", { name: "Smoothing" })).toBeNull();
+    fireEvent.change(search, { target: { value: "cheat" } });
+    fireEvent.click(panel().getAllByRole("button", { name: "Open" })[0] as HTMLElement);
+    expect(screen.getByRole("tab", { name: "Cheats" }).getAttribute("aria-selected")).toBe("true");
+    expect((search as HTMLInputElement).value).toBe("");
+    fireEvent.change(search, { target: { value: "nothing at all" } });
+    expect(panel().getByText('Nothing matches "nothing at all". Try a shorter word.')).toBeTruthy();
+  });
+
+  it("shows a setting that is on or off as a switch, and any other as a list", () => {
+    const bar = openSettings();
+    const smoothing = screen.getByRole<HTMLInputElement>("switch", { name: "Smoothing" });
+    expect(smoothing.checked).toBe(true);
+    fireEvent.click(smoothing);
+    expect(bar.sent.at(-1)).toMatchObject({
+      command: "setting",
+      value: { id: "Core Options/Smoothing", value: "disabled" },
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "Region" }), { target: { value: "pal" } });
+    expect(bar.sent.at(-1)).toMatchObject({ command: "setting", value: { id: "Core Options/Region", value: "pal" } });
+  });
+
+  it.each([
+    ["fastForward", "Fast forward", "Play", "enabled", "Aktiviert", "disabled", "Deaktiviert"],
+    ["fps", "Show frame rate", "Picture", "show", "anzeigen", "hide", "verbergen"],
+    ["menu-bar-button", "Menu button on touch screens", "Controls", "visible", "sichtbar", "hidden", "versteckt"],
+  ])("shows %s as a switch whatever language its choices are in", (name, label, tab, on, onText, off, offText) => {
+    const bar = startBar({ storageEnabled: true });
+    openTab(tab);
+    const choices: [string, string][] = [
+      [off, offText],
+      [on, onText],
+    ];
+    bar.receive({ kind: "menu-data", menu: menuWith(setting(name, label, choices, off)) });
+    fireEvent.click(screen.getByRole("switch", { name: label }));
+    expect(bar.sent.at(-1)).toMatchObject({ command: "setting", value: { value: on } });
+  });
+
+  it("puts the autofire interval and the port devices under Controls, with EmulatorJS's headings", () => {
+    const bar = startBar({ storageEnabled: true });
+    openTab("Controls");
+    const speeds: [string, string][] = [
+      ["100", "100ms"],
+      ["200", "200ms"],
+    ];
+    const ports = {
+      ...setting("controller-port-device-p1", "Port 1", speeds, "100"),
+      id: "Controller Port Devices/Port 1",
+    };
     bar.receive({
       kind: "menu-data",
       menu: {
         ...menu,
         sections: [
-          {
-            settings: [
-              setting(
-                "Smoothing",
-                [
-                  ["1", "Enabled"],
-                  ["0", "Disabled"],
-                ],
-                "1",
-              ),
-              setting(
-                "Region",
-                [
-                  ["ntsc", "NTSC"],
-                  ["pal", "PAL"],
-                ],
-                "ntsc",
-                true,
-              ),
-            ],
-            title: "Core Options",
-          },
+          { settings: [setting("autofireInterval", "Autofire Interval", speeds, "100")], title: "Input Options" },
+          { settings: [ports], title: "Controller Port Devices" },
         ],
       },
     });
-    return bar;
-  };
-
-  it("shows a setting that is on or off as a switch, and any other as a list", () => {
-    const bar = openSettings();
-    const smoothing = screen.getByRole<HTMLInputElement>("checkbox", { name: "Smoothing" });
-    expect(smoothing.checked).toBe(true);
-    fireEvent.click(smoothing);
-    expect(bar.sent.at(-1)).toMatchObject({ command: "setting", value: { id: "Core Options/Smoothing", value: "0" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Region" }), { target: { value: "pal" } });
-    expect(bar.sent.at(-1)).toMatchObject({ command: "setting", value: { id: "Core Options/Region", value: "pal" } });
+    const panel = within(screen.getByRole("tabpanel"));
+    expect(panel.getByRole("heading", { name: "Input Options" })).toBeTruthy();
+    expect(panel.getByRole("heading", { name: "Controller Port Devices" })).toBeTruthy();
+    expect(panel.getByRole("combobox", { name: "Autofire Interval" })).toBeTruthy();
+    expect(panel.getByRole("combobox", { name: "Port 1" })).toBeTruthy();
   });
 
   it("offers the restart a setting needs, and keeps the offer while the menu moves on", () => {
     const bar = openSettings();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Smoothing" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Smoothing" }));
     expect(screen.queryByRole("button", { name: "Restart to apply" })).toBeNull();
     fireEvent.change(screen.getByRole("combobox", { name: "Region" }), { target: { value: "pal" } });
-    press("tab", "Game");
+    press("tab", "Play");
     press("button", "Resume");
     press("button", "Menu");
     press("button", "Restart to apply");
     expect(bar.onBeforeRestartPlayer).toHaveBeenCalledTimes(1);
     expect(bar.onRestartPlayer).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("player menu save states", () => {
+  const stored = { savedAt: Date.parse("2026-01-02T03:04:00Z"), size: 10, slot: 2 };
+  const tile = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
+
+  it("shows nine slots, saves to an empty one and loads a stored one", async () => {
+    listEmulatorStateSlots.mockResolvedValue([stored]);
+    const bar = startBar({ storageEnabled: true });
+    press("button", "Load a save state");
+    await waitFor(() => expect(tile("Load slot 2")).toBeTruthy());
+    expect(document.querySelectorAll(".emulator-tile")).toHaveLength(9);
+    press("button", "Save to slot 9");
+    await waitFor(() => expect(bar.sent.at(-1)).toMatchObject({ command: "save-state", value: 9 }));
+    fireEvent.click(tile("Load slot 2"), { detail: 1 });
+    expect(bar.sent.slice(-2)).toMatchObject([{ command: "load-state", value: 2 }, { command: "menu-close" }]);
+    expect(screen.getByText("Loaded slot 2")).toBeTruthy();
+  });
+
+  it("outlines one next slot, which Save here next moves", async () => {
+    listEmulatorStateSlots.mockResolvedValue([stored]);
+    const bar = startBar({ storageEnabled: true });
+    press("button", "Load a save state");
+    const marked = () => [...document.querySelectorAll(".emulator-tile.is-marked b")].map((name) => name.textContent);
+    await waitFor(() => expect(tile("Load slot 2")).toBeTruthy());
+    expect(marked()).toEqual(["Slot 1"]);
+    fireEvent.click(screen.getByRole("button", { name: /^Slot 5/ }));
+    press("button", "Save here next: Slot 5");
+    expect(marked()).toEqual(["Slot 5"]);
+    press("button", "Save state to slot 5");
+    await waitFor(() => expect(bar.sent.at(-1)).toMatchObject({ command: "save-state", value: 5 }));
+  });
+
+  it("deletes a slot, and Undo puts it back", async () => {
+    listEmulatorStateSlots.mockResolvedValue([stored]);
+    saved.slotData.mockResolvedValue({ data: new Uint8Array([7]), savedAt: stored.savedAt });
+    startBar({ storageEnabled: true });
+    press("button", "Load a save state");
+    await waitFor(() => expect(tile("Load slot 2")).toBeTruthy());
+    fireEvent.click(document.querySelector("button.emulator-tile-name") as HTMLElement);
+    press("button", "Delete: Slot 2");
+    await waitFor(() => expect(deleteEmulatorStateSlot).toHaveBeenCalledWith("game", 2));
+    press("button", "Undo");
+    await waitFor(() =>
+      expect(saved.saveSlot).toHaveBeenCalledWith(
+        expect.objectContaining({ data: new Uint8Array([7]), savedAt: stored.savedAt, slot: 2 }),
+      ),
+    );
+  });
+
+  it("starts a stopped game with the slot that is picked", async () => {
+    listEmulatorStateSlots.mockResolvedValue([stored]);
+    saved.slotData.mockResolvedValue({ data: new Uint8Array([7]) });
+    const bar = startBar({ stopped: true, storageEnabled: true });
+    press("button", "Load a save state");
+    await waitFor(() => expect(tile("Load slot 2")).toBeTruthy());
+    expect(tile("Save to slot 9").disabled).toBe(true);
+    press("button", "Load slot 2");
+    await waitFor(() => expect(bar.game.resumeWith).toHaveBeenCalledWith(new Uint8Array([7])));
+  });
+
+  it("offers the place where the game was stopped", async () => {
+    saved.stopState.mockResolvedValue({ data: new Uint8Array([3]), savedAt: stored.savedAt });
+    const bar = startBar({ storageEnabled: true });
+    press("button", "Load a save state");
+    await waitFor(() => expect(screen.getByText("Where you stopped")).toBeTruthy());
+    press("button", "Load");
+    expect(bar.sent.find((message) => (message as { kind?: string }).kind === "load-state")).toMatchObject({
+      data: new Uint8Array([3]),
+    });
+  });
+
+  it("downloads a state instead of storing it when the setting asks for a file", () => {
+    const bar = startBar({}, { stateDownload: true });
+    press("button", "Save state to slot 1");
+    expect(bar.commands().at(-1)).toBe("download-state");
+    expect(listEmulatorStateSlots).toHaveBeenCalledTimes(1);
+  });
+
+  it("says that save storage is off instead of offering the slots", () => {
+    startBar();
+    press("button", "Load a save state");
+    expect((openMenu() as HTMLElement).textContent).toContain("Save storage is off");
+    expect(document.querySelectorAll(".emulator-tile")).toHaveLength(0);
+  });
+
+  it("says when a save could not be stored", async () => {
+    listEmulatorStateSlots.mockResolvedValue([]);
+    const bar = startBar({ storageEnabled: true });
+    press("button", "Load a save state");
+    bar.receive({ kind: "state-failed" });
+    await waitFor(() => expect(screen.getByText(/could not be stored/)).toBeTruthy());
+  });
+});
+
+describe("player menu in-game saves", () => {
+  const save = (key: string, bytes: number, inUse = false) => ({
+    data: new Uint8Array([bytes, 9]),
+    inUse,
+    key,
+    savedAt: Date.parse("2026-01-02T03:04:00Z"),
+  });
+
+  const openSaves = async (core = "nes") => {
+    saved.list.mockResolvedValue([save("new", 1, true), save("old", 2)]);
+    const bar = startBar({}, {}, core);
+    openTab("In-game save");
+    if (core === "nes") await waitFor(() => expect(screen.getByText("In use")).toBeTruthy());
+    return bar;
+  };
+  const tools = () => {
+    const names = document.querySelectorAll<HTMLElement>("button.emulator-tile-name");
+    fireEvent.click(names[1] as HTMLElement);
+    return [...document.querySelectorAll<HTMLElement>(".emulator-tile-row button")];
+  };
+
+  it("restarts the game from an older save, and Undo goes back with the state from before", async () => {
+    const bar = await openSaves();
+    const state = new Uint8Array([4]);
+    (bar.frame.contentWindow as Window & Record<string, unknown>).__romWeaverTakeStopState = () => ({ data: state });
+    fireEvent.click(document.querySelectorAll(".emulator-tile-picture")[1] as HTMLElement);
+    await waitFor(() => expect(bar.game.onRestartWithSave).toHaveBeenCalledTimes(1));
+    expect(saved.replace).toHaveBeenLastCalledWith("game", new Uint8Array([2, 9]));
+    expect(bar.game.resumeWith).toHaveBeenLastCalledWith(undefined);
+    expect(openMenu()).toBeNull();
+    press("button", "Undo");
+    await waitFor(() => expect(bar.game.onRestartWithSave).toHaveBeenCalledTimes(2));
+    expect(saved.replace).toHaveBeenLastCalledWith("game", new Uint8Array([1, 9]));
+    expect(bar.game.resumeWith).toHaveBeenLastCalledWith(state);
+  });
+
+  it("deletes an older save, and Undo lists it again", async () => {
+    await openSaves();
+    const buttons = tools();
+    expect(buttons.map((button) => button.textContent)).toEqual(["Export", "Delete"]);
+    fireEvent.click(buttons[1] as HTMLElement);
+    await waitFor(() => expect(saved.remove).toHaveBeenCalledWith("game", "old"));
+    press("button", "Undo");
+    expect(saved.add).toHaveBeenLastCalledWith("game", {
+      copied: undefined,
+      data: new Uint8Array([2, 9]),
+      savedAt: Date.parse("2026-01-02T03:04:00Z"),
+    });
+  });
+
+  it("keeps as many saves as picked, from then on", async () => {
+    await openSaves();
+    fireEvent.change(screen.getByRole("combobox", { name: /Saves to keep/ }), { target: { value: "3" } });
+    expect(JSON.parse(localStorage.getItem("rom-weaver-emulator-player") ?? "{}")).toMatchObject({ savesKept: 3 });
+    // The save in use is listed again, which drops the oldest over the new limit at once.
+    expect(saved.add).toHaveBeenLastCalledWith("game", expect.objectContaining({ key: "new" }), { onlyInUse: true });
+  });
+
+  it("says that a system with a shared card has no list", async () => {
+    await openSaves("psp");
+    expect(screen.getByText(/there is no list of earlier saves/)).toBeTruthy();
+    expect(document.querySelectorAll(".emulator-tile")).toHaveLength(0);
   });
 });
 
@@ -376,7 +714,7 @@ describe("player menu controls and cheats", () => {
     expect(bar.commands().at(-1)).toBe("bind-cancel");
     fireEvent.keyDown(window, { key: "Escape" });
     expect(bar.commands().at(-1)).toBe("bind-cancel");
-    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(openMenu() as HTMLElement).toBeTruthy();
   });
 
   it("adds, switches and removes cheats", () => {

@@ -12,10 +12,14 @@ type EmulatorPlayerState = {
   volume: number;
   fastForward: boolean;
   fastForwardRatio: string;
+  slowMotion: boolean;
+  slowMotionRatio: string;
   canSaveState: boolean;
   disc: number;
   discCount: number;
   rewind: boolean;
+  /** The "Save State Location" setting asks Save for a file instead of a slot. */
+  stateDownload: boolean;
   recording: boolean;
 };
 
@@ -27,15 +31,17 @@ type EmulatorPlayerCommand =
   | "mute"
   | "fast-forward"
   | "fast-forward-ratio"
+  | "slow-motion"
+  | "slow-motion-ratio"
   | "rewind"
   | "rewind-setting"
   | "disc"
   | "shader"
   | "save-state"
+  | "download-state"
   | "load-state"
   | "screenshot"
   | "record"
-  | "store-save"
   | "menu-open"
   | "menu-close"
   | "menu-data"
@@ -96,11 +102,22 @@ const HIDE_PLAYER_BUTTONS = `
 const SHOW_TOUCH_GAMEPAD = `
       if (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) EJS_defaultOptions = { ...(typeof EJS_defaultOptions === "object" ? EJS_defaultOptions : {}), "virtual-gamepad": "enabled" };`;
 
+/** At most four activity messages a second. */
+const ACTIVITY_INTERVAL_MS = 250;
+
 /**
  * The bridge script calls `__romWeaverStartControls` when the game starts. `toScriptString` values MUST already be
  * quoted script literals.
  */
-const createPlayerControlsScript = (gameIdLiteral: string, gameLabelLiteral: string) => `
+const createPlayerControlsScript = ({
+  gameIdLiteral,
+  gameLabelLiteral,
+  showSaveInterval,
+}: {
+  gameIdLiteral: string;
+  gameLabelLiteral: string;
+  showSaveInterval: boolean;
+}) => `
       (() => {
         const channel = "rom-weaver-emulator";
         const gameId = ${gameIdLiteral};
@@ -114,7 +131,7 @@ const createPlayerControlsScript = (gameIdLiteral: string, gameLabelLiteral: str
         let menuSession = null;
         let lastMenu = "";
 ${PLAYER_MENU_SCRIPT}
-        const menu = createPlayerMenu(() => emulator);
+        const menu = createPlayerMenu(() => emulator, { showSaveInterval: ${showSaveInterval} });
         const reportMenu = (force) => {
           try {
             const data = menu.read();
@@ -135,10 +152,13 @@ ${PLAYER_MENU_SCRIPT}
             volume: emulator.muted ? 0 : emulator.volume,
             fastForward: !!emulator.isFastForward,
             fastForwardRatio: String(emulator.getSettingValue("ff-ratio") || "3.0"),
+            slowMotion: !!emulator.isSlowMotion,
+            slowMotionRatio: String(emulator.getSettingValue("sm-ratio") || "3.0"),
             canSaveState: manager.supportsStates(),
             disc: discCount > 1 ? manager.getCurrentDisk() : 0,
             discCount: discCount > 1 ? discCount : 1,
             rewind: !!emulator.rewindEnabled,
+            stateDownload: emulator.getSettingValue("save-state-location") === "download",
             recording: !!recorder,
           };
         };
@@ -159,10 +179,37 @@ ${PLAYER_MENU_SCRIPT}
           const photo = emulator.capture.photo;
           return emulator.takeScreenshot(photo.source, photo.format, photo.upscale);
         };
-        // A screenshot that is slow or fails MUST NOT hold up what waits for it.
-        const tryScreenshot = () =>
+        // The game alone, for a save's picture. On a portrait canvas RetroArch draws it at the top
+        // (video_top_portrait_viewport), where EmulatorJS's screenshot, a centred crop, would cut it in half.
+        const takeGamePicture = () =>
+          new Promise((resolve, reject) => {
+            requestAnimationFrame(() => {
+              try {
+                const canvas = emulator.frontend.canvas;
+                const rotated = parseInt(emulator.getSettingValue("videoRotation") || 0, 10) % 2 === 1;
+                const coreAspect = emulator.gameManager.getVideoDimensions("aspect") || 4 / 3;
+                const aspect = rotated ? 1 / coreAspect : coreAspect;
+                const width = Math.min(canvas.width, canvas.height * aspect);
+                const height = width / aspect;
+                const top = canvas.height > canvas.width ? 0 : (canvas.height - height) / 2;
+                const copy = document.createElement("canvas");
+                copy.width = Math.round(width);
+                copy.height = Math.round(height);
+                const context = copy.getContext("2d", { alpha: false });
+                context.drawImage(canvas, (canvas.width - width) / 2, top, width, height, 0, 0, copy.width, copy.height);
+                copy.toBlob((blob) => {
+                  if (!blob) return reject(new Error("The game's picture could not be encoded"));
+                  blob.arrayBuffer().then((bytes) => resolve(new Uint8Array(bytes)), reject);
+                }, "image/png");
+              } catch (error) {
+                reject(error);
+              }
+            });
+          });
+        // A picture that is slow or fails MUST NOT hold up what waits for it.
+        const tryWithin = (take) =>
           Promise.race([
-            Promise.resolve().then(takeScreenshot),
+            Promise.resolve().then(take),
             new Promise((resolve) => setTimeout(resolve, 2000)),
           ]).catch(() => undefined);
         const saveState = async (slot) => {
@@ -176,8 +223,23 @@ ${PLAYER_MENU_SCRIPT}
             return;
           }
           // A state without its picture is still a state. A paused game may draw nothing, so the menu's picture stands.
-          const shot = (menuSession && menuSession.shot) || (await tryScreenshot());
-          post("save-state", { data, slot, thumbnail: shot && shot.screenshot, gameName: gameId, gameLabel });
+          const thumbnail = (menuSession && menuSession.picture) || (await tryWithin(takeGamePicture));
+          post("save-state", { data, slot, thumbnail, gameName: gameId, gameLabel });
+        };
+        // The page calls this as it removes the player, and MUST wait for the picture before it does.
+        window.__romWeaverTakeStopState = () => {
+          if (!emulator || !window.__romWeaverCanStop() || !emulator.gameManager.supportsStates()) return null;
+          const data = new Uint8Array(emulator.gameManager.getState());
+          const thumbnail = Promise.resolve((menuSession && menuSession.picture) || tryWithin(takeGamePicture));
+          return { data, gameName: gameId, gameLabel, thumbnail };
+        };
+        let activityPostedAt = -Infinity;
+        // A mouse over the frame sends the app no events of its own, and its fullscreen bar hides without them.
+        const reportActivity = (event) => {
+          if (event.pointerType !== "mouse" || performance.now() - activityPostedAt < ${ACTIVITY_INTERVAL_MS}) return;
+          activityPostedAt = performance.now();
+          const anywhere = emulator.getSettingValue("menubarBehavior") === "anywhere";
+          post("player-activity", { reveals: anywhere || event.movementY > 0 });
         };
         const commands = {
           pause: () => emulator.pause(),
@@ -198,21 +260,27 @@ ${PLAYER_MENU_SCRIPT}
             emulator.gameManager.toggleFastForward(value ? 1 : 0);
           },
           "fast-forward-ratio": (value) => emulator.frontend.changeSettingOption("ff-ratio", value),
+          "slow-motion": (value) => {
+            emulator.isSlowMotion = !!value;
+            emulator.gameManager.toggleSlowMotion(value ? 1 : 0);
+          },
+          "slow-motion-ratio": (value) => emulator.frontend.changeSettingOption("sm-ratio", value),
           // Button 28 is EmulatorJS's rewind input, which runs only while held.
           rewind: (value) => emulator.gameManager.simulateInput(0, 28, value ? 1 : 0),
           "rewind-setting": (value) => {
             emulator.frontend.changeSettingOption("rewindEnabled", value ? "enabled" : "disabled");
             emulator.saveSettings();
-            post("rewind-saved");
           },
           disc: (value) => {
             if (value !== emulator.gameManager.getCurrentDisk()) emulator.gameManager.setCurrentDisk(value);
           },
           shader: (value) => emulator.frontend.changeSettingOption("shader", value),
           "save-state": (slot) => saveState(slot),
+          // A copy, because the message outlives the core's memory.
+          "download-state": () => post("state-download", { data: new Uint8Array(emulator.gameManager.getState()) }),
           "load-state": (slot) => post("request-load-state", { slot }),
           screenshot: async () => {
-            const shot = (menuSession && menuSession.shot) || (await takeScreenshot());
+            const shot = (menuSession && menuSession.photo) || (await takeScreenshot());
             post("screenshot", { data: shot.screenshot, format: shot.format });
           },
           record: (value) => {
@@ -225,12 +293,12 @@ ${PLAYER_MENU_SCRIPT}
               if (recorder && menuSession) menuSession.resume = true;
             }
           },
-          "store-save": () => emulator.gameManager.saveSaveFiles(),
           "menu-open": async () => {
             if (menuSession) return;
-            const session = { resume: !emulator.paused, shot: undefined };
+            const session = { resume: !emulator.paused, photo: undefined, picture: undefined };
             menuSession = session;
-            session.shot = await tryScreenshot();
+            // Taken before the pause, because a paused game may draw nothing.
+            [session.photo, session.picture] = await Promise.all([tryWithin(takeScreenshot), tryWithin(takeGamePicture)]);
             // The menu can close again while the picture is taken.
             if (menuSession === session && session.resume) emulator.pause();
             reportMenu(true);
@@ -269,12 +337,15 @@ ${PLAYER_MENU_SCRIPT}
           if (!manager || typeof manager.getDiskCount !== "function") return;
           emulator = player;
           document.documentElement.classList.add("rw-native-controls");
+          window.addEventListener("pointermove", reportActivity, true);
           // EmulatorJS has no option that turns its right-click menu off, so the press stops before it gets there.
           window.addEventListener(
             "contextmenu",
             (event) => {
               event.preventDefault();
               event.stopImmediatePropagation();
+              // A touch screen sends this for a long press, which holds a direction on its pad.
+              if (!navigator.maxTouchPoints) post("menu-request");
             },
             true,
           );

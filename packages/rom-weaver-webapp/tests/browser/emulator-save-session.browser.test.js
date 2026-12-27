@@ -83,7 +83,7 @@ it("registers before the srcdoc's first request and revokes the old frame on res
     expect(firstStaleWrite.source).toBe(firstWindow);
     window.dispatchEvent(firstStaleWrite);
     const secondStaleWrite = queuedWrite(secondFrame.contentWindow);
-    fireEvent.click(screen.getByRole("button", { name: "Stop and unload game" }));
+    fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
     expect(document.querySelector("iframe")).toBeNull();
     expect(secondStaleWrite.source).toBe(replies[1].source);
     window.dispatchEvent(secondStaleWrite);

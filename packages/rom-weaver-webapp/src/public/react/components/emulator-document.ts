@@ -6,7 +6,8 @@ import {
   SHOW_TOUCH_GAMEPAD,
   createPlayerControlsScript,
 } from "./emulator-player-controls.ts";
-import { HIDE_PLAYER_SETTINGS } from "./emulator-player-menu-script.ts";
+import { PLAYER_DEFAULT_SETTINGS, TAG_PLAYER_SETTINGS } from "./emulator-player-menu-script.ts";
+import { SAVE_CHECK_SCRIPT } from "./emulator-save-check.ts";
 import { PS2_CORE } from "./emulatorjs.ts";
 
 const toScriptString = (value: string) => JSON.stringify(value).replace(/</g, "\\u003c");
@@ -719,7 +720,16 @@ ${KEEP_LENT_CONTEXT_OPEN}
         }, true);
       })();`;
 
-const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId: string) => `
+/** Cores whose saves are a shared card or folders, so they have no list of recent saves and no save check. */
+const CORES_WITHOUT_SAVE_LIST: ReadonlySet<string> = new Set(["3ds", "dolphin", "psp", PS2_CORE]);
+const coreKeepsSaveList = (core: string) => !CORES_WITHOUT_SAVE_LIST.has(core);
+
+/** A resumed state is on screen once the core's frame number has counted up this many times. */
+const RESUMED_FRAME_ADVANCES = 2;
+
+type BridgeScriptOptions = { core: string; gameLabel: string; saveId: string };
+
+const createEmulatorBridgeScript = (gameName: string, { core, gameLabel, saveId }: BridgeScriptOptions) => `
       (() => {
         const source = "rom-weaver-emulator";
         const gameId = ${toScriptString(saveId)};
@@ -738,7 +748,16 @@ const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId:
           const message = saveMessage(kind, data);
           if (message) window.parent.postMessage(message, "*");
         };
-        const request = (kind) => window.parent.postMessage({ source, kind, gameId, gameName }, "*");
+        const keepsSaveList = ${coreKeepsSaveList(core)};
+        const historyField = keepsSaveList ? { history: true } : {};
+        const request = (kind) => {
+          const extra = kind === "request-load-sram" ? historyField : {};
+          window.parent.postMessage({ source, kind, gameId, gameName, ...extra }, "*");
+        };
+${SAVE_CHECK_SCRIPT}
+        const saveCheck = keepsSaveList
+          ? createSaveCheck(() => window.EJS_emulator.gameManager, (bytes) => send("settle-sram", bytes))
+          : null;
         EJS_onSaveState = (payload) => send("save-state", payload && payload.state);
         EJS_onLoadState = () => request("request-load-state");
         EJS_onSaveSave = (payload) => send("save-sram", payload && payload.save);
@@ -765,23 +784,70 @@ const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId:
         };
         // Until the core holds the stored save, its memory is blank and MUST NOT replace that save.
         let saveLoaded = false;
-        const sendSram = (data) => {
-          if (saveLoaded) send("save-sram", data);
+        // Set while a write MUST reach the page even with unchanged bytes.
+        let writingAlways = false;
+        const postSram = (data) => {
+          const message = saveLoaded && saveMessage("save-sram", data);
+          if (!message) return;
+          const extra = saveCheck ? saveCheck.accept(message.data, writingAlways) : {};
+          if (extra) window.parent.postMessage({ ...message, ...historyField, ...extra }, "*");
         };
-        let onSram = sendSram;
+        let onSram = postSram;
+        const finalMessage = (data) => {
+          const message = saveMessage("save-sram", data);
+          const extra = message && (saveCheck ? saveCheck.acceptFinal(message.data) : {});
+          return extra ? { ...message, ...historyField, ...extra } : null;
+        };
         // The page calls this as it removes the player, because a message sent then would never arrive.
         window.__romWeaverTakeSave = () => {
           if (!saveLoaded) return null;
           let message = null;
           onSram = (data) => {
-            message = saveMessage("save-sram", data);
+            message = finalMessage(data);
           };
           try {
             window.EJS_emulator.gameManager.saveSaveFiles();
           } finally {
-            onSram = sendSram;
+            onSram = postSram;
           }
           return message;
+        };
+        let isPreview = false;
+        let resuming = false;
+        // A state taken now would hold a preview, a blank game, or the place from before a Resume.
+        window.__romWeaverCanStop = () => saveLoaded && !resuming && !isPreview && !window.__romWeaverSavePreview;
+        const loadState = (bytes) => {
+          window.EJS_emulator.gameManager.loadState(bytes);
+          if (saveCheck) saveCheck.stateLoaded();
+        };
+        // loadState reports no success, so the page hears of a Resume once frames advance after it.
+        const awaitResumedFrames = (manager) => {
+          resuming = true;
+          let frame = manager.getFrameNum();
+          let advances = 0;
+          const timer = setInterval(() => {
+            const next = manager.getFrameNum();
+            if (next > frame) advances += 1;
+            frame = next;
+            if (advances < ${RESUMED_FRAME_ADVANCES}) return;
+            clearInterval(timer);
+            resuming = false;
+            request("resumed");
+          }, 100);
+        };
+        const resume = (bytes) => {
+          if (!saveLoaded) {
+            request("resume-failed");
+            return;
+          }
+          try {
+            loadState(bytes);
+          } catch (error) {
+            console.error("Could not resume the game", error);
+            request("resume-failed");
+            return;
+          }
+          awaitResumedFrames(window.EJS_emulator.gameManager);
         };
         window.__romWeaverVisibilityPaused = false;
         window.__romWeaverHiddenSaveWritten = false;
@@ -803,7 +869,12 @@ const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId:
             // the view stays hidden repeats the pause, and a later write would overwrite a save changed meanwhile.
             const manager = emulator.gameManager;
             if (!window.__romWeaverHiddenSaveWritten && emulator.started && manager && typeof manager.saveSaveFiles === "function") {
-              manager.saveSaveFiles();
+              writingAlways = true;
+              try {
+                manager.saveSaveFiles();
+              } finally {
+                writingAlways = false;
+              }
               window.__romWeaverHiddenSaveWritten = true;
             }
             pauseWhileHidden(emulator);
@@ -815,11 +886,17 @@ const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId:
             window.__romWeaverVisibilityPaused = false;
             return;
           }
+          if (event.data.kind === "save-failed" && saveCheck) saveCheck.failed();
           const bytes = toBytes(event.data.data);
-          if (event.data.kind === "load-sram") saveLoaded = !bytes;
+          if (event.data.kind === "load-sram") {
+            saveLoaded = !bytes;
+            isPreview = !!event.data.preview;
+            if (!bytes && saveCheck && emulator.gameManager) saveCheck.loaded(null);
+          }
           if (!bytes || !emulator.gameManager) return;
           if (event.data.kind === "load-state") {
-            emulator.gameManager.loadState(bytes);
+            if (event.data.resume) resume(bytes);
+            else loadState(bytes);
           } else if (event.data.kind === "load-sram") {
             try {
               const path = emulator.gameManager.getSaveFilePath();
@@ -837,6 +914,7 @@ const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId:
               // EmulatorJS starts the core before it asks us for SRAM. The game MUST reset so its boot menu reads the imported save.
               emulator.gameManager.restart();
               saveLoaded = true;
+              if (saveCheck) saveCheck.loaded(bytes);
               request("sram-loaded");
             } catch (error) {
               console.error("Could not load SRAM into EmulatorJS", error);
@@ -853,7 +931,7 @@ const playerConfigScript = (gameName: string) => `
       // EmulatorJS creates its own context after the activation has expired.
       const romWeaverAudioBridge = window.parent !== window ? window.parent.__romWeaverEmulatorAudio : null;
       const romWeaverHasPreparedAudio = !!romWeaverAudioBridge && romWeaverAudioBridge.hasPrepared(${toScriptString(gameName)});
-      EJS_startOnLoaded = !(navigator.maxTouchPoints > 0) || romWeaverHasPreparedAudio;${HIDE_PLAYER_BUTTONS}${HIDE_PLAYER_SETTINGS}${SHOW_TOUCH_GAMEPAD}`;
+      EJS_startOnLoaded = !(navigator.maxTouchPoints > 0) || romWeaverHasPreparedAudio;${HIDE_PLAYER_BUTTONS}${PLAYER_DEFAULT_SETTINGS}${SHOW_TOUCH_GAMEPAD}`;
 
 const HEADLESS_CONFIG = `
       // A boot check MUST NOT touch the saved EmulatorJS settings, take focus
@@ -1029,6 +1107,7 @@ const createGameCubeCardScript = (saveId: string) => `
             }
           }
           const preview = !card.keep || placed.some(({ bytes }) => stored.has(identity(bytes)));
+          window.__romWeaverSavePreview = preview;
           if (preview) {
             // The restore queued a write to the browser's storage, which reads the files by path. It MUST NOT run on
             // the folder below, because it would replace every stored save with the preview.
@@ -1094,8 +1173,13 @@ const createShippedCoresScript = (dataUrl: string) => `
         window.EJS_paths = { 'emulator.min.js': URL.createObjectURL(new Blob([wrapper], { type: 'text/javascript' })) };
       })();`;
 
-const playerControlsScript = (gameName: string, options: EmulatorDocumentOptions) =>
-  createPlayerControlsScript(toScriptString(options.saveId || gameName), toScriptString(options.gameLabel || gameName));
+const playerControlsScript = (gameName: string, core: string, options: EmulatorDocumentOptions) =>
+  createPlayerControlsScript({
+    gameIdLiteral: toScriptString(options.saveId || gameName),
+    gameLabelLiteral: toScriptString(options.gameLabel || gameName),
+    // Only the PS2 core depends on EmulatorJS's own save interval.
+    showSaveInterval: core === PS2_CORE,
+  });
 
 /** A Wii disc keeps its saves in the console's own storage, so only a GameCube game gets the memory card. */
 const dolphinPlayerScripts = (gameName: string, { headless, saveId, wii }: EmulatorDocumentOptions) => `
@@ -1130,8 +1214,9 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
         : `
     <script>${createMigrateBareSettings(options.gameId ?? hashString(gameName), options.saveId || gameName, gameName, core)}</script>
     <script>${CLEAR_HIDDEN_SETTINGS}</script>
-    <script>${createEmulatorBridgeScript(gameName, options.gameLabel || gameName, options.saveId || gameName)}</script>
-    <script>${playerControlsScript(gameName, options)}</script>`
+    <script>${createEmulatorBridgeScript(gameName, { core, gameLabel: options.gameLabel || gameName, saveId: options.saveId || gameName })}</script>
+    <script>${TAG_PLAYER_SETTINGS}</script>
+    <script>${playerControlsScript(gameName, core, options)}</script>`
     }`;
 
 /**
@@ -1294,4 +1379,4 @@ ${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` 
 </html>`;
 };
 
-export { createEmulatorDocument, createEmulatorGameIdentity, hashString, SHIPPED_CORES };
+export { coreKeepsSaveList, createEmulatorDocument, createEmulatorGameIdentity, hashString, SHIPPED_CORES };

@@ -89,7 +89,6 @@ describe("an undone copy of another version's save", () => {
     await importEmulatorSavePart({ data: new Uint8Array([1, 2]), part: "sram", sha1: from });
     const player = await openTab();
     const copied = await player.storage.copyEmulatorSaveSram({ from, label: "game.sfc", to: SHA1 });
-    if (copied === "exists") throw new Error("The game must start without a save.");
     await player.loadSave();
     expect(Array.from(player.memory())).toEqual([1, 2]);
     return { copied, player };

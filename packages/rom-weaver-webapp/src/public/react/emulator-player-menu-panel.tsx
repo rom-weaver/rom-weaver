@@ -1,0 +1,218 @@
+import { useRef, useState, type ReactNode } from "react";
+import type { EmulatorStateSlot } from "../../storage/browser/emulator-saves.ts";
+import type { EmulatorPlayerCommand, EmulatorPlayerState } from "./components/emulator-player-controls.ts";
+import type { PlayerMenuData } from "./components/emulator-player-menu-script.ts";
+import { coreKeepsSaveList } from "./components/emulator-document.ts";
+import { CheatsEditor, ControlsEditor } from "./emulator-menu-controls.tsx";
+import { type MenuContext, MENU_TABS, menuRows, type MenuTab } from "./emulator-menu-features.ts";
+import { MenuSaves } from "./emulator-menu-saves.tsx";
+import { MenuStates, type StopPlace } from "./emulator-menu-states.tsx";
+import type { PlayerStateActions } from "./emulator-player-actions.ts";
+import { EmulatorPlayerMenu } from "./emulator-player-menu.tsx";
+import { usePlayerPreferences } from "./emulator-player-preferences.ts";
+import { usePlayerSaves } from "./emulator-player-saves.ts";
+import { useUiLocalizer } from "./settings-context.tsx";
+
+/** What the menu needs of the loaded game, beyond what its player reports. */
+type MenuGame = {
+  saveId: string;
+  fileName: string;
+  core: string;
+  /** Where this game's stop state is stored. */
+  stopKey: string | undefined;
+  heldPlace: StopPlace | undefined;
+  frameRef: { readonly current: HTMLIFrameElement | null };
+  resumeWith: (data: Uint8Array | undefined) => void;
+  onRestartWithSave: () => void;
+  onImportSave: (file: File) => void;
+  onCopySlot: (element: HTMLElement | null) => void;
+  showToast: (text: string, undo?: () => void) => void;
+};
+
+type PlayerMenuPanelProps = {
+  game: MenuGame;
+  tab: MenuTab;
+  onTabChange: (tab: MenuTab) => void;
+  onClose: (focusGame?: boolean) => void;
+  data: PlayerMenuData | undefined;
+  player: EmulatorPlayerState | undefined;
+  send: (command: EmulatorPlayerCommand, value?: unknown, focus?: boolean) => void;
+  actions: PlayerStateActions;
+  slots: readonly EmulatorStateSlot[];
+  thumbnails: Readonly<Record<number, string>>;
+  nextSlot: number;
+  onChooseSlot: (slot: number) => void;
+  storageEnabled: boolean;
+  fullscreen: boolean;
+  stopped: boolean;
+  onStop: () => void;
+  onToggleFullscreen: () => void;
+  onBeforeRestartPlayer: () => void;
+  onRestartPlayer: () => void;
+  /** Held by the bar, so it outlives a closed menu. */
+  pending: ReturnType<typeof usePendingRestart>;
+  onFailed: (reason: unknown) => void;
+};
+
+/**
+ * The rewind switch and the settings that wait for the core to start again. The core reads them only then, so the
+ * running player still reports what it started with.
+ */
+const usePendingRestart = ({
+  player,
+  send,
+  onBeforeRestartPlayer,
+  onRestartPlayer,
+}: Pick<PlayerMenuPanelProps, "player" | "send" | "onBeforeRestartPlayer" | "onRestartPlayer">) => {
+  const [wantedRewind, setWantedRewind] = useState<boolean>();
+  const [changed, setChanged] = useState(false);
+  const holdingRef = useRef(false);
+  const rewind = wantedRewind ?? player?.rewind === true;
+  return {
+    changeSetting: (setting: { id: string; restart: boolean }, value: string) => {
+      send("setting", { id: setting.id, value });
+      if (setting.restart) setChanged(true);
+    },
+    // The game waits under the menu, so it runs while the button is held, or nothing would be seen to rewind.
+    holdRewind: (held: boolean) => {
+      if (held === holdingRef.current) return;
+      holdingRef.current = held;
+      if (held) send("play");
+      send("rewind", held);
+      if (!held) send("pause");
+    },
+    restart: () => {
+      onBeforeRestartPlayer();
+      onRestartPlayer();
+    },
+    restartNeeded: changed || rewind !== (player?.rewind === true),
+    rewind,
+    setRewind: (on: boolean) => {
+      setWantedRewind(on);
+      send("rewind-setting", on);
+    },
+  };
+};
+
+const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
+  const { game, tab, onClose, data, player, send, actions, stopped, storageEnabled, pending } = props;
+  const localizer = useUiLocalizer();
+  const { preferences, change } = usePlayerPreferences();
+  const saves = usePlayerSaves({ ...game, onFailed: props.onFailed });
+  const hasList = coreKeepsSaveList(game.core);
+  const { sram } = saves;
+
+  const context: MenuContext = {
+    changeSetting: pending.changeSetting,
+    data,
+    exportSave: sram && (() => saves.exportBytes(sram)),
+    fullscreen: props.fullscreen,
+    holdRewind: pending.holdRewind,
+    importSave: (file) => {
+      game.onImportSave(file);
+      onClose();
+    },
+    loadStateFile: (file) => {
+      actions.loadFile(file);
+      onClose();
+    },
+    localizer,
+    playPause: (fromPointer) => {
+      if (!player?.paused) return send("pause");
+      send("play");
+      return onClose(fromPointer);
+    },
+    player,
+    restart: (fromPointer) => {
+      actions.restart();
+      onClose(fromPointer);
+    },
+    rewind: pending.rewind,
+    savesKept: preferences.savesKept,
+    send,
+    setRewind: pending.setRewind,
+    setSavesKept: (savesKept) => {
+      change({ savesKept });
+      saves.keep(savesKept);
+    },
+    setSlotSize: (slotSize) => change({ slotSize }),
+    slotSize: preferences.slotSize,
+    stop: () => {
+      onClose();
+      props.onStop();
+    },
+    toggleFullscreen: () => {
+      props.onToggleFullscreen();
+      onClose();
+    },
+  };
+
+  const waiting = <p>{localizer.message(stopped ? "ui.player.startToSee" : "ui.player.loading")}</p>;
+  const editor = (draw: (loaded: PlayerMenuData) => ReactNode) =>
+    data ? <fieldset disabled={stopped}>{draw(data)}</fieldset> : waiting;
+  const sections: Partial<Record<MenuTab, ReactNode>> = {
+    cheats: editor((loaded) => <CheatsEditor data={loaded} send={send} />),
+    controls: editor((loaded) => <ControlsEditor data={loaded} send={send} />),
+    core: (
+      <>
+        <p>{localizer.message("ui.player.coreIntro")}</p>
+        {data ? null : waiting}
+        <p>
+          {localizer.message("ui.player.about")}{" "}
+          <a href="https://github.com/EmulatorJS/EmulatorJS" rel="noreferrer" target="_blank">
+            EmulatorJS
+          </a>
+          {" · "}
+          <a href="https://github.com/libretro/RetroArch" rel="noreferrer" target="_blank">
+            RetroArch
+          </a>
+        </p>
+      </>
+    ),
+    picture: data ? null : waiting,
+    save: (
+      <MenuSaves
+        hasList={hasList}
+        onClose={onClose}
+        onCopySlot={game.onCopySlot}
+        saves={saves}
+        size={preferences.slotSize}
+      />
+    ),
+    states: storageEnabled ? (
+      <MenuStates
+        actions={actions}
+        heldPlace={game.heldPlace}
+        nextSlot={props.nextSlot}
+        onChooseSlot={props.onChooseSlot}
+        onClose={onClose}
+        onSlotSize={context.setSlotSize}
+        slots={props.slots}
+        slotSize={preferences.slotSize}
+        stopKey={game.stopKey}
+        stopped={stopped}
+        thumbnails={props.thumbnails}
+      />
+    ) : (
+      <p>{localizer.message("ui.player.storageOff")}</p>
+    ),
+  };
+  const tabs = MENU_TABS.filter((name) => name !== "states" || player?.canSaveState !== false);
+
+  return (
+    <EmulatorPlayerMenu
+      onClose={onClose}
+      onRestartPlayer={pending.restart}
+      onTabChange={props.onTabChange}
+      restartNeeded={pending.restartNeeded}
+      rows={menuRows(context)}
+      sections={sections}
+      stopped={stopped}
+      tab={tab}
+      tabs={tabs}
+    />
+  );
+};
+
+export type { MenuGame };
+export { PlayerMenuPanel, usePendingRestart };

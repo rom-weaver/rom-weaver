@@ -8,4 +8,5 @@
 @import "./drawers.css" layer(drawers);
 @import "./weave-meter.css" layer(readouts);
 @import "./result.css" layer(readouts);
+@import "./emulator-menu.css" layer(readouts);
 @import "./dialogs.css" layer(readouts);
