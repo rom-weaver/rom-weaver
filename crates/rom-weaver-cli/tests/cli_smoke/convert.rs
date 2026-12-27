@@ -594,7 +594,7 @@ fn conversions_that_make_no_sense_say_what_is_possible() {
             "--format cannot be empty",
         ),
         (&rom, "game.chd", &["--split-bin"], "--split-bin applies to"),
-        (&patch, "hack.bps", &[], "is a patch"),
+        (&patch, "hack.bps", &[], "pass that ROM with --original"),
     ] {
         refused(input.path(), temp.child(output).path(), extra, needle);
     }
@@ -702,4 +702,207 @@ fn convert_reads_stdin_and_writes_stdout() {
         .write_stdin(iso)
         .assert()
         .code(2);
+}
+
+/// A ROM, a changed copy, and an IPS patch between them.
+fn patched_rom(temp: &TempDir) -> (PathBuf, Vec<u8>, PathBuf) {
+    let original = pseudo_random_bytes(32 * 1024, 21);
+    let mut modified = original.clone();
+    modified[0x100..0x108].copy_from_slice(b"converts");
+    modified.extend_from_slice(b"appended tail");
+    let rom = temp.child("game.sfc").path().to_path_buf();
+    let changed = temp.child("changed.sfc");
+    let patch = temp.child("hack.ips").path().to_path_buf();
+    fs::write(&rom, original).expect("rom");
+    fs::write(changed.path(), &modified).expect("changed");
+    command_stdout(
+        &[
+            "patch",
+            "create",
+            "--original",
+            text(&rom),
+            "--modified",
+            text(changed.path()),
+            "--output",
+            text(&patch),
+        ],
+        0,
+    );
+    (rom, modified, patch)
+}
+
+#[test]
+fn a_patch_converts_with_its_original_rom() {
+    let temp = setup_temp_dir();
+    let (rom, modified, patch) = patched_rom(&temp);
+    for format in ["bps", "ups", "xdelta", "ppf"] {
+        let output = temp.child(format!("hack.{format}"));
+        let report = convert(&patch, output.path(), &["--original", text(&rom)], 0);
+        assert_eq!(report["command"], "convert", "{report}");
+        assert!(
+            report["label"]
+                .as_str()
+                .expect("label")
+                .starts_with("converted `"),
+            "{report}"
+        );
+        let applied = temp.child(format!("applied-{format}.sfc"));
+        command_stdout(
+            &[
+                "patch",
+                "apply",
+                "--input",
+                text(&rom),
+                "--patch",
+                text(output.path()),
+                "--output",
+                text(applied.path()),
+                "--no-compress",
+            ],
+            0,
+        );
+        assert_eq!(
+            fs::read(applied.path()).expect("applied"),
+            modified,
+            "{format}"
+        );
+    }
+}
+
+#[test]
+fn a_patch_converts_the_same_way_as_patch_create() {
+    let temp = setup_temp_dir();
+    let (rom, _, patch) = patched_rom(&temp);
+    let created = temp.child("created.bps");
+    command_stdout(
+        &[
+            "patch",
+            "create",
+            "--original",
+            text(&rom),
+            "--patch",
+            text(&patch),
+            "--output",
+            text(created.path()),
+        ],
+        0,
+    );
+    let created = fs::read(created.path()).expect("created");
+
+    let pack = temp.child("pack.zip");
+    let other = temp.child("other.ips");
+    fs::write(other.path(), b"PATCHEOF").expect("other");
+    command_stdout(
+        &[
+            "compress",
+            text(&patch),
+            text(other.path()),
+            "--output",
+            text(pack.path()),
+        ],
+        0,
+    );
+    let from_pack = temp.child("from-pack.bps");
+    let report = convert(
+        pack.path(),
+        from_pack.path(),
+        &["--original", text(&rom)],
+        1,
+    );
+    assert!(
+        report["label"]
+            .as_str()
+            .expect("label")
+            .contains("--select"),
+        "{report}"
+    );
+    convert(
+        pack.path(),
+        from_pack.path(),
+        &["--original", text(&rom), "--select", "hack.ips"],
+        0,
+    );
+    assert_eq!(fs::read(from_pack.path()).expect("from pack"), created);
+
+    // IPS magic alone does not mark an unnamed file as a patch, but --original does.
+    let from_stdin = Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .args(["convert", "-", "--original", text(&rom)])
+        .args(["--format", "bps", "--output", "-"])
+        .write_stdin(fs::read(&patch).expect("patch"))
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+    assert_eq!(from_stdin, created);
+}
+
+#[test]
+fn a_patch_conversion_refuses_what_does_not_fit_a_patch() {
+    let temp = setup_temp_dir();
+    let (rom, _, patch) = patched_rom(&temp);
+    let missing = temp.child("missing.sfc");
+    let original = ["--original", text(&rom)];
+    for (input, output, extra, needle) in [
+        (&patch, "copy.ips", &[][..], "already a .ips"),
+        (&patch, "hack.chd", &[], "not a supported patch format"),
+        (
+            &patch,
+            "hack.bps",
+            &["--level", "max"],
+            "do not apply to a patch",
+        ),
+        (
+            &patch,
+            "hack.bps",
+            &["--split-bin"],
+            "do not apply to a patch",
+        ),
+        (&patch, "hack.bps", &["--select", "a"], "inside an archive"),
+        (&rom, "hack.bps", &[], "is not a patch"),
+    ] {
+        let args = [&original[..], extra].concat();
+        refused(input, temp.child(output).path(), &args, needle);
+    }
+    refused(
+        &patch,
+        temp.child("hack.bps").path(),
+        &["--original", text(missing.path())],
+        "does not exist",
+    );
+
+    // Neither input can be replaced, even with --force.
+    for input in [&patch, &rom] {
+        let before = fs::read(input).expect("input");
+        let args = ["--original", text(&rom), "--format", "bps", "--force"];
+        let report = convert(&patch, input, &args, 1);
+        assert!(
+            report["label"]
+                .as_str()
+                .expect("label")
+                .contains("both an input and the output"),
+            "{report}"
+        );
+        assert_eq!(fs::read(input).expect("input"), before);
+    }
+
+    // A failed run leaves no new folder, and a dry run makes none.
+    let nested = temp.child("new/hack.bps");
+    let truncated = temp.child("truncated.ips");
+    fs::write(truncated.path(), b"PATCH\0\0").expect("truncated");
+    convert(truncated.path(), nested.path(), &original, 1);
+    assert!(!temp.child("new").path().exists());
+    let report = convert(
+        &patch,
+        nested.path(),
+        &["--original", text(&rom), "--dry-run"],
+        0,
+    );
+    assert_eq!(
+        report["details"]["writes"].as_array().map(Vec::len),
+        Some(1),
+        "{report}"
+    );
+    assert!(!temp.child("new").path().exists());
 }

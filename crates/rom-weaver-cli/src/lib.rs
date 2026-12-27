@@ -79,11 +79,11 @@ use rom_weaver_core::{
     SaveLayout, Selection, SelectionList, SelectionMatcher, SelectionPrompter, SolidPatchMetadata,
     StagedOutput, ThreadBudget, ThreadCapability, ThreadExecution, UnsupportedOp,
     ValidationCodeError, XdeltaSecondaryMode, check_output_available, detect_disc_sheet,
-    emit_variant_plan, ensure_output_available, enumerate_disc_sheet_refs, env_u64,
-    is_container_filter_passthrough_candidate_name, is_dcp_patch_name,
-    is_patch_filter_candidate_name, is_rom_filter_candidate_name, normalize_archive_name,
-    operation_report_details, overwrite_refusal, process_cancellation_token,
-    should_ignore_common_container_file, sibling_gdi_path,
+    discard_in_progress_output, emit_variant_plan, ensure_output_available,
+    enumerate_disc_sheet_refs, env_u64, is_container_filter_passthrough_candidate_name,
+    is_dcp_patch_name, is_patch_filter_candidate_name, is_rom_filter_candidate_name,
+    normalize_archive_name, operation_report_details, overwrite_refusal,
+    process_cancellation_token, should_ignore_common_container_file, sibling_gdi_path,
 };
 // The selection-input parser moved to core; the app keeps a thin wrapper only so the existing unit
 // test in `tests.rs` can exercise it through `CliApp`.
@@ -366,9 +366,9 @@ for when you want to override that."
     #[cfg(not(target_arch = "wasm32"))]
     #[cfg_attr(feature = "typescript-types", ts(skip))]
     #[command(
-        about = "Turn a ROM, disc image, or archive into another format",
+        about = "Turn a ROM, disc image, archive, or patch into another format",
         long_about = "\
-Turn a ROM, disc image, or archive into another format in one step.
+Turn a ROM, disc image, archive, or patch into another format in one step.
 
 The format comes from the --output extension:
 
@@ -385,6 +385,10 @@ Formats that can be written: zip, 7z, chd, rvz, z3ds, and the uncompressed form
 of what is inside, such as .iso, .gcm, .cue, .gdi, .cci, .z64, or .xiso. A
 conversion that makes no sense, such as a cartridge ROM to .chd or .iso, stops
 with the formats that file can become.
+
+A patch converts to another patch format when you pass the ROM it was made for:
+
+  rom-weaver convert hack.ips --original game.sfc -o hack.bps
 
 --codec, --level, and --rvz-block-size work as they do for `compress`."
     )]
@@ -2089,6 +2093,8 @@ mod compress_trim_batch;
 mod convert_command;
 #[cfg(not(target_arch = "wasm32"))]
 mod convert_iso;
+#[cfg(not(target_arch = "wasm32"))]
+mod convert_patch;
 
 // Pure planning (no threads/fs), so it compiles on wasm too - the browser calls `plan-extract-batch`
 // to schedule its multi-worker pool with the same Rust policy the native executor uses.
@@ -2158,6 +2164,9 @@ pub fn parse_weave_for_fuzzing(bytes: &[u8]) -> Result<RomWeaverWeave> {
 mod weave_load;
 
 mod weave_apply;
+
+#[cfg(not(target_arch = "wasm32"))]
+mod download;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod weave_download;

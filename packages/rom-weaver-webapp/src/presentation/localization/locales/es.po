@@ -1035,6 +1035,26 @@ msgstr "Mientras estaba en pausa, se inició otra acción o se añadieron más d
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveUnread.summary"
+msgstr "No se pudo leer la partida guardada, así que el juego empezó sin ella."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveUnread.detail"
+msgstr "La partida guardada no cambia. Lo que guardes ahora en el juego se conserva junto a ella en Partidas y almacenamiento. Vuelve a cargar el juego para intentarlo de nuevo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.summary"
+msgstr "No se pudo guardar tu última partida."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.detail"
+msgstr "Libera espacio de almacenamiento y vuelve a guardar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.find.kindApp"
 msgstr "App"
 
@@ -4322,6 +4342,16 @@ msgstr "Cargando archivos de ejemplo…"
 #: src/presentation/localization/messages.ts
 msgid "ui.urlSession.loading"
 msgstr "Cargando sesión compartida…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.urlSession.romKept"
+msgstr "Se conservó la ROM que añadiste."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.urlSession.romKeptDetail"
+msgstr "No se usó la ROM de este enlace."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

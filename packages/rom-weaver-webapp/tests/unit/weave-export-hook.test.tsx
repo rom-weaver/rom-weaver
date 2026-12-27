@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createSharedCompressionRuntime } from "../../src/lib/runtime/workflow-runtime-core.ts";
 import { useWeaveExport } from "../../src/public/react/weave-export.tsx";
 
 const { weaveCreate, compressionCreate, saveAs, cheatRun, applyPatch } = vi.hoisted(() => ({
@@ -302,6 +303,256 @@ describe("useWeaveExport", () => {
     expect(result.current.error).toBe("");
     expect(result.current.busy).toBe(false);
     expect(result.current.progress).toBeNull();
+  });
+
+  it("creates and saves one weave when the button is pressed twice", async () => {
+    let settle: () => void = () => undefined;
+    const pending = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    const { result } = renderHook(() => useWeaveExport(hookOptions({ waitForPendingWork: () => pending })));
+
+    let runs: Array<Promise<void>> = [];
+    act(() => {
+      runs = [result.current.runExport(), result.current.runExport()];
+    });
+    const busyWhileWaiting = result.current.busy;
+    act(() => void runs.push(result.current.runExport()));
+    settle();
+    await act(async () => {
+      await Promise.all(runs);
+    });
+
+    expect(weaveCreate).toHaveBeenCalledOnce();
+    expect(saveAs).toHaveBeenCalledOnce();
+    expect(busyWhileWaiting).toBe(true);
+    expect(result.current.busy).toBe(false);
+
+    // The finished weave stays on offer, and a double press downloads it once more, not twice.
+    await act(async () => {
+      await Promise.all([result.current.runExport(), result.current.runExport()]);
+    });
+    expect(saveAs).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops at once when it is cancelled while earlier work is pending", async () => {
+    const { result } = renderHook(() =>
+      useWeaveExport(hookOptions({ waitForPendingWork: () => new Promise(() => undefined) })),
+    );
+    let running: Promise<void> | undefined;
+    act(() => {
+      running = result.current.runExport();
+    });
+    act(() => result.current.cancelExport());
+    await act(async () => running);
+
+    expect(result.current.busy).toBe(false);
+    expect(result.current.error).toBe("");
+    expect(weaveCreate).not.toHaveBeenCalled();
+  });
+
+  it("does not keep a weave on offer when its sources changed while it was made", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    weaveCreate.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { result, rerender } = renderHook(
+      ({ revision }) => useWeaveExport(hookOptions({ sourcesRevision: revision })),
+      { initialProps: { revision: "one" } },
+    );
+    let running: Promise<void> | undefined;
+    act(() => {
+      running = result.current.runExport();
+    });
+    await waitFor(() => expect(weaveCreate).toHaveBeenCalledOnce());
+    rerender({ revision: "two" });
+    const stale = output("old.zip");
+    finish({ result: {}, weaveOutput: stale });
+    await act(async () => running);
+
+    expect(saveAs).toHaveBeenCalledWith(stale);
+    // The browser reads the download after saveAs returns, so the file outlives the export.
+    expect(stale.dispose).not.toHaveBeenCalled();
+    expect(result.current.downloadable).toBe(false);
+
+    await act(async () => result.current.runExport());
+    expect(stale.dispose).toHaveBeenCalledOnce();
+    expect(weaveCreate).toHaveBeenCalledTimes(2);
+    expect(result.current.downloadable).toBe(true);
+  });
+
+  it("keeps the weave on offer when an edit made before the press arrives during it", async () => {
+    let settle: () => void = () => undefined;
+    const pending = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    const { result, rerender } = renderHook(
+      ({ disabled, revision }) =>
+        useWeaveExport(
+          hookOptions({ disabledPatchIds: disabled, sourcesRevision: revision, waitForPendingWork: () => pending }),
+        ),
+      { initialProps: { disabled: new Set<string>(), revision: "before the edit" } },
+    );
+    const exportWith = async (disabled: Set<string>, revision: string) => {
+      let running: Promise<void> | undefined;
+      act(() => {
+        running = result.current.runExport();
+      });
+      rerender({ disabled, revision });
+      settle();
+      await act(async () => running);
+    };
+
+    await exportWith(new Set(), "after the edit");
+    expect(result.current.downloadable).toBe(true);
+
+    // A patch switched off after the press is not in the weave, which read the switches as it was pressed.
+    rerender({ disabled: new Set(), revision: "next" });
+    await exportWith(new Set(["one"]), "switched off");
+    expect(saveAs).toHaveBeenCalledTimes(2);
+    expect(result.current.downloadable).toBe(false);
+  });
+
+  it("keeps the weave on offer when an edit made before the press arrives while the files are read", async () => {
+    // Like the form: reading the files first brings the session up to date with the edit.
+    let finishRead: () => void = () => undefined;
+    const files = { rom: rom(), patches: [patch()] };
+    const getSessionSources = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise((resolve) => (finishRead = () => resolve(files))))
+      .mockImplementation(async () => files);
+    const { result, rerender } = renderHook(
+      ({ revision }) => useWeaveExport(hookOptions({ getSessionSources, sourcesRevision: revision })),
+      { initialProps: { revision: "before the edit" } },
+    );
+    let running: Promise<void> | undefined;
+    act(() => {
+      running = result.current.runExport();
+    });
+    await waitFor(() => expect(getSessionSources).toHaveBeenCalledOnce());
+    rerender({ revision: "after the edit" });
+    finishRead();
+    await act(async () => running);
+
+    expect(weaveCreate).toHaveBeenCalledOnce();
+    expect(result.current.downloadable).toBe(true);
+  });
+
+  it.each(["chd", "rvz", "z3ds"])("stops compressing the ROM to %s when it is cancelled", async (format) => {
+    // The real runtime over a worker that only ends when its signal aborts.
+    const compress = vi.fn(
+      ({ signal }: { signal?: AbortSignal }) =>
+        new Promise<never>((_resolve, reject) => {
+          signal?.addEventListener("abort", () => reject(new Error("cancelled")), { once: true });
+        }),
+    );
+    const compression = createSharedCompressionRuntime(
+      {},
+      { createChd: compress, createRvz: compress, createZ3ds: compress },
+    );
+    compressionCreate.mockImplementation((request) => compression.create?.(request));
+    const { result } = renderHook(() =>
+      useWeaveExport(
+        hookOptions({
+          initialWeaveRom: true,
+          getSessionSources: () => ({ rom: rom({ recommendedFormat: format }), patches: [patch()] }),
+        }),
+      ),
+    );
+    act(() => void result.current.runExport());
+    await waitFor(() => expect(compress).toHaveBeenCalledOnce());
+    act(() => result.current.cancelExport());
+
+    await waitFor(() => expect(result.current.busy).toBe(false));
+    expect(result.current.error).toBe("");
+    expect(weaveCreate).not.toHaveBeenCalled();
+  });
+
+  describe("when the patch list changes after the press", () => {
+    /** Like the form: the files come from the render, while the patch IDs and cards are read live. */
+    const renderPatchList = (names: string[], overrides: Record<string, unknown> = {}) => {
+      let live = names;
+      const view = renderHook(
+        ({ list }) =>
+          useWeaveExport(
+            hookOptions({
+              disabledPatchIds: new Set(["id-two"]),
+              getPatchIds: () => live.map((name) => `id-${name}`),
+              getSessionSources: async () => ({ rom: rom(), patches: list.map((name) => patch(`${name}.ips`)) }),
+              getStackItems: () => live.map((name) => ({ fileName: `${name}.ips`, validationValues: [] })),
+              sourcesRevision: list.join(),
+              weaveMetaById: new Map(["one", "two", "three"].map((name) => [`id-${name}`, { name }])),
+              ...overrides,
+            }),
+          ),
+        { initialProps: { list: names } },
+      );
+      return {
+        edit: (list: string[]) => {
+          live = list;
+          view.rerender({ list });
+        },
+        result: view.result,
+      };
+    };
+    const packedPatches = () =>
+      weaveCreate.mock.calls[0]?.[0].patches.map(
+        ({ fileName, name, optional }: { fileName: string; name: string; optional?: boolean }) =>
+          `${fileName} ${name} ${optional ? "off" : "on"}`,
+      );
+
+    it.each([
+      {
+        change: "moved",
+        list: ["two", "one", "three"],
+        packed: ["two.ips two off", "one.ips one on", "three.ips three on"],
+      },
+      { change: "removed", list: ["two", "three"], packed: ["two.ips two off", "three.ips three on"] },
+    ])("packs the list as it is once earlier work ends, with a patch $change", async ({ list, packed }) => {
+      let settle: () => void = () => undefined;
+      const pending = new Promise<void>((resolve) => {
+        settle = resolve;
+      });
+      const { edit, result } = renderPatchList(["one", "two", "three"], { waitForPendingWork: () => pending });
+      let running: Promise<void> | undefined;
+      act(() => {
+        running = result.current.runExport();
+      });
+      edit(list);
+      settle();
+      await act(async () => running);
+
+      expect(packedPatches()).toEqual(packed);
+      expect(result.current.downloadable).toBe(true);
+    });
+
+    it("reads the files again when the list changes while they are read", async () => {
+      let finishRead: () => void = () => undefined;
+      const getSessionSources = vi
+        .fn()
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              finishRead = () => resolve({ rom: rom(), patches: [patch("one.ips"), patch("two.ips")] });
+            }),
+        )
+        .mockImplementation(async () => ({ rom: rom(), patches: [patch("two.ips")] }));
+      const { edit, result } = renderPatchList(["one", "two"], { getSessionSources });
+      let running: Promise<void> | undefined;
+      act(() => {
+        running = result.current.runExport();
+      });
+      await waitFor(() => expect(getSessionSources).toHaveBeenCalledOnce());
+      edit(["two"]);
+      finishRead();
+      await act(async () => running);
+
+      expect(packedPatches()).toEqual(["two.ips two off"]);
+      expect(result.current.downloadable).toBe(true);
+    });
   });
 
   it("keeps a chosen format when the ROM-inclusion default changes", () => {

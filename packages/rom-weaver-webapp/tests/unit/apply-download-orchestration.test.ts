@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { ApplyExecutionTimingTracker } from "../../src/public/react/apply-session-types.ts";
+import { startOpenRequest } from "../../src/public/react/emulator-open-request.ts";
 import type { EmulatorSessionEntry } from "../../src/public/react/emulator-session-store.ts";
 import {
   claimPostApplyRun,
@@ -175,6 +176,83 @@ describe("runPostApplyActions", () => {
     expect(calls).toEqual(["release", "read", "load", "add", "current", "navigate"]);
     expect(outcome).toEqual({ downloaded: false, tested: true });
     expect(preparedEntry).toMatchObject({ sizeBytes: 4, expandedSizeBytes });
+  });
+
+  describe("when the output is discarded", () => {
+    const discardDuring = async (step: "download" | "failed download" | "read" | "failed read" | "load") => {
+      const calls: string[] = [];
+      let current = true;
+      const pass = (name: string) => {
+        if (step === name) current = false;
+        if (step !== `failed ${name}`) return;
+        current = false;
+        throw new Error("the file is gone");
+      };
+      const output = result();
+      Object.assign(output.output, {
+        getBlob: async () => {
+          pass("read");
+          return new Blob(["rom"]);
+        },
+      });
+      const outcome = await runPostApplyActions({
+        addSessionEntry: () => calls.push("add"),
+        core: "snes",
+        download: async () => pass("download"),
+        downloadBehavior: "auto-show",
+        fileName: "patched.sfc",
+        focusDownload: () => calls.push("focus"),
+        isCurrent: () => current,
+        loadRom: async (blob, fileName) => {
+          pass("load");
+          return { blob, checksum: "a".repeat(40), fileName, release: async () => void calls.push("release") };
+        },
+        onAutomaticActionFailed: (action) => calls.push(`fallback:${action}`),
+        onSelectTestView: () => calls.push("navigate"),
+        output,
+        platform: "snes",
+        releaseLargeGames: () => undefined,
+        setCurrentGame: () => calls.push("current"),
+        testBehavior: "auto-show",
+      });
+      return { calls, tested: outcome.tested };
+    };
+
+    it.each([
+      ["download", []],
+      ["failed download", []],
+      ["read", []],
+      ["failed read", []],
+      ["load", ["release"]],
+    ] as const)("stops at the %s", async (step, calls) => {
+      expect(await discardDuring(step)).toEqual({ calls, tested: false });
+    });
+  });
+
+  it("does not open the result once another game was asked for while it loaded", async () => {
+    const calls: string[] = [];
+    const output = result();
+    Object.assign(output.output, { getBlob: async () => new Blob(["disc"]) });
+    const outcome = await runPostApplyActions({
+      addSessionEntry: () => calls.push("add"),
+      core: "psx",
+      download: () => undefined,
+      downloadBehavior: "show",
+      fileName: "disc.chd",
+      focusDownload: () => undefined,
+      loadRom: async (blob, fileName) => {
+        startOpenRequest();
+        const release = async () => void calls.push("release");
+        return { blob, checksum: "a".repeat(40), fileName, release };
+      },
+      onSelectTestView: () => calls.push("navigate"),
+      output,
+      platform: "psx",
+      setCurrentGame: () => calls.push("current"),
+      testBehavior: "auto-show",
+    });
+    expect(calls).toEqual(["release"]);
+    expect(outcome).toEqual({ downloaded: false, tested: false });
   });
 });
 

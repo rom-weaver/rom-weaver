@@ -48,7 +48,7 @@ import { StartOverProvider } from "../public/react/components/ds/start-over.tsx"
 import { resetApplySessionOverrides } from "../public/react/use-apply-download-orchestration.ts";
 import { notifyGuidedSampleView } from "../public/react/guided-sample-start.ts";
 import { requestEmulatorStartFromUserAction } from "../public/react/emulator-audio-context.ts";
-import type { PageFileDrop } from "../public/react/public-types.ts";
+import type { LinkedRom, PageFileDrop } from "../public/react/public-types.ts";
 // Deliberately NOT the ../public/react/index.tsx barrel: that barrel re-exports
 // every workflow form, so a static import of it pulls all four route chunks
 // back into the entry and defeats the split below.
@@ -92,6 +92,7 @@ import { UpdateBanner } from "./components/update-banner.tsx";
 import { openSupportDialog, SupportDialogHost } from "./components/support-dialog-host.tsx";
 import { SupportPrompt } from "./components/support-prompt.tsx";
 import { useScreenWakeLock } from "./components/wake-lock-notice.tsx";
+import { docLocale } from "./docs-routing.mjs";
 import { resolveHostIngestFiles, subscribeHostIngest } from "./host-ingest.ts";
 import { runAppearanceTransition } from "./appearance-transition.ts";
 import { ABOUT_URL, GITHUB_URL, PRIVACY_URL, SUPPORT_URL } from "./project-links.ts";
@@ -677,7 +678,7 @@ function WebappRoot({
     };
   }, [cancelFileRouting]);
   const enqueuePageDrop = useCallback(
-    (view: WebappView, files: File[], requestedFormat?: string) =>
+    (view: WebappView, files: File[], requestedFormat?: string, linkedRom?: LinkedRom) =>
       new Promise<void>((resolve) => {
         pageDropIdRef.current += 1;
         const id = pageDropIdRef.current;
@@ -687,7 +688,10 @@ function WebappRoot({
           setPageDrops((previous) => previous.filter((entry) => entry.drop.id !== id));
           resolve();
         };
-        setPageDrops((previous) => [...previous, { view, drop: { files, id, onConsumed, requestedFormat } }]);
+        setPageDrops((previous) => [
+          ...previous,
+          { view, drop: { files, id, linkedRom, onConsumed, requestedFormat } },
+        ]);
       }),
     [],
   );
@@ -716,11 +720,12 @@ function WebappRoot({
   useLayoutEffect(() => {
     document.documentElement.dataset.alphaToolsEnabled = state.settings.alphaToolsEnabled ? "true" : "false";
   }, [state.settings.alphaToolsEnabled]);
-  // Hydration reads the served lang as the language the prerender used, so the attribute only follows the
-  // active locale once the tree is mounted.
+  // Hydration reads the prerendered language from `data-shell-language`, or `lang` without it. `lang` MUST
+  // change only after mount. A translated guide keeps its own language.
+  const guideLocale = state.currentView === "docs" ? docLocale(docsSlug) : undefined;
   useLayoutEffect(() => {
-    document.documentElement.lang = state.settings.language;
-  }, [state.settings.language]);
+    document.documentElement.lang = guideLocale ?? state.settings.language;
+  }, [guideLocale, state.settings.language]);
   useLayoutEffect(() => {
     document.documentElement.dataset.onboardingEnabled = state.settings.onboardingEnabled ? "true" : "false";
   }, [state.settings.onboardingEnabled]);
@@ -855,6 +860,29 @@ function WebappRoot({
       void enqueuePageDrop(sessionView, files);
     },
     [actions, cancelFileRouting, enqueuePageDrop, urlSession?.request?.kind],
+  );
+  const leaveOutLinkedRomRef = useRef<() => void>(() => undefined);
+  // A `?rom=`/`?patch=` link can take minutes. Files the visitor dropped meanwhile go first, and their ROM stays.
+  const deliverLinkedFiles = useCallback(
+    async (files: File[]) => {
+      const request = urlSession?.request;
+      if (request?.kind !== "direct") {
+        deliverUrlSessionFiles(files);
+        return;
+      }
+      let earlier: Promise<void> | undefined;
+      while (earlier !== routingQueueRef.current) {
+        earlier = routingQueueRef.current;
+        await earlier.catch(() => undefined);
+      }
+      actions.onSelectView("patcher");
+      cancelFileRouting();
+      const [rom] = files;
+      const linkedRom =
+        request.romUrl && rom ? { file: rom, onLeftOut: () => leaveOutLinkedRomRef.current() } : undefined;
+      await enqueuePageDrop("patcher", files, undefined, linkedRom);
+    },
+    [actions, cancelFileRouting, deliverUrlSessionFiles, enqueuePageDrop, urlSession?.request],
   );
   // Hands a routed drop to its workflow exactly like a page-level drop on that tab.
   const deliverDrop = useCallback(
@@ -1027,9 +1055,10 @@ function WebappRoot({
   const [weaveSession, setWeaveSession] = useState<WeaveApplySession | null>(null);
   const urlSessionBoot = useUrlSessionBoot(
     notFound ? null : (urlSession?.request ?? null),
-    deliverUrlSessionFiles,
+    (files) => void deliverLinkedFiles(files),
     setWeaveSession,
   );
+  leaveOutLinkedRomRef.current = urlSessionBoot.leaveOutRom;
 
   useEffect(() => {
     setVisitedViews((previous) => (previous.includes(state.currentView) ? previous : [...previous, state.currentView]));
@@ -1261,6 +1290,7 @@ function WebappRoot({
       <div
         className={`rw-app${pageDragging ? " rw-page-dragging" : ""}${dropRouting ? " rw-drop-routing" : ""}`}
         id="column"
+        lang={state.settings.language}
       >
         <div aria-hidden="true" className="status-bar-tint" />
         {/* The last resort for what the panels' own boundaries do not cover, such as the lazy dialogs. */}
@@ -1309,7 +1339,11 @@ function WebappRoot({
                 open={updateReadyOpen}
               />
             ) : null}
-            <UrlSessionBanner onRetry={urlSessionBoot.retry} state={urlSessionBoot.state} />
+            <UrlSessionBanner
+              onDismiss={urlSessionBoot.dismissRomLeftOut}
+              onRetry={urlSessionBoot.retry}
+              state={urlSessionBoot.state}
+            />
             <PausedGameBanner active={state.currentView !== "test"} onOpenTest={() => handleSelectTab("test")} />
             <ActivityWakeLock pageHasPendingChanges={pageHasPendingChanges} />
             <SupportPrompt />

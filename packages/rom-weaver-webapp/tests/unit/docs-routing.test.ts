@@ -207,8 +207,7 @@ describe("translated guides", () => {
     const expected = [
       { hreflang: "en", slug },
       { hreflang: "pt-BR", slug: slug.replace("docs/", "docs/pt-br/") },
-      // Spanish has no ISO to CHD guide.
-      ...(slug === "docs/convert-to-chd" ? [] : [{ hreflang: "es", slug: slug.replace("docs/", "docs/es/") }]),
+      { hreflang: "es", slug: slug.replace("docs/", "docs/es/") },
       { hreflang: "id", slug: slug.replace("docs/", "docs/id/") },
     ];
     for (const page of expected) {

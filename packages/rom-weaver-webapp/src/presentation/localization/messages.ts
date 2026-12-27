@@ -1082,6 +1082,23 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "Another action started, or more than 1 GiB of files was added, while it was paused. Its in-game save is kept, so load it again to continue.",
   }),
+  "ui.test.saveUnread.summary": msg({
+    id: "ui.test.saveUnread.summary",
+    message: "The stored save could not be read, so the game started without it.",
+  }),
+  "ui.test.saveUnread.detail": msg({
+    id: "ui.test.saveUnread.detail",
+    message:
+      "Any stored save is unchanged. If there is one, an in-game save you make now is kept beside it in Saves & storage. Load the game again to retry.",
+  }),
+  "ui.test.saveNotStored.summary": msg({
+    id: "ui.test.saveNotStored.summary",
+    message: "Your last save could not be stored.",
+  }),
+  "ui.test.saveNotStored.detail": msg({
+    id: "ui.test.saveNotStored.detail",
+    message: "Free up storage space, then save again.",
+  }),
   "ui.test.tutorial.load.title": msg({ id: "ui.test.tutorial.load.title", message: "A game is loaded" }),
   "ui.test.tutorial.load.body": msg({
     id: "ui.test.tutorial.load.body",
@@ -3118,6 +3135,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.urlSession.error": msg({ id: "ui.urlSession.error", message: "Couldn't download the files from this link" }),
   "ui.urlSession.loading": msg({ id: "ui.urlSession.loading", message: "Loading shared session…" }),
+  "ui.urlSession.romKept": msg({ id: "ui.urlSession.romKept", message: "The ROM you added was kept." }),
+  "ui.urlSession.romKeptDetail": msg({
+    id: "ui.urlSession.romKeptDetail",
+    message: "The ROM from this link was not used.",
+  }),
   "ui.pausedGame.title": msg({ id: "ui.pausedGame.title", message: "{fileName} is paused in the Emulator." }),
   "ui.pausedGame.detail": msg({
     id: "ui.pausedGame.detail",
