@@ -1,6 +1,6 @@
 # Patch em ROM online: BPS, IPS, UPS e xdelta
 
-Aplique um patch de tradução ou ROM hack no navegador com este [aplicador de patches online](https://rom-weaver.com/apply-rom-patches). É gratuito, não pede conta e não envia seus arquivos.
+Aplique uma tradução, um ROM hack ou outro patch no navegador com este [aplicador de patches online](https://rom-weaver.com/apply-rom-patches). É gratuito, não pede conta e não envia seus arquivos.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -29,9 +29,11 @@ Ainda não tem arquivos? Abra a [prática guiada](https://rom-weaver.com/apply-r
 ## O que você precisa
 
 - **ROM original:** sua própria cópia do jogo, na versão exata indicada pelo autor do patch.
-- **Patch:** o arquivo `.bps`, `.ips`, `.ups`, `.xdelta`, `.ppf` ou de outro [formato compatível](../../reference/formats.md#patch-formats).
+- **Patch:** o arquivo `.bps`, `.ips`, `.ups`, `.xdelta`, `.ppf` ou de outro [formato compatível](../../reference/formats.md#patch-formats) (em inglês).
 
 Um ZIP, 7z ou RAR com qualquer um dos dois funciona sem descompactar antes.
+
+Se o jogo for de GameCube, Wii, PS2 ou 3DS, veja o guia do seu console (em inglês): [GameCube e Wii](../../how-to/patch-gamecube-wii-games-browser.md), [PS2](../../how-to/patch-ps2-games-browser.md) ou [3DS](../../how-to/patch-3ds-roms-browser.md). Um dump criptografado de 3DS e um descriptografado são arquivos diferentes: um patch feito para um não funciona no outro.
 
 Confira nas notas do autor a região, a revisão, o checksum e se a ROM deve ter cabeçalho. Compare o checksum, não o nome do arquivo.
 
@@ -49,7 +51,7 @@ Com IPS, a aplicação pode terminar sem erro mesmo na ROM errada.
 
 Os patches são aplicados de cima para baixo. Arraste a alça numerada para mudar a ordem e siga a ordem indicada pelos autores. Desative um patch para deixá-lo de fora.
 
-Depois de mudar a ordem, abra **Verificações** de novo. Um patch pode ter sido feito para a ROM original ou para o resultado do patch anterior.
+Depois de mudar a ordem, abra **Verificações** de novo. Um patch pode ter sido feito para a ROM original ou para o resultado do patch anterior. Escolha isso em **Se aplica a**, em cada patch, ou mantenha **Automático** para o rom-weaver detectar.
 
 ## Escolher a saída
 
@@ -66,7 +68,9 @@ O cartão mostra **Este patch precisa de outra ROM**, e a aplicação fica bloqu
 - cabeçalho de copiador sobrando ou faltando em uma ROM de Super Nintendo;
 - patches na ordem errada.
 
-O cartão informa o que o patch **Precisa de** e o que **Você adicionou**. Selecione **Escolher outra ROM** para trocá-la. **Aplicar o patch mesmo assim** ignora a verificação, mas não conserta a ROM. Se o cartão mostrar **O arquivo de patch está danificado**, baixe o patch de novo.
+O cartão informa o que o patch **Precisa de** e o que **Você adicionou**. Selecione **Escolher outra ROM** para trocá-la. **Aplicar o patch mesmo assim** ignora a verificação, mas não conserta a ROM: o jogo pode não iniciar ou falhar mais adiante. A opção **Só aplicar patches em ROMs com checksum correspondente**, em **Configurações**, vem ativada; se você a desativar, o rom-weaver aplica o patch sem parar para avisar.
+
+Se o cartão mostrar **O arquivo de patch está danificado**, baixe o patch de novo.
 
 [Corrigir erros de checksum (em inglês)](../../how-to/fix-checksum-errors.md) trata de cada causa em ordem.
 

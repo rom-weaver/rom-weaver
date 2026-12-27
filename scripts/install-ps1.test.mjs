@@ -125,6 +125,10 @@ test("installs the binary", { skip: hasPowerShell ? false : "pwsh not available"
     );
     assert.equal(readFileSync(join(installDirectory, "docs/man/rom-weaver.1"), "utf8"), "man page");
     assert.ok(output.includes(`Installed rom-weaver to ${target}`));
+    assert.ok(
+      output.includes(`. "${join(installDirectory, "completions", "rom-weaver.ps1")}"`),
+      "must say how to load the completion",
+    );
     assert.deepEqual(readFileSync(urlLog, "utf8").trim().split("\n"), [
       `https://github.com/rom-weaver/rom-weaver/releases/latest/download/${asset}`,
       "https://github.com/rom-weaver/rom-weaver/releases/latest/download/rom-weaver-cli-assets.zip",
@@ -134,6 +138,27 @@ test("installs the binary", { skip: hasPowerShell ? false : "pwsh not available"
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test(
+  "-Help lists the variables without installing",
+  { skip: hasPowerShell ? false : "pwsh not available" },
+  () => {
+    const script = resolve(process.env.INSTALL_PS1_SCRIPT || "install.ps1");
+    for (const option of ["-Help", "--help"]) {
+      const output = execFileSync(
+        "pwsh",
+        [
+          "-NoProfile",
+          "-Command",
+          `function Invoke-WebRequest { throw 'no download may start' }\n& '${script}' ${option}`,
+        ],
+        { encoding: "utf8" },
+      );
+      assert.ok(output.includes("ROM_WEAVER_INSTALL_DIR"), option);
+      assert.ok(output.includes("ROM_WEAVER_SKIP_ATTESTATION=1"), option);
+    }
+  },
+);
 
 // A tampered download used to be caught by the checksum. It is caught by the
 // provenance check now: altered bytes hash to something this repository never

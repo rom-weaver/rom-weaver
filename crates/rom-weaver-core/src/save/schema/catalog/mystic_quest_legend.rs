@@ -356,7 +356,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
         }
         GameDefinition {
             fields,
-            description: format!("Edits slot {}: money, play time, options, items, key items, battlefield rounds, and per-character experience, HP, magic points, stats, status, and weapon/armor/spell ownership. Stat edits keep the equipment-adjusted and base copies in step; companion changes reset the level marker. Current HP and magic cannot exceed their maximums. Names, equipment slots, locations, and colors are omitted.", slot + 1),
+            description: format!("Edits slot {}: money, location code, play time, options, items, key items, battlefield rounds, and per-character level, experience, HP, magic points, stats, status, and weapon/armor/spell ownership. Stat edits keep the equipment-adjusted and base copies in step; companion changes reset the level marker. Current HP and magic cannot exceed their maximums. Names, equipment slots, and colors are omitted.", slot + 1),
             signatures: vec![SignatureDefinition { offset: base, bytes: b"FF0!".to_vec() }],
             runtime: runtime::Runtime { verifies_checksums: true, recognition: Some(runtime::Recognition { checks: vec![check.clone()], reasons: vec![SaveRecognitionReason::ChecksumValid], confidence: SaveRecognitionConfidence::High, incomplete_confidence: None, selected_reason: true, empty_top_level_reasons: true }), checks: vec![check], edit_checks: vec![
                 capacity_check("the Hero's current HP or magic exceeds its maximum".into(), capacity_pairs(base)),

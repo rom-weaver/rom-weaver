@@ -18,6 +18,21 @@ const normalizeSearchText = (value) =>
 /** @param {string} value */
 const searchTokens = (value) => normalizeSearchText(value).match(/[\p{Letter}\p{Number}]+/gu) ?? [];
 
+// Words nearly every guide holds. They would let "how to open a rar" match guides that never say "rar".
+const STOP_WORDS = new Set(
+  "a an and are as at be by can do does for from how i in is it me my of on or the to what where which with you your".split(
+    " ",
+  ),
+);
+
+/** The words a query is scored on: all of them for a flag or when only stop words are left. @param {string} query */
+const queryWords = (query) => {
+  const tokens = searchTokens(query);
+  if (isFlagQuery(query)) return tokens;
+  const words = tokens.filter((token) => !STOP_WORDS.has(token));
+  return words.length ? words : tokens;
+};
+
 // A CLI flag (`--expect-in`, `-o`) or a pasted sentence is also searched as
 // written. The tokenizer splits `--expect-in` into words that appear in nearly
 // every guide, so only the exact text separates the option's documentation
@@ -117,12 +132,15 @@ const editDistance = (left, right, maximum) => {
   return previous[right.length] ?? maximum + 1;
 };
 
+// One wrong letter in a shorter word is usually another word: "m3u" and "msu".
+const FUZZY_MIN_WORD = 4;
+
 /** @param {string} query @param {string} candidate */
 const tokenMatchScore = (query, candidate) => {
   if (query === candidate) return 1;
   if (candidate.startsWith(query)) return 0.86;
   if (candidate.includes(query)) return 0.72;
-  if (query.length < 3) return 0;
+  if (query.length < FUZZY_MIN_WORD) return 0;
   return editDistance(query, candidate, 1) === 1 ? 0.58 : 0;
 };
 
@@ -456,7 +474,7 @@ const scoreExactLiteral = (score, route, entry, headingLabels, literal) => {
  * @returns {Array<{ entry: SearchEntry, exact: boolean, heading: SearchHeading | null, route: SearchRoute, score: number, snippet: string }>}
  */
 const searchDocs = (routes, query, limit = 8) => {
-  const queryTokens = searchTokens(query);
+  const queryTokens = queryWords(query);
   if (!queryTokens.length) return [];
   const required =
     queryTokens.length >= LONG_QUERY_TOKENS ? Math.ceil(queryTokens.length * LONG_QUERY_COVERAGE) : queryTokens.length;
@@ -485,7 +503,10 @@ const searchDocs = (routes, query, limit = 8) => {
     .map(({ entry, literalMatch, route, score }) => {
       const { excerptAt, floor, offset } = matchOffset(entry, query, queryTokens, required, literalMatch);
       const heading = headingAt(entry, offset);
-      const snippet = createSnippet(entry.text, query, excerptAt, floor ?? heading?.offset);
+      // A page's text opens with its title, which labels the result already.
+      const titleEnd = entry.id === null && entry.text.startsWith(`${entry.label} `) ? entry.label.length + 1 : 0;
+      const start = titleEnd ? Math.max(excerptAt ?? 0, titleEnd) : excerptAt;
+      const snippet = createSnippet(entry.text, query, start, Math.max(floor ?? heading?.offset ?? 0, titleEnd));
       return { entry, exact: Boolean(literalMatch?.exact), heading, route, score, snippet };
     });
 };

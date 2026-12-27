@@ -6,6 +6,8 @@ import { getSettingsLabel } from "../presentation/settings.ts";
 import { createLogger } from "../lib/logging.ts";
 import { lookupExpectedRom, searchExpectedRomTitles } from "../lib/apply/expected-rom-lookup.ts";
 import type { WorkflowTab } from "./components/shell.tsx";
+import type { WorkflowEntryLink } from "./components/shell-nav.tsx";
+import { DOC_LANGUAGE_NAMES } from "./docs-routing.mjs";
 import { isFlagQuery, searchDocs } from "./docs-search.mjs";
 import { SETTINGS_FIELD_METADATA, SETTINGS_PANEL_SECTIONS } from "./settings/settings-metadata.ts";
 import { identifyHashAlgorithm } from "../types/identify.ts";
@@ -24,6 +26,8 @@ type FindAction =
   | { type: "logs" }
   | { type: "changelog" }
   | { type: "support" }
+  /** A page the entry's own `href` opens through soft navigation. */
+  | { type: "link" }
   | { type: "external"; href: string };
 
 /**
@@ -45,7 +49,13 @@ type FindEntry = {
 };
 
 /** `exact` marks a result whose text holds the query as written, such as the exact CLI flag. */
-type FindResult = { entry: FindEntry; exact?: boolean; score: number };
+type FindResult = {
+  entry: FindEntry;
+  exact?: boolean;
+  /** Guides in the reader's language come first (0), then English (1), then other languages (2). */
+  languageRank?: number;
+  score: number;
+};
 
 type FindIndex = {
   /** Where the app is served; guide results from the search resolve against it. */
@@ -56,12 +66,17 @@ type FindIndex = {
   entries: readonly FindEntry[];
   /** Guide routes with their prebuilt text, in the shape searchDocs reads. */
   guides: readonly GuideRoute[];
+  /** The UI language, which guide results prefer. */
+  locale: string;
 };
 
-type GuideRoute = Parameters<typeof searchDocs>[0][number];
+type GuideRoute = Parameters<typeof searchDocs>[0][number] & { englishSlug?: string; locale?: string };
+type GuideMatch = ReturnType<typeof searchDocs>[number];
 
 type FindSources = {
   baseHref?: string;
+  /** Pages that open a workflow at their own URL, such as Apply cheats. */
+  entryLinks?: readonly Pick<WorkflowEntryLink, "href" | "id" | "label">[];
   githubHref?: string;
   localizer: Localizer;
   supportHref?: string;
@@ -113,10 +128,24 @@ const loadIdentifyFindEntries = async (
 
 const KIND_ORDER: Record<FindKind, number> = { tool: 0, app: 1, setting: 1, guide: 2 };
 const KIND_LIMIT: Record<FindKind, number> = { tool: 4, app: 4, setting: 4, guide: 5 };
+// A guide can match once per language, so enough matches are read to fill the list after the others drop.
+const GUIDE_SEARCH_LIMIT = KIND_LIMIT.guide * Object.keys(DOC_LANGUAGE_NAMES).length;
 
 // These terms mirror the browser workflows and the CLI spellings. Keep a CLI-
 // only command on its guide instead of sending it to a similar browser tool.
 const TOOL_FIND_DETAILS: Record<string, { flags?: string; hint: MessageId; keywords: string }> = {
+  "apply-cheats": {
+    hint: "ui.hero.applyCheatsDescription",
+    keywords: "apply cheat cheats code codes Game Genie GameShark Pro Action Replay",
+  },
+  "convert-save": {
+    hint: "ui.hero.saveConvertDescription",
+    keywords: "convert save saves savegame .dsv .sav .srm .sps DeSmuME flashcart emulator format",
+  },
+  "create-rom-cheat-patch": {
+    hint: "ui.hero.createCheatsDescription",
+    keywords: "create make cheat cheats code codes patch Game Genie GameShark Pro Action Replay",
+  },
   checksum: {
     flags: "--expect-in, --expect-out",
     hint: "ui.hero.checksumDescription",
@@ -134,10 +163,23 @@ const TOOL_FIND_DETAILS: Record<string, { flags?: string; hint: MessageId; keywo
     hint: "ui.hero.createDescription",
     keywords: "create patch patch create make build xdelta xdelta3 vcdiff bdf bsdiff bsdiff40",
   },
+  extract: {
+    hint: "ui.hero.extractDescription",
+    keywords: "extract unzip unpack open decompress archive disc image zip rar 7z CHD RVZ Z3DS ISO BIN CUE GDI",
+  },
   identify: { hint: "ui.hero.identifyDescription", keywords: "identify ROM checksum hash" },
   patcher: {
     hint: "ui.hero.applyDescription",
-    keywords: "apply patch apply xdelta xdelta3 vcdiff bdf bsdiff bsdiff40",
+    keywords:
+      "apply translation patch translate romhack rom hack fan mod apply xdelta xdelta3 vcdiff bdf bsdiff bsdiff40",
+  },
+  playlist: {
+    hint: "ui.hero.playlistDescription",
+    keywords: "make m3u playlist multi-disc multidisc multiple discs disc swap change disk",
+  },
+  "ppf-undo": {
+    hint: "ui.hero.toolsDescription",
+    keywords: "undo PPF PPF3 patch remove revert restore unpatch original",
   },
   weave: { hint: "ui.find.weaveHint", keywords: "weave bundle apply saved patch sequence" },
   "save-editor": { hint: "ui.hero.saveDescription", keywords: "save editor saves savegame sram edit generate" },
@@ -199,7 +241,14 @@ const CLI_GUIDES: readonly CliGuide[] = [
   },
 ];
 
-const createStaticEntries = ({ baseHref, githubHref, localizer, supportHref, tabs }: FindSources): FindEntry[] => {
+const createStaticEntries = ({
+  baseHref,
+  entryLinks = [],
+  githubHref,
+  localizer,
+  supportHref,
+  tabs,
+}: FindSources): FindEntry[] => {
   const message = (id: MessageId) => localizer.message(id);
   const tools: FindEntry[] = tabs.map((tab) => {
     const details = TOOL_FIND_DETAILS[tab.id];
@@ -214,6 +263,18 @@ const createStaticEntries = ({ baseHref, githubHref, localizer, supportHref, tab
       label: tab.id === "weave" ? message("ui.find.weavesApplyPatch") : tab.label,
     };
   });
+  for (const link of entryLinks) {
+    const details = TOOL_FIND_DETAILS[link.id];
+    tools.push({
+      action: { type: "link" },
+      hint: details ? message(details.hint) : "",
+      href: link.href,
+      id: `tool:${link.id}`,
+      keywords: `${link.label} ${link.id} ${details?.keywords ?? ""}`,
+      kind: "tool",
+      label: link.label,
+    });
+  }
   const cliGuides: FindEntry[] = CLI_GUIDES.map(({ command, hint, href, keywords }) => {
     const destination = appPathHref(href, baseHref || "/");
     return {
@@ -330,30 +391,61 @@ const loadGuideRoutes = (): Promise<readonly GuideRoute[]> => {
 
 const createFindIndex = (sources: FindSources, guides: readonly GuideRoute[] = []): FindIndex => {
   const entries = createStaticEntries(sources);
-  const browse = entries.filter((entry) => entry.kind === "tool" || entry.kind === "app");
-  return { baseHref: sources.baseHref || "/", browse, entries, guides };
+  const browse = entries
+    .filter((entry) => entry.kind === "tool" || entry.kind === "app")
+    // A tool's CLI flags only help someone who typed one.
+    .map((entry) => ({ ...entry, excerpt: undefined }));
+  return { baseHref: sources.baseHref || "/", browse, entries, guides, locale: sources.localizer.locale };
+};
+
+const baseLanguage = (locale: string) => locale.toLowerCase().split("-")[0];
+
+/** How far a guide's language is from the reader's: 0 theirs, 1 English, 2 another. */
+const languageRankOf = (route: GuideRoute, locale: string) => {
+  const language = baseLanguage(route.locale ?? "en");
+  if (language === baseLanguage(locale)) return 0;
+  return language === "en" ? 1 : 2;
+};
+
+/** Keep each guide in one language: the reader's when that version matched, else English, else the best match. */
+const oneLanguagePerGuide = (matches: readonly GuideMatch[], locale: string): GuideMatch[] => {
+  const kept = new Map<string, GuideRoute>();
+  for (const { route } of matches as readonly { route: GuideRoute }[]) {
+    const key = route.englishSlug ?? route.slug;
+    const current = kept.get(key);
+    if (!current || languageRankOf(route, locale) < languageRankOf(current, locale)) kept.set(key, route);
+  }
+  const slugs = new Set([...kept.values()].map((route) => route.slug));
+  return matches.filter((match) => slugs.has(match.route.slug));
 };
 
 /**
  * A guide match opens the closest heading above the matching text (an `<h3>`
  * option list inside a long reference section, say) and shows that text.
  */
-const guideResult = (match: ReturnType<typeof searchDocs>[number], query: string, baseHref: string): FindResult => {
+const guideResult = (match: GuideMatch, query: string, { baseHref, locale }: FindIndex): FindResult => {
   const highlight = new URLSearchParams({ highlight: query.trim() });
   const targetId = match.heading?.id ?? match.entry.id;
   const anchor = targetId ? `#${targetId}` : "";
+  const label = match.heading?.label ?? match.entry.label;
+  const route: GuideRoute = match.route;
+  const languageRank = languageRankOf(route, locale);
+  const languageName = DOC_LANGUAGE_NAMES[(route.locale ?? "en") as keyof typeof DOC_LANGUAGE_NAMES];
+  // A page-level match already shows the guide's title as its label.
+  const hint = [label === route.title ? "" : route.title, languageRank === 0 ? "" : languageName];
   return {
     entry: {
       action: { type: "view", view: "docs" },
       excerpt: match.snippet,
-      hint: match.route.title,
+      hint: hint.filter(Boolean).join(" · "),
       href: appPathHref(`${match.route.slug}?${highlight}${anchor}`, baseHref),
       id: `guide:${match.route.slug}${anchor}`,
       keywords: "",
       kind: "guide",
-      label: match.heading?.label ?? match.entry.label,
+      label,
     },
     exact: match.exact,
+    languageRank,
     score: match.score,
   };
 };
@@ -368,14 +460,14 @@ const searchFind = (index: FindIndex, query: string): FindResult[] => {
   if (!query.trim()) return index.browse.map((entry) => ({ entry, score: 1 }));
   const byId = new Map(index.entries.map((entry) => [entry.id, entry]));
   const exactFirst = isFlagQuery(query);
-  const staticMatches = searchDocs(index.entries.map(toRoute), query, 32).flatMap((match) => {
+  const staticMatches: FindResult[] = searchDocs(index.entries.map(toRoute), query, 32).flatMap((match) => {
     const entry = byId.get(match.route.slug);
     if (!entry) return [];
     const resolved = entry.excerpt && !exactFirst ? { ...entry, excerpt: undefined } : entry;
     return [{ entry: resolved, exact: match.exact, score: match.score }];
   });
-  const guideMatches = searchDocs(index.guides, query, KIND_LIMIT.guide).map((match) =>
-    guideResult(match, query, index.baseHref),
+  const guideMatches = oneLanguagePerGuide(searchDocs(index.guides, query, GUIDE_SEARCH_LIMIT), index.locale).map(
+    (match) => guideResult(match, query, index),
   );
   const counts: Record<FindKind, number> = { app: 0, guide: 0, setting: 0, tool: 0 };
   // A flag such as `--expect-in` is looked up to find where it is documented, so
@@ -386,6 +478,7 @@ const searchFind = (index: FindIndex, query: string): FindResult[] => {
       (left, right) =>
         exactRank(left) - exactRank(right) ||
         KIND_ORDER[left.entry.kind] - KIND_ORDER[right.entry.kind] ||
+        (left.languageRank ?? 0) - (right.languageRank ?? 0) ||
         right.score - left.score,
     )
     .filter((result) => {

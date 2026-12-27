@@ -2,6 +2,41 @@
 
 set -eu
 
+usage() {
+  cat <<'USAGE'
+Install the rom-weaver CLI, its identify data, man pages, and shell completions.
+
+Usage:
+  curl -fsSL https://rom-weaver.com/install.sh | sh
+  curl -fsSL https://rom-weaver.com/install.sh | ROM_WEAVER_VERSION=X.Y.Z sh
+
+The script takes no other options. Set variables before `sh`, not before `curl`:
+
+  ROM_WEAVER_VERSION                  release to install [default: latest]
+  ROM_WEAVER_INSTALL_DIR              folder for the binary [default: ~/.local/bin]
+  ROM_WEAVER_SKIP_ATTESTATION=1       install without the build provenance check
+  ROM_WEAVER_REQUIRE_ATTESTATION=1    stop when that check cannot run
+  ROM_WEAVER_MAN_DIR                  folder for the man pages
+  ROM_WEAVER_BASH_COMPLETION_DIR      folder for the bash completions
+  ROM_WEAVER_ZSH_COMPLETION_DIR       folder for the zsh completions
+  ROM_WEAVER_FISH_COMPLETION_DIR      folder for the fish completions
+  ROM_WEAVER_ELVISH_COMPLETION_DIR    folder for the elvish completions
+USAGE
+}
+
+if [ "$#" -gt 0 ]; then
+  case "$1" in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "rom-weaver: unknown install option $1; run with --help for the variables this script reads" >&2
+      exit 2
+      ;;
+  esac
+fi
+
 repo="rom-weaver/rom-weaver"
 version="${ROM_WEAVER_VERSION:-latest}"
 install_dir="${ROM_WEAVER_INSTALL_DIR:-$HOME/.local/bin}"
@@ -63,7 +98,8 @@ require_attestation="${ROM_WEAVER_REQUIRE_ATTESTATION:-0}"
 attestation_refuse() {
   echo "rom-weaver: $1" >&2
   echo "rom-weaver: refusing to install $provenance_asset." >&2
-  echo "rom-weaver: to install it anyway, re-run with ROM_WEAVER_SKIP_ATTESTATION=1" >&2
+  echo "rom-weaver: to install it anyway, set the variable before sh, not before curl:" >&2
+  echo "  curl -fsSL https://rom-weaver.com/install.sh | ROM_WEAVER_SKIP_ATTESTATION=1 sh" >&2
   exit 1
 }
 

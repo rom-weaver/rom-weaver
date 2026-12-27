@@ -18,6 +18,13 @@ These pages are organised by what you need right now: learning, doing, looking u
 - [Tutorials](#tutorials)
 - [How-to guides](#how-to-guides)
   - [In the browser](#in-the-browser)
+    - [Patch a game](#patch-a-game)
+    - [Create and share patches](#create-and-share-patches)
+    - [Identify and check files](#identify-and-check-files)
+    - [Convert, compress, and extract](#convert-compress-and-extract)
+    - [Play, cheats, and saves](#play-cheats-and-saves)
+    - [Set up the app](#set-up-the-app)
+    - [Guides in other languages](#guides-in-other-languages)
   - [From the terminal](#from-the-terminal)
   - [Deploying and integrating](#deploying-and-integrating)
 - [Reference](#reference)
@@ -44,6 +51,10 @@ Guided runs in the app: [Apply](https://rom-weaver.com/apply-rom-patches?guide=a
 | I want to… | Browser guide |
 | --- | --- |
 | Add a translation or other game change | [Apply a patch](how-to/apply-rom-patches.md) |
+| Patch a GameCube, Wii, PS2, or 3DS game | [GameCube or Wii](how-to/patch-gamecube-wii-games-browser.md), [PS2](how-to/patch-ps2-games-browser.md), or [3DS](how-to/patch-3ds-roms-browser.md) |
+| Fix a checksum mismatch or "needs a different ROM" error | [Fix a source ROM checksum mismatch](how-to/fix-checksum-errors.md) |
+| Change a patch's format, such as BPS to IPS | [Convert a patch](how-to/convert-patch-format-browser.md) |
+| Remove a PPF patch from a game | [Undo a PPF patch](how-to/undo-ppf-browser.md) |
 | Add a patch recipe to my release page | [Add an Apply button](hosting/webapp-integration.md#add-an-apply-button) |
 | Share changes I made | [Create a patch](how-to/create-rom-patches.md) or [weave a recipe](how-to/create-bundles.md) |
 | Find which game or revision a file contains | [Identify a ROM by checksum](how-to/identify-roms-browser.md) |
@@ -86,7 +97,8 @@ Procedures for specific tasks.
 
 ### In the browser
 
-- [Add an Apply button to a release](hosting/webapp-integration.md#add-an-apply-button)
+#### Patch a game
+
 - [How to patch a ROM](how-to/apply-rom-patches.md)
 - [Apply a BPS patch](how-to/apply-bps-patch-browser.md)
 - [Apply an IPS patch](how-to/apply-ips-patch-browser.md)
@@ -95,20 +107,58 @@ Procedures for specific tasks.
 - [Patch a GameCube or Wii game](how-to/patch-gamecube-wii-games-browser.md)
 - [Patch a PS2 game](how-to/patch-ps2-games-browser.md)
 - [Patch a 3DS ROM](how-to/patch-3ds-roms-browser.md)
-- [Use cheats in the browser](how-to/use-browser-cheats.md)
-- [Convert BPS to IPS and other patch formats](how-to/convert-patch-format-browser.md)
+- [Fix a source ROM checksum mismatch](how-to/fix-checksum-errors.md)
+- [Undo a PPF patch](how-to/undo-ppf-browser.md)
+
+#### Create and share patches
+
 - [Create a ROM patch](how-to/create-rom-patches.md)
+- [Convert BPS to IPS and other patch formats](how-to/convert-patch-format-browser.md)
 - [Share multiple ROM patches as one weave](how-to/create-bundles.md)
+- [Add an Apply button to a release](hosting/webapp-integration.md#add-an-apply-button)
+
+#### Identify and check files
+
 - [Identify a ROM by checksum](how-to/identify-roms-browser.md)
-- [Add or remove a ROM header](how-to/edit-rom-headers-browser.md)
 - [Search ROM checksums](how-to/search-rom-checksums-browser.md)
 - [Checksum a file](how-to/checksum-roms-browser.md)
-- [Extract files from an archive or disc image](how-to/extract-files-browser.md)
-- [Compress files or disc images](how-to/convert-roms-browser.md)
+- [Add or remove a ROM header](how-to/edit-rom-headers-browser.md)
+
+#### Convert, compress, and extract
+
 - [Convert ROMs and disc images in one step](how-to/convert-files-browser.md)
-- [Decompress RVZ to ISO](how-to/convert-rvz-to-iso-browser.md)
-- [Decompress CHD to ISO, BIN/CUE, or GDI](how-to/extract-chd-browser.md)
+- [Compress files or disc images](how-to/convert-roms-browser.md)
+- [Extract files from an archive or disc image](how-to/extract-files-browser.md)
 - [CHD converter: ISO or BIN/CUE to CHD](how-to/convert-to-chd-browser.md)
+- [Decompress CHD to ISO, BIN/CUE, or GDI](how-to/extract-chd-browser.md)
+- [Compress GameCube or Wii ISO to RVZ](how-to/convert-to-rvz-browser.md)
+- [Decompress RVZ to ISO](how-to/convert-rvz-to-iso-browser.md)
+- [Compress 3DS ROMs to Z3DS or ZCCI](how-to/convert-to-z3ds-browser.md)
+- [Decompress Z3DS or ZCCI to CCI](how-to/extract-z3ds-browser.md)
+- [Convert CIA to CCI](how-to/convert-cia-to-cci-browser.md)
+- [Trim a ROM](how-to/trim-roms-browser.md)
+- [Make an M3U playlist](how-to/make-playlist-browser.md)
+
+#### Play, cheats, and saves
+
+- [Play and test ROMs in the browser](how-to/test-roms-in-browser.md)
+- [Use cheats in the browser](how-to/use-browser-cheats.md)
+- [Edit a game save](how-to/edit-game-saves.md)
+- [Edit Pokémon saves](how-to/edit-pokemon-saves-browser.md)
+- [Edit Zelda saves](how-to/edit-zelda-saves-browser.md)
+- [Edit GBA saves](how-to/edit-gba-saves-browser.md)
+- [Edit Mario saves](how-to/edit-mario-saves-browser.md)
+- [Edit PS1 memory card saves](how-to/edit-ps1-saves-browser.md)
+- [Create game saves in the browser](how-to/create-game-saves-browser.md)
+- [Convert game saves in the browser](how-to/convert-game-saves-browser.md)
+
+#### Set up the app
+
+- [Settings and offline use](how-to/browser-settings.md)
+- [Use MCP and browser agents](how-to/use-mcp.md)
+
+#### Guides in other languages
+
 - [Converter CHD em ISO, BIN/CUE ou GDI (português do Brasil)](pt-br/how-to/extract-chd-browser.md)
 - [Converter ISO ou BIN/CUE em CHD (português do Brasil)](pt-br/how-to/convert-to-chd-browser.md)
 - [Converter RVZ em ISO (português do Brasil)](pt-br/how-to/convert-rvz-to-iso-browser.md)
@@ -127,25 +177,6 @@ Procedures for specific tasks.
 - [Menerapkan patch ROM (Bahasa Indonesia)](id/how-to/apply-rom-patches.md)
 - [Ubah Z3DS atau ZCCI ke CCI (Bahasa Indonesia)](id/how-to/extract-z3ds-browser.md)
 - [Ubah ISO ke RVZ (Bahasa Indonesia)](id/how-to/convert-to-rvz-browser.md)
-- [Compress GameCube or Wii ISO to RVZ](how-to/convert-to-rvz-browser.md)
-- [Compress 3DS ROMs to Z3DS or ZCCI](how-to/convert-to-z3ds-browser.md)
-- [Decompress Z3DS or ZCCI to CCI](how-to/extract-z3ds-browser.md)
-- [Convert CIA to CCI](how-to/convert-cia-to-cci-browser.md)
-- [Trim a ROM](how-to/trim-roms-browser.md)
-- [Make an M3U playlist](how-to/make-playlist-browser.md)
-- [Undo a PPF patch](how-to/undo-ppf-browser.md)
-- [Play and test ROMs in the browser](how-to/test-roms-in-browser.md)
-- [Fix a source ROM checksum mismatch](how-to/fix-checksum-errors.md)
-- [Edit a game save](how-to/edit-game-saves.md)
-- [Edit Pokémon saves](how-to/edit-pokemon-saves-browser.md)
-- [Edit Zelda saves](how-to/edit-zelda-saves-browser.md)
-- [Edit GBA saves](how-to/edit-gba-saves-browser.md)
-- [Edit Mario saves](how-to/edit-mario-saves-browser.md)
-- [Edit PS1 memory card saves](how-to/edit-ps1-saves-browser.md)
-- [Create game saves in the browser](how-to/create-game-saves-browser.md)
-- [Convert game saves in the browser](how-to/convert-game-saves-browser.md)
-- [Settings and offline use](how-to/browser-settings.md)
-- [Use MCP and browser agents](how-to/use-mcp.md)
 
 ### From the terminal
 
@@ -199,7 +230,7 @@ Background on the engine, formats, and design decisions.
 - [Browser and CLI](explanation/browser-and-cli.md): one engine, two front ends, and how to pick.
 - [Where identify data comes from](explanation/identify-sources.md): Libretro metadata, OpenGood fallback records, and local lookup.
 - [Release provenance](explanation/release-provenance.md): what download verification proves and why the checks are shaped the way they are.
-- [ROM patcher comparison](explanation/comparisons.md): where rom-weaver overlaps with RomPatcher.js, Flips, MultiPatch, xdelta3, chdman, and Dolphin tool, and which one fits your job.
+- [Comparison with RomPatcher.js and similar tools](explanation/comparisons.md): where rom-weaver overlaps with RomPatcher.js, Flips, MultiPatch, xdelta3, chdman, and Dolphin tool, and which one fits your job.
 
 ## Quick answers
 

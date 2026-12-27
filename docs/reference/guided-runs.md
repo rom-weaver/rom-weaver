@@ -36,7 +36,9 @@ A step that needs a control the page does not show, such as the **Simple/Detaile
 ## Where a run starts
 
 - A link with `?guide=`, as in the table above. It works even when the sample link is hidden.
-- The sample link below an empty drop zone, named for its page: **Patch a practice ROM** offers Apply and Apply cheats, **Make a patch from practice ROMs** offers Create and Create cheats, and **Share practice patches as a weave** and **Play a practice ROM** offer their own run.
+- The sample link below an empty drop zone, named for its page: **Patch a practice ROM** offers Apply, Apply cheats, and **Try with sample files**, **Make a patch from practice ROMs** offers Create and Create cheats, and **Share practice patches as a weave** and **Play a practice ROM** offer their own run.
+
+**Try with sample files** is not a guided run. It adds the practice files to an empty Apply page without a guide card and applies nothing. When files are already added, it keeps them and opens guided Apply with a message instead. [Its link](https://rom-weaver.com/apply-rom-patches?guide=apply-sample) uses `?guide=apply-sample`.
 
 **Hide practice-run links** in that menu removes the sample link; the **Show practice-run links** [setting](../how-to/browser-settings.md) brings it back.
 
@@ -51,6 +53,7 @@ All of these feed **Inputs**, which puts each file on its card.
 | **Add files**                 | The file picker; touch screens show **Tap to choose files**                                                   |
 | Archives                      | ZIP, 7z, RAR, tar, and nested archives; see [container formats](formats.md#container-and-compression-formats) |
 | **Continue** with no files in | Guided Apply only: on the Identify step, loads `first-weave.zip` onto the bench                               |
+| **Try with sample files**     | Adds `first-weave.zip` to an empty page, without a guide                                                      |
 | **Download first-weave.zip**  | The guide card's first step: saves it to add by any route above                                               |
 
 ## Practice files

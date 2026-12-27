@@ -434,9 +434,7 @@ pub(crate) fn load_shard(directory: &Path, system: CheatSystem) -> Result<CheatS
 fn shard_missing_error(directory: &Path, slug: &str) -> RomWeaverError {
     RomWeaverError::Validation(format!(
         "the cheat database has no shard `{slug}.json.br` in `{}`; install it with \
-         `rom-weaver setup`, or regenerate the shards with \
-         `node scripts/import-libretro-cheats.mjs --output-dir {}`",
-        directory.display(),
+         `rom-weaver setup`",
         directory.display()
     ))
 }
