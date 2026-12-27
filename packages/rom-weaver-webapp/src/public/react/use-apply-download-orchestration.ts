@@ -788,6 +788,8 @@ const createApplyRunInput = (
       }),
       output: {
         ...activeSettings.output,
+        // The "Split BIN by track" switch is off until turned on: a disc saves as one BIN.
+        splitBin: !!activeSettings.output?.splitBin,
         compression: request.requestedCompression,
         outputName: request.requestedOutputName,
       },
