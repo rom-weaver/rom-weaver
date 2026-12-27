@@ -561,9 +561,9 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
   },
 });
 
-type WeaveParseResult = Awaited<ReturnType<typeof invokeRomWeaverWeaveParseWorker>>;
+type WeaveParseWorkerResult = Awaited<ReturnType<typeof invokeRomWeaverWeaveParseWorker>>;
 
-const collectExtractedPaths = (result: WeaveParseResult): Set<string> => {
+const collectExtractedPaths = (result: WeaveParseWorkerResult): Set<string> => {
   const extractedPaths = new Set<string>();
   if (result.romSource?.kind === "extracted") extractedPaths.add(result.romSource.extractedPath);
   for (const patchSource of result.patchSources) {
