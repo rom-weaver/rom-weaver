@@ -105,6 +105,7 @@ const askDestination = (
   if (plan.destinations.includes("save-editor")) {
     return ask("ui.drop.routeSaveTitle", message("ui.drop.routeSaveBody"), [
       option("save-editor", "ui.drop.noteEditSave", message("ui.drop.choiceEditSave")),
+      option("convert", "ui.drop.noteConvertSave", message("ui.drop.choiceConvertSave")),
       option("test", "ui.drop.notePlaySave", message("ui.drop.choicePlaySave")),
     ]);
   }

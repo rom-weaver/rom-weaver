@@ -3170,7 +3170,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeSaveBody"
-msgstr "Edite ou jogue com o jogo dele."
+msgstr "Edite, converta ou jogue com o jogo dele."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8766,3 +8766,13 @@ msgstr "O download de ZIP não está disponível neste navegador."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z e weaves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.choiceConvertSave"
+msgstr "Converter o save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.noteConvertSave"
+msgstr "Faça-o carregar em outro emulador ou em um flashcart."
