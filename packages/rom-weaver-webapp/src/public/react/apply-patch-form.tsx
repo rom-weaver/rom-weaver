@@ -95,10 +95,9 @@ import {
   useWeaveApplySession,
 } from "./use-weave-apply-session.ts";
 import { patchInputOverridesForRuntime, resolvePatchInputBases, type PatchInputBasis } from "./patch-input-basis.ts";
-import { Notice } from "./components/ds/feedback.tsx";
-import { mayHaveEmulatorCore } from "./use-apply-download-orchestration.ts";
 import { useUnifiedApplyDrop } from "./use-unified-apply-drop.ts";
-import { useWeavePlay, useWeavePlayRun, type WeavePlayStatus } from "./use-weave-play.ts";
+import { useWeavePlay, useWeavePlayBench } from "./use-weave-play.ts";
+import { WeavePlayNotice } from "./weave-play-notice.tsx";
 import { createWorkflowFormError, getReactBinarySourceFileName, toReactProgressEvent } from "./workflow-adapters.ts";
 import { usePageDropForwarder } from "./workflow-form-effects.ts";
 import { createReactWorkflowId } from "./workflow-form-utils.ts";
@@ -205,15 +204,6 @@ const createChainMetaEntry = (
 });
 
 /** Picks the ROM file that the weave names inside an archive. */
-const WEAVE_PLAY_MESSAGES = {
-  bench: "ui.apply.weavePlay.bench",
-  cheats: "ui.apply.weavePlay.cheats",
-  choose: "ui.apply.weavePlay.choose",
-  rom: "ui.apply.weavePlay.rom",
-  unsupported: "ui.apply.weavePlay.unsupported",
-  waiting: "ui.apply.weavePlay.waiting",
-} as const satisfies Record<WeavePlayStatus, string>;
-
 const selectWeaveInput = (session: WeaveApplySession | null, request: CandidateSelectionPrompt) => {
   const members =
     session?.entries.flatMap((entry) =>
@@ -2079,46 +2069,20 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
       setDropError((current) => (current ? `${current} ${message}` : message));
     },
   );
-  const playUiState = useSyncExternalStore(
-    resolvedUiController.subscribe,
-    resolvedUiController.getState,
-    resolvedUiController.getState,
-  );
-  const playRomInput = playUiState.romInputs[0];
-  const weavePlayStatus = useWeavePlayRun(
-    weavePlay,
-    {
-      chainStatus: weaveChainStatus,
-      defaultsPending: weaveDefaultsPending,
-      dropFailed: !!dropError,
-      hasRom: !!playRomInput,
-      msu1Files,
-      patchCount: currentPatchNames.length,
-      session: activeWeaveSession,
-      unsupported: !!playRomInput && !mayHaveEmulatorCore(playRomInput),
-    },
-    {
-      active,
-      busy: anyJobBusy,
-      checksumOverrideChecked: playUiState.checksumOverride.checked,
-      ready: canStartApply,
-      run: () => resolvedOutputController.runPrimaryAction(),
-    },
-  );
-  /** Decides what a weave sent to be played does to this bench. Returns false when the shell takes it back. */
-  const acceptWeaveToPlay = (files: File[]): boolean => {
-    if (!currentPatchesRef.current.length) {
-      weavePlay.request();
-      return true;
-    }
-    // A weave already on the bench can be loaded again from its file, so it makes way for this one.
-    if ((weaveChainStatus === "full" || weaveChainStatus === "partial") && props.onReplaceWeaveToPlay) {
-      props.onReplaceWeaveToPlay(files);
-      return false;
-    }
-    weavePlay.refuseForBench();
-    return true;
-  };
+  const weaveBench = useWeavePlayBench(weavePlay, {
+    active,
+    busy: anyJobBusy,
+    chainStatus: weaveChainStatus,
+    defaultsPending: weaveDefaultsPending,
+    dropFailed: !!dropError,
+    msu1Files,
+    onReplace: props.onReplaceWeaveToPlay,
+    patchCount: currentPatchNames.length,
+    ready: canStartApply,
+    run: () => resolvedOutputController.runPrimaryAction(),
+    session: activeWeaveSession,
+    uiController: resolvedUiController,
+  });
   const handleUnifiedDrop: typeof rawUnifiedDrop = (...args) => {
     setDropError(null);
     rawUnifiedDrop(...args);
@@ -2162,7 +2126,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     (files) =>
       new Promise<void>((resolve) => {
         const linkedRom = props.pageDrop?.linkedRom;
-        if (props.pageDrop?.playWeave && !acceptWeaveToPlay(files)) resolve();
+        if (!weaveBench.accept(files, props.pageDrop?.playWeave)) resolve();
         else if (linkedRom) handleUnifiedDrop(files, undefined, undefined, resolve, linkedRom);
         else handleUnifiedDropFiles(files, resolve);
       }),
@@ -2220,11 +2184,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
 
   return (
     <>
-      {weavePlayStatus ? (
-        <Notice level={weavePlayStatus === "waiting" ? "info" : "warn"}>
-          {localizer.message(WEAVE_PLAY_MESSAGES[weavePlayStatus])}
-        </Notice>
-      ) : null}
+      <WeavePlayNotice status={weaveBench.status} />
       <ApplyWorkflowFormView
         cheatsPage={props.cheatsPage}
         mode={mode}

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createLogger } from "../../lib/logging.ts";
 import type { WeaveApplySession } from "../../lib/weave/weave-session-model.ts";
-import type { PlayRequest } from "./use-apply-download-orchestration.ts";
+import type { PatcherUiController } from "./patcher-form.ts";
+import { mayHaveEmulatorCore, type PlayRequest } from "./use-apply-download-orchestration.ts";
 
 const logger = createLogger("weave-play");
 
@@ -105,5 +106,41 @@ const useWeavePlayRun = (
   return benchBusy ? "bench" : status;
 };
 
+type WeavePlayBench = Omit<WeavePlayState, "hasRom" | "unsupported"> &
+  Omit<WeavePlayRun, "checksumOverrideChecked"> & {
+    uiController: PatcherUiController;
+    /** Starts Apply over and sends these files to the fresh bench. */
+    onReplace?: (files: File[]) => void;
+  };
+
+/** A requested play on one Apply bench: what the incoming weave does to it, and when it runs. */
+const useWeavePlayBench = (play: ReturnType<typeof useWeavePlay>, bench: WeavePlayBench) => {
+  const { uiController } = bench;
+  const uiState = useSyncExternalStore(uiController.subscribe, uiController.getState, uiController.getState);
+  const rom = uiState.romInputs[0];
+  const status = useWeavePlayRun(
+    play,
+    { ...bench, hasRom: !!rom, unsupported: !!rom && !mayHaveEmulatorCore(rom) },
+    { ...bench, checksumOverrideChecked: uiState.checksumOverride.checked },
+  );
+  /** Takes the files of a drop. Returns false when they go to a fresh bench instead of this one. */
+  const accept = (files: File[], playWeave: boolean | undefined): boolean => {
+    if (!playWeave) return true;
+    if (!bench.patchCount) {
+      play.request();
+      return true;
+    }
+    // A weave already on the bench can be loaded again from its file, so it makes way for this one.
+    const holdsWeave = bench.chainStatus === "full" || bench.chainStatus === "partial";
+    if (holdsWeave && bench.onReplace) {
+      bench.onReplace(files);
+      return false;
+    }
+    play.refuseForBench();
+    return true;
+  };
+  return { accept, status };
+};
+
 export type { WeavePlayStatus };
-export { useWeavePlay, useWeavePlayRun };
+export { useWeavePlay, useWeavePlayBench, useWeavePlayRun };

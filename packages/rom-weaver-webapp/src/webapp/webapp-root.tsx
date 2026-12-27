@@ -47,7 +47,10 @@ import { ConfirmDialog } from "../public/react/components/ds/index.ts";
 import { StartOverProvider } from "../public/react/components/ds/start-over.tsx";
 import { resetApplySessionOverrides } from "../public/react/apply-session-overrides.ts";
 import { notifyGuidedSampleView } from "../public/react/guided-sample-start.ts";
-import { prepareEmulatorAudioContext, requestEmulatorStartFromUserAction } from "../public/react/emulator-audio-context.ts";
+import {
+  prepareEmulatorAudioContext,
+  requestEmulatorStartFromUserAction,
+} from "../public/react/emulator-audio-context.ts";
 import type { LinkedRom, PageFileDrop } from "../public/react/public-types.ts";
 // Deliberately NOT the ../public/react/index.tsx barrel: that barrel re-exports
 // every workflow form, so a static import of it pulls all four route chunks

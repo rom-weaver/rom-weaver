@@ -494,6 +494,22 @@ const runPostApplyActions = async ({
   return { downloaded, tested: true };
 };
 
+/** A weave waiting to be played opens the Emulator and starts no download, whatever the settings say. */
+const runPostApplyFor = async (play: PlayRequest | null | undefined, options: PostApplyActionsOptions) => {
+  if (!play) return runPostApplyActions(options);
+  const result = await runPostApplyActions({
+    ...options,
+    downloadBehavior: "show",
+    setCurrentGame: (id) => {
+      if (options.core === "snes" && play.msu1Files?.length) setMsu1Files(id, play.msu1Files);
+      options.setCurrentGame(id);
+    },
+    testBehavior: "auto-show",
+  });
+  if (result.tested) play.onPlayed();
+  return result;
+};
+
 /**
  * Whether the boot check can have a core for this ROM, judged at the Apply
  * click. The ROM's name and identified platform decide the core the same way
@@ -900,12 +916,11 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
               result,
               initialDownloadFileName,
             );
-            const play = lifecycle.playRequestRef?.current;
-            const { tested } = await runPostApplyActions({
+            await runPostApplyFor(lifecycle.playRequestRef?.current, {
               addSessionEntry: addEntry,
               core,
               download: () => downloadOutput(result, initialDownloadFileName, { interactive: false }),
-              downloadBehavior: play ? "show" : postApplyDownloadBehaviorRef.current,
+              downloadBehavior: postApplyDownloadBehaviorRef.current,
               fileName,
               focusDownload: focusPendingDownload,
               isCurrent,
@@ -919,14 +934,10 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
               output: result,
               platform,
               retainedEntry,
-              setCurrentGame: (id) => {
-                if (core === "snes" && play?.msu1Files?.length) setMsu1Files(id, play.msu1Files);
-                setCurrentGame(id);
-              },
+              setCurrentGame,
               sourceSha1,
-              testBehavior: play ? "auto-show" : postApplyTestBehaviorRef.current,
+              testBehavior: postApplyTestBehaviorRef.current,
             });
-            if (tested) play?.onPlayed();
           }
           if (isCurrent()) onApplyComplete?.(result);
         } catch (error) {
