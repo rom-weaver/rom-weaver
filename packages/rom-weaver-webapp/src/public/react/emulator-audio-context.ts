@@ -124,8 +124,8 @@ const resumeActiveContext = (gameName: string): boolean => {
 /** Reuse the prepared context when it is for this game, or when either side names no game. */
 const reusePendingContext = (gameName: string | undefined): boolean => {
   if (!pendingContext) return false;
-  const canReuse = !gameName || !pendingContext.gameName || pendingContext.gameName === gameName;
-  if (!canReuse) return false;
+  const isForAnotherGame = !!gameName && !!pendingContext.gameName && pendingContext.gameName !== gameName;
+  if (isForAnotherGame) return false;
   if (gameName) pendingContext.gameName = gameName;
   noteUserAction(pendingContext.context, window);
   resumeContext(pendingContext.context, pendingContext.gameName);

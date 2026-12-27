@@ -134,16 +134,16 @@ const resolveCompressionState = ({
     compressionFormat: "auto",
   });
   const usesConfiguredCompression = hasConfiguredOutputCompression(activeSettings) && activeCompression !== "auto";
-  const requestedCompression =
-    outputCompressionEdited || usesConfiguredCompression
-      ? effectiveActiveCompression
-      : resolveDefaultCompression({
-          defaultCompressionMode,
-          defaultResolvedCompression,
-          effectiveActiveCompression,
-          specialCompressionFormat:
-            [defaultResolvedCompression, automaticSpecialCompression].find(isSpecialOutputCompression) ?? null,
-        });
+  const isCompressionPicked = outputCompressionEdited || usesConfiguredCompression;
+  const requestedCompression = isCompressionPicked
+    ? effectiveActiveCompression
+    : resolveDefaultCompression({
+        defaultCompressionMode,
+        defaultResolvedCompression,
+        effectiveActiveCompression,
+        specialCompressionFormat:
+          [defaultResolvedCompression, automaticSpecialCompression].find(isSpecialOutputCompression) ?? null,
+      });
   const autoDisplayedCompression =
     (effectiveInputs.length ? resolvedOutputCompression : undefined) || autoResolvedCompression;
   const displayedCompression = requestedCompression === "auto" ? autoDisplayedCompression : requestedCompression;
@@ -151,8 +151,7 @@ const resolveCompressionState = ({
   // plain disc), so the picker waits too: showing the first option would misstate the pending RVZ output.
   const formatPending =
     keepsPendingRvzChoice ||
-    (!outputCompressionEdited &&
-      !usesConfiguredCompression &&
+    (!isCompressionPicked &&
       doesDiscEvidenceDecideDefault(defaultCompressionMode) &&
       isDiscEvidencePending(firstRom, resolvedSourceSize));
   return {
