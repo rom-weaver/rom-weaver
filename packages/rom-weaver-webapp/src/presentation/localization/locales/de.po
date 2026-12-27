@@ -1035,6 +1035,26 @@ msgstr "Während es pausiert war, wurde eine andere Aktion gestartet oder mehr a
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveUnread.summary"
+msgstr "Der gespeicherte Spielstand konnte nicht gelesen werden, daher wurde das Spiel ohne ihn gestartet."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveUnread.detail"
+msgstr "Ein vorhandener Spielstand bleibt unverändert. Was du jetzt im Spiel speicherst, wird daneben unter „Spielstände & Speicher“ abgelegt. Lade das Spiel erneut, um es noch einmal zu versuchen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.summary"
+msgstr "Dein letzter Spielstand konnte nicht gespeichert werden."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.detail"
+msgstr "Gib Speicherplatz frei und speichere dann erneut."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.find.kindApp"
 msgstr "App"
 

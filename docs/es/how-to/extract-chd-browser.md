@@ -38,4 +38,4 @@ Reserva espacio para el disco descomprimido, para el almacenamiento de trabajo d
 
 Confirma que están todas las pistas de tu disco. Pruébalo en el emulador antes de borrar el CHD. Es normal que un CD genere BIN/CUE en lugar de ISO.
 
-Para volver a comprimir el disco, sigue [Convertir ISO o BIN/CUE a CHD (en inglés)](../../how-to/convert-to-chd-browser.md). Para otros archivos, usa la guía [Extraer archivos (en inglés)](../../how-to/extract-files-browser.md).
+Para volver a comprimir el disco, sigue [Convertir ISO o BIN/CUE a CHD](convert-to-chd-browser.md). Para otros archivos, usa la guía [Extraer archivos (en inglés)](../../how-to/extract-files-browser.md).

@@ -144,6 +144,9 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/get-started": {
     tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
   },
+  "docs/edit-rom-headers": {
+    tools: [{ labelId: "ui.docs.toolIdentify", view: "identify" }],
+  },
   "docs/identify-roms-browser": {
     tools: [{ labelId: "ui.docs.toolIdentify", view: "identify" }],
   },

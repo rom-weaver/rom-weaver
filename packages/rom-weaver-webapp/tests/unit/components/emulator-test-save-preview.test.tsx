@@ -14,6 +14,7 @@ vi.mock("../../../src/public/react/emulator-audio-context.ts", () => ({
   disposeEmulatorAudioContext: vi.fn(),
   prepareEmulatorAudioContext: vi.fn(() => true),
   registerEmulatorStartRequestHandler: vi.fn(() => () => undefined),
+  releaseEmulatorAudioContext: vi.fn(),
   requestEmulatorStartFromUserAction: vi.fn(() => true),
 }));
 

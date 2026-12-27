@@ -243,6 +243,9 @@ impl CliApp {
                     context.single_thread_execution(),
                 )
             });
+        if compress_report.status != OperationStatus::Succeeded {
+            discard_in_progress_output(&plan.output_path);
+        }
         Ok((compress_report, codec_label))
     }
 }
