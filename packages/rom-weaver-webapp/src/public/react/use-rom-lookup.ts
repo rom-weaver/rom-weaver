@@ -5,11 +5,15 @@ import {
   searchExpectedRomByName,
   searchExpectedRomTitles,
 } from "../../lib/apply/expected-rom-lookup.ts";
+import { discParts, discSetOf, type RomDisc } from "../../lib/identify/disc-set.ts";
 import { identifyRecordChecks } from "../../lib/identify/identify-record-checks.ts";
+import { createLogger } from "../../lib/logging.ts";
 import { baseTitle, normalizeTitle } from "../../lib/identify/title-index.mjs";
 import type { ParsedWeaveChecks } from "../../types/weave.ts";
 import type { ParsedIdentifyResolution, ParsedIdentifyTitleMatch } from "../../types/identify.ts";
 import { identifyHashAlgorithm } from "../../types/identify.ts";
+
+const logger = createLogger("rom-lookup");
 
 /** Smallest name the search accepts; one character matches most of the index. */
 const MIN_QUERY_LENGTH = 2;
@@ -51,6 +55,10 @@ type RomLookupResult = {
   /** Which route answered; the card's meta line names it. */
   foundBy: "checksum" | "name";
   identification: ParsedIdentifyResolution;
+  /** The releases that the checksum or game ID named; absent when a name found the game. */
+  matchedReleases?: string[];
+  /** Every disc of a multi-disc game, filled in after the choice; empty for one disc. */
+  discs?: RomDisc[];
 };
 
 type RomLookupSelection =
@@ -110,6 +118,29 @@ const checksForMatch = (match: ParsedIdentifyTitleMatch): ParsedWeaveChecks => {
   const record = identifyRecordChecks({ matches: [match], status: "matched" });
   if (!record) return { checksums: {} };
   return { checksums: record.checksums, ...(record.size === undefined ? {} : { size: record.size }) };
+};
+
+const matchedBy = (names: string[] | undefined) => (names ? { matchedReleases: names } : {});
+
+/** Look up the other discs when the settled release is one disc of a game. */
+const useDiscSet = (
+  result: RomLookupResult | undefined,
+  onDiscs: (from: RomLookupResult, discs: RomDisc[]) => void,
+) => {
+  useEffect(() => {
+    const match = result?.identification.matches[0];
+    if (!result || result.discs || !match || !discParts(match.name)) return;
+    const controller = new AbortController();
+    searchExpectedRomByName(match.platform, baseTitle(match.name), { limit: VERSIONS_LIMIT, signal: controller.signal })
+      .then((found) => {
+        if (controller.signal.aborted || !found || found.status === "unavailable") return;
+        onDiscs(result, discSetOf(match, found.matches));
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) logger.warn("could not look up the other discs", { error: String(error) });
+      });
+    return () => controller.abort();
+  }, [onDiscs, result]);
 };
 
 const describeError = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
@@ -313,6 +344,7 @@ const useRomLookup = (messages: RomLookupMessages, { includeHackLinks }: { inclu
             },
             foundBy: current.checksum ? "checksum" : "name",
             identification: { matches: [match], status: "matched" },
+            ...matchedBy(current.checksum ? [match.name] : current.title?.releases),
           },
           checksum: undefined,
           title: undefined,
@@ -375,6 +407,7 @@ const useRomLookup = (messages: RomLookupMessages, { includeHackLinks }: { inclu
           },
           foundBy: selection.foundBy,
           identification: { matches: [selection.match], status: "matched" },
+          ...matchedBy(algorithm ? [selection.match.name] : undefined),
         },
         text: selection.query,
       });
@@ -409,6 +442,11 @@ const useRomLookup = (messages: RomLookupMessages, { includeHackLinks }: { inclu
     }));
   }, [cancel]);
 
+  const addDiscs = useCallback((from: RomLookupResult, discs: RomDisc[]) => {
+    setState((current) => (current.result === from ? { ...current, result: { ...from, discs } } : current));
+  }, []);
+  useDiscSet(state.result, addDiscs);
+
   // Hex text of a wrong length is a checksum still being typed (or pasted
   // short), which the typed path deliberately leaves unsearched; the box MUST
   // say so instead of promising results.
@@ -418,6 +456,7 @@ const useRomLookup = (messages: RomLookupMessages, { includeHackLinks }: { inclu
 };
 
 export {
+  checksForMatch,
   useRomLookup,
   type RomLookupMessages,
   type RomLookupResult,

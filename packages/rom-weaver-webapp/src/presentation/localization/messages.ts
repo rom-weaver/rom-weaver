@@ -336,6 +336,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.sourceInfo.expectationMetaPatch",
     message: "Expected by a patch - provide this ROM",
   }),
+  "ui.sourceInfo.discMatched": msg({ id: "ui.sourceInfo.discMatched", message: "Matched your search" }),
   "ui.sourceInfo.expected": msg({ id: "ui.sourceInfo.expected", message: "Expected" }),
   "ui.sourceInfo.expectedMatch": msg({
     id: "ui.sourceInfo.expectedMatch",

@@ -65,6 +65,26 @@ describe("hack links", () => {
   });
 });
 
+describe("a multi-disc game", () => {
+  const discs = [match("Game (USA) (Disc 1)"), match("Game (USA) (Disc 2)")];
+
+  it("fills in every disc and remembers the one the game ID named", async () => {
+    mockedByName.mockResolvedValue({ matches: discs, status: "ambiguous" });
+    const hook = renderHook(() => useRomLookup(MESSAGES));
+    const title = {
+      name: "Game",
+      platform: "Test System",
+      releases: ["Game (USA) (Disc 2)"],
+      serial: "SLUS-00776",
+      slug: "test-system",
+    };
+    await act(async () => hook.result.current.select({ kind: "title", query: "SLUS-00776", title }));
+    await act(async () => hook.result.current.choose(hook.result.current.versions[0] as ParsedIdentifyTitleMatch));
+    await waitFor(() => expect(hook.result.current.result?.discs).toHaveLength(2));
+    expect(hook.result.current.result?.matchedReleases).toEqual(["Game (USA) (Disc 2)"]);
+  });
+});
+
 describe("a title found by game ID", () => {
   const releases = [match("Game (USA)"), match("Game (Europe)")];
   const listFor = async (ids: string[]) => {

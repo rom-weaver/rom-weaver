@@ -5440,6 +5440,11 @@ msgstr "Matched by"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.sourceInfo.discMatched"
+msgstr "Matched your search"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.checks.matches"
 msgstr "matches"
 

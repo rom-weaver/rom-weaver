@@ -5344,6 +5344,11 @@ msgstr "Correspondência por"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.sourceInfo.discMatched"
+msgstr "Corresponde à sua busca"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.checks.matches"
 msgstr "corresponde"
 

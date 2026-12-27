@@ -5440,6 +5440,11 @@ msgstr "Coincidencia por"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.sourceInfo.discMatched"
+msgstr "Coincide con tu búsqueda"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.checks.matches"
 msgstr "coincide"
 

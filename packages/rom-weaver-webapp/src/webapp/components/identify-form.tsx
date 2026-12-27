@@ -16,6 +16,8 @@ import { guideLink, IDENTIFY_EXTRA_GUIDES, WORKFLOW_GUIDES } from "../../public/
 import { RomInputPanels } from "../../public/react/components/ds/rom-input-panels.tsx";
 import {
   compareRomExpectation,
+  discSetProps,
+  expectedChecksFor,
   ROM_LOOKUP_MESSAGES,
   romLookupSource,
   RomExpectationCard,
@@ -32,7 +34,13 @@ import { ARCHIVE_FILE_EXTENSIONS, ROM_FILE_EXTENSIONS } from "../../public/react
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import { resolveAssetUrl } from "../../public/react/asset-url.ts";
 import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "../../public/react/settings-context.tsx";
-import { useRomLookup, type RomLookupResult, type RomLookupSelection } from "../../public/react/use-rom-lookup.ts";
+import {
+  checksForMatch,
+  useRomLookup,
+  type RomLookupResult,
+  type RomLookupSelection,
+} from "../../public/react/use-rom-lookup.ts";
+import { matchedDiscs } from "../../lib/identify/disc-set.ts";
 import { identifyRecordChecks } from "../../lib/identify/identify-record-checks.ts";
 import type { ParsedIdentifyCandidate, ParsedIdentifyResult } from "../../types/identify.ts";
 import type { CheatRomIdentity } from "../../lib/cheats/index.ts";
@@ -188,8 +196,17 @@ const describeExpectation = (
 ): { expectation?: RomExpectation; expectationCheatIdentity?: CheatRomIdentity } => {
   if (!lookup) return {};
   const match = lookup.identification.matches[0];
+  // A search that named the game, not one disc, is satisfied by any of its discs.
+  const discs = lookup.discs ?? [];
+  const alternates = matchedDiscs(discs, lookup.matchedReleases).size
+    ? []
+    : discs.map((entry) => checksForMatch(entry.match));
   return {
-    expectation: { checks: lookup.checks, source: romLookupSource(lookup.foundBy) },
+    expectation: {
+      checks: lookup.checks,
+      source: romLookupSource(lookup.foundBy),
+      ...(alternates.length ? { alternates } : {}),
+    },
     expectationCheatIdentity: {
       key: `identify:checksum:${Object.entries(lookup.checks.checksums || {})
         .map(([algorithm, value]) => `${algorithm}:${value}`)
@@ -216,9 +233,10 @@ const checkExpectation = ({
 }): { comparableChecks?: RomExpectation["checks"]; verdict?: ExpectationVerdict } => {
   const candidates = only?.result?.candidates;
   if (!(only && candidates?.length === 1 && expectation?.checks) || unavailable) return {};
+  const actual = { checksums: candidates[0]?.checksums, size: only.file.size };
   return {
-    comparableChecks: expectation.checks,
-    verdict: compareRomExpectation(expectation, { checksums: candidates[0]?.checksums, size: only.file.size }),
+    comparableChecks: expectedChecksFor(expectation, actual),
+    verdict: compareRomExpectation(expectation, actual),
   };
 };
 
@@ -457,6 +475,7 @@ const ExpectedRomStep = ({
       emptyState={
         <>
           <RomExpectationCard
+            {...discSetProps(lookup.result)}
             expectation={expectation}
             id={`${containerId}-expected-rom`}
             identification={lookup.result?.identification}
