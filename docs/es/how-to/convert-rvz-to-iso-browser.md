@@ -29,4 +29,4 @@ Reserva espacio para la ISO descomprimida, el almacenamiento de trabajo del nave
 
 Por ejemplo, `mi-disco.rvz` genera `mi-disco.iso`. Si guardaste la ISO original, compara su suma de verificación con la de la ISO extraída. Usa la [herramienta de sumas de verificación](https://rom-weaver.com/file-checksum). No la compares con la del RVZ. Conserva el RVZ hasta probar la ISO. Si se repiten los fallos de memoria o almacenamiento, usa la [extracción nativa (en inglés)](../../how-to/work-with-archives.md#extract-an-iso-from-rvz).
 
-Para otros archivos, usa la guía [Extraer archivos (en inglés)](../../how-to/extract-files-browser.md). Para volver a comprimir la ISO, sigue [Convertir ISO a RVZ (en inglés)](../../how-to/convert-to-rvz-browser.md).
+Para otros archivos, usa la guía [Extraer archivos (en inglés)](../../how-to/extract-files-browser.md). Para volver a comprimir la ISO, sigue [Convertir ISO a RVZ](convert-to-rvz-browser.md).

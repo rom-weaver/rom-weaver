@@ -31,4 +31,4 @@ Por exemplo, `meu-disco.rvz` gera `meu-disco.iso`. Se você guardou a ISO origin
 
 Para outros arquivos, use o guia [Extrair arquivos](../../how-to/extract-files-browser.md) (em inglês). Todo o processamento acontece no seu dispositivo; nenhum arquivo é enviado.
 
-Para compactar a ISO de novo, siga o guia [Converter ISO em RVZ](../../how-to/convert-to-rvz-browser.md) (em inglês).
+Para compactar a ISO de novo, siga o guia [Converter ISO em RVZ](convert-to-rvz-browser.md).
