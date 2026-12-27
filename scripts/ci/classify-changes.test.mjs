@@ -433,7 +433,8 @@ test("native package changes build every CLI platform", () => {
 });
 
 test("the hack link seed selects the script tests that compare it with the built data", () => {
-  assert.equal(classify("data/rom-hack-links-seed.json").repo_lint, "true");
+  // The webapp static job runs the root script tests.
+  assert.equal(classify("data/rom-hack-links-seed.json").webapp, "true");
 });
 
 test("identify data build scripts select the stacks that run them", () => {
