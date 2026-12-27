@@ -6,6 +6,7 @@ import type { InputAsset } from "../../src/lib/input/input-assets.ts";
 import { buildSessionOutputFiles } from "../../src/lib/output/output-build-service.ts";
 import type { WorkflowRuntime } from "../../src/types/workflow-runtime-adapter.ts";
 import type { PublicOutput } from "../../src/types/workflow-runtime-types.ts";
+import { readDiscRunFiles } from "../../src/webapp/components/convert-disc.ts";
 
 const SECTOR = 2352;
 
@@ -60,6 +61,29 @@ describe("disc sets", () => {
     expect(shared.discs[0]?.tracks.map((track) => track.size)).toEqual([3 * SECTOR, 2 * SECTOR]);
   });
 
+  it("measures a file that another file's track interrupts", async () => {
+    const cue = [
+      'FILE "a.bin" BINARY',
+      "  TRACK 01 MODE1/2352",
+      "    INDEX 01 00:00:00",
+      'FILE "b.bin" BINARY',
+      "  TRACK 02 AUDIO",
+      "    INDEX 01 00:00:00",
+      'FILE "a.bin" BINARY',
+      "  TRACK 03 AUDIO",
+      "    INDEX 01 00:00:03",
+    ].join("\n");
+    const { discs } = await readDiscSets([file("g.cue", cue), file("a.bin", 5), file("b.bin", 2)]);
+    expect(discs[0]?.tracks.map((track) => track.size)).toEqual([3 * SECTOR, 2 * SECTOR, 2 * SECTOR]);
+  });
+
+  it("keeps a sheet with no readable track as an ordinary file", async () => {
+    const empty = file("empty.cue", "REM nothing");
+    const { discs, others } = await readDiscSets([empty]);
+    expect(discs).toEqual([]);
+    expect(others).toEqual([empty]);
+  });
+
   it("reports the files a sheet names that were not supplied", async () => {
     const { discs } = await readDiscSets(splitSet().slice(0, 2));
     expect(discs[0]?.missing).toEqual(["g (Track 2).bin"]);
@@ -97,6 +121,25 @@ describe("disc rewrite", () => {
     await applyDiscLayout(splitSet().map(publicOutput), true, compression);
     await layOutDiscFiles(splitSet().slice(0, 2), false, compression);
     expect(extract).not.toHaveBeenCalled();
+  });
+
+  it("keeps two sheets that share files as they are, each file once", async () => {
+    const files = [...splitSet(), file("other.cue", twoFileCue)];
+    const laid = await layOutDiscFiles(files, false, compression);
+    expect(laid.files.map((entry) => entry.name).sort()).toEqual(files.map((entry) => entry.name).sort());
+    const outputs = files.map(publicOutput);
+    expect((await applyDiscLayout(outputs, false, compression)).outputs).toEqual(outputs);
+    expect(extract).not.toHaveBeenCalled();
+  });
+
+  it("gives CHD output the container's disc as stored, and other outputs the chosen layout", async () => {
+    const extracted = { outputs: merged(), source: splitSet().map(publicOutput) };
+    const read = async (format: string) => {
+      const run = await readDiscRunFiles({ extracted, files: [], format, isContainer: true, split: false });
+      return run.files.map((entry) => entry.name);
+    };
+    expect(await read("chd")).toEqual(splitSet().map((entry) => entry.name));
+    expect(await read("zip")).toEqual(["g.cue", "g.bin"]);
   });
 
   it("disposes what it wrote when a later disc fails", async () => {

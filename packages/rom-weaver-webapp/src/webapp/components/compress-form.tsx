@@ -1,24 +1,20 @@
-import { canTestOriginal, testOriginal } from "../../public/react/test-original.ts";
 import { Download, FileArchive } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
-import { layOutDiscFiles } from "../../lib/disc/disc-rewrite.ts";
 import type { Disc } from "../../lib/disc/disc-model.ts";
+import { layOutDiscFiles } from "../../lib/disc/disc-rewrite.ts";
 import { getFileNameWithoutExtension } from "../../lib/input/path-utils.ts";
 import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
-import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { buildOutputCompressionPanel } from "../../public/react/components/ds/compress-panel.tsx";
-import { Notice } from "../../public/react/components/ds/feedback.tsx";
 import { buildDiscOptions, DiscCard, type DiscOptions, YoullGet } from "../../public/react/components/ds/disc-card.tsx";
+import { Notice } from "../../public/react/components/ds/feedback.tsx";
 import { FileCard } from "../../public/react/components/ds/file-card.tsx";
-import { StageStatus, stageBarValue } from "../../public/react/components/ds/staging-meta.tsx";
 import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
-import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
-import { useBusyDropNotice } from "../../public/react/use-busy-drop-notice.tsx";
-import { COMPRESS_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
-import { OutputRunAction, WorkflowOutputStep } from "../../public/react/components/ds/workflow-output-step.tsx";
+import { StageStatus, stageBarValue } from "../../public/react/components/ds/staging-meta.tsx";
 import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
+import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
+import { OutputRunAction, WorkflowOutputStep } from "../../public/react/components/ds/workflow-output-step.tsx";
 import { buildCompressPanel } from "../../public/react/compress-options.ts";
 import { createOutputOptions } from "../../public/react/output-view-model.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
@@ -28,6 +24,10 @@ import {
   useRomWeaverSettings,
   useUiLocalizer,
 } from "../../public/react/settings-context.tsx";
+import { canTestOriginal, testOriginal } from "../../public/react/test-original.ts";
+import { useBusyDropNotice } from "../../public/react/use-busy-drop-notice.tsx";
+import { COMPRESS_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
+import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
 import {
   getCompressFormats,
   getDefaultCompressFormat,
@@ -160,6 +160,7 @@ const CompressFileCards = ({
 /** Step 2: the output's name, format and options, with the button that runs and then downloads. */
 const CompressOutputStep = ({
   compressRun,
+  discRun,
   discOptions,
   files,
   format,
@@ -173,6 +174,7 @@ const CompressOutputStep = ({
   staging,
 }: {
   compressRun: ReturnType<typeof useCompressRun>;
+  discRun: ReturnType<typeof useDiscRun>;
   discOptions: DiscOptions;
   files: File[];
   format: CompressionFormat;
@@ -186,7 +188,13 @@ const CompressOutputStep = ({
   staging: boolean;
 }) => {
   const localizer = useUiLocalizer();
-  const { busy, cancel, download, downloadBusy, output, progress, saveStarted } = compressRun;
+  const { download, downloadBusy, output, progress, saveStarted } = compressRun;
+  // Writing a disc in the chosen BIN layout is the first part of the run.
+  const busy = compressRun.busy || discRun.preparing;
+  const cancel = () => {
+    discRun.cancel();
+    compressRun.cancel();
+  };
   const disabled = busy || downloadBusy;
   const totalSize = files.reduce((sum, file) => sum + file.size, 0);
   return (
@@ -209,21 +217,21 @@ const CompressOutputStep = ({
       compress={buildOutputCompressionPanel({
         disabled,
         extraChildren: discOptions.field,
-        readouts: discOptions.readout,
         fields: panel?.fields,
         note: panel?.note,
         onFieldChange: (key, value, updates) => onFieldChange(updates || { [key]: value }),
+        readouts: discOptions.readout,
       })}
       disabled={disabled || staging}
       fileName={name}
       fileNameLabel={localizer.message("ui.apply.outputFilename")}
       format={format}
-      outputExtensions={getContainerOutputExtensions(files, format)}
       formatOptions={formatOptions}
       meta={<span className="rb mono">{formatByteSize(totalSize)}</span>}
       num="2"
       onFileNameChange={onFileNameChange}
       onFormatChange={onFormatChange}
+      outputExtensions={getContainerOutputExtensions(files, format)}
       secondary={<StartOverButton disabled={disabled} show={!!output} />}
       title={localizer.message("ui.apply.outputOptions.output")}
       woven={!!output}
@@ -304,14 +312,17 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const compressRun = useCompressRun(localizer);
   const discRun = useDiscRun(compressRun);
+  const { isStopping: isDiscStopping } = discRun;
   const discs = useFormDiscs(files);
   const [split, setSplit] = useState(false);
   const { busy, clearOutput, download, downloadBusy, error, isStopping, output, progress, setError } = compressRun;
-  const { busyDropNotice, refuseDrop } = useBusyDropNotice(busy);
+  // Writing a disc in the chosen BIN layout is the first part of the run.
+  const running = busy || discRun.preparing;
+  const { busyDropNotice, refuseDrop } = useBusyDropNotice(running);
   const inputInfo = useValidatedInputs(files, {
     getFormats: getCompressFormats,
-    unvalidatedFormats: UNVALIDATED_FORMATS,
     onError: setError,
+    unvalidatedFormats: UNVALIDATED_FORMATS,
   });
   const handledDropRef = useRef(0);
   const nextId = useCallback(() => ++nextFileId.current, []);
@@ -350,7 +361,7 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
         setError(localizer.message("ui.extract.waitForDownload"));
         return;
       }
-      if (busy && !isStopping()) {
+      if (running && !(isStopping() || isDiscStopping())) {
         refuseDrop();
         return;
       }
@@ -359,7 +370,19 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
       addStaged(added.filter((file) => !isOpenableCompressInput(file)).map((file) => ({ file, id: nextId() })));
       for (const file of added.filter(isOpenableCompressInput)) void openArchive(file);
     },
-    [addStaged, busy, clearOutput, downloadBusy, isStopping, localizer, nextId, openArchive, refuseDrop, setError],
+    [
+      addStaged,
+      clearOutput,
+      downloadBusy,
+      isDiscStopping,
+      isStopping,
+      localizer,
+      nextId,
+      openArchive,
+      refuseDrop,
+      running,
+      setError,
+    ],
   );
 
   useEffect(() => {
@@ -387,14 +410,14 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
 
   useEffect(() => {
     const state = getFormActivityState({
-      busy: busy || downloadBusy,
+      busy: busy || discRun.preparing || downloadBusy,
       failed: !!error,
       hasFiles: files.length > 0,
       hasOutput: !!output,
       staging,
     });
     setWorkbenchActivity("compress-form", { saving: downloadBusy && !busy, state });
-  }, [busy, downloadBusy, error, files.length, output, staging]);
+  }, [busy, discRun.preparing, downloadBusy, error, files.length, output, staging]);
 
   useEffect(() => () => setWorkbenchActivity("compress-form", { state: "idle" }), []);
 
@@ -412,12 +435,37 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
       outputName: runName,
       settings: activeSettings,
     };
-    await runCompression({ compressRun, discRun }, { discs, files, split, inputInfo }, request);
+    await runCompression({ compressRun, discRun }, { discs, files, inputInfo, split }, request);
   };
 
   useAgentWorkflow("compress", {
+    actions: {
+      cancel: {
+        description: "Cancel the active compression or archive opening.",
+        enabled: busy || discRun.preparing || opening,
+        execute: () => {
+          discRun.cancel();
+          if (busy) compressRun.cancel();
+          for (const archive of pendingArchives) cancelOpening(archive.id);
+        },
+      },
+      download: {
+        description: "Download the compressed output.",
+        enabled: !!output && !disabled,
+        execute: download,
+      },
+      run: {
+        description: "Compress the staged files with the current options.",
+        enabled: canRun,
+        execute: run,
+      },
+    },
     getState: () => ({
-      sources: files.map(describeAgentSource),
+      busy,
+      downloadBusy,
+      error: error || null,
+      options: { format, outputName: name, overrides },
+      output: output ? { fileName: output.fileName, id: output.path, size: output.size } : null,
       pendingArchives: pendingArchives.map(({ id, name: archiveName, percent, phase, size }) => ({
         id,
         name: archiveName,
@@ -425,35 +473,10 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
         phase,
         size,
       })),
-      busy,
-      downloadBusy,
-      staging,
       progress,
-      error: error || null,
-      options: { format, outputName: name, overrides },
-      output: output ? { id: output.path, fileName: output.fileName, size: output.size } : null,
+      sources: files.map(describeAgentSource),
+      staging,
     }),
-    actions: {
-      run: {
-        description: "Compress the staged files with the current options.",
-        enabled: canRun,
-        execute: run,
-      },
-      download: {
-        description: "Download the compressed output.",
-        enabled: !!output && !disabled,
-        execute: download,
-      },
-      cancel: {
-        description: "Cancel the active compression or archive opening.",
-        enabled: busy || opening,
-        execute: () => {
-          discRun.cancel();
-          if (busy) compressRun.cancel();
-          for (const archive of pendingArchives) cancelOpening(archive.id);
-        },
-      },
-    },
   });
 
   return (
@@ -481,8 +504,8 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
         info={<p>{localizer.message("ui.compress.local")}</p>}
         inputId="compress-input-picker"
         lead={{
-          line1: "ui.hero.compressThesis",
           description: "ui.hero.compressDescription",
+          line1: "ui.hero.compressThesis",
         }}
         onFiles={stageFiles}
       />
@@ -500,6 +523,7 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
             outputName: runName,
             split,
           })}
+          discRun={discRun}
           files={files}
           format={format}
           formatOptions={formatOptions}

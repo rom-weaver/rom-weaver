@@ -59,9 +59,16 @@ const isActiveRun = (signal: AbortSignal, runId: number, runIdRef: { current: nu
 const disposeAll = (outputs: PublicOutput[]) => Promise.all(outputs.map((output) => output.dispose()));
 
 /** The extracted files, the discs among them, and the same files in the chosen BIN layout. */
-type ExtractedSet = { base: PublicOutput[]; created: PublicOutput[]; discs: Disc<File>[]; outputs: PublicOutput[] };
+type ExtractedSet = {
+  base: PublicOutput[];
+  created: PublicOutput[];
+  discs: Disc<File>[];
+  outputs: PublicOutput[];
+  /** The layout `outputs` were written in. */
+  split: boolean;
+};
 
-const EMPTY_SET: ExtractedSet = { base: [], created: [], discs: [], outputs: [] };
+const EMPTY_SET: ExtractedSet = { base: [], created: [], discs: [], outputs: [], split: false };
 
 const layOutExtractedSet = async (
   base: PublicOutput[],
@@ -69,9 +76,9 @@ const layOutExtractedSet = async (
   options: { signal: AbortSignal; onProgress: RunProgressHandler },
 ): Promise<ExtractedSet> => {
   const discs = await readOutputDiscs(base);
-  if (!discs.length) return { base, created: [], discs, outputs: base };
+  if (!discs.length) return { base, created: [], discs, outputs: base, split };
   const layout = await applyDiscLayout(base, split, await loadCompressionRuntime(), options);
-  return { base, created: layout.created, discs, outputs: layout.outputs };
+  return { base, created: layout.created, discs, outputs: layout.outputs, split };
 };
 
 type WrittenSet = { set: ExtractedSet; warnings: string[] };
@@ -252,7 +259,7 @@ const useExtractSession = (localizer: Localizer) => {
       disposeZip();
       setSavedName("");
       const label = localizer.message("ui.extract.extracting", { name: current.discs[0]?.name ?? "" });
-      await runExtraction({ label }, async ({ isStale, onProgress, signal }) => {
+      const rewrite = runExtraction({ label }, async ({ isStale, onProgress, signal }) => {
         const laid = await layOutExtractedSet(current.base, next, { onProgress, signal });
         if (isStale()) {
           await disposeAll(laid.created);
@@ -261,6 +268,12 @@ const useExtractSession = (localizer: Localizer) => {
         publishSet(laid);
         void disposeAll(current.created);
       });
+      const runId = runIdRef.current;
+      await rewrite;
+      // A cancelled or failed rewrite leaves the old files, so the switch goes back to their layout.
+      if (runId !== runIdRef.current || setRef.current !== current) return;
+      splitRef.current = current.split;
+      setSplitState(current.split);
     },
     [disposeZip, extract, localizer, publishSet, runExtraction],
   );
@@ -375,6 +388,8 @@ const useExtractSession = (localizer: Localizer) => {
     savedName,
     setError,
     setSplit,
+    /** The files as extracted, before any BIN layout rewrite. */
+    sourceOutputs: extracted.base,
     split,
     warnings,
     writtenZip,

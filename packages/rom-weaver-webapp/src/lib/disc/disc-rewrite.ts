@@ -28,8 +28,21 @@ const readFolderDiscs = async (outputs: PublicOutput[]) => {
   return { byFile, discs };
 };
 
-const needsRewrite = (disc: Disc<File>, split: boolean): boolean =>
-  !disc.missing.length && planDiscLayout(disc, split).changed;
+/**
+ * The discs to rewrite. Sheets that share a file, or a name, stay as they are: rewriting them would write one
+ * file twice or take a file the other sheet names.
+ */
+const discsToRewrite = (discs: Disc<File>[], split: boolean): Set<Disc<File>> => {
+  const collides = (disc: Disc<File>) =>
+    discs.some(
+      (other) =>
+        other !== disc &&
+        (other.name.toLowerCase() === disc.name.toLowerCase() || other.files.some((file) => disc.files.includes(file))),
+    );
+  return new Set(
+    discs.filter((disc) => !(disc.missing.length || collides(disc)) && planDiscLayout(disc, split).changed),
+  );
+};
 
 const extractDisc = async (
   disc: Disc<File>,
@@ -74,8 +87,7 @@ const applyDiscLayout = async (
   try {
     for (const folder of new Set(outputs.map(folderOf))) {
       const { discs, byFile } = await readFolderDiscs(outputs.filter((output) => folderOf(output) === folder));
-      for (const disc of discs) {
-        if (!needsRewrite(disc, split)) continue;
+      for (const disc of discsToRewrite(discs, split)) {
         const extracted = await extractDisc(disc, split, compression, options);
         created.push(...extracted);
         rewritten.push(...extracted.map((output) => ({ ...output, relativePath: `${folder}${output.fileName}` })));
@@ -111,9 +123,10 @@ const layOutDiscFiles = async (
     await Promise.all(created.map((output) => output.dispose()));
   };
   const laidOut = [...others];
+  const rewrite = discsToRewrite(discs, split);
   try {
     for (const disc of discs) {
-      if (!needsRewrite(disc, split)) {
+      if (!rewrite.has(disc)) {
         laidOut.push(disc.sheet, ...disc.files);
         continue;
       }
@@ -125,7 +138,8 @@ const layOutDiscFiles = async (
     await dispose().catch(() => undefined);
     throw error;
   }
-  return { dispose, files: laidOut };
+  // Two sheets that are kept can name one file.
+  return { dispose, files: [...new Set(laidOut)] };
 };
 
 export { applyDiscLayout, layOutDiscFiles, readOutputDiscs, readOutputFiles };

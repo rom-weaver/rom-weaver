@@ -100,18 +100,17 @@ const readGdiTracks = (text: string) => {
   return { dreamcast: true, hasIndex00: false, tracks };
 };
 
-/** A track runs to the next track that shares its file, else to the end of the file. */
+/** A track runs to the next track on its file, else to the end of the file. Files may interleave. */
 const measureTracks = (tracks: SheetTrack[], files: Map<string, DiscFile>): DiscTrack[] => {
-  let end = 0;
+  const ends = new Map<string, number>();
   return tracks.map((track, index) => {
     const file = files.get(baseName(track.file));
-    const sharesPrevious = tracks[index - 1]?.file === track.file;
-    const start = sharesPrevious ? end : 0;
-    const next = tracks[index + 1];
-    const frames = next?.file === track.file ? next.startFrames - track.startFrames : null;
-    const framedSize = (length: number) => (frames === null ? length - start : frames * track.sectorBytes);
+    const start = ends.get(track.file) ?? 0;
+    const next = tracks.slice(index + 1).find((later) => later.file === track.file);
+    const framedSize = (length: number) =>
+      next ? (next.startFrames - track.startFrames) * track.sectorBytes : length - start;
     const size = file ? framedSize(file.size) : null;
-    end = start + (size ?? 0);
+    ends.set(track.file, start + (size ?? 0));
     return { audio: track.audio, number: track.number, size };
   });
 };
@@ -138,9 +137,11 @@ const describeDisc = <F extends DiscFile>(sheet: F, text: string, supplied: F[])
 const readDiscSets = async (files: File[]): Promise<{ discs: Disc<File>[]; others: File[] }> => {
   const sheets = files.filter((file) => isDiscSheetName(file.name));
   const supplied = files.filter((file) => !isDiscSheetName(file.name));
-  const discs = await Promise.all(sheets.map(async (sheet) => describeDisc(sheet, await sheet.text(), supplied)));
+  const described = await Promise.all(sheets.map(async (sheet) => describeDisc(sheet, await sheet.text(), supplied)));
+  // A sheet with no readable track is an ordinary file.
+  const discs = described.filter((disc) => disc.tracks.length);
   const used = new Set<File>(discs.flatMap((disc) => [disc.sheet, ...disc.files]));
-  return { discs: discs.filter((disc) => disc.tracks.length), others: files.filter((file) => !used.has(file)) };
+  return { discs, others: files.filter((file) => !used.has(file)) };
 };
 
 const discSize = (disc: Disc): number => disc.tracks.reduce((total, track) => total + (track.size ?? 0), 0);

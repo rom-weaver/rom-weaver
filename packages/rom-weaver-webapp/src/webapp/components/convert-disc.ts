@@ -56,10 +56,11 @@ const useConvertDisc = ({ extract, extractedDiscs, files, validated }: ConvertDi
 
 /**
  * The files a compression of a disc reads. ZIP and 7z hold the chosen BIN layout; CHD has no BIN files, so it
- * reads the disc as it is. Callers MUST `dispose` once the run ends.
+ * reads the disc as it is: a container's `source` files, before any layout rewrite. Callers MUST `dispose`
+ * once the run ends.
  */
 const readDiscRunFiles = async (request: {
-  extracted: PublicOutput[];
+  extracted: { outputs: PublicOutput[]; source: PublicOutput[] };
   files: File[];
   format: string;
   isContainer: boolean;
@@ -67,7 +68,8 @@ const readDiscRunFiles = async (request: {
   split: boolean;
 }): Promise<{ dispose: () => Promise<void>; files: File[] }> => {
   const { extracted, files, format, isContainer, signal, split } = request;
-  const staged = isContainer ? await readOutputFiles(extracted) : files;
+  const unpacked = format === "chd" ? extracted.source : extracted.outputs;
+  const staged = isContainer ? await readOutputFiles(unpacked) : files;
   if (isContainer || format === "chd") return { dispose: async () => undefined, files: staged };
   const { compression } = await loadBrowserRuntime();
   return layOutDiscFiles(staged, split, compression, { signal });

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { useCompressRun } from "./use-compress-run.ts";
 
 type CompressRun = ReturnType<typeof useCompressRun>;
@@ -21,11 +21,17 @@ const useDiscRun = (compressRun: CompressRun) => {
     } catch (cause) {
       if (!abort.signal.aborted) compressRun.setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
+      if (abortRef.current === abort) abortRef.current = null;
       setPreparing(false);
     }
   };
 
-  return { cancel: () => abortRef.current?.abort(), preparing, run };
+  const cancel = useCallback(() => abortRef.current?.abort(), []);
+
+  /** The run was cancelled and is still winding down. */
+  const isStopping = useCallback(() => !!abortRef.current?.signal.aborted, []);
+
+  return { cancel, isStopping, preparing, run };
 };
 
 export { useDiscRun };
