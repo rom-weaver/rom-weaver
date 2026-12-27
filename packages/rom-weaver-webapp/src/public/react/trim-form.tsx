@@ -60,6 +60,7 @@ import {
   routeSingleRom,
   selectRomDropCandidate,
 } from "./unified-drop-routing.ts";
+import { useRunIdentifiedTitle } from "./use-run-identified-title.ts";
 import { getReactBinarySourceFileName } from "./workflow-adapters.ts";
 import {
   markCompressionStart,
@@ -359,16 +360,6 @@ const createTrimSourceNotice = ({
     onDismiss={runtimeSourceNoticeVisible && messageDismissible ? clearWorkflowMessage : undefined}
   />
 );
-
-/**
- * Once a run started the file keeps the name it was produced with; a late identification still
- * refreshes the card but must not rename the field away from the Download label.
- */
-const useRunIdentifiedTitle = (liveTitle: string | null, isFrozen: boolean) => {
-  const frozenTitleRef = useRef<string | null>(null);
-  if (!isFrozen) frozenTitleRef.current = liveTitle;
-  return isFrozen ? frozenTitleRef.current : liveTitle;
-};
 
 type InternalTrimPatchFormProps = TrimPatchFormProps & {
   trimWorkflow?: typeof TrimWorkflow;
