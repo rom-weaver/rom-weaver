@@ -26,7 +26,6 @@ import {
   WandSparkles,
 } from "lucide-react";
 import {
-  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -77,8 +76,11 @@ import { releaseLargeEntriesOnLargeInput } from "./large-input-release.ts";
 import { APP_BUILD_VERSION, APP_VERSION, COMMITS_SINCE_VERSION, DIRTY_HASH } from "./build-version.ts";
 import type { DropRouteRequest } from "./components/drop-route-dialog.tsx";
 import type { EmulatorSaveImportRequest } from "./components/emulator-saves-panel.tsx";
-import { releaseLargeEntriesOnRunStart } from "../public/react/emulator-session-store.ts";
+import { getEmulatorSessionState, releaseLargeEntriesOnRunStart } from "../public/react/emulator-session-store.ts";
+import { hasStagedFiles } from "../public/react/staged-files.ts";
+import { createLazySource, LazyDialog, LazyPart } from "./components/lazy-part.tsx";
 import { LoadErrorBoundary } from "./components/load-error-boundary.tsx";
+import { LoadRetryNotice } from "./components/load-retry-notice.tsx";
 import { PausedGameBanner } from "./components/paused-game-banner.tsx";
 import { RelatedStrip } from "./components/related-strip.tsx";
 import { Masthead } from "./components/shell.tsx";
@@ -312,11 +314,14 @@ const WORKFLOW_TABS: WorkflowTab[] = WORKFLOW_TAB_ITEMS.map((tab) => ({
 
 // Keep the trace inspector out of the initial weave, but share its loader so
 // the masthead and idle post-boot preload can fetch the same promise.
-const LogDialog = lazy(loadLogDialog);
-const SettingsPanel = lazy(loadSettingsPanel);
+const LOG_DIALOG = createLazySource(loadLogDialog);
+const SETTINGS_PANEL = createLazySource(loadSettingsPanel);
 // Only a drop that could go to more than one place opens it, so it stays out of the entry chunk.
-const DropRouteDialog = lazy(() =>
-  import("./components/drop-route-dialog.tsx").then((module) => ({ default: module.DropRouteDialog })),
+const loadDropRouteDialog = () =>
+  import("./components/drop-route-dialog.tsx").then((module) => ({ default: module.DropRouteDialog }));
+const DROP_ROUTE_DIALOG = createLazySource(loadDropRouteDialog);
+const SettingsLoadFailed = (props: { onReload: () => void; onRetry: () => void }) => (
+  <LoadRetryNotice {...props} message={useUiLocalizer().message("ui.loadFailed.settings")} />
 );
 type BrowserApiModule = typeof import("../platform/browser/browser-api.ts");
 const preloadBrowserRuntime = (options: Parameters<BrowserApiModule["preloadBrowserRuntime"]>[0] = {}) =>
@@ -1343,6 +1348,17 @@ function WebappRoot({
   // A chunk usually fails to load because a deploy replaced it.
   // After a takeover, the reload asks first only when the page has unsaved work.
   const reloadAfterLoadFailure = () => (pageUpdate.ready ? actions.onReloadUpdate() : window.location.reload());
+  // Wider than the unload guard, which leaves some tools out so that closing the tab does not ask.
+  const holdsWork = () =>
+    hasPendingChanges(state) ||
+    hasStagedFiles() ||
+    getEmulatorSessionState().entries.length > 0 ||
+    getWorkbenchActivity().state !== "idle";
+  const cancelDropRoute = () => {
+    setDropRoute(null);
+    routeChoiceRef.current?.();
+    routeChoiceRef.current = null;
+  };
   const [viewResetKeys, setViewResetKeys] = useState<Partial<Record<WebappView, number>>>({});
   const handleStartOverView = useCallback(
     (view: WebappView) => {
@@ -1419,7 +1435,7 @@ function WebappRoot({
     <RomWeaverSettingsProvider assetBaseUrl={resolvedAssetBaseUrl} settings={state.settings}>
       <div className={appClassName(pageDragging, dropRouting)} id="column" lang={state.settings.language}>
         <div aria-hidden="true" className="status-bar-tint" />
-        {/* The last resort for what the panels' own boundaries do not cover, such as the lazy dialogs. */}
+        {/* The last resort for what the boundaries of the panels and the lazy dialogs do not cover. */}
         <LoadErrorBoundary area="app" fullPage onReload={reloadAfterLoadFailure}>
           <div className="app">
             <Masthead
@@ -1543,7 +1559,9 @@ function WebappRoot({
                     "docs",
                     <DocsPageRoute
                       active={state.currentView === "docs"}
+                      holdsWork={holdsWork}
                       onConvertFiles={routeGuideFiles}
+                      onReload={reloadAfterLoadFailure}
                       onSelectTab={handleSelectTab}
                       slug={docsSlug}
                     />,
@@ -1641,75 +1659,88 @@ function WebappRoot({
           </div>
           <ActivityFinishMarker />
           {logOpen ? (
-            <Suspense fallback={null}>
-              <LogDialog
-                dockTabs={dockTabs}
-                initialTab={logTab}
-                licensesHref={`${resolvedAssetBaseUrl}docs/notices`}
-                onOpenWhatsNew={() => {
-                  closeDialogForNavigation();
-                  openWhatsNew();
-                }}
-                level={state.settings.logLevel}
-                onClose={closeDialog}
-                onLevelChange={actions.onLogLevelChange}
-                onSelectDockTab={(id) => {
-                  // Like About's What's new: the console's entries stay, so Back returns to it.
-                  closeDialogForNavigation();
-                  handleSelectTab(id);
-                }}
-                onRestoreDefaults={actions.onRestoreDefaults}
-                onSaveSettings={saveSettings}
-                onTabChange={handleDialogTabChange}
-                open={logOpen}
-                serviceWorkerStatus={serviceWorkerCache.serviceWorkerStatus}
-                offlineProgress={previewOfflineProgress}
-                previewRuntimeState={previewRuntimeState}
-                onPreviewRuntimeStateChange={changePreviewRuntimeState}
-                onReloadUpdate={actions.onReloadUpdate}
-                offlineCopyEnabled={state.settings.offlineCopyEnabled}
-                onOfflineCopyEnabledChange={actions.onOfflineCopyEnabledChange}
-                settingsFocusHint={settingsFocusHint}
-                emulatorSaveImport={saveImport}
-                onEmulatorSaveImportStarted={clearSaveImport}
-                settingsPanel={
-                  <Suspense fallback={null}>
-                    <SettingsPanel
-                      draftSettings={state.draftSettings as Parameters<typeof getSettingsUiState>[0]}
-                      onDraftChange={(field, value) =>
-                        // The accent previews and persists at once, like the theme; the rest wait for Save.
-                        field === "accent" && typeof value === "string"
-                          ? runAppearanceTransition(() => actions.onAccentChange(value), "accent")
-                          : actions.onDraftChange(field, value)
-                      }
-                      uiState={getSettingsUiState(state.draftSettings as Parameters<typeof getSettingsUiState>[0])}
-                      validation={state.validation}
-                    />
-                  </Suspense>
-                }
-                updateReady={pageUpdate.ready}
-              />
-            </Suspense>
+            <LazyDialog area="console" onClose={closeDialog} onReload={reloadAfterLoadFailure} source={LOG_DIALOG}>
+              {(LogDialog) => (
+                <LogDialog
+                  dockTabs={dockTabs}
+                  initialTab={logTab}
+                  licensesHref={`${resolvedAssetBaseUrl}docs/notices`}
+                  onOpenWhatsNew={() => {
+                    closeDialogForNavigation();
+                    openWhatsNew();
+                  }}
+                  level={state.settings.logLevel}
+                  onClose={closeDialog}
+                  onLevelChange={actions.onLogLevelChange}
+                  onSelectDockTab={(id) => {
+                    // Like About's What's new: the console's entries stay, so Back returns to it.
+                    closeDialogForNavigation();
+                    handleSelectTab(id);
+                  }}
+                  onRestoreDefaults={actions.onRestoreDefaults}
+                  onSaveSettings={saveSettings}
+                  onTabChange={handleDialogTabChange}
+                  open={logOpen}
+                  serviceWorkerStatus={serviceWorkerCache.serviceWorkerStatus}
+                  offlineProgress={previewOfflineProgress}
+                  previewRuntimeState={previewRuntimeState}
+                  onPreviewRuntimeStateChange={changePreviewRuntimeState}
+                  onReloadUpdate={actions.onReloadUpdate}
+                  offlineCopyEnabled={state.settings.offlineCopyEnabled}
+                  onOfflineCopyEnabledChange={actions.onOfflineCopyEnabledChange}
+                  settingsFocusHint={settingsFocusHint}
+                  emulatorSaveImport={saveImport}
+                  onEmulatorSaveImportStarted={clearSaveImport}
+                  settingsPanel={
+                    <LazyPart
+                      area="settings"
+                      renderFailure={(retry) => (
+                        <SettingsLoadFailed onReload={reloadAfterLoadFailure} onRetry={retry} />
+                      )}
+                      source={SETTINGS_PANEL}
+                    >
+                      {(SettingsPanel) => (
+                        <SettingsPanel
+                          draftSettings={state.draftSettings as Parameters<typeof getSettingsUiState>[0]}
+                          onDraftChange={(field, value) =>
+                            // The accent previews and persists at once, like the theme; the rest wait for Save.
+                            field === "accent" && typeof value === "string"
+                              ? runAppearanceTransition(() => actions.onAccentChange(value), "accent")
+                              : actions.onDraftChange(field, value)
+                          }
+                          uiState={getSettingsUiState(state.draftSettings as Parameters<typeof getSettingsUiState>[0])}
+                          validation={state.validation}
+                        />
+                      )}
+                    </LazyPart>
+                  }
+                  updateReady={pageUpdate.ready}
+                />
+              )}
+            </LazyDialog>
           ) : null}
-          <SupportDialogHost />
+          <SupportDialogHost onReload={reloadAfterLoadFailure} />
           {dropRoute ? (
-            <Suspense fallback={null}>
-              <DropRouteDialog
-                key={dropRoute.id}
-                iconFor={(view) => WORKFLOW_TABS.find((tab) => tab.id === view)?.icon}
-                labelFor={(view, localizer) => {
-                  const tab = WORKFLOW_TABS.find((entry) => entry.id === view);
-                  return tab?.labelId ? localizer.message(tab.labelId) : (tab?.label ?? view);
-                }}
-                onCancel={() => {
-                  setDropRoute(null);
-                  routeChoiceRef.current?.();
-                  routeChoiceRef.current = null;
-                }}
-                onDeliver={deliverDrop}
-                request={dropRoute}
-              />
-            </Suspense>
+            <LazyDialog
+              area="drop-route"
+              onClose={cancelDropRoute}
+              onReload={reloadAfterLoadFailure}
+              source={DROP_ROUTE_DIALOG}
+            >
+              {(DropRouteDialog) => (
+                <DropRouteDialog
+                  key={dropRoute.id}
+                  iconFor={(view) => WORKFLOW_TABS.find((tab) => tab.id === view)?.icon}
+                  labelFor={(view, localizer) => {
+                    const tab = WORKFLOW_TABS.find((entry) => entry.id === view);
+                    return tab?.labelId ? localizer.message(tab.labelId) : (tab?.label ?? view);
+                  }}
+                  onCancel={cancelDropRoute}
+                  onDeliver={deliverDrop}
+                  request={dropRoute}
+                />
+              )}
+            </LazyDialog>
           ) : null}
         </LoadErrorBoundary>
         {/* Outside the boundary: the notice's Reload asks here before it drops staged work. */}

@@ -1714,6 +1714,11 @@ msgstr "Confira o save dentro do jogo: {warnings}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.retryCopy"
+msgstr "Verifique sua conexão e tente de novo. Se não resolver, recarregue a página. Recarregar remove os arquivos que você adicionou."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.playerFailed.detail"
 msgstr "Verifique sua conexão, selecione Stop e carregue o jogo de novo."
 
@@ -7274,6 +7279,11 @@ msgstr "Configurações"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.settings"
+msgstr "As configurações não carregaram."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.loomChecked"
 msgstr "SHA-1 verificado"
 
@@ -8254,8 +8264,18 @@ msgstr "Este núcleo não tem configurações."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.dialogTitle"
+msgstr "Não foi possível abrir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "error.CHECKSUM_MISMATCH"
 msgstr "O checksum deste arquivo não corresponde ao esperado. Confira se você escolheu a ROM certa."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.guide"
+msgstr "Este guia não carregou."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

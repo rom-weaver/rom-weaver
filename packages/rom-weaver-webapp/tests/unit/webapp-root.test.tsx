@@ -5,8 +5,10 @@ import { APP_VERSION } from "../../src/webapp/build-version.ts";
 import { WORKFLOW_ENTRY_ROUTES, WORKFLOW_SEO_ROUTES, withChannelBadge } from "../../src/webapp/workflow-seo.mjs";
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { DOC_PAGE_LOADERS } from "virtual:rom-weaver-docs";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { preloadCatalog } from "../../src/presentation/localization/index.ts";
+import { useStagedFiles } from "../../src/public/react/staged-files.ts";
 import { createEmptyVitePageUpdateState, getPageUpdateState } from "../../src/webapp/page-update-state.ts";
 import { createServiceWorkerCacheState } from "../../src/webapp/pwa/service-worker-cache-state.ts";
 import { createWebappRootController } from "../../src/webapp/webapp-controller.ts";
@@ -551,6 +553,33 @@ describe("tab selection", () => {
     expect(container.querySelector(".guide-nav")).toBeNull();
 
     await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("docs"));
+  });
+});
+
+describe("a guide that fails to load", () => {
+  const StagedTool = () => {
+    useStagedFiles(true);
+    return null;
+  };
+
+  it("keeps the page while a tool the unload guard leaves out holds files", async () => {
+    const slug = "docs/trim-roms-browser";
+    const original = DOC_PAGE_LOADERS[slug];
+    const reload = vi.spyOn(window.location, "reload").mockImplementation(() => undefined);
+    DOC_PAGE_LOADERS[slug] = () => Promise.reject(new TypeError("Failed to fetch dynamically imported module"));
+    onTestFinished(() => {
+      DOC_PAGE_LOADERS[slug] = original;
+    });
+    render(<StagedTool />);
+    window.history.replaceState({}, "", `/${slug}`);
+
+    const { container } = await renderRoot({ currentView: "docs", docsSlug: slug });
+
+    await waitFor(() =>
+      expect(container.querySelector('#panel-docs [role="alert"]')?.textContent).toContain("This guide didn’t load."),
+    );
+    expect(container.querySelector("#panel-docs .docs-article h1")).not.toBeNull();
+    expect(reload).not.toHaveBeenCalled();
   });
 });
 

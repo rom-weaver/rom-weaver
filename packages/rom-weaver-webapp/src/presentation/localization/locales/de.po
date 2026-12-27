@@ -1810,6 +1810,11 @@ msgstr "Prüfe den Spielstand im Spiel: {warnings}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.retryCopy"
+msgstr "Prüfe deine Verbindung und versuche es erneut. Wenn das nicht hilft, lade die Seite neu. Beim Neuladen werden die hinzugefügten Dateien entfernt."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.playerFailed.detail"
 msgstr "Prüfe deine Verbindung, wähle dann „Stop“ und lade das Spiel erneut."
 
@@ -7370,6 +7375,11 @@ msgstr "Einstellungen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.settings"
+msgstr "Die Einstellungen wurden nicht geladen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.loomChecked"
 msgstr "SHA-1 geprüft"
 
@@ -8350,8 +8360,18 @@ msgstr "Dieser Core hat keine Einstellungen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.dialogTitle"
+msgstr "Das wurde nicht geöffnet"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "error.CHECKSUM_MISMATCH"
 msgstr "Die Prüfsumme dieser Datei stimmt nicht mit der erwarteten überein. Prüfe, ob du die richtige ROM gewählt hast."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.guide"
+msgstr "Diese Anleitung wurde nicht geladen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
