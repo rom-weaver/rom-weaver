@@ -26,6 +26,7 @@ import type { PatcherOutputState } from "./patcher-presentation.ts";
 import type { NoticeState, RomInputRowState } from "./patcher-ui-state.ts";
 import { useRomWeaverAssetBaseUrl, useRomWeaverSettings, useUiLocalizer } from "./settings-context.tsx";
 import { resolveAssetUrl } from "./asset-url.ts";
+import { guideLink } from "./workflow-guides.ts";
 import {
   setPostApplyDownloadBehaviorOverride,
   setPostApplyTestBehaviorOverride,
@@ -271,12 +272,14 @@ const ChecksumOverrideRow = ({
   const localizer = useUiLocalizer();
   const assetBaseUrl = useRomWeaverAssetBaseUrl();
   if (!state.visible) return null;
+  const guidePath = "docs/fix-checksum-errors";
+  const help = guideLink(guidePath, localizer.message("ui.apply.validation.fixChecksum"), localizer);
   return (
     <>
       {state.namesDamagedPatch ? null : (
         <p>
-          <a href={resolveAssetUrl(assetBaseUrl, "docs/fix-checksum-errors")} target="_blank" rel="noreferrer">
-            {localizer.message("ui.apply.validation.fixChecksum")}
+          <a href={resolveAssetUrl(assetBaseUrl, guidePath)} hrefLang={help.hrefLang} target="_blank" rel="noreferrer">
+            {help.text}
           </a>
         </p>
       )}

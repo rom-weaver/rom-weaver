@@ -100,7 +100,7 @@ import { useLatestRef } from "./use-latest-ref.ts";
 import { useFullscreenDialog, usePlayerFullscreen } from "./use-player-fullscreen.ts";
 import type { PageFileDrop } from "./public-types.ts";
 import { usePageDropForwarder } from "./workflow-form-effects.ts";
-import { WORKFLOW_GUIDES } from "./workflow-guides.ts";
+import { guideLink, WORKFLOW_GUIDES } from "./workflow-guides.ts";
 
 const WEBGL2_ERROR = "EmulatorJS testing requires a browser with WebGL 2.";
 const TEST_SAMPLE_ASSET = "hello-world.nes";
@@ -499,7 +499,7 @@ const PracticeStart = ({
       chipLabel={localizer.message("ui.tutorial.tryTest")}
       documentation={{
         href: resolveAssetUrl(assetBaseUrl, WORKFLOW_GUIDES.test.path),
-        label: localizer.message(WORKFLOW_GUIDES.test.label),
+        label: guideLink(WORKFLOW_GUIDES.test.path, localizer.message(WORKFLOW_GUIDES.test.label), localizer).text,
       }}
       downloadHref={resolveAssetUrl(assetBaseUrl, TEST_SAMPLE_ASSET)}
       downloadLabel="Download the sample ROM"

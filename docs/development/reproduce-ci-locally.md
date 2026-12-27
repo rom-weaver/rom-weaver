@@ -160,7 +160,14 @@ Retry browser crashes or connection failures only after checking the first error
 
 ## Reproduce the Docker jobs
 
-`docker` is conditional on image-plumbing changes and is most directly reproduced with the source-build commands in the [self-hosting guide](../hosting/self-hosting.md). The `docker` job passes `IDENTIFY_DATA=prebuilt` to every leg it builds. For the CLI image it stages `target/identify-release/share`; run `mise run identify-data` and `node scripts/build-identify-release-data.mjs --tree-only` before that variant. For the webapp image it stages the built packs under `target/identify-data/v1`; run `mise run identify-data` and `cp -a crates/rom-weaver-cli/data/identify/v1 target/identify-data/v1` before that variant.
+`docker` is conditional on image-plumbing changes and is most directly reproduced with the source-build commands in the [self-hosting guide](../hosting/self-hosting.md). The `docker` job passes `IDENTIFY_DATA=prebuilt` to every leg it builds. For the CLI image it stages `target/identify-release/share`; run `mise run identify-data` and `node scripts/build-identify-release-data.mjs --tree-only` before that variant. For the webapp image it stages the built packs under `target/identify-data/v1`; before that variant, run:
+
+```bash
+mise run identify-data
+rm -rf target/identify-data/v1
+mkdir -p target/identify-data
+cp -a crates/rom-weaver-cli/data/identify/v1 target/identify-data/v1
+```
 
 `docker-prebuilt` is `docker build --file packages/rom-weaver-webapp/Dockerfile --build-arg DIST=prebuilt .` with the bundle staged under `prebuilt/`. Every selected CLI leg in `docker` also smoke-tests the `BINARY=prebuilt` (with `IDENTIFY_DATA=prebuilt` and `DOCS=prebuilt`) release path using stub files.
 

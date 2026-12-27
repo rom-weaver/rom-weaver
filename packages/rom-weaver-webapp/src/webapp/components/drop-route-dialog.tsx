@@ -48,7 +48,7 @@ type DropRouteDialogProps = {
   /** The workflow's navigation icon, shown beside its choice. */
   iconFor?: (view: WebappView) => ReactNode;
   /** The nav label of a workflow that has no route-specific name here. */
-  labelFor: (view: WebappView) => string;
+  labelFor: (view: WebappView, localizer: Localizer) => string;
   onCancel: () => void;
   onDeliver: (view: WebappView, files: File[]) => void;
   request: DropRouteRequest;
@@ -175,7 +175,7 @@ const DropRouteDialog = ({ iconFor, labelFor, onCancel, onDeliver, request }: Dr
   const localizer = useUiLocalizer();
   const page = (view: WebappView) => {
     const id = PAGE_NAMES[view];
-    return id ? localizer.message(id) : labelFor(view);
+    return id ? localizer.message(id) : labelFor(view, localizer);
   };
   const option = (view: WebappView, note: MessageId, label = page(view)): RouteOption => ({
     label,

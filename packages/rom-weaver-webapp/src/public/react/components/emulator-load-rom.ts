@@ -487,11 +487,11 @@ const ownIngestOutputs = (outputs: readonly ArchiveOutput[]) => {
   };
 };
 
-type IngestResult = Awaited<ReturnType<BrowserApi["ingestRom"]>>["result"];
+type RomIngestResult = Awaited<ReturnType<BrowserApi["ingestRom"]>>["result"];
 
 /** A plain ROM file, which plays from the file the visitor gave. */
 const loadCopiedInPlaceRom = async (
-  bare: IngestResult["assets"][number],
+  bare: RomIngestResult["assets"][number],
   blob: Blob,
   fileName: string,
 ): Promise<LoadedEmulatorRom> => {

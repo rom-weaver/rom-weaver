@@ -60,6 +60,7 @@ import { triggerBrowserDownload } from "./browser-download.ts";
 import type { ParsedIngestRomAsset } from "../../types/ingest.ts";
 import type { BrowserIdentifyPack } from "./identify-packs.ts";
 import { createBrowserRuntimeVfsIo } from "./browser-runtime-vfs.ts";
+import { stageHackLinks } from "./stage-hack-links.ts";
 import { createBrowserArchiveRuntime, stageArchiveInputs } from "./workflow-runtime-archive.ts";
 import { createBrowserChdRuntime, stripPrimaryChdTrackSuffix } from "./workflow-runtime-chd.ts";
 import { createBrowserDcpApply } from "./workflow-runtime-dcp.ts";
@@ -456,6 +457,7 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
     checksumAlgorithms,
     identify,
     identifyAllRomEntries,
+    includeHackLinks,
     identifyBounded,
     preserveNestedFormats,
     select,
@@ -492,6 +494,8 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
       const identifySelection = getIdentifySelection(identifyAllRomEntries, select, identifyPacks.entryNames);
       const stagedPacks = await stageIdentifyPacks(workerIo, identifyPacks.packs, { logLevel, onLog });
       staged.push(...stagedPacks);
+      const hackLinks = stagedPacks.length ? await stageHackLinks(workerIo, { includeHackLinks, signal }) : [];
+      staged.push(...hackLinks);
       const result = await invokeRomWeaverIngestWorker(
         {
           preserveNestedFormats,
@@ -500,6 +504,7 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
             identifySelection,
           ),
           ...toIngestNameOptions(stagedPacks, fileName),
+          hackLinksPath: hackLinks[0]?.filePath,
           knownInputPaths: staged.map((entry) => entry.filePath),
           logLevel,
           outDirPath: outputScope.rootPath,

@@ -131,7 +131,7 @@ fn normalize_into(text: &str, out: &mut String) {
     }
 }
 
-fn normalize(text: &str) -> String {
+pub(super) fn normalize(text: &str) -> String {
     let mut out = String::new();
     normalize_into(text, &mut out);
     out

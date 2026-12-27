@@ -62,6 +62,7 @@ pub struct ChecksumCommand {
         arg(
             short = 's',
             long = "select",
+            value_name = "GLOB",
             help = SELECT_HELP
         )
     )]
@@ -118,7 +119,7 @@ pub struct ChecksumCommand {
             long,
             value_name = "BYTES",
             value_parser = parse_byte_count,
-            help = "How many bytes to hash from --start, in decimal or 0x hexadecimal. Defaults to the rest of the file"
+            help = "How many bytes to hash from --start, in decimal or 0x hexadecimal [default: the rest of the file]"
         )
     )]
     #[cfg_attr(feature = "typescript-types", ts(optional))]

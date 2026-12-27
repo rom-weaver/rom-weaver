@@ -694,7 +694,7 @@ impl CliApp {
         for source in [&args.rom, &args.patch] {
             if rom_weaver_core::paths_refer_to_same_file(source, &output) {
                 return self.plan_failed(command, OperationFamily::Patch,
-                    "PPF undo output and source resolve to the same file; choose a different --output path");
+                    "patch undo output and source resolve to the same file; choose a different --output path");
             }
         }
         if let Err(error) = Self::check_tool_output_available(&output, args.force) {

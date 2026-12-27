@@ -11,6 +11,7 @@ Do not mount rom-weaver at the root of an origin that also serves other apps. At
 
 - [Docker](#docker)
   - [Run the published image](#run-the-published-image)
+    - [Make certificates readable](#make-certificates-readable)
   - [Run with Compose](#run-with-compose)
   - [Seed default settings](#seed-default-settings)
 - [Static files](#static-files)
@@ -50,7 +51,20 @@ docker run --detach --name rom-weaver-webapp \
   ghcr.io/rom-weaver/rom-weaver-webapp:latest
 ```
 
-Place `fullchain.pem` and `privkey.pem` in `./certs`, then open `https://localhost:8443/`. Without both files, the image generates a self-signed certificate for local testing only.
+Place `fullchain.pem` and `privkey.pem` in `./certs`, make them [readable by the server user](#make-certificates-readable), then open `https://localhost:8443/`. With neither file, the image generates a self-signed certificate for local testing only. With only one, the container does not start.
+
+#### Make certificates readable
+
+The server does not run as root, and ACME tools usually write `privkey.pem` for root only. If the server user cannot read both files, the container stops with `HTTPS_CERT and HTTPS_KEY must point to readable certificate files`. Give that user its own copy instead of making the key readable by everyone:
+
+```bash
+server_uid="$(docker run --rm --entrypoint id ghcr.io/rom-weaver/rom-weaver-webapp:latest -u)"
+sudo install -d -m 0700 -o "$server_uid" certs
+sudo install -m 0400 -o "$server_uid" \
+  /path/to/fullchain.pem /path/to/privkey.pem certs/
+```
+
+With rootless Docker or user namespace remapping, use the host user ID that the container's user maps to. After each renewal, copy the files again and restart the container.
 
 ### Run with Compose
 
@@ -67,7 +81,7 @@ docker compose up --detach
 curl --fail --silent --show-error http://localhost:8080/health
 ```
 
-Only Docker with Compose is required. For a source build, clone the repository and run `docker compose up --build --detach` there. Docker installs Rust, WASI SDK, Binaryen, and Node.js; the first WASM build takes several minutes.
+Only Docker with Compose 2.24.0 or later is required; older versions reject the template's optional `env_file`. For a source build, clone the repository and run `docker compose up --build --detach` there. Docker installs Rust, WASI SDK, Binaryen, and Node.js; the first WASM build takes several minutes.
 
 To use another host port:
 
@@ -99,7 +113,7 @@ The proxy strips the prefix, so the container cannot see it. `BASE_PATH` tells t
 
 For a dedicated subdomain, route its `/` location to the same container.
 
-Without a proxy, enable container HTTPS. Without a certificate pair, it generates a seven-day self-signed certificate for `localhost`:
+Without a proxy, enable container HTTPS. With neither certificate file in the mounted directory, it generates a seven-day self-signed certificate for `localhost`:
 
 ```bash
 HTTPS_PORT=8443 docker compose up --detach
@@ -107,7 +121,7 @@ HTTPS_PORT=8443 docker compose up --detach
 
 Open `https://localhost:8443/`. Bypassing the browser warning may still block service-worker registration. Install/trust the certificate for local testing; use a trusted certificate elsewhere.
 
-Mount a trusted `fullchain.pem` and `privkey.pem` pair using `HTTPS_CERT_DIR`:
+Mount a trusted `fullchain.pem` and `privkey.pem` pair using `HTTPS_CERT_DIR`. The server user must be able to [read both files](#make-certificates-readable), or the container stops and Compose keeps restarting it:
 
 ```bash
 HTTPS_PORT=8443 HTTPS_CERT_DIR=/path/to/certs \

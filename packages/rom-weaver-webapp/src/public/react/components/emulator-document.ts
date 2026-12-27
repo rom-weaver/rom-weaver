@@ -139,6 +139,26 @@ const DOLPHIN_SYSTEM_DIR = "/home/web_user/retroarch/system/";
  */
 const SINGLE_THREADED_CORES: ReadonlySet<string> = new Set(["segaSaturn"]);
 
+/** The cores that `vendor/emulatorjs.lock.json` pins. */
+const SHIPPED_CORES: readonly string[] = [
+  "azahar",
+  "dolphin",
+  "fceumm",
+  "gambatte",
+  "genesis_plus_gx",
+  "handy",
+  "melonds",
+  "mgba",
+  "mupen64plus_next",
+  "pcsx_rearmed",
+  "ppsspp",
+  "prosystem",
+  "smsplus",
+  "snes9x",
+  "tabstationtoo",
+  "yabause",
+];
+
 /**
  * Core options applied by default for one core only. The yabause core emulates
  * a RAM expansion cartridge that some Saturn games need to boot and that a few
@@ -150,7 +170,8 @@ const CORE_DEFAULT_OPTIONS: Readonly<Record<string, Readonly<Record<string, stri
 };
 
 /**
- * Drop a previously saved "Disabled" choice for either hidden setting.
+ * Drop a previously saved "Disabled" choice for either hidden setting. Also
+ * drop a saved unshipped core, which the Core row would show as "undefined".
  * EmulatorJS stores per game settings under `ejs-<id>-settings` and a stored
  * value beats `EJS_defaultOptions`, so hiding a row does not undo a choice
  * already made in it. Safe to delete once no such saved setting can be in the
@@ -159,6 +180,7 @@ const CORE_DEFAULT_OPTIONS: Readonly<Record<string, Readonly<Record<string, stri
 const CLEAR_HIDDEN_SETTINGS = `
       (() => {
         const hidden = ['ejs_threads', 'webgl2Enabled'];
+        const shipped = ${JSON.stringify(SHIPPED_CORES)};
         // One try per key: a single unparseable or hand-edited entry must not
         // stop the other games from being cleaned up.
         for (let index = 0; index < localStorage.length; index += 1) {
@@ -168,6 +190,8 @@ const CLEAR_HIDDEN_SETTINGS = `
             const stored = JSON.parse(localStorage.getItem(key));
             if (!stored || !(stored.settings instanceof Object)) continue;
             const stale = hidden.filter((name) => name in stored.settings);
+            const core = stored.settings.retroarch_core;
+            if (core && !shipped.includes(core)) stale.push('retroarch_core');
             if (!stale.length) continue;
             for (const name of stale) delete stored.settings[name];
             localStorage.setItem(key, JSON.stringify(stored));
@@ -217,8 +241,8 @@ const TOLERATE_WAKE_LOCK_DENIAL = `{const w=navigator.wakeLock,r=w?.request?.bin
 
 /**
  * Fix three EmulatorJS behaviors before `loader.js` runs. The nightly loads as
- * a module and never sets `window.EmulatorJS`, so its class cannot be patched
- * and the finished player on `window.EJS_emulator` is the only hook.
+ * a module and never sets `window.EmulatorJS`. These hook the finished player
+ * on `window.EJS_emulator` instead.
  *
  * Its constructor asks `cdn.emulatorjs.org` for the latest version when the
  * hostname is `localhost`/`127.0.0.1`, a third-party request that this app
@@ -1045,6 +1069,31 @@ const createGameCubeCardScript = (saveId: string) => `
         });
       })();`;
 
+/**
+ * Limit EmulatorJS to shipped cores, because saving another core stops the game from starting. Its constructor can
+ * already download a core, so the loader imports a wrapper that patches the class first.
+ *
+ * Saved settings never hold `webgl2Enabled`. Without a value, EmulatorJS asks for a `-legacy` core.
+ */
+const createShippedCoresScript = (dataUrl: string) => `
+      (() => {
+        const player = new URL(${toScriptString(dataUrl)} + 'emulator.min.js', document.baseURI).href;
+        const wrapper = \`
+          import EmulatorJS from \${JSON.stringify(player)};
+          const shipped = new Set(${JSON.stringify(SHIPPED_CORES)});
+          const getCores = EmulatorJS.prototype.getCores;
+          EmulatorJS.prototype.getCores = function () {
+            const systems = Object.entries(getCores.call(this));
+            return Object.fromEntries(systems.map(([system, cores]) => [system, cores.filter((core) => shipped.has(core))]));
+          };
+          const preGetSetting = EmulatorJS.prototype.preGetSetting;
+          EmulatorJS.prototype.preGetSetting = function (name) {
+            return name === 'webgl2Enabled' ? 'enabled' : preGetSetting.call(this, name);
+          };
+          export default EmulatorJS;\`;
+        window.EJS_paths = { 'emulator.min.js': URL.createObjectURL(new Blob([wrapper], { type: 'text/javascript' })) };
+      })();`;
+
 const playerControlsScript = (gameName: string, options: EmulatorDocumentOptions) =>
   createPlayerControlsScript(toScriptString(options.saveId || gameName), toScriptString(options.gameLabel || gameName));
 
@@ -1058,9 +1107,10 @@ const dolphinPlayerScripts = (gameName: string, { headless, saveId, wii }: Emula
     <script>${createGameCubeCardScript(saveId || gameName)}</script>`
     }`;
 
-const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDocumentOptions) => `
+const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, options: EmulatorDocumentOptions) => `
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
-    <script>${PREPARE_EMULATORJS}</script>${core === "3ds" ? coreErrorsScript(gameName, options) : ""}
+    <script>${PREPARE_EMULATORJS}</script>
+    <script>${createShippedCoresScript(dataUrl)}</script>${core === "3ds" ? coreErrorsScript(gameName, options) : ""}
     <script>${createFast7zScript()}</script>
     <script>${core === PS2_CORE ? createPs2DiscScript(!options.headless) : gameFileScript(gameName, core)}</script>${
       core === PS2_CORE
@@ -1238,10 +1288,10 @@ const createEmulatorDocument = (
       EJS_gameName = ${toScriptString(gameName)};
       EJS_gameUrl = ${toScriptString(emulatorGameUrl)};
       EJS_pathtodata = ${toScriptString(dataUrl)};
-${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` : ""}${externalFiles}${systemFiles}    </script>${playerBridgeScripts(gameName, core, options)}
+${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` : ""}${externalFiles}${systemFiles}    </script>${playerBridgeScripts(dataUrl, gameName, core, options)}
     <script src="${dataUrl}loader.js"></script>
   </body>
 </html>`;
 };
 
-export { createEmulatorDocument, createEmulatorGameIdentity, hashString };
+export { createEmulatorDocument, createEmulatorGameIdentity, hashString, SHIPPED_CORES };
