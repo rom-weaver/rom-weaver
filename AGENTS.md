@@ -26,7 +26,7 @@ mise run machete                                   # unused Rust dependencies
 mise run build-wasm-fast                           # wasm build for local development (needs WASI SDK v33+)
 mise run build-wasm-prod                           # optimized wasm build for performance and size work
 npm --prefix packages/rom-weaver-webapp run dev     # webapp dev server
-npm --prefix packages/rom-weaver-webapp run lint    # oxfmt + biome (CSS) + oxlint + tsc + browser-compat + knip
+npm --prefix packages/rom-weaver-webapp run lint    # oxfmt + biome (CSS) + oxlint + tsc + browser-compat + knip + complexity baseline
 npm --prefix packages/rom-weaver-webapp run test:browser:wasm  # wasm-layer browser tests
 ```
 
