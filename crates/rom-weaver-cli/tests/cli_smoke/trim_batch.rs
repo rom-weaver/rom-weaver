@@ -290,7 +290,7 @@ fn trim_recursively_scans_directories_by_default() {
 }
 
 #[test]
-fn trim_on_a_directory_is_quiet_unless_verbose() {
+fn trim_on_a_directory_names_the_file_it_chose() {
     let temp = setup_temp_dir();
     let root = temp.child("input");
     fs::create_dir_all(root.path()).expect("mkdir");
@@ -303,10 +303,9 @@ fn trim_on_a_directory_is_quiet_unless_verbose() {
     let root_s = root.path().to_str().expect("path");
 
     let quiet = command_output_with_env(&["trim", "--input", root_s], &[], 0);
-    assert!(
-        quiet.stdout.is_empty(),
-        "stdout: {}",
-        String::from_utf8_lossy(&quiet.stdout)
+    assert_eq!(
+        String::from_utf8_lossy(&quiet.stdout).trim_end(),
+        rom.path().with_extension("trim.nds").display().to_string()
     );
     assert!(rom.path().with_extension("trim.nds").exists());
 

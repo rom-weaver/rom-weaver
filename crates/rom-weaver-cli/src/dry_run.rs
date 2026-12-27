@@ -470,6 +470,25 @@ impl CliApp {
                 return outcome;
             }
         }
+        // Only a container is unpacked; a bare file is read in place.
+        if self
+            .containers
+            .probe(&args.input)
+            .is_some_and(|handler| !handler.is_self_contained_rom(&args.input))
+            && let Err(error) =
+                super::ingest_command::ensure_ingest_output_free(&args.output, args.force)
+        {
+            return self.finish(
+                command,
+                OperationReport::failed_with_error(
+                    OperationFamily::Command,
+                    Some(command.to_string()),
+                    "validate",
+                    error,
+                    None,
+                ),
+            );
+        }
         self.plan_succeeded(
             command,
             OperationFamily::Command,
@@ -542,7 +561,7 @@ impl CliApp {
     }
 
     fn plan_weave_create_dry_run(&self, args: &WeaveCreateCommand) -> AppRunOutcome {
-        let command = "bundle-create";
+        let command = "weave-create";
         if let Some(rom) = &args.rom
             && let Some(outcome) = self.plan_readable_file(command, OperationFamily::Command, rom)
         {
@@ -592,7 +611,7 @@ impl CliApp {
     }
 
     fn plan_weave_parse_dry_run(&self, args: &WeaveParseCommand) -> AppRunOutcome {
-        let command = "bundle-parse";
+        let command = "weave-parse";
         if let Some(outcome) =
             self.plan_readable_file(command, OperationFamily::Command, &args.input)
         {
@@ -1014,12 +1033,12 @@ impl CliApp {
                 | "checksum"
                 | "identify"
                 | "patch-validate"
-                | "bundle-schema"
+                | "weave-schema"
                 | "formats"
                 | "completions"
                 | "man"
                 | "plan-extract-batch"
-        ) || (command == "bundle-parse" && writes.is_empty());
+        ) || (command == "weave-parse" && writes.is_empty());
         self.plan_report(
             command,
             family,

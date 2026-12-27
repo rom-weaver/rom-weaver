@@ -140,9 +140,10 @@ impl CliApp {
             || args.level.is_some()
             || args.rvz_block_size.is_some()
             || args.split_bin
+            || args.parent.is_some()
         {
             return Err(validation(
-                "--codec, --level, --rvz-block-size, and --split-bin do not apply to a patch; leave them out, or leave out --original to convert a ROM or disc image",
+                "--codec, --level, --rvz-block-size, --split-bin, and --parent do not apply to a patch; leave them out, or leave out --original to convert a ROM or disc image",
             ));
         }
         for path in [args.input.as_path(), original] {

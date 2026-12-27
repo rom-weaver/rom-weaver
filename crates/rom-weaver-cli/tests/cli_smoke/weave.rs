@@ -6486,7 +6486,7 @@ fn weave_archive_prefers_canonical_over_legacy_in_either_order() {
             "ROM-WEAVER-WEAVE.JSON"
         );
         assert_eq!(terminal["details"]["bundle"]["bundle"]["version"], 1);
-        assert_eq!(terminal["command"], "bundle-parse");
+        assert_eq!(terminal["command"], "weave-parse");
         let restored: rom_weaver_app::BundleParseResult =
             serde_json::from_value(terminal["details"]["bundle"].clone())
                 .expect("old typed parse reader");

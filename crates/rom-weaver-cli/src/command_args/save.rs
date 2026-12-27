@@ -41,7 +41,12 @@ pub struct SaveCreateCommand {
     pub assignments: Vec<String>,
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        arg(short, long, value_name = "PATH", help = "Where to write the new save")
+        arg(
+            short,
+            long,
+            value_name = "PATH",
+            help = "Where to write the new save. Required unless --dry-run is used"
+        )
     )]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub output: Option<PathBuf>,

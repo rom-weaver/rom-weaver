@@ -221,7 +221,7 @@ fn every_explicit_file_output_command_confirms_its_write() {
     let reporter = confirmation_reporter("out.bin", true, false);
     for command in [
         "playlist",
-        "bundle-create",
+        "weave-create",
         "save-create",
         "save-set",
         "patch-undo",
