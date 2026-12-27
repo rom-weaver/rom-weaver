@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { saveRemoteServer } from "../../../src/lib/remote/remote-server.ts";
 import { ServerFilesContext } from "../../../src/public/react/components/ds/server-files-context.tsx";
@@ -59,6 +59,7 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("Add files with a server", () => {
@@ -129,5 +130,40 @@ describe("Add files with a server", () => {
     expect(await screen.findByText(/gone/)).toBeTruthy();
     expect(dispose).toHaveBeenCalledOnce();
     expect(onFiles).not.toHaveBeenCalled();
+  });
+
+  it("draws the sidebar, a path and a footer on a wide screen", async () => {
+    useServer();
+    listRemoteFolder.mockResolvedValue([{ ...entry("gba/"), kind: "folder", modifiedAt: 0 }]);
+    opensPicker(renderDropZone());
+
+    expect(await screen.findByRole("button", { name: "Open gba/" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Change server" }).textContent).toBe("Change server");
+    expect(screen.getByText("0 selected")).toBeTruthy();
+    expect(
+      (within(screen.getByRole("dialog")).getByRole("button", { name: "Add files" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    listRemoteFolder.mockResolvedValue([]);
+    fireEvent.click(screen.getByRole("button", { name: "Open gba/" }));
+
+    expect(await screen.findByText("Nothing to add here")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps the compact list on a phone", async () => {
+    useServer();
+    vi.stubGlobal("matchMedia", () => ({
+      addEventListener: () => undefined,
+      matches: true,
+      removeEventListener: () => undefined,
+    }));
+    opensPicker(renderDropZone({ accept: ".nes" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Select a.nes" }));
+
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Add 1 file" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Choose from this device" })).toBeTruthy();
   });
 });

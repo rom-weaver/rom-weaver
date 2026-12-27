@@ -6,6 +6,7 @@ import { useKeptZip } from "../../webapp/use-kept-zip.ts";
 import { SecondaryOutputJob } from "./apply-output-fields.tsx";
 import { Notice } from "./components/ds/feedback.tsx";
 import { useUiLocalizer } from "./settings-context.tsx";
+import { useServerAddFiles } from "./use-server-add-files.tsx";
 
 export type Msu1Selection = {
   files: File[];
@@ -87,11 +88,14 @@ const PackProblems = ({ result }: { result: BrowserMsu1Plan }) => {
   );
 };
 
+const MSU1_FILES_ACCEPT = ".msu,.pcm,.zip,.msu1";
+
 /** Folder and file pickers for the pack. */
 const PackPickers = ({ disabled, onFiles }: { disabled: boolean; onFiles: (files: File[]) => void }) => {
   const localizer = useUiLocalizer();
   const filesInputRef = useRef<HTMLInputElement | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
+  const server = useServerAddFiles(filesInputRef, { accept: MSU1_FILES_ACCEPT, multiple: true, onPick: onFiles });
   const onChange = (event: ChangeEvent<HTMLInputElement>) => {
     const list = event.currentTarget.files;
     if (list?.length) onFiles([...list]);
@@ -122,13 +126,14 @@ const PackPickers = ({ disabled, onFiles }: { disabled: boolean; onFiles: (files
         </button>
       </div>
       <input
-        accept=".msu,.pcm,.zip,.msu1"
+        accept={MSU1_FILES_ACCEPT}
         aria-hidden="true"
         className="sr-only"
         hidden
         id="rom-weaver-msu1-files-input"
         multiple
         onChange={onChange}
+        onClick={server.onClick}
         ref={filesInputRef}
         tabIndex={-1}
         type="file"
@@ -146,6 +151,7 @@ const PackPickers = ({ disabled, onFiles }: { disabled: boolean; onFiles: (files
         tabIndex={-1}
         type="file"
       />
+      {server.dialog}
     </>
   );
 };

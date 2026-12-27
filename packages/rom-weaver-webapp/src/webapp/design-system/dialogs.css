@@ -797,8 +797,8 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
 }
 .rw-app .rfb-lead {
   color: var(--thread-text);
@@ -835,7 +835,7 @@
   white-space: nowrap;
 }
 .rw-app .rfb-where h3 {
-  font-size: 0.84rem;
+  font-size: 0.94rem;
   font-weight: 700;
 }
 .rw-app .rfb-where p {
@@ -858,9 +858,9 @@
   gap: var(--sp-s);
   align-items: center;
   width: 100%;
-  min-height: 44px;
+  min-height: 52px;
   padding: var(--sp-xs) var(--sp-m);
-  font-size: 0.84rem;
+  font-size: 0.94rem;
   color: var(--ink);
   text-align: start;
   cursor: pointer;
@@ -897,9 +897,15 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.rw-app .rfb-size {
+.rw-app .rfb-details {
+  display: flex;
   flex: none;
-  font-size: 0.72rem;
+  gap: var(--sp-s);
+}
+.rw-app .rfb-size,
+.rw-app .rfb-date {
+  flex: none;
+  font-size: 0.75rem;
   color: var(--ink-3);
 }
 .rw-app .rfb-check {
@@ -950,6 +956,164 @@
   justify-content: flex-end;
   padding: var(--sp-s) var(--sp-m);
   border-block-start: 1px solid var(--seam);
+}
+.rw-app .rfb-empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-s);
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-xl) var(--sp-l);
+  text-align: center;
+}
+.rw-app .rfb-empty > svg {
+  width: 36px;
+  height: 36px;
+  color: var(--ink-3);
+}
+.rw-app .rfb-empty h4,
+.rw-app .rfb-empty p {
+  margin: 0;
+}
+.rw-app .rfb-empty h4 {
+  font-size: 1rem;
+}
+.rw-app .rfb-empty p {
+  font-size: 0.85rem;
+  color: var(--ink-3);
+}
+/* The wide dialog: places to add from, the open folder as a table, and its actions. */
+.rw-app .rfb-wide {
+  flex: 1 1 auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+.rw-app .rfb-split {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.rw-app .rfb-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--sp-xs);
+  width: 220px;
+  padding: var(--sp-s);
+  background: var(--well);
+  border-inline-end: 1px solid var(--seam);
+}
+.rw-app .rfb-place {
+  display: flex;
+  gap: var(--sp-s);
+  align-items: center;
+  min-height: 48px;
+  padding: var(--sp-xs) var(--sp-s);
+  font-size: 0.85rem;
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-s);
+}
+.rw-app .rfb-place span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rw-app .rfb-place small {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--ink-3);
+}
+.rw-app .rfb-place > svg {
+  color: var(--thread-text);
+}
+@media (hover: hover) {
+  .rw-app .rfb-place:hover {
+    background: color-mix(in oklab, var(--thread) 10%, transparent);
+  }
+}
+.rw-app .rfb-place:active,
+.rw-app .rfb-place[aria-current="true"] {
+  background: color-mix(in oklab, var(--thread) 10%, transparent);
+}
+.rw-app .rfb-change {
+  margin-block-start: auto;
+}
+.rw-app .rfb-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.rw-app .rfb-wide .rfb-bar {
+  padding-inline-start: var(--sp-l);
+  background: transparent;
+  border-block-end-color: var(--seam-soft);
+}
+.rw-app .rfb-crumbs {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--sp-xs);
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.rw-app .rfb-crumbs button {
+  min-height: 44px;
+  padding: 0;
+  color: var(--thread-text);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+.rw-app .rfb-columns,
+.rw-app .rfb-wide .rfb-list .rfb-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 8rem 5.5rem;
+  column-gap: var(--sp-m);
+  align-items: center;
+  padding-inline: var(--sp-l);
+}
+.rw-app .rfb-columns {
+  min-height: 32px;
+  font-size: 0.72rem;
+  color: var(--ink-3);
+  border-block-end: 1px solid var(--seam);
+}
+.rw-app .rfb-wide .rfb-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+.rw-app .rfb-wide .rfb-list .rfb-row {
+  min-height: 44px;
+  font-size: 0.85rem;
+}
+.rw-app .rfb-wide .rfb-details {
+  display: contents;
+}
+.rw-app .rfb-columns .rfb-size,
+.rw-app .rfb-wide .rfb-size {
+  text-align: end;
+}
+.rw-app .rfb-wide .rfb-empty {
+  flex: 1 1 auto;
+}
+.rw-app .rfb-wide > .rfb-foot {
+  gap: var(--sp-s);
+  align-items: center;
+}
+.rw-app .rfb-count {
+  flex: 1 1 auto;
+  font-size: 0.8rem;
+  color: var(--ink-3);
 }
 
 /* Archive candidate picker */

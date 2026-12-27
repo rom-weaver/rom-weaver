@@ -384,6 +384,11 @@ msgstr "{count} pendentes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.selectedCount"
+msgstr "{count} selecionados"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "candidate.warningCount"
 msgstr "{count} aviso(s)"
 
@@ -874,8 +879,18 @@ msgstr "Adicionar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.pick"
+msgstr "Adicionar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.selection.addSelected"
 msgstr "Adicionar {count} selecionados"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.pickNamed"
+msgstr "Adicionar {fileName}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -921,11 +936,6 @@ msgstr "Adicione uma ROM e os patches, uma ROM original e uma editada, ou uma RO
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.weaveDescription"
 msgstr "Adicione uma ROM e os patches, defina a ordem e salve tudo como um weave: um arquivo com os patches, a ordem e os checksums, pronto para outras pessoas aplicarem."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.add"
-msgstr "Adicionar um servidor"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -991,6 +1001,11 @@ msgstr "Adicionar arquivos"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.addFiles"
 msgstr "Adicionar arquivos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.settingsNote"
+msgstr "“Adicionar arquivos” lista este servidor em todas as páginas, e o Emulador executa ROMs dele. As alterações são salvas enquanto você digita. A senha é esquecida quando você fecha a aba."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1524,6 +1539,11 @@ msgstr "Voltar ao topo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.backToRoot"
+msgstr "Voltar ao seu servidor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.resumed"
 msgstr "De volta onde você parou"
 
@@ -1759,12 +1779,12 @@ msgstr "Não é possível renomear estes discos: {reason}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.cancel"
+msgid "ui.player.cancel"
 msgstr "Cancelar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.cancel"
+msgid "ui.remoteLibrary.cancel"
 msgstr "Cancelar"
 
 #. js-lingui-explicit-id
@@ -2261,36 +2281,6 @@ msgstr "Escolher arquivos"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.chooseChecksumFiles"
 msgstr "Escolher arquivos para calcular o checksum"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.emptyFiles"
-msgstr "Esta pasta não tem pastas nem arquivos."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.pick"
-msgstr "Adicionar"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.pickNamed"
-msgstr "Adicionar {fileName}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.select"
-msgstr "Selecionar"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.selected"
-msgstr "Selecionado"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.selectNamed"
-msgstr "Selecionar {fileName}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5514,6 +5504,11 @@ msgstr "modo {mode}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.columnModified"
+msgstr "Modificado"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.step.modified"
 msgstr "Modificada"
 
@@ -5625,6 +5620,11 @@ msgstr "Nome"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.name"
+msgstr "Nome"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.columnName"
 msgstr "Nome"
 
 #. js-lingui-explicit-id
@@ -5929,6 +5929,16 @@ msgstr "Não há nada a adicionar nesta prática. Continue."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.emptyTitle"
+msgstr "Nada para adicionar aqui"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.emptyPlayTitle"
+msgstr "Nada para jogar aqui"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.current"
 msgstr "Atual"
 
@@ -6069,17 +6079,17 @@ msgstr "Só esta página guarda sua posição. Fechar o jogo a perde."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.open"
-msgstr "Abrir"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.player.open"
 msgstr "Abrir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.open"
+msgstr "Abrir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.open"
 msgstr "Abrir"
 
 #. js-lingui-explicit-id
@@ -6781,11 +6791,6 @@ msgstr "Jogar ou pausar"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.toolTest"
 msgstr "Jogar ROMs"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.description"
-msgstr "Jogue ROMs do seu próprio servidor WebDAV, web ou S3. Cada uma que você jogar também é salva em ROMs guardadas para jogar sem conexão."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8284,6 +8289,11 @@ msgstr "Sega Saturn"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.selectNamed"
+msgstr "Selecionar {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.selection.selectAll"
 msgstr "Selecionar tudo"
 
@@ -8480,6 +8490,11 @@ msgstr "Simples"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.size"
+msgstr "Tamanho"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.columnSize"
 msgstr "Tamanho"
 
 #. js-lingui-explicit-id
@@ -9084,11 +9099,6 @@ msgstr "O emulador está demorando para carregar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.settingsNote"
-msgstr "“Adicionar arquivos” lista este servidor em todas as páginas, e o Emulador executa ROMs dele. As alterações são salvas enquanto você digita. A senha é esquecida quando você fecha a aba."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.drop.applyBeforeTestBody"
 msgstr "O emulador executa a ROM como ela está. Aplique os patches primeiro e depois jogue o resultado."
 
@@ -9514,6 +9524,11 @@ msgstr "Este CHD contém um CD com mais de uma trilha. Escolha como gravar as tr
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.thisDevice"
+msgstr "Este dispositivo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.dialogTitle"
 msgstr "Não foi possível abrir"
 
@@ -9524,8 +9539,13 @@ msgstr "O checksum deste arquivo não corresponde ao esperado. Confira se você 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.emptyFiles"
+msgstr "Esta pasta não tem arquivos que esta página possa usar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.empty"
-msgstr "Esta pasta não tem pastas nem ROMs para mostrar."
+msgstr "Esta pasta não tem ROMs que você possa jogar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

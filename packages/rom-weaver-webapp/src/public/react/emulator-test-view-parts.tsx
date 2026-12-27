@@ -8,6 +8,7 @@ import { join } from "./components/ds/cx.ts";
 import { FileProgress, Notice } from "./components/ds/feedback.tsx";
 import { dismissClosedGameNotice, type EmulatorSessionEntry, removeMsu1Pack } from "./emulator-session-store.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
+import { useServerAddFiles } from "./use-server-add-files.tsx";
 import { StorageFullRecovery } from "./storage-full-recovery.tsx";
 import type { SaveLoadStatus } from "./use-emulator-save-report.ts";
 
@@ -215,6 +216,7 @@ const Msu1Controls = ({
 }) => {
   const localizer = useUiLocalizer();
   const msu1InputRef = useRef<HTMLInputElement>(null);
+  const server = useServerAddFiles(msu1InputRef, { accept: ".msu,.pcm,.zip,.msu1", multiple: true, onPick: onFiles });
   if (game.core !== "snes") return null;
   return (
     <>
@@ -229,9 +231,11 @@ const Msu1Controls = ({
             if (!files.length) return;
             onFiles(files);
           }}
+          onClick={server.onClick}
           ref={msu1InputRef}
           type="file"
         />
+        {server.dialog}
         <button
           className="btn ghost slim"
           disabled={disabled}

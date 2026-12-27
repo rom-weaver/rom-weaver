@@ -480,6 +480,11 @@ msgstr "{count} pendientes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.selectedCount"
+msgstr "{count} seleccionados"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "candidate.warningCount"
 msgstr "{count} aviso(s)"
 
@@ -970,8 +975,18 @@ msgstr "Añadir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.pick"
+msgstr "Añadir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.selection.addSelected"
 msgstr "Añadir {count} seleccionados"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.pickNamed"
+msgstr "Añadir {fileName}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1017,11 +1032,6 @@ msgstr "Añade una ROM y sus parches, una ROM original y otra editada, o una ROM
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.weaveDescription"
 msgstr "Añade una ROM y sus parches, fija su orden y guárdalos como weave: un solo archivo con los parches, su orden y las sumas de verificación, listo para que otras personas lo apliquen."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.add"
-msgstr "Añadir un servidor"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1087,6 +1097,11 @@ msgstr "Añadir archivos"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.addFiles"
 msgstr "Añadir archivos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.settingsNote"
+msgstr "Al añadir archivos se muestra este servidor en todas las páginas, y el Emulador ejecuta sus ROM. Los cambios se guardan mientras escribes. La contraseña se olvida al cerrar la pestaña."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1620,6 +1635,11 @@ msgstr "Volver arriba"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.backToRoot"
+msgstr "Volver a tu servidor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.resumed"
 msgstr "De vuelta donde lo dejaste"
 
@@ -1855,12 +1875,12 @@ msgstr "No se pueden renombrar estos discos: {reason}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.cancel"
+msgid "ui.player.cancel"
 msgstr "Cancelar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.cancel"
+msgid "ui.remoteLibrary.cancel"
 msgstr "Cancelar"
 
 #. js-lingui-explicit-id
@@ -2357,36 +2377,6 @@ msgstr "Elegir archivos"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.chooseChecksumFiles"
 msgstr "Elegir archivos para calcular su suma de verificación"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.emptyFiles"
-msgstr "Esta carpeta no tiene carpetas ni archivos."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.pick"
-msgstr "Añadir"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.pickNamed"
-msgstr "Añadir {fileName}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.select"
-msgstr "Seleccionar"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.selected"
-msgstr "Seleccionado"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.selectNamed"
-msgstr "Seleccionar {fileName}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5610,6 +5600,11 @@ msgstr "modo {mode}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.columnModified"
+msgstr "Modificado"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.step.modified"
 msgstr "Modificado"
 
@@ -5721,6 +5716,11 @@ msgstr "Nombre"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.name"
+msgstr "Nombre"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.columnName"
 msgstr "Nombre"
 
 #. js-lingui-explicit-id
@@ -6025,6 +6025,16 @@ msgstr "En esta práctica no hace falta añadir nada. Continúa."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.emptyTitle"
+msgstr "No hay nada que añadir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.emptyPlayTitle"
+msgstr "No hay nada que jugar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.current"
 msgstr "Actual"
 
@@ -6165,17 +6175,17 @@ msgstr "Solo esta página conserva tu posición. Si cierras el juego, se pierde.
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.open"
-msgstr "Abrir"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.player.open"
 msgstr "Abrir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.open"
+msgstr "Abrir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.open"
 msgstr "Abrir"
 
 #. js-lingui-explicit-id
@@ -6877,11 +6887,6 @@ msgstr "Reproducir o pausar"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.toolTest"
 msgstr "Jugar ROMs"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.description"
-msgstr "Juega ROMs desde tu propio servidor WebDAV, web o S3. Cada una que juegues se guarda también en ROMs guardadas para jugar sin conexión."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8380,6 +8385,11 @@ msgstr "Sega Saturn"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.selectNamed"
+msgstr "Seleccionar {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.selection.selectAll"
 msgstr "Seleccionar todo"
 
@@ -8576,6 +8586,11 @@ msgstr "Simple"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.size"
+msgstr "Tamaño"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.columnSize"
 msgstr "Tamaño"
 
 #. js-lingui-explicit-id
@@ -9180,11 +9195,6 @@ msgstr "El emulador está tardando mucho en cargarse."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.settingsNote"
-msgstr "Al añadir archivos se muestra este servidor en todas las páginas, y el Emulador ejecuta sus ROM. Los cambios se guardan mientras escribes. La contraseña se olvida al cerrar la pestaña."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.drop.applyBeforeTestBody"
 msgstr "El emulador ejecuta una ROM tal como está. Aplica primero los parches y luego juega el resultado parcheado."
 
@@ -9610,6 +9620,11 @@ msgstr "Este CHD contiene un CD con más de una pista. Elige cómo escribir las 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.thisDevice"
+msgstr "Este dispositivo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.dialogTitle"
 msgstr "No se pudo abrir"
 
@@ -9620,8 +9635,13 @@ msgstr "La suma de verificación de este archivo no coincide con la esperada. Co
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.emptyFiles"
+msgstr "Esta carpeta no tiene archivos que esta página pueda usar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.empty"
-msgstr "Esta carpeta no tiene carpetas ni ROMs que mostrar."
+msgstr "Esta carpeta no tiene ROMs que puedas jugar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

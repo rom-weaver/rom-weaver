@@ -302,17 +302,17 @@ Use **Protect saves and ROMs from automatic removal** in **Saves & storage** to 
 
 The Emulator can list a folder on a WebDAV server, a web server that lists its folders, or a public S3 bucket, and play ROMs from it. Your browser connects to the server directly.
 
-1. On the Emulator page, under **Load a game**, select **Add a server** in **Your server**. **Settings** opens on the server fields.
+1. Open **Settings** and find **Your server**.
 2. Choose the server type and enter the folder's address. For S3, enter the bucket's address.
 3. For WebDAV or a web folder that asks you to sign in, enter the user name and password. The password is forgotten when you close the tab.
 4. Close **Settings**. The fields save as you type.
-5. Select **Browse**, then **Open** a folder or **Play** a ROM.
+5. On the Emulator page, under **Load a game**, select **Browse**, then open a folder or select a ROM to play it.
 
-Once a server is set up, **Add files** on every page also lists its folder. Select **Choose from this device** there to open a local file instead. Outside the Emulator, **Select** the files you want, then **Add** them, or use **Add** beside a file on a page that takes one. These downloads stay in browser storage until you next open the app.
+Once a server is set up, its folder shows under **Load a game** on the Emulator page. **Add files** on every page lists it too, as do the Home page, the guide pages, and the buttons that replace a patch or add MSU-1 files. To open a local file instead, select **Choose from this device** (on a wide screen, **This device**). Outside the Emulator, tick the files you want and select **Add**, or tap a file on a page that takes one. These downloads stay in browser storage until you next open the app.
 
-To edit or remove the server, select **Change server**, then edit the fields or select **Forget server**.
+To edit or remove the server, select **Change server**, then edit the fields or select **Forget server**. Without a server, no server list shows anywhere.
 
-Each ROM you play from the server is also saved under **Kept ROMs**, so you can play it again offline from there. Selecting **Play** in the server list downloads it again. **Remove** under **Kept ROMs** deletes only the copy in your browser.
+Each ROM you play from the server is also saved under **Kept ROMs**, so you can play it again offline from there. Selecting it in the server list downloads it again. **Remove** under **Kept ROMs** deletes only the copy in your browser.
 
 The server must allow requests from the rom-weaver site with [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS):
 

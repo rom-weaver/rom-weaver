@@ -1,5 +1,4 @@
-import { ChevronLeft, RefreshCw, Server, Settings } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { listRemoteFolder, type RemoteEntry } from "../../lib/remote/remote-directory.ts";
 import { fetchRemoteFile, RemoteFetchError, type RemoteFile } from "../../lib/remote/remote-file-fetch.ts";
@@ -15,18 +14,13 @@ import {
 } from "../../lib/remote/remote-server.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import type { ServerPicker } from "./components/ds/server-files-context.tsx";
-import { type Listing, RemoteFolder } from "./remote-folder-view.tsx";
+import { Breadcrumbs, CompactBar, Footer, Sidebar } from "./remote-browser-chrome.tsx";
+import { RemoteDialogContext } from "./remote-dialog-context.ts";
+import { type Listing, listedEntries, RemoteFolder } from "./remote-folder-view.tsx";
 import { useUiLocalizer } from "./settings-context.tsx";
 import { StorageFullRecovery } from "./storage-full-recovery.tsx";
 
 const ACTIVITY_KEY = "remote-library";
-const parentPath = (path: string) => path.replace(/[^/]+\/$/, "");
-/** The open folder's own name, empty at the root. */
-const folderName = (path: string) => path.split("/").filter(Boolean).at(-1) ?? "";
-/** Where the browser is, without the scheme. */
-const location = (rootUrl: string, path: string) =>
-  `${rootUrl.replace(/^[a-z]+:\/\//i, "").replace(/\/$/, "")}/${path}`;
-
 type Download = { path: string; name: string; loadedBytes: number; totalBytes: number | null };
 
 const openServerSettings = () => {
@@ -56,9 +50,10 @@ const RemoteLibrary = ({
   onPlay,
   onPlayStart,
   picker,
-}: RemoteLibraryProps) => {
+  server,
+}: RemoteLibraryProps & { server: RemoteServer }) => {
   const localizer = useUiLocalizer();
-  const [server] = useState<RemoteServer | null>(readRemoteServer);
+  const dialog = useContext(RemoteDialogContext);
   const [password] = useState(readRemotePassword);
   const [listing, setListing] = useState<Listing | null>(null);
   const [download, setDownload] = useState<Download | null>(null);
@@ -129,7 +124,7 @@ const RemoteLibrary = ({
       setSelected(new Set());
     });
 
-  const browseOnOpenRef = useRef(browseOnOpen && server ? () => void open(server, "") : null);
+  const browseOnOpenRef = useRef(browseOnOpen ? () => void open(server, "") : null);
   useEffect(() => {
     browseOnOpenRef.current?.();
   }, []);
@@ -188,51 +183,12 @@ const RemoteLibrary = ({
     openServerSettings();
   };
 
-  return (
-    <section aria-busy={busy} aria-labelledby={headingId} className="rfb">
-      <div className="rfb-bar">
-        {listing?.path ? (
-          <button
-            aria-label={localizer.message("ui.remoteLibrary.up")}
-            className="rfb-tool"
-            disabled={busy}
-            type="button"
-            onClick={() => server && void open(server, parentPath(listing.path))}
-          >
-            <ChevronLeft aria-hidden="true" />
-          </button>
-        ) : (
-          <span className="rfb-lead">
-            <Server aria-hidden="true" />
-          </span>
-        )}
-        <div className="rfb-where">
-          <h3 id={headingId}>{folderName(listing?.path ?? "") || localizer.message("ui.remoteLibrary.title")}</h3>
-          {server ? <p className="mono">{location(server.rootUrl, listing?.path ?? "")}</p> : null}
-        </div>
-        {server && listing ? (
-          <button
-            aria-label={localizer.message("ui.remoteLibrary.refresh")}
-            className="rfb-tool"
-            disabled={busy}
-            type="button"
-            onClick={() => void open(server, listing.path)}
-          >
-            <RefreshCw aria-hidden="true" />
-          </button>
-        ) : null}
-        {server ? (
-          <button
-            aria-label={localizer.message("ui.remoteLibrary.edit")}
-            className="rfb-tool"
-            title={localizer.message("ui.remoteLibrary.edit")}
-            type="button"
-            onClick={changeServer}
-          >
-            <Settings aria-hidden="true" />
-          </button>
-        ) : null}
-      </div>
+  const openPath = (path: string) => void open(server, path);
+  const entries = listedEntries(listing, picker);
+  const ticked = entries.filter((entry) => selected.has(entry.path));
+  const bar = { busy, onOpen: openPath, path: listing?.path ?? null };
+  const status = (
+    <>
       {error ? (
         <p className="rfb-note is-error" role="status">
           {error}
@@ -252,32 +208,70 @@ const RemoteLibrary = ({
           </button>
         </div>
       ) : null}
-      {server ? (
-        <RemoteFolder
+    </>
+  );
+  const folder = (
+    <RemoteFolder
+      busy={busy}
+      disabled={disabled}
+      entries={entries}
+      listing={listing}
+      onOpen={openPath}
+      onToggle={toggle}
+      onUse={(used) => use(server, used)}
+      picker={picker}
+      selected={selected}
+      wide={!!dialog}
+    />
+  );
+
+  if (dialog) {
+    return (
+      <section aria-busy={busy} aria-label={localizer.message("ui.remoteLibrary.title")} className="rfb rfb-wide">
+        <div className="rfb-split">
+          <Sidebar
+            onChangeServer={changeServer}
+            onChooseFromDevice={dialog.chooseFromDevice}
+            onOpenRoot={() => openPath("")}
+            rootUrl={server.rootUrl}
+          />
+          <div className="rfb-main">
+            <Breadcrumbs {...bar} />
+            {status}
+            {folder}
+          </div>
+        </div>
+        <Footer
           busy={busy}
-          disabled={disabled}
-          listing={listing}
-          onOpen={(path) => void open(server, path)}
-          onToggle={toggle}
-          onUse={(entries) => use(server, entries)}
+          count={ticked.length}
+          onAdd={() => use(server, ticked)}
+          onCancel={dialog.cancel}
           picker={picker}
-          selected={selected}
         />
-      ) : (
-        <div className="rfb-setup">
-          <p>{localizer.message("ui.remoteLibrary.description")}</p>
-          <button className="btn slim ghost" type="button" onClick={changeServer}>
-            {localizer.message("ui.remoteLibrary.add")}
+      </section>
+    );
+  }
+  return (
+    <section aria-busy={busy} aria-labelledby={headingId} className="rfb">
+      <CompactBar {...bar} headingId={headingId} onChangeServer={changeServer} rootUrl={server.rootUrl} />
+      {status}
+      {folder}
+      {ticked.length ? (
+        <div className="rfb-foot">
+          <button className="btn primary" disabled={busy} type="button" onClick={() => use(server, ticked)}>
+            {localizer.message("ui.select.addFiles", { count: ticked.length })}
           </button>
         </div>
-      )}
+      ) : null}
     </section>
   );
 };
 
+/** Shows nothing until a server is set up. */
 const RemoteLibraryPanel = (props: RemoteLibraryProps) => {
   const revision = useSyncExternalStore(subscribeRemoteServer, readRemoteServerRevision);
-  return <RemoteLibrary key={revision} {...props} />;
+  const server = readRemoteServer();
+  return server ? <RemoteLibrary key={revision} {...props} server={server} /> : null;
 };
 
 export { RemoteLibraryPanel };

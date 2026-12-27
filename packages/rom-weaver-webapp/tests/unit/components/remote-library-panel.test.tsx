@@ -83,23 +83,35 @@ describe("RemoteLibraryPanel", () => {
 
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
-    expect(screen.getByRole("button", { name: "Add a server" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Browse" })).toBeNull();
   });
 
-  it("opens Settings on the server to add or change it", () => {
+  it("shows only once a server is set up, and opens Settings to change it", () => {
     const opened = vi.fn();
     const listener = (event: Event) => opened((event as CustomEvent<string>).detail);
     window.addEventListener("rom-weaver-open-settings", listener);
     renderPanel();
+    expect(screen.queryByRole("button", { name: "Change server" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Add a server" }));
     fireEvent.change(screen.getByLabelText("Folder address (https://…)"), {
       target: { value: "https://host.example/roms/" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Change server" }));
 
-    expect(opened.mock.calls).toEqual([["remote-server-kind"], ["remote-server-kind"]]);
+    expect(opened.mock.calls).toEqual([["remote-server-kind"]]);
     window.removeEventListener("rom-weaver-open-settings", listener);
+  });
+
+  it("offers the way back from a folder with nothing to play", async () => {
+    renderPanel();
+    connect();
+    listRemoteFolder.mockResolvedValue([]);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Open gba" }));
+
+    expect(await screen.findByText("Nothing to play here")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to your server" }));
+    await waitFor(() => expect(listRemoteFolder).toHaveBeenLastCalledWith(expect.anything(), "", expect.anything()));
   });
 
   it("keeps the saved address while a new one is unfinished", () => {

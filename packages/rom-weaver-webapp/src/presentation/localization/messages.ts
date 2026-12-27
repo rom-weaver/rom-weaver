@@ -2219,12 +2219,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "The game started, but its ROM could not be kept. Free space in Saves & storage and try again.",
   }),
   "ui.remoteLibrary.title": msg({ id: "ui.remoteLibrary.title", message: "Your server" }),
-  "ui.remoteLibrary.description": msg({
-    id: "ui.remoteLibrary.description",
-    message:
-      "Play ROMs from your own WebDAV, web, or S3 server. Each one you play is also saved under Kept ROMs for offline play.",
-  }),
-  "ui.remoteLibrary.add": msg({ id: "ui.remoteLibrary.add", message: "Add a server" }),
   "ui.remoteLibrary.edit": msg({ id: "ui.remoteLibrary.edit", message: "Change server" }),
   "ui.remoteLibrary.forget": msg({ id: "ui.remoteLibrary.forget", message: "Forget server" }),
   "ui.remoteLibrary.cancel": msg({ id: "ui.remoteLibrary.cancel", message: "Cancel" }),
@@ -2241,12 +2235,18 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.remoteLibrary.emptyFiles": msg({
     id: "ui.remoteLibrary.emptyFiles",
-    message: "This folder has no folders or files to show.",
+    message: "This folder has no files this page can use.",
   }),
+  "ui.remoteLibrary.emptyTitle": msg({ id: "ui.remoteLibrary.emptyTitle", message: "Nothing to add here" }),
+  "ui.remoteLibrary.emptyPlayTitle": msg({ id: "ui.remoteLibrary.emptyPlayTitle", message: "Nothing to play here" }),
+  "ui.remoteLibrary.backToRoot": msg({ id: "ui.remoteLibrary.backToRoot", message: "Back to your server" }),
+  "ui.remoteLibrary.thisDevice": msg({ id: "ui.remoteLibrary.thisDevice", message: "This device" }),
+  "ui.remoteLibrary.columnName": msg({ id: "ui.remoteLibrary.columnName", message: "Name" }),
+  "ui.remoteLibrary.columnModified": msg({ id: "ui.remoteLibrary.columnModified", message: "Modified" }),
+  "ui.remoteLibrary.columnSize": msg({ id: "ui.remoteLibrary.columnSize", message: "Size" }),
+  "ui.remoteLibrary.selectedCount": msg({ id: "ui.remoteLibrary.selectedCount", message: "{count} selected" }),
   "ui.remoteLibrary.pick": msg({ id: "ui.remoteLibrary.pick", message: "Add" }),
   "ui.remoteLibrary.pickNamed": msg({ id: "ui.remoteLibrary.pickNamed", message: "Add {fileName}" }),
-  "ui.remoteLibrary.select": msg({ id: "ui.remoteLibrary.select", message: "Select" }),
-  "ui.remoteLibrary.selected": msg({ id: "ui.remoteLibrary.selected", message: "Selected" }),
   "ui.remoteLibrary.selectNamed": msg({ id: "ui.remoteLibrary.selectNamed", message: "Select {fileName}" }),
   "ui.remoteLibrary.fromDevice": msg({ id: "ui.remoteLibrary.fromDevice", message: "Choose from this device" }),
   "ui.remoteLibrary.addressInvalid": msg({
@@ -2261,7 +2261,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.remoteLibrary.playNamed": msg({ id: "ui.remoteLibrary.playNamed", message: "Play {fileName}" }),
   "ui.remoteLibrary.empty": msg({
     id: "ui.remoteLibrary.empty",
-    message: "This folder has no folders or ROMs to show.",
+    message: "This folder has no ROMs you can play.",
   }),
   "ui.remoteLibrary.downloading": msg({
     id: "ui.remoteLibrary.downloading",

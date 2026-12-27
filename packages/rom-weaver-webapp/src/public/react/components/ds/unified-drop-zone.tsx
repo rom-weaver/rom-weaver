@@ -5,11 +5,10 @@ import { markDropReceived } from "../../../../lib/perf/op-perf-marks.ts";
 import type { MessageId } from "../../../../presentation/localization/catalog.ts";
 import { resolveAssetUrl } from "../../asset-url.ts";
 import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "../../settings-context.tsx";
-import { useServerAddFiles } from "../../use-server-add-files.ts";
+import { useServerAddFiles } from "../../use-server-add-files.tsx";
 import { guideLink } from "../../workflow-guides.ts";
 import { FileClaimContext } from "./file-claim-context.tsx";
 import { HeroDetailsContext } from "./hero-details-context.tsx";
-import { ServerFilesContext } from "./server-files-context.tsx";
 import { DropZone, InfoPopover, StepSection } from "./layout.tsx";
 
 /**
@@ -173,8 +172,18 @@ const UnifiedDropZone = ({
     }
     onFiles(files);
   };
-  const serverFiles = useContext(ServerFilesContext);
-  const server = useServerAddFiles(inputRef, serverFiles?.hasServer);
+  const server = useServerAddFiles(
+    inputRef,
+    {
+      accept: dropZoneProps.accept,
+      multiple,
+      onPick: (files) => {
+        onDropStart?.();
+        emit(files);
+      },
+    },
+    renderServerFiles,
+  );
   const supportedFormats = supported?.length ? <SupportedFormats groups={supported} /> : null;
   const popover =
     info || supportedFormats ? (
@@ -221,28 +230,13 @@ const UnifiedDropZone = ({
         multiple={multiple}
         onBrowseStart={(event) => {
           onBrowseStart?.(event);
-          server.onBrowseStart(event);
+          server.onClick(event);
         }}
         onDropStart={onDropStart}
         onFiles={emit}
       />
       {afterDropZone}
-      {server.open && serverFiles ? (
-        <serverFiles.Dialog
-          chooseFromDevice={server.chooseFromDevice}
-          close={server.close}
-          picker={{
-            accept: dropZoneProps.accept,
-            multiple,
-            onPick: (files) => {
-              onDropStart?.();
-              emit(files);
-            },
-          }}
-        >
-          {renderServerFiles?.(server.close)}
-        </serverFiles.Dialog>
-      ) : null}
+      {server.dialog}
       {big ? (
         <>
           <HeroHelp

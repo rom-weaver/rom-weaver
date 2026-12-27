@@ -1,36 +1,57 @@
 import { ChevronRight, MonitorSmartphone } from "lucide-react";
+import { useSyncExternalStore } from "react";
 import { Modal } from "./components/ds/modal.tsx";
 import type { ServerFilesDialogProps } from "./components/ds/server-files-context.tsx";
+import { PHONE_QUERY } from "./components/ds/use-swipe-to-close.ts";
+import { RemoteDialogContext } from "./remote-dialog-context.ts";
 import { RemoteLibraryPanel } from "./remote-library-panel.tsx";
 import { useUiLocalizer } from "./settings-context.tsx";
+
+const subscribeViewport = (onChange: () => void) => {
+  const phone = window.matchMedia(PHONE_QUERY);
+  phone.addEventListener("change", onChange);
+  return () => phone.removeEventListener("change", onChange);
+};
+const isWideViewport = () => !window.matchMedia(PHONE_QUERY).matches;
 
 /** The Add files choice. A page that does more than take files passes its own server view as `children`. */
 const ServerFilesDialog = ({ chooseFromDevice, children, close, picker }: ServerFilesDialogProps) => {
   const localizer = useUiLocalizer();
+  const wide = useSyncExternalStore(subscribeViewport, isWideViewport);
+  const files = children ?? (
+    <RemoteLibraryPanel
+      browseOnOpen
+      onOpenSettings={close}
+      picker={{
+        ...picker,
+        onPick: (picked) => {
+          close();
+          picker.onPick(picked);
+        },
+      }}
+    />
+  );
   return (
-    <Modal onClose={close} open title={localizer.message("ui.drop.addFiles")}>
-      <div className="rfb-stack">
-        <div className="rfb">
-          <button className="rfb-row is-folder" type="button" onClick={chooseFromDevice}>
-            <MonitorSmartphone aria-hidden="true" />
-            <span className="rfb-name">{localizer.message("ui.remoteLibrary.fromDevice")}</span>
-            <ChevronRight aria-hidden="true" />
-          </button>
+    <Modal
+      onClose={close}
+      open
+      title={localizer.message("ui.drop.addFiles")}
+      variant={wide ? "server-files-modal is-wide" : "server-files-modal"}
+    >
+      {wide ? (
+        <RemoteDialogContext.Provider value={{ cancel: close, chooseFromDevice }}>{files}</RemoteDialogContext.Provider>
+      ) : (
+        <div className="rfb-stack">
+          <div className="rfb">
+            <button className="rfb-row is-folder" type="button" onClick={chooseFromDevice}>
+              <MonitorSmartphone aria-hidden="true" />
+              <span className="rfb-name">{localizer.message("ui.remoteLibrary.fromDevice")}</span>
+              <ChevronRight aria-hidden="true" />
+            </button>
+          </div>
+          {files}
         </div>
-        {children ?? (
-          <RemoteLibraryPanel
-            browseOnOpen
-            onOpenSettings={close}
-            picker={{
-              ...picker,
-              onPick: (files) => {
-                close();
-                picker.onPick(files);
-              },
-            }}
-          />
-        )}
-      </div>
+      )}
     </Modal>
   );
 };
