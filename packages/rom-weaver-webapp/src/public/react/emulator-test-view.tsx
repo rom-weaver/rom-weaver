@@ -60,6 +60,7 @@ import {
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   getSaveFileCore,
+  getSaveTargetCore,
   isPs2SaveName,
   emulatorAssetUrl,
   emulatorBiosUrl,
@@ -273,7 +274,7 @@ const coreForRom = (
   return {
     refusal: {
       detail: isWiiPlatform(loaded.platform)
-        ? "Wii discs are not supported. Only GameCube discs can be played."
+        ? "Wii discs are not supported unless alpha tools are on in Settings."
         : "No emulator core is available for this file. Choose a supported ROM.",
       summary,
     },
@@ -434,9 +435,10 @@ type LoadedGame = { game: EmulatorSessionEntry; identity: ReturnType<typeof crea
 
 /** The running game, when a save with this file name can go into it. */
 const gameForSave = (loaded: LoadedGame | undefined, first: File | undefined) => {
-  const core = loaded?.game.core;
-  if (!(core && first && saveFitsCore(core, first.name))) return undefined;
-  return { core, game: loaded.game, identity: loaded.identity };
+  const game = loaded?.game;
+  if (!(loaded && game?.core && first)) return undefined;
+  const core = getSaveTargetCore(game.core, game.platform);
+  return saveFitsCore(core, first.name) ? { core, game, identity: loaded.identity } : undefined;
 };
 
 type PlayerMessage = { gameId?: unknown; kind?: unknown; preview?: unknown; source?: unknown };
@@ -1019,6 +1021,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         };
         const held = await readPendingTestSaves();
         stopIfCancelled();
+        const saveCore = getSaveTargetCore(core, loaded.platform);
         pendingReadRevisionRef.current += 1;
         setPendingSave(held[0]);
         const saveIds = await readHeldSaveIds(held, loaded);
@@ -1026,7 +1029,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         const chosen = await chooseSave(held, saves, {
           acceptsUnnamed: !keepHeldSave,
           blob: loaded.blob,
-          core,
+          core: saveCore,
           saveIds,
         });
         stopIfCancelled();
@@ -1594,6 +1597,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                         biosUrl: emulatorBiosUrl(currentCore, fdsStart === "fds-bios"),
                         systemZipUrl: emulatorSystemZipUrl(currentCore),
                         msu1Files: gameUrlState?.msu1Files,
+                        wii: isWiiPlatform(currentGame.platform),
                       })}
                       title={`EmulatorJS test for ${currentGame.fileName}`}
                     />
