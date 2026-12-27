@@ -33,7 +33,15 @@ const PNG_SIGNATURE: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
 #[derive(Debug, Args)]
 pub(crate) struct TestCommand {
     /// ROM or archive to test.
-    pub(crate) input: PathBuf,
+    #[arg(
+        value_name = "FILE",
+        required_unless_present = "input",
+        conflicts_with = "input"
+    )]
+    pub(crate) file: Option<PathBuf>,
+    /// ROM or archive to test; the same as FILE.
+    #[arg(short, long, value_name = "INPUT")]
+    pub(crate) input: Option<PathBuf>,
     /// Attach an MSU-1 folder, ZIP, .msu1 archive or individual files. Repeat for each file.
     #[arg(long, value_name = "PACK")]
     pub(crate) msu1: Vec<PathBuf>,
@@ -61,10 +69,15 @@ pub(crate) struct TestCommand {
 }
 
 pub(crate) fn run(command: &TestCommand, dry_run: bool) -> Result<Value> {
+    let Some(input) = command.file.as_deref().or(command.input.as_deref()) else {
+        return Err(RomWeaverError::Validation(
+            "test needs a ROM: pass FILE or -i, --input".to_string(),
+        ));
+    };
     if dry_run {
         return Ok(json!({
             "dry_run": true,
-            "input": command.input,
+            "input": input,
             "message": "dry run: would smoke-test the ROM; nothing written",
             "requested_frames": command.frames,
             "timeout_seconds": command.timeout,
@@ -103,8 +116,7 @@ pub(crate) fn run(command: &TestCommand, dry_run: bool) -> Result<Value> {
         .iter()
         .flat_map(|core| core.extensions.iter().cloned())
         .collect();
-    let resolved =
-        app.resolve_emulator_source(&command.input, &selections, &context, &extensions)?;
+    let resolved = app.resolve_emulator_source(input, &selections, &context, &extensions)?;
     let core = select_core(&runtime, &resolved.source, command.core.as_deref())?;
     if core.id == "fceumm" && input::extension(&resolved.source) == "nes" {
         validate_nes(&resolved.source)?;

@@ -56,6 +56,8 @@ struct AutoExtractResolutionOptions<'a> {
     stop_on_single_payload_codec: bool,
     /// Extract a CD-format CHD as one BIN per track.
     split_bin: bool,
+    /// Parent of a differential CHD. It belongs to the top-level source only.
+    parent: Option<&'a Path>,
 }
 
 /// How [`CliApp::resolve_convert_payload`] unpacks a `convert` input.
@@ -67,6 +69,8 @@ pub(super) struct ConvertPayloadOptions<'a> {
     pub(super) split_bin: bool,
     /// Unpack one layer and return what it held, even when that is another container.
     pub(super) one_layer: bool,
+    /// Parent of a differential CHD input.
+    pub(super) parent: Option<&'a Path>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -212,6 +216,7 @@ impl CliApp {
                     mode: AutoExtractMode::SingleStepWithCompanions,
                     stop_on_single_payload_codec: true,
                     split_bin: false,
+                    parent: None,
                 },
             )?;
             if next.source == resolved.source {
@@ -293,6 +298,7 @@ impl CliApp {
                             mode: AutoExtractMode::SingleStep,
                             stop_on_single_payload_codec: false,
                             split_bin: false,
+                            parent: None,
                         },
                     )?;
                     cleanup_paths.extend(resolved.cleanup_paths);
@@ -407,6 +413,7 @@ impl CliApp {
                 mode: AutoExtractMode::Recursive,
                 stop_on_single_payload_codec: flags.stop_on_single_payload_codec,
                 split_bin: false,
+                parent: None,
             },
         )
     }
@@ -435,6 +442,7 @@ impl CliApp {
             },
             stop_on_single_payload_codec: false,
             split_bin: options.split_bin,
+            parent: options.parent,
         }
     }
 
@@ -554,7 +562,10 @@ impl CliApp {
                 handler.as_ref(),
                 &current_source,
                 context,
-                options,
+                AutoExtractResolutionOptions {
+                    parent: options.parent.filter(|_| depth == 0),
+                    ..options
+                },
             )?;
             cleanup_paths.push(out_dir.clone());
             extracted_archives = extracted_archives.saturating_add(1);
@@ -748,7 +759,7 @@ impl CliApp {
                 overwrite: true,
                 source_label: labels.source_label,
                 allow_multi_select: false,
-                parent: None,
+                parent: options.parent,
             },
             context,
         )

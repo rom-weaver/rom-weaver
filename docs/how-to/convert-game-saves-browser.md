@@ -11,6 +11,8 @@ Use the game's own save, not an emulator save state. Conversion never changes th
 - [Move a DS save between DeSmuME and a flashcart](#move-a-ds-save-between-desmume-and-a-flashcart)
 - [Convert Nintendo 64 saves](#convert-nintendo-64-saves)
 - [Make a GameShark SP save](#make-a-gameshark-sp-save)
+- [Split or fill a memory card](#split-or-fill-a-memory-card)
+- [Make a RetroArch save](#make-a-retroarch-save)
 - [Change a save's size](#change-a-saves-size)
 - [Check the converted save](#check-the-converted-save)
 
@@ -19,7 +21,7 @@ Use the game's own save, not an emulator save state. Conversion never changes th
 ## Convert a save
 
 1. Open [Convert save](https://rom-weaver.com/convert-save). It is the [Convert](https://rom-weaver.com/convert-files) page with **Saves** selected.
-2. Drop the save, or select **Add files**.
+2. Drop the save, or select **Add files**. You can also drop a save on the home page and select **Convert the save**.
 3. Under **Convert to**, choose the **Save format** that the other emulator or flashcart uses. To take a save out of a `.dsv`, `.sps`, or other wrapper, choose **Raw save**.
 4. Change the output name if you need to, then select **Convert**. The download starts where the browser allows it. Select the button again to save the file again.
 
@@ -40,6 +42,8 @@ If DeSmuME has no save chip of that size, set **Save size** to the size of the g
 
 To go back, add the `.srm`. **Separate Nintendo 64 files** is already selected, and the files download as a ZIP. For a flashcart, turn on both **Swap byte order between flashcart and emulator** and **Write one file per Controller Pak**.
 
+A DexDrive `.n64` file has the extension of a ROM, so the page moves it to **ROMs and files**. Select **Saves** before you add it.
+
 ## Make a GameShark SP save
 
 1. Add the raw save and choose **GameShark SP save (.sps)**.
@@ -47,6 +51,21 @@ To go back, add the `.srm`. **Separate Nintendo 64 files** is already selected, 
 3. Select **Convert**.
 
 For **GameShark SP snapshot (.gsv)**, choose an existing `.gsv` of the same game instead of a ROM.
+
+## Split or fill a memory card
+
+1. Add the card. For a PlayStation card, choose **PlayStation single saves (.mcs)** or **PS3 PlayStation saves (.psv)**. For a PlayStation 2 card, choose **PlayStation 2 single saves (.psu)**. For a GameCube card, choose **GameCube saves (.gci)**.
+2. Select **Convert**. Several saves download as one ZIP.
+
+To put a PlayStation 2 export (such as `.max`, `.cbs`, or `.psu`) onto a card, add it. **PlayStation 2 memory card (.ps2)** is already selected. Under **Existing save in this format (optional)**, choose the card to add it to. Without one, the save goes onto a new card.
+
+## Make a RetroArch save
+
+1. Add the save and choose **RetroArch save, by system**.
+2. Choose the **System**. For a Genesis game, also choose the ROM so that the save's byte layout is checked.
+3. Select **Convert**.
+
+You can skip this step for the [ROM Emulator](test-roms-in-browser.md#load-a-save-from-another-emulator), which converts a dropped save.
 
 ## Change a save's size
 

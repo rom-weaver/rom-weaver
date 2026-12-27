@@ -13,7 +13,8 @@ use clap::{ArgAction, CommandFactory, FromArgMatches, Parser, Subcommand};
 use rom_weaver_app::{
     Commands, LogLevel, PATCH_APPLY_AFTER_HELP, PATCH_APPLY_AFTER_LONG_HELP,
     PATCH_APPLY_HELP_TEMPLATE, PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCommands,
-    RomWeaverRunOutputOptions, RunCommandOptions, WeaveCommands, run_command, run_command_outcome,
+    RomWeaverRunOutputOptions, RunCommandOptions, SaveCommands, WeaveCommands, run_command,
+    run_command_outcome,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use rom_weaver_core::{
@@ -864,7 +865,7 @@ fn print_bundle_schema(mode: OutputMode) -> ExitCode {
                 Err(error) => {
                     return native_output::print_error(
                         mode,
-                        "bundle-schema",
+                        "weave-schema",
                         "schema",
                         "cli.schema",
                         &error.to_string(),
@@ -875,7 +876,7 @@ fn print_bundle_schema(mode: OutputMode) -> ExitCode {
         return native_output::print_event(
             mode,
             native_output::result_event(
-                "bundle-schema",
+                "weave-schema",
                 "schema",
                 "weave schema",
                 Some(serde_json::json!({ "schema": schema })),
@@ -970,7 +971,7 @@ fn run_native_command(cli: &Cli, mode: OutputMode, command: &str) -> ExitCode {
     // file / point an editor at it), before any command runs.
     if let CliCommand::App(Commands::Bundle(WeaveCommands::Schema)) = &cli.command {
         if cli.dry_run {
-            return print_native_dry_run_plan("bundle-schema", Vec::new(), mode);
+            return print_native_dry_run_plan("weave-schema", Vec::new(), mode);
         }
         return print_bundle_schema(mode);
     }
@@ -1120,6 +1121,28 @@ fn checksum_stdin_conflict(cli: &Cli) -> Option<&'static str> {
     (stdin_inputs > 1).then_some("stdin can be used only once; give one input -")
 }
 
+/// Returns the argument a command cannot run without, where clap cannot express the rule: the
+/// global `--dry-run` is invisible to a subcommand, and `identify` also has subcommands.
+#[cfg(not(target_arch = "wasm32"))]
+fn missing_argument(cli: &Cli) -> Option<&'static str> {
+    match &cli.command {
+        CliCommand::App(Commands::Save(SaveCommands::Create(command)))
+            if command.output.is_none() && !command.dry_run && !cli.dry_run =>
+        {
+            Some("save create requires --output unless --dry-run is set")
+        }
+        CliCommand::App(Commands::Identify(command))
+            if command.subcommand.is_none()
+                && command.input.is_none()
+                && command.hash.is_empty()
+                && command.name.is_none() =>
+        {
+            Some("identify needs a ROM, --hash, or --name")
+        }
+        _ => None,
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
     // Patch header options bind by argument index, so parsing MUST preserve
@@ -1156,13 +1179,20 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
             mode,
         );
     }
+    if let Some(message) = missing_argument(&cli) {
+        return print_argument_result(
+            matched_subcommand_mut(&mut parser, &matches)
+                .error(clap::error::ErrorKind::MissingRequiredArgument, message),
+            mode,
+        );
+    }
     let native_command = match &cli.command {
         CliCommand::Test(_) => Some("test"),
         CliCommand::Emulator(_) => Some("emulator"),
         CliCommand::Completions { .. } => Some("completions"),
         CliCommand::Man { .. } => Some("man"),
         CliCommand::Formats { .. } => Some("formats"),
-        CliCommand::App(Commands::Bundle(WeaveCommands::Schema)) => Some("bundle-schema"),
+        CliCommand::App(Commands::Bundle(WeaveCommands::Schema)) => Some("weave-schema"),
         _ => None,
     };
     if let Some(command) = native_command {

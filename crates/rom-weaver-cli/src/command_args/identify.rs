@@ -2,6 +2,14 @@ use super::*;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    command(group(
+        clap::ArgGroup::new("name_scope")
+            .args(["database", "system", "title_index"])
+            .multiple(true)
+    ))
+)]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
 pub struct IdentifyCommand {
     #[cfg_attr(
@@ -21,6 +29,7 @@ pub struct IdentifyCommand {
         arg(
             long = "hash",
             value_name = "HEX",
+            conflicts_with = "input",
             help = "Identify by a checksum instead of a file; accepts crc32/md5/sha1/sha256 hex (repeatable, one per algorithm)"
         )
     )]
@@ -62,6 +71,8 @@ pub struct IdentifyCommand {
         arg(
             long = "name",
             value_name = "QUERY",
+            requires = "name_scope",
+            conflicts_with_all = ["input", "hash"],
             help = "Search the database for games whose name matches QUERY, instead of identifying a file or checksum"
         )
     )]
@@ -73,6 +84,7 @@ pub struct IdentifyCommand {
         arg(
             long = "title-index",
             value_name = "JSON",
+            conflicts_with_all = ["database", "system", "size"],
             help = "Search a cross-platform title index with --name instead of database packs"
         )
     )]
@@ -306,7 +318,11 @@ pub struct IdentifyDatabaseImportCommand {
 pub struct IdentifyDatabaseInstallCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        arg(value_name = "SYSTEM", help = "Canonical platform name or alias")
+        arg(
+            value_name = "SYSTEM",
+            required_unless_present = "all",
+            help = "Canonical platform name or alias"
+        )
     )]
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional))]

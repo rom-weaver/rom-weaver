@@ -3,9 +3,13 @@ on:
   workflow_dispatch:
     inputs:
       rotation:
-        description: Week of the rotation to run (0-7, or current)
+        description: Week of the rotation to run (0-10, or current)
         type: string
         default: current
+      sample:
+        description: Run only this many shards of each lane, spread over its code (empty for all)
+        type: string
+        default: ""
   schedule:
     # The day after quality-deep.yml, so the two do not compete for runners.
     - cron: "0 8 * * 5"
@@ -28,6 +32,7 @@ jobs:
         id: rotation
         env:
           MUTATION_ROTATION: ${{ inputs.rotation || 'current' }}
+          MUTATION_SAMPLE: ${{ inputs.sample || '' }}
         run: node scripts/quality-deep-plan.mjs rotation
 
   # The two lanes use 12 of the 20 pooled runners, so a pull request opened on

@@ -7,6 +7,7 @@ pub struct PpfUndoCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
+            id = "input",
             short = 'i',
             long = "input",
             value_name = "ROM",

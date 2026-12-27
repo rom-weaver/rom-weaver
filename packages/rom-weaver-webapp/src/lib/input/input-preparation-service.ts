@@ -505,6 +505,21 @@ const resolveCueInputAssets = async (
   return assets;
 };
 
+// A picked cue sheet has no path, so its tracks cannot be looked up next to it. The grouping path
+// reads the sheet and names every track that was not added with it.
+const prepareLoneCueAssets = async (
+  source: SourceRef,
+  options: ApplyWorkflowOptions | undefined,
+  runtime: InputPreparationRuntime,
+): Promise<InputAsset[] | null> => {
+  const fileName = getNamedSourceFileName(source);
+  if (!isCueEntryFileName(fileName) || getNamedSourcePath(source as Parameters<typeof getNamedSourcePath>[0]))
+    return null;
+  const assets = await prepareMultipleDirectInputAssets([source], options, runtime);
+  if (!assets?.some((asset) => asset.kind === "track")) throw new Error(`${fileName} does not list any track files`);
+  return assets;
+};
+
 const prepareInputAssets = async (
   source: SourceRef,
   options: ApplyWorkflowOptions | undefined,
@@ -516,6 +531,8 @@ const prepareInputAssets = async (
     source: summarizePreparationSource(source, "input.bin"),
     sourceIndex,
   });
+  const loneCueAssets = await prepareLoneCueAssets(source, options, runtime);
+  if (loneCueAssets) return loneCueAssets;
   const file = await createInputPreparationPatchFile(source, "input.bin", "rom", options);
   emitInputPreparationTrace(options, "input.assets.patch-file.created", {
     fileName: file.fileName,

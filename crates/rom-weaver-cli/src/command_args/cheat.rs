@@ -21,15 +21,8 @@ pub(super) fn cheat_system_parser(value: &str) -> std::result::Result<String, St
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "typescript-types", ts(rename_all = "camelCase"))]
 pub struct CheatCommand {
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'i',
-            long = "input",
-            value_name = "ROM",
-            help = "The ROM the cheats are for. Its header picks the cheat shard and its bytes decide each cheat's delivery"
-        )
-    )]
+    /// The native CLI fills this from its subcommand.
+    #[cfg_attr(not(target_arch = "wasm32"), arg(skip))]
     pub input: PathBuf,
     /// Direct records for the JSON/WASM boundary. The native argv parser does
     /// not expose this internal command.
@@ -43,26 +36,53 @@ pub struct CheatCommand {
     pub export_patches: bool,
     // Native-only argv surface. `serde(skip)` keeps the JSON/WASM wire and the
     // generated TypeScript exactly as the webapp already sees them.
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(value_name = "ACTION", help = "list: print the matched game's cheats")
-    )]
+    #[cfg_attr(not(target_arch = "wasm32"), command(subcommand))]
+    #[serde(skip)]
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    pub subcommand: Option<CheatSubcommand>,
+    #[cfg_attr(not(target_arch = "wasm32"), arg(skip))]
     #[serde(skip)]
     #[cfg_attr(feature = "typescript-types", ts(skip))]
     pub action: CheatAction,
-    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[cfg_attr(not(target_arch = "wasm32"), arg(skip))]
     #[serde(skip)]
     #[cfg_attr(feature = "typescript-types", ts(skip))]
+    pub selection: CheatSelectionArgs,
+}
+
+/// The `rom-weaver cheat` subcommands.
+#[derive(Clone, Debug)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(Subcommand))]
+pub enum CheatSubcommand {
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(about = "Print the cheats the database holds for the input ROM")
+    )]
+    List(CheatListArgs),
+}
+
+#[derive(Clone, Debug)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
+pub struct CheatListArgs {
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short = 'i',
+            long = "input",
+            value_name = "ROM",
+            help = "The ROM the cheats are for. Its header picks the cheat shard and its bytes decide each cheat's delivery"
+        )
+    )]
+    pub input: PathBuf,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
     pub selection: CheatSelectionArgs,
 }
 
 /// What `rom-weaver cheat` does. The JSON/WASM boundary never sets this and
 /// keeps the classify behaviour the webapp calls.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[cfg_attr(not(target_arch = "wasm32"), derive(ValueEnum))]
 pub enum CheatAction {
     /// Classify `records` supplied over the JSON boundary.
-    #[cfg_attr(not(target_arch = "wasm32"), value(skip))]
     #[default]
     Classify,
     /// Print the cheats the database holds for the input ROM.
