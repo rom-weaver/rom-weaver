@@ -9,7 +9,7 @@ type WeavePatch = Parameters<NonNullable<NonNullable<WorkflowRuntime["weave"]>["
 type WeaveCheatSelection = { record: CheatRecord; position: number };
 
 type ApplyPatch = NonNullable<WorkflowRuntime["patch"]["applyPatch"]>;
-type CheatPatchSnapshot = NonNullable<
+type CheatExportSnapshot = NonNullable<
   Awaited<ReturnType<NonNullable<NonNullable<WorkflowRuntime["cheat"]>["run"]>>>["patches"]
 >[number];
 
@@ -70,7 +70,7 @@ const createCheatPatch = ({
 }: {
   ids: CheatPatchIds;
   record: CheatRecord;
-  snapshot: CheatPatchSnapshot;
+  snapshot: CheatExportSnapshot;
   target: WeavePatch["target"];
 }): WeavePatch => {
   ids.cheatCount += 1;
