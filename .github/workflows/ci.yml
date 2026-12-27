@@ -1910,6 +1910,10 @@ jobs:
           path: target/emulator-artifacts
           merge-multiple: true
 
+      # Every platform packages the same sources, so the prerelease carries one copy.
+      - name: Merge the emulator source archives
+        run: scripts/ci/merge-emulator-sources.sh target/emulator-artifacts
+
       # The release pull request ships a reused runtime only when main signed its manifest.
       - name: Write the runtime manifest
         env:
