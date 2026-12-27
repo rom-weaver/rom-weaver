@@ -15,7 +15,7 @@ type EmulatorError = {
   blocksPlayer?: boolean;
   code?: string;
   detail: string;
-  /** The game and kind of save that could not be stored. Loading a ROM again MUST NOT be offered for it. */
+  /** The game and kind of save that could not be stored, or `stop`. Loading a ROM again MUST NOT be offered for it. */
   failedSave?: string;
   summary: string;
 };

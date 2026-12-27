@@ -24,7 +24,9 @@ const mocks = vi.hoisted(() => ({
   triggerBrowserDownload: vi.fn(),
 }));
 
-vi.mock("../../src/storage/browser/emulator-saves.ts", () => ({
+vi.mock("../../src/storage/browser/emulator-saves.ts", async (importOriginal) => ({
+  hasExportableSave: (await importOriginal<typeof import("../../src/storage/browser/emulator-saves.ts")>())
+    .hasExportableSave,
   createEmulatorSaveExport: mocks.createEmulatorSaveExport,
   deleteEmulatorSave: mocks.deleteEmulatorSave,
   importEmulatorSave: mocks.importEmulatorSave,
@@ -98,6 +100,17 @@ describe("EmulatorSavesPanel listing", () => {
     await screen.findByText("Sample Game");
     expect(screen.getByText(`ROM SHA-1 ${SAVE.gameId}`)).toBeTruthy();
     expect(container.querySelector(".emulator-save-sizes")?.textContent).toBe("Save state 4.0 KB, in-game save 2.0 KB");
+  });
+
+  it("names a record that holds only the place Stop kept, and offers no export of it", async () => {
+    mocks.listEmulatorSaves.mockResolvedValue([
+      { ...SAVE, sram: undefined, state: undefined, stop: { key: "k", savedAt: 1, size: 1 } },
+    ]);
+    const { container } = render(<EmulatorSavesPanel />);
+
+    await screen.findByText("Sample Game");
+    expect(container.querySelector(".emulator-save-sizes")?.textContent).toBe("Where you stopped");
+    expect(container.querySelector(".emulator-save-actions")?.textContent?.trim()).toBe("Delete");
   });
 
   it("reports 'none' for a save that is missing a part", async () => {

@@ -1433,7 +1433,7 @@ describe("EmulatorTestView", () => {
       target: { files: [new File(["archive"], "replacement.zip")] },
     });
     await waitFor(() => expect(loadRomMock).toHaveBeenCalledOnce());
-    fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
+    fireEvent.click(await screen.findByRole("button", { hidden: true, name: "Stop" }));
     await act(async () =>
       finishLoad?.({ blob: new Blob(["replacement"]), checksum: "b".repeat(40), fileName: "replacement.nes" }),
     );
@@ -1464,7 +1464,7 @@ describe("EmulatorTestView", () => {
       ),
     );
     await waitFor(() => expect(loadRomMock).toHaveBeenCalledOnce());
-    fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
+    fireEvent.click(await screen.findByRole("button", { hidden: true, name: "Stop" }));
     await act(async () => finishLoad?.({ blob: new Blob(["new"]), checksum: "c".repeat(40), fileName: "new.nes" }));
 
     expect(pendingSaveMocks.loadDroppedSram).not.toHaveBeenCalled();

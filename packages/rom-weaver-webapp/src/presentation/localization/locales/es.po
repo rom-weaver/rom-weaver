@@ -8650,6 +8650,11 @@ msgstr "Los datos de identificación no están disponibles en este dispositivo, 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.unstored"
+msgstr "No se pudo guardar la partida del juego."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.noStates"
 msgstr "La partida del juego se conserva. Este sistema no puede guardar tu posición."
 
@@ -9047,6 +9052,11 @@ msgstr "El nombre o las comprobaciones de esta ROM no coinciden con lo que esper
 #: src/presentation/localization/messages.ts
 msgid "ui.player.restartNeeded"
 msgstr "Este ajuste se aplica al reiniciar el juego. El progreso sin guardar se pierde."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.noStatesNoSave"
+msgstr "Este sistema no puede guardar tu posición."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9865,6 +9875,11 @@ msgstr "Aún puedes copiarla desde el menú, en Partida guardada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.held"
+msgstr "Aún puedes continuar hasta que cierres esta página."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.choseByHand"
 msgstr "Elegiste {platform} a mano."
 
@@ -9925,6 +9940,11 @@ msgstr "No se pudo guardar tu última partida."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.failedNoSave"
+msgstr "No se pudo guardar tu posición."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.failed"
 msgstr "No se pudo guardar tu posición. La partida del juego se conserva."
 
@@ -9932,6 +9952,16 @@ msgstr "No se pudo guardar tu posición. La partida del juego se conserva."
 #: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.saved"
 msgstr "Tu posición está guardada, y también la partida del juego."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.savedNoSave"
+msgstr "Tu posición está guardada."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.unsavedNoSave"
+msgstr "Tu posición no se guardó."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

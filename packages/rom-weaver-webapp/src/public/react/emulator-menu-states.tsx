@@ -10,6 +10,7 @@ import { EMULATOR_STATE_SLOTS } from "../../storage/browser/emulator-state-slots
 import { DropdownSelect } from "./components/ds/dropdown-select.tsx";
 import { MenuTiles, type MenuTile } from "./emulator-menu-tiles.tsx";
 import type { PlayerStateActions } from "./emulator-player-actions.ts";
+import { usePictureUrl } from "./emulator-picture-url.ts";
 import { SLOT_SIZES, type SlotSize } from "./emulator-player-preferences.ts";
 import { formatAge } from "./emulator-save-age.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
@@ -17,21 +18,6 @@ import { useUiLocalizer } from "./settings-context.tsx";
 const logger = createLogger("emulator-menu-states");
 
 const SLOTS = Array.from({ length: EMULATOR_STATE_SLOTS }, (_, index) => index + 1);
-
-/** The object URL of a picture's bytes, for as long as it is shown. */
-const usePictureUrl = (bytes: Uint8Array | undefined) => {
-  const [url, setUrl] = useState<string>();
-  useEffect(() => {
-    if (!bytes || typeof URL.createObjectURL !== "function") return undefined;
-    const next = URL.createObjectURL(new Blob([new Uint8Array(bytes)]));
-    setUrl(next);
-    return () => {
-      setUrl(undefined);
-      URL.revokeObjectURL(next);
-    };
-  }, [bytes]);
-  return url;
-};
 
 type StopPlace = { data: Uint8Array; thumbnail?: Uint8Array; savedAt?: number };
 

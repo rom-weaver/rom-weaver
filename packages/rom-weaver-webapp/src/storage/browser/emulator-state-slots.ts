@@ -1,9 +1,29 @@
+import { createLogger } from "../../lib/logging.ts";
+
 /** Slot 1 lives in a save record's `state`; slots 2 and up keep their bytes in the state store. */
 const EMULATOR_STATE_SLOTS = 9;
 
 /** How many recent in-game saves a game can keep, and how many it keeps until the player picks another. */
 const EMULATOR_RECENT_SAVE_COUNTS = [3, 5, 10, 20] as const;
 const EMULATOR_RECENT_SAVE_DEFAULT = 10;
+
+const PLAYER_PREFERENCES_KEY = "rom-weaver-emulator-player";
+
+const logger = createLogger("emulator-state-slots");
+
+/** The player's choices as this browser stores them, with the default limit when none is stored. */
+const readStoredPlayerPreferences = () => {
+  let stored: { slotSize?: unknown; savesKept?: unknown } = {};
+  try {
+    stored = (JSON.parse(globalThis.localStorage?.getItem(PLAYER_PREFERENCES_KEY) ?? "null") as typeof stored) ?? {};
+  } catch (error) {
+    logger.warn("could not read the player preferences", { message: String(error) });
+  }
+  return {
+    savesKept: EMULATOR_RECENT_SAVE_COUNTS.find((count) => count === stored.savesKept) ?? EMULATOR_RECENT_SAVE_DEFAULT,
+    slotSize: stored.slotSize,
+  };
+};
 
 /** Dispatched on the window after a player's save state is stored or fails to store. */
 const EMULATOR_STATES_CHANGED_EVENT = "rom-weaver-emulator-states-changed";
@@ -12,8 +32,9 @@ const EMULATOR_SAVES_CHANGED_EVENT = "rom-weaver-emulator-saves-changed";
 
 export {
   EMULATOR_RECENT_SAVE_COUNTS,
-  EMULATOR_RECENT_SAVE_DEFAULT,
   EMULATOR_SAVES_CHANGED_EVENT,
   EMULATOR_STATE_SLOTS,
   EMULATOR_STATES_CHANGED_EVENT,
+  PLAYER_PREFERENCES_KEY,
+  readStoredPlayerPreferences,
 };

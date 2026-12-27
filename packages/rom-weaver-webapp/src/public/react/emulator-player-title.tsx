@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { listEmulatorRecentSaves } from "../../storage/browser/emulator-saves.ts";
+import { readEmulatorRecentSaveTime } from "../../storage/browser/emulator-saves.ts";
 import { EMULATOR_SAVES_CHANGED_EVENT } from "../../storage/browser/emulator-state-slots.ts";
 import { formatAge } from "./emulator-save-age.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
@@ -10,9 +10,9 @@ const useStoredSaveTime = (saveId: string) => {
   useEffect(() => {
     let current = true;
     const read = () =>
-      void listEmulatorRecentSaves(saveId)
-        .then(([newest]) => {
-          if (current) setTime(newest && { readAt: Date.now(), savedAt: newest.savedAt });
+      void readEmulatorRecentSaveTime(saveId)
+        .then((savedAt) => {
+          if (current) setTime(savedAt === undefined ? undefined : { readAt: Date.now(), savedAt });
         })
         // The line only informs, and the player reports a save it cannot read.
         .catch(() => undefined);

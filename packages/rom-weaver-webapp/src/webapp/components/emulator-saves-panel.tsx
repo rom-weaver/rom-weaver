@@ -16,6 +16,7 @@ import { convertPlayerSave, MEMORY_CARD_SAVE_ERROR, readRawSave } from "../../pu
 import {
   createEmulatorSaveExport,
   deleteEmulatorSave,
+  hasExportableSave,
   deleteEmulatorStateSlot,
   importEmulatorSave,
   importEmulatorSavePart,
@@ -495,26 +496,30 @@ const EmulatorSavesPanel = ({
                   </span>
                 ) : null}
                 <span className="emulator-save-sizes">
-                  {localizer.message("ui.saves.emulator.sizes", {
-                    sram: formatSaveSize(save.sram, localizer),
-                    state: formatSaveSize(save.state, localizer),
-                  })}
+                  {save.stop && !hasExportableSave(save)
+                    ? localizer.message("ui.player.whereStopped")
+                    : localizer.message("ui.saves.emulator.sizes", {
+                        sram: formatSaveSize(save.sram, localizer),
+                        state: formatSaveSize(save.state, localizer),
+                      })}
                 </span>
                 <ExtraSlotList onDeleted={refresh} onError={reportActionError} save={save} />
               </div>
               <div className="emulator-save-actions">
-                <button
-                  aria-busy={exportingId === save.gameId}
-                  className="btn slim ghost"
-                  disabled={exportingId !== null}
-                  onClick={() => void exportSave(save)}
-                  type="button"
-                >
-                  <Download aria-hidden="true" />{" "}
-                  {readyExport?.gameId === save.gameId
-                    ? localizer.message("ui.common.download")
-                    : localizer.message("ui.saves.emulator.export")}
-                </button>
+                {hasExportableSave(save) ? (
+                  <button
+                    aria-busy={exportingId === save.gameId}
+                    className="btn slim ghost"
+                    disabled={exportingId !== null}
+                    onClick={() => void exportSave(save)}
+                    type="button"
+                  >
+                    <Download aria-hidden="true" />{" "}
+                    {readyExport?.gameId === save.gameId
+                      ? localizer.message("ui.common.download")
+                      : localizer.message("ui.saves.emulator.export")}
+                  </button>
+                ) : null}
                 <button
                   className="btn slim ghost"
                   onClick={() => void deleteEmulatorSave(save.gameId).then(refresh).catch(reportActionError)}

@@ -1,30 +1,18 @@
 import { useState } from "react";
 import { createLogger } from "../../lib/logging.ts";
-import {
-  EMULATOR_RECENT_SAVE_COUNTS,
-  EMULATOR_RECENT_SAVE_DEFAULT,
-} from "../../storage/browser/emulator-state-slots.ts";
+import { PLAYER_PREFERENCES_KEY, readStoredPlayerPreferences } from "../../storage/browser/emulator-state-slots.ts";
+import { setEmulatorRecentSaveLimit } from "../../storage/browser/emulator-saves.ts";
 
 const logger = createLogger("emulator-player-preferences");
 
-const STORAGE_KEY = "rom-weaver-emulator-player";
 const SLOT_SIZES = ["small", "medium", "large"] as const;
 
 type SlotSize = (typeof SLOT_SIZES)[number];
 type PlayerPreferences = { slotSize: SlotSize; savesKept: number };
 
 const readPlayerPreferences = (): PlayerPreferences => {
-  let stored: Partial<PlayerPreferences> = {};
-  try {
-    stored = (JSON.parse(globalThis.localStorage?.getItem(STORAGE_KEY) ?? "null") as typeof stored | null) ?? {};
-  } catch (error) {
-    logger.warn("could not read the player preferences", { message: String(error) });
-  }
-  const { slotSize, savesKept } = stored;
-  return {
-    savesKept: EMULATOR_RECENT_SAVE_COUNTS.find((count) => count === savesKept) ?? EMULATOR_RECENT_SAVE_DEFAULT,
-    slotSize: SLOT_SIZES.find((size) => size === slotSize) ?? "small",
-  };
+  const { slotSize, savesKept } = readStoredPlayerPreferences();
+  return { savesKept, slotSize: SLOT_SIZES.find((size) => size === slotSize) ?? "small" };
 };
 
 /** The player's own choices, kept in this browser. */
@@ -34,9 +22,11 @@ const usePlayerPreferences = () => {
     const merged = { ...preferences, ...next };
     setPreferences(merged);
     try {
-      globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(merged));
+      globalThis.localStorage?.setItem(PLAYER_PREFERENCES_KEY, JSON.stringify(merged));
+      setEmulatorRecentSaveLimit(undefined);
     } catch (error) {
       // The choice still applies to this page.
+      setEmulatorRecentSaveLimit(merged.savesKept);
       logger.warn("could not store the player preferences", { message: String(error) });
     }
   };
@@ -44,4 +34,4 @@ const usePlayerPreferences = () => {
 };
 
 export type { SlotSize };
-export { readPlayerPreferences, SLOT_SIZES, usePlayerPreferences };
+export { SLOT_SIZES, usePlayerPreferences };

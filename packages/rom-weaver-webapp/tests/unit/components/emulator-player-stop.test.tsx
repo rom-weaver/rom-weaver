@@ -7,10 +7,13 @@ import {
   getEmulatorSessionState,
   type EmulatorSessionEntry,
 } from "../../../src/public/react/emulator-session-store.ts";
+import { PlayerTitleRow } from "../../../src/public/react/emulator-player-title.tsx";
 import { EmulatorTestView } from "../../../src/public/react/emulator-test-view.tsx";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 import {
+  addEmulatorRecentSave,
   configureEmulatorSaveStorage,
+  deleteEmulatorSave,
   importEmulatorSavePart,
   readEmulatorSave,
   readEmulatorStopState,
@@ -46,14 +49,15 @@ const entry = (overrides: Partial<EmulatorSessionEntry> = {}): EmulatorSessionEn
   source: "local",
   ...overrides,
 });
-const openView = () =>
-  render(
-    <RomWeaverSettingsProvider settings={{}}>
-      <EmulatorTestView />
-    </RomWeaverSettingsProvider>,
-  );
+const view = (settings: { emulatorSaveStorageEnabled?: boolean } = {}) => (
+  <RomWeaverSettingsProvider settings={settings}>
+    <EmulatorTestView />
+  </RomWeaverSettingsProvider>
+);
+const openView = (settings?: Parameters<typeof view>[0]) => render(view(settings));
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 80)));
-const findFrame = async () => (await screen.findByTitle("EmulatorJS test for game.sfc")) as HTMLIFrameElement;
+const findFrame = async (fileName = "game.sfc") =>
+  (await screen.findByTitle(`EmulatorJS test for ${fileName}`)) as HTMLIFrameElement;
 const pressStop = () => fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
 /** The Resume on the stopped view; the bar has one too. */
 const findResume = () =>
@@ -65,8 +69,8 @@ const findResume = () =>
 const storedSave = async () => Array.from((await readEmulatorSave(SHA1))?.sram ?? []);
 
 /** A running game whose place can be taken; `take` stands in for the frame's own function. */
-const play = async (take?: () => unknown) => {
-  const frame = await findFrame();
+const play = async (take?: () => unknown, fileName?: string) => {
+  const frame = await findFrame(fileName);
   const player = attachPlayer(frame, [0xff, 0xff]);
   player.start();
   await settle();
@@ -135,13 +139,19 @@ describe("Stop", () => {
     expect(Array.from(nextPlayer.memory())).toEqual([5, 6, 7]);
   });
 
-  it("offers no Resume when the place cannot be written", async () => {
+  it("still resumes from this page when the place cannot be written", async () => {
     failStopWrite.reason = new Error("full");
     openView();
-    await play();
+    const { player } = await play();
+    player.saveInGame([5, 6, 7]);
     pressStop();
     expect(await screen.findByText(/Your place could not be saved/)).toBeTruthy();
-    expect(document.querySelector(".emulator-stopped")?.textContent).not.toContain("Resume");
+    expect(screen.getByText("You can still resume until you close this page.")).toBeTruthy();
+    fireEvent.click(await findResume());
+    const nextPlayer = attachPlayer(await findFrame(), [0xff, 0xff]);
+    nextPlayer.start();
+    await settle();
+    expect(Array.from(nextPlayer.memory())).toEqual([5, 6, 7]);
   });
 
   it("says that the place could not be saved, and keeps the in-game save", async () => {
@@ -177,5 +187,112 @@ describe("Stop", () => {
     expect(document.querySelector("iframe")).toBeNull();
     fireEvent.click(screen.getByRole("button", { hidden: true, name: "Start from the beginning" }));
     expect(await findFrame()).toBeTruthy();
+  });
+
+  it("keeps a running player when save storage is turned on in Settings", async () => {
+    const rendered = openView({ emulatorSaveStorageEnabled: false });
+    const { frame } = await play();
+    await saveEmulatorStopState({ data: new Uint8Array([5]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+    rendered.rerender(view({ emulatorSaveStorageEnabled: true }));
+    await settle();
+    expect(frame.isConnected).toBe(true);
+    expect(screen.queryByRole("button", { hidden: true, name: "Start from the beginning" })).toBeNull();
+  });
+
+  it.each([
+    { leave: "is stopped before it starts", stops: true },
+    { leave: "is replaced before it starts", stops: false },
+  ])("gives no other game the place of a resumed game that $leave", async ({ stops }) => {
+    openView();
+    await play();
+    pressStop();
+    fireEvent.click(await findResume());
+    await findFrame();
+    if (stops) pressStop();
+    await settle();
+    act(() => addEntry(entry({ checksum: "b".repeat(40), fileName: "other.sfc", id: "other" })));
+    const { player } = await play(undefined, "other.sfc");
+    expect(Array.from(player.memory())).toEqual([0xff, 0xff]);
+  });
+
+  it.each([
+    { paused: false, resumed: 1 },
+    { paused: true, resumed: 0 },
+  ])("leaves a game whose Stop failed as it was (paused: $paused)", async ({ paused, resumed }) => {
+    openView();
+    const { frame, player } = await play();
+    const emulator = { pause: vi.fn(), paused, play: vi.fn() };
+    (frame.contentWindow as Window & Record<string, unknown>).EJS_emulator = emulator;
+    player.saveInGame([2, 3]);
+    storage.failOpens(1);
+    pressStop();
+    await screen.findByText("The game is still running.");
+    expect(emulator.play).toHaveBeenCalledTimes(resumed);
+  });
+
+  it("says after a second failed Stop that the in-game save was not stored", async () => {
+    openView();
+    const { frame, player } = await play();
+    player.saveInGame([2, 3]);
+    storage.failOpens(1);
+    pressStop();
+    await screen.findByText("The game is still running.");
+    storage.failOpens(1);
+    pressStop();
+    expect(await screen.findByText("The in-game save could not be stored.")).toBeTruthy();
+    expect(screen.getByText("You can still resume until you close this page.")).toBeTruthy();
+    expect(await findResume()).toBeTruthy();
+    expect(frame.isConnected).toBe(false);
+    expect(screen.queryByText("The game is still running.")).toBeNull();
+  });
+
+  it("keeps the report that the game still runs while the player tries to store the save again", async () => {
+    openView();
+    const { player } = await play();
+    player.saveInGame([2, 3]);
+    storage.failOpens(1);
+    pressStop();
+    await screen.findByText("The game is still running.");
+    storage.failOpens(1);
+    player.saveInGame([2, 4]);
+    player.check();
+    await settle();
+    expect(player.posted("save-sram").length).toBeGreaterThan(0);
+    expect(screen.getByText("The game is still running.")).toBeTruthy();
+  });
+
+  it("removes the report that the game still runs once a Stop succeeds", async () => {
+    openView();
+    const { frame, player } = await play();
+    player.saveInGame([2, 3]);
+    storage.failOpens(1);
+    pressStop();
+    await screen.findByText("The game is still running.");
+    pressStop();
+    await waitFor(() => expect(frame.isConnected).toBe(false));
+    expect(screen.queryByText("The game is still running.")).toBeNull();
+  });
+
+  it("speaks only of the place when the game has no in-game save", async () => {
+    await deleteEmulatorSave(SHA1);
+    openView();
+    await play();
+    pressStop();
+    expect(await screen.findByText("Your place is saved.")).toBeTruthy();
+  });
+
+  it("speaks only of the place for a stored one whose game has no in-game save", async () => {
+    await deleteEmulatorSave(SHA1);
+    await saveEmulatorStopState({ data: new Uint8Array([5]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+    openView();
+    expect(await screen.findByText("Your place is saved.")).toBeTruthy();
+  });
+
+  it("reads no listed save for the age in the title row", async () => {
+    await addEmulatorRecentSave(SHA1, { data: new Uint8Array([1, 9]), savedAt: Date.now() });
+    storage.reads.length = 0;
+    render(<PlayerTitleRow onOpenSaves={() => undefined} saveId={SHA1} system="SNES" title="game.sfc" />);
+    await waitFor(() => expect(document.querySelector(".emulator-save-age")).toBeTruthy());
+    expect(storage.reads.filter(({ store }) => store === "recent-saves")).toEqual([]);
   });
 });

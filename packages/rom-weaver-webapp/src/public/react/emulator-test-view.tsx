@@ -12,7 +12,6 @@ import {
   configureEmulatorSaveStorage,
   loadDroppedSram,
   registerEmulatorSaveBridge,
-  setEmulatorRecentSaveLimit,
   readImportBytes,
   readPendingTestSaves,
   setEmulatorSavePreview,
@@ -36,7 +35,6 @@ import {
 } from "./emulator-session-store.ts";
 import { createEmulatorGameIdentity } from "./components/emulator-document.ts";
 import { EmulatorPlayerArea, PlayerHeaderButtons } from "./emulator-player.tsx";
-import { readPlayerPreferences } from "./emulator-player-preferences.ts";
 import { usePlayerToast } from "./emulator-player-toast.tsx";
 import { readPlayerMessage } from "./emulator-player-message.ts";
 import {
@@ -108,6 +106,8 @@ import { WORKFLOW_GUIDES } from "./workflow-guides.ts";
 const WEBGL2_ERROR = "EmulatorJS testing requires a browser with WebGL 2.";
 const TEST_SAMPLE_ASSET = "hello-world.nes";
 const TEST_ACTIVITY_KEY = "test";
+/** `failedSave` of the report that Stop left the game running. */
+const STOP_FAILURE = "stop";
 const isMsu1Sidecar = (file: File) => /\.(msu|pcm|msu1)$/i.test(file.name);
 
 const getTestSampleTutorialSteps = (localizer: ReturnType<typeof useUiLocalizer>): readonly SampleTutorialStep[] => [
@@ -641,7 +641,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   // A ref, because a language change MUST NOT register the running player again.
   const localizerRef = useLatestRef(localizer);
   // A ref, because the stopped game is read further down, after the player's state.
-  const takeResumeStateRef = useRef<() => Uint8Array | undefined>(undefined);
+  const takeResumeStateRef = useRef<(entryId: string | undefined) => Uint8Array | undefined>(undefined);
   const registerPlayerFrame = useCallback(
     (frame: HTMLIFrameElement | null) => {
       iframeRef.current = frame;
@@ -650,15 +650,18 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       const unregister = registerEmulatorSaveBridge(frame, saveId, {
         onReadFailed: () => setSaveNotice({ kind: "unread", saveId }),
         onCardSetAside: () => setSaveNotice({ kind: "cardSetAside", saveId }),
-        onWriteFailed: (reason, kind) =>
-          setError({
+        onWriteFailed: (reason, kind) => {
+          const report = {
             ...errorFields(reason, localizerRef.current.message("ui.test.saveNotStored.detail")),
             failedSave: `${saveId} ${kind}`,
             summary: localizerRef.current.message("ui.test.saveNotStored.summary"),
-          }),
+          };
+          // The player tries again every second, which MUST NOT hide why Stop left the game running.
+          setError((current) => (current?.failedSave === STOP_FAILURE ? current : report));
+        },
         // By kind, because hiding the game writes its in-game save, which does not make up for a lost save state.
         onWriteStored: (kind) => setError((current) => (current?.failedSave === `${saveId} ${kind}` ? null : current)),
-        takeResumeState: () => takeResumeStateRef.current?.(),
+        takeResumeState: () => takeResumeStateRef.current?.(currentGameId ?? undefined),
       });
       return () => {
         unregister();
@@ -667,7 +670,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         if (currentGameName) releaseEmulatorAudioContext(currentGameName);
       };
     },
-    [currentGameName, localizerRef, saveId],
+    [currentGameId, currentGameName, localizerRef, saveId],
   );
 
   useEffect(() => {
@@ -701,7 +704,6 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   useLayoutEffect(() => {
     configureEmulatorSaveStorage(settings.emulatorSaveStorageEnabled !== false);
   }, [settings.emulatorSaveStorageEnabled]);
-  useEffect(() => setEmulatorRecentSaveLimit(readPlayerPreferences().savesKept), []);
 
   useEffect(
     () =>
@@ -1187,9 +1189,14 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     onLeave: () => prepareEmulatorAudioContext(currentGameName),
     onStopFailed: (reason) => {
       const summary = localizer.message("ui.player.stopFailed.summary");
-      setError({ ...errorFields(reason, localizer.message("ui.player.stopFailed.detail")), summary });
+      const detail = errorFields(reason, localizer.message("ui.player.stopFailed.detail"));
+      setError({ ...detail, failedSave: STOP_FAILURE, summary });
     },
-    onStopped: restartPlayer,
+    onStopped: () => {
+      // The game has stopped, so the report that it still runs goes.
+      setError((current) => (current?.failedSave === STOP_FAILURE ? null : current));
+      restartPlayer();
+    },
     onUnload: unloadGame,
     revision: savePreviewRevision,
     saveId,

@@ -1,5 +1,10 @@
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
-import { createEmulatorSaveExport, listEmulatorSaves, loadEmulatorSaveSlots } from "./emulator-saves.ts";
+import {
+  createEmulatorSaveExport,
+  hasExportableSave,
+  listEmulatorSaves,
+  loadEmulatorSaveSlots,
+} from "./emulator-saves.ts";
 
 type EmulatorSaveExport = {
   blob: Blob;
@@ -33,7 +38,7 @@ const compressEmulatorSaveExport = async (source: EmulatorSaveExport): Promise<E
 };
 
 const exportAllEmulatorSaves = async (): Promise<EmulatorSaveExport> => {
-  const saves = await listEmulatorSaves();
+  const saves = (await listEmulatorSaves()).filter(hasExportableSave);
   if (!saves.length) throw new Error("There are no emulator saves to export.");
   const sources = await Promise.all(
     saves.map(async (save) => ({

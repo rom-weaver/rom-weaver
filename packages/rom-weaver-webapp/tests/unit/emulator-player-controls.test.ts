@@ -34,6 +34,7 @@ const startControls = ({
       disc = next;
     }),
     supportsStates: () => true,
+    toggleMainLoop: vi.fn(),
     toggleSlowMotion: vi.fn(),
   };
   const emulator = {
@@ -161,6 +162,43 @@ describe("player controls frame script", () => {
     const player = startControls({ canvas: { height, width } });
     await player.stopState()?.thumbnail;
     expect(player.drawImage.mock.calls[0]?.slice(1, 5)).toEqual([left, top, gameWidth, gameHeight]);
+  });
+
+  it.each([
+    ["the configured canvas source", {} as Record<string, string>, [0, 0, 400, 300, 0, 0, 400, 300]],
+    ["a chosen size", { screenshotUpscale: "2" }, [0, 0, 400, 300, 0, 0, 800, 600]],
+  ])("makes a screenshot of exactly the game's picture, from %s", async (_from, settings, drawn) => {
+    const player = startControls({ canvas: { height: 900, width: 400 }, settings });
+    await player.command("screenshot");
+    expect(player.drawImage.mock.calls.at(-1)?.slice(1)).toEqual(drawn);
+  });
+
+  it.each([
+    ["runs a paused game only while the core takes its picture", true, [[1], [0]]],
+    ["leaves a running game alone while the core takes its picture", false, []],
+  ])("%s", async (_what, paused, loops) => {
+    const player = startControls({ settings: { screenshotSource: "retroarch" } });
+    Object.assign(player.emulator, { paused });
+    await player.command("screenshot");
+    expect(player.gameManager.toggleMainLoop.mock.calls).toEqual(loops);
+  });
+
+  it("uses a size that the visitor chose while the menu was open", async () => {
+    const settings: Record<string, string> = {};
+    const player = startControls({ canvas: { height: 300, width: 400 }, settings });
+    await player.command("menu-open");
+    settings.screenshotUpscale = "2";
+    await player.command("screenshot");
+    expect(player.drawImage.mock.calls.at(-1)?.slice(1)).toEqual([0, 0, 400, 300, 0, 0, 800, 600]);
+  });
+
+  it("leaves a screenshot to EmulatorJS when the visitor chose the core's own picture", async () => {
+    const player = startControls({ settings: { screenshotSource: "retroarch" } });
+    const own = vi.spyOn(player.emulator, "takeScreenshot");
+    await player.command("screenshot");
+    // No arguments, which would take the place of the visitor's choices.
+    expect(own).toHaveBeenCalledWith();
+    expect(player.drawImage).not.toHaveBeenCalled();
   });
 
   it("gives up on the stop state's picture after two seconds", async () => {

@@ -130,6 +130,19 @@ describe("a stored save that changed while its game ran", () => {
     expect(await stored(COPY)).toBeUndefined();
   });
 
+  it("announces the copy, which is the save that changed", async () => {
+    await importSave([1, 2]);
+    const played = await openTab();
+    await importSave([5, 6]);
+    const announced: string[] = [];
+    const listen = (event: Event) => announced.push((event as CustomEvent<{ gameId: string }>).detail.gameId);
+    window.addEventListener("rom-weaver-emulator-saves-changed", listen);
+    played.saveInGame([3, 4]);
+    await played.hide();
+    window.removeEventListener("rom-weaver-emulator-saves-changed", listen);
+    expect(new Set(announced)).toEqual(new Set([COPY]));
+  });
+
   it("stays when the running game saves too, and that save goes to one copy beside it", async () => {
     await importSave([1, 2]);
     await importEmulatorSavePart({ data: new Uint8Array([9]), part: "state", sha1: SHA1 });

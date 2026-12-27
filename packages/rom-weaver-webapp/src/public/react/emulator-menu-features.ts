@@ -67,7 +67,8 @@ type MenuContext = {
   toggleFullscreen: () => void;
   slotSize: SlotSize;
   setSlotSize: (size: SlotSize) => void;
-  savesKept: number;
+  /** Undefined while save storage is off, when stored saves stay as they are. */
+  savesKept: number | undefined;
   setSavesKept: (count: number) => void;
   /** Unset while there is no save to export. */
   exportSave: (() => void) | undefined;
@@ -154,8 +155,7 @@ const createSettingPicker = (context: MenuContext) => {
 type SettingPicker = ReturnType<typeof createSettingPicker>;
 
 const action = (
-  key: string,
-  { tab, group, label, ejsName }: Pick<MenuRow, "tab" | "group" | "label" | "ejsName">,
+  { key, tab, group, label, ejsName }: Pick<MenuRow, "key" | "tab" | "group" | "label" | "ejsName">,
   text: string,
   onClick: (fromPointer: boolean) => void,
 ): MenuRow => ({ control: { kind: "action", onClick, text }, ejsName, group, key, label, needsGame: true, tab });
@@ -211,25 +211,28 @@ const speedRows = (context: MenuContext, settings: SettingPicker): MenuRow[] => 
 const playRows = (context: MenuContext, settings: SettingPicker): MenuRow[] => {
   const { localizer, player, fullscreen } = context;
   const text = localizer.message.bind(localizer);
-  const row = (label: MessageId, ejsName: string) => ({ ejsName, label: text(label), tab: "play" as const });
+  const row = (key: string, label: MessageId, ejsName: string) => ({
+    ejsName,
+    key,
+    label: text(label),
+    tab: "play" as const,
+  });
   const sound = text("ui.player.sound");
   return [
     action(
-      "pause",
-      row("ui.player.setting.playPause", "Play/Pause"),
+      row("pause", "ui.player.setting.playPause", "Play/Pause"),
       text(player?.paused ? "ui.player.play" : "ui.player.pause"),
       context.playPause,
     ),
     {
-      ...action("stop", row("ui.player.bar.stop", "Exit Emulation"), text("ui.player.bar.stop"), context.stop),
+      ...action(row("stop", "ui.player.bar.stop", "Exit Emulation"), text("ui.player.bar.stop"), context.stop),
       note: text("ui.player.setting.stopNote"),
     },
-    action("restart", row("ui.player.restart", "Restart"), text("ui.player.restart"), context.restart),
+    action(row("restart", "ui.player.restart", "Restart"), text("ui.player.restart"), context.restart),
     ...settings.pick("disk", { label: text("ui.player.setting.disc"), tab: "play" }),
     {
       ...action(
-        "fullscreen",
-        row("ui.player.fullscreen", "Fullscreen"),
+        row("fullscreen", "ui.player.fullscreen", "Fullscreen"),
         text(fullscreen ? "ui.player.bar.exit" : "ui.player.setting.enter"),
         context.toggleFullscreen,
       ),
@@ -302,23 +305,31 @@ const saveRows = (context: MenuContext, settings: SettingPicker): MenuRow[] => {
     sectionRow(context, "save", "ui.player.setting.recentSaves"),
     sectionRow(context, "save", "ui.player.setting.copySaves"),
     ...settings.pick("save-save-interval", { label: text("ui.player.setting.saveInterval"), tab: "save" }),
-    {
+  ];
+  const { savesKept } = context;
+  if (savesKept !== undefined) {
+    rows.push({
       control: {
         kind: "select",
         onChange: (value) => context.setSavesKept(Number(value)),
         options: EMULATOR_RECENT_SAVE_COUNTS.map((count) => ({ label: String(count), value: String(count) })),
-        value: String(context.savesKept),
+        value: String(savesKept),
       },
       ejsName: "",
       key: "savesKept",
       label: text("ui.player.setting.savesKept"),
       note: text("ui.player.setting.savesKeptNote"),
       tab: "save",
-    },
-  ];
+    });
+  }
   if (exportSave) {
-    const row = { ejsName: "Export Save File", label: text("ui.player.setting.exportSave"), tab: "save" as const };
-    rows.push({ ...action("exportSave", row, text("ui.player.export"), exportSave), needsGame: false });
+    const row = {
+      ejsName: "Export Save File",
+      key: "exportSave",
+      label: text("ui.player.setting.exportSave"),
+      tab: "save" as const,
+    };
+    rows.push({ ...action(row, text("ui.player.export"), exportSave), needsGame: false });
   }
   rows.push({
     control: { kind: "file", onFile: context.importSave, text: text("ui.player.import") },
@@ -348,8 +359,13 @@ const captureRows = (context: MenuContext, settings: SettingPicker): MenuRow[] =
   const at = (group: string, label: MessageId): Placement => ({ group, label: text(label), tab: "capture" });
   return [
     action(
-      "screenshot",
-      { ejsName: "Take Screenshot", group: shot, label: text("ui.player.setting.screenshot"), tab: "capture" },
+      {
+        ejsName: "Take Screenshot",
+        group: shot,
+        key: "screenshot",
+        label: text("ui.player.setting.screenshot"),
+        tab: "capture",
+      },
       text("ui.player.setting.take"),
       () => send("screenshot"),
     ),

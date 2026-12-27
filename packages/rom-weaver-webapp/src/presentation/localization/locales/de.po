@@ -4001,7 +4001,7 @@ msgstr "Eigenschaft suchen"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.search"
-msgstr "Einstellung suchen"
+msgstr "Suchen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8650,6 +8650,11 @@ msgstr "Die Identifikationsdaten sind auf diesem Gerät nicht verfügbar, daher 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.unstored"
+msgstr "Der Spielstand aus dem Spiel konnte nicht gespeichert werden."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.noStates"
 msgstr "Der Spielstand aus dem Spiel bleibt erhalten. Dieses System kann deine Stelle nicht speichern."
 
@@ -9047,6 +9052,11 @@ msgstr "Name oder Prüfsummen dieser ROM stimmen nicht mit den Erwartungen diese
 #: src/presentation/localization/messages.ts
 msgid "ui.player.restartNeeded"
 msgstr "Diese Einstellung gilt nach einem Neustart des Spiels. Nicht gespeicherter Fortschritt geht verloren."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.noStatesNoSave"
+msgstr "Dieses System kann deine Stelle nicht speichern."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9865,6 +9875,11 @@ msgstr "Du kannst ihn weiterhin im Menü unter „Spielstand“ kopieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.held"
+msgstr "Du kannst noch weiterspielen, bis du diese Seite schließt."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.choseByHand"
 msgstr "Du hast {platform} von Hand gewählt."
 
@@ -9925,6 +9940,11 @@ msgstr "Dein letzter Spielstand konnte nicht gespeichert werden."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.failedNoSave"
+msgstr "Deine Stelle konnte nicht gespeichert werden."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.failed"
 msgstr "Deine Stelle konnte nicht gespeichert werden. Der Spielstand aus dem Spiel bleibt erhalten."
 
@@ -9932,6 +9952,16 @@ msgstr "Deine Stelle konnte nicht gespeichert werden. Der Spielstand aus dem Spi
 #: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.saved"
 msgstr "Deine Stelle ist gespeichert, ebenso der Spielstand aus dem Spiel."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.savedNoSave"
+msgstr "Deine Stelle ist gespeichert."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.unsavedNoSave"
+msgstr "Deine Stelle wurde nicht gespeichert."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

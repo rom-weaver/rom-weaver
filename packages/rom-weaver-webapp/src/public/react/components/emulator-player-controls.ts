@@ -175,13 +175,9 @@ ${PLAYER_MENU_SCRIPT}
             console.warn("Could not read the EmulatorJS player state", error);
           }
         };
-        const takeScreenshot = () => {
-          const photo = emulator.capture.photo;
-          return emulator.takeScreenshot(photo.source, photo.format, photo.upscale);
-        };
-        // The game alone, for a save's picture. On a portrait canvas RetroArch draws it at the top
-        // (video_top_portrait_viewport), where EmulatorJS's screenshot, a centred crop, would cut it in half.
-        const takeGamePicture = () =>
+        // The game alone. On a portrait canvas RetroArch draws it at the top (video_top_portrait_viewport), where
+        // EmulatorJS's own canvas screenshot, a centred crop, cuts it in half and adds the black below it.
+        const copyGame = () =>
           new Promise((resolve, reject) => {
             requestAnimationFrame(() => {
               try {
@@ -192,20 +188,58 @@ ${PLAYER_MENU_SCRIPT}
                 const width = Math.min(canvas.width, canvas.height * aspect);
                 const height = width / aspect;
                 const top = canvas.height > canvas.width ? 0 : (canvas.height - height) / 2;
-                const copy = document.createElement("canvas");
-                copy.width = Math.round(width);
-                copy.height = Math.round(height);
-                const context = copy.getContext("2d", { alpha: false });
-                context.drawImage(canvas, (canvas.width - width) / 2, top, width, height, 0, 0, copy.width, copy.height);
-                copy.toBlob((blob) => {
-                  if (!blob) return reject(new Error("The game's picture could not be encoded"));
-                  blob.arrayBuffer().then((bytes) => resolve(new Uint8Array(bytes)), reject);
-                }, "image/png");
+                resolve(drawScaled(canvas, [(canvas.width - width) / 2, top, width, height], 1));
               } catch (error) {
                 reject(error);
               }
             });
           });
+        const drawScaled = (source, [left, top, width, height], scale) => {
+          const copy = document.createElement("canvas");
+          copy.width = Math.round(width * scale);
+          copy.height = Math.round(height * scale);
+          const context = copy.getContext("2d", { alpha: false });
+          context.imageSmoothingEnabled = false;
+          context.drawImage(source, left, top, width, height, 0, 0, copy.width, copy.height);
+          return copy;
+        };
+        // As in EmulatorJS, an upscale of 0 is the core's own height and 1 the size on screen.
+        const encodeGame = (game, { format = "png", upscale = 1 } = {}) =>
+          new Promise((resolve, reject) => {
+            const nativeScale = () => (emulator.gameManager.getVideoDimensions("height") || 224) / game.height;
+            const scale = upscale === 0 ? nativeScale() : Math.max(upscale, 1);
+            const copy = scale === 1 ? game : drawScaled(game, [0, 0, game.width, game.height], scale);
+            copy.toBlob(
+              (blob) => {
+                if (!blob) return reject(new Error("The game's picture could not be encoded"));
+                blob.arrayBuffer().then((bytes) => resolve(new Uint8Array(bytes)), reject);
+              },
+              "image/" + format,
+              1,
+            );
+          });
+        const takeGamePicture = async () => encodeGame(await copyGame());
+        // The core writes its own picture only while it runs, so a paused game runs until the picture is there.
+        const takeCorePicture = async () => {
+          const wasPaused = emulator.paused;
+          if (wasPaused) emulator.gameManager.toggleMainLoop(1);
+          try {
+            return await emulator.takeScreenshot();
+          } finally {
+            // The game can have been resumed while the picture was taken.
+            if (wasPaused && emulator.paused) emulator.gameManager.toggleMainLoop(0);
+          }
+        };
+        // What the visitor set under Capture, else what EmulatorJS is configured with. The open menu holds the game's
+        // picture from before the pause.
+        const takeScreenshot = async (held) => {
+          const photo = emulator.capture.photo;
+          const chosen = (id, fallback) => emulator.getSettingValue(id) || fallback;
+          if (chosen("screenshotSource", photo.source) !== "canvas") return takeCorePicture();
+          const format = chosen("screenshotFormat", photo.format);
+          const upscale = parseInt(chosen("screenshotUpscale", photo.upscale), 10);
+          return { screenshot: await encodeGame(held || (await copyGame()), { format, upscale }), format };
+        };
         // A picture that is slow or fails MUST NOT hold up what waits for it.
         const tryWithin = (take) =>
           Promise.race([
@@ -280,7 +314,7 @@ ${PLAYER_MENU_SCRIPT}
           "download-state": () => post("state-download", { data: new Uint8Array(emulator.gameManager.getState()) }),
           "load-state": (slot) => post("request-load-state", { slot }),
           screenshot: async () => {
-            const shot = (menuSession && menuSession.photo) || (await takeScreenshot());
+            const shot = await takeScreenshot(menuSession && menuSession.game);
             post("screenshot", { data: shot.screenshot, format: shot.format });
           },
           record: (value) => {
@@ -295,10 +329,11 @@ ${PLAYER_MENU_SCRIPT}
           },
           "menu-open": async () => {
             if (menuSession) return;
-            const session = { resume: !emulator.paused, photo: undefined, picture: undefined };
+            const session = { resume: !emulator.paused, game: undefined, picture: undefined };
             menuSession = session;
             // Taken before the pause, because a paused game may draw nothing.
-            [session.photo, session.picture] = await Promise.all([tryWithin(takeScreenshot), tryWithin(takeGamePicture)]);
+            session.game = await tryWithin(copyGame);
+            session.picture = session.game && (await tryWithin(() => encodeGame(session.game)));
             // The menu can close again while the picture is taken.
             if (menuSession === session && session.resume) emulator.pause();
             reportMenu(true);

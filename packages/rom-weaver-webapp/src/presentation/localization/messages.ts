@@ -826,6 +826,27 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.player.stopped.failed",
     message: "Your place could not be saved. The in-game save is kept.",
   }),
+  "ui.player.stopped.savedNoSave": msg({ id: "ui.player.stopped.savedNoSave", message: "Your place is saved." }),
+  "ui.player.stopped.noStatesNoSave": msg({
+    id: "ui.player.stopped.noStatesNoSave",
+    message: "This system cannot save your place.",
+  }),
+  "ui.player.stopped.unsavedNoSave": msg({
+    id: "ui.player.stopped.unsavedNoSave",
+    message: "Your place was not saved.",
+  }),
+  "ui.player.stopped.failedNoSave": msg({
+    id: "ui.player.stopped.failedNoSave",
+    message: "Your place could not be saved.",
+  }),
+  "ui.player.stopped.held": msg({
+    id: "ui.player.stopped.held",
+    message: "You can still resume until you close this page.",
+  }),
+  "ui.player.stopped.unstored": msg({
+    id: "ui.player.stopped.unstored",
+    message: "The in-game save could not be stored.",
+  }),
   "ui.player.stopped.startOver": msg({ id: "ui.player.stopped.startOver", message: "Start from the beginning" }),
   "ui.player.stopFailed.summary": msg({ id: "ui.player.stopFailed.summary", message: "The game is still running." }),
   "ui.player.stopFailed.detail": msg({

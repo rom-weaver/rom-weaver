@@ -1,15 +1,22 @@
 import { Play, RotateCcw } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { usePictureUrl } from "./emulator-picture-url.ts";
 import type { StoppedGame } from "./emulator-stopped-game.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 
+/** Per outcome, what to say with an in-game save and what to say without one. */
 const STOPPED_MESSAGES = {
-  failed: "ui.player.stopped.failed",
-  noStates: "ui.player.stopped.noStates",
-  page: "ui.player.stopped.page",
-  saved: "ui.player.stopped.saved",
-  unsaved: "ui.player.stopped.unsaved",
+  failed: ["ui.player.stopped.failed", "ui.player.stopped.failedNoSave"],
+  noStates: ["ui.player.stopped.noStates", "ui.player.stopped.noStatesNoSave"],
+  page: ["ui.player.stopped.page", "ui.player.stopped.page"],
+  saved: ["ui.player.stopped.saved", "ui.player.stopped.savedNoSave"],
+  unsaved: ["ui.player.stopped.unsaved", "ui.player.stopped.unsavedNoSave"],
+  unstored: ["ui.player.stopped.unstored", "ui.player.stopped.unstored"],
 } as const;
+
+/** Storage refused the place, so only this page has it. */
+const isUnstoredPlace = ({ resume, kind }: StoppedGame) =>
+  Boolean(resume) && (kind === "failed" || kind === "unstored");
 
 /** The picture's place after Stop: what was saved, and the ways back into the game. */
 const StoppedView = ({
@@ -23,24 +30,17 @@ const StoppedView = ({
 }) => {
   const localizer = useUiLocalizer();
   const mainRef = useRef<HTMLButtonElement>(null);
-  const [picture, setPicture] = useState<string>();
   const { thumbnail, resume } = stopped;
-  useEffect(() => {
-    if (!thumbnail || typeof URL.createObjectURL !== "function") return undefined;
-    const url = URL.createObjectURL(new Blob([new Uint8Array(thumbnail)]));
-    setPicture(url);
-    return () => {
-      URL.revokeObjectURL(url);
-      setPicture(undefined);
-    };
-  }, [thumbnail]);
+  const picture = usePictureUrl(thumbnail);
+  const [withSave, withoutSave] = STOPPED_MESSAGES[stopped.kind];
   useEffect(() => mainRef.current?.focus({ preventScroll: true }), []);
   return (
     <div className="emulator-stopped">
       {picture ? <img alt="" src={picture} /> : null}
       <div className="emulator-stopped-card">
         <h3>{localizer.message("ui.player.stopped.title")}</h3>
-        <p>{localizer.message(STOPPED_MESSAGES[stopped.kind])}</p>
+        <p>{localizer.message(stopped.hasInGameSave ? withSave : withoutSave)}</p>
+        {isUnstoredPlace(stopped) ? <p>{localizer.message("ui.player.stopped.held")}</p> : null}
         <div className="emulator-stopped-actions">
           {resume ? (
             <button className="btn primary" onClick={onResume} ref={mainRef} type="button">

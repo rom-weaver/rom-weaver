@@ -292,9 +292,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The file name comes first, so the system name gives up its room before the file name does. */
 .rw-app .emulator-player-title > span {
-  flex: none;
+  flex: 0 1000 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--ink-3);
+  white-space: nowrap;
 }
 .rw-app .emulator-player-title > .emulator-save-age {
   margin-inline-start: auto;
@@ -333,6 +338,12 @@
   height: 100%;
   object-fit: contain;
   filter: grayscale(0.85) brightness(0.4);
+}
+/* A narrow player is tall, and the card in its middle would cover the middle of the picture. */
+@container emulator-player (max-width: 34rem) {
+  .rw-app .emulator-stopped > img {
+    object-position: center top;
+  }
 }
 .rw-app .emulator-stopped-card {
   position: relative;

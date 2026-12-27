@@ -8650,6 +8650,11 @@ msgstr "The identification data is not available on this device, so this checksu
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.unstored"
+msgstr "The in-game save could not be stored."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.noStates"
 msgstr "The in-game save is kept. This system cannot save your place."
 
@@ -9047,6 +9052,11 @@ msgstr "This ROM's name or checksums don't match the expected ROM. See the Expec
 #: src/presentation/localization/messages.ts
 msgid "ui.player.restartNeeded"
 msgstr "This setting applies after the game restarts. Unsaved progress is lost."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.noStatesNoSave"
+msgstr "This system cannot save your place."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9865,6 +9875,11 @@ msgstr "You can still copy it from the menu, under In-game save"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.held"
+msgstr "You can still resume until you close this page."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.choseByHand"
 msgstr "You chose {platform} by hand."
 
@@ -9925,6 +9940,11 @@ msgstr "Your last save could not be stored."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.failedNoSave"
+msgstr "Your place could not be saved."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.failed"
 msgstr "Your place could not be saved. The in-game save is kept."
 
@@ -9932,6 +9952,16 @@ msgstr "Your place could not be saved. The in-game save is kept."
 #: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.saved"
 msgstr "Your place is saved, and so is the in-game save."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.savedNoSave"
+msgstr "Your place is saved."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.unsavedNoSave"
+msgstr "Your place was not saved."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

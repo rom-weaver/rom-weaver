@@ -6,11 +6,17 @@ import type { EmulatorPlayerState } from "../../../src/public/react/components/e
 import { EmulatorPlayerBar } from "../../../src/public/react/emulator-player-bar.tsx";
 import { PlayerToastView, usePlayerToast } from "../../../src/public/react/emulator-player-toast.tsx";
 import { usePlayerMenu } from "../../../src/public/react/use-player-menu.ts";
+import {
+  clearEmulatorSavePreview,
+  readEmulatorSavePreview,
+  setEmulatorSavePreview,
+} from "../../../src/storage/browser/emulator-saves.ts";
 
 const listEmulatorStateSlots = vi.hoisted(() => vi.fn());
 const deleteEmulatorStateSlot = vi.hoisted(() => vi.fn(async () => undefined));
 const saved = vi.hoisted(() => ({
   add: vi.fn(async () => undefined),
+  flush: vi.fn(async () => undefined),
   list: vi.fn(async () => [] as unknown[]),
   remove: vi.fn(async () => undefined),
   replace: vi.fn(async () => ({})),
@@ -24,7 +30,7 @@ vi.mock("../../../src/storage/browser/emulator-saves.ts", async (importOriginal)
   listEmulatorStateSlots,
   addEmulatorRecentSave: saved.add,
   deleteEmulatorRecentSave: saved.remove,
-  flushEmulatorPlayerSave: async () => undefined,
+  flushEmulatorPlayerSave: saved.flush,
   listEmulatorRecentSaves: saved.list,
   readEmulatorSave: async () => ({ sram: new Uint8Array([1, 9]) }),
   readEmulatorStateSlotData: saved.slotData,
@@ -88,7 +94,7 @@ const startBar = (props: Partial<HostProps> = {}, state: Partial<EmulatorPlayerS
       game={game}
       shellRef={createRef<HTMLElement>()}
       stopped={false}
-      storageEnabled={false}
+      storageEnabled={true}
       touch={false}
       {...handlers}
       {...props}
@@ -457,19 +463,28 @@ describe("player menu settings", () => {
   });
 
   it.each([
-    ["fastForward", "Fast forward", "Play", "enabled", "Aktiviert", "disabled", "Deaktiviert"],
-    ["fps", "Show frame rate", "Picture", "show", "anzeigen", "hide", "verbergen"],
-    ["menu-bar-button", "Menu button on touch screens", "Controls", "visible", "sichtbar", "hidden", "versteckt"],
-  ])("shows %s as a switch whatever language its choices are in", (name, label, tab, on, onText, off, offText) => {
+    {
+      label: "Fast forward",
+      name: "fastForward",
+      off: ["disabled", "Deaktiviert"],
+      on: ["enabled", "Aktiviert"],
+      tab: "Play",
+    },
+    { label: "Show frame rate", name: "fps", off: ["hide", "verbergen"], on: ["show", "anzeigen"], tab: "Picture" },
+    {
+      label: "Menu button on touch screens",
+      name: "menu-bar-button",
+      off: ["hidden", "versteckt"],
+      on: ["visible", "sichtbar"],
+      tab: "Controls",
+    },
+  ])("shows $name as a switch whatever language its choices are in", ({ name, label, tab, on, off }) => {
     const bar = startBar({ storageEnabled: true });
     openTab(tab);
-    const choices: [string, string][] = [
-      [off, offText],
-      [on, onText],
-    ];
-    bar.receive({ kind: "menu-data", menu: menuWith(setting(name, label, choices, off)) });
+    const choices = [off, on] as [string, string][];
+    bar.receive({ kind: "menu-data", menu: menuWith(setting(name, label, choices, off[0])) });
     fireEvent.click(screen.getByRole("switch", { name: label }));
-    expect(bar.sent.at(-1)).toMatchObject({ command: "setting", value: { value: on } });
+    expect(bar.sent.at(-1)).toMatchObject({ command: "setting", value: { value: on[0] } });
   });
 
   it("puts the autofire interval and the port devices under Controls, with EmulatorJS's headings", () => {
@@ -592,7 +607,7 @@ describe("player menu save states", () => {
   });
 
   it("says that save storage is off instead of offering the slots", () => {
-    startBar();
+    startBar({ storageEnabled: false });
     press("button", "Load a save state");
     expect((openMenu() as HTMLElement).textContent).toContain("Save storage is off");
     expect(document.querySelectorAll(".emulator-tile")).toHaveLength(0);
@@ -604,6 +619,33 @@ describe("player menu save states", () => {
     press("button", "Load a save state");
     bar.receive({ kind: "state-failed" });
     await waitFor(() => expect(screen.getByText(/could not be stored/)).toBeTruthy());
+  });
+});
+
+describe("bar fit", () => {
+  it("gives every shown button the widest width, and drops the least needed ones", () => {
+    let barWidth = 0;
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => barWidth);
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.textContent === "Full" ? 66 : 26;
+    });
+    const shown = (width: number) => {
+      barWidth = width;
+      cleanup();
+      startBar();
+      return [...document.querySelectorAll<HTMLElement>("[data-bar-id]:not([data-overflow])")].map(
+        (button) => button.dataset.barId,
+      );
+    };
+    // A bar that is not laid out yet hides nothing.
+    const all = shown(0);
+    // Four narrow buttons fit 279px, but the fourth is wide and makes each of them 70px.
+    expect(shown(279)).toEqual(["stop", "play", "menu"]);
+    expect(shown(280)).toEqual(["stop", "play", "menu", "full"]);
+    // Each target is at least 44 pixels wide.
+    expect(shown(131)).toHaveLength(2);
+    expect(all.length).toBeGreaterThan(4);
+    vi.restoreAllMocks();
   });
 });
 
@@ -663,6 +705,38 @@ describe("player menu in-game saves", () => {
     expect(JSON.parse(localStorage.getItem("rom-weaver-emulator-player") ?? "{}")).toMatchObject({ savesKept: 3 });
     // The save in use is listed again, which drops the oldest over the new limit at once.
     expect(saved.add).toHaveBeenLastCalledWith("game", expect.objectContaining({ key: "new" }), { onlyInUse: true });
+  });
+
+  it("leaves an uploaded preview when a save is picked, and Undo returns to it", async () => {
+    const upload = new Uint8Array([7, 7]);
+    setEmulatorSavePreview("game", upload);
+    const bar = await openSaves();
+    fireEvent.click(document.querySelectorAll(".emulator-tile-picture")[1] as HTMLElement);
+    await waitFor(() => expect(bar.game.onRestartWithSave).toHaveBeenCalledTimes(1));
+    expect(readEmulatorSavePreview("game")).toBeUndefined();
+    press("button", "Undo");
+    await waitFor(() => expect(bar.game.onRestartWithSave).toHaveBeenCalledTimes(2));
+    expect(readEmulatorSavePreview("game")).toEqual(upload);
+    clearEmulatorSavePreview("game");
+  });
+
+  it("still lists the stored saves when the running game's save cannot be stored, and says why", async () => {
+    saved.flush.mockRejectedValueOnce(new Error("The disk is full"));
+    await openSaves();
+    expect(screen.getByText("The disk is full")).toBeTruthy();
+  });
+
+  it("offers no stored save and no limit while save storage is off", async () => {
+    saved.list.mockResolvedValue([save("new", 1, true), save("old", 2)]);
+    const bar = startBar({ storageEnabled: false });
+    openTab("In-game save");
+    await act(async () => undefined);
+    expect(screen.getByText(/Save storage is off/)).toBeTruthy();
+    expect(document.querySelectorAll(".emulator-tile")).toHaveLength(0);
+    expect(screen.queryByRole("combobox", { name: /Saves to keep/ })).toBeNull();
+    expect(bar.game.onCopySlot).not.toHaveBeenCalled();
+    expect(saved.replace).not.toHaveBeenCalled();
+    expect(saved.add).not.toHaveBeenCalled();
   });
 
   it("says that a system with a shared card has no list", async () => {

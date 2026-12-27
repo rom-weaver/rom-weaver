@@ -100,6 +100,17 @@ it("exports every save as a separately restorable JSON, with unique SHA-1 filena
   }
 });
 
+it("leaves out a record that holds only the place Stop kept, which no import takes", async () => {
+  const [stopped, saved] = ["a".repeat(40), "b".repeat(40)];
+  saveMocks.listEmulatorSaves.mockResolvedValue([
+    { gameId: stopped, gameName: stopped, label: "a.nes", stop: { key: "k", savedAt: 1, size: 1 }, updatedAt: 2 },
+    { gameId: saved, gameName: saved, label: "b.nes", sram: new Uint8Array([1, 2]), updatedAt: 1 },
+  ]);
+  await exportAllEmulatorSaves();
+  const entries = create.mock.calls[0]?.[0].entries;
+  expect(entries.map(({ fileName }: { fileName: string }) => fileName)).toEqual([`${saved}.rw-emulator-save.json`]);
+});
+
 it("backs up a conflicting copy under its own ID, so restoring the backup never replaces the stored save", async () => {
   const gameId = `${"a".repeat(40)}-conflict`;
   saveMocks.listEmulatorSaves.mockResolvedValue([

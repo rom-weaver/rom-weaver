@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import type { MouseEvent } from "react";
 import type { Localizer } from "../../presentation/localization/index.ts";
+import { holdToPressProps } from "./emulator-hold-to-press.ts";
 import type { EmulatorPlayerState } from "./components/emulator-player-controls.ts";
 
 /** The button that opened the menu, which is the only one of those that lights up. */
@@ -256,8 +257,6 @@ const barButtons = (state: BarState, actions: BarActions, localizer: Localizer):
   });
 };
 
-const holdKeys = new Set([" ", "Enter"]);
-
 const BarButton = ({ spec, overflowing }: { spec: BarButtonSpec; overflowing: boolean }) => {
   const { hold, icon: Icon } = spec;
   return (
@@ -270,23 +269,7 @@ const BarButton = ({ spec, overflowing }: { spec: BarButtonSpec; overflowing: bo
       data-priority={spec.priority}
       disabled={spec.disabled}
       onClick={spec.onClick}
-      {...(hold
-        ? {
-            onBlur: () => hold(false, false),
-            onKeyDown: (event) => {
-              if (!event.repeat && holdKeys.has(event.key)) hold(true, false);
-            },
-            onKeyUp: (event) => {
-              if (holdKeys.has(event.key)) hold(false, false);
-            },
-            onPointerCancel: () => hold(false, true),
-            onPointerDown: () => hold(true, false),
-            onPointerLeave: (event) => {
-              if (event.buttons) hold(false, true);
-            },
-            onPointerUp: () => hold(false, true),
-          }
-        : {})}
+      {...(hold ? holdToPressProps(hold) : {})}
       title={spec.label}
       type="button"
     >

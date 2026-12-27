@@ -34,7 +34,8 @@
 .rw-app .emulator-player-stage {
   position: relative;
 }
-.rw-app .emulator-player-stage.has-menu .emulator-player-frame {
+/* In fullscreen the frame takes its height from the stage, and centring it would leave the game none. */
+.rw-app .emulator-player-shell:not(.is-fullscreen) .emulator-player-stage.has-menu .emulator-player-frame {
   align-self: center;
 }
 .rw-app .emulator-player-stage.has-menu {
@@ -416,9 +417,10 @@ button.emulator-tile-name {
     display: none;
   }
   .rw-app .emulator-menu-top .dropdown-select {
+    /* A longer language puts the search field on its own row instead of cutting off either text. */
     display: block;
-    flex: 1 1 9.5rem;
-    min-inline-size: 0;
+    flex: 1 0 max-content;
+    max-inline-size: 100%;
   }
 }
 

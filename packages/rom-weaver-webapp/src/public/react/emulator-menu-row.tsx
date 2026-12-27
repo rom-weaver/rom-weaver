@@ -1,10 +1,9 @@
 import { useId } from "react";
 import { DropdownSelect } from "./components/ds/dropdown-select.tsx";
 import { InfoPopover } from "./components/ds/layout.tsx";
+import { holdToPressProps } from "./emulator-hold-to-press.ts";
 import type { MenuRow, MenuTab } from "./emulator-menu-features.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
-
-const holdKeys = new Set([" ", "Enter"]);
 
 const FileButton = ({ text, disabled, onFile }: { text: string; disabled: boolean; onFile: (file: File) => void }) => (
   <label className="btn slim emulator-menu-file" data-disabled={disabled || undefined}>
@@ -85,19 +84,7 @@ const RowControl = ({
         <button
           className="btn slim emulator-hold"
           disabled={disabled}
-          onBlur={() => control.onHold(false)}
-          onKeyDown={(event) => {
-            if (!event.repeat && holdKeys.has(event.key)) control.onHold(true);
-          }}
-          onKeyUp={(event) => {
-            if (holdKeys.has(event.key)) control.onHold(false);
-          }}
-          onPointerCancel={() => control.onHold(false)}
-          onPointerDown={() => control.onHold(true)}
-          onPointerLeave={(event) => {
-            if (event.buttons) control.onHold(false);
-          }}
-          onPointerUp={() => control.onHold(false)}
+          {...holdToPressProps(control.onHold)}
           type="button"
         >
           {control.text}

@@ -128,12 +128,12 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
       onClose(fromPointer);
     },
     rewind: pending.rewind,
-    savesKept: preferences.savesKept,
+    savesKept: storageEnabled ? preferences.savesKept : undefined,
     send,
     setRewind: pending.setRewind,
     setSavesKept: (savesKept) => {
       change({ savesKept });
-      saves.keep(savesKept);
+      saves.keep();
     },
     setSlotSize: (slotSize) => change({ slotSize }),
     slotSize: preferences.slotSize,
@@ -150,6 +150,7 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
   const waiting = <p>{localizer.message(stopped ? "ui.player.startToSee" : "ui.player.loading")}</p>;
   const editor = (draw: (loaded: PlayerMenuData) => ReactNode) =>
     data ? <fieldset disabled={stopped}>{draw(data)}</fieldset> : waiting;
+  const storageOff = <p>{localizer.message("ui.player.storageOff")}</p>;
   const sections: Partial<Record<MenuTab, ReactNode>> = {
     cheats: editor((loaded) => <CheatsEditor data={loaded} send={send} />),
     controls: editor((loaded) => <ControlsEditor data={loaded} send={send} />),
@@ -170,7 +171,7 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
       </>
     ),
     picture: data ? null : waiting,
-    save: (
+    save: storageEnabled ? (
       <MenuSaves
         hasList={hasList}
         onClose={onClose}
@@ -178,6 +179,8 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
         saves={saves}
         size={preferences.slotSize}
       />
+    ) : (
+      storageOff
     ),
     states: storageEnabled ? (
       <MenuStates
@@ -194,7 +197,7 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
         thumbnails={props.thumbnails}
       />
     ) : (
-      <p>{localizer.message("ui.player.storageOff")}</p>
+      storageOff
     ),
   };
   const tabs = MENU_TABS.filter((name) => name !== "states" || player?.canSaveState !== false);

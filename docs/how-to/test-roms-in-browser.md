@@ -246,7 +246,7 @@ Restore the save in a browser that has the same ROM:
 
 **Saves & storage** also accepts the older uncompressed JSON export.
 
-To back up every game, select **Export all saves** in **Saves & storage**. Keep the downloaded ZIP separately from browser data. It contains one JSON backup per game. Extract the ZIP, then import each JSON file to restore its save.
+To back up every game, select **Export all saves** in **Saves & storage**. Keep the downloaded ZIP separately from browser data. It contains one JSON backup per game. A game that holds only the place from **Stop** shows as **Where you stopped** and has no backup. Extract the ZIP, then import each JSON file to restore its save.
 
 You can also drop an exported ZIP or JSON file on any page. **Saves & storage** opens with the file ready to import; select **Import** to restore it. If the drop also holds ROMs, those are opened first.
 
@@ -293,7 +293,7 @@ Use **Protect saves and ROMs from automatic removal** in **Saves & storage** to 
 2. Clear **Store emulator saves on this device**.
 3. Select **Save**.
 
-New save states and SRAM are not stored while this setting is off. Existing saves remain in **Saves & storage** until you delete them.
+New save states and SRAM are not stored while this setting is off. The player menu does not offer stored saves or save states then. Existing saves remain in **Saves & storage** until you delete them.
 
 Use the **Delete** action in **Saves & storage** to remove one game. Use your browser's site-data controls to remove all rom-weaver data.
 

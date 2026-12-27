@@ -10,6 +10,7 @@ export const createMemoryIndexedDb = ({ version = 0, storeNames = [] as string[]
   const delays: number[] = [];
   let failures = 0;
   let writes = 0;
+  const reads: { store: string; key: string }[] = [];
   const write = (operation: () => unknown) => {
     writes += 1;
     return operation();
@@ -27,9 +28,17 @@ export const createMemoryIndexedDb = ({ version = 0, storeNames = [] as string[]
         const values = stores.get(name) ?? new Map<string, unknown>();
         return {
           delete: (key: string) => request(() => write(() => values.delete(key))),
-          getAll: () => request(() => [...values.values()].map((value) => structuredClone(value))),
+          getAll: () =>
+            request(() => {
+              reads.push(...[...values.keys()].map((key) => ({ key, store: name })));
+              return [...values.values()].map((value) => structuredClone(value));
+            }),
           getAllKeys: () => request(() => [...values.keys()]),
-          get: (key: string) => request(() => structuredClone(values.get(key))),
+          get: (key: string) =>
+            request(() => {
+              reads.push({ key, store: name });
+              return structuredClone(values.get(key));
+            }),
           put: (value: unknown, key: string) => request(() => write(() => values.set(key, structuredClone(value)))),
         };
       },
@@ -83,6 +92,8 @@ export const createMemoryIndexedDb = ({ version = 0, storeNames = [] as string[]
     /** Makes the next request to open the database take this long. */
     delayNextOpen: (ms: number) => delays.push(ms),
     factory: { open } as unknown as IDBFactory,
+    /** The records whose values were read, by store and key. */
+    reads,
     /** How many records have been written or deleted. */
     writes: () => writes,
     /** Makes this many of the next requests to open the database fail. */

@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fitBarButtons } from "../../../src/public/react/emulator-bar-fit.ts";
 import { useFullscreenIdle } from "../../../src/public/react/emulator-fullscreen-idle.ts";
 import { nextStateSlot } from "../../../src/public/react/emulator-player-actions.ts";
 
@@ -73,24 +72,6 @@ describe("fullscreen controls", () => {
     expect(player.hidden()).toBe(false);
     player.wait(10_000);
     expect(player.hidden()).toBe(false);
-  });
-});
-
-describe("bar fit", () => {
-  const items = [
-    { id: "stop", priority: 2, width: 30 },
-    { id: "restart", priority: 3, width: 70 },
-    { id: "play", priority: 0, width: 30 },
-    { id: "menu", priority: 1, width: 30 },
-  ];
-
-  it("gives every shown button the widest width, and drops the least needed ones", () => {
-    expect([...fitBarButtons(items, 132)].sort()).toEqual(["menu", "play", "stop"]);
-    expect([...fitBarButtons(items, 279)].sort()).toEqual(["menu", "play", "stop"]);
-    expect(fitBarButtons(items, 280).size).toBe(4);
-    // Each target is at least 44 pixels wide.
-    expect(fitBarButtons(items, 131).size).toBe(2);
-    expect(fitBarButtons(items, 0).size).toBe(4);
   });
 });
 

@@ -62,4 +62,4 @@ const useBarFit = (barRef: RefObject<HTMLElement | null>) => {
   return hidden;
 };
 
-export { fitBarButtons, useBarFit };
+export { useBarFit };

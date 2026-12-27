@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { triggerBrowserDownload } from "../../platform/browser/browser-download.ts";
 import {
   addEmulatorRecentSave,
+  clearEmulatorSavePreview,
   deleteEmulatorRecentSave,
   flushEmulatorPlayerSave,
   listEmulatorRecentSaves,
   readEmulatorSave,
+  readEmulatorSavePreview,
   replaceEmulatorSaveSram,
-  setEmulatorRecentSaveLimit,
+  setEmulatorSavePreview,
   type EmulatorRecentSave,
 } from "../../storage/browser/emulator-saves.ts";
 import { EMULATOR_SAVES_CHANGED_EVENT } from "../../storage/browser/emulator-state-slots.ts";
@@ -54,19 +56,25 @@ const usePlayerSaves = ({
     };
     window.addEventListener(EMULATOR_SAVES_CHANGED_EVENT, changed);
     // The player's newest save is stored before it is listed here.
-    void flushEmulatorPlayerSave(saveId).then(read).catch(onFailed);
+    // A save that cannot be stored is reported, and the stored ones are still shown.
+    void flushEmulatorPlayerSave(saveId).catch(onFailed).then(read).catch(onFailed);
     return () => {
       current = false;
       window.removeEventListener(EMULATOR_SAVES_CHANGED_EVENT, changed);
     };
   }, [onFailed, saveId]);
 
-  /** Restarts the game from `data`. Resolves to what it replaced. */
+  /** Restarts the game from the stored save `data`. Resolves to what it replaced, an uploaded preview included. */
   const restartFrom = useCallback(
-    async (data: Uint8Array, state: Uint8Array | undefined) => {
+    async (data: Uint8Array, { preview, state }: { preview?: Uint8Array; state?: Uint8Array } = {}) => {
       await flushEmulatorPlayerSave(saveId);
-      const previous = (await readEmulatorSave(saveId))?.sram;
+      const previous = {
+        preview: readEmulatorSavePreview(saveId),
+        sram: (await readEmulatorSave(saveId))?.sram,
+      };
       await replaceEmulatorSaveSram(saveId, data);
+      if (preview) setEmulatorSavePreview(saveId, preview);
+      else clearEmulatorSavePreview(saveId);
       resumeWith(state);
       onRestartWithSave();
       return previous;
@@ -79,8 +87,8 @@ const usePlayerSaves = ({
       try {
         const taken = takePlayerState(frameRef.current);
         const place = taken && new Uint8Array(taken.data);
-        const previous = await restartFrom(data, undefined);
-        const undo = previous && (() => void restartFrom(previous, place).catch(onFailed));
+        const { preview, sram } = await restartFrom(data);
+        const undo = sram && (() => void restartFrom(sram, { preview, state: place }).catch(onFailed));
         showToast(localizer.message("ui.player.restartedWithSave"), undo);
       } catch (reason) {
         onFailed(reason);
@@ -114,14 +122,10 @@ const usePlayerSaves = ({
   );
 
   /** Drops the oldest saves over the new limit at once, by listing the save in use again. */
-  const keep = useCallback(
-    (limit: number) => {
-      setEmulatorRecentSaveLimit(limit);
-      const inUse = stored.recent.find((save) => save.inUse);
-      if (inUse) void addEmulatorRecentSave(saveId, inUse, { onlyInUse: true }).catch(onFailed);
-    },
-    [onFailed, saveId, stored.recent],
-  );
+  const keep = useCallback(() => {
+    const inUse = stored.recent.find((save) => save.inUse);
+    if (inUse) void addEmulatorRecentSave(saveId, inUse, { onlyInUse: true }).catch(onFailed);
+  }, [onFailed, saveId, stored.recent]);
 
   return { exportBytes, keep, pick, remove, ...stored };
 };
