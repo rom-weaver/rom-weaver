@@ -6,6 +6,7 @@ import { documentNodes, parseDocument } from "../../scripts/html-document.mjs";
 import {
   createEmulatorDocument,
   createEmulatorGameIdentity,
+  SHIPPED_CORES,
 } from "../../src/public/react/components/emulator-document.ts";
 import { createEmulatorGameUrl, revokeEmulatorGameUrl } from "../../src/public/react/emulator-game-urls.ts";
 import {
@@ -163,6 +164,77 @@ const readEmulatorConfig = (system: string) => {
   runInNewContext(script, context);
   return context as { EJS_threads: boolean; EJS_defaultOptions: Record<string, string> };
 };
+
+/** Runs the page's player wrapper against a stand-in player module, the way the loader imports it. */
+const loadWrappedPlayer = async (cores: Record<string, string[]> = {}) => {
+  const player = `export default class {
+    getCores() { return ${JSON.stringify(cores)}; }
+    preGetSetting(name) { return { fps: "show" }[name]; }
+  }`;
+  const page = createEmulatorDocument(
+    `data:text/javascript,${encodeURIComponent(player)}//`,
+    "blob:game",
+    "game",
+    "nes",
+  );
+  const script = [...documentNodes(parseDocument(page))]
+    .filter((node) => node.tagName === "script" && node.sourceCodeLocation?.endTag)
+    .map((node) => page.slice(node.sourceCodeLocation.startTag.endOffset, node.sourceCodeLocation.endTag.startOffset))
+    .find((body) => body.includes("EJS_paths"));
+  const blobs: Blob[] = [];
+  const window: { EJS_paths?: Record<string, string> } = {};
+  class PageUrl extends URL {
+    static override createObjectURL(blob: Blob) {
+      blobs.push(blob);
+      return "blob:wrapper";
+    }
+  }
+  runInNewContext(script ?? "", { Blob, URL: PageUrl, document: { baseURI: "http://localhost/" }, window });
+  expect(window.EJS_paths).toEqual({ "emulator.min.js": "blob:wrapper" });
+  const wrapper = (await blobs[0]?.text()) ?? "";
+  const { default: Player } = await import(/* @vite-ignore */ `data:text/javascript,${encodeURIComponent(wrapper)}`);
+  return new Player() as {
+    getCores: () => Record<string, string[]>;
+    preGetSetting: (name: string) => string | undefined;
+  };
+};
+
+describe("EmulatorJS core choice", () => {
+  it("lists exactly the cores the lock ships", () => {
+    const locked = vendoredEmulatorFiles.flatMap(
+      (path) => /^cores\/(.+?)(?:-thread)?-wasm\.data$/.exec(path)?.[1] ?? [],
+    );
+
+    expect([...SHIPPED_CORES].sort()).toEqual(locked.sort());
+  });
+
+  it("offers only shipped cores", async () => {
+    const player = await loadWrappedPlayer({
+      n64: ["mupen64plus_next", "parallel_n64"],
+      nds: ["melonds", "desmume", "desmume2015"],
+      nes: ["fceumm", "nestopia"],
+      psx: ["pcsx_rearmed", "mednafen_psx_hw"],
+      segaMD: ["genesis_plus_gx", "picodrive"],
+      segaMS: ["smsplus", "genesis_plus_gx", "picodrive"],
+    });
+
+    expect(player.getCores()).toEqual({
+      n64: ["mupen64plus_next"],
+      nds: ["melonds"],
+      nes: ["fceumm"],
+      psx: ["pcsx_rearmed"],
+      segaMD: ["genesis_plus_gx"],
+      segaMS: ["smsplus", "genesis_plus_gx"],
+    });
+  });
+
+  it("asks for the WebGL 2 core when saved settings hold no WebGL 2 choice", async () => {
+    const player = await loadWrappedPlayer();
+
+    expect(player.preGetSetting("webgl2Enabled")).toBe("enabled");
+    expect(player.preGetSetting("fps")).toBe("show");
+  });
+});
 
 describe("emulatorBiosUrl", () => {
   it("starts an FDS game with the bundled FDS BIOS on any core", () => {
