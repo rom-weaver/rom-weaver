@@ -1,11 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { planDiscLayout, readDiscSets } from "../../src/lib/disc/disc-model.ts";
-import { applyDiscLayout, layOutDiscFiles } from "../../src/lib/disc/disc-rewrite.ts";
+import { applyDiscLayout, layOutDiscFiles, nameDiscFiles, readOutputDiscs } from "../../src/lib/disc/disc-rewrite.ts";
 import { createPatchFile } from "../../src/lib/input/binary-service.ts";
 import type { InputAsset } from "../../src/lib/input/input-assets.ts";
 import { buildSessionOutputFiles } from "../../src/lib/output/output-build-service.ts";
 import { createLocalizer } from "../../src/presentation/localization/index.ts";
+import { readApplyDiscs } from "../../src/public/react/apply-disc-options.ts";
 import { buildDiscOptions } from "../../src/public/react/components/ds/disc-card.tsx";
 import type { WorkflowRuntime } from "../../src/types/workflow-runtime-adapter.ts";
 import type { PublicOutput } from "../../src/types/workflow-runtime-types.ts";
@@ -185,6 +186,51 @@ describe("disc rewrite", () => {
     expect(await read("zip")).toEqual(["g.cue", "g.bin"]);
   });
 
+  const inFolder = (folder: string, content: File): PublicOutput => ({
+    ...publicOutput(content),
+    relativePath: `${folder}${content.name}`,
+  });
+
+  it("lists and saves two discs that share file names under their folders", async () => {
+    const outputs = ["a/", "b/"].flatMap((folder) =>
+      [file("g.cue", oneFileCue), file("g.bin", 5)].map((content) => inFolder(folder, content)),
+    );
+    const { rows } = buildDiscOptions(createLocalizer("en"), {
+      discs: await readOutputDiscs(outputs),
+      format: "raw",
+      onChange: () => undefined,
+      outputName: "two",
+      split: false,
+    });
+    const names = ["a/g.cue", "a/g.bin", "b/g.cue", "b/g.bin"];
+    expect(rows.map((row) => row.name)).toEqual(names);
+
+    const extracted = { outputs, source: outputs };
+    const run = await readDiscRunFiles({ extracted, files: [], format: "zip", isContainer: true, split: false });
+    expect(run.files.map((entry) => entry.name)).toEqual(names);
+  });
+
+  it.each([
+    { case: "with several discs", extra: [file("h.cue", oneFileCue.replace("g.bin", "h.bin")), file("h.bin", 5)] },
+    { case: "when another file has the name", extra: [file("OUT.cue", "REM nothing")] },
+  ])("keeps disc file names $case", async ({ extra }) => {
+    const files = [...splitSet(), ...extra];
+    expect(await nameDiscFiles(files, "out")).toEqual(files);
+  });
+
+  it("renames GDI tracks and keeps their extensions", async () => {
+    const sheet = file("d.gdi", '2\n1 0 4 2352 track01.bin 0\n2 600 0 2352 "track 02.raw" 0\n');
+    const named = await nameDiscFiles([sheet, file("track01.bin", 1), file("track 02.raw", 1)], "Pokémon #2");
+    expect(named.map((entry) => entry.name)).toEqual([
+      "Pokémon #2.gdi",
+      "Pokémon #2 (Track 1).bin",
+      "Pokémon #2 (Track 2).raw",
+    ]);
+    expect(await named[0]?.text()).toBe(
+      '2\n1 0 4 2352 "Pokémon #2 (Track 1).bin" 0\n2 600 0 2352 "Pokémon #2 (Track 2).raw" 0\n',
+    );
+  });
+
   it("disposes what it wrote when a later disc fails", async () => {
     const written = merged();
     extract.mockResolvedValueOnce({ outputs: written }).mockRejectedValueOnce(new Error("boom"));
@@ -210,26 +256,58 @@ describe("Apply disc output", () => {
     size: source.size,
   });
 
-  const save = async (splitBin: boolean | undefined) => {
+  const save = async (splitBin: boolean | undefined, outputName?: string) => {
     const [cue, ...tracks] = splitSet() as [File, File, File];
     const assets = [await asset("cue", cue), ...(await Promise.all(tracks.map((track) => asset("track", track))))];
-    const create = vi.fn(async (_request: { entries: Array<{ fileName?: string; filename?: string }> }) => ({
+    type Request = { entries: Array<{ file?: File; filename?: string }> };
+    const create = vi.fn(async (_request: Request) => ({
       output: { ...publicOutput(file("g.zip", "zip")), blob: file("g.zip", "zip") },
     }));
     const runtime = { compression: { create, extract } } as unknown as WorkflowRuntime;
-    await buildSessionOutputFiles(assets, new Map(), { output: { compression: "zip", splitBin } } as never, runtime);
-    return JSON.stringify(create.mock.calls[0]?.[0]);
+    const options = { output: { compression: "zip", outputName, splitBin } } as never;
+    await buildSessionOutputFiles(assets, new Map(), options, runtime);
+    const request = create.mock.calls[0]?.[0] as Request;
+    return { ...request, names: request.entries.map((entry) => entry.filename) };
   };
 
   it("writes the BIN layout the switch asks for", async () => {
-    const archived = await save(false);
+    const { names } = await save(false);
     expect(extract).toHaveBeenCalledOnce();
-    expect(archived).toContain('"g.bin"');
-    expect(archived).not.toContain("(Track 2)");
+    expect(names).toEqual(["g.cue", "g.bin"]);
+  });
+
+  it.each([
+    { splitBin: false, bins: ["game [test].bin"] },
+    { splitBin: true, bins: ["game [test] (Track 1).bin", "game [test] (Track 2).bin"] },
+  ])("names the saved disc after the output name, split $splitBin", async ({ splitBin, bins }) => {
+    const saved = await save(splitBin, "game [test].cue");
+    expect(saved.names).toEqual(["game [test].cue", ...bins]);
+    const sheet = await saved.entries[0]?.file?.text();
+    for (const bin of splitBin ? bins : []) expect(sheet).toContain(`FILE "${bin}" BINARY`);
+  });
+
+  it.each([
+    { split: false, bins: ["game [test].bin"] },
+    { split: true, bins: ["game [test] (Track 1).bin", "game [test] (Track 2).bin"] },
+  ])("lists the files the run saves, split $split", ({ split, bins }) => {
+    const row = (kind: string, fileName: string, size: number) => ({
+      row: { cueText: twoFileCue, info: { fileName }, kind, sheetFileName: "g.cue", size },
+    });
+    const rows = splitSet()
+      .slice(1)
+      .map((track) => row("track", track.name, track.size));
+    const { rows: listed } = buildDiscOptions(createLocalizer("en"), {
+      discs: readApplyDiscs([{ kind: "disc", rows } as never], "game [test].cue"),
+      format: "raw",
+      onChange: () => undefined,
+      outputName: "game [test]",
+      split,
+    });
+    expect(listed.map((entry) => entry.name)).toEqual(["game [test].cue", ...bins]);
   });
 
   it("keeps the input layout when no layout is asked for", async () => {
-    expect(await save(undefined)).toContain("(Track 2)");
+    expect((await save(undefined)).names).toContain("g (Track 2).bin");
     expect(extract).not.toHaveBeenCalled();
   });
 });

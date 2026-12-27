@@ -277,6 +277,10 @@
 .rw-app .opts-extra-fields {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.rw-app .opts-extra-fields > .disc-split,
+.rw-app .opts-extra-fields > .disc-flow {
+  grid-column: 1 / -1;
+}
 .rw-app .optsgroup + .optsgroup {
   padding-block-start: var(--sp-m);
   border-block-start: 1px solid var(--seam-soft);

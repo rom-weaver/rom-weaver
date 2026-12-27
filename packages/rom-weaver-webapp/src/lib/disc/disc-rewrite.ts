@@ -1,7 +1,8 @@
 import type { WorkflowRuntime } from "../../types/workflow-runtime-adapter.ts";
 import type { CompressionWorkflowOptions, PublicOutput } from "../../types/workflow-runtime-types.ts";
 import { getBaseFileName } from "../input/path-utils.ts";
-import { type Disc, isDiscSheetName, planDiscLayout, readDiscSets } from "./disc-model.ts";
+import { type Disc, isDiscSheetName, planDiscLayout, readDiscSets, renameDisc } from "./disc-model.ts";
+import { decodeBytes, rewriteSheetReferences } from "./sheet-references.ts";
 
 type RewriteOptions = Pick<CompressionWorkflowOptions, "onProgress" | "signal">;
 
@@ -68,7 +69,7 @@ const readOutputDiscs = async (outputs: PublicOutput[]): Promise<Disc<File>[]> =
   const perFolder = await Promise.all(
     folders.map((folder) => readFolderDiscs(outputs.filter((output) => folderOf(output) === folder))),
   );
-  return perFolder.flatMap(({ discs }) => discs);
+  return perFolder.flatMap(({ discs }, index) => discs.map((disc) => ({ ...disc, folder: folders[index] })));
 };
 
 /**
@@ -109,8 +110,37 @@ const applyDiscLayout = async (
   return { created, outputs: [...outputs.filter((output) => !replaced.has(output)), ...rewritten], warnings };
 };
 
-/** The files an extraction wrote, readable as inputs again. */
-const readOutputFiles = (outputs: PublicOutput[]): Promise<File[]> => Promise.all(outputs.map(readOutputFile));
+/** The files an extraction wrote, readable as inputs again. Their names keep the folder they were in. */
+const readOutputFiles = (outputs: PublicOutput[]): Promise<File[]> =>
+  Promise.all(outputs.map(async (output) => new File([await readOutputFile(output)], outputPath(output))));
+
+/**
+ * `files` with their one disc saved under `name`, as `renameDisc` names it. They stay as they are with no disc,
+ * with several, or when the disc cannot take the name.
+ */
+const nameDiscFiles = async (files: File[], name: string): Promise<File[]> => {
+  const { discs } = await readDiscSets(files);
+  const [disc] = discs;
+  if (!disc || discs.length > 1) return files;
+  // A disc in neither layout was kept as stored, so its BINs have no new names to take.
+  const isLaidOut = disc.referenced.length === 1 || disc.referenced.length === disc.tracks.length;
+  const renamed = isLaidOut ? renameDisc(disc, name) : undefined;
+  if (!renamed) return files;
+  const names = new Map(disc.files.map((file, index) => [file, renamed.files[index]?.name ?? file.name]));
+  // The sheet is read one byte per character, and references follow the order of `disc.files`.
+  const references = new Map<string, string>();
+  const sheet = await rewriteSheetReferences(disc.sheet, (reference) => {
+    const next = references.get(reference) ?? renamed.files[references.size]?.name;
+    if (next === undefined) return undefined;
+    references.set(reference, next);
+    return decodeBytes(new TextEncoder().encode(next));
+  });
+  return files.map((file) => {
+    if (file === disc.sheet) return new File([sheet], renamed.sheet.name);
+    const next = names.get(file);
+    return next === undefined ? file : new File([file], next);
+  });
+};
 
 /**
  * The staged files with every complete disc rewritten to the chosen layout. `warnings` name the discs kept
@@ -150,4 +180,4 @@ const layOutDiscFiles = async (
   return { dispose, files: [...new Set(laidOut)], warnings };
 };
 
-export { applyDiscLayout, layOutDiscFiles, readOutputDiscs, readOutputFiles };
+export { applyDiscLayout, layOutDiscFiles, nameDiscFiles, readOutputDiscs, readOutputFiles };

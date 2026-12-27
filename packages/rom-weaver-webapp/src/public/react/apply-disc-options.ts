@@ -1,4 +1,5 @@
-import { type Disc, describeDisc, getDiscOrigin, relateDiscs } from "../../lib/disc/disc-model.ts";
+import { type Disc, describeDisc, getDiscOrigin, relateDiscs, renameDisc } from "../../lib/disc/disc-model.ts";
+import { toDiscOutputBaseName } from "../../lib/output/output-name-validation.ts";
 import type { RomInputGroup } from "./apply-rom-input-rows.tsx";
 import type { RomInputRowState } from "./patcher-ui-state.ts";
 
@@ -18,25 +19,21 @@ const readApplyDisc = (rows: RomInputRowState[]): Disc | undefined => {
   return describeDisc({ name: sheetName, size: new TextEncoder().encode(text).byteLength }, text, tracks);
 };
 
-/** Apply renames a one-BIN CUE set after the output, as `createArchiveEntriesFromOutputAssets` does. */
-const nameAsSaved = (disc: Disc, outputName: string): Disc => {
-  if (!(disc.sheetKind === "cue" && disc.referenced.length === 1)) return disc;
-  return {
-    ...disc,
-    files: disc.files.map((file) => ({ name: `${outputName}.bin`, size: file.size })),
-    name: outputName,
-    sheet: { name: `${outputName}.cue`, size: disc.sheet.size },
-  };
+/**
+ * The discs among Apply's ROM cards, each card's rows given together. A lone disc is named after the output,
+ * as `nameDiscFiles` saves it.
+ */
+const readApplyDiscs = (groups: RomInputGroup[], outputName: string): Disc[] => {
+  const discs = groups.flatMap((group) => {
+    const disc = readApplyDisc(group.kind === "disc" ? group.rows.map((entry) => entry.row) : [group.row]);
+    return disc ? [disc] : [];
+  });
+  const related = relateDiscs(discs);
+  const [disc] = related;
+  const name = toDiscOutputBaseName(outputName);
+  if (!(disc && name) || related.length > 1) return related;
+  return relateDiscs([renameDisc(disc, name) ?? disc]);
 };
-
-/** The discs among Apply's ROM cards, each card's rows given together, named as Apply saves them. */
-const readApplyDiscs = (groups: RomInputGroup[], outputName: string): Disc[] =>
-  relateDiscs(
-    groups.flatMap((group) => {
-      const disc = readApplyDisc(group.kind === "disc" ? group.rows.map((entry) => entry.row) : [group.row]);
-      return disc ? nameAsSaved(disc, outputName) : [];
-    }),
-  );
 
 /** The container the ROM was unpacked from, for the switch's "CHD in" wording. */
 const readApplyDiscOrigin = (romInputs: RomInputRowState[]) => {

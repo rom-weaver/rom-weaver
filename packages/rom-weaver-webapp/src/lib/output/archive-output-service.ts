@@ -29,7 +29,7 @@ type ArchiveCreateCompression = Exclude<ArchiveOutputCompression, "none">;
 type ArchiveOutputOptions = Partial<ApplyWorkflowOptions & CreateWorkflowOptions>;
 type ArchiveOutputContainerSettings = NonNullable<NonNullable<ArchiveOutputOptions["output"]>["container"]> &
   Record<string, unknown>;
-type ArchiveCompressionOverrides = Pick<SevenZipZstdCompressionOptions, "zipCodec" | "zipLevel">;
+type ArchiveCompressionOverrides = Pick<SevenZipZstdCompressionOptions, "preservePaths" | "zipCodec" | "zipLevel">;
 type ArchiveOutputEntry = { entry: ArchiveEntryInput; size: number };
 type CompressionTrace<TValue> = (
   operation: () => Promise<TValue>,
@@ -194,6 +194,7 @@ const createArchiveOutput = async ({
     onLog: options?.onLog,
     onProgress: getArchiveProgressReporter(compression, options),
     outputName,
+    preservePaths: overrides?.preservePaths,
     sevenZipCodec: levels.sevenZipCodec as SevenZipZstdCompressionOptions["sevenZipCodec"],
     sevenZipLevel: levels.sevenZipLevel,
     signal: options?.signal,

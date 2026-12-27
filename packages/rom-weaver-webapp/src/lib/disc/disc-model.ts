@@ -1,5 +1,6 @@
 import { parseCueFile } from "../../workers/protocol/cue-file-utils.ts";
 import { getBaseFileName, getFileNameWithoutExtension } from "../input/path-utils.ts";
+import { getFileNameExtension } from "../path-utils.ts";
 
 /** `size` is null while the file that holds the track is missing. */
 type DiscTrack = { audio: boolean; number: number; size: number | null };
@@ -14,6 +15,8 @@ type DiscFile = { name: string; size: number };
 type Disc<F extends DiscFile = DiscFile> = {
   dreamcast: boolean;
   files: F[];
+  /** Where the disc sits among extracted files, as `a/`. Unset at the top level. */
+  folder?: string;
   hasIndex00: boolean;
   missing: string[];
   name: string;
@@ -211,7 +214,29 @@ const planDiscLayout = (disc: Disc, split: boolean, alwaysWritten = false): Disc
     (disc.sharesFiles || rewrite.some((output) => disc.takenNames.has(output.name.toLowerCase())));
   const changed = differs && !isKept;
   const outputs = changed || alwaysWritten ? rewrite : [disc.sheet, ...disc.files];
-  return { changed, outputs, warnings: isKept ? [] : planDiscWarnings(disc, split) };
+  return {
+    changed,
+    outputs: outputs.map(({ name, size }) => ({ name: `${disc.folder ?? ""}${name}`, size })),
+    warnings: isKept ? [] : planDiscWarnings(disc, split),
+  };
+};
+
+/**
+ * `disc` saved under `name`: `name.cue`, then `name.bin` or `name (Track N).bin`. A set in neither layout keeps
+ * its BIN names, which a rewrite replaces. Undefined when a track is missing or another file has a new name.
+ */
+const renameDisc = <F extends DiscFile>(disc: Disc<F>, name: string): Disc | undefined => {
+  if (disc.missing.length) return undefined;
+  const isMerged = disc.referenced.length === 1;
+  const isPerTrack = disc.referenced.length === disc.tracks.length;
+  const files = disc.files.map((file, index) => {
+    if (!(isMerged || isPerTrack)) return { name: file.name, size: file.size };
+    const suffix = isMerged ? "" : ` (Track ${disc.tracks[index]?.number})`;
+    return { name: `${name}${suffix}.${getFileNameExtension(file.name, { stripQuery: false })}`, size: file.size };
+  });
+  const sheet = { name: `${name}.${disc.sheetKind}`, size: disc.sheet.size };
+  if ([sheet, ...files].some((file) => disc.takenNames.has(baseName(file.name)))) return undefined;
+  return { ...disc, files, name, referenced: files.map((file) => file.name), sheet };
 };
 
 export type { Disc, DiscOrigin, DiscPlan };
@@ -224,4 +249,5 @@ export {
   planDiscLayout,
   readDiscSets,
   relateDiscs,
+  renameDisc,
 };

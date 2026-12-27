@@ -1,5 +1,5 @@
 import { isDiscSheetName, planDiscLayout, readDiscSets } from "../disc/disc-model.ts";
-import { layOutDiscFiles } from "../disc/disc-rewrite.ts";
+import { layOutDiscFiles, nameDiscFiles } from "../disc/disc-rewrite.ts";
 import {
   createCompressionProgressLabel,
   getProgressEventPercent,
@@ -49,7 +49,7 @@ import {
   createArchivePatchFileOutput,
   createPatchFileFromRuntimeOutput,
 } from "./archive-output-service.ts";
-import { removeKnownOutputExtension, withOutputExtension } from "./output-name-validation.ts";
+import { removeKnownOutputExtension, toDiscOutputBaseName, withOutputExtension } from "./output-name-validation.ts";
 import { createPatchedOutputPlan, type PatchedOutputPlan } from "./patched-output-plan.ts";
 
 type OutputWorkflowOptions = ApplyWorkflowOptions | CreateWorkflowOptions;
@@ -658,21 +658,33 @@ const readArchiveEntryFile = async ({ entry }: ArchiveOutputEntry, runtime: Work
  * The entries of a disc group in the BIN layout `output.splitBin` asks for. Unset keeps the input's
  * layout. Callers MUST `dispose` once the entries are written.
  */
-const layOutDiscEntries = async (
-  entries: ArchiveOutputEntry[],
-  options: ApplyWorkflowOptions | undefined,
-  runtime: WorkflowRuntime | undefined,
-): Promise<{ dispose?: () => Promise<void>; entries: ArchiveOutputEntry[]; warnings?: string[] }> => {
+const layOutDiscEntries = async ({
+  discName,
+  entries,
+  options,
+  runtime,
+}: {
+  discName: string;
+  entries: ArchiveOutputEntry[];
+  options: ApplyWorkflowOptions | undefined;
+  runtime: WorkflowRuntime | undefined;
+}): Promise<{ dispose?: () => Promise<void>; entries: ArchiveOutputEntry[]; warnings?: string[] }> => {
   const split = options?.output?.splitBin;
   if (split === undefined || !runtime) return { entries };
   if (!entries.some(({ entry }) => isDiscSheetName(entry.filename || ""))) return { entries };
   const files = await Promise.all(entries.map((entry) => readArchiveEntryFile(entry, runtime)));
   const { discs } = await readDiscSets(files);
-  if (!discs.some((disc) => !disc.missing.length && planDiscLayout(disc, split).changed)) return { entries };
-  const laidOut = await layOutDiscFiles(files, split, runtime.compression, { signal: options?.signal });
+  const isRewrite = discs.some((disc) => !disc.missing.length && planDiscLayout(disc, split).changed);
+  const laidOut = isRewrite
+    ? await layOutDiscFiles(files, split, runtime.compression, { signal: options?.signal })
+    : { dispose: undefined, files, warnings: [] };
+  const named = await nameDiscFiles(laidOut.files, discName).catch(async (error: unknown) => {
+    await laidOut.dispose?.().catch(() => undefined);
+    throw error;
+  });
   return {
     dispose: laidOut.dispose,
-    entries: laidOut.files.map((file) => ({ entry: { file, filename: file.name }, size: file.size })),
+    entries: named.map((file) => ({ entry: { file, filename: file.name }, size: file.size })),
     warnings: laidOut.warnings,
   };
 };
@@ -711,7 +723,12 @@ const buildSessionOutputFiles = async (
     warnings,
   } = compression === "chd"
     ? { entries: namedEntries, dispose: undefined, warnings: undefined }
-    : await layOutDiscEntries(namedEntries, options, runtime);
+    : await layOutDiscEntries({
+        discName: toDiscOutputBaseName(baseName),
+        entries: namedEntries,
+        options,
+        runtime,
+      });
   const rawOutputSize = entries.reduce((total, entry) => total + entry.size, 0);
 
   const archiveCompression = compression === "none" ? "zip" : compression;

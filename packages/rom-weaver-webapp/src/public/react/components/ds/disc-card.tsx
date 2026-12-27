@@ -117,7 +117,10 @@ const SplitBinReadout = ({ split }: { split: boolean }) => {
 };
 
 /** What the run writes for all the discs, with a file that two of them keep listed once. */
-const listOutputs = (plans: DiscPlan[]): DiscPlan["outputs"] => [...new Set(plans.flatMap((plan) => plan.outputs))];
+// Two sheets can name one file, which is written once.
+const listOutputs = (plans: DiscPlan[]): DiscPlan["outputs"] => [
+  ...new Map(plans.flatMap((plan) => plan.outputs).map((output) => [output.name, output])).values(),
+];
 
 const countOutputBins = (plans: DiscPlan[]): number =>
   listOutputs(plans).filter((output) => !isDiscSheetName(output.name)).length;

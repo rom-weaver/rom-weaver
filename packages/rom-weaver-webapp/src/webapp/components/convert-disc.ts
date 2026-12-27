@@ -68,7 +68,9 @@ const readDiscRunFiles = async (request: {
   split: boolean;
 }): ReturnType<typeof layOutDiscFiles> => {
   const { extracted, files, format, isContainer, signal, split } = request;
-  const unpacked = format === "chd" ? extracted.source : extracted.outputs;
+  // A CHD holds one disc with no folders; an archive keeps them, so two discs can share file names.
+  const unpacked =
+    format === "chd" ? extracted.source.map((output) => ({ ...output, relativePath: undefined })) : extracted.outputs;
   const staged = isContainer ? await readOutputFiles(unpacked) : files;
   if (isContainer || format === "chd") return { dispose: async () => undefined, files: staged, warnings: [] };
   const { compression } = await loadBrowserRuntime();

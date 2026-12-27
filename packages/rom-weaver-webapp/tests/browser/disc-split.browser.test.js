@@ -1,3 +1,5 @@
+import "../../src/webapp/design-system/index.css";
+import "../../src/webapp/design-system/deferred.css";
 import { createElement } from "react";
 import { afterEach, expect, test } from "vitest";
 import { commands } from "vitest/browser";
@@ -6,7 +8,7 @@ import { ConvertForm } from "../../src/webapp/components/convert-form.tsx";
 import { ExtractForm } from "../../src/webapp/components/extract-form.tsx";
 import { ApplyPatchForm } from "../../src/public/react/index.tsx";
 import { buildPbp, buildPbpDiscBytes } from "../wasm/pbp-fixture.mjs";
-import { mount, readStoredZipEntries, selectFileInputs } from "./patcher-test-shared.js";
+import { mount, readStoredZipEntries, selectFileInputs, zipEntriesToFile } from "./patcher-test-shared.js";
 
 const SECTOR = 2352;
 
@@ -72,6 +74,15 @@ test("Convert writes one BIN for a disc with several, or one per track with the 
     format.value = "none";
     format.dispatchEvent(new Event("change", { bubbles: true }));
     await expect.poll(() => splitSwitch()?.checked).toBe(false);
+    // The switch and its warnings span the options column.
+    document.querySelector("#convert-container").parentElement.classList.add("rw-app");
+    [...document.querySelectorAll("#convert-container button")]
+      .find((button) => button.textContent.startsWith("Options"))
+      .click();
+    const width = (element) => element.getBoundingClientRect().width;
+    const field = () => document.querySelector(".disc-split");
+    await expect.poll(() => width(field())).toBeGreaterThan(0);
+    expect(width(field())).toBe(width(field().parentElement));
 
     const download = async () => {
       await expect.poll(() => document.querySelector("#convert-run")?.disabled).toBe(false);
@@ -352,6 +363,31 @@ test("Convert to .bin/.cue lists only the first of two loose discs, and names th
     await expect.poll(() => document.querySelector("#convert-run")?.disabled).toBe(false);
     document.querySelector("#convert-run").click();
     await expect.poll(() => document.body.textContent, { timeout: 60000 }).toContain("Day.cue, Day.bin");
+  } finally {
+    root.unmount();
+  }
+});
+
+test("Convert keeps the folders of two discs that share file names in a ZIP", async () => {
+  const disc = (folder) =>
+    [cue(), track(1, 3), track(2, 2)].map((file) => ({ file, fileName: `${folder}/${file.name}` }));
+  const zip = await zipEntriesToFile([...disc("a"), ...disc("b")], "two.zip");
+  const root = mount(createElement(ConvertForm));
+  try {
+    await stage("#convert-input-picker", [zip]);
+    await chooseFormat("#convert-container", "zip");
+    const run = () => document.querySelector("#convert-run");
+    await expect.poll(() => run()?.disabled).toBe(false);
+    run().click();
+    await expect.poll(() => run()?.textContent ?? "", { timeout: 60000 }).toContain("Download");
+    run().id = "convert-download";
+    const entries = await readZip("#convert-download");
+    expect(entries.map((entry) => entry.fileName).sort()).toEqual([
+      "a/Night.bin",
+      "a/Night.cue",
+      "b/Night.bin",
+      "b/Night.cue",
+    ]);
   } finally {
     root.unmount();
   }
