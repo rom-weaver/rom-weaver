@@ -246,11 +246,18 @@ const oneBinDisc = () => [
   new File([new Uint8Array(5 * SECTOR).fill(1)], "track01.bin"),
 ];
 
+const cueAndGdiDisc = () => [
+  ...twoBinDisc(),
+  new File(["2\n1 0 4 2352 track01.bin 0\n2 45000 0 2352 track02.bin 0\n"], "disc-hd.gdi"),
+];
+
 for (const [label, files, split] of [
   ["a merged two-BIN CUE", twoBinDisc, false],
   ["a split two-BIN CUE", twoBinDisc, true],
   ["a one-BIN CUE", oneBinDisc, false],
   ["a split one-BIN CUE", oneBinDisc, true],
+  ["a CUE and GDI pair", cueAndGdiDisc, false],
+  ["a split CUE and GDI pair", cueAndGdiDisc, true],
 ]) {
   test(`Apply lists the names it saves for ${String(label)}`, async () => {
     const root = mount(createElement(ApplyPatchForm, { defaultSettings: { output: { compression: "none" } } }));

@@ -28,6 +28,8 @@ type Disc<F extends DiscFile = DiscFile> = {
   sheetKind: "cue" | "gdi";
   /** Lowercased names of the set's other files, which a rewrite of this disc MUST NOT take. */
   takenNames: Set<string>;
+  /** The sheet name a split GDI rewrite puts in its track names, on a disc saved under another name. */
+  trackStem?: string;
   tracks: DiscTrack[];
 };
 
@@ -195,8 +197,9 @@ const planDiscWarnings = (disc: Disc, split: boolean): DiscWarning[] => {
 /** The sheet and BINs a rewrite of the disc writes. */
 const nameRewrite = (disc: Disc, split: boolean): DiscPlan["outputs"] => {
   const sheetExtension = split && disc.sheetKind === "gdi" ? "gdi" : "cue";
+  const stem = disc.trackStem ?? disc.name;
   const bins = split
-    ? disc.tracks.map((track) => ({ name: `${disc.name} (Track ${track.number}).bin`, size: track.size }))
+    ? disc.tracks.map((track) => ({ name: `${stem} (Track ${track.number}).bin`, size: track.size }))
     : [{ name: `${disc.name}.bin`, size: discSize(disc) }];
   return [{ name: `${disc.name}.${sheetExtension}`, size: null }, ...bins];
 };
@@ -222,21 +225,24 @@ const planDiscLayout = (disc: Disc, split: boolean, alwaysWritten = false): Disc
 };
 
 /**
- * `disc` saved under `name`: `name.cue`, then `name.bin` or `name (Track N).bin`. A set in neither layout keeps
- * its BIN names, which a rewrite replaces. Undefined when a track is missing or another file has a new name.
+ * `disc` saved under `name`: `name.cue`, then `name.bin` or `name (Track N).bin`. A GDI takes `name.gdi` and keeps
+ * its track names, which some Dreamcast loaders require. A set in neither layout keeps its BIN names too, which a
+ * rewrite replaces. Undefined when a track is missing or another file has a new name.
  */
 const renameDisc = <F extends DiscFile>(disc: Disc<F>, name: string): Disc | undefined => {
   if (disc.missing.length) return undefined;
   const isMerged = disc.referenced.length === 1;
   const isPerTrack = disc.referenced.length === disc.tracks.length;
+  const isGdi = disc.sheetKind === "gdi";
   const files = disc.files.map((file, index) => {
-    if (!(isMerged || isPerTrack)) return { name: file.name, size: file.size };
+    if (isGdi || !(isMerged || isPerTrack)) return { name: file.name, size: file.size };
     const suffix = isMerged ? "" : ` (Track ${disc.tracks[index]?.number})`;
     return { name: `${name}${suffix}.${getFileNameExtension(file.name, { stripQuery: false })}`, size: file.size };
   });
   const sheet = { name: `${name}.${disc.sheetKind}`, size: disc.sheet.size };
   if ([sheet, ...files].some((file) => disc.takenNames.has(baseName(file.name)))) return undefined;
-  return { ...disc, files, name, referenced: files.map((file) => file.name), sheet };
+  const trackStem = isGdi ? disc.name : undefined;
+  return { ...disc, files, name, referenced: files.map((file) => file.name), sheet, trackStem };
 };
 
 export type { Disc, DiscOrigin, DiscPlan };

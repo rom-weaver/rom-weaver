@@ -222,11 +222,14 @@ const cloneResolvedInputStatesForStage = <TSource>(
   const assets = (stage.preparedInputAssets || []).filter((asset) => asset.kind !== "cue" && asset.kind !== "gdi");
   if (!assets.length) return [cloneResolvedInputState(stage.state, stage.parentCompressions, selectedStage)];
   const primaryAsset = getPrimaryInputAsset(assets);
-  const sheetNames = new Map(
-    (stage.preparedInputAssets || [])
-      .filter((asset) => asset.kind === "cue" || asset.kind === "gdi")
-      .map((asset) => [asset.groupId, asset.fileName]),
-  );
+  const sheetNames = (kind: "cue" | "gdi") =>
+    new Map(
+      (stage.preparedInputAssets || [])
+        .filter((asset) => asset.kind === kind)
+        .map((asset) => [asset.groupId, asset.fileName]),
+    );
+  const cueNames = sheetNames("cue");
+  const gdiNames = sheetNames("gdi");
   return assets.map((asset, index) => ({
     ...cloneResolvedInputAssetState(
       asset,
@@ -235,7 +238,8 @@ const cloneResolvedInputStatesForStage = <TSource>(
       selectedStage && asset.id === primaryAsset?.id,
       stage.state.selectedCandidateId,
     ),
-    sheetFileName: sheetNames.get(asset.groupId),
+    cueFileName: cueNames.get(asset.groupId),
+    gdiFileName: gdiNames.get(asset.groupId),
   }));
 };
 

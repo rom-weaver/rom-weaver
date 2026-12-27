@@ -1,6 +1,6 @@
 import { createTiming, formatTiming } from "../../storage/shared/timing.ts";
 import type { ParsedWeaveChecks } from "../../types/weave.ts";
-import { readApplyDisc, readApplyDiscOrigin } from "./apply-disc-options.ts";
+import { readApplyCardDiscs, readApplyDiscOrigin } from "./apply-disc-options.ts";
 import { DiscTracks } from "./components/ds/disc-card.tsx";
 import { StageStatus, stageBarValue, stagePercent, stageStatusLabel } from "./components/ds/staging-meta.tsx";
 import { IDENTIFY_STATUS_LABEL } from "../../presentation/identify-status.ts";
@@ -108,7 +108,7 @@ const resolveRomStaging = (romInput: RomInputRowState) => {
 };
 
 const renderDiscTracks = (rows: RomInputRowState[]) => {
-  const disc = readApplyDisc(rows);
+  const [disc] = readApplyCardDiscs(rows);
   return disc ? <DiscTracks disc={disc} origin={readApplyDiscOrigin(rows)} /> : undefined;
 };
 
@@ -299,7 +299,8 @@ const discGroupDisplayName = (
   localizer: ReturnType<typeof useUiLocalizer>,
 ): string => {
   const archiveFileName = groupRows.find((row) => row.archivePathEntries?.length)?.archivePathEntries?.[0]?.fileName;
-  const sheetFileName = groupRows.find((row) => row.sheetFileName)?.sheetFileName;
+  const sheetFileName =
+    groupRows.find((row) => row.gdiFileName)?.gdiFileName || groupRows.find((row) => row.cueFileName)?.cueFileName;
   return (
     (archiveFileName && discDisplayName(archiveFileName)) ||
     (cueRow?.info.fileName && discDisplayName(cueRow.info.fileName)) ||

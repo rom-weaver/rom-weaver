@@ -48,7 +48,8 @@ type StagedInputInfo = {
   splitBinAvailable?: boolean;
   cueText?: string;
   gdiText?: string;
-  sheetFileName?: string;
+  cueFileName?: string;
+  gdiFileName?: string;
   wasDecompressed?: boolean;
   validationActualValue?: string;
   validationLabel?: string;

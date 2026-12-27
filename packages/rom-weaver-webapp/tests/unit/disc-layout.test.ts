@@ -218,17 +218,12 @@ describe("disc rewrite", () => {
     expect(await nameDiscFiles(files, "out")).toEqual(files);
   });
 
-  it("renames GDI tracks and keeps their extensions", async () => {
-    const sheet = file("d.gdi", '2\n1 0 4 2352 track01.bin 0\n2 600 0 2352 "track 02.raw" 0\n');
-    const named = await nameDiscFiles([sheet, file("track01.bin", 1), file("track 02.raw", 1)], "Pokémon #2");
-    expect(named.map((entry) => entry.name)).toEqual([
-      "Pokémon #2.gdi",
-      "Pokémon #2 (Track 1).bin",
-      "Pokémon #2 (Track 2).raw",
-    ]);
-    expect(await named[0]?.text()).toBe(
-      '2\n1 0 4 2352 "Pokémon #2 (Track 1).bin" 0\n2 600 0 2352 "Pokémon #2 (Track 2).raw" 0\n',
-    );
+  it("renames the GDI sheet and keeps its track names", async () => {
+    const text = '2\n1 0 4 2352 track01.bin 0\n2 600 0 2352 "track 02.raw" 0\n';
+    const set = [file("d.gdi", text), file("track01.bin", 1), file("track 02.raw", 1)];
+    const named = await nameDiscFiles(set, "Pokémon #2");
+    expect(named.map((entry) => entry.name)).toEqual(["Pokémon #2.gdi", "track01.bin", "track 02.raw"]);
+    expect(await named[0]?.text()).toBe(text);
   });
 
   it("disposes what it wrote when a later disc fails", async () => {
@@ -256,9 +251,10 @@ describe("Apply disc output", () => {
     size: source.size,
   });
 
-  const save = async (splitBin: boolean | undefined, outputName?: string) => {
+  const save = async (splitBin: boolean | undefined, outputName?: string, sheets: InputAsset[] = []) => {
     const [cue, ...tracks] = splitSet() as [File, File, File];
-    const assets = [await asset("cue", cue), ...(await Promise.all(tracks.map((track) => asset("track", track))))];
+    const trackAssets = await Promise.all(tracks.map((track) => asset("track", track)));
+    const assets = [await asset("cue", cue), ...sheets, ...trackAssets];
     type Request = { entries: Array<{ file?: File; filename?: string }> };
     const create = vi.fn(async (_request: Request) => ({
       output: { ...publicOutput(file("g.zip", "zip")), blob: file("g.zip", "zip") },
@@ -291,7 +287,7 @@ describe("Apply disc output", () => {
     { split: true, bins: ["game [test] (Track 1).bin", "game [test] (Track 2).bin"] },
   ])("lists the files the run saves, split $split", ({ split, bins }) => {
     const row = (kind: string, fileName: string, size: number) => ({
-      row: { cueText: twoFileCue, info: { fileName }, kind, sheetFileName: "g.cue", size },
+      row: { cueText: twoFileCue, info: { fileName }, kind, cueFileName: "g.cue", size },
     });
     const rows = splitSet()
       .slice(1)
@@ -304,6 +300,43 @@ describe("Apply disc output", () => {
       split,
     });
     expect(listed.map((entry) => entry.name)).toEqual(["game [test].cue", ...bins]);
+  });
+
+  const listNames = (rows: unknown[], split: boolean) =>
+    buildDiscOptions(createLocalizer("en"), {
+      discs: readApplyDiscs([{ kind: "disc", rows } as never], "out"),
+      format: "raw",
+      onChange: () => undefined,
+      outputName: "out",
+      split,
+    }).rows.map((entry) => entry.name);
+
+  const gdiOfTwo = '2\n1 0 4 2352 "g (Track 1).bin" 0\n2 45000 0 2352 "g (Track 2).bin" 0\n';
+
+  it.each([false, true])("lists a CUE and GDI pair as the run saves it, split %s", async (split) => {
+    const rows = splitSet()
+      .slice(1)
+      .map((track) => ({
+        row: {
+          cueFileName: "g.cue",
+          cueText: twoFileCue,
+          gdiFileName: "disc.gdi",
+          gdiText: gdiOfTwo,
+          info: { fileName: track.name },
+          kind: "track",
+          size: track.size,
+        },
+      }));
+    const saved = await save(split, "out", [await asset("gdi", file("disc.gdi", gdiOfTwo))]);
+    expect(extract).not.toHaveBeenCalled();
+    const byName = (names: unknown[]) => names.map(String).sort((a, b) => a.localeCompare(b));
+    expect(byName(listNames(rows, split))).toEqual(byName(saved.names));
+  });
+
+  it("lists the track names the engine gives a split GDI", () => {
+    const text = "2\n1 0 4 2352 g.bin 0\n2 3 0 2352 g.bin 7056\n";
+    const row = { gdiFileName: "g.gdi", gdiText: text, info: { fileName: "g.bin" }, kind: "track", size: 5 * SECTOR };
+    expect(listNames([{ row }], true)).toEqual(["out.gdi", "g (Track 1).bin", "g (Track 2).bin"]);
   });
 
   it("keeps the input layout when no layout is asked for", async () => {

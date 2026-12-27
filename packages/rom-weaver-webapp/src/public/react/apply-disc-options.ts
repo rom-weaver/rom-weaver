@@ -3,20 +3,24 @@ import { toDiscOutputBaseName } from "../../lib/output/output-name-validation.ts
 import type { RomInputGroup } from "./apply-rom-input-rows.tsx";
 import type { RomInputRowState } from "./patcher-ui-state.ts";
 
-/** The disc behind one Apply ROM card, read from the sheet text staging kept and the track rows' sizes. */
-const readApplyDisc = (rows: RomInputRowState[]): Disc | undefined => {
-  const cueText = rows.find((row) => row.cueText)?.cueText;
-  const gdiText = rows.find((row) => row.gdiText)?.gdiText;
-  const text = gdiText || cueText;
+/**
+ * The disc behind one Apply ROM card, read from the sheet text staging kept and the track rows' sizes. A card
+ * with a CUE and a GDI gives one disc for each, GDI first, as the run reads them.
+ */
+const readApplyCardDiscs = (rows: RomInputRowState[]): Disc[] => {
   const tracks = rows
     .filter((row) => row.kind !== "cue" && row.kind !== "gdi")
     .map((row) => ({ name: row.info.fileName, size: row.size ?? row.sourceSize ?? 0 }));
   const [first] = tracks;
-  if (!(text && first)) return undefined;
-  const sheetName =
-    rows.find((row) => row.sheetFileName)?.sheetFileName ||
-    `${first.name.replace(/( \(Track \d+\))?\.[^.]+$/i, "")}.${gdiText ? "gdi" : "cue"}`;
-  return describeDisc({ name: sheetName, size: new TextEncoder().encode(text).byteLength }, text, tracks);
+  if (!first) return [];
+  return (["gdi", "cue"] as const).flatMap((kind) => {
+    const text = rows.find((row) => row[`${kind}Text`])?.[`${kind}Text`];
+    if (!text) return [];
+    const sheetName =
+      rows.find((row) => row[`${kind}FileName`])?.[`${kind}FileName`] ||
+      `${first.name.replace(/( \(Track \d+\))?\.[^.]+$/i, "")}.${kind}`;
+    return describeDisc({ name: sheetName, size: new TextEncoder().encode(text).byteLength }, text, tracks);
+  });
 };
 
 /**
@@ -24,10 +28,9 @@ const readApplyDisc = (rows: RomInputRowState[]): Disc | undefined => {
  * as `nameDiscFiles` saves it.
  */
 const readApplyDiscs = (groups: RomInputGroup[], outputName: string): Disc[] => {
-  const discs = groups.flatMap((group) => {
-    const disc = readApplyDisc(group.kind === "disc" ? group.rows.map((entry) => entry.row) : [group.row]);
-    return disc ? [disc] : [];
-  });
+  const discs = groups.flatMap((group) =>
+    readApplyCardDiscs(group.kind === "disc" ? group.rows.map((entry) => entry.row) : [group.row]),
+  );
   const related = relateDiscs(discs);
   const [disc] = related;
   const name = toDiscOutputBaseName(outputName);
@@ -41,4 +44,4 @@ const readApplyDiscOrigin = (romInputs: RomInputRowState[]) => {
   return source ? getDiscOrigin(source) : undefined;
 };
 
-export { readApplyDisc, readApplyDiscOrigin, readApplyDiscs };
+export { readApplyCardDiscs, readApplyDiscOrigin, readApplyDiscs };
