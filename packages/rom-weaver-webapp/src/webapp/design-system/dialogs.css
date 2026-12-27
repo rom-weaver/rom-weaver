@@ -927,9 +927,7 @@
   color: var(--thread-text);
 }
 /* A file already in the folder a save goes to: shown, not pressed. */
-.rw-app .rfb-row.is-existing,
-.rw-app .rfb-row.is-existing:hover,
-.rw-app .rfb-row.is-existing:active {
+.rw-app .rfb-row.is-existing {
   color: var(--ink-3);
   cursor: default;
   background: none;
