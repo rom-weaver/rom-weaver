@@ -8,6 +8,7 @@ export const FUZZ_TARGETS = [
   "ips_apply",
   "save_parse",
   "save_containers",
+  "save_convert",
   "disc_sheet",
   "weave_parse",
   "dcp_zip",
