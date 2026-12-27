@@ -123,6 +123,7 @@ const useInputUiController = (context: InputUiControllerContext) => {
         }
         actions.updateInputs([file]);
       },
+      hasRomInput: () => contextRef.current.state.effectiveInputs.length > 0,
       provideRomInputFiles: (fileList: FileList | BinarySource[] | null) => {
         const { actions, state } = contextRef.current;
         const providedInputs = Array.from(fileList || []) as BinarySource[];

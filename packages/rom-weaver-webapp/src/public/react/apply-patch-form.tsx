@@ -2118,7 +2118,12 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   const handledPageDropIdRef = useRef<number | null>(null);
   usePageDropForwarder(
     props.active === false ? null : props.pageDrop,
-    (files) => new Promise<void>((resolve) => handleUnifiedDropFiles(files, resolve)),
+    (files) =>
+      new Promise<void>((resolve) => {
+        const linkedRom = props.pageDrop?.linkedRom;
+        if (linkedRom) handleUnifiedDrop(files, undefined, undefined, resolve, linkedRom);
+        else handleUnifiedDropFiles(files, resolve);
+      }),
     handledPageDropIdRef,
   );
 

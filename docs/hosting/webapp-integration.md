@@ -54,6 +54,8 @@ link.searchParams.set("weave", "https://example.com/release.zip");
 
 Parameters are read once at startup. Only HTTP(S) URLs are accepted. `weave` overrides `rom` and `patch`; legacy `bundle` is used when `weave` is absent. `/bundle-patches` remains accepted. Neither link applies patches automatically.
 
+A `rom` link never replaces a ROM the reader adds while it downloads. Their ROM stays, the linked patches are added, and a notice says that the linked ROM was not used.
+
 Weaves preserve checks, order, optional defaults, and output metadata; direct patch links only preload files. `optional: true` starts disabled; all patches remain toggleable. Remote relative URLs resolve against the weave URL. Local weaves can use companion files dropped alongside them.
 
 ## Host remote inputs

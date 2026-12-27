@@ -4250,6 +4250,16 @@ msgstr "Geteilte Sitzung wird geladen…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.urlSession.romKept"
+msgstr "Die von dir hinzugefügte ROM wurde behalten."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.urlSession.romKeptDetail"
+msgstr "Die ROM aus diesem Link wurde nicht verwendet."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.loading"
 msgstr "Cheat-Datenbank dieses Systems wird geladen…"
 

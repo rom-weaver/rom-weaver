@@ -3106,6 +3106,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.urlSession.error": msg({ id: "ui.urlSession.error", message: "Couldn't download the files from this link" }),
   "ui.urlSession.loading": msg({ id: "ui.urlSession.loading", message: "Loading shared session…" }),
+  "ui.urlSession.romKept": msg({ id: "ui.urlSession.romKept", message: "The ROM you added was kept." }),
+  "ui.urlSession.romKeptDetail": msg({
+    id: "ui.urlSession.romKeptDetail",
+    message: "The ROM from this link was not used.",
+  }),
   "ui.pausedGame.title": msg({ id: "ui.pausedGame.title", message: "{fileName} is paused in the Emulator." }),
   "ui.pausedGame.detail": msg({
     id: "ui.pausedGame.detail",
