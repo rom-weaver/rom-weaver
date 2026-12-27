@@ -987,8 +987,10 @@ describe("PS2 memory card", () => {
       sram: card(1).slice(1),
     });
     const { firstByte, frame, post } = setup();
-    registerEmulatorSaveBridge(frame, "ps2-memory-card");
+    const onCardSetAside = vi.fn();
+    registerEmulatorSaveBridge(frame, "ps2-memory-card", { onCardSetAside });
     expect(await firstByte()).toBe(0xff);
+    expect(onCardSetAside).toHaveBeenCalledOnce();
     post(card(2));
     await drainMicrotasks();
     const saves = await listEmulatorSaves();

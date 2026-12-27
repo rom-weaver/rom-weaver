@@ -1065,6 +1065,16 @@ msgstr "Any stored save is unchanged. If there is one, an in-game save you make 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.summary"
+msgstr "The stored memory card was the wrong size, so the game started with a new one."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.detail"
+msgstr "The old card is kept in Saves & storage as “PlayStation 2 memory card (wrong size)”. The new card saves as usual."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.saveNotStored.summary"
 msgstr "Your last save could not be stored."
 

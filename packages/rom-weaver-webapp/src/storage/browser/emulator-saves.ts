@@ -975,6 +975,8 @@ type PlayerSaveKind = "save-sram" | "save-state";
 type EmulatorSaveBridgeEvents = {
   /** This player runs without its stored save, because that save could not be read. */
   onReadFailed?: () => void;
+  /** The stored card could not be used and was set aside, so this player runs on a new one. */
+  onCardSetAside?: () => void;
   /** A save this player made was not stored, for example because the storage is full. */
   onWriteFailed?: (error: unknown, kind: PlayerSaveKind) => void;
   /** Storage holds this player's latest save of this kind. */
@@ -1073,6 +1075,7 @@ const readPs2MemoryCard = async (session: EmulatorSaveSession): Promise<Uint8Arr
     if (stored && stored.byteLength !== PS2_MEMORY_CARD_BYTES) {
       await setAsidePs2MemoryCard();
       stored = undefined;
+      if (isCurrentSession(session)) session.events.onCardSetAside?.();
     }
   } catch (error) {
     reportFailedRead(session, error);
