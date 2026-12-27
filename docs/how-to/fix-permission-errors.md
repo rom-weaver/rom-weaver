@@ -1,6 +1,3 @@
-<!-- START doctoc -->
-<!-- END doctoc -->
-
 # Fix a permission error
 
 Get past a `Permission denied` error from the CLI. The message says what was refused, who owns it, and who asked.
