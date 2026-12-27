@@ -20,6 +20,7 @@ pub struct TrimCommand {
         arg(
             short = 'o',
             long,
+            value_name = "PATH",
             conflicts_with = "in_place",
             help = "Where to write the trimmed file. Only valid with a single trimmable input"
         )
@@ -90,7 +91,7 @@ XISO trimming does not support this operation."
             value_enum,
             value_delimiter = ',',
             default_value = "rom",
-            help = "Filter archive members by kind (default: rom); patch-only filters are not supported"
+            help = "Filter archive members by kind; patch-only filters are not supported"
         )
     )]
     #[serde(default = "default_rom_filter_kinds")]
@@ -129,19 +130,10 @@ XISO trimming does not support this operation."
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub revert_marker: bool,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'j',
-            long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub threading: ThreadArgs,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(

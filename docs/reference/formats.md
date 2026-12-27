@@ -20,6 +20,7 @@ The [feature map](features.md) explains the capabilities in plain words. [Cheat 
 - [Header detection and repair](#header-detection-and-repair)
 - [Browser emulator support](#browser-emulator-support)
   - [Browser save IDs](#browser-save-ids)
+  - [Versions of a game](#versions-of-a-game)
   - [Platforms without a browser core](#platforms-without-a-browser-core)
 
 <!-- END doctoc -->
@@ -125,7 +126,7 @@ For everyday extract, convert, and compress steps, see [Extract, convert, and co
 
 > ¹ XISO extraction rebuilds the detected XDVDFS filesystem as a normalized ISO. Detailed `probe` reports are not supported. `compress` writes an XISO from one Xbox disc image, either a full dump with a video partition or an existing XISO. It rebuilds the files into a new XDVDFS filesystem, so the video partition and unused space are dropped. The run warns you to keep the original. It takes no codec or level. For a disc inside an archive or another container, use [`convert`](cli.md#convert). `trim` writes an XISO too, and `patch apply` with an `.xiso` output rebuilds the patched image the same way unless you pass `--no-compress`. An XISO is not accepted as CHD input: `compress --format chd` and the browser Compress and Trim pages reject or omit CHD for it. The browser pages do not offer XISO from Compress.
 >
-> ² The native CLI reads and writes differential CHDs with `--parent` on `probe`, `extract`, and `compress`; see [the CLI reference](cli.md#reaching-inside-archives). The browser does not offer them. `extract --split-bin` affects CD images only.
+> ² The native CLI reads and writes differential CHDs with `--parent` on `probe`, `extract`, `convert`, `verify`, and `compress`; see [the CLI reference](cli.md#reaching-inside-archives). The browser does not offer them. `extract --split-bin` is for CD images; a DVD or GD-ROM CHD fails with it.
 >
 > ³ CSO v1 (raw-deflate blocks) and v2 images extract, including `maxcso --format=cso2` output (deflate, bare LZ4 from `--only-lz4`, and raw blocks) and the `ciso` crate's length-prefixed LZ4 layout. As in maxcso, a v2 block with the high index bit clear whose stored length reaches the header block size is raw (a block with the bit set and such a length is rejected), and a final partial block is read as a block padded to the block size and then truncated. Support for maxcso output is tested against images generated to maxcso's documented layout, not against output from a maxcso build. GameCube `.ciso` files share the extension but use a different layout; they are detected from the header and read as GameCube CISO (see ⁵), not as CSO.
 >
@@ -336,6 +337,8 @@ The Emulator page supports these platforms:
 - Sony PlayStation 2 (alpha: only with **Enable alpha tools** on in Settings; runs with the bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) BIOS; no save states)
 - Sony PSP
 
+**Wii (alpha).** With **Enable alpha tools** on in Settings, a Wii disc in any of the GameCube disc formats below runs on the Dolphin core. The on-screen controls are an upright Wii Remote, with no pointer, Nunchuk, or Classic Controller. Saves cannot be loaded or imported. No Wii game has been tested yet.
+
 **GameCube.** The core is Dolphin built for EmulatorJS. It accepts these inputs:
 
 - `.iso` and `.gcm` discs. No file extension selects the core; rom-weaver's platform detection does.
@@ -405,11 +408,31 @@ These files keep an ID of their own, so another format does not find their save:
 
 A save from before formats shared an ID moves to the shared ID the next time you load the file it belongs to. When two formats of one disc already have different saves, neither is replaced: each file keeps its own save until you delete one of them.
 
+### Versions of a game
+
+Two ROMs with different save IDs can be versions of one game. The Emulator page [offers to copy a save](../how-to/test-roms-in-browser.md#start-a-hack-with-the-original-games-save) between them when their ROMs name the same game:
+
+| System | What names the game |
+| ------ | ------------------- |
+| Game Boy Advance, Nintendo DS, Nintendo 64 | The game code without its region letter, so regions match |
+| Game Boy, Game Boy Color | The header title and, when present, the maker's code without its region letter |
+| Super Nintendo | The header title |
+| Mega Drive or Genesis | The serial number without its revision |
+| Master System, Game Gear | The product code |
+| PlayStation | The program name in `SYSTEM.CNF`, such as `SLUS_005.94`. Regions have different ones. |
+| Saturn | The product number |
+
+- A ROM that you patched on Apply also matches the save of the ROM it was made from, on every system except PlayStation and Saturn, which use the table only.
+- A hack that changes the name in the table does not match. Neither does a PlayStation PBP, or a ROM that you load from a file for a system that the table leaves out, such as the NES.
+- A save from before rom-weaver recorded these names matches after you load its own ROM once.
+- PlayStation 2 games need no copy, because all of them share one memory card.
+- The offer does not cover GameCube, whose saves stay on the player's own memory card.
+
 ### Platforms without a browser core
 
 rom-weaver does not bundle EmulatorJS cores for these platforms:
 
-- Nintendo Wii (the Emulator page refuses a Wii disc in every form, including RVZ, with "Wii discs are not supported. Only GameCube discs can be played.")
+- Nintendo Wii while alpha tools are off (the Emulator page refuses a Wii disc in every form, including RVZ, with "Wii discs are not supported unless alpha tools are on in Settings.")
 - Sega CD
 - Sega Dreamcast
 - NEC PC Engine

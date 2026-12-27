@@ -12,6 +12,7 @@ The [Save Editor support reference](../reference/save-editor.md) lists the exact
 - [Check the input file](#check-the-input-file)
 - [Console saves](#console-saves)
 - [Use the browser](#use-the-browser)
+  - [Other ways to open a save](#other-ways-to-open-a-save)
 - [Test the edited copy](#test-the-edited-copy)
 - [Read the recognition result](#read-the-recognition-result)
 - [Understand the safety checks](#understand-the-safety-checks)
@@ -36,7 +37,7 @@ Some consoles keep saves in a card or a folder rather than one battery file.
 
 | Console | Add this | Notes |
 | --- | --- | --- |
-| GameCube | One save exported as a `.gci` file | A raw memory card image does not open. |
+| GameCube | One save as a `.gci`, `.gcs`, or MaxDrive `.sav` file, or a raw `.raw` or `.gcp` memory card | On a card with several files of one game, the editor opens the first and warns you. [Convert the card](convert-game-saves-browser.md) to `.gci` files to edit the others. |
 | PlayStation 2 | A `.ps2` memory card, a `.psu`, or a PS2 `.psv` | An edited `.psv` keeps its old signature and needs re-signing. The editor warns you. |
 | PSP | The game's decrypted `SAVEDATA` data file | The editor does not decrypt saves. |
 | Wii | The decrypted data file from the save, such as `GameData.bin` or `zeldaTp.dat` | The console-encrypted `data.bin` does not open. Some games ask you to choose a game profile. |
@@ -70,6 +71,18 @@ Filtering does not discard changes in hidden fields. Use [Create game saves](cre
   </picture>
   <figcaption>A generated Zelda save, filtered to one property, with an edit preview. The original stays unchanged.</figcaption>
 </figure>
+
+### Other ways to open a save
+
+If you played the game in rom-weaver's Emulator, you do not need to export its save. Under **Emulator saves**, below the drop zone, select the game.
+
+To pick the game before you add its save:
+
+1. Select the **Find & browse** tab above the drop zone. Type in **Search games** or pick a system.
+2. Select the game's card, or its file button. For a game with several regions or card blocks, pick one from the list on the card, then select **Open**.
+3. Drop your save when the page asks for it. It opens with the game you picked.
+
+A few games open a [new save](create-game-saves-browser.md) instead of asking for yours. For those, use the **Drop a save** tab.
 
 ## Test the edited copy
 

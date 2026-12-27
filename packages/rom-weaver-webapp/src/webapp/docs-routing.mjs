@@ -175,6 +175,7 @@ const DOC_SOURCES = Object.freeze([
     audience: "browser",
     file: "how-to/search-rom-checksums-browser.md",
     label: "Search ROM checksums (browser)",
+    metaTitle: "ROM hash/checksum checker: CRC32, MD5, SHA-1",
     slug: "docs/search-rom-checksums",
   }),
   Object.freeze({
@@ -265,13 +266,14 @@ const DOC_SOURCES = Object.freeze([
     audience: "browser",
     file: "how-to/fix-checksum-errors.md",
     label: "Fix checksum errors",
+    metaTitle: "Fix source ROM checksum mismatch: RomPatcher.js",
     slug: "docs/fix-checksum-errors",
   }),
   Object.freeze({
     audience: "browser",
     file: "how-to/edit-game-saves.md",
     label: "Edit a game save (browser)",
-    slug: "docs/edit-gen3-saves",
+    slug: "docs/edit-game-saves",
   }),
   Object.freeze({
     audience: "browser",
@@ -436,6 +438,7 @@ const DOC_SOURCES = Object.freeze([
   Object.freeze({
     file: "explanation/comparisons.md",
     label: "Comparison with similar tools",
+    metaTitle: "ROM patchers: rom-weaver vs RomPatcher.js",
     slug: "docs/comparisons",
   }),
   Object.freeze({
@@ -721,35 +724,35 @@ const HOW_TO_NAVIGATION_GROUPS = Object.freeze({
   "docs/cli-playlist": "Disc images & playlists",
   "docs/cli-bundles": "Patching & weaves",
   "docs/cli-create": "Patching & weaves",
-  "docs/cli-save": "Saves",
+  "docs/cli-save": "Edit saves",
   "docs/cli-trim": "ROM checks",
   "docs/convert-patch-format": "Patching & weaves",
   "docs/convert-cia-to-cci": "Conversion & files",
   "docs/convert-files-browser": "Conversion & files",
-  "docs/convert-game-saves-browser": "Conversion & files",
-  "docs/convert-game-saves-cli": "Conversion & files",
+  "docs/convert-game-saves-browser": "Create & convert saves",
+  "docs/convert-game-saves-cli": "Create & convert saves",
   "docs/convert-roms-browser": "Conversion & files",
   "docs/convert-rvz-to-iso": "Disc images & playlists",
   "docs/convert-to-chd": "Disc images & playlists",
   "docs/convert-to-rvz": "Disc images & playlists",
   "docs/convert-to-z3ds": "Conversion & files",
   "docs/create-bundles": "Patching & weaves",
-  "docs/create-game-saves-browser": "Saves",
-  "docs/create-game-saves-cli": "Saves",
+  "docs/create-game-saves-browser": "Create & convert saves",
+  "docs/create-game-saves-cli": "Create & convert saves",
   "docs/create-rom-patches": "Patching & weaves",
-  "docs/edit-gen3-saves": "Saves",
-  "docs/pokemon-save-editor": "Saves",
-  "docs/zelda-save-editor": "Saves",
-  "docs/gba-save-editor": "Saves",
-  "docs/mario-save-editor": "Saves",
-  "docs/ps1-save-editor": "Saves",
+  "docs/edit-game-saves": "Edit saves",
+  "docs/pokemon-save-editor": "Edit saves",
+  "docs/zelda-save-editor": "Edit saves",
+  "docs/gba-save-editor": "Edit saves",
+  "docs/mario-save-editor": "Edit saves",
+  "docs/ps1-save-editor": "Edit saves",
   "docs/extract-chd": "Disc images & playlists",
   "docs/extract-files-browser": "Conversion & files",
   "docs/extract-z3ds": "Conversion & files",
   "docs/make-playlist-browser": "Disc images & playlists",
-  "docs/patch-3ds-roms": "Patching & weaves",
-  "docs/patch-gamecube-wii-games": "Disc images & playlists",
-  "docs/patch-ps2-games": "Disc images & playlists",
+  "docs/patch-3ds-roms": "Patch by console",
+  "docs/patch-gamecube-wii-games": "Patch by console",
+  "docs/patch-ps2-games": "Patch by console",
   "docs/fix-checksum-errors": "Troubleshooting",
   "docs/fix-permission-errors": "Troubleshooting",
   "docs/identify-and-hash-files": "ROM checks",
@@ -757,8 +760,8 @@ const HOW_TO_NAVIGATION_GROUPS = Object.freeze({
   "docs/edit-rom-headers": "ROM checks",
   "docs/install": "Setup & offline",
   "docs/search-rom-checksums": "ROM checks",
-  "docs/play-roms": "ROM checks",
-  "docs/test-roms-cli": "ROM checks",
+  "docs/play-roms": "Play & test",
+  "docs/test-roms-cli": "Play & test",
   "docs/trim-roms-browser": "ROM checks",
   "docs/undo-ppf-browser": "Patching & weaves",
   "docs/use-cheats": "Cheats",
@@ -768,12 +771,15 @@ const HOW_TO_NAVIGATION_GROUPS = Object.freeze({
 
 const DOC_NAVIGATION_GROUP_ORDER = Object.freeze([
   "Start here",
-  "Walkthroughs",
+  "Tutorials",
   "Patching & weaves",
+  "Patch by console",
   "ROM checks",
+  "Play & test",
   "Conversion & files",
   "Disc images & playlists",
-  "Saves",
+  "Edit saves",
+  "Create & convert saves",
   "Cheats",
   "Setup & offline",
   "Troubleshooting",
@@ -787,10 +793,10 @@ const DOC_NAVIGATION_GROUP_ORDER = Object.freeze([
  * @returns {readonly { title: string, routes: readonly Route[] }[]}
  */
 const groupDocNavigationRoutes = (routes) => {
-  const navigationRoutes = routes.map((route) => {
-    const group = route.group === "Tutorials" ? "Walkthroughs" : (HOW_TO_NAVIGATION_GROUPS[route.slug] ?? route.group);
-    return { ...route, group };
-  });
+  const navigationRoutes = routes.map((route) => ({
+    ...route,
+    group: HOW_TO_NAVIGATION_GROUPS[route.slug] ?? route.group,
+  }));
   const order = new Map(DOC_NAVIGATION_GROUP_ORDER.map((title, index) => [title, index]));
   return Object.freeze(
     [...groupDocRoutes(navigationRoutes)].sort(
@@ -802,12 +808,13 @@ const groupDocNavigationRoutes = (routes) => {
 };
 
 /**
- * @param {{ description: string, slug: string, title: string }} route
+ * @param {{ description: string, metaTitle?: string, slug: string, title: string }} route
  * @param {string} [channelLabel]
  */
 const createDocsSeoMetadata = (route, channelLabel = "") => {
   const siteName = channelLabel ? `${SITE_NAME} ${channelLabel}` : SITE_NAME;
-  const title = `${route.title} | ${siteName}`;
+  // The search-result title may carry keywords the on-page heading leaves out.
+  const title = `${route.metaTitle ?? route.title} | ${siteName}`;
   const canonicalUrl = `${SITE_ORIGIN}/${route.slug}`;
   /** @type {Array<[string, string, string]>} */
   const metadata = [

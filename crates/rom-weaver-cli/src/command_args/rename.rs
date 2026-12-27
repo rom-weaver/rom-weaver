@@ -44,7 +44,7 @@ pub struct RenameCommand {
         arg(
             long,
             value_name = "NAME",
-            help = "The new name. Discs become `<NAME> (Disc N)`, keeping the disc number in each file name. Defaults to the --rom name"
+            help = "The new name. Discs become `<NAME> (Disc N)`, keeping the disc number in each file name [default: the --rom name]"
         )
     )]
     #[serde(default)]
@@ -55,7 +55,7 @@ pub struct RenameCommand {
             short,
             long,
             value_name = "DIR",
-            help = "The folder the renamed files go in. Defaults to each file's own folder"
+            help = "The folder the renamed files go in [default: each file's own folder]"
         )
     )]
     #[serde(default)]
@@ -65,7 +65,7 @@ pub struct RenameCommand {
         arg(
             long,
             value_enum,
-            help = "Move the originals (default), copy them, or hard link them. A ZIP or .msu1 input needs copy"
+            help = "Move the originals, copy them, or hard link them. A ZIP or .msu1 input needs copy [default: move]"
         )
     )]
     #[serde(default)]

@@ -59,7 +59,7 @@ fn cheat_entry_summary(count: usize) -> String {
 
 impl CliApp {
     pub(super) fn run_weave_create(&self, mut args: WeaveCreateCommand) -> AppRunOutcome {
-        let context = self.context(args.threads);
+        let context = self.context(args.threading.threads);
         let thread_execution = context.single_thread_execution();
         // --from hydrates the command from a hand-authored spec before anything
         // else, so explicit flags still override and the rest of create is
@@ -85,7 +85,7 @@ impl CliApp {
             output = %args.output.display(),
             weave = ?args.bundle,
             checksum_algorithms = args.checksum.len(),
-            threads = %args.threads,
+            threads = %args.threading.threads,
             "starting weave create command"
         );
         let report = match self.weave_create_checked(&args, &context) {
@@ -956,7 +956,7 @@ fn require_unique_weave_source_names(
     {
         if !seen_names.insert(name) {
             return Err(RomWeaverError::Validation(format!(
-                "duplicate source file name `{name}`; use --weave to disambiguate archive members"
+                "duplicate source file name `{name}`; rename one of the files, or pack them into one archive with `weave create --weave ARCHIVE`"
             )));
         }
     }

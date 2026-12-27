@@ -19,6 +19,7 @@ pub struct WeaveParseCommand {
         arg(
             short = 's',
             long = "select",
+            value_name = "GLOB",
             help = "Handle only the weave entries whose file name matches this exact name, folder, or glob (repeatable)"
         )
     )]
@@ -59,19 +60,10 @@ pub struct WeaveParseCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub output: Option<PathBuf>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'j',
-            long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub threading: ThreadArgs,
 }
 
 filter_accessors!(WeaveParseCommand);

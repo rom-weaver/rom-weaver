@@ -25,6 +25,8 @@ import {
   GOODTOOLS_LICENSE,
   GOODTOOLS_RELEASE,
   GOODTOOLS_REPOSITORY,
+  HACK_LINKS_FORMAT,
+  HACK_LINKS_SOURCE,
   LIBRETRO_PLATFORM_PATHS,
   LIBRETRO_REPOSITORY,
   LIBRETRO_REVISION,
@@ -155,12 +157,21 @@ function buildCurrentDataDir() {
     sha256: createHash("sha256").update(titleBytes).digest("hex"),
     titles: systems.length,
   };
+  const linkBytes = readFileSync(HACK_LINKS_SOURCE);
+  writeFileSync(join(dataDir, "rom-hack-links.json"), linkBytes);
+  const hackLinks = {
+    file: "rom-hack-links.json",
+    format: HACK_LINKS_FORMAT,
+    rawBytes: linkBytes.length,
+    sha256: createHash("sha256").update(linkBytes).digest("hex"),
+  };
   writeFileSync(
     join(dataDir, "index.json"),
     JSON.stringify({
       catalog: "catalog.json",
       checksumRoutes,
       titleIndex,
+      hackLinks,
       format: INDEX_FORMAT,
       cheats,
       sources: {
@@ -343,6 +354,23 @@ test("hasCurrentData rejects an index that never recorded the checksum router", 
     const index = JSON.parse(readFileSync(indexPath, "utf8"));
     delete index.checksumRoutes;
     writeFileSync(indexPath, JSON.stringify(index, null, 2));
+    assert.equal(hasCurrentData(dataDir), false);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test("hasCurrentData rejects ROM hack links that differ from the committed ones", async () => {
+  const { dataDir, work } = buildCurrentDataDir();
+  try {
+    assert.equal(hasCurrentData(dataDir), true);
+    const indexPath = join(dataDir, "index.json");
+    const index = JSON.parse(readFileSync(indexPath, "utf8"));
+    const stale = Buffer.from("{}\n");
+    writeFileSync(join(dataDir, "rom-hack-links.json"), stale);
+    index.hackLinks.rawBytes = stale.length;
+    index.hackLinks.sha256 = createHash("sha256").update(stale).digest("hex");
+    writeFileSync(indexPath, JSON.stringify(index));
     assert.equal(hasCurrentData(dataDir), false);
   } finally {
     rmSync(work, { recursive: true, force: true });

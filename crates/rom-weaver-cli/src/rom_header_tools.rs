@@ -550,11 +550,11 @@ impl CliApp {
             command: HEADER_REMOVE_COMMAND,
             input: &args.input,
             output: &args.output,
-            select: &args.select,
-            no_extract: args.no_extract,
-            no_ignore: args.no_ignore,
-            threads: args.threads,
-            force: args.force,
+            select: &args.common.select,
+            no_extract: args.common.no_extract,
+            no_ignore: args.common.no_ignore,
+            threads: args.common.threading.threads,
+            force: args.common.force,
         };
         self.run_header_tool(&request, &[], |input, staged| {
             let header = Self::detect_editable_rom_header(input)?;
@@ -579,11 +579,11 @@ impl CliApp {
             command: HEADER_ADD_COMMAND,
             input: &args.input,
             output: &args.output,
-            select: &args.select,
-            no_extract: args.no_extract,
-            no_ignore: args.no_ignore,
-            threads: args.threads,
-            force: args.force,
+            select: &args.common.select,
+            no_extract: args.common.no_extract,
+            no_ignore: args.common.no_ignore,
+            threads: args.common.threading.threads,
+            force: args.common.force,
         };
         let from = args.from.clone();
         let blank = args.blank;
@@ -647,11 +647,11 @@ impl CliApp {
             command: N64_BYTE_ORDER_COMMAND,
             input: &args.input,
             output: &args.output,
-            select: &args.select,
-            no_extract: args.no_extract,
-            no_ignore: args.no_ignore,
-            threads: args.threads,
-            force: args.force,
+            select: &args.common.select,
+            no_extract: args.common.no_extract,
+            no_ignore: args.common.no_ignore,
+            threads: args.common.threading.threads,
+            force: args.common.force,
         };
         let target = args.to;
         self.run_header_tool(&request, &[], |input, staged| {
@@ -693,11 +693,11 @@ impl CliApp {
             command: HEADER_REPAIR_COMMAND,
             input: &args.input,
             output: &args.output,
-            select: &args.select,
-            no_extract: args.no_extract,
-            no_ignore: args.no_ignore,
-            threads: args.threads,
-            force: args.force,
+            select: &args.common.select,
+            no_extract: args.common.no_extract,
+            no_ignore: args.common.no_ignore,
+            threads: args.common.threading.threads,
+            force: args.common.force,
         };
         self.run_header_tool(&request, &[], |input, staged| {
             refuse_empty_input(input, "repaired")?;

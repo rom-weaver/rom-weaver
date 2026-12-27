@@ -240,6 +240,26 @@ destination = "/rom-emulator.md"
 kind = 301
 
 [[advanced.redirects]]
+source = "/docs/edit-gen3-saves"
+destination = "/docs/edit-game-saves"
+kind = 301
+
+[[advanced.redirects]]
+source = "/docs/edit-gen3-saves/"
+destination = "/docs/edit-game-saves"
+kind = 301
+
+[[advanced.redirects]]
+source = "/docs/edit-gen3-saves.html"
+destination = "/docs/edit-game-saves"
+kind = 301
+
+[[advanced.redirects]]
+source = "/docs/edit-gen3-saves.md"
+destination = "/docs/edit-game-saves.md"
+kind = 301
+
+[[advanced.redirects]]
 source = "/trim"
 destination = "/trim-rom"
 kind = 301

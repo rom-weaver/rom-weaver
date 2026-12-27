@@ -66,7 +66,7 @@ impl CliApp {
             level = ?args.level,
             rvz_block_size = ?args.rvz_block_size,
             parent = ?args.parent.as_ref().map(|path| path.display().to_string()),
-            threads = %args.threads,
+            threads = %args.threading.threads,
             "starting compress command"
         );
         let CompressCommand {
@@ -80,7 +80,7 @@ impl CliApp {
             parent,
             force,
             dry_run,
-            threads,
+            threading: ThreadArgs { threads },
         } = args;
         let requested_format = match format {
             Some(value) => {
@@ -623,7 +623,7 @@ impl CliApp {
             rom_filter = args.rom_filter_enabled(),
             no_extract = args.no_extract,
             revert_marker = args.revert_marker,
-            threads = %args.threads,
+            threads = %args.threading.threads,
             "starting trim command"
         );
         let filter_patches_only = args.rom_filter
@@ -646,7 +646,7 @@ impl CliApp {
             no_extract,
             revert_marker,
             force,
-            threads,
+            threading: ThreadArgs { threads },
         } = args;
         let operation = if revert {
             TrimOperation::Revert

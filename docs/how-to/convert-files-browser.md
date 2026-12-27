@@ -22,7 +22,9 @@ Use [Compress](convert-roms-browser.md) to select archive entries or bundle file
 1. Open [Convert](https://rom-weaver.com/convert-files).
 2. Under **ROMs and files**, add a ROM, a disc image, or a compressed file. For BIN/CUE or GDI, add the sheet and every track together.
 
-Add the `hif_*.nfs` parts and `htk.bin` together. For split Wii Backup File System (WBFS) discs on FAT32, add the `.wbfs` file. Include every numbered part (`.wbf1`, `.wbf2`, …).
+A Wii disc in the [NFS format](../reference/formats.md#container-and-compression-formats) is a set of files. Add its `hif_*.nfs` parts and `htk.bin` together.
+
+For split Wii Backup File System (WBFS) discs on FAT32, add the `.wbfs` file. Include every numbered part (`.wbf1`, `.wbf2`, …).
 
 ## Choose the output
 

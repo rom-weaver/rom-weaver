@@ -16,6 +16,7 @@ use rom_weaver_core::{
 };
 
 use super::identify_database::{IdentifyPackProvider, LoadedPack};
+use super::identify_hack_links::{HackLinkSource, IdentifyHackLink};
 use super::identify_name_search::{NameQuery, search_packs};
 use super::*;
 
@@ -58,6 +59,10 @@ pub struct IdentifyTitleMatch {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub expected_components: Vec<IdentifyComponent>,
+    /// ROM hack website pages for this title: direct pages, or searches when none is known.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub hack_links: Vec<IdentifyHackLink>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub game_id: Option<String>,
@@ -264,15 +269,20 @@ fn read_pack_bytes(path: &Path) -> Result<Vec<u8>> {
 
 pub(super) struct IdentifyDatabaseSet {
     packs: Vec<(String, IdentifyPackFile)>,
+    /// Absent when the caller only wants titles.
+    hack_links: Option<HackLinkSource>,
 }
 
 impl IdentifyDatabaseSet {
-    pub(super) fn load(databases: &[PathBuf]) -> Result<Option<Self>> {
+    pub(super) fn load(
+        databases: &[PathBuf],
+        hack_links: Option<HackLinkSource>,
+    ) -> Result<Option<Self>> {
         if databases.is_empty() {
             #[cfg(target_arch = "wasm32")]
             return Ok(None);
             #[cfg(not(target_arch = "wasm32"))]
-            return Self::from_builtin_packs().map(Some);
+            return Self::from_builtin_packs(hack_links).map(Some);
         }
 
         let mut packs = Vec::with_capacity(databases.len());
@@ -291,7 +301,7 @@ impl IdentifyDatabaseSet {
                 .unwrap_or_else(|| database.to_string_lossy().into_owned());
             packs.push((database_name, pack));
         }
-        Ok(Some(Self { packs }))
+        Ok(Some(Self { packs, hack_links }))
     }
 
     /// The installed packs whose catalog profile stores per-track disc hashes.
@@ -316,7 +326,10 @@ impl IdentifyDatabaseSet {
             trace!(slug = %entry.pack_slug, "loaded per-track identify pack");
             packs.push((pack.name, pack.file));
         }
-        Ok((!packs.is_empty()).then_some(Self { packs }))
+        Ok((!packs.is_empty()).then_some(Self {
+            packs,
+            hack_links: None,
+        }))
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -325,7 +338,7 @@ impl IdentifyDatabaseSet {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn from_builtin_packs() -> Result<Self> {
+    fn from_builtin_packs(hack_links: Option<HackLinkSource>) -> Result<Self> {
         let database_dir = super::identify_database::default_database_dir()?;
         let slugs = super::identify_builtin::pack_slugs(&database_dir)?;
         let mut packs = Vec::with_capacity(slugs.len());
@@ -342,12 +355,20 @@ impl IdentifyDatabaseSet {
             let bytes = super::identify_builtin::decompress(&path)?;
             packs.push((database_name, IdentifyPackFile::parse(&bytes)?));
         }
-        Ok(Self { packs })
+        Ok(Self { packs, hack_links })
     }
 
     /// `raw_size` is the size of the raw payload behind the `raw` checksum
     /// variant. Packs route by (crc32, size); when the size is unknown the
     /// lookup falls back to the pack's hash scan.
+    fn lookup_result(&self, matches: Vec<IdentifyTitleMatch>) -> IdentifyLookupResult {
+        let mut lookup = identify_lookup_result(matches);
+        if let Some(hack_links) = &self.hack_links {
+            hack_links.annotate(&mut lookup.matches);
+        }
+        lookup
+    }
+
     pub(super) fn resolve_variants(
         &self,
         variants: &[Value],
@@ -366,7 +387,7 @@ impl IdentifyDatabaseSet {
                 &mut output,
             )?;
         }
-        Ok(identify_lookup_result(output))
+        Ok(self.lookup_result(output))
     }
 
     /// Search the artifact packs with a single-blob fingerprint built from one
@@ -441,7 +462,7 @@ impl IdentifyDatabaseSet {
             let outcome = match_fingerprint(database_name, pack, fingerprint)?;
             push_artifact_matches(database_name, variant, outcome, &mut seen, &mut output);
         }
-        Ok(identify_lookup_result(output))
+        Ok(self.lookup_result(output))
     }
 
     pub(super) fn resolve_source(
@@ -487,7 +508,7 @@ impl IdentifyDatabaseSet {
                 }
             }
         }
-        Ok(Some(identify_lookup_result(output)))
+        Ok(Some(self.lookup_result(output)))
     }
 }
 
@@ -553,6 +574,7 @@ pub(super) struct IdentifyPackRequest {
     pub(super) database: Vec<PathBuf>,
     pub(super) system: Option<String>,
     pub(super) database_dir: Option<PathBuf>,
+    pub(super) hack_links: Option<PathBuf>,
     pub(super) exhaustive_database_search: bool,
 }
 
@@ -564,6 +586,7 @@ pub(super) struct IdentifyPackSources {
     provider: Option<IdentifyPackProvider>,
     override_entry: Option<IdentifyPlatformCatalogEntry>,
     exhaustive_database_search: bool,
+    hack_links: HackLinkSource,
 }
 
 impl IdentifyPackSources {
@@ -576,8 +599,10 @@ impl IdentifyPackSources {
             database,
             system,
             database_dir,
+            hack_links,
             exhaustive_database_search,
         } = request;
+        let hack_links = HackLinkSource::new(hack_links, database_dir.clone());
         #[cfg(not(target_arch = "wasm32"))]
         let provider = match IdentifyPackProvider::new(database_dir) {
             Ok(provider) => Some(provider),
@@ -602,6 +627,7 @@ impl IdentifyPackSources {
             provider,
             override_entry,
             exhaustive_database_search,
+            hack_links,
         })
     }
 
@@ -834,6 +860,7 @@ fn identify_title_match(
         legacy_variant: game_match.legacy_variant,
         dump_tags: game_match.dump_tags,
         alternate_names: game_match.alternate_names,
+        hack_links: Vec::new(),
         expected_components: game_match
             .components
             .into_iter()
@@ -912,6 +939,7 @@ fn name_search_title_match(
         legacy_variant: game.legacy_variant,
         dump_tags: game.dump_tags.clone(),
         alternate_names: game.alternate_names.clone(),
+        hack_links: Vec::new(),
         expected_components: game
             .components
             .iter()
@@ -1034,7 +1062,13 @@ impl CliApp {
         if let Err(report) = resolve_identify_system_override(provider.as_ref(), &args.system) {
             return self.finish("identify", *report);
         }
-        let databases = match IdentifyDatabaseSet::load(&args.database) {
+        let databases = match IdentifyDatabaseSet::load(
+            &args.database,
+            Some(HackLinkSource::new(
+                args.hack_links.take(),
+                args.database_dir.clone(),
+            )),
+        ) {
             Ok(Some(databases)) => databases,
             Ok(None) => {
                 return self.finish(
@@ -1070,7 +1104,7 @@ impl CliApp {
             no_extract = args.selection.no_extract,
             no_ignore = args.selection.no_ignore,
             no_trim_fix = args.no_trim_fix,
-            threads = %args.threads,
+            threads = %args.threading.threads,
             "starting identify command"
         );
         let IdentifyCommand {
@@ -1081,6 +1115,7 @@ impl CliApp {
             title_index: _,
             limit: _,
             database,
+            hack_links,
             system,
             offline: _,
             database_dir,
@@ -1088,13 +1123,14 @@ impl CliApp {
             subcommand: _,
             selection,
             no_trim_fix,
-            threads,
+            threading: ThreadArgs { threads },
         } = args;
 
         let packs = match IdentifyPackSources::open(IdentifyPackRequest {
             database,
             system,
             database_dir,
+            hack_links,
             exhaustive_database_search,
         }) {
             Ok(packs) => packs,
@@ -1200,10 +1236,11 @@ impl CliApp {
             hashed.raw_size,
             &hashed.checksums,
         );
-        let resolved = match resolved {
+        let mut resolved = match resolved {
             Ok(resolved) => resolved,
             Err(error) => return identify_failed_error(error, checksum_report.thread_execution),
         };
+        packs.hack_links.annotate(&mut resolved.matches);
         let selection = IdentifyPackSelection {
             selected,
             missing_platforms,
@@ -1419,12 +1456,14 @@ impl CliApp {
         );
         let mut hits = search_packs(&parsed, &games);
         hits.truncate(limit);
-        let matches: Vec<IdentifyTitleMatch> = hits
+        let mut matches: Vec<IdentifyTitleMatch> = hits
             .iter()
             .map(|hit| {
                 name_search_title_match(&selected[hit.pack].pack.name, &games[hit.pack][hit.game])
             })
             .collect();
+        HackLinkSource::new(args.hack_links.clone(), args.database_dir.clone())
+            .annotate(&mut matches);
         let status = if matches.is_empty() {
             IdentifyStatus::Unknown
         } else {

@@ -10,7 +10,7 @@
 
 use std::{path::PathBuf, sync::Arc, time::Instant};
 
-use rom_weaver_app::{ExtractBatchOptions, ExtractCommand, run_extract_batch};
+use rom_weaver_app::{ExtractBatchOptions, ExtractCommand, ThreadArgs, run_extract_batch};
 use rom_weaver_core::{
     NoninteractivePrompter, NoopProgressSink, OperationStatus, ProgressSink, SelectionPrompter,
     ThreadBudget,
@@ -71,7 +71,7 @@ fn main() {
                 checksum_rom: Vec::new(),
                 probe: false,
                 // Overwritten per job by the executor's fair thread allotment.
-                threads,
+                threading: ThreadArgs { threads },
             }
         })
         .collect();

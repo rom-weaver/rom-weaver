@@ -46,25 +46,25 @@ pub(crate) struct TestCommand {
     #[arg(long, value_name = "PACK")]
     pub(crate) msu1: Vec<PathBuf>,
     /// Emulated frames before RetroArch captures the screenshot and exits.
-    #[arg(long, default_value_t = 600, value_parser = clap::value_parser!(u32).range(1..=10_000_000))]
+    #[arg(long, value_name = "N", default_value_t = 600, value_parser = clap::value_parser!(u32).range(1..=10_000_000))]
     pub(crate) frames: u32,
     /// Maximum emulator process runtime in seconds, after input preparation.
-    #[arg(long, default_value_t = 30, value_parser = clap::value_parser!(u64).range(1..=3_600))]
+    #[arg(long, value_name = "SECONDS", default_value_t = 30, value_parser = clap::value_parser!(u64).range(1..=3_600))]
     pub(crate) timeout: u64,
     /// Save the captured frame at this path.
-    #[arg(long)]
+    #[arg(long, value_name = "PATH")]
     pub(crate) screenshot: Option<PathBuf>,
     /// Use an installed emulator runtime from this directory.
-    #[arg(long)]
+    #[arg(long, value_name = "DIR")]
     pub(crate) runtime_dir: Option<PathBuf>,
     /// Select an installed core by ID; otherwise choose from the ROM extension.
-    #[arg(long)]
+    #[arg(long, value_name = "ID")]
     pub(crate) core: Option<String>,
     /// Copy BIOS and core assets from this directory into the isolated test workspace.
-    #[arg(long)]
+    #[arg(long, value_name = "DIR")]
     pub(crate) system_dir: Option<PathBuf>,
-    /// Pick one file from an archive by exact name, prefix, or glob.
-    #[arg(long)]
+    /// Pick which file inside the archive to test, by exact name, folder, or glob.
+    #[arg(short, long, value_name = "GLOB")]
     pub(crate) select: Option<String>,
 }
 

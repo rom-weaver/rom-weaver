@@ -25,7 +25,7 @@ Apply an xdelta patch to a ROM or disc image online with rom-weaver's [Apply](ht
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches).
 2. Drop the ROM or disc image and the patch into **Inputs**, or choose **Add files**.
 3. Wait for **Checksumming** to finish. If asked, choose the entry the author names.
-4. [Check the source file](#check-the-source-file). The patch card's **Checks** line shows **XDELTA** or **VCDIFF**, and a check circle or **Ready, not checked**.
+4. [Check the source file](#check-the-source-file). The patch card's **Checks** line shows a check circle or **Ready, not checked**. In **Simple** view it also shows **XDELTA** or **VCDIFF**.
 5. Choose **Apply & download** and save the result.
 
 The download is named after the source file and the patch, such as `game [hack].bin`. Your original file stays unchanged.
@@ -60,7 +60,7 @@ After a failed check, [Fix a source ROM checksum mismatch](fix-checksum-errors.m
 
 ## Try it with practice files
 
-1. Save [hello-world.nes](https://rom-weaver.com/hello-world.nes), a small homebrew ROM, and [hello-to-rom.xdelta](../samples/practice-patches/hello-to-rom.xdelta), a 88-byte patch.
+1. Save [hello-world.nes](https://rom-weaver.com/hello-world.nes), a small homebrew ROM, and [hello-to-rom.xdelta](../samples/practice-patches/hello-to-rom.xdelta), an 88-byte patch.
 2. Add both to [Apply](https://rom-weaver.com/apply-rom-patches).
 3. Compare the ROM card's CRC32 with `3e30b9b3`.
 4. Choose **Apply & download**.
@@ -68,6 +68,8 @@ After a failed check, [Fix a source ROM checksum mismatch](fix-checksum-errors.m
 The game's message changes from `HELLO WORLD` to `ROM WORLD`. The patched ROM is still 24,592 bytes. Its SHA-1 in [Checksum file](https://rom-weaver.com/file-checksum) is `888a122bc19f2146fb459420f99166b3649a7029`.
 
 ## Patch a disc image
+
+For one console's files and output formats, see how to patch a [GameCube or Wii](patch-gamecube-wii-games-browser.md) or [PS2](patch-ps2-games-browser.md) game. For a 3DS cartridge image, see [Patch a 3DS ROM](patch-3ds-roms-browser.md).
 
 A disc patch fits one exact image layout. Add the files the author names:
 

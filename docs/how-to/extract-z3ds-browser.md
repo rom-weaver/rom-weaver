@@ -73,8 +73,10 @@ Check the [Z3DS filename reference](../reference/formats.md#z3ds-filename-varian
 
 Open the extracted file in a compatible emulator or tool. Extraction removes compression; it does not decrypt the ROM or change its underlying format.
 
-If you have the original uncompressed file, compare its checksum with the download through [Identify](identify-roms-browser.md).
+If you have the original uncompressed file, compare its checksum with the download in [Checksum file](https://rom-weaver.com/file-checksum).
 
 Make sure the browser and download destination have enough free storage for the uncompressed file. Keep the compressed copy until you check the download.
+
+To apply a patch, you do not need to extract first: [patch the 3DS ROM](patch-3ds-roms-browser.md) as it is.
 
 To reverse this workflow, [compress a Nintendo 3DS ROM to Z3DS](convert-to-z3ds-browser.md). For other containers, use [Extract files](extract-files-browser.md).

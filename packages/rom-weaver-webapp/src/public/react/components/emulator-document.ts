@@ -1,5 +1,12 @@
 import { EMULATOR_7Z_WORKER_SOURCE } from "../../../wasm/generated/emulator-7z-worker.ts";
 import { PS2_MEMORY_CARD_ID } from "../../../storage/browser/emulator-saves.ts";
+import {
+  HIDE_PLAYER_BUTTONS,
+  PLAYER_CONTROLS_STYLE,
+  SHOW_TOUCH_GAMEPAD,
+  createPlayerControlsScript,
+} from "./emulator-player-controls.ts";
+import { HIDE_PLAYER_SETTINGS } from "./emulator-player-menu-script.ts";
 import { PS2_CORE } from "./emulatorjs.ts";
 
 const toScriptString = (value: string) => JSON.stringify(value).replace(/</g, "\\u003c");
@@ -14,6 +21,8 @@ type EmulatorDocumentOptions = {
   msu1Files?: Readonly<Record<string, string>>;
   /** Zip the dolphin core unpacks into its system folder; it fails to boot without it. */
   systemZipUrl?: string;
+  /** The dolphin core runs a Wii disc: Wii Remote controls, and no GameCube card. */
+  wii?: boolean;
   /**
    * Build a silent player for an unattended boot check. It starts at once,
    * never takes focus, and leaves out the save and audio bridges, so it
@@ -130,6 +139,26 @@ const DOLPHIN_SYSTEM_DIR = "/home/web_user/retroarch/system/";
  */
 const SINGLE_THREADED_CORES: ReadonlySet<string> = new Set(["segaSaturn"]);
 
+/** The cores that `vendor/emulatorjs.lock.json` pins. */
+const SHIPPED_CORES: readonly string[] = [
+  "azahar",
+  "dolphin",
+  "fceumm",
+  "gambatte",
+  "genesis_plus_gx",
+  "handy",
+  "melonds",
+  "mgba",
+  "mupen64plus_next",
+  "pcsx_rearmed",
+  "ppsspp",
+  "prosystem",
+  "smsplus",
+  "snes9x",
+  "tabstationtoo",
+  "yabause",
+];
+
 /**
  * Core options applied by default for one core only. The yabause core emulates
  * a RAM expansion cartridge that some Saturn games need to boot and that a few
@@ -141,7 +170,8 @@ const CORE_DEFAULT_OPTIONS: Readonly<Record<string, Readonly<Record<string, stri
 };
 
 /**
- * Drop a previously saved "Disabled" choice for either hidden setting.
+ * Drop a previously saved "Disabled" choice for either hidden setting. Also
+ * drop a saved unshipped core, which the Core row would show as "undefined".
  * EmulatorJS stores per game settings under `ejs-<id>-settings` and a stored
  * value beats `EJS_defaultOptions`, so hiding a row does not undo a choice
  * already made in it. Safe to delete once no such saved setting can be in the
@@ -150,6 +180,7 @@ const CORE_DEFAULT_OPTIONS: Readonly<Record<string, Readonly<Record<string, stri
 const CLEAR_HIDDEN_SETTINGS = `
       (() => {
         const hidden = ['ejs_threads', 'webgl2Enabled'];
+        const shipped = ${JSON.stringify(SHIPPED_CORES)};
         // One try per key: a single unparseable or hand-edited entry must not
         // stop the other games from being cleaned up.
         for (let index = 0; index < localStorage.length; index += 1) {
@@ -159,6 +190,8 @@ const CLEAR_HIDDEN_SETTINGS = `
             const stored = JSON.parse(localStorage.getItem(key));
             if (!stored || !(stored.settings instanceof Object)) continue;
             const stale = hidden.filter((name) => name in stored.settings);
+            const core = stored.settings.retroarch_core;
+            if (core && !shipped.includes(core)) stale.push('retroarch_core');
             if (!stale.length) continue;
             for (const name of stale) delete stored.settings[name];
             localStorage.setItem(key, JSON.stringify(stored));
@@ -208,8 +241,8 @@ const TOLERATE_WAKE_LOCK_DENIAL = `{const w=navigator.wakeLock,r=w?.request?.bin
 
 /**
  * Fix three EmulatorJS behaviors before `loader.js` runs. The nightly loads as
- * a module and never sets `window.EmulatorJS`, so its class cannot be patched
- * and the finished player on `window.EJS_emulator` is the only hook.
+ * a module and never sets `window.EmulatorJS`. These hook the finished player
+ * on `window.EJS_emulator` instead.
  *
  * Its constructor asks `cdn.emulatorjs.org` for the latest version when the
  * hostname is `localhost`/`127.0.0.1`, a third-party request that this app
@@ -474,6 +507,9 @@ const createReportCoreErrors = (gameId: string) => `
         });
       })();`;
 
+const coreErrorsScript = (gameName: string, options: EmulatorDocumentOptions) => `
+    <script>${createReportCoreErrors(options.saveId || gameName)}</script>`;
+
 /** A slow connection MUST NOT end a load, so past this the page only says that it takes long. */
 const PLAYER_LOAD_SLOW_SECONDS = 120;
 
@@ -723,6 +759,7 @@ const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId:
           // three seconds. Closing it here means the game is the first thing on
           // screen; the menu button still opens it on demand.
           if (emulator && emulator.menu && typeof emulator.menu.close === "function") emulator.menu.close();
+          if (emulator && window.__romWeaverStartControls) window.__romWeaverStartControls(emulator);
           request("request-load-sram");
           if (window.__romWeaverViewHidden) pauseWhileHidden(emulator);
         };
@@ -816,7 +853,7 @@ const playerConfigScript = (gameName: string) => `
       // EmulatorJS creates its own context after the activation has expired.
       const romWeaverAudioBridge = window.parent !== window ? window.parent.__romWeaverEmulatorAudio : null;
       const romWeaverHasPreparedAudio = !!romWeaverAudioBridge && romWeaverAudioBridge.hasPrepared(${toScriptString(gameName)});
-      EJS_startOnLoaded = !(navigator.maxTouchPoints > 0) || romWeaverHasPreparedAudio;`;
+      EJS_startOnLoaded = !(navigator.maxTouchPoints > 0) || romWeaverHasPreparedAudio;${HIDE_PLAYER_BUTTONS}${HIDE_PLAYER_SETTINGS}${SHOW_TOUCH_GAMEPAD}`;
 
 const HEADLESS_CONFIG = `
       // A boot check MUST NOT touch the saved EmulatorJS settings, take focus
@@ -898,17 +935,25 @@ const FORWARD_DOLPHIN_PERF_LINES = `
       })();`;
 
 /**
- * EmulatorJS has no GameCube control scheme, so the dolphin core would get
- * its generic touch gamepad and generic names in the controls menu. This sets a
- * GameCube touch layout and gives the menu's rows the names of the buttons the
- * core reads them as. EmulatorJS builds that menu in its constructor, so the rows
- * are renamed when the loader puts the finished player on `window.EJS_emulator`.
- * It also lets the core save states.
+ * EmulatorJS has no GameCube or Wii control scheme, so the dolphin core would get its generic touch gamepad and
+ * generic names in the controls menu. This sets a touch layout and gives the menu's rows the names of the buttons the
+ * core reads them as. EmulatorJS builds that menu in its constructor, so the rows are renamed when the loader puts
+ * the finished player on `window.EJS_emulator`. It also lets the core save states.
  */
-const GAMECUBE_PLAYER = `
+const createDolphinPlayer = (gamepad: string, buttonNames: string) => `
       (() => {
         window.EJS_VirtualGamepadSettings = [
-          { type: "button", text: "A", id: "a", location: "right", left: 20, top: 60, bold: true, input_value: 8 },
+${gamepad}
+        ];
+        // Keyed by RetroArch button number, since the row labels may be translated.
+        const buttonNames = {
+${buttonNames}
+        };
+${HOOK_PLAYER}
+      })();`;
+
+const GAMECUBE_PLAYER = createDolphinPlayer(
+  `          { type: "button", text: "A", id: "a", location: "right", left: 20, top: 60, bold: true, input_value: 8 },
           { type: "button", text: "B", id: "b", location: "right", left: -35, top: 95, bold: true, input_value: 0 },
           { type: "button", text: "X", id: "x", location: "right", left: 78, top: 42, bold: true, input_value: 9 },
           { type: "button", text: "Y", id: "y", location: "right", left: 8, top: 0, bold: true, input_value: 1 },
@@ -920,16 +965,29 @@ const GAMECUBE_PLAYER = `
           { type: "button", text: "R", id: "r", location: "top", right: 10, top: -40, bold: true, block: true, input_value: 13 },
           { type: "button", text: "Z", id: "z", location: "top", right: 10, bold: true, block: true, input_value: 11 },
           { type: "button", text: "Fast", id: "speed_fast", location: "center", left: -35, top: 50, fontSize: 15, block: true, input_value: 27 },
-          { type: "button", text: "Slow", id: "speed_slow", location: "center", left: 95, top: 50, fontSize: 15, block: true, input_value: 29 },
-        ];
-        // Keyed by RetroArch button number, since the row labels may be translated.
-        const buttonNames = {
-          2: "TRIFORCE COIN", 10: "TRIFORCE TEST", 11: "Z", 12: "L", 13: "R", 14: "L ANALOG", 15: "R ANALOG",
+          { type: "button", text: "Slow", id: "speed_slow", location: "center", left: 95, top: 50, fontSize: 15, block: true, input_value: 29 },`,
+  `          2: "TRIFORCE COIN", 10: "TRIFORCE TEST", 11: "Z", 12: "L", 13: "R", 14: "L ANALOG", 15: "R ANALOG",
           16: "STICK RIGHT", 17: "STICK LEFT", 18: "STICK DOWN", 19: "STICK UP",
-          20: "C-STICK RIGHT", 21: "C-STICK LEFT", 22: "C-STICK DOWN", 23: "C-STICK UP",
-        };
-${HOOK_PLAYER}
-      })();`;
+          20: "C-STICK RIGHT", 21: "C-STICK LEFT", 22: "C-STICK DOWN", 23: "C-STICK UP",`,
+);
+
+/** An upright Wii Remote, which is how the core reads a RetroPad on a Wii disc. */
+const WII_PLAYER = createDolphinPlayer(
+  `          { type: "button", text: "A", id: "a", location: "right", left: 20, top: 60, bold: true, input_value: 8 },
+          { type: "button", text: "B", id: "b", location: "right", left: -35, top: 95, bold: true, input_value: 0 },
+          { type: "button", text: "1", id: "one", location: "right", left: 78, top: 42, bold: true, input_value: 9 },
+          { type: "button", text: "2", id: "two", location: "right", left: 8, top: 0, bold: true, input_value: 1 },
+          { type: "zone", id: "tilt", location: "left", left: "65%", top: "-42%", joystickInput: true, inputValues: [16, 17, 18, 19] },
+          { type: "dpad", id: "dpad", location: "left", left: "50%", top: "50%", joystickInput: false, inputValues: [4, 5, 6, 7] },
+          { type: "button", text: "-", id: "minus", location: "center", left: -35, top: -10, fontSize: 15, block: true, input_value: 2 },
+          { type: "button", text: "Home", id: "home", location: "center", left: 30, top: -10, fontSize: 15, block: true, input_value: 15 },
+          { type: "button", text: "+", id: "plus", location: "center", left: 95, top: -10, fontSize: 15, block: true, input_value: 3 },
+          { type: "button", text: "Shake", id: "shake", location: "top", right: 10, bold: true, block: true, input_value: 13 },
+          { type: "button", text: "Fast", id: "speed_fast", location: "center", left: -35, top: 50, fontSize: 15, block: true, input_value: 27 },
+          { type: "button", text: "Slow", id: "speed_slow", location: "center", left: 95, top: 50, fontSize: 15, block: true, input_value: 29 },`,
+  `          0: "B", 1: "2", 2: "-", 3: "+", 8: "A", 9: "1", 13: "SHAKE", 15: "HOME",
+          16: "TILT RIGHT", 17: "TILT LEFT", 18: "TILT DOWN", 19: "TILT UP",`,
+);
 
 /**
  * Dolphin keeps its card as one `.gci` file per save, and reads them only as the core starts. RetroArch gives each
@@ -1011,14 +1069,48 @@ const createGameCubeCardScript = (saveId: string) => `
         });
       })();`;
 
-const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDocumentOptions) => `
+/**
+ * Limit EmulatorJS to shipped cores, because saving another core stops the game from starting. Its constructor can
+ * already download a core, so the loader imports a wrapper that patches the class first.
+ *
+ * Saved settings never hold `webgl2Enabled`. Without a value, EmulatorJS asks for a `-legacy` core.
+ */
+const createShippedCoresScript = (dataUrl: string) => `
+      (() => {
+        const player = new URL(${toScriptString(dataUrl)} + 'emulator.min.js', document.baseURI).href;
+        const wrapper = \`
+          import EmulatorJS from \${JSON.stringify(player)};
+          const shipped = new Set(${JSON.stringify(SHIPPED_CORES)});
+          const getCores = EmulatorJS.prototype.getCores;
+          EmulatorJS.prototype.getCores = function () {
+            const systems = Object.entries(getCores.call(this));
+            return Object.fromEntries(systems.map(([system, cores]) => [system, cores.filter((core) => shipped.has(core))]));
+          };
+          const preGetSetting = EmulatorJS.prototype.preGetSetting;
+          EmulatorJS.prototype.preGetSetting = function (name) {
+            return name === 'webgl2Enabled' ? 'enabled' : preGetSetting.call(this, name);
+          };
+          export default EmulatorJS;\`;
+        window.EJS_paths = { 'emulator.min.js': URL.createObjectURL(new Blob([wrapper], { type: 'text/javascript' })) };
+      })();`;
+
+const playerControlsScript = (gameName: string, options: EmulatorDocumentOptions) =>
+  createPlayerControlsScript(toScriptString(options.saveId || gameName), toScriptString(options.gameLabel || gameName));
+
+/** A Wii disc keeps its saves in the console's own storage, so only a GameCube game gets the memory card. */
+const dolphinPlayerScripts = (gameName: string, { headless, saveId, wii }: EmulatorDocumentOptions) => `
+    <script>${FORWARD_DOLPHIN_PERF_LINES}</script>
+    <script>${wii ? WII_PLAYER : GAMECUBE_PLAYER}</script>${
+      headless || wii
+        ? ""
+        : `
+    <script>${createGameCubeCardScript(saveId || gameName)}</script>`
+    }`;
+
+const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, options: EmulatorDocumentOptions) => `
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
-    <script>${PREPARE_EMULATORJS}</script>${
-      core === "3ds"
-        ? `
-    <script>${createReportCoreErrors(options.saveId || gameName)}</script>`
-        : ""
-    }
+    <script>${PREPARE_EMULATORJS}</script>
+    <script>${createShippedCoresScript(dataUrl)}</script>${core === "3ds" ? coreErrorsScript(gameName, options) : ""}
     <script>${createFast7zScript()}</script>
     <script>${core === PS2_CORE ? createPs2DiscScript(!options.headless) : gameFileScript(gameName, core)}</script>${
       core === PS2_CORE
@@ -1032,24 +1124,14 @@ const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDo
     <script>${createReportPlayerLoad(options.saveId || gameName)}</script>
     <script>${LABEL_MENU_BUTTONS}</script>`
     }
-    <script>${TOLERATE_WAKE_LOCK_DENIAL}</script>${
-      core === "dolphin"
-        ? `
-    <script>${FORWARD_DOLPHIN_PERF_LINES}</script>
-    <script>${GAMECUBE_PLAYER}</script>${
-      options.headless
-        ? ""
-        : `
-    <script>${createGameCubeCardScript(options.saveId || gameName)}</script>`
-    }`
-        : ""
-    }${
+    <script>${TOLERATE_WAKE_LOCK_DENIAL}</script>${core === "dolphin" ? dolphinPlayerScripts(gameName, options) : ""}${
       options.headless
         ? ""
         : `
     <script>${createMigrateBareSettings(options.gameId ?? hashString(gameName), options.saveId || gameName, gameName, core)}</script>
     <script>${CLEAR_HIDDEN_SETTINGS}</script>
-    <script>${createEmulatorBridgeScript(gameName, options.gameLabel || gameName, options.saveId || gameName)}</script>`
+    <script>${createEmulatorBridgeScript(gameName, options.gameLabel || gameName, options.saveId || gameName)}</script>
+    <script>${playerControlsScript(gameName, options)}</script>`
     }`;
 
 /**
@@ -1174,7 +1256,7 @@ const createEmulatorDocument = (
 <html lang="en">
   <head>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <style>html,body,#game{width:100%;height:100%;margin:0;background:#000;overflow:hidden}#game{display:block;overflow:clip}${core === PS2_CORE ? PS2_CONTROLS_STYLE : ""}</style>
+    <style>html,body,#game{width:100%;height:100%;margin:0;background:#000;overflow:hidden}#game{display:block;overflow:clip}${core === PS2_CORE ? PS2_CONTROLS_STYLE : ""}${options.headless ? "" : PLAYER_CONTROLS_STYLE}</style>
   </head>
   <body>
     <div id="game"></div>
@@ -1206,10 +1288,10 @@ const createEmulatorDocument = (
       EJS_gameName = ${toScriptString(gameName)};
       EJS_gameUrl = ${toScriptString(emulatorGameUrl)};
       EJS_pathtodata = ${toScriptString(dataUrl)};
-${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` : ""}${externalFiles}${systemFiles}    </script>${playerBridgeScripts(gameName, core, options)}
+${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` : ""}${externalFiles}${systemFiles}    </script>${playerBridgeScripts(dataUrl, gameName, core, options)}
     <script src="${dataUrl}loader.js"></script>
   </body>
 </html>`;
 };
 
-export { createEmulatorDocument, createEmulatorGameIdentity, hashString };
+export { createEmulatorDocument, createEmulatorGameIdentity, hashString, SHIPPED_CORES };

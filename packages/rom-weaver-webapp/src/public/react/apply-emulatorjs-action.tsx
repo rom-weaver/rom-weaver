@@ -12,8 +12,19 @@ import {
 import { prepareEmulatorAudioContext, requestEmulatorStartFromUserAction } from "./emulator-audio-context.ts";
 import { createEmulatorGameIdentity } from "./components/emulator-document.ts";
 import { loadEmulatorRom, releaseLoadedEmulatorRom, renameRomToOutput } from "./components/emulator-load-rom.ts";
+import { loadedRomStorageFields } from "./components/loaded-rom-entry.ts";
 import { startOpenRequest } from "./emulator-open-request.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
+
+const findRetainedEntry = (fileName: string | undefined) => getApplyEntry(fileName) || getApplyEntry();
+
+const requireOutputBlob = (blob: Blob | undefined, localizer: ReturnType<typeof useUiLocalizer>) => {
+  if (!blob) throw new Error(localizer.message("ui.apply.emulator.unavailableOutput"));
+  return blob;
+};
+
+const getPrepareErrorMessage = (reason: unknown, localizer: ReturnType<typeof useUiLocalizer>) =>
+  reason instanceof Error ? reason.message : localizer.message("ui.apply.emulator.prepareFailed");
 
 /** Reuse the completed output for Test without requiring another file selection. */
 export const EmulatorJsAction = ({
@@ -24,6 +35,7 @@ export const EmulatorJsAction = ({
   output,
   platform,
   shown,
+  sourceSha1,
 }: {
   core: string | undefined;
   fileName?: string;
@@ -32,6 +44,8 @@ export const EmulatorJsAction = ({
   output?: BrowserApplyResult["output"] | null;
   platform?: string;
   shown: boolean;
+  /** SHA-1 of the ROM that the patches were applied to. */
+  sourceSha1?: string;
 }) => {
   const localizer = useUiLocalizer();
   const [loading, setLoading] = useState(false);
@@ -50,37 +64,41 @@ export const EmulatorJsAction = ({
       </div>
     );
   }
+  const packFiles = core === "snes" && msu1Files?.length ? msu1Files : undefined;
+  /** Starts the game that Apply already kept for Test. */
+  const startRetainedEntry = (retained: ReturnType<typeof findRetainedEntry>) => {
+    if (!retained?.checksum) throw new Error(localizer.message("ui.apply.emulator.missingChecksum"));
+    const { gameName } = createEmulatorGameIdentity({
+      checksum: retained.checksum,
+      core: retained.core,
+      fileName: retained.fileName,
+    });
+    prepareEmulatorAudioContext(gameName);
+    if (packFiles) setMsu1Files(retained.id, packFiles);
+    setCurrentGame(retained.id);
+    requestEmulatorStartFromUserAction(gameName);
+    onSelectView?.("test");
+  };
   const openInEmulator = async () => {
     setLoading(true);
     setError("");
     const isNewest = startOpenRequest();
     try {
-      let retained = getApplyEntry(fileName) || getApplyEntry();
+      const retained = findRetainedEntry(fileName);
+      if (retained?.checksum) {
+        startRetainedEntry(retained);
+        return;
+      }
       if (retained) {
-        if (!retained.checksum) {
-          prepareEmulatorAudioContext();
-          releaseLargeEntries();
-          await prepareEntry(retained.id);
-          if (!isNewest()) return;
-          retained = getApplyEntry(fileName) || getApplyEntry();
-        }
-        if (!retained?.checksum) throw new Error(localizer.message("ui.apply.emulator.missingChecksum"));
-        const { gameName } = createEmulatorGameIdentity({
-          checksum: retained.checksum,
-          core: retained.core,
-          fileName: retained.fileName,
-        });
-        prepareEmulatorAudioContext(gameName);
-        if (core === "snes" && msu1Files?.length) setMsu1Files(retained.id, msu1Files);
-        setCurrentGame(retained.id);
-        requestEmulatorStartFromUserAction(gameName);
-        onSelectView?.("test");
+        prepareEmulatorAudioContext();
+        releaseLargeEntries();
+        await prepareEntry(retained.id);
+        if (isNewest()) startRetainedEntry(findRetainedEntry(fileName));
         return;
       }
       prepareEmulatorAudioContext();
       releaseLargeEntries();
-      const blob = await output.getBlob?.();
-      if (!blob) throw new Error(localizer.message("ui.apply.emulator.unavailableOutput"));
+      const blob = requireOutputBlob(await output.getBlob?.(), localizer);
       const loaded = await loadEmulatorRom(blob, output.fileName);
       if (!isNewest()) {
         releaseLoadedEmulatorRom(loaded);
@@ -90,14 +108,14 @@ export const EmulatorJsAction = ({
         blob: loaded.blob,
         checksum: loaded.checksum,
         saveIds: loaded.saveIds,
+        gameCode: loaded.gameCode,
+        sourceSha1,
         core,
         fileName: renameRomToOutput(output.fileName, loaded.fileName),
         id: output.id,
         platform,
-        ...(core === "snes" && msu1Files?.length ? { pendingMsu1Files: msu1Files } : {}),
-        ...(loaded.release ? { releaseRom: loaded.release } : {}),
-        sizeBytes: loaded.blob.size,
-        ...(loaded.expandedSizeBytes === undefined ? {} : { expandedSizeBytes: loaded.expandedSizeBytes }),
+        ...(packFiles ? { pendingMsu1Files: packFiles } : {}),
+        ...loadedRomStorageFields(loaded),
         source: "apply" as const,
       };
       addEntry(entry);
@@ -107,7 +125,7 @@ export const EmulatorJsAction = ({
       requestEmulatorStartFromUserAction(gameName);
       onSelectView?.("test");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : localizer.message("ui.apply.emulator.prepareFailed"));
+      setError(getPrepareErrorMessage(reason, localizer));
     } finally {
       setLoading(false);
     }

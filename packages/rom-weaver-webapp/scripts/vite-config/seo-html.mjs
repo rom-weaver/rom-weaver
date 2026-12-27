@@ -143,11 +143,15 @@ export const WORKFLOW_ROUTE_LASTMOD_SOURCES = Object.freeze({
   ],
   "apply-rom-patches": [
     "src/public/react/apply-workflow-form-view.tsx",
+    "src/public/react/apply-form-sections.tsx",
+    "src/public/react/apply-form-output-steps.tsx",
     "src/public/react/workflow-guides.ts",
     "src/webapp/components/workflow-about.tsx",
   ],
   "apply-cheats": [
     "src/public/react/apply-workflow-form-view.tsx",
+    "src/public/react/apply-form-sections.tsx",
+    "src/public/react/apply-form-output-steps.tsx",
     "src/public/react/use-apply-cheats.ts",
     "src/public/react/workflow-guides.ts",
     "src/webapp/components/workflow-about.tsx",
@@ -166,6 +170,8 @@ export const WORKFLOW_ROUTE_LASTMOD_SOURCES = Object.freeze({
   ],
   "weave-rom-patches": [
     "src/public/react/apply-workflow-form-view.tsx",
+    "src/public/react/apply-form-sections.tsx",
+    "src/public/react/apply-form-output-steps.tsx",
     "src/public/react/weave-export.tsx",
     "src/public/react/workflow-guides.ts",
     "src/webapp/components/workflow-about.tsx",
@@ -226,6 +232,8 @@ export const WORKFLOW_ROUTE_LASTMOD_SOURCES = Object.freeze({
   ],
   "rom-emulator": [
     "src/public/react/emulator-test-view.tsx",
+    "src/public/react/emulator-test-view-parts.tsx",
+    "src/public/react/emulator-player.tsx",
     "src/public/react/workflow-guides.ts",
     "src/webapp/components/workflow-about.tsx",
   ],
@@ -329,7 +337,7 @@ const WORKFLOW_MARKDOWN_GUIDES = {
     sections: ["Restore the saved bytes", "Check the restored copy"],
   },
   "rom-save-editor": {
-    slug: "docs/edit-gen3-saves",
+    slug: "docs/edit-game-saves",
     sections: ["Check the input file", "Use the browser", "Test the edited copy"],
   },
   "trim-rom": {
