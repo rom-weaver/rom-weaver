@@ -230,10 +230,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.identifyDrawer.disc": msg({ id: "ui.identifyDrawer.disc", message: "Disc" }),
   "ui.identifyDrawer.discNumber": msg({ id: "ui.identifyDrawer.discNumber", message: "Disc {n}" }),
   "ui.identifyDrawer.dumpStatus": msg({ id: "ui.identifyDrawer.dumpStatus", message: "Dump status" }),
-  "ui.identify.hackLinkCount": msg({
-    id: "ui.identify.hackLinkCount",
-    message: "{count, plural, one {# link} other {# links}}",
-  }),
   "ui.identify.hackLinks": msg({ id: "ui.identify.hackLinks", message: "ROM hack websites" }),
   "ui.identify.hackSearch": msg({ id: "ui.identify.hackSearch", message: "Search for ROM hacks" }),
   "ui.identifyDrawer.evidence": msg({ id: "ui.identifyDrawer.evidence", message: "Evidence" }),

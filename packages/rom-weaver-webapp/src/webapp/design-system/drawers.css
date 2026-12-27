@@ -396,7 +396,66 @@
 .rw-app .identify-drawer > .cks-head .readouts > .rb {
   flex: 0 1 auto;
 }
-/* The ROM hack sites: one full-width row per link, seamed like check rows. */
+/* The ROM hack sites: the icon links take a grid column beside the head, and the
+   body has one full-width row per link, seamed like check rows. */
+.rw-app .cks.identify-hack-links {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.rw-app .cks.identify-hack-links > .cks-body {
+  grid-column: 1 / -1;
+}
+.rw-app .cks.is-integrated.identify-hack-links > .cks-head {
+  padding-inline-end: var(--sp-s);
+}
+.rw-app .cks.identify-hack-links > .drawer-action {
+  position: static;
+  height: auto;
+  min-height: var(--drawer-head-h);
+  margin-inline-end: var(--cks-pad);
+}
+/* Several matched titles can bring many links, which then wrap. */
+.rw-app .identify-hack-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 10rem;
+}
+.rw-app .identify-hack-shortcuts a {
+  position: relative;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--thread-text);
+  border-radius: 6px;
+}
+.rw-app .identify-hack-shortcuts .identify-hack-badge {
+  position: absolute;
+  inset-block-end: 3px;
+  inset-inline-end: 3px;
+  width: 12px;
+  height: 12px;
+  padding: 1px;
+  color: var(--ink);
+  background: var(--plate);
+  border-radius: 50%;
+}
+@media (hover: hover) {
+  .rw-app .identify-hack-shortcuts a:hover {
+    background: color-mix(in oklab, var(--thread) 12%, transparent);
+  }
+}
+.rw-app .identify-hack-shortcuts a:active {
+  background: color-mix(in oklab, var(--thread) 12%, transparent);
+}
+@media (pointer: coarse) {
+  .rw-app .identify-hack-shortcuts a {
+    width: 40px;
+    height: 40px;
+  }
+}
 .rw-app .identify-hack-rows ul {
   padding: 0;
   margin: 0;
