@@ -460,6 +460,12 @@ const adoptEmulatorSave = async (sharedId: string, ownIds: readonly string[]): P
 /** The keys of the games that this page loaded, by save ID. A save stored for one of them gets its key. */
 const gameKeys = new Map<string, string>();
 
+/** The `gameKey` of a record that is about to be written, or nothing when the game is not known. */
+const gameKeyField = (gameId: string, previous?: EmulatorSaveRecord): Pick<EmulatorSaveRecord, "gameKey"> => {
+  const gameKey = gameKeys.get(gameId) ?? previous?.gameKey;
+  return gameKey ? { gameKey } : {};
+};
+
 /** Records which game a ROM is a version of, also in a save that the ROM already has. */
 const rememberEmulatorGameKey = async (gameId: string, gameKey: string): Promise<void> => {
   gameKeys.set(gameId, gameKey);
@@ -541,8 +547,7 @@ const copyEmulatorSaveSram = async (
           outcome = "exists";
           return;
         }
-        const gameKey = gameKeys.get(to) ?? previous?.gameKey;
-        const next = { ...previous, gameId: to, gameName: to, label, sram, ...(gameKey ? { gameKey } : {}) };
+        const next = { ...previous, gameId: to, gameName: to, label, sram, ...gameKeyField(to, previous) };
         store.put(copyRecord({ ...next, updatedAt: Date.now() }), to);
         outcome = "copied";
       };
@@ -584,7 +589,6 @@ const updatePartResult = async (
             return;
           }
           written = true;
-          const gameKey = gameKeys.get(update.gameId) ?? previous?.gameKey;
           next = {
             gameId: update.gameId,
             gameName: preserveMetadata && previous ? previous.gameName : update.gameName,
@@ -592,7 +596,7 @@ const updatePartResult = async (
             ...(previous?.state ? { state: previous.state } : {}),
             ...(previous?.sram ? { sram: previous.sram } : {}),
             [kind]: copyBytes(update.data),
-            ...(gameKey ? { gameKey } : {}),
+            ...gameKeyField(update.gameId, previous),
             updatedAt: Date.now(),
           };
           store.put(copyRecord(next), update.gameId);
@@ -1273,13 +1277,12 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
     session.stored = { sram: data };
     return;
   }
-  const gameKey = gameKeys.get(gameId);
   const own = {
     gameId,
     gameName: update.gameName,
     label: update.label,
     sram: data,
-    ...(gameKey ? { gameKey } : {}),
+    ...gameKeyField(gameId),
     updatedAt: Date.now(),
   };
   const copy = { ...own, gameName: `${gameId}-conflict`, label: `${update.label} (conflicting copy)` };

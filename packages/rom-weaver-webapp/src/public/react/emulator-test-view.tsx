@@ -293,6 +293,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   const [error, setError] = useState<EmulatorError | null>(null);
   const [loadProgress, setLoadProgress] = useState<ProgressViewModel | null>(null);
   const [preparing, setPreparing] = useState(false);
+  const loadingGame = busy || preparing;
   const [sampleError, setSampleError] = useState("");
   const [keepNotice, setKeepNotice] = useState("");
   const keptFilesRef = useRef(new WeakSet<File>());
@@ -1336,7 +1337,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
 
       <KeptRomsPanel
         active={active}
-        disabled={busy || preparing}
+        disabled={loadingGame}
         onPlayStart={() => {
           // Reading the kept ROM can outlast this tap, so the audio is unlocked now.
           prepareEmulatorAudioContext();
@@ -1427,7 +1428,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                     />
                     <button
                       className="btn ghost slim"
-                      disabled={busy || preparing}
+                      disabled={loadingGame}
                       onClick={() => msu1InputRef.current?.click()}
                       type="button"
                     >
@@ -1460,7 +1461,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                 </>
               ) : null}
               <EmulatorSaveOffer
-                disabled={busy || preparing}
+                disabled={loadingGame}
                 game={currentGame}
                 onCopied={(entryId) => {
                   setPreviewOnlyGameId(undefined);
