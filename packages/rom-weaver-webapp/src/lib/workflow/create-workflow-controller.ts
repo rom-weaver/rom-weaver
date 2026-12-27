@@ -12,6 +12,7 @@ import { CREATE_ARCHIVE_COMPRESSION_FORMATS } from "../compression/container-for
 import { getCreatePatchFormatsForSizes, normalizeCreatePatchFormat } from "../create/patch-format-limits.ts";
 import { runCreateWorkflow } from "../create/workflow.ts";
 import { reidentifyAssetWhenLoaded } from "./apply-input-checksums.ts";
+import { storeCalculatedChecksums, storePrecomputedChecksums } from "./asset-checksum-results.ts";
 import { RomWeaverError, withAbortSignal } from "../errors.ts";
 import { getPrimaryInputAsset, type InputAsset, isChecksummableInputAsset } from "../input/input-assets.ts";
 import { getFileNameWithoutExtension } from "../input/path-utils.ts";
@@ -27,11 +28,6 @@ import {
   cloneIdentification,
   cloneRomType,
   getInputAssetChecksums,
-  getPatchFilePrecomputedChecksums,
-  getPatchFilePrecomputedChecksumVariants,
-  getPatchFilePrecomputedIdentification,
-  getPatchFilePrecomputedIdentifyRetry,
-  getPatchFilePrecomputedRomType,
   type StandardWorkflowChecksums,
 } from "./staged-source-checksums.ts";
 
@@ -361,56 +357,56 @@ class CreateWorkflowController<TSource, TDestination> extends BaseWorkflowContro
       const stage = checksumStages[index] as StagedSource<TSource> | undefined;
       if (!(stage && stage.state.status === "ready" && stage.preparedInputAssets?.[0]?.file)) continue;
       const assets = stage.preparedInputAssets || [];
-      for (let assetIndex = 0; assetIndex < assets.length; assetIndex += 1) {
-        const asset = assets[assetIndex];
-        if (!(asset?.file && isChecksummableInputAsset(asset))) continue;
-        if (asset.checksums) continue;
-        const precomputed = getPatchFilePrecomputedChecksums(asset.file);
-        if (precomputed) {
-          asset.checksums = precomputed;
-          asset.checksumVariants = getPatchFilePrecomputedChecksumVariants(asset.file);
-          asset.identification = getPatchFilePrecomputedIdentification(asset.file);
-          asset.romType = getPatchFilePrecomputedRomType(asset.file);
-          asset.checksumTimeMs = 0;
-          const precomputedRetry = getPatchFilePrecomputedIdentifyRetry(asset.file);
-          if (precomputedRetry) this.reidentifyWhenLoaded(session, stage, asset, precomputedRetry);
-          continue;
-        }
-        const checksumStartedAt = Date.now();
-        const checksumResult = await calculateStandardInputChecksumsForFile({
-          emitProgress: (event) => this.emitProgress(event),
-          file: asset.file,
-          logLevel: this.settings.logging?.level,
-          onLog: this.settings.logging?.sink,
-          progressId: session.synthetic
-            ? `${this.id}:${stage.state.id}:${index}:${assetIndex}`
-            : `${this.id}:${stage.state.id}:${assetIndex}`,
-          role: stage.state.role,
-          runtime: this.runtime,
-          signal: this.abortController.signal,
-          state: getAssetChecksumState(asset, stage, assetIndex),
-          workflow: "create",
-        });
-        asset.checksums = checksumResult.checksums;
-        asset.checksumVariants = checksumResult.variants;
-        asset.identification = checksumResult.identification;
-        asset.romProbe = checksumResult.romProbe;
-        asset.romType = checksumResult.romType;
-        asset.checksumTimeMs = Date.now() - checksumStartedAt;
-        if (checksumResult.identifyRetry)
-          this.reidentifyWhenLoaded(session, stage, asset, checksumResult.identifyRetry);
-      }
-      const primaryAsset = getPrimaryInputAsset(assets);
-      const primaryChecksums = getInputAssetChecksums(primaryAsset);
-      if (primaryChecksums) {
-        stage.state.checksums = primaryChecksums;
-        stage.state.checksumVariants = cloneChecksumVariants(primaryAsset?.checksumVariants);
-        stage.state.checksumTimeMs = primaryAsset?.checksumTimeMs;
-        stage.state.identification = cloneIdentification(primaryAsset?.identification);
-        stage.state.romType = cloneRomType(primaryAsset?.romType);
-      }
+      await this.checksumStageAssets(session, stage, index, assets);
+      this.syncStageChecksums(stage, assets);
     }
     if (session.synthetic) this.syncSourceSessionView(session);
+  }
+
+  private async checksumStageAssets(
+    session: SourceSession<TSource>,
+    stage: StagedSource<TSource>,
+    stageIndex: number,
+    assets: InputAsset[],
+  ) {
+    for (let assetIndex = 0; assetIndex < assets.length; assetIndex += 1) {
+      const asset = assets[assetIndex];
+      if (!(asset?.file && isChecksummableInputAsset(asset))) continue;
+      if (asset.checksums) continue;
+      const reidentify = (retry: Promise<boolean>) => this.reidentifyWhenLoaded(session, stage, asset, retry);
+      if (storePrecomputedChecksums(asset, 0, reidentify)) continue;
+      const checksumStartedAt = Date.now();
+      const checksumResult = await calculateStandardInputChecksumsForFile({
+        emitProgress: (event) => this.emitProgress(event),
+        file: asset.file,
+        logLevel: this.settings.logging?.level,
+        onLog: this.settings.logging?.sink,
+        progressId: session.synthetic
+          ? `${this.id}:${stage.state.id}:${stageIndex}:${assetIndex}`
+          : `${this.id}:${stage.state.id}:${assetIndex}`,
+        role: stage.state.role,
+        runtime: this.runtime,
+        signal: this.abortController.signal,
+        state: getAssetChecksumState(asset, stage, assetIndex),
+        workflow: "create",
+      });
+      storeCalculatedChecksums(asset, checksumResult, checksumStartedAt);
+      asset.romProbe = checksumResult.romProbe;
+      if (checksumResult.identifyRetry) reidentify(checksumResult.identifyRetry);
+    }
+  }
+
+  /** Show the primary asset's checksums on the stage's own card. */
+  private syncStageChecksums(stage: StagedSource<TSource>, assets: InputAsset[]) {
+    const primaryAsset = getPrimaryInputAsset(assets);
+    const primaryChecksums = getInputAssetChecksums(primaryAsset);
+    if (primaryChecksums) {
+      stage.state.checksums = primaryChecksums;
+      stage.state.checksumVariants = cloneChecksumVariants(primaryAsset?.checksumVariants);
+      stage.state.checksumTimeMs = primaryAsset?.checksumTimeMs;
+      stage.state.identification = cloneIdentification(primaryAsset?.identification);
+      stage.state.romType = cloneRomType(primaryAsset?.romType);
+    }
   }
 
   /** Upgrade a timed-out (`unavailable`) identification once the pack loads; dropped if the input changed. */
