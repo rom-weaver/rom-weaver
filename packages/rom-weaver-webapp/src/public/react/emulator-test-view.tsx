@@ -570,11 +570,10 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   const [ignoredSaves, setIgnoredSaves] = useState<{ names: string[]; used: string }>();
   const [offerSlot, setOfferSlot] = useState<HTMLDivElement | null>(null);
   const [copySlot, setCopySlot] = useState<HTMLElement | null>(null);
-  const playerToast = usePlayerToast();
-  const { hideToast } = playerToast;
   // What to tell the running game's player about the stored save it did not start with.
   const [saveNotice, setSaveNotice] = useState<{ saveId: string; kind: keyof typeof SAVE_NOTICES }>();
   const saveId = currentIdentity?.saveId;
+  const playerToast = usePlayerToast(saveId);
   const romSha1 = currentIdentity?.checksum;
   const currentGameName = currentIdentity?.gameName;
   const pendingMsu1Files = currentGame?.pendingMsu1Files;
@@ -703,9 +702,6 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     configureEmulatorSaveStorage(settings.emulatorSaveStorageEnabled !== false);
   }, [settings.emulatorSaveStorageEnabled]);
   useEffect(() => setEmulatorRecentSaveLimit(readPlayerPreferences().savesKept), []);
-  // An Undo belongs to the game it was offered for.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a changed game MUST drop the message.
-  useEffect(() => hideToast(), [hideToast, saveId]);
 
   useEffect(
     () =>

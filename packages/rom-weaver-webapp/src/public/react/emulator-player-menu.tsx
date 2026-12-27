@@ -47,15 +47,15 @@ const usePictureBesideMenu = (menuRef: RefObject<HTMLElement | null>) => {
     const stage = menu?.closest<HTMLElement>(".emulator-player-stage");
     const frame = stage?.querySelector<HTMLElement>(".emulator-player-frame");
     if (!(menu && stage && frame)) return;
-    const fit = () => {
+    const placeFrame = () => {
       // Nothing is left beside a menu that covers the whole player.
       const room = menu.offsetLeft;
       const docked = room > 0;
       frame.style.translate = docked ? `${(room - stage.clientWidth) / 2}px` : "";
       frame.style.scale = docked ? String(Math.min(1, room / frame.offsetWidth)) : "";
     };
-    fit();
-    const observer = new ResizeObserver(fit);
+    placeFrame();
+    const observer = new ResizeObserver(placeFrame);
     for (const element of [stage, menu, frame]) observer.observe(element);
     return () => {
       observer.disconnect();

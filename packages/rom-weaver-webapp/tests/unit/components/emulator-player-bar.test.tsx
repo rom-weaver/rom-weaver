@@ -44,7 +44,7 @@ type HostProps = Omit<BarProps, "game" | "menuState"> & { game: Omit<BarProps["g
 /** The bar with the menu and message state that the player holds for it. */
 const BarHost = ({ game, ...props }: HostProps) => {
   const menuState = usePlayerMenu("player", game.saveId);
-  const toast = usePlayerToast();
+  const toast = usePlayerToast("game");
   return (
     <>
       <PlayerToastView onDone={toast.hideToast} toast={toast.toast} />

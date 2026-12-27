@@ -30,14 +30,13 @@ const measureButtons = (bar: HTMLElement) =>
     width: (button.querySelector<HTMLElement>(".emulator-bar-text")?.scrollWidth ?? 0) + LABEL_PADDING,
   }));
 
-/** Which `data-bar-id` buttons of the bar fit. `labels` changes whenever a button or its caption does. */
-const useBarFit = (barRef: RefObject<HTMLElement | null>, labels: string) => {
+/** Which `data-bar-id` buttons of the bar do not fit. */
+const useBarFit = (barRef: RefObject<HTMLElement | null>) => {
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set<string>());
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a changed caption MUST measure the buttons again.
   useLayoutEffect(() => {
     const bar = barRef.current;
     if (!bar) return undefined;
-    const fit = () => {
+    const hideOverflow = () => {
       const items = measureButtons(bar);
       const style = getComputedStyle(bar);
       const padding = (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0);
@@ -47,14 +46,19 @@ const useBarFit = (barRef: RefObject<HTMLElement | null>, labels: string) => {
         next.length === current.size && next.every((id) => current.has(id)) ? current : new Set(next),
       );
     };
-    fit();
-    if (typeof ResizeObserver !== "function") return undefined;
-    const observer = new ResizeObserver(fit);
-    observer.observe(bar);
+    hideOverflow();
+    // A changed caption or button changes the widths. This runs before the next paint.
+    const captions = new MutationObserver(hideOverflow);
+    captions.observe(bar, { characterData: true, childList: true, subtree: true });
+    const size = typeof ResizeObserver === "function" ? new ResizeObserver(hideOverflow) : undefined;
+    size?.observe(bar);
     // A web font that arrives late changes the label widths.
-    void document.fonts?.ready.then(fit);
-    return () => observer.disconnect();
-  }, [barRef, labels]);
+    void document.fonts?.ready.then(hideOverflow);
+    return () => {
+      captions.disconnect();
+      size?.disconnect();
+    };
+  }, [barRef]);
   return hidden;
 };
 

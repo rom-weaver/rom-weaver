@@ -281,7 +281,7 @@ const EmulatorPlayerBar = ({
     barActions,
     localizer,
   );
-  const overflowing = useBarFit(barRef, buttons.map(({ id, caption }) => `${id}:${caption}`).join());
+  const overflowing = useBarFit(barRef);
 
   const panel = menu ? (
     <PlayerMenuPanel
