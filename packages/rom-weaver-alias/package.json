@@ -53,6 +53,7 @@
   },
   "man": [
     "docs/man/rom-weaver.1",
+    "docs/man/rom-weaver-audit.1",
     "docs/man/rom-weaver-bundle.1",
     "docs/man/rom-weaver-bundle-create.1",
     "docs/man/rom-weaver-bundle-parse.1",

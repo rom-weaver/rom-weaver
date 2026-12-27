@@ -383,7 +383,7 @@ const COMMAND_GROUPS: &[(&str, &[&str])] = &[
     (
         "Inspect",
         &[
-            "probe", "identify", "checksum", "verify", "cheat", "formats", "test",
+            "probe", "identify", "audit", "checksum", "verify", "cheat", "formats", "test",
         ],
     ),
     (

@@ -21,7 +21,7 @@ const PLAYLIST_FORMAT: &str = "m3u";
 const NAME_SEPARATORS: [char; 4] = [' ', '.', '_', '-'];
 
 /// A file name without its final extension. A dotted tail containing a space is not an extension.
-fn stem_of(file_name: &str) -> &str {
+pub(super) fn stem_of(file_name: &str) -> &str {
     match file_name.rsplit_once('.') {
         Some((stem, extension)) if !stem.is_empty() && !extension.contains(' ') => stem,
         _ => file_name,
@@ -126,7 +126,7 @@ pub(super) fn opens_a_stream(name: &str) -> bool {
 
 /// `name` when it can name a file and folder of its own, trimmed. A sheet quotes its file
 /// names, so a game name MUST NOT contain `"`.
-fn checked_game_name(name: &str) -> Option<String> {
+pub(super) fn checked_game_name(name: &str) -> Option<String> {
     let name = name.trim();
     let valid = !matches!(name, "" | "." | "..")
         && !name

@@ -20,6 +20,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
   - [`setup`](#setup)
   - [`database` subcommands](#database-subcommands)
   - [Identify result](#identify-result)
+- [Audit](#audit)
 - [Checksum](#checksum)
 - [Verify](#verify)
 - [Save Editor](#save-editor)
@@ -61,6 +62,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 | `probe` | Identify a file: its format, its platform, and the [header fields](#header-fields) of a cartridge ROM. |
 | `extract` | Unpack an archive or single-payload compressed format. |
 | `identify` | Match a ROM checksum, or a game name, to an exact dump name in local title data. |
+| `audit` | Check a folder of ROMs against the local title data, and rename matches to their dump names. |
 | `checksum` | Hash a file, a byte range, or a ROM inside an archive. |
 | `verify` | Check that a CHD's data matches the SHA-1 checksums stored in its header, without writing anything. |
 | `formats` | List the formats this build supports, and what it can do with each, or show one named format. |
@@ -98,7 +100,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 
 `-h` prints a one-line summary of each option; `--help` prints the full explanation, including the extra detail on flags like `--patch-header`. `patch apply -h` shows its example first. It lists only the common options. `--help` lists every option.
 
-`probe`, `checksum`, `identify`, `verify`, `test`, `extract`, `convert`, `ingest`, `patch apply`, `patch validate`, `patch undo`, `weave parse`, `cheat list`, and the `header` commands accept one positional `FILE` instead of `-i`/`--input`. Patches stay on `--patch`. Supplying both forms is an error. `compress`, `trim`, `rename`, and `playlist` with a `.lpl` output accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `--` ends option parsing for filenames that start with `-`. The native aliases do not change the JSON/WASM command schema.
+`probe`, `checksum`, `identify`, `verify`, `test`, `extract`, `convert`, `ingest`, `patch apply`, `patch validate`, `patch undo`, `weave parse`, `cheat list`, and the `header` commands accept one positional `FILE` instead of `-i`/`--input`, and `audit` accepts one positional `DIR`. Patches stay on `--patch`. Supplying both forms is an error. `compress`, `trim`, `rename`, and `playlist` with a `.lpl` output accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `--` ends option parsing for filenames that start with `-`. The native aliases do not change the JSON/WASM command schema.
 
 `trim` searches folder inputs recursively; `--no-recursive` limits it to each folder's top level.
 
@@ -450,6 +452,47 @@ A `--hash` run has no input components, so `components` reports the matched reco
 In streaming output, mixed-archive `ingest` emits one complete `patch-manifest` event before the terminal report. Names requiring content classification or nested extraction defer the event until those patches are discovered. Named patches inside stream wrappers remain sidecars beside ROMs.
 
 The internal `ingest` command also identifies each ROM asset. It identifies a patch's expected source when the patch supplies a source checksum. Its JSON result puts these compact matches in `details.ingest`.
+
+## Audit
+
+`audit` identifies every file in a folder and reports each one. It needs installed identify packs or a `--database` pack, and performs no network access.
+
+| Flag | Meaning |
+| --- | --- |
+| `-i`, `--input DIR` | Required. The folder to check. A positional `DIR` works too. |
+| `--rename` | Rename each `matched` file to its dump name, in its own folder. |
+| `--no-recursive` | Check only the folder's top level. |
+| `-d`, `--database PACK`, `--system NAME`, `--database-dir DIR` | Choose the identify data, as in [Identify flags](#identify-flags). |
+| `-j`, `--threads auto\|N` | Threads for hashing. Default `auto`. |
+
+Each file gets one status:
+
+| Status | Meaning |
+| --- | --- |
+| `matched` | Its checksums belong to one dump name. |
+| `bad_dump` | Its checksums belong to one dump name, and the data marks that dump as bad with a `b` tag, such as `[b1]`. OpenGood records and a few Libretro records carry this tag; most of the data does not mark bad dumps. |
+| `ambiguous` | Its checksums belong to dumps with different names. |
+| `unknown` | No dump has its checksums, or it could not be checked. `note` gives the reason when there is one. |
+
+A damaged or changed file is `unknown` unless the data lists that exact copy, because checksums cannot show how close a file is to a good dump. Other GoodTools tags, such as overdump `[o1]` or trainer `[t1]`, count as `matched`. When both the stored bytes and another form of them match, such as the ROM without its copier header, the stored bytes decide.
+
+These files are reported together or not at all:
+
+- A `.cue` or `.gdi` and the track files it names are one entry. It is `matched` when its files include every track that the data lists for one title. The built-in data lists only the main data track of most discs, so audio tracks are checked only with an imported Redump pack.
+- A CHD or archive that holds one disc is unpacked to a temporary folder and checked the same way. An archive that holds several ROMs is `unknown`.
+- One `.bin` that holds several tracks is `unknown`, because the data lists each track by itself.
+- Text, pictures, checksum files, and system files such as `.DS_Store` are skipped and listed in `skipped`.
+- Links to folders are not followed.
+
+`--rename` keeps each file's extension and changes no file inside an archive. A disc's track files, sheet, and LibCrypt `.sbi` are renamed as [`rename`](#rename) does. A track file with no sheet takes the track's own name, such as `Game (Track 2).bin`. Saves, patches, and playlists that use the old name are not changed.
+
+A `matched` file keeps its name, with a warning, when it is a link or the target of one, when it is one part of a set such as `.wbfs` with `.wbf1`, when another disc sheet names its tracks, or when the dump name cannot be a file name.
+
+There is no `--force`. When a file already has one of the new names, or two files would get the same one, the command renames nothing, lists every such name, and exits with code 1. A failed or cancelled run puts files back under the [`rename`](#rename) rules. `--rename --dry-run` checks the files, lists each old and new name, and reports the same errors. `--dry-run` alone checks only that the folder can be read.
+
+Finding unknown files or bad dumps is not a failure, so the exit code is 0. The JSON result holds `details.audit`: `folder`, the counts `matched`, `bad_dumps`, `ambiguous`, and `unknown`, `files`, `skipped`, and with `--rename` `renames`, a list of `from` and `to`. Each `files` entry has `path` and `status`, and when known `names`, `platform`, `variant`, `tracks`, and `note`. A run that stops on a taken name still reports `details.audit`, without `renames`.
+
+Procedure: [Check a folder of ROMs](../how-to/identify-and-hash-files.md#check-a-folder-of-roms).
 
 ## Checksum
 

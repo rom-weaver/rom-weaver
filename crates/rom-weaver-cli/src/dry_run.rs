@@ -100,6 +100,8 @@ impl CliApp {
             }
             Commands::Setup(args) => Some(self.plan_setup_dry_run(args)),
             Commands::Identify(args) => Some(self.plan_identify_dry_run(args)),
+            #[cfg(not(target_arch = "wasm32"))]
+            Commands::Audit(args) => Some(self.plan_audit_dry_run(args)),
             Commands::Database(command) => Some(self.plan_database_dry_run(command)),
             Commands::Playlist(args) => Some(self.plan_playlist_dry_run(args)),
             Commands::Rename(args) => Some(self.plan_rename_dry_run(args)),
@@ -930,7 +932,7 @@ impl CliApp {
         )
     }
 
-    fn read_only_dry_run(&self, command: &str) -> AppRunOutcome {
+    pub(super) fn read_only_dry_run(&self, command: &str) -> AppRunOutcome {
         self.plan_report(
             command,
             OperationFamily::Command,

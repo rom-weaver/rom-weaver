@@ -21,6 +21,8 @@ macro_rules! filter_accessors {
 }
 
 mod archive_selection;
+#[cfg(not(target_arch = "wasm32"))]
+mod audit;
 mod chd_verify;
 mod cheat;
 mod checksum;
@@ -52,6 +54,8 @@ mod weave_create;
 mod weave_parse;
 
 pub use archive_selection::*;
+#[cfg(not(target_arch = "wasm32"))]
+pub use audit::*;
 pub use chd_verify::*;
 pub use cheat::*;
 pub use checksum::*;

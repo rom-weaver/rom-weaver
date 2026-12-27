@@ -74,7 +74,7 @@ fn path_key(path: &Path) -> Result<PathBuf> {
 }
 
 /// `path` as a case-insensitive filesystem compares it.
-fn folded_key(path: &Path) -> Result<String> {
+pub(super) fn folded_key(path: &Path) -> Result<String> {
     Ok(path_key(path)?.to_string_lossy().to_lowercase())
 }
 
@@ -87,7 +87,7 @@ fn is_unchanged(op: &FileOp, mode: TransferMode) -> Result<bool> {
         || (mode != TransferMode::Move && paths_refer_to_same_file(source, &op.target)))
 }
 
-fn is_symlink(path: &Path) -> bool {
+pub(super) fn is_symlink(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_symlink())
 }
 
@@ -346,7 +346,7 @@ impl Kept<'_> {
 }
 
 /// The longest file name common filesystems take.
-const MAX_NAME_BYTES: usize = 255;
+pub(super) const MAX_NAME_BYTES: usize = 255;
 
 /// `name` with a suffix that marks it as set aside. The process ID keeps two runs in one folder
 /// apart. A name too long for the suffix loses its middle, never its track number or extension.
@@ -620,12 +620,19 @@ impl Transaction<'_> {
             .iter()
             .map(|op| folded_key(&op.target))
             .collect::<Result<HashSet<_>>>()?;
+        // Only a target that exists can be one of the sources, so a large rename into free names
+        // does not compare every pair of files.
+        let existing: Vec<&Path> = ops
+            .iter()
+            .map(|op| op.target.as_path())
+            .filter(|target| target.exists())
+            .collect();
         for path in sources.iter_mut().flatten() {
             // Names that differ only by case can be one file, whatever its inode numbers say.
             let is_taken = target_names.contains(&folded_key(path)?)
-                || ops
+                || existing
                     .iter()
-                    .any(|op| paths_refer_to_same_file(path, &op.target));
+                    .any(|target| paths_refer_to_same_file(path, target));
             if is_taken {
                 *path = self.set_aside(path)?;
             }
