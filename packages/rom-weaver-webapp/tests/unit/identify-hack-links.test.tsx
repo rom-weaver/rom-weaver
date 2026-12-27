@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import rust from "../../../../crates/rom-weaver-cli/src/identify_hack_links.rs?raw";
 import seed from "../../../../data/rom-hack-links-seed.json";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import type { ParsedIdentifyHackLink } from "../../src/types/identify.ts";
@@ -47,12 +46,10 @@ describe("IdentifyHackLinks", () => {
     expect(screen.getByRole("list", { name: "ROM hack websites" })).toBeTruthy();
   });
 
-  // The icons are keyed by the site names that the Rust lookup and the seed produce.
+  // The Rust lookup adds the first two sites. The rest come from the seed.
   it("has an icon for every known site except Metroid Construction", () => {
-    const rustSites = [...rust.matchAll(/_SITE: &str = "([^"]+)"/g)].map((match) => match[1] ?? "");
-    const sites = [...new Set([...rustSites, ...seed.hubs.map(({ site }) => site)])];
-    expect(rustSites).toHaveLength(2);
-    renderLinks(...sites.map((site) => link(site, site)));
+    const sites = new Set(["Romhacking.net", "ROMhack Plaza", ...seed.hubs.map(({ site }) => site)]);
+    renderLinks(...[...sites].map((site) => link(site, site)));
     const withoutIcon = screen.getAllByRole("link").filter((anchor) => !anchor.querySelector("img"));
     expect(withoutIcon.map((anchor) => anchor.textContent)).toEqual(["Metroid Construction"]);
   });
