@@ -921,6 +921,7 @@ const retainUncompressedWorkerOutputs = async ({
     try {
       await retain({
         fileName,
+        inputSha1: asset?.checksums?.sha1,
         output: workerOutput,
         platform: romType?.platform,
         retain: () => copyRuntimeOutputToPath(workerOutput, fileName),

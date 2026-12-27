@@ -71,7 +71,12 @@ describe("apply workflow emulator retention", () => {
 
     await retainUncompressedWorkerOutputs({
       inputAssets: [
-        { fileName: "game.nes", id: "input-1", romType: { platform: "Nintendo Entertainment System" } } as never,
+        {
+          checksums: { sha1: "a".repeat(40) },
+          fileName: "game.nes",
+          id: "input-1",
+          romType: { platform: "Nintendo Entertainment System" },
+        } as never,
       ],
       options: { output: { compression: "zip" }, retainUncompressedOutput: retain } as never,
       workerOutputsById: new Map([["input-1", createWorkerOutput(vfs) as never]]),
@@ -80,6 +85,7 @@ describe("apply workflow emulator retention", () => {
     expect(retain).toHaveBeenCalledOnce();
     expect(retain.mock.calls[0]?.[0]).toMatchObject({
       fileName: "game - Hard Mode.nes",
+      inputSha1: "a".repeat(40),
       platform: "Nintendo Entertainment System",
       size: 3,
     });

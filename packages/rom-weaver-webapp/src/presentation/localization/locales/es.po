@@ -375,6 +375,11 @@ msgstr "{fileName} se cerró para liberar memoria."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.source"
+msgstr "{fileName}, {date}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.romHeader.removableHeaderValue"
 msgstr "{kind}, {bytes} bytes"
 
@@ -1055,33 +1060,8 @@ msgstr "Mientras estaba en pausa, se inició otra acción o se añadieron más d
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.test.saveUnread.summary"
-msgstr "No se pudo leer la partida guardada, así que el juego empezó sin ella."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.test.saveUnread.detail"
 msgstr "La partida guardada no cambia. Lo que guardes ahora en el juego se conserva junto a ella en Partidas y almacenamiento. Vuelve a cargar el juego para intentarlo de nuevo."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.cardSetAside.summary"
-msgstr "La tarjeta de memoria guardada tenía un tamaño incorrecto, así que el juego empezó con una nueva."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.cardSetAside.detail"
-msgstr "La tarjeta antigua se conserva en Partidas y almacenamiento como «PlayStation 2 memory card (wrong size)». La nueva guarda como siempre."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.saveNotStored.summary"
-msgstr "No se pudo guardar tu última partida."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.saveNotStored.detail"
-msgstr "Libera espacio de almacenamiento y vuelve a guardar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2470,6 +2450,11 @@ msgstr "Convierte ROMs e imágenes de disco en un solo paso."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.choiceConvertSave"
+msgstr "Convertir la partida"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.target"
 msgstr "Convertir a"
 
@@ -2492,6 +2477,11 @@ msgstr "La conversión nunca cambia los archivos que añades. Añade varios arch
 #: src/presentation/localization/messages.ts
 msgid "ui.convert.running"
 msgstr "Convirtiendo…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.copied.summary"
+msgstr "Copiado de {fileName}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2525,6 +2515,26 @@ msgstr "Copiar nombre {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.summaryMany"
+msgstr "¿Copiar una de estas partidas?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.copy"
+msgstr "Copiar partida"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.copyNamed"
+msgstr "Copiar partida de {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.summary"
+msgstr "¿Copiar esta partida?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.msu1.failed"
 msgstr "No se pudo añadir el paquete MSU-1."
 
@@ -2535,6 +2545,11 @@ msgstr "No se pudo cambiar {label}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.failed"
+msgstr "No se pudo copiar la partida."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.prepareFailed"
 msgstr "No se pudo preparar la salida para EmulatorJS."
 
@@ -2542,6 +2557,11 @@ msgstr "No se pudo preparar la salida para EmulatorJS."
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.removeUnavailable"
 msgstr "No se pudo eliminar la copia sin conexión. Inténtalo de nuevo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.undoFailed"
+msgstr "No se pudo deshacer la copia."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3745,6 +3765,11 @@ msgstr "Encontrada por nombre del juego; agrega la ROM para verificarla"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.detail"
+msgstr "Libera espacio de almacenamiento y vuelve a guardar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.support.starNote"
 msgstr "Es gratis y ayuda a que otras personas encuentren rom-weaver."
 
@@ -4450,16 +4475,6 @@ msgstr "Cargando sesión compartida…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.urlSession.romKept"
-msgstr "Se conservó la ROM que añadiste."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.urlSession.romKeptDetail"
-msgstr "No se usó la ROM de este enlace."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.loading"
 msgstr "Cargando la base de datos de trucos de este sistema…"
 
@@ -4552,6 +4567,11 @@ msgstr "Hacer todos opcionales"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.toolPlaylist"
 msgstr "Crear listas de discos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.noteConvertSave"
+msgstr "Haz que se cargue en otro emulador o en una flashcart."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5442,6 +5462,16 @@ msgstr "La salida no se verificará: los parches están desordenados."
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.overlap"
 msgstr "SOLAPAMIENTO"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.replace"
+msgstr "Sobrescribir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.summary"
+msgstr "¿Sobrescribir tu partida?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7650,6 +7680,11 @@ msgstr "Puede que el juego no arranque o que falle más adelante."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.copied.detail"
+msgstr "El juego se reinició."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.body"
 msgstr "El juego se ejecuta en tu navegador. El menú del reproductor tiene controles, estados guardados y partidas guardadas."
 
@@ -7712,6 +7747,11 @@ msgstr "El service worker está desactivado, así que rom-weaver necesita la red
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.activeDesc"
 msgstr "El service worker está activo y la copia sin conexión está lista. Puede haber solicitudes de red mientras tengas conexión."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.detail"
+msgstr "La tarjeta antigua se conserva en Partidas y almacenamiento como «PlayStation 2 memory card (wrong size)». La nueva guarda como siempre."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7800,6 +7840,11 @@ msgstr "La ROM guardada no tiene una suma de verificación SHA-1."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.urlSession.romKeptDetail"
+msgstr "No se usó la ROM de este enlace."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.needsUnknown"
 msgstr "la ROM indicada en la página de donde descargaste el parche"
 
@@ -7807,6 +7852,11 @@ msgstr "la ROM indicada en la página de donde descargaste el parche"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.flowTestGet"
 msgstr "La ROM ejecutándose en EmulatorJS en esta pestaña, para que puedas comprobar el parche antes de guardarlo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.urlSession.romKept"
+msgstr "Se conservó la ROM que añadiste."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7832,6 +7882,16 @@ msgstr "La búsqueda falló."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.duplicateBody"
 msgstr "Las entradas seleccionadas parecen ser la misma ROM. ¿Usarlas como ROM original y modificada?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.summary"
+msgstr "La tarjeta de memoria guardada tenía un tamaño incorrecto, así que el juego empezó con una nueva."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveUnread.summary"
+msgstr "No se pudo leer la partida guardada, así que el juego empezó sin ella."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8242,6 +8302,11 @@ msgstr "Escribir códigos"
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.unchanged"
 msgstr "Sin cambios"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.undo"
+msgstr "Deshacer"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8660,6 +8725,11 @@ msgstr "Windows reserva el nombre «{name}»."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.detail"
+msgstr "Con {fileName}, {date}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.option.postApply.show"
 msgstr "Solo botón"
 
@@ -8835,6 +8905,11 @@ msgstr "Tus archivos siguen en la mesa de trabajo. Quítalos primero para cargar
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.summary"
+msgstr "No se pudo guardar tu última partida."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationAuthorityName"
 msgstr "por tu búsqueda"
 
@@ -8872,13 +8947,3 @@ msgstr "Las descargas en ZIP no están disponibles en este navegador."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z y paquetes"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.choiceConvertSave"
-msgstr "Convertir la partida"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.noteConvertSave"
-msgstr "Haz que se cargue en otro emulador o en una flashcart."

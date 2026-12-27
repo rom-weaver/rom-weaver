@@ -375,6 +375,11 @@ msgstr "{fileName} wurde geschlossen, um Speicher freizugeben."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.source"
+msgstr "{fileName}, {date}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.romHeader.removableHeaderValue"
 msgstr "{kind}, {bytes} Byte"
 
@@ -1055,33 +1060,8 @@ msgstr "Während es pausiert war, wurde eine andere Aktion gestartet oder mehr a
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.test.saveUnread.summary"
-msgstr "Der gespeicherte Spielstand konnte nicht gelesen werden, daher wurde das Spiel ohne ihn gestartet."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.test.saveUnread.detail"
 msgstr "Ein vorhandener Spielstand bleibt unverändert. Was du jetzt im Spiel speicherst, wird daneben unter „Spielstände & Speicher“ abgelegt. Lade das Spiel erneut, um es noch einmal zu versuchen."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.cardSetAside.summary"
-msgstr "Die gespeicherte Speicherkarte hatte die falsche Größe, daher wurde das Spiel mit einer neuen gestartet."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.cardSetAside.detail"
-msgstr "Die alte Karte liegt unter „Spielstände & Speicher“ als „PlayStation 2 memory card (wrong size)“. Die neue Karte speichert wie gewohnt."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.saveNotStored.summary"
-msgstr "Dein letzter Spielstand konnte nicht gespeichert werden."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.test.saveNotStored.detail"
-msgstr "Gib Speicherplatz frei und speichere dann erneut."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2470,6 +2450,11 @@ msgstr "ROMs und Disc-Images in einem Schritt umwandeln."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.choiceConvertSave"
+msgstr "Spielstand umwandeln"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.target"
 msgstr "Umwandeln in"
 
@@ -2492,6 +2477,11 @@ msgstr "Beim Umwandeln bleiben deine Dateien unverändert. Mehrere Dateien gehen
 #: src/presentation/localization/messages.ts
 msgid "ui.convert.running"
 msgstr "Wird umgewandelt…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.copied.summary"
+msgstr "Kopiert von {fileName}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2525,6 +2515,26 @@ msgstr "Name {name} kopieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.summaryMany"
+msgstr "Einen dieser Spielstände kopieren?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.copy"
+msgstr "Spielstand kopieren"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.copyNamed"
+msgstr "Spielstand von {fileName} kopieren"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.summary"
+msgstr "Diesen Spielstand kopieren?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.msu1.failed"
 msgstr "Das MSU-1-Paket konnte nicht hinzugefügt werden."
 
@@ -2535,6 +2545,11 @@ msgstr "{label} konnte nicht geändert werden."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.failed"
+msgstr "Der Spielstand konnte nicht kopiert werden."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.prepareFailed"
 msgstr "Die Ausgabe konnte nicht für EmulatorJS vorbereitet werden."
 
@@ -2542,6 +2557,11 @@ msgstr "Die Ausgabe konnte nicht für EmulatorJS vorbereitet werden."
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.removeUnavailable"
 msgstr "Die Offline-Kopie konnte nicht entfernt werden. Versuche es erneut."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.undoFailed"
+msgstr "Das Kopieren konnte nicht rückgängig gemacht werden."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3745,6 +3765,11 @@ msgstr "Per Spielname gefunden – füge die ROM zur Prüfung hinzu"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.detail"
+msgstr "Gib Speicherplatz frei und speichere dann erneut."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.support.starNote"
 msgstr "Kostenlos, und es hilft anderen, rom-weaver zu finden."
 
@@ -4450,16 +4475,6 @@ msgstr "Geteilte Sitzung wird geladen…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.urlSession.romKept"
-msgstr "Die von dir hinzugefügte ROM wurde behalten."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.urlSession.romKeptDetail"
-msgstr "Die ROM aus diesem Link wurde nicht verwendet."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.loading"
 msgstr "Cheat-Datenbank dieses Systems wird geladen…"
 
@@ -4552,6 +4567,11 @@ msgstr "Alle optional machen"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.toolPlaylist"
 msgstr "Disc-Playlists erstellen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.noteConvertSave"
+msgstr "Damit er in einem anderen Emulator oder auf einer Flashcart lädt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5442,6 +5462,16 @@ msgstr "Die Ausgabe wird nicht überprüft - die Patches sind in falscher Reihen
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.overlap"
 msgstr "ÜBERLAPPUNG"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.replace"
+msgstr "Überschreiben"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.summary"
+msgstr "Deinen Spielstand überschreiben?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7650,6 +7680,11 @@ msgstr "Das Spiel startet vielleicht nicht oder geht später kaputt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.copied.detail"
+msgstr "Das Spiel wurde neu gestartet."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.body"
 msgstr "Das Spiel läuft in deinem Browser. Das Player-Menü enthält Steuerung, Speicherstände und Spielstände."
 
@@ -7712,6 +7747,11 @@ msgstr "Der Service Worker ist aus, sodass rom-weaver bei jedem Besuch das Netz 
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.activeDesc"
 msgstr "Der Service Worker ist aktiv und die Offline-Kopie ist bereit. Solange du online bist, sind weiterhin Netzwerkanfragen möglich."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.detail"
+msgstr "Die alte Karte liegt unter „Spielstände & Speicher“ als „PlayStation 2 memory card (wrong size)“. Die neue Karte speichert wie gewohnt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7800,6 +7840,11 @@ msgstr "Das gespeicherte ROM hat keine SHA-1-Prüfsumme."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.urlSession.romKeptDetail"
+msgstr "Die ROM aus diesem Link wurde nicht verwendet."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.needsUnknown"
 msgstr "die ROM, die auf der Download-Seite des Patches genannt wird"
 
@@ -7807,6 +7852,11 @@ msgstr "die ROM, die auf der Download-Seite des Patches genannt wird"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.flowTestGet"
 msgstr "Sie läuft in diesem Tab in EmulatorJS, damit du den Patch prüfen kannst, bevor du ihn speicherst."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.urlSession.romKept"
+msgstr "Die von dir hinzugefügte ROM wurde behalten."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7832,6 +7882,16 @@ msgstr "Die Suche ist fehlgeschlagen."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.duplicateBody"
 msgstr "Die ausgewählten Eingaben scheinen dieselbe ROM zu sein. Als Original-ROM und modifizierte ROM verwenden?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.summary"
+msgstr "Die gespeicherte Speicherkarte hatte die falsche Größe, daher wurde das Spiel mit einer neuen gestartet."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveUnread.summary"
+msgstr "Der gespeicherte Spielstand konnte nicht gelesen werden, daher wurde das Spiel ohne ihn gestartet."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8242,6 +8302,11 @@ msgstr "Codes eingeben"
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.unchanged"
 msgstr "Unverändert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.undo"
+msgstr "Rückgängig"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8660,6 +8725,11 @@ msgstr "Windows reserviert den Namen „{name}“."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveOffer.exists.detail"
+msgstr "Mit {fileName}, {date}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.option.postApply.show"
 msgstr "Nur Schaltfläche"
 
@@ -8835,6 +8905,11 @@ msgstr "Deine Dateien liegen noch auf der Arbeitsfläche. Entferne sie zuerst, u
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.summary"
+msgstr "Dein letzter Spielstand konnte nicht gespeichert werden."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationAuthorityName"
 msgstr "deiner Suche"
 
@@ -8872,13 +8947,3 @@ msgstr "ZIP-Downloads sind in diesem Browser nicht verfügbar."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z und Weaves"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.choiceConvertSave"
-msgstr "Spielstand umwandeln"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.noteConvertSave"
-msgstr "Damit er in einem anderen Emulator oder auf einer Flashcart lädt."

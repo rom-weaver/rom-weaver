@@ -59,6 +59,7 @@ import {
   useGuidedSampleStart,
 } from "./components/ds/sample-tutorial.tsx";
 import { UnifiedDropZone } from "./components/ds/unified-drop-zone.tsx";
+import { EmulatorSaveOffer } from "./components/emulator-save-offer.tsx";
 import { type LoadedEmulatorRom, loadEmulatorRom, releaseLoadedEmulatorRom } from "./components/emulator-load-rom.ts";
 import {
   getEmulatorJsAspectRatio,
@@ -280,6 +281,12 @@ const SAVE_NOTICES = {
   unread: { detail: "ui.test.saveUnread.detail", summary: "ui.test.saveUnread.summary" },
 } as const;
 
+/** The save offer reports the restarts it makes, except when the player could not take the save. */
+const isReportedByOffer = (
+  isOfferRestart: boolean,
+  { isPreviewOnly, saveLoadStatus }: { isPreviewOnly: boolean; saveLoadStatus: "failed" | "loaded" | undefined },
+) => isOfferRestart && !isPreviewOnly && saveLoadStatus !== "failed";
+
 const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) => {
   const { currentGameId, entries } = useEmulatorSession();
   const closedGameName = useClosedGameName();
@@ -298,6 +305,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   const [error, setError] = useState<EmulatorError | null>(null);
   const [loadProgress, setLoadProgress] = useState<ProgressViewModel | null>(null);
   const [preparing, setPreparing] = useState(false);
+  const loadingGame = busy || preparing;
   const [sampleError, setSampleError] = useState("");
   const [keepNotice, setKeepNotice] = useState("");
   const keptFilesRef = useRef(new WeakSet<File>());
@@ -321,6 +329,9 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     revision: number;
     status: "loaded" | "failed";
   }>();
+  const [dismissedSaveMessage, setDismissedSaveMessage] = useState<string>();
+  const [offerRestart, setOfferRestart] = useState<string>();
+  const [playerFrame, setPlayerFrame] = useState<HTMLDivElement | null>(null);
   // What to tell the running game's player about the stored save it did not start with.
   const [saveNotice, setSaveNotice] = useState<{ saveId: string; kind: keyof typeof SAVE_NOTICES }>();
   const [fullscreen, setFullscreen] = useState(false);
@@ -408,6 +419,10 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   loadedGameRef.current = currentGame && currentIdentity ? { game: currentGame, identity: currentIdentity } : undefined;
   // A ref, because a language change MUST NOT register the running player again.
   const localizerRef = useLatestRef(localizer);
+  const attachPlayerFrame = useCallback((frame: HTMLDivElement | null) => {
+    playerFrameRef.current = frame;
+    setPlayerFrame(frame);
+  }, []);
   const registerPlayerFrame = useCallback(
     (frame: HTMLIFrameElement | null) => {
       iframeRef.current = frame;
@@ -546,6 +561,15 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     saveLoadResult?.gameName === currentIdentity?.gameName && saveLoadResult?.revision === savePreviewRevision
       ? saveLoadResult.status
       : undefined;
+  // The status is part of the key, so a failure still shows after the visitor dismisses the wait.
+  const saveMessageKey = `${currentGame?.id}:${savePreviewRevision}:${saveLoadStatus}`;
+  const showSaveMessage =
+    savePreviewRevision > 0 &&
+    dismissedSaveMessage !== saveMessageKey &&
+    !isReportedByOffer(offerRestart === `${currentGame?.id}:${savePreviewRevision}`, {
+      isPreviewOnly: previewOnlyGameId === currentGame?.id,
+      saveLoadStatus,
+    });
   let saveLoadMessage = "Waiting for EmulatorJS to load the save bytes.";
   if (saveLoadStatus === "loaded") {
     saveLoadMessage =
@@ -765,6 +789,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           blob: loaded.blob,
           checksum: loaded.checksum,
           saveIds: loaded.saveIds,
+          gameCode: loaded.gameCode,
           core,
           fileName: loaded.fileName,
           id: createLocalEntryId(loaded.fileName),
@@ -1345,7 +1370,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
 
       <KeptRomsPanel
         active={active}
-        disabled={busy || preparing}
+        disabled={loadingGame}
         onPlayStart={() => {
           // Reading the kept ROM can outlast this tap, so the audio is unlocked now.
           prepareEmulatorAudioContext();
@@ -1436,7 +1461,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                     />
                     <button
                       className="btn ghost slim"
-                      disabled={busy || preparing}
+                      disabled={loadingGame}
                       onClick={() => msu1InputRef.current?.click()}
                       type="button"
                     >
@@ -1468,17 +1493,45 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                   ) : null}
                 </>
               ) : null}
-              {currentGame?.savePreviewRevision ? (
-                <p
-                  className={join(
-                    "save-status emulator-save-status",
-                    saveLoadStatus === "loaded" && "is-ready",
-                    saveLoadStatus === "failed" && "is-failed",
-                  )}
-                  role="status"
-                >
-                  {saveLoadMessage}
-                </p>
+              <EmulatorSaveOffer
+                disabled={loadingGame}
+                game={currentGame}
+                onFailed={(reason, action) => {
+                  const summary = localizer.message(
+                    action === "undo" ? "ui.test.saveOffer.undoFailed" : "ui.test.saveOffer.failed",
+                  );
+                  setError({ ...errorFields(reason, summary), summary });
+                }}
+                onSaveChanged={(entryId) => {
+                  setPreviewOnlyGameId(undefined);
+                  setOfferRestart(`${entryId}:${savePreviewRevision + 1}`);
+                  restartCurrentGameWithSave(entryId);
+                }}
+                playerFrame={playerFrame}
+                saveId={saveId}
+              />
+              {showSaveMessage ? (
+                <div className="emulator-save-status">
+                  <p
+                    className={join(
+                      "save-status",
+                      saveLoadStatus === "loaded" && "is-ready",
+                      saveLoadStatus === "failed" && "is-failed",
+                    )}
+                    role="status"
+                  >
+                    {saveLoadMessage}
+                  </p>
+                  <button
+                    aria-label={localizer.message("ui.common.dismiss")}
+                    className="emulator-pending-discard"
+                    onClick={() => setDismissedSaveMessage(saveMessageKey)}
+                    title={localizer.message("ui.common.dismiss")}
+                    type="button"
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                </div>
               ) : null}
               {shownSaveWarnings?.length ? (
                 <Notice level="warn">
@@ -1506,7 +1559,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                     ]
                       .filter(Boolean)
                       .join(" ")}
-                    ref={playerFrameRef}
+                    ref={attachPlayerFrame}
                     style={{ "--emulator-aspect": getEmulatorJsAspectRatio(currentCore) } as CSSProperties}
                   >
                     <iframe

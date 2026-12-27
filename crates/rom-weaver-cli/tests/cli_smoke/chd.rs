@@ -1551,6 +1551,7 @@ fn chd_probe_names_the_platform_of_a_cd_chd_with_cooked_sectors() {
         probe.contains(r#""platform":"Sony PlayStation 2""#),
         "{probe}"
     );
+    assert!(probe.contains(r#""game_id":"SLUS-20001""#), "{probe}");
 }
 
 #[test]
