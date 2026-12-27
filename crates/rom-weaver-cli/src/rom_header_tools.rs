@@ -598,7 +598,7 @@ impl CliApp {
         self.run_header_tool(&request, &extra, |input, staged| {
             if let Ok(existing) = Self::detect_editable_rom_header(input) {
                 return Err(RomWeaverError::Validation(format!(
-                    "`{}` already has a {} header; remove it first with `header remove`",
+                    "`{}` already has a removable header ({}); remove it first with `header remove`",
                     input.display(),
                     super::rom_header_info::removable_header_kind_for(existing.header, Self::dotted_extension(input).as_deref())
                 )));

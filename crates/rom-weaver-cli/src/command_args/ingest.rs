@@ -31,7 +31,7 @@ pub struct IngestCommand {
             long = "database",
             value_name = "PACK",
             action = ArgAction::Append,
-            help = "RWFP1 identify pack, raw or Brotli, for ROM titles (repeatable; built-in data by default)"
+            help = "Identify pack file (.pack or .pack.br) for ROM titles (repeatable; native defaults to built-in data)"
         )
     )]
     #[serde(default)]

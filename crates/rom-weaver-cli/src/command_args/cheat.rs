@@ -70,7 +70,7 @@ pub struct CheatListArgs {
             short = 'i',
             long = "input",
             value_name = "ROM",
-            help = "The ROM the cheats are for. Its header picks the cheat shard and its bytes decide each cheat's delivery"
+            help = "The ROM the cheats are for. Its header picks the system, and its bytes decide which cheats can be baked in"
         )
     )]
     pub input: PathBuf,
@@ -125,7 +125,7 @@ pub struct CheatSelectionArgs {
             long = "cheat-database",
             value_name = "DIR",
             help_heading = "Cheats",
-            help = "Directory holding the cheat shards and optional manifest.json [default: $ROM_WEAVER_CHEAT_DATABASE, then matching shards in per-user and packaged data trees]"
+            help = "Directory holding the cheat shards and optional manifest.json. Defaults to $ROM_WEAVER_CHEAT_DATABASE, then the cheat data that `setup` or the rom-weaver package installed"
         )
     )]
     pub cheat_database: Option<PathBuf>,

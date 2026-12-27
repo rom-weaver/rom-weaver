@@ -76,6 +76,7 @@ full read of a large ROM. It does not verify anything. To check a ROM against a
 checksum, use --expect-in.";
 
 pub(super) const IDENTIFY_DATABASE_HELP: &str =
-    "RWFP1 identify pack, raw or Brotli, to search instead of the built-in data (repeatable)";
-pub(super) const IDENTIFY_SYSTEM_HELP: &str = "Search only this system's pack. Takes a canonical platform name or a common alias (e.g. `snes`, `psx`)";
-pub(super) const IDENTIFY_DATABASE_DIR_HELP: &str = "Directory of installed identify packs (*.pack plus optional catalog.json) [default: the per-user data directory]";
+    "Identify pack file (.pack or .pack.br) to search instead of the built-in data (repeatable)";
+pub(super) const IDENTIFY_SYSTEM_HELP: &str =
+    "Search only this system. Takes its full name or a common short name, such as `snes` or `psx`";
+pub(super) const IDENTIFY_DATABASE_DIR_HELP: &str = "Directory of installed identify packs (.pack files and an optional catalog.json). Defaults to the per-user data directory";

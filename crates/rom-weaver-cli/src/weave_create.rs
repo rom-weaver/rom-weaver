@@ -530,7 +530,7 @@ impl CliApp {
         // Trusted rom checksums/size from a prior staging pass, so export skips
         // re-hashing the prepared leaf. `algo=hex` tokens seed the rom checks; a
         // `size=N` token seeds the prepared size.
-        let rom_assume = parse_expect_tokens(&args.assume_in, "--assume-in", true)?;
+        let rom_assume = crate::expect_tokens::parse_exact_tokens(&args.assume_in, "--assume-in")?;
         // Presence matters: an explicit empty --rom-name suppresses the
         // sourceless-ROM default, which lets the web authoring field be cleared.
         let rom_name = args.rom_name.as_deref().and_then(|name| {
@@ -1321,7 +1321,7 @@ fn weave_entry_checks(values: &[String], flag: &str) -> Result<Option<WeaveCheck
     if tokens.is_empty() {
         return Ok(None);
     }
-    let parsed = parse_expect_tokens(&tokens, flag, true)?;
+    let parsed = crate::expect_tokens::parse_exact_tokens(&tokens, flag)?;
     Ok(Some(WeaveChecks {
         checksums: parsed.checksums,
         size: parsed.size,

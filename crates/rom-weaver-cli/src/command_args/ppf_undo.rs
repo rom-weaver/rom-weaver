@@ -51,7 +51,7 @@ pub struct PpfUndoCommand {
             short = 's',
             long,
             value_name = "GLOB",
-            help = "Pick the ROM archive payload by name, folder, or glob (repeatable)"
+            help = "Pick which file inside the ROM archive to use, by exact name, folder, or glob (repeatable)"
         )
     )]
     #[serde(default)]
@@ -62,7 +62,7 @@ pub struct PpfUndoCommand {
         arg(
             long,
             value_name = "GLOB",
-            help = "Pick the PPF archive payload by name, folder, or glob (repeatable)"
+            help = "Pick which file inside the patch archive to use, by exact name, folder, or glob (repeatable)"
         )
     )]
     #[serde(default)]

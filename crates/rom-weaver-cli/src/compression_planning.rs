@@ -422,6 +422,8 @@ impl CliApp {
             return Ok(options);
         }
 
+        // A folder has no useful extension, so name the real problem first.
+        check_output_available(output, true)?;
         let Some(output_extension) = output.extension().and_then(|value| value.to_str()) else {
             return Err(RomWeaverError::usage(
                 "output has no file extension; pass --no-compress for a raw ROM or use --compress-format <name>",

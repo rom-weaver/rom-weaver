@@ -864,7 +864,7 @@ fn stream_notes_keep_the_flag_help_they_follow() {
         ),
         (
             &["patch", "apply", "--help"][..],
-            &["Optional when a weave already names the output. - writes one completed"][..],
+            &["beside the ROM, with a number added if that is taken. - writes one completed"][..],
         ),
         (
             &["patch", "create", "--help"][..],
@@ -872,7 +872,7 @@ fn stream_notes_keep_the_flag_help_they_follow() {
         ),
         (
             &["save", "set", "--help"][..],
-            &["Where to write the edited save. - writes one completed"][..],
+            &["beside the input, such as game-edited.sav. - writes one completed"][..],
         ),
     ] {
         let help = String::from_utf8(command_stdout(args, 0)).expect("utf-8");

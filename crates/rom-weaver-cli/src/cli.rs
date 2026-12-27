@@ -69,7 +69,8 @@ const GLOBAL_HELP_HEADING: &str = "Global options";
 
 #[cfg(not(target_arch = "wasm32"))]
 const CLI_LONG_ABOUT: &str = "\
-Inspect, extract, checksum, compress, trim, and patch ROMs and disc images.
+Identify, extract, convert, compress, trim, checksum, and patch ROMs and disc
+images, and manage their headers, playlists, and saves.
 
 rom-weaver reads compressed input directly, so you rarely have to unpack a file
 first. Point --input at an archive or single-payload compressed format; the ROM
@@ -123,7 +124,7 @@ const CLI_AFTER_LONG_HELP: &str = concat!(
     command(
         name = "rom-weaver",
         version,
-        about = "Inspect, extract, checksum, compress, trim, and patch ROMs and disc images",
+        about = "Identify, extract, convert, compress, trim, checksum, and patch ROMs and disc images, and manage their headers, playlists, and saves",
         long_about = CLI_LONG_ABOUT,
         after_help = CLI_AFTER_HELP,
         after_long_help = CLI_AFTER_LONG_HELP,
@@ -2119,10 +2120,11 @@ mod tests {
                     "--codec",
                     "--compress-level",
                     "--level",
+                    "--force",
                 ],
             ),
             (
-                "Archive/weave:",
+                "Archives and weaves:",
                 &[
                     "-s, --select",
                     "--target",
@@ -2132,32 +2134,32 @@ mod tests {
                     "--weave",
                     "--with",
                     "--without",
+                    "--emit-weave",
+                    "--tui",
+                ],
+            ),
+            (
+                "Checksums:",
+                &[
+                    "--assume-in",
+                    "--expect-in",
+                    "--expect-out",
+                    "--patch-input-check",
+                    "--patch-output-check",
+                    "--ignore-checksum-validation",
                 ],
             ),
             (
                 "Compatibility:",
                 &[
-                    "--assume-in",
-                    "--expect-in",
                     "--patch-header",
                     "--patch-basis",
                     "--output-header",
                     "--repair-checksum",
                     "--n64-byte-order",
-                    "--ignore-checksum-validation",
                 ],
             ),
-            (
-                "Diagnostics/authoring:",
-                &[
-                    "--expect-out",
-                    "--code",
-                    "--code-system",
-                    "--code-kind",
-                    "--emit-weave",
-                    "--tui",
-                ],
-            ),
+            ("Cheats:", &["--code", "--code-system", "--code-kind"]),
             ("Performance:", &["-j, --threads"]),
         ];
         let mut previous = 0;
@@ -2183,7 +2185,7 @@ mod tests {
         }
 
         let basic_start = help.find("Basic:").expect("basic heading");
-        let basic_end = help.find("Archive/weave:").expect("archive heading");
+        let basic_end = help.find("Archives and weaves:").expect("archive heading");
         let basic = &help[basic_start..basic_end];
         let input = basic.find("-i, --input").expect("input in basic help");
         let patch = basic.find("--patch").expect("patch in basic help");

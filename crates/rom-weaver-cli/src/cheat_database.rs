@@ -437,7 +437,7 @@ pub(crate) fn load_shard(directory: &Path, system: CheatSystem) -> Result<CheatS
 fn shard_missing_error(directory: &Path, slug: &str) -> RomWeaverError {
     RomWeaverError::Validation(format!(
         "the cheat database has no shard `{slug}.json.br` in `{}`; install it with \
-         `rom-weaver setup`",
+         `rom-weaver setup`, or pass --cheat-database with a directory that has it",
         directory.display()
     ))
 }

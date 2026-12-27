@@ -20,6 +20,8 @@ use crate::{
     SaveCommands, SaveConvertCommand, WeaveCommands, run_command_outcome,
 };
 
+/// Adds the `-` forms and `--stdin-name` to the native help. The notes extend each flag's own
+/// help, so what the flag means is written once, on the argument.
 pub(crate) fn decorate(command: clap::Command) -> clap::Command {
     let command = [
         ("extract", "- writes the one extracted file to stdout"),
