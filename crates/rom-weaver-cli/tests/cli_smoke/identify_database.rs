@@ -452,6 +452,27 @@ fn identify_reports_database_required_for_an_uninstalled_platform() {
     }
 }
 
+#[test]
+fn identify_hash_reports_that_no_database_is_available() {
+    let temp = setup_temp_dir();
+    let result = Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .env("ROM_WEAVER_DATA_DIR", temp.path())
+        .args(["identify", "--hash", "00000000", "--json"])
+        .assert()
+        .success()
+        .get_output()
+        .clone();
+    let json = parse_single_json_line(&String::from_utf8(result.stdout).expect("report"));
+    let identify = &json["details"]["identify"];
+
+    assert_eq!(identify["status"], "unknown");
+    assert_eq!(identify["condition"], "database_required");
+    let hint = identify["hint"].as_str().expect("hint");
+    assert!(hint.contains("`rom-weaver setup`"), "{hint}");
+    assert_eq!(json["label"], "no identify database is available");
+}
+
 /// A valid `rom-weaver-identify-data.tar.br`: the release tree under
 /// `share/rom-weaver/identify/v1` wrapped in a Brotli-compressed tar. The
 /// reader verifies every pack's size and SHA-256 against `index.json`, so the
