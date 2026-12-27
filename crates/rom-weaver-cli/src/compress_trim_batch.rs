@@ -421,7 +421,18 @@ impl CliApp {
             report.label = format!("{}; warning: {warning}", report.label);
             Self::append_report_warnings(&mut report, [warning.to_string()]);
         }
+        Self::append_report_warnings(
+            &mut report,
+            Self::output_loss_warning(&plan.resolved_format),
+        );
         report
+    }
+
+    /// The warning for an output format that cannot hold everything its source does.
+    pub(super) fn output_loss_warning(format: &str) -> Option<String> {
+        format
+            .eq_ignore_ascii_case("xiso")
+            .then(|| XISO_REBUILD_WARNING.to_string())
     }
 
     pub(super) fn compress_create(

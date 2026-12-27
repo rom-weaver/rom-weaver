@@ -132,6 +132,17 @@ fn xdvdfs_tree(image: &Path) -> std::collections::BTreeMap<String, Option<Vec<u8
         .collect()
 }
 
+/// Writing an XISO says that the source cannot be rebuilt from it.
+fn assert_xiso_loss_warning(terminal: &Value) {
+    let warnings = &terminal["details"]["warnings"];
+    assert!(
+        warnings.as_array().is_some_and(|warnings| warnings
+            .iter()
+            .any(|warning| warning == rom_weaver_containers::XISO_REBUILD_WARNING)),
+        "{terminal}"
+    );
+}
+
 /// An XISO with nested, multi-sector, and empty entries.
 fn write_xiso_tree_fixture(temp: &assert_fs::TempDir, image: &Path) {
     let tree = temp.child("tree");
@@ -188,6 +199,7 @@ fn xiso_compress_keeps_the_file_tree_through_extract() {
     assert_eq!(terminal["command"], "compress", "{terminal}");
     assert_eq!(terminal["format"], "xiso", "{terminal}");
     assert_eq!(terminal["status"], "succeeded", "{terminal}");
+    assert_xiso_loss_warning(&terminal);
 
     let written = fs::read(output.path()).expect("xiso output");
     assert_eq!(&written[32 * 2048..][..20], b"MICROSOFT*XBOX*MEDIA");
@@ -217,7 +229,7 @@ fn xiso_compress_takes_the_format_from_the_output_name() {
         ];
         let mut dry_run = args.to_vec();
         dry_run.push("--dry-run");
-        command_stdout(&dry_run, 0);
+        assert_xiso_loss_warning(&parse_single_json_line(&command_stdout(&dry_run, 0)));
         assert!(!output.path().exists(), "{name}: a dry run wrote");
         command_stdout(&args, 0);
         assert_eq!(
@@ -281,20 +293,23 @@ fn patch_apply_writes_the_patched_files_to_an_xiso_output() {
     fs::write(patch.path(), ips).expect("patch");
 
     let output = temp.child("patched.xiso");
-    command_stdout(
-        &[
-            "patch",
-            "apply",
-            "--input",
-            game.path().to_str().expect("path"),
-            "--patch",
-            patch.path().to_str().expect("path"),
-            "--output",
-            output.path().to_str().expect("path"),
-            "--jsonl",
-        ],
-        0,
-    );
+    let args = [
+        "patch",
+        "apply",
+        "--input",
+        game.path().to_str().expect("path"),
+        "--patch",
+        patch.path().to_str().expect("path"),
+        "--output",
+        output.path().to_str().expect("path"),
+        "--jsonl",
+    ];
+    let mut dry_run = args.to_vec();
+    dry_run.push("--dry-run");
+    for command in [dry_run.as_slice(), args.as_slice()] {
+        let events = parse_json_lines(&command_stdout(command, 0));
+        assert_xiso_loss_warning(events.last().expect("terminal event"));
+    }
 
     let mut expected = xdvdfs_tree(game.path());
     expected.insert("/default.xbe".to_string(), Some(b"YBE-STUB".to_vec()));

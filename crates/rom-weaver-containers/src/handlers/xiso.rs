@@ -29,6 +29,10 @@ impl<W: XdvdfsBlockDeviceWrite<io::Error>> XdvdfsBlockDeviceWrite<io::Error>
     }
 }
 
+/// What writing an XISO loses. The rebuild keeps the files, so the source image cannot be made
+/// again from the output.
+pub const XISO_REBUILD_WARNING: &str = "the XISO drops the video partition and unused space, which cannot be restored; keep the original";
+
 /// Entry totals of one rebuild.
 #[derive(Default)]
 struct XisoRebuildCounts {
@@ -344,7 +348,7 @@ impl ContainerHandlerOperations for XisoContainerHandler {
             directories = counts.directories,
             "xiso create done"
         );
-        Ok(OperationReport::succeeded(
+        let mut report = OperationReport::succeeded(
             OperationFamily::Container,
             Some(XISO.name.to_string()),
             "create",
@@ -356,6 +360,8 @@ impl ContainerHandlerOperations for XisoContainerHandler {
             ),
             Some(100.0),
             Some(execution),
-        ))
+        );
+        attach_integrity_warnings(&mut report, vec![XISO_REBUILD_WARNING.to_string()]);
+        Ok(report)
     }
 }

@@ -64,9 +64,9 @@ use rom_weaver_checksum::{
 use rom_weaver_checksum::{checksum_reader_execution, checksum_reader_values_with_progress};
 use rom_weaver_containers::{
     CompressFormatRecommendation, ContainerRegistry, GAMECUBE_WII_DISC_HEADER_LEN,
-    ensure_split_wbfs_inputs_complete, extract_only_create_validation_message,
-    is_ambiguous_disc_image_extension, is_gamecube_wii_disc_header,
-    unregistered_output_format_message,
+    XISO_REBUILD_WARNING, ensure_split_wbfs_inputs_complete,
+    extract_only_create_validation_message, is_ambiguous_disc_image_extension,
+    is_gamecube_wii_disc_header, unregistered_output_format_message,
 };
 pub use rom_weaver_core::N64ByteOrder;
 use rom_weaver_core::{

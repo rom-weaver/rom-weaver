@@ -330,6 +330,7 @@ impl CliApp {
                     ..compressed
                 });
             }
+            Self::append_report_warnings(&mut report, Self::report_warnings(&compressed));
             ready_output = staged_output;
             report.stage = "compress".to_string();
             report.label = format!(
