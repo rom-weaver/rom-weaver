@@ -148,6 +148,11 @@ const gameWarning = (database: CheatDatabaseRecordsState, localizer: Localizer, 
   return "";
 };
 
+const systemWarning = ({ platform }: CheatRomIdentity, localizer: Localizer): string =>
+  platform
+    ? localizer.message("ui.cheats.warn.noDatabase", { platform })
+    : localizer.message("ui.cheats.warn.unidentifiedSystem");
+
 const IdentifyCheatGame = ({ database }: { database: CheatDatabaseRecordsState }) => {
   const localizer = useUiLocalizer();
   const id = useId();
@@ -199,9 +204,7 @@ export const CheatGameSearch = (input: CheatGameSearchInput) => {
       <>
         {identify}
         <Notice id="rom-weaver-cheat-system-warning" level="warn">
-          {(database.referenceRom ?? rom).platform
-            ? localizer.message("ui.cheats.warn.noDatabase", { platform: (database.referenceRom ?? rom).platform })
-            : localizer.message("ui.cheats.warn.unidentifiedSystem")}
+          {systemWarning(database.referenceRom ?? rom, localizer)}
         </Notice>
         <SystemSearch database={database} />
       </>

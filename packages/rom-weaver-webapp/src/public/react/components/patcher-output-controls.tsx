@@ -18,6 +18,61 @@ type OutputController = {
   runPrimaryAction: () => void;
 };
 
+/** The primary action once an output is ready: download it, or download another copy. */
+const DownloadOutputButton = ({
+  controller,
+  fileName,
+  state,
+  totalTime,
+}: {
+  controller: OutputController;
+  fileName: string;
+  state: PatcherOutputState;
+  totalTime?: string;
+}) => {
+  const localizer = useUiLocalizer();
+  // The button shows the output FORMAT (the loom dl-kind), not the filename -
+  // the name already fills the output field above; the full name stays on
+  // the accessible label.
+  const extension = (fileName.match(/\.([^.]+)$/)?.[1] || "").toLowerCase();
+  const summary = state.downloadSummary;
+  const kind = summary?.format || extension || localizer.message("ui.common.file");
+  const sizeText = formatDownloadSizeText(summary);
+  // Apply & download already saved the file once (or a later tap did), so the button says it
+  // downloads another copy rather than looking like the first download.
+  const saved = !!state.pendingDownloadSaved;
+  return (
+    <RunButton
+      ariaLabel={localizer.message(saved ? "ui.output.downloadFileAgain" : "ui.output.downloadFile", {
+        name: fileName,
+      })}
+      disabled={state.applyButton.disabled}
+      download={
+        saved
+          ? {
+              action: localizer.message("ui.output.downloadFormatAgain", {
+                format: kind.replace(LEADING_EXTENSION_DOT, "$1"),
+              }),
+              total: summary?.size,
+            }
+          : {
+              format: localizer.message("ui.output.patchedFormat", { format: kind }),
+              size: sizeText,
+              total: totalTime,
+            }
+      }
+      icon={<Download aria-hidden="true" />}
+      id="rom-weaver-button-apply"
+      onClick={() => controller.runPrimaryAction()}
+    />
+  );
+};
+
+const getBlockedMessageId = ({ applyButton }: PatcherOutputState) => {
+  if (applyButton.blockedByDcpPatch) return "ui.output.applyBlockedDcpPatch";
+  return applyButton.blockedByDamagedPatch ? "ui.output.applyBlockedDamagedPatch" : "ui.output.applyBlocked";
+};
+
 /** The apply form's primary action: download button when an output is ready, run/progress otherwise. */
 function PatcherPrimaryAction({
   blockedReason,
@@ -43,39 +98,12 @@ function PatcherPrimaryAction({
   const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
   if (state.pendingDownloadFileName && !state.applyButton.progress && !state.applyButton.loading) {
     if (!showCompletedDownload) return null;
-    // The button shows the output FORMAT (the loom dl-kind), not the filename -
-    // the name already fills the output field above; the full name stays on
-    // the accessible label.
-    const extension = (state.pendingDownloadFileName.match(/\.([^.]+)$/)?.[1] || "").toLowerCase();
-    const summary = state.downloadSummary;
-    const kind = summary?.format || extension || localizer.message("ui.common.file");
-    const sizeText = formatDownloadSizeText(summary);
-    // Apply & download already saved the file once (or a later tap did), so the button says it
-    // downloads another copy rather than looking like the first download.
-    const saved = !!state.pendingDownloadSaved;
     return (
-      <RunButton
-        ariaLabel={localizer.message(saved ? "ui.output.downloadFileAgain" : "ui.output.downloadFile", {
-          name: state.pendingDownloadFileName,
-        })}
-        disabled={state.applyButton.disabled}
-        download={
-          saved
-            ? {
-                action: localizer.message("ui.output.downloadFormatAgain", {
-                  format: kind.replace(LEADING_EXTENSION_DOT, "$1"),
-                }),
-                total: summary?.size,
-              }
-            : {
-                format: localizer.message("ui.output.patchedFormat", { format: kind }),
-                size: sizeText,
-                total: totalTime,
-              }
-        }
-        icon={<Download aria-hidden="true" />}
-        id="rom-weaver-button-apply"
-        onClick={() => controller.runPrimaryAction()}
+      <DownloadOutputButton
+        controller={controller}
+        fileName={state.pendingDownloadFileName}
+        state={state}
+        totalTime={totalTime}
       />
     );
   }
@@ -85,12 +113,7 @@ function PatcherPrimaryAction({
   const runDisabled = state.applyButton.disabled || !!disableRun;
   const blocked = state.applyButton.blocked && !state.applyButton.loading && !runDisabled;
   const disabledReason = disableRun && !state.applyButton.loading && !state.applyButton.disabled ? disableReason : "";
-  const blockedMessageId = state.applyButton.blockedByDcpPatch
-    ? "ui.output.applyBlockedDcpPatch"
-    : state.applyButton.blockedByDamagedPatch
-      ? "ui.output.applyBlockedDamagedPatch"
-      : "ui.output.applyBlocked";
-  const reason = blocked ? blockedReason || localizer.message(blockedMessageId) : disabledReason;
+  const reason = blocked ? blockedReason || localizer.message(getBlockedMessageId(state)) : disabledReason;
   return (
     <>
       <ProgressActionButton
