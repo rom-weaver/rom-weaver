@@ -86,6 +86,7 @@ import {
   PlayerLoadNotice,
   RomLoadProgress,
   SaveLoadMessage,
+  SaveStorageOffNotice,
   SaveWarningsNotice,
   TestNotices,
 } from "./emulator-test-view-parts.tsx";
@@ -1379,6 +1380,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                 playerFrame={playerFrame}
                 saveId={saveId}
               />
+              <SaveStorageOffNotice storageEnabled={settings.emulatorSaveStorageEnabled !== false} />
               <SaveLoadMessage message={saveReport.saveMessage} />
               <SaveWarningsNotice warnings={saveReport.shownSaveWarnings} />
               <PlayerLoadNotice status={playerLoad} />

@@ -6,6 +6,7 @@ import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { triggerBrowserDownload } from "../../platform/browser/browser-download.ts";
 import { DropdownSelect } from "../../public/react/components/ds/dropdown-select.tsx";
 import { Notice } from "../../public/react/components/ds/feedback.tsx";
+import { ConfirmDialog } from "../../public/react/components/ds/modal.tsx";
 import {
   areAlphaToolsEnabled,
   getSaveFileCore,
@@ -17,7 +18,6 @@ import {
   createEmulatorSaveExport,
   deleteEmulatorSave,
   deleteEmulatorStateSlot,
-  importEmulatorSave,
   importEmulatorSavePart,
   importPs2MemoryCard,
   listEmulatorSaves,
@@ -31,7 +31,9 @@ import {
 import {
   compressEmulatorSaveExport,
   exportAllEmulatorSaves,
-  extractEmulatorSaveExport,
+  extractEmulatorSaveExports,
+  importEmulatorSaveBackups,
+  type EmulatorSaveBackup,
 } from "../../storage/browser/emulator-save-export.ts";
 import { EMULATOR_STATE_SLOTS } from "../../storage/browser/emulator-state-slots.ts";
 
@@ -97,7 +99,13 @@ type PendingImport = {
 const isZipFile = (file: File) => /\.zip$/i.test(file.name) || file.type === "application/zip";
 
 /** Says what an import does to the stored save: an exported PS2 save is added to the card, any other replaces it. */
-const replacedSaveMessage = ({ file, kind }: PendingImport, replaced: EmulatorSaveRecord, localizer: Localizer) => {
+const replacedSaveMessage = (
+  { file, kind }: PendingImport,
+  [replaced, ...others]: readonly EmulatorSaveRecord[],
+  localizer: Localizer,
+) => {
+  if (!replaced) return "";
+  if (others.length) return localizer.message("ui.saves.emulator.importReplacesMany", { count: others.length + 1 });
   const addsToCard = kind === "ps2Card" && !isPs2CardName(file.name);
   return localizer.message(addsToCard ? "ui.saves.emulator.importAddsToCard" : "ui.saves.emulator.importReplaces", {
     date: new Date(replaced.updatedAt).toLocaleString(localizer.locale),
@@ -105,20 +113,21 @@ const replacedSaveMessage = ({ file, kind }: PendingImport, replaced: EmulatorSa
   });
 };
 
-const readSaveBackup = async (file: File) => (isZipFile(file) ? extractEmulatorSaveExport(file) : file);
+const readSaveBackups = async (file: File): Promise<EmulatorSaveBackup[]> =>
+  isZipFile(file) ? extractEmulatorSaveExports(file) : [{ blob: file, name: file.name }];
 
-const importSaveBackup = async (file: File) => importEmulatorSave(await readSaveBackup(file));
+/** `imported` counts the saves of a rom-weaver export, and `failed` names the files in it that could not be stored. */
+type ImportResult = { failed?: string[]; imported?: number; warnings: string[] };
 
-/** Stores an import, and returns what its conversion could not check. */
-const importPending = async ({ file, kind }: PendingImport, sha1: string, slot: number): Promise<string[]> => {
-  if (kind === "combined") {
-    await importSaveBackup(file);
-    return [];
-  }
+const NO_IMPORT_RESULT: ImportResult = { warnings: [] };
+
+/** Stores an import, and returns what came of it. */
+const importPending = async ({ file, kind }: PendingImport, sha1: string, slot: number): Promise<ImportResult> => {
+  if (kind === "combined") return { ...(await importEmulatorSaveBackups(await readSaveBackups(file))), warnings: [] };
   if (kind === "ps2Card") {
     const card = await readImportedCard(file);
     await importPs2MemoryCard(card.bytes);
-    return card.warnings;
+    return { warnings: card.warnings };
   }
   const save = kind === "sram" ? await readImportedSave(file) : { bytes: file, warnings: [] };
   await importEmulatorSavePart({
@@ -127,18 +136,39 @@ const importPending = async ({ file, kind }: PendingImport, sha1: string, slot: 
     sha1,
     ...(kind === "state" && slot > 1 ? { slot } : {}),
   });
-  return save.warnings;
+  return { warnings: save.warnings };
 };
 
-const ImportWarnings = ({ warnings }: { warnings: readonly string[] }) => {
+const ImportResultNotices = ({ failed = [], imported, warnings }: ImportResult) => {
   const localizer = useUiLocalizer();
-  if (!warnings.length) return null;
-  return <Notice level="warn">{localizer.message("ui.test.save.warnings", { warnings: warnings.join("; ") })}</Notice>;
+  return (
+    <>
+      {imported ? (
+        <Notice level="info">{localizer.message("ui.saves.emulator.imported", { count: imported })}</Notice>
+      ) : null}
+      {failed.length ? (
+        <Notice level="warn">
+          {localizer.message("ui.saves.emulator.importFailed", { count: failed.length, names: failed.join(", ") })}
+        </Notice>
+      ) : null}
+      {warnings.length ? (
+        <Notice level="warn">{localizer.message("ui.test.save.warnings", { warnings: warnings.join("; ") })}</Notice>
+      ) : null}
+    </>
+  );
 };
 
-/** The stored save an import would overwrite, so the form can say what is lost before it happens. */
-const findReplacedSave = async ({ file, kind }: PendingImport, sha1: string, slot: number) => {
-  if (kind === "combined") return readEmulatorSave((await parseEmulatorSaveFile(await readSaveBackup(file))).gameId);
+/** The stored saves that the backups in a file belong to. One that cannot be read is reported on Import. */
+const findBackedUpSaves = async (file: File): Promise<EmulatorSaveRecord[]> => {
+  const backups = await readSaveBackups(file);
+  const found = await Promise.allSettled(
+    backups.map(async ({ blob }) => readEmulatorSave((await parseEmulatorSaveFile(blob)).gameId)),
+  );
+  return found.flatMap((result) => (result.status === "fulfilled" && result.value ? [result.value] : []));
+};
+
+/** The stored save a raw part or a memory card would overwrite. */
+const findReplacedPart = async ({ kind }: PendingImport, sha1: string, slot: number) => {
   if (kind === "ps2Card") return readEmulatorSave(PS2_MEMORY_CARD_ID);
   const gameId = sha1.trim().toLowerCase();
   if (!isSha1(gameId)) return undefined;
@@ -146,7 +176,14 @@ const findReplacedSave = async ({ file, kind }: PendingImport, sha1: string, slo
   if (kind === "state" && slot > 1) {
     return existing && extraSlots(existing).some((meta) => meta.slot === slot) ? existing : undefined;
   }
-  return existing?.[kind] ? existing : undefined;
+  return existing?.[kind === "state" ? "state" : "sram"] ? existing : undefined;
+};
+
+/** The stored saves an import would overwrite, so the form can say what is lost before it happens. */
+const findReplacedSaves = async (pending: PendingImport, sha1: string, slot: number): Promise<EmulatorSaveRecord[]> => {
+  if (pending.kind === "combined") return findBackedUpSaves(pending.file);
+  const replaced = await findReplacedPart(pending, sha1, slot);
+  return replaced ? [replaced] : [];
 };
 
 /** Which slot an imported state goes into. Other kinds have none. */
@@ -184,15 +221,7 @@ const ImportSlotField = ({
 };
 
 /** The save states past the first, each with its own delete. */
-const ExtraSlotList = ({
-  save,
-  onDeleted,
-  onError,
-}: {
-  save: EmulatorSaveRecord;
-  onDeleted: () => Promise<void>;
-  onError: (reason: unknown) => void;
-}) => {
+const ExtraSlotList = ({ save, onDelete }: { save: EmulatorSaveRecord; onDelete: (slot: number) => void }) => {
   const localizer = useUiLocalizer();
   return extraSlots(save).map((meta) => (
     <span className="emulator-save-slot" key={meta.slot}>
@@ -204,13 +233,81 @@ const ExtraSlotList = ({
       <button
         aria-label={localizer.message("ui.saves.emulator.deleteSlot", { slot: meta.slot })}
         className="btn slim ghost"
-        onClick={() => void deleteEmulatorStateSlot(save.gameId, meta.slot).then(onDeleted).catch(onError)}
+        onClick={() => onDelete(meta.slot)}
         type="button"
       >
         <Trash2 aria-hidden="true" />
       </button>
     </span>
   ));
+};
+
+/** What a delete waits to be confirmed for: one slot, or without one the game's whole save. */
+type PendingDelete = { save: EmulatorSaveRecord; slot?: number };
+
+/** Also offers to export the save first, so it can be kept before it is deleted. */
+const DeleteSaveDialog = ({
+  target,
+  error,
+  exporting,
+  readyId,
+  onCancel,
+  onConfirm,
+  onExport,
+}: {
+  target: PendingDelete | null;
+  error: string;
+  exporting: boolean;
+  /** The save whose export is built and waits for one more tap to download. */
+  readyId: string | undefined;
+  onCancel: () => void;
+  onConfirm: (target: PendingDelete) => void;
+  onExport: (save: EmulatorSaveRecord) => void;
+}) => {
+  const localizer = useUiLocalizer();
+  if (!target) return null;
+  const { save, slot } = target;
+  const { label } = save;
+  return (
+    <ConfirmDialog
+      body={
+        <>
+          {slot === undefined
+            ? localizer.message("ui.saves.emulator.deleteBody", { label })
+            : localizer.message("ui.saves.emulator.deleteSlotBody", { label, slot })}
+          {error ? (
+            <p className="emulator-saves-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </>
+      }
+      cancelLabel={localizer.message("ui.common.cancel")}
+      confirmDisabled={exporting}
+      confirmLabel={localizer.message("ui.saves.emulator.delete")}
+      danger
+      extraAction={
+        <button
+          aria-busy={exporting}
+          className="btn ghost"
+          disabled={exporting}
+          onClick={() => onExport(save)}
+          type="button"
+        >
+          <Download aria-hidden="true" />
+          {readyId === save.gameId
+            ? localizer.message("ui.common.download")
+            : localizer.message("ui.saves.emulator.export")}
+        </button>
+      }
+      onCancel={onCancel}
+      onConfirm={() => onConfirm(target)}
+      open
+      title={localizer.message(
+        slot === undefined ? "ui.saves.emulator.deleteConfirm" : "ui.saves.emulator.deleteSlotConfirm",
+      )}
+    />
+  );
 };
 
 const EmulatorSavesPanel = ({
@@ -231,8 +328,8 @@ const EmulatorSavesPanel = ({
   const [saves, setSaves] = useState<EmulatorSaveRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  /** What the conversion of the last import could not check. */
-  const [warnings, setWarnings] = useState<string[]>([]);
+  const [importResult, setImportResult] = useState<ImportResult>(NO_IMPORT_RESULT);
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
   const [exportingId, setExportingId] = useState<string | null>(null);
   const [readyExport, setReadyExport] = useState<ReadyEmulatorSaveExport | null>(null);
   const [allExport, setAllExport] = useState<{ blob: Blob; fileName: string } | null>(null);
@@ -241,7 +338,7 @@ const EmulatorSavesPanel = ({
   const pendingImport = pendingImports[0];
   const [importSha1, setImportSha1] = useState("");
   const [importSlot, setImportSlot] = useState(1);
-  const [replacedSave, setReplacedSave] = useState<EmulatorSaveRecord>();
+  const [replacedSaves, setReplacedSaves] = useState<EmulatorSaveRecord[]>([]);
   const refresh = useCallback(async () => {
     setAllExport(null);
     setLoading(true);
@@ -265,13 +362,13 @@ const EmulatorSavesPanel = ({
     setPendingImports((current) => [...current, ...dropped]);
   }, [importRequest, onImportStarted]);
   useEffect(() => {
-    setReplacedSave(undefined);
+    setReplacedSaves([]);
     if (!pendingImport) return;
     let current = true;
     // A file that cannot be read shows its error on Import, so the lookup stays quiet here.
-    void findReplacedSave(pendingImport, importSha1, importSlot)
+    void findReplacedSaves(pendingImport, importSha1, importSlot)
       .then((existing) => {
-        if (current) setReplacedSave(existing);
+        if (current) setReplacedSaves(existing);
       })
       .catch(() => undefined);
     return () => {
@@ -281,6 +378,17 @@ const EmulatorSavesPanel = ({
 
   const reportActionError = (reason: unknown) => {
     setError(reason instanceof Error ? reason.message : String(reason));
+  };
+
+  const askDelete = (target: PendingDelete) => {
+    setError("");
+    setPendingDelete(target);
+  };
+
+  const confirmDelete = ({ save, slot }: PendingDelete) => {
+    setPendingDelete(null);
+    const deleted = slot === undefined ? deleteEmulatorSave(save.gameId) : deleteEmulatorStateSlot(save.gameId, slot);
+    void deleted.then(refresh).catch(reportActionError);
   };
 
   const exportSave = async (save: EmulatorSaveRecord) => {
@@ -343,9 +451,9 @@ const EmulatorSavesPanel = ({
     importingRef.current = true;
     setImporting(true);
     setError("");
-    setWarnings([]);
+    setImportResult(NO_IMPORT_RESULT);
     try {
-      setWarnings(await importPending(pendingImport, importSha1, importSlot));
+      setImportResult(await importPending(pendingImport, importSha1, importSlot));
       finishPendingImport(pendingImport);
       await refresh();
     } catch (reason) {
@@ -399,7 +507,7 @@ const EmulatorSavesPanel = ({
           />
         </div>
       </div>
-      <ImportWarnings warnings={warnings} />
+      <ImportResultNotices {...importResult} />
       {error ? (
         <p className="emulator-saves-error" role="alert">
           {error}
@@ -453,8 +561,8 @@ const EmulatorSavesPanel = ({
             </>
           ) : null}
           <ImportSlotField disabled={importing} kind={pendingImport.kind} onChange={setImportSlot} slot={importSlot} />
-          {replacedSave ? (
-            <p className="emulator-saves-error">{replacedSaveMessage(pendingImport, replacedSave, localizer)}</p>
+          {replacedSaves.length ? (
+            <p className="emulator-saves-error">{replacedSaveMessage(pendingImport, replacedSaves, localizer)}</p>
           ) : null}
           <div className="emulator-save-import-actions">
             <button
@@ -500,7 +608,7 @@ const EmulatorSavesPanel = ({
                     state: formatSaveSize(save.state, localizer),
                   })}
                 </span>
-                <ExtraSlotList onDeleted={refresh} onError={reportActionError} save={save} />
+                <ExtraSlotList onDelete={(slot) => askDelete({ save, slot })} save={save} />
               </div>
               <div className="emulator-save-actions">
                 <button
@@ -515,11 +623,7 @@ const EmulatorSavesPanel = ({
                     ? localizer.message("ui.common.download")
                     : localizer.message("ui.saves.emulator.export")}
                 </button>
-                <button
-                  className="btn slim ghost"
-                  onClick={() => void deleteEmulatorSave(save.gameId).then(refresh).catch(reportActionError)}
-                  type="button"
-                >
+                <button className="btn slim ghost" onClick={() => askDelete({ save })} type="button">
                   <Trash2 aria-hidden="true" /> {localizer.message("ui.saves.emulator.delete")}
                 </button>
               </div>
@@ -527,6 +631,15 @@ const EmulatorSavesPanel = ({
           ))}
         </ul>
       ) : null}
+      <DeleteSaveDialog
+        error={error}
+        exporting={exportingId !== null}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={confirmDelete}
+        onExport={(save) => void exportSave(save)}
+        readyId={readyExport?.gameId}
+        target={pendingDelete}
+      />
     </section>
   );
 };

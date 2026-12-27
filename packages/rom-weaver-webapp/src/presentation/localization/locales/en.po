@@ -250,6 +250,11 @@ msgstr "{count, plural, one {# file} other {# files}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.importFailed"
+msgstr "{count, plural, one {# file} other {# files}} could not be imported: {names}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseFormatHint"
 msgstr "{count, plural, one {# game shares} other {# games share}} this save layout, so the file alone cannot tell which one wrote it."
 
@@ -277,6 +282,11 @@ msgstr "{count, plural, one {# off} other {# off}}"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.offCount"
 msgstr "{count, plural, one {# patch is off - turn it on to include it} other {# patches are off - turn them on to include them}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.imported"
+msgstr "{count, plural, one {# save imported.} other {# saves imported.}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -417,6 +427,11 @@ msgstr "{name} is a Nintendo 3DS package, not an archive. Convert turns it into 
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaUnsupportedTitle"
 msgstr "{name} is an update, downloadable content, or a system title. Only games, demos, and homebrew convert to CCI."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.keptRoms.deleteBody"
+msgstr "{name} is deleted from this device. This cannot be undone. Its saves are kept."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2880,6 +2895,21 @@ msgstr "Delete slot {slot}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.keptRoms.deleteConfirm"
+msgstr "Delete this ROM?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteSlotConfirm"
+msgstr "Delete this save state?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteConfirm"
+msgstr "Delete this save?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.weaveTutorial.patches.title"
 msgstr "Describe the patch recipe"
 
@@ -4207,6 +4237,11 @@ msgstr "Importing adds this save to {label}, last changed {date}, and replaces t
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.importReplaces"
 msgstr "Importing replaces the stored save for {label}, last changed {date}. Export it first to keep it."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.importReplacesMany"
+msgstr "Importing replaces the stored saves for {count} games. Export all saves first to keep them."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6495,11 +6530,6 @@ msgstr "Remove"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.keptRoms.remove"
-msgstr "Remove"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.romHeader.removeHeader"
 msgstr "Remove {bytes}-byte header"
 
@@ -7107,6 +7137,11 @@ msgstr "Save state"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.sizes"
 msgstr "Save state {state}, in-game save {sram}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.storageOff.detail"
+msgstr "Save storage is off, so in-game saves are lost when the game closes. To keep them, turn on “Store emulator saves on this device” in Settings."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8050,6 +8085,11 @@ msgstr "The identification data is not available on this device, so this checksu
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteBody"
+msgstr "The in-game save and all save states of {label} are deleted from this device. This cannot be undone. Export the save first to keep it."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightMatchedReverse"
 msgstr "The input matches what this patch produces."
 
@@ -8212,6 +8252,11 @@ msgstr "The Save Editor support page lists every supported game, editable field,
 #: src/presentation/localization/messages.ts
 msgid "ui.player.stateFailed"
 msgstr "The save state could not be stored."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteSlotBody"
+msgstr "The save state in slot {slot} of {label} is deleted from this device. This cannot be undone."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9287,6 +9332,11 @@ msgstr "Your files are still on the bench. Remove them first to load the sample 
 #: src/presentation/localization/messages.ts
 msgid "ui.test.saveNotStored.summary"
 msgstr "Your last save could not be stored."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.storageOff.summary"
+msgstr "Your saves are not being kept."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

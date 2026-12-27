@@ -616,6 +616,7 @@ html:has(.rw-modal) {
 }
 .rw-modal .confirm-card .c-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--sp-m);
   align-items: center;
   justify-content: flex-end;
