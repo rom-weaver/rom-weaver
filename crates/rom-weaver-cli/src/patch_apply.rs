@@ -846,6 +846,9 @@ struct PatchApplyBaseInputs<'a> {
     first_step_reads_base: bool,
 }
 
+/// Checks the ROM bytes that a `--code` step is about to patch.
+type CodeInputCheck<'a> = &'a dyn Fn(&Path) -> Result<()>;
+
 struct RunPatchApplyLoopInputs<'a> {
     steps: &'a [PatchApplyStep],
     apply_input: PathBuf,
@@ -867,7 +870,7 @@ struct RunPatchApplyLoopInputs<'a> {
     cheat_positions: &'a [usize],
     allow_cheat_conflicts: bool,
     /// Checks the bytes that the last step, the `--code` patch, reads.
-    check_code_input: Option<&'a dyn Fn(&Path) -> Result<()>>,
+    check_code_input: Option<CodeInputCheck<'a>>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]

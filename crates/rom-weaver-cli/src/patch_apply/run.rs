@@ -1150,7 +1150,7 @@ impl CliApp {
         // `--emit-weave` is native-only.
         #[cfg(target_arch = "wasm32")]
         let check_code_input = |_: &Path| Ok(());
-        let check_code_input: Option<&dyn Fn(&Path) -> Result<()>> =
+        let check_code_input: Option<CodeInputCheck<'_>> =
             (emits_weave && run.has_manual_cheats).then_some(&check_code_input);
         let PatchApplyLoopOutcome {
             mut report,
