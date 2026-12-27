@@ -1093,6 +1093,29 @@ describe("EmulatorTestView", () => {
     expect(getEmulatorSessionState().entries[0]?.core).toBe("dolphin");
   });
 
+  it("boots a Wii disc with Wii Remote controls while alpha tools are on", async () => {
+    enableAlphaTools();
+    stubObjectUrls();
+    vi.stubGlobal("crossOriginIsolated", true);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    loadRomMock.mockResolvedValue({
+      blob: new Blob(["disc"]),
+      checksum: "b".repeat(40),
+      fileName: "wii.rvz",
+      platform: "Nintendo Wii",
+    });
+
+    render(withSettings(<EmulatorTestView />));
+    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
+      target: { files: [new File(["disc"], "wii.rvz")] },
+    });
+
+    const frame = (await screen.findByTitle("EmulatorJS test for wii.rvz")) as HTMLIFrameElement;
+    expect(frame.srcdoc).toContain('text: "Shake"');
+    expect(frame.srcdoc).not.toContain("Could not put the save on the GameCube card");
+    expect(getEmulatorSessionState().entries[0]?.core).toBe("dolphin");
+  });
+
   it("rejects an empty ROM with a clear message instead of booting it", async () => {
     stubObjectUrls();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);

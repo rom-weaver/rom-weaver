@@ -31,7 +31,7 @@ import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import { createEmulatorGameIdentity } from "../../public/react/components/emulator-document.ts";
-import { getEmulatorJsCore } from "../../public/react/components/emulatorjs.ts";
+import { getEmulatorJsCore, getSaveTargetCore } from "../../public/react/components/emulatorjs.ts";
 import { restartCurrentGameWithSave, useEmulatorSession } from "../../public/react/emulator-session-store.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import {
@@ -229,7 +229,10 @@ const describeSaveTest = ({
   sourceRomSha1: string | undefined;
   testGame: TestGame | undefined;
 }) => {
-  const testCore = testGame?.core ?? getEmulatorJsCore(testGame?.platform, testGame?.fileName);
+  const testCore = getSaveTargetCore(
+    testGame?.core ?? getEmulatorJsCore(testGame?.platform, testGame?.fileName),
+    testGame?.platform,
+  );
   const canTest = Boolean(
     hasTestTab &&
     testGame?.checksum &&
