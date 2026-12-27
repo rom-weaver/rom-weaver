@@ -1065,9 +1065,7 @@ const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDo
     <script>${createReportPlayerLoad(options.saveId || gameName)}</script>
     <script>${LABEL_MENU_BUTTONS}</script>`
     }
-    <script>${TOLERATE_WAKE_LOCK_DENIAL}</script>${
-      core === "dolphin" ? dolphinPlayerScripts(gameName, options) : ""
-    }${
+    <script>${TOLERATE_WAKE_LOCK_DENIAL}</script>${core === "dolphin" ? dolphinPlayerScripts(gameName, options) : ""}${
       options.headless
         ? ""
         : `

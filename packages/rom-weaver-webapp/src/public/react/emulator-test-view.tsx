@@ -790,7 +790,9 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         // A save dropped with the ROM wins; a fitting held save then stays held for a later load.
         const fitting = romSave
           ? undefined
-          : held.find((candidate) => heldSaveFits(candidate, { acceptsUnnamed: !keepHeldSave, core: saveCore, saveIds }));
+          : held.find((candidate) =>
+              heldSaveFits(candidate, { acceptsUnnamed: !keepHeldSave, core: saveCore, saveIds }),
+            );
         // The file is read before anything changes, so an unreadable save fails the load without losing the held save.
         const parts = fitting
           ? [new File([new Uint8Array(fitting.bytes)], fitting.fileName)]
