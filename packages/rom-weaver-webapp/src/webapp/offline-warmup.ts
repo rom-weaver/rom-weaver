@@ -836,7 +836,10 @@ const createOfflineWarmup = ({
     const response = await fetchForWarmup(url);
     if (!response.ok) throw new Error(`EmulatorJS warm-up download failed with HTTP ${response.status}: ${unit.path}`);
     const buffer = await readWithByteProgress(response, weightedByteProgress(unit, onBytes));
-    const cachedResponse = withEmulatorJsSha256(bufferedResponse(response, buffer, encodedSizeOf(url)), expectedSha256);
+    // Stamp the headers first, so the cached body is the buffer and not a stream read from it.
+    // In headless Chrome, Cache.put failed on every try for the streamed 10.9 MB ppsspp-assets.zip.
+    const stamped = withEmulatorJsSha256(new Response(null, response), expectedSha256);
+    const cachedResponse = bufferedResponse(stamped, buffer, encodedSizeOf(url));
     const stored = policy
       ? await policy.write(() => cacheWithDownloadLog(cache, url, cachedResponse, log), generation)
       : (await cacheWithDownloadLog(cache, url, cachedResponse, log), true);
