@@ -11,6 +11,7 @@ The [feature map](features.md) explains the capabilities in plain words. [Cheat 
 - [Patch formats](#patch-formats)
 - [Container and compression formats](#container-and-compression-formats)
   - [WIA and RVZ payload integrity](#wia-and-rvz-payload-integrity)
+  - [CSO and ZSO output](#cso-and-zso-output)
   - [Z3DS filename variants](#z3ds-filename-variants)
   - [CIA to CCI](#cia-to-cci)
 - [Create-time codecs](#create-time-codecs)
@@ -107,7 +108,8 @@ For everyday extract, convert, and compress steps, see [Extract, convert, and co
 | Zstandard | `zstd`, `zstandard` | `.zst` | ✅ | ✅ | ❌ |
 | LZ4 frame | none | `.lz4` | ✅ | ✅ | ❌ |
 | ECM | none | `.ecm` | ✅ | ✅ ⁶ | ❌ |
-| CSO | `ciso` | `.cso`, `.ciso` | ✅ | ✅ ³ | ❌ |
+| CSO | `ciso` | `.cso`, `.ciso` | ✅ | ✅ ³ | ✅ ⁸ |
+| ZSO | `ziso` | `.zso` | ✅ | ✅ | ✅ ⁸ |
 | PBP | none | `.pbp` | ✅ | ✅ | ❌ |
 | CHD | `chd-cd`, `chd-gd`, `chd-dvd`, `chd-raw`, `chd-hd`, `chd-av`, `chd-ld` | `.chd` | ✅ | ✅ ² | ✅ ² |
 | GameCube CISO | `gc-ciso` | `.ciso` | ✅ | ✅ ⁵ | ❌ |
@@ -134,6 +136,8 @@ For everyday extract, convert, and compress steps, see [Extract, convert, and co
 > ⁶ ECM (Error Code Modeler) CD images, usually named `.bin.ecm`, extract to the original `.bin`, byte for byte the same as `unecm` output. Extract rebuilds the sync, mode byte, EDC, and ECC of mode 1 sectors, the first subheader copy, EDC, and ECC of mode 2 form 1 sectors, and the first subheader copy and EDC of mode 2 form 2 sectors. Mode 2 sectors are written as 2336-byte sectors without the sync and header, as `unecm` writes them. Extract fails when the decoded data does not match the checksum stored in the file. Other commands read the image inside a `.ecm` file directly. Creating `.ecm` is not supported.
 >
 > ⁷ The CLI `extract` and `convert` commands write a decrypted CIA as a CCI cartridge image. The browser Convert page does the same. See [CIA to CCI](#cia-to-cci). Browser Extract does not take a `.cia`; it offers to open the file in Convert. `probe`, `checksum`, `compress`, and patching read the `.cia` file itself.
+>
+> ⁸ The CLI creates CSO and ZSO. The browser reads both but does not offer them as outputs. See [CSO and ZSO output](#cso-and-zso-output).
 
 Archive member names keep their exact Unicode spelling. A name that is not valid UTF-8 and carries no charset marker, as in older ZIP and tar files, is decoded as Shift-JIS when it reads as Japanese text, otherwise as CP437 for ZIP, RAR, CAB, and LHA and as Windows-1252 for tar and other Unix formats. For ZIP and tar, the result does not depend on the platform, locale, or code page. RAR5 stores names as UTF-8 and always reads them that way, so a RAR5 member name that is not valid UTF-8 is rejected as invalid data, except for a skipped link, whose name is only logged.
 
@@ -170,6 +174,22 @@ Verification runs during the single output copy: each hashed partition's H3 tabl
 GameCube data and raw Wii regions have no default payload checksum. Uncompressed (`none`) and raw LZMA/LZMA2 payloads can decode after a bit flip and produce a different ISO with exit status 0 and no warning when no NKit digest covers them. Successful decoding alone does not establish integrity. Purge compression is unsupported and fails when opening the image.
 
 Commands with `--no-extract`, such as `checksum --no-extract`, read the raw WIA or RVZ container and bypass ISO extraction and its source-hash warnings.
+
+### CSO and ZSO output
+
+CSO and ZSO hold one disc image with 2048-byte sectors, such as a PSP or PlayStation 2 `.iso`. PPSSPP and PCSX2 read CSO; PCSX2 and Open PS2 Loader read ZSO. `compress` accepts one file whose size is a whole number of 2048-byte sectors and refuses a raw 2352-byte CD track. [`convert`](cli.md#convert) also takes a CUE or BIN with one data track and writes its user data.
+
+| Property | CSO | ZSO |
+| --- | --- | --- |
+| Magic and version | `CISO`, version 1 | `ZISO`, version 1 |
+| Codec | `deflate`, levels 0 to 9 | `lz4`, levels 1 to 12 |
+| Default level | 9 | 12 |
+| Block size | 2048 bytes; 16,384 bytes for an image of 2 GiB or more | 2048 bytes at every size |
+| Index alignment | 1 byte while an image of uncompressed blocks would end below 2 GiB, then doubled as often as the 31-bit block positions need | Same as CSO |
+
+The layout follows [maxcso](https://github.com/unknownbrackets/maxcso), which uses the same header, alignment, and CSO block sizes. ZSO differs from it at 2 GiB: maxcso changes to 16,384-byte blocks, which Open PS2 Loader does not read. A block is stored uncompressed when compression and alignment padding would not make it smaller. A last block shorter than the block size is padded with zeros. rom-weaver compresses each block once, so its files can be larger than maxcso files made with several compressors. The bytes do not depend on `--threads`. CSO version 2 and custom block sizes are not written.
+
+The output is tested against a decoder written from the layout maxcso documents, not against a maxcso build, PPSSPP, or a console.
 
 ### Z3DS filename variants
 
@@ -218,6 +238,8 @@ Browser procedure: [convert CIA to CCI](../how-to/convert-cia-to-cci-browser.md)
 | 7z | `lzma2` |
 | RVZ | `zstd` |
 | Z3DS | `zstd` |
+| CSO | `deflate` |
+| ZSO | `lz4` |
 | CHD | `store`, `zlib`, `zstd`, `lzma`, `huff`, `flac`, `cdlz`, `cdzl`, `cdzs`, `cdfl`, `avhuff` |
 
 `huffman` aliases `huff`; `avhu` aliases `avhuff`. CHD accepts repeated codec options for MAME-style codec lists.

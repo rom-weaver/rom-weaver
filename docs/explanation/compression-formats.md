@@ -9,7 +9,7 @@ They differ in their inputs, emulator compatibility, and extraction requirements
 
 - [Which format should I choose?](#which-format-should-i-choose)
 - [Two kinds of compression](#two-kinds-of-compression)
-- [Compressed disc images: CHD and RVZ](#compressed-disc-images-chd-and-rvz)
+- [Compressed disc images: CHD, RVZ, CSO, and ZSO](#compressed-disc-images-chd-rvz-cso-and-zso)
 - [3DS ROM compression: Z3DS](#3ds-rom-compression-z3ds)
 - [General archives: ZIP and 7z](#general-archives-zip-and-7z)
 - [Trim, compress, or both](#trim-compress-or-both)
@@ -43,7 +43,7 @@ A general archive such as ZIP or 7z wraps any file. To play the game, the bytes 
 
 A compressed disc image such as CHD or RVZ is a purpose-built container for one disc. Compatible emulators read it directly, without a separate extracted copy. That compatibility depends on the emulator and platform.
 
-## Compressed disc images: CHD and RVZ
+## Compressed disc images: CHD, RVZ, CSO, and ZSO
 
 **CHD** is a purpose-built container for media images. The official [chdman documentation](https://docs.mamedev.org/tools/chdman.html) covers raw, hard-disk, CD, and DVD images. rom-weaver creates CHD from `.cue`, `.gdi`, `.iso`, and `.bin` disc images, and from raw and hard-disk images. A/V CHD creation needs the CLI. The [formats reference](../reference/formats.md) lists the input rules. Use the [browser CHD guide](../how-to/convert-to-chd-browser.md) or the [CLI archive guide](../how-to/work-with-archives.md#compress-a-rom-or-disc-image-instead).
 
@@ -55,7 +55,9 @@ Browser procedures: [Convert ISO to RVZ](../how-to/convert-to-rvz-browser.md) an
 
 rom-weaver's parity suite checks that chdman and dolphin-tool can extract its CHD and RVZ outputs byte for byte, and that rom-weaver can extract the reference tools' outputs. The compressed container bytes and sizes may differ.
 
-rom-weaver reads GCZ, WIA, WBFS, and CSO but does not create them. [Extract, convert, and compress archives](../how-to/work-with-archives.md) covers conversion to a format the emulator supports.
+**CSO** and **ZSO** hold one `.iso` as small blocks, each compressed on its own, so a player can read any sector without decompressing the disc. CSO uses deflate and is common for PSP games; [PPSSPP](https://www.ppsspp.org/) reads it directly. ZSO uses LZ4, which takes more space but needs far less work to read. That suits a PlayStation 2 running [Open PS2 Loader](https://github.com/ps2homebrew/Open-PS2-Loader). Neither has room for audio tracks, so a CD with several tracks belongs in a CHD. CHD usually makes smaller files when the emulator supports it. The CLI creates both; the browser only reads them.
+
+rom-weaver reads GCZ, WIA, and WBFS but does not create them. [Extract, convert, and compress archives](../how-to/work-with-archives.md) covers conversion to a format the emulator supports.
 
 ## 3DS ROM compression: Z3DS
 

@@ -133,6 +133,31 @@ fn compression_profile_defaults_to_max_levels() {
 }
 
 #[test]
+fn compression_profile_covers_the_range_of_an_unnamed_block_image_codec() {
+    use CompressionLevelProfile::{Max, Medium, Min, VeryHigh};
+    for (format, profile, level) in [
+        ("cso", Min, 0),
+        ("cso", Medium, 5),
+        ("cso", Max, 9),
+        ("zso", Min, 1),
+        ("zso", Medium, 5),
+        ("zso", VeryHigh, 8),
+        ("zso", Max, 12),
+        ("ZISO", Max, 12),
+    ] {
+        assert_eq!(
+            CliApp::resolve_compression_level_for_profile(format, None, None, profile),
+            Some(level),
+            "{format} {profile:?}"
+        );
+    }
+    assert_eq!(
+        CliApp::resolve_compression_level_for_profile("zso", None, Some(3), Max),
+        Some(3)
+    );
+}
+
+#[test]
 fn compression_profile_respects_codec_types() {
     assert_eq!(
         CliApp::resolve_compression_level_for_profile(

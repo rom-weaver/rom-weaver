@@ -3,7 +3,7 @@
 //! the checksum registry. Native-only, like `completions`; it never enters the
 //! shared `Commands` enum.
 
-use crate::compression_planning::CHD_CREATE_CODECS;
+use crate::compression_planning::{CHD_CREATE_CODECS, fixed_block_codec};
 use clap::builder::{PossibleValue, PossibleValuesParser};
 use rom_weaver_app::compression_metadata;
 use rom_weaver_checksum::supported_algorithms;
@@ -24,6 +24,9 @@ fn codecs_for_format(format: &str) -> Vec<&'static str> {
     // Z3DS has one fixed codec and so carries no codec field of its own.
     if format.eq_ignore_ascii_case("z3ds") {
         return vec![metadata.defaults.z3ds_codec];
+    }
+    if let Some(codec) = fixed_block_codec(format) {
+        return vec![codec];
     }
     // The webapp's CHD fields omit codecs the CLI also accepts (`store`, `avhuff`).
     if format.eq_ignore_ascii_case("chd") {

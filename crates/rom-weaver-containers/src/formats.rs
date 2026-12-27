@@ -14,7 +14,7 @@ use rom_weaver_core::{
 };
 
 use crate::{
-    CiaContainerHandler, CsoContainerHandler, GcCisoContainerHandler, GczContainerHandler,
+    CiaContainerHandler, CsoContainerHandler, CsoKind, GcCisoContainerHandler, GczContainerHandler,
     NfsContainerHandler, PbpContainerHandler, RarContainerHandler, RvzContainerHandler,
     SevenZContainerHandler, StreamCompression, StreamContainerHandler, TarContainerHandler,
     TgcContainerHandler, WbfsContainerHandler, WiaContainerHandler, XisoContainerHandler,
@@ -110,6 +110,12 @@ pub(crate) const CSO: FormatDescriptor = FormatDescriptor {
     name: "cso",
     aliases: &["ciso"],
     extensions: &[".cso", ".ciso"],
+};
+pub(crate) const ZSO: FormatDescriptor = FormatDescriptor {
+    family: OperationFamily::Container,
+    name: "zso",
+    aliases: &["ziso"],
+    extensions: &[".zso"],
 };
 pub(crate) const PBP: FormatDescriptor = FormatDescriptor {
     family: OperationFamily::Container,
@@ -350,7 +356,7 @@ enum ContainerHandlerKind {
     Rar,
     Tar,
     Stream(StreamCompression),
-    Cso,
+    Cso(CsoKind),
     Pbp,
     Chd,
     GcCiso,
@@ -374,7 +380,7 @@ impl ContainerHandlerKind {
     fn is_single_payload_codec_container(self) -> bool {
         matches!(
             self,
-            Self::Cso
+            Self::Cso(_)
                 | Self::Pbp
                 | Self::Chd
                 | Self::GcCiso
@@ -411,7 +417,7 @@ impl ContainerHandlerKind {
             Self::Stream(compression) => {
                 Arc::new(StreamContainerHandler::new(descriptor, compression))
             }
-            Self::Cso => Arc::new(CsoContainerHandler::new(descriptor)),
+            Self::Cso(kind) => Arc::new(CsoContainerHandler::new(descriptor, kind)),
             Self::Pbp => Arc::new(PbpContainerHandler),
             Self::Chd => Arc::new(crate::chd::ChdContainerHandler),
             Self::GcCiso => Arc::new(GcCisoContainerHandler),
@@ -583,9 +589,15 @@ static CONTAINER_FORMAT_REGISTRY: &[ContainerFormatRegistration] = &[
     },
     ContainerFormatRegistration {
         descriptor: &CSO,
-        capabilities: EXTRACT_ONLY_PARALLEL,
+        capabilities: CREATE_AND_EXTRACT_PARALLEL,
         default_output: None,
-        handler: ContainerHandlerKind::Cso,
+        handler: ContainerHandlerKind::Cso(CsoKind::Cso),
+    },
+    ContainerFormatRegistration {
+        descriptor: &ZSO,
+        capabilities: CREATE_AND_EXTRACT_PARALLEL,
+        default_output: None,
+        handler: ContainerHandlerKind::Cso(CsoKind::Zso),
     },
     ContainerFormatRegistration {
         descriptor: &PBP,

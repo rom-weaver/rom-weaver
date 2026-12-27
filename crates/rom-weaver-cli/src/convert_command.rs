@@ -13,6 +13,7 @@ use rom_weaver_containers::{
 use rom_weaver_core::{N64ByteOrder, copy_cancelable, paths_refer_to_same_file};
 
 use super::compress_trim_batch::{CompressPlan, ensure_compress_preserves_inputs, is_xdvdfs_image};
+use super::compression_planning::fixed_block_codec;
 use super::convert_iso::{IsoTrack, iso_track, write_iso};
 use super::extract_command::{missing_dirs_to_create, remove_created_empty_dirs};
 use super::playlist::disc_files;
@@ -259,7 +260,7 @@ impl CliApp {
                 Some(compress) => {
                     if Self::needs_cci(&payload.path, z3ds_payload_of_extension(&args.output))? {
                         self.validate_cia(&payload.path, run.context)?;
-                    } else {
+                    } else if Self::track_for_block_image(compress, &payload.path)?.is_none() {
                         Self::check_z3ds_output_type(&payload.path, &args.output)?;
                         self.validate_convert_create(compress, &payload.path, run)?;
                     }
@@ -554,6 +555,21 @@ impl CliApp {
                 playlist::file_name_of(input)
             )));
         }
+        // `compress` packs any file of whole sectors. PSP and PS2 software reads these formats, so
+        // only a disc of that kind is useful in one.
+        if fixed_block_codec(&plan.resolved_format).is_some()
+            && (!matches!(
+                ChdContainerHandler.infer_create_mode_label(input),
+                Some("cd" | "dvd")
+            ) || is_xdvdfs_image(input)
+                || is_gamecube_or_wii(input))
+        {
+            return Err(validation(format!(
+                "`{}` is not a PlayStation CD or DVD image, so it has no useful {} form",
+                playlist::file_name_of(input),
+                plan.resolved_format
+            )));
+        }
         plan.handler.validate_create(
             &ContainerCreateRequest {
                 inputs: vec![input.to_path_buf()],
@@ -584,7 +600,16 @@ impl CliApp {
                 .is_ok()
     }
 
-    /// CHD, RVZ, and Z3DS each hold one disc or ROM.
+    /// The data track a CSO or ZSO takes as an `.iso`. Neither format holds raw CD sectors or a
+    /// track list.
+    fn track_for_block_image(plan: &CompressPlan, input: &Path) -> Result<Option<IsoTrack>> {
+        if fixed_block_codec(plan.handler.descriptor().name).is_none() {
+            return Ok(None);
+        }
+        iso_track(input)
+    }
+
+    /// CHD, RVZ, Z3DS, CSO, and ZSO each hold one disc or ROM.
     fn convert_to_rom_container(&self, run: &ConvertRun<'_>) -> Result<OperationReport> {
         let plan = self.plan_convert_container(run)?;
         let source = &run.args.input;
@@ -599,6 +624,12 @@ impl CliApp {
         let input = if Self::needs_cci(&payload.path, z3ds_payload_of_extension(&run.args.output))?
         {
             self.convert_cia(&payload.path, run.context)?
+        } else if let Some(track) = Self::track_for_block_image(&plan, &payload.path)? {
+            let dir = run.context.temp_paths().next_path("convert-iso", None);
+            fs::create_dir_all(&dir).io_op(IoOp::CreateDir, &dir)?;
+            let iso = dir.join("track.iso");
+            write_iso(&track, &iso, run.context)?;
+            iso
         } else {
             Self::check_z3ds_output_type(&payload.path, &run.args.output)?;
             payload.path
@@ -921,7 +952,8 @@ impl CliApp {
             }
         } else if detect_disc_sheet(path).is_some() || own.as_deref() == Some("iso") {
             let gamecube_or_wii = is_gamecube_or_wii(path);
-            if own.as_deref() != Some("gdi") && matches!(iso_track(path), Ok(Some(_))) {
+            let one_data_track = matches!(iso_track(path), Ok(Some(_)));
+            if one_data_track {
                 add(&["iso"]);
             }
             add(if gamecube_or_wii {
@@ -929,6 +961,9 @@ impl CliApp {
             } else {
                 &["chd"]
             });
+            if !gamecube_or_wii && (one_data_track || own.as_deref() == Some("iso")) {
+                add(&["cso", "zso"]);
+            }
             if own.as_deref() == Some("iso") && Self::is_cd_iso(path).unwrap_or(false) {
                 add(&["cue"]);
             }
