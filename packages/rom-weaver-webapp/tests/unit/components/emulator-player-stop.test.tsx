@@ -300,7 +300,19 @@ describe("Stop", () => {
     });
     await waitFor(() => expect(Array.from(result.current.sram ?? [])).toEqual([2, 3]));
     player.check();
-    await waitFor(() => expect(result.current.recent.map((save) => Array.from(save.data))).toContainEqual([2, 3]));
+    const listed = () => result.current.recent.map((save) => Array.from(save.data));
+    await waitFor(() => expect(listed()).toContainEqual([2, 3]));
+    const older = result.current.recent.find((save) => save.data[0] === 1);
+    if (!older) throw new Error("The copy lost the save it started from.");
+
+    // Undo returns to the save that the game was running, not to the other tab's.
+    await act(() => result.current.pick(older.data));
+    expect(await storedSave()).toEqual([1, 9]);
+    await act(async () => context.showToast.mock.lastCall?.[1]());
+    await waitFor(async () => expect(await storedSave()).toEqual([2, 3]));
+
+    await act(() => result.current.remove(older));
+    await waitFor(() => expect(listed()).not.toContainEqual([1, 9]));
   });
 
   it("removes the report that the game still runs once a Stop succeeds", async () => {

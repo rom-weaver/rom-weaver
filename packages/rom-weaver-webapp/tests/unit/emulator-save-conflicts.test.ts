@@ -148,6 +148,28 @@ describe("a stored save that changed while its game ran", () => {
     expect(played.storage.getRunningSaveId(SHA1)).toBe(SHA1);
   });
 
+  it("reads no other game's records once the copy lists only saves of its own", async () => {
+    const other = "c".repeat(40);
+    await importEmulatorSavePart({ data: new Uint8Array([7, 1]), part: "sram", sha1: other });
+    await importSave([1, 2]);
+    const played = await openTab();
+    played.storage.setEmulatorRecentSaveLimit(3);
+    await importSave([5, 6]);
+    const saveInGame = async (value: number) => {
+      played.saveInGame([value, 0]);
+      played.check();
+      await settle();
+      played.check();
+      await settle();
+    };
+    for (const value of [10, 11, 12, 13]) await saveInGame(value);
+    database.reads.length = 0;
+    await saveInGame(14);
+    const listed = await played.storage.listEmulatorRecentSaves(COPY);
+    expect(listed.map((save) => save.data[0])).toEqual([14, 13, 12]);
+    expect(database.reads.filter(({ key }) => key === other)).toEqual([]);
+  });
+
   it("keeps the save states of a save that moved to its shared ID when the copy is deleted", async () => {
     const shared = "disc-shared";
     await importSave([1, 2]);

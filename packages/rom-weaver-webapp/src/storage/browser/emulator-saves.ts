@@ -592,11 +592,13 @@ const runStateTransaction = async (
   });
 };
 
-const isConflictingCopy = (gameId: string) => /-conflict(-\d+)?$/.test(gameId);
+const CONFLICTING_COPY = /-conflict(-\d+)?$/;
+const isConflictingCopy = (gameId: string) => CONFLICTING_COPY.test(gameId);
 
 /**
  * Deletes the blobs of `gameId`'s record that no record names any more. Only a conflicting copy shares its blobs, with
- * the record it copied. That record can have moved to any other ID, so a copy's blobs are looked for in every record.
+ * the record it copied. That record can have moved to any other ID, so blobs that a copy did not make itself are looked
+ * for in every record.
  */
 const deleteUnreferenced = (
   { games, blobs }: { games: IDBObjectStore; blobs: IDBObjectStore },
@@ -608,9 +610,10 @@ const deleteUnreferenced = (
 ) => {
   if (!keys.length) return;
   const used = new Set<string>();
+  const isInherited = isConflictingCopy(gameId) && keys.some((key) => !key.startsWith(`${gameId}/`));
   const request = games.getAllKeys();
   request.onsuccess = () => {
-    const canName = (id: string) => isConflictingCopy(gameId) || id === gameId || isConflictingCopy(id);
+    const canName = (id: string) => isInherited || id === gameId || isConflictingCopy(id);
     const ids = request.result.filter((id) => typeof id === "string" && canName(id));
     let unread = ids.length;
     const deleteUnused = () => {
@@ -2093,7 +2096,9 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
 const announce = (name: string, detail: Record<string, unknown>) => {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(name, { detail }));
 };
-const announceSaves = (gameId: string) => announce(EMULATOR_SAVES_CHANGED_EVENT, { gameId });
+/** The views of a game listen for its own ID, also while its saves go to a conflicting copy. */
+const announceSaves = (gameId: string) =>
+  announce(EMULATOR_SAVES_CHANGED_EVENT, { gameId: gameId.replace(CONFLICTING_COPY, "") });
 const announceStates = (gameId: string) => announce(EMULATOR_STATES_CHANGED_EVENT, { gameId, ok: true });
 
 const storePlayerState = async (message: EmulatorSaveMessage, data: Uint8Array, session: EmulatorSaveSession) => {
@@ -2114,8 +2119,6 @@ const storePlayerState = async (message: EmulatorSaveMessage, data: Uint8Array, 
 /** Lists the save that a player just stored, in the record that took it. */
 const listPlayerSave = async ({ conflictId, gameId }: EmulatorSaveSession, data: Uint8Array): Promise<void> => {
   await addEmulatorRecentSave(conflictId ?? gameId, { data, move: true, savedAt: Date.now() }, { onlyInUse: true });
-  // The views of this game listen for its own ID.
-  if (conflictId) announceSaves(gameId);
 };
 
 /** Resolves to false for a save that is not meant to be stored. */

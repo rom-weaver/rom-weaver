@@ -72,7 +72,7 @@ const usePlayerSaves = ({
       await flushEmulatorPlayerSave(saveId);
       const previous = {
         preview: readEmulatorSavePreview(saveId),
-        sram: (await readEmulatorSave(saveId))?.sram,
+        sram: (await readEmulatorSave(getRunningSaveId(saveId)))?.sram,
       };
       await replaceEmulatorSaveSram(saveId, data);
       if (preview) setEmulatorSavePreview(saveId, preview);
