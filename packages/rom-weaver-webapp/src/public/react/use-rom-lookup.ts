@@ -115,7 +115,7 @@ const describeError = (error: unknown, fallback: string) => (error instanceof Er
  * expected-ROM result. Typing waits for a pause before searching. Releases
  * MUST remain choices until the user selects their expected checksums.
  */
-const useRomLookup = (messages: RomLookupMessages) => {
+const useRomLookup = (messages: RomLookupMessages, { includeHackLinks }: { includeHackLinks?: boolean } = {}) => {
   const [state, setState] = useState<RomLookupState>(IDLE);
   const abortRef = useRef<AbortController | undefined>(undefined);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -181,7 +181,11 @@ const useRomLookup = (messages: RomLookupMessages) => {
       const { controller, run } = begin();
       try {
         const checks = { checksums: { [algorithm]: hash } };
-        const found = await lookupExpectedRom(checks, { onProgress: onProgress(run), signal: controller.signal });
+        const found = await lookupExpectedRom(checks, {
+          includeHackLinks,
+          onProgress: onProgress(run),
+          signal: controller.signal,
+        });
         if (stale(run, controller)) return;
         if (!found) return fail(messages.hashNoMatch);
         if (found.status === "unavailable") {
@@ -201,7 +205,7 @@ const useRomLookup = (messages: RomLookupMessages) => {
         fail(describeError(error, messages.failed));
       }
     },
-    [begin, fail, messages, onProgress, stale],
+    [begin, fail, includeHackLinks, messages, onProgress, stale],
   );
 
   const searchName = useCallback(
@@ -318,6 +322,7 @@ const useRomLookup = (messages: RomLookupMessages) => {
       setState((current) => ({ ...current, checksum: undefined, title, versions: [] }));
       try {
         const found = await searchExpectedRomByName(title.slug, title.name, {
+          includeHackLinks,
           limit: VERSIONS_LIMIT,
           onProgress: onProgress(run),
           signal: controller.signal,
@@ -334,7 +339,7 @@ const useRomLookup = (messages: RomLookupMessages) => {
         fail(describeError(error, messages.failed));
       }
     },
-    [begin, fail, messages, onProgress, stale],
+    [begin, fail, includeHackLinks, messages, onProgress, stale],
   );
 
   /** Apply a record already selected by another app surface without repeating its search. */

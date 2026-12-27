@@ -30,7 +30,7 @@ import {
   useGuidedSampleStart,
 } from "./components/ds/sample-tutorial.tsx";
 import { requestGuidedSampleStart, resolveGuidedSampleHref } from "./guided-sample-start.ts";
-import { WORKFLOW_GUIDES } from "./workflow-guides.ts";
+import { guideLink, WORKFLOW_GUIDES } from "./workflow-guides.ts";
 import { buildCompressPanel } from "./compress-options.ts";
 import { createCreateAgentActions, describeCreateState } from "./create-form-agent.ts";
 import {
@@ -1425,7 +1425,8 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
           chipLabel={localizer.message("ui.tutorial.tryCreate")}
           documentation={{
             href: resolveAssetUrl(resolvedAssetBaseUrl, WORKFLOW_GUIDES.create.path),
-            label: localizer.message(WORKFLOW_GUIDES.create.label),
+            label: guideLink(WORKFLOW_GUIDES.create.path, localizer.message(WORKFLOW_GUIDES.create.label), localizer)
+              .text,
           }}
           downloadHref={resolveAssetUrl(resolvedAssetBaseUrl, CREATE_SAMPLE_ARCHIVE)}
           downloadName={CREATE_SAMPLE_ARCHIVE}

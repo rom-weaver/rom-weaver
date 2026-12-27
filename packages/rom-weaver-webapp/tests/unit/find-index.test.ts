@@ -187,7 +187,79 @@ describe("searchFind", () => {
     const index = createFindIndex(sources, GUIDES);
     const guide = searchFind(index, "mismatch").find((result) => result.entry.kind === "guide");
     expect(guide?.entry.href).toBe("/docs/fix-checksum-errors?highlight=mismatch");
-    expect(guide?.entry.hint).toBe("Fix checksum errors");
+    // The label already is the guide's title, so nothing repeats it.
+    expect(guide?.entry.label).toBe("Fix checksum errors");
+    expect(guide?.entry.hint).toBe("");
+    expect(guide?.entry.excerpt).not.toContain("Fix checksum errors");
+  });
+
+  it("finds the tools people name by task", () => {
+    const tab = (id: string, label: string) => ({ group: "files" as const, href: id, icon: null, id, label });
+    const index = createFindIndex({
+      ...sources,
+      entryLinks: [
+        { href: "/apply-cheats", id: "apply-cheats", label: "Apply cheats" },
+        { href: "/convert-save", id: "convert-save", label: "Convert save" },
+      ],
+      tabs: [...TABS, tab("extract", "Extract files"), tab("playlist", "Make playlist"), tab("ppf-undo", "PPF undo")],
+    });
+    for (const [query, id] of [
+      ["translation patch", "tool:patcher"],
+      ["how to open a rar", "tool:extract"],
+      ["unzip", "tool:extract"],
+      ["multi-disc", "tool:playlist"],
+      ["m3u", "tool:playlist"],
+      ["undo ppf", "tool:ppf-undo"],
+      ["game genie", "tool:apply-cheats"],
+      ["dsv", "tool:convert-save"],
+    ] as const) {
+      expect(searchFind(index, query)[0]?.entry.id, query).toBe(id);
+    }
+    expect(index.browse.find((entry) => entry.id === "tool:apply-cheats")).toMatchObject({
+      action: { type: "link" },
+      hint: "Add supported cheat codes to your ROM and download the modified game.",
+      href: "/apply-cheats",
+    });
+  });
+
+  it("keeps CLI flags out of the untyped list", () => {
+    const checksumTab = { group: "files" as const, href: "checksum", icon: null, id: "checksum", label: "Checksum" };
+    const index = createFindIndex({ ...sources, tabs: [...TABS, checksumTab] });
+    expect(searchFind(index, "").some((result) => result.entry.excerpt)).toBe(false);
+  });
+
+  it("shows each guide in the reader's language first, else English, and names any other language", async () => {
+    const guide = (slug: string, title: string, locale?: string) => ({
+      description: "CHD ISO",
+      englishSlug: locale ? "docs/extract-chd" : undefined,
+      label: title,
+      locale,
+      searchEntries: [{ id: null, label: title, text: `${title} CHD ISO` }],
+      sections: [],
+      slug,
+      title,
+    });
+    const guides = [
+      guide("docs/extract-chd", "CHD to ISO"),
+      guide("docs/pt-br/extract-chd", "CHD em ISO", "pt-BR"),
+      guide("docs/es/extract-chd", "CHD a ISO", "es"),
+      guide("docs/convert-to-chd", "ISO to CHD"),
+    ];
+    const guidesIn = (locale: string) =>
+      searchFind(createFindIndex({ ...sources, localizer: createLocalizer(locale) }, guides), "CHD ISO")
+        .filter((result) => result.entry.id.startsWith("guide:docs/"))
+        .map((result) => [result.entry.label, result.entry.hint]);
+    await preloadCatalog("es");
+    expect(guidesIn("en")).toEqual([
+      ["CHD to ISO", ""],
+      ["ISO to CHD", ""],
+    ]);
+    expect(guidesIn("es")).toEqual([
+      ["CHD a ISO", ""],
+      ["ISO to CHD", "English"],
+    ]);
+    const onlySpanish = createFindIndex(sources, [guide("docs/es/extract-chd", "CHD a ISO", "es")]);
+    expect(searchFind(onlySpanish, "CHD ISO").at(-1)?.entry.hint).toBe("Español");
   });
 });
 
@@ -241,7 +313,7 @@ describe("loadIdentifyFindEntries", () => {
     ]);
     expect(identifyMocks.lookupExpectedRom).toHaveBeenCalledWith(
       { checksums: { crc32: "3337ec46" } },
-      { signal: undefined },
+      { includeHackLinks: true, signal: undefined },
     );
     expect(identifyMocks.searchExpectedRomTitles).not.toHaveBeenCalled();
   });

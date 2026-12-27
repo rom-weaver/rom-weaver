@@ -1224,6 +1224,37 @@ fn render_identify(surface: &Surface, event: &ProgressEvent) {
         }
     }
     surface.key_values(&qualifiers);
+    // A name search lists candidates and hashes nothing, so its rows stay links-free.
+    let is_name_search = identify
+        .get("checksums")
+        .and_then(Value::as_object)
+        .is_none_or(serde_json::Map::is_empty);
+    if !is_name_search {
+        render_hack_links(surface, matches);
+    }
+}
+
+fn render_hack_links(surface: &Surface, matches: &[Value]) {
+    let mut rows: Vec<Vec<String>> = Vec::new();
+    for link in matches
+        .iter()
+        .filter_map(|entry| entry.get("hack_links").and_then(Value::as_array))
+        .flatten()
+    {
+        let row = vec![
+            string_field(link, "site"),
+            string_field(link, "label"),
+            string_field(link, "url"),
+        ];
+        if !rows.contains(&row) {
+            rows.push(row);
+        }
+    }
+    if rows.is_empty() {
+        return;
+    }
+    surface.line("Hack links:");
+    surface.rows(&rows);
 }
 
 fn identify_rows(matches: &[Value]) -> Vec<Vec<String>> {

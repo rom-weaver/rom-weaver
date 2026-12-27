@@ -33,7 +33,7 @@ const openTab = async ({
   saveId = SHA1,
 } = {}) => {
   vi.resetModules();
-  const { registerEmulatorSaveBridge } = await import("../../src/storage/browser/emulator-saves.ts");
+  const storage = await import("../../src/storage/browser/emulator-saves.ts");
   const frame = document.createElement("iframe");
   frame.srcdoc = createEmulatorDocument("/emulatorjs/data/", "blob:game", saveId, core, {
     gameLabel: "game.sfc",
@@ -41,7 +41,7 @@ const openTab = async ({
   });
   document.body.append(frame);
   const player = attachPlayer(frame, BLANK);
-  const stop = registerEmulatorSaveBridge(frame, saveId, { onReadFailed });
+  const stop = storage.registerEmulatorSaveBridge(frame, saveId, { onReadFailed });
   const sendVisibility = (kind: string) =>
     frame.contentWindow?.postMessage({ gameId: saveId, kind, source: "rom-weaver-emulator" }, "*");
   const loadSave = async () => {
@@ -60,6 +60,7 @@ const openTab = async ({
       await settle();
     },
     loadSave,
+    storage,
     stop: async () => {
       stop();
       frame.remove();
@@ -80,6 +81,36 @@ beforeEach(() => {
 afterEach(() => {
   document.body.replaceChildren();
   vi.unstubAllGlobals();
+});
+
+describe("an undone copy of another version's save", () => {
+  const playCopy = async () => {
+    const from = "b".repeat(40);
+    await importEmulatorSavePart({ data: new Uint8Array([1, 2]), part: "sram", sha1: from });
+    const player = await openTab();
+    const copied = await player.storage.copyEmulatorSaveSram({ from, label: "game.sfc", to: SHA1 });
+    if (copied === "exists") throw new Error("The game must start without a save.");
+    await player.loadSave();
+    expect(Array.from(player.memory())).toEqual([1, 2]);
+    return { copied, player };
+  };
+
+  it("does not come back when the game that played it stops", async () => {
+    const { copied, player } = await playCopy();
+    player.saveInGame([3, 4]);
+    await player.storage.undoEmulatorSaveCopy(copied);
+    await player.stop();
+    expect([await stored(), await stored(COPY)]).toEqual([undefined, [3, 4]]);
+  });
+
+  it("does not keep the restarted game from saving", async () => {
+    const { copied, player } = await playCopy();
+    await player.storage.undoEmulatorSaveCopy(copied);
+    await player.loadSave();
+    player.saveInGame([5, 6]);
+    await player.hide();
+    expect([await stored(), await stored(COPY)]).toEqual([[5, 6], undefined]);
+  });
 });
 
 describe("a stored save that changed while its game ran", () => {

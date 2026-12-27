@@ -73,6 +73,8 @@ type WorkflowRuntimeHooks = {
 
 type UncompressedOutputRetentionRequest = {
   fileName: string;
+  /** SHA-1 of the ROM that the patches were applied to, when it is known. */
+  inputSha1?: string;
   output: Pick<VfsOutputRef, "mediaType" | "path" | "size" | "vfs">;
   platform?: string;
   retain: () => Promise<RetainedRuntimeOutput>;

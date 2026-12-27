@@ -266,11 +266,11 @@ const renderMarkdown = (markdown, slug, sourceFile) => {
 };
 
 /**
- * @param {{ editable?: false, englishSlug?: string, file: string, group?: string, label: string, locale?: string, slug: string }} source
+ * @param {{ editable?: false, englishSlug?: string, file: string, group?: string, label: string, locale?: string, metaTitle?: string, slug: string }} source
  * @param {string} markdown
  * @returns {Readonly<DocRoute>}
  */
-const createDocRoute = ({ editable, englishSlug, file, group, label, locale, slug }, markdown) => {
+const createDocRoute = ({ editable, englishSlug, file, group, label, locale, metaTitle, slug }, markdown) => {
   const title = markdown.match(/^#\s+(.+)$/m)?.[1];
   if (!title) throw new Error(`${file} must have one level-one heading`);
   const paragraph = Lexer.lex(stripDoctoc(markdown, false)).find((token) => token.type === "paragraph");
@@ -282,6 +282,7 @@ const createDocRoute = ({ editable, englishSlug, file, group, label, locale, slu
     ...(editable === false ? { editable } : {}),
     ...(englishSlug ? { englishSlug } : {}),
     ...(locale ? { locale } : {}),
+    ...(metaTitle ? { metaTitle } : {}),
     group: group ?? docGroupTitle(file),
     html,
     label,

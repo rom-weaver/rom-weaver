@@ -1,10 +1,12 @@
-# ROM hash/checksum checker: CRC32, MD5, SHA-1
+# Search ROM checksums: CRC32, MD5, SHA-1
 
 Use rom-weaver's ROM hash checker to look up a ROM by CRC32, MD5, or SHA-1 checksum without adding a file.
 
 To identify a file, use [Identify a ROM by checksum](identify-roms-browser.md). To calculate or compare hashes, use [Calculate ROM checksums](checksum-roms-browser.md).
 
 <a id="search-rom-checksums-in-the-browser"></a>
+
+<a id="rom-hashchecksum-checker-crc32-md5-sha-1"></a>
 
 <!-- START doctoc -->
 ## Table of contents
@@ -35,7 +37,7 @@ For SHA-256 and other hashes, use [Checksum](checksum-roms-browser.md). This loo
 
 The lookup treats every 32-character value as an MD5. A RetroAchievements (RA) hash has the same length but covers different bytes, so it does not find the game. Paste the MD5 instead. [Checksum a file](checksum-roms-browser.md) calculates both.
 
-You can also paste a hash into the top-bar **Find games (by name/checksum), tools, docs, or settings...** search. Select a game to open its details in Identify.
+You can also paste a hash into the **Find games (by name/checksum), tools, docs, or settings...** search. It is in the top bar on a computer and at the bottom of **Menu** on a phone. Select a game to open its details in Identify.
 
 ## Search by game name
 

@@ -20,6 +20,7 @@ pub struct TrimCommand {
         arg(
             short = 'o',
             long,
+            value_name = "PATH",
             conflicts_with = "in_place",
             help = "Where to write the trimmed file. Only valid with a single trimmable input"
         )
@@ -92,7 +93,7 @@ XISO trimming does not support this operation."
             default_value = "rom",
             // `rom` is the default and `patch` always fails, so this only serves older scripts.
             hide = true,
-            help = "Filter archive members by kind (default: rom); patch-only filters are not supported"
+            help = "Filter archive members by kind; patch-only filters are not supported"
         )
     )]
     #[serde(default = "default_rom_filter_kinds")]

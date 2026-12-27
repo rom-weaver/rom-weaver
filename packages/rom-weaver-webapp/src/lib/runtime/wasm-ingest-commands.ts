@@ -71,6 +71,7 @@ const runRomWeaverIngestSidecarsWorker = async (
 type RomWeaverIngestWorkerInput = {
   checksumAlgorithms?: string[];
   databasePaths?: string[];
+  hackLinksPath?: string;
   // The source's original file name; staging rewrites characters such as `:` that patch names use
   // to declare checks (`[crc32:..]`).
   inputName?: string;
@@ -100,6 +101,11 @@ type IngestCommandArgs = {
   threadArg: ReturnType<typeof toThreadBudget>;
 };
 
+const identifyDataArgs = (database: string[], hackLinksPath: string | undefined) => ({
+  ...(database.length ? { database } : {}),
+  ...(hackLinksPath ? { hack_links: hackLinksPath } : {}),
+});
+
 const createIngestCommand = (
   input: RomWeaverIngestWorkerInput,
   { checksum, database, outDirPath, select, sourcePath, threadArg }: IngestCommandArgs,
@@ -108,7 +114,7 @@ const createIngestCommand = (
     output: outDirPath,
     input: sourcePath,
     ...(input.inputName ? { input_name: input.inputName } : {}),
-    ...(database.length ? { database } : {}),
+    ...identifyDataArgs(database, input.hackLinksPath),
     ...(select.length ? { select } : {}),
     ...(input.noIgnore ? { no_ignore: true } : {}),
     ...(input.noNestedExtract ? { no_nested_extract: true } : {}),
@@ -179,6 +185,7 @@ const invokeRomWeaverIngestWorker = async (
 const invokeRomWeaverIdentifyHashWorker = async (
   input: {
     databasePaths?: string[];
+    hackLinksPath?: string;
     hash: string | string[];
     knownInputPaths?: string[];
     logLevel?: LogLevel | string;
@@ -198,7 +205,7 @@ const invokeRomWeaverIdentifyHashWorker = async (
   const command = createRomWeaverCommand("identify", {
     hash,
     ...(size === undefined ? {} : { size: BigInt(size) }),
-    ...(database.length ? { database } : {}),
+    ...identifyDataArgs(database, input.hackLinksPath),
   });
   emitRuntimeTrace({ logLevel: input.logLevel, onLog }, "runJson identify dispatch", {
     command,
@@ -238,6 +245,7 @@ const invokeRomWeaverIdentifyHashWorker = async (
 const invokeRomWeaverIdentifyNameWorker = async (
   input: {
     databasePaths?: string[];
+    hackLinksPath?: string;
     knownInputPaths?: string[];
     /** Most matches to return; the command defaults to 50. */
     limit?: number;
@@ -257,7 +265,7 @@ const invokeRomWeaverIdentifyNameWorker = async (
       ? Math.floor(input.limit)
       : undefined;
   const command = createRomWeaverCommand("identify", {
-    database,
+    ...identifyDataArgs(database, input.hackLinksPath),
     ...(limit === undefined ? {} : { limit }),
     name,
   });

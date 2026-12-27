@@ -31,7 +31,7 @@ pub struct Msu1Command {
         arg(
             long,
             value_name = "NAME",
-            help = "The name the pack takes, such as `Game (Hack)` for `Game (Hack).sfc`. Defaults to the --rom name"
+            help = "The name the pack takes, such as `Game (Hack)` for `Game (Hack).sfc` [default: the --rom name]"
         )
     )]
     #[serde(default)]
@@ -43,7 +43,7 @@ pub struct Msu1Command {
             short,
             long,
             value_name = "DIR",
-            help = "The folder to copy the renamed pack into. Defaults to the --rom folder, else the pack's"
+            help = "The folder to copy the renamed pack into [default: the --rom folder, else the pack's]"
         )
     )]
     #[serde(default)]

@@ -1,6 +1,6 @@
 # How to patch a ROM: BPS, IPS, UPS, or xdelta
 
-Patch a ROM in four steps with the free [online ROM patcher](https://rom-weaver.com/apply-rom-patches). Try sample files first if you have none. Nothing gets uploaded.
+Add a translation, ROM hack or other patch to a ROM in four steps with the free [online ROM patcher](https://rom-weaver.com/apply-rom-patches). Try sample files first if you have none. Nothing gets uploaded.
 
 <a id="how-to-apply-bps-ips-ups-and-xdelta-patches"></a>
 
@@ -73,6 +73,8 @@ Keep one clean original somewhere safe. rom-weaver writes a separate result, but
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches).
 2. Drop the ROM and patch into **Inputs**, or choose **Add files**. A folder or [supported archive](../reference/formats.md#container-and-compression-formats) also works; nested archives, CHD, and RVZ are unpacked.
 3. Wait for **Reading** and **Checksumming**. If asked, choose the entry the author named.
+
+For the files and formats of one console, see how to patch a [GameCube or Wii](patch-gamecube-wii-games-browser.md), [PS2](patch-ps2-games-browser.md), or [3DS](patch-3ds-roms-browser.md) game. An encrypted 3DS dump and a decrypted one are different files, so a patch made for one does not work on the other.
 
 Files dropped on Home, Docs, or What's New offer matching workflows.
 
@@ -149,7 +151,7 @@ Patch cards show format, position, and input/output checks. The three-dot **Patc
 
 ## Apply multiple patches in order
 
-Patches run top to bottom. Each input selector chooses the state it modifies: keep **Automatic** for checksum inference, **Original ROM** for the clean source, or **Previous patch's result** for the preceding result. Once checks run, **Automatic** shows what they detected, such as **Original ROM (detected)**.
+Patches run top to bottom. Set **Applies to** on each patch to choose what it changes: keep **Automatic** for checksum inference, **Original ROM** for the clean source, or **Previous patch's result** for the preceding result. Once checks run, **Automatic** shows what they detected, such as **Original ROM (detected)**.
 
 Drag a numbered handle to reorder; keyboard users can focus it and follow its announced controls. Switch optional patches **On** or **Off** only in tested combinations. Skipping a required base can break dependent patches.
 
@@ -206,7 +208,12 @@ The chosen pack goes with the result to the Emulator; see [Play with an MSU-1 au
 
 A weave ZIP dropped on Home, Docs, or What's New opens in **Apply Patches** or **Weave Patches**.
 
-Add the [weave recipe](../explanation/bundles.md) to **Inputs**, or open the author's preload link. Supply the matching ROM for a patch-only weave, review optional switches, and use **Apply & download**. To publish one, follow [Create a weave](create-bundles.md).
+Add the [weave recipe](../explanation/bundles.md) to **Inputs**, or open the author's link. The page you land on decides where the download is:
+
+- **A weave file added to Apply:** supply the matching ROM for a patch-only weave, review the optional switches, and choose **Apply & download**.
+- **A link that opens the weave:** it opens the **Weave** page. Add your matching ROM, review the optional switches, expand **Download this ROM**, and choose **Apply & download**. **Share weave** downloads the weave again, not the patched ROM.
+
+To publish one, follow [Create a weave](create-bundles.md).
 
 ## If the ROM does not match
 

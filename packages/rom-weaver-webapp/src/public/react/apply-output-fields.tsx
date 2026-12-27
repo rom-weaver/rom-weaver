@@ -26,6 +26,7 @@ import type { PatcherOutputState } from "./patcher-presentation.ts";
 import type { NoticeState, RomInputRowState } from "./patcher-ui-state.ts";
 import { useRomWeaverAssetBaseUrl, useRomWeaverSettings, useUiLocalizer } from "./settings-context.tsx";
 import { resolveAssetUrl } from "./asset-url.ts";
+import { guideLink } from "./workflow-guides.ts";
 import {
   setPostApplyDownloadBehaviorOverride,
   setPostApplyTestBehaviorOverride,
@@ -271,12 +272,14 @@ const ChecksumOverrideRow = ({
   const localizer = useUiLocalizer();
   const assetBaseUrl = useRomWeaverAssetBaseUrl();
   if (!state.visible) return null;
+  const guidePath = "docs/fix-checksum-errors";
+  const help = guideLink(guidePath, localizer.message("ui.apply.validation.fixChecksum"), localizer);
   return (
     <>
       {state.namesDamagedPatch ? null : (
         <p>
-          <a href={resolveAssetUrl(assetBaseUrl, "docs/fix-checksum-errors")} target="_blank" rel="noreferrer">
-            {localizer.message("ui.apply.validation.fixChecksum")}
+          <a href={resolveAssetUrl(assetBaseUrl, guidePath)} hrefLang={help.hrefLang} target="_blank" rel="noreferrer">
+            {help.text}
           </a>
         </p>
       )}
@@ -306,6 +309,32 @@ const ChecksumOverrideRow = ({
   );
 };
 
+/** The weave checks that this apply does not make, under the Apply button. */
+const WeaveCheckNotes = ({
+  hideUnverified,
+  localizer,
+  weaveTools,
+}: {
+  hideUnverified: boolean;
+  localizer: ReturnType<typeof useUiLocalizer>;
+  weaveTools?: WeaveToolsState;
+}) => (
+  <>
+    {weaveTools?.memberChecksSkipped ? (
+      <p aria-live="polite" className="patch-off-note" id="rom-weaver-weave-track-checks-skipped">
+        <TriangleAlert aria-hidden="true" />
+        <span>{localizer.message("ui.apply.weaveTrackChecksSkipped")}</span>
+      </p>
+    ) : null}
+    {weaveTools?.outputVerification && !hideUnverified ? (
+      <p aria-live="polite" className="patch-off-note" id="rom-weaver-weave-output-unverified">
+        <TriangleAlert aria-hidden="true" />
+        <span>{weaveTools.outputVerification.message}</span>
+      </p>
+    ) : null}
+  </>
+);
+
 export const ApplyOutputAction = ({
   applyTotalTime,
   selectionEnabled,
@@ -319,6 +348,7 @@ export const ApplyOutputAction = ({
   emulatorFileName,
   emulatorPlatform,
   emulatorOutput,
+  emulatorSourceSha1,
   errorNotice,
   localizer,
   noticeController,
@@ -341,6 +371,7 @@ export const ApplyOutputAction = ({
   emulatorFileName?: string;
   emulatorPlatform?: string;
   emulatorOutput?: BrowserApplyResult["output"] | null;
+  emulatorSourceSha1?: string;
   onSelectView?: (view: "test") => void;
   errorNotice: NoticeState | null;
   localizer: ReturnType<typeof useUiLocalizer>;
@@ -395,6 +426,7 @@ export const ApplyOutputAction = ({
         output={completedOutput}
         platform={emulatorPlatform}
         shown={postApplyTestOption.visible}
+        sourceSha1={emulatorSourceSha1}
       />
       <BootCheckStatus
         core={emulatorCore}
@@ -404,18 +436,11 @@ export const ApplyOutputAction = ({
         platform={emulatorPlatform}
       />
       {weaveVerificationError ? <Notice level="error">{weaveVerificationError}</Notice> : null}
-      {weaveTools?.memberChecksSkipped ? (
-        <p aria-live="polite" className="patch-off-note" id="rom-weaver-weave-track-checks-skipped">
-          <TriangleAlert aria-hidden="true" />
-          <span>{localizer.message("ui.apply.weaveTrackChecksSkipped")}</span>
-        </p>
-      ) : null}
-      {weaveTools?.outputVerification && !(wrongRomOnCard && !uiState.checksumOverride.checked) ? (
-        <p aria-live="polite" className="patch-off-note" id="rom-weaver-weave-output-unverified">
-          <TriangleAlert aria-hidden="true" />
-          <span>{weaveTools.outputVerification.message}</span>
-        </p>
-      ) : null}
+      <WeaveCheckNotes
+        localizer={localizer}
+        hideUnverified={!!wrongRomOnCard && !uiState.checksumOverride.checked}
+        weaveTools={weaveTools}
+      />
     </>
   );
 };

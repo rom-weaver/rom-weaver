@@ -1,0 +1,114 @@
+// @vitest-environment happy-dom
+import { runInNewContext } from "node:vm";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  PLAYER_MENU_SCRIPT,
+  type PlayerMenuData,
+} from "../../src/public/react/components/emulator-player-menu-script.ts";
+
+type Commands = Record<string, (value?: unknown) => void>;
+
+const row = (title: string, current?: string) =>
+  `<div class="ejs_settings_main_bar"><span>${title}${
+    current === undefined ? "" : `<div class="ejs_settings_main_bar_selected">${current}</div>`
+  }</span></div>`;
+const page = (title: string, rows: string) =>
+  `<div hidden><div class="ejs_parent_option_div"><button class="ejs_back_button"><span class="ejs_menu_text_a">${title}</span></button><div class="ejs_setting_menu">${rows}</div></div></div>`;
+const option = (value: string, label: string, selected = false) =>
+  `<button class="ejs_option_row${selected ? " ejs_option_row_selected" : ""}" ejs_value="${value}">${label}</button>`;
+
+/** The parts of EmulatorJS's menus the script reads, shaped as EmulatorJS builds them. */
+const startMenu = () => {
+  const settingsMenu = document.createElement("div");
+  settingsMenu.innerHTML = `<div class="ejs_settings_transition"><div class="ejs_setting_menu">${row("Virtual Gamepad")}</div>${page(
+    "Virtual Gamepad",
+    row("Virtual Gamepad", "Enabled"),
+  )}${page("Virtual Gamepad", option("enabled", "Enabled", true) + option("disabled", "Disabled"))}</div>`;
+  const controlMenu = document.createElement("div");
+  controlMenu.innerHTML = `<div class="ejs_control_bar" data-index="0" data-id="8" data-label="A"></div>`;
+  let target: { player: string; num: string } | null = null;
+  controlMenu.querySelector(".ejs_control_bar")?.addEventListener("mousedown", () => {
+    target = { num: "8", player: "0" };
+  });
+  const emulator = {
+    analogAxes: [16],
+    cheatChanged: vi.fn(),
+    cheats: [{ checked: false, code: "AAAA", desc: "Built in", is_permanent: true }] as Record<string, unknown>[],
+    controls: { 0: {} } as Record<number, Record<number, Record<string, unknown>>>,
+    frontend: {
+      checkGamepadInputs: vi.fn(),
+      clearRemapTarget: () => {
+        target = null;
+      },
+      controlMenu,
+      gamepadSelection: ["", "", "", ""],
+      getRemapTarget: () => target,
+      isRemapping: () => target !== null,
+      settingsMenu,
+      updateCheatUI: vi.fn(),
+    },
+    keyMap: { 65: "a" },
+    saveSettings: vi.fn(),
+  };
+  const menu = runInNewContext(`${PLAYER_MENU_SCRIPT}; createPlayerMenu(() => emulator);`, {
+    emulator,
+    Event,
+    MouseEvent,
+  }) as { read: () => PlayerMenuData; commands: Commands };
+  return { emulator, menu, settingsMenu };
+};
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("player menu frame script", () => {
+  it("reads a setting whose category has the same name, and picks an option by pressing it", () => {
+    const { menu, settingsMenu } = startMenu();
+    expect(menu.read().sections).toEqual([
+      {
+        settings: [
+          {
+            choices: [
+              { label: "Enabled", value: "enabled" },
+              { label: "Disabled", value: "disabled" },
+            ],
+            id: "Virtual Gamepad/Virtual Gamepad",
+            info: "",
+            label: "Virtual Gamepad",
+            restart: false,
+            value: "enabled",
+          },
+        ],
+        title: "Virtual Gamepad",
+      },
+    ]);
+    const disabled = settingsMenu.querySelector<HTMLButtonElement>('[ejs_value="disabled"]');
+    const press = vi.fn();
+    disabled?.addEventListener("click", press);
+    menu.commands.setting?.({ id: "Virtual Gamepad/Virtual Gamepad", value: "disabled" });
+    expect(press).toHaveBeenCalledTimes(1);
+  });
+
+  it("binds a key to the control that is waiting", () => {
+    const { emulator, menu } = startMenu();
+    menu.commands["bind-start"]?.({ id: 8, player: 0 });
+    expect(menu.read().binding).toEqual({ id: 8, player: 0 });
+    menu.commands["bind-key"]?.(999);
+    expect(menu.read().binding).not.toBeNull();
+    menu.commands["bind-key"]?.(65);
+    expect(menu.read().binding).toBeNull();
+    expect(menu.read().controls[0]?.players[0]).toEqual({ autofire: false, key: "a", pad: "" });
+    menu.commands["bind-clear"]?.({ id: 8, player: 0 });
+    expect(menu.read().controls[0]?.players[0]?.key).toBe("");
+    expect(emulator.saveSettings).toHaveBeenCalledTimes(2);
+  });
+
+  it("adds and removes cheats, and keeps the built-in ones", () => {
+    const { emulator, menu } = startMenu();
+    menu.commands["cheat-add"]?.({ code: "BBBB", name: "Lives" });
+    menu.commands["cheat-remove"]?.(0);
+    expect(menu.read().cheats.map((cheat) => cheat.name)).toEqual(["Built in", "Lives"]);
+    menu.commands["cheat-remove"]?.(1);
+    expect(menu.read().cheats.map((cheat) => cheat.name)).toEqual(["Built in"]);
+    expect(emulator.cheatChanged).toHaveBeenCalledWith(false, "BBBB", 1);
+  });
+});

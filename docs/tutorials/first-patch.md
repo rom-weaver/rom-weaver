@@ -63,9 +63,9 @@ Your browser downloads a new ROM. The sample ROM you started from is untouched.
 
 ## Step 4: check that you got the right bytes
 
-1. Keep the downloaded ROM, then open [Identify](https://rom-weaver.com/identify-rom).
-2. Add the downloaded ROM and wait for checksumming to finish.
-3. Open **Checks** on its ROM card and compare its SHA-1 with the value below.
+1. Keep the downloaded ROM, then open [Checksum file](https://rom-weaver.com/file-checksum).
+2. Add the downloaded ROM and wait for **Checksums** to show the results.
+3. Paste the SHA-1 below into **Compare with an expected checksum** and read the result under the field.
 
 The finished sample displays `ROM WEAVER`. Its SHA-1 is:
 
@@ -73,7 +73,7 @@ The finished sample displays `ROM WEAVER`. Its SHA-1 is:
 844b844c845dc99aa4f13a83b6c9cf639684ae8a
 ```
 
-For a tool that reports SHA-256, the same file has this value:
+To check SHA-256 instead, select **SHA-256** on the same page, then **Calculate SHA-256**. The same file has this value:
 
 ```text
 7ac8001dcbcbff45cd5cebb5b0655192021fbbdf27533aa961347194ab3e836e

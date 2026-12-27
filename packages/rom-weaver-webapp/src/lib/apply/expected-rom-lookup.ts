@@ -2,6 +2,8 @@ import type { ParsedWeaveChecks } from "../../types/weave.ts";
 import type { ParsedIdentifyResolution } from "../../types/identify.ts";
 
 type ExpectedRomLookupOptions = {
+  /** Report ROM hack website links with each match. */
+  includeHackLinks?: boolean;
   onProgress?: (progress: { label?: string; message?: string; percent?: number | null }) => void;
   signal?: AbortSignal;
 };

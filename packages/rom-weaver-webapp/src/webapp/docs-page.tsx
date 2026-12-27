@@ -8,7 +8,8 @@ import { CHANNEL_BADGE } from "./build-channel.ts";
 import { RelatedStrip } from "./components/related-strip.tsx";
 import { DocsToolLinks } from "./components/docs-tool-links.tsx";
 import { DocsConvertPicker } from "./components/docs-convert-picker.tsx";
-import { useRomWeaverAssetBaseUrl } from "../public/react/settings-context.tsx";
+import type { Localizer } from "../presentation/localization/index.ts";
+import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "../public/react/settings-context.tsx";
 import {
   createDocsSeoMetadata,
   DOC_LANGUAGE_NAMES,
@@ -17,12 +18,19 @@ import {
   readDocsSlugFromPathname,
 } from "./docs-routing.mjs";
 import { APP_BASE_PATH } from "./app-base.ts";
-import { appPathHref } from "./app-routes.ts";
+import { appPathHref, DOCS_PAGE_TITLE_ID } from "./app-routes.ts";
 import { findSearchLiteral, findSearchToken } from "./docs-search.mjs";
 import { AUTHORED_SAMPLE_BASE, rebaseRootUrls, retargetSampleUrls } from "./docs-sample-origin.ts";
 import { DocsBar } from "./docs-bar.tsx";
 import { focusMainLanding } from "./focus-main.ts";
-import { docShelfFor, docsLabelFor, useDocsAudience, type DocsAudience } from "./docs-navigation.tsx";
+import {
+  docShelfFor,
+  docsLabelFor,
+  docsNeighbours,
+  shelfTitle,
+  useDocsAudience,
+  type DocsAudience,
+} from "./docs-navigation.tsx";
 import { GITHUB_URL } from "./project-links.ts";
 import { useAppBaseUrl } from "./use-app-base-url.ts";
 import { useReadingProgress } from "./use-reading-progress.ts";
@@ -33,7 +41,7 @@ type DocRoute = (typeof DOC_ROUTES)[number];
 
 const logger = createLogger("docs-page");
 
-/** Translations are reached from their English guide, so shelves and reading order list only the originals. */
+/** Translations are reached from their English guide, so shelves list only the originals. */
 const ENGLISH_DOC_ROUTES = DOC_ROUTES.filter((route) => !route.locale);
 /** Shelves are fixed at build time; the route table never changes at runtime. */
 const DOC_SHELVES = groupDocRoutes(ENGLISH_DOC_ROUTES);
@@ -95,10 +103,11 @@ const adoptPrerenderedDocsHtml = () => {
 
 adoptPrerenderedDocsHtml();
 
-const DocsMarkdown = ({ html }: { html: string }) => (
+const DocsMarkdown = ({ html, id }: { html: string; id?: string }) => (
   <div
     className="docs-markdown"
     data-docs-markdown=""
+    id={id}
     // Committed repository Markdown, rendered to HTML at build time by
     // the same parser that feeds the prerendered page.
     // biome-ignore lint/security/noDangerouslySetInnerHtml: trusted repository Markdown is the page source
@@ -221,13 +230,17 @@ const SectionRail = ({
   initializing: boolean;
   route: DocRoute;
 }) => {
+  const localizer = useUiLocalizer();
   const appBaseUrl = useAppBaseUrl();
-  const parts = [{ id: null, label: "Introduction" }, ...route.sections];
+  const onThisPage = localizer.message("ui.docs.onThisPage");
+  const parts = [{ id: null, label: localizer.message("ui.docs.introduction") }, ...route.sections];
   return (
-    <nav aria-label="On this page" className={initializing ? "warp-rail is-initializing" : "warp-rail"}>
+    <nav aria-label={onThisPage} className={initializing ? "warp-rail is-initializing" : "warp-rail"}>
       <p className="warp-rail-title">
-        <span>{docShelfFor(route.slug)?.title ?? "On this page"}</span>
-        <span className="warp-rail-count">{`${activeIndex + 2} of ${parts.length}`}</span>
+        <span>{shelfTitle(docShelfFor(route.slug), localizer) ?? onThisPage}</span>
+        <span className="warp-rail-count">
+          {localizer.message("ui.docs.partOf", { current: activeIndex + 2, total: parts.length })}
+        </span>
       </p>
       <ol className="warp-rail-list">
         {parts.map((part, index) => (
@@ -256,11 +269,14 @@ const SectionRail = ({
 
 /** Links to the same guide in its other languages; renders nothing for a guide with no translation. */
 const DocsLanguageLinks = ({ slug }: { slug: string }) => {
+  const localizer = useUiLocalizer();
   const appBaseUrl = useAppBaseUrl();
   const others = docLanguageAlternates(slug).filter((alternate) => alternate.slug !== slug);
   if (others.length === 0) return null;
+  const label = localizer.message("ui.docs.languages");
   return (
-    <nav aria-label="Languages" className="docs-crumb">
+    <nav aria-label={label} className="docs-crumb">
+      <span aria-hidden="true">{`${label}:`}</span>
       {others.map((alternate) => (
         <a
           href={appPathHref(alternate.slug, appBaseUrl)}
@@ -350,12 +366,6 @@ const DocsFaqPreview = () => {
   );
 };
 
-/** Reading order is route order, which is the order the shelves themselves list. */
-const docsNeighbour = (slug: string, step: -1 | 1) => {
-  const index = ENGLISH_DOC_ROUTES.findIndex((entry) => entry.slug === slug);
-  return index < 0 ? undefined : ENGLISH_DOC_ROUTES[index + step];
-};
-
 /** One end-of-guide step: the direction it goes, and the page it lands on. */
 const OnwardLink = ({
   audience,
@@ -364,12 +374,14 @@ const OnwardLink = ({
 }: {
   audience: DocsAudience;
   direction: "next" | "previous";
-  route: DocRoute;
+  route: { label: string; slug: string };
 }) => {
+  const localizer = useUiLocalizer();
   const appBaseUrl = useAppBaseUrl();
+  const directionLabel = localizer.message(direction === "next" ? "ui.docs.next" : "ui.docs.previous");
   return (
     <a
-      aria-label={`${direction === "next" ? "Next" : "Previous"}: ${docsLabelFor(route, audience)}`}
+      aria-label={`${directionLabel}: ${docsLabelFor(route, audience)}`}
       className="docs-step"
       data-direction={direction}
       href={appPathHref(route.slug, appBaseUrl)}
@@ -383,7 +395,7 @@ const OnwardLink = ({
     >
       {direction === "previous" ? <ChevronLeft aria-hidden="true" /> : null}
       <span className="docs-step-copy">
-        <small>{direction === "next" ? "Next" : "Previous"}</small> <b>{docsLabelFor(route, audience)}</b>
+        <small>{directionLabel}</small> <b>{docsLabelFor(route, audience)}</b>
       </span>
       {direction === "next" ? <ChevronRight aria-hidden="true" /> : null}
     </a>
@@ -394,18 +406,18 @@ const OnwardLink = ({
  * The end of the guide: the way on, the way back, and (on phones, where the
  * sidebar is not there to glance at) the way back up.
  *
- * Reading order is route order, so the pair is the shelf's own sequence. A guide
+ * The pair follows the sidebar's order for the reader's audience. A guide
  * that closes on a hand-written onward link still keeps it - that link says why
  * to go somewhere, and these two say where you are in the sequence.
  */
 const ArticleEnd = ({ onSelectTab, slug }: { onSelectTab?: (id: string) => void; slug: string }) => {
+  const localizer = useUiLocalizer();
   const route = findDocsRoute(slug);
   const [audience] = useDocsAudience(slug);
-  const previous = docsNeighbour(slug, -1);
-  const next = docsNeighbour(slug, 1);
+  const { next, previous } = docsNeighbours(slug, audience);
   return (
     <footer className="docs-footer">
-      <nav aria-label="Guide pages" className="docs-onward">
+      <nav aria-label={localizer.message("ui.docs.guidePages")} className="docs-onward">
         {previous ? (
           <OnwardLink audience={audience} direction="previous" route={previous} />
         ) : (
@@ -414,7 +426,7 @@ const ArticleEnd = ({ onSelectTab, slug }: { onSelectTab?: (id: string) => void;
         {/* Scroll without changing the URL fragment; scrollTo honors the page scroll behavior. */}
         <button className="docs-to-top" onClick={() => window.scrollTo({ top: 0 })} type="button">
           <ArrowUpToLine aria-hidden="true" />
-          Back to top
+          {localizer.message("ui.docs.backToTop")}
         </button>
         {next ? <OnwardLink audience={audience} direction="next" route={next} /> : <span className="docs-step-gap" />}
       </nav>
@@ -425,7 +437,7 @@ const ArticleEnd = ({ onSelectTab, slug }: { onSelectTab?: (id: string) => void;
           rel="noreferrer"
           target="_blank"
         >
-          Suggest changes on GitHub
+          {localizer.message("ui.docs.suggestChanges")}
         </a>
       )}
       {onSelectTab ? <RelatedStrip entryKey={route.englishSlug ?? route.slug} onSelectTab={onSelectTab} /> : null}
@@ -453,13 +465,20 @@ const clearDocsHighlightParam = () => {
   window.history.replaceState(window.history.state, "", url);
 };
 
-const setDocsCopyState = (button: HTMLButtonElement, state: "copied" | "failed" | null) => {
+const DOCS_COPY_LABELS = { copied: "ui.docs.copied", failed: "ui.docs.copyFailed" } as const;
+
+const setDocsCopyState = (
+  button: HTMLButtonElement,
+  state: keyof typeof DOCS_COPY_LABELS | null,
+  localizer: Localizer,
+) => {
   if (state) button.dataset.copyState = state;
   else delete button.dataset.copyState;
+  const name = localizer.message(state ? DOCS_COPY_LABELS[state] : "ui.docs.copyCode");
   const label = button.querySelector<HTMLElement>("[data-docs-copy-label]");
-  if (label) label.textContent = state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : "";
-  button.title = state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : "Copy code";
-  button.setAttribute("aria-label", state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : "Copy code");
+  if (label) label.textContent = state ? name : "";
+  button.title = name;
+  button.setAttribute("aria-label", name);
 };
 
 const startsAtOrAfterHeading = (element: Element, heading: Element | null) =>
@@ -524,6 +543,7 @@ const DocsPage = ({
   onSelectTab?: (id: string) => void;
   slug: string;
 }) => {
+  const localizer = useUiLocalizer();
   const targetRoute = findDocsRoute(slug);
   const targetHtml = useDocsHtml(targetRoute.slug, active);
   // The reader stays on the guide they can see: a navigation to a page whose
@@ -563,10 +583,9 @@ const DocsPage = ({
       button.type = "button";
       button.className = "docs-copy-button";
       button.dataset.docsCopy = "";
-      button.title = "Copy code";
-      button.setAttribute("aria-label", "Copy code");
       button.innerHTML =
         '<svg aria-hidden="true" class="docs-copy-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg><svg aria-hidden="true" class="docs-copy-check" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d="m20 6-11 11-5-5"></path></svg><span class="sr-only" data-docs-copy-label aria-live="polite"></span>';
+      setDocsCopyState(button, null, localizer);
       container.prepend(button);
       return button;
     });
@@ -575,7 +594,7 @@ const DocsPage = ({
       if (previous) clearTimeout(previous);
       const timer = setTimeout(() => {
         timers.delete(button);
-        setDocsCopyState(button, null);
+        setDocsCopyState(button, null, localizer);
       }, delay);
       timers.set(button, timer);
     };
@@ -585,12 +604,12 @@ const DocsPage = ({
         if (!value) return;
         copyToClipboard(value).then(
           () => {
-            setDocsCopyState(button, "copied");
+            setDocsCopyState(button, "copied", localizer);
             scheduleReset(button, 1100);
           },
           (error) => {
             logger.trace("Documentation code copy failed", { message: String(error) });
-            setDocsCopyState(button, "failed");
+            setDocsCopyState(button, "failed", localizer);
             scheduleReset(button, 1600);
           },
         );
@@ -603,7 +622,7 @@ const DocsPage = ({
       for (const timer of timers.values()) clearTimeout(timer);
       for (const button of buttons) button.remove();
     };
-  }, [active, html]);
+  }, [active, html, localizer]);
   useEffect(() => {
     if (!active) return;
     syncDocsSeoMetadata(route);
@@ -648,10 +667,10 @@ const DocsPage = ({
         ) : null}
         <section className="docs-panel">
           {hub ? null : (
-            <nav aria-label="Breadcrumb" className="docs-crumb">
-              <a href={appPathHref(HUB_SLUG, appBaseUrl)}>Docs</a>
+            <nav aria-label={localizer.message("ui.docs.breadcrumb")} className="docs-crumb">
+              <a href={appPathHref(HUB_SLUG, appBaseUrl)}>{localizer.message("ui.nav.docs")}</a>
               <span aria-hidden="true">/</span>
-              <span>{docShelfFor(route.slug)?.title}</span>
+              <span>{shelfTitle(docShelfFor(route.slug), localizer)}</span>
             </nav>
           )}
           <DocsLanguageLinks slug={route.slug} />
@@ -668,7 +687,7 @@ const DocsPage = ({
                 markup while placing crawlable tool links directly below it. */}
             {html.includes("</h1>") ? (
               <>
-                <DocsMarkdown html={html.slice(0, html.indexOf("</h1>") + 5)} />
+                <DocsMarkdown html={html.slice(0, html.indexOf("</h1>") + 5)} id={DOCS_PAGE_TITLE_ID} />
                 <DocsConvertPicker onFiles={onConvertFiles} slug={route.slug} />
                 <DocsToolLinks slug={route.englishSlug ?? route.slug} />
                 <DocsMarkdown html={html.slice(html.indexOf("</h1>") + 5)} />

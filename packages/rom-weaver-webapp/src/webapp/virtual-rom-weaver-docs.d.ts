@@ -22,6 +22,8 @@ declare module "virtual:rom-weaver-docs" {
     label: string;
     /** BCP 47 language of a translation; absent for the English original. */
     locale?: string;
+    /** Search-result title, where it differs from the page heading. */
+    metaTitle?: string;
     sections: readonly DocSection[];
     slug: string;
     source: string;

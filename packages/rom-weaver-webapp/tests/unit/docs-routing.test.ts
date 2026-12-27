@@ -95,12 +95,15 @@ describe("groupDocNavigationRoutes", () => {
   it("uses a bounded, coherent set of sidebar shelves", () => {
     expect(shelves.map((shelf) => shelf.title)).toEqual([
       "Start here",
-      "Walkthroughs",
+      "Tutorials",
       "Patching & weaves",
+      "Patch by console",
       "ROM checks",
+      "Play & test",
       "Conversion & files",
       "Disc images & playlists",
-      "Saves",
+      "Edit saves",
+      "Create & convert saves",
       "Cheats",
       "Setup & offline",
       "Troubleshooting",
@@ -111,7 +114,7 @@ describe("groupDocNavigationRoutes", () => {
       "Legal",
     ]);
     expect(
-      shelves.slice(2, 10).every((shelf) => shelf.routes.length <= (shelf.title === "Patching & weaves" ? 13 : 9)),
+      shelves.slice(2, 13).every((shelf) => shelf.routes.length <= (shelf.title === "Patching & weaves" ? 13 : 9)),
     ).toBe(true);
     expect(shelves.some((shelf) => shelf.title === "How-to guides")).toBe(false);
   });
@@ -122,10 +125,13 @@ describe("groupDocNavigationRoutes", () => {
       .filter((shelf) =>
         [
           "Patching & weaves",
+          "Patch by console",
           "ROM checks",
+          "Play & test",
           "Conversion & files",
           "Disc images & playlists",
-          "Saves",
+          "Edit saves",
+          "Create & convert saves",
           "Cheats",
           "Setup & offline",
           "Troubleshooting",
@@ -136,8 +142,24 @@ describe("groupDocNavigationRoutes", () => {
     expect(new Set(topicSlugs)).toEqual(new Set(howToSlugs));
   });
 
+  it("shelves the console patch guides together and save conversion with saves", () => {
+    const slugsOn = (title: string) =>
+      shelves.find((shelf) => shelf.title === title)?.routes.map((route) => route.slug);
+    expect(slugsOn("Patch by console")).toEqual([
+      "docs/patch-gamecube-wii-games",
+      "docs/patch-ps2-games",
+      "docs/patch-3ds-roms",
+    ]);
+    expect(slugsOn("Create & convert saves")).toEqual([
+      "docs/create-game-saves-browser",
+      "docs/convert-game-saves-browser",
+      "docs/create-game-saves-cli",
+      "docs/convert-game-saves-cli",
+    ]);
+  });
+
   it("keeps tutorials separate from the source-folder grouping", () => {
-    const practice = shelves.find((shelf) => shelf.title === "Walkthroughs");
+    const practice = shelves.find((shelf) => shelf.title === "Tutorials");
     expect(practice?.routes.map((route) => route.slug)).toEqual([
       "docs/get-started",
       "docs/patch-compressed-disc",
