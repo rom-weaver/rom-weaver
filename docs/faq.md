@@ -94,7 +94,7 @@ Open [Save Editor](https://rom-weaver.com/rom-save-editor) from the app navigati
 
 ### Which page should I use?
 
-[Apply a ROM patch](how-to/apply-rom-patches.md), or [practise with supplied files](tutorials/first-patch.md).
+[How to patch a ROM](how-to/apply-rom-patches.md), or [practise with supplied files](tutorials/first-patch.md).
 
 ### How do I apply a BPS, IPS, UPS, or xdelta patch?
 
