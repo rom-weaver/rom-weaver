@@ -74,7 +74,9 @@ const useWeavePlayRun = (
 ): WeavePlayStatus | null => {
   const { benchBusy, cancel, playRequestRef, requested } = play;
   const status = requested ? getStatus(state) : null;
-  playRequestRef.current = requested ? { msu1Files: state.msu1Files, onPlayed: cancel } : null;
+  playRequestRef.current = requested
+    ? { keepDownload: status !== "waiting", msu1Files: state.msu1Files, onPlayed: cancel }
+    : null;
   const startedKeyRef = useRef<string | null>(null);
   const hadPatchesRef = useRef(false);
   const runRef = useRef(run);

@@ -92,7 +92,7 @@ If a game misbehaves with the cartridge, select **Menu**, then open **Core optio
 2. Drop the [weave](../explanation/bundles.md) onto the page. Add the matching ROM with it if the weave does not include one.
 3. rom-weaver applies the weave on the Apply page, then opens the game. It does not download the result; download it from Apply if you want the file.
 
-A weave with optional patches or recorded cheats stops on Apply first. Make your choices, then apply it to play. A weave without its ROM waits there until you add it.
+A weave with optional patches or recorded cheats stops on Apply first. Make your choices, then apply it to play. That run follows your download setting. A weave without its ROM waits there until you add it.
 
 To link straight to a game, open a hosted weave on the Emulator page: `https://rom-weaver.com/rom-emulator?weave=<weave URL>`.
 

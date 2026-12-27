@@ -97,7 +97,7 @@ import {
 import { patchInputOverridesForRuntime, resolvePatchInputBases, type PatchInputBasis } from "./patch-input-basis.ts";
 import { useUnifiedApplyDrop } from "./use-unified-apply-drop.ts";
 import { useWeavePlay, useWeavePlayBench } from "./use-weave-play.ts";
-import { WeavePlayNotice } from "./weave-play-notice.tsx";
+import { withWeavePlayNotice } from "./weave-play-notice.tsx";
 import { createWorkflowFormError, getReactBinarySourceFileName, toReactProgressEvent } from "./workflow-adapters.ts";
 import { usePageDropForwarder } from "./workflow-form-effects.ts";
 import { createReactWorkflowId } from "./workflow-form-utils.ts";
@@ -2184,12 +2184,11 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
 
   return (
     <>
-      <WeavePlayNotice status={weaveBench.status} />
       <ApplyWorkflowFormView
         cheatsPage={props.cheatsPage}
         mode={mode}
         combinedPatch={combinedPatch}
-        createModeControls={props.createModeControls}
+        createModeControls={withWeavePlayNotice(weaveBench.status, props.createModeControls)}
         createCheatSampleRequestId={props.createCheatSampleRequestId}
         onPracticeDrop={(files) => handleUnifiedDrop(files)}
         cheats={({ headerStripConflict, renderStack }) => (

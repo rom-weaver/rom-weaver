@@ -355,8 +355,10 @@ type PostApplyActionsResult = {
   tested: boolean;
 };
 
-/** A weave waiting to be played: its run opens the Emulator instead of starting a download. */
+/** A weave waiting to be played: its run opens the Emulator. */
 type PlayRequest = {
+  /** The visitor runs Apply themselves, so their download setting still counts. */
+  keepDownload: boolean;
   msu1Files?: File[];
   onPlayed: () => void;
 };
@@ -494,12 +496,12 @@ const runPostApplyActions = async ({
   return { downloaded, tested: true };
 };
 
-/** A weave waiting to be played opens the Emulator and starts no download, whatever the settings say. */
+/** A weave waiting to be played opens the Emulator, and a run that starts by itself downloads nothing. */
 const runPostApplyFor = async (play: PlayRequest | null | undefined, options: PostApplyActionsOptions) => {
   if (!play) return runPostApplyActions(options);
   const result = await runPostApplyActions({
     ...options,
-    downloadBehavior: "show",
+    downloadBehavior: play.keepDownload ? options.downloadBehavior : "show",
     setCurrentGame: (id) => {
       if (options.core === "snes" && play.msu1Files?.length) setMsu1Files(id, play.msu1Files);
       options.setCurrentGame(id);
