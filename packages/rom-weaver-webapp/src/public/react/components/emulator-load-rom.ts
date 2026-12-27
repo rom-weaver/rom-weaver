@@ -205,10 +205,11 @@ const multiTrackSaturnDisc = async (
   if (core !== "segaSaturn") return undefined;
   for (const cue of outputs.filter((output) => /\.cue$/i.test(output.fileName))) {
     const { files, tracks } = await readCueSheet(cue, readOutput);
-    if (!files.includes(baseName(chosen.fileName))) continue;
-    if (tracks.length < 2) return undefined;
+    if (tracks.length < 2) continue;
+    // The sheet names the stored files. `fileName` drops "(Track 1)" from a split disc's first track.
+    if (!files.includes(baseName(chosen.path))) continue;
     const names = [...new Set(files)];
-    const found = names.flatMap((name) => outputs.find((output) => baseName(output.fileName) === name) ?? []);
+    const found = names.flatMap((name) => outputs.find((output) => baseName(output.path) === name) ?? []);
     return found.length === names.length ? { cue, tracks: found } : undefined;
   }
   return undefined;

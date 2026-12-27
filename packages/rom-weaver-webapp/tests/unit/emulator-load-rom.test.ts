@@ -290,14 +290,16 @@ describe("CHD disc images", () => {
       entries: [],
       platform: "Sega Saturn",
     });
-    const disc = (fileName: string, size: number, sha1: string) => ({
+    const disc = (stored: string, size: number, sha1: string) => ({
       checksums: { sha1 },
       dispose: workflowMocks.outputDispose,
-      fileName,
+      // As the engine reports them: a split disc's first track loses "(Track 1)" from its name, not from its file.
+      fileName: stored.replace(" (Track 1)", ""),
+      path: `/work/${stored}`,
       size,
     });
     const cue = disc("Game.cue", 100, "9".repeat(40));
-    const tracks = bins.map((fileName, index) => disc(fileName, 2352, `${index + 1}`.repeat(40)));
+    const tracks = bins.map((stored, index) => disc(stored, 2352, `${index + 1}`.repeat(40)));
     workflowMocks.ingestRom.mockResolvedValueOnce({
       outputs: [...tracks, cue],
       result: { assets: [{ copiedInPlace: false }] },
