@@ -3,43 +3,47 @@ on:
   workflow_dispatch:
     inputs:
       mutation_shard:
-        description: Zero-based i/n shard, comma-separated shard indices (e.g. 1,3,4), or all (64 shards, 11 at a time)
+        description: Zero-based i/n shard, comma-separated shard indices (e.g. 1,3,4), or all (98 shards, 20 at a time)
         type: string
-        default: "0/64"
+        default: "0/98"
       mutation_only:
         description: Run only the selected mutation shards and skip the other deep quality lanes
         type: boolean
         default: false
   schedule:
-    # Half the mutation shards each day (scripts/quality-deep-plan.mjs), and the
-    # other lanes on Thursday. quality-deep-rotation.yml runs on Friday.
-    - cron: "0 8 * * 3"
-    - cron: "0 8 * * 4"
+    # Every day, for 3 AM Eastern (scripts/ci/wait-until-night.mjs): one seventh of the
+    # mutation shards (scripts/quality-deep-plan.mjs), and the other lanes on Thursday.
+    - cron: "17 0 * * 0-3,5,6"
+    - cron: "17 0 * * 4"
 permissions:
   contents: read
 concurrency:
-  group: quality-deep-${{ github.ref }}-${{ (github.event_name == 'schedule' || inputs.mutation_shard == 'all') && 'sweep' || format('shard-{0}', inputs.mutation_shard || '0/64') }}
+  group: quality-deep-${{ github.ref }}-${{ (github.event_name == 'schedule' || inputs.mutation_shard == 'all') && 'sweep' || format('shard-{0}', inputs.mutation_shard || '0/98') }}
   cancel-in-progress: true
 jobs:
   plan-mutation:
     name: Plan mutation shards
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # Up to 5 hours of waiting for the night.
+    timeout-minutes: 310
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
     steps:
       - uses: actions/checkout@v7
+      - name: Wait until 3 AM Eastern
+        if: github.event_name == 'schedule' && github.run_attempt == 1
+        run: node scripts/ci/wait-until-night.mjs
       - name: Plan mutation shard matrix
         id: plan
         env:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
-          MUTATION_SCHEDULE: ${{ github.event.schedule || '' }}
           MUTATION_SHARD: ${{ inputs.mutation_shard || '' }}
         run: node scripts/quality-deep-plan.mjs
 
   assurance:
+    needs: plan-mutation
     name: Deep quality (${{ matrix.signal }})
-    if: github.event.schedule == '0 8 * * 4' || (github.event_name != 'schedule' && !inputs.mutation_only)
+    if: github.event.schedule == '17 0 * * 4' || (github.event_name != 'schedule' && !inputs.mutation_only)
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
@@ -118,8 +122,8 @@ jobs:
     timeout-minutes: 360
     strategy:
       fail-fast: false
-      # With the fuzz job, 12 of the 20 pooled runners: pull requests need the rest.
-      max-parallel: 11
+      # All of a day's shards at once, so they end by 6 AM.
+      max-parallel: 20
       matrix:
         shard: ${{ fromJSON(needs.plan-mutation.outputs.shards) }}
     steps:
@@ -151,8 +155,9 @@ jobs:
           if-no-files-found: ignore
 
   browser:
+    needs: plan-mutation
     name: Deep quality (browser lifecycle and resources)
-    if: github.event.schedule == '0 8 * * 4' || (github.event_name != 'schedule' && !inputs.mutation_only)
+    if: github.event.schedule == '17 0 * * 4' || (github.event_name != 'schedule' && !inputs.mutation_only)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:

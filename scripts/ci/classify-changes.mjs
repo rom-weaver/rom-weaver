@@ -51,6 +51,7 @@ export const REPO_LINT_CI_HELPERS = new Set([
   "scripts/ci/release-notes-status.mjs",
   "scripts/ci/rerun-infra-failures.mjs",
   "scripts/ci/semver-plan.mjs",
+  "scripts/ci/wait-until-night.mjs",
 ]);
 
 // Root scripts that no build, image, or CI job imports or runs on a pull

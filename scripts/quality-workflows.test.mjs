@@ -132,7 +132,8 @@ test("nightly and deep quality lanes remain bounded and upload artifacts", () =>
     "properties",
   ]);
   assert.equal(deep.on.pull_request, undefined);
-  assert.deepEqual(deep.on.schedule, [{ cron: "0 8 * * 3" }, { cron: "0 8 * * 4" }]);
+  // Together the two entries start one run on every day of the week.
+  assert.deepEqual(deep.on.schedule, [{ cron: "17 0 * * 0-3,5,6" }, { cron: "17 0 * * 4" }]);
 });
 
 test("deep mutation plans shards dynamically, runs 1 worker per runner, and supports mutation-only dispatches", () => {
@@ -141,16 +142,18 @@ test("deep mutation plans shards dynamically, runs 1 worker per runner, and supp
   const sweep = deep.jobs["mutation-sweep"];
   assert.equal(sweep.needs, "plan-mutation");
   assert.equal(sweep.strategy.matrix.shard, "${{ fromJSON(needs.plan-mutation.outputs.shards) }}");
-  assert.equal(sweep.strategy["max-parallel"], 11);
+  // A day's 14 shards all start at once, so they end within the night.
+  assert.equal(sweep.strategy["max-parallel"], 20);
   assert.equal(
-    plan.steps.find((step) => step.id === "plan").env.MUTATION_SCHEDULE,
-    "${{ github.event.schedule || '' }}",
+    plan.steps.find((step) => step.id === "plan").env.GITHUB_EVENT_NAME,
+    "${{ github.event_name }}",
   );
-  // The other lanes run on one of the two scheduled days, not both.
+  // The other lanes run once a week, after the plan job has waited for the night.
   for (const { if: condition } of [deep.jobs.assurance, deep.jobs.browser]) {
-    assert.ok(condition.includes("github.event.schedule == '0 8 * * 4'"));
+    assert.ok(condition.includes("github.event.schedule == '17 0 * * 4'"));
     assert.ok(condition.includes("github.event_name != 'schedule'"));
   }
+  for (const job of [deep.jobs.assurance, deep.jobs.browser]) assert.equal(job.needs, "plan-mutation");
   assert.equal(sweep["timeout-minutes"], 360);
   assert.match(deep.concurrency.group, /sweep/);
   assert.match(deep.concurrency.group, /inputs\.mutation_shard/);
@@ -165,8 +168,8 @@ test("deep mutation plans shards dynamically, runs 1 worker per runner, and supp
   assert.equal(ciMutation.env.QUALITY_MUTATION_JOBS, "1");
 });
 
-test("rotating mutation lanes run the day after the sweep and leave runners for pull requests", () => {
-  assert.deepEqual(rotation.on.schedule, [{ cron: "0 8 * * 5" }]);
+test("rotating mutation lanes run every day and leave runners for the other nightly tests", () => {
+  assert.deepEqual(rotation.on.schedule, [{ cron: "27 0 * * *" }]);
   assert.equal(rotation.on.pull_request, undefined);
   assert.equal(rotation.on.workflow_dispatch.inputs.rotation.default, "current");
   // A shared group would let one weekly run cancel the other.
@@ -178,7 +181,7 @@ test("rotating mutation lanes run the day after the sweep and leave runners for 
   const step = plan.steps.find(({ id }) => id === "rotation");
   assert.equal(step.run, "node scripts/quality-deep-plan.mjs rotation");
   assert.equal(step.env.MUTATION_ROTATION, "${{ inputs.rotation || 'current' }}");
-  // The schedule has no inputs, so it must run the whole week.
+  // The schedule has no inputs, so it must run its whole part of the week.
   assert.equal(rotation.on.workflow_dispatch.inputs.sample.default, "");
   assert.equal(step.env.MUTATION_SAMPLE, "${{ inputs.sample || '' }}");
   let runners = 0;
@@ -189,6 +192,8 @@ test("rotating mutation lanes run the day after the sweep and leave runners for 
     const job = rotation.jobs[name];
     assert.equal(plan.outputs[output], `\${{ steps.rotation.outputs.${output} }}`);
     assert.equal(job.needs, "plan");
+    // An empty matrix fails the run, and a week has fewer webapp shards than days.
+    assert.equal(job.if, `needs.plan.outputs.${output} != '[]'`);
     assert.equal(job.strategy.matrix.shard, `\${{ fromJSON(needs.plan.outputs.${output}) }}`);
     assert.equal(job.strategy["fail-fast"], false);
     assert.ok(job.steps.find(({ id }) => id === "mutation").run.includes(command));
