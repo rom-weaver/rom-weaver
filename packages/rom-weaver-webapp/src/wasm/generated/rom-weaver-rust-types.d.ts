@@ -472,6 +472,8 @@ export type IdentifyTitleSearchResult = { matches: Array<IdentifyTitleSearchMatc
 
 export type IdentifyDatabaseDirCommand = { database_dir?: string, };
 
+export type SetupCommand = { database_dir?: string, from?: string, force?: boolean, };
+
 export type IdentifyDatabaseSystemCommand = { system: string, database_dir?: string, };
 
 export type IdentifyDatabaseGroupCommand = { group: string, from?: string, database_dir?: string, };
