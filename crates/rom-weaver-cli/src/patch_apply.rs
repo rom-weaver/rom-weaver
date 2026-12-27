@@ -406,6 +406,18 @@ impl CliApp {
         if let Some(outcome) = self.plan_dry_run(&command) {
             return outcome;
         }
+        if let Err(error) = self.plan_patch_apply_select(&args) {
+            return self.finish(
+                "patch-apply",
+                OperationReport::failed_with_error(
+                    OperationFamily::Patch,
+                    None,
+                    "prepare",
+                    error,
+                    None,
+                ),
+            );
+        }
         let original_input = args.input.clone();
         if let Some(outcome) =
             self.validate_patch_apply_output_preflight(&args, None, &original_input, None)
@@ -424,6 +436,71 @@ impl CliApp {
         });
         let report = Self::plan_msu1_pack_beside_output(report, msu1_pack, force);
         self.finish("patch-apply", report)
+    }
+
+    /// Refuse a cheat flag that a weave without cheats leaves unused. The argument parser refuses
+    /// the runs it can judge without reading a weave, with the same exit code.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn refuse_unused_cheat_flag(
+        &self,
+        args: &PatchApplyCommand,
+        weave_resolution: Option<&WeaveApplyResolution>,
+    ) -> Option<AppRunOutcome> {
+        let weave_has_cheats =
+            weave_resolution.is_some_and(|resolution| !resolution.cheats.is_empty());
+        let message = args.unused_cheat_flag(weave_has_cheats)?;
+        debug!(message, "patch apply refused an unused cheat flag");
+        let exit_code = 2;
+        let mut report = OperationReport::failed(
+            OperationFamily::Patch,
+            None,
+            "validate",
+            message.to_string(),
+            None,
+        );
+        report.details = Some(json!({
+            "error": {
+                "code": "cli.invalid_arguments",
+                "message": message,
+                "exit_code": exit_code,
+            },
+        }));
+        Some(AppRunOutcome {
+            exit_code,
+            ..self.finish("patch-apply", report)
+        })
+    }
+
+    /// Refuse a planned `--select` that neither the ROM nor a patch archive can use.
+    pub(super) fn plan_patch_apply_select(&self, args: &PatchApplyCommand) -> Result<()> {
+        self.plan_patch_select(
+            &args.select,
+            &args.input,
+            &args.patches,
+            &args.patch_select,
+            args.no_extract,
+        )
+    }
+
+    /// [`Self::plan_select`] for a ROM and the patches without a `--patch-select` of their own.
+    pub(super) fn plan_patch_select(
+        &self,
+        select: &[String],
+        input: &Path,
+        patches: &[PathBuf],
+        patch_select: &[String],
+        no_extract: bool,
+    ) -> Result<()> {
+        let sources = std::iter::once(input)
+            .chain(
+                patches
+                    .iter()
+                    .enumerate()
+                    .filter(|(index, _)| patch_select.get(*index).is_none_or(String::is_empty))
+                    .map(|(_, patch)| patch.as_path()),
+            )
+            .collect::<Vec<_>>();
+        self.plan_select("--select", select, &sources, no_extract, false)
     }
 
     pub(super) fn run_patch_apply(&self, args: PatchApplyCommand) -> AppRunOutcome {
@@ -522,6 +599,10 @@ impl CliApp {
                 );
             }
         };
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(outcome) = self.refuse_unused_cheat_flag(&args, weave_resolution.as_ref()) {
+            return outcome;
+        }
         let msu1_pack = msu1_pack.or_else(|| {
             weave_resolution
                 .as_mut()
@@ -603,8 +684,30 @@ impl CliApp {
         let mut report = if args.patches.iter().any(|patch| Self::is_dcp_patch(patch)) {
             let mut sources = vec![original_input];
             sources.extend(local_weave);
-            sources.extend(original_patches);
-            self.run_dcp_apply(args, weave_resolution.as_ref(), &sources)
+            // Only the lookup of a `.dcp` inside an archive reads `--select`.
+            let used_select =
+                !zipped_dcp_temp_paths.is_empty() && args.patch_select.iter().all(String::is_empty);
+            let archives = usize::from(used_select);
+            let patch = original_patches.first().unwrap_or(&args.input);
+            match Self::refuse_unused_select(
+                "--select",
+                &args.select,
+                patch,
+                args.no_extract,
+                archives,
+            ) {
+                Ok(()) => {
+                    sources.extend(original_patches);
+                    self.run_dcp_apply(args, weave_resolution.as_ref(), &sources)
+                }
+                Err(error) => OperationReport::failed_with_error(
+                    OperationFamily::Patch,
+                    None,
+                    "validate",
+                    error,
+                    weave_context.single_thread_execution(),
+                ),
+            }
         } else {
             self.run_patch_apply_resolved(RunPatchApplyResolvedInputs {
                 args,

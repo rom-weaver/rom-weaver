@@ -433,6 +433,7 @@ fn in_place_args(dir: &Path, inputs: &[&str], name: Option<&str>) -> PlaylistCom
         compress: false,
         no_sort: false,
         flat: false,
+        force: false,
         codec: None,
         rename_in_place: true,
         mode: None,

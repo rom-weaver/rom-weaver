@@ -482,7 +482,7 @@ export type IdentifyDatabaseInstallCommand = { system?: string, all?: boolean, f
 
 export type IdentifyDatabaseUpdateCommand = { system?: string, from?: string, database_dir?: string, };
 
-export type IdentifyDatabaseCommands = { "type": "list", "args": IdentifyDatabaseDirCommand } | { "type": "status", "args": IdentifyDatabaseDirCommand } | { "type": "path", "args": IdentifyDatabaseDirCommand } | { "type": "remove", "args": IdentifyDatabaseSystemCommand } | { "type": "import-redump", "args": IdentifyDatabaseImportCommand } | { "type": "install-all", "args": IdentifyDatabaseDirCommand } | { "type": "install-group", "args": IdentifyDatabaseGroupCommand } | { "type": "install", "args": IdentifyDatabaseInstallCommand } | { "type": "update", "args": IdentifyDatabaseUpdateCommand };
+export type IdentifyDatabaseCommands = { "type": "list", "args": IdentifyDatabaseDirCommand } | { "type": "status", "args": IdentifyDatabaseDirCommand } | { "type": "path", "args": IdentifyDatabaseDirCommand } | { "type": "remove", "args": IdentifyDatabaseSystemCommand } | { "type": "import-redump", "args": IdentifyDatabaseImportCommand } | { "type": "install-all", "args": SetupCommand } | { "type": "install-group", "args": IdentifyDatabaseGroupCommand } | { "type": "install", "args": IdentifyDatabaseInstallCommand } | { "type": "update", "args": IdentifyDatabaseUpdateCommand };
 
 export type IdentifySubcommands = { "type": "database", "args": IdentifyDatabaseCommands };
 
@@ -625,7 +625,7 @@ bad_tracks: Array<number>,
  */
 ignored: Array<string>, };
 
-export type LplCommand = { input: Array<string>, output: string, threads?: ThreadBudget, db_name?: string, path_prefix?: string, allow_unidentified?: boolean, database?: Array<string>, system?: string, database_dir?: string, };
+export type LplCommand = { input: Array<string>, output: string, force?: boolean, threads?: ThreadBudget, db_name?: string, path_prefix?: string, allow_unidentified?: boolean, database?: Array<string>, system?: string, database_dir?: string, };
 
 export type RetroArchPlaylistItem = {
 /**
@@ -651,7 +651,7 @@ export type PlaylistCommand = {
 /**
  * Browser inputs MUST map original logical paths to their staged paths explicitly.
  */
-staged_paths?: { [key in string]: string }, input: Array<string>, output?: string, name?: string, layout?: PlaylistLayout, mode?: TransferMode, rename?: boolean, compress?: boolean, codec?: string, no_sort?: boolean, flat?: boolean,
+staged_paths?: { [key in string]: string }, input: Array<string>, output?: string, name?: string, layout?: PlaylistLayout, mode?: TransferMode, rename?: boolean, compress?: boolean, codec?: string, no_sort?: boolean, flat?: boolean, force?: boolean,
 /**
  * Plan renaming the discs `<game> (Disc N)` where they are, for the browser to carry out.
  * Only a dry run accepts it.
@@ -1141,7 +1141,7 @@ output_checks?: WeaveChecks | null,
  */
 warnings: Array<string>, };
 
-export type WeaveParseCommand = { input: string, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, output?: string, threads?: ThreadBudget, };
+export type WeaveParseCommand = { input: string, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, output?: string, force?: boolean, threads?: ThreadBudget, };
 
 export type WeaveCreateCommand = { rom?: string,
 /**

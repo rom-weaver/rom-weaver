@@ -113,6 +113,9 @@ mod format_coverage;
 #[path = "cli_smoke/dry_run.rs"]
 mod dry_run;
 
+#[path = "cli_smoke/flag_consistency.rs"]
+mod flag_consistency;
+
 #[path = "cli_smoke/playlist.rs"]
 mod playlist;
 

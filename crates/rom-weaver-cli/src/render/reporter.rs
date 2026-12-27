@@ -169,7 +169,8 @@ impl HumanReporter {
     }
 
     fn render_succeeded(&self, event: &ProgressEvent) {
-        if event.command != "setup" || !self.quiet || commands::is_dry_run(event) {
+        let installs_database = event.command == "setup" || event.stage == "install-all";
+        if !installs_database || !self.quiet || commands::is_dry_run(event) {
             commands::render_success(&self.surface, event, &self.selection);
         }
         if self.verbose {
@@ -210,6 +211,14 @@ impl HumanReporter {
             }
         }
         match event.status {
+            // The files that could be hashed keep their digests; each other one gets its own error.
+            OperationStatus::Failed if commands::has_checksum_files(event) => {
+                for error in commands::render_checksum_files(&self.surface, event, &self.selection)
+                {
+                    self.surface
+                        .error(&format!("error: {}", human_error_text(&error)));
+                }
+            }
             OperationStatus::Succeeded => self.render_succeeded(event),
             OperationStatus::Failed => match commands::trim_failure_lines(event) {
                 Some(lines) => lines.iter().for_each(|line| self.surface.error(line)),

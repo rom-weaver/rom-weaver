@@ -231,9 +231,11 @@ pub enum IdentifyDatabaseCommands {
     ImportRedump(Box<IdentifyDatabaseImportCommand>),
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(about = "Install the full identify database for this rom-weaver version")
+        command(
+            about = "Install the full identify database for this rom-weaver version, as `setup` does"
+        )
     )]
-    InstallAll(Box<IdentifyDatabaseDirCommand>),
+    InstallAll(Box<SetupCommand>),
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(about = "Download and install one optional identify pack group")

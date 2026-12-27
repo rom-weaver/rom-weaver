@@ -995,6 +995,7 @@ impl CliApp {
                 identify_failed("identify needs --input <ROM>".to_string(), None),
             );
         };
+        let from_stdin = input == Path::new("-");
         let _stdin_guard = match crate::stdin_input::spool_stdin_if_dash(&mut input) {
             Ok(guard) => guard,
             Err(error) => {
@@ -1011,7 +1012,9 @@ impl CliApp {
                 );
             }
         };
-        let report = self.run_identify_input(input, args);
+        let spool = from_stdin.then(|| input.display().to_string());
+        let mut report = self.run_identify_input(input, args);
+        Self::hide_stdin_spool(&mut report, spool.as_deref());
         self.finish("identify", report)
     }
 

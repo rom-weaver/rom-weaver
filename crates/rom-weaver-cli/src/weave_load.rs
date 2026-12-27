@@ -383,7 +383,7 @@ impl CliApp {
                 Ok(())
             },
         )?;
-        outputs.commit();
+        outputs.commit()?;
         trace!(
             archive = %archive.display(),
             member = %entry.name,
@@ -400,6 +400,32 @@ impl CliApp {
 pub(super) fn weave_archive_target(
     entry: &RegularArchiveFileEntry,
     extract_dir: &Path,
+) -> Result<PathBuf> {
+    WeaveDestination {
+        dir: extract_dir,
+        overwrite: false,
+    }
+    .target(entry)
+}
+
+/// Where archive members are written, and whether they may replace files there.
+#[derive(Clone, Copy)]
+pub(super) struct WeaveDestination<'a> {
+    pub(super) dir: &'a Path,
+    pub(super) overwrite: bool,
+}
+
+impl WeaveDestination<'_> {
+    /// The checked path of `entry`, as [`weave_archive_target`] describes.
+    pub(super) fn target(&self, entry: &RegularArchiveFileEntry) -> Result<PathBuf> {
+        checked_weave_target(entry, self.dir, self.overwrite)
+    }
+}
+
+fn checked_weave_target(
+    entry: &RegularArchiveFileEntry,
+    extract_dir: &Path,
+    overwrite: bool,
 ) -> Result<PathBuf> {
     let normalized = normalize_entry_name(&entry.name);
     let relative = Path::new(&normalized);
@@ -419,21 +445,26 @@ pub(super) fn weave_archive_target(
     let extract_dir: PathBuf = extract_dir.components().collect();
     let target = extract_dir.join(relative);
     let mut current = extract_dir;
-    check_weave_destination(&current, false)?;
+    check_weave_destination(&current, false, overwrite)?;
     for component in relative.components() {
         current.push(component);
-        check_weave_destination(&current, current == target)?;
+        check_weave_destination(&current, current == target, overwrite)?;
     }
     Ok(target)
 }
 
-fn check_weave_destination(path: &Path, leaf: bool) -> Result<()> {
+fn check_weave_destination(path: &Path, leaf: bool, overwrite: bool) -> Result<()> {
     match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.file_type().is_symlink() => Err(RomWeaverError::Validation(
             format!("refusing symlink weave output `{}`", path.display()),
         )),
+        Ok(metadata) if leaf && metadata.is_dir() => Err(RomWeaverError::Validation(format!(
+            "weave output `{}` is a directory",
+            path.display()
+        ))),
+        Ok(_) if leaf && overwrite => Ok(()),
         Ok(_) if leaf => Err(RomWeaverError::Validation(format!(
-            "refusing to overwrite existing weave output `{}`",
+            "refusing to overwrite existing weave output `{}` (pass --force to overwrite it)",
             path.display()
         ))),
         Ok(metadata) if !metadata.is_dir() => Err(RomWeaverError::Validation(format!(
@@ -452,6 +483,8 @@ fn check_weave_destination(path: &Path, leaf: bool) -> Result<()> {
 #[derive(Default)]
 pub(super) struct WeaveOutputGuard {
     paths: Vec<PathBuf>,
+    /// Files `--force` replaces, kept as they were until [`Self::commit`].
+    replacements: Vec<rom_weaver_core::StagedOutput>,
 }
 
 impl WeaveOutputGuard {
@@ -461,8 +494,26 @@ impl WeaveOutputGuard {
         Ok(file)
     }
 
-    pub(super) fn commit(mut self) {
+    /// Like [`Self::create`], but a file already at `target` is replaced on commit.
+    pub(super) fn create_or_replace(&mut self, target: &Path) -> Result<File> {
+        if fs::symlink_metadata(target).is_err() {
+            return self.create(target);
+        }
+        let staged = rom_weaver_core::StagedOutput::new(target)?;
+        tracing::debug!(target = %target.display(), staged = staged.is_staged(), "replacing weave output");
+        let file = File::create(staged.path()).map_err(|error| {
+            RomWeaverError::io_path(rom_weaver_core::IoOp::Create, target, error)
+        })?;
+        self.replacements.push(staged);
+        Ok(file)
+    }
+
+    pub(super) fn commit(mut self) -> Result<()> {
+        for staged in self.replacements.drain(..) {
+            staged.commit()?;
+        }
         self.paths.clear();
+        Ok(())
     }
 }
 
