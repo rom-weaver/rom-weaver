@@ -32,8 +32,20 @@ impl CliApp {
             Commands::Patch(PatchCommands::Apply(args)) => {
                 Some(self.plan_patch_apply_dry_run(args))
             }
-            Commands::Probe(args) => {
-                Some(self.plan_read_only_input("probe", OperationFamily::Command, &args.input))
+            Commands::Probe(args) => Some(self.plan_selecting_input(
+                "probe",
+                &args.input,
+                &args.selection.select,
+                args.selection.no_extract,
+                true,
+            )),
+            #[cfg(not(target_arch = "wasm32"))]
+            Commands::Verify(args) | Commands::Tools(ToolsCommands::ChdVerify(args)) => {
+                let command = Self::command_name(command);
+                Some(match self.chd_verify_input_failure(args) {
+                    Some(report) => self.finish(command, report),
+                    None => self.read_only_dry_run(command),
+                })
             }
             Commands::Checksum(args) => {
                 // Check every input in order, as the real run reads them.
@@ -41,6 +53,15 @@ impl CliApp {
                     .chain(&args.more_inputs)
                     .find_map(|input| {
                         self.plan_readable_file("checksum", OperationFamily::Command, input)
+                            .or_else(|| {
+                                self.plan_unused_select(
+                                    "checksum",
+                                    input,
+                                    &args.select,
+                                    args.no_extract,
+                                    false,
+                                )
+                            })
                     });
                 Some(unreadable.unwrap_or_else(|| self.read_only_dry_run("checksum")))
             }
@@ -98,13 +119,56 @@ impl CliApp {
                 let output = (args.output.as_path(), args.force);
                 Some(self.plan_header_tool_dry_run(command, &args.input, None, output))
             }
-            Commands::Setup(args) => Some(self.plan_setup_dry_run(args)),
+            Commands::Setup(args) => Some(self.plan_full_database_dry_run("setup", args)),
             Commands::Identify(args) => Some(self.plan_identify_dry_run(args)),
             Commands::Database(command) => Some(self.plan_database_dry_run(command)),
             Commands::Playlist(args) => Some(self.plan_playlist_dry_run(args)),
             Commands::Rename(args) => Some(self.plan_rename_dry_run(args)),
             _ => Some(self.read_only_dry_run(Self::command_name(command))),
         }
+    }
+
+    /// Plans a command that only reads one input and may pick a file inside it.
+    fn plan_selecting_input(
+        &self,
+        command: &str,
+        input: &Path,
+        select: &[String],
+        no_extract: bool,
+        stop_on_single_payload_codec: bool,
+    ) -> AppRunOutcome {
+        self.plan_readable_file(command, OperationFamily::Command, input)
+            .or_else(|| {
+                self.plan_unused_select(
+                    command,
+                    input,
+                    select,
+                    no_extract,
+                    stop_on_single_payload_codec,
+                )
+            })
+            .unwrap_or_else(|| self.read_only_dry_run(command))
+    }
+
+    /// Fail a plan whose `--select` no archive can use, as the real run does.
+    fn plan_unused_select(
+        &self,
+        command: &str,
+        input: &Path,
+        select: &[String],
+        no_extract: bool,
+        stop_on_single_payload_codec: bool,
+    ) -> Option<AppRunOutcome> {
+        let error = self
+            .plan_select(
+                "--select",
+                select,
+                &[input],
+                no_extract,
+                stop_on_single_payload_codec,
+            )
+            .err()?;
+        Some(self.plan_failed(command, OperationFamily::Command, &error.to_string()))
     }
 
     /// A plain apply already resolves its complete output/compression plan
@@ -131,6 +195,12 @@ impl CliApp {
             if let Some(outcome) = self.plan_readable_file(command, OperationFamily::Patch, patch) {
                 return outcome;
             }
+        }
+        // A weave can add patches this plan does not read, so its `--select` stays unchecked.
+        if args.bundle.is_none()
+            && let Err(error) = self.plan_patch_apply_select(args)
+        {
+            return self.plan_failed(command, OperationFamily::Patch, &error.to_string());
         }
         let mut downloads = Vec::new();
         if let Some(weave) = &args.bundle {
@@ -285,6 +355,11 @@ impl CliApp {
             )));
         }
         let handler = self.probe_extract_container(&args.input, threads.clone())?;
+        if let Some(report) =
+            self.extract_parent_failure(&args.input, args.parent.as_deref(), handler.as_ref())
+        {
+            return Err(Box::new(report));
+        }
         let descriptor = handler.descriptor();
         // The real run ignores --split-bin, with a warning, for any other container.
         let split_bin = args.split_bin && descriptor.matches_name("chd");
@@ -684,6 +759,16 @@ impl CliApp {
                 return outcome;
             }
         }
+        for (flag, source, select) in [
+            ("--select", &args.rom, &args.select),
+            ("--patch-select", &args.patch, &args.patch_select),
+        ] {
+            if let Err(error) =
+                self.plan_select(flag, select, &[source.as_path()], args.no_extract, false)
+            {
+                return self.plan_failed(command, OperationFamily::Patch, &error.to_string());
+            }
+        }
         let planned = self.plan_ppf_undo_output(args);
         let (output, compression, unresolved) = match planned {
             Ok(plan) => plan,
@@ -739,7 +824,15 @@ impl CliApp {
         self.finish(command, report)
     }
 
-    fn plan_setup_dry_run(&self, args: &SetupCommand) -> AppRunOutcome {
+    /// Plans `setup` and `database install-all`, which do the same work.
+    fn plan_full_database_dry_run(&self, command: &str, args: &SetupCommand) -> AppRunOutcome {
+        if let Some(outcome) = args
+            .from
+            .as_ref()
+            .and_then(|from| self.plan_readable_file(command, OperationFamily::Command, from))
+        {
+            return outcome;
+        }
         let output = args
             .database_dir
             .as_ref()
@@ -750,7 +843,7 @@ impl CliApp {
             None => vec!["identify database release assets".to_string()],
         };
         self.plan_succeeded_with_downloads(
-            "setup",
+            command,
             OperationFamily::Command,
             "dry run: would install the identify database; nothing written or downloaded",
             vec![output],
@@ -764,7 +857,15 @@ impl CliApp {
             return args
                 .input
                 .as_ref()
-                .map(|input| self.plan_read_only_input("identify", OperationFamily::Command, input))
+                .map(|input| {
+                    self.plan_selecting_input(
+                        "identify",
+                        input,
+                        &args.selection.select,
+                        args.selection.no_extract,
+                        false,
+                    )
+                })
                 .unwrap_or_else(|| self.read_only_dry_run("identify"));
         };
         self.plan_database_dry_run(command)
@@ -814,11 +915,9 @@ impl CliApp {
                 "import local Redump data",
                 None,
             ),
-            IdentifyDatabaseCommands::InstallAll(args) => self.database_import_plan(
-                args.database_dir.as_ref(),
-                "install bundled identify packs",
-                None,
-            ),
+            IdentifyDatabaseCommands::InstallAll(args) => {
+                self.plan_full_database_dry_run("database", args)
+            }
             IdentifyDatabaseCommands::InstallGroup(args) => self.database_import_plan(
                 args.database_dir.as_ref(),
                 "install the identify pack group",
@@ -872,12 +971,18 @@ impl CliApp {
         extra: Option<&Path>,
         (output, force): (&Path, bool),
     ) -> AppRunOutcome {
-        let (no_extract, empty_outcome) = match command {
-            Commands::Header(HeaderCommands::Remove(args)) => (args.no_extract, None),
-            Commands::Header(HeaderCommands::Add(args)) => (args.no_extract, Some("added")),
-            Commands::Header(HeaderCommands::Repair(args)) => (args.no_extract, Some("repaired")),
-            Commands::Header(HeaderCommands::N64ByteOrder(args)) => (args.no_extract, None),
-            _ => (false, None),
+        let (no_extract, select, empty_outcome): (bool, &[String], _) = match command {
+            Commands::Header(HeaderCommands::Remove(args)) => (args.no_extract, &args.select, None),
+            Commands::Header(HeaderCommands::Add(args)) => {
+                (args.no_extract, &args.select, Some("added"))
+            }
+            Commands::Header(HeaderCommands::Repair(args)) => {
+                (args.no_extract, &args.select, Some("repaired"))
+            }
+            Commands::Header(HeaderCommands::N64ByteOrder(args)) => {
+                (args.no_extract, &args.select, None)
+            }
+            _ => (false, &[], None),
         };
         let reads_input = no_extract || self.containers.probe(input).is_none();
         let checks_header =
@@ -898,6 +1003,9 @@ impl CliApp {
         }
         if let Err(error) = Self::check_tool_output_available(output, force) {
             return self.plan_failed(command, OperationFamily::Command, &error.to_string());
+        }
+        if let Some(outcome) = self.plan_unused_select(command, input, select, no_extract, false) {
+            return outcome;
         }
         if reads_input {
             let checked = refuse_disc_sheet(input, || input.display().to_string()).and_then(|()| {
@@ -964,6 +1072,15 @@ impl CliApp {
             if let Some(outcome) = self.plan_readable_file(command, OperationFamily::Patch, patch) {
                 return outcome;
             }
+        }
+        if let Err(error) = self.plan_patch_select(
+            &args.select,
+            &args.input,
+            &args.patches,
+            &args.patch_select,
+            args.no_extract,
+        ) {
+            return self.plan_failed(command, OperationFamily::Patch, &error.to_string());
         }
         // A dry run only checks that the files can be read. Say so outright, so a
         // script reading exit 0 does not mistake it for a passing validation.

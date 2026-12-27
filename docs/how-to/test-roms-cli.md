@@ -56,6 +56,14 @@ rom-weaver emulator install --archive "$archive" --sha256 "$sha256"
 
 The offline form works before publication when you have a locally built runtime archive. Both forms verify the archive, manifest, RetroArch binary, cores, and packaged system assets before installation.
 
+`emulator install` keeps a runtime that is already installed. Add `--force` to install it again, for example when `rom-weaver emulator info` reports a checksum mismatch:
+
+```sh
+rom-weaver emulator install --force
+```
+
+The offline form always replaces the installed runtime.
+
 Check the installed runtime:
 
 ```sh
@@ -110,7 +118,7 @@ For automation, add `--json`. A successful result reports `status: "smoke-tested
 rom-weaver --json test game.nes --frames 600 --screenshot frame.png
 ```
 
-Use `--dry-run` to show the input, requested runtime directory, and planned screenshot without reading, downloading, writing, or starting the emulator.
+Use `--dry-run` to show the input, requested runtime directory, and planned screenshot without downloading, writing, or starting the emulator. It fails when the input is missing or the screenshot already exists. It does not check the runtime.
 
 See the [`test` and `emulator` reference](../reference/cli.md#native-rom-testing) for every option and result field.
 

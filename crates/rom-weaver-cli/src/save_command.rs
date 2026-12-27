@@ -333,6 +333,15 @@ impl CliApp {
             Err(error) => return self.finish(command, save_error_report("edit", error)),
         };
 
+        // The default output takes a free name, so only a named one can be occupied.
+        if args.dry_run
+            && (result.preview.changed || create)
+            && let Some(path) = args.output.as_deref()
+            && let Err(error) = check_save_output(&args.input, path, args.force)
+        {
+            return self.finish(command, save_error_report("output", error));
+        }
+
         let mut output = None;
         if !args.dry_run && (result.preview.changed || create) {
             if create && !result.preview.changed {
@@ -806,6 +815,17 @@ fn edited_extension(
 }
 
 /// `game-edited.sav`, numbered when that name is taken. `extension` replaces the input's own.
+/// The checks a save write makes on its output before it writes.
+fn check_save_output(input: &Path, output: &Path, force: bool) -> Result<()> {
+    if !input.as_os_str().is_empty() && paths_refer_to_same_file(input, output) {
+        return Err(RomWeaverError::ValidationCode(
+            ValidationCodeError::new("save_output_is_source")
+                .with_message("the edited save output must differ from the source"),
+        ));
+    }
+    check_output_available(output, force)
+}
+
 fn resolve_save_output(
     input: &Path,
     requested: Option<&Path>,

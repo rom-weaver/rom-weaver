@@ -1380,6 +1380,7 @@ fn resolving_patches_passes_plain_files_through_unchanged() {
     let ResolvedPatchList {
         patches: resolved,
         extracted_notes: notes,
+        used_select,
     } = app()
         .resolve_patches(
             &[first.clone(), second.clone()],
@@ -1411,6 +1412,7 @@ fn resolving_patches_passes_plain_files_through_unchanged() {
         vec![(first.clone(), first), (second.clone(), second)]
     );
     assert!(notes.is_empty());
+    assert!(!used_select);
     assert!(temp_paths.is_empty());
 }
 

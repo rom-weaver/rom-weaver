@@ -34,6 +34,8 @@ pub(super) struct ResolvedPatch {
 pub(super) struct ResolvedPatchList {
     pub(super) patches: Vec<ResolvedPatch>,
     pub(super) extracted_notes: Vec<String>,
+    /// Whether `--select` picked a file inside one of the patch archives.
+    pub(super) used_select: bool,
 }
 
 /// Command-specific labels for [`CliApp::resolve_patches`]; the only difference
@@ -148,6 +150,24 @@ fn probe_auto_extract_source(
     }
 
     Ok(true)
+}
+
+/// The refusal for a `flag` pattern that no archive could match.
+pub(super) fn select_without_archive(
+    flag: &str,
+    source: &Path,
+    no_extract: bool,
+) -> RomWeaverError {
+    RomWeaverError::Validation(if no_extract {
+        format!("{flag} picks a file inside an archive, but --no-extract opens none; drop one")
+    } else if source.as_os_str() == "-" {
+        format!("{flag} picks a file inside an archive, and standard input is not one")
+    } else {
+        format!(
+            "{flag} picks a file inside an archive, and `{}` is not one",
+            source.display()
+        )
+    })
 }
 
 fn auto_extract_next_depth(
@@ -416,6 +436,72 @@ impl CliApp {
                 parent: None,
             },
         )
+    }
+
+    /// `flag` picks a file inside an archive, so refuse it when nothing opened `source`, instead
+    /// of using the whole file as if the pattern had matched it.
+    pub(super) fn refuse_unused_select(
+        flag: &str,
+        select: &[String],
+        source: &Path,
+        no_extract: bool,
+        extracted_archives: usize,
+    ) -> Result<()> {
+        if select.is_empty() || extracted_archives > 0 {
+            return Ok(());
+        }
+        debug!(source = %source.display(), flag, no_extract, "selection refused: no archive was opened");
+        Err(select_without_archive(flag, source, no_extract))
+    }
+
+    /// The dry-run form of [`Self::refuse_unused_select`]: whether an archive would be opened,
+    /// without unpacking it. `sources` are the files `select` applies to; one archive among them
+    /// is enough.
+    pub(super) fn plan_select(
+        &self,
+        flag: &str,
+        select: &[String],
+        sources: &[&Path],
+        no_extract: bool,
+        stop_on_single_payload_codec: bool,
+    ) -> Result<()> {
+        let Some(first) = sources.first().filter(|_| !select.is_empty()) else {
+            return Ok(());
+        };
+        if no_extract {
+            return Err(select_without_archive(flag, first, true));
+        }
+        // Standard input is not read here, and a missing file has its own error.
+        if sources.iter().any(|source| !source.is_file()) {
+            return Ok(());
+        }
+        let context = self.context(ThreadBudget::default());
+        let options = AutoExtractResolutionOptions {
+            select,
+            labels: AutoExtractResolutionLabels {
+                command: "plan",
+                family: OperationFamily::Command,
+                format: None,
+                source_label: "input",
+                temp_prefix: "plan-extract",
+            },
+            group_disc_payloads: false,
+            no_extract,
+            no_ignore: false,
+            kind_filter: ArchiveEntryKindFilter::default(),
+            mode: AutoExtractMode::Recursive,
+            stop_on_single_payload_codec,
+            split_bin: false,
+            parent: None,
+        };
+        for source in sources {
+            if let Some(handler) = self.auto_extract_handler(source, options)
+                && probe_auto_extract_source(handler.as_ref(), source, &context, options.labels)?
+            {
+                return Ok(());
+            }
+        }
+        Err(select_without_archive(flag, first, false))
     }
 
     #[cfg(not(target_arch = "wasm32"))]

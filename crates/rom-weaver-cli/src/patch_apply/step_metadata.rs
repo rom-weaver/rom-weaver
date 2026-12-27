@@ -225,7 +225,7 @@ impl<'a> PatchSelectors<'a> {
 
     /// Whether the patch at `index` reuses the ROM's `--select` because it has
     /// no `--patch-select` of its own.
-    fn inherits_select(&self, index: usize) -> bool {
+    pub(super) fn inherits_select(&self, index: usize) -> bool {
         !self.select.is_empty()
             && self
                 .per_patch

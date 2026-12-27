@@ -59,30 +59,8 @@ impl CliApp {
             threads = %args.threads,
             "starting chd verify"
         );
-        for (label, path) in std::iter::once(("CHD", &args.input))
-            .chain(args.parent.as_ref().map(|parent| ("parent CHD", parent)))
-        {
-            if let Some(report) =
-                self.require_readable_file(OperationFamily::Container, format.clone(), path, None)
-            {
-                return self.finish(command, report);
-            }
-            if !rom_weaver_core::file_starts_with(path, &rom_weaver_containers::chd::CHD_SIGNATURE)
-            {
-                return self.finish(
-                    command,
-                    OperationReport::failed(
-                        OperationFamily::Container,
-                        format,
-                        "validate",
-                        format!(
-                            "{label} `{}` is not a CHD file (no MComprHD signature); verify supports only CHD files",
-                            path.display()
-                        ),
-                        None,
-                    ),
-                );
-            }
+        if let Some(report) = self.chd_verify_input_failure(&args) {
+            return self.finish(command, report);
         }
         let context = self.context(args.threads);
         self.emit_running(
@@ -108,6 +86,38 @@ impl CliApp {
                 )
             });
         self.finish(command, report)
+    }
+
+    /// The failure for a `verify` input or parent that is missing or is not a CHD. A dry run
+    /// checks it too.
+    pub(super) fn chd_verify_input_failure(
+        &self,
+        args: &ChdVerifyCommand,
+    ) -> Option<OperationReport> {
+        let format = Some(rom_weaver_containers::chd::CHD.name.to_string());
+        for (label, path) in std::iter::once(("CHD", &args.input))
+            .chain(args.parent.as_ref().map(|parent| ("parent CHD", parent)))
+        {
+            if let Some(report) =
+                self.require_readable_file(OperationFamily::Container, format.clone(), path, None)
+            {
+                return Some(report);
+            }
+            if !rom_weaver_core::file_starts_with(path, &rom_weaver_containers::chd::CHD_SIGNATURE)
+            {
+                return Some(OperationReport::failed(
+                    OperationFamily::Container,
+                    format,
+                    "validate",
+                    format!(
+                        "{label} `{}` is not a CHD file (no MComprHD signature); verify supports only CHD files",
+                        path.display()
+                    ),
+                    None,
+                ));
+            }
+        }
+        None
     }
 
     pub(super) fn run_ppf_undo(&self, args: PpfUndoCommand) -> AppRunOutcome {
@@ -195,6 +205,18 @@ impl CliApp {
                     stop_on_single_payload_codec: false,
                 },
                 rom_filter,
+            )?;
+            let flag = if rom_filter {
+                "--select"
+            } else {
+                "--patch-select"
+            };
+            Self::refuse_unused_select(
+                flag,
+                select,
+                source,
+                args.no_extract,
+                resolved.extracted_archives,
             )?;
             temp_paths.extend(resolved.cleanup_paths);
             if resolved.extracted_archives > 0 {

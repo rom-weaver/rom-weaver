@@ -9,6 +9,11 @@ pub const CHD_PARENT_CREATE_HELP: &str = "Write a differential CHD that stores o
 pub const SELECT_HELP: &str =
     "Pick which file inside the archive to use, by exact name, folder, or glob (repeatable)";
 
+/// [`SELECT_HELP`] for a command that takes the flag once.
+#[cfg(not(target_arch = "wasm32"))]
+pub const SELECT_ONE_HELP: &str =
+    "Pick which file inside the archive to use, by exact name, folder, or glob";
+
 pub const FILTER_HELP: &str = "Consider only files that look like a rom or a patch, judged by extension (repeatable, comma-separable)";
 
 pub const NO_IGNORE_HELP: &str = "Also consider files normally skipped inside archives: readmes, images, checksum sidecars, and OS clutter such as .DS_Store";

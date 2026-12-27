@@ -56,6 +56,8 @@ pub struct RetroArchPlaylistItem {
 pub(super) struct LplPlan {
     #[serde(skip)]
     output_path: PathBuf,
+    #[serde(skip)]
+    force: bool,
     output: String,
     playlist: RetroArchPlaylist,
     /// The inputs listed under their file names because Identify could not name them.
@@ -105,7 +107,7 @@ impl LplRequest {
                 output.display()
             )));
         }
-        super::playlist::check_file_output_is_free(&args.input, output)?;
+        super::playlist::check_file_output_is_free(&args.input, output, args.force)?;
         let db_name = db_name_field(args.lpl.db_name.as_deref().unwrap_or(&output_name))?;
         let prefix = args.lpl.path_prefix.as_deref().map(str::trim);
         if prefix == Some("") {
@@ -400,6 +402,7 @@ impl CliApp {
         Ok(LplPlan {
             output: request.output.display().to_string(),
             output_path: request.output,
+            force: args.force,
             playlist,
             unidentified,
         })
@@ -461,11 +464,12 @@ impl CliApp {
             None,
         );
         let text = render_playlist(&plan.playlist)?;
-        // `plan_lpl` refused an existing output, so a cancelled run may remove this one.
-        rom_weaver_core::register_in_progress_output(output);
-        write_new_file(output, &text)?;
-        rom_weaver_core::process_cancellation_token().check()?;
-        rom_weaver_core::complete_in_progress_output(output);
+        super::playlist::write_file_output(output, plan.force, |output| {
+            if fs::symlink_metadata(output).is_ok() {
+                return fs::write(output, &text).io_op(IoOp::Write, output);
+            }
+            write_new_file(output, &text)
+        })?;
         let mut report = OperationReport::succeeded(
             OperationFamily::Command,
             Some(LPL_FORMAT.to_string()),

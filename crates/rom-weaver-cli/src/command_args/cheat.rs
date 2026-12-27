@@ -78,6 +78,20 @@ pub struct CheatListArgs {
     pub selection: CheatSelectionArgs,
 }
 
+/// Words the shared cheat flags for `cheat list`: `--cheat` narrows the list, and
+/// `--allow-cheat-conflicts` stays accepted for old scripts but does nothing, so it is hidden.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn decorate_cheat_list(command: clap::Command) -> clap::Command {
+    command
+        .mut_arg("cheats", |arg| {
+            arg.help("List only this cheat, by record ID or exact description. Repeat for each cheat [default: every cheat of the game]")
+        })
+        .mut_arg("allow_cheat_conflicts", |arg| {
+            arg.hide(true)
+                .help("Accepted for compatibility; listing writes nothing, so nothing can conflict")
+        })
+}
+
 /// What `rom-weaver cheat` does. The JSON/WASM boundary never sets this and
 /// keeps the classify behaviour the webapp calls.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

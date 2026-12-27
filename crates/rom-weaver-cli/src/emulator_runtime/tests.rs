@@ -81,6 +81,7 @@ fn options(root: &Path, bytes: &[u8]) -> InstallCommand {
         archive: Some(source),
         sha256: Some(sha256_hex(bytes)),
         runtime_dir: Some(root.join("installed")),
+        force: false,
     }
 }
 
@@ -94,8 +95,22 @@ fn offline_install_verifies_files_and_preserves_existing_runtime() {
     assert_eq!(fs::read(&runtime.cores[0].path).unwrap(), b"fixture core");
     assert_eq!(runtime.retroarch_revision, "a".repeat(40));
     fs::write(args.archive.as_ref().unwrap(), b"not an archive").unwrap();
+    // An explicit archive is read and checked again, and a bad one changes nothing.
     assert!(
-        install(&args, false).unwrap()["message"]
+        install(&args, false)
+            .unwrap_err()
+            .to_string()
+            .contains("SHA-256 does not match; nothing installed")
+    );
+    assert_eq!(fs::read(&runtime.cores[0].path).unwrap(), b"fixture core");
+    let without_archive = InstallCommand {
+        archive: None,
+        sha256: None,
+        runtime_dir: args.runtime_dir.clone(),
+        force: false,
+    };
+    assert!(
+        install(&without_archive, false).unwrap()["message"]
             .as_str()
             .unwrap()
             .contains("already installed")

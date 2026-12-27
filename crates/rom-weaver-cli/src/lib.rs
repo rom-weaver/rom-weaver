@@ -202,7 +202,8 @@ npm, install-script, and Docker packages already carry the database and need
 no setup. Running setup still installs a separate per-user copy.
 
 The download comes from this version's GitHub release and lands in the per-user
-data directory. Repeating setup reports the existing per-user copy;
+data directory. Repeating setup reports the existing per-user copy; --force
+installs it again. `database install-all` is the same command, and
 `database install-group` adds the optional packs."
         )
     )]
@@ -274,7 +275,7 @@ written; --allow-unidentified lists it under its file name instead.
     -o 'Nintendo - Super Nintendo Entertainment System.lpl' \\
     --path-prefix /storage/roms/snes
 
-An existing file is never overwritten."
+An existing file stops the command unless --force is given."
         )
     )]
     Playlist(PlaylistCommand),
@@ -333,7 +334,8 @@ List the cheat database's entries for a ROM.
 
 `cheat list` identifies the ROM's system, loads that system's shard from the
 cheat-database directory, matches the game by checksum and then by title, and
-prints every cheat with whether it can be baked into the ROM.
+prints every cheat, or only those --cheat names, with whether it can be baked
+into the ROM.
 
 To use a cheat, bake it into the ROM with `patch apply --cheat`, or make a
 patch from it with `patch create --code`.",
