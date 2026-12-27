@@ -1,3 +1,4 @@
+import { ChevronLeft, RefreshCw, Server, Settings } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { listRemoteFolder, type RemoteEntry } from "../../lib/remote/remote-directory.ts";
@@ -14,163 +15,19 @@ import {
 } from "../../lib/remote/remote-server.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import type { ServerPicker } from "./components/ds/server-files-context.tsx";
-import { isArchiveFileName, isRomFileName } from "./file-classification.ts";
+import { type Listing, RemoteFolder } from "./remote-folder-view.tsx";
 import { useUiLocalizer } from "./settings-context.tsx";
 import { StorageFullRecovery } from "./storage-full-recovery.tsx";
 
 const ACTIVITY_KEY = "remote-library";
-/** These name other files, which a single download does not bring along. */
-const NEEDS_COMPANION_FILES = /\.(cue|gdi|m3u)$/i;
-
-const isPlayableFileName = (name: string) =>
-  !NEEDS_COMPANION_FILES.test(name) && (isRomFileName(name) || (isArchiveFileName(name) && !/\.rar$/i.test(name)));
-
 const parentPath = (path: string) => path.replace(/[^/]+\/$/, "");
+/** The open folder's own name, empty at the root. */
+const folderName = (path: string) => path.split("/").filter(Boolean).at(-1) ?? "";
+/** Where the browser is, without the scheme. */
+const location = (rootUrl: string, path: string) =>
+  `${rootUrl.replace(/^[a-z]+:\/\//i, "").replace(/\/$/, "")}/${path}`;
 
-type Listing = { path: string; entries: RemoteEntry[] };
 type Download = { path: string; name: string; loadedBytes: number; totalBytes: number | null };
-
-const matchesAccept = (name: string, accept = "") => {
-  const extensions = accept
-    .split(",")
-    .map((token) => token.trim().toLowerCase())
-    .filter((token) => token.startsWith("."));
-  return !extensions.length || extensions.some((extension) => name.toLowerCase().endsWith(extension));
-};
-
-type FolderActions = {
-  busy: boolean;
-  disabled: boolean;
-  picker?: ServerPicker;
-  /** Paths ticked to be added together. */
-  selected: ReadonlySet<string>;
-  onOpen: (path: string) => void;
-  onToggle: (path: string) => void;
-  onUse: (entries: RemoteEntry[]) => void;
-};
-
-/** Play on the Emulator; Add, or a tick when the page takes several files, elsewhere. */
-const RemoteFileButton = ({
-  busy,
-  disabled,
-  entry,
-  onToggle,
-  onUse,
-  picker,
-  selected,
-}: Omit<FolderActions, "onOpen"> & { entry: RemoteEntry }) => {
-  const localizer = useUiLocalizer();
-  const fileName = entry.name;
-  if (picker?.multiple) {
-    const ticked = selected.has(entry.path);
-    return (
-      <button
-        aria-label={localizer.message("ui.remoteLibrary.selectNamed", { fileName })}
-        aria-pressed={ticked}
-        className={ticked ? "btn slim primary" : "btn slim ghost"}
-        disabled={busy}
-        type="button"
-        onClick={() => onToggle(entry.path)}
-      >
-        {localizer.message(ticked ? "ui.remoteLibrary.selected" : "ui.remoteLibrary.select")}
-      </button>
-    );
-  }
-  return (
-    <button
-      aria-label={localizer.message(picker ? "ui.remoteLibrary.pickNamed" : "ui.remoteLibrary.playNamed", { fileName })}
-      className="btn slim ghost"
-      disabled={busy || disabled}
-      type="button"
-      onClick={() => onUse([entry])}
-    >
-      {localizer.message(picker ? "ui.remoteLibrary.pick" : "ui.keptRoms.play")}
-    </button>
-  );
-};
-
-const RemoteEntryRow = ({ entry, onOpen, ...actions }: FolderActions & { entry: RemoteEntry }) => {
-  const localizer = useUiLocalizer();
-  const folder = entry.kind === "folder";
-  return (
-    <li className="emulator-save-row">
-      <div className="emulator-save-info">
-        <strong>{folder ? `${entry.name}/` : entry.name}</strong>
-        {entry.size === null ? null : <span>{formatByteSize(entry.size)}</span>}
-      </div>
-      <div className="emulator-save-actions">
-        {folder ? (
-          <button
-            aria-label={localizer.message("ui.remoteLibrary.openNamed", { fileName: entry.name })}
-            className="btn slim ghost"
-            disabled={actions.busy}
-            type="button"
-            onClick={() => onOpen(entry.path)}
-          >
-            {localizer.message("ui.remoteLibrary.open")}
-          </button>
-        ) : (
-          <RemoteFileButton {...actions} entry={entry} />
-        )}
-      </div>
-    </li>
-  );
-};
-
-/** The open folder, or the button that first contacts a saved server. */
-const RemoteFolder = ({ listing, ...actions }: FolderActions & { listing: Listing | null }) => {
-  const localizer = useUiLocalizer();
-  const { busy, onOpen, onUse, picker, selected } = actions;
-  // The server is contacted only on request, never just by opening the page.
-  if (!listing) {
-    return (
-      <div className="emulator-saves-actions">
-        <button className="btn slim ghost" disabled={busy} type="button" onClick={() => onOpen("")}>
-          {localizer.message("ui.remoteLibrary.browse")}
-        </button>
-      </div>
-    );
-  }
-  const listed = picker ? (name: string) => matchesAccept(name, picker.accept) : isPlayableFileName;
-  const entries = listing.entries.filter((entry) => entry.kind === "folder" || listed(entry.name));
-  const ticked = entries.filter((entry) => selected.has(entry.path));
-  return (
-    <>
-      <p className="emulator-save-sha">/{listing.path}</p>
-      <div className="emulator-saves-actions">
-        {listing.path ? (
-          <button
-            className="btn slim ghost"
-            disabled={busy}
-            type="button"
-            onClick={() => onOpen(parentPath(listing.path))}
-          >
-            {localizer.message("ui.remoteLibrary.up")}
-          </button>
-        ) : null}
-        <button className="btn slim ghost" disabled={busy} type="button" onClick={() => onOpen(listing.path)}>
-          {localizer.message("ui.remoteLibrary.refresh")}
-        </button>
-      </div>
-      {entries.length ? (
-        <ul className="emulator-saves-list">
-          {entries.map((entry) => (
-            <RemoteEntryRow {...actions} entry={entry} key={entry.path} />
-          ))}
-        </ul>
-      ) : (
-        <p>{localizer.message(picker ? "ui.remoteLibrary.emptyFiles" : "ui.remoteLibrary.empty")}</p>
-      )}
-      {ticked.length ? (
-        <div className="emulator-saves-actions">
-          <button className="btn primary" disabled={busy} type="button" onClick={() => onUse(ticked)}>
-            {localizer.message("ui.select.addFiles", { count: ticked.length })}
-          </button>
-        </div>
-      ) : null}
-    </>
-  );
-};
 
 const openServerSettings = () => {
   window.dispatchEvent(new CustomEvent(OPEN_SETTINGS_EVENT, { detail: REMOTE_SERVER_FIELD_ID }));
@@ -326,42 +183,74 @@ const RemoteLibrary = ({
       return next;
     });
 
+  const changeServer = () => {
+    onOpenSettings?.();
+    openServerSettings();
+  };
+
   return (
-    <section aria-busy={busy} aria-labelledby={headingId} className="emulator-saves-panel">
-      <div className="emulator-saves-heading">
-        <div>
-          <h3 className="dlg-section-title" id={headingId}>
-            {localizer.message("ui.remoteLibrary.title")}
-          </h3>
-          {browseOnOpen ? null : <p>{localizer.message("ui.remoteLibrary.description")}</p>}
+    <section aria-busy={busy} aria-labelledby={headingId} className="rfb">
+      <div className="rfb-bar">
+        {listing?.path ? (
+          <button
+            aria-label={localizer.message("ui.remoteLibrary.up")}
+            className="rfb-tool"
+            disabled={busy}
+            type="button"
+            onClick={() => server && void open(server, parentPath(listing.path))}
+          >
+            <ChevronLeft aria-hidden="true" />
+          </button>
+        ) : (
+          <span className="rfb-lead">
+            <Server aria-hidden="true" />
+          </span>
+        )}
+        <div className="rfb-where">
+          <h3 id={headingId}>{folderName(listing?.path ?? "") || localizer.message("ui.remoteLibrary.title")}</h3>
+          {server ? <p className="mono">{location(server.rootUrl, listing?.path ?? "")}</p> : null}
         </div>
-        <button
-          className="btn slim ghost"
-          type="button"
-          onClick={() => {
-            onOpenSettings?.();
-            openServerSettings();
-          }}
-        >
-          {localizer.message(server ? "ui.remoteLibrary.edit" : "ui.remoteLibrary.add")}
-        </button>
+        {server && listing ? (
+          <button
+            aria-label={localizer.message("ui.remoteLibrary.refresh")}
+            className="rfb-tool"
+            disabled={busy}
+            type="button"
+            onClick={() => void open(server, listing.path)}
+          >
+            <RefreshCw aria-hidden="true" />
+          </button>
+        ) : null}
+        {server ? (
+          <button
+            aria-label={localizer.message("ui.remoteLibrary.edit")}
+            className="rfb-tool"
+            title={localizer.message("ui.remoteLibrary.edit")}
+            type="button"
+            onClick={changeServer}
+          >
+            <Settings aria-hidden="true" />
+          </button>
+        ) : null}
       </div>
       {error ? (
-        <p className="emulator-saves-error" role="status">
+        <p className="rfb-note is-error" role="status">
           {error}
           <StorageFullRecovery message={error} />
         </p>
       ) : null}
       {download ? (
-        <p role="status">
-          {localizer.message("ui.remoteLibrary.downloading", {
-            fileName: download.name,
-            size: formatByteSize(download.loadedBytes),
-          })}{" "}
+        <div className="rfb-status" role="status">
+          <span>
+            {localizer.message("ui.remoteLibrary.downloading", {
+              fileName: download.name,
+              size: formatByteSize(download.loadedBytes),
+            })}
+          </span>
           <button className="btn slim ghost" type="button" onClick={() => abortRef.current?.abort()}>
             {localizer.message("ui.remoteLibrary.cancel")}
           </button>
-        </p>
+        </div>
       ) : null}
       {server ? (
         <RemoteFolder
@@ -374,7 +263,14 @@ const RemoteLibrary = ({
           picker={picker}
           selected={selected}
         />
-      ) : null}
+      ) : (
+        <div className="rfb-setup">
+          <p>{localizer.message("ui.remoteLibrary.description")}</p>
+          <button className="btn slim ghost" type="button" onClick={changeServer}>
+            {localizer.message("ui.remoteLibrary.add")}
+          </button>
+        </div>
+      )}
     </section>
   );
 };

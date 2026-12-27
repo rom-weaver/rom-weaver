@@ -767,6 +767,191 @@
   }
 }
 
+/* File browser for the saved server: a location bar over full-row entries. */
+.rw-app .rfb-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-m);
+}
+.rw-app .rfb {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+  overflow: clip;
+  text-align: start;
+  background: var(--plate-2);
+  border: 1px solid var(--seam);
+  border-radius: var(--r-m);
+}
+.rw-app .rfb-bar {
+  display: flex;
+  gap: var(--sp-s);
+  align-items: center;
+  padding: var(--sp-xs) var(--sp-s);
+  background: color-mix(in oklab, var(--well) 55%, transparent);
+  border-block-end: 1px solid var(--seam);
+}
+.rw-app .rfb-lead,
+.rw-app .rfb-tool {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+}
+.rw-app .rfb-lead {
+  color: var(--thread-text);
+}
+.rw-app .rfb-tool {
+  color: var(--ink-2);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-s);
+}
+@media (hover: hover) {
+  .rw-app .rfb-tool:hover {
+    background: color-mix(in oklab, var(--thread) 10%, transparent);
+  }
+}
+.rw-app .rfb-tool:active {
+  background: color-mix(in oklab, var(--thread) 10%, transparent);
+}
+.rw-app .rfb svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+.rw-app .rfb-where {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.rw-app .rfb-where h3,
+.rw-app .rfb-where p {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rw-app .rfb-where h3 {
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+.rw-app .rfb-where p {
+  font-size: 0.68rem;
+  color: var(--ink-3);
+}
+.rw-app .rfb-list {
+  max-height: min(46dvh, 400px);
+  padding: 0;
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.rw-app .rfb-list li + li {
+  border-block-start: 1px solid var(--seam-soft);
+}
+.rw-app .rfb-row {
+  display: flex;
+  gap: var(--sp-s);
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--sp-xs) var(--sp-m);
+  font-size: 0.84rem;
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+.rw-app .rfb-row > svg {
+  color: var(--ink-3);
+}
+.rw-app .rfb-row.is-folder > svg:first-child {
+  color: var(--thread-text);
+}
+@media (hover: hover) {
+  .rw-app .rfb-row:hover {
+    background: color-mix(in oklab, var(--thread) 7%, transparent);
+  }
+}
+.rw-app .rfb-row:active,
+.rw-app .rfb-row[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--thread) 7%, transparent);
+}
+.rw-app .rfb-row:focus-visible,
+.rw-app .rfb-tool:focus-visible {
+  outline: 2px solid var(--thread-text);
+  outline-offset: -2px;
+}
+.rw-app .rfb-row:disabled,
+.rw-app .rfb-tool:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.rw-app .rfb-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rw-app .rfb-size {
+  flex: none;
+  font-size: 0.72rem;
+  color: var(--ink-3);
+}
+.rw-app .rfb-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--seam-strong);
+  border-radius: var(--r-s);
+}
+.rw-app .rfb-row[aria-pressed="true"] .rfb-check {
+  border-color: var(--thread);
+  border-width: 2px;
+}
+.rw-app .rfb-check svg {
+  width: 13px;
+  height: 13px;
+  color: var(--thread-text);
+}
+.rw-app .rfb-note,
+.rw-app .rfb-setup p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-3);
+}
+.rw-app .rfb-note {
+  padding: var(--sp-m);
+}
+.rw-app .rfb-note.is-error {
+  color: var(--fault);
+}
+.rw-app .rfb-setup,
+.rw-app .rfb-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-s);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp-s) var(--sp-m);
+}
+.rw-app .rfb-status {
+  font-size: 0.78rem;
+  border-block-end: 1px solid var(--seam-soft);
+}
+.rw-app .rfb-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--sp-s) var(--sp-m);
+  border-block-start: 1px solid var(--seam);
+}
+
 /* Archive candidate picker */
 .rw-app .picklist {
   display: flex;

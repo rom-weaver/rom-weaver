@@ -1,3 +1,4 @@
+import { ChevronRight, MonitorSmartphone } from "lucide-react";
 import { Modal } from "./components/ds/modal.tsx";
 import type { ServerFilesDialogProps } from "./components/ds/server-files-context.tsx";
 import { RemoteLibraryPanel } from "./remote-library-panel.tsx";
@@ -8,22 +9,28 @@ const ServerFilesDialog = ({ chooseFromDevice, children, close, picker }: Server
   const localizer = useUiLocalizer();
   return (
     <Modal onClose={close} open title={localizer.message("ui.drop.addFiles")}>
-      <button className="btn primary" type="button" onClick={chooseFromDevice}>
-        {localizer.message("ui.remoteLibrary.fromDevice")}
-      </button>
-      {children ?? (
-        <RemoteLibraryPanel
-          browseOnOpen
-          onOpenSettings={close}
-          picker={{
-            ...picker,
-            onPick: (files) => {
-              close();
-              picker.onPick(files);
-            },
-          }}
-        />
-      )}
+      <div className="rfb-stack">
+        <div className="rfb">
+          <button className="rfb-row is-folder" type="button" onClick={chooseFromDevice}>
+            <MonitorSmartphone aria-hidden="true" />
+            <span className="rfb-name">{localizer.message("ui.remoteLibrary.fromDevice")}</span>
+            <ChevronRight aria-hidden="true" />
+          </button>
+        </div>
+        {children ?? (
+          <RemoteLibraryPanel
+            browseOnOpen
+            onOpenSettings={close}
+            picker={{
+              ...picker,
+              onPick: (files) => {
+                close();
+                picker.onPick(files);
+              },
+            }}
+          />
+        )}
+      </div>
     </Modal>
   );
 };

@@ -58,7 +58,7 @@ describe("RemoteLibraryPanel", () => {
     connect();
 
     expect(await screen.findByText("a.nes")).toBeTruthy();
-    expect(screen.getByText("gba/")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open gba" })).toBeTruthy();
     expect(screen.queryByText("notes.txt")).toBeNull();
     expect(screen.queryByText("disc.cue")).toBeNull();
     expect(listRemoteFolder).toHaveBeenCalledWith(
