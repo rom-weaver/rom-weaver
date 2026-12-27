@@ -1120,7 +1120,7 @@ impl CliApp {
         let modified_path = args.modified.clone().ok_or_else(|| {
             fail(
                 "validate",
-                "patch create requires --modified, --patch, or --code".to_string(),
+                "patch create requires --modified, --patch, --code, or --cheat".to_string(),
             )
         })?;
         Ok(PatchCreateModifiedSource {

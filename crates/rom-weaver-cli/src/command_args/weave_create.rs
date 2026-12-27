@@ -87,6 +87,7 @@ pub struct WeaveCreateCommand {
         not(target_arch = "wasm32"),
         arg(
             long = "rom-url",
+            value_name = "URL",
             help = "Where the ROM can be downloaded from. With --input, the local file still supplies the checksums; on its own, the weave records only this url"
         )
     )]
@@ -97,6 +98,7 @@ pub struct WeaveCreateCommand {
         not(target_arch = "wasm32"),
         arg(
             long = "rom-name",
+            value_name = "NAME",
             help = "Expected source ROM file name to show and use for output naming; a mismatch is advisory"
         )
     )]
@@ -109,6 +111,7 @@ pub struct WeaveCreateCommand {
         not(target_arch = "wasm32"),
         arg(
             long = "rom-member",
+            value_name = "NAME",
             help = "Use this exact archive member or disc track as the weave ROM target"
         )
     )]
@@ -119,6 +122,7 @@ pub struct WeaveCreateCommand {
         not(target_arch = "wasm32"),
         arg(
             long = "patch",
+            value_name = "PATCH",
             help = "Patch to list in the weave. Repeat once per patch, in the order they should be applied",
             long_help = "\
 Patch to list in the weave. Repeat once per patch, in the order they should be
@@ -138,6 +142,7 @@ patches reads left to right:
         not(target_arch = "wasm32"),
         arg(
             long = "patch-id",
+            value_name = "ID",
             help = "Identifier for the preceding --patch that stays the same across releases, so a replacement keeps its settings",
             long_help = patch_adjacency_long_help!("Identifier for the preceding --patch that stays the same across releases, so a replacement keeps its settings")
         )
@@ -149,6 +154,7 @@ patches reads left to right:
         not(target_arch = "wasm32"),
         arg(
             long = "patch-version",
+            value_name = "VERSION",
             help = "Version of the preceding --patch, in whatever form its author uses",
             long_help = patch_adjacency_long_help!("Version of the preceding --patch, in whatever form its author uses")
         )
@@ -160,6 +166,7 @@ patches reads left to right:
         not(target_arch = "wasm32"),
         arg(
             long = "patch-name",
+            value_name = "NAME",
             help = "Name to show for the preceding --patch",
             long_help = patch_adjacency_long_help!("Name to show for the preceding --patch")
         )
@@ -171,6 +178,7 @@ patches reads left to right:
         not(target_arch = "wasm32"),
         arg(
             long = "patch-description",
+            value_name = "TEXT",
             help = "What the preceding --patch does",
             long_help = patch_adjacency_long_help!("What the preceding --patch does")
         )
@@ -182,6 +190,7 @@ patches reads left to right:
         not(target_arch = "wasm32"),
         arg(
             long = "patch-author",
+            value_name = "NAME",
             help = "Who made the preceding --patch",
             long_help = patch_adjacency_long_help!("Who made the preceding --patch")
         )
@@ -193,6 +202,7 @@ patches reads left to right:
         not(target_arch = "wasm32"),
         arg(
             long = "patch-label",
+            value_name = "TEXT",
             help = "Short status note for the preceding --patch, such as beta or recommended",
             long_help = patch_adjacency_long_help!("Short status note for the preceding --patch, such as beta or recommended")
         )
@@ -215,6 +225,7 @@ patches reads left to right:
         not(target_arch = "wasm32"),
         arg(
             long = "patch-source-url",
+            value_name = "URL",
             help = "Where the preceding --patch can be downloaded from. The local file is still read to build the weave",
             long_help = patch_adjacency_long_help!("Where the preceding --patch can be downloaded from. The local file is still read to build the weave")
         )
@@ -239,8 +250,8 @@ patches reads left to right:
         arg(
             long = "patch-basis",
             value_enum,
-            help = "Override the preceding --patch input rule: base or previous. Use auto to inherit the weave rule",
-            long_help = patch_adjacency_long_help!("Override the preceding --patch input rule: base (the weave's ROM) or previous (the patch before it). Use auto to inherit the weave rule")
+            help = "Override the preceding --patch input rule: base or previous. auto keeps the shared --default-patch-basis rule, unlike in `patch apply`",
+            long_help = patch_adjacency_long_help!("Override the preceding --patch input rule: base (the weave's ROM) or previous (the patch before it). auto keeps the shared --default-patch-basis rule: a weave has no per-patch auto. In `patch apply`, auto ignores the shared rule instead")
         )
     )]
     #[serde(default)]
@@ -315,6 +326,7 @@ Record one input ROM rule for every patch. An individual --patch-basis overrides
         not(target_arch = "wasm32"),
         arg(
             long = "output-name",
+            value_name = "NAME",
             help = "File name the weave suggests for the patched ROM"
         )
     )]
@@ -348,6 +360,7 @@ Record one input ROM rule for every patch. An individual --patch-basis overrides
         arg(
             short = 'o',
             long,
+            value_name = "PATH",
             help = "Where to write the weave. Name it rom-weaver-weave.json, or add .gz or .zst to compress it"
         )
     )]
@@ -407,6 +420,7 @@ Record one input ROM rule for every patch. An individual --patch-basis overrides
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
+            short = 'a',
             long = "checksum",
             visible_alias = "algo",
             value_name = "ALGO",

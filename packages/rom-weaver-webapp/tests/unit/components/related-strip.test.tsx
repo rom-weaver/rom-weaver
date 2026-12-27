@@ -57,7 +57,7 @@ describe("RelatedStrip", () => {
     const { container } = render(withSettings(<RelatedStrip entryKey="not-found" onSelectTab={vi.fn()} />));
     const guideLink = container.querySelector(".related-row-guide") as HTMLAnchorElement;
     expect(guideLink.tagName).toBe("A");
-    expect(guideLink.getAttribute("href")).toBe("/docs");
+    expect(guideLink.getAttribute("href")).toBe("/docs/faq");
   });
 
   it("renders only the docs-page tool row for a docs slug key, with no guide row", () => {
@@ -72,7 +72,7 @@ describe("RelatedStrip", () => {
     (ALPHA_WORKFLOW_VIEWS as Set<string>).add("save-editor");
     onTestFinished(() => (ALPHA_WORKFLOW_VIEWS as Set<string>).delete("save-editor"));
     const { container } = render(
-      withSettings(<RelatedStrip entryKey="docs/edit-gen3-saves" onSelectTab={vi.fn()} />, {
+      withSettings(<RelatedStrip entryKey="docs/edit-game-saves" onSelectTab={vi.fn()} />, {
         alphaToolsEnabled: false,
       }),
     );

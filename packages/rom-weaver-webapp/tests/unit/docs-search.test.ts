@@ -150,6 +150,18 @@ describe("docs search", () => {
     expect(result?.entry.id).toBe("cli-and-support");
   });
 
+  it("does not match words nearly every guide holds, or guess at a short word", () => {
+    expect(searchDocs([indexedRoute], "how to use the checksum tool")[0]?.entry.id).toBe("repair-checksum-errors");
+    expect(searchDocs([indexedRoute], "how to use the playlist")).toEqual([]);
+    expect(searchDocs([indexedRoute], "OPFX")[0]?.entry.id).toBe("browser-storage");
+    // One letter from "not", but another word.
+    expect(searchDocs([indexedRoute], "nat")).toEqual([]);
+  });
+
+  it("starts a page's excerpt after its title", () => {
+    expect(searchDocs([indexedRoute], "workflow")[0]?.snippet).toMatch(/^…?Find the right checksum workflow/);
+  });
+
   it("requires every query token and limits results", () => {
     expect(searchDocs([indexedRoute], "checksum missing-token")).toEqual([]);
     expect(

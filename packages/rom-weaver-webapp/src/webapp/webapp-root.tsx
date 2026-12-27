@@ -19,6 +19,7 @@ import {
   SaveAll,
   ScanSearch,
   Scissors,
+  Search,
   Spool,
   Stamp,
   Undo2,
@@ -69,7 +70,7 @@ import {
 import { scheduleBrowserRuntimePreload } from "./browser-runtime-preload.ts";
 import { CHANNEL_BADGE } from "./build-channel.ts";
 import { observePanelHeadFit } from "./panel-head-fit.ts";
-import { appPathHref, ALPHA_WORKFLOW_VIEWS, BETA_WORKFLOW_VIEWS } from "./app-routes.ts";
+import { appPathHref, ALPHA_WORKFLOW_VIEWS, BETA_WORKFLOW_VIEWS, DOCS_PAGE_TITLE_ID } from "./app-routes.ts";
 import { guideConversionFor, guideFilesFor } from "./guide-conversion.ts";
 import { useAppBaseUrl } from "./use-app-base-url.ts";
 import { releaseLargeEntriesOnLargeInput } from "./large-input-release.ts";
@@ -142,7 +143,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Stamp aria-hidden="true" />,
     id: "patcher",
     label: "Apply Patches",
+    labelId: "ui.nav.tool.apply",
     railLabel: "Apply",
+    railLabelId: "ui.nav.short.apply",
   },
   {
     dock: true,
@@ -151,7 +154,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <FileDiff aria-hidden="true" />,
     id: "creator",
     label: "Create Patch",
+    labelId: "ui.nav.tool.create",
     railLabel: "Create",
+    railLabelId: "ui.nav.short.create",
   },
   {
     group: "patches",
@@ -159,7 +164,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Spool aria-hidden="true" />,
     id: "weave",
     label: "Weave Patches",
+    labelId: "ui.find.weavesApplyPatch",
     railLabel: "Weave",
+    railLabelId: "ui.nav.short.weave",
   },
   {
     group: "patches",
@@ -167,6 +174,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Undo2 aria-hidden="true" />,
     id: "ppf-undo",
     label: "PPF undo",
+    labelId: "ui.nav.tool.ppfUndo",
   },
   {
     dock: true,
@@ -175,7 +183,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <ScanSearch aria-hidden="true" />,
     id: "identify",
     label: "Identify ROM",
+    labelId: "ui.nav.tool.identify",
     railLabel: "Identify",
+    railLabelId: "ui.nav.short.identify",
   },
   {
     group: "files",
@@ -183,7 +193,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Hash aria-hidden="true" />,
     id: "checksum",
     label: "Checksum file",
+    labelId: "ui.nav.tool.checksum",
     railLabel: "Checksum",
+    railLabelId: "ui.nav.short.checksum",
   },
   {
     group: "files",
@@ -191,7 +203,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Archive aria-hidden="true" />,
     id: "compress",
     label: "Compress files",
+    labelId: "ui.nav.tool.compress",
     railLabel: "Compress",
+    railLabelId: "ui.nav.short.compress",
   },
   {
     group: "files",
@@ -199,7 +213,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Repeat aria-hidden="true" />,
     id: "convert",
     label: "Convert files",
+    labelId: "ui.nav.tool.convert",
     railLabel: "Convert",
+    railLabelId: "ui.nav.short.convert",
   },
   {
     group: "files",
@@ -207,7 +223,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <PackageOpen aria-hidden="true" />,
     id: "extract",
     label: "Extract files",
+    labelId: "ui.nav.tool.extract",
     railLabel: "Extract",
+    railLabelId: "ui.nav.short.extract",
   },
   {
     group: "roms",
@@ -215,7 +233,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Scissors aria-hidden="true" />,
     id: "trim",
     label: "Trim ROM",
+    labelId: "ui.nav.tool.trim",
     railLabel: "Trim",
+    railLabelId: "ui.nav.short.trim",
   },
   {
     group: "roms",
@@ -223,7 +243,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <ListMusic aria-hidden="true" />,
     id: "playlist",
     label: "Make playlist",
+    labelId: "ui.nav.tool.playlist",
     railLabel: "Playlist",
+    railLabelId: "ui.nav.short.playlist",
   },
   {
     dock: true,
@@ -232,7 +254,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Gamepad aria-hidden="true" />,
     id: "test",
     label: "ROM Emulator",
+    labelId: "ui.nav.tool.emulator",
     railLabel: "Emulator",
+    railLabelId: "ui.nav.short.emulator",
   },
   {
     group: "roms",
@@ -240,6 +264,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <SaveIcon aria-hidden="true" />,
     id: "save-editor",
     label: "Save Editor",
+    labelId: "ui.nav.tool.saveEditor",
   },
   {
     group: "project",
@@ -247,16 +272,24 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <BookOpen aria-hidden="true" />,
     id: "docs",
     label: "Docs",
+    labelId: "ui.nav.docs",
   },
 ];
 
 const ENTRY_LINKS: WorkflowEntryLink[] = [
-  { href: "apply-cheats", icon: <WandSparkles aria-hidden="true" />, id: "apply-cheats", label: "Apply cheats" },
+  {
+    href: "apply-cheats",
+    icon: <WandSparkles aria-hidden="true" />,
+    id: "apply-cheats",
+    label: "Apply cheats",
+    labelId: "ui.nav.tool.applyCheats",
+  },
   {
     href: "create-rom-cheat-patch",
     icon: <FilePlus aria-hidden="true" />,
     id: "create-rom-cheat-patch",
     label: "Create cheat patch",
+    labelId: "ui.nav.tool.createCheatPatch",
   },
   {
     after: "convert",
@@ -264,6 +297,7 @@ const ENTRY_LINKS: WorkflowEntryLink[] = [
     icon: <SaveAll aria-hidden="true" />,
     id: "convert-save",
     label: "Convert save",
+    labelId: "ui.nav.tool.convertSave",
   },
 ];
 const resolveEntryLinks = (baseUrl: string) =>
@@ -481,7 +515,8 @@ const DropVeil = ({ dragging, routing }: { dragging: boolean; routing: DropRouti
   const shown = lastRoutingRef.current;
   const destination = shown?.phase === "opening" ? WORKFLOW_TABS.find((tab) => tab.id === shown.view) : undefined;
   const phaseKey = shown?.phase === "reading" ? `reading-${shown.selection}` : (destination?.id ?? "release");
-  const opening = destination ? localizer.message("ui.drop.opening", { page: destination.label }) : "";
+  const page = destination?.labelId ? localizer.message(destination.labelId) : destination?.label;
+  const opening = destination ? localizer.message("ui.drop.opening", { page }) : "";
   let announcement = "";
   if (routing?.phase === "reading") announcement = localizer.message("ui.drop.staging");
   else if (routing) announcement = opening;
@@ -536,9 +571,49 @@ const ActivityFinishMarker = () => {
   return null;
 };
 
+/** Presses Find's own shortcut, which opens the top bar's box or the phone Menu's. */
+const openFind = () => {
+  document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "/" }));
+};
+
+// The address of a 404 page does not change while it is shown.
+const subscribeNever = () => () => undefined;
+
 const NotFoundPage = ({ onSelectTab }: { onSelectTab: (id: string) => void }) => {
   const localizer = useUiLocalizer();
   const appBaseUrl = useAppBaseUrl();
+  // One 404 document serves every address, so hydration reads the general page and the docs version follows it.
+  const missingGuide = useSyncExternalStore(
+    subscribeNever,
+    () => window.location.pathname.startsWith(`${appPathHref("docs", appBaseUrl)}/`),
+    () => false,
+  );
+  const homeLink = (
+    <a
+      className={`btn ${missingGuide ? "ghost" : "primary"} not-found-home`}
+      href={appPathHref("apply-rom-patches", appBaseUrl)}
+      key="home"
+    >
+      <House aria-hidden="true" />
+      {localizer.message("ui.home.applyPatchCta")}
+    </a>
+  );
+  const docsLink = (
+    <a
+      className={`btn ${missingGuide ? "primary" : "ghost"} not-found-docs`}
+      href={appPathHref("docs", appBaseUrl)}
+      key="docs"
+    >
+      <BookOpen aria-hidden="true" />
+      {localizer.message("ui.notFound.browseDocs")}
+    </a>
+  );
+  const searchButton = (
+    <button className="btn ghost not-found-search" key="search" onClick={openFind} type="button">
+      <Search aria-hidden="true" />
+      {localizer.message("ui.notFound.search")}
+    </button>
+  );
   return (
     <section aria-labelledby="not-found-title" className="not-found-page">
       <div className="not-found-content">
@@ -550,16 +625,11 @@ const NotFoundPage = ({ onSelectTab }: { onSelectTab: (id: string) => void }) =>
             {localizer.message("ui.notFound.label")}
           </span>
         </h1>
-        <p className="not-found-copy">{localizer.message("ui.notFound.copy")}</p>
+        <p className="not-found-copy">
+          {localizer.message(missingGuide ? "ui.notFound.docsCopy" : "ui.notFound.copy")}
+        </p>
         <div className="not-found-actions">
-          <a className="btn primary not-found-home" href={appPathHref("apply-rom-patches", appBaseUrl)}>
-            <House aria-hidden="true" />
-            {localizer.message("ui.home.applyPatchCta")}
-          </a>
-          <a className="btn ghost not-found-docs" href={appPathHref("docs", appBaseUrl)}>
-            <BookOpen aria-hidden="true" />
-            {localizer.message("ui.notFound.browseDocs")}
-          </a>
+          {missingGuide ? [docsLink, searchButton, homeLink] : [homeLink, docsLink]}
         </div>
         <RelatedStrip entryKey="not-found" onSelectTab={onSelectTab} />
       </div>
@@ -1311,9 +1381,10 @@ function WebappRoot({
   const workflowPanel = (view: WebappView, form: React.ReactNode) =>
     isViewMounted(view) ? (
       /* A named section is already a region; it takes its name from the nav
-         row that reaches it, since the sidebar is a nav rather than a tablist. */
+         row that reaches it, since the sidebar is a nav rather than a tablist.
+         A docs page takes it from its own heading. */
       <section
-        aria-labelledby={`tab-${view}`}
+        aria-labelledby={view === "docs" ? DOCS_PAGE_TITLE_ID : `tab-${view}`}
         className="panel workflow"
         hidden={state.currentView !== view}
         id={`panel-${view}`}
@@ -1626,7 +1697,10 @@ function WebappRoot({
               <DropRouteDialog
                 key={dropRoute.id}
                 iconFor={(view) => WORKFLOW_TABS.find((tab) => tab.id === view)?.icon}
-                labelFor={(view) => WORKFLOW_TABS.find((tab) => tab.id === view)?.label ?? view}
+                labelFor={(view, localizer) => {
+                  const tab = WORKFLOW_TABS.find((entry) => entry.id === view);
+                  return tab?.labelId ? localizer.message(tab.labelId) : (tab?.label ?? view);
+                }}
                 onCancel={() => {
                   setDropRoute(null);
                   routeChoiceRef.current?.();

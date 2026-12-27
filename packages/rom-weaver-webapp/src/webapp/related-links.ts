@@ -114,7 +114,7 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/create-game-saves-browser": {
     tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
   },
-  "docs/edit-gen3-saves": {
+  "docs/edit-game-saves": {
     tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
   },
   "docs/pokemon-save-editor": {
@@ -172,11 +172,9 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
     ],
   },
   "not-found": {
-    guide: { slug: "docs" },
-    tools: [
-      { labelId: "ui.related.applyTool", view: "patcher" },
-      { labelId: "ui.related.testTool", view: "test" },
-    ],
+    // The page's own buttons already link Apply and the docs home.
+    guide: { slug: "docs/faq" },
+    tools: [{ labelId: "ui.related.testTool", view: "test" }],
   },
   identify: {
     tools: [

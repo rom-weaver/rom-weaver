@@ -23,7 +23,7 @@ import { useRomWeaverSettings, useUiLocalizer } from "../../public/react/setting
 import type { ServiceWorkerStatus } from "../pwa/service-worker-cache-state.ts";
 import { Github } from "./shell-common.tsx";
 import type { NavEntry, NavGroup, NavSectionData, WorkflowEntryLink, WorkflowTab } from "./shell-nav.tsx";
-import { MenuSheet, NAV_GROUP_TITLES, PhoneDock, SideNav, fullNameFor } from "./shell-nav.tsx";
+import { localizeNavLabels, MenuSheet, NAV_GROUP_TITLES, PhoneDock, SideNav, fullNameFor } from "./shell-nav.tsx";
 import { AccentTile, ProjectTiles, SettingsTile, ThemeTile } from "./menu-tools.tsx";
 import type { OfflineWarmupDisplayProgress, RuntimeState } from "./runtime-status.tsx";
 import {
@@ -107,10 +107,10 @@ const Masthead = ({
   channelBadge,
   commitsSinceVersion,
   onAccentChange,
-  tabs,
+  tabs: sourceTabs,
   currentEntry = null,
   currentTab,
-  entryLinks = NO_ENTRY_LINKS,
+  entryLinks: sourceEntryLinks = NO_ENTRY_LINKS,
   docsSlug = "docs",
   dirty,
   hasNews = false,
@@ -181,6 +181,8 @@ const Masthead = ({
 }) => {
   const settings = useRomWeaverSettings();
   const localizer = useUiLocalizer();
+  const tabs = useMemo(() => localizeNavLabels(sourceTabs, localizer), [localizer, sourceTabs]);
+  const entryLinks = useMemo(() => localizeNavLabels(sourceEntryLinks, localizer), [localizer, sourceEntryLinks]);
   const alphaToolsEnabled = settings.alphaToolsEnabled !== false;
   /* Keyed by kind AND copy: the same viewport now shows the pair twice - the
      chrome copy and the one inside the navigation - and a key of "theme" alone
@@ -213,11 +215,12 @@ const Masthead = ({
   const findSources = useMemo(
     () => ({
       baseHref: homeHref,
+      entryLinks,
       supportHref,
       githubHref,
       tabs: tabs.filter((tab) => alphaToolsEnabled || !tab.alpha),
     }),
-    [alphaToolsEnabled, supportHref, githubHref, homeHref, tabs],
+    [alphaToolsEnabled, entryLinks, supportHref, githubHref, homeHref, tabs],
   );
   const closeFind = useCallback(() => setFindOpen(false), []);
   /* Menu opens for browsing, so the keyboard stays down; the Find shortcut
@@ -302,6 +305,9 @@ const Masthead = ({
         break;
       case "changelog":
         onSelectTab("whats-new");
+        break;
+      case "link":
+        // The row's own href opens it.
         break;
       case "support":
         onOpenSupport?.();

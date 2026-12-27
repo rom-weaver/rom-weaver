@@ -31,7 +31,7 @@ pub struct IngestCommand {
             long = "database",
             value_name = "PACK",
             action = ArgAction::Append,
-            help = "RWFP1 identify pack, raw or Brotli, for ROM titles (repeatable; native defaults to built-in data)"
+            help = "RWFP1 identify pack, raw or Brotli, for ROM titles (repeatable; built-in data by default)"
         )
     )]
     #[serde(default)]
@@ -50,6 +50,7 @@ pub struct IngestCommand {
         arg(
             short = 's',
             long = "select",
+            value_name = "GLOB",
             help = "Pick which ROM to use when the archive holds more than one, by exact name, folder, or glob (repeatable)"
         )
     )]
@@ -115,6 +116,7 @@ pub struct IngestCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
+            short = 'a',
             long = "checksum",
             visible_alias = "algo",
             value_name = "ALGO",

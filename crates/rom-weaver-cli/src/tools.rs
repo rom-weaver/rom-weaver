@@ -129,7 +129,7 @@ impl CliApp {
                         OperationFamily::Patch,
                         Some("PPF".to_string()),
                         "validate",
-                        format!("PPF undo output and {label} resolve to the same file; choose a different --output path"),
+                        format!("patch undo output and {label} resolve to the same file; choose a different --output path"),
                         execution.clone(),
                     ),
                 );
@@ -255,7 +255,7 @@ impl CliApp {
             for source in &sources {
                 if rom_weaver_core::paths_refer_to_same_file(source, destination) {
                     return Err(RomWeaverError::Validation(format!(
-                        "PPF undo output and source `{}` resolve to the same file; choose a different --output path",
+                        "patch undo output and source `{}` resolve to the same file; choose a different --output path",
                         source.display()
                     )));
                 }

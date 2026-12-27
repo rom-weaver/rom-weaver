@@ -1,10 +1,12 @@
-# Fix source ROM checksum mismatch: RomPatcher.js
+# Fix a source ROM checksum mismatch
 
 A source ROM checksum mismatch means your ROM is not the file the patch expects: usually the wrong region or revision, a header, or an already patched copy.
 
 Find the cause, then fix the input. **Patch it anyway** skips the check; it does not repair the ROM.
 
 <a id="fix-a-rom-checksum-mismatch-in-the-browser"></a>
+
+<a id="fix-source-rom-checksum-mismatch-rompatcherjs"></a>
 
 <!-- START doctoc -->
 ## Table of contents
@@ -61,7 +63,7 @@ Use the documented release. Similar filenames or title screens cannot prove iden
 
 ## Wrong file inside an archive
 
-Inspect the card's file list. Choose the expected ROM or track, not simply the largest BIN. Keep CUE/GDI sheets and companion tracks together. Remove and re-add the archive to correct a selection.
+Switch to **Detailed**, then open **Files** on the ROM card. Choose the expected ROM or track, not simply the largest BIN. Keep CUE/GDI sheets and companion tracks together. Remove and re-add the archive to correct a selection.
 
 ## Cartridge header differences
 
@@ -73,7 +75,7 @@ A copier header, often 512 bytes, changes offsets and checksums. Keep automatic 
 
 ## Wrong patch order
 
-If the first patch passes but the next fails, check each input selector and **Checks**. A dependent patch must follow the result it expects; **Original ROM** reads the clean source. Restore the author's order and required switches. Use only tested optional combinations.
+If the first patch passes but the next fails, check **Applies to** and **Checks** on each patch. A dependent patch must follow the result it expects; **Original ROM** reads the clean source. Restore the author's order and required switches. Use only tested optional combinations.
 
 ## Already modified files
 

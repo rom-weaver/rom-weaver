@@ -19,6 +19,7 @@ pub struct ExtractCommand {
         arg(
             short = 's',
             long = "select",
+            value_name = "GLOB",
             help = "Extract only these files, by exact name, folder, or glob (repeatable). For example: --select 'game.disc0?.bin'"
         )
     )]
@@ -31,7 +32,7 @@ pub struct ExtractCommand {
             long = "filter",
             value_enum,
             value_delimiter = ',',
-            help = "Extract only files that look like a rom or a patch, judged by extension (repeatable, comma-separable)"
+            help = "Extract only files that look like a ROM or a patch, judged by extension (repeatable, comma-separable)"
         )
     )]
     #[serde(default)]
@@ -91,6 +92,7 @@ pub struct ExtractCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
+            short = 'a',
             long = "checksum",
             visible_alias = "algo",
             value_name = "ALGO",
@@ -164,7 +166,7 @@ pub struct PlanExtractBatchCommand {
         not(target_arch = "wasm32"),
         arg(
             long = "max-concurrency",
-            help = "Hard cap on jobs running at once; defaults to the thread budget"
+            help = "Hard cap on jobs running at once [default: the thread budget]"
         )
     )]
     #[serde(default)]
@@ -174,7 +176,7 @@ pub struct PlanExtractBatchCommand {
         not(target_arch = "wasm32"),
         arg(
             long = "total-memory-bytes",
-            help = "Total memory budget concurrent jobs may reserve (e.g. browser device memory); defaults to the platform's physical memory"
+            help = "Total memory budget concurrent jobs may reserve (e.g. browser device memory) [default: the platform's physical memory]"
         )
     )]
     #[serde(default)]
