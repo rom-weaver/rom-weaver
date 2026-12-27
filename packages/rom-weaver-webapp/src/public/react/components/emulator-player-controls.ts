@@ -90,6 +90,13 @@ const HIDE_PLAYER_BUTTONS = `
       EJS_Buttons = { ...(typeof EJS_Buttons === "object" ? EJS_Buttons : {}), ${HIDDEN_PLAYER_BUTTONS.map((name) => `${name}: false`).join(", ")} };`;
 
 /**
+ * EmulatorJS turns its on-screen gamepad on only for a phone's user agent, and an iPad sends a computer's. A touch
+ * screen gets it by default here. A choice made in the settings still wins.
+ */
+const SHOW_TOUCH_GAMEPAD = `
+      if (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) EJS_defaultOptions = { ...(typeof EJS_defaultOptions === "object" ? EJS_defaultOptions : {}), "virtual-gamepad": "enabled" };`;
+
+/**
  * The bridge script calls `__romWeaverStartControls` when the game starts. `toScriptString` values MUST already be
  * quoted script literals.
  */
@@ -283,6 +290,14 @@ ${PLAYER_MENU_SCRIPT}
             };
             manager.quickLoad = (slot) => post("request-load-state", { slot: Number(slot) || 1 });
           }
+          // EmulatorJS hides the gamepad on a timer after a resize, which can land after the gamepad was shown.
+          setTimeout(() => {
+            const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+            const frontend = player.frontend;
+            if (touch && frontend.toggleVirtualGamepad && player.getSettingValue("virtual-gamepad") !== "disabled") {
+              frontend.toggleVirtualGamepad(true);
+            }
+          }, 400);
           setInterval(() => {
             report();
             // A gamepad press ends a binding in the frame, with no command from the app.
@@ -293,4 +308,4 @@ ${PLAYER_MENU_SCRIPT}
       })();`;
 
 export type { EmulatorPlayerCommand, EmulatorPlayerState };
-export { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, createPlayerControlsScript };
+export { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, SHOW_TOUCH_GAMEPAD, createPlayerControlsScript };

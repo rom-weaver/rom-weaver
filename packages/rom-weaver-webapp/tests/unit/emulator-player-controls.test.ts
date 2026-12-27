@@ -113,4 +113,17 @@ describe("player controls frame script", () => {
     expect(headless).not.toContain("__romWeaverStartControls");
     expect(headless).not.toContain("rw-native-controls");
   });
+
+  it("turns the on-screen gamepad on for a touch screen, whatever its user agent says", () => {
+    const player = createEmulatorDocument("/data/", "blob:game", "game.nes", "nes");
+    const line = player.split("\n").find((candidate) => candidate.includes('"virtual-gamepad": "enabled"')) ?? "";
+    for (const [coarse, expected] of [
+      [true, { "ff-ratio": "3.0", "virtual-gamepad": "enabled" }],
+      [false, { "ff-ratio": "3.0" }],
+    ] as const) {
+      const context = { EJS_defaultOptions: { "ff-ratio": "3.0" }, matchMedia: () => ({ matches: coarse }) };
+      runInNewContext(line, context);
+      expect(context.EJS_defaultOptions).toEqual(expected);
+    }
+  });
 });
