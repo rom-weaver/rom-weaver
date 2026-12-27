@@ -33,7 +33,6 @@ import {
   getPatchFileExternalSource,
 } from "../input/binary-service.ts";
 import {
-  getPrimaryInputAsset,
   type InputAsset,
   type InputParentCompression,
   type PreparedSidecarPatch,
@@ -109,7 +108,6 @@ import {
 } from "./apply-state-cloning.ts";
 import type {
   InputSession,
-  InternalPatchChecksumPreflight,
   InternalSourceState,
   SourceRole,
   SourceValidator,
@@ -951,7 +949,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
   private async bindPatchToRef(
     stage: StagedSource<TSource>,
     index: number,
-    ref: ApplyWorkflowPatchState["patchInput"] | ApplyWorkflowPatchState["patchTarget"],
+    ref: ApplyWorkflowPatchState["patchInput"],
     role: "input" | "target",
   ): Promise<void> {
     if (ref && "patch" in ref) {

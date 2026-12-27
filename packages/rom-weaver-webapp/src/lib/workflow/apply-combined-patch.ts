@@ -57,9 +57,9 @@ const createRecordingCreateRuntime = (runtime: WorkflowRuntime, outputs: PublicO
 };
 
 const mergeWarnings = (
-  applied: Pick<ApplyResult, "warnings">,
-  created: Pick<CreateResult, "warnings">,
-): Pick<CreateResult, "warnings"> => {
+  applied: Pick<ApplyResult<unknown>, "warnings">,
+  created: Pick<CreateResult<unknown>, "warnings">,
+): Pick<CreateResult<unknown>, "warnings"> => {
   const warnings = [...(applied.warnings || []), ...(created.warnings || [])];
   return warnings.length ? { warnings } : {};
 };
