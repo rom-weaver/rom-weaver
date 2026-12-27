@@ -42,6 +42,7 @@ included. To merge several patches into one, use `patch create --patch`."
     #[arg(
         short = 's',
         long = "select",
+        value_name = "GLOB",
         help = "Convert only this file from an archive, by exact name, folder, or glob (repeatable)"
     )]
     #[serde(default)]
@@ -79,7 +80,7 @@ included. To merge several patches into one, use `patch create --patch`."
     #[arg(
         long = "rvz-block-size",
         value_name = "BYTES",
-        help = "RVZ block size in bytes (power of two, 32768 to 1073741824 (1 GiB); default: 131072)"
+        help = "RVZ block size in bytes (power of two, 32768 to 1073741824 (1 GiB)) [default: 131072]"
     )]
     #[serde(default)]
     pub rvz_block_size: Option<u32>,

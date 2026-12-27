@@ -518,7 +518,7 @@ describe("EmulatorSavesPanel in German", () => {
     expect(await screen.findByText("Emulator-Spielstände")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Exportieren/u })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Löschen/u })).toBeTruthy();
-    expect(screen.getByText(/Savestate: .* · SRAM: /u)).toBeTruthy();
+    expect(screen.getByText(/Savestate: .* · In-Game-Spielstand: /u)).toBeTruthy();
   });
 });
 

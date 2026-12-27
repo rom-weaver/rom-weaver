@@ -420,7 +420,8 @@ html:has(.docs-workbench) {
   font-weight: 700;
   color: var(--ink-3);
   cursor: pointer;
-  background: color-mix(in oklab, var(--plate) 45%, transparent);
+  /* Opaque: a long line scrolls behind the button. */
+  background: var(--plate);
   border: 1px solid var(--seam);
   border-radius: var(--r-s);
   transition:
@@ -515,6 +516,11 @@ html:has(.docs-workbench) {
   color: var(--ink-2);
   text-align: left;
   border: 1px solid var(--seam-soft);
+}
+/* A name in a cell stays whole; the wrapper scrolls instead. */
+.rw-app .docs-article th code,
+.rw-app .docs-article td code {
+  overflow-wrap: normal;
 }
 .rw-app .docs-article th {
   color: var(--ink);
@@ -1298,11 +1304,11 @@ html:has(.docs-workbench) {
     border: 2px solid var(--seam-strong);
     border-radius: 50%;
   }
-  .rw-app .docs-drawer-pages a[aria-current="page"] {
+  .rw-app .docs-drawer-pages a[aria-current] {
     color: var(--thread-text);
     background: color-mix(in oklab, var(--thread) 14%, var(--plate));
   }
-  .rw-app .docs-drawer-pages a[aria-current="page"]::before {
+  .rw-app .docs-drawer-pages a[aria-current]::before {
     background: var(--thread);
     border-color: var(--thread);
   }

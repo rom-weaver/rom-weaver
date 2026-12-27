@@ -926,6 +926,12 @@ fn cheat_system_serde_names_match_the_database_shards() {
         assert_eq!(CheatSystem::parse(system.id()), Some(system));
         assert_eq!(CheatSystem::parse(name), Some(system));
     }
+    // The spellings `probe --json` reports.
+    assert_eq!(CheatSystem::parse("game-boy"), Some(CheatSystem::GameBoy));
+    assert_eq!(
+        CheatSystem::parse("game-boy-color"),
+        Some(CheatSystem::GameBoyColor)
+    );
 }
 
 #[test]

@@ -23,7 +23,7 @@ Start with what will play the game, then use a format it reads.
 
 | Playing on | Format to use | Good to know |
 | --- | --- | --- |
-| PPSSPP, the PSP emulator | CHD | Use [PPSSPP 1.18.1](https://www.ppsspp.org/blog/1-17-release-announcement) or later. CSO works too and is usually a little larger. |
+| PPSSPP, the PSP emulator | CHD | Use [PPSSPP 1.18.1](https://github.com/hrydgard/ppsspp/blob/master/history.md) or later. CSO works too and is usually a little larger. |
 | A PSP with custom firmware | CSO, or the plain ISO | These are the ones to copy to the console. |
 | PCSX2, the PlayStation 2 emulator | CHD | It also reads CSO and ZSO, which are usually larger. |
 | A PlayStation 2 with Open PS2 Loader | ZSO, or the plain ISO | ZSO takes little work for the console to read. |

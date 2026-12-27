@@ -1,4 +1,5 @@
 import { DOC_SOURCES } from "../../webapp/docs-routing.mjs";
+import type { Localizer } from "../../presentation/localization/index.ts";
 import type { WorkflowGuide } from "./components/ds/unified-drop-zone.tsx";
 
 /**
@@ -18,7 +19,7 @@ const WORKFLOW_GUIDES = {
   identify: { path: "docs/identify-roms-browser", label: "ui.hero.identifyGuide" },
   ppfUndo: { path: "docs/undo-ppf-browser", label: "ui.hero.ppfUndoGuide" },
   playlist: { path: "docs/make-playlist-browser", label: "ui.hero.playlistGuide" },
-  save: { path: "docs/edit-gen3-saves", label: "ui.hero.saveGuide" },
+  save: { path: "docs/edit-game-saves", label: "ui.hero.saveGuide" },
   saveConvert: { path: "docs/convert-game-saves-browser", label: "ui.hero.saveConvertGuide" },
   test: { path: "docs/play-roms", label: "ui.hero.testGuide" },
   trim: { path: "docs/trim-roms-browser", label: "ui.hero.trimGuide" },
@@ -85,7 +86,15 @@ const localizeGuides = (guides: readonly WorkflowGuide[], locale: string): reado
     return translation ? { ...guide, path: translation.slug } : guide;
   });
 
+/** A guide link's text and language. The text says so when the page is English but the reader's language is not. */
+const guideLink = (path: string, text: string, localizer: Localizer): { hrefLang?: string; text: string } => {
+  const translated = DOC_SOURCES.some((source) => source.locale && source.slug === path.split("#", 1)[0]);
+  if (translated || localizer.locale.split("-", 1)[0] === "en") return { text };
+  return { hrefLang: "en", text: localizer.message("ui.docs.inEnglish", { label: text }) };
+};
+
 export {
+  guideLink,
   localizeGuides,
   APPLY_FORMAT_GUIDES,
   CHECKSUM_EXTRA_GUIDES,

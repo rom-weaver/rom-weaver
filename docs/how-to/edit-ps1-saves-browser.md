@@ -46,12 +46,14 @@ For Tony Hawk's Pro Skater 2, only career saves open. Park and replay saves do n
 
 ## Edit the save
 
+To open a save from the built-in Emulator, or to pick the game before you add the file, see [Other ways to open a save](edit-game-saves.md#other-ways-to-open-a-save).
+
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
 2. Add the memory card file. Breath of Fire III, Breath of Fire IV, Tekken 2, and Tekken 3 saves open without a game choice.
 3. For other games, select **Choose game profile**. Pick the game, region, and card block, such as **Final Fantasy VII (USA, card block 1)**, then select **Open profile**.
 4. Check the integrity result. A profile for the wrong block or region does not open.
 5. Change the fields, then select **Preview changes**.
-6. Select **Write edited copy**, then **Download edited copy**.
+6. Select **Write edited copy**. If the file did not save, select **Download edited copy**.
 
 Only that game's blocks change; every other save on the card stays the same. Your original file stays unchanged.
 

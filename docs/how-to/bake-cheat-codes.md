@@ -161,7 +161,7 @@ Two `rom` cheats that write different values to the same byte fail with `cheat_w
 rom-weaver patch create --original game.nes --cheat "Infinite lives" --output cheats.ips
 ```
 
-Only `rom` entries can go in a patch. Select each entry with `--cheat`; repeat the flag for several entries. The report names selected entries it cannot bake in `details.skipped_cheats`. Without `--cheat`, provide `--modified` or `--code`.
+Only `rom` entries can go in a patch. Select each entry with `--cheat`; repeat the flag for several entries. The report names selected entries it cannot bake in `details.skipped_cheats`. Without `--cheat`, provide `--modified`, `--patch`, or `--code`.
 
 ## Prove what you produced
 

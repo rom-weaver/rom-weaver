@@ -12,7 +12,7 @@ import { Notice, RunButton } from "../../public/react/components/ds/feedback.tsx
 import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
 import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
-import { IDENTIFY_EXTRA_GUIDES, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
+import { guideLink, IDENTIFY_EXTRA_GUIDES, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import { RomInputPanels } from "../../public/react/components/ds/rom-input-panels.tsx";
 import {
   compareRomExpectation,
@@ -239,6 +239,7 @@ const NoMatchNotice = ({ verdict }: { verdict: ParsedIdentifyResult }) => {
     ? verdict
     : (verdict.candidates.find((candidate) => candidate.condition) ?? verdict);
   const condition = conditioned.condition;
+  const guide = guideLink(WORKFLOW_GUIDES.identify.path, localizer.message("ui.identify.noMatchLink"), localizer);
   // A structured condition says why the lookup could not answer, so "no match" would be false.
   return condition ? (
     <Notice level="info">
@@ -248,8 +249,13 @@ const NoMatchNotice = ({ verdict }: { verdict: ParsedIdentifyResult }) => {
   ) : (
     <Notice level="info">
       <b>{localizer.message("ui.identify.noMatchTitle")}</b> {localizer.message("ui.identify.noMatchBody")}{" "}
-      <a href={resolveAssetUrl(assetBaseUrl, "docs/identify-roms-browser")} rel="noreferrer" target="_blank">
-        {localizer.message("ui.identify.noMatchLink")}
+      <a
+        href={resolveAssetUrl(assetBaseUrl, WORKFLOW_GUIDES.identify.path)}
+        hrefLang={guide.hrefLang}
+        rel="noreferrer"
+        target="_blank"
+      >
+        {guide.text}
       </a>
     </Notice>
   );

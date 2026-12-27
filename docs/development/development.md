@@ -13,6 +13,7 @@ rom-weaver is a Rust workspace with a native CLI and a React webapp backed by a 
 - [Build and run the native CLI](#build-and-run-the-native-cli)
 - [Test and lint](#test-and-lint)
 - [Generated files](#generated-files)
+- [Translations](#translations)
 - [Dependencies](#dependencies)
   - [bzip2 backend](#bzip2-backend)
 - [Linked worktrees](#linked-worktrees)
@@ -25,16 +26,23 @@ rom-weaver is a Rust workspace with a native CLI and a React webapp backed by a 
 Install these system tools before the first build:
 
 - [mise](https://mise.jdx.dev/installing-mise.html), which installs and pins everything in [`.config/mise.toml`](../../.config/mise.toml) - including Rust and Node.js, so neither is a prerequisite here
-- CMake, Clang, and a native compiler toolchain
+- CMake, Ninja, pkg-config, Clang with libclang, and a native compiler toolchain. `mise run clippy`, `mise run ci`, and the pre-commit hook build with `--all-features`, which runs bindgen and needs libclang
 - [WASI SDK](https://github.com/WebAssembly/wasi-sdk/releases) v33 or newer for web builds
-- Brotli for optimized production WASM builds
 - ccache and sccache are installed by mise at the versions pinned in `.config/mise.toml`. ccache reuses compiled C objects and sccache reuses Rust compiler results, across target directories and worktrees. The pre-commit hook's Cargo checks take dependencies from sccache. They build workspace crates incrementally, which re-checks an edited crate faster
 
 On macOS with Homebrew:
 
 ```bash
-brew install mise cmake llvm brotli
+brew install mise cmake ninja pkg-config llvm
 ```
+
+On Ubuntu or Debian:
+
+```bash
+sudo apt-get install build-essential cmake ninja-build pkg-config clang libclang-dev
+```
+
+Windows cannot build the WASM module, because its compiler wrappers are Bash scripts. The native CLI builds there with MSVC, but the `mise` tasks expect a POSIX shell. Use Linux or macOS for webapp work.
 
 WASI SDK is detected in `/opt/wasi-sdk`, `/opt/homebrew/opt/wasi-sdk`, or `~/.local/toolchains/wasi-sdk-<version>`. Set `WASI_SDK_PATH` when it is installed elsewhere. That detection is [`scripts/wasm/detect-wasi-sdk.sh`](../../scripts/wasm/detect-wasi-sdk.sh), and it is POSIX shell rather than Node.js because mise [renders `[env]`][mise-env] before installing the tools it pins.
 
@@ -217,6 +225,33 @@ npm --prefix packages/rom-weaver-webapp run samples:generate
 ```
 
 Do not edit files under `packages/rom-weaver-webapp/src/wasm/generated/` or `docs/man/` manually.
+
+## Translations
+
+| What | Where | Languages |
+| --- | --- | --- |
+| UI text | English in `packages/rom-weaver-webapp/src/presentation/localization/messages.ts`, translations in the `.po` files under `locales/` beside it | `es`, `de`, and `pt-br` are complete. A missing `pt-br` message shows English. |
+| Guides | `docs/<language>/how-to/` | `es`, `id`, and `pt-br` cover the guides whose `DOC_SOURCES` entries in `packages/rom-weaver-webapp/src/webapp/docs-routing.mjs` have a `locale` |
+
+When you change an English guide or UI string that has translations, update them in the same pull request. If you cannot, list each stale file or message ID in the pull request description. No check finds stale text: the tests only confirm that a translation exists and is linked.
+
+For UI text, edit `messages.ts`, then update every `.po` file:
+
+```bash
+npm --prefix packages/rom-weaver-webapp run i18n:extract
+npm --prefix packages/rom-weaver-webapp run lint:i18n
+```
+
+Extraction rewrites `en.po`. In the other files it adds new messages without text and keeps the old translation of a reworded one. `lint:i18n` fails on a missing `es` or `de` translation. In guides and help text, name controls as that language's interface shows them; a guide in a language the app does not have uses the English labels.
+
+To add a UI language:
+
+1. Add its code to `locales` in `packages/rom-weaver-webapp/lingui.config.ts`. Add an entry to `fallbackLocales` if it starts partial.
+2. Add its loader to `CATALOG_LOADERS` and its own name to `LOCALE_LABELS` in `catalog.ts`, beside `messages.ts`.
+3. Run `i18n:extract`, then translate the new `.po` file.
+4. Add the compiled `.ts` path beside the other locales in `scripts/ci/classify-changes.mjs`, and the code to `ROM_WEAVER_DEFAULT_LANGUAGE` in [Environment variables](../hosting/env-vars.md#webapp-container-defaults).
+
+To add a translated guide, put it at the English guide's path under `docs/<language>/`. Add a `DOC_SOURCES` entry with `locale` and `englishSlug`, link it from `docs/README.md`, and extend the translated-guide cases in `packages/rom-weaver-webapp/tests/unit/docs-routing.test.ts`.
 
 ## Dependencies
 

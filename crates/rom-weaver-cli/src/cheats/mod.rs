@@ -84,8 +84,8 @@ impl CheatSystem {
             "nes" | "famicom" | "fc" => Some(Self::Nes),
             "snes" | "sfc" | "superfamicom" => Some(Self::Snes),
             "genesis" | "megadrive" | "mega-drive" | "md" | "smd" => Some(Self::Genesis),
-            "gameboy" | "gb" => Some(Self::GameBoy),
-            "gameboy-color" | "gameboycolor" | "gbc" => Some(Self::GameBoyColor),
+            "gameboy" | "game-boy" | "gb" => Some(Self::GameBoy),
+            "gameboy-color" | "game-boy-color" | "gameboycolor" | "gbc" => Some(Self::GameBoyColor),
             "gba" | "gameboyadvance" | "game-boy-advance" | "gameboy-advance" => {
                 Some(Self::GameBoyAdvance)
             }

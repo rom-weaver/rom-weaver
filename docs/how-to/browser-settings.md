@@ -1,6 +1,8 @@
-# Set up the browser app
+# Settings and offline use
 
 Change preferences, prepare offline assets, back up game saves, and manage local browser storage in **Settings** without leaving the app.
+
+<a id="set-up-the-browser-app"></a>
 
 <!-- START doctoc -->
 ## Table of contents
@@ -22,6 +24,10 @@ Change preferences, prepare offline assets, back up game saves, and manage local
 
 Open **Settings** from navigation, or **Menu** → **Settings** at the bottom-right on a phone. Change preferences, then select **Save**.
 
+<a id="open-a-section-on-a-phone"></a>
+
+On a computer, the other sections, such as **Offline app** and **Saves & storage**, are listed beside the settings. On a phone, each section has its own entry in **Menu**: **Offline** opens **Offline app**, and **Storage** opens **Saves & storage**. **Find** is in the top bar on a computer and at the bottom of **Menu** on a phone.
+
 Select the information button beside a setting to read what it does.
 
 | Group | Settings |
@@ -38,7 +44,7 @@ The ones most likely to change a result:
 - **Name outputs after the identified title** (on by default) uses the identified game name. Turn it off to name outputs after the input file.
 - **Verify boot after Apply** (off by default) boots the result in a hidden emulator, for systems the Emulator can play.
 - **Keep tested ROMs on this device** (off by default) keeps a copy of each ROM you play in the Emulator.
-- **Enable alpha tools** (off by default) adds PlayStation 2 and Nintendo 3DS to the Emulator.
+- **Enable alpha tools** (off by default) adds Wii, PlayStation 2, and Nintendo 3DS to the Emulator.
 
 **Show practice-run links** adds links such as **Patch a practice ROM** below empty drop zones for [practice runs](../reference/guided-runs.md). **Ask for support after a run** shows a small card under the download after a successful run, with links to buy a coffee or star the project; turning it off, or choosing **Don’t ask** on the card, stops it. **Advanced** shows **Threads**, the codecs, and the RVZ block size. Keep automatic thread selection unless limiting resources.
 
@@ -52,7 +58,7 @@ Navigation’s separate **Theme** (light, dark, or system) and **Accent** (highl
 
 ## Prepare for offline use
 
-1. While online, confirm **Keep an offline copy** is on in **Settings** (it starts on). If you turned it off, enable it and select **Save**. If browser data saver is on, open **Offline app** and select **Download offline copy**.
+1. While online, confirm **Keep an offline copy** is on in **Settings** (it starts on). If you turned it off, enable it and select **Save**. If browser data saver is on, open **Offline app** (on a phone, **Menu** → **Offline**) and select **Download offline copy**.
 2. Wait for the app's offline download to finish.
 3. Reopen **Settings** and select the **Optional ROM databases** you need. These choices download immediately.
 
@@ -68,7 +74,7 @@ Remote weaves need network access unless their files are local. Browser storage 
 
 Before clearing site data, [export emulator saves](test-roms-in-browser.md#export-and-restore-a-save).
 
-Inspect saves in **Saves & storage**; enable **Advanced** to include working files. Clear an **Optional ROM databases** selection in Settings to remove that group's cached data.
+Inspect saves in **Saves & storage** (on a phone, **Menu** → **Storage**); enable **Advanced** to include working files. Clear an **Optional ROM databases** selection in Settings to remove that group's cached data.
 
 Remove only unneeded data: browser site-data controls can erase the entire app cache.
 
@@ -82,7 +88,7 @@ Paste an error into **Find** to reach its steps here. Storage and memory are dif
 
 The job's error reads "Couldn't save the result. Free up storage, or choose a folder the browser can write to."
 
-1. Select **Open Saves & storage** in the error, or open **Settings**, then **Saves & storage**.
+1. Select **Open Saves & storage** in the error, or open **Settings**, then **Saves & storage**. On a phone, open **Menu** → **Storage**.
 2. Delete kept ROMs you no longer need. Deleting a kept ROM keeps its save.
 3. Clear any **Optional ROM databases** selection you do not use. You can download it again later.
 4. Close **Saves & storage**, then select **Try again**.
@@ -104,7 +110,7 @@ If the error keeps coming back for the same file, use the [native CLI](../tutori
 rom-weaver finds a save by the ROM's SHA-1 checksum, not its file name. A patched, trimmed, or differently dumped ROM has another SHA-1, so it does not find the original ROM's save. PlayStation, Saturn, and GameCube discs use a save ID instead, which [most formats of a disc share](../reference/formats.md#browser-save-ids).
 
 1. Load the ROM in the Emulator. The panel above the player shows its file name and SHA-1, or its save ID for a disc.
-2. Open **Settings**, then **Saves & storage**, and compare that value with each save's ROM fingerprint.
+2. Open **Settings**, then **Saves & storage** (on a phone, **Menu** → **Storage**), and compare that value with each save's ROM fingerprint.
 3. If no fingerprint matches, load the exact ROM you played before, or [import the save](test-roms-in-browser.md#export-and-restore-a-save) with the value shown for the ROM you load now.
 
 New saves are not stored while **Store emulator saves on this device** is off. A save dropped without its ROM waits in the Emulator until you add a ROM for the same system.
@@ -118,4 +124,4 @@ The job's error reads "This archive is damaged or unsupported. Choose another ar
 3. Download the archive again. An incomplete download can cause this error. If the source lists a checksum, [compare it](checksum-roms-browser.md).
 4. If it still fails, extract the archive on your device and add the file inside.
 
-An archive inside another archive can also stop a job. Extract the outer archive first, then add the file inside or the inner archive.
+rom-weaver opens archives inside other archives, up to 8 levels deep. If a job stops because they are nested deeper, extract the outer archive on your device, then add the file inside or the inner archive.

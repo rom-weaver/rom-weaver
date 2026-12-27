@@ -62,7 +62,7 @@ Only formats marked **Create** in the [container table](../reference/formats.md#
 
 ## Check the result
 
-Open a disc-image result with [Identify](identify-roms-browser.md) and compare the extracted ROM bytes with the original.
+Add a disc-image result to [Checksum file](https://rom-weaver.com/file-checksum) with **Auto extract** checked. Compare the checksums of the file inside it with the original's.
 
 Test the result in the emulator or hardware you use before replacing your stored copy. Keep the source when changing disc layouts or using trimming.
 

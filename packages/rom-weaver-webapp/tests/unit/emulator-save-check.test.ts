@@ -158,6 +158,7 @@ describe("the once-a-second save check", () => {
   it("compares a save that arrives during a flush with the flushed one", async () => {
     await importSave([1, 9]);
     const player = await play();
+    await vi.waitFor(() => expect(player.canStop()).toBe(true));
     player.saveInGame([2, 9]);
     // The flush is still writing when the next save arrives.
     database.delayNextOpen(30);
@@ -165,14 +166,14 @@ describe("the once-a-second save check", () => {
     player.saveInGame([3, 9]);
     player.gameManager.saveSaveFiles();
     await flush;
-    await settle();
-    expect(await stored()).toEqual([3, 9]);
+    await vi.waitFor(async () => expect(await stored()).toEqual([3, 9]));
     expect(await stored(COPY)).toBeUndefined();
   });
 
   it("rejects a failed flush and still stores the save after it", async () => {
     await importSave([1, 9]);
     const player = await play();
+    await vi.waitFor(() => expect(player.canStop()).toBe(true));
     player.saveInGame([2, 9]);
     database.failOpens(1);
     await expect(flushEmulatorPlayerSave(SHA1)).rejects.toThrow();
@@ -184,6 +185,7 @@ describe("the once-a-second save check", () => {
   it("lists a save stored just before the final one, which no check has listed", async () => {
     await importSave([1, 9]);
     const player = await play();
+    await vi.waitFor(() => expect(player.canStop()).toBe(true));
     player.saveInGame([2, 9]);
     player.gameManager.saveSaveFiles();
     await settle();
