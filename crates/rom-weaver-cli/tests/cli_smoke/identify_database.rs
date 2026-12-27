@@ -463,7 +463,7 @@ fn identify_hash_reports_that_no_database_is_available() {
         .success()
         .get_output()
         .clone();
-    let json = parse_single_json_line(&String::from_utf8(result.stdout).expect("report"));
+    let json = parse_single_json_line(&result.stdout);
     let identify = &json["details"]["identify"];
 
     assert_eq!(identify["status"], "unknown");
