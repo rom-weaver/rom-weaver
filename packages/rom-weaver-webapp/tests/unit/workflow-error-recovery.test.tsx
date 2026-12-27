@@ -10,6 +10,10 @@ import { RomWeaverSettingsProvider } from "../../src/public/react/settings-conte
 
 afterEach(cleanup);
 
+/** The guide exists only in English, so the link says so in every other language. */
+const guideLinkName = (locale: string, label: string) =>
+  locale === "en" ? label : createLocalizer(locale).message("ui.docs.inEnglish", { label });
+
 const showNotice = (message: string, locale = "en", onDismiss = vi.fn()) =>
   render(
     <RomWeaverSettingsProvider assetBaseUrl="https://example.test/tools/" settings={{ language: locale }}>
@@ -82,7 +86,7 @@ describe("workflow error recovery", () => {
     );
     const view = showNotice(message, locale);
     expect(view.getByRole("alert").textContent).toContain(diagnostic);
-    expect(view.getByRole("link", { name: linkName }).getAttribute("href")).toBe(
+    expect(view.getByRole("link", { name: guideLinkName(locale, linkName) }).getAttribute("href")).toBe(
       "https://example.test/tools/docs/extract-files-browser",
     );
   });
@@ -198,7 +202,7 @@ describe("workflow error recovery", () => {
     expect(view.getByRole("alert").textContent).toContain(advice);
     expect(view.getByRole("alert").textContent).toContain(message);
     expect(view.getByRole("alert").textContent).toContain("rom-7");
-    expect(view.getByRole("link", { name: linkName })).toBeTruthy();
+    expect(view.getByRole("link", { name: guideLinkName(locale, linkName) })).toBeTruthy();
   });
 
   it.each([
@@ -238,7 +242,7 @@ describe("workflow error recovery", () => {
         </RomWeaverSettingsProvider>,
       );
       expect(view.container.textContent).toContain(diagnostic);
-      expect(view.getByRole("link", { name: linkName }).getAttribute("href")).toBe(
+      expect(view.getByRole("link", { name: guideLinkName(locale, linkName) }).getAttribute("href")).toBe(
         "https://example.test/tools/docs/extract-files-browser",
       );
       view.unmount();

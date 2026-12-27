@@ -32,6 +32,8 @@ The JSON recipe, conventionally named `rom-weaver-weave.json`, can record:
 - which patches are required and which are optional;
 - patch names, authors, versions, and descriptions;
 - expected checksums before and after each step;
+- cheat selections to bake into the ROM after the patches;
+- an MSU-1 audio pack for a Super Nintendo ROM (version 2 recipes only);
 - output filename, header policy, and expected checksums. Compression remains the applying user's choice.
 
 An archive can carry the recipe and its patch files together. A recipe can also reference local paths or download URLs.

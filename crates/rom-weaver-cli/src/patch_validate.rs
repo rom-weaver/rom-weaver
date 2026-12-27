@@ -45,7 +45,7 @@ impl CliApp {
             default_patch_basis = ?args.default_patch_basis,
             patch_input_checks = args.patch_input_check.len(),
             patch_output_checks = args.patch_output_check.len(),
-            threads = %args.threads,
+            threads = %args.threading.threads,
             "starting patch-validate command"
         );
         if args.input == Path::new("-") {
@@ -83,7 +83,7 @@ impl CliApp {
             default_patch_basis,
             patch_input_check,
             patch_output_check,
-            threads,
+            threading: ThreadArgs { threads },
         } = args;
         let input_kind_filter = Self::archive_entry_kind_filter(rom_filter, false);
         let patch_kind_filter = Self::archive_entry_kind_filter(false, patch_filter);

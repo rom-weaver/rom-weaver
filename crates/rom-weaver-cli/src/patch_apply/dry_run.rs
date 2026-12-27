@@ -206,8 +206,14 @@ impl CliApp {
                 details.insert("format".to_string(), json!(plan.format));
                 details.insert("codec".to_string(), json!(plan.codec));
                 details.insert("level".to_string(), json!(plan.level));
-                if let Some(warning) = &plan.warning {
-                    details.insert("warnings".to_string(), json!([warning]));
+                let warnings: Vec<String> = plan
+                    .warning
+                    .clone()
+                    .into_iter()
+                    .chain(Self::output_loss_warning(&plan.format))
+                    .collect();
+                if !warnings.is_empty() {
+                    details.insert("warnings".to_string(), json!(warnings));
                 }
             }
             None => {

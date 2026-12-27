@@ -77,7 +77,7 @@ impl CliApp {
             no_ignore = args.no_ignore,
             no_nested_extract = args.no_nested_extract,
             force = args.force,
-            threads = %args.threads,
+            threads = %args.threading.threads,
             "starting extract command"
         );
         let ExtractCommand {
@@ -93,7 +93,7 @@ impl CliApp {
             checksum,
             checksum_rom,
             probe,
-            threads,
+            threading: ThreadArgs { threads },
         } = args;
         let kind_filter = Self::archive_entry_kind_filter(rom_filter, patch_filter);
         // `--checksum` hashes every output; `--checksum-rom` hashes only ROM-like outputs and is

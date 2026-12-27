@@ -446,12 +446,12 @@ for (const url of [
   `${siteOrigin}/docs/architecture`,
   "https://github.com/rom-weaver/rom-weaver",
   "https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/README.md",
-  "https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/reference/cli.md",
-  "https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/how-to/install-cli.md",
-  "https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/reference/formats.md",
-  "https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/hosting/webapp-integration.md",
-  "https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/hosting/self-hosting.md",
-  "https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/development/ARCHITECTURE.md",
+  `${siteOrigin}/docs/cli`,
+  `${siteOrigin}/docs/install`,
+  `${siteOrigin}/docs/webapp-integration`,
+  `${siteOrigin}/docs/environment-variables`,
+  `${siteOrigin}/docs/test-roms-cli`,
+  `${siteOrigin}/docs/development`,
   "https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/.github/RELEASING.md",
 ]) {
   assertIncludes(llmsTxt, `](${url})`, "llms.txt links");

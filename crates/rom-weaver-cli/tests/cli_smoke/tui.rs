@@ -304,6 +304,10 @@ fn tui_rejects_unrecordable_apply_flags_before_writing_outputs() {
     for (flag, extra) in [
         ("--repair-checksum", vec!["--repair-checksum"]),
         ("--n64-byte-order", vec!["--n64-byte-order", "keep"]),
+        (
+            "--patch-basis auto",
+            vec!["--patch-basis", "auto", "--default-patch-basis", "base"],
+        ),
     ] {
         let temp = fixture();
         let (status, transcript) = run_tui(&temp, &extra);
@@ -320,6 +324,67 @@ fn tui_rejects_unrecordable_apply_flags_before_writing_outputs() {
         assert!(!temp.child("out.nes").path().exists());
         assert!(!temp.child("rom-weaver-weave.json").path().exists());
     }
+}
+
+#[test]
+fn tui_rejects_emit_weave_before_writing_outputs() {
+    let temp = fixture();
+    let (status, transcript) = run_tui(&temp, &["--emit-weave", "recipe.json"]);
+    assert_eq!(status.code(), Some(2), "{transcript}");
+    assert!(transcript.contains("drop --emit-weave"), "{transcript}");
+    for name in ["out.nes", "recipe.json", "rom-weaver-weave.json"] {
+        assert!(!temp.child(name).path().exists(), "{name}");
+    }
+}
+
+#[test]
+fn tui_recipe_suggests_the_output_name_and_never_the_input_name() {
+    for (output, expected) in [
+        (Some("nested/hacked.nes"), "hacked.nes"),
+        (None, "game-patched.nes"),
+    ] {
+        let temp = fixture();
+        let (status, transcript) = run_tui_paths(&temp, "game.nes", "main.ips", output, true, &[]);
+        assert!(status.success(), "{transcript}");
+        let recipe: Value = serde_json::from_slice(
+            &fs::read(temp.child("rom-weaver-weave.json").path()).expect("recipe"),
+        )
+        .expect("recipe JSON");
+        assert_eq!(recipe["output"]["name"], expected, "{recipe}");
+    }
+}
+
+#[test]
+fn tui_recipe_records_basis_and_checks() {
+    let temp = fixture();
+    let rom = fs::read(temp.child("game.nes").path()).expect("ROM");
+    let mut patched = rom.clone();
+    patched[20] = 0xaa;
+    let input_check = format!("crc32={:08x}", crc32fast::hash(&rom));
+    let output_check = format!("crc32={:08x}", crc32fast::hash(&patched));
+    let (status, transcript) = run_tui(
+        &temp,
+        &[
+            "--patch-basis",
+            "previous",
+            "--patch-input-check",
+            &input_check,
+            "--expect-out",
+            &output_check,
+            "--default-patch-basis",
+            "base",
+        ],
+    );
+    assert!(status.success(), "{transcript}");
+    let recipe = fs::read_to_string(temp.child("rom-weaver-weave.json").path()).expect("recipe");
+    let parsed: Value = serde_json::from_str(&recipe).expect("recipe JSON");
+    assert_eq!(parsed["patchBasis"], "base", "{recipe}");
+    assert_eq!(parsed["patches"][0]["basis"], "previous", "{recipe}");
+    assert!(
+        recipe.contains(output_check.trim_start_matches("crc32=")),
+        "{recipe}"
+    );
+    assert_replay(&temp);
 }
 
 #[test]

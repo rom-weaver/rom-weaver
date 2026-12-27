@@ -1194,7 +1194,9 @@ fn database_remove_deletes_an_installed_pack_and_refuses_the_rest() {
     let system_command = |system: &str| {
         IdentifyDatabaseCommands::Remove(Box::new(IdentifyDatabaseSystemCommand {
             system: system.to_string(),
-            database_dir: Some(temp.path().to_path_buf()),
+            directory: IdentifyDatabaseDirCommand {
+                database_dir: Some(temp.path().to_path_buf()),
+            },
         }))
     };
 
@@ -1252,7 +1254,9 @@ fn database_import_redump_builds_a_pack_from_a_local_zip() {
     let outcome = app.run_identify_database(IdentifyDatabaseCommands::ImportRedump(Box::new(
         IdentifyDatabaseImportCommand {
             input: dump,
-            database_dir: Some(database.clone()),
+            directory: IdentifyDatabaseDirCommand {
+                database_dir: Some(database.clone()),
+            },
         },
     )));
     assert_eq!(outcome.status, OperationStatus::Succeeded);
@@ -1280,7 +1284,9 @@ fn database_install_from_a_local_zip_honors_the_system_selector() {
             system: system.map(str::to_string),
             all,
             from: Some(dump.clone()),
-            database_dir: Some(database.clone()),
+            directory: IdentifyDatabaseDirCommand {
+                database_dir: Some(database.clone()),
+            },
         }))
     };
 
@@ -1324,7 +1330,9 @@ fn database_update_from_a_local_zip_reimports_every_platform_by_default() {
         IdentifyDatabaseCommands::Update(Box::new(IdentifyDatabaseUpdateCommand {
             system: system.map(str::to_string),
             from: Some(dump.clone()),
-            database_dir: Some(database.clone()),
+            directory: IdentifyDatabaseDirCommand {
+                database_dir: Some(database.clone()),
+            },
         }))
     };
 
@@ -1362,7 +1370,9 @@ fn database_update_without_installed_redump_packs_is_an_error() {
         IdentifyDatabaseUpdateCommand {
             system: None,
             from: None,
-            database_dir: Some(temp.path().to_path_buf()),
+            directory: IdentifyDatabaseDirCommand {
+                database_dir: Some(temp.path().to_path_buf()),
+            },
         },
     )));
     assert_eq!(outcome.status, OperationStatus::Failed);
@@ -1381,7 +1391,9 @@ fn database_install_group_rejects_an_invalid_group_id() {
         IdentifyDatabaseGroupCommand {
             group: "Not A Group".to_string(),
             from: Some(temp.path().join("absent.tar.br")),
-            database_dir: Some(temp.path().to_path_buf()),
+            directory: IdentifyDatabaseDirCommand {
+                database_dir: Some(temp.path().to_path_buf()),
+            },
         },
     )));
     assert_eq!(outcome.status, OperationStatus::Failed);
@@ -1417,7 +1429,9 @@ fn database_install_without_a_local_zip_still_needs_a_system_or_all() {
             system: None,
             all: false,
             from: None,
-            database_dir: Some(temp.path().to_path_buf()),
+            directory: IdentifyDatabaseDirCommand {
+                database_dir: Some(temp.path().to_path_buf()),
+            },
         },
     )));
     assert_eq!(outcome.status, OperationStatus::Failed);
@@ -1432,7 +1446,9 @@ fn database_update_rejects_an_unknown_system_before_any_download() {
         IdentifyDatabaseUpdateCommand {
             system: Some("not-a-system".to_string()),
             from: None,
-            database_dir: Some(temp.path().to_path_buf()),
+            directory: IdentifyDatabaseDirCommand {
+                database_dir: Some(temp.path().to_path_buf()),
+            },
         },
     )));
     assert_eq!(outcome.status, OperationStatus::Failed);

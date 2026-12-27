@@ -82,6 +82,17 @@ BPS is a strong default unless your community expects otherwise; [Choosing a pat
 
 The format list in Create only offers formats rom-weaver can make for the files you selected. For example, a target smaller than the Original hides formats that cannot shrink a file, and MOD (`.pmsr`) appears only for Paper Mario (USA) v1.0.
 
+<a id="format-size-limits"></a>
+
+File size also limits the list:
+
+| Format | Offered when |
+| --- | --- |
+| IPS and EBP | Both files are smaller than 16 MiB |
+| BPS | Both files together are at most 214,748,364 bytes (about 204.8 MiB) |
+| UPS, APS, BDF, and RUP | Neither file is larger than 256 MiB |
+| xdelta and PPF | Any size |
+
 To change an existing patch's format, [convert it](convert-patch-format-browser.md).
 
 ## Create and download the patch

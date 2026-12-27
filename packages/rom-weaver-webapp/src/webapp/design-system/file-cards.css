@@ -648,6 +648,43 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.rw-app .identify-hack-links,
+.rw-app .identify-hack-links ul {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 20px;
+  align-items: center;
+}
+.rw-app .identify-hack-links ul {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.rw-app .identify-hack-links-head {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+.rw-app .identify-hack-links a {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.86rem;
+  color: var(--thread-text);
+  overflow-wrap: anywhere;
+}
+.rw-app .identify-hack-links :is(img, svg) {
+  flex: none;
+}
+/* On a phone the heading takes its own line, so the sites stay together. */
+@media (max-width: 640px) {
+  .rw-app .identify-hack-links-head {
+    flex-basis: 100%;
+    padding-block-start: var(--sp-s);
+  }
+}
+
 .rw-app .identify-candidate-lead {
   padding: 0 var(--sp-m) var(--sp-s);
   margin: 0;

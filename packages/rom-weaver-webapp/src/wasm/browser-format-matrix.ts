@@ -128,6 +128,7 @@ const DEFAULT_HDIFF_FIXTURE_URLS = {
 const PATCH_CREATE_FORMAT_ALIASES = ROM_WEAVER_CREATE_PATCH_FORMAT_POLICY.aliases as Readonly<Record<string, string>>;
 const CONTAINER_CREATE_SPECIAL_FAILURE_EXPECTATIONS = new Map<string, RegExp>([
   ["rvz", /not a GameCube or Wii disc image/i],
+  ["xiso", /not an Xbox XDVDFS image/i],
 ]);
 const BROWSER_FORMAT_MATRIX_CONTAINER_ROUND_TRIP_FORMATS = ROM_WEAVER_CONTAINER_FORMATS.filter(
   (format) => format.capabilities.create && !CONTAINER_CREATE_SPECIAL_FAILURE_EXPECTATIONS.has(format.name),

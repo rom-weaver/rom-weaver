@@ -89,7 +89,7 @@ const CreateOutputAction = ({
         waitingProgressProps,
       })}
     >
-      Create & download patch
+      {localizer.message("ui.create.run")}
     </OutputRunAction>
   );
 };

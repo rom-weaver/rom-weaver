@@ -500,6 +500,41 @@ const stubTitleFetch = async (
   return fetchMock;
 };
 
+describe("loadIdentifyHackLinks", () => {
+  const stubLinksFetch = async (hackLinks: Record<string, unknown> | undefined) => {
+    const bytes = new TextEncoder().encode('{"links":true}');
+    const index = {
+      format: "rom-weaver-identify-system-pack-v1",
+      systems: INDEX_SYSTEMS,
+      ...(hackLinks && {
+        hackLinks: { file: "rom-hack-links.json", rawBytes: bytes.length, sha256: await sha256(bytes), ...hackLinks },
+      }),
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: URL | RequestInfo) =>
+        String(input).includes("rom-hack-links.json") ? new Response(bytes) : new Response(JSON.stringify(index)),
+      ),
+    );
+    return import("../../src/platform/browser/identify-packs.ts");
+  };
+
+  it("returns verified link data", async () => {
+    const { loadIdentifyHackLinks } = await stubLinksFetch({});
+    const links = await loadIdentifyHackLinks();
+    expect(links?.fileName).toBe("rom-hack-links.json");
+    expect(await links?.blob.text()).toBe('{"links":true}');
+  });
+
+  it.each([
+    ["the index lists none", undefined],
+    ["the bytes fail verification", { sha256: "0".repeat(64) }],
+  ])("returns nothing when %s", async (_reason, hackLinks) => {
+    const { loadIdentifyHackLinks } = await stubLinksFetch(hackLinks);
+    expect(await loadIdentifyHackLinks()).toBeUndefined();
+  });
+});
+
 describe("loadIdentifyTitleIndex", () => {
   it("attaches default membership from system metadata and pack groups", async () => {
     await stubTitleFetch({
