@@ -5881,7 +5881,7 @@ msgstr "Press Apply & download. The guide closes when the download starts."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.output.tryIt"
-msgstr "Press Create & download. The guide closes when the download starts."
+msgstr "Press Create & download patch. The guide closes when the download starts."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

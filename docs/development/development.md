@@ -137,7 +137,7 @@ Run the complete local quality gate before submitting a change:
 mise run ci
 ```
 
-That task covers Rust formatting, Clippy, generated types, threaded-WASM guards, license inventory, workflow/shell/Dockerfile linting, Rust tests, the production WASM build, frontend linting, unit tests, browser/WASM tests, full-browser tests, webapp E2E, and the production frontend build.
+That task covers Rust formatting, Clippy, generated types, threaded-WASM guards, architecture and verification-selection checks, license inventory, dependency policy, unused dependencies, Markdown linting, workflow/shell/Dockerfile linting, Rust tests, the production WASM build, frontend linting, unit tests, browser/WASM tests, full-browser tests, webapp E2E, and the production frontend build.
 
 The frontend `lint` command is the source of truth for formatting, Oxlint and Biome (including complexity limits), TypeScript, browser compatibility, unused exports, copy/paste duplication, i18n catalog integrity, and the legacy-string audit. The pre-commit hook selects these and the Rust checks from the staged paths; CI runs its lint jobs over the whole tree.
 

@@ -59,19 +59,19 @@ Después de cambiar el orden, abre **Comprobaciones** otra vez. Un parche puede 
 
 ## Si la ROM no coincide
 
-La tarjeta muestra **La validación falló** y la aplicación queda bloqueada. Las causas más comunes son:
+La tarjeta muestra **Este parche necesita otra ROM** y la aplicación queda bloqueada. Las causas más comunes son:
 
 - una región o revisión distinta de la que usó el autor;
 - una ROM que ya tiene otro parche;
 - una cabecera de copiador que sobra o falta en una ROM de Super Nintendo;
 - parches en el orden equivocado.
 
-Compara el valor **Calculado** con el **Esperado** y cambia la ROM. **Aplicar de todos modos** omite la comprobación, pero no arregla la ROM. Si la tarjeta muestra **El archivo del parche está dañado**, descarga el parche de nuevo.
+La tarjeta indica qué ROM **Necesita** y cuál **Añadiste**. Selecciona **Elegir otra ROM** para cambiarla. **Parchear de todos modos** omite la comprobación, pero no arregla la ROM. Si la tarjeta muestra **El archivo del parche está dañado**, descarga el parche de nuevo.
 
 [Corregir errores de suma de verificación (en inglés)](../../how-to/fix-checksum-errors.md) trata cada causa en orden.
 
 ## Probar el resultado
 
-Elige **Abrir en la pestaña Prueba** para jugar a la ROM parcheada en el navegador, o ábrela en tu emulador. Prueba las partes que cambia el parche: llegar a la pantalla de título no demuestra que todo funcione.
+Elige **Jugar** para probar la ROM parcheada en el navegador, o ábrela en tu emulador. Prueba las partes que cambia el parche: llegar a la pantalla de título no demuestra que todo funcione.
 
 La [guía completa (en inglés)](../../how-to/apply-rom-patches.md) cubre trucos, parches de Dreamcast, audio MSU-1 y la creación de un parche combinado.

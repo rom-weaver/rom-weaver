@@ -66,10 +66,10 @@ An unsupported result still lists the likely physical format, such as Flash 128 
 
 ## Test the edited save
 
-Load the copy in your emulator, or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-gen3-saves.md#test-the-edited-copy) covers both.
+Load the copy in your emulator, or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
 
 ## Related
 
-- [How to use the online game save editor](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
+- [How to use the online game save editor](edit-game-saves.md): recognition, safety checks, and backups for every supported game.
 - [Save Editor support](../reference/save-editor.md): containers, recognition, and integrity rules.
 - [Edit a game save from the CLI](cli-save.md): the same edits from a terminal.

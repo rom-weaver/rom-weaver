@@ -8,6 +8,7 @@ Your files stay on your device. rom-weaver does the work in your browser instead
 - [What happens to your files](#what-happens-to-your-files)
 - [What your browser stores](#what-your-browser-stores)
 - [What the app downloads](#what-the-app-downloads)
+- [Browser agents and MCP](#browser-agents-and-mcp)
 - [Links to other sites](#links-to-other-sites)
 - [How to clear everything](#how-to-clear-everything)
 - [Questions and changes](#questions-and-changes)
@@ -49,6 +50,12 @@ As with any website, whoever hosts and routes that traffic can see ordinary requ
 There are no analytics, advertising, or tracking scripts in the deployed app.
 
 If you open a sample workflow, a weave from a URL, or any other remote file, your browser fetches that one thing from wherever it lives, and that server sees the same ordinary request information.
+
+## Browser agents and MCP
+
+A browser agent that uses WebMCP can read the open workflow's state. That includes the names and sizes of the files you added, checksums, and identification results. It cannot read file contents or choose files for you. What the agent's provider does with that information depends on the provider's terms.
+
+An MCP client that connects to `rom-weaver.com/mcp` sends its search queries to that endpoint. The endpoint cannot reach your files. [Use MCP and browser agents](../how-to/use-mcp.md) describes both.
 
 ## Links to other sites
 

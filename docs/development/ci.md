@@ -178,6 +178,8 @@ changes ─────┼── docker (0-4 legs) ───┼── gate
 | `cli-platforms` | Builds and smoke-tests the native release targets | `CI gate` |
 | `cli-linux-arm64` | Runs the cross-built arm64 musl binary on a native arm64 runner | `CI gate` |
 | `cli-release-attest` | Attests the release pull request's CLI binaries so `release.yml` can verify and reuse them | not required; `CI gate` waits for it |
+| `emulator-runtime` | Builds or reuses the native emulator runtimes and smoke-tests them | `CI gate` |
+| `emulator-runtime-publish` | Publishes newly built runtimes on `main` pushes | not required |
 | `emulator-runtime-attest` | Attests the release pull request's emulator runtimes so `release.yml` can verify and reuse them | not required; `CI gate` waits for it |
 | `quality-fast`, `quality-reference` | Nightly architecture, verification, and pinned-reference checks | `CI gate` (nightly and release PR) |
 | `quality-analysis` | Mutation and fuzz signals on nightly and manual runs | not required (advisory) |
