@@ -124,7 +124,7 @@ describe("HomePage", () => {
     expect(container.querySelector("a[href='/tools/docs/features']")?.textContent).toContain("See what");
     expect(container.querySelector("a[href='/tools/docs/faq']")).not.toBeNull();
     const formatHeadings = Array.from(container.querySelectorAll(".home-format-group h3"), (item) => item.textContent);
-    expect(formatHeadings).toEqual(["20 patch formats", "27 archive and disc formats", "8 checksum types"]);
+    expect(formatHeadings).toEqual(["20 patch formats", "28 archive and disc formats", "8 checksum types"]);
     const patchChips = Array.from(
       container.querySelectorAll(".home-format-group:first-child .home-chips li"),
       (chip) => chip.textContent,

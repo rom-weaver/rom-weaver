@@ -22,6 +22,15 @@ pub(crate) const CHD_CREATE_CODECS: &[&str] = &[
     "store", "zstd", "lzma", "zlib", "huff", "flac", "cdzs", "cdlz", "cdzl", "cdfl", "avhuff",
 ];
 
+/// The one codec of a CSO or ZSO image, which the user does not have to name.
+pub(crate) fn fixed_block_codec(format_name: &str) -> Option<&'static str> {
+    match format_name.trim().to_ascii_lowercase().as_str() {
+        "cso" | "ciso" => Some("deflate"),
+        "zso" | "ziso" => Some("lz4"),
+        _ => None,
+    }
+}
+
 impl CliApp {
     pub(super) fn emit_running(
         &self,
@@ -236,6 +245,7 @@ impl CliApp {
         if let Some(level) = explicit_level {
             return Some(level);
         }
+        let codec = codec.or_else(|| fixed_block_codec(format_name));
         let codec_kind = codec
             .and_then(Self::profile_codec_kind_for_codec_name)
             .or_else(|| Self::default_profile_codec_kind_for_format(format_name));
@@ -246,6 +256,8 @@ impl CliApp {
         };
         let range = Self::primary_codec_name(codec).and_then(Self::codec_level_range);
         let level = match (level, range) {
+            // LZ4 levels run past the standard scale, which ends at 9.
+            (Some(_), Some((_, max))) if profile == CompressionLevelProfile::Max => Some(max),
             (Some(level), Some((min, max))) => Some(level.clamp(min, max)),
             (level, _) => level,
         };
@@ -681,7 +693,9 @@ impl CliApp {
             return Ok(());
         };
         let metadata = compression_metadata();
+        let block_codec = fixed_block_codec(format);
         let supported = match format.to_ascii_lowercase().as_str() {
+            _ if block_codec.is_some() => block_codec.as_slice(),
             "zip" | "zipx" => ["deflate", "store", "zstd"].as_slice(),
             "7z" => ["lzma2"].as_slice(),
             "rvz" | "z3ds" => ["zstd"].as_slice(),
