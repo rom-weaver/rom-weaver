@@ -32,11 +32,7 @@ import {
   getPatchFileBytes,
   getPatchFileExternalSource,
 } from "../input/binary-service.ts";
-import {
-  type InputAsset,
-  type InputParentCompression,
-  type PreparedSidecarPatch,
-} from "../input/input-assets.ts";
+import { type InputAsset, type InputParentCompression, type PreparedSidecarPatch } from "../input/input-assets.ts";
 import {
   createBareMemberRule,
   describeBareMemberFailure,
