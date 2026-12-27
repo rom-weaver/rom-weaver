@@ -158,6 +158,14 @@ const assertPlayable3ds = async (core: string | undefined, read: ReadRange) => {
 
 const baseName = (fileName: string) => fileName.replace(/^.*[\\/]/, "").toLowerCase();
 
+const createReleaseOnce = (dispose: () => Promise<void>) => {
+  let released: Promise<void> | undefined;
+  return () => {
+    released ??= dispose().catch(() => undefined);
+    return released;
+  };
+};
+
 type CueSheet = { files: string[]; tracks: string[] };
 type ReadOutput = (output: ArchiveOutput) => Promise<Blob>;
 
@@ -215,24 +223,48 @@ const multiTrackSaturnDisc = async (
   return undefined;
 };
 
+type ExtractedRom = {
+  chosen: ArchiveOutput;
+  outputs: readonly ArchiveOutput[];
+  core: string | undefined;
+  platform: string | undefined;
+  /** The platform a CHD's own probe named, for a disc whose extracted track names none. */
+  chdPlatform: string | undefined;
+  romFileName: string;
+  /** The name of the file the ROM was extracted from. */
+  sourceName: string;
+  saveName: string;
+};
+
 /**
- * The core takes one file, so a disc with audio tracks reaches it as a ZIP of its cue sheet and track files. A lone
- * BIN has no track list, and the core plays no CD audio from it.
+ * The file the player gets for an extracted ROM. The core takes one file, so a disc with audio tracks reaches it as a
+ * ZIP of its cue sheet and track files: a lone BIN has no track list, and the core plays no CD audio from it. `kept`
+ * is the output that file reads from, which the caller MUST NOT dispose with the others.
  */
-const loadTrackedDisc = async (
-  disc: NonNullable<Awaited<ReturnType<typeof multiTrackSaturnDisc>>>,
-  prepare: BrowserApi["prepareEmulatorDisc"],
-  saveName: string,
-  fileName: string,
+const playableExtract = async (
+  api: BrowserApi,
+  extract: ExtractedRom,
   options: NonNullable<Parameters<BrowserApi["prepareEmulatorDisc"]>[3]>,
 ) => {
-  const bundle = await prepare(disc.cue, disc.tracks, saveName, options);
-  return {
-    ...bundle,
-    // A stored disc bundle MUST report its unpacked size, or the player keeps the file it was made from.
-    expandedSizeBytes: [disc.cue, ...disc.tracks].reduce((total, { size }) => total + size, 0),
-    fileName: `${fileName.trim().replace(/\.[^./]+$/, "")}.zip`,
-  };
+  const { chosen, outputs, core, platform, chdPlatform, romFileName, sourceName, saveName } = extract;
+  const disc = await multiTrackSaturnDisc(core, chosen, outputs, api.getIngestOutputBlob);
+  if (disc) {
+    const bundle = await api.prepareEmulatorDisc(disc.cue, disc.tracks, saveName, options);
+    return {
+      kept: undefined,
+      rom: {
+        ...bundle,
+        // A stored disc bundle MUST report its unpacked size, or the player keeps the file it was made from.
+        expandedSizeBytes: [disc.cue, ...disc.tracks].reduce((total, { size }) => total + size, 0),
+        fileName: `${sourceName.trim().replace(/\.[^./]+$/, "")}.zip`,
+        platform: platform ?? chdPlatform,
+      },
+    };
+  }
+  const extracted = await api.getIngestOutputFile(chosen);
+  await assertPlayable3ds(getEmulatorJsCore(platform, romFileName), readBlobRange(extracted));
+  const release = createReleaseOnce(() => chosen.dispose());
+  return { kept: chosen, rom: { blob: extracted, fileName: romFileName, release } };
 };
 
 /**
@@ -351,14 +383,6 @@ type LoadedEmulatorRom = {
    * the game plays. The caller MUST keep `blob` readable until the game is closed, then call this once.
    */
   release?: () => Promise<void>;
-};
-
-const createReleaseOnce = (dispose: () => Promise<void>) => {
-  let released: Promise<void> | undefined;
-  return () => {
-    released ??= dispose().catch(() => undefined);
-    return released;
-  };
 };
 
 /** Release the stored file behind a loaded ROM that the caller will not play. */
@@ -497,20 +521,23 @@ const readEmulatorRom = async (
       // Archived discs played as they were for a while, with their saves under the CHD's payload SHA-1.
       options.archivedChd ? chdPayloadSha1(chd) : undefined,
     );
-    const disc = await multiTrackSaturnDisc(core, chosen, outputs, getIngestOutputBlob);
-    if (disc) {
-      // The save ID stays that of the chosen track file, so earlier saves are still found.
-      const prepared = await loadTrackedDisc(disc, api.prepareEmulatorDisc, identity.checksum, fileName, {
-        onProgress,
-        signal: options.signal,
-      });
-      return { ...identity, ...prepared, platform: platform ?? chd?.platform };
-    }
-    const extracted = await getIngestOutputFile(chosen);
-    await assertPlayable3ds(getEmulatorJsCore(platform, romFileName), readBlobRange(extracted));
-    kept = chosen;
-    const release = createReleaseOnce(() => chosen.dispose());
-    return { blob: extracted, ...identity, fileName: romFileName, release, ...(platform ? { platform } : {}) };
+    // The save ID stays that of the chosen file, also for a disc that plays as a ZIP, so earlier saves are found.
+    const playable = await playableExtract(
+      api,
+      {
+        chosen,
+        outputs,
+        core,
+        platform,
+        chdPlatform: chd?.platform,
+        romFileName,
+        sourceName: fileName,
+        saveName: identity.checksum,
+      },
+      { onProgress, signal: options.signal },
+    );
+    kept = playable.kept;
+    return { ...identity, ...(platform ? { platform } : {}), ...playable.rom };
   } finally {
     await releaseOutputs();
   }
