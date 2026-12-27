@@ -1663,6 +1663,7 @@ pub(super) fn ensure_compress_preserves_inputs(
 }
 
 /// Whether `path` is an XDVDFS image, judged by content. Misnamed or unreadable files are not.
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn is_xdvdfs_image(path: &Path) -> bool {
     File::open(path).is_ok_and(|file| XdvdfsOffsetWrapper::new(BufReader::new(file)).is_ok())
 }
