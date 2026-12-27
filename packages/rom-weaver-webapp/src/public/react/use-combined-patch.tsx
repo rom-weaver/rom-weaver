@@ -24,6 +24,75 @@ type CombinedPatchRunner = (options: {
   onProgress: (event: WorkflowProgress) => void;
 }) => Promise<BrowserCreateResult>;
 
+type CombinedPatchSizes = {
+  patchTargetSize?: number;
+  lastDeclaredTargetSize?: number;
+  maxKnownTargetSize?: number;
+  romSize?: number;
+  tailMaxWriteEnd?: number;
+};
+
+/** The patch formats the combined run can write for these sizes, and the one it will use. */
+const resolveCombinedPatchFormat = (formatSizes: CombinedPatchSizes, requestedFormat: string) => {
+  // Known growth MUST still constrain format limits when another patch leaves shrinking uncertain.
+  // The largest known size also sets the best-first order, so the fallback matches its size bucket.
+  // It is not the pair Create indexes (an intermediate may shrink), so the BPS pair cap is left to the final size.
+  const largestKnownSize = Math.max(formatSizes.romSize ?? 0, formatSizes.maxKnownTargetSize ?? 0);
+  const knownTargetFormats = getSelectableCreatePatchFormats({
+    applyBpsMemoryCap: false,
+    modifiedSize: largestKnownSize,
+  });
+  // Format buckets and shrink limits keep using the largest known size for an undeclared final patch.
+  const finalTargetSize = formatSizes.patchTargetSize ?? largestKnownSize;
+  // BPS, UPS and VCDIFF report a target size; other headers declare one the engine does not report, and
+  // PPF, BDF, APS GBA, RUP and IPS32 can grow the output past its start. An undeclared tail starts from the
+  // last declared size (the ROM when none) only if every tail patch is bounded (24-bit IPS, EBP: no write
+  // ends past tailMaxWriteEnd); otherwise the final size is unknowable and the largest known size is
+  // assumed, since a wrongly offered BPS is only rejected after the whole chain has been applied.
+  const tailStartSize = formatSizes.lastDeclaredTargetSize ?? formatSizes.romSize ?? 0;
+  const bpsCapTargetSize =
+    formatSizes.patchTargetSize ??
+    (formatSizes.tailMaxWriteEnd === undefined
+      ? largestKnownSize
+      : Math.max(tailStartSize, formatSizes.tailMaxWriteEnd));
+  const finalTargetFormats = getSelectableCreatePatchFormats({
+    bpsCapModifiedSize: bpsCapTargetSize,
+    originalSize: formatSizes.romSize,
+    modifiedSize: finalTargetSize,
+  });
+  const candidateFormats = knownTargetFormats.filter((value) => finalTargetFormats.includes(value));
+  // Create rejects formats outside the size policy, so a choice that no longer fits falls back to the first that does.
+  const format = getPreferredCreatePatchFormat({
+    automaticFormatSelection: false,
+    bpsCapModifiedSize: bpsCapTargetSize,
+    candidateFormats,
+    modifiedSize: finalTargetSize,
+    originalSize: formatSizes.romSize,
+    requestedFormat,
+  });
+  return { candidateFormats, format };
+};
+
+const CombinedPatchProgress = ({
+  onCancel,
+  progress,
+}: {
+  onCancel: () => void;
+  progress: WorkflowFormProgressState | null;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <>
+      <OutputRunAction progress={toWorkflowFileProgressProps(progress)} disabled icon={<FileDiff aria-hidden="true" />}>
+        {localizer.message("ui.combinedPatch.working")}
+      </OutputRunAction>
+      <button className="btn ghost" onClick={onCancel} type="button">
+        {localizer.message("ui.common.cancel")}
+      </button>
+    </>
+  );
+};
+
 const useCombinedPatch = ({
   run,
   revision,
@@ -63,13 +132,7 @@ const useCombinedPatch = ({
   const [fileName, setFileName] = useState("");
   const [internalFormat, setInternalFormat] = useState(defaultPatchType || "bps");
   // Preparing the run re-stages its sources and briefly clears their sizes, so a running job MUST keep the sizes it started with.
-  const [runSizes, setRunSizes] = useState<{
-    patchTargetSize?: number;
-    lastDeclaredTargetSize?: number;
-    maxKnownTargetSize?: number;
-    romSize?: number;
-    tailMaxWriteEnd?: number;
-  } | null>(null);
+  const [runSizes, setRunSizes] = useState<CombinedPatchSizes | null>(null);
   const formatSizes = runSizes ?? {
     patchTargetSize,
     lastDeclaredTargetSize,
@@ -77,42 +140,7 @@ const useCombinedPatch = ({
     romSize,
     tailMaxWriteEnd,
   };
-  // Known growth MUST still constrain format limits when another patch leaves shrinking uncertain.
-  // The largest known size also sets the best-first order, so the fallback matches its size bucket.
-  // It is not the pair Create indexes (an intermediate may shrink), so the BPS pair cap is left to the final size.
-  const largestKnownSize = Math.max(formatSizes.romSize ?? 0, formatSizes.maxKnownTargetSize ?? 0);
-  const knownTargetFormats = getSelectableCreatePatchFormats({
-    applyBpsMemoryCap: false,
-    modifiedSize: largestKnownSize,
-  });
-  // Format buckets and shrink limits keep using the largest known size for an undeclared final patch.
-  const finalTargetSize = formatSizes.patchTargetSize ?? largestKnownSize;
-  // BPS, UPS and VCDIFF report a target size; other headers declare one the engine does not report, and
-  // PPF, BDF, APS GBA, RUP and IPS32 can grow the output past its start. An undeclared tail starts from the
-  // last declared size (the ROM when none) only if every tail patch is bounded (24-bit IPS, EBP: no write
-  // ends past tailMaxWriteEnd); otherwise the final size is unknowable and the largest known size is
-  // assumed, since a wrongly offered BPS is only rejected after the whole chain has been applied.
-  const tailStartSize = formatSizes.lastDeclaredTargetSize ?? formatSizes.romSize ?? 0;
-  const bpsCapTargetSize =
-    formatSizes.patchTargetSize ??
-    (formatSizes.tailMaxWriteEnd === undefined
-      ? largestKnownSize
-      : Math.max(tailStartSize, formatSizes.tailMaxWriteEnd));
-  const finalTargetFormats = getSelectableCreatePatchFormats({
-    bpsCapModifiedSize: bpsCapTargetSize,
-    originalSize: formatSizes.romSize,
-    modifiedSize: finalTargetSize,
-  });
-  const candidateFormats = knownTargetFormats.filter((value) => finalTargetFormats.includes(value));
-  // Create rejects formats outside the size policy, so a choice that no longer fits falls back to the first that does.
-  const format = getPreferredCreatePatchFormat({
-    automaticFormatSelection: false,
-    bpsCapModifiedSize: bpsCapTargetSize,
-    candidateFormats,
-    modifiedSize: finalTargetSize,
-    originalSize: formatSizes.romSize,
-    requestedFormat: patchType || internalFormat,
-  });
+  const { candidateFormats, format } = resolveCombinedPatchFormat(formatSizes, patchType || internalFormat);
   const setFormat = (value: string) => {
     setInternalFormat(value);
     onPatchTypeChange?.(value);
@@ -164,6 +192,39 @@ const useCombinedPatch = ({
       disposeOutput();
     };
   }, [disposeOutput, revision, settingsSignature]);
+  /** Run the job and keep its output, or drop the output and answer null when another run replaced this one. */
+  const createOutput = async (signal: AbortSignal, isCurrent: () => boolean) => {
+    // This run publishes no workbench activity, so it closes a paused disc-sized Test game itself.
+    releaseLargeEntries({ announce: true });
+    const result = await run({
+      settings: executionSettings,
+      signal,
+      onProgress: (event) => {
+        if (isCurrent()) setProgress(createWorkflowFormProgress(event, "create"));
+      },
+    });
+    if (!isCurrent()) {
+      await result.output.dispose();
+      return null;
+    }
+    output.current = result;
+    setCompleted(result);
+    void result.output.prepareDownload?.().catch(() => undefined);
+    return result;
+  };
+  const deliverOutput = async (result: BrowserCreateResult, cached: boolean, isCurrent: () => boolean) => {
+    await result.output.saveAs(cached ? { interactive: true } : undefined);
+    if (!isCurrent()) return;
+    if (notifiedOutput.current !== result) {
+      notifiedOutput.current = result;
+      onComplete?.(result);
+    }
+  };
+  const reportFailure = (reason: unknown) => {
+    const normalized = reason instanceof Error ? reason : new Error(String(reason));
+    setError(formatCodedErrorForDisplay(normalized));
+    onError?.(normalized);
+  };
   const runPatch = async () => {
     if (controller.current || disabled || !ready) return;
     const currentGeneration = generation.current;
@@ -175,37 +236,12 @@ const useCombinedPatch = ({
     setError("");
     const isCurrent = () => !abortController.signal.aborted && currentGeneration === generation.current;
     try {
-      let result = output.current;
-      const cached = !!result;
-      if (!result) {
-        // This run publishes no workbench activity, so it closes a paused disc-sized Test game itself.
-        releaseLargeEntries({ announce: true });
-        result = await run({
-          settings: executionSettings,
-          signal: abortController.signal,
-          onProgress: (event) => {
-            if (isCurrent()) setProgress(createWorkflowFormProgress(event, "create"));
-          },
-        });
-        if (!isCurrent()) {
-          await result.output.dispose();
-          return;
-        }
-        output.current = result;
-        setCompleted(result);
-        void result.output.prepareDownload?.().catch(() => undefined);
-      }
-      await result.output.saveAs(cached ? { interactive: true } : undefined);
-      if (!isCurrent()) return;
-      if (notifiedOutput.current !== result) {
-        notifiedOutput.current = result;
-        onComplete?.(result);
-      }
+      const cached = output.current;
+      const result = cached ?? (await createOutput(abortController.signal, isCurrent));
+      if (result) await deliverOutput(result, !!cached, isCurrent);
     } catch (reason) {
       if (!isCurrent()) return;
-      const normalized = reason instanceof Error ? reason : new Error(String(reason));
-      setError(formatCodedErrorForDisplay(normalized));
-      onError?.(normalized);
+      reportFailure(reason);
     } finally {
       if (controller.current === abortController) {
         controller.current = null;
@@ -234,18 +270,7 @@ const useCombinedPatch = ({
         <p className="patch-off-note">{localizer.message("ui.combinedPatch.description")}</p>
         {error ? <Notice level="error">{error}</Notice> : null}
         {busy ? (
-          <>
-            <OutputRunAction
-              progress={toWorkflowFileProgressProps(progress)}
-              disabled
-              icon={<FileDiff aria-hidden="true" />}
-            >
-              {localizer.message("ui.combinedPatch.working")}
-            </OutputRunAction>
-            <button className="btn ghost" onClick={() => controller.current?.abort()} type="button">
-              {localizer.message("ui.common.cancel")}
-            </button>
-          </>
+          <CombinedPatchProgress onCancel={() => controller.current?.abort()} progress={progress} />
         ) : (
           <OutputRunAction
             disabled={disabled || !ready}

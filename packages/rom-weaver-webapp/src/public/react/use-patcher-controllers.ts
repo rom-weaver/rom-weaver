@@ -23,6 +23,12 @@ const logger = createLogger("patcher-controllers");
 type SessionState = ReturnType<typeof useLocalPatcherSessionState>;
 type FailurePlacement = "input" | "output" | "patch" | null;
 
+const NOTICE_FAILURE_PLACEMENTS: Record<PatcherSectionNoticeKey, FailurePlacement> = {
+  inputNotice: "input",
+  outputNotice: "output",
+  patchNotice: "patch",
+};
+
 interface InputUiControllerContext {
   actions: Pick<
     SessionState,
@@ -74,23 +80,10 @@ const useInputUiController = (context: InputUiControllerContext) => {
       },
       dismissNotice: (key: PatcherSectionNoticeKey) => {
         const { actions, state } = contextRef.current;
-        if (key === "inputNotice" && state.failurePlacement === "input") {
-          actions.setFailurePlacement(null);
-          actions.setErrorMessage("");
-          return;
-        }
-        if (key === "patchNotice" && state.failurePlacement === "patch") {
-          actions.setFailurePlacement(null);
-          actions.setErrorMessage("");
-          return;
-        }
-        if (key === "outputNotice") {
-          if (state.outputErrorMessage) actions.setOutputErrorMessage("");
-          if (state.failurePlacement === "output") {
-            actions.setFailurePlacement(null);
-            actions.setErrorMessage("");
-          }
-        }
+        if (key === "outputNotice" && state.outputErrorMessage) actions.setOutputErrorMessage("");
+        if (NOTICE_FAILURE_PLACEMENTS[key] !== state.failurePlacement) return;
+        actions.setFailurePlacement(null);
+        actions.setErrorMessage("");
       },
       providePatchInputFiles: (fileList: FileList | BinarySource[] | null) => {
         const { actions, state } = contextRef.current;

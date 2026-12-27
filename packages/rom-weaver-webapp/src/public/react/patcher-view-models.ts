@@ -132,6 +132,45 @@ interface StackViewStateInput {
   romInputs: RomInputRowState[];
 }
 
+const createPatchTargetOptions = (romInputs: RomInputRowState[]) =>
+  romInputs
+    .filter((input) => input.patchable !== false && input.kind !== "cue" && input.kind !== "gdi")
+    .map((input) => ({
+      label: input.info.fileName || `Input ${input.order + 1}`,
+      // A disc's primary track row carries the top-level source id (e.g.
+      // `input-1`) instead of its per-asset id, so it cannot be resolved
+      // against the patchable assets by id. Target disc tracks by file name
+      // (which both the select and apply sides resolve); other input kinds
+      // keep their already-resolvable row id.
+      value: input.kind === "track" ? input.info.fileName || input.id : input.id,
+    }));
+
+const getPatchTargetValue = (
+  targetOptions: ReturnType<typeof createPatchTargetOptions>,
+  patchInfo: StagedInputInfo | undefined,
+) =>
+  targetOptions.find(
+    (option) => option.value === patchInfo?.targetInputFileName || option.value === patchInfo?.targetInputId,
+  )?.value || (targetOptions.length === 1 ? targetOptions[0]?.value : "");
+
+const getPendingPatchFileName = (patch: BinarySource, index: number) => {
+  const pendingFileName = getBinarySourceFileName(patch, `Patch ${index + 1}`);
+  return isCompressedInputFileName(pendingFileName) ? "" : pendingFileName;
+};
+
+const getPatchValidationFields = (patchInfo: StagedInputInfo | undefined) => ({
+  validateInputChecksum: patchInfo?.validateInputChecksum || "",
+  validateOutputChecksum: patchInfo?.validateOutputChecksum || "",
+  validationActualValue: patchInfo?.validationActualValue || "",
+  validationLabel: patchInfo?.validationLabel || "",
+  validationMessage: patchInfo?.validationMessage || "",
+  validationState: patchInfo?.validationState || "",
+  validationUnreadable: !!patchInfo?.validationUnreadable,
+  validationErrorCode: patchInfo?.validationErrorCode,
+  dcp: !!patchInfo?.dcp,
+  validationValues: patchInfo?.validationValues || [],
+});
+
 // Pure projection of the patch stack (ordering, targets, validation, progress) into store items.
 const buildStackViewState = ({
   activePatches,
@@ -146,17 +185,7 @@ const buildStackViewState = ({
   items: activePatches.map<StackPatchItem>((patch, index) => {
     const key = getPatchKey(patch);
     const patchInfo = patchInfoByKey[key];
-    const targetOptions = romInputs
-      .filter((input) => input.patchable !== false && input.kind !== "cue" && input.kind !== "gdi")
-      .map((input) => ({
-        label: input.info.fileName || `Input ${input.order + 1}`,
-        // A disc's primary track row carries the top-level source id (e.g.
-        // `input-1`) instead of its per-asset id, so it cannot be resolved
-        // against the patchable assets by id. Target disc tracks by file name
-        // (which both the select and apply sides resolve); other input kinds
-        // keep their already-resolvable row id.
-        value: input.kind === "track" ? input.info.fileName || input.id : input.id,
-      }));
+    const targetOptions = createPatchTargetOptions(romInputs);
     return {
       archiveFileName: patchInfo?.archiveName || "",
       archivePathEntries: patchInfo?.parentCompressions,
@@ -171,12 +200,7 @@ const buildStackViewState = ({
       // Mirror the ROM row: while a compressed patch source is still staging (no resolved leaf info
       // yet), hide its archive name - the descended leaf name (e.g. `levelA.ips`) replaces it once the
       // patch enumeration resolves, so surfacing the container name first would flash the wrong label.
-      fileName:
-        patchInfo?.fileName ||
-        (() => {
-          const pendingFileName = getBinarySourceFileName(patch, `Patch ${index + 1}`);
-          return isCompressedInputFileName(pendingFileName) ? "" : pendingFileName;
-        })(),
+      fileName: patchInfo?.fileName || getPendingPatchFileName(patch, index),
       fileSize: patchInfo?.size ?? patchInfo?.sourceSize ?? getBinarySourceSize(patch) ?? undefined,
       format: patchInfo?.format,
       headerAutoDecided: patchInfo?.headerAutoDecided === true,
@@ -197,20 +221,8 @@ const buildStackViewState = ({
       sourceTitles: patchInfo?.sourceTitles,
       targetDisabled: disabled || busy || patchStaging || targetOptions.length < 2,
       targetOptions,
-      targetValue:
-        targetOptions.find(
-          (option) => option.value === patchInfo?.targetInputFileName || option.value === patchInfo?.targetInputId,
-        )?.value || (targetOptions.length === 1 ? targetOptions[0]?.value : ""),
-      validateInputChecksum: patchInfo?.validateInputChecksum || "",
-      validateOutputChecksum: patchInfo?.validateOutputChecksum || "",
-      validationActualValue: patchInfo?.validationActualValue || "",
-      validationLabel: patchInfo?.validationLabel || "",
-      validationMessage: patchInfo?.validationMessage || "",
-      validationState: patchInfo?.validationState || "",
-      validationUnreadable: !!patchInfo?.validationUnreadable,
-      validationErrorCode: patchInfo?.validationErrorCode,
-      dcp: !!patchInfo?.dcp,
-      validationValues: patchInfo?.validationValues || [],
+      targetValue: getPatchTargetValue(targetOptions, patchInfo),
+      ...getPatchValidationFields(patchInfo),
     };
   }),
 });
@@ -251,6 +263,18 @@ interface OutputViewStateInput {
   z3dsLabelSource: BinarySource | undefined;
 }
 
+const getApplyRunProgress = (applyQueued: boolean, progress: InputProgress | null) => {
+  if (applyQueued) return toApplyButtonProgress({ stage: "apply", ...createWaitingWorkflowProgress() });
+  return progress ? toApplyButtonProgress({ stage: "apply", ...progress }) : null;
+};
+
+const createDownloadSummary = (sizeSummary: OutputSizeSummary, format: string | undefined) => ({
+  format: format || undefined,
+  fromSize: sizeSummary.inputLabel || undefined,
+  ratio: formatDownloadCompressionRatio(sizeSummary.inputBytes, sizeSummary.outputBytes) || undefined,
+  size: sizeSummary.outputLabel || undefined,
+});
+
 // Pure projection of output/apply-button/download state into the output panel store state.
 const buildOutputViewState = ({
   activeSettings,
@@ -286,13 +310,7 @@ const buildOutputViewState = ({
     disabled: disabled || !(busy || hasPendingDownload || canQueueApply),
     label: hasPendingDownload ? `Download ${pendingDownloadFileName || "output"}` : "Apply & download",
     loading: busy || applyQueued,
-    progress: hasPendingDownload
-      ? null
-      : applyQueued
-        ? toApplyButtonProgress({ stage: "apply", ...createWaitingWorkflowProgress() })
-        : progress
-          ? toApplyButtonProgress({ stage: "apply", ...progress })
-          : null,
+    progress: hasPendingDownload ? null : getApplyRunProgress(applyQueued, progress),
     title: hasPendingDownload ? `Download ${pendingDownloadFileName}` : "",
   },
   applyTiming: applyTimingText,
@@ -306,14 +324,7 @@ const buildOutputViewState = ({
     ? { name: identifiedTitle, on: activeSettings.output?.identifiedName !== false }
     : null,
   downloadSummary: hasPendingDownload
-    ? {
-        format: selectedOutputOptionLabel || displayedCompression?.toUpperCase() || undefined,
-        fromSize: completedSizeSummary.inputLabel || undefined,
-        ratio:
-          formatDownloadCompressionRatio(completedSizeSummary.inputBytes, completedSizeSummary.outputBytes) ||
-          undefined,
-        size: completedSizeSummary.outputLabel || undefined,
-      }
+    ? createDownloadSummary(completedSizeSummary, selectedOutputOptionLabel || displayedCompression?.toUpperCase())
     : null,
   options: outputOptions,
   outputHeader: activeSettings.output?.header || "auto",

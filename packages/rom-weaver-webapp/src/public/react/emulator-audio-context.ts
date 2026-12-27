@@ -105,35 +105,38 @@ const resumeContext = (context: AudioContext, gameName?: string) => {
   void resume();
 };
 
+/** Resume the context the game already plays through. A different game's context is closed instead. */
+const resumeActiveContext = (gameName: string): boolean => {
+  const active = activeContexts.get(gameName);
+  if (active && active.state !== "closed") {
+    closePendingContext();
+    noteUserAction(active, window);
+    resumeContext(active, gameName);
+    return true;
+  }
+  for (const [activeGameName, context] of activeContexts) {
+    closeContext(context, activeGameName);
+    activeContexts.delete(activeGameName);
+  }
+  return false;
+};
+
+/** Reuse the prepared context when it is for this game, or when either side names no game. */
+const reusePendingContext = (gameName: string | undefined): boolean => {
+  if (!pendingContext) return false;
+  const isForAnotherGame = !!gameName && !!pendingContext.gameName && pendingContext.gameName !== gameName;
+  if (isForAnotherGame) return false;
+  if (gameName) pendingContext.gameName = gameName;
+  noteUserAction(pendingContext.context, window);
+  resumeContext(pendingContext.context, pendingContext.gameName);
+  return true;
+};
+
 const prepareEmulatorAudioContext = (gameName?: string): boolean => {
   if (typeof window === "undefined" || !isAppleMobileRuntime(window)) return false;
   configurePlaybackAudioSession(window.navigator);
 
-  if (gameName) {
-    const active = activeContexts.get(gameName);
-    if (active && active.state !== "closed") {
-      closePendingContext();
-      noteUserAction(active, window);
-      resumeContext(active, gameName);
-      return true;
-    }
-    for (const [activeGameName, context] of activeContexts) {
-      closeContext(context, activeGameName);
-      activeContexts.delete(activeGameName);
-    }
-  }
-
-  if (pendingContext) {
-    let canReuse = pendingContext.gameName === gameName;
-    if (!gameName) canReuse = true;
-    if (!pendingContext.gameName) canReuse = true;
-    if (canReuse) {
-      if (gameName) pendingContext.gameName = gameName;
-      noteUserAction(pendingContext.context, window);
-      resumeContext(pendingContext.context, pendingContext.gameName);
-      return true;
-    }
-  }
+  if ((gameName && resumeActiveContext(gameName)) || reusePendingContext(gameName)) return true;
 
   closePendingContext();
   const AudioContextClass = getAudioContextConstructor(window);
