@@ -282,6 +282,7 @@ impl CliApp {
                         _ => Vec::new(),
                     };
                     for track in tracks {
+                        Self::refuse_track_over_sheet(&track, &args.output)?;
                         check_output_available(&track, args.force)?;
                         plan.writes.push(track);
                     }
@@ -1049,6 +1050,23 @@ impl CliApp {
         Self::write_disc_set(&text, tracks, unpacked, run)
     }
 
+    /// Refuse a sheet output whose name a track of the same disc takes. The names are compared
+    /// without case because many file systems ignore it.
+    fn refuse_track_over_sheet(track: &Path, sheet: &Path) -> Result<()> {
+        let same_name = track.file_name().is_some_and(|name| {
+            sheet
+                .file_name()
+                .is_some_and(|sheet| name.eq_ignore_ascii_case(sheet))
+        });
+        if !same_name && !(track.exists() && paths_refer_to_same_file(track, sheet)) {
+            return Ok(());
+        }
+        Err(validation(format!(
+            "`{}` would hold both the disc sheet and a track; give --output the sheet's own extension, such as .cue or .gdi",
+            sheet.display()
+        )))
+    }
+
     /// Write `tracks` (source, destination) and then the sheet that names them.
     fn write_disc_set(
         text: &str,
@@ -1058,6 +1076,7 @@ impl CliApp {
     ) -> Result<Vec<PathBuf>> {
         let output = &run.args.output;
         for (source, track) in &tracks {
+            Self::refuse_track_over_sheet(track, output)?;
             if track.exists() && paths_refer_to_same_file(source, track) {
                 return Err(validation(format!(
                     "`{}` is both a source track and an output; choose a different --output",

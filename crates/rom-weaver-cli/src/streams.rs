@@ -17,7 +17,7 @@ use tracing::trace;
 
 use crate::{
     Commands, HeaderCommands, PatchCommands, Result, RomWeaverError, RunCommandOptions,
-    SaveCommands, SaveConvertCommand, run_command_outcome,
+    SaveCommands, SaveConvertCommand, WeaveCommands, run_command_outcome,
 };
 
 pub(crate) fn decorate(command: clap::Command) -> clap::Command {
@@ -55,8 +55,20 @@ pub(crate) fn decorate(command: clap::Command) -> clap::Command {
                 .mut_subcommand("add", decorate_output)
                 .mut_subcommand("repair", decorate_output)
         })
+        .mut_subcommand("weave", |command| {
+            command.mut_subcommand("create", |command| {
+                command.mut_arg("output", |arg| {
+                    arg.help("Where to write the weave, or - for stdout. Name it rom-weaver-weave.json, or add .gz or .zst to compress it")
+                })
+            })
+        })
         .mut_subcommand("save", |command| {
             command
+                .mut_subcommand("create", |command| {
+                    command.mut_arg("output", |arg| {
+                        arg.help("Where to write the new save, or - for stdout. Required unless --dry-run is used")
+                    })
+                })
                 .mut_subcommand("set", decorate_output)
                 .mut_subcommand("convert", |command| {
                     command.mut_arg("output", |arg| {
@@ -109,6 +121,10 @@ fn stdout_requested(command: &Commands) -> bool {
         }
         Commands::Trim(args) => args.output.as_deref() == Some(Path::new("-")),
         Commands::Save(SaveCommands::Set(args)) => args.output.as_deref() == Some(Path::new("-")),
+        Commands::Save(SaveCommands::Create(args)) => {
+            args.output.as_deref() == Some(Path::new("-"))
+        }
+        Commands::Bundle(WeaveCommands::Create(args)) => args.output == Path::new("-"),
         Commands::Save(SaveCommands::Convert(args)) => {
             args.output.as_deref() == Some(Path::new("-"))
         }
@@ -230,7 +246,9 @@ fn validate(command: &Commands, options: &RunCommandOptions, name: Option<&str>)
             "output - cannot be combined with --json, --jsonl, or --dry-run",
         ));
     }
-    if io::stdout().is_terminal() {
+    // A weave is JSON text, which a terminal can show.
+    let writes_text = matches!(command, Commands::Bundle(WeaveCommands::Create(_)));
+    if !writes_text && io::stdout().is_terminal() {
         return Err(invalid(
             "refusing to write binary data to a terminal; redirect stdout or use an output path",
         ));
@@ -281,6 +299,14 @@ fn validate(command: &Commands, options: &RunCommandOptions, name: Option<&str>)
         Commands::Save(SaveCommands::Set(args)) if args.dry_run => {
             return Err(invalid("output - cannot be combined with --dry-run"));
         }
+        Commands::Save(SaveCommands::Create(args)) if args.dry_run => {
+            return Err(invalid("output - cannot be combined with --dry-run"));
+        }
+        Commands::Bundle(WeaveCommands::Create(args)) if args.bundle.is_some() => {
+            return Err(invalid(
+                "weave create output - cannot use --weave, which writes a second file",
+            ));
+        }
         Commands::Save(SaveCommands::Convert(args)) if args.format == SaveLayout::N64Files => {
             return Err(invalid(
                 "n64-files writes several files; output - takes one",
@@ -307,6 +333,7 @@ fn run_staged(
     let stdin = stdin_count(&command) != 0;
     let staging = StagingDir::new()?;
     let mut reporter = reporter;
+    let mut staged_input = None;
     if stdin {
         let input_dir = staging.0.join("input");
         fs::create_dir(&input_dir)?;
@@ -316,6 +343,7 @@ fn run_staged(
         crate::stdin_input::copy_stdin(&mut output)?;
         drop(output);
         // The staged copy is an internal detail; reports name it `stdin`.
+        staged_input = Some(path.display().to_string());
         reporter = Arc::new(StdinPathSink {
             inner: reporter,
             staged: path.display().to_string(),
@@ -344,12 +372,6 @@ fn run_staged(
     fs::create_dir(&out_dir)?;
     let payload = out_dir.join("payload");
     let mut fallback = None;
-    let mut unchanged_save = None;
-    let reports_repair_warnings = match &command {
-        Commands::Header(HeaderCommands::Repair(_)) => true,
-        Commands::Patch(PatchCommands::Apply(args)) => args.repair_checksum,
-        _ => false,
-    };
     match &mut command {
         Commands::Extract(args) => args.output = out_dir.clone(),
         Commands::Compress(args) => args.output = payload.clone(),
@@ -367,9 +389,12 @@ fn run_staged(
         Commands::Header(HeaderCommands::Add(args)) => args.output = payload.clone(),
         Commands::Header(HeaderCommands::Repair(args)) => args.output = payload.clone(),
         Commands::Save(SaveCommands::Set(args)) => {
-            unchanged_save = Some(args.input.clone());
             args.output = Some(payload.clone());
-            fallback = Some(payload.clone());
+        }
+        Commands::Save(SaveCommands::Create(args)) => args.output = Some(payload.clone()),
+        // This name writes plain JSON and draws no warning about the file name.
+        Commands::Bundle(WeaveCommands::Create(args)) => {
+            args.output = out_dir.join("rom-weaver-weave.json");
         }
         Commands::Save(SaveCommands::Convert(args)) => {
             args.output = Some(payload.clone());
@@ -391,35 +416,12 @@ fn run_staged(
         return Ok(ExitCode::from(outcome.exit_code));
     }
     let terminal = terminal.lock().unwrap_or_else(|error| error.into_inner());
-    // The success report is withheld to keep stdout for the ROM, so its warnings go to stderr.
-    if reports_repair_warnings {
-        let warnings = terminal
-            .as_ref()
-            .and_then(|event: &ProgressEvent| event.details.as_ref())
-            .and_then(|details| details.get("warnings"))
-            .and_then(serde_json::Value::as_array);
-        for warning in warnings
-            .into_iter()
-            .flatten()
-            .filter_map(serde_json::Value::as_str)
-        {
-            crate::render::write_stderr(format_args!(
-                "warning: {}\n",
-                crate::render::display_text(warning)
-            ));
-        }
-    }
-    if let Some(input) = unchanged_save
-        && terminal
-            .as_ref()
-            .and_then(|event: &ProgressEvent| event.details.as_ref())
-            .and_then(|details| details.pointer("/save_editor/result/preview/changed"))
-            .and_then(serde_json::Value::as_bool)
-            == Some(false)
-    {
-        let mut source = File::open(input)?;
-        let mut output = File::create_new(&payload)?;
-        copy_cancelable(&mut source, &mut output, &process_cancellation_token())?;
+    // The success report is withheld to keep stdout for the output, so its warnings go to stderr.
+    if let Some(event) = terminal.as_ref() {
+        crate::render::write_report_warnings(event, |warning| match &staged_input {
+            Some(staged) => warning.replace(staged, "stdin"),
+            None => warning.to_owned(),
+        });
     }
     let fallback_files = fallback.map(|path| vec![serde_json::json!({ "path": path })]);
     let files = terminal
@@ -581,7 +583,9 @@ impl ProgressSink for BinaryProgressSink {
                     | "patch-create"
                     | "trim"
                     | "save-set"
+                    | "save-create"
                     | "save-convert"
+                    | "weave-create"
                     | "patch-undo"
                     | "header-remove"
                     | "header-add"

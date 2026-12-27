@@ -67,7 +67,7 @@ rom-weaver save set game.sav trainer.money=999999 \
   --game pokemon-emerald --output edited.sav
 ```
 
-An existing output needs `--force`. The output must not name the input file. Without `--output`, the command chooses a free sibling name such as `game-edited.sav`.
+An existing output needs `--force`. The output must not name the input file. Without `--output`, the command chooses a free sibling name such as `game-edited.sav`, and writes nothing when the save already holds the requested values.
 
 Read the value from the new file:
 

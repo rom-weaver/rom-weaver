@@ -10,7 +10,7 @@ use crate::{
     CliApp, WeaveCheatEntry,
     cheat_database::{self},
     cheat_resolution::ResolvedCheats,
-    cheats::{self, CheatRecord, CheatSystem},
+    cheats::{self, CheatKind, CheatRecord, CheatSystem},
     command_args::CheatSelectionArgs,
 };
 
@@ -213,7 +213,6 @@ impl CliApp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cheats::CheatKind;
 
     #[test]
     fn snapshot_record_keeps_explicit_decoder_without_database() {
@@ -414,5 +413,99 @@ impl CliApp {
             "resolved a patch apply cheat set"
         );
         Ok(cheats)
+    }
+}
+
+/// `--code` values as weave entries. The ID names no database record, so each entry applies from
+/// its `code` snapshot.
+pub(crate) fn device_code_entries(codes: &[String], kind_id: &str) -> Vec<WeaveCheatEntry> {
+    codes
+        .iter()
+        .map(|code| code.trim())
+        .filter(|code| !code.is_empty())
+        .map(|code| WeaveCheatEntry {
+            id: format!("code:{code}"),
+            source: None,
+            revision: None,
+            description: None,
+            code: Some(code.to_string()),
+            code_kind: CheatKind::parse(kind_id),
+            optional: false,
+        })
+        .collect()
+}
+
+/// One `--code` run, as it applied and as a weave would replay it.
+pub(crate) struct CodeReplay<'a> {
+    /// The ROM the codes were resolved against.
+    pub original_rom: &'a Path,
+    /// The patched bytes the codes are written into.
+    pub code_input: &'a Path,
+    pub codes: &'a [String],
+    pub code_system: Option<&'a str>,
+    pub code_kind: &'a str,
+    /// The database cheats that run after the codes.
+    pub later_records: &'a [CheatRecord],
+    pub allow_conflicts: bool,
+}
+
+impl CliApp {
+    /// Fail when a weave cannot reproduce this run's `--code` values. `--code` resolves against
+    /// the input ROM and lets the last write win. A weave's cheats resolve against the patched
+    /// ROM, refuse conflicting writes, and take the system from the ROM header.
+    pub(crate) fn ensure_weave_replays_codes(&self, replay: CodeReplay<'_>) -> Result<()> {
+        let refuse = |reason: &str| {
+            Err(RomWeaverError::Validation(format!(
+                "--emit-weave cannot record these --code values: {reason}; rerun without --emit-weave"
+            )))
+        };
+        let system =
+            self.cheat_system_for(replay.original_rom, replay.code_system, "--code-system")?;
+        if self
+            .cheat_system_for(replay.original_rom, None, "--cheat-system")
+            .ok()
+            != Some(system)
+        {
+            return refuse(&format!(
+                "a weave has no --code-system, and the ROM header does not show {}",
+                system.id()
+            ));
+        }
+        let input = std::fs::read(replay.code_input)?;
+        let mut applied = input.clone();
+        let original = std::fs::read(replay.original_rom)?;
+        let writes = Self::resolve_cheat_writes(&original, system, replay.codes, replay.code_kind)?;
+        cheats::apply_writes(&mut applied, system, &writes)?;
+        if !replay.later_records.is_empty() {
+            let (writes, _) = Self::resolve_database_cheat_writes(
+                &applied,
+                replay.later_records,
+                replay.allow_conflicts,
+            )?;
+            cheats::apply_writes(&mut applied, system, &writes)?;
+        }
+        let records = device_code_entries(replay.codes, replay.code_kind)
+            .iter()
+            .enumerate()
+            .map(|(index, entry)| {
+                let code = entry.code.as_deref().unwrap_or_default();
+                snapshot_record(entry, code, system, index)
+            })
+            .chain(replay.later_records.iter().cloned())
+            .collect::<Vec<_>>();
+        let mut replayed = input;
+        match Self::resolve_database_cheat_writes(&replayed, &records, false) {
+            Ok((writes, _)) => cheats::apply_writes(&mut replayed, system, &writes)?,
+            Err(error) => return refuse(&error.to_string()),
+        }
+        debug!(
+            codes = replay.codes.len(),
+            matches = applied == replayed,
+            "checked a weave code replay"
+        );
+        if applied != replayed {
+            return refuse("they give another ROM when a weave applies them after the patches");
+        }
+        Ok(())
     }
 }

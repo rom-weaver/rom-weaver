@@ -103,6 +103,8 @@ mod formats;
         )
     )
 ))]
+#[path = "cli_smoke/emit_weave.rs"]
+mod emit_weave;
 #[path = "cli_smoke/emulator.rs"]
 mod emulator;
 #[path = "cli_smoke/format_coverage.rs"]

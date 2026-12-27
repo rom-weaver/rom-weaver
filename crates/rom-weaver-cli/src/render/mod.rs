@@ -194,6 +194,28 @@ pub(crate) fn write_stderr(arguments: std::fmt::Arguments<'_>) {
     });
 }
 
+/// Print the warnings of a report that is not rendered because stdout holds the result itself.
+pub(crate) fn write_report_warnings(
+    event: &rom_weaver_core::ProgressEvent,
+    rewrite: impl Fn(&str) -> String,
+) {
+    let warnings = event
+        .details
+        .as_ref()
+        .and_then(|details| details.get("warnings"))
+        .and_then(serde_json::Value::as_array);
+    for warning in warnings
+        .into_iter()
+        .flatten()
+        .filter_map(serde_json::Value::as_str)
+    {
+        write_stderr(format_args!(
+            "warning: {}\n",
+            display_text(&rewrite(warning))
+        ));
+    }
+}
+
 pub(crate) fn terminal_supports_progress() -> bool {
     std::io::stderr().is_terminal() && !dumb_terminal()
 }
