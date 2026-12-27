@@ -33,6 +33,7 @@ impl CliApp {
                 args.algo.push(algorithm.clone());
             }
         }
+        let from_stdin = args.input == Path::new("-");
         let _stdin_guard = match crate::stdin_input::spool_stdin_if_dash(&mut args.input) {
             Ok(guard) => guard,
             Err(error) => {
@@ -47,7 +48,9 @@ impl CliApp {
             }
         };
         let probe = args.probe;
+        let spool = from_stdin.then(|| args.input.display().to_string());
         let mut report = self.run_checksum_inner(args);
+        Self::hide_stdin_spool(&mut report, spool.as_deref());
         report = Self::require_computed_checksum(report);
         if probe {
             report = Self::apply_checksum_probe_gate(report);
@@ -55,18 +58,36 @@ impl CliApp {
         Self::apply_checksum_expectations(report, &expected)
     }
 
+    /// Names standard input in a failure, not the private file it was copied to.
+    pub(super) fn hide_stdin_spool(report: &mut OperationReport, spool: Option<&str>) {
+        if let Some(spool) = spool
+            && report.status == OperationStatus::Failed
+        {
+            report.label = report.label.replace(spool, "<stdin>");
+        }
+    }
+
     /// `checksum FILE FILE...`: hashes each file in input order with the same options and
     /// reports them together under `details.files`, each entry carrying the single-file
-    /// details plus its `path` and `label`. The first file that fails fails the run, and
-    /// its message names that file.
+    /// details plus its `path` and `label`. A file that fails has an `error` in place of the
+    /// details, and the files after it are still hashed. One failed file fails the run, whose
+    /// message names each of them.
     fn checksum_files_report(&self, args: ChecksumCommand) -> OperationReport {
         let inputs: Vec<PathBuf> = std::iter::once(args.input.clone())
             .chain(args.more_inputs.iter().cloned())
             .collect();
         trace!(input_count = inputs.len(), "starting multi-file checksum");
+        // A bad option would fail every file the same way, so report it once.
+        if let Err(error) = parse_expect_tokens(&args.expect_in, "--expect-in", false) {
+            return self.checksum_error_report("validate", error, None);
+        }
+        if let Some(report) = self.unsupported_algorithm_failure(&args.algo, &None) {
+            return report;
+        }
         let mut files = Vec::with_capacity(inputs.len());
         let mut warnings = Vec::new();
         let mut thread_execution = None;
+        let mut failures = Vec::new();
         for path in &inputs {
             let file_args = ChecksumCommand {
                 input: path.clone(),
@@ -75,9 +96,22 @@ impl CliApp {
             };
             let mut report = self.checksum_file_report(file_args);
             if report.status != OperationStatus::Succeeded {
-                debug!(path = %path.display(), "multi-file checksum stopped at a failed file");
+                debug!(path = %path.display(), error = %report.label, "multi-file checksum failed for a file");
                 report.label = format!("{}: {}", path.display(), report.label);
-                return report;
+                if process_cancellation_token().is_cancelled() {
+                    return report;
+                }
+                files.push(json!({
+                    "path": path.to_string_lossy(),
+                    "label": report.label,
+                    "error": {
+                        "code": report.error_code,
+                        "kind": report.error_kind,
+                        "message": report.label,
+                    },
+                }));
+                failures.push(report);
+                continue;
             }
             let mut details = operation_report_details(&mut report);
             if let Some(file_warnings) = details.get("warnings").and_then(Value::as_array) {
@@ -93,14 +127,16 @@ impl CliApp {
             files.push(Value::Object(details));
             thread_execution = report.thread_execution;
         }
-        let mut report = OperationReport::succeeded(
-            OperationFamily::Checksum,
-            Some(self.checksum.name().to_string()),
-            "checksum",
-            format!("checksummed {} files", files.len()),
-            Some(100.0),
-            thread_execution,
-        );
+        let mut report = Self::checksum_files_outcome(failures, files.len()).unwrap_or_else(|| {
+            OperationReport::succeeded(
+                OperationFamily::Checksum,
+                Some(self.checksum.name().to_string()),
+                "checksum",
+                format!("checksummed {} files", files.len()),
+                Some(100.0),
+                thread_execution,
+            )
+        });
         let mut details = Map::new();
         details.insert("files".to_string(), Value::Array(files));
         if !warnings.is_empty() {
@@ -108,6 +144,24 @@ impl CliApp {
         }
         report.details = Some(Value::Object(details));
         report
+    }
+
+    /// The failed report for a multi-file run in which `failures` of `total` files failed, or
+    /// `None` without one. It carries the first failure's stage and error, and names every file.
+    fn checksum_files_outcome(
+        failures: Vec<OperationReport>,
+        total: usize,
+    ) -> Option<OperationReport> {
+        let failed = failures.len();
+        let messages = failures
+            .iter()
+            .map(|report| report.label.as_str())
+            .collect::<Vec<_>>()
+            .join("; ");
+        let mut report = failures.into_iter().next()?;
+        report.label = format!("{failed} of {total} files failed: {messages}");
+        report.status = OperationStatus::Failed;
+        Some(report)
     }
 
     /// `--expect-in`: fails a succeeded report whose primary checksum differs from an
@@ -281,25 +335,36 @@ impl CliApp {
             ChecksumFastPath::Continue { chd_raw_sha1 } => chd_raw_sha1,
         };
 
-        let resolved = match self.resolve_source_with_auto_extract(
-            &source,
-            &select,
-            &context,
-            AutoExtractResolutionLabels {
-                command: "checksum",
-                family: OperationFamily::Checksum,
-                format: Some(self.checksum.name()),
-                source_label: "checksum",
-                temp_prefix: "checksum-extract",
-            },
-            AutoExtractResolutionFlags {
-                no_extract,
-                no_ignore,
-                kind_filter,
-                stop_on_single_payload_codec: false,
-            },
-            false,
-        ) {
+        let resolved = match self
+            .resolve_source_with_auto_extract(
+                &source,
+                &select,
+                &context,
+                AutoExtractResolutionLabels {
+                    command: "checksum",
+                    family: OperationFamily::Checksum,
+                    format: Some(self.checksum.name()),
+                    source_label: "checksum",
+                    temp_prefix: "checksum-extract",
+                },
+                AutoExtractResolutionFlags {
+                    no_extract,
+                    no_ignore,
+                    kind_filter,
+                    stop_on_single_payload_codec: false,
+                },
+                false,
+            )
+            .and_then(|resolved| {
+                Self::refuse_unused_select(
+                    "--select",
+                    &select,
+                    &source,
+                    no_extract,
+                    resolved.extracted_archives,
+                )?;
+                Ok(resolved)
+            }) {
             Ok(resolved) => resolved,
             Err(error) => {
                 return self.checksum_error_report("prepare", error, thread_execution);
@@ -347,7 +412,14 @@ impl CliApp {
         ) {
             return Some(report);
         }
+        self.unsupported_algorithm_failure(algo, thread_execution)
+    }
 
+    fn unsupported_algorithm_failure(
+        &self,
+        algo: &[String],
+        thread_execution: &Option<ThreadExecution>,
+    ) -> Option<OperationReport> {
         let invalid = algo.iter().find(|algo| {
             !supported_algorithms()
                 .iter()

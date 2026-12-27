@@ -1528,3 +1528,39 @@ fn old_tools_topics_open_the_current_man_pages() {
         assert_eq!(command_stdout(&old, 0), command_stdout(new, 0), "{old:?}");
     }
 }
+
+#[test]
+fn patch_undo_to_stdout_keeps_the_wrong_rom_warning_on_stderr() {
+    let temp = setup_temp_dir();
+    let patch = temp.child("update.ppf");
+    fs::write(
+        patch.path(),
+        build_ppf3_undo_patch(&[(4, b"XYZ".to_vec(), b"AAA".to_vec())]),
+    )
+    .expect("patch fixture");
+    for (name, rom, restored, warnings) in [
+        ("patched.bin", b"AAAAXYZAAAAAAAAA", b"AAAAAAAAAAAAAAAA", 0),
+        ("wrong.bin", b"BBBBBBBBBBBBBBBB", b"BBBBAAABBBBBBBBB", 1),
+    ] {
+        let input = temp.child(name);
+        fs::write(input.path(), rom).expect("rom fixture");
+        let output = command_output_with_env(
+            &[
+                "patch",
+                "undo",
+                "--no-compress",
+                "-i",
+                input.path().to_str().expect("rom path"),
+                "--patch",
+                patch.path().to_str().expect("patch path"),
+                "-o",
+                "-",
+            ],
+            &[],
+            0,
+        );
+        assert_eq!(output.stdout, restored);
+        let stderr = String::from_utf8(output.stderr).expect("UTF-8");
+        assert_eq!(stderr.matches("warning: ").count(), warnings, "{stderr}");
+    }
+}

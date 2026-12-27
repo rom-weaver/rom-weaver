@@ -1675,6 +1675,11 @@ msgstr "Dateiformat oder Größe eines Spielstands ändern und Nintendo-64-Spiel
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.cheats.changeGameConfirm"
+msgstr "Spiel wechseln"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.noteEditSave"
 msgstr "Namen, Geld, Gegenstände und mehr ändern."
 
@@ -1802,6 +1807,11 @@ msgstr "Original-ROM prüfen"
 #: src/presentation/localization/messages.ts
 msgid "ui.test.save.warnings"
 msgstr "Prüfe den Spielstand im Spiel: {warnings}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.retryCopy"
+msgstr "Prüfe deine Verbindung und versuche es erneut. Wenn das nicht hilft, lade die Seite neu. Beim Neuladen werden die hinzugefügten Dateien entfernt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2152,6 +2162,11 @@ msgstr "Lege fest, ob die ROM in ein geteiltes Weave aufgenommen wird. Der Kompr
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsRom"
 msgstr "Wähle deine Original-ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.cheats.changeGameBody"
+msgstr "Wenn du ein anderes Spiel wählst, werden die Cheats entfernt, die du aus diesem hinzugefügt hast. Codes, die du eingegeben hast, bleiben erhalten."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2977,6 +2992,11 @@ msgstr "Änderungen verwerfen"
 #: src/presentation/localization/messages.ts
 msgid "ui.confirm.discardTitle"
 msgstr "Änderungen an den Einstellungen verwerfen?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.discardTitle"
+msgstr "Deine Änderungen verwerfen?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4152,6 +4172,11 @@ msgstr "Wird identifiziert…"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.zipDownloadHint"
 msgstr "Falls der Download nicht startete, wähle diese Schaltfläche"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.discardBody"
+msgstr "Wenn du fortfährst, werden deine Änderungen an diesem Spielstand von dieser Seite entfernt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6540,6 +6565,11 @@ msgstr "Spielstand entfernen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.cheats.changeGameTitle"
+msgstr "Hinzugefügte Cheats entfernen?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.selection"
 msgstr "Entferne die betroffene Eingabe und füge die benötigte Datei erneut hinzu. Prüfe bei Archiven zuerst den Inhalt; behalte Disc-Beschreibungen und zugehörige Tracks zusammen."
 
@@ -6797,6 +6827,11 @@ msgstr "Online-ROM-Emulator: Spiele und teste deine ROM."
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.hackLinks"
 msgstr "ROM-Hack-Websites"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.hackSearch"
+msgstr "Nach ROM-Hacks suchen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7337,6 +7372,11 @@ msgstr "Einstellungen"
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.title"
 msgstr "Einstellungen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.settings"
+msgstr "Die Einstellungen wurden nicht geladen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8320,8 +8360,18 @@ msgstr "Dieser Core hat keine Einstellungen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.dialogTitle"
+msgstr "Das wurde nicht geöffnet"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "error.CHECKSUM_MISMATCH"
 msgstr "Die Prüfsumme dieser Datei stimmt nicht mit der erwarteten überein. Prüfe, ob du die richtige ROM gewählt hast."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.guide"
+msgstr "Diese Anleitung wurde nicht geladen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

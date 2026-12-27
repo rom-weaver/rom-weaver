@@ -64,9 +64,9 @@ use rom_weaver_checksum::{
 use rom_weaver_checksum::{checksum_reader_execution, checksum_reader_values_with_progress};
 use rom_weaver_containers::{
     CompressFormatRecommendation, ContainerRegistry, GAMECUBE_WII_DISC_HEADER_LEN,
-    ensure_split_wbfs_inputs_complete, extract_only_create_validation_message,
-    is_ambiguous_disc_image_extension, is_gamecube_wii_disc_header,
-    unregistered_output_format_message,
+    XISO_REBUILD_WARNING, ensure_split_wbfs_inputs_complete,
+    extract_only_create_validation_message, is_ambiguous_disc_image_extension,
+    is_gamecube_wii_disc_header, unregistered_output_format_message,
 };
 pub use rom_weaver_core::N64ByteOrder;
 use rom_weaver_core::{
@@ -203,7 +203,8 @@ install scripts add it only when `brotli` is on PATH; without it, run setup.
 Running setup always installs a separate per-user copy.
 
 The download comes from this version's GitHub release and lands in the per-user
-data directory. Repeating setup reports the existing per-user copy;
+data directory. Repeating setup reports the existing per-user copy; --force
+installs it again. `database install-all` is the same command, and
 `database install-group` adds the optional packs."
         )
     )]
@@ -275,7 +276,7 @@ written; --allow-unidentified lists it under its file name instead.
     -o 'Nintendo - Super Nintendo Entertainment System.lpl' \\
     --path-prefix /storage/roms/snes
 
-An existing file is never overwritten."
+An existing file stops the command unless --force is given."
         )
     )]
     Playlist(PlaylistCommand),
@@ -334,7 +335,8 @@ List the cheat database's entries for a ROM.
 
 `cheat list` identifies the ROM's system, loads that system's shard from the
 cheat-database directory, matches the game by checksum and then by title, and
-prints every cheat with whether it can be baked into the ROM.
+prints every cheat, or only those --cheat names, with whether it can be baked
+into the ROM.
 
 To use a cheat, bake it into the ROM with `patch apply --cheat`, or make a
 patch from it with `patch create --cheat`. Both take the ID printed here.",
@@ -353,11 +355,12 @@ patch from it with `patch create --cheat`. Both take the ID printed here.",
 Pack files into an archive, disc image, or ROM-specific compressed format.
 
 The format comes from the --output extension, so `--output game.chd` writes a
-CHD. Formats that can be written: zip, 7z, chd, rvz, z3ds, cso, and zso.
+CHD. Formats that can be written: zip, 7z, chd, rvz, z3ds, cso, zso, and xiso.
 
 Repeat --input to put several files in one archive. Single-payload formats take
 one input instead: point --input at the .cue or .gdi for a disc image, at a
-single 3DS ROM for Z3DS, or at a PSP or PS2 .iso for CSO or ZSO.
+single 3DS ROM for Z3DS, at a PSP or PS2 .iso for CSO or ZSO, or at an Xbox disc
+image for XISO.
 
   rom-weaver compress --input game.cue --output game.chd
 
@@ -2206,7 +2209,7 @@ pub use command_args::ConvertCommand;
 pub use command_args::{
     ArchiveSelectionArgs, ChdVerifyCommand, CheatAction, CheatCommand, CheatListArgs,
     CheatSelectionArgs, CheatSubcommand, ChecksumCommand, CompressCommand, ExtractCommand,
-    HeaderAddCommand, HeaderRemoveCommand, HeaderRepairCommand, IdentifyCommand,
+    HeaderAddCommand, HeaderCommonArgs, HeaderRemoveCommand, HeaderRepairCommand, IdentifyCommand,
     IdentifyDatabaseCommands, IdentifyDatabaseDirCommand, IdentifyDatabaseGroupCommand,
     IdentifyDatabaseImportCommand, IdentifyDatabaseInstallCommand, IdentifyDatabaseSystemCommand,
     IdentifyDatabaseUpdateCommand, IdentifySubcommands, IngestCommand, LplCommand, LplOptions,
@@ -2214,9 +2217,10 @@ pub use command_args::{
     PATCH_APPLY_AFTER_LONG_HELP, PATCH_APPLY_HELP_TEMPLATE, PATCH_APPLY_LONG_ABOUT,
     PatchApplyCommand, PatchCreateCommand, PatchValidateCommand, PlanExtractBatchCommand,
     PlaylistCommand, PpfUndoCommand, ProbeCommand, RenameCommand, SaveConvertCommand,
-    SaveCreateCommand, SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand,
-    SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, SetupCommand, TransferMode,
-    TrimCommand, WeaveCreateCommand, WeaveCreatePatchSpec, WeaveParseCommand,
+    SaveCreateCommand, SaveDetectionArgs, SaveExportSchemaCommand, SaveGetCommand,
+    SaveIdentifyCommand, SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, SetupCommand,
+    ThreadArgs, TransferMode, TrimCommand, WeaveCreateCommand, WeaveCreatePatchSpec,
+    WeaveParseCommand,
 };
 
 mod expect_tokens;

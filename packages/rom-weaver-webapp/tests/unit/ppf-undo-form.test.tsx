@@ -443,14 +443,15 @@ describe("PPF Undo input changes during a restore", () => {
   it.each([
     { change: "the ROM is removed", replaced: "a.bin" },
     { change: "the patch is removed", replaced: "fix.ppf" },
-    { change: "another ROM is dropped", replaced: "a.bin" },
+    { change: "another ROM takes its place", replaced: "a.bin" },
     { change: "the page is left", replaced: "a.bin" },
   ])("stops when $change, and never delivers the old result", async ({ change, replaced }) => {
     const { finish, signal, view } = await startRestore();
     if (change === "the ROM is removed") fireEvent.click(view.getByLabelText("Remove patched rom"));
     if (change === "the patch is removed") fireEvent.click(view.getByLabelText("Remove ppf patch"));
     if (change === "the page is left") view.unmount();
-    if (change === "another ROM is dropped") {
+    if (change === "another ROM takes its place") {
+      fireEvent.click(view.getByLabelText("Remove patched rom"));
       view.rerender(form(drop(2, "b.bin.zip")));
       await waitFor(() => expect(view.container.textContent).toContain("b.bin"));
     }
@@ -467,8 +468,49 @@ describe("PPF Undo input changes during a restore", () => {
     expect(view.queryByRole("button", { name: /^Download/ })).toBeNull();
   });
 
+  it("keeps restoring when a file is dropped, and says to add it again", async () => {
+    const waitToAdd = "Wait for this to finish, then add the files again.";
+    const { finish, signal, view } = await startRestore();
+    view.rerender(form(drop(2, "b.bin.zip")));
+    await waitFor(() => expect(view.container.textContent).toContain(waitToAdd));
+    expect(signal.aborted).toBe(false);
+    expect(extracted.has("b.bin")).toBe(false);
+    const output = makeOutput("a-restored.bin");
+    await finish(output);
+    await waitFor(() => expect(output.saveAs).toHaveBeenCalledOnce());
+    expect(view.container.textContent).not.toContain(waitToAdd);
+  });
+
+  it("keeps the loaded files and the restored ROM when the picker is closed", async () => {
+    const { finish, view } = await startRestore();
+    const output = makeOutput("a-restored.bin");
+    await finish(output);
+    await waitFor(() => expect(output.saveAs).toHaveBeenCalledOnce());
+    mocks.ingest.mockImplementationOnce(async () => {
+      const outputs = [makeOutput("one.bin"), makeOutput("two.bin")];
+      return {
+        outputs,
+        patchOutputs: [],
+        result: { assets: outputs.map(({ fileName, path }) => ({ fileName, path })), patches: [] },
+      };
+    });
+    view.rerender(form(drop(2, "roms.zip")));
+    const picker = await view.findByRole("dialog");
+    expect(picker.textContent).toContain("two.bin");
+    fireEvent.click(picker.querySelector(".modal-head button") as HTMLElement);
+    await waitFor(() => expect(view.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(view.container.textContent).not.toContain("Opening ROM and patch inputs"));
+    expect(view.getByText("a.bin")).toBeTruthy();
+    expect(view.getByText("fix.ppf")).toBeTruthy();
+    expect(view.queryByRole("alert")).toBeNull();
+    expect(output.dispose).not.toHaveBeenCalled();
+    expect(disposed("a.bin")).toBe(false);
+    expect(view.getByRole("button", { name: /^Download a-restored/ })).toBeTruthy();
+  });
+
   it("restores the new ROM after the old restore stops, without an error for the change", async () => {
     const { fail, pressRestore, view } = await startRestore();
+    fireEvent.click(view.getByLabelText("Remove patched rom"));
     view.rerender(form(drop(2, "b.bin.zip")));
     await waitFor(() => expect(view.container.textContent).toContain("b.bin"));
     await fail(new Error("Workflow was cancelled"));

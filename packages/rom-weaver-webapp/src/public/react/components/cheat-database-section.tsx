@@ -1,5 +1,5 @@
 import { Download, Plus, Search, WandSparkles, X } from "lucide-react";
-import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { IdentifyCatalog } from "../../../lib/identify/identify-catalog.ts";
 import {
   cheatDelivery,
@@ -27,12 +27,14 @@ import {
   getCheatCompareLabel,
 } from "../create-cheat-codes-model.ts";
 import { useUiLocalizer } from "../settings-context.tsx";
-import { CheatGameSearch, getCheatGameSearchStep } from "./cheat-game-search.tsx";
+import { useLatestRef } from "../use-latest-ref.ts";
+import { type ChangeCheatGame, CheatGameSearch, getCheatGameSearchStep } from "./cheat-game-search.tsx";
 import { useCheatDatabaseRecords } from "./use-cheat-database-records.ts";
 import { Drawer } from "./ds/drawer.tsx";
 import { DropdownSelect } from "./ds/dropdown-select.tsx";
 import { Notice } from "./ds/feedback.tsx";
 import { FileCard } from "./ds/file-card.tsx";
+import { ConfirmDialog } from "./ds/modal.tsx";
 import { reorder, useListReorder } from "./ds/use-list-reorder.ts";
 import "./cheat-database-section.css";
 
@@ -895,6 +897,39 @@ const CheatStackMessages = ({
   );
 };
 
+/** Asks before a choice of game or system removes cheats that were added from the current game. */
+const useCheatGameChange = (removesCheats: boolean) => {
+  const localizer = useUiLocalizer();
+  const [pending, setPending] = useState<{ apply: () => void; keep?: () => void }>();
+  const removesCheatsRef = useLatestRef(removesCheats);
+  const changeGame = useCallback<ChangeCheatGame>(
+    (apply, keep) => {
+      if (removesCheatsRef.current) setPending({ apply, keep });
+      else apply();
+    },
+    [removesCheatsRef],
+  );
+  const dialog = (
+    <ConfirmDialog
+      body={localizer.message("ui.cheats.changeGameBody")}
+      cancelLabel={localizer.message("ui.common.cancel")}
+      confirmLabel={localizer.message("ui.cheats.changeGameConfirm")}
+      danger
+      onCancel={() => {
+        setPending(undefined);
+        pending?.keep?.();
+      }}
+      onConfirm={() => {
+        setPending(undefined);
+        pending?.apply();
+      }}
+      open={!!pending}
+      title={localizer.message("ui.cheats.changeGameTitle")}
+    />
+  );
+  return { changeGame, dialog };
+};
+
 export const CheatDatabaseSection = ({
   rom,
   index,
@@ -925,7 +960,7 @@ export const CheatDatabaseSection = ({
   const positionsRef = useRef(new Map<string, number>());
   const weavePositionsRef = useRef(new Map<string, number>());
   const selectionCallback = useRef(onSelectionChange);
-  const previousGameId = useRef<string | undefined>(undefined);
+  const previousGame = useRef<{ gameId?: string; identityKey?: string }>({});
   selectionCallback.current = onSelectionChange;
   const emitSelection = (entries: ClassifiedCheatRecord[]) => {
     if (renderStack) {
@@ -971,18 +1006,30 @@ export const CheatDatabaseSection = ({
     selectionCallback.current?.([]);
   }, [identityKey, setManualEntrySlug, setManualGameId]);
 
+  // Typed codes belong to the ROM, not to the game picked in the database, so they outlast a change of game.
+  const keepTypedCodes = useLatestRef(() => {
+    const typed = new Map(manualRecords.map((entry) => [entry.record.id, entry]));
+    const kept = [...addedIds].filter((id) => typed.has(id));
+    setAddedIds(new Set(kept));
+    setSelectedIds(new Set(kept.filter((id) => selectedIds.has(id))));
+    for (const positions of [positionsRef.current, weavePositionsRef.current]) {
+      for (const id of positions.keys()) if (!typed.has(id)) positions.delete(id);
+    }
+    emitSelection(
+      kept.flatMap((id) => {
+        const entry = selectedIds.has(id) ? typed.get(id) : undefined;
+        return entry ? [entry] : [];
+      }),
+    );
+  });
   const gameId = game?.id;
   useEffect(() => {
-    if (previousGameId.current && previousGameId.current !== gameId) {
-      setSelectedIds(new Set());
-      setAddedIds(new Set());
-      positionsRef.current.clear();
-      weavePositionsRef.current.clear();
-      setManualRecords([]);
-      selectionCallback.current?.([]);
-    }
-    previousGameId.current = gameId;
-  }, [gameId]);
+    const previous = previousGame.current;
+    previousGame.current = { gameId, identityKey };
+    // Another ROM has already cleared every card.
+    if (previous.identityKey !== identityKey) return;
+    if (previous.gameId && previous.gameId !== gameId) keepTypedCodes.current();
+  }, [gameId, identityKey, keepTypedCodes]);
   const records = useMemo(() => [...classifiedRecords, ...manualRecords], [classifiedRecords, manualRecords]);
   // Cards keep the order the user added them in, like the patch stack.
   const cards = useMemo(
@@ -992,6 +1039,9 @@ export const CheatDatabaseSection = ({
         return entry ? [entry] : [];
       }),
     [addedIds, records],
+  );
+  const gameChange = useCheatGameChange(
+    [...addedIds].some((id) => !manualRecords.some(({ record }) => record.id === id)),
   );
   const cardsPresent = cards.length > 0;
   useEffect(() => {
@@ -1088,7 +1138,9 @@ export const CheatDatabaseSection = ({
               setPatchError("");
               setPatchStatus("");
               setSavingPatchId(entry.record.id);
-              void onSaveAsPatch([entry], manualSystem)
+              // A typed code keeps its own system when another system's game is chosen.
+              const system = manualRecords.includes(entry) ? entry.record.system : manualSystem;
+              void onSaveAsPatch([entry], system)
                 .then((fileName) => setPatchStatus(getCheatPatchStatus(fileName, 1, localizer)))
                 .catch((reason: unknown) =>
                   setPatchError(reason instanceof Error ? reason.message : localizer.message("ui.cheats.patchFailed")),
@@ -1178,7 +1230,7 @@ export const CheatDatabaseSection = ({
         gamePicker={
           <>
             {game ? <p className="cheat-pick-empty">{game.title}</p> : null}
-            <CheatGameSearch {...searchInput} />
+            <CheatGameSearch {...searchInput} changeGame={gameChange.changeGame} />
           </>
         }
         manualEntry={
@@ -1200,6 +1252,7 @@ export const CheatDatabaseSection = ({
         status={pickerStatus}
         title={localizer.message("ui.home.goCheats")}
       />
+      {gameChange.dialog}
     </div>
   );
   return renderStack ? renderStack({ cards, controls, onOrderChange, renderCard }) : controls;

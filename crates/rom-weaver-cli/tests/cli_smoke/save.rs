@@ -2092,3 +2092,94 @@ fn save_set_leaves_only_the_finished_file_beside_the_source() {
         assert_eq!(files_in(temp.path()), ["done.srm", "start.srm"]);
     }
 }
+
+#[test]
+fn save_create_stdout_matches_file_output_and_writes_no_dash_file() {
+    let temp = setup_temp_dir();
+    let output = temp.child("fresh.srm");
+    let run = |target: &str, extra: &[&str], code: i32| {
+        Command::cargo_bin("rom-weaver")
+            .expect("binary")
+            .current_dir(temp.path())
+            .args([
+                "save",
+                "create",
+                "--game",
+                "super-mario-world",
+                "slot_1.progress.exits_completed=1",
+                "-o",
+                target,
+            ])
+            .args(extra)
+            .assert()
+            .code(code)
+            .get_output()
+            .clone()
+    };
+    run(output.path().to_str().expect("path"), &[], 0);
+    assert_eq!(
+        run("-", &[], 0).stdout,
+        fs::read(output.path()).expect("file output")
+    );
+    assert!(run("-", &["--dry-run"], 2).stdout.is_empty());
+    assert!(!temp.child("-").path().exists());
+}
+
+#[test]
+fn save_set_writes_an_explicit_output_when_the_values_already_match() {
+    let temp = setup_temp_dir();
+    let save = write_fixture(&temp);
+    let output = temp.child("out.sav");
+    let args = |target: &Path, extra: &[&'static str]| -> Vec<String> {
+        [
+            "save",
+            "set",
+            save.to_str().expect("save path"),
+            "trainer.money=5000",
+            "-o",
+            target.to_str().expect("output path"),
+            "--json",
+        ]
+        .into_iter()
+        .chain(extra.iter().copied())
+        .map(str::to_owned)
+        .collect()
+    };
+    let run = |target: &Path, extra: &[&'static str], code: i32| {
+        let args = args(target, extra);
+        run_single_json_event(&args.iter().map(String::as_str).collect::<Vec<_>>(), code)
+    };
+
+    let set = run(output.path(), &[], 0);
+    assert_eq!(
+        set["details"]["save_editor"]["result"]["preview"]["changed"],
+        false
+    );
+    assert_emitted_file(&set, output.path(), Some("game-save"));
+    assert_eq!(
+        fs::read(output.path()).expect("output"),
+        fs::read(&save).expect("source")
+    );
+
+    // The output rules are the ones a changed save has.
+    fs::write(output.path(), b"keep").expect("occupied");
+    run(output.path(), &[], 1);
+    assert_eq!(fs::read(output.path()).expect("kept"), b"keep");
+    run(output.path(), &["--force"], 0);
+    assert_eq!(fs::read(output.path()).expect("output"), emerald_fixture());
+    let source = run(&save, &["--force"], 1);
+    assert_eq!(source["details"]["error"]["code"], "save_output_is_source");
+
+    // Without an output there is nothing to copy.
+    let before = fs::read_dir(temp.path()).expect("dir").count();
+    command_stdout(
+        &[
+            "save",
+            "set",
+            save.to_str().expect("save path"),
+            "trainer.money=5000",
+        ],
+        0,
+    );
+    assert_eq!(fs::read_dir(temp.path()).expect("dir").count(), before);
+}

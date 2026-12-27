@@ -982,6 +982,7 @@ impl CliApp {
         let ResolvedPatchList {
             patches: resolved_patches,
             extracted_notes: extracted_patch_notes,
+            used_select,
         } = self
             .resolve_patches(
                 &run.args.patches,
@@ -1006,6 +1007,29 @@ impl CliApp {
             .map_err(|error| run.fail_error("prepare", error))?;
         run.resolved_patches = resolved_patches;
         run.extracted_patch_notes = extracted_patch_notes;
+        // `--select` applies to the ROM and to each patch archive, so one use is enough. A ROM
+        // the weave names by member is picked without it.
+        let input_ignores_select = run
+            .weave_resolution
+            .as_ref()
+            .is_some_and(|resolution| resolution.rom_member.is_some());
+        let input_archives = if input_ignores_select {
+            0
+        } else {
+            run.extracted_archives
+        };
+        if !used_select
+            && let Err(error) = Self::refuse_unused_select(
+                "--select",
+                &run.args.select,
+                &run.args.input,
+                run.args.no_extract,
+                input_archives,
+            )
+        {
+            Self::cleanup_temp_paths(&run.temp_paths);
+            return Err(run.fail_error("prepare", error));
+        }
         if let Err(report) = validate_resolved_patch_apply_step_metadata(
             &run.patch_step_metadata,
             run.resolved_patches.len(),

@@ -118,7 +118,7 @@ impl CliApp {
                     let mut command = pending[index].take().expect("each job is scheduled once");
                     // The plan already split the budget evenly across this wave so the pools sum to
                     // the budget instead of each grabbing all of it.
-                    command.threads = ThreadBudget::Fixed(per_job_threads);
+                    command.threading.threads = ThreadBudget::Fixed(per_job_threads);
                     (index, command)
                 })
                 .collect();
@@ -179,7 +179,7 @@ mod tests {
     use super::{ExtractBatchOptions, run_extract_batch};
     use crate::{
         AppRunOptions, Commands, CompressCommand, CompressionLevelProfile, ExtractCommand,
-        RomWeaverApp,
+        RomWeaverApp, ThreadArgs,
     };
     use rom_weaver_core::{
         NoninteractivePrompter, NoopProgressSink, OperationStatus, ProgressSink, SelectionPrompter,
@@ -241,7 +241,9 @@ mod tests {
                 parent: None,
                 force: false,
                 dry_run: false,
-                threads: ThreadBudget::Fixed(1),
+                threading: ThreadArgs {
+                    threads: ThreadBudget::Fixed(1),
+                },
             }),
             AppRunOptions {
                 assume_yes: false,
@@ -279,7 +281,9 @@ mod tests {
                 checksum: Vec::new(),
                 checksum_rom: Vec::new(),
                 probe: false,
-                threads: ThreadBudget::Auto,
+                threading: ThreadArgs {
+                    threads: ThreadBudget::Auto,
+                },
             })
             .collect()
     }

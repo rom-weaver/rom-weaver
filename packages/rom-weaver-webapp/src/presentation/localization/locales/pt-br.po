@@ -1579,6 +1579,11 @@ msgstr "Mude o formato ou o tamanho de um save e junte ou divida saves de Ninten
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.cheats.changeGameConfirm"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.noteEditSave"
 msgstr "Mude nomes, dinheiro, itens e mais."
 
@@ -1706,6 +1711,11 @@ msgstr "Confira a ROM original"
 #: src/presentation/localization/messages.ts
 msgid "ui.test.save.warnings"
 msgstr "Confira o save dentro do jogo: {warnings}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.retryCopy"
+msgstr "Verifique sua conexão e tente de novo. Se não resolver, recarregue a página. Recarregar remove os arquivos que você adicionou."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2056,6 +2066,11 @@ msgstr "Escolha se a ROM entra em um weave compartilhado. O tipo de compactaçã
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsRom"
 msgstr "Escolha sua ROM original"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.cheats.changeGameBody"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2881,6 +2896,11 @@ msgstr "Descartar alterações"
 #: src/presentation/localization/messages.ts
 msgid "ui.confirm.discardTitle"
 msgstr "Descartar as alterações das configurações?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.discardTitle"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4056,6 +4076,11 @@ msgstr "Identificando…"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.zipDownloadHint"
 msgstr "Se o download não começou, selecione este botão"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.discardBody"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6444,6 +6469,11 @@ msgstr "Remover save"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.cheats.changeGameTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.selection"
 msgstr "Remova a entrada com problema e adicione o arquivo necessário novamente. No caso de um arquivo compactado, confira primeiro o conteúdo; mantenha juntas as folhas de disco e as trilhas que as acompanham."
 
@@ -6701,6 +6731,11 @@ msgstr "Emulador de ROMs online: jogue e teste sua ROM."
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.hackLinks"
 msgstr "Sites de ROM hacks"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.hackSearch"
+msgstr "Buscar ROM hacks"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7241,6 +7276,11 @@ msgstr "Configurações"
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.title"
 msgstr "Configurações"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.settings"
+msgstr "As configurações não carregaram."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8224,8 +8264,18 @@ msgstr "Este núcleo não tem configurações."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.dialogTitle"
+msgstr "Não foi possível abrir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "error.CHECKSUM_MISMATCH"
 msgstr "O checksum deste arquivo não corresponde ao esperado. Confira se você escolheu a ROM certa."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.guide"
+msgstr "Este guia não carregou."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

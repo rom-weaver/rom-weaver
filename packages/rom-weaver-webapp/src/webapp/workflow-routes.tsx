@@ -28,7 +28,9 @@ type WorkflowRouteProps = {
   convert: ConvertToolProps;
   docs: {
     active: boolean;
+    holdsWork?: () => boolean;
     onConvertFiles?: (files: File[]) => Promise<void>;
+    onReload?: () => void;
     onSelectTab?: (id: string) => void;
     slug: string;
   };

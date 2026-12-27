@@ -1675,6 +1675,11 @@ msgstr "Cambia el formato o el tamaño de una partida, y une o divide partidas d
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.cheats.changeGameConfirm"
+msgstr "Cambiar de juego"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.noteEditSave"
 msgstr "Cambia nombres, dinero, objetos y más."
 
@@ -1802,6 +1807,11 @@ msgstr "Comprueba la ROM inicial"
 #: src/presentation/localization/messages.ts
 msgid "ui.test.save.warnings"
 msgstr "Comprueba la partida en el juego: {warnings}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.retryCopy"
+msgstr "Comprueba tu conexión e inténtalo de nuevo. Si no funciona, recarga la página. Al recargar se quitan los archivos que añadiste."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2152,6 +2162,11 @@ msgstr "Elige si se incluye la ROM en un weave compartido. El tipo de compresió
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsRom"
 msgstr "Elige tu ROM original"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.cheats.changeGameBody"
+msgstr "Si eliges otro juego, se quitan los trucos que añadiste de este. Los códigos que escribiste se conservan."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2977,6 +2992,11 @@ msgstr "Descartar cambios"
 #: src/presentation/localization/messages.ts
 msgid "ui.confirm.discardTitle"
 msgstr "¿Descartar los cambios de los ajustes?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.discardTitle"
+msgstr "¿Descartar tus cambios?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4152,6 +4172,11 @@ msgstr "Identificando…"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.zipDownloadHint"
 msgstr "Si no se descargó, selecciona este botón"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.discardBody"
+msgstr "Si continúas, los cambios que hiciste en esta partida se quitan de esta página."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6540,6 +6565,11 @@ msgstr "Quitar partida"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.cheats.changeGameTitle"
+msgstr "¿Quitar los trucos añadidos?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.selection"
 msgstr "Quita la entrada afectada y vuelve a añadir el archivo necesario. Si es un archivo comprimido, comprueba su contenido primero; mantén juntos los descriptores de disco y sus pistas."
 
@@ -6797,6 +6827,11 @@ msgstr "Emulador de ROM en línea: juega y prueba tu ROM."
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.hackLinks"
 msgstr "Sitios web de ROM hacks"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.hackSearch"
+msgstr "Buscar ROM hacks"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7337,6 +7372,11 @@ msgstr "Ajustes"
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.title"
 msgstr "Ajustes"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.settings"
+msgstr "Los ajustes no se cargaron."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8320,8 +8360,18 @@ msgstr "Este núcleo no tiene ajustes."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.dialogTitle"
+msgstr "No se pudo abrir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "error.CHECKSUM_MISMATCH"
 msgstr "La suma de verificación de este archivo no coincide con la esperada. Comprueba que elegiste la ROM correcta."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.guide"
+msgstr "Esta guía no se cargó."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

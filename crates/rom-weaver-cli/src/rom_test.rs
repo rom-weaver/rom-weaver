@@ -63,8 +63,7 @@ pub(crate) struct TestCommand {
     /// Copy BIOS and core assets from this directory into the isolated test workspace.
     #[arg(long, value_name = "DIR")]
     pub(crate) system_dir: Option<PathBuf>,
-    /// Pick which file inside the archive to test, by exact name, folder, or glob.
-    #[arg(short, long, value_name = "GLOB")]
+    #[arg(short, long, value_name = "GLOB", help = crate::command_args::SELECT_ONE_HELP)]
     pub(crate) select: Option<String>,
 }
 
@@ -75,6 +74,11 @@ pub(crate) fn run(command: &TestCommand, dry_run: bool) -> Result<Value> {
         ));
     };
     if dry_run {
+        ensure_readable_file(input)?;
+        if let Some(output) = command.screenshot.as_deref() {
+            ensure_output_absent(output)?;
+        }
+        emulator_app().plan_select("--select", command.select.as_slice(), &[input], false, true)?;
         return Ok(json!({
             "dry_run": true,
             "input": input,
@@ -103,13 +107,7 @@ pub(crate) fn run(command: &TestCommand, dry_run: bool) -> Result<Value> {
         Arc::new(NoopProgressSink),
         process_cancellation_token(),
     );
-    let app = CliApp::new(
-        Arc::new(NoopProgressSink),
-        Arc::new(NoninteractivePrompter),
-        false,
-        false,
-        false,
-    );
+    let app = emulator_app();
     let selections = command.select.iter().cloned().collect::<Vec<_>>();
     let extensions = runtime
         .cores
@@ -117,6 +115,13 @@ pub(crate) fn run(command: &TestCommand, dry_run: bool) -> Result<Value> {
         .flat_map(|core| core.extensions.iter().cloned())
         .collect();
     let resolved = app.resolve_emulator_source(input, &selections, &context, &extensions)?;
+    CliApp::refuse_unused_select(
+        "--select",
+        &selections,
+        input,
+        false,
+        resolved.extracted_archives,
+    )?;
     let core = select_core(&runtime, &resolved.source, command.core.as_deref())?;
     if core.id == "fceumm" && input::extension(&resolved.source) == "nes" {
         validate_nes(&resolved.source)?;
@@ -185,6 +190,29 @@ pub(crate) fn run(command: &TestCommand, dry_run: bool) -> Result<Value> {
         "stdout": String::from_utf8_lossy(&process.stdout),
         "stderr": String::from_utf8_lossy(&process.stderr),
     }))
+}
+
+/// The app whose archive handling `test` uses. It reports nothing and asks nothing.
+fn emulator_app() -> CliApp {
+    CliApp::new(
+        Arc::new(NoopProgressSink),
+        Arc::new(NoninteractivePrompter),
+        false,
+        false,
+        false,
+    )
+}
+
+/// Refuse an input the run could not open, as the run itself does.
+fn ensure_readable_file(input: &Path) -> Result<()> {
+    let metadata = fs::metadata(input).io_op(IoOp::Open, input)?;
+    if metadata.is_dir() {
+        return Err(RomWeaverError::Validation(format!(
+            "input `{}` is a directory; pass a ROM or an archive",
+            input.display()
+        )));
+    }
+    File::open(input).io_op(IoOp::Open, input).map(|_| ())
 }
 
 fn select_core<'a>(

@@ -33,11 +33,15 @@ fn n64_byte_order_dry_run_refuses_a_disc_sheet_like_the_real_run() {
             input: sheet.clone(),
             output: temp.path().join("out.z64"),
             to: N64ByteOrderTarget::Z64,
-            select: Vec::new(),
-            no_extract: false,
-            no_ignore: false,
-            threads: ThreadBudget::Fixed(1),
-            force: false,
+            common: HeaderCommonArgs {
+                select: Vec::new(),
+                no_extract: false,
+                no_ignore: false,
+                threading: ThreadArgs {
+                    threads: ThreadBudget::Fixed(1),
+                },
+                force: false,
+            },
         }));
         let status = if dry_run {
             app.plan_dry_run(&command).expect("a plan")

@@ -31,7 +31,7 @@ The command orders the discs by the number in names such as `Disc 1`, `(Disc 2)`
 
 Leave out `-o` to write the playlist beside the first disc. It takes the disc's name without the disc number, such as `Game.m3u`.
 
-It never overwrites an existing output.
+It stops when the output already exists; add `--force` to replace it.
 
 Most emulators name save files after the playlist. Saves made while playing one disc directly keep that disc's name, so rename them to match the playlist.
 

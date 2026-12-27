@@ -159,14 +159,14 @@ impl CliApp {
             level = ?args.level,
             split_bin = args.split_bin,
             force = args.force,
-            threads = %args.threads,
+            threads = %args.threading.threads,
             original = ?args.original,
             "starting convert command"
         );
         if let Some(original) = &args.original {
             return self.run_convert_patch(&args, original);
         }
-        let context = self.context(args.threads);
+        let context = self.context(args.threading.threads);
         let run = match self.prepare_convert(&args, &context) {
             Ok(run) => run,
             Err(report) => return self.finish(COMMAND, *report),
@@ -212,7 +212,7 @@ impl CliApp {
         if let Some(original) = &args.original {
             return self.plan_convert_patch(args, original);
         }
-        let context = self.context(args.threads);
+        let context = self.context(args.threading.threads);
         let run = self.prepare_convert(args, &context)?;
         self.plan_convert_run(&run).map_err(|error| {
             debug!(source = %args.input.display(), target = run.target.name(), %error, "convert dry run rejected the request");
@@ -282,6 +282,7 @@ impl CliApp {
                         _ => Vec::new(),
                     };
                     for track in tracks {
+                        Self::refuse_track_over_sheet(&track, &args.output)?;
                         check_output_available(&track, args.force)?;
                         plan.writes.push(track);
                     }
@@ -432,18 +433,18 @@ impl CliApp {
             Some(format) => self.containers.find_by_name(format),
             None => self.containers.find_by_output_extension(&args.output),
         };
-        if let Some(handler) = handler {
+        // XISO stays an uncompressed target here, so `convert` can rebuild one from inside a
+        // container.
+        if let Some(handler) = handler.filter(|handler| handler.descriptor().name != "xiso") {
             let name = handler.descriptor().name;
             if handler.capabilities().create {
                 // `plan_compress` words the mismatch warning for a container.
                 return Ok((ConvertTarget::Container(name), None));
             }
-            if name != "xiso" {
-                return Err(validation(format!(
-                    "rom-weaver can read {name} but not write it; it can write {}, or an uncompressed output such as .iso, .cue, or .cci",
-                    supported_create_formats_text()
-                )));
-            }
+            return Err(validation(format!(
+                "rom-weaver can read {name} but not write it; it can write {}, or an uncompressed output such as .iso, .cue, or .cci",
+                supported_create_formats_text()
+            )));
         }
         let Some(extension) = requested.clone().or_else(|| output_extension.clone()) else {
             return Err(validation(
@@ -509,10 +510,11 @@ impl CliApp {
         if args.select.is_empty() {
             return Ok(());
         }
-        Err(validation(format!(
-            "--select picks a file inside an archive, and `{}` is not one",
-            args.input.display()
-        )))
+        Err(super::source_resolution::select_without_archive(
+            "--select",
+            &args.input,
+            false,
+        ))
     }
 
     fn plan_convert_container(&self, run: &ConvertRun<'_>) -> Result<CompressPlan> {
@@ -1049,6 +1051,23 @@ impl CliApp {
         Self::write_disc_set(&text, tracks, unpacked, run)
     }
 
+    /// Refuse a sheet output whose name a track of the same disc takes. The names are compared
+    /// without case because many file systems ignore it.
+    fn refuse_track_over_sheet(track: &Path, sheet: &Path) -> Result<()> {
+        let same_name = track.file_name().is_some_and(|name| {
+            sheet
+                .file_name()
+                .is_some_and(|sheet| name.eq_ignore_ascii_case(sheet))
+        });
+        if !same_name && !(track.exists() && paths_refer_to_same_file(track, sheet)) {
+            return Ok(());
+        }
+        Err(validation(format!(
+            "`{}` would hold both the disc sheet and a track; give --output the sheet's own extension, such as .cue or .gdi",
+            sheet.display()
+        )))
+    }
+
     /// Write `tracks` (source, destination) and then the sheet that names them.
     fn write_disc_set(
         text: &str,
@@ -1058,6 +1077,7 @@ impl CliApp {
     ) -> Result<Vec<PathBuf>> {
         let output = &run.args.output;
         for (source, track) in &tracks {
+            Self::refuse_track_over_sheet(track, output)?;
             if track.exists() && paths_refer_to_same_file(source, track) {
                 return Err(validation(format!(
                     "`{}` is both a source track and an output; choose a different --output",

@@ -692,6 +692,70 @@ fn setup_reports_an_installed_database_without_downloading() {
     );
 }
 
+/// `database install-all` is `setup` under another name: it keeps an installed database, and
+/// takes the same `--from` and `--force`.
+#[test]
+fn install_all_and_setup_behave_the_same() {
+    let temp = setup_temp_dir();
+    let archive = temp.child("rom-weaver-identify-data.tar.br");
+    fs::write(
+        archive.path(),
+        identify_data_archive(&[("Nintendo Game Boy Advance", "nintendo-game-boy-advance")]),
+    )
+    .expect("archive fixture");
+    let archive = archive.path().to_str().expect("archive path");
+    let missing = temp.child("absent.tar.br");
+    let missing = missing.path().to_str().expect("missing path");
+
+    for (index, command) in [&["setup"][..], &["database", "install-all"]]
+        .iter()
+        .enumerate()
+    {
+        let dir = temp.child(format!("identify-{index}"));
+        let packs = dir.path().join("full-v1/packs");
+        fs::create_dir_all(&packs).expect("packs dir");
+        fs::write(packs.join("stale.pack.br"), b"pack").expect("pack fixture");
+        let base = [
+            command,
+            &["--database-dir", dir.path().to_str().expect("dir path")][..],
+        ]
+        .concat();
+        let run = |extra: &[&str], code: i32| {
+            command_output_with_env(&[&base[..], extra].concat(), &[], code)
+        };
+        let json = |extra: &[&str], code: i32| {
+            parse_single_json_line(&run(&[extra, &["--json"]].concat(), code).stdout)
+        };
+
+        let kept = json(&[], 0);
+        assert_eq!(kept["details"]["downloaded"], false, "{kept}");
+        assert_eq!(kept["details"]["packs"], 1);
+        assert!(packs.join("stale.pack.br").exists());
+        let told = run(&[], 0);
+        assert!(told.stdout.is_empty());
+        let told = String::from_utf8_lossy(&told.stderr).into_owned();
+        assert!(told.contains("already installed (1 pack(s))"), "{told}");
+        assert!(run(&["--quiet"], 0).stderr.is_empty());
+
+        for extra in [&["--from", missing][..], &["--from", missing, "--dry-run"]] {
+            let failed = json(extra, 1);
+            assert!(
+                failed["label"].to_string().contains("absent.tar.br"),
+                "{failed}"
+            );
+        }
+        let plan = json(&["--force", "--dry-run"], 0);
+        assert_eq!(
+            plan["details"]["downloads"],
+            serde_json::json!(["identify database release assets"])
+        );
+        let installed = json(&["--from", archive, "--force"], 0);
+        assert_eq!(installed["details"]["packs"], 1);
+        assert!(!packs.join("stale.pack.br").exists());
+        assert!(packs.join("nintendo-game-boy-advance.pack.br").exists());
+    }
+}
+
 #[test]
 fn identify_routes_from_header_detection_without_a_system_flag() {
     let temp = setup_temp_dir();

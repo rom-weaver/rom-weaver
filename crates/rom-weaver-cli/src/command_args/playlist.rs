@@ -98,23 +98,24 @@ pub struct LplCommand {
         )
     )]
     pub output: PathBuf,
-    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
-    #[serde(flatten)]
-    #[cfg_attr(feature = "typescript-types", ts(flatten))]
-    pub lpl: LplOptions,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
-            short = 'j',
             long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
+            help = "Overwrite the output file if it already exists (without this, the command stops instead)"
         )
     )]
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
+    pub force: bool,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub lpl: LplOptions,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub threading: ThreadArgs,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -233,6 +234,16 @@ pub struct PlaylistCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub flat: bool,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            help = "Overwrite files that already exist (without this, the command stops instead). An original disc file is never overwritten by a copy"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub force: bool,
     /// Plan renaming the discs `<game> (Disc N)` where they are, for the browser to carry out.
     /// Only a dry run accepts it.
     #[cfg_attr(not(target_arch = "wasm32"), arg(skip))]
@@ -269,8 +280,9 @@ impl From<LplCommand> for PlaylistCommand {
         Self {
             input: command.input,
             output: Some(command.output),
+            force: command.force,
             lpl: command.lpl,
-            threads: command.threads,
+            threads: command.threading.threads,
             from_tools_lpl: true,
             ..Self::default()
         }

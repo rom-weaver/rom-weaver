@@ -833,14 +833,14 @@ fn write_merged_catalog(
 pub(super) fn identify_database_input(command: &IdentifyDatabaseCommands) -> Option<&Path> {
     match command {
         IdentifyDatabaseCommands::ImportRedump(args) => Some(&args.input),
+        IdentifyDatabaseCommands::InstallAll(args) => args.from.as_deref(),
         IdentifyDatabaseCommands::InstallGroup(args) => args.from.as_deref(),
         IdentifyDatabaseCommands::Install(args) => args.from.as_deref(),
         IdentifyDatabaseCommands::Update(args) => args.from.as_deref(),
         IdentifyDatabaseCommands::List(_)
         | IdentifyDatabaseCommands::Status(_)
         | IdentifyDatabaseCommands::Path(_)
-        | IdentifyDatabaseCommands::Remove(_)
-        | IdentifyDatabaseCommands::InstallAll(_) => None,
+        | IdentifyDatabaseCommands::Remove(_) => None,
     }
 }
 
@@ -922,7 +922,9 @@ impl CliApp {
             IdentifyDatabaseCommands::Path(args) => identify_database_path(*args),
             IdentifyDatabaseCommands::Remove(args) => identify_database_remove(*args),
             IdentifyDatabaseCommands::ImportRedump(args) => identify_database_import_redump(*args),
-            IdentifyDatabaseCommands::InstallAll(args) => identify_database_install_all(*args),
+            IdentifyDatabaseCommands::InstallAll(args) => {
+                full_database_report(*args, "database", "install-all")
+            }
             IdentifyDatabaseCommands::InstallGroup(args) => identify_database_install_group(*args),
             IdentifyDatabaseCommands::Install(args) => identify_database_install(*args),
             IdentifyDatabaseCommands::Update(args) => identify_database_update(*args),
@@ -1053,46 +1055,61 @@ impl CliApp {
 
     #[cfg(not(target_arch = "wasm32"))]
     fn run_setup_inner(&self, command: SetupCommand) -> Result<OperationReport> {
-        let SetupCommand {
-            database_dir,
-            from,
-            force,
-        } = command;
-        let provider = IdentifyPackProvider::new(database_dir)?;
-        let database_dir = provider.database_dir().to_path_buf();
-        let installed = super::identify_builtin::user_database_packs(&database_dir);
-
-        // An explicit `--from` states the intent to install that archive, so it
-        // replaces an existing database the way `--force` does.
-        let reinstall = force || from.is_some();
-        let (packs, label, installed_now) = match installed {
-            Some(packs) if !reinstall => (
-                packs,
-                format!("identify database already installed ({packs} pack(s))"),
-                false,
-            ),
-            _ => {
-                let packs = super::identify_builtin::install_all(&database_dir, from.as_deref())?;
-                (packs, format!("installed {packs} identify pack(s)"), true)
-            }
-        };
-
-        let mut report = OperationReport::succeeded(
-            OperationFamily::Command,
-            Some("setup".to_string()),
-            "setup",
-            label,
-            Some(100.0),
-            None,
-        );
-        report.details = Some(json!({
-            "database_dir": database_dir.to_string_lossy(),
-            "packs": packs,
-            "downloaded": installed_now && from.is_none(),
-            "version": env!("CARGO_PKG_VERSION"),
-        }));
-        Ok(report)
+        full_database_report(command, "setup", "setup")
     }
+}
+
+/// Install the full identify database unless one is in place, and report it. `setup` and
+/// `database install-all` share this, and differ only in how the report names them.
+#[cfg(not(target_arch = "wasm32"))]
+fn full_database_report(
+    command: SetupCommand,
+    format: &str,
+    stage: &str,
+) -> Result<OperationReport> {
+    let SetupCommand {
+        database_dir,
+        from,
+        force,
+    } = command;
+    let provider = IdentifyPackProvider::new(database_dir)?;
+    let database_dir = provider.database_dir().to_path_buf();
+    let installed = super::identify_builtin::user_database_packs(&database_dir);
+
+    // An explicit `--from` states the intent to install that archive, so it
+    // replaces an existing database the way `--force` does.
+    let reinstall = force || from.is_some();
+    let (packs, label, installed_now) = match installed {
+        Some(packs) if !reinstall => (
+            packs,
+            format!("identify database already installed ({packs} pack(s))"),
+            false,
+        ),
+        _ => {
+            let packs = super::identify_builtin::install_all(&database_dir, from.as_deref())?;
+            (packs, format!("installed {packs} identify pack(s)"), true)
+        }
+    };
+    debug!(
+        format,
+        packs, installed_now, "full identify database is in place"
+    );
+
+    let mut report = OperationReport::succeeded(
+        OperationFamily::Command,
+        Some(format.to_string()),
+        stage,
+        label,
+        Some(100.0),
+        None,
+    );
+    report.details = Some(json!({
+        "database_dir": database_dir.to_string_lossy(),
+        "packs": packs,
+        "downloaded": installed_now && from.is_none(),
+        "version": env!("CARGO_PKG_VERSION"),
+    }));
+    Ok(report)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -1199,7 +1216,7 @@ fn identify_database_path(args: IdentifyDatabaseDirCommand) -> Result<OperationR
 
 #[cfg(not(target_arch = "wasm32"))]
 fn identify_database_remove(args: IdentifyDatabaseSystemCommand) -> Result<OperationReport> {
-    let provider = IdentifyPackProvider::new(args.database_dir)?;
+    let provider = IdentifyPackProvider::new(args.directory.database_dir)?;
     let entry = provider.resolve_entry(&args.system).ok_or_else(|| {
         RomWeaverError::Validation(format!(
             "unknown system `{}`; run `rom-weaver database list` for the catalog",
@@ -1255,7 +1272,7 @@ fn identify_database_remove(args: IdentifyDatabaseSystemCommand) -> Result<Opera
 
 #[cfg(not(target_arch = "wasm32"))]
 fn identify_database_import_redump(args: IdentifyDatabaseImportCommand) -> Result<OperationReport> {
-    let provider = IdentifyPackProvider::new(args.database_dir)?;
+    let provider = IdentifyPackProvider::new(args.directory.database_dir)?;
     let (imported, skipped, over_caps) =
         import_redump_dat(&args.input, provider.database_dir(), None)?;
     Ok(import_report(
@@ -1267,28 +1284,8 @@ fn identify_database_import_redump(args: IdentifyDatabaseImportCommand) -> Resul
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn identify_database_install_all(args: IdentifyDatabaseDirCommand) -> Result<OperationReport> {
-    let provider = IdentifyPackProvider::new(args.database_dir)?;
-    let count = super::identify_builtin::install_all(provider.database_dir(), None)?;
-    let mut report = OperationReport::succeeded(
-        OperationFamily::Command,
-        Some("database".to_string()),
-        "install-all",
-        format!("installed {count} identify pack(s)"),
-        Some(100.0),
-        None,
-    );
-    report.details = Some(json!({
-        "database_dir": provider.database_dir().to_string_lossy(),
-        "packs": count,
-        "version": env!("CARGO_PKG_VERSION"),
-    }));
-    Ok(report)
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 fn identify_database_install_group(args: IdentifyDatabaseGroupCommand) -> Result<OperationReport> {
-    let provider = IdentifyPackProvider::new(args.database_dir)?;
+    let provider = IdentifyPackProvider::new(args.directory.database_dir)?;
     let count = super::identify_builtin::install_group(
         provider.database_dir(),
         &args.group,
@@ -1316,7 +1313,7 @@ fn identify_database_install_group(args: IdentifyDatabaseGroupCommand) -> Result
 
 #[cfg(not(target_arch = "wasm32"))]
 fn identify_database_install(args: IdentifyDatabaseInstallCommand) -> Result<OperationReport> {
-    let provider = IdentifyPackProvider::new(args.database_dir)?;
+    let provider = IdentifyPackProvider::new(args.directory.database_dir)?;
     if let Some(from) = args.from {
         let only_platform = if args.all {
             None
@@ -1360,7 +1357,7 @@ fn identify_database_install(args: IdentifyDatabaseInstallCommand) -> Result<Ope
 
 #[cfg(not(target_arch = "wasm32"))]
 fn identify_database_update(args: IdentifyDatabaseUpdateCommand) -> Result<OperationReport> {
-    let provider = IdentifyPackProvider::new(args.database_dir)?;
+    let provider = IdentifyPackProvider::new(args.directory.database_dir)?;
     if let Some(from) = args.from {
         let only_platform = args
             .system
