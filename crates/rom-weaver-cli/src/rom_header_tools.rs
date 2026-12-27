@@ -624,8 +624,8 @@ impl CliApp {
                     (vec![0_u8; ROM_HEADER_BYTES], "pce-copier", json!("blank"))
                 }
                 (None, None) => {
-                    return Err(RomWeaverError::Validation(
-                        "header add needs --from ROM or --blank snes|pce".to_string(),
+                    return Err(RomWeaverError::usage(
+                        "header add needs --from ROM or --blank snes|pce",
                     ));
                 }
             };

@@ -102,7 +102,7 @@ impl LplRequest {
         let output = &args.output;
         let output_name = file_name_of(output);
         if !has_lpl_suffix(&output_name) {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "tools lpl --output `{}` must end in .lpl, the extension RetroArch reads playlists from",
                 output.display()
             )));
@@ -111,9 +111,8 @@ impl LplRequest {
         let db_name = db_name_field(args.lpl.db_name.as_deref().unwrap_or(&output_name))?;
         let prefix = args.lpl.path_prefix.as_deref().map(str::trim);
         if prefix == Some("") {
-            return Err(RomWeaverError::Validation(
-                "--path-prefix is empty; give the folder that holds the games on the device"
-                    .to_string(),
+            return Err(RomWeaverError::usage(
+                "--path-prefix is empty; give the folder that holds the games on the device",
             ));
         }
         let inputs = args
@@ -156,7 +155,7 @@ fn db_name_field(name: &str) -> Result<String> {
             .chars()
             .any(|c| c.is_control() || matches!(c, '/' | '\\'));
     if invalid {
-        return Err(RomWeaverError::Validation(format!(
+        return Err(RomWeaverError::usage(format!(
             "`{name}` cannot name a RetroArch database; use a file name without `/` or `\\`, such as `Nintendo - Super Nintendo Entertainment System`"
         )));
     }

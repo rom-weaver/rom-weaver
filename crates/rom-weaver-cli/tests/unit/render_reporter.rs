@@ -162,18 +162,15 @@ fn output_confirmation_skips_stdout_other_commands_and_generated_names() {
 }
 
 #[test]
-fn human_errors_drop_only_the_standard_validation_prefix() {
+fn human_errors_drop_the_kind_prefix() {
     assert_eq!(
         human_error_text("validation failed: bad input"),
         "bad input"
     );
+    assert_eq!(human_error_text("i/o error: disk full"), "disk full");
     assert_eq!(
-        human_error_text("i/o error: disk full"),
-        "i/o error: disk full"
-    );
-    assert_eq!(
-        human_error_text("x: validation failed: kept"),
-        "x: validation failed: kept"
+        human_error_text("x: validation failed: also dropped"),
+        "x: also dropped"
     );
 }
 

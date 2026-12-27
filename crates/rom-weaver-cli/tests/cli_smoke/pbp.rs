@@ -518,7 +518,7 @@ fn ingest_preserves_nested_pbp_only_when_requested() {
         events.clone(),
         Arc::new(NoninteractivePrompter),
     );
-    assert_eq!(outcome.exit_code, 1);
+    assert_eq!(outcome.exit_code, 2);
     assert!(!invalid_output.exists());
     assert!(events.0.lock().unwrap().iter().any(|event| {
         event

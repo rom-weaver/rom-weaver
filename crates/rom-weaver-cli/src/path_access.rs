@@ -141,12 +141,15 @@ fn readable_path_failure(
 ) -> Option<OperationReport> {
     match check_readable(path) {
         Ok(()) => None,
-        Err(PathAccessError::Missing) => Some(input_validation_failure(
-            family,
-            format,
-            format!("input path does not exist: `{}`", path.display()),
-            thread_execution,
-        )),
+        Err(PathAccessError::Missing) => Some(
+            input_validation_failure(
+                family,
+                format,
+                format!("input path does not exist: `{}`", path.display()),
+                thread_execution,
+            )
+            .with_error_code(rom_weaver_core::ERROR_CODE_INPUT_NOT_FOUND),
+        ),
         Err(PathAccessError::Denied(error)) => Some(OperationReport::failed_with_error(
             family,
             format,

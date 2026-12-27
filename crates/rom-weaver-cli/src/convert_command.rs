@@ -355,7 +355,7 @@ impl CliApp {
         {
             return Err(fail(
                 format,
-                validation(format!(
+                RomWeaverError::usage(format!(
                     "--codec, --level, and --rvz-block-size apply to a compressed output, and .{} is not compressed",
                     target.name()
                 )),
@@ -364,7 +364,7 @@ impl CliApp {
         if args.split_bin && !(target.is_archive() || target == ConvertTarget::Raw("cue".into())) {
             return Err(fail(
                 format,
-                validation(format!(
+                RomWeaverError::usage(format!(
                     "--split-bin applies to a .cue, .zip, or .7z output, not .{}",
                     target.name()
                 )),
@@ -424,7 +424,7 @@ impl CliApp {
             .as_deref()
             .map(|format| format.trim().trim_start_matches('.').to_ascii_lowercase());
         if requested.as_deref() == Some("") {
-            return Err(validation("--format cannot be empty"));
+            return Err(RomWeaverError::usage("--format cannot be empty"));
         }
         let output_extension = extension_of(&args.output);
         let handler = match &requested {
@@ -440,14 +440,14 @@ impl CliApp {
                 return Ok((ConvertTarget::Container(name), None));
             }
             if name != "xiso" {
-                return Err(validation(format!(
+                return Err(RomWeaverError::unsupported(format!(
                     "rom-weaver can read {name} but not write it; it can write {}, or an uncompressed output such as .iso, .cue, or .cci",
                     supported_create_formats_text()
                 )));
             }
         }
         let Some(extension) = requested.clone().or_else(|| output_extension.clone()) else {
-            return Err(validation(
+            return Err(RomWeaverError::usage(
                 "output has no file extension; pass --format <name>, such as chd, zip, or iso",
             ));
         };

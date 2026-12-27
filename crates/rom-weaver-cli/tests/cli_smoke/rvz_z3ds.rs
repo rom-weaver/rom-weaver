@@ -217,7 +217,7 @@ fn rvz_compress_rejects_non_zstd_codec() {
             "min",
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -242,7 +242,7 @@ fn rvz_compress_enforces_the_registry_zstd_level_range() {
     )
     .expect("iso fixture");
 
-    for (level, expected_code) in [(-8, 1), (-7, 0), (22, 0), (23, 1)] {
+    for (level, expected_code) in [(-8, 2), (-7, 0), (22, 0), (23, 2)] {
         let rvz_path = temp.child(format!("disc{level}.rvz"));
         let output = command_stdout(
             &[

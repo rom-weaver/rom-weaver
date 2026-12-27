@@ -2322,7 +2322,7 @@ fn patch_apply_dcp_checksum_guards_rejected_before_output() {
                     let output = command.output().expect("guarded DCP apply");
                     assert_eq!(
                         output.status.code(),
-                        Some(1),
+                        Some(2),
                         "DCP checksum guards must fail before writing output: {patch} {mode} {flag} {checksum}"
                     );
                     let message = if mode == "human" {
@@ -2799,7 +2799,7 @@ fn patch_apply_dcp_rejects_database_cheats_before_output() {
                 let result = command.env("NO_COLOR", "1").output().expect("DCP apply");
                 assert_eq!(
                     result.status.code(),
-                    Some(1),
+                    Some(if selection == "weave" { 1 } else { 2 }),
                     "DCP must reject cheats before output ({patch}, {mode}, {selection}): {}{}",
                     String::from_utf8_lossy(&result.stdout),
                     String::from_utf8_lossy(&result.stderr),

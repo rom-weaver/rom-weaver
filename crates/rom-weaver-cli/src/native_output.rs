@@ -1,7 +1,7 @@
 use std::{collections::HashMap, ffi::OsString, process::ExitCode, sync::Mutex};
 
 use rom_weaver_core::{
-    OperationFamily, OperationReport, OperationStatus, ProgressEvent, ProgressSink,
+    OperationFamily, OperationReport, OperationStatus, ProgressEvent, ProgressSink, RomWeaverError,
     RomWeaverErrorKind,
 };
 use serde_json::{Value, json};
@@ -152,7 +152,7 @@ fn stream_exit_event(last: Option<&ProgressEvent>, exit_code: u8) -> Option<Prog
                 .details
                 .as_ref()
                 .and_then(|details| details.get("error")?.get("exit_code")?.as_u64())
-                .unwrap_or(u64::from(event.status.exit_code()))
+                .unwrap_or(u64::from(event.exit_code()))
                 == u64::from(exit_code)
         })
     {
@@ -184,7 +184,7 @@ fn normalize_event(mut event: ProgressEvent) -> ProgressEvent {
             error.insert("exit_code".to_string(), json!(130));
         }
     }
-    let exit_code = event.status.exit_code();
+    let exit_code = event.exit_code();
     if exit_code != 0 {
         let error = report_error(&event, exit_code);
         let details = event.details.get_or_insert_with(|| json!({}));
@@ -215,7 +215,7 @@ fn document(reports: Vec<ProgressEvent>, exit_code: u8) -> Value {
         ),
     };
     let selected = reports.iter().rev().find(|event| {
-        event.status.exit_code() == exit_code
+        event.exit_code() == exit_code
             || event
                 .details
                 .as_ref()
@@ -267,9 +267,16 @@ fn report_error(event: &ProgressEvent, exit_code: u8) -> Value {
         .unwrap_or(match event.status {
             OperationStatus::Unsupported => "operation.unsupported",
             OperationStatus::Cancelled => "operation.cancelled",
+            _ if event.error_kind == Some(RomWeaverErrorKind::Unsupported) => {
+                "operation.unsupported"
+            }
             _ => "operation.failed",
         });
-    json!({ "code": code, "message": event.label, "exit_code": exit_code })
+    let mut error = json!({ "code": code, "message": event.label, "exit_code": exit_code });
+    if let Some(hint) = crate::render::next_step(event) {
+        error["hint"] = json!(hint);
+    }
+    error
 }
 
 pub(crate) fn result_event(
@@ -331,11 +338,64 @@ pub(crate) fn print_error(
             status,
         );
     }
+    write_error_line(message);
+    ExitCode::from(status)
+}
+
+/// The one plain `error:` line of a failure that no reporter prints.
+fn write_error_line(message: &str) {
     crate::render::write_stderr(format_args!(
         "error: {}\n",
-        crate::render::display_text(message)
+        crate::render::display_text(&crate::render::human_error_text(message))
     ));
-    ExitCode::from(status)
+}
+
+/// [`print_error`] for a typed error. Its own code, or `fallback_code`, reaches JSON, and it
+/// decides the exit code.
+pub(crate) fn print_typed_error(
+    mode: OutputMode,
+    command: &str,
+    stage: &str,
+    fallback_code: &str,
+    error: &RomWeaverError,
+    verbose: bool,
+) -> ExitCode {
+    let status = error.exit_code();
+    let code = match error {
+        RomWeaverError::Cancelled => "operation.cancelled",
+        RomWeaverError::Unsupported(_) => "operation.unsupported",
+        _ => error.code().unwrap_or(fallback_code),
+    };
+    if !mode.is_json() {
+        write_human_error(error);
+        if verbose {
+            crate::render::write_stderr(format_args!("code: {code}\n"));
+        }
+        return ExitCode::from(status);
+    }
+    let mut event = error_event(command, stage, code, &error.to_string(), status);
+    if event.status == OperationStatus::Failed {
+        event.error_kind = Some(error.kind());
+        event.error_code = error.code().map(str::to_owned);
+        event.error_fields = error.fields_json();
+    }
+    print_event(mode, event, status)
+}
+
+fn write_human_error(error: &RomWeaverError) {
+    let event = OperationReport::failed(
+        OperationFamily::Command,
+        None,
+        "error",
+        error.to_string(),
+        None,
+    )
+    .with_error(error)
+    .into_event("cli");
+    crate::render::write_stderr(format_args!(
+        "error: {}\n",
+        crate::render::display_text(&crate::render::human_event_error(&event))
+    ));
 }
 
 /// Names that only ever appear as hidden subcommands. clap lists every
@@ -380,8 +440,70 @@ fn without_hidden_subcommands(mut error: clap::Error) -> clap::Error {
     error
 }
 
-pub(crate) fn print_argument_result(error: clap::Error, mode: OutputMode) -> ExitCode {
+/// A clap usage error as an event: its first sentence is the message, and the parts clap prints
+/// below it have fields of their own.
+fn argument_error_event(error: &clap::Error, command: &str, exit_code: u8) -> ProgressEvent {
+    use clap::error::{ContextKind, ContextValue};
+    let text = error.render().to_string();
+    let mut lines = text.lines();
+    let first = lines.next().unwrap_or_default();
+    let mut message = first.strip_prefix("error: ").unwrap_or(first).to_owned();
+    // A list, such as the missing arguments, follows its heading as indented lines.
+    if message.ends_with(':') {
+        let items: Vec<&str> = lines
+            .by_ref()
+            .take_while(|line| line.starts_with("  "))
+            .map(str::trim)
+            .collect();
+        message = format!("{message} {}", items.join(", "));
+    }
+    let strings = |kind| match error.get(kind) {
+        Some(ContextValue::String(value)) => vec![value.clone()],
+        Some(ContextValue::Strings(values)) => values.clone(),
+        _ => Vec::new(),
+    };
+    let usage = text
+        .split_once("Usage: ")
+        .map(|(_, usage)| usage.split("\n\n").next().unwrap_or(usage).trim());
+    let tips: Vec<&str> = text
+        .lines()
+        .filter_map(|line| line.trim_start().strip_prefix("tip: "))
+        .collect();
+    let mut event = error_event(
+        command,
+        "arguments",
+        rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS,
+        &message,
+        exit_code,
+    );
+    event.error_code = Some(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS.to_owned());
+    if let Some(error) = event
+        .details
+        .as_mut()
+        .and_then(|details| details.get_mut("error"))
+        .and_then(Value::as_object_mut)
+    {
+        error.insert("usage".to_string(), json!(usage));
+        error.insert(
+            "arguments".to_string(),
+            json!(strings(ContextKind::InvalidArg)),
+        );
+        let mut valid = strings(ContextKind::ValidValue);
+        valid.extend(strings(ContextKind::ValidSubcommand));
+        error.insert("valid_values".to_string(), json!(valid));
+        error.insert("tips".to_string(), json!(tips));
+    }
+    event
+}
+
+/// Prints a clap result. `command` is the command the arguments name, when they name one.
+pub(crate) fn print_argument_result(
+    error: clap::Error,
+    mode: OutputMode,
+    command: Option<&str>,
+) -> ExitCode {
     let code = error.exit_code() as u8;
+    let error = without_hidden_subcommands(error);
     if !mode.is_json() {
         // Help and version go to stdout; usage errors go to stderr.
         let printed = if code == 0 {
@@ -397,14 +519,11 @@ pub(crate) fn print_argument_result(error: clap::Error, mode: OutputMode) -> Exi
         return ExitCode::from(code);
     }
     let kind = error.kind();
-    let message = without_hidden_subcommands(error).render().to_string();
+    let message = error.render().to_string();
     if code != 0 {
-        return print_error(
+        return print_event(
             mode,
-            "cli",
-            "arguments",
-            "cli.invalid_arguments",
-            &message,
+            argument_error_event(&error, command.unwrap_or("cli"), code),
             code,
         );
     }
@@ -460,6 +579,9 @@ pub(crate) fn diagnostic(json: bool, level: &str, command: &str, message: &str) 
             "ERROR" => "error",
             _ => command,
         };
+        if level == "ERROR" {
+            return write_error_line(message);
+        }
         crate::render::write_stderr(format_args!(
             "{prefix}: {}\n",
             crate::render::display_text(message)

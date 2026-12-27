@@ -87,7 +87,10 @@ impl DpsPatchHandler {
         if validate_source_size && source_len_u32 != parsed.source_size {
             return Err(RomWeaverError::ValidationCode(
                 dps_validation_code("DPS_SOURCE_SIZE_MISMATCH")
-                    .with_message("DPS source size mismatch")
+                    .with_message(format!(
+                        "input size mismatch; expected {} byte(s), actual {source_len_u32}",
+                        parsed.source_size
+                    ))
                     .with_field("format", self.descriptor.name)
                     .with_field("expected", parsed.source_size)
                     .with_field("actual", source_len_u32),

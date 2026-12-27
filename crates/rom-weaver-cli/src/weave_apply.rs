@@ -136,7 +136,7 @@ impl CliApp {
     ) -> Result<Option<WeaveApplyResolution>> {
         let Some(source) = self.detect_weave_apply_source(args)? else {
             if let Some(flag) = weave_only_flag(args) {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "{flag} only applies to a weave; pass a rom-weaver-weave.json (or an archive containing one) as --input or --weave"
                 )));
             }
@@ -209,7 +209,7 @@ impl CliApp {
                 } else {
                     "--with"
                 };
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "{flag} selects patches from the weave, but explicit --patch flags replace the weave's patch list; drop one of them"
                 )));
             }
@@ -521,10 +521,10 @@ impl CliApp {
                     }
                 } else {
                     if !path.exists() {
-                        return Err(RomWeaverError::Validation(format!(
-                            "weave path does not exist: `{}`",
-                            path.display()
-                        )));
+                        return Err(RomWeaverError::coded(
+                            rom_weaver_core::ERROR_CODE_INPUT_NOT_FOUND,
+                            format!("weave path does not exist: `{}`", path.display()),
+                        ));
                     }
                     let dir = parent_dir(&path);
                     (Box::new(self.load_weave_source(&path)?), path, dir, None)
@@ -532,10 +532,10 @@ impl CliApp {
             }
             WeaveApplySource::InputIsWeave => {
                 if !args.input.exists() {
-                    return Err(RomWeaverError::Validation(format!(
-                        "input path does not exist: `{}`",
-                        args.input.display()
-                    )));
+                    return Err(RomWeaverError::coded(
+                        rom_weaver_core::ERROR_CODE_INPUT_NOT_FOUND,
+                        format!("input path does not exist: `{}`", args.input.display()),
+                    ));
                 }
                 let dir = parent_dir(&args.input);
                 (

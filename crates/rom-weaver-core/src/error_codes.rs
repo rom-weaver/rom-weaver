@@ -4,12 +4,14 @@
 //! Failed progress events carry it as `error_code` (with `error_fields`), and
 //! typegen emits [`ERROR_CODE_WORKFLOW_CODES`] so the webapp maps a code to its
 //! [`WorkflowErrorCode`] without reading message text. Add a code here when the
-//! webapp needs to distinguish a failure; codes no UI branch reads may stay
-//! local string literals.
+//! webapp needs to distinguish a failure or every command shares it (the CLI
+//! reference lists those); other codes may stay local string literals.
 
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "typescript-types")]
 use ts_rs::TS;
+
+use crate::RomWeaverErrorKind;
 
 /// Workflow-level error classification the webapp localizes and branches on.
 /// It also lists the browser-only codes (worker, storage, and workflow state)
@@ -146,6 +148,59 @@ pub const ERROR_CODE_IO_STORAGE_FULL: &str = "io.storage_full";
 
 /// An allocation failed: the operation needs more memory than is available.
 pub const ERROR_CODE_RESOURCE_OUT_OF_MEMORY: &str = "resource.out_of_memory";
+
+/// A patch expects a source or target of another size.
+pub const ERROR_CODE_PATCH_SIZE_MISMATCH: &str = "patch.size_mismatch";
+
+/// The command line is wrong whatever the files hold: a bad option value, options that
+/// exclude each other, or a missing option.
+pub const ERROR_CODE_INVALID_ARGUMENTS: &str = "cli.invalid_arguments";
+
+/// rom-weaver cannot do what was asked, such as writing a format it can only read.
+pub const ERROR_CODE_OPERATION_UNSUPPORTED: &str = "operation.unsupported";
+
+/// An input path does not exist.
+pub const ERROR_CODE_INPUT_NOT_FOUND: &str = "input.not_found";
+
+/// The output already exists and `--force` was not given.
+pub const ERROR_CODE_OUTPUT_EXISTS: &str = "output.exists";
+
+/// The system refused access to a file or directory.
+pub const ERROR_CODE_IO_PERMISSION_DENIED: &str = "io.permission_denied";
+
+/// Codes of failures that the command line causes on its own, so the process exits 2 for
+/// them (see [`failure_exit_code`]). Values that only a save's own rules reject, such as HP
+/// above the maximum, depend on the file and are left out.
+const USAGE_ERROR_CODES: &[&str] = &[
+    ERROR_CODE_INVALID_ARGUMENTS,
+    "cheat_bad_code",
+    "cheat_bad_system",
+    "save_assignment_invalid",
+    "save_convert_option_unused",
+    "save_edit_conflict",
+    "save_enum_invalid",
+    "save_field_invalid",
+    "save_field_read_only",
+    "save_field_unknown",
+    "save_game_unsupported",
+    "save_generation_unsupported",
+    "save_name_length",
+    "save_rom_sha1_invalid",
+    "save_value_choice",
+    "save_value_kind",
+    "save_value_range",
+    "save_value_type_invalid",
+];
+
+/// The process exit code of a failure. It is 2 for a usage mistake or an unsupported
+/// operation and 1 for any other failure. Every command takes its exit code from here.
+pub fn failure_exit_code(kind: Option<RomWeaverErrorKind>, code: Option<&str>) -> u8 {
+    let usage_or_unsupported = kind == Some(RomWeaverErrorKind::Unsupported)
+        || code.is_some_and(|code| {
+            code == ERROR_CODE_OPERATION_UNSUPPORTED || USAGE_ERROR_CODES.contains(&code)
+        });
+    if usage_or_unsupported { 2 } else { 1 }
+}
 
 /// Each code the webapp distinguishes, with the workflow code it reports as.
 /// Typegen emits this table; a code missing here reaches the webapp uncoded.

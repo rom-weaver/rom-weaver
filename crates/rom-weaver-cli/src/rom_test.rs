@@ -69,8 +69,8 @@ pub(crate) struct TestCommand {
 
 pub(crate) fn run(command: &TestCommand, dry_run: bool) -> Result<Value> {
     let Some(input) = command.file.as_deref().or(command.input.as_deref()) else {
-        return Err(RomWeaverError::Validation(
-            "test needs a ROM: pass FILE or -i, --input".to_string(),
+        return Err(RomWeaverError::usage(
+            "test needs a ROM: pass FILE or -i, --input",
         ));
     };
     if dry_run {
@@ -504,10 +504,13 @@ ips_pref = "false"
 
 fn ensure_output_absent(path: &Path) -> Result<()> {
     if path.exists() {
-        return Err(RomWeaverError::Validation(format!(
-            "refusing to overwrite existing screenshot `{}`",
-            path.display()
-        )));
+        return Err(RomWeaverError::coded(
+            rom_weaver_core::ERROR_CODE_OUTPUT_EXISTS,
+            format!(
+                "refusing to overwrite existing screenshot `{}`",
+                path.display()
+            ),
+        ));
     }
     Ok(())
 }

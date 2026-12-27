@@ -648,7 +648,7 @@ fn patch_output_resolution_preserves_patch_specific_extension_errors() {
         .expect_err("an extensionless patch output needs a format flag");
     assert_eq!(
         missing_extension.to_string(),
-        "validation failed: output has no file extension; pass --format <name> or use a supported patch extension"
+        "validation failed: output has no file extension; pass --format <name> or use a supported patch extension [cli.invalid_arguments]"
     );
 
     let unsupported_extension = app
@@ -656,7 +656,7 @@ fn patch_output_resolution_preserves_patch_specific_extension_errors() {
         .expect_err("an unknown patch output extension must fail");
     assert_eq!(
         unsupported_extension.to_string(),
-        "validation failed: output extension `.unknown` is not a supported patch format; pass --format <name> or use a supported extension"
+        "validation failed: output extension `.unknown` is not a supported patch format; pass --format <name> or use a supported extension [cli.invalid_arguments]"
     );
 }
 

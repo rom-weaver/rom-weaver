@@ -142,7 +142,7 @@ impl CliApp {
             || args.split_bin
             || args.parent.is_some()
         {
-            return Err(validation(
+            return Err(RomWeaverError::usage(
                 "--codec, --level, --rvz-block-size, --split-bin, and --parent do not apply to a patch; leave them out, or leave out --original to convert a ROM or disc image",
             ));
         }
