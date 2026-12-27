@@ -3,13 +3,13 @@ use super::SaveFormatDefinition;
 /// The BIOS formats internal backup RAM with this header repeated four times.
 const BACKUP_RAM_HEADER: &[u8] = b"BackUpRam Format";
 
-fn is_backup_ram(bytes: &[u8]) -> bool {
+pub fn is_backup_ram(bytes: &[u8]) -> bool {
     bytes.starts_with(BACKUP_RAM_HEADER)
 }
 
 /// The internal RAM sits on the odd bytes of a 16-bit bus, so a bus-width
 /// dump (Yabause, Mednafen) doubles the size and interleaves the header.
-fn is_interleaved_backup_ram(bytes: &[u8]) -> bool {
+pub fn is_interleaved_backup_ram(bytes: &[u8]) -> bool {
     bytes.len() >= BACKUP_RAM_HEADER.len() * 2
         && bytes
             .iter()
