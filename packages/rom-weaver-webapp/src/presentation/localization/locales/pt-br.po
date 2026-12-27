@@ -4270,7 +4270,7 @@ msgstr "Encontrada pelo checksum - adicione a ROM para verificá-la"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationMetaName"
-msgstr "Encontrada pelo nome do jogo - adicione a ROM para verificá-la"
+msgstr "Encontrada pela busca do jogo - adicione a ROM para verificá-la"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

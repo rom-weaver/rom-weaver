@@ -4366,7 +4366,7 @@ msgstr "Encontrada por suma de verificación; añade la ROM para verificarla"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationMetaName"
-msgstr "Encontrada por nombre del juego; añade la ROM para verificarla"
+msgstr "Encontrada al buscar el juego; añade la ROM para verificarla"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -4366,7 +4366,7 @@ msgstr "Per Prüfsumme gefunden – füge die ROM zur Prüfung hinzu"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationMetaName"
-msgstr "Per Spielname gefunden – füge die ROM zur Prüfung hinzu"
+msgstr "Per Spielsuche gefunden – füge die ROM zur Prüfung hinzu"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

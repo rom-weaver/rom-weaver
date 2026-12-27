@@ -330,7 +330,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.sourceInfo.expectationMetaName": msg({
     id: "ui.sourceInfo.expectationMetaName",
-    message: "Found by game name - add the ROM to verify it",
+    message: "Found by game search - add the ROM to verify it",
   }),
   "ui.sourceInfo.expectationMetaPatch": msg({
     id: "ui.sourceInfo.expectationMetaPatch",

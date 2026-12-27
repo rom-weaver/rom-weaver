@@ -4366,7 +4366,7 @@ msgstr "Found by checksum - add the ROM to verify it"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationMetaName"
-msgstr "Found by game name - add the ROM to verify it"
+msgstr "Found by game search - add the ROM to verify it"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
