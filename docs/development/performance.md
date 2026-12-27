@@ -111,6 +111,8 @@ Additional measurement conditions:
 
 **Machine:** a quiet 10-core arm64 machine, otherwise idle. **Binaries:** rom-weaver 0.8.0 built `--release`, against chdman 0.287, dolphin-tool, 7zz 26.02, and Info-ZIP. **Date:** 2026-07-26. **Runs:** three timed runs per command after one warmup; `±` is the standard deviation across those runs.
 
+These figures come from rom-weaver 0.8.0. Later releases may perform differently.
+
 The suites ran in two sittings: `chd` and `rvz` in one, then `7z` and `zip` in a second after the archive corpus grew to include the 256 MB and 1 GiB ROMs.
 
 One exception: the **RVZ size columns** were re-measured after [#213](https://github.com/rom-weaver/rom-weaver/pull/213), which changed how much padding RVZ compression detects. Their time columns are still from the original sitting. RVZ output is deterministic: three repeats produced bit-identical sizes. The size columns are therefore exact even though they and the time columns come from different runs. #213 touches only GameCube junk detection, so no other suite was affected.

@@ -183,6 +183,39 @@ const slugFileName = (value: string): string =>
     .trim()
     .replace(/\s+/g, "-");
 
+const getWeaveFileName = (exportName: string | undefined, format: string) =>
+  `${slugFileName(exportName || "") || "rw-weave"}.${format}`;
+
+const formatMetaChecks = (checks: WeavePatchMeta["inputChecks"]): string =>
+  Object.entries({
+    ...checks?.checksums,
+    ...(checks?.size === undefined ? {} : { size: String(checks.size) }),
+  })
+    .filter(([, value]) => value.trim())
+    .map(([algorithm, value]) => `${algorithm}=${value.trim()}`)
+    .join(",");
+
+const getCreditFields = (meta: WeavePatchMeta | undefined) => ({
+  ...(meta?.version ? { version: meta.version } : {}),
+  ...(meta?.author ? { author: meta.author } : {}),
+  ...(meta?.name ? { name: meta.name } : {}),
+});
+
+const getRowFileNames = (item: PatchStackItemState | undefined, sourceFileName: string) => {
+  const fileName = item?.fileName?.trim() || sourceFileName;
+  const archiveFileName = item?.archiveFileName?.trim();
+  return { fileName, ...(archiveFileName && archiveFileName !== fileName ? { archiveFileName } : {}) };
+};
+
+/**
+ * v2 carries the shared rule at the weave root. Entries retain only an
+ * explicit exception, which keeps the exported recipe compact.
+ */
+const getExplicitBasis = (
+  authoredBasis: WeavePatchMeta["basis"],
+  resolvedBasis: ReturnType<typeof resolvePatchInputBases>[number] | undefined,
+) => (authoredBasis && (resolvedBasis === "base" || resolvedBasis === "previous") ? resolvedBasis : undefined);
+
 const buildWeaveExportRows = ({
   weaveMetaById,
   disabledPatchIds,
@@ -207,47 +240,25 @@ const buildWeaveExportRows = ({
   });
   return patches.map((patch, index) => {
     const id = ids[index] || `patch-${index + 1}`;
-    const meta = id ? weaveMetaById.get(id) : undefined;
+    const meta = weaveMetaById.get(id);
     const item = items[index];
     const stableId = meta?.id || id;
     const sourceTarget = patch.target;
     // An explicit input resets the bytes this entry reads. Target only partitions
     // automatic output lanes, so optional entries can be toggled after import.
     const target = sourceTarget || meta?.target;
-    const fileName = item?.fileName?.trim() || patch.fileName || `patch-${index + 1}.bin`;
-    const archiveFileName = item?.archiveFileName?.trim();
     const headerChoice = item?.headerChoice;
-    const checks = Object.entries({
-      ...meta?.inputChecks?.checksums,
-      ...(meta?.inputChecks?.size === undefined ? {} : { size: String(meta.inputChecks.size) }),
-    })
-      .filter(([, value]) => value.trim())
-      .map(([algorithm, value]) => `${algorithm}=${value.trim()}`)
-      .join(",");
-    const outputChecks = Object.entries({
-      ...meta?.outputChecks?.checksums,
-      ...(meta?.outputChecks?.size === undefined ? {} : { size: String(meta.outputChecks.size) }),
-    })
-      .filter(([, value]) => value.trim())
-      .map(([algorithm, value]) => `${algorithm}=${value.trim()}`)
-      .join(",");
-    // v2 carries the shared rule at the weave root. Entries retain only an
-    // explicit exception, which keeps the exported recipe compact.
-    const resolvedBasis = resolvedBases[index];
-    const basis = meta?.basis && (resolvedBasis === "base" || resolvedBasis === "previous") ? resolvedBasis : undefined;
+    const basis = getExplicitBasis(meta?.basis, resolvedBases[index]);
     return {
-      fileName,
-      ...(archiveFileName && archiveFileName !== fileName ? { archiveFileName } : {}),
+      ...getRowFileNames(item, patch.fileName || `patch-${index + 1}.bin`),
       default: !disabledPatchIds.has(id),
       id: stableId,
       input: meta?.input,
       ...(target ? { target } : {}),
-      ...(meta?.version ? { version: meta.version } : {}),
-      ...(meta?.author ? { author: meta.author } : {}),
-      ...(meta?.name ? { name: meta.name } : {}),
-      checks,
+      ...getCreditFields(meta),
+      checks: formatMetaChecks(meta?.inputChecks),
       description: meta?.description || "",
-      outputChecks,
+      outputChecks: formatMetaChecks(meta?.outputChecks),
       ...(meta?.label ? { label: meta.label } : {}),
       ...(headerChoice === "keep" || headerChoice === "strip" ? { header: headerChoice } : {}),
       ...(basis ? { basis } : {}),
@@ -255,25 +266,29 @@ const buildWeaveExportRows = ({
   });
 };
 
+const getRowPatchFields = (row: WeaveExportRow) => ({
+  ...(row.id ? { id: row.id } : {}),
+  ...(row.input ? { input: row.input } : {}),
+  ...(row.target ? { target: row.target } : {}),
+  ...(row.version?.trim() ? { version: row.version.trim() } : {}),
+  ...(row.author?.trim() ? { author: row.author.trim() } : {}),
+  ...(row.default === false ? { optional: true } : {}),
+  ...(row.name ? { name: row.name } : {}),
+  ...(row.description.trim() ? { description: row.description.trim() } : {}),
+  ...(row.checks.trim() ? { inputChecks: row.checks.trim() } : {}),
+  ...(row.outputChecks.trim() ? { outputChecks: row.outputChecks.trim() } : {}),
+  ...(row.label ? { label: row.label } : {}),
+  ...(row.header ? { header: row.header } : {}),
+  ...(row.basis ? { basis: row.basis } : {}),
+});
+
 const buildWeavePatchInputs = (patches: ApplyWorkflowWeaveSources["patches"], rows: WeaveExportRow[]) =>
   patches.map((patch, index) => {
     const row = rows[index];
     return {
       fileName: patch.fileName,
       source: patch.source,
-      ...(row?.id ? { id: row.id } : {}),
-      ...(row?.input ? { input: row.input } : {}),
-      ...(row?.target ? { target: row.target } : {}),
-      ...(row?.version?.trim() ? { version: row.version.trim() } : {}),
-      ...(row?.author?.trim() ? { author: row.author.trim() } : {}),
-      ...(row?.default === false ? { optional: true } : {}),
-      ...(row?.name ? { name: row.name } : {}),
-      ...(row?.description.trim() ? { description: row.description.trim() } : {}),
-      ...(row?.checks.trim() ? { inputChecks: row.checks.trim() } : {}),
-      ...(row?.outputChecks.trim() ? { outputChecks: row.outputChecks.trim() } : {}),
-      ...(row?.label ? { label: row.label } : {}),
-      ...(row?.header ? { header: row.header } : {}),
-      ...(row?.basis ? { basis: row.basis } : {}),
+      ...(row ? getRowPatchFields(row) : {}),
     };
   });
 
@@ -359,6 +374,106 @@ const preparePackagedRom = async ({
   };
 };
 
+const createDownloadProgress = (output: PublicOutput) =>
+  createProgressViewModel({
+    hasProgress: true,
+    label: `Downloading ${output.fileName}`,
+    stage: "download",
+  });
+
+const assertPatchDependencies = (rows: WeaveExportRow[]) => {
+  const dependencyError = validatePatchDependencies(
+    rows.map((row) => ({
+      id: row.id || "",
+      input: row.input,
+      target: row.target,
+      enabled: row.default,
+    })),
+  );
+  if (dependencyError) throw new Error(dependencyError);
+};
+
+/**
+ * The exported rom.checks are the staged ROM's computed values; a
+ * different expected base ROM is expressed as the first patch's input
+ * checks (which the weave schema prefers over rom.checks).
+ */
+const getRomCheckFields = (rom: NonNullable<WeaveExportSources["rom"]>) => {
+  const romChecksums = { ...rom.checksums };
+  const romSize = rom.size;
+  return {
+    ...(Object.keys(romChecksums).length ? { romChecksums: formatChecks(romChecksums) } : {}),
+    ...(typeof romSize === "number" ? { romSize } : {}),
+  };
+};
+
+const getWeaveCreateOptions = ({
+  exportName,
+  msu1Files,
+  outputHeader,
+  packagedRom,
+  rom,
+  weaveRom,
+}: {
+  exportName: string | undefined;
+  msu1Files?: File[];
+  outputHeader?: "auto" | "keep" | "strip";
+  packagedRom: Awaited<ReturnType<typeof preparePackagedRom>>;
+  rom: NonNullable<WeaveExportSources["rom"]>;
+  weaveRom: boolean;
+}) => ({
+  ...(packagedRom ? { weaveRom: packagedRom } : {}),
+  ...(msu1Files ? { msu1Files } : {}),
+  ...(exportName ? { outputName: exportName } : {}),
+  ...getRomCheckFields(rom),
+  ...(outputHeader === "keep" || outputHeader === "strip" ? { outputHeader } : {}),
+  ...(rom.member ? { romMember: rom.member } : {}),
+  // The ROM is never distributed unless explicitly bundled: its weave
+  // entry keeps checks only and the applying user supplies the file.
+  ...(weaveRom ? {} : { noWeaveRom: true }),
+});
+
+const disposeUnretainedOutputs = (outputs: PublicOutput[], retained: ReadonlySet<PublicOutput>) =>
+  Promise.all(
+    outputs.filter((output) => !retained.has(output)).map((output) => output.dispose().catch(() => undefined)),
+  );
+
+/** Read the session once the work that is on its way into it has settled, with the revision it was read at. */
+const readSettledSession = async ({
+  getPatchIds,
+  getRevision,
+  getSources,
+  signal,
+  waitForPendingWork,
+}: {
+  getPatchIds: () => string[];
+  getRevision: () => string | undefined;
+  getSources: () => WeaveExportSources | Promise<WeaveExportSources>;
+  signal: AbortSignal;
+  waitForPendingWork?: () => Promise<unknown>;
+}) => {
+  // Let edits that are on their way into the session arrive.
+  const settle = async () => {
+    await new Promise((resolve) => setTimeout(resolve));
+    signal.throwIfAborted();
+  };
+  const readSources = async () => {
+    await withAbortSignal(Promise.resolve(waitForPendingWork?.()), signal);
+    await settle();
+    const packedRevision = getRevision();
+    const patchIds = getPatchIds();
+    const sources = await withAbortSignal(Promise.resolve(getSources()), signal);
+    await settle();
+    return { packedRevision, patchIds, sources };
+  };
+  let session: Awaited<ReturnType<typeof readSources>>;
+  // The files and the patch IDs are matched by position, so files that changed during the read are read again.
+  // An edit made just before the press can also arrive during the read. It MUST NOT count as a later change.
+  do session = await readSources();
+  while (session.packedRevision !== getRevision() || !hasSameOrder(session.patchIds, getPatchIds()));
+  return session;
+};
+
 const useWeaveExport = ({
   msu1Files,
   getCheats,
@@ -422,13 +537,7 @@ const useWeaveExport = ({
     runningRef.current = true;
     setBusy(true);
     setError("");
-    setProgress(
-      createProgressViewModel({
-        hasProgress: true,
-        label: `Downloading ${output.fileName}`,
-        stage: "download",
-      }),
-    );
+    setProgress(createDownloadProgress(output));
     try {
       const browserRuntime = await loadBrowserRuntime();
       await browserRuntime.publicOutput.saveAs(output);
@@ -448,7 +557,7 @@ const useWeaveExport = ({
     }
     if (runningRef.current) return;
     runningRef.current = true;
-    const exportName = getName?.().trim() || "";
+    const exportName = getName?.().trim();
     const contentsRevision = contentsRevisionRef.current;
     const outputs: PublicOutput[] = [];
     const compressedRomOutputs: PublicOutput[] = [];
@@ -457,28 +566,32 @@ const useWeaveExport = ({
     abortControllerRef.current = abortController;
     disposeWeaveOutput(overtakenOutputRef.current);
     overtakenOutputRef.current = null;
+    // An overtaken export is saved but no longer matches the choices on screen, so it is not kept on offer.
+    const keepOutput = (output: PublicOutput, overtaken: boolean) => {
+      if (overtaken) {
+        overtakenOutputRef.current = output;
+        return;
+      }
+      downloadableOutputRef.current = output;
+      setDownloadableOutput(output);
+    };
+    const settleRun = async () => {
+      if (abortControllerRef.current === abortController) abortControllerRef.current = null;
+      await disposeUnretainedOutputs([...outputs, ...compressedRomOutputs], retainedOutputs);
+      runningRef.current = false;
+      setProgress(null);
+      setBusy(false);
+    };
     setBusy(true);
     setError("");
     try {
-      // Let edits that are on their way into the session arrive.
-      const settle = async () => {
-        await new Promise((resolve) => setTimeout(resolve));
-        abortController.signal.throwIfAborted();
-      };
-      const readSources = async () => {
-        await withAbortSignal(Promise.resolve(waitForPendingWork?.()), abortController.signal);
-        await settle();
-        const packedRevision = sourcesRevisionRef.current;
-        const patchIds = getPatchIds();
-        const sources = await withAbortSignal(Promise.resolve(getSessionSourcesRef.current()), abortController.signal);
-        await settle();
-        return { packedRevision, patchIds, sources };
-      };
-      let session: Awaited<ReturnType<typeof readSources>>;
-      // The files and the patch IDs are matched by position, so files that changed during the read are read again.
-      // An edit made just before the press can also arrive during the read. It MUST NOT count as a later change.
-      do session = await readSources();
-      while (session.packedRevision !== sourcesRevisionRef.current || !hasSameOrder(session.patchIds, getPatchIds()));
+      const session = await readSettledSession({
+        getPatchIds,
+        getRevision: () => sourcesRevisionRef.current,
+        getSources: () => getSessionSourcesRef.current(),
+        signal: abortController.signal,
+        waitForPendingWork,
+      });
       const { packedRevision, patchIds, sources } = session;
       const cheats = getCheats?.() || [];
       if (sources.error) {
@@ -520,15 +633,7 @@ const useWeaveExport = ({
         );
       stepProgress("Preparing weave export");
       validateWeaveRows(exportRows, items);
-      const dependencyError = validatePatchDependencies(
-        exportRows.map((row) => ({
-          id: row.id || "",
-          input: row.input,
-          target: row.target,
-          enabled: row.default,
-        })),
-      );
-      if (dependencyError) throw new Error(dependencyError);
+      assertPatchDependencies(exportRows);
       const exportPatches = await prepareWeaveCheatPatches({
         runtime: browserRuntime,
         rom: exportRom.source,
@@ -539,7 +644,7 @@ const useWeaveExport = ({
         onProgress: stepProgress,
       });
       stepProgress("Writing weave");
-      const weaveFileName = `${slugFileName(exportName) || "rw-weave"}.${format}`;
+      const weaveFileName = getWeaveFileName(exportName, format);
       const packagedRom = await preparePackagedRom({
         browserRuntime,
         weaveRom,
@@ -549,24 +654,17 @@ const useWeaveExport = ({
         stepProgress,
         wantsWeave: true,
       });
-      // The exported rom.checks are the staged ROM's computed values; a
-      // different expected base ROM is expressed as the first patch's input
-      // checks (which the weave schema prefers over rom.checks).
-      const romChecksums = { ...exportRom.checksums };
-      const romSize = exportRom.size;
       const { result, weaveOutput, archiveOutput } = await exportCreate({
-        ...(weaveFileName ? { weaveFileName } : {}),
-        ...(packagedRom ? { weaveRom: packagedRom } : {}),
-        ...(exportedPack ? { msu1Files: exportedPack } : {}),
-        ...(exportName.trim() ? { outputName: exportName.trim() } : {}),
-        ...(Object.keys(romChecksums).length ? { romChecksums: formatChecks(romChecksums) } : {}),
-        ...(typeof romSize === "number" ? { romSize } : {}),
-        ...(outputHeader === "keep" || outputHeader === "strip" ? { outputHeader } : {}),
+        ...getWeaveCreateOptions({
+          exportName,
+          msu1Files: exportedPack,
+          outputHeader,
+          packagedRom,
+          rom: exportRom,
+          weaveRom,
+        }),
         patchBasis,
-        ...(exportRom.member ? { romMember: exportRom.member } : {}),
-        // The ROM is never distributed unless explicitly bundled: its weave
-        // entry keeps checks only and the applying user supplies the file.
-        ...(weaveRom ? {} : { noWeaveRom: true }),
+        weaveFileName,
         onProgress: (event) => {
           setProgress(createProgressViewModelFromEvent(event, { hasProgress: true, stage: "weave" }));
         },
@@ -574,36 +672,18 @@ const useWeaveExport = ({
         rom: { fileName: exportRom.fileName, source: exportRom.source },
         signal: abortController.signal,
       });
-      outputs.push(weaveOutput, ...(archiveOutput ? [archiveOutput] : []));
+      outputs.push(...[weaveOutput, archiveOutput].filter((output) => !!output));
       if (abortController.signal.aborted) return;
       const downloadOutput = archiveOutput || weaveOutput;
-      if (isOvertaken()) overtakenOutputRef.current = downloadOutput;
-      else {
-        downloadableOutputRef.current = downloadOutput;
-        setDownloadableOutput(downloadOutput);
-      }
+      keepOutput(downloadOutput, isOvertaken());
       retainedOutputs.add(downloadOutput);
       onComplete?.(result);
-      setProgress(
-        createProgressViewModel({
-          hasProgress: true,
-          label: `Downloading ${downloadOutput.fileName}`,
-          stage: "download",
-        }),
-      );
+      setProgress(createDownloadProgress(downloadOutput));
       await browserRuntime.publicOutput.saveAs(downloadOutput);
     } catch (runError) {
       reportWeaveExportError(abortController.signal.aborted, runError, setError);
     } finally {
-      if (abortControllerRef.current === abortController) abortControllerRef.current = null;
-      await Promise.all(
-        [...outputs, ...compressedRomOutputs]
-          .filter((output) => !retainedOutputs.has(output))
-          .map((output) => output.dispose().catch(() => undefined)),
-      );
-      runningRef.current = false;
-      setProgress(null);
-      setBusy(false);
+      await settleRun();
     }
   }, [
     getCheats,

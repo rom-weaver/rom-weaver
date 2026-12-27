@@ -146,10 +146,18 @@ const getExtensionLabel = (fileName: string) => {
   return extension ? `.${extension}` : "";
 };
 
+// A CD-mode CHD is a CD or a GD-ROM, so until its disc format is known, and while its
+// mode is not known, the label gets no extension, not a guess.
+const getUncompressedChdLabel = (rawFileName: string, metadata: SourceMetadata | undefined) => {
+  const chdMode = chdModeFromMetadata(metadata);
+  if (chdMode !== "cd") return chdMode ? getExtensionLabel(rawFileName) : "";
+  if (!metadata?.format) return "";
+  return GD_ROM_FORMAT_REGEX.test(metadata.format) ? GDI_DISC_LABEL : `${CUE_TRACK_LABEL}/${CUE_SHEET_LABEL}`;
+};
+
 // An uncompressed disc (a cue/gdi sheet plus its tracks) is several files, which the run saves in one stored
 // ZIP; the label names the files inside: ".bin/.cue" for a CD, ".gdi" for a GD-ROM. A staged track names its
-// sheet by text or path. A CD-mode CHD is a CD or a GD-ROM, so until its disc format is known, and while its
-// mode is not known, the label gets no extension, not a guess.
+// sheet by text or path.
 const getUncompressedOutputLabel = (source?: GeneratedOutputSource) => {
   const rawFileName = getGeneratedOutputSourceFileName(source, "");
   if (!rawFileName) return "";
@@ -167,10 +175,7 @@ const getUncompressedOutputLabel = (source?: GeneratedOutputSource) => {
   const classifiedInput = classifyPatcherInput(source);
   if (classifiedInput.kind !== "compression" || classifiedInput.compressionFormat !== "chd")
     return getExtensionLabel(rawFileName);
-  const chdMode = chdModeFromMetadata(metadata);
-  if (chdMode !== "cd") return chdMode ? getExtensionLabel(rawFileName) : "";
-  if (!metadata?.format) return "";
-  return GD_ROM_FORMAT_REGEX.test(metadata.format) ? GDI_DISC_LABEL : `${CUE_TRACK_LABEL}/${CUE_SHEET_LABEL}`;
+  return getUncompressedChdLabel(rawFileName, metadata);
 };
 
 const getOutputOptionExtensionLabel = (option: string, source?: GeneratedOutputSource) => {

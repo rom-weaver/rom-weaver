@@ -23,7 +23,10 @@ import {
   type RomExpectation,
 } from "../../public/react/components/ds/rom-expectation-card.tsx";
 import { RelatedStrip } from "./related-strip.tsx";
-import { WorkflowRomInputStep } from "../../public/react/components/ds/workflow-rom-input-step.tsx";
+import {
+  WorkflowRomInputStep,
+  type WorkflowRomInputStepItem,
+} from "../../public/react/components/ds/workflow-rom-input-step.tsx";
 import { ARCHIVE_FILE_EXTENSIONS, ROM_FILE_EXTENSIONS } from "../../public/react/file-classification.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import { resolveAssetUrl } from "../../public/react/asset-url.ts";
@@ -151,6 +154,327 @@ const CandidateResult = ({
 // Progress on one file re-renders the form. The other files' results stay as they are.
 const MemoCandidateResult = memo(CandidateResult);
 
+const needsRetry = (entry: IdentifyEntry) =>
+  !entry.result ||
+  entry.result.status === "unavailable" ||
+  entry.result.candidates.some((candidate) => candidate.status === "unavailable");
+
+const getIdentifyActivity = ({
+  busyEntry,
+  entries,
+  error,
+  unavailable,
+}: {
+  busyEntry: IdentifyEntry | undefined;
+  entries: IdentifyEntry[];
+  error: string;
+  unavailable: boolean;
+}): Parameters<typeof setWorkbenchActivity>[1] => {
+  if (busyEntry) return { stage: busyEntry.stage || "Identify ROM", state: "running" };
+  if (error) return { state: "failed" };
+  const settled = entries.filter((entry) => entry.result);
+  const first = settled[0]?.result;
+  if (!first) return { state: entries.length ? "ready" : "idle" };
+  return {
+    stage: settled.length === 1 ? IDENTIFY_STATUS_LABEL[first.status] : `${settled.length} ROMs identified`,
+    state: unavailable ? "failed" : "done",
+  };
+};
+
+const describeExpectation = (
+  lookup: RomLookupResult | undefined,
+): { expectation?: RomExpectation; expectationCheatIdentity?: CheatRomIdentity } => {
+  if (!lookup) return {};
+  const match = lookup.identification.matches[0];
+  return {
+    expectation: { checks: lookup.checks, source: romLookupSource(lookup.foundBy) },
+    expectationCheatIdentity: {
+      key: `identify:checksum:${Object.entries(lookup.checks.checksums || {})
+        .map(([algorithm, value]) => `${algorithm}:${value}`)
+        .join(",")}`,
+      checksums: lookup.checks.checksums,
+      ...(match?.platform ? { platform: match.platform } : {}),
+      ...(match?.name ? { title: match.name } : {}),
+    },
+  };
+};
+
+type ExpectationVerdict = ReturnType<typeof compareRomExpectation>;
+
+/* One pasted checksum describes one ROM, so an archive that yields several
+   candidates is never compared: nobody knows which member it was meant for. */
+const checkExpectation = ({
+  expectation,
+  only,
+  unavailable,
+}: {
+  expectation: RomExpectation | undefined;
+  only: IdentifyEntry | undefined;
+  unavailable: boolean;
+}): { comparableChecks?: RomExpectation["checks"]; verdict?: ExpectationVerdict } => {
+  const candidates = only?.result?.candidates;
+  if (!(only && candidates?.length === 1 && expectation?.checks) || unavailable) return {};
+  return {
+    comparableChecks: expectation.checks,
+    verdict: compareRomExpectation(expectation, { checksums: candidates[0]?.checksums, size: only.file.size }),
+  };
+};
+
+const isRomStepWoven = (entries: IdentifyEntry[], verdict: ExpectationVerdict) =>
+  verdict
+    ? verdict === "ok"
+    : entries.length > 0 &&
+      entries.every(
+        (entry) => entry.result && entry.result.status !== "unavailable" && entry.result.status !== "unknown",
+      );
+
+/* An unknown ROM is a result, not a fault: one neutral notice per file. A single file shows it above the
+   card; with several files each card carries its own. */
+const NoMatchNotice = ({ verdict }: { verdict: ParsedIdentifyResult }) => {
+  const localizer = useUiLocalizer();
+  const assetBaseUrl = useRomWeaverAssetBaseUrl();
+  const conditioned = verdict.condition
+    ? verdict
+    : (verdict.candidates.find((candidate) => candidate.condition) ?? verdict);
+  const condition = conditioned.condition;
+  // A structured condition says why the lookup could not answer, so "no match" would be false.
+  return condition ? (
+    <Notice level="info">
+      <b>{localizer.message(`ui.identifyDrawer.condition.${condition}`)}.</b>{" "}
+      {conditioned.hint || localizer.message("ui.identifyDrawer.unsupported")}
+    </Notice>
+  ) : (
+    <Notice level="info">
+      <b>{localizer.message("ui.identify.noMatchTitle")}</b> {localizer.message("ui.identify.noMatchBody")}{" "}
+      <a href={resolveAssetUrl(assetBaseUrl, "docs/identify-roms-browser")} rel="noreferrer" target="_blank">
+        {localizer.message("ui.identify.noMatchLink")}
+      </a>
+    </Notice>
+  );
+};
+
+/* A database that never loaded is not a ROM verdict: say so, keep the
+   technical cause in the log, and offer the retry. */
+const UnavailableNotice = ({ busy, onRetry }: { busy: boolean; onRetry: () => void }) => (
+  <div className="cards">
+    <Notice level="warn">
+      Identification data could not be loaded. Your ROM was not classified. Check your connection and try again.
+    </Notice>
+    {/* Retry replays the staged files, so the button MUST NOT look actionable while they run. */}
+    <RunButton disabled={busy} icon={<RotateCcw aria-hidden="true" />} onClick={onRetry}>
+      Retry identification
+    </RunButton>
+  </div>
+);
+
+const EntryErrors = ({
+  entries,
+  onDismiss,
+  onRetry,
+}: {
+  entries: IdentifyEntry[];
+  onDismiss: (id: number) => void;
+  onRetry: (entry: IdentifyEntry) => void;
+}) => (
+  <>
+    {entries.map((entry) =>
+      entry.error ? (
+        <Notice key={entry.id} level="error" onDismiss={() => onDismiss(entry.id)} onRetry={() => onRetry(entry)}>
+          {entries.length > 1 ? `${entry.file.name}: ${entry.error}` : entry.error}
+        </Notice>
+      ) : null,
+    )}
+  </>
+);
+
+const EmptyInputNotices = ({ entries }: { entries: IdentifyEntry[] }) => (
+  <>
+    {entries.map((entry) =>
+      entry.result && entry.result.status !== "unavailable" && !entry.result.candidates.length ? (
+        <Notice key={entry.id} level="warn">
+          {entries.length > 1 ? `${entry.file.name}: ` : ""}No ROM was found in this input, so nothing could be
+          identified.
+        </Notice>
+      ) : null,
+    )}
+  </>
+);
+
+type ComparableChecks = RomExpectation["checks"] | undefined;
+
+/** What one identified file holds: a verdict per ROM candidate, attached to the file's card. */
+const EntryCandidates = ({
+  comparableChecks,
+  lone,
+  result,
+}: {
+  comparableChecks: ComparableChecks;
+  lone: boolean;
+  result: ParsedIdentifyResult;
+}) => (
+  <>
+    {!lone && result.status === "unknown" ? <NoMatchNotice verdict={result} /> : null}
+    {result.candidates.map((candidate) => (
+      <MemoCandidateResult
+        candidate={candidate}
+        {...(comparableChecks ? { expected: comparableChecks } : {})}
+        key={candidate.path}
+        showMemberPath={!!result.archiveName}
+      />
+    ))}
+  </>
+);
+
+type RomStepItemContext = {
+  comparableChecks: ComparableChecks;
+  onCancelEntry: (id: number) => void;
+  onRemoveEntry: (id: number) => void;
+  only: IdentifyEntry | undefined;
+  verdict: ExpectationVerdict;
+};
+
+const toRomStepItem = (entry: IdentifyEntry, index: number, context: RomStepItemContext): WorkflowRomInputStepItem => {
+  const { result } = entry;
+  const id = index ? `identify-rom-${index + 1}` : "identify-rom";
+  if (entry.busy)
+    return {
+      id,
+      progress: {
+        cancelLabel: "Cancel identification",
+        indeterminate: entry.percent == null,
+        label: entry.stage || `Identifying ${entry.file.name}…`,
+        onCancel: () => context.onCancelEntry(entry.id),
+        percent: entry.percent ?? undefined,
+        value: entry.percent == null ? undefined : `${Math.round(entry.percent)}%`,
+      },
+    };
+  const ready = !!result && result.status !== "unavailable";
+  const tone = ready ? IDENTIFY_STATUS_MARK[result.status].tone : undefined;
+  return {
+    card: {
+      children: ready ? (
+        <EntryCandidates comparableChecks={context.comparableChecks} lone={!!context.only} result={result} />
+      ) : undefined,
+      displayName: entry.file.name,
+      extract: { fileName: entry.file.name, fileSize: entry.file.size },
+      meta: (
+        <>
+          <span className="fsize mono">{formatByteSize(entry.file.size)}</span>
+          {ready && result.status !== "unknown" && result.candidates.length ? (
+            <CandidateStatusChip status={result.status} />
+          ) : null}
+        </>
+      ),
+      onRemove: () => context.onRemoveEntry(entry.id),
+      removeLabel: "Remove ROM",
+      state: context.verdict ?? tone,
+    },
+    id,
+  };
+};
+
+const IdentifyRomStep = ({
+  busy,
+  comparableChecks,
+  entries,
+  fault,
+  onCancelEntry,
+  onDismissError,
+  onRemoveEntry,
+  onRetry,
+  onRunEntry,
+  only,
+  unavailable,
+  verdict,
+}: RomStepItemContext & {
+  busy: boolean;
+  entries: IdentifyEntry[];
+  fault: boolean;
+  onDismissError: (id: number) => void;
+  onRetry: () => void;
+  onRunEntry: (entry: IdentifyEntry) => void;
+  unavailable: boolean;
+}) => {
+  const localizer = useUiLocalizer();
+  const lone = only?.result;
+  return (
+    <WorkflowRomInputStep
+      beforeItems={lone && !unavailable && lone.status === "unknown" ? <NoMatchNotice verdict={lone} /> : null}
+      afterItems={
+        <>
+          <EntryErrors entries={entries} onDismiss={onDismissError} onRetry={onRunEntry} />
+          {unavailable ? <UnavailableNotice busy={busy} onRetry={onRetry} /> : null}
+          {!(unavailable || busy) && entries.some((entry) => !entry.error && needsRetry(entry)) ? (
+            <RunButton icon={<RotateCcw aria-hidden="true" />} onClick={onRetry}>
+              Retry identification
+            </RunButton>
+          ) : null}
+          <EmptyInputNotices entries={entries} />
+          <IdentifyRomHeaderJob files={entries} />
+          <IdentifyLplJob files={entries} />
+          <div className="support-prompt-slot" />
+        </>
+      }
+      fault={fault}
+      items={entries.map((entry, index) =>
+        toRomStepItem(entry, index, { comparableChecks, onCancelEntry, onRemoveEntry, only, verdict }),
+      )}
+      num="2"
+      title={localizer.message("ui.step.rom")}
+      woven={isRomStepWoven(entries, verdict)}
+    />
+  );
+};
+
+/* A checksum match is an answer on its own, so the ROM step opens to
+   hold it; the ROM that verifies it is added in step 1 like any other
+   input. The search stays under the card as the refine row until then. */
+const ExpectedRomStep = ({
+  cheatIdentity,
+  containerId,
+  expectation,
+  lookup,
+  searchKey,
+}: {
+  cheatIdentity: CheatRomIdentity | undefined;
+  containerId: string;
+  expectation: RomExpectation;
+  lookup: ReturnType<typeof useRomLookup>;
+  searchKey: number | undefined;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <WorkflowRomInputStep
+      afterItems={<div className="support-prompt-slot" />}
+      emptyState={
+        <>
+          <RomExpectationCard
+            expectation={expectation}
+            id={`${containerId}-expected-rom`}
+            identification={lookup.result?.identification}
+            onRemove={lookup.clear}
+            removeLabel="Clear the expected ROM"
+          />
+          {cheatIdentity ? <IdentifyCheatInspection identity={cheatIdentity} /> : null}
+          <RomSearch key={searchKey} idPrefix={containerId} localizer={localizer} lookup={lookup} variant="compact" />
+        </>
+      }
+      items={[]}
+      num="2"
+      title={localizer.message("ui.step.rom")}
+      woven
+    />
+  );
+};
+
+const isIdentifyAnswered = (expectation: unknown, result: unknown, unavailable: boolean) =>
+  !!expectation || (!!result && !unavailable);
+
+const getAddLabel = (hasFiles: boolean, hasExpectation: boolean) => {
+  if (hasFiles) return "Replace the ROMs";
+  return hasExpectation ? "Add the ROM to verify it" : "Add a ROM to identify it";
+};
+
 const IdentifyForm = ({
   containerId = "identify-container",
   inputId = "identify-input-picker",
@@ -161,7 +485,6 @@ const IdentifyForm = ({
   pageDrop,
 }: IdentifyFormProps) => {
   const localizer = useUiLocalizer();
-  const assetBaseUrl = useRomWeaverAssetBaseUrl();
   const romLookup = useRomLookup(ROM_LOOKUP_MESSAGES(localizer));
   const applyLookupRef = useRef(romLookup.select);
   applyLookupRef.current = romLookup.select;
@@ -257,27 +580,8 @@ const IdentifyForm = ({
   const hasFiles = entries.length > 0;
   const result = only?.result ?? null;
   const unavailable = entries.some((entry) => entry.result?.status === "unavailable");
-  const needsRetry = (entry: (typeof entries)[number]) =>
-    !entry.result ||
-    entry.result.status === "unavailable" ||
-    entry.result.candidates.some((candidate) => candidate.status === "unavailable");
-
   useEffect(() => {
-    const settled = entries.filter((entry) => entry.result);
-    const first = settled[0]?.result;
-    setWorkbenchActivity(
-      IDENTIFY_ACTIVITY_KEY,
-      busyEntry
-        ? { stage: busyEntry.stage || "Identify ROM", state: "running" }
-        : error
-          ? { state: "failed" }
-          : first
-            ? {
-                stage: settled.length === 1 ? IDENTIFY_STATUS_LABEL[first.status] : `${settled.length} ROMs identified`,
-                state: unavailable ? "failed" : "done",
-              }
-            : { state: entries.length ? "ready" : "idle" },
-    );
+    setWorkbenchActivity(IDENTIFY_ACTIVITY_KEY, getIdentifyActivity({ busyEntry, entries, error, unavailable }));
   }, [busyEntry, entries, error, unavailable]);
 
   useEffect(
@@ -301,25 +605,10 @@ const IdentifyForm = ({
     setEntries((previous) => previous.filter((entry) => entry.id !== id));
   };
 
-  const candidates = result?.candidates || [];
-
   /* A pasted checksum that the local data recognized is an expectation: it says
      which ROM this run is about before any file exists, and the staged ROM is
      then compared against it. */
-  const expectation: RomExpectation | undefined = romLookup.result
-    ? { checks: romLookup.result.checks, source: romLookupSource(romLookup.result.foundBy) }
-    : undefined;
-  const expectationMatch = romLookup.result?.identification.matches[0];
-  const expectationCheatIdentity: CheatRomIdentity | undefined = romLookup.result
-    ? {
-        key: `identify:checksum:${Object.entries(romLookup.result.checks.checksums || {})
-          .map(([algorithm, value]) => `${algorithm}:${value}`)
-          .join(",")}`,
-        checksums: romLookup.result.checks.checksums,
-        ...(expectationMatch?.platform ? { platform: expectationMatch.platform } : {}),
-        ...(expectationMatch?.name ? { title: expectationMatch.name } : {}),
-      }
-    : undefined;
+  const { expectation, expectationCheatIdentity } = describeExpectation(romLookup.result);
   const expectationChecks = expectation?.checks;
   const hadExpectationRef = useRef(false);
   useEffect(() => {
@@ -337,20 +626,8 @@ const IdentifyForm = ({
      in place: nothing flips for a non-answer. */
   const heroShown = !(hasFiles || expectation);
 
-  /* One pasted checksum describes one ROM, so an archive that yields several
-     candidates is never compared: nobody knows which member it was meant for. */
-  const comparableChecks = only && result && !unavailable && candidates.length === 1 ? expectationChecks : undefined;
-  const expectationVerdict =
-    comparableChecks && only
-      ? compareRomExpectation(expectation, { checksums: candidates[0]?.checksums, size: only.file.size })
-      : undefined;
+  const { comparableChecks, verdict: expectationVerdict } = checkExpectation({ expectation, only, unavailable });
   const romStepFault = !!error || expectationVerdict === "bad";
-  const romStepWoven = expectationVerdict
-    ? expectationVerdict === "ok"
-    : hasFiles &&
-      entries.every(
-        (entry) => entry.result && entry.result.status !== "unavailable" && entry.result.status !== "unknown",
-      );
 
   const agentResults = entries.map(({ result: r }) =>
     r
@@ -405,69 +682,10 @@ const IdentifyForm = ({
     },
   });
 
-  /* An unknown ROM is a result, not a fault: one neutral notice per file. A single file shows it above the
-     card; with several files each card carries its own. */
-  const noMatchNotice = (verdict: ParsedIdentifyResult) => {
-    const conditioned = verdict.condition
-      ? verdict
-      : (verdict.candidates.find((candidate) => candidate.condition) ?? verdict);
-    const condition = conditioned.condition;
-    // A structured condition says why the lookup could not answer, so "no match" would be false.
-    return condition ? (
-      <Notice level="info">
-        <b>{localizer.message(`ui.identifyDrawer.condition.${condition}`)}.</b>{" "}
-        {conditioned.hint || localizer.message("ui.identifyDrawer.unsupported")}
-      </Notice>
-    ) : (
-      <Notice level="info">
-        <b>{localizer.message("ui.identify.noMatchTitle")}</b> {localizer.message("ui.identify.noMatchBody")}{" "}
-        <a href={resolveAssetUrl(assetBaseUrl, "docs/identify-roms-browser")} rel="noreferrer" target="_blank">
-          {localizer.message("ui.identify.noMatchLink")}
-        </a>
-      </Notice>
-    );
-  };
-
-  /* A database that never loaded is not a ROM verdict: say so, keep the
-     technical cause in the log, and offer the retry. */
-  const unavailableBlock = unavailable ? (
-    <div className="cards">
-      <Notice level="warn">
-        Identification data could not be loaded. Your ROM was not classified. Check your connection and try again.
-      </Notice>
-      {/* Retry replays the file or the still-entered hash; with neither there is
-          nothing to replay, so the button MUST NOT look actionable. */}
-      <RunButton
-        disabled={busy || !(hasFiles || romLookup.text.trim())}
-        icon={<RotateCcw aria-hidden="true" />}
-        onClick={retry}
-      >
-        Retry identification
-      </RunButton>
-    </div>
-  ) : null;
-
-  const errorBlock = entries.some((entry) => entry.error) ? (
-    <>
-      {entries.map((entry) =>
-        entry.error ? (
-          <Notice
-            key={entry.id}
-            level="error"
-            onDismiss={() => updateEntry(entry.id, { error: "" })}
-            onRetry={() => void runEntry(entry.id, entry.file)}
-          >
-            {entries.length > 1 ? `${entry.file.name}: ${entry.error}` : entry.error}
-          </Notice>
-        ) : null,
-      )}
-    </>
-  ) : null;
-
   return (
     <section className="panel identify-panel" id={containerId}>
       <UnifiedDropZone
-        addLabel={hasFiles ? "Replace the ROMs" : expectation ? "Add the ROM to verify it" : "Add a ROM to identify it"}
+        addLabel={getAddLabel(hasFiles, !!expectation)}
         big={heroShown}
         disabled={busy}
         {...(!hasFiles && expectation ? { hint: "Optional - the match above stands on its own" } : {})}
@@ -495,125 +713,33 @@ const IdentifyForm = ({
         }
       />
       {hasFiles ? (
-        <WorkflowRomInputStep
-          beforeItems={only && result && !unavailable && result.status === "unknown" ? noMatchNotice(result) : null}
-          afterItems={
-            <>
-              {errorBlock}
-              {unavailableBlock}
-              {!(unavailable || busy) && entries.some((entry) => !entry.error && needsRetry(entry)) ? (
-                <RunButton icon={<RotateCcw aria-hidden="true" />} onClick={retry}>
-                  Retry identification
-                </RunButton>
-              ) : null}
-              {entries.map((entry) =>
-                entry.result && entry.result.status !== "unavailable" && !entry.result.candidates.length ? (
-                  <Notice key={entry.id} level="warn">
-                    {entries.length > 1 ? `${entry.file.name}: ` : ""}No ROM was found in this input, so nothing could
-                    be identified.
-                  </Notice>
-                ) : null,
-              )}
-              <IdentifyRomHeaderJob files={entries} />
-              <IdentifyLplJob files={entries} />
-              <div className="support-prompt-slot" />
-            </>
-          }
+        <IdentifyRomStep
+          busy={busy}
+          comparableChecks={comparableChecks}
+          entries={entries}
           fault={romStepFault}
-          items={entries.map((entry, index) => {
-            const entryResult = entry.result;
-            const ready = !!entryResult && entryResult.status !== "unavailable";
-            const entryCandidates = entryResult?.candidates || [];
-            const entryTone = ready && entryResult ? IDENTIFY_STATUS_MARK[entryResult.status].tone : undefined;
-            const id = index ? `identify-rom-${index + 1}` : "identify-rom";
-            if (entry.busy)
-              return {
-                id,
-                progress: {
-                  cancelLabel: "Cancel identification",
-                  indeterminate: entry.percent == null,
-                  label: entry.stage || `Identifying ${entry.file.name}…`,
-                  onCancel: () => cancelEntry(entry.id),
-                  percent: entry.percent ?? undefined,
-                  value: entry.percent == null ? undefined : `${Math.round(entry.percent)}%`,
-                },
-              };
-            return {
-              card: {
-                children: ready ? (
-                  <>
-                    {!only && entryResult?.status === "unknown" ? noMatchNotice(entryResult) : null}
-                    {entryCandidates.map((candidate) => (
-                      <MemoCandidateResult
-                        candidate={candidate}
-                        {...(only && comparableChecks ? { expected: comparableChecks } : {})}
-                        key={candidate.path}
-                        showMemberPath={!!entryResult?.archiveName}
-                      />
-                    ))}
-                  </>
-                ) : undefined,
-                displayName: entry.file.name,
-                extract: { fileName: entry.file.name, fileSize: entry.file.size },
-                meta: (
-                  <>
-                    <span className="fsize mono">{formatByteSize(entry.file.size)}</span>
-                    {ready && entryResult && entryResult.status !== "unknown" && entryCandidates.length ? (
-                      <CandidateStatusChip status={entryResult.status} />
-                    ) : null}
-                  </>
-                ),
-                onRemove: () => removeEntry(entry.id),
-                removeLabel: "Remove ROM",
-                state: (only ? expectationVerdict : undefined) ?? entryTone,
-              },
-              id,
-            };
-          })}
-          num="2"
-          title={localizer.message("ui.step.rom")}
-          woven={romStepWoven}
+          onCancelEntry={cancelEntry}
+          onDismissError={(id) => updateEntry(id, { error: "" })}
+          onRemoveEntry={removeEntry}
+          onRetry={retry}
+          onRunEntry={(entry) => void runEntry(entry.id, entry.file)}
+          only={only}
+          unavailable={unavailable}
+          verdict={expectationVerdict}
         />
       ) : expectation ? (
-        /* A checksum match is an answer on its own, so the ROM step opens to
-           hold it; the ROM that verifies it is added in step 1 like any other
-           input. The search stays under the card as the refine row until then. */
-        <WorkflowRomInputStep
-          afterItems={
-            <>
-              {errorBlock}
-              <div className="support-prompt-slot" />
-            </>
-          }
-          emptyState={
-            <>
-              <RomExpectationCard
-                expectation={expectation}
-                id={`${containerId}-expected-rom`}
-                identification={romLookup.result?.identification}
-                onRemove={romLookup.clear}
-                removeLabel="Clear the expected ROM"
-              />
-              {expectationCheatIdentity ? <IdentifyCheatInspection identity={expectationCheatIdentity} /> : null}
-              <RomSearch
-                key={lookupRequest?.id}
-                idPrefix={containerId}
-                localizer={localizer}
-                lookup={romLookup}
-                variant="compact"
-              />
-            </>
-          }
-          items={[]}
-          num="2"
-          title={localizer.message("ui.step.rom")}
-          woven
+        <ExpectedRomStep
+          cheatIdentity={expectationCheatIdentity}
+          containerId={containerId}
+          expectation={expectation}
+          lookup={romLookup}
+          searchKey={lookupRequest?.id}
         />
       ) : (
         <GhostSteps steps={[{ num: "2", title: localizer.message("ui.step.rom") }]} />
       )}
       <StartOverButton disabled={busy} show={canStartOverIdentify(busy, expectation, entries)} />
-      {!busy && (!!expectation || (!!result && !unavailable)) && onSelectTab ? (
+      {!busy && isIdentifyAnswered(expectation, result, unavailable) && onSelectTab ? (
         <RelatedStrip
           entryKey="identify"
           onSelectTab={(view) => {

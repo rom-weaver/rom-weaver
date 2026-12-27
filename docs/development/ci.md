@@ -34,6 +34,7 @@ Every workflow in `.github/workflows`, what triggers it, what it gates, and what
   - [`scripts/ci/wasm-manifest.mjs`](#scriptsciwasm-manifestmjs)
   - [`scripts/ci/rerun-infra-failures.mjs`](#scriptscirerun-infra-failuresmjs)
   - [`scripts/ci/nightly-alert.mjs`](#scriptscinightly-alertmjs)
+  - [`scripts/ci/wait-until-night.mjs`](#scriptsciwait-until-nightmjs)
   - [`scripts/ci/npm-publish-package.mjs`](#scriptscinpm-publish-packagemjs)
 - [Release fan-out](#release-fan-out)
   - [The release reuses the release pull request's CLI binaries](#the-release-reuses-the-release-pull-requests-cli-binaries)
@@ -59,16 +60,16 @@ Every workflow in `.github/workflows`, what triggers it, what it gates, and what
 
 | Workflow | Trigger | Red build blocks a release? | Purpose |
 | --- | --- | --- | --- |
-| `ci.yml` | PR, push to `main`, `v*` tags, nightly 05:41 UTC, manual | **Yes** | Build, lint, test, deploy the webapp; nightly and the release PR also run fast quality signals and the full native matrix |
+| `ci.yml` | PR, push to `main`, `v*` tags, nightly, manual | **Yes** | Build, lint, test, deploy the webapp; nightly and the release PR also run fast quality signals and the full native matrix |
 | `pull-request.yml` | PR (open/reopen/sync/edit), PR comment | **Yes** | The required `CLA Signed` and `PR Title Lint` checks |
 | `release-notes-status.yml` | PR (open/reopen/sync/base change), push to `main`, a Dependabot CI run finishing, schedule | **Yes** | The required `Release Notes Current` status: fails an open release pull request whose notes miss a change on `main` |
 | `merge-conflicts.yml` | PR (open/reopen/sync/base change), branch push | No | Posts the `Merge Conflict Check` commit status for open pull requests |
 | `dependabot-auto-merge.yml` | Dependabot PR open/reopen/sync | No | Arm native squash auto-merge for patch and minor updates after required checks pass |
-| `codeql.yml` | nightly (04:23 UTC), manual | No | Static analysis into the Security tab |
-| `coverage.yml` | weekly Sunday 06:43 UTC, manual | No | Rust + React coverage reports |
-| `parity.yml` | nightly 07:13 UTC, manual | No | Byte parity against live chdman, dolphin-tool, 7-Zip, and Info-ZIP, with a CLI cached on every build input but the workspace version; then that CLI's command timings against the latest release ([Performance regressions](performance.md#performance-regressions)) |
-| `quality-deep.yml` | weekly Wednesday and Thursday 08:00 UTC (3am EST), manual | No | Mutation sweep, half each day; on Thursday also long fuzzing, sanitizers, Miri, Kani, property checks, and browser lifecycle/resource checks |
-| `quality-deep-rotation.yml` | weekly Friday 08:00 UTC (3am EST), manual | No | Mutation testing of one eleventh of the containers, CLI, save, and webapp code |
+| `codeql.yml` | nightly, manual | No | Static analysis into the Security tab |
+| `coverage.yml` | weekly on Sunday night, manual | No | Rust + React coverage reports |
+| `parity.yml` | nightly, manual | No | Byte parity against live chdman, dolphin-tool, 7-Zip, and Info-ZIP, with a CLI cached on every build input but the workspace version; then that CLI's command timings against the latest release ([Performance regressions](performance.md#performance-regressions)) |
+| `quality-deep.yml` | nightly, manual | No | Mutation sweep, one seventh each night; on Thursday also long fuzzing, sanitizers, Miri, Kani, property checks, and browser lifecycle/resource checks |
+| `quality-deep-rotation.yml` | nightly, manual | No | Mutation testing of the containers, CLI, save, and webapp code, one eleventh each week |
 | `e2e-nightly.yml` | manual | No | Exhaustive browser E2E, service-worker checks, and published-install smoke tests |
 | `cache-cleanup.yml` | completed main-push CI, daily 03:17 UTC fallback, manual | No | Remove closed-PR and superseded Actions caches |
 | `wasm-main-cache.yml` | push to `main` that changes a WASM module input | No | Build and cache the WASM module right after the merge, so pull requests do not rebuild it while they wait for `main`'s CI |
@@ -177,6 +178,8 @@ changes ─────┼── docker (0-4 legs) ───┼── gate
 | `cli-platforms` | Builds and smoke-tests the native release targets | `CI gate` |
 | `cli-linux-arm64` | Runs the cross-built arm64 musl binary on a native arm64 runner | `CI gate` |
 | `cli-release-attest` | Attests the release pull request's CLI binaries so `release.yml` can verify and reuse them | not required; `CI gate` waits for it |
+| `emulator-runtime` | Builds or reuses the native emulator runtimes and smoke-tests them | `CI gate` |
+| `emulator-runtime-publish` | Publishes newly built runtimes on `main` pushes | not required |
 | `emulator-runtime-attest` | Attests the release pull request's emulator runtimes so `release.yml` can verify and reuse them | not required; `CI gate` waits for it |
 | `quality-fast`, `quality-reference` | Nightly architecture, verification, and pinned-reference checks | `CI gate` (nightly and release PR) |
 | `quality-analysis` | Mutation and fuzz signals on nightly and manual runs | not required (advisory) |
@@ -640,7 +643,7 @@ When HEAD is a merge commit, the pull request diff starts at its first parent. T
 
 Later pushes to an ordinary pull request narrow further. Every pull request run uploads a one-line artifact named `ci-tested-<merge sha>`; the next run asks the Actions API for the newest successful run of the same pull request from this repository (`scripts/ci/prior-green-run.mjs`), reads that SHA from the artifact name without downloading anything, and diffs it against the new merge commit. A job then runs only when both the pull request diff and that change since the green run select it (`narrowSelection` in `classify-changes.mjs`); the prebuilt Docker smoke is the one flag that is not a union of per-path flags, so it has its own rule. A fork, a first push, an expired marker (14 days), an unreachable commit, or an API error leaves the marker empty and selection falls back to the pull request diff. The marker steps use `continue-on-error`, so losing one never fails the run. Docker ARM cache eligibility and the whitespace check still read the whole pull request diff, and the whitespace check runs in `changes` because `rust-lint` only runs for Rust changes. A cancelled or failed run is never a baseline, so a push that supersedes a running pull request run diffs against the last run that finished green.
 
-Changes to CI, coverage, toolchain setup, the classifier, or an unknown CI helper fail open by selecting every stack. CI test files and known deployment, release-time, and scheduled helpers that have tests select `repo-lint`: no ordinary pull request job runs `nightly-alert.mjs`, `parity-cli-key.mjs` (release pull requests select every stack anyway), `rerun-infra-failures.mjs` (`workflow_run` runs the default branch's copy), or `semver-plan.mjs`, and `repo-lint` runs all CI script tests. The CLI matrix helper selects Rust; the Docker matrix helper selects both images and the webapp bundle needed by the prebuilt smoke. So does the event name: only `pull_request` narrows the stacks (a `push` to `main` or a release tag selects every stack and narrows only the native tier, and the nightly `schedule` keeps only the Rust and WebKit selection), so an absent `EVENT_NAME` costs time rather than coverage - the same default, for the same reason, as `scripts/ci/cli-platform-matrix.mjs`.
+Changes to CI, coverage, toolchain setup, the classifier, or an unknown CI helper fail open by selecting every stack. CI test files and known deployment, release-time, and scheduled helpers that have tests select `repo-lint`: no ordinary pull request job runs `nightly-alert.mjs`, `parity-cli-key.mjs` (release pull requests select every stack anyway), `rerun-infra-failures.mjs` (`workflow_run` runs the default branch's copy), `semver-plan.mjs`, or `wait-until-night.mjs`, and `repo-lint` runs all CI script tests. The CLI matrix helper selects Rust; the Docker matrix helper selects both images and the webapp bundle needed by the prebuilt smoke. So does the event name: only `pull_request` narrows the stacks (a `push` to `main` or a release tag selects every stack and narrows only the native tier, and the nightly `schedule` keeps only the Rust and WebKit selection), so an absent `EVENT_NAME` costs time rather than coverage - the same default, for the same reason, as `scripts/ci/cli-platform-matrix.mjs`.
 
 Two tests pin it. `scripts/ci/classify-changes.test.mjs` covers the path boundaries and the event default. `scripts/ci/wasm-runtime-coverage.test.mjs` covers the boundaries a path list cannot state honestly. It walks the imports and `new URL(..., import.meta.url)` references reachable from `packages/rom-weaver-webapp/tests/wasm/*.test.mjs` and fails if anything the suite can observe - including the Rust fixture trees it reads directly - does not select `wasm_runtime`. Without it, one new import out of `src/wasm/` into an unlisted directory silently drops the suite from that directory's changes. It walks `packages/rom-weaver-webapp/tests/unit/**/*.test.{ts,tsx}` the same way and fails if a crate file the unit suite imports does not select the webapp, which catches a shared case table placed outside that rule. It also walks what `webapp-webkit-e2e` runs (the E2E runner, the dev server it spawns, the Vite config, and the app entry) and fails if a file it imports does not select `webkit_e2e` on a push to `main`, which is where every file outside the WebKit-specific pull request inputs gets WebKit coverage. Like every CI script test it runs in `repo-lint`, so it fires on the next run that selects `repo-lint` - not necessarily the pull request that added the table. It sees imports only, which is how the unit tests read these tables; a file read through a path helper is invisible to it.
 
@@ -703,6 +706,15 @@ Keeps one tracking issue titled `Nightly CI is failing on main` in step with the
 - **The label is optional.** The first alert creates `nightly-ci-failure` when it is missing and attaches it. If that fails, the issue is opened without a label and the title finds it on later nights. Do not retitle the issue by hand while it is open.
 
 The script runs against the REST API with the job's token, so it cannot be tried locally without one; `scripts/ci/nightly-alert.test.mjs` covers it against an in-memory issues API.
+
+### `scripts/ci/wait-until-night.mjs`
+
+Starts the scheduled tests at 3 AM in New York, so that they end before the working day. GitHub often starts a schedule 5 to 17 hours late (measured December 2026). Each cron is therefore set to the evening before, and the first job of the run waits in this script for the rest of the time.
+
+- **A run that starts after 3 AM** goes ahead at once, because late tests are better than none.
+- **The wait stops after 5 hours,** because a job on a GitHub-hosted runner stops after 6. A run that starts before 10 PM therefore tests before 3 AM.
+- **A waiting job holds its runner.** On most nights that is six runners, and seven on Sunday.
+- **Manual runs and re-runs** do not wait.
 
 ### `scripts/ci/npm-publish-package.mjs`
 
@@ -984,11 +996,11 @@ The independent signals below target plausible incorrect implementations and cha
 
 `quality-plan.mjs` selects mutation for core/checksum/patch changes, fuzz for Rust and fuzz target changes, and reference for core/container/CLI changes. Shared manifests, configuration and quality orchestration select all lanes. Its tests exercise these boundaries. Fast architecture and test-selection guards always run independently of changed paths. Nightly and manual runs compare against the previous successful scheduled CI commit; if none exists, path selection is broad. An empty analysis matrix is explicitly not selected; an empty broad mutation run, Miri selection, sanitizer selection, or model-checking proof is an error. A diff mutation run with no selected mutants explicitly reports no mutation evidence. The mutation lane alone diffs against another baseline (`mutation_base`): the newest of the last 10 completed scheduled runs on `main` whose `Quality signal (mutation)` job ran, whatever that job concluded, found by `scripts/ci/mutation-base.mjs`. Its 90-minute job can time out, a cancelled run never counts as a successful nightly, so a last-successful-nightly baseline would stay stuck and widen the diff every night. A night that skipped the job or did not select it, or that ended before the job existed, keeps the earlier baseline, so its commits stay in the next diff. When none of those runs ran the job, or the lookup fails with a warning, the lane falls back to the last successful nightly. The other quality checks, the native matrix narrowing and the guardrails keep the last successful nightly, so a red nightly never hides untested changes from them. A mutation job that fails or times out still moves the baseline, so its commits are not tested again; the advisory issue reports it.
 
-`quality-deep.yml` runs weekly and by dispatch, with independent jobs and timeouts: a 64-shard broad mutation sweep split over Wednesday and Thursday (one or more selected shards on dispatch), 15-minute-per-target fuzzing, native sanitizers, Miri, Kani, 256-case Rust patch/container properties, and a separate production-WASM browser lifecycle/resource lane. The lanes other than mutation run on Thursday. Ordinary Rust property tests default to 32 cases.
+`quality-deep.yml` runs nightly and by dispatch, with independent jobs and timeouts: a 98-shard broad mutation sweep split over seven nights (one or more selected shards on dispatch), 15-minute-per-target fuzzing, native sanitizers, Miri, Kani, 256-case Rust patch/container properties, and a separate production-WASM browser lifecycle/resource lane. The lanes other than mutation run on Thursday. Ordinary Rust property tests default to 32 cases.
 
-`plan-mutation` (`scripts/quality-deep-plan.mjs`) gives Wednesday the even shards and Thursday the odd ones, and expands `mutation_shard=all` into all 64. Manual dispatch accepts a single `i/n` shard or shard indices like `1,3,4,5`.
+`plan-mutation` (`scripts/quality-deep-plan.mjs`) gives each night every seventh shard, 14 in all, and expands `mutation_shard=all` into all 98. The night comes from the date, so a skipped run is not made up until the next week. Manual dispatch accepts a single `i/n` shard or shard indices like `1,3,4,5`.
 
-Each `mutation-sweep` job has a 360-minute timeout, with up to 11 running at once. That leaves pull requests about 8 of the 20 runners. It sets `QUALITY_MUTATION_JOBS=1` for one `cargo-mutants` worker per 4-core runner. One worker prevents CPU and memory starvation.
+Each `mutation-sweep` job has a 360-minute timeout, with up to 20 running at once. All 14 of a night start together, because the slowest needs most of the 3 hours before 6 AM. It sets `QUALITY_MUTATION_JOBS=1` for one `cargo-mutants` worker per 4-core runner. One worker prevents CPU and memory starvation.
 
 On Linux, `scripts/quality-mutation-runner.sh` caps each test binary at 6 GiB of address space. Set `QUALITY_MUTATION_MEM_LIMIT_KB` to override the limit, or `0` to disable it. Unbounded-allocation mutants then abort the test instead of crashing the runner.
 
@@ -996,12 +1008,12 @@ Scheduled and `all` sweeps share the `sweep` concurrency group. Single-shard and
 
 Setting `mutation_only=true` on dispatch skips the non-mutation `assurance` and `browser` jobs.
 
-`quality-deep-rotation.yml` runs on Friday. Its two rotating lanes cover the code that the sweep leaves out:
+`quality-deep-rotation.yml` also runs nightly. Its two rotating lanes cover the code that the sweep leaves out:
 
 - `mutation-wide` mutates the containers and CLI crates, the save engine, and the core file I/O (`.config/mutants-wide.toml`).
 - `mutation-webapp` mutates the webapp's `lib`, `platform`, `storage`, `wasm`, and `workers` TypeScript, and runs the unit tests against it with StrykerJS.
 
-Together they are too large for one week, so each scheduled run takes one eleventh and the next week takes the next eleventh (`planRotation` in `scripts/quality-deep-plan.mjs`). The week comes from the date, so a skipped run is not made up until its turn comes again. To run a week by hand, set `rotation` to `0` through `10`, or to `current`. Set `sample` to run only that many shards of each lane. The lanes hold at most 12 of the 20 runners, because they run on a weekday and pull requests need some.
+Together they are too large for one week, so each week takes one eleventh, split over its seven nights, and the next week takes the next eleventh (`planRotation` in `scripts/quality-deep-plan.mjs`). The week and the night come from the date, so a skipped run is not made up until its turn comes again. To run a week by hand, set `rotation` to `0` through `10`, or to `current`. Set `sample` to run only that many shards of each lane. A manual run takes the whole week, on at most 12 runners.
 
 StrykerJS has its own manifest and lockfile in `packages/rom-weaver-webapp/mutation`, so an ordinary webapp install does not download it. It edits the sources in place and restores them afterward, because the tests read files outside the package. A file's path decides its week, so edits never move a file out of the rotation.
 

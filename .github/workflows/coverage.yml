@@ -10,7 +10,8 @@ on:
   schedule:
     # Informational and expensive: sample the current main branch weekly instead
     # of repeating the full test corpus after every successful CI run.
-    - cron: "43 6 * * 0"
+    # For 3 AM Eastern: see scripts/ci/wait-until-night.mjs.
+    - cron: "7 1 * * 0"
 
 permissions:
   contents: read
@@ -23,7 +24,7 @@ jobs:
   coverage:
     name: Coverage
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: ${{ github.event_name == 'schedule' && 360 || 90 }}
     env:
       CARGO_TERM_COLOR: always
       ROM_WEAVER_SYSTEM_CHROME: "1"
@@ -33,6 +34,10 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: Wait until 3 AM Eastern
+        if: github.event_name == 'schedule' && github.run_attempt == 1
+        run: node scripts/ci/wait-until-night.mjs
 
       - name: Restore production WASM
         id: wasm-cache

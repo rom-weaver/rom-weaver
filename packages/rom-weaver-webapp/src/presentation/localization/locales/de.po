@@ -5881,7 +5881,7 @@ msgstr "Drücke Anwenden und herunterladen. Die Anleitung schließt sich, wenn d
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.output.tryIt"
-msgstr "Drücke Erstellen und herunterladen. Die Anleitung schließt sich, wenn der Download startet."
+msgstr "Drücke Create & download patch. Die Anleitung schließt sich, wenn der Download startet."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

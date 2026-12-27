@@ -53,6 +53,34 @@ const invokeRomWeaverCreatePatchCandidatesWorker = async (
   return readPatchCreateFormatCandidates(result);
 };
 
+// Rust `patch-create` takes either a modified ROM or cheat codes it bakes
+// into the original; passing both is rejected, so the codes path omits
+// `modified` entirely.
+const getPatchCreateSourceArgs = (input: RuntimePatchCreateWorkerInput, codes: string[]) =>
+  codes.length
+    ? {
+        codes,
+        ...(input.codeSystem ? { code_system: input.codeSystem } : {}),
+        ...(input.codeKind ? { code_kind: input.codeKind } : {}),
+      }
+    : { modified: input.modifiedFilePath };
+
+const createPatchCreateCommand = (
+  input: RuntimePatchCreateWorkerInput,
+  codes: string[],
+  outputPath: string,
+  threadArg: ReturnType<typeof toThreadBudget>,
+) =>
+  createRomWeaverCommand("patch-create", {
+    format: input.format,
+    ...getPatchCreateSourceArgs(input, codes),
+    original: input.originalFilePath,
+    output: outputPath,
+    ...(input.checksumName ? { checksum_name: true } : {}),
+    ...(input.sourceCrc32 ? { assume_in: [`crc32=${input.sourceCrc32}`] } : {}),
+    ...(threadArg ? { threads: threadArg } : {}),
+  });
+
 const invokeRomWeaverCreatePatchWorker = async (
   input: RuntimePatchCreateWorkerInput,
   onProgress?: (progress: RuntimePatchWorkerProgress) => void,
@@ -68,25 +96,8 @@ const invokeRomWeaverCreatePatchWorker = async (
     [input.originalFilePath, input.modifiedFilePath],
     async (outputPath) => {
       const threadArg = toThreadBudget(input.threads);
-      // Rust `patch-create` takes either a modified ROM or cheat codes it bakes
-      // into the original; passing both is rejected, so the codes path omits
-      // `modified` entirely.
       const codes = (input.codes || []).map((code) => String(code || "").trim()).filter((code) => !!code);
-      const command = createRomWeaverCommand("patch-create", {
-        format: input.format,
-        ...(codes.length
-          ? {
-              codes,
-              ...(input.codeSystem ? { code_system: input.codeSystem } : {}),
-              ...(input.codeKind ? { code_kind: input.codeKind } : {}),
-            }
-          : { modified: input.modifiedFilePath }),
-        original: input.originalFilePath,
-        output: outputPath,
-        ...(input.checksumName ? { checksum_name: true } : {}),
-        ...(input.sourceCrc32 ? { assume_in: [`crc32=${input.sourceCrc32}`] } : {}),
-        ...(threadArg ? { threads: threadArg } : {}),
-      });
+      const command = createPatchCreateCommand(input, codes, outputPath, threadArg);
       emitRuntimeTrace({ logLevel: input.logLevel, onLog }, "runJson patch-create dispatch", {
         codeCount: codes.length,
         command,

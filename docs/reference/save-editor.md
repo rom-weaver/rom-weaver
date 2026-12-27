@@ -621,7 +621,7 @@ Every write starts from a copy. The handler reparses the result before it return
 
 Generation III chooses the newest complete valid slot. Each slot has 14 sections with IDs, signatures, counters, and checksums. An empty backup slot permits editing with a warning and stays empty. A damaged backup slot blocks editing, even if the active slot passes. No complete valid slot means no editable save.
 
-Procedure: [How to use the online game save editor](../how-to/edit-gen3-saves.md).
+Procedure: [How to use the online game save editor](../how-to/edit-game-saves.md).
 
 ## Save generation
 
@@ -689,7 +689,7 @@ The original game families retain automatic recognition. These additional famili
 
 GameCube, PSP, and Dreamcast titles marked **Yes** in [Games by platform](#games-by-platform) are recognized unselected. So are Super Mario Galaxy, Super Mario Galaxy 2, and Muramasa: The Demon Blade on Wii. They are recognized by game and maker code or by signature and checksums. Super Smash Bros. Brawl, Twilight Princess (Wii), and Budokai Tenkaichi 2 (Wii) need a game selection. A PlayStation 2 card, `.psu`, or `.psv` is recognized by the save files it holds. Final Fantasy Explorers, Kid Icarus: Uprising, Kirby's Blowout Blast, Rhythm Heaven Megamix, Theatrhythm Curtain Call, and Rogue Legacy have no signature and need a game selection.
 
-A file can hold several slots of one game, such as two filled Shining the Holy Ark files, both Majora's Mask files, or two GameCube Ocarina of Time files. It recognizes as ambiguous between those slot profiles. Every other additional profile requires explicit game selection.
+A file can hold several slots of one game, such as two filled Shining the Holy Ark files, both Majora's Mask files, or two GameCube Ocarina of Time files. Such a file is ambiguous between those slot profiles. Every other additional profile requires explicit game selection.
 
 A profile represents one fixed slot, player, region, or storage variant. Profile count is not title count. The browser shows one card per title; a title with several regions or card blocks lists them in a **Region and card block** select beside an **Open** button. A compatible physical format or save size does not make an unrecognized game editable.
 

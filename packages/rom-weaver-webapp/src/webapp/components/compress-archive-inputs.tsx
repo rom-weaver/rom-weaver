@@ -28,6 +28,60 @@ type CompressArchiveInputsOptions = {
 
 const logger = createLogger("compress-archive-inputs");
 
+// Splits extracted entries into the ones the picker chose and the rest.
+const partitionEntries = (entries: OpenedCompressEntry[], chosen: string[]) => {
+  const chosenPaths = new Set(chosen);
+  return {
+    picked: entries.filter((entry) => chosenPaths.has(entry.path)),
+    unpicked: entries.filter((entry) => !chosenPaths.has(entry.path)),
+  };
+};
+
+type ArchiveOpenJob = {
+  chooseEntries: (sourceName: string, listed: ListedCompressEntry[]) => Promise<string[] | "keep">;
+  file: File;
+  isStopped: () => boolean;
+  onExtracting: () => void;
+  onHeld: (outputs: PublicOutput[]) => void;
+  onKept: () => void;
+  onPicked: (picked: OpenedCompressEntry[], listedCount: number) => void;
+  progress: NonNullable<Parameters<typeof listCompressInput>[2]>;
+  /** Extracted entries that nobody staged yet. The caller disposes whatever is left here. */
+  unstaged: OpenedCompressEntry[];
+};
+
+/** Lists one archive, asks which entries to add and hands over the picked ones, extracting them if needed. */
+const openArchiveJob = async (job: ArchiveOpenJob) => {
+  const { file, progress } = job;
+  const { browserRuntime } = await import("../../platform/browser/workflow-runtime.ts");
+  const listing = await listCompressInput(file, browserRuntime, progress);
+  // A listing that fell back to full extraction already holds its files; the caller disposes
+  // whatever is not staged.
+  job.unstaged = listing.extracted ?? [];
+  if (job.unstaged.length) job.onHeld(job.unstaged.map((entry) => entry.output));
+  if (job.isStopped()) return;
+  if (!listing.entries.length) throw new Error(`No files were found in ${file.name}`);
+  const chosen = await job.chooseEntries(file.name, listing.entries);
+  if (job.isStopped()) return;
+  if (chosen === "keep") {
+    job.onKept();
+    return;
+  }
+  let picked: OpenedCompressEntry[];
+  if (listing.extracted) {
+    const parts = partitionEntries(job.unstaged, chosen);
+    picked = parts.picked;
+    job.unstaged = parts.unpicked;
+  } else {
+    job.onExtracting();
+    job.unstaged = await extractCompressEntries(file, chosen, browserRuntime, progress);
+    if (job.isStopped()) return;
+    picked = job.unstaged;
+    job.unstaged = [];
+  }
+  job.onPicked(picked, listing.entries.length);
+};
+
 /**
  * Opens dropped archives and compressed disc images for Compress, the way Apply opens its inputs:
  * list the entries, ask which ones to add, then extract only those. Nothing is extracted before the
@@ -88,58 +142,44 @@ const useCompressArchiveInputs = ({ nextId, onAdd, onError }: CompressArchiveInp
         },
         signal: abort.signal,
       };
-      let entries: OpenedCompressEntry[] = [];
-      try {
-        const { browserRuntime } = await import("../../platform/browser/workflow-runtime.ts");
-        const listing = await listCompressInput(file, browserRuntime, progress);
-        // A listing that fell back to full extraction already holds its files; `finally` disposes
-        // whatever is not staged.
-        entries = listing.extracted ?? [];
-        if (entries.length)
-          heldRef.current.set(
-            pendingId,
-            entries.map((entry) => entry.output),
-          );
-        if (abort.signal.aborted || !mountedRef.current) return;
-        if (!listing.entries.length) throw new Error(`No files were found in ${file.name}`);
-        const chosen = await chooseEntries(file.name, listing.entries);
-        if (abort.signal.aborted || !mountedRef.current) return;
-        if (chosen === "keep") {
+      const isStopped = () => abort.signal.aborted || !mountedRef.current;
+      const addUnchanged = () => onAdd([{ file, id: nextId(), sourceName: file.name }]);
+      const job: ArchiveOpenJob = {
+        chooseEntries,
+        file,
+        isStopped,
+        onExtracting: () => updatePending({ percent: null, phase: "extracting" }),
+        onHeld: (outputs) => heldRef.current.set(pendingId, outputs),
+        onKept: () => {
           logger.trace("open.kept", { fileName: file.name });
-          onAdd([{ file, id: nextId(), sourceName: file.name }]);
-          return;
-        }
-        let picked: OpenedCompressEntry[];
-        if (listing.extracted) {
-          const chosenPaths = new Set(chosen);
-          picked = entries.filter((entry) => chosenPaths.has(entry.path));
-          entries = entries.filter((entry) => !chosenPaths.has(entry.path));
-        } else {
-          updatePending({ percent: null, phase: "extracting" });
-          entries = await extractCompressEntries(file, chosen, browserRuntime, progress);
-          if (abort.signal.aborted || !mountedRef.current) return;
-          picked = entries;
-          entries = [];
-        }
-        const staged = picked.map((entry) => {
-          const id = nextId();
-          ownedRef.current.set(id, entry.output);
-          return { file: entry.file, id, sourceName: file.name };
-        });
-        logger.trace("open.staged", { chosen: staged.length, fileName: file.name, listed: listing.entries.length });
-        onAdd(staged);
+          addUnchanged();
+        },
+        onPicked: (picked, listed) => {
+          const staged = picked.map((entry) => {
+            const id = nextId();
+            ownedRef.current.set(id, entry.output);
+            return { file: entry.file, id, sourceName: file.name };
+          });
+          logger.trace("open.staged", { chosen: staged.length, fileName: file.name, listed });
+          onAdd(staged);
+        },
+        progress,
+        unstaged: [],
+      };
+      try {
+        await openArchiveJob(job);
       } catch (cause) {
-        if (abort.signal.aborted || !mountedRef.current) return;
+        if (isStopped()) return;
         if (getErrorCode(cause) === "WORKFLOW_SELECTION_SKIPPED") return;
         // A file that cannot be opened still packs as-is, so it is added unchanged rather than dropped.
         const reason = cause instanceof Error ? cause.message : String(cause);
         logger.debug("open.failed; adding unchanged", { fileName: file.name, reason });
-        onAdd([{ file, id: nextId(), sourceName: file.name }]);
+        addUnchanged();
         onError(`${file.name} could not be opened, so it was added unchanged. ${reason}`);
       } finally {
         abortsRef.current.delete(pendingId);
         heldRef.current.delete(pendingId);
-        void disposeOpenedOutputs(entries.map((entry) => entry.output));
+        void disposeOpenedOutputs(job.unstaged.map((entry) => entry.output));
         if (mountedRef.current) setPending((previous) => previous.filter((entry) => entry.id !== pendingId));
       }
     },

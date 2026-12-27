@@ -65,7 +65,7 @@ Guided runs in the app: [Apply](https://rom-weaver.com/apply-rom-patches?guide=a
 | Convert a Nintendo 3DS CIA to CCI | [Convert CIA to CCI](how-to/convert-cia-to-cci-browser.md) |
 | Use cheat codes | [Add cheats](how-to/use-browser-cheats.md) |
 | Play a game or back up progress | [Play and test a ROM](how-to/test-roms-in-browser.md) |
-| Change saved progress | [Edit a save](how-to/edit-gen3-saves.md) or [create a fresh save](how-to/create-game-saves-browser.md) |
+| Change saved progress | [Edit a save](how-to/edit-game-saves.md) or [create a fresh save](how-to/create-game-saves-browser.md) |
 | Use a save in another emulator or flashcart | [Convert a save](how-to/convert-game-saves-browser.md) |
 | Work without an internet connection | [Set up offline use](how-to/browser-settings.md#prepare-for-offline-use) |
 | Connect an AI agent | [Use MCP and browser agents](how-to/use-mcp.md) |
@@ -87,7 +87,7 @@ Procedures for specific tasks.
 ### In the browser
 
 - [Add an Apply button to a release](hosting/webapp-integration.md#add-an-apply-button)
-- [Apply a ROM patch](how-to/apply-rom-patches.md)
+- [How to patch a ROM](how-to/apply-rom-patches.md)
 - [Apply a BPS patch](how-to/apply-bps-patch-browser.md)
 - [Apply an IPS patch](how-to/apply-ips-patch-browser.md)
 - [Apply a UPS patch](how-to/apply-ups-patch-browser.md)
@@ -108,19 +108,25 @@ Procedures for specific tasks.
 - [Convert ROMs and disc images in one step](how-to/convert-files-browser.md)
 - [Decompress RVZ to ISO](how-to/convert-rvz-to-iso-browser.md)
 - [Decompress CHD to ISO, BIN/CUE, or GDI](how-to/extract-chd-browser.md)
-- [Compress ISO or BIN/CUE to CHD](how-to/convert-to-chd-browser.md)
+- [CHD converter: ISO or BIN/CUE to CHD](how-to/convert-to-chd-browser.md)
 - [Converter CHD em ISO, BIN/CUE ou GDI (português do Brasil)](pt-br/how-to/extract-chd-browser.md)
 - [Converter ISO ou BIN/CUE em CHD (português do Brasil)](pt-br/how-to/convert-to-chd-browser.md)
 - [Converter RVZ em ISO (português do Brasil)](pt-br/how-to/convert-rvz-to-iso-browser.md)
 - [Aplicar um patch em uma ROM (português do Brasil)](pt-br/how-to/apply-rom-patches.md)
+- [Converter Z3DS ou ZCCI em CCI (português do Brasil)](pt-br/how-to/extract-z3ds-browser.md)
+- [Converter ISO em RVZ (português do Brasil)](pt-br/how-to/convert-to-rvz-browser.md)
 - [Convertir CHD a ISO, BIN/CUE o GDI (español)](es/how-to/extract-chd-browser.md)
 - [Convertir ISO o BIN/CUE a CHD (español)](es/how-to/convert-to-chd-browser.md)
 - [Convertir RVZ a ISO (español)](es/how-to/convert-rvz-to-iso-browser.md)
 - [Parchear una ROM (español)](es/how-to/apply-rom-patches.md)
+- [Convertir Z3DS o ZCCI a CCI (español)](es/how-to/extract-z3ds-browser.md)
+- [Convertir ISO a RVZ (español)](es/how-to/convert-to-rvz-browser.md)
 - [Ubah CHD ke ISO, BIN/CUE, atau GDI (Bahasa Indonesia)](id/how-to/extract-chd-browser.md)
 - [Ubah ISO atau BIN/CUE ke CHD (Bahasa Indonesia)](id/how-to/convert-to-chd-browser.md)
 - [Ubah RVZ ke ISO (Bahasa Indonesia)](id/how-to/convert-rvz-to-iso-browser.md)
 - [Menerapkan patch ROM (Bahasa Indonesia)](id/how-to/apply-rom-patches.md)
+- [Ubah Z3DS atau ZCCI ke CCI (Bahasa Indonesia)](id/how-to/extract-z3ds-browser.md)
+- [Ubah ISO ke RVZ (Bahasa Indonesia)](id/how-to/convert-to-rvz-browser.md)
 - [Compress GameCube or Wii ISO to RVZ](how-to/convert-to-rvz-browser.md)
 - [Compress 3DS ROMs to Z3DS or ZCCI](how-to/convert-to-z3ds-browser.md)
 - [Decompress Z3DS or ZCCI to CCI](how-to/extract-z3ds-browser.md)
@@ -130,7 +136,7 @@ Procedures for specific tasks.
 - [Undo a PPF patch](how-to/undo-ppf-browser.md)
 - [Play and test ROMs in the browser](how-to/test-roms-in-browser.md)
 - [Fix a source ROM checksum mismatch](how-to/fix-checksum-errors.md)
-- [Edit a game save](how-to/edit-gen3-saves.md)
+- [Edit a game save](how-to/edit-game-saves.md)
 - [Edit Pokémon saves](how-to/edit-pokemon-saves-browser.md)
 - [Edit Zelda saves](how-to/edit-zelda-saves-browser.md)
 - [Edit GBA saves](how-to/edit-gba-saves-browser.md)

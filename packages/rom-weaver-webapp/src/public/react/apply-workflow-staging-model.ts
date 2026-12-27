@@ -189,19 +189,23 @@ const getPatchValidationMessage = (status: string, deep: ApplyWorkflowPatchState
   return "Patch does not provide source requirements";
 };
 
-const getPatchValidationDetails = (patch: ApplyWorkflowPatchState) => {
-  const reverse = isReverseUpsPatch(patch);
-  const requirements = patch.requirements;
-  const sourceTitleValues = (reverse ? [] : requirements?.sourceTitles || []).map((title) =>
-    formatPatchValidationValue("in rom", formatIdentifyTitle(title)),
-  );
-  const enforceableRequirementValues = [
+/** A reversed UPS patch swaps its ends: what it declares as the target is what it reads. */
+const getEnforceableRequirementValues = (requirements: ApplyWorkflowPatchState["requirements"], reverse: boolean) =>
+  [
     formatPatchValidationValue("in size", reverse ? requirements?.targetSize : requirements?.sourceSize),
     formatPatchValidationValue("in min size", reverse ? undefined : requirements?.minimumSourceSize),
     formatPatchValidationValue("in crc32", reverse ? requirements?.targetCrc32 : requirements?.sourceCrc32),
     formatPatchValidationValue("out size", reverse ? requirements?.sourceSize : requirements?.targetSize),
     formatPatchValidationValue("out crc32", reverse ? requirements?.sourceCrc32 : requirements?.targetCrc32),
   ].filter(Boolean);
+
+const getPatchValidationDetails = (patch: ApplyWorkflowPatchState) => {
+  const reverse = isReverseUpsPatch(patch);
+  const requirements = patch.requirements;
+  const sourceTitleValues = (reverse ? [] : requirements?.sourceTitles || []).map((title) =>
+    formatPatchValidationValue("in rom", formatIdentifyTitle(title)),
+  );
+  const enforceableRequirementValues = getEnforceableRequirementValues(requirements, reverse);
   const requirementValues = [...sourceTitleValues, ...enforceableRequirementValues];
   const actualValue = "";
   // The deep preflight validation is deferred and runs silently after staging. Until its verdict
@@ -490,6 +494,22 @@ const getResolvedInputArchiveName = (
   return originalName && resolvedName && originalName !== resolvedName ? originalName : "-";
 };
 
+const getStagedInputFileName = (
+  resolved: NonNullable<ApplyWorkflowInputState["resolvedInputs"]>[number],
+  input: ApplyWorkflowInputState,
+  originals: BinarySource[],
+  index: number,
+) => {
+  const selectedCandidatePath = getSelectedFileCandidatePath(input.candidates, resolved.selectedCandidateId);
+  const resolvedFileName =
+    resolved.fileName ||
+    input.fileName ||
+    getReactBinarySourceFileName(originals[resolved.order ?? index], `Input ${index + 1}`);
+  return shouldPreferSelectedCandidatePath(selectedCandidatePath, resolvedFileName)
+    ? selectedCandidatePath
+    : resolvedFileName;
+};
+
 const toStagedInputInfos = (input: ApplyWorkflowInputState | null, originals: BinarySource[]) => {
   if (!input) return [];
   const fallbackResolvedInput: NonNullable<ApplyWorkflowInputState["resolvedInputs"]>[number] = {
@@ -521,14 +541,7 @@ const toStagedInputInfos = (input: ApplyWorkflowInputState | null, originals: Bi
     );
   }
   return resolvedInputs.map((resolved, index) => {
-    const selectedCandidatePath = getSelectedFileCandidatePath(input.candidates, resolved.selectedCandidateId);
-    const resolvedFileName =
-      resolved.fileName ||
-      input.fileName ||
-      getReactBinarySourceFileName(originals[resolved.order ?? index], `Input ${index + 1}`);
-    const stagedFileName = shouldPreferSelectedCandidatePath(selectedCandidatePath, resolvedFileName)
-      ? selectedCandidatePath
-      : resolvedFileName;
+    const identification = resolved.identification || input.identification;
     return {
       archiveName: getResolvedInputArchiveName(resolved, input, originals, index),
       chdCodecMode: resolved.chdCodecMode ?? null,
@@ -542,18 +555,18 @@ const toStagedInputInfos = (input: ApplyWorkflowInputState | null, originals: Bi
       checksumVariants: resolved.checksumVariants || input.checksumVariants,
       cueText: resolved.cueText,
       decompressionTimeMs: resolved.decompressionTimeMs,
-      fileName: stagedFileName,
+      fileName: getStagedInputFileName(resolved, input, originals, index),
       gdiText: resolved.gdiText,
       groupId: resolved.groupId,
       id: resolved.id,
-      identification: resolved.identification || input.identification,
-      identificationStatus: (resolved.identification || input.identification)?.status,
+      identification,
+      identificationStatus: identification?.status,
       kind: resolved.kind,
       order: resolved.order ?? index,
       parentCompressions: resolved.parentCompressions,
       patchable: resolved.patchable ?? (resolved.kind !== "cue" && resolved.kind !== "gdi"),
       romProbe: resolved.romProbe || input.romProbe,
-      romInfo: formatRomIdentification(resolved.identification || input.identification),
+      romInfo: formatRomIdentification(identification),
       romType: resolved.romType || input.romType,
       size: resolved.size,
       sourceSize: resolved.sourceSize,

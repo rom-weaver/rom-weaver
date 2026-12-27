@@ -163,6 +163,5 @@ Run these on real iOS Safari before considering a Mobile Safari issue fixed:
 - Large input or output path that can expose storage quota and memory pressure.
 - Save/download output behavior.
 - PWA/service-worker reload and update behavior.
-- Eruda dev tools enabled from Settings when Web Inspector is not enough.
 
 Record the iOS version, device model, URL, diagnostics JSON, console errors, and the exact input/output file sizes with every Mobile Safari bug report.

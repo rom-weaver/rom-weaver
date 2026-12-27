@@ -6,6 +6,7 @@ Match a ROM to an exact dump name with `rom-weaver identify`, inspect file types
 ## Table of contents
 
 - [Identify a ROM title](#identify-a-rom-title)
+- [Identify from a checksum](#identify-from-a-checksum)
 - [Install the default identify data](#install-the-default-identify-data)
 - [Install an optional group](#install-an-optional-group)
 - [Force a system](#force-a-system)
@@ -45,6 +46,16 @@ rom-weaver identify --input game.iso --database playstation.pack
 ```
 
 Repeat `--database` to search more packs. `--database` accepts RWFP1 packs.
+
+## Identify from a checksum
+
+When you have a checksum but not the file, pass it with `--hash`:
+
+```bash
+rom-weaver identify --hash ABCD1234
+```
+
+The length sets the algorithm: CRC32, MD5, SHA-1, or SHA-256. If you also know the file's exact size, add `--size BYTES` to narrow the matches.
 
 ## Install the default identify data
 

@@ -70,7 +70,7 @@ import { scheduleBrowserRuntimePreload } from "./browser-runtime-preload.ts";
 import { CHANNEL_BADGE } from "./build-channel.ts";
 import { observePanelHeadFit } from "./panel-head-fit.ts";
 import { appPathHref, ALPHA_WORKFLOW_VIEWS, BETA_WORKFLOW_VIEWS } from "./app-routes.ts";
-import { GUIDE_CONVERSIONS, guideFilesFor } from "./guide-conversion.ts";
+import { guideConversionFor, guideFilesFor } from "./guide-conversion.ts";
 import { useAppBaseUrl } from "./use-app-base-url.ts";
 import { releaseLargeEntriesOnLargeInput } from "./large-input-release.ts";
 import { APP_BUILD_VERSION, APP_VERSION, COMMITS_SINCE_VERSION, DIRTY_HASH } from "./build-version.ts";
@@ -1108,14 +1108,10 @@ function WebappRoot({
     [enqueuePageDrop, openStorageTab, routeDroppedFiles, showDropRouting],
   );
   const routeGuideFiles = useCallback(
-    (files: File[]) =>
-      routeFiles(
-        files,
-        undefined,
-        GUIDE_CONVERSIONS[docsSlug]?.destination,
-        guideFilesFor(GUIDE_CONVERSIONS[docsSlug]),
-        GUIDE_CONVERSIONS[docsSlug]?.requestedFormat,
-      ),
+    (files: File[]) => {
+      const guide = guideConversionFor(docsSlug);
+      return routeFiles(files, undefined, guide?.destination, guideFilesFor(guide), guide?.requestedFormat);
+    },
     [docsSlug, routeFiles],
   );
   useEffect(
@@ -1225,7 +1221,7 @@ function WebappRoot({
         });
         return files;
       });
-      const guide = droppedView === "docs" ? GUIDE_CONVERSIONS[docsSlug] : undefined;
+      const guide = droppedView === "docs" ? guideConversionFor(docsSlug) : undefined;
       trackSelectionDelivery(
         event,
         routeFiles(

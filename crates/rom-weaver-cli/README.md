@@ -39,8 +39,11 @@ This crate ships the `rom-weaver` binary and the shared `rom_weaver_app` command
 - **Apply and create patches.** Supported formats include IPS, BPS, UPS, xdelta/VCDIFF, PPF, RUP, BDF/BSDIFF40, APS, and DCP (Dreamcast), with ordered multi-patch chains, strict checksum validation, and cheat-code baking. Three of them (DCP, BSP, and HDiffPatch) can only be applied, not created.
 - **Inspect and extract archives, disc images, and compressed ROMs.** ZIP, 7z, RAR, tar, CHD, RVZ, Z3DS, CSO, PBP, GCZ, WIA, WBFS, and more, including nested archives.
 - **Create compressed output.** ZIP, 7z, CHD, RVZ, and Z3DS. CHD and RVZ output is validated against `chdman` and `dolphin-tool`, respectively.
-- **Checksum and verify.** CRC-32, CRC-32C, CRC-16, Adler-32, MD5, SHA-1, SHA-256, and BLAKE3, with copier-header detection and header-aware checksum variants.
+- **Checksum and verify.** CRC-32, CRC-32C, CRC-16, Adler-32, MD5, SHA-1, SHA-256, and BLAKE3, with copier-header detection and header-aware checksum variants. `verify` checks a CHD against its stored checksums.
 - **Trim and restore.** Trimming for NDS, GBA, 3DS, and XISO. GameCube/Wii discs are not trimmed; `compress` converts them to RVZ. NDS, GBA, and 3DS support padding restoration. An opt-in footer stores the original size and a fill byte; it does not store removed data.
+- **Convert.** `convert` turns a ROM, disc image, archive, or patch into another format.
+- **Headers, names, and playlists.** Remove, add, or repair ROM headers, rename discs and MSU-1 packs, and write `.m3u` or RetroArch playlists.
+- **Edit saves.** `save` reads, edits, converts, and creates supported game saves.
 - **Share workflows.** `rom-weaver-weave.json` weaves pin patch order, checksums, and output naming so others can replay the exact workflow.
 - **Scriptable.** `--json` emits one complete result document and `--jsonl` emits line-delimited events; generated assets use result details in JSON modes.
 
@@ -57,7 +60,7 @@ rom-weaver setup
 
 Cargo installs the executable and nothing else. `rom-weaver man --install` writes the generated manpages, and `rom-weaver setup` downloads this version's identify and cheat databases into the per-user data directory. `identify` and cheat baking need that data; the other commands do not.
 
-A source build links native C libraries and needs **Rust 1.95+**, **CMake**, **Clang**, and a native compiler toolchain. The crate's Cargo features (`typescript-types`, `wasm-app`) drive this project's own type generation and WASM entrypoint builds; they are not meant for external use.
+A source build links native C libraries and needs **Rust 1.95+**, **CMake**, **Clang**, and a native compiler toolchain. The default `bundled-identify-data` feature lets the binary find identify and cheat data packaged beside it. The other Cargo features (`typescript-types`, `wasm-app`, `fuzzing`) serve this project's own type generation, WASM builds, and fuzz tests; they are not meant for external use.
 
 To skip the toolchain entirely, run the published Linux image:
 
@@ -96,7 +99,7 @@ rom-weaver compress --input game.cue --output game.chd
 rom-weaver probe --input game.chd --json
 ```
 
-A few commands and flags answer to more than one name: `weave` is a compatibility alias for `patch apply`, `inspect` for `probe`, and `trim --untrim`/`--restore` for `trim --revert`. Format names have alternates too, so `--format 7zip` and `--format 7z` are the same. The [CLI guide](https://rom-weaver.com/docs/cli#alternate-names) lists them all.
+A few commands and flags answer to more than one name: `rom-weaver weave --input ...` is a compatibility spelling of `patch apply` (`weave create`, `weave parse`, and `weave schema` manage weave recipes), `inspect` is an alias for `probe`, and `trim --untrim`/`--restore` for `trim --revert`. Format names have alternates too, so `--format 7zip` and `--format 7z` are the same. The [CLI guide](https://rom-weaver.com/docs/cli#alternate-names) lists them all.
 
 DCP patches rebuild a GD-ROM filesystem. DCP does not support `--expect-in`, `--expect-out`, `--patch-input-check`, or `--patch-output-check`. These guards fail before output is written, including for archive-wrapped patches. Matching a disc file's checksum still fails.
 

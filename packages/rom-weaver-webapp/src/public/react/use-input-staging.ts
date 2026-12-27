@@ -36,6 +36,43 @@ const isArchiveReclassifiedToPatchError = (error: unknown): boolean =>
 type SessionState = ReturnType<typeof useLocalPatcherSessionState>;
 type RomInputPatch = Omit<Partial<RomInputRowState>, "info"> & { info?: Partial<RomInputRowState["info"]> };
 
+/** The first file of a pass shows its own progress; the ones queued behind it show that they wait. */
+const createQueuedProgress = (
+  isQueued: boolean,
+  initialProgress: ReturnType<typeof createWaitingWorkflowProgress>,
+): ReturnType<typeof createWaitingWorkflowProgress> => (isQueued ? createWaitingWorkflowProgress() : initialProgress);
+
+const resolveChdCodecMode = (info: StagedInputInfo, existing: RomInputRowState | undefined, finalized: boolean) => {
+  if (info.chdCodecMode !== undefined) return info.chdCodecMode;
+  return finalized ? null : existing?.chdCodecMode;
+};
+
+const mergeRowInfo = ({
+  existing,
+  finalized,
+  index,
+  info,
+}: {
+  existing: RomInputRowState | undefined;
+  finalized: boolean;
+  index: number;
+  info: StagedInputInfo;
+}) => ({
+  archiveName: info.archiveName || existing?.info.archiveName || "",
+  checksumTiming: info.checksumTiming || existing?.info.checksumTiming || "",
+  checksumVariants: info.checksumVariants ?? existing?.info.checksumVariants,
+  crc32: info.checksums?.crc32 || existing?.info.crc32 || "",
+  fileName: info.fileName || existing?.info.fileName || `Input ${index + 1}`,
+  identification: info.identification ?? existing?.info.identification,
+  identificationStatus: info.identificationStatus ?? existing?.info.identificationStatus,
+  md5: info.checksums?.md5 || existing?.info.md5 || "",
+  romProbe: info.romProbe ?? existing?.info.romProbe,
+  romInfo: info.romInfo ?? existing?.info.romInfo ?? "",
+  romType: info.romType ?? existing?.info.romType,
+  sha1: info.checksums?.sha1 || existing?.info.sha1 || "",
+  validationPhase: finalized ? "idle" : existing?.info.validationPhase || "idle",
+});
+
 const buildFinalRomInputRow = ({
   current,
   finalized,
@@ -59,40 +96,30 @@ const buildFinalRomInputRow = ({
   const id = info.id || getInputKey(inputs[index] as BinarySource, inputs);
   const byId = new Map(current.map((entry) => [entry.id, entry]));
   const existing = byId.get(id) || current.find((entry) => entry.order === (info.order ?? index));
-  let chdCodecMode = info.chdCodecMode;
-  if (chdCodecMode === undefined) chdCodecMode = finalized ? null : existing?.chdCodecMode;
   return createRomInputRow({
     ...existing,
     archivePathEntries: info.parentCompressions ?? existing?.archivePathEntries,
-    chdCodecMode,
+    chdCodecMode: resolveChdCodecMode(info, existing, finalized),
     chdMode: info.chdMode ?? existing?.chdMode,
     cueText: info.cueText ?? existing?.cueText,
     gdiText: info.gdiText ?? existing?.gdiText,
     groupId: info.groupId ?? existing?.groupId,
     id,
-    info: {
-      archiveName: info.archiveName || existing?.info.archiveName || "",
-      checksumTiming: info.checksumTiming || existing?.info.checksumTiming || "",
-      checksumVariants: info.checksumVariants ?? existing?.info.checksumVariants,
-      crc32: info.checksums?.crc32 || existing?.info.crc32 || "",
-      fileName: info.fileName || existing?.info.fileName || `Input ${index + 1}`,
-      identification: info.identification ?? existing?.info.identification,
-      identificationStatus: info.identificationStatus ?? existing?.info.identificationStatus,
-      md5: info.checksums?.md5 || existing?.info.md5 || "",
-      romProbe: info.romProbe ?? existing?.info.romProbe,
-      romInfo: info.romInfo ?? existing?.info.romInfo ?? "",
-      romType: info.romType ?? existing?.info.romType,
-      sha1: info.checksums?.sha1 || existing?.info.sha1 || "",
-      validationPhase: finalized ? "idle" : existing?.info.validationPhase || "idle",
-    },
+    info: mergeRowInfo({ existing, finalized, index, info }),
     kind: info.kind ?? existing?.kind,
     loading: !finalized,
     order: info.order ?? index,
     patchable: info.patchable ?? existing?.patchable,
-    progress: finalized ? null : existing?.progress || (index ? createWaitingWorkflowProgress() : initialProgress),
+    progress: finalized ? null : existing?.progress || createQueuedProgress(index > 0, initialProgress),
     size: info.size ?? existing?.size,
     sourceSize: info.sourceSize ?? existing?.sourceSize,
   });
+};
+
+const getPendingValidationPhase = (existing: RomInputRowState | undefined, input: BinarySource) => {
+  const phase = existing?.info.validationPhase;
+  if (phase === "extract" || phase === "checksum") return phase;
+  return isCompressedInputFileName(getBinarySourceFileName(input, "")) ? "extract" : phase;
 };
 
 const buildPendingRomInputRow = ({
@@ -116,8 +143,7 @@ const buildPendingRomInputRow = ({
 }) => {
   const id = getInputKey(input, inputs);
   const existing = current.find((entry) => entry.id === id) || current.find((entry) => entry.order === index);
-  const existingProgress = existing?.progress || null;
-  const isQueued = index > 0 || hasRetainedInputs;
+  const retainedRow = retained ? existing : undefined;
   return createRomInputRow({
     ...existing,
     id,
@@ -125,17 +151,13 @@ const buildPendingRomInputRow = ({
       ...existing?.info,
       archiveName: existing?.info.archiveName || "",
       fileName: existing?.info.fileName || getPendingInputDisplayFileName(input, `Input ${index + 1}`),
-      validationPhase:
-        existing?.info.validationPhase === "extract" || existing?.info.validationPhase === "checksum"
-          ? existing.info.validationPhase
-          : isCompressedInputFileName(getBinarySourceFileName(input, ""))
-            ? "extract"
-            : existing?.info.validationPhase,
+      validationPhase: getPendingValidationPhase(existing, input),
     },
-    loading: retained && existing ? existing.loading : true,
+    loading: retainedRow ? retainedRow.loading : true,
     order: index,
     progress:
-      existingProgress || (retained && existing ? null : isQueued ? createWaitingWorkflowProgress() : initialProgress),
+      existing?.progress ||
+      (retainedRow ? null : createQueuedProgress(index > 0 || hasRetainedInputs, initialProgress)),
   });
 };
 
@@ -238,6 +260,70 @@ const handleInputProgress = (
     ...getChecksumProgressInfoPatch(details),
     progress: toInputProgress(extractLabel ? { ...event, label: extractLabel } : event),
   });
+};
+
+/** The patch a staging event is about; one that names none is about the first. */
+const getProgressPatchIndex = (event: ProgressEvent) => {
+  const { order } = getProgressDetails(event);
+  return typeof order === "number" && order >= 0 ? order : 0;
+};
+
+const hasPatchListChanged = (currentKeys: readonly string[], stagedKeys: readonly string[]) =>
+  currentKeys.length !== stagedKeys.length || currentKeys.some((key, index) => key !== stagedKeys[index]);
+
+/**
+ * Sidecars are only discovered by the first pass, so after a mid-staging reorder or removal
+ * the user's list MUST win and newly discovered sidecars MUST be appended after it.
+ */
+const appendSidecarPatches = ({
+  currentPatches,
+  discoveredInfos,
+  discoveredPatches,
+  stagedPatches,
+}: {
+  currentPatches: BinarySource[];
+  discoveredInfos: Array<StagedInputInfo | null | undefined>;
+  discoveredPatches: BinarySource[];
+  stagedPatches: BinarySource[];
+}) => {
+  const sidecars = discoveredPatches.filter((patch) => !stagedPatches.includes(patch));
+  return {
+    infos: [
+      ...currentPatches.map(() => undefined),
+      ...sidecars.map((sidecar) => discoveredInfos[discoveredPatches.indexOf(sidecar)]),
+    ],
+    patches: [...currentPatches, ...sidecars],
+    sidecarCount: sidecars.length,
+  };
+};
+
+/** Info for every listed patch: what this pass found, else what its card already had, else its file name. */
+const buildPatchInfoByKey = ({
+  getPatchKey,
+  infos,
+  patches,
+  retainedInfos,
+}: {
+  getPatchKey: (source: BinarySource, sources?: BinarySource[]) => string;
+  infos: Array<StagedInputInfo | null | undefined>;
+  patches: BinarySource[];
+  retainedInfos: Record<string, StagedInputInfo>;
+}) =>
+  Object.fromEntries(
+    patches.map((patch, index) => {
+      const key = getPatchKey(patch, patches);
+      return [
+        key,
+        infos[index] || retainedInfos[key] || { fileName: getBinarySourceFileName(patch, `Patch ${index + 1}`) },
+      ];
+    }),
+  );
+
+const withoutKey = <T>(record: Record<string, T>, key: string) => {
+  if (!(key in record)) return record;
+  const next = { ...record };
+  delete next[key];
+  return next;
 };
 
 interface InputStagingContext {
@@ -386,10 +472,7 @@ const useInputStaging = (context: InputStagingContext) => {
         const currentSnapshot = contextRef.current.stage.getCurrentSnapshot?.() ?? snapshot;
         const getCurrentKey = contextRef.current.rows.getPatchKey;
         const currentKeys = currentSnapshot.patches.map((patch) => getCurrentKey(patch, currentSnapshot.patches));
-        const changed =
-          currentKeys.length !== stagedPatchKeys.length ||
-          currentKeys.some((key, index) => key !== stagedPatchKeys[index]);
-        return { changed, currentKeys, currentSnapshot };
+        return { changed: hasPatchListChanged(currentKeys, stagedPatchKeys), currentKeys, currentSnapshot };
       };
       const restartForChangedPatchList = (reason: string): boolean => {
         const { changed, currentSnapshot } = getCurrentPatchList();
@@ -467,29 +550,20 @@ const useInputStaging = (context: InputStagingContext) => {
         // moment the patch is read - the ROM keeps staging, and the deferred dry-run flips the card to
         // "Verifying…" once the ROM lands.
         onPatchStaged: (info, order) => {
-          if (patchStageGenerationRef.current !== generation) return;
-          if (!info) return;
+          if (patchStageGenerationRef.current !== generation || !info) return;
           const key = getCurrentPatchKey(order);
           if (!key) return;
           setPatchInfoByKey((current) => ({ ...current, [key]: info }));
           if (silent) return;
-          setPatchProgressByKey((current) => {
-            if (!(key in current)) return current;
-            const next = { ...current };
-            delete next[key];
-            return next;
-          });
+          setPatchProgressByKey((current) => withoutKey(current, key));
         },
         onProgress: (event) => {
-          if (silent) return;
-          if (patchStageGenerationRef.current !== generation) return;
-          const details = getProgressDetails(event);
-          const order = typeof details.order === "number" ? details.order : -1;
+          if (silent || patchStageGenerationRef.current !== generation) return;
           if (!snapshot.patches.length) {
             setPatchProgress(toInputProgress(event));
             return;
           }
-          const key = getCurrentPatchKey(order >= 0 ? order : 0);
+          const key = getCurrentPatchKey(getProgressPatchIndex(event));
           if (!key) return;
           setPatchProgressByKey((current) => ({
             ...current,
@@ -605,6 +679,41 @@ const useInputStaging = (context: InputStagingContext) => {
           );
         });
       };
+      const deliverImplicitPatches = (
+        discoveredPatches: BinarySource[],
+        discoveredInfos: Array<StagedInputInfo | null | undefined> = [],
+      ) => {
+        if (!discoveredPatches.length) return;
+        const currentSnapshot = contextRef.current.stage.getCurrentSnapshot?.() ?? snapshot;
+        const getCurrentKey = contextRef.current.rows.getPatchKey;
+        const currentKeys = currentSnapshot.patches.map((patch) => getCurrentKey(patch, currentSnapshot.patches));
+        const isListChanged = hasPatchListChanged(currentKeys, stagedPatchKeys);
+        let patches = discoveredPatches;
+        let infos: Array<StagedInputInfo | null | undefined> = discoveredInfos;
+        if (isListChanged) {
+          const appended = appendSidecarPatches({
+            currentPatches: currentSnapshot.patches,
+            discoveredInfos,
+            discoveredPatches,
+            stagedPatches: snapshot.patches,
+          });
+          if (!appended.sidecarCount) return;
+          ({ infos, patches } = appended);
+          emitSessionTrace("stageInput implicit patches appended to changed patch list", {
+            generation,
+            sidecarCount: appended.sidecarCount,
+          });
+        }
+        emitSessionTrace("stageInput implicit patches", {
+          generation,
+          patchCount: patches.length,
+          patches: patches.map((patch, index) => getBinarySourceFileName(patch, `Patch ${index + 1}`)),
+        });
+        updatePatches(patches);
+        setPatchInfoByKey((current) =>
+          buildPatchInfoByKey({ getPatchKey, infos, patches, retainedInfos: isListChanged ? current : {} }),
+        );
+      };
       setRomInputs((current) =>
         sortRomInputs(
           snapshot.inputs.map((input, index) =>
@@ -649,10 +758,7 @@ const useInputStaging = (context: InputStagingContext) => {
             progress: null,
           });
         },
-        onImplicitPatches: (discoveredPatches, discoveredInfos = []) => {
-          let patches = discoveredPatches;
-          let infos: Array<StagedInputInfo | null | undefined> = discoveredInfos;
-          let keepStagedInfo = false;
+        onImplicitPatches: (discoveredPatches, discoveredInfos) => {
           if (inputStageGenerationRef.current !== generation) {
             emitSessionTrace("stageInput implicit patches ignored", {
               currentGeneration: inputStageGenerationRef.current,
@@ -661,49 +767,7 @@ const useInputStaging = (context: InputStagingContext) => {
             });
             return;
           }
-          if (!patches.length) return;
-          const currentSnapshot = contextRef.current.stage.getCurrentSnapshot?.() ?? snapshot;
-          const getCurrentKey = contextRef.current.rows.getPatchKey;
-          const currentKeys = currentSnapshot.patches.map((patch) => getCurrentKey(patch, currentSnapshot.patches));
-          if (
-            currentKeys.length !== stagedPatchKeys.length ||
-            currentKeys.some((key, index) => key !== stagedPatchKeys[index])
-          ) {
-            // Sidecars are only discovered by the first pass, so after a mid-staging reorder or removal
-            // the user's list MUST win and newly discovered sidecars MUST be appended after it.
-            const sidecars = patches.filter((patch) => !snapshot.patches.includes(patch));
-            if (!sidecars.length) return;
-            patches = [...currentSnapshot.patches, ...sidecars];
-            infos = [
-              ...currentSnapshot.patches.map(() => undefined),
-              ...sidecars.map((sidecar) => discoveredInfos[discoveredPatches.indexOf(sidecar)]),
-            ];
-            keepStagedInfo = true;
-            emitSessionTrace("stageInput implicit patches appended to changed patch list", {
-              generation,
-              sidecarCount: sidecars.length,
-            });
-          }
-          emitSessionTrace("stageInput implicit patches", {
-            generation,
-            patchCount: patches.length,
-            patches: patches.map((patch, index) => getBinarySourceFileName(patch, `Patch ${index + 1}`)),
-          });
-          updatePatches(patches);
-          setPatchInfoByKey((current) =>
-            Object.fromEntries(
-              patches.map((patch, index) => {
-                const key = getPatchKey(patch, patches);
-                return [
-                  key,
-                  infos[index] ||
-                    (keepStagedInfo ? current[key] : undefined) || {
-                      fileName: getBinarySourceFileName(patch, `Patch ${index + 1}`),
-                    },
-                ];
-              }),
-            ),
-          );
+          deliverImplicitPatches(discoveredPatches, discoveredInfos);
         },
         onPrepared: (infos) => {
           if (inputStageGenerationRef.current !== generation) return;

@@ -41,6 +41,43 @@ const toTrimUnsupportedError = (error: unknown): unknown => {
   return error;
 };
 
+// Matches the Rust `TrimCommand`: `source: Vec<PathBuf>` (required), `output: Option<PathBuf>`
+// (conflicts with `in_place`), `extension: Option<String>`, `in_place`, `dry_run`, `revert`,
+// `recursive` (defaults true), `threads`. We always write a new file (`in_place: false`) and
+// simulate only for the staging probe (`dryRun`); `revert` restores padding instead of removing it,
+// and `revert_marker` appends the footer that makes that restore exact.
+const createTrimCommand = (
+  input: RuntimeTrimWorkerInput,
+  sourceFilePath: string,
+  outputPath: string,
+  threadArg: ReturnType<typeof toThreadBudget>,
+) => {
+  const normalizedExtension = typeof input.extension === "string" ? input.extension.trim() : "";
+  return createRomWeaverCommand("trim", {
+    dry_run: !!input.dryRun,
+    in_place: false,
+    output: outputPath,
+    revert: !!input.revert,
+    ...(input.revertMarker && !input.revert ? { revert_marker: true } : {}),
+    input: [sourceFilePath],
+    ...(normalizedExtension ? { extension: normalizedExtension } : {}),
+    ...(threadArg ? { threads: threadArg } : {}),
+  });
+};
+
+const isPositiveCount = (value: unknown): boolean => typeof value === "number" && value > 0;
+
+// A batch reports success even when it skipped every input as unsupported, so that case is raised here.
+const assertTrimProcessedInput = (details: Record<string, unknown> | null) => {
+  if (!(details?.processed === 0 && isPositiveCount(details.skipped_unsupported))) return;
+  // A batch that skipped only GameCube/Wii discs gets the same Compress hint as a lone disc.
+  const skippedDiscs = isPositiveCount(details.skipped_gamecube_wii);
+  throw Object.assign(
+    new Error(skippedDiscs ? `${TRIM_UNSUPPORTED_MESSAGE}. ${GAMECUBE_WII_COMPRESS_HINT}` : TRIM_UNSUPPORTED_MESSAGE),
+    { code: "TRIM_UNSUPPORTED" },
+  );
+};
+
 const invokeRomWeaverTrimWorker = async (
   input: RuntimeTrimWorkerInput,
   onProgress?: (progress: RuntimePatchWorkerProgress) => void,
@@ -50,29 +87,13 @@ const invokeRomWeaverTrimWorker = async (
   if (!sourceFilePath) throw new Error("Trim source path is required");
   const outputFileName = getTrimOutputFileName(sourceFilePath, input.outputName, input.revert ? "restore" : "trim");
   return runWithRomWeaverOutputScope(sourceFilePath, outputFileName, [sourceFilePath], async (scopePath) => {
-    const normalizedExtension = typeof input.extension === "string" ? input.extension.trim() : "";
     const threadArg = toThreadBudget(input.threads);
     const siblingPath = (fileName: string) => joinPath(scopePath.slice(0, scopePath.lastIndexOf("/")), fileName);
-    // Matches the Rust `TrimCommand`: `source: Vec<PathBuf>` (required), `output: Option<PathBuf>`
-    // (conflicts with `in_place`), `extension: Option<String>`, `in_place`, `dry_run`, `revert`,
-    // `recursive` (defaults true), `threads`. We always write a new file (`in_place: false`) and
-    // simulate only for the staging probe (`dryRun`); `revert` restores padding instead of removing it,
-    // and `revert_marker` appends the footer that makes that restore exact.
-    //
     // Only the engine knows which inputs it can trim, and a trim is the heavy pass (an XISO rebuild),
     // so it runs once. Its output path is extensionless, which the engine accepts for every input; the
     // user-visible name is chosen afterwards from the `output_format` that same run reports.
     const outputPath = siblingPath("trim-output");
-    const command = createRomWeaverCommand("trim", {
-      dry_run: !!input.dryRun,
-      in_place: false,
-      output: outputPath,
-      revert: !!input.revert,
-      ...(input.revertMarker && !input.revert ? { revert_marker: true } : {}),
-      input: [sourceFilePath],
-      ...(normalizedExtension ? { extension: normalizedExtension } : {}),
-      ...(threadArg ? { threads: threadArg } : {}),
-    });
+    const command = createTrimCommand(input, sourceFilePath, outputPath, threadArg);
     emitRuntimeTrace({ logLevel: input.logLevel, onLog }, "runJson trim dispatch", { command });
     const result = await runRomWeaverJson(
       command,
@@ -90,26 +111,13 @@ const invokeRomWeaverTrimWorker = async (
     }
     const terminal = getTerminalEvent(result);
     const details = asRecord(terminal ? getRomWeaverRunEventDetails(terminal) : null);
-    if (
-      details?.processed === 0 &&
-      typeof details.skipped_unsupported === "number" &&
-      details.skipped_unsupported > 0
-    ) {
-      // A batch that skipped only GameCube/Wii discs gets the same Compress hint as a lone disc.
-      const skippedDiscs = typeof details.skipped_gamecube_wii === "number" && details.skipped_gamecube_wii > 0;
-      throw Object.assign(
-        new Error(
-          skippedDiscs ? `${TRIM_UNSUPPORTED_MESSAGE}. ${GAMECUBE_WII_COMPRESS_HINT}` : TRIM_UNSUPPORTED_MESSAGE,
-        ),
-        { code: "TRIM_UNSUPPORTED" },
-      );
-    }
+    assertTrimProcessedInput(details);
     if (input.dryRun) {
       return {
         filePath: outputPath,
         trimPlan: {
           revertMarker: details?.revert_marker === true,
-          wouldChange: typeof details?.would_change === "number" && details.would_change > 0,
+          wouldChange: isPositiveCount(details?.would_change),
         },
       };
     }
@@ -128,7 +136,7 @@ const invokeRomWeaverTrimWorker = async (
   });
 };
 
-const invokeRomWeaverPpfUndoWorker = async (input: {
+type PpfUndoWorkerInput = {
   target?: string;
   onWarning?: (message: string) => void;
   settings?: Partial<ApplySettings>;
@@ -138,7 +146,21 @@ const invokeRomWeaverPpfUndoWorker = async (input: {
   patchFilePath: string;
   romFilePath: string;
   signal?: AbortSignal;
-}): Promise<Parameters<RuntimeWorkerIo["createWorkerOutput"]>[0] & { files: ReturnType<typeof getEmittedFiles> }> => {
+};
+
+const reportPpfUndoWarnings = (
+  result: Awaited<ReturnType<typeof runRomWeaverJson>>,
+  input: Pick<PpfUndoWorkerInput, "onWarning">,
+) => {
+  const terminal = getLastEvent(result);
+  const details = asRecord(terminal ? getRomWeaverRunEventDetails(terminal) : undefined);
+  if (!Array.isArray(details?.warnings)) return;
+  for (const warning of details.warnings) if (typeof warning === "string") input.onWarning?.(warning);
+};
+
+const invokeRomWeaverPpfUndoWorker = async (
+  input: PpfUndoWorkerInput,
+): Promise<Parameters<RuntimeWorkerIo["createWorkerOutput"]>[0] & { files: ReturnType<typeof getEmittedFiles> }> => {
   const outputFileName = getPathBaseName(input.outputName, "restored-rom.bin");
   const threadArg = toThreadBudget(input.settings?.workers?.threads);
   return runWithRomWeaverOutputScope(
@@ -173,11 +195,7 @@ const invokeRomWeaverPpfUndoWorker = async (input: {
         }),
       );
       ensureRomWeaverSuccess(result, "PPF undo failed");
-      const terminal = getLastEvent(result);
-      const details = terminal ? getRomWeaverRunEventDetails(terminal) : undefined;
-      if (details && typeof details === "object" && !Array.isArray(details) && Array.isArray(details.warnings)) {
-        for (const warning of details.warnings) if (typeof warning === "string") input.onWarning?.(warning);
-      }
+      reportPpfUndoWarnings(result, input);
       const files = getEmittedFiles(result);
       const primary = files[0];
       return {

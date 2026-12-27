@@ -1,5 +1,6 @@
 import { Tag, UserRound } from "lucide-react";
 import { useState } from "react";
+import type { Localizer } from "../../presentation/localization/index.ts";
 import type { ParsedWeaveChecks } from "../../types/weave.ts";
 import { ExtractDrawer, ExtractName } from "./components/ds/extraction-tree.tsx";
 import { FileCard } from "./components/ds/file-card.tsx";
@@ -38,41 +39,7 @@ const getPatchCardVerdict = (validationState: string | undefined, isDisabled: bo
   return undefined;
 };
 
-const PatchCard = ({
-  basisChoice,
-  basisDisabled,
-  weaveSessionMatches,
-  canReorder,
-  chainChip,
-  expectedRomName,
-  handleProps,
-  hasImplicitPredecessor,
-  index,
-  orderIndex = index,
-  isChainInput,
-  isChainOutput,
-  isDisabled,
-  item,
-  meta,
-  onBasisChange,
-  onMetaChange,
-  onDraftValidityChange,
-  onReorder,
-  onTogglePatch,
-  outputCheckHint,
-  overrideAvailable,
-  patchStack,
-  predecessors,
-  previousBasisAvailable,
-  position,
-  romActuals,
-  rowProps,
-  sharedRomChecks,
-  stripDisabled,
-  total,
-  wrongRomAllowance,
-  wrongRomRecovery,
-}: {
+type PatchCardProps = {
   basisChoice: PatchInputBasis;
   basisDisabled?: boolean;
   /** A loaded weave's patch list matches this card list; metadata may still be landing. */
@@ -114,56 +81,323 @@ const PatchCard = ({
   /** Set on the one card that offers the way past a wrong ROM. */
   wrongRomRecovery?: WrongRomRecovery;
   wrongRomAllowance?: WrongRomAllowance;
-}) => {
-  // Pencil edit state: the name and description editors open/close together.
-  const [metaEditing, setMetaEditing] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const editing = metaEditing && !!onMetaChange;
-  const description = meta?.description || "";
-  // Keep the Extract and Checks drawers mounted to limit layout shifts.
-  // The Reading status covers patch extraction and parsing; verification follows.
-  const staging = !!item.progress;
-  const stagingProps = staging ? toWorkflowFileProgressProps(item.progress) : null;
-  const percent = stagePercent(stagingProps);
-  // A patch pulled from a container archive extracts before it is parsed; the
-  // runtime labels that stage "extracting …". (Patch rows have no validationPhase,
-  // so the label is the available signal here - unlike ROM inputs.)
-  const patchExtracting = /extract/i.test(String(stagingProps?.label ?? ""));
-  const disabledClass = isDisabled ? "is-disabled" : undefined;
-  const localizer = useUiLocalizer();
-  const { detailedViewEnabled = false } = useRomWeaverSettings();
+};
+
+/** What the patch's selected source declares about itself, when it is a state another card also describes. */
+const resolveSharedInput = ({
+  item,
+  localizer,
+  meta,
+  predecessors,
+  sharedRomChecks,
+}: Pick<PatchCardProps, "item" | "meta" | "predecessors" | "sharedRomChecks"> & {
+  localizer: Localizer;
+}): { sharedInputChecks?: ParsedWeaveChecks; sharedInputLabel?: string } => {
   const selectedInput = meta?.input;
-  // Tracks belong to the original ROM, so a patch-output source has none to pick.
-  const showTrack = !(staging || isDisabled || item.dcp || (selectedInput && "patch" in selectedInput));
+  // A member lane names its track so the shared-check heading is unambiguous; the
+  // whole-source lanes carry no member, so they read as the plain source name.
+  const memberSuffix = selectedInput?.member ? ` / ${selectedInput.member}` : "";
   const sharedPredecessor =
     selectedInput && "patch" in selectedInput
       ? predecessors.find((predecessor) => predecessor.id === selectedInput.patch)
       : undefined;
-  const usesRootRom = (!!selectedInput && "rom" in selectedInput) || item.chainVerdict?.matched.kind === "base";
-  const sharedInputChecks = sharedPredecessor?.outputChecks || (usesRootRom ? sharedRomChecks : undefined);
-  // A member lane names its track so the shared-check heading is unambiguous; the
-  // whole-source lanes carry no member, so they read as the plain source name.
-  const sharedInputLabel = sharedPredecessor
-    ? sharedPredecessor.label + (selectedInput?.member ? ` / ${selectedInput.member}` : "")
-    : usesRootRom
-      ? localizer.message("ui.patchInputs.original") +
-        (selectedInput && "rom" in selectedInput && selectedInput.member ? ` / ${selectedInput.member}` : "")
-      : undefined;
+  const selectsRom = !!selectedInput && "rom" in selectedInput;
+  const usesRootRom = selectsRom || item.chainVerdict?.matched.kind === "base";
+  const rootChecks = usesRootRom ? sharedRomChecks : undefined;
+  if (sharedPredecessor) {
+    return {
+      sharedInputChecks: sharedPredecessor.outputChecks || rootChecks,
+      sharedInputLabel: sharedPredecessor.label + memberSuffix,
+    };
+  }
+  if (!usesRootRom) return {};
+  return {
+    sharedInputChecks: rootChecks,
+    sharedInputLabel: localizer.message("ui.patchInputs.original") + (selectsRom ? memberSuffix : ""),
+  };
+};
+
+const renderPatchDescription = (index: number, description: string | undefined) =>
+  description ? (
+    <p className="patch-desc" id={`rom-weaver-patch-card-description-${index}`}>
+      {description}
+    </p>
+  ) : undefined;
+
+/**
+ * The first archive-path entry is the source archive itself (shown in the Files
+ * drawer / picker); the rest is the folder path within it, surfaced inline on the
+ * name. A custom display name replaces the whole title, folder prefix included.
+ */
+const patchFolderPath = (item: PatchStackItemState, meta: WeavePatchMeta | undefined): string | undefined => {
+  if (meta?.name) return undefined;
+  const folders = (item.archivePathEntries || [])
+    .slice(1)
+    .map((entry) => entry.fileName)
+    .filter(Boolean);
+  return folders.join(" › ") || undefined;
+};
+
+/** Icon chips mark authored metadata such as a release tag or credit. */
+const PatchAuthoredMeta = ({ index, meta }: Pick<PatchCardProps, "index" | "meta">) => {
+  const localizer = useUiLocalizer();
+  return (
+    <>
+      {meta?.label ? <span className="meta-fmt mono">{meta.label}</span> : null}
+      {meta?.version ? (
+        <span className="meta-fmt mono meta-ic" id={`rom-weaver-patch-card-version-${index}`}>
+          <Tag aria-hidden="true" />
+          <span className="sr-only">{localizer.message("ui.patch.version")} </span>
+          {meta.version}
+        </span>
+      ) : null}
+      {meta?.author ? (
+        <span className="meta-fmt meta-ic meta-author" id={`rom-weaver-patch-card-author-${index}`}>
+          <UserRound aria-hidden="true" />
+          <span className="sr-only">{localizer.message("ui.patch.author")} </span>
+          {meta.author}
+        </span>
+      ) : null}
+    </>
+  );
+};
+
+const PatchCardFault = ({
+  expectedRomName,
+  item,
+  needsAnotherRom,
+  overrideAvailable,
+  romActuals,
+  sharedRomChecks,
+  verdict,
+  wrongRomAllowance,
+  wrongRomRecovery,
+}: Pick<
+  PatchCardProps,
+  | "expectedRomName"
+  | "item"
+  | "overrideAvailable"
+  | "romActuals"
+  | "sharedRomChecks"
+  | "wrongRomAllowance"
+  | "wrongRomRecovery"
+> & { needsAnotherRom: boolean; verdict: "bad" | "ok" | undefined }) => {
+  const localizer = useUiLocalizer();
+  if (needsAnotherRom) {
+    return (
+      <WrongRomWell
+        {...describeWrongRom({
+          actuals: romActuals,
+          expectedName: expectedRomName,
+          item,
+          localizer,
+          sharedChecks: sharedRomChecks,
+        })}
+        detail={toFaultDetail(item.validationMessage, localizer)}
+        allowance={wrongRomAllowance}
+        recovery={wrongRomRecovery}
+      />
+    );
+  }
+  if (verdict !== "bad") return null;
+  return (
+    <PatchFaultWell
+      dcp={item.dcp}
+      errorCode={item.validationErrorCode}
+      message={item.validationMessage}
+      overrideAvailable={overrideAvailable}
+      unreadable={item.validationUnreadable}
+    />
+  );
+};
+
+/** Where the card stands: its staging progress, its verdict, and the verification phase that follows. */
+const resolvePatchCardStatus = (
+  item: PatchStackItemState,
+  isDisabled: boolean,
+  wrongRomAllowance: WrongRomAllowance | undefined,
+) => {
+  // Keep the Extract and Checks drawers mounted to limit layout shifts.
+  // The Reading status covers patch extraction and parsing; verification follows.
+  const staging = !!item.progress;
+  const stagingProps = staging ? toWorkflowFileProgressProps(item.progress) : null;
   // A disabled patch is out of the run: its (stale) verification verdict
   // stays off the card; the Checks drawer stays editable (metadata only).
   const verdict = getPatchCardVerdict(item.validationState, isDisabled);
   const needsAnotherRom = verdict === "bad" && isWrongRomPatch(item);
-  const cardState = needsAnotherRom && wrongRomAllowance ? "warn" : verdict;
-  // Verification is the second phase: once the ROM is ready, the deferred dry-run runs while
-  // the card already shows its full body (Extract + Checks). A top-edge bar carries
-  // that async work - a later phase following the "Reading…" staging bar.
-  const verifying = !(staging || isDisabled) && item.validationState === "verifying";
+  const settledState: typeof verdict | "warn" = needsAnotherRom && wrongRomAllowance ? "warn" : verdict;
+  return {
+    cardState: staging ? undefined : settledState,
+    needsAnotherRom,
+    // A patch pulled from a container archive extracts before it is parsed; the
+    // runtime labels that stage "extracting …". (Patch rows have no validationPhase,
+    // so the label is the available signal here - unlike ROM inputs.)
+    patchExtracting: /extract/i.test(String(stagingProps?.label ?? "")),
+    percent: stagePercent(stagingProps),
+    staging,
+    verdict,
+    // Verification is the second phase: once the ROM is ready, the deferred dry-run runs while
+    // the card already shows its full body (Extract + Checks). A top-edge bar carries
+    // that async work - a later phase following the "Reading…" staging bar.
+    verifying: !(staging || isDisabled) && item.validationState === "verifying",
+  };
+};
+
+/** Whether metadata that sizes the card (a parse or a loaded weave's entry) has yet to land. */
+const isPatchMetaPending = (
+  { patchExtracting, staging }: ReturnType<typeof resolvePatchCardStatus>,
+  meta: WeavePatchMeta | undefined,
+  weaveSessionMatches: boolean | undefined,
+) => !meta && ((staging && !patchExtracting) || !!weaveSessionMatches);
+
+/** The card's meta line: the On switch, authored metadata, and the selects for how the patch runs. */
+const PatchCardControls = ({
+  basisChoice,
+  basisDisabled,
+  hasImplicitPredecessor,
+  index,
+  inert,
+  isDisabled,
+  item,
+  meta,
+  onBasisChange,
+  onMetaChange,
+  onTogglePatch,
+  patchStack,
+  predecessors,
+  previousBasisAvailable,
+  status: { patchExtracting, percent, staging },
+  stripDisabled,
+}: Pick<
+  PatchCardProps,
+  | "basisChoice"
+  | "basisDisabled"
+  | "hasImplicitPredecessor"
+  | "index"
+  | "isDisabled"
+  | "item"
+  | "meta"
+  | "onBasisChange"
+  | "onMetaChange"
+  | "onTogglePatch"
+  | "patchStack"
+  | "predecessors"
+  | "previousBasisAvailable"
+  | "stripDisabled"
+> & { inert: boolean; status: ReturnType<typeof resolvePatchCardStatus> }) => {
+  const localizer = useUiLocalizer();
+  const showRunOptions = !(staging || isDisabled || item.dcp);
+  // Tracks belong to the original ROM, so a patch-output source has none to pick.
+  const showTrack = showRunOptions && !(meta?.input && "patch" in meta.input);
+  return (
+    <span className="patch-card-meta-controls" inert={inert}>
+      {onTogglePatch ? (
+        <PatchEnableToggle disabled={isDisabled} fileName={item.fileName} onToggle={() => onTogglePatch(index)} />
+      ) : null}
+      <PatchAuthoredMeta index={index} meta={meta} />
+      {/* A DCP runs alone on the whole disc: the engine picks the data track, and it has no
+              header, byte order, chain basis, or checks to choose. */}
+      {staging || item.dcp ? null : (
+        <PatchRunsOnSelect
+          basis={basisChoice}
+          disabled={basisDisabled || !!item.optionsDisabled}
+          hasImplicitPredecessor={hasImplicitPredecessor}
+          index={index}
+          item={item}
+          meta={meta}
+          onBasisChange={onBasisChange}
+          onMetaChange={onMetaChange}
+          patchStack={patchStack}
+          predecessors={predecessors}
+          previousBasisAvailable={previousBasisAvailable}
+        />
+      )}
+      {showTrack ? (
+        <PatchTrackSelect
+          disabled={!!item.optionsDisabled}
+          index={index}
+          item={item}
+          meta={meta}
+          onMetaChange={onMetaChange}
+          patchStack={patchStack}
+        />
+      ) : null}
+      {showRunOptions ? (
+        <>
+          <PatchHeaderModeSelect index={index} item={item} patchStack={patchStack} stripDisabled={stripDisabled} />
+          <PatchN64ByteOrderSelect index={index} item={item} patchStack={patchStack} />
+        </>
+      ) : null}
+      {staging ? (
+        <StageStatus
+          id={`rom-weaver-progress-patch-${index}`}
+          label={stageStatusLabel(localizer.message("ui.patch.reading"), patchExtracting, localizer)}
+          percent={percent}
+        />
+      ) : null}
+    </span>
+  );
+};
+
+const PatchCard = ({
+  basisChoice,
+  basisDisabled,
+  weaveSessionMatches,
+  canReorder,
+  chainChip,
+  expectedRomName,
+  handleProps,
+  hasImplicitPredecessor,
+  index,
+  orderIndex = index,
+  isChainInput,
+  isChainOutput,
+  isDisabled,
+  item,
+  meta,
+  onBasisChange,
+  onMetaChange,
+  onDraftValidityChange,
+  onReorder,
+  onTogglePatch,
+  outputCheckHint,
+  overrideAvailable,
+  patchStack,
+  predecessors,
+  previousBasisAvailable,
+  position,
+  romActuals,
+  rowProps,
+  sharedRomChecks,
+  stripDisabled,
+  total,
+  wrongRomAllowance,
+  wrongRomRecovery,
+}: PatchCardProps) => {
+  // Pencil edit state: the name and description editors open/close together.
+  const [metaEditing, setMetaEditing] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const editing = metaEditing && !!onMetaChange;
+  const status = resolvePatchCardStatus(item, isDisabled, wrongRomAllowance);
+  const { needsAnotherRom, percent, staging, verdict } = status;
+  const disabledClass = isDisabled ? "is-disabled" : undefined;
+  const localizer = useUiLocalizer();
+  const { detailedViewEnabled = false } = useRomWeaverSettings();
+  const { sharedInputChecks, sharedInputLabel } = resolveSharedInput({
+    item,
+    localizer,
+    meta,
+    predecessors,
+    sharedRomChecks,
+  });
+  const showExtractDrawer =
+    detailedViewEnabled && !isDisabled && !isPatchMetaPending(status, meta, weaveSessionMatches);
   return (
     <FileCard
       {...rowProps}
       className={[rowProps.className, disabledClass].filter(Boolean).join(" ") || undefined}
       description={
-        editing && onMetaChange ? (
+        editing ? (
           <div className="patch-desc-line is-editing">
             <PatchMetaFields
               index={index}
@@ -173,11 +407,9 @@ const PatchCard = ({
               onSubmit={() => setMetaEditing(false)}
             />
           </div>
-        ) : description ? (
-          <p className="patch-desc" id={`rom-weaver-patch-card-description-${index}`}>
-            {description}
-          </p>
-        ) : undefined
+        ) : (
+          renderPatchDescription(index, meta?.description)
+        )
       }
       handle={
         <PatchDragHandle
@@ -190,87 +422,26 @@ const PatchCard = ({
         />
       }
       meta={
-        <span className="patch-card-meta-controls" inert={menuOpen}>
-          {onTogglePatch ? (
-            <PatchEnableToggle disabled={isDisabled} fileName={item.fileName} onToggle={() => onTogglePatch(index)} />
-          ) : null}
-          {meta?.label ? <span className="meta-fmt mono">{meta.label}</span> : null}
-          {/* Icon chips mark authored metadata such as a release tag or credit. */}
-          {meta?.version ? (
-            <span className="meta-fmt mono meta-ic" id={`rom-weaver-patch-card-version-${index}`}>
-              <Tag aria-hidden="true" />
-              <span className="sr-only">{localizer.message("ui.patch.version")} </span>
-              {meta.version}
-            </span>
-          ) : null}
-          {meta?.author ? (
-            <span className="meta-fmt meta-ic meta-author" id={`rom-weaver-patch-card-author-${index}`}>
-              <UserRound aria-hidden="true" />
-              <span className="sr-only">{localizer.message("ui.patch.author")} </span>
-              {meta.author}
-            </span>
-          ) : null}
-          {/* A DCP runs alone on the whole disc: the engine picks the data track, and it has no
-              header, byte order, chain basis, or checks to choose. */}
-          {staging || item.dcp ? null : (
-            <PatchRunsOnSelect
-              basis={basisChoice}
-              disabled={basisDisabled || !!item.optionsDisabled}
-              hasImplicitPredecessor={hasImplicitPredecessor}
-              index={index}
-              item={item}
-              meta={meta}
-              onBasisChange={onBasisChange}
-              onMetaChange={onMetaChange}
-              patchStack={patchStack}
-              predecessors={predecessors}
-              previousBasisAvailable={previousBasisAvailable}
-            />
-          )}
-          {showTrack ? (
-            <PatchTrackSelect
-              disabled={!!item.optionsDisabled}
-              index={index}
-              item={item}
-              meta={meta}
-              onMetaChange={onMetaChange}
-              patchStack={patchStack}
-            />
-          ) : null}
-          {staging || isDisabled || item.dcp ? null : (
-            <PatchHeaderModeSelect index={index} item={item} patchStack={patchStack} stripDisabled={stripDisabled} />
-          )}
-          {staging || isDisabled || item.dcp ? null : (
-            <PatchN64ByteOrderSelect index={index} item={item} patchStack={patchStack} />
-          )}
-          {staging ? (
-            <StageStatus
-              id={`rom-weaver-progress-patch-${index}`}
-              label={stageStatusLabel(localizer.message("ui.patch.reading"), patchExtracting, localizer)}
-              percent={percent}
-            />
-          ) : null}
-        </span>
-      }
-      name={
-        <ExtractName
-          displayName={meta?.name}
-          fileName={item.fileName}
-          // The first archive-path entry is the source archive itself (shown
-          // in the Files drawer / picker); the rest is the folder path
-          // within it, surfaced inline on the name.
-          // A custom display name replaces the whole title, folder prefix included.
-          folderPath={
-            meta?.name
-              ? undefined
-              : (item.archivePathEntries || [])
-                  .slice(1)
-                  .map((entry) => entry.fileName)
-                  .filter(Boolean)
-                  .join(" › ") || undefined
-          }
+        <PatchCardControls
+          basisChoice={basisChoice}
+          basisDisabled={basisDisabled}
+          hasImplicitPredecessor={hasImplicitPredecessor}
+          index={index}
+          inert={menuOpen}
+          isDisabled={isDisabled}
+          item={item}
+          meta={meta}
+          onBasisChange={onBasisChange}
+          onMetaChange={onMetaChange}
+          onTogglePatch={onTogglePatch}
+          patchStack={patchStack}
+          predecessors={predecessors}
+          previousBasisAvailable={previousBasisAvailable}
+          status={status}
+          stripDisabled={stripDisabled}
         />
       }
+      name={<ExtractName displayName={meta?.name} fileName={item.fileName} folderPath={patchFolderPath(item, meta)} />}
       menu={
         editing ? (
           <PatchMetaDoneButton index={index} onToggle={() => setMetaEditing(false)} />
@@ -291,37 +462,23 @@ const PatchCard = ({
       }
       patch
       stageBar={stageBarValue(staging, percent)}
-      state={staging ? undefined : cardState}
-      verifyBar={verifying}
+      state={status.cardState}
+      verifyBar={status.verifying}
     >
       <div className="patch-body">
         <div className="patch-body-inner">
-          {needsAnotherRom ? (
-            <WrongRomWell
-              {...describeWrongRom({
-                actuals: romActuals,
-                expectedName: expectedRomName,
-                item,
-                localizer,
-                sharedChecks: sharedRomChecks,
-              })}
-              detail={toFaultDetail(item.validationMessage, localizer)}
-              allowance={wrongRomAllowance}
-              recovery={wrongRomRecovery}
-            />
-          ) : verdict === "bad" ? (
-            <PatchFaultWell
-              dcp={item.dcp}
-              errorCode={item.validationErrorCode}
-              message={item.validationMessage}
-              overrideAvailable={overrideAvailable}
-              unreadable={item.validationUnreadable}
-            />
-          ) : null}
-          {!detailedViewEnabled ||
-          isDisabled ||
-          (staging && !patchExtracting && !meta) ||
-          (weaveSessionMatches && !meta) ? null : (
+          <PatchCardFault
+            expectedRomName={expectedRomName}
+            item={item}
+            needsAnotherRom={needsAnotherRom}
+            overrideAvailable={overrideAvailable}
+            romActuals={romActuals}
+            sharedRomChecks={sharedRomChecks}
+            verdict={verdict}
+            wrongRomAllowance={wrongRomAllowance}
+            wrongRomRecovery={wrongRomRecovery}
+          />
+          {showExtractDrawer ? (
             <ExtractDrawer
               fileName={item.fileName}
               fileSize={item.fileSize}
@@ -330,7 +487,7 @@ const PatchCard = ({
               timing={TIMING_LABEL(item.decompressionTimeMs)}
               typeLabel={item.format?.toUpperCase()}
             />
-          )}
+          ) : null}
           {/* Reserve the Checks drawer through staging even before the parse
               lands - a patch still loading has no requirements yet, so it
               renders collapsed and empty (identical to a resolved no-checks

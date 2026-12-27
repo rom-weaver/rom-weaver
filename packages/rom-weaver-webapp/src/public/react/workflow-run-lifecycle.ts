@@ -99,9 +99,7 @@ const useWorkflowRunLifecycle = ({
       const registerCleanup: RegisterWorkflowRunCleanup = (nextCleanup) => {
         cleanup = nextCleanup;
       };
-      try {
-        await execute(abortController, registerCleanup);
-      } catch (error) {
+      const handleRunFailure = (error: unknown) => {
         // The form let go of this run when its ROM was replaced, so the message and progress belong to the new ROM.
         if (activeAbortControllerRef.current !== abortController) return;
         const normalizedError = error instanceof Error ? error : new Error(String(error));
@@ -121,6 +119,11 @@ const useWorkflowRunLifecycle = ({
         setProgress(null);
         clearCompleted();
         notifyError(normalizedError);
+      };
+      try {
+        await execute(abortController, registerCleanup);
+      } catch (error) {
+        handleRunFailure(error);
       } finally {
         await cleanup();
         if (activeAbortControllerRef.current === abortController) rememberAbortController(null);

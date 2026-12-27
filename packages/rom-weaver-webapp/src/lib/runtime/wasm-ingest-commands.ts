@@ -68,44 +68,43 @@ const runRomWeaverIngestSidecarsWorker = async (
   return getSidecarMatchesFromResult(result);
 };
 
-// Classify a dropped source as ROM or patch, nested-extract + checksum ROMs (in place for bare
-// ROMs), and describe patches - the consolidated `ingest` command. One round-trip replaces the
-// webapp's separate classify → descend → checksum (ROM) and classify → describe (patch) calls.
-const invokeRomWeaverIngestWorker = async (
-  input: {
-    checksumAlgorithms?: string[];
-    databasePaths?: string[];
-    // The source's original file name; staging rewrites characters such as `:` that patch names use
-    // to declare checks (`[crc32:..]`).
-    inputName?: string;
-    interactiveSelectionEnabled?: boolean;
-    invalidateMountCacheBeforeRun?: boolean;
-    knownInputPaths?: string[];
-    logLevel?: LogLevel | string;
-    noIgnore?: boolean;
-    noNestedExtract?: boolean;
-    preserveNestedFormats?: string[];
-    outDirPath: string;
-    select?: string[];
-    signal?: AbortSignal;
-    sourcePath: string;
-    // For a multi-track CHD CD: force per-track split BIN (true) or a single merged BIN (false).
-    // Omit to let the ingest command ask the host interactively when the disc offers the choice.
-    splitBin?: boolean;
-    threads?: RuntimeThreadBudgetInput;
-  },
-  onProgress?: (progress: { label?: string; message?: string; percent?: number | null }) => void,
-  onLog?: (log: WorkflowRuntimeLog) => void,
-): Promise<ParsedIngestResult & { timing: ReturnType<typeof getRunResultTiming> }> => {
-  const sourcePath = String(input.sourcePath || "").trim();
-  if (!sourcePath) throw new Error("Ingest source path is required");
-  const outDirPath = String(input.outDirPath || "").trim();
-  if (!outDirPath) throw new Error("Ingest output directory is required");
-  const select = toTrimmedList(input.select);
-  const checksum = toTrimmedList(input.checksumAlgorithms).map((value) => value.toLowerCase());
-  const database = toTrimmedList(input.databasePaths);
-  const threadArg = toThreadBudget(input.threads);
-  const command = createRomWeaverCommand("ingest", {
+type RomWeaverIngestWorkerInput = {
+  checksumAlgorithms?: string[];
+  databasePaths?: string[];
+  // The source's original file name; staging rewrites characters such as `:` that patch names use
+  // to declare checks (`[crc32:..]`).
+  inputName?: string;
+  interactiveSelectionEnabled?: boolean;
+  invalidateMountCacheBeforeRun?: boolean;
+  knownInputPaths?: string[];
+  logLevel?: LogLevel | string;
+  noIgnore?: boolean;
+  noNestedExtract?: boolean;
+  preserveNestedFormats?: string[];
+  outDirPath: string;
+  select?: string[];
+  signal?: AbortSignal;
+  sourcePath: string;
+  // For a multi-track CHD CD: force per-track split BIN (true) or a single merged BIN (false).
+  // Omit to let the ingest command ask the host interactively when the disc offers the choice.
+  splitBin?: boolean;
+  threads?: RuntimeThreadBudgetInput;
+};
+
+type IngestCommandArgs = {
+  checksum: string[];
+  database: string[];
+  outDirPath: string;
+  select: string[];
+  sourcePath: string;
+  threadArg: ReturnType<typeof toThreadBudget>;
+};
+
+const createIngestCommand = (
+  input: RomWeaverIngestWorkerInput,
+  { checksum, database, outDirPath, select, sourcePath, threadArg }: IngestCommandArgs,
+) =>
+  createRomWeaverCommand("ingest", {
     output: outDirPath,
     input: sourcePath,
     ...(input.inputName ? { input_name: input.inputName } : {}),
@@ -118,6 +117,24 @@ const invokeRomWeaverIngestWorker = async (
     ...(checksum.length ? { checksum } : {}),
     ...(threadArg ? { threads: threadArg } : {}),
   });
+
+// Classify a dropped source as ROM or patch, nested-extract + checksum ROMs (in place for bare
+// ROMs), and describe patches - the consolidated `ingest` command. One round-trip replaces the
+// webapp's separate classify → descend → checksum (ROM) and classify → describe (patch) calls.
+const invokeRomWeaverIngestWorker = async (
+  input: RomWeaverIngestWorkerInput,
+  onProgress?: (progress: { label?: string; message?: string; percent?: number | null }) => void,
+  onLog?: (log: WorkflowRuntimeLog) => void,
+): Promise<ParsedIngestResult & { timing: ReturnType<typeof getRunResultTiming> }> => {
+  const sourcePath = String(input.sourcePath || "").trim();
+  if (!sourcePath) throw new Error("Ingest source path is required");
+  const outDirPath = String(input.outDirPath || "").trim();
+  if (!outDirPath) throw new Error("Ingest output directory is required");
+  const select = toTrimmedList(input.select);
+  const checksum = toTrimmedList(input.checksumAlgorithms).map((value) => value.toLowerCase());
+  const database = toTrimmedList(input.databasePaths);
+  const threadArg = toThreadBudget(input.threads);
+  const command = createIngestCommand(input, { checksum, database, outDirPath, select, sourcePath, threadArg });
   emitRuntimeTrace({ logLevel: input.logLevel, onLog }, "runJson ingest dispatch", {
     checksum,
     command,

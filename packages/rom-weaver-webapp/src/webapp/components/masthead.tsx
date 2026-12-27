@@ -71,6 +71,38 @@ const cheatSections = (
   return entries.length ? [{ entries, id: "cheats", title: localizer.message(NAV_GROUP_TITLES.cheats) }] : [];
 };
 
+// `/` outside a text field, plus the ⌘K / Ctrl+K alias.
+const isFindShortcut = (event: KeyboardEvent) => {
+  if (event.altKey) return false;
+  const modified = event.metaKey || event.ctrlKey;
+  if (modified) return !event.shiftKey && event.key.toLowerCase() === "k";
+  return event.key === "/" && !isTextEntryTarget(event.target);
+};
+
+/** The runtime chip's wording, percent, and tooltip. Only an install in progress has a percent and a detail. */
+const describeRuntime = (
+  localizer: Localizer,
+  runtimeState: RuntimeState,
+  offlineProgress: OfflineWarmupDisplayProgress | null,
+) => {
+  /* The chip prints the percent in its own tabular-numeral span, so the visible
+     wording stays percent-free; only the accessible name, which replaces the
+     whole chip rather than adding to it, carries the number. */
+  if (runtimeState !== "installing") {
+    const label = localizer.message(RUNTIME_MESSAGES[runtimeState].label);
+    return { runtimeLabel: label, runtimePercent: null, runtimeTitle: label };
+  }
+  const spokenLabel = installingRuntimeLabel(localizer, offlineProgress);
+  const detail = describeWarmupUnit(localizer, offlineProgress);
+  return {
+    runtimeLabel: installingRuntimeWording(localizer, offlineProgress),
+    runtimePercent: offlineWarmupPercent(offlineProgress),
+    /* A middle dot, not a second colon: the installing wording already ends in
+       ": <percent>%", and "copy: 25%: EmulatorJS file x" reads as one broken list. */
+    runtimeTitle: detail ? `${spokenLabel} · ${detail}` : spokenLabel,
+  };
+};
+
 const Masthead = ({
   channelBadge,
   commitsSinceVersion,
@@ -244,27 +276,45 @@ const Masthead = ({
     desktop.addEventListener("change", closeDesktopMenu);
     return () => desktop.removeEventListener("change", closeDesktopMenu);
   }, [currentTab]);
+  const openSettingsAt = (fieldId?: string) => {
+    if (fieldId && onOpenSettingsField) onOpenSettingsField(fieldId);
+    else onOpenSettings();
+  };
   const onFindAction = (action: FindAction) => {
-    if (action.type === "view") onSelectTab(action.view);
-    else if (action.type === "identify") onIdentifyQuery?.(action.selection);
-    else if (action.type === "settings") {
-      if (action.fieldId && onOpenSettingsField) onOpenSettingsField(action.fieldId);
-      else onOpenSettings();
-    } else if (action.type === "status") onOpenStatus();
-    else if (action.type === "storage") (onOpenStorage ?? onOpenLog)();
-    else if (action.type === "logs") onOpenLog();
-    else if (action.type === "changelog") onSelectTab("whats-new");
-    else if (action.type === "support") onOpenSupport?.();
-    else if (action.type === "external") openExternalFromFind(action.href, confirmExternalNavigation);
+    switch (action.type) {
+      case "view":
+        onSelectTab(action.view);
+        break;
+      case "identify":
+        onIdentifyQuery?.(action.selection);
+        break;
+      case "settings":
+        openSettingsAt(action.fieldId);
+        break;
+      case "status":
+        onOpenStatus();
+        break;
+      case "storage":
+        (onOpenStorage ?? onOpenLog)();
+        break;
+      case "logs":
+        onOpenLog();
+        break;
+      case "changelog":
+        onSelectTab("whats-new");
+        break;
+      case "support":
+        onOpenSupport?.();
+        break;
+      case "external":
+        openExternalFromFind(action.href, confirmExternalNavigation);
+        break;
+    }
   };
   // `/` from anywhere outside a text field, plus the ⌘K / Ctrl+K alias.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.altKey) return;
-      const modified = event.metaKey || event.ctrlKey;
-      const chord = modified && !event.shiftKey && event.key.toLowerCase() === "k";
-      const slash = !modified && event.key === "/" && !isTextEntryTarget(event.target);
-      if (!(chord || slash)) return;
+      if (!isFindShortcut(event)) return;
       // A modal dialog makes the shell inert; the shortcut must not open a
       // palette nobody can reach behind its backdrop.
       if (document.querySelector("dialog[open]")) return;
@@ -352,21 +402,8 @@ const Masthead = ({
   const runtimeState =
     previewRuntimeState ??
     resolveRuntimeState(hydratedStatus, updateReady, offlineProgress, settings.offlineCopyEnabled);
-  /* The chip prints the percent in its own tabular-numeral span, so the visible
-     wording stays percent-free; only the accessible name, which replaces the
-     whole chip rather than adding to it, carries the number. */
-  const runtimeLabel =
-    runtimeState === "installing"
-      ? installingRuntimeWording(localizer, offlineProgress)
-      : localizer.message(RUNTIME_MESSAGES[runtimeState].label);
+  const { runtimeLabel, runtimePercent, runtimeTitle } = describeRuntime(localizer, runtimeState, offlineProgress);
   const headerRuntimeLabel = localizer.message(HEADER_RUNTIME_MESSAGES[runtimeState]);
-  const runtimeSpokenLabel =
-    runtimeState === "installing" ? installingRuntimeLabel(localizer, offlineProgress) : runtimeLabel;
-  const runtimePercent = runtimeState === "installing" ? offlineWarmupPercent(offlineProgress) : null;
-  const runtimeDetail = runtimeState === "installing" ? describeWarmupUnit(localizer, offlineProgress) : null;
-  /* A middle dot, not a second colon: the installing wording already ends in
-     ": <percent>%", and "copy: 25%: EmulatorJS file x" reads as one broken list. */
-  const runtimeTitle = runtimeDetail ? `${runtimeSpokenLabel} · ${runtimeDetail}` : runtimeSpokenLabel;
 
   const githubBaseHref = githubHref ? `${githubHref.replace(/\/$/, "")}/` : undefined;
   const openStorage = onOpenStorage ?? onOpenLog;

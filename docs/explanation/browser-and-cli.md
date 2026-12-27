@@ -1,6 +1,6 @@
 # Browser and CLI
 
-rom-weaver's browser app and command-line tool share one Rust engine, with the same format support and byte-identical output.
+rom-weaver's browser app and command-line tool share one Rust engine. Most formats work in both. A few are CLI only, and compressed output can differ between the two.
 
 <!-- START doctoc -->
 ## Table of contents

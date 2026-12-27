@@ -149,6 +149,23 @@ type ExhaustiveContainerCase = {
   threads: 1 | 2 | "auto";
 };
 
+/** The named levels a codec accepts, or a single undefined level when it takes none. */
+function getCodecLevels(
+  format: ExhaustiveContainerCase["format"],
+  codec: keyof typeof ROM_WEAVER_COMPRESSION_METADATA.codecs,
+): ExhaustiveContainerCase["level"][] {
+  const codecMetadata = ROM_WEAVER_COMPRESSION_METADATA.codecs[codec];
+  if (!codecMetadata?.level) return [undefined];
+  const minimum = format === "chd" && codec === "zlib" ? 1 : codecMetadata.level.min;
+  const maximum = codecMetadata.level.max;
+  return ROM_WEAVER_COMPRESSION_METADATA.profiles
+    .filter((profile) => {
+      const value = codecMetadata.profileKind === "zstd" ? profile.zstdLevel : profile.standardLevel;
+      return value >= (minimum ?? value) && value <= (maximum ?? value);
+    })
+    .map((profile) => profile.name);
+}
+
 export function createExhaustiveContainerCases(): ExhaustiveContainerCase[] {
   const threads = [1, 2, "auto"] as const;
   const formats = [
@@ -160,18 +177,7 @@ export function createExhaustiveContainerCases(): ExhaustiveContainerCase[] {
   const cases: ExhaustiveContainerCase[] = [];
   for (const { codecs, format } of formats) {
     for (const codec of codecs) {
-      const codecMetadata = ROM_WEAVER_COMPRESSION_METADATA.codecs[codec];
-      const minimum = format === "chd" && codec === "zlib" ? 1 : codecMetadata?.level?.min;
-      const maximum = codecMetadata?.level?.max;
-      const levels = codecMetadata?.level
-        ? ROM_WEAVER_COMPRESSION_METADATA.profiles
-            .filter((profile) => {
-              const value = codecMetadata.profileKind === "zstd" ? profile.zstdLevel : profile.standardLevel;
-              return value >= (minimum ?? value) && value <= (maximum ?? value);
-            })
-            .map((profile) => profile.name)
-        : [undefined];
-      for (const level of levels) {
+      for (const level of getCodecLevels(format, codec)) {
         for (const threadCount of threads) {
           cases.push({ codec, format, ...(level ? { level } : {}), threads: threadCount });
         }
@@ -466,6 +472,120 @@ const createMatrixPatchInputs = async ({ dir, opfsHandle }: { dir: string; opfsH
   return { modified, modifiedPath, original, originalPath };
 };
 
+type PatchFailureExpectations = Record<
+  "applyFailure" | "createFailure" | "createUnsupported",
+  ReadonlyMap<string, RegExp>
+>;
+type PatchFormatCaseContext = {
+  dir: string;
+  expectations: PatchFailureExpectations;
+  format: string;
+  inputs: Awaited<ReturnType<typeof createMatrixPatchInputs>>;
+  opfsHandle: FileSystemDirectoryHandle;
+  runCommand: BrowserFormatMatrixRunCommand;
+  threads: 1 | 2 | "auto";
+};
+
+/** Create a patch in one format and apply it, or check that the format fails the way it is expected to. */
+const runPatchFormatCase = async (context: PatchFormatCaseContext) => {
+  const { dir, expectations, format, inputs, runCommand, threads } = context;
+  const { modified, modifiedPath, original, originalPath } = inputs;
+  const extension = patchExtension(format);
+  assert(typeof extension === "string", `missing patch extension for ${format}`);
+  const patchPath = joinGuestPath(dir, `patch-${format}-${threads}.${extension}`);
+  const createResult = await runCommand(
+    `patch-create ${format} threads=${threads}`,
+    createRomWeaverCommand("patch-create", {
+      format,
+      modified: modifiedPath,
+      original: originalPath,
+      output: patchPath,
+      threads,
+    }),
+    {
+      virtualFiles: [
+        { bytes: original, path: originalPath },
+        { bytes: modified, path: modifiedPath },
+      ],
+    },
+  );
+
+  if (createResult.ok) {
+    await runCreatedPatchCase(context, patchPath, createResult);
+    return;
+  }
+
+  if (expectations.createUnsupported.has(format)) {
+    assertFailedByPattern(createResult, expectations.createUnsupported.get(format), `patch-create ${format}`);
+    assert(getTerminalEvent(createResult).status === "unsupported", `patch-create ${format} should be unsupported`);
+    return;
+  }
+
+  const createFailurePattern = expectations.createFailure.get(format) ?? expectations.applyFailure.get(format);
+  if (createFailurePattern) {
+    assertFailedByPattern(createResult, createFailurePattern, `patch-create ${format}`);
+    return;
+  }
+
+  throw new Error(
+    `patch-create ${format} unexpectedly failed: ${String(
+      getTerminalEvent(createResult).label || createResult.stderr || "",
+    )}`,
+  );
+};
+
+const runCreatedPatchCase = async (
+  { expectations, format, inputs, opfsHandle, runCommand, threads }: PatchFormatCaseContext,
+  patchPath: string,
+  createResult: BrowserFormatMatrixRunJsonResult,
+) => {
+  const { original, originalPath } = inputs;
+  await waitForGuestFile(opfsHandle, patchPath, createResult);
+  const patchBytes = await readGuestFile(opfsHandle, patchPath);
+  const { applyResult } = await runCreatedPatchApply(runCommand, {
+    createResult,
+    format,
+    originalBytes: original,
+    originalPath,
+    patchBytes,
+    patchPath,
+    threads,
+  });
+  if (applyResult.ok) {
+    assertRunJsonSucceeded(applyResult, { command: "patch-apply" });
+    return;
+  }
+
+  if (expectations.applyFailure.has(format)) {
+    assertFailedByPattern(applyResult, expectations.applyFailure.get(format), `patch-apply ${format}`);
+    return;
+  }
+
+  throw new Error(
+    `patch-apply ${format} unexpectedly failed: ${String(
+      getTerminalEvent(applyResult).label || applyResult.stderr || "",
+    )}`,
+  );
+};
+
+const assertXdeltaApplyProgress = (events: readonly RomWeaverRunJsonEvent[]) => {
+  for (const event of events) {
+    const format = String(event?.format || "").toLowerCase();
+    const percent = typeof event?.percent === "number" ? event.percent : null;
+    if (
+      event.command === "patch-apply" &&
+      event.status === "running" &&
+      event.stage === "apply" &&
+      format === "xdelta" &&
+      percent !== null
+    )
+      assert(
+        percent >= 0 && percent < 100,
+        `xdelta patch-apply running apply progress should stay below completion, got ${percent}`,
+      );
+  }
+};
+
 export async function runBrowserFullFormatMatrixCore(input: BrowserFormatMatrixCoreOptions) {
   const { dir, fixtures, onEvent, onStep, opfsHandle, profile = "fast", runJson } = input;
   const state = createMatrixState({ onEvent, onStep });
@@ -490,11 +610,11 @@ export async function runBrowserFullFormatMatrixCore(input: BrowserFormatMatrixC
 
   await runContainerFailureCases({ archiveSourcePath, dir, opfsHandle, runCommand });
 
-  const { modified, modifiedPath, original, originalPath } = await createMatrixPatchInputs({ dir, opfsHandle });
+  const inputs = await createMatrixPatchInputs({ dir, opfsHandle });
 
   const patchFormats = BROWSER_FORMAT_MATRIX_PATCH_FORMATS;
 
-  const applyFailureExpectations = new Map([
+  const applyFailure = new Map([
     ["apsgba", /i\/o error: unsupported|source rom checksum mismatch|validation failed/i],
     ["ppf", /i\/o error: unsupported|source rom checksum mismatch|validation failed/i],
     ["pat", /i\/o error: unsupported|source rom checksum mismatch|validation failed/i],
@@ -506,12 +626,13 @@ export async function runBrowserFullFormatMatrixCore(input: BrowserFormatMatrixC
     ["ninja1", /not currently supported/i],
     ["bsp", /creation is not implemented/i],
   ]);
-  const createUnsupportedExpectations = createPatchCreateUnsupportedExpectations(createUnsupportedExpectationPatterns);
-  const createFailureExpectations = new Map([
+  const createUnsupported = createPatchCreateUnsupportedExpectations(createUnsupportedExpectationPatterns);
+  const createFailure = new Map([
     ["aps", /i\/o error: unsupported|validation failed/i],
     ["bdf", /i\/o error: unsupported|validation failed/i],
     ["dldi", /i\/o error: unsupported|validation failed/i],
   ]);
+  const expectations: PatchFailureExpectations = { applyFailure, createFailure, createUnsupported };
 
   for (const format of patchFormats) {
     // Most patch codecs are intrinsically sequential. Exercise the thread interaction on xdelta,
@@ -519,72 +640,7 @@ export async function runBrowserFullFormatMatrixCore(input: BrowserFormatMatrixC
     // across every sequential format.
     const threadModes = profile === "exhaustive" && format === "xdelta" ? ([1, 2, "auto"] as const) : ([1] as const);
     for (const threads of threadModes) {
-      const extension = patchExtension(format);
-      assert(typeof extension === "string", `missing patch extension for ${format}`);
-      const patchPath = joinGuestPath(dir, `patch-${format}-${threads}.${extension}`);
-      const createResult = await runCommand(
-        `patch-create ${format} threads=${threads}`,
-        createRomWeaverCommand("patch-create", {
-          format,
-          modified: modifiedPath,
-          original: originalPath,
-          output: patchPath,
-          threads,
-        }),
-        {
-          virtualFiles: [
-            { bytes: original, path: originalPath },
-            { bytes: modified, path: modifiedPath },
-          ],
-        },
-      );
-
-      if (createResult.ok) {
-        await waitForGuestFile(opfsHandle, patchPath, createResult);
-        const patchBytes = await readGuestFile(opfsHandle, patchPath);
-        const { applyResult } = await runCreatedPatchApply(runCommand, {
-          createResult,
-          format,
-          originalBytes: original,
-          originalPath,
-          patchBytes,
-          patchPath,
-          threads,
-        });
-        if (applyResult.ok) {
-          assertRunJsonSucceeded(applyResult, { command: "patch-apply" });
-          continue;
-        }
-
-        if (applyFailureExpectations.has(format)) {
-          assertFailedByPattern(applyResult, applyFailureExpectations.get(format), `patch-apply ${format}`);
-          continue;
-        }
-
-        throw new Error(
-          `patch-apply ${format} unexpectedly failed: ${String(
-            getTerminalEvent(applyResult).label || applyResult.stderr || "",
-          )}`,
-        );
-      }
-
-      if (createUnsupportedExpectations.has(format)) {
-        assertFailedByPattern(createResult, createUnsupportedExpectations.get(format), `patch-create ${format}`);
-        assert(getTerminalEvent(createResult).status === "unsupported", `patch-create ${format} should be unsupported`);
-        continue;
-      }
-
-      const createFailurePattern = createFailureExpectations.get(format) ?? applyFailureExpectations.get(format);
-      if (createFailurePattern) {
-        assertFailedByPattern(createResult, createFailurePattern, `patch-create ${format}`);
-        continue;
-      }
-
-      throw new Error(
-        `patch-create ${format} unexpectedly failed: ${String(
-          getTerminalEvent(createResult).label || createResult.stderr || "",
-        )}`,
-      );
+      await runPatchFormatCase({ dir, expectations, format, inputs, opfsHandle, runCommand, threads });
     }
   }
 
@@ -607,21 +663,7 @@ export async function runBrowserFullFormatMatrixCore(input: BrowserFormatMatrixC
     },
   );
   assertRunJsonSucceeded(xdeltaApplyResult, { command: "patch-apply" });
-  for (const event of xdeltaApplyEvents) {
-    const format = String(event?.format || "").toLowerCase();
-    const percent = typeof event?.percent === "number" ? event.percent : null;
-    if (
-      event.command === "patch-apply" &&
-      event.status === "running" &&
-      event.stage === "apply" &&
-      format === "xdelta" &&
-      percent !== null
-    )
-      assert(
-        percent >= 0 && percent < 100,
-        `xdelta patch-apply running apply progress should stay below completion, got ${percent}`,
-      );
-  }
+  assertXdeltaApplyProgress(xdeltaApplyEvents);
 
   const vcdiffPatchPath = joinGuestPath(dir, "fixture-secondary.vcdiff");
   await runCommand(

@@ -25,7 +25,7 @@ Tambahkan berkas RVZ berikutnya setelah unduhan selesai.
 
 Jika Anda masih menyimpan ISO asli, buka [Checksum](https://rom-weaver.com/file-checksum). Bandingkan nilai checksum ISO asli dan ISO hasil ekstraksi dengan algoritme yang sama.
 
-Uji ISO di emulator sebelum menghapus RVZ. Untuk mengompresnya kembali, ikuti [panduan mengubah ISO ke RVZ](../../how-to/convert-to-rvz-browser.md) (bahasa Inggris).
+Uji ISO di emulator sebelum menghapus RVZ. Untuk mengompresnya kembali, ikuti [panduan mengubah ISO ke RVZ](convert-to-rvz-browser.md).
 
 ## Jika ruang penyimpanan tidak cukup
 

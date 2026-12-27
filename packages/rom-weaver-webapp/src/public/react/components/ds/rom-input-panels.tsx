@@ -61,6 +61,25 @@ type RomInputPanelsProps = {
   showCue?: boolean;
 };
 
+/** The Identify drawer, or its placeholder while the file is still staging. */
+const IdentifySlot = ({
+  identification,
+  identifyDefaultOpen,
+  identifyPending,
+  platformTag,
+}: Pick<RomInputPanelsProps, "identification" | "identifyDefaultOpen" | "identifyPending" | "platformTag">) => {
+  if (identifyPending) return <PendingIdentifyDrawer integrated platformTag={platformTag} />;
+  if (!(identification || platformTag)) return null;
+  return (
+    <IdentifyDrawer
+      defaultOpen={identifyDefaultOpen}
+      identification={identification}
+      integrated
+      platformTag={platformTag}
+    />
+  );
+};
+
 const RomInputPanels = ({
   info = {},
   identification,
@@ -123,13 +142,11 @@ const RomInputPanels = ({
       {detailedViewEnabled && showCue ? (
         <DiscSheetsPanel integrated cueText={cue?.cueText} gdiText={gdi?.gdiText} />
       ) : null}
-      {detailedViewEnabled && identifyPending ? (
-        <PendingIdentifyDrawer integrated platformTag={platformTag} />
-      ) : detailedViewEnabled && (identification || platformTag) ? (
-        <IdentifyDrawer
-          defaultOpen={identifyDefaultOpen}
+      {detailedViewEnabled ? (
+        <IdentifySlot
           identification={identification}
-          integrated
+          identifyDefaultOpen={identifyDefaultOpen}
+          identifyPending={identifyPending}
           platformTag={platformTag}
         />
       ) : null}

@@ -43,23 +43,27 @@ const parseShard = async (text: string, entry: CheatDatabaseEntry): Promise<Chea
   return expanded as CheatSystemShard;
 };
 
+const loadShard = async (request: LoadRequest): Promise<CheatSystemShard> => {
+  const url = new URL(request.url, scope.location.origin);
+  if (url.origin !== scope.location.origin) throw new Error("Cheat database shards must use the app origin.");
+  if (request.entry.rawBytes > MAX_SHARD_BYTES) throw new Error("The cheat database shard is too large.");
+  const response = await fetch(url, { cache: "default", credentials: "same-origin" });
+  if (!response.ok) throw new Error(`The cheat database shard returned HTTP ${response.status}.`);
+  const bytes = await response.arrayBuffer();
+  if (bytes.byteLength > MAX_SHARD_BYTES) throw new Error("The cheat database shard is too large.");
+  // The index records the bytes the build produced; a served file that
+  // differs is a stale cache or a tampered asset, never data to trust.
+  if (bytes.byteLength !== request.entry.rawBytes || (await sha256Hex(bytes)) !== request.entry.sha256) {
+    throw new Error("The cheat database shard does not match its index digest.");
+  }
+  return await parseShard(new TextDecoder().decode(bytes), request.entry);
+};
+
 scope.addEventListener("message", (event: MessageEvent<LoadRequest>) => {
   const request = event.data;
   void (async () => {
     try {
-      const url = new URL(request.url, scope.location.origin);
-      if (url.origin !== scope.location.origin) throw new Error("Cheat database shards must use the app origin.");
-      if (request.entry.rawBytes > MAX_SHARD_BYTES) throw new Error("The cheat database shard is too large.");
-      const response = await fetch(url, { cache: "default", credentials: "same-origin" });
-      if (!response.ok) throw new Error(`The cheat database shard returned HTTP ${response.status}.`);
-      const bytes = await response.arrayBuffer();
-      if (bytes.byteLength > MAX_SHARD_BYTES) throw new Error("The cheat database shard is too large.");
-      // The index records the bytes the build produced; a served file that
-      // differs is a stale cache or a tampered asset, never data to trust.
-      if (bytes.byteLength !== request.entry.rawBytes || (await sha256Hex(bytes)) !== request.entry.sha256) {
-        throw new Error("The cheat database shard does not match its index digest.");
-      }
-      const shard = await parseShard(new TextDecoder().decode(bytes), request.entry);
+      const shard = await loadShard(request);
       scope.postMessage({ id: request.id, shard } satisfies LoadResponse);
     } catch (error) {
       const message = error instanceof Error ? error.message : "The cheat database shard could not load.";

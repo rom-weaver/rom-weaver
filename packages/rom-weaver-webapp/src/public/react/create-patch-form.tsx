@@ -4,9 +4,7 @@ import { CreateSourceModeToggle } from "./create-source-mode-toggle.tsx";
 import { countDropEntries, readDropEntries } from "./drop-destination.ts";
 import type { PageFileDrop } from "./patcher-form.ts";
 import { WorkflowErrorMessage } from "./workflow-error-message.tsx";
-import { Download, GitCompare, Stamp } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { getPreferredCreatePatchFormat } from "../../lib/create/patch-format-limits.ts";
 import { getOutputExtensions } from "../../lib/output/output-name-validation.ts";
 import { resolveAutomaticSelection } from "../../lib/input/selection.ts";
 import type {
@@ -33,8 +31,15 @@ import {
 } from "./components/ds/sample-tutorial.tsx";
 import { requestGuidedSampleStart, resolveGuidedSampleHref } from "./guided-sample-start.ts";
 import { WORKFLOW_GUIDES } from "./workflow-guides.ts";
-import { OutputRunAction } from "./components/ds/workflow-output-step.tsx";
 import { buildCompressPanel } from "./compress-options.ts";
+import { createCreateAgentActions, describeCreateState } from "./create-form-agent.ts";
+import {
+  getCreateReadiness,
+  resolveCreateCompression,
+  resolveCreateOutputNames,
+  resolvePatchType,
+} from "./create-form-state.ts";
+import { CreateOutputAction } from "./create-output-action.tsx";
 import { CreatePatchFormView, type CreatePatchFormViewModel } from "./create-patch-form-view.tsx";
 import {
   areCreateSourcesIdentical,
@@ -43,10 +48,8 @@ import {
   type CreateDisplaySourceState,
   type CreateMessagePlacement,
   type CreatePatchFormatCandidateState,
-  getCompletedDownloadMeta,
   getDisplaySourceInfo,
   isChecksumProgress,
-  resolveCreateExecutionOutputName,
   withoutIdenticalInputsWarning,
 } from "./create-patch-output-model.ts";
 import { buildCreateSourceStep, type CreateSourceStepRuntimeNotice } from "./create-source-step-view-model.tsx";
@@ -58,8 +61,6 @@ import type { BinarySource } from "./patcher-form.ts";
 import type { CandidateSelectionPrompt, CreatePatchFormProps, CreatePatchFormSettings } from "./public-types.ts";
 import {
   getCreateSettingsOutputName,
-  getBareDefaultCompressionMode,
-  getDefaultCompressionArchive,
   toCreateWorkflowSettings,
   useCreateSettings,
   useRomWeaverAssetBaseUrl,
@@ -71,7 +72,8 @@ import {
   routeByOrder,
   selectRomDropCandidate,
 } from "./unified-drop-routing.ts";
-import { getDefaultCreateOutputName, getReactBinarySourceFileName } from "./workflow-adapters.ts";
+import { useRunIdentifiedTitle } from "./use-run-identified-title.ts";
+import { getReactBinarySourceFileName } from "./workflow-adapters.ts";
 import {
   markCompressionStart,
   usePageDropForwarder,
@@ -97,7 +99,7 @@ import {
   useWorkflowProgressState,
 } from "./workflow-run-hooks.ts";
 import { deriveWorkflowRunTiming, useWorkflowRunLifecycle } from "./workflow-run-lifecycle.ts";
-import { describeAgentSource, useAgentWorkflow } from "../../webapp/agent/workflow-registry.ts";
+import { useAgentWorkflow } from "../../webapp/agent/workflow-registry.ts";
 
 /**
  * What the staging effect has to redo this pass. Settings changes rebuild the
@@ -392,6 +394,132 @@ const selectCreateDropAssignments = async (
   return assignment;
 };
 
+/** The dropped files behind each selected source, for a disc that came as a sheet with its tracks. */
+const mergeSourceGroups = (
+  current: ReadonlyMap<BinarySource, File[]>,
+  sources: readonly (BinarySource | null | undefined)[],
+  droppedGroups: PendingCreateDrop["groups"],
+): ReadonlyMap<BinarySource, File[]> => {
+  const next = new Map<BinarySource, File[]>();
+  for (const source of sources) {
+    if (!source) continue;
+    const group = (source instanceof File ? droppedGroups.get(source) : undefined) || current.get(source);
+    if (group) next.set(source, group);
+  }
+  // Keep the previous map when nothing changed so the staging effect does not rerun and drop in-flight progress.
+  const unchanged = next.size === current.size && [...next].every(([source, group]) => current.get(source) === group);
+  return unchanged ? current : next;
+};
+
+const getWorkflowIdentity = (id: string, assetBaseUrl: string | undefined) => ({
+  ...(assetBaseUrl ? { assetBaseUrl } : {}),
+  id,
+});
+
+/** A staged source, or its update once a late lookup has identified it. */
+const pickReidentified = (
+  previous: CreateDisplaySourceState | null,
+  next: CreateDisplaySourceState | null,
+): CreateDisplaySourceState | null =>
+  previous && next && !sameIdentification(previous.identification, next.identification) ? next : previous;
+
+const assertCandidateSelected = (source: CreateDisplaySourceState | null, label: "Modified" | "Original") => {
+  if (source?.status !== "ready" || !source.selectedCandidateId) {
+    throw new Error(`${label} source requires candidate selection`);
+  }
+};
+
+/** Candidate restrictions MUST follow the Original/Modified direction, including PMSR eligibility. */
+const createCandidateKey = (
+  originalSourceKey: string,
+  modifiedSourceKey: string,
+  threads: CreatePatchFormProps["threads"],
+) => JSON.stringify([originalSourceKey, modifiedSourceKey, threads ?? ""]);
+
+const getDisplayFileName = (source: CreateDisplaySourceState | null, fallback: string) =>
+  getDisplaySourceInfo(source, fallback)?.fileName || fallback;
+
+/** Whether the finished patch can go to Apply: its bytes and its ROM are at hand, and it fits in memory. */
+const canHandToApply = (completedOutput: CompletedCreateOutput | null, original: BinarySource | null) =>
+  !!completedOutput?.getBlob && original instanceof File && (completedOutput.size ?? 0) <= MAX_TRY_PATCH_BYTES;
+
+/** What the drop zone says about the files it was given, or null when there is nothing to say. */
+const renderDropFeedback = ({
+  identicalSources,
+  localizer,
+  message,
+  messagePlacement,
+  routing,
+  sourcesEmpty,
+}: {
+  identicalSources: boolean;
+  localizer: ReturnType<typeof useUiLocalizer>;
+  message: string;
+  messagePlacement: CreateMessagePlacement | null;
+  routing: PendingCreateDrop | null;
+  sourcesEmpty: boolean;
+}) => {
+  // The output step that would show this message is hidden until there is a source.
+  const dropError = sourcesEmpty && messagePlacement === "output" ? message : "";
+  const dropNotice = routing ? getRomDropNotice(routing, localizer) : "";
+  if (!(dropNotice || dropError || identicalSources)) return null;
+  return (
+    <>
+      {routing && dropNotice ? (
+        <Notice id="patch-builder-input-notice" level={getRomDropNoticeLevel(routing)}>
+          {dropNotice}
+        </Notice>
+      ) : null}
+      {dropError ? (
+        <Notice id="patch-builder-input-error" level="error">
+          <WorkflowErrorMessage message={dropError} />
+        </Notice>
+      ) : null}
+      {identicalSources ? (
+        <Notice id="patch-builder-identical-notice" level="warn">
+          {localizer.message("ui.create.identicalInputs")}
+        </Notice>
+      ) : null}
+    </>
+  );
+};
+
+/** A failed run's message, else the finished patch's warnings. */
+const renderCreateOutputNotice = ({
+  errorCode,
+  isDismissible,
+  message,
+  messagePlacement,
+  onDismiss,
+  onRetry,
+  warnings,
+}: {
+  errorCode: string;
+  isDismissible: boolean;
+  message: string;
+  messagePlacement: CreateMessagePlacement | null;
+  onDismiss: () => void;
+  onRetry: () => void;
+  warnings?: string[];
+}) => {
+  if (message && messagePlacement === "output") {
+    return (
+      <Notice
+        id="patch-builder-row-error-message"
+        level={errorCode === "AMBIGUOUS_SELECTION" ? "warn" : "error"}
+        onDismiss={isDismissible ? onDismiss : undefined}
+      >
+        <WorkflowErrorMessage message={message} onRetry={onRetry} />
+      </Notice>
+    );
+  }
+  return warnings?.length ? (
+    <Notice id="patch-builder-output-warning" level="warn">
+      {warnings.join(" ")}
+    </Notice>
+  ) : null;
+};
+
 function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
   const { onError, onBusyChange } = props;
   const internalProps = props as InternalCreatePatchFormProps;
@@ -470,8 +598,6 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
   const original = props.original === undefined ? internalOriginal : props.original;
   const modified = props.modified === undefined ? internalModified : props.modified;
   const settings = props.settings || internalSettings || providerSettings;
-  const dropNotice = dropNoticeRouting ? getRomDropNotice(dropNoticeRouting, localizer) : "";
-  const dropNoticeLevel = dropNoticeRouting ? getRomDropNoticeLevel(dropNoticeRouting) : "warn";
   const originalSourceKey = useMemo(
     () => (original ? getBinarySourceListStableIds(sourceGroups.get(original) || [original]).join("\n") : ""),
     [original, sourceGroups],
@@ -480,68 +606,67 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     () => (modified ? getBinarySourceListStableIds(sourceGroups.get(modified) || [modified]).join("\n") : ""),
     [modified, sourceGroups],
   );
-  const candidateThreads = props.threads ?? settings.workers?.threads;
-  // Candidate restrictions MUST follow the Original/Modified direction, including PMSR eligibility.
-  const patchFormatCandidateKey = JSON.stringify([originalSourceKey, modifiedSourceKey, candidateThreads ?? ""]);
-  const activePatchFormatCandidates =
-    createPatchFormatCandidates?.key === patchFormatCandidateKey ? createPatchFormatCandidates : null;
-  const requestedPatchType = props.patchType || internalPatchType;
-  const patchType = getPreferredCreatePatchFormat({
-    automaticFormatSelection: props.patchType === undefined && !patchTypeManuallySelected,
-    candidateDefaultFormat: activePatchFormatCandidates?.defaultFormat,
-    candidateFormats: activePatchFormatCandidates?.formats,
+  const patchFormatCandidateKey = createCandidateKey(
+    originalSourceKey,
+    modifiedSourceKey,
+    props.threads ?? settings.workers?.threads,
+  );
+  const { activePatchFormatCandidates, patchType } = resolvePatchType({
+    candidateKey: patchFormatCandidateKey,
+    candidates: createPatchFormatCandidates,
+    configuredType: props.patchType,
     modifiedSize: modifiedState?.size,
     originalSize: originalState?.size,
-    requestedFormat: requestedPatchType,
+    pickedManually: patchTypeManuallySelected,
+    pickedType: internalPatchType,
   });
-  const uploadDisabled = !!props.disabled || busy;
-  const outputDisabled = !!props.disabled || busy;
+  const formDisabled = !!props.disabled || busy;
   const identicalSources = areCreateSourcesIdentical(originalState, modifiedState);
-  const createInputsSelected = !!(original && modified);
-  const createSourcesReady =
-    createInputsSelected && originalState?.status === "ready" && modifiedState?.status === "ready";
-  const createPreparationPending =
-    !!stagingRole || progress?.stage === "input" || (createInputsSelected && !(originalState && modifiedState));
-  // Only a failure to load a ROM blocks a run. After a failed run, the next one is the retry.
-  const sourceFailed = messagePlacement !== "output" && !!message;
-  const createQueueBlocked =
-    sourceFailed || hasSourceQueueWarning(originalState) || hasSourceQueueWarning(modifiedState);
-  const canStartCreate = createSourcesReady && !createPreparationPending;
-  const canQueueCreate = createInputsSelected;
-  const actionDisabled = !!props.disabled || createQueued || !(busy || completedOutput || canQueueCreate);
+  const {
+    actionDisabled,
+    canQueueCreate,
+    canStartCreate,
+    createPreparationPending,
+    createQueueBlocked,
+    createSourcesEmpty,
+  } = getCreateReadiness({
+    busy,
+    createQueued,
+    disabled: !!props.disabled,
+    hasOutput: !!completedOutput,
+    message,
+    messagePlacement,
+    modified,
+    modifiedState,
+    original,
+    originalState,
+    progressStage: progress?.stage,
+    stagingRole,
+  });
   const configuredOutputName = getCreateSettingsOutputName(props.settings || props.defaultSettings || providerSettings);
   const originalFileName = getReactBinarySourceFileName(original, "Original ROM");
   const modifiedFileName = getReactBinarySourceFileName(modified, "Modified ROM");
   const displayedOriginalInfo = getDisplaySourceInfo(originalState, originalFileName);
   const displayedModifiedInfo = getDisplaySourceInfo(modifiedState, modifiedFileName);
-  const generatedOutputSource = displayedModifiedInfo?.fileName
-    ? new File([], displayedModifiedInfo.fileName)
-    : modified || (displayedOriginalInfo?.fileName ? new File([], displayedOriginalInfo.fileName) : original);
   // The patch is named after the ROM it patches, so the original's title is the
   // one that names it - the modified ROM is a hack and rarely has a record.
-  // Once a run started the patch keeps the name it was produced with; a late identification still
-  // refreshes the card but must not rename the field away from the Download label.
-  const liveIdentifiedTitle = identifiedOutputBaseName(originalState?.identification);
-  const frozenIdentifiedTitleRef = useRef<string | null>(null);
-  if (!(busy || completedOutput)) frozenIdentifiedTitleRef.current = liveIdentifiedTitle;
-  const identifiedOutputTitle = busy || completedOutput ? frozenIdentifiedTitleRef.current : liveIdentifiedTitle;
+  const identifiedOutputTitle = useRunIdentifiedTitle(
+    identifiedOutputBaseName(originalState?.identification),
+    busy || !!completedOutput,
+  );
   const useIdentifiedOutputName = settings.output?.identifiedName !== false;
-  const generatedOutputName =
-    configuredOutputName ||
-    (useIdentifiedOutputName ? identifiedOutputTitle : null) ||
-    getDefaultCreateOutputName(generatedOutputSource);
-  const resolvedOutputName = outputName.trim() || generatedOutputName;
-  const executionOutputName =
-    resolveCreateExecutionOutputName(resolvedOutputName, patchType) ||
-    resolveCreateExecutionOutputName(generatedOutputName, patchType);
-  const createCompression = (() => {
-    const normalized = String(
-      settings.output?.compression || getDefaultCompressionArchive(getBareDefaultCompressionMode(settings)),
-    )
-      .trim()
-      .toLowerCase();
-    return normalized === "7z" ? "7z" : normalized === "none" ? "none" : "zip";
-  })();
+  const { executionOutputName, resolvedOutputName } = resolveCreateOutputNames({
+    configuredOutputName,
+    identifiedTitle: identifiedOutputTitle,
+    modified,
+    modifiedFileName: displayedModifiedInfo?.fileName,
+    original,
+    originalFileName: displayedOriginalInfo?.fileName,
+    patchType,
+    typedOutputName: outputName,
+    useIdentifiedTitle: useIdentifiedOutputName,
+  });
+  const createCompression = resolveCreateCompression(settings);
   const createCompressionOptions = useMemo(() => createCreateOutputCompressionOptions(), []);
   const patchFormatOptions = useMemo(
     () =>
@@ -552,8 +677,6 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
       }),
     [activePatchFormatCandidates?.formats, modifiedState?.size, originalState?.size],
   );
-  const displayedOriginalFileName = displayedOriginalInfo?.fileName || originalFileName;
-  const displayedModifiedFileName = displayedModifiedInfo?.fileName || modifiedFileName;
   const settingsLanguage = (settings as { language?: string }).language;
   const clearWorkflowMessage = useCallback(() => {
     setErrorCode("");
@@ -725,18 +848,9 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
   const handledPageDropIdRef = useRef<number | null>(null);
   const applyRoutedDrop = (routed: PendingCreateDrop) => {
     const [originalFile, modifiedFile] = routed.assignment;
-    setSourceGroups((current) => {
-      const next = new Map<BinarySource, File[]>();
-      for (const source of [originalFile ?? original, modifiedFile ?? modified]) {
-        if (!source) continue;
-        const group = (source instanceof File ? routed.groups.get(source) : undefined) || current.get(source);
-        if (group) next.set(source, group);
-      }
-      // Keep the previous map when nothing changed so the staging effect does not rerun and drop in-flight progress.
-      const unchanged =
-        next.size === current.size && [...next].every(([source, group]) => current.get(source) === group);
-      return unchanged ? current : next;
-    });
+    setSourceGroups((current) =>
+      mergeSourceGroups(current, [originalFile ?? original, modifiedFile ?? modified], routed.groups),
+    );
     if (originalFile) updateOriginal(originalFile);
     if (modifiedFile) updateModified(modifiedFile);
     setDropNoticeRouting(routed);
@@ -899,8 +1013,8 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     props.onPatchTypeChange?.(nextPatchType);
   };
 
-  const createSelectFileHandler = useCallback(
-    (_role: "modified" | "original") => async (request: Parameters<typeof selectFile>[0]) => {
+  const selectSourceFile = useCallback(
+    async (request: Parameters<typeof selectFile>[0]) => {
       const automaticSelection = resolveAutomaticSelection(request);
       return automaticSelection || selectFile(request);
     },
@@ -911,6 +1025,19 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     if (props.active === false) return;
     let disposed = false;
     let cleanup: (() => void) | undefined;
+    const clearChangedStates = (originalChanged: boolean, modifiedChanged: boolean) => {
+      if (originalChanged) setOriginalState(null);
+      if (modifiedChanged) setModifiedState(null);
+    };
+    const createStagingWorkflow = (WorkflowConstructor: typeof CreateWorkflow | null, generation: number) =>
+      WorkflowConstructor
+        ? new WorkflowConstructor({
+            ...getWorkflowIdentity(`${workflowIdRef.current}:stage:${generation}`, resolvedAssetBaseUrl),
+            preparationCache,
+            selectFile: selectSourceFile,
+            settings: stagingSettingsRef.current,
+          })
+        : null;
     const stage = async () => {
       // Load the constructor BEFORE any bookkeeping. The sync-key commit below
       // marks the sources as staged, so everything from there to the staging
@@ -944,25 +1071,13 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
         workflowRef: stagedCreateWorkflowRef,
       });
       const { generation, modifiedGeneration, originalGeneration } = claimed;
-      if (originalChanged) setOriginalState(null);
-      if (modifiedChanged) setModifiedState(null);
-      if (!(original || modified)) {
+      clearChangedStates(originalChanged, modifiedChanged);
+      if (!hasSource) {
         setStagingRole(null);
         setProgress((current) => (current?.stage === "input" ? null : current));
         return;
       }
-      const activeWorkflow =
-        claimed.workflow ??
-        (CreateWorkflowConstructor
-          ? new CreateWorkflowConstructor({
-              ...(resolvedAssetBaseUrl ? { assetBaseUrl: resolvedAssetBaseUrl } : {}),
-              id: `${workflowIdRef.current}:stage:${generation}`,
-              preparationCache,
-              selectFile: async (request) =>
-                createSelectFileHandler(request.role === "modified" ? "modified" : "original")(request),
-              settings: stagingSettingsRef.current,
-            })
-          : null);
+      const activeWorkflow = claimed.workflow ?? createStagingWorkflow(CreateWorkflowConstructor, generation);
       if (!activeWorkflow) return;
       stagedCreateWorkflowRef.current = activeWorkflow;
       const handleProgress = createProgressHandler("input");
@@ -971,13 +1086,8 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
       // it into the cards and the identification-derived patch name once a state was published.
       const handleChange = () => {
         if (stagedCreateWorkflowRef.current !== activeWorkflow) return;
-        const refresh = (
-          previous: CreateDisplaySourceState | null,
-          next: CreateDisplaySourceState | null,
-        ): CreateDisplaySourceState | null =>
-          previous && next && !sameIdentification(previous.identification, next.identification) ? next : previous;
-        setOriginalState((previous) => refresh(previous, activeWorkflow.getOriginal()));
-        setModifiedState((previous) => refresh(previous, activeWorkflow.getModified()));
+        setOriginalState((previous) => pickReidentified(previous, activeWorkflow.getOriginal()));
+        setModifiedState((previous) => pickReidentified(previous, activeWorkflow.getModified()));
       };
       activeWorkflow.on("change", handleChange);
       // A change emitted while this listener was detached (inactive mode) is otherwise lost.
@@ -1038,7 +1148,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     createWorkflowOverride,
     preparationCache,
     createProgressHandler,
-    createSelectFileHandler,
+    selectSourceFile,
     modified,
     modifiedSourceKey,
     original,
@@ -1080,11 +1190,20 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
       setOutputWorkflowMessage(error instanceof Error ? error : new Error(String(error)));
     }
   };
-  const canTryPatch =
-    !!props.onTryPatch &&
-    !!completedOutput?.getBlob &&
-    original instanceof File &&
-    (completedOutput.size ?? 0) <= MAX_TRY_PATCH_BYTES;
+  const canTryPatch = !!props.onTryPatch && canHandToApply(completedOutput, original);
+
+  const downloadCompleted = async (output: CompletedCreateOutput) => {
+    setCreateQueued(false);
+    clearWorkflowMessage();
+    try {
+      await output.saveAs({ interactive: true });
+      markSaveStarted(output.saveAs);
+    } catch (error) {
+      const normalizedError = error instanceof Error ? error : new Error(String(error));
+      setOutputWorkflowMessage(normalizedError);
+      notifyError(normalizedError);
+    }
+  };
 
   const runCreate = async () => {
     if (busy) {
@@ -1093,16 +1212,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
       return;
     }
     if (completedOutput) {
-      setCreateQueued(false);
-      clearWorkflowMessage();
-      try {
-        await completedOutput.saveAs({ interactive: true });
-        markSaveStarted(completedOutput.saveAs);
-      } catch (error) {
-        const normalizedError = error instanceof Error ? error : new Error(String(error));
-        setOutputWorkflowMessage(normalizedError);
-        notifyError(normalizedError);
-      }
+      await downloadCompleted(completedOutput);
       return;
     }
     if (createQueueBlocked) {
@@ -1113,20 +1223,16 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
       setCreateQueued(true);
       return;
     }
-    if (!canStartCreate) return;
-    if (!original) return;
-    if (!modified) return;
+    if (!(canStartCreate && original && modified)) return;
     const stagedOriginal = original;
     const stagedModified = modified;
     await runWorkflow(async (abortController, registerCleanup) => {
       const createWorkflow =
         stagedCreateWorkflowRef.current ||
         new (createWorkflowOverride || (await loadBrowserApi()).CreateWorkflow)({
-          ...(resolvedAssetBaseUrl ? { assetBaseUrl: resolvedAssetBaseUrl } : {}),
-          id: workflowIdRef.current,
+          ...getWorkflowIdentity(workflowIdRef.current, resolvedAssetBaseUrl),
           preparationCache,
-          selectFile: async (request) =>
-            createSelectFileHandler(request.role === "modified" ? "modified" : "original")(request),
+          selectFile: selectSourceFile,
           settings: toCreateWorkflowSettings(settings, executionOutputName, props.threads),
           signal: abortController.signal,
         });
@@ -1153,12 +1259,8 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
       await createWorkflow.setPatchType(patchType as NonNullable<CreateSettings["format"]>);
       await createWorkflow.setOutputName(executionOutputName);
 
-      if (createWorkflow.getOriginal()?.status !== "ready" || !createWorkflow.getOriginal()?.selectedCandidateId) {
-        throw new Error("Original source requires candidate selection");
-      }
-      if (createWorkflow.getModified()?.status !== "ready" || !createWorkflow.getModified()?.selectedCandidateId) {
-        throw new Error("Modified source requires candidate selection");
-      }
+      assertCandidateSelected(createWorkflow.getOriginal(), "Original");
+      assertCandidateSelected(createWorkflow.getModified(), "Modified");
 
       createExecutionTimingRef.current = { compressionStartedAt: null, createStartedAt: Date.now() };
       const result = (await createWorkflow.run()) as BrowserCreateResult;
@@ -1235,8 +1337,8 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
   const getSourceChecksumProgress = (role: "modified" | "original") =>
     stagingRole === role && progress && isChecksumProgress(progress) ? progress : null;
   const createCompressPanel = buildCompressPanel(createCompression, settings as Record<string, unknown>);
-  const createTimingText = completedOutput ? formatElapsedMs(completedOutput.createTimeMs) : "";
-  const compressTimingText = completedOutput ? formatElapsedMs(completedOutput.compressionTimeMs) : "";
+  const createTimingText = formatElapsedMs(completedOutput?.createTimeMs);
+  const compressTimingText = formatElapsedMs(completedOutput?.compressionTimeMs);
 
   // Runtime-notice slice the source-step builder previously closed over (the failure message and its
   // placement/severity/dismissibility). Passed explicitly so the builder stays a pure projection.
@@ -1253,9 +1355,6 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     buildCreateSourceStep({ ...options, runtimeNotice: sourceStepRuntimeNotice });
 
   const createFileInputAccept = getFileInputAcceptAttributes();
-  const createSourcesEmpty = !(original || modified || createPreparationPending);
-  const dropError = createSourcesEmpty && messagePlacement === "output" ? message : "";
-  const sampleTutorialReady = createSourcesReady && !createPreparationPending;
   // The selvage status strip mirrors this workflow's job state.
   useWorkbenchActivity(workflowIdRef.current, { busy, completed: !!completedOutput, queued: createQueued });
 
@@ -1296,7 +1395,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
             }}
             loadingBody="rom-weaver is loading two tiny ROMs, then fingerprinting the untouched and edited versions."
             onClose={closeSampleTutorial}
-            ready={sampleTutorialReady}
+            ready={canStartCreate}
             steps={getCreateSampleTutorialSteps(localizer)}
           />
         ) : null}
@@ -1305,29 +1404,17 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     dropZone: {
       accept: createFileInputAccept.unifiedApply,
       addLabel: localizer.message("ui.drop.addRom"),
-      afterDropZone:
-        dropNotice || dropError || identicalSources ? (
-          <>
-            {dropNotice ? (
-              <Notice id="patch-builder-input-notice" level={dropNoticeLevel}>
-                {dropNotice}
-              </Notice>
-            ) : null}
-            {dropError ? (
-              <Notice id="patch-builder-input-error" level="error">
-                <WorkflowErrorMessage message={dropError} />
-              </Notice>
-            ) : null}
-            {identicalSources ? (
-              <Notice id="patch-builder-identical-notice" level="warn">
-                {localizer.message("ui.create.identicalInputs")}
-              </Notice>
-            ) : null}
-          </>
-        ) : null,
+      afterDropZone: renderDropFeedback({
+        identicalSources,
+        localizer,
+        message,
+        messagePlacement,
+        routing: dropNoticeRouting,
+        sourcesEmpty: createSourcesEmpty,
+      }),
       big: createSourcesEmpty,
       guide: WORKFLOW_GUIDES.create,
-      disabled: uploadDisabled,
+      disabled: formDisabled,
       heroLabel: "Drop or click to add original and modified ROMs or archives",
       heroLabelCoarse: "Tap to add original and modified ROMs or archives",
       id: "patch-builder-row-unified-drop",
@@ -1365,7 +1452,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
       ...renderSourceStep({
         checksumProgress: getSourceChecksumProgress("modified"),
         file: modified,
-        fileName: displayedModifiedFileName,
+        fileName: getDisplayFileName(modifiedState, modifiedFileName),
         num: "3",
         onClear: () => updateModified(null),
         removeLabel: "Clear modified ROM",
@@ -1384,7 +1471,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     originalStep: renderSourceStep({
       checksumProgress: getSourceChecksumProgress("original"),
       file: original,
-      fileName: displayedOriginalFileName,
+      fileName: getDisplayFileName(originalState, originalFileName),
       num: "2",
       onClear: () => updateOriginal(null),
       removeLabel: "Clear original ROM",
@@ -1396,53 +1483,22 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     }),
     output: {
       action: (
-        <OutputRunAction
+        <CreateOutputAction
+          busy={busy}
+          completedOutput={completedOutput}
           disabled={actionDisabled}
-          download={completedOutput ? getCompletedDownloadMeta(completedOutput) : undefined}
-          finished={
-            completedOutput
-              ? {
-                  fileName: completedOutput.fileName,
-                  next: canTryPatch
-                    ? {
-                        icon: <Stamp aria-hidden="true" />,
-                        id: "patch-builder-button-try",
-                        label: localizer.message("ui.finished.tryPatch"),
-                        onClick: () => void tryPatch(),
-                      }
-                    : undefined,
-                  saveStarted: completedOutput.saveStarted,
-                }
-              : undefined
-          }
-          icon={
-            completedOutput ? <Download aria-hidden="true" /> : busy ? undefined : <GitCompare aria-hidden="true" />
-          }
-          id="patch-builder-button-create"
-          onClick={() => void runCreate()}
-          progress={
-            createQueued
-              ? waitingProgressProps
-                ? {
-                    ...waitingProgressProps,
-                    cancelLabel: "Cancel queued create",
-                    onCancel: cancelCreateOutputProgress,
-                  }
-                : null
-              : busy && progressProps && progress?.role !== "input"
-                ? {
-                    ...progressProps,
-                    cancelLabel: "Cancel patch creation",
-                    onCancel: cancelCreateOutputProgress,
-                  }
-                : null
-          }
-        >
-          Create & download patch
-        </OutputRunAction>
+          onCancelProgress={cancelCreateOutputProgress}
+          onRun={() => void runCreate()}
+          canTryPatch={canTryPatch}
+          onTryPatch={() => void tryPatch()}
+          progressProps={progressProps}
+          progressRole={progress?.role}
+          queued={createQueued}
+          waitingProgressProps={waitingProgressProps}
+        />
       ),
       compress: buildOutputCompressionPanel({
-        disabled: outputDisabled,
+        disabled: formDisabled,
         fields: createCompressPanel?.fields,
         formatId: "patch-builder-select-output-compression",
         formatOptions: createCompressionOptions,
@@ -1456,7 +1512,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
           }),
         timing: compressTimingText || undefined,
       }),
-      disabled: outputDisabled,
+      disabled: formDisabled,
       fileName: resolvedOutputName,
       fileNameId: "patch-builder-output-file",
       fileNamePlaceholder: "Patch filename",
@@ -1479,20 +1535,15 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
       nameSource: identifiedOutputTitle
         ? { identifiedName: identifiedOutputTitle, on: useIdentifiedOutputName, onChange: setUseIdentifiedOutputName }
         : null,
-      notice:
-        message && messagePlacement === "output" ? (
-          <Notice
-            id="patch-builder-row-error-message"
-            level={errorCode === "AMBIGUOUS_SELECTION" ? "warn" : "error"}
-            onDismiss={messageDismissible ? clearWorkflowMessage : undefined}
-          >
-            <WorkflowErrorMessage message={message} onRetry={() => void runCreate()} />
-          </Notice>
-        ) : completedOutput?.warnings?.length ? (
-          <Notice id="patch-builder-output-warning" level="warn">
-            {completedOutput.warnings.join(" ")}
-          </Notice>
-        ) : null,
+      notice: renderCreateOutputNotice({
+        errorCode,
+        isDismissible: messageDismissible,
+        message,
+        messagePlacement,
+        onDismiss: clearWorkflowMessage,
+        onRetry: () => void runCreate(),
+        warnings: completedOutput?.warnings,
+      }),
       num: "4",
       onFileNameChange: (value) => {
         setOutputName(value);
@@ -1505,89 +1556,44 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
       title: "Patch",
     },
     sourcesEmpty: createSourcesEmpty,
-    swap: createInputsSelected
-      ? { disabled: uploadDisabled || createPreparationPending || createQueued, onSwap: swapCreateSources }
+    swap: canQueueCreate
+      ? { disabled: formDisabled || createPreparationPending || createQueued, onSwap: swapCreateSources }
       : null,
   });
   const model = createModel();
 
-  const createActionEnabled = !(actionDisabled || completedOutput);
-  const downloadActionEnabled = !actionDisabled && !!completedOutput;
   useAgentWorkflow(
     "creator",
     {
-      getState: () => ({
-        sources: {
-          original: describeAgentSource(original),
-          modified: describeAgentSource(modified),
-        },
-        sourceState: {
-          original: originalState,
-          modified: modifiedState,
-        },
-        settings,
-        options: {
-          compression: createCompression,
-          outputName: resolvedOutputName,
-          patchType,
-        },
-        ready: canStartCreate,
-        staging: createPreparationPending,
-        queued: createQueued,
+      getState: () =>
+        describeCreateState({
+          busy,
+          completedOutput,
+          confirmationOpen: !!pendingDuplicateDrop,
+          errorCode,
+          executionOutputName,
+          message,
+          modified,
+          modifiedState,
+          options: { compression: createCompression, outputName: resolvedOutputName, patchType },
+          original,
+          originalState,
+          progress,
+          queued: createQueued,
+          ready: canStartCreate,
+          settings,
+          staging: createPreparationPending,
+        }),
+      actions: createCreateAgentActions({
+        actionDisabled,
         busy,
-        error: message || null,
-        errorCode: errorCode || null,
-        progress,
-        output: completedOutput
-          ? {
-              compression: completedOutput.compression,
-              fileName: completedOutput.fileName,
-              patchType: completedOutput.patchType,
-              rawSize: completedOutput.rawSize,
-              size: completedOutput.size,
-            }
-          : { fileName: executionOutputName, ready: canStartCreate },
-        confirmationOpen: !!pendingDuplicateDrop,
+        cancelRun: cancelCreateOutputProgress,
+        cancelSourceStaging,
+        hasOutput: !!completedOutput,
+        queued: createQueued,
+        run: runCreate,
+        stagingRole,
       }),
-      actions: {
-        create: {
-          description: "Create and download a patch from the staged sources.",
-          enabled: createActionEnabled,
-          execute: () => {
-            if (createActionEnabled) return runCreate();
-            return undefined;
-          },
-        },
-        download: {
-          description: "Download the completed patch again.",
-          enabled: downloadActionEnabled,
-          execute: () => {
-            if (downloadActionEnabled) return runCreate();
-            return undefined;
-          },
-        },
-        cancel: {
-          description: "Cancel the active or queued patch creation.",
-          enabled: busy || createQueued,
-          execute: () => {
-            if (busy || createQueued) cancelCreateOutputProgress();
-          },
-        },
-        cancelOriginalStaging: {
-          description: "Cancel original ROM staging and clear that source.",
-          enabled: stagingRole === "original",
-          execute: () => {
-            if (stagingRole === "original") cancelSourceStaging("original");
-          },
-        },
-        cancelModifiedStaging: {
-          description: "Cancel modified ROM staging and clear that source.",
-          enabled: stagingRole === "modified",
-          execute: () => {
-            if (stagingRole === "modified") cancelSourceStaging("modified");
-          },
-        },
-      },
     },
     props.active !== false,
   );

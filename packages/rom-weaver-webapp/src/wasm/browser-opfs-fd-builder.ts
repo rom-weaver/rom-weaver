@@ -212,29 +212,9 @@ class PreparedWasiPreopenDirectory extends wasiShim.PreopenDirectory {
     const guestPath = joinGuestPath(this.mount.mountPath, pathStr);
     let entry = findEntryInDirectory(this.mount.contents, pathStr);
     if (!entry) {
-      if ((oflags & wasiShim.wasi.OFLAGS_CREAT) !== wasiShim.wasi.OFLAGS_CREAT) {
-        if (this.tracedMissingOpens < MAX_TRACED_MISSING_OPENS) {
-          this.tracedMissingOpens += 1;
-          // An empty mount can indicate that a worker resolved the wrong OPFS directory.
-          this.mount.trace?.(
-            `[browser-opfs] path open missing mount=${this.mount.mountPath} path=${basenameForTrace(pathStr)} entries=${this.mount.contents.size}`,
-          );
-        }
-        return { fd_obj: null, ret: wasiShim.wasi.ERRNO_NOENT };
-      }
-      if (!this.mount.isWritablePath(guestPath)) {
-        return { fd_obj: null, ret: wasiShim.wasi.ERRNO_ROFS };
-      }
-      const created = createInMemoryEntry(this.mount.contents, pathStr, {
-        directory: (oflags & wasiShim.wasi.OFLAGS_DIRECTORY) === wasiShim.wasi.OFLAGS_DIRECTORY,
-        mount: this.mount,
-      });
-      if (created !== wasiShim.wasi.ERRNO_SUCCESS) {
-        this.mount.trace?.(`[browser-opfs] path create failed path=${basenameForTrace(pathStr)} errno=${created}`);
-        return { fd_obj: null, ret: created };
-      }
-      entry = findEntryInDirectory(this.mount.contents, pathStr);
-      if (!entry) return { fd_obj: null, ret: wasiShim.wasi.ERRNO_IO };
+      const created = this.createMissingEntry(pathStr, guestPath, oflags);
+      if (typeof created === "number") return { fd_obj: null, ret: created };
+      entry = created;
     } else if ((oflags & wasiShim.wasi.OFLAGS_EXCL) === wasiShim.wasi.OFLAGS_EXCL) {
       return { fd_obj: null, ret: wasiShim.wasi.ERRNO_EXIST };
     } else if (!this.mount.isWritablePath(guestPath) && requestsWriteRights(fsRightsBase, oflags)) {
@@ -254,6 +234,30 @@ class PreparedWasiPreopenDirectory extends wasiShim.PreopenDirectory {
       );
     }
     return this.withMountDirectory(opened, pathStr);
+  }
+
+  /** Handle an open of a path with no entry: create the entry if O_CREAT asks for it, else return the errno. */
+  private createMissingEntry(pathStr: string, guestPath: string, oflags: number): wasiShim.Inode | number {
+    if ((oflags & wasiShim.wasi.OFLAGS_CREAT) !== wasiShim.wasi.OFLAGS_CREAT) {
+      if (this.tracedMissingOpens < MAX_TRACED_MISSING_OPENS) {
+        this.tracedMissingOpens += 1;
+        // An empty mount can indicate that a worker resolved the wrong OPFS directory.
+        this.mount.trace?.(
+          `[browser-opfs] path open missing mount=${this.mount.mountPath} path=${basenameForTrace(pathStr)} entries=${this.mount.contents.size}`,
+        );
+      }
+      return wasiShim.wasi.ERRNO_NOENT;
+    }
+    if (!this.mount.isWritablePath(guestPath)) return wasiShim.wasi.ERRNO_ROFS;
+    const created = createInMemoryEntry(this.mount.contents, pathStr, {
+      directory: (oflags & wasiShim.wasi.OFLAGS_DIRECTORY) === wasiShim.wasi.OFLAGS_DIRECTORY,
+      mount: this.mount,
+    });
+    if (created !== wasiShim.wasi.ERRNO_SUCCESS) {
+      this.mount.trace?.(`[browser-opfs] path create failed path=${basenameForTrace(pathStr)} errno=${created}`);
+      return created;
+    }
+    return findEntryInDirectory(this.mount.contents, pathStr) ?? wasiShim.wasi.ERRNO_IO;
   }
 
   /** Makes a directory fd opened under this mount remove files through the mount, not only the in-memory tree. */

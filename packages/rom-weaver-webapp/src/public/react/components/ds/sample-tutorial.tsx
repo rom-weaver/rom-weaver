@@ -19,7 +19,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import type { ComponentType, MouseEvent } from "react";
+import type { ComponentType, MouseEvent, ReactNode } from "react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createLogger } from "../../../../lib/logging.ts";
@@ -32,6 +32,7 @@ import {
   type GuidedSample,
   requestOnboardingDismiss,
 } from "../../guided-sample-start.ts";
+import type { Localizer } from "../../../../presentation/localization/index.ts";
 import { useRomWeaverSettings, useUiLocalizer } from "../../settings-context.tsx";
 import { SwapIcon } from "./swap-icon.tsx";
 
@@ -184,6 +185,27 @@ const findLift = (target: HTMLElement, selector: string) => {
   return null;
 };
 
+/** The box of the control lifted with the target, when the step has one. */
+const getLiftRect = (target: HTMLElement, selector: string | undefined) =>
+  selector ? findLift(target, selector)?.getBoundingClientRect() : undefined;
+
+const liftControl = (target: HTMLElement, selector: string) => {
+  // The swap control lives between two rows, so no single target can hold
+  // it. Lift its row, not the button: .swap-row sets a z-index of its own,
+  // so a lift on the button would be scoped inside that stacking context.
+  const lifted = findLift(target, selector);
+  lifted?.classList.add("sample-tutorial-lift");
+  return lifted;
+};
+
+const markCta = (target: HTMLElement, selector: string) => {
+  // A data attribute, not a class: React rewrites this button's className
+  // whenever its download state changes and would drop a class we added.
+  const cta = target.querySelector<HTMLElement>(selector);
+  cta?.setAttribute("data-guide-cta", "true");
+  return cta;
+};
+
 /** The nearest step past `from` in `direction` that is not skipped, or `from` when there is none. */
 const stepToward = (steps: readonly SampleTutorialStep[], from: number, direction: 1 | -1) => {
   for (let index = from + direction; index >= 0 && index < steps.length; index += direction) {
@@ -239,6 +261,8 @@ const GUIDE_RING_INSET = 7;
 type GuideRect = { bottom: number; height: number; left: number; top: number; width: number };
 
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const getRevealBehavior = (): ScrollBehavior => (prefersReducedMotion() ? "auto" : "smooth");
 
 /**
  * Starts a guide-card animation with the cancel rejection already absorbed.
@@ -377,6 +401,14 @@ const ringAroundTarget = (rect: GuideRect) => ({
 /** Desktop anchor breakpoint; explicit below placement and tall phone cards also anchor. */
 const GUIDE_ANCHOR_QUERY = "(min-width: 641px)";
 
+/** Opens the target's first closed menu on desktop, and returns its button. */
+const openDesktopMenu = (target: HTMLElement) => {
+  if (!window.matchMedia(GUIDE_ANCHOR_QUERY).matches) return null;
+  const button = target.querySelector<HTMLButtonElement>(".patch-menu-btn[aria-expanded='false']");
+  button?.click();
+  return button;
+};
+
 const clampWithin = (value: number, limit: number) =>
   Math.min(Math.max(value, GUIDE_MARGIN), Math.max(GUIDE_MARGIN, limit));
 
@@ -500,6 +532,64 @@ const pairInView = (rect: GuideRect, dialog: HTMLElement, placeAbove: boolean) =
   return top >= guideTopLimit() && bottom <= guideBottomLimit();
 };
 
+/** The card's edges when it sits below its row. `hangs` marks a phone card, which has no other side. */
+type HangingCard = { cardBottom: number; cardTop: number; hangs: boolean };
+
+/** How far to scroll so an anchored card and its row are in view. Returns 0 when both already are. */
+const scrollDeltaForAnchored = (
+  reveal: GuideRect,
+  dialog: HTMLElement,
+  placeAbove: boolean,
+  { cardBottom, cardTop, hangs }: HangingCard,
+) => {
+  if (pairInView(reveal, dialog, placeAbove)) return 0;
+  const top = scrollDeltaForPair(reveal, dialog, placeAbove);
+  if (placeAbove) return top;
+  // When the lifted control, the row and the card cannot all fit, the
+  // card below gets as much room as scrolling can give it without
+  // pushing the lifted control - the one the step asks the reader to
+  // use - or the row's top off the screen. Whatever is still short is
+  // the card overlapping the row's tail, never the control. A phone card
+  // never overlaps its row, so there the card itself has to come into
+  // view: only its own top is kept on screen.
+  const keep = hangs ? cardTop : reveal.top;
+  return Math.max(top, Math.min(cardBottom - guideBottomLimit(), keep - guideTopLimit()));
+};
+
+/**
+ * The page cannot scroll past either end, and a card placed for a scroll
+ * that falls short would miss its row by the difference. A page that
+ * reports no scrollable height is left to the scroll start check. A phone
+ * card hangs below its row, so placing it lengthens the page down to its
+ * spacer (see dropzone.css): the scroll that clears the dock is reachable
+ * even when the page as measured now ends above it. `hangingBottom` is that
+ * card's bottom edge.
+ */
+const getReachableDelta = (top: number, hangingBottom: number | null) => {
+  const pageEnd = hangingBottom === null ? 0 : window.scrollY + hangingBottom + dockHeight() + GUIDE_MARGIN;
+  const maxScroll = Math.max(document.documentElement.scrollHeight, pageEnd) - window.innerHeight;
+  return maxScroll > 0 ? Math.min(Math.max(top, -window.scrollY), maxScroll - window.scrollY) : top;
+};
+
+const getPreferredSide = (
+  target: HTMLElement,
+  lift: string | undefined,
+  placement: SampleTutorialStep["placement"],
+): GuideSide => {
+  // A control lifted above the row keeps the card below it, never over it.
+  const lifted = getLiftRect(target, lift);
+  if (lifted?.height && lifted.bottom <= target.getBoundingClientRect().top) return "below";
+  return placement ?? "bottom";
+};
+
+const unanchorCard = (dialog: HTMLElement | null) => {
+  if (!dialog) return;
+  delete dialog.dataset.anchored;
+  delete dialog.dataset.glide;
+  dialog.style.left = "";
+  dialog.style.top = "";
+};
+
 /** The row and the control lifted with it, as one box to keep on screen. */
 const unionRect = (rect: GuideRect, other: GuideRect | undefined): GuideRect => {
   // A hidden or `display: contents` lift reports an empty box and adds nothing.
@@ -509,6 +599,69 @@ const unionRect = (rect: GuideRect, other: GuideRect | undefined): GuideRect => 
   const left = Math.min(rect.left, other.left);
   const width = Math.max(rect.left + rect.width, other.left + other.width) - left;
   return { bottom, height: bottom - top, left, top, width };
+};
+
+/** How far the page has to scroll for a step's row and card to be in view, or 0 to stay put. */
+const getRevealShift = (
+  target: HTMLElement,
+  dialog: HTMLElement,
+  {
+    anchored,
+    desktop,
+    lift,
+    prefer,
+  }: { anchored: boolean; desktop: boolean; lift: string | undefined; prefer: GuideSide },
+) => {
+  const rect = target.getBoundingClientRect();
+  // The lifted control is part of the step - the view step's switch sits in
+  // the panel heading above the row - so the reveal keeps it in view too.
+  const reveal = unionRect(rect, getLiftRect(target, lift));
+  const placeAbove = desktop && shouldPlaceAbove(rect.height, prefer);
+  const hangs = anchored && !desktop;
+  const cardTop = rect.bottom + GUIDE_GAP;
+  const cardBottom = cardTop + dialog.getBoundingClientRect().height;
+  const top = anchored
+    ? scrollDeltaForAnchored(reveal, dialog, placeAbove, { cardBottom, cardTop, hangs })
+    : scrollDeltaForPinned(reveal, dialog);
+  const reachable = getReachableDelta(top, hangs ? cardBottom : null);
+  return Math.abs(reachable) > 1 ? reachable : 0;
+};
+
+/** A sample's link in the start menu. A plain click starts it here; any other opens its address. */
+const GuidedStartLink = ({
+  className,
+  href,
+  icon,
+  label,
+  loading,
+  onStart,
+}: {
+  className: string;
+  href: string;
+  icon: ReactNode;
+  label: string;
+  loading: boolean;
+  onStart: () => void;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <a
+      aria-busy={loading}
+      aria-disabled={loading || undefined}
+      className={`sample-tutorial-start-action ${className}`}
+      href={href}
+      onClick={(event) => {
+        if (!isPlainLeftClick(event)) return;
+        event.preventDefault();
+        if (!loading) onStart();
+      }}
+    >
+      <span aria-hidden="true" className="sample-tutorial-start-action-icon">
+        {icon}
+      </span>
+      {loading ? localizer.message("ui.tutorial.loading") : label}
+    </a>
+  );
 };
 
 const SampleTutorialStart = ({
@@ -621,66 +774,42 @@ const SampleTutorialStart = ({
           <span aria-hidden="true" className="sample-tutorial-start-head mono">
             {localizer.message("ui.tutorial.start")}
           </span>
-          <a
-            aria-busy={loading}
-            aria-disabled={loading || undefined}
-            className="sample-tutorial-start-action sample-tutorial-start-primary"
+          <GuidedStartLink
+            className="sample-tutorial-start-primary"
             href={guideHref}
-            onClick={(event) => {
-              if (!isPlainLeftClick(event)) return;
-              event.preventDefault();
-              if (!loading) {
-                setOpen(false);
-                onStart();
-              }
+            icon={<StartIcon />}
+            label={label}
+            loading={loading}
+            onStart={() => {
+              setOpen(false);
+              onStart();
             }}
-          >
-            <span aria-hidden="true" className="sample-tutorial-start-action-icon">
-              <StartIcon />
-            </span>
-            {loading ? localizer.message("ui.tutorial.loading") : label}
-          </a>
+          />
           {secondaryLabel && onSecondaryStart && secondaryHref ? (
-            <a
-              aria-busy={loading}
-              aria-disabled={loading || undefined}
-              className="sample-tutorial-start-action sample-tutorial-start-secondary"
+            <GuidedStartLink
+              className="sample-tutorial-start-secondary"
               href={secondaryHref}
-              onClick={(event) => {
-                if (!isPlainLeftClick(event)) return;
-                event.preventDefault();
-                if (!loading) {
-                  setOpen(false);
-                  onSecondaryStart();
-                }
+              icon={<SecondaryIcon />}
+              label={secondaryLabel}
+              loading={loading}
+              onStart={() => {
+                setOpen(false);
+                onSecondaryStart();
               }}
-            >
-              <span aria-hidden="true" className="sample-tutorial-start-action-icon">
-                <SecondaryIcon />
-              </span>
-              {loading ? localizer.message("ui.tutorial.loading") : secondaryLabel}
-            </a>
+            />
           ) : null}
           {instantSample ? (
-            <a
-              aria-busy={loading}
-              aria-disabled={loading || undefined}
-              className="sample-tutorial-start-action sample-tutorial-start-instant"
+            <GuidedStartLink
+              className="sample-tutorial-start-instant"
               href={instantSample.href}
-              onClick={(event) => {
-                if (!isPlainLeftClick(event)) return;
-                event.preventDefault();
-                if (!loading) {
-                  setOpen(false);
-                  instantSample.onStart();
-                }
+              icon={<Upload />}
+              label={instantSample.label}
+              loading={loading}
+              onStart={() => {
+                setOpen(false);
+                instantSample.onStart();
               }}
-            >
-              <span aria-hidden="true" className="sample-tutorial-start-action-icon">
-                <Upload />
-              </span>
-              {loading ? localizer.message("ui.tutorial.loading") : instantSample.label}
-            </a>
+            />
           ) : null}
           {documentation ? (
             <a className="sample-tutorial-start-action sample-tutorial-start-guide" href={documentation.href}>
@@ -715,6 +844,288 @@ const SampleTutorialStart = ({
   );
 };
 
+const TutorialPips = ({ stepIndex, steps }: { stepIndex: number; steps: readonly SampleTutorialStep[] }) => (
+  <span aria-hidden="true" className="sample-tutorial-pips">
+    {steps.map((candidate, index) => (
+      <i data-state={index < stepIndex ? "done" : index === stepIndex ? "current" : undefined} key={candidate.title} />
+    ))}
+  </span>
+);
+
+const TutorialViewOption = ({
+  current,
+  label,
+  onSelect,
+  summary,
+}: {
+  current: boolean;
+  label: string;
+  onSelect: () => void;
+  summary: string;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <button aria-pressed={current} data-current={current ? "true" : undefined} onClick={onSelect} type="button">
+      <strong>
+        {label}
+        {current ? " " : null}
+        {current ? <em className="mono">{localizer.message("ui.tutorial.view.current")}</em> : null}
+      </strong>{" "}
+      <span>{summary}</span>
+    </button>
+  );
+};
+
+/** The Simple and Detailed views side by side, with the live one marked. */
+const TutorialViewCompare = ({
+  detailedViewEnabled,
+  onSelectView,
+}: {
+  detailedViewEnabled: boolean;
+  onSelectView: (detailed: boolean) => void;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <div className="sample-tutorial-compare">
+      {/* Named by their content: the summary is visible text, so a
+          shorter aria-label could not contain it. The whitespace keeps
+          the parts separate words; the grid and flex layouts drop it. */}
+      <TutorialViewOption
+        current={!detailedViewEnabled}
+        label={localizer.message("ui.tutorial.view.simple")}
+        onSelect={() => onSelectView(false)}
+        summary={localizer.message("ui.tutorial.view.simpleSummary")}
+      />
+      <TutorialViewOption
+        current={detailedViewEnabled}
+        label={localizer.message("ui.view.detailed")}
+        onSelect={() => onSelectView(true)}
+        summary={localizer.message("ui.tutorial.view.detailedSummary")}
+      />
+    </div>
+  );
+};
+
+type TutorialDownload = { href: string; name: string };
+
+const TutorialPractice = ({ download }: { download: TutorialDownload }) => {
+  const localizer = useUiLocalizer();
+  return (
+    <>
+      <TutorialInputDemo />
+      <p className="sample-tutorial-practice">
+        <span>{localizer.message("ui.tutorial.practiceFiles")}</span>
+        <a className="btn ghost slim" download={download.name} href={download.href}>
+          <Download aria-hidden="true" />
+          {localizer.message("ui.tutorial.downloadPractice", { file: download.name })}
+        </a>
+      </p>
+    </>
+  );
+};
+
+const TutorialLoadingBar = () => {
+  const localizer = useUiLocalizer();
+  return (
+    <div
+      aria-label={localizer.message("ui.tutorial.loadingProgress")}
+      aria-valuetext={localizer.message("ui.tutorial.preparingProgress")}
+      className="sample-tutorial-progress"
+      role="progressbar"
+    >
+      <span />
+    </div>
+  );
+};
+
+const TutorialActionList = ({
+  actions,
+  labelId,
+}: {
+  actions: NonNullable<SampleTutorialStep["actions"]>;
+  labelId: string;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <>
+      <span className="sample-tutorial-action-label mono" id={labelId}>
+        {localizer.message("ui.tutorial.actions")}
+      </span>
+      <ul aria-labelledby={labelId} className="sample-tutorial-action-list">
+        {actions.map(([action, label]) => {
+          const Icon = ACTION_ICONS[action];
+          return (
+            <li key={label}>
+              <span aria-hidden="true" className="sample-tutorial-action-icon">
+                <Icon />
+              </span>
+              {label}
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+};
+
+/** The attributes the stylesheet reads to place the card. Until the steps show, it keeps its default place. */
+const getStepAttributes = (live: boolean, stepIndex: number, steps: readonly SampleTutorialStep[]) =>
+  live
+    ? {
+        "data-placement": steps[stepIndex]?.placement ?? "bottom",
+        "data-step": stepIndex + 1,
+        "data-step-count": steps.length,
+      }
+    : { "data-placement": "bottom" };
+
+const getStepBody = (step: SampleTutorialStep, detailedViewEnabled: boolean, localizer: Localizer) => {
+  if (!step.view) return step.body;
+  const viewBody = localizer.message(
+    detailedViewEnabled ? "ui.tutorial.view.detailedBody" : "ui.tutorial.view.simpleBody",
+  );
+  return [step.body, viewBody].filter(Boolean).join(" ");
+};
+
+const getStepTryIt = (step: SampleTutorialStep, detailedViewEnabled: boolean, localizer: Localizer) => {
+  if (!step.view) return step.tryIt;
+  return localizer.message(detailedViewEnabled ? "ui.tutorial.view.detailedTryIt" : "ui.tutorial.view.simpleTryIt");
+};
+
+/** The card's text for one step, or for the wait before the first one. */
+const TutorialCopy = ({
+  actionsLabelId,
+  bodyId,
+  detailedViewEnabled,
+  download,
+  error,
+  live,
+  loadingBody,
+  onSelectView,
+  step,
+  stepIndex,
+  steps,
+  titleId,
+  tryIt,
+}: {
+  actionsLabelId: string;
+  bodyId: string;
+  detailedViewEnabled: boolean;
+  download?: TutorialDownload;
+  error: string;
+  live: boolean;
+  loadingBody: string;
+  onSelectView: (detailed: boolean) => void;
+  step: SampleTutorialStep;
+  stepIndex: number;
+  steps: readonly SampleTutorialStep[];
+  titleId: string;
+  tryIt?: string;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <div className="sample-tutorial-copy">
+      <div className="sample-tutorial-kicker-row">
+        <span className="sample-tutorial-kicker">
+          {live
+            ? localizer.message("ui.tutorial.step", { step: stepIndex + 1, total: steps.length })
+            : localizer.message("ui.tutorial.preparing")}
+        </span>
+        {live ? <TutorialPips stepIndex={stepIndex} steps={steps} /> : null}
+      </div>
+      <h2 id={titleId}>{live ? step.title : localizer.message("ui.tutorial.loadingTitle")}</h2>
+      <p className="sample-tutorial-body" id={bodyId}>
+        {live ? getStepBody(step, detailedViewEnabled, localizer) : loadingBody}
+      </p>
+      {live && step.view ? (
+        <TutorialViewCompare detailedViewEnabled={detailedViewEnabled} onSelectView={onSelectView} />
+      ) : null}
+      {live && tryIt ? (
+        <p className="sample-tutorial-try">
+          <b className="mono">{localizer.message("ui.tutorial.tryIt")}</b>
+          <span>{tryIt}</span>
+        </p>
+      ) : null}
+      {live && stepIndex === 0 && download ? <TutorialPractice download={download} /> : null}
+      {error ? (
+        <p className="sample-tutorial-error" role="status">
+          {error}
+        </p>
+      ) : null}
+      {live ? null : <TutorialLoadingBar />}
+      {live && step.actions?.length ? <TutorialActionList actions={step.actions} labelId={actionsLabelId} /> : null}
+    </div>
+  );
+};
+
+const TutorialActions = ({
+  bodyId,
+  busy,
+  detailsOpen,
+  finalStep,
+  firstStep,
+  foldable,
+  moving,
+  onBack,
+  onNext,
+  onToggleDetails,
+  waiting,
+}: {
+  bodyId: string;
+  busy: boolean;
+  detailsOpen: boolean;
+  finalStep: boolean;
+  firstStep: boolean;
+  foldable: boolean;
+  moving: boolean;
+  onBack: () => void;
+  onNext: () => void;
+  onToggleDetails: () => void;
+  /** The step is locked, and only the reader's own action unlocks it. */
+  waiting: boolean;
+}) => {
+  const localizer = useUiLocalizer();
+  const nextLabel = finalStep ? localizer.message("ui.tutorial.done") : localizer.message("ui.tutorial.continue");
+  return (
+    <>
+      <button
+        aria-disabled={moving || firstStep ? "true" : undefined}
+        className="btn ghost slim"
+        onClick={onBack}
+        type="button"
+      >
+        {localizer.message("ui.tutorial.back")}
+      </button>
+      {/* Sits between the buttons rather than on a line of its own, so it
+          costs the card no height; phones drop it for the ✕ alone. */}
+      <p className="sample-tutorial-end-hint">{localizer.message("ui.tutorial.endHint")}</p>
+      {/* Phones only, in the slot the end hint leaves free. It steps aside
+          while Continue shows its loading label, which needs the whole row
+          on a narrow phone. */}
+      {foldable && !busy ? (
+        <button
+          aria-controls={bodyId}
+          aria-expanded={detailsOpen}
+          className="sample-tutorial-more"
+          onClick={onToggleDetails}
+          type="button"
+        >
+          {localizer.message(detailsOpen ? "ui.tutorial.less" : "ui.tutorial.more")}
+          <ChevronDown aria-hidden="true" />
+        </button>
+      ) : null}
+      <button
+        aria-busy={busy || undefined}
+        aria-disabled={busy || waiting ? "true" : undefined}
+        className="btn primary slim sample-tutorial-next"
+        onClick={onNext}
+        type="button"
+      >
+        {busy ? localizer.message("ui.tutorial.loading") : nextLabel}
+      </button>
+    </>
+  );
+};
+
 const SampleTutorial = ({
   download,
   error = "",
@@ -725,7 +1136,7 @@ const SampleTutorial = ({
 }: {
   /** The guide's practice files, offered on its first step for readers who
       want their own copy - to add by hand, or to keep. */
-  download?: { href: string; name: string };
+  download?: TutorialDownload;
   /** Why the practice files did not load; shown on the card. */
   error?: string;
   loadingBody: string;
@@ -917,22 +1328,10 @@ const SampleTutorial = ({
       // Drawers stay as the reader left them: opened, the optional download
       // jobs and every Checks list stretch the row the step describes, so a
       // step's Try it names the one worth opening instead.
-      if (stepOpenMenu && window.matchMedia(GUIDE_ANCHOR_QUERY).matches) {
-        openedMenu = target.querySelector<HTMLButtonElement>(".patch-menu-btn[aria-expanded='false']");
-        openedMenu?.click();
-      }
-      if (stepLift) {
-        // The swap control lives between two rows, so no single target can hold
-        // it. Lift its row, not the button: .swap-row sets a z-index of its own,
-        // so a lift on the button would be scoped inside that stacking context.
-        lifted = findLift(target, stepLift);
-        lifted?.classList.add("sample-tutorial-lift");
-      }
+      if (stepOpenMenu) openedMenu = openDesktopMenu(target);
+      if (stepLift) lifted = liftControl(target, stepLift);
       if (stepCta) {
-        // A data attribute, not a class: React rewrites this button's className
-        // whenever its download state changes and would drop a class we added.
-        cta = target.querySelector<HTMLElement>(stepCta);
-        cta?.setAttribute("data-guide-cta", "true");
+        cta = markCta(target, stepCta);
         removeCtaEndListener = bindFinalCta(cta, stepIndex === steps.length - 1, () => endGuideRef.current());
       }
       return true;
@@ -944,10 +1343,8 @@ const SampleTutorial = ({
       lifted?.classList.remove("sample-tutorial-lift");
       target?.classList.remove("sample-tutorial-target");
       stage?.classList.remove("sample-tutorial-stage");
-      if (target) {
-        if (previousDescription) target.setAttribute("aria-describedby", previousDescription);
-        else target.removeAttribute("aria-describedby");
-      }
+      if (previousDescription) target?.setAttribute("aria-describedby", previousDescription);
+      else target?.removeAttribute("aria-describedby");
       target = stage = cta = lifted = openedMenu = null;
       removeCtaEndListener = null;
     };
@@ -983,13 +1380,6 @@ const SampleTutorial = ({
     // placement that follows, finding the new row already on screen, never
     // scrolls back.
     if (targetEl && stepTarget && !targetEl.matches(stepTarget)) return;
-    const unanchor = () => {
-      if (!dialog) return;
-      delete dialog.dataset.anchored;
-      delete dialog.dataset.glide;
-      dialog.style.left = "";
-      dialog.style.top = "";
-    };
     // Fades the card back in wherever the placement below just put it. A step
     // that anchors to a row waits for that placement; one without a row has
     // nothing to wait for and must not be left parked invisible.
@@ -1008,7 +1398,7 @@ const SampleTutorial = ({
       );
     };
     if (!(targetEl && dialog && ring)) {
-      unanchor();
+      unanchorCard(dialog);
       if (!stepTarget) {
         arrive();
         return;
@@ -1019,14 +1409,9 @@ const SampleTutorial = ({
       const wait = window.setTimeout(arrive, GUIDE_TARGET_WAIT_MS);
       return () => window.clearTimeout(wait);
     }
-    // A control lifted above the row keeps the card below it, never over it.
-    const liftedAbove = stepLift ? findLift(targetEl, stepLift)?.getBoundingClientRect() : undefined;
-    const prefer: GuideSide =
-      liftedAbove?.height && liftedAbove.bottom <= targetEl.getBoundingClientRect().top
-        ? "below"
-        : (stepPlacement ?? "bottom");
+    const prefer = getPreferredSide(targetEl, stepLift, stepPlacement);
     const desktop = window.matchMedia(GUIDE_ANCHOR_QUERY);
-    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    const behavior = getRevealBehavior();
     let settle = 0;
     let scrollStart = 0;
     let revealsLeft = GUIDE_REVEALS;
@@ -1079,7 +1464,7 @@ const SampleTutorial = ({
       // where it lands, so a transition here would slide it under its own
       // arrival - and on the first step there is no previous anchor to slide from.
       if (!card) {
-        unanchor();
+        unanchorCard(dialog);
         return;
       }
       dialog.dataset.anchored = "true";
@@ -1094,41 +1479,12 @@ const SampleTutorial = ({
     // row a step describes.
     const placeAndReveal = (glide: boolean, retrying = false) => {
       if (!retrying) cutShortRetries = 1;
-      const rect = targetEl.getBoundingClientRect();
-      // The lifted control is part of the step - the view step's switch sits in
-      // the panel heading above the row - so the reveal keeps it in view too.
-      const lifted = stepLift ? findLift(targetEl, stepLift)?.getBoundingClientRect() : undefined;
-      const reveal = unionRect(rect, lifted);
-      const placeAbove = desktop.matches && shouldPlaceAbove(rect.height, prefer);
-      const cardTop = rect.bottom + GUIDE_GAP;
-      const cardBottom = cardTop + dialog.getBoundingClientRect().height;
-      const hangs = anchorCard() && !desktop.matches;
-      let top = 0;
-      if (!anchorCard()) top = scrollDeltaForPinned(reveal, dialog);
-      else if (!pairInView(reveal, dialog, placeAbove)) {
-        top = scrollDeltaForPair(reveal, dialog, placeAbove);
-        // When the lifted control, the row and the card cannot all fit, the
-        // card below gets as much room as scrolling can give it without
-        // pushing the lifted control - the one the step asks the reader to
-        // use - or the row's top off the screen. Whatever is still short is
-        // the card overlapping the row's tail, never the control. A phone card
-        // never overlaps its row, so there the card itself has to come into
-        // view: only its own top is kept on screen.
-        if (!placeAbove) {
-          const keep = hangs ? cardTop : reveal.top;
-          top = Math.max(top, Math.min(cardBottom - guideBottomLimit(), keep - guideTopLimit()));
-        }
-      }
-      // The page cannot scroll past either end, and a card placed for a scroll
-      // that falls short would miss its row by the difference. A page that
-      // reports no scrollable height is left to the start check below. A phone
-      // card hangs below its row, so placing it lengthens the page down to its
-      // spacer (see dropzone.css): the scroll that clears the dock is reachable
-      // even when the page as measured now ends above it.
-      const pageEnd = hangs ? window.scrollY + cardBottom + dockHeight() + GUIDE_MARGIN : 0;
-      const maxScroll = Math.max(document.documentElement.scrollHeight, pageEnd) - window.innerHeight;
-      const reachable = maxScroll > 0 ? Math.min(Math.max(top, -window.scrollY), maxScroll - window.scrollY) : top;
-      const shift = Math.abs(reachable) > 1 ? reachable : 0;
+      const shift = getRevealShift(targetEl, dialog, {
+        anchored: anchorCard(),
+        desktop: desktop.matches,
+        lift: stepLift,
+        prefer,
+      });
       const from = window.scrollY;
       revealTo = shift ? from + shift : null;
       place(glide, shift);
@@ -1231,18 +1587,29 @@ const SampleTutorial = ({
   const firstStep = stepToward(steps, stepIndex, -1) === stepIndex;
   const finalStep = live && stepToward(steps, stepIndex, 1) === stepIndex;
   const copyKey = live ? stepIndex : "loading";
-  const viewBody = localizer.message(
-    detailedViewEnabled ? "ui.tutorial.view.detailedBody" : "ui.tutorial.view.simpleBody",
-  );
-  const stepBody = step.view ? [step.body, viewBody].filter(Boolean).join(" ") : step.body;
   const locked = live && !!step.locked;
   const busy = live && (!!step.busy || advanceFrom === stepIndex);
-  const stepTryIt = step.view
-    ? localizer.message(detailedViewEnabled ? "ui.tutorial.view.detailedTryIt" : "ui.tutorial.view.simpleTryIt")
-    : step.tryIt;
+  const stepTryIt = getStepTryIt(step, detailedViewEnabled, localizer);
   // Without a Try it the body is the step's only instruction, so it never folds.
   const foldable = live && !!stepTryIt;
-  const currentLabel = localizer.message("ui.tutorial.view.current");
+  const goBack = () => {
+    if (moving || firstStep) return;
+    beginMove(() => setStepIndex((current) => stepToward(stepsRef.current, current, -1)));
+  };
+  const goNext = () => {
+    // A second press mid-handoff would cancel the exit the first one
+    // started, stranding the card invisible on a step it never left.
+    if (moving || busy) return;
+    if (locked) {
+      if (!step.onContinue) return;
+      setAdvanceFrom(stepIndex);
+      step.onContinue();
+      return;
+    }
+    if (finalStep) endGuide();
+    else beginMove(() => setStepIndex((current) => stepToward(stepsRef.current, current, 1)));
+  };
+
   const layer = (
     <div className="sample-tutorial-layer">
       <div aria-hidden="true" className="sample-tutorial-scrim" />
@@ -1258,9 +1625,7 @@ const SampleTutorial = ({
         data-folded={foldable && !detailsOpen ? "true" : undefined}
         data-loading={live ? undefined : "true"}
         data-moving={moving ? "true" : undefined}
-        data-placement={live ? (step.placement ?? "bottom") : "bottom"}
-        data-step={live ? stepIndex + 1 : undefined}
-        data-step-count={live ? steps.length : undefined}
+        {...getStepAttributes(live, stepIndex, steps)}
         ref={dialogRef}
         role="dialog"
         tabIndex={-1}
@@ -1278,173 +1643,39 @@ const SampleTutorial = ({
             inside it is keyed per step. */}
         <section aria-label={instructionsLabel} className="sample-tutorial-copy-area">
           <div aria-live="polite" className="sample-tutorial-live">
-            <div className="sample-tutorial-copy" key={copyKey}>
-              <div className="sample-tutorial-kicker-row">
-                <span className="sample-tutorial-kicker">
-                  {live
-                    ? localizer.message("ui.tutorial.step", { step: stepIndex + 1, total: steps.length })
-                    : localizer.message("ui.tutorial.preparing")}
-                </span>
-                {live ? (
-                  <span aria-hidden="true" className="sample-tutorial-pips">
-                    {steps.map((candidate, index) => (
-                      <i
-                        data-state={index < stepIndex ? "done" : index === stepIndex ? "current" : undefined}
-                        key={candidate.title}
-                      />
-                    ))}
-                  </span>
-                ) : null}
-              </div>
-              <h2 id={titleId}>{live ? step.title : localizer.message("ui.tutorial.loadingTitle")}</h2>
-              <p className="sample-tutorial-body" id={bodyId}>
-                {live ? stepBody : loadingBody}
-              </p>
-              {live && step.view ? (
-                <div className="sample-tutorial-compare">
-                  {/* Named by their content: the summary is visible text, so a
-                      shorter aria-label could not contain it. The whitespace keeps
-                      the parts separate words; the grid and flex layouts drop it. */}
-                  <button
-                    aria-pressed={!detailedViewEnabled}
-                    data-current={detailedViewEnabled ? undefined : "true"}
-                    onClick={() => selectView(false)}
-                    type="button"
-                  >
-                    <strong>
-                      {localizer.message("ui.tutorial.view.simple")}
-                      {detailedViewEnabled ? null : " "}
-                      {detailedViewEnabled ? null : <em className="mono">{currentLabel}</em>}
-                    </strong>{" "}
-                    <span>{localizer.message("ui.tutorial.view.simpleSummary")}</span>
-                  </button>
-                  <button
-                    aria-pressed={detailedViewEnabled}
-                    data-current={detailedViewEnabled ? "true" : undefined}
-                    onClick={() => selectView(true)}
-                    type="button"
-                  >
-                    <strong>
-                      {localizer.message("ui.view.detailed")}
-                      {detailedViewEnabled ? " " : null}
-                      {detailedViewEnabled ? <em className="mono">{currentLabel}</em> : null}
-                    </strong>{" "}
-                    <span>{localizer.message("ui.tutorial.view.detailedSummary")}</span>
-                  </button>
-                </div>
-              ) : null}
-              {live && stepTryIt ? (
-                <p className="sample-tutorial-try">
-                  <b className="mono">{localizer.message("ui.tutorial.tryIt")}</b>
-                  <span>{stepTryIt}</span>
-                </p>
-              ) : null}
-              {live && stepIndex === 0 && download ? <TutorialInputDemo /> : null}
-              {live && stepIndex === 0 && download ? (
-                <p className="sample-tutorial-practice">
-                  <span>{localizer.message("ui.tutorial.practiceFiles")}</span>
-                  <a className="btn ghost slim" download={download.name} href={download.href}>
-                    <Download aria-hidden="true" />
-                    {localizer.message("ui.tutorial.downloadPractice", { file: download.name })}
-                  </a>
-                </p>
-              ) : null}
-              {error ? (
-                <p className="sample-tutorial-error" role="status">
-                  {error}
-                </p>
-              ) : null}
-              {live ? null : (
-                <div
-                  aria-label={localizer.message("ui.tutorial.loadingProgress")}
-                  aria-valuetext={localizer.message("ui.tutorial.preparingProgress")}
-                  className="sample-tutorial-progress"
-                  role="progressbar"
-                >
-                  <span />
-                </div>
-              )}
-              {live && step.actions?.length ? (
-                <span className="sample-tutorial-action-label mono" id={actionsLabelId}>
-                  {localizer.message("ui.tutorial.actions")}
-                </span>
-              ) : null}
-              {live && step.actions?.length ? (
-                <ul aria-labelledby={actionsLabelId} className="sample-tutorial-action-list">
-                  {step.actions.map(([action, label]) => {
-                    const Icon = ACTION_ICONS[action];
-                    return (
-                      <li key={label}>
-                        <span aria-hidden="true" className="sample-tutorial-action-icon">
-                          <Icon />
-                        </span>
-                        {label}
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : null}
-            </div>
+            <TutorialCopy
+              actionsLabelId={actionsLabelId}
+              bodyId={bodyId}
+              detailedViewEnabled={detailedViewEnabled}
+              download={download}
+              error={error}
+              key={copyKey}
+              live={live}
+              loadingBody={loadingBody}
+              onSelectView={selectView}
+              step={step}
+              stepIndex={stepIndex}
+              steps={steps}
+              tryIt={stepTryIt}
+              titleId={titleId}
+            />
           </div>
         </section>
         <div className="sample-tutorial-actions">
           {live ? (
-            <button
-              aria-disabled={moving || firstStep ? "true" : undefined}
-              className="btn ghost slim"
-              onClick={() => {
-                if (moving || firstStep) return;
-                beginMove(() => setStepIndex((current) => stepToward(stepsRef.current, current, -1)));
-              }}
-              type="button"
-            >
-              {localizer.message("ui.tutorial.back")}
-            </button>
-          ) : null}
-          {/* Sits between the buttons rather than on a line of its own, so it
-              costs the card no height; phones drop it for the ✕ alone. */}
-          {live ? <p className="sample-tutorial-end-hint">{localizer.message("ui.tutorial.endHint")}</p> : null}
-          {/* Phones only, in the slot the end hint leaves free. It steps aside
-              while Continue shows its loading label, which needs the whole row
-              on a narrow phone. */}
-          {foldable && !busy ? (
-            <button
-              aria-controls={bodyId}
-              aria-expanded={detailsOpen}
-              className="sample-tutorial-more"
-              onClick={() => setDetailsOpen((open) => !open)}
-              type="button"
-            >
-              {localizer.message(detailsOpen ? "ui.tutorial.less" : "ui.tutorial.more")}
-              <ChevronDown aria-hidden="true" />
-            </button>
-          ) : null}
-          {live ? (
-            <button
-              aria-busy={busy || undefined}
-              aria-disabled={busy || (locked && !step.onContinue) ? "true" : undefined}
-              className="btn primary slim sample-tutorial-next"
-              onClick={() => {
-                // A second press mid-handoff would cancel the exit the first one
-                // started, stranding the card invisible on a step it never left.
-                if (moving || busy) return;
-                if (locked) {
-                  if (!step.onContinue) return;
-                  setAdvanceFrom(stepIndex);
-                  step.onContinue();
-                  return;
-                }
-                if (finalStep) endGuide();
-                else beginMove(() => setStepIndex((current) => stepToward(stepsRef.current, current, 1)));
-              }}
-              type="button"
-            >
-              {busy
-                ? localizer.message("ui.tutorial.loading")
-                : finalStep
-                  ? localizer.message("ui.tutorial.done")
-                  : localizer.message("ui.tutorial.continue")}
-            </button>
+            <TutorialActions
+              bodyId={bodyId}
+              busy={busy}
+              detailsOpen={detailsOpen}
+              finalStep={finalStep}
+              foldable={foldable}
+              firstStep={firstStep}
+              moving={moving}
+              onBack={goBack}
+              onNext={goNext}
+              onToggleDetails={() => setDetailsOpen((open) => !open)}
+              waiting={locked && !step.onContinue}
+            />
           ) : null}
         </div>
       </div>

@@ -1,6 +1,6 @@
 # How to apply an IPS patch to a ROM online
 
-Apply an IPS patch to a ROM online with rom-weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. An IPS patch cannot tell which ROM it expects, so check the ROM first.
+Apply an IPS patch to a ROM online with rom-weaver's [IPS patcher](https://rom-weaver.com/apply-rom-patches). An IPS patch cannot tell which ROM it expects, so check the ROM first.
 
 Files stay on your device.
 
@@ -96,4 +96,4 @@ After Apply finishes, choose **Play it** to play the result in the browser. [Tes
 - [Create a ROM patch](create-rom-patches.md): publish your own IPS.
 - [IPS and other formats compared](../explanation/patch-formats.md#ips-and-ips32): why IPS has no checks.
 - [Apply patches with the CLI](cli-apply.md): the same work from a terminal.
-- Other formats: [BPS](apply-bps-patch-browser.md), [UPS](apply-ups-patch-browser.md), [xdelta](apply-xdelta-patch-browser.md), and [the rest](apply-rom-patches.md).
+- Other formats: [BPS](apply-bps-patch-browser.md), [UPS](apply-ups-patch-browser.md), and [xdelta](apply-xdelta-patch-browser.md). For the rest, see [how to patch a ROM](apply-rom-patches.md).

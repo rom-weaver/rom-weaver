@@ -9,6 +9,7 @@ import { createRomWeaverCommand } from "../../wasm/index.ts";
 import { parseRvzBlockSize } from "../../platform/shared/compression-options.ts";
 import type { CompressionLevelProfile } from "../../wasm/index.ts";
 import { getRomWeaverRunEventDetails } from "../../workers/rom-weaver/rom-weaver-run-events.ts";
+import { omitUndefined } from "../omit-undefined.ts";
 import { getPathBaseName } from "../path-utils.ts";
 import {
   isChdCompressionFormat,
@@ -28,6 +29,7 @@ import {
   getRunResultWarnings,
   getTerminalEvent,
 } from "./run-result-parsing.ts";
+import { toStringValue } from "./strict-wire-values.ts";
 import { runRomWeaverJson, relaySimpleProgress } from "./wasm-command-shared.ts";
 
 // Build the `--filter rom|patch` payload field from the two legacy booleans.
@@ -268,30 +270,28 @@ const runRomWeaverProbeWorker = async (
   ensureRomWeaverSuccess(result, "Container probe failed");
   const terminal = getTerminalEvent(result);
   const details = asRecord(terminal ? getRomWeaverRunEventDetails(terminal) : null);
-  const platform = typeof details?.platform === "string" ? details.platform.trim() : "";
-  const gameId = typeof details?.game_id === "string" ? details.game_id.trim() : "";
-  const discId = typeof details?.disc_id === "string" ? details.disc_id.trim() : "";
-  const chd = getChdProbeDetails(details?.chd);
-  const pbp = getPbpProbeDetails(details?.pbp);
+  return {
+    entries: getContainerEntriesFromProbe(result),
+    ...readProbeMetadata(details),
+  };
+};
+
+const readProbeMetadata = (details: Record<string, unknown> | null): Omit<CompressionProbeResult, "entries"> => {
   const container = asRecord(details?.container);
-  const discFormat = typeof details?.disc_format === "string" ? details.disc_format.trim() : "";
   const recommendedFormat = String(
     container?.recommended_compress_format ?? details?.recommended_compress_format ?? "",
   ).trim();
-  const chdCreateMode = typeof details?.chd_create_mode === "string" ? details.chd_create_mode.trim() : "";
-  const trimMembers = getTrimMemberProbeDetails(details?.trim_members);
-  return {
-    entries: getContainerEntriesFromProbe(result),
-    ...(trimMembers ? { trimMembers } : {}),
-    ...(chdCreateMode ? { chdCreateMode } : {}),
-    ...(platform ? { platform } : {}),
-    ...(discFormat ? { discFormat } : {}),
-    ...(recommendedFormat ? { recommendedFormat } : {}),
-    ...(gameId ? { gameId } : {}),
-    ...(discId ? { discId } : {}),
-    ...(chd ? { chd } : {}),
-    ...(pbp ? { pbp } : {}),
-  };
+  return omitUndefined<Omit<CompressionProbeResult, "entries">>({
+    trimMembers: getTrimMemberProbeDetails(details?.trim_members),
+    chdCreateMode: toStringValue(details?.chd_create_mode),
+    platform: toStringValue(details?.platform),
+    discFormat: toStringValue(details?.disc_format),
+    recommendedFormat: recommendedFormat || undefined,
+    gameId: toStringValue(details?.game_id),
+    discId: toStringValue(details?.disc_id),
+    chd: getChdProbeDetails(details?.chd),
+    pbp: getPbpProbeDetails(details?.pbp),
+  });
 };
 
 const getTrimMemberProbeDetails = (value: unknown): CompressionProbeResult["trimMembers"] | undefined => {

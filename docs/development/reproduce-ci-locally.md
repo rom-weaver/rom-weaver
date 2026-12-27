@@ -214,7 +214,7 @@ Run focused or broad mutation evidence:
 ```bash
 mise run quality-mutation diff main
 mise run quality-mutation broad
-mise run quality-mutation broad 0/64
+mise run quality-mutation broad 0/98
 mise run quality-mutation wide 0/240
 mise run quality-mutation list
 ```

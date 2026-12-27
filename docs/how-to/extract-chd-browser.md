@@ -23,8 +23,6 @@ DVDs produce ISO, CDs BIN/CUE, and Dreamcast GD-ROMs GDI with tracks.
 3. For a multi-track CD, choose **One BIN file** or **One BIN file per track**.
 4. Wait until the extracted files appear in **Files**.
 
-On this page, use **Choose a CHD or RVZ file**, or drop the file here. Either opens Extract with it.
-
 Extract accepts one archive or disc image. Cancel from the progress bar; select **Extract again** to restart.
 
 <figure class="docs-screenshot">
@@ -70,4 +68,4 @@ The [synthetic disc tutorial](../tutorials/patch-compressed-disc.md) supplies a 
 
 For your disc, confirm all tracks are present and test the emulator before removing the CHD. A CD yielding BIN/CUE rather than ISO is expected.
 
-To compress the disc again, follow [Convert ISO to CHD](convert-to-chd-browser.md) or [Convert BIN/CUE to CHD](convert-to-chd-browser.md#convert-a-bincue-disc-to-chd). For other inputs, follow [Extract files](extract-files-browser.md).
+To compress the disc again, use the [CHD converter](convert-to-chd-browser.md) or follow [Convert BIN/CUE to CHD](convert-to-chd-browser.md#convert-a-bincue-disc-to-chd). For other inputs, follow [Extract files](extract-files-browser.md).
