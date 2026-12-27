@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   configureBrowserAssetBaseUrl: vi.fn(),
+  prepareDiscEmulatorBundle: vi.fn(),
   preparePbpEmulatorBundle: vi.fn(),
   identifyHashWorker: vi.fn(),
   invokeRomWeaverPpfUndoWorker: vi.fn(),
@@ -27,6 +28,9 @@ class IdentifyDataUnavailableError extends Error {
   }
 }
 
+vi.mock("../../src/platform/browser/emulator-disc-bundle.ts", () => ({
+  prepareDiscEmulatorBundle: mocks.prepareDiscEmulatorBundle,
+}));
 vi.mock("../../src/platform/browser/emulator-pbp-bundle.ts", () => ({
   preparePbpEmulatorBundle: mocks.preparePbpEmulatorBundle,
 }));
@@ -501,6 +505,21 @@ it("forwards stored PBP preparation to the scoped browser runtime", async () => 
   mocks.preparePbpEmulatorBundle.mockResolvedValue(prepared);
   await expect(api.prepareEmulatorPbp(source, "Game.pbp", 2, { onProgress, signal })).resolves.toBe(prepared);
   expect(mocks.preparePbpEmulatorBundle).toHaveBeenCalledWith(mocks.runtime.workerIo, source, "Game.pbp", 2, {
+    onProgress,
+    signal,
+  });
+});
+
+it("bundles an extracted disc from the paths of its cue sheet and tracks", async () => {
+  const signal = new AbortController().signal;
+  const onProgress = vi.fn();
+  const prepared = { blob: new Blob(["disc zip"]), release: vi.fn() };
+  mocks.prepareDiscEmulatorBundle.mockResolvedValue(prepared);
+  const file = (path: string) => ({ path }) as Parameters<typeof api.prepareEmulatorDisc>[0];
+  await expect(
+    api.prepareEmulatorDisc(file("/work/Game.cue"), [file("/work/Game.bin")], "a".repeat(40), { onProgress, signal }),
+  ).resolves.toBe(prepared);
+  expect(mocks.prepareDiscEmulatorBundle).toHaveBeenCalledWith("/work/Game.cue", ["/work/Game.bin"], "a".repeat(40), {
     onProgress,
     signal,
   });

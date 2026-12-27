@@ -333,8 +333,9 @@ describe("createEmulatorDocument", () => {
     ["prefers legacy BIN settings", "psx", "legacy", "bare", null, "legacy"],
     ["falls back to bare settings", "psx", null, "bare", null, "bare"],
     ["keeps existing ZIP settings", "psx", "legacy", "bare", "current", "current"],
-    ["does not copy BIN settings for another core", "segaSaturn", "legacy", null, null, undefined],
-    ["retains bare migration for another core", "segaSaturn", "legacy", "bare", null, "bare"],
+    ["copies BIN settings for a Saturn disc that now loads as a ZIP", "segaSaturn", "legacy", null, null, "legacy"],
+    ["does not copy BIN settings for another core", "segaMD", "legacy", null, null, undefined],
+    ["retains bare migration for another core", "segaMD", "legacy", "bare", null, "bare"],
   ] as const)("%s", (_label, core, legacy, bare, current, expected) => {
     const checksum = "c".repeat(40);
     const identity = createEmulatorGameIdentity({ checksum, fileName: "Game.zip" });
