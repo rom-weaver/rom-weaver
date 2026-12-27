@@ -147,6 +147,19 @@ impl CliApp {
         {
             return outcome;
         }
+        let sources = std::iter::once(&args.input)
+            .chain(&args.patches)
+            .chain(args.bundle.iter().filter(|path| path.exists()));
+        if let Err(error) = Self::ensure_emit_weave_destination(args, sources) {
+            let report = OperationReport::failed_with_error(
+                OperationFamily::Patch,
+                None,
+                "validate",
+                error,
+                None,
+            );
+            return self.finish(command, report);
+        }
         let mut writes = args
             .output
             .as_ref()

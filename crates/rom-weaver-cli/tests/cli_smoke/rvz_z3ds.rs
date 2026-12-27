@@ -1246,6 +1246,41 @@ fn checksum_preserves_wii_wia_hash_warnings() {
 }
 
 #[test]
+fn checksum_digest_prints_wii_wia_hash_warnings_on_stderr() {
+    let temp = setup_temp_dir();
+    let (wia, iso) = write_hash_mismatching_wii_wia(&temp);
+    let decoded = temp.child("decoded.iso");
+    fs::write(decoded.path(), &iso).unwrap();
+    let digest = |input: &Path| {
+        command_output_with_env(
+            &[
+                "checksum",
+                "--input",
+                input.to_str().unwrap(),
+                "--algo",
+                "sha1",
+                "--digest",
+                "--quiet",
+            ],
+            &[],
+            0,
+        )
+    };
+    let damaged = digest(&wia);
+    let clean = digest(decoded.path());
+    assert_eq!(damaged.stdout, clean.stdout);
+    let stderr = String::from_utf8_lossy(&damaged.stderr);
+    assert_eq!(
+        stderr
+            .matches("warning: wia partition 0 hash mismatch")
+            .count(),
+        1,
+        "{stderr}"
+    );
+    assert!(clean.stderr.is_empty(), "{clean:?}");
+}
+
+#[test]
 fn patch_validate_preserves_wii_wia_hash_warnings() {
     assert_auto_extract_hash_warning("patch-validate");
 }

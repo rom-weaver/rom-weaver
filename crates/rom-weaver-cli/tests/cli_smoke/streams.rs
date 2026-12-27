@@ -1857,3 +1857,33 @@ fn extract_non_archive_stdin_does_not_expose_the_staging_path() {
     assert!(!text.contains("rom-weaver-stream"), "{text}");
     assert!(text.contains("stdin"), "{text}");
 }
+
+#[test]
+fn a_patch_that_changed_nothing_still_warns_when_the_rom_goes_to_stdout() {
+    let temp = setup_temp_dir();
+    let input = temp.child("game.bin");
+    let patch = temp.child("noop.ips");
+    fs::write(input.path(), b"AAAAAAAA").unwrap();
+    fs::write(patch.path(), b"PATCH\x00\x00\x02\x00\x01AEOF").unwrap();
+    let output = command_output_with_env(
+        &[
+            "patch",
+            "apply",
+            "--input",
+            input.path().to_str().unwrap(),
+            "--patch",
+            patch.path().to_str().unwrap(),
+            "--no-compress",
+            "--quiet",
+            "-o",
+            "-",
+        ],
+        &[],
+        0,
+    );
+    assert_eq!(output.stdout, b"AAAAAAAA");
+    assert_eq!(
+        String::from_utf8(output.stderr).unwrap(),
+        "warning: IPS patch did not change output; input may already be patched\n"
+    );
+}

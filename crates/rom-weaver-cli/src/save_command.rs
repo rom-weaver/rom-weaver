@@ -342,8 +342,10 @@ impl CliApp {
         };
 
         let mut output = None;
-        if !args.dry_run && (result.preview.changed || create) {
-            if create && !result.preview.changed {
+        // An explicit output MUST exist after a success, so unchanged values still write it.
+        let writes_unchanged = create || args.output.is_some();
+        if !args.dry_run && (result.preview.changed || writes_unchanged) {
+            if !result.preview.changed {
                 result.bytes = match unchanged_save(&input, &identity) {
                     Ok(bytes) => Some(bytes),
                     Err(error) => {

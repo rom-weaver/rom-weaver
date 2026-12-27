@@ -132,7 +132,12 @@ pub(super) fn render_success(
         "save-get" => label_line(surface, event),
         "save-set" | "save-create" if is_save_preview(event) => render_save_result(surface, event),
         "save-set" | "save-create" if !has_emitted_files(event) => render_no_write(surface, event),
-        "save-set" | "save-create" => render_emitted_files(surface, event, selection),
+        "save-set" | "save-create" => {
+            if is_unchanged_save_copy(event) {
+                render_no_write(surface, event);
+            }
+            render_emitted_files(surface, event, selection);
+        }
         "save-export-schema" => render_save_schema(surface, event),
         _ => render_details_or_label(surface, event),
     }
@@ -331,6 +336,15 @@ fn render_database(surface: &Surface, event: &ProgressEvent) {
 
 fn save_editor_details(event: &ProgressEvent) -> Option<&Value> {
     event.details.as_ref()?.get("save_editor")
+}
+
+/// A `save set` whose values already match, which still writes an explicit output.
+fn is_unchanged_save_copy(event: &ProgressEvent) -> bool {
+    event.command == "save-set"
+        && save_editor_details(event)
+            .and_then(|save| save.pointer("/result/preview/changed"))
+            .and_then(Value::as_bool)
+            == Some(false)
 }
 
 fn render_save_games(surface: &Surface, event: &ProgressEvent) {
