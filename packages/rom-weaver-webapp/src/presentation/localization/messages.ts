@@ -1176,6 +1176,58 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "Another action started, or more than 1 GiB of files was added, while it was paused. Its in-game save is kept, so load it again to continue.",
   }),
+  "ui.test.saveOffer.summary": msg({
+    id: "ui.test.saveOffer.summary",
+    message: "Copy this save?",
+  }),
+  "ui.test.saveOffer.summaryMany": msg({
+    id: "ui.test.saveOffer.summaryMany",
+    message: "Copy one of these saves?",
+  }),
+  "ui.test.saveOffer.source": msg({
+    id: "ui.test.saveOffer.source",
+    message: "{fileName}, {date}",
+  }),
+  "ui.test.saveOffer.exists.summary": msg({
+    id: "ui.test.saveOffer.exists.summary",
+    message: "Overwrite your save?",
+  }),
+  "ui.test.saveOffer.exists.detail": msg({
+    id: "ui.test.saveOffer.exists.detail",
+    message: "With {fileName}, {date}",
+  }),
+  "ui.test.saveOffer.exists.replace": msg({
+    id: "ui.test.saveOffer.exists.replace",
+    message: "Overwrite",
+  }),
+  "ui.test.saveOffer.copied.summary": msg({
+    id: "ui.test.saveOffer.copied.summary",
+    message: "Copied from {fileName}",
+  }),
+  "ui.test.saveOffer.copied.detail": msg({
+    id: "ui.test.saveOffer.copied.detail",
+    message: "The game restarted.",
+  }),
+  "ui.test.saveOffer.undo": msg({
+    id: "ui.test.saveOffer.undo",
+    message: "Undo",
+  }),
+  "ui.test.saveOffer.undoFailed": msg({
+    id: "ui.test.saveOffer.undoFailed",
+    message: "Could not undo the copy.",
+  }),
+  "ui.test.saveOffer.copy": msg({
+    id: "ui.test.saveOffer.copy",
+    message: "Copy save",
+  }),
+  "ui.test.saveOffer.copyNamed": msg({
+    id: "ui.test.saveOffer.copyNamed",
+    message: "Copy save from {fileName}",
+  }),
+  "ui.test.saveOffer.failed": msg({
+    id: "ui.test.saveOffer.failed",
+    message: "Could not copy the save.",
+  }),
   "ui.test.saveUnread.summary": msg({
     id: "ui.test.saveUnread.summary",
     message: "The stored save could not be read, so the game started without it.",
@@ -1184,6 +1236,15 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.test.saveUnread.detail",
     message:
       "Any stored save is unchanged. If there is one, an in-game save you make now is kept beside it in Saves & storage. Load the game again to retry.",
+  }),
+  "ui.test.cardSetAside.summary": msg({
+    id: "ui.test.cardSetAside.summary",
+    message: "The stored memory card was the wrong size, so the game started with a new one.",
+  }),
+  "ui.test.cardSetAside.detail": msg({
+    id: "ui.test.cardSetAside.detail",
+    message:
+      "The old card is kept in Saves & storage as “PlayStation 2 memory card (wrong size)”. The new card saves as usual.",
   }),
   "ui.test.saveNotStored.summary": msg({
     id: "ui.test.saveNotStored.summary",

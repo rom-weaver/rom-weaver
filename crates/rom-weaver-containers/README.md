@@ -36,9 +36,9 @@
 The container registry and one handler per format, each implementing `rom-weaver-core`'s `ContainerHandler` trait.
 
 - **General archives.** ZIP, 7z, RAR, and the tar family.
-- **Disc-image containers.** CHD, RVZ, CSO, PBP, GCZ, WIA, WBFS, NFS, TGC, and XISO.
+- **Disc-image containers.** CHD, RVZ, CSO, ZSO, PBP, GCZ, WIA, WBFS, NFS, TGC, and XISO.
 - **ROM-specific compression.** Z3DS for Nintendo 3DS ROMs.
-- **Creation.** ZIP, 7z, CHD, RVZ, and Z3DS can be written with codec-aware compression settings. CHD and RVZ output is validated against `chdman` and `dolphin-tool`, respectively.
+- **Creation.** ZIP, 7z, CHD, RVZ, Z3DS, CSO, and ZSO can be written with codec-aware compression settings. CHD and RVZ output is validated against `chdman` and `dolphin-tool`, respectively.
 - **Bounded memory.** Large-image handlers stream data or process bounded batches. Buffer and worker limits keep image size from requiring an equally large allocation.
 - **Thread reporting.** Operation reports carry the negotiated `ThreadExecution`, including fallback to a single thread when a worker pool cannot be built.
 

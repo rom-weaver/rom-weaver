@@ -1,4 +1,4 @@
-// `rom-weaver compress`: every writable format (zip, 7z, chd, rvz, z3ds) x codec x level, invalid combinations,
+// `rom-weaver compress`: every writable format (zip, 7z, chd, rvz, z3ds, cso, zso) x codec x level, invalid combinations,
 // threads, JSON documents, stdin/stdout, overwrite policy, odd inputs, and verification with the reference tools.
 import fs from "node:fs";
 import path from "node:path";
@@ -730,6 +730,61 @@ export const register = () => {
     ctx.failed(ctx.run(["compress", "-i", a, "-i", b, "-o", ctx.tmp("o.z3ds")]), { what: "two inputs" });
   });
 
+  // ================================================================== CSO / ZSO
+  /** Whole 2048-byte sectors: text, zeros and noise, so an image holds compressed and raw blocks. */
+  const sectorImage = (sectors) => {
+    const image = Buffer.concat([textLike(sectors * 2048), Buffer.alloc(sectors * 2048), Buffer.from(prngBytes(sectors * 2048, 9))]);
+    image.write("\x01CD001\x01", 16 * 2048, "latin1");
+    return image;
+  };
+  for (const [fmt, codec, max] of [["cso", "deflate", 9], ["zso", "lz4", 12]]) {
+    for (const level of LEVELS) {
+      add(`compress.${fmt}.${codec}.level-${level}`, ["compress", fmt, "levels"], (ctx) => {
+        const image = sectorImage(40);
+        const out = ctx.tmp(`game.${fmt}`);
+        ctx.ok(compressTo(ctx, ctx.write("game.iso", image), out, ["--level", level]), `${fmt} --level ${level}`);
+        check(fs.readFileSync(extractOneFile(ctx, out)).equals(image), `${fmt} ${level} round trip differs`);
+      });
+    }
+    add(`compress.${fmt}.threads-parity`, ["compress", fmt, "threads"], (ctx) => {
+      const input = ctx.write("game.iso", sectorImage(700));
+      const bytes = ["1", "4", "auto"].map((j) => {
+        const out = ctx.tmp(`j${j}/game.${fmt}`);
+        ctx.ok(compressTo(ctx, input, out, ["-j", j]), `-j ${j}`);
+        return fs.readFileSync(out);
+      });
+      check(bytes[0].equals(bytes[1]) && bytes[0].equals(bytes[2]), `${fmt} bytes differ between -j values`);
+    });
+    add(`compress.${fmt}.invalid-codecs-levels-inputs`, ["compress", fmt, "negative"], (ctx) => {
+      const input = ctx.write("game.iso", sectorImage(20));
+      const out = ctx.tmp(`game.${fmt}`);
+      for (const bad of ["zstd", "store", `${codec}:${max + 1}`]) {
+        ctx.failed(compressTo(ctx, input, out, ["--codec", bad]), { what: `--codec ${bad}` });
+      }
+      ctx.failed(compressTo(ctx, ctx.write("odd.iso", textLike(2049)), out), { message: /2048-byte sectors/, what: "partial sector" });
+      ctx.failed(compressTo(ctx, ctx.write("empty.iso", ""), out), { message: /is empty/, what: "empty input" });
+      ctx.failed(ctx.run(["compress", "-i", input, "-i", input, "-o", out]), { what: "two inputs" });
+      check(!ctx.exists(out), "failed run left output");
+    });
+    add(`compress.${fmt}.maxcso-reads-and-writes-the-same-image`, ["compress", fmt, "reference", "parity"], (ctx) => {
+      needTool("maxcso");
+      const image = sectorImage(700);
+      const input = ctx.write("game.iso", image);
+      const ours = ctx.tmp(`ours.${fmt}`);
+      ctx.ok(compressTo(ctx, input, ours), "rom-weaver compress");
+      const theirs = ctx.tmp(`theirs.${fmt}`);
+      const maxcso = (args, what) => toolMust(toolIn(ctx)("maxcso", args), what);
+      maxcso(["--fast", `--format=${fmt === "cso" ? "cso1" : "zso"}`, input, "-o", theirs], "maxcso compress");
+      const back = ctx.tmp("back.iso");
+      maxcso(["--decompress", ours, "-o", back], "maxcso --decompress of our image");
+      check(fs.readFileSync(back).equals(image), "maxcso decodes our image to other bytes");
+      check(fs.readFileSync(extractOneFile(ctx, theirs)).equals(image), "we decode the maxcso image to other bytes");
+      const [a, b] = [fs.readFileSync(ours), fs.readFileSync(theirs)];
+      check(a.subarray(0, 24).equals(b.subarray(0, 24)), "headers differ");
+      ctx.note(`rom-weaver ${a.length} bytes, maxcso --fast ${b.length} bytes, ${a.equals(b) ? "identical" : "different"} files`);
+    });
+  }
+
   // ================================================================== > 4 GiB sparse input (zip64 / 64-bit sizes)
   const SPARSE = 4400 * 1024 * 1024;
   const sparseFile = (ctx) => {
@@ -764,13 +819,13 @@ export const register = () => {
   // ================================================================== generic / cross format
   add("compress.format.unwritable-formats-rejected", ["compress", "negative"], (ctx) => {
     const input = ctx.write("game.bin", textLike(2000));
-    for (const ext of ["tar", "tar.gz", "gz", "xz", "zst", "rar", "cso", "wia", "gcz", "nfs", "xiso", "pbp", "bz2", "lz4", "tgc", "wbfs", "foo", ""]) {
+    for (const ext of ["tar", "tar.gz", "gz", "xz", "zst", "rar", "wia", "gcz", "nfs", "xiso", "pbp", "bz2", "lz4", "tgc", "wbfs", "foo", ""]) {
       const out = ctx.tmp(`unwritable${ext ? `.${ext}` : ""}`);
       const result = compressTo(ctx, input, out);
       ctx.failed(result, { what: `compress to .${ext}` });
       check(!ctx.exists(out), `.${ext}: left an output`);
     }
-    for (const fmt of ["tar", "gz", "rar", "wia", "cso", "bogus"]) {
+    for (const fmt of ["tar", "gz", "rar", "wia", "bogus"]) {
       const out = ctx.tmp("x.out");
       ctx.failed(ctx.run(["compress", "-i", input, "-o", out, "-f", fmt]), { what: `-f ${fmt}` });
       check(!ctx.exists(out), `-f ${fmt}: left an output`);

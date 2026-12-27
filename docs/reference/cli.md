@@ -169,7 +169,7 @@ List-valued flags (`--algo`, `--checksum`, `--checksum-rom`, `--filter`, `--code
 
 A dry run refuses an existing output as the real run does, and `--force` lifts the refusal. This covers `compress`, `convert`, `extract`, `trim`, `patch apply`, `patch create`, `weave create`, and `patch undo`. `patch create --checksum-name` is the exception: the final file name depends on a checksum, so its dry run does not check it. An `extract` dry run also reads the archive listing. It fails when no container matches the input, a `--select` pattern matches no entry, or the filters leave nothing to extract. It checks only the files that the first level of extraction would write, not the contents of nested archives.
 
-Compression, trimming, and explicit patch application retain their detailed plans. A `compress` dry run runs the same codec, level, entry-name, and input checks as the real run for every output format (ZIP, 7z, CHD, RVZ, Z3DS), so a request that would fail, such as `--codec bogus`, `--codec zstd:99`, or a non-GameCube/Wii input to RVZ or a non-3DS input to Z3DS, fails the same way with the same error and exit code. A `patch apply` or `patch undo` dry run with a Z3DS output applies the same 3DS check to a plain input file. Explicit patch application needs `--output` for its dry-run plan. For a plain ROM, the matching output extension selects raw bytes during planning as it does during application; an explicit compression option overrides that selection. For archive members and disc payloads whose raw extension is not yet known, the plan reports an unresolved format instead of rejecting the requested extension.
+Compression, trimming, and explicit patch application retain their detailed plans. A `compress` dry run runs the same codec, level, entry-name, and input checks as the real run for every output format (ZIP, 7z, CHD, RVZ, Z3DS, CSO, ZSO), so a request that would fail, such as `--codec bogus`, `--codec zstd:99`, or a non-GameCube/Wii input to RVZ or a non-3DS input to Z3DS, fails the same way with the same error and exit code. A `patch apply` or `patch undo` dry run with a Z3DS output applies the same 3DS check to a plain input file. Explicit patch application needs `--output` for its dry-run plan. For a plain ROM, the matching output extension selects raw bytes during planning as it does during application; an explicit compression option overrides that selection. For archive members and disc payloads whose raw extension is not yet known, the plan reports an unresolved format instead of rejecting the requested extension.
 
 Other commands report the requested destinations and any unresolved work. Outside `extract`, archive member selection can remain unvalidated, as can remote weave contents, checksums, and destination write access; the plan names these limits. A successful dry run means the plan completed, not that the later operation is guaranteed to succeed. Trimming an archive can use temporary extraction files, which are removed after planning.
 
@@ -270,6 +270,7 @@ Joined archives extract normally, including complete archives with volume-like n
 | `.zip`, `.7z` | Any file. An archive keeps every member, including nested archives and the files other commands ignore. A stream wrapper such as `.gz` is unwrapped first. Any other container, such as a CHD, is packed as the ROM or disc inside it. A CUE or GDI is packed with its tracks. |
 | `.chd` | A CUE or GDI sheet, a CD or DVD image, a hard disk image, or a container that holds one. Data that is none of these needs `--format chd-raw`. |
 | `.rvz` | A GameCube or Wii disc in any [format rom-weaver reads](formats.md#container-and-compression-formats). |
+| `.cso`, `.zso` | A CD or DVD image that is not a GameCube, Wii, or Xbox disc; a CUE or BIN with one data track; or a container that holds one of these. |
 | `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, `.z3dsx` | A Nintendo 3DS image. Every extension except `.z3ds` accepts only its own kind of image. `.zcci` also accepts a CIA, converted to a CCI first. |
 | `.cue` | A CD-format CHD, a PBP disc, or an ISO that fits a CD. The tracks take the output's name. `--split-bin` writes one BIN per track of a CHD. |
 | `.gdi` | A GD-ROM CHD. |
@@ -280,12 +281,12 @@ Joined archives extract normally, including complete archives with volume-like n
 | `.z64`, `.v64`, `.n64` | A Nintendo 64 ROM in any byte order. The content decides the source order, not its extension. |
 | Any other extension | A container whose ROM or disc already has that extension. |
 
-A single-track CUE or BIN converts to `.iso` when every sector is mode 1 or mode 2 form 1. The ISO keeps each sector's 2048 bytes of user data and drops the raw framing. A disc with audio tracks, a pregap in its track file, or a mode 2 form 2 sector, as streamed audio and video use, is refused.
+A single-track CUE or BIN converts to `.iso`, `.cso`, or `.zso` when every sector is mode 1 or mode 2 form 1. The ISO keeps each sector's 2048 bytes of user data and drops the raw framing. A disc with audio tracks, a pregap in its track file, or a mode 2 form 2 sector, as streamed audio and video use, is refused.
 
 These conversions are refused, with the formats the input can become:
 
 - Between unrelated systems or media, such as a cartridge ROM to `.iso`.
-- To a format rom-weaver reads but cannot write, such as CSO, WBFS, GCZ, RAR, or TAR.
+- To a format rom-weaver reads but cannot write, such as WBFS, GCZ, WIA, RAR, or TAR.
 - From one patch format to another without `--original`, because that needs the ROM.
 - To the format the file already has. Containers are the exception: `game.chd` to another `.chd` packs it again, for example with a different `--codec`.
 
@@ -301,7 +302,7 @@ Unpacked files go to a private temporary directory in the working directory, so 
 
 ## Native ROM testing
 
-`rom-weaver test INPUT` (or `test --input INPUT`) runs a bounded emulator smoke test on Linux x86-64 with GNU libc 2.39 or later, macOS Intel/Apple Silicon, and Windows x64. The installed runtime defines the accepted systems and extensions. FCEUmm `.nes` inputs also receive an iNES or NES 2.0 header check.
+`rom-weaver test INPUT` (or `test --input INPUT`) runs a bounded emulator smoke test on Linux x86-64 with GNU libc 2.35 or later, macOS Intel/Apple Silicon, and Windows x64. The installed runtime defines the accepted systems and extensions. FCEUmm `.nes` inputs also receive an iNES or NES 2.0 header check.
 
 The command uses a matching optional runtime containing headless RetroArch and libretro cores. The RetroArch frontend is built without networking. It isolates configuration, cache, data, saves, states, system files, and input. A custom `--runtime-dir` can contain a different executable. rom-weaver does not add an operating-system network sandbox. A successful result means that the core started and produced a PNG after the requested frame budget. It does not guarantee controller input, later gameplay, or game completion.
 

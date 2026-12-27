@@ -18,11 +18,10 @@ pub const THREADS_HELP: &str =
 
 /// `compress` and `patch apply` both choose an output container, so the format
 /// and codec flags say the same thing in both places.
-pub const FORMAT_HELP: &str =
-    "Output format, such as zip, 7z, chd, rvz, or z3ds [default: from the --output extension]";
+pub const FORMAT_HELP: &str = "Output format, such as zip, 7z, chd, rvz, z3ds, cso, or zso [default: from the --output extension]";
 
 pub const FORMAT_LONG_HELP: &str = "\
-Output format, such as zip, 7z, chd, rvz, or z3ds.
+Output format, such as zip, 7z, chd, rvz, z3ds, cso, or zso.
 
 Normally you do not need this: the format comes from the --output extension.
 Pass it when the output name has no usable extension. If it disagrees with the
@@ -33,8 +32,8 @@ Common alternate spellings are accepted, so `7zip` works as well as `7z` and
 
 /// `convert` also writes uncompressed outputs, so its format names are wider than `compress`'s.
 pub const CONVERT_FORMAT_LONG_HELP: &str = "\
-Output format: zip, 7z, chd, rvz, z3ds, or the extension of an uncompressed
-output such as iso, gcm, cue, gdi, cci, or z64.
+Output format: zip, 7z, chd, rvz, z3ds, cso, zso, or the extension of an
+uncompressed output such as iso, gcm, cue, gdi, cci, or z64.
 
 Normally you do not need this: the format comes from the --output extension.
 Pass it when the output name has no usable extension. If it disagrees with the

@@ -164,8 +164,93 @@
 }
 .rw-app .emulator-save-status {
   display: flex;
-  padding: var(--sp-s) var(--sp-m);
+  align-items: center;
+  padding: var(--sp-s) var(--sp-s) var(--sp-s) var(--sp-m);
   border-block-end: 1px solid var(--seam-soft);
+}
+/* The negative margin keeps the larger tap area from making the row taller. */
+.rw-app .emulator-save-status > button {
+  width: 44px;
+  height: 36px;
+  margin-block: -9px;
+  color: var(--ink-2);
+  border-radius: var(--r-s);
+}
+.rw-app .emulator-save-status > button svg {
+  width: 18px;
+  height: 18px;
+}
+/* A see-through row over the top of the game. The blur keeps the game's own text from mixing with the words. */
+.rw-app .emulator-save-offer {
+  --offer-tint: var(--plate);
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 1;
+  gap: var(--sp-xs);
+  align-items: center;
+  max-block-size: 100%;
+  padding: 5px 2px 5px var(--sp-m);
+  margin: 0;
+  overflow-y: auto;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--offer-tint) 60%, transparent);
+  border-width: 0 0 1px;
+  border-radius: 0;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.rw-app .emulator-save-offer.warn {
+  --offer-tint: color-mix(in oklab, var(--care) 12%, var(--plate));
+}
+.rw-app .emulator-save-offer > svg {
+  display: none;
+}
+/* The emphasis colour of a warning is too weak over a see-through row. */
+:root .rw-app .emulator-save-offer.notice.warn b {
+  color: var(--ink);
+}
+.rw-app .emulator-save-offer .notice-x {
+  flex: none;
+  align-self: center;
+  width: 44px;
+  height: 44px;
+  margin-block: -4px;
+  opacity: 1;
+}
+.rw-app .emulator-save-offer .notice-x svg {
+  width: 18px;
+  height: 18px;
+  color: var(--ink);
+}
+.rw-app .emulator-save-offer .notice-copy:not(:has(ul)),
+.rw-app .emulator-save-offer li {
+  display: flex;
+  gap: var(--sp-s);
+  align-items: center;
+}
+.rw-app .emulator-save-offer ul {
+  display: grid;
+  gap: var(--sp-xs);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.rw-app .emulator-save-offer-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rw-app .emulator-save-offer-text > * {
+  display: block;
+}
+.rw-app .emulator-save-offer .btn {
+  flex: none;
+}
+.rw-app .emulator-save-offer .btn:not(.primary) {
+  background: var(--plate);
 }
 .rw-app .emulator-player-copy {
   overflow: hidden;

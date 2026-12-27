@@ -11,6 +11,7 @@ The [feature map](features.md) explains the capabilities in plain words. [Cheat 
 - [Patch formats](#patch-formats)
 - [Container and compression formats](#container-and-compression-formats)
   - [WIA and RVZ payload integrity](#wia-and-rvz-payload-integrity)
+  - [CSO and ZSO output](#cso-and-zso-output)
   - [Z3DS filename variants](#z3ds-filename-variants)
   - [CIA to CCI](#cia-to-cci)
 - [Create-time codecs](#create-time-codecs)
@@ -19,6 +20,7 @@ The [feature map](features.md) explains the capabilities in plain words. [Cheat 
 - [Header detection and repair](#header-detection-and-repair)
 - [Browser emulator support](#browser-emulator-support)
   - [Browser save IDs](#browser-save-ids)
+  - [Versions of a game](#versions-of-a-game)
   - [Platforms without a browser core](#platforms-without-a-browser-core)
 
 <!-- END doctoc -->
@@ -107,7 +109,8 @@ For everyday extract, convert, and compress steps, see [Extract, convert, and co
 | Zstandard | `zstd`, `zstandard` | `.zst` | ✅ | ✅ | ❌ |
 | LZ4 frame | none | `.lz4` | ✅ | ✅ | ❌ |
 | ECM | none | `.ecm` | ✅ | ✅ ⁶ | ❌ |
-| CSO | `ciso` | `.cso`, `.ciso` | ✅ | ✅ ³ | ❌ |
+| CSO | `ciso` | `.cso`, `.ciso` | ✅ | ✅ ³ | ✅ ⁸ |
+| ZSO | `ziso` | `.zso` | ✅ | ✅ | ✅ ⁸ |
 | PBP | none | `.pbp` | ✅ | ✅ | ❌ |
 | CHD | `chd-cd`, `chd-gd`, `chd-dvd`, `chd-raw`, `chd-hd`, `chd-av`, `chd-ld` | `.chd` | ✅ | ✅ ² | ✅ ² |
 | GameCube CISO | `gc-ciso` | `.ciso` | ✅ | ✅ ⁵ | ❌ |
@@ -134,6 +137,8 @@ For everyday extract, convert, and compress steps, see [Extract, convert, and co
 > ⁶ ECM (Error Code Modeler) CD images, usually named `.bin.ecm`, extract to the original `.bin`, byte for byte the same as `unecm` output. Extract rebuilds the sync, mode byte, EDC, and ECC of mode 1 sectors, the first subheader copy, EDC, and ECC of mode 2 form 1 sectors, and the first subheader copy and EDC of mode 2 form 2 sectors. Mode 2 sectors are written as 2336-byte sectors without the sync and header, as `unecm` writes them. Extract fails when the decoded data does not match the checksum stored in the file. Other commands read the image inside a `.ecm` file directly. Creating `.ecm` is not supported.
 >
 > ⁷ The CLI `extract` and `convert` commands write a decrypted CIA as a CCI cartridge image. The browser Convert page does the same. See [CIA to CCI](#cia-to-cci). Browser Extract does not take a `.cia`; it offers to open the file in Convert. `probe`, `checksum`, `compress`, and patching read the `.cia` file itself.
+>
+> ⁸ The CLI creates CSO and ZSO. The browser reads both but does not offer them as outputs. See [CSO and ZSO output](#cso-and-zso-output).
 
 Archive member names keep their exact Unicode spelling. A name that is not valid UTF-8 and carries no charset marker, as in older ZIP and tar files, is decoded as Shift-JIS when it reads as Japanese text, otherwise as CP437 for ZIP, RAR, CAB, and LHA and as Windows-1252 for tar and other Unix formats. For ZIP and tar, the result does not depend on the platform, locale, or code page. RAR5 stores names as UTF-8 and always reads them that way, so a RAR5 member name that is not valid UTF-8 is rejected as invalid data, except for a skipped link, whose name is only logged.
 
@@ -170,6 +175,22 @@ Verification runs during the single output copy: each hashed partition's H3 tabl
 GameCube data and raw Wii regions have no default payload checksum. Uncompressed (`none`) and raw LZMA/LZMA2 payloads can decode after a bit flip and produce a different ISO with exit status 0 and no warning when no NKit digest covers them. Successful decoding alone does not establish integrity. Purge compression is unsupported and fails when opening the image.
 
 Commands with `--no-extract`, such as `checksum --no-extract`, read the raw WIA or RVZ container and bypass ISO extraction and its source-hash warnings.
+
+### CSO and ZSO output
+
+CSO and ZSO hold one disc image with 2048-byte sectors, such as a PSP or PlayStation 2 `.iso`. PPSSPP and PCSX2 read CSO; PCSX2 and Open PS2 Loader read ZSO. `compress` accepts one file whose size is a whole number of 2048-byte sectors and refuses a raw 2352-byte CD track. [`convert`](cli.md#convert) also takes a CUE or BIN with one data track and writes its user data.
+
+| Property | CSO | ZSO |
+| --- | --- | --- |
+| Magic and version | `CISO`, version 1 | `ZISO`, version 1 |
+| Codec | `deflate`, levels 0 to 9 | `lz4`, levels 1 to 12 |
+| Default level | 9 | 12 |
+| Block size | 2048 bytes; 16,384 bytes for an image of 2 GiB or more | 2048 bytes at every size |
+| Index alignment | 1 byte while an image of uncompressed blocks would end below 2 GiB, then doubled as often as the 31-bit block positions need | Same as CSO |
+
+The layout follows [maxcso](https://github.com/unknownbrackets/maxcso), which uses the same header, alignment, and CSO block sizes. ZSO differs from it at 2 GiB: maxcso changes to 16,384-byte blocks, which Open PS2 Loader does not read. A block is stored uncompressed when compression and alignment padding would not make it smaller. A last block shorter than the block size is padded with zeros. rom-weaver compresses each block once, so its files can be larger than maxcso files made with several compressors. The bytes do not depend on `--threads`. CSO version 2 and custom block sizes are not written.
+
+The output is tested against a decoder written from the layout maxcso documents, not against a maxcso build, PPSSPP, or a console.
 
 ### Z3DS filename variants
 
@@ -218,6 +239,8 @@ Browser procedure: [convert CIA to CCI](../how-to/convert-cia-to-cci-browser.md)
 | 7z | `lzma2` |
 | RVZ | `zstd` |
 | Z3DS | `zstd` |
+| CSO | `deflate` |
+| ZSO | `lz4` |
 | CHD | `store`, `zlib`, `zstd`, `lzma`, `huff`, `flac`, `cdlz`, `cdzl`, `cdzs`, `cdfl`, `avhuff` |
 
 `huffman` aliases `huff`; `avhu` aliases `avhuff`. CHD accepts repeated codec options for MAME-style codec lists.
@@ -314,6 +337,8 @@ The Emulator page supports these platforms:
 - Sony PlayStation 2 (alpha: only with **Enable alpha tools** on in Settings; runs with the bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) BIOS; no save states)
 - Sony PSP
 
+**Wii (alpha).** With **Enable alpha tools** on in Settings, a Wii disc in any of the GameCube disc formats below runs on the Dolphin core. The on-screen controls are an upright Wii Remote, with no pointer, Nunchuk, or Classic Controller. Saves cannot be loaded or imported. No Wii game has been tested yet.
+
 **GameCube.** The core is Dolphin built for EmulatorJS. It accepts these inputs:
 
 - `.iso` and `.gcm` discs. No file extension selects the core; rom-weaver's platform detection does.
@@ -358,7 +383,7 @@ All eight PBP section offsets must be nondecreasing, start at or after the 40-by
 
 The [PBP format specification](https://www.psdevwiki.com/ps3/PBP) describes the section table. Header sizes and executable recognition follow [PPSSPP’s PBP reader](https://github.com/hrydgard/ppsspp/blob/master/Core/ELF/PBPReader.h), [loader](https://github.com/hrydgard/ppsspp/blob/master/Core/Loaders.cpp), [NPUMDIMG reader](https://github.com/hrydgard/ppsspp/blob/master/Core/FileSystems/BlockDevices.cpp), and [PRX header](https://github.com/hrydgard/ppsspp/blob/master/Core/ELF/PrxDecrypter.h).
 
-The Emulator page passes recognized PlayStation and Mega Drive or Genesis `.chd` files to the emulator core without extraction. It does the same for PlayStation 2 ones while alpha tools are on. rom-weaver reads the platform and [the save ID](#browser-save-ids) from the CHD, without extracting the file. Every other CHD is extracted first, including a Saturn CHD (the Saturn core cannot read one). So is a CHD inside a ZIP or 7z archive, except a PlayStation 2 one while alpha tools are on. A disc image keeps its real extension (`.iso`, `.cue`, `.img`, `.mds`, `.mdf`, `.ccd`, `.gdi`, `.toc`, `.cso`, `.pbp`, `.m3u`, `.zip` bundles, and `.bin` on PlayStation and Saturn) when it reaches the emulator, so EmulatorJS and the core can tell the format apart. A core can still lack an extension: the Saturn core does not list `.bin`, `.img`, or `.mdf`, so EmulatorJS treats those as raw 2352-byte tracks and invents a cue sheet. The one exception is a `.bin` whose cue sheet lists a single file with one `MODE1/2048` or `MODE2/2048` track: that `.bin` reaches the emulator as `.iso`, because its sectors are plain ISO data. A Saturn disc with more than one track, from a CHD or an archive, reaches the emulator as a `.zip` of its cue sheet and track files, because the core reads the track layout, CD audio included, from the cue sheet.
+The Emulator page passes recognized PlayStation and Mega Drive or Genesis `.chd` files to the emulator core without extraction. It does the same for PlayStation 2 ones while alpha tools are on. rom-weaver reads the platform and [the save ID](#browser-save-ids) from the CHD, without extracting the file. Every other CHD is extracted first, including a Saturn CHD (the Saturn core cannot read one). So is a CHD inside a ZIP or 7z archive, except a PlayStation 2 one while alpha tools are on. A disc image keeps its real extension (`.iso`, `.cue`, `.img`, `.mds`, `.mdf`, `.ccd`, `.gdi`, `.toc`, `.cso`, `.pbp`, `.m3u`, `.zip` bundles, and `.bin` on PlayStation and Saturn) when it reaches the emulator, so EmulatorJS and the core can tell the format apart. A core can still lack an extension: the Saturn core does not list `.bin`, `.img`, or `.mdf`, so EmulatorJS treats those as raw 2352-byte tracks and invents a cue sheet. The one exception is a `.bin` whose cue sheet lists a single file with one `MODE1/2048` or `MODE2/2048` track: that `.bin` reaches the emulator as `.iso`, because its sectors are plain ISO data. An extracted PlayStation or Saturn disc with more than one track reaches the emulator as a `.zip` of its cue sheet and track files, because those cores read the track layout, CD audio included, from the cue sheet.
 
 ### Browser save IDs
 
@@ -383,11 +408,31 @@ These files keep an ID of their own, so another format does not find their save:
 
 A save from before formats shared an ID moves to the shared ID the next time you load the file it belongs to. When two formats of one disc already have different saves, neither is replaced: each file keeps its own save until you delete one of them.
 
+### Versions of a game
+
+Two ROMs with different save IDs can be versions of one game. The Emulator page [offers to copy a save](../how-to/test-roms-in-browser.md#start-a-hack-with-the-original-games-save) between them when their ROMs name the same game:
+
+| System | What names the game |
+| ------ | ------------------- |
+| Game Boy Advance, Nintendo DS, Nintendo 64 | The game code without its region letter, so regions match |
+| Game Boy, Game Boy Color | The header title and, when present, the maker's code without its region letter |
+| Super Nintendo | The header title |
+| Mega Drive or Genesis | The serial number without its revision |
+| Master System, Game Gear | The product code |
+| PlayStation | The program name in `SYSTEM.CNF`, such as `SLUS_005.94`. Regions have different ones. |
+| Saturn | The product number |
+
+- A ROM that you patched on Apply also matches the save of the ROM it was made from, on every system except PlayStation and Saturn, which use the table only.
+- A hack that changes the name in the table does not match. Neither does a PlayStation PBP, or a ROM that you load from a file for a system that the table leaves out, such as the NES.
+- A save from before rom-weaver recorded these names matches after you load its own ROM once.
+- PlayStation 2 games need no copy, because all of them share one memory card.
+- The offer does not cover GameCube, whose saves stay on the player's own memory card.
+
 ### Platforms without a browser core
 
 rom-weaver does not bundle EmulatorJS cores for these platforms:
 
-- Nintendo Wii (the Emulator page refuses a Wii disc in every form, including RVZ, with "Wii discs are not supported. Only GameCube discs can be played.")
+- Nintendo Wii while alpha tools are off (the Emulator page refuses a Wii disc in every form, including RVZ, with "Wii discs are not supported unless alpha tools are on in Settings.")
 - Sega CD
 - Sega Dreamcast
 - NEC PC Engine

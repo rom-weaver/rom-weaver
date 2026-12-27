@@ -278,16 +278,16 @@ const prepareIngestIdentify = async ({
     void identifyGroupIdsForHints(hints).then((groupIds) => {
       if (groupIds.length) bumpOfflineWarmupPriority({ groupIds, kind: "identify-groups" });
     });
-    let selection: Awaited<ReturnType<typeof loadIdentifyPackSelection>>;
-    const selectedSlugs = selectIdentifySlugs(hints);
-    const extensionSelectionStillApplies = extensionSelection && selectsSameSlugs(extensionSlugs, selectedSlugs);
-    if (extensionSelectionStillApplies) {
-      const settled = await bounded(extensionSelection);
-      if ("error" in settled) throw settled.error;
-      selection = settled.selection;
-    } else {
-      selection = await bounded(loadIdentifyPackSelection(hints, reportSelectedPlatforms));
-    }
+    const loadSelection = async () => {
+      const selectedSlugs = selectIdentifySlugs(hints);
+      if (extensionSelection && selectsSameSlugs(extensionSlugs, selectedSlugs)) {
+        const settled = await bounded(extensionSelection);
+        if ("error" in settled) throw settled.error;
+        return settled.selection;
+      }
+      return await bounded(loadIdentifyPackSelection(hints, reportSelectedPlatforms));
+    };
+    const selection = await loadSelection();
     return {
       entryNames,
       packs: selection.packs,
@@ -436,6 +436,16 @@ const toIngestWorkerOutput = (
   };
 };
 
+const getIdentifySelection = (identifyAll: boolean | undefined, select: string[] | undefined, entryNames: string[]) =>
+  identifyAll && !select?.length ? entryNames : [];
+
+/** The identify packs to read and the input's name, each left out when there is none. */
+const toIngestNameOptions = (packs: Array<{ filePath: string }>, fileName: string | undefined) => ({
+  ...(packs.length ? { databasePaths: packs.map((entry) => entry.filePath) } : {}),
+  // The caller's name, not `stagedSource.fileName`: staging rewrites `:` to `_`.
+  ...(fileName ? { inputName: fileName } : {}),
+});
+
 // Ingest a staged source and adopt extracted leaves as path-backed outputs. Bare ROMs are checksummed
 // in place and produce no output leaf.
 const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime["ingest"] => ({
@@ -479,7 +489,7 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
       /* Identifying an archive must answer for EVERY ROM member, so the selection
        is made here instead of being left to the interactive host prompt - which
        an identify run has no answer for and would cancel. */
-      const identifySelection = identifyAllRomEntries && !select?.length ? identifyPacks.entryNames : [];
+      const identifySelection = getIdentifySelection(identifyAllRomEntries, select, identifyPacks.entryNames);
       const stagedPacks = await stageIdentifyPacks(workerIo, identifyPacks.packs, { logLevel, onLog });
       staged.push(...stagedPacks);
       const result = await invokeRomWeaverIngestWorker(
@@ -489,9 +499,7 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
             { checksumAlgorithms, interactiveSelectionEnabled, select, splitBin },
             identifySelection,
           ),
-          ...(stagedPacks.length ? { databasePaths: stagedPacks.map((entry) => entry.filePath) } : {}),
-          // The caller's name, not `stagedSource.fileName`: staging rewrites `:` to `_`.
-          ...(fileName ? { inputName: fileName } : {}),
+          ...toIngestNameOptions(stagedPacks, fileName),
           knownInputPaths: staged.map((entry) => entry.filePath),
           logLevel,
           outDirPath: outputScope.rootPath,
@@ -553,9 +561,9 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
   },
 });
 
-type WeaveParseResult = Awaited<ReturnType<typeof invokeRomWeaverWeaveParseWorker>>;
+type WeaveParseWorkerResult = Awaited<ReturnType<typeof invokeRomWeaverWeaveParseWorker>>;
 
-const collectExtractedPaths = (result: WeaveParseResult): Set<string> => {
+const collectExtractedPaths = (result: WeaveParseWorkerResult): Set<string> => {
   const extractedPaths = new Set<string>();
   if (result.romSource?.kind === "extracted") extractedPaths.add(result.romSource.extractedPath);
   for (const patchSource of result.patchSources) {

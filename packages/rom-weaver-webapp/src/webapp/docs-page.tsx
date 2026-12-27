@@ -462,10 +462,17 @@ const setDocsCopyState = (button: HTMLButtonElement, state: "copied" | "failed" 
   button.setAttribute("aria-label", state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : "Copy code");
 };
 
-const highlightDocsTerm = (article: HTMLElement, query: string, sectionId: string | null) => {
-  for (const mark of article.querySelectorAll("mark.docs-search-highlight")) {
-    mark.replaceWith(document.createTextNode(mark.textContent ?? ""));
-  }
+const startsAtOrAfterHeading = (element: Element, heading: Element | null) =>
+  !heading ||
+  heading === element ||
+  Boolean(heading.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+const startsBeforeNextHeading = (element: Element, nextHeading: Element | null | undefined) =>
+  !nextHeading ||
+  nextHeading === element ||
+  Boolean(nextHeading.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING);
+
+const collectSectionTextNodes = (article: HTMLElement, sectionId: string | null): Text[] => {
   const heading = sectionId ? document.getElementById(sectionId) : null;
   const nextHeading = heading
     ? [...article.querySelectorAll("h2")].find(
@@ -478,18 +485,18 @@ const highlightDocsTerm = (article: HTMLElement, query: string, sectionId: strin
   while (node) {
     const textNode = node as Text;
     const parent = textNode.parentElement;
-    const afterHeading =
-      !heading ||
-      (parent &&
-        (heading === parent || Boolean(heading.compareDocumentPosition(parent) & Node.DOCUMENT_POSITION_FOLLOWING)));
-    const beforeNextHeading =
-      !nextHeading ||
-      (parent &&
-        (nextHeading === parent ||
-          Boolean(nextHeading.compareDocumentPosition(parent) & Node.DOCUMENT_POSITION_PRECEDING)));
-    if (parent && afterHeading && beforeNextHeading) textNodes.push(textNode);
+    if (parent && startsAtOrAfterHeading(parent, heading) && startsBeforeNextHeading(parent, nextHeading))
+      textNodes.push(textNode);
     node = walker.nextNode();
   }
+  return textNodes;
+};
+
+const highlightDocsTerm = (article: HTMLElement, query: string, sectionId: string | null) => {
+  for (const mark of article.querySelectorAll("mark.docs-search-highlight")) {
+    mark.replaceWith(document.createTextNode(mark.textContent ?? ""));
+  }
+  const textNodes = collectSectionTextNodes(article, sectionId);
   // An exact flag or phrase anywhere in the section beats an earlier fuzzy word.
   const literal = textNodes.find((textNode) => findSearchLiteral(textNode.nodeValue ?? "", query));
   for (const textNode of literal ? [literal] : textNodes) {

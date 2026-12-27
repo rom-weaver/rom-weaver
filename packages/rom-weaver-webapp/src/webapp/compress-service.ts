@@ -138,6 +138,49 @@ const probeLooseImage = async (
   }
 };
 
+const validateLooseFiles = async (
+  files: File[],
+  loadRuntime?: LoadCompressRuntime,
+): Promise<ValidatedCompressInput> => {
+  const first = files[0];
+  // An `.iso` is probed whatever its size: a trimmed GameCube/Wii image need not be sector aligned,
+  // and the probe is the only evidence that RVZ applies to it.
+  const probe =
+    first && (/\.iso$/i.test(first.name) || (/\.bin$/i.test(first.name) && isLikelyDiscImageSize(first.size)))
+      ? await probeLooseImage(first, loadRuntime)
+      : undefined;
+  const chdCreateMode = isLikelyDiscImageSize(first?.size) ? probe?.chdCreateMode : undefined;
+  return {
+    files,
+    ...(probe ? { probe } : {}),
+    source: {
+      fileName: first?.name || "input.bin",
+      size: first?.size || 0,
+      ...(chdCreateMode ? { metadata: { chdCreateMode, mode: chdCreateMode } } : {}),
+    },
+  };
+};
+
+/** The first reason a sheet and the files supplied with it do not form one complete disc group. */
+const findSheetProblem = (
+  sheet: File,
+  sheetLabel: string,
+  references: string[],
+  suppliedTracks: File[],
+): string | undefined => {
+  if (references.length === 0) return `${sheetLabel} file has no referenced tracks: ${sheet.name}`;
+  const trackName = (name: string) => getBaseFileName(name).toLowerCase();
+  const referenced = new Set(references.map(trackName));
+  if (referenced.size !== references.length) return `${sheetLabel} file has ambiguous track names: ${sheet.name}`;
+  const suppliedNames = new Set(suppliedTracks.map((file) => trackName(file.name)));
+  if (suppliedNames.size !== suppliedTracks.length) return `${sheetLabel} disc group has ambiguous track names`;
+  const missing = references.filter((name) => !suppliedNames.has(trackName(name)));
+  if (missing.length > 0) return `${sheetLabel} file references missing track: ${missing[0]}`;
+  const extra = suppliedTracks.find((file) => !referenced.has(trackName(file.name)));
+  if (extra) return `${sheetLabel} disc group contains an unreferenced file: ${extra.name}`;
+  return undefined;
+};
+
 /**
  * Validates a file set and probes a loose disc image once. Callers keep the result and pass it on, so the
  * file is not probed again by the format list or the run.
@@ -148,25 +191,7 @@ const validateCompressInputs = async (
 ): Promise<ValidatedCompressInput> => {
   assertFiles(files);
   const sheetFiles = files.filter((file) => ["cue", "gdi"].includes(getExtension(file.name)));
-  if (sheetFiles.length === 0) {
-    const first = files[0];
-    // An `.iso` is probed whatever its size: a trimmed GameCube/Wii image need not be sector aligned,
-    // and the probe is the only evidence that RVZ applies to it.
-    const probe =
-      first && (/\.iso$/i.test(first.name) || (/\.bin$/i.test(first.name) && isLikelyDiscImageSize(first.size)))
-        ? await probeLooseImage(first, loadRuntime)
-        : undefined;
-    const chdCreateMode = isLikelyDiscImageSize(first?.size) ? probe?.chdCreateMode : undefined;
-    return {
-      files,
-      ...(probe ? { probe } : {}),
-      source: {
-        fileName: first?.name || "input.bin",
-        size: first?.size || 0,
-        ...(chdCreateMode ? { metadata: { chdCreateMode, mode: chdCreateMode } } : {}),
-      },
-    };
-  }
+  if (sheetFiles.length === 0) return validateLooseFiles(files, loadRuntime);
   if (sheetFiles.length !== 1) {
     return {
       files,
@@ -177,28 +202,14 @@ const validateCompressInputs = async (
   const sheet = sheetFiles[0];
   if (!sheet) throw new Error("Disc sheet input is unavailable");
   const isGdi = getExtension(sheet.name) === "gdi";
-  const sheetLabel = isGdi ? "GDI" : "CUE";
   const sheetText = await sheet.text();
   const references = isGdi
     ? parseGdiFileReferences(sheetText)
     : parseCueFileReferences(sheetText).map((reference) => reference.fileName);
-  let sheetProblem: string | undefined;
-  if (references.length === 0) sheetProblem = `${sheetLabel} file has no referenced tracks: ${sheet.name}`;
-  const trackName = (name: string) => getBaseFileName(name).toLowerCase();
-  const referenced = new Set(references.map(trackName));
-  if (!sheetProblem && referenced.size !== references.length)
-    sheetProblem = `${sheetLabel} file has ambiguous track names: ${sheet.name}`;
   const suppliedTracks = files.filter((file) => file !== sheet);
-  const suppliedNames = new Set(suppliedTracks.map((file) => trackName(file.name)));
-  if (!sheetProblem && suppliedNames.size !== suppliedTracks.length)
-    sheetProblem = `${sheetLabel} disc group has ambiguous track names`;
-  const missing = references.filter((name) => !suppliedNames.has(trackName(name)));
-  if (!sheetProblem && missing.length > 0) sheetProblem = `${sheetLabel} file references missing track: ${missing[0]}`;
-  const extra = suppliedTracks.find((file) => !referenced.has(trackName(file.name)));
-  if (!sheetProblem && extra) sheetProblem = `${sheetLabel} disc group contains an unreferenced file: ${extra.name}`;
   return {
     sheet,
-    sheetProblem,
+    sheetProblem: findSheetProblem(sheet, isGdi ? "GDI" : "CUE", references, suppliedTracks),
     files,
     source: {
       fileName: sheet.name,
@@ -283,6 +294,12 @@ const getDefaultCompressFormat = (
   return isRomSpecificCompressionFormat(candidate) && supported.includes(candidate) ? candidate : fallback;
 };
 
+const getAssetKind = (sheet: File | undefined, source: File): InputAsset["kind"] => {
+  if (!sheet) return "rom";
+  if (source !== sheet) return "track";
+  return getExtension(sheet.name) === "gdi" ? "gdi" : "cue";
+};
+
 const createAssets = async (input: ValidatedCompressInput): Promise<InputAsset[]> => {
   const sheetText = input.sheet ? await input.sheet.text() : undefined;
   const isGdi = input.sheet && getExtension(input.sheet.name) === "gdi";
@@ -292,14 +309,12 @@ const createAssets = async (input: ValidatedCompressInput): Promise<InputAsset[]
       const isSheet = source === input.sheet;
       if (isSheet) file.metadata = { ...file.metadata, ...(isGdi ? { gdiText: sheetText } : { cueText: sheetText }) };
       else if (!input.sheet) file.metadata = { ...file.metadata, ...input.source.metadata };
-      let kind: InputAsset["kind"] = "rom";
-      if (input.sheet) kind = isSheet ? (isGdi ? "gdi" : "cue") : "track";
       return {
         file,
         fileName: source.name,
         groupId: input.sheet ? "compress-disc-group" : undefined,
         id: `compress-${index}`,
-        kind,
+        kind: getAssetKind(input.sheet, source),
         patchable: !isSheet,
         size: source.size,
       } satisfies InputAsset;
@@ -528,6 +543,49 @@ const isValidationOf = (
   validated.files.length === files.length &&
   validated.files.every((file, index) => file === files[index]);
 
+const requireConcreteCompression = (options: ApplyWorkflowOptions) => {
+  const compression = options.output?.compression;
+  if (typeof compression !== "string" || !compression || compression === "auto" || compression === "none") {
+    throw new Error("Compress requires a concrete output format");
+  }
+  return compression;
+};
+
+type CompressOutputFile = Awaited<ReturnType<typeof buildSessionOutputFiles>>["files"][number];
+
+const createCompressOutputFile = async (
+  assets: InputAsset[],
+  compression: RomSpecificCompressionFormat,
+  options: ApplyWorkflowOptions,
+  runtime: WorkflowRuntime,
+): Promise<CompressOutputFile | undefined> => {
+  if (assets.length === 1 && assets[0]) {
+    return (
+      (await createSingleFileRomSpecificOutput({
+        compression,
+        outputFile: assets[0].file,
+        options,
+        runtime,
+      })) || undefined
+    );
+  }
+  const result = await buildSessionOutputFiles(assets, new Map(), options, runtime);
+  return result.files[0];
+};
+
+/** Names the file a content-only container refused; any other failure is passed through unchanged. */
+const toCompressFailure = (error: unknown, compression: string, assets: InputAsset[], files: File[]): unknown => {
+  if (
+    isContentOnlyContainer(compression) &&
+    assets.length === 1 &&
+    hasEngineErrorCode(error, CONTENT_ONLY_CONTAINERS[compression].engineCode)
+  )
+    return new ContainerInputRejectedError(compression, assets[0]?.fileName ?? files[0]?.name ?? "the input", {
+      cause: error,
+    });
+  return error;
+};
+
 /**
  * `validated` is the staging result for these files. It is reused only when it covers the same `File`
  * objects; any other file set is validated and probed again.
@@ -540,10 +598,7 @@ const compressFiles = async (
 ): Promise<PublicOutput> => {
   assertFiles(files);
   if (options.signal?.aborted) throw new DOMException("Compression cancelled", "AbortError");
-  const compression = options.output?.compression;
-  if (typeof compression !== "string" || !compression || compression === "auto" || compression === "none") {
-    throw new Error("Compress requires a concrete output format");
-  }
+  const compression = requireConcreteCompression(options);
   if (isArchiveCompressionFormat(compression)) {
     const baseName =
       sanitizeTypedOutputName(options.output?.outputName) || getFileNameWithoutExtension(files[0]?.name || "archive");
@@ -563,34 +618,15 @@ const compressFiles = async (
   }
 
   const assets = await createAssets(input);
-  let outputFile: Awaited<ReturnType<typeof buildSessionOutputFiles>>["files"][number] | undefined;
+  let outputFile: CompressOutputFile | undefined;
   try {
-    if (assets.length === 1 && assets[0]) {
-      outputFile =
-        (await createSingleFileRomSpecificOutput({
-          compression: compression as RomSpecificCompressionFormat,
-          outputFile: assets[0].file,
-          options,
-          runtime,
-        })) || undefined;
-    } else {
-      const result = await buildSessionOutputFiles(assets, new Map(), options, runtime);
-      outputFile = result.files[0];
-    }
+    outputFile = await createCompressOutputFile(assets, compression as RomSpecificCompressionFormat, options, runtime);
     if (!outputFile) throw new Error("Compression did not produce an output file");
     const output = await toPublicOutput(outputFile, runtime);
     return output;
   } catch (error) {
     await Promise.resolve(outputFile ? getPatchFileCleanup(outputFile)?.() : undefined).catch(() => undefined);
-    if (
-      isContentOnlyContainer(compression) &&
-      assets.length === 1 &&
-      hasEngineErrorCode(error, CONTENT_ONLY_CONTAINERS[compression].engineCode)
-    )
-      throw new ContainerInputRejectedError(compression, assets[0]?.fileName ?? files[0]?.name ?? "the input", {
-        cause: error,
-      });
-    throw error;
+    throw toCompressFailure(error, compression, assets, files);
   }
 };
 

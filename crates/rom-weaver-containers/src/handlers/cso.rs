@@ -6,6 +6,52 @@ use tracing::{debug, trace};
 /// peak memory.
 const CSO_EXTRACT_TASK_BYTES: u64 = 4 * 1024 * 1024;
 
+/// The high bit of an index entry; the low 31 bits are the block's position.
+pub(crate) const CSO_INDEX_FLAG: u32 = 0x8000_0000;
+
+/// The two images that share one header, index, and block layout.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CsoKind {
+    /// `CISO`: deflate blocks, or deflate and LZ4 blocks in version 2.
+    Cso,
+    /// `ZISO`: LZ4 blocks.
+    Zso,
+}
+
+impl CsoKind {
+    pub(crate) const fn magic(self) -> [u8; 4] {
+        match self {
+            Self::Cso => CSO_SIGNATURE,
+            Self::Zso => ZSO_SIGNATURE,
+        }
+    }
+
+    fn from_magic(magic: &[u8]) -> Option<Self> {
+        [Self::Cso, Self::Zso]
+            .into_iter()
+            .find(|kind| magic == kind.magic())
+    }
+
+    /// The highest header version this reader decodes.
+    const fn max_version(self) -> u8 {
+        match self {
+            Self::Cso => 2,
+            Self::Zso => 1,
+        }
+    }
+}
+
+/// What the high bit of an index entry says about its block.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CsoBlockScheme {
+    /// CSO v0 and v1: the bit marks a raw block, the rest are raw deflate.
+    Deflate,
+    /// CSO v2: the bit marks LZ4 over deflate, and a block's stored length marks a raw one.
+    Mixed,
+    /// ZSO: the bit marks a raw block, the rest are bare LZ4.
+    Lz4,
+}
+
 #[derive(Clone, Debug)]
 struct CsoExtractTask {
     index: usize,
@@ -77,14 +123,9 @@ struct CsoLayout {
     logical_bytes: u64,
     block_size: usize,
     alignment: u8,
-    version: u8,
+    scheme: CsoBlockScheme,
     source_size: u64,
     index: Vec<u32>,
-}
-
-/// CSO v0/v1 images store raw-deflate blocks; v2 images mix deflate, LZ4, and raw blocks.
-fn is_deflate_version(version: u8) -> bool {
-    version <= 1
 }
 
 /// Decodes an LZ4 block until `out_len` bytes exist, ignoring any trailing alignment padding.
@@ -141,7 +182,7 @@ type CsoImageReader = CsoReader<CsoSourceReader>;
 struct CsoHeader {
     uncompressed_size: u64,
     block_size: u32,
-    version: u8,
+    scheme: CsoBlockScheme,
     alignment: u8,
 }
 
@@ -149,17 +190,21 @@ impl CsoHeader {
     fn parse(bytes: &[u8; 24]) -> io::Result<Self> {
         let invalid =
             |message: &str| io::Error::new(io::ErrorKind::InvalidData, message.to_owned());
-        if bytes[0..4] != CSO_SIGNATURE {
-            return Err(invalid("Invalid CSO header"));
-        }
+        let kind =
+            CsoKind::from_magic(&bytes[0..4]).ok_or_else(|| invalid("Invalid CSO header"))?;
         let version = bytes[20];
-        if version > 2 {
+        if version > kind.max_version() {
             return Err(invalid("Unsupported CSO version"));
         }
+        let scheme = match (kind, version) {
+            (CsoKind::Zso, _) => CsoBlockScheme::Lz4,
+            (CsoKind::Cso, 0 | 1) => CsoBlockScheme::Deflate,
+            (CsoKind::Cso, _) => CsoBlockScheme::Mixed,
+        };
         // The original v1 `ciso` tool leaves the header size at 0; v2 requires 24.
         // GameCube CISO stores its block size here, so it is still rejected.
         let header_size = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
-        if header_size != 24 && !(header_size == 0 && is_deflate_version(version)) {
+        if header_size != 24 && !(header_size == 0 && scheme == CsoBlockScheme::Deflate) {
             return Err(invalid("Invalid CSO header"));
         }
         let mut size = [0; 8];
@@ -167,7 +212,7 @@ impl CsoHeader {
         Ok(Self {
             uncompressed_size: u64::from_le_bytes(size),
             block_size: u32::from_le_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]),
-            version,
+            scheme,
             alignment: bytes[21],
         })
     }
@@ -209,7 +254,7 @@ impl<R: ciso::read::Read<ReadError = io::Error>> CsoReader<R> {
             .collect::<Vec<_>>();
         let mut previous = data_start;
         for entry in &index {
-            let offset = u64::from(entry & 0x7fff_ffff) << header.alignment;
+            let offset = u64::from(entry & !CSO_INDEX_FLAG) << header.alignment;
             if offset < previous || offset > source_size {
                 return Err(Self::invalid(
                     "CSO block offsets are unordered or outside source",
@@ -223,7 +268,7 @@ impl<R: ciso::read::Read<ReadError = io::Error>> CsoReader<R> {
                 logical_bytes: header.uncompressed_size,
                 block_size,
                 alignment: header.alignment,
-                version: header.version,
+                scheme: header.scheme,
                 source_size,
                 index,
             }),
@@ -254,7 +299,7 @@ impl<R: ciso::read::Read<ReadError = io::Error>> CsoReader<R> {
             .is_err()
         {
             // Hand back the stored bytes only when the block is exactly its logical length.
-            if !is_deflate_version(self.layout.version) && stored_len == block_len {
+            if self.layout.scheme == CsoBlockScheme::Mixed && stored_len == block_len {
                 trace!(
                     block_len,
                     "cso v2 final block is not deflate, reading it raw"
@@ -304,7 +349,17 @@ impl<R: ciso::read::Read<ReadError = io::Error>> CsoReader<R> {
         if span == 0 || span >= self.layout.block_size as u64 {
             return Err(Self::invalid("invalid CSO LZ4 block length"));
         }
-        let mut stored = vec![0; span as usize];
+        self.read_bare_lz4_block(start, span as usize, block_len)
+    }
+
+    /// Decodes a block that is one bare LZ4 block, possibly followed by padding.
+    fn read_bare_lz4_block(
+        &mut self,
+        start: u64,
+        stored_len: usize,
+        block_len: usize,
+    ) -> io::Result<Vec<u8>> {
+        let mut stored = vec![0; stored_len];
         self.source.read(start, &mut stored)?;
         // maxcso zero-pads the last block to `block_size` before compressing, so the LZ4 data
         // normally encodes a full block; other writers may encode only the logical bytes.
@@ -315,8 +370,24 @@ impl<R: ciso::read::Read<ReadError = io::Error>> CsoReader<R> {
         let mut decoded =
             decoded.ok_or_else(|| Self::invalid("invalid CSO LZ4 compressed block"))?;
         decoded.truncate(block_len);
-        trace!(span, block_len, "cso maxcso lz4 block");
+        trace!(stored_len, block_len, "cso bare lz4 block");
         Ok(decoded)
+    }
+
+    /// Decodes a compressed ZSO block. Padding can take its span past the longest LZ4 block, so only
+    /// the bytes that can hold LZ4 data are read.
+    fn read_zso_lz4_block(
+        &mut self,
+        start: u64,
+        end: u64,
+        block_len: usize,
+    ) -> io::Result<Vec<u8>> {
+        let max_stored = self.layout.block_size + self.layout.block_size / 255 + 16;
+        let stored_len = (end - start).min(max_stored as u64) as usize;
+        if stored_len == 0 {
+            return Err(Self::invalid("invalid ZSO LZ4 block length"));
+        }
+        self.read_bare_lz4_block(start, stored_len, block_len)
     }
 
     fn read_offset(&mut self, mut pos: u64, mut output: &mut [u8]) -> io::Result<()> {
@@ -330,9 +401,9 @@ impl<R: ciso::read::Read<ReadError = io::Error>> CsoReader<R> {
             let block = (pos / self.layout.block_size as u64) as usize;
             let within = (pos % self.layout.block_size as u64) as usize;
             let entry = self.layout.index[block];
-            let start = u64::from(entry & 0x7fff_ffff) << self.layout.alignment;
+            let start = u64::from(entry & !CSO_INDEX_FLAG) << self.layout.alignment;
             let mut end =
-                u64::from(self.layout.index[block + 1] & 0x7fff_ffff) << self.layout.alignment;
+                u64::from(self.layout.index[block + 1] & !CSO_INDEX_FLAG) << self.layout.alignment;
             // The ciso writer rounds the final sentinel down to its alignment boundary.
             if block + 2 == self.layout.index.len()
                 && self.layout.source_size - end < (1_u64 << self.layout.alignment)
@@ -344,14 +415,13 @@ impl<R: ciso::read::Read<ReadError = io::Error>> CsoReader<R> {
                 .min(self.layout.block_size as u64) as usize;
             let count = output.len().min(block_len - within);
             let span = end - start;
-            let v2_lz4 = !is_deflate_version(self.layout.version) && entry & 0x8000_0000 != 0;
-            let raw = if is_deflate_version(self.layout.version) {
-                // In v0/v1 the high index bit marks a block stored without compression.
-                entry & 0x8000_0000 != 0
-            } else {
+            let flagged = entry & CSO_INDEX_FLAG != 0;
+            let v2_lz4 = self.layout.scheme == CsoBlockScheme::Mixed && flagged;
+            let raw = match self.layout.scheme {
+                CsoBlockScheme::Deflate | CsoBlockScheme::Lz4 => flagged,
                 // maxcso v2 stores a block raw when its compressed length (padding included)
                 // reaches the header block size, even for a shorter final block.
-                !v2_lz4 && span >= self.layout.block_size as u64
+                CsoBlockScheme::Mixed => !flagged && span >= self.layout.block_size as u64,
             };
             if raw {
                 if span < block_len as u64 {
@@ -361,6 +431,9 @@ impl<R: ciso::read::Read<ReadError = io::Error>> CsoReader<R> {
                     .read(start + within as u64, &mut output[..count])?;
             } else if v2_lz4 {
                 let decoded = self.read_lz4_block(start, end, block_len)?;
+                output[..count].copy_from_slice(&decoded[within..within + count]);
+            } else if self.layout.scheme == CsoBlockScheme::Lz4 {
+                let decoded = self.read_zso_lz4_block(start, end, block_len)?;
                 output[..count].copy_from_slice(&decoded[within..within + count]);
             } else {
                 // A final block shorter than `block_size` is normally deflated after maxcso pads
@@ -377,12 +450,13 @@ impl<R: ciso::read::Read<ReadError = io::Error>> CsoReader<R> {
 }
 
 pub(crate) struct CsoContainerHandler {
-    descriptor: &'static FormatDescriptor,
+    pub(crate) descriptor: &'static FormatDescriptor,
+    pub(crate) kind: CsoKind,
 }
 
 impl CsoContainerHandler {
-    pub(crate) const fn new(descriptor: &'static FormatDescriptor) -> Self {
-        Self { descriptor }
+    pub(crate) const fn new(descriptor: &'static FormatDescriptor, kind: CsoKind) -> Self {
+        Self { descriptor, kind }
     }
 
     fn open_split_source(&self, source: &Path) -> Result<Option<CsoSourceReader>> {
@@ -390,7 +464,7 @@ impl CsoContainerHandler {
         let Some(file_extension) = file_extension else {
             return Ok(None);
         };
-        if !file_extension.eq_ignore_ascii_case("cso") {
+        if !file_extension.eq_ignore_ascii_case(self.descriptor.name) {
             return Ok(None);
         }
 
@@ -411,7 +485,8 @@ impl CsoContainerHandler {
             }
             parts.push(ExactCsoFileReader::open(&part_path).map_err(|error| {
                 RomWeaverError::Validation(format!(
-                    "failed to open cso split part `{}`: {error}",
+                    "failed to open {} split part `{}`: {error}",
+                    self.descriptor.name,
                     part_path.display()
                 ))
             })?);
@@ -423,7 +498,8 @@ impl CsoContainerHandler {
 
         let split_reader = SplitFileReader::new(parts).map_err(|error| {
             RomWeaverError::Validation(format!(
-                "failed to open split cso source `{}`: {error}",
+                "failed to open split {} source `{}`: {error}",
+                self.descriptor.name,
                 source.display()
             ))
         })?;
@@ -436,7 +512,8 @@ impl CsoContainerHandler {
         }
         let file = ExactCsoFileReader::open(source).map_err(|error| {
             RomWeaverError::Validation(format!(
-                "failed to open cso source `{}`: {error}",
+                "failed to open {} source `{}`: {error}",
+                self.descriptor.name,
                 source.display()
             ))
         })?;
@@ -446,7 +523,8 @@ impl CsoContainerHandler {
     fn open_reader(&self, source: &Path) -> Result<CsoImageReader> {
         CsoReader::new(self.open_source(source)?).map_err(|error| {
             RomWeaverError::Validation(format!(
-                "cso source `{}` is invalid: {error}",
+                "{} source `{}` is invalid: {error}",
+                self.descriptor.name,
                 source.display()
             ))
         })
@@ -459,16 +537,18 @@ impl CsoContainerHandler {
             .unwrap_or(self.descriptor.name);
         let file_name_lower = file_name.to_ascii_lowercase();
 
-        let mut trimmed = if file_name_lower.ends_with(".cso") {
-            file_name[..file_name.len() - ".cso".len()].to_string()
-        } else if file_name_lower.ends_with(".ciso") {
-            file_name[..file_name.len() - ".ciso".len()].to_string()
-        } else {
-            Path::new(file_name)
+        let own_extension = self
+            .descriptor
+            .extensions
+            .iter()
+            .find(|extension| file_name_lower.ends_with(**extension));
+        let mut trimmed = match own_extension {
+            Some(extension) => file_name[..file_name.len() - extension.len()].to_string(),
+            None => Path::new(file_name)
                 .file_stem()
                 .and_then(|value| value.to_str())
                 .unwrap_or(file_name)
-                .to_string()
+                .to_string(),
         };
         if let Some(without_split_suffix) = trimmed.strip_suffix(".1") {
             trimmed = without_split_suffix.to_string();
@@ -476,7 +556,7 @@ impl CsoContainerHandler {
 
         let normalized = trimmed.trim().trim_matches('.');
         if normalized.is_empty() {
-            "cso.iso".to_string()
+            format!("{}.iso", self.descriptor.name)
         } else {
             format!("{normalized}.iso")
         }
@@ -531,7 +611,8 @@ impl CsoContainerHandler {
             .read_offset(task.offset, &mut decoded)
             .map_err(|error| {
                 RomWeaverError::Validation(format!(
-                    "cso extract failed while decoding `{}` chunk {} at offset {}: {error}",
+                    "{} extract failed while decoding `{}` chunk {} at offset {}: {error}",
+                    self.descriptor.name,
                     source.display(),
                     task.index,
                     task.offset
@@ -557,7 +638,7 @@ impl ContainerHandlerOperations for CsoContainerHandler {
     }
 
     fn probe(&self, source: &Path) -> ProbeConfidence {
-        if file_starts_with(source, &CSO_SIGNATURE)
+        if file_starts_with(source, &self.kind.magic())
             && !super::gc_ciso::is_gamecube_ciso_file(source)
         {
             ProbeConfidence::Signature
@@ -704,13 +785,20 @@ impl ContainerHandlerOperations for CsoContainerHandler {
         Ok(attach_emitted_file_paths(report, &[output_path]))
     }
 
+    fn validate_create(
+        &self,
+        request: &ContainerCreateRequest,
+        _context: &OperationContext,
+    ) -> Result<()> {
+        self.plan_create(request).map(drop)
+    }
+
     fn create(
         &self,
         request: &ContainerCreateRequest,
         context: &OperationContext,
     ) -> Result<OperationReport> {
-        let _ = (request, context);
-        Err(extract_only_create_error(self.descriptor.name))
+        self.write_image(request, context)
     }
 }
 
@@ -854,7 +942,7 @@ mod reader_regressions {
             "rom-weaver-cso-shared-layout-{}.cso",
             std::process::id()
         )));
-        let handler = CsoContainerHandler::new(&crate::formats::CSO);
+        let handler = CsoContainerHandler::new(&crate::formats::CSO, CsoKind::Cso);
         let data = v1_payload(2048 * 4 + 100);
         for alignment in [0, 5] {
             for corrupt_header in [true, false] {
@@ -897,6 +985,87 @@ mod reader_regressions {
         let mut bytes = v1_image(&data, 2048, 0);
         bytes[20] = 3;
         assert!(CsoReader::new(std::io::Cursor::new(bytes)).is_err());
+    }
+
+    /// A ZSO image: odd blocks are raw (high index bit), even blocks are bare LZ4.
+    fn zso_image(data: &[u8], block_size: usize, alignment: u8) -> Vec<u8> {
+        let unit = 1_usize << alignment;
+        let blocks = data.len().div_ceil(block_size);
+        let table_len = 24 + (blocks + 1) * 4;
+        let mut body = vec![0xaa; table_len.next_multiple_of(unit) - table_len];
+        let mut index = Vec::new();
+        for (number, chunk) in data.chunks(block_size).enumerate() {
+            let position = ((table_len + body.len()) >> alignment) as u32;
+            if number % 2 == 1 {
+                index.push(position | CSO_INDEX_FLAG);
+                body.extend_from_slice(chunk);
+            } else {
+                index.push(position);
+                body.extend_from_slice(&lz4_flex::block::compress(chunk));
+            }
+            body.resize(
+                (table_len + body.len()).next_multiple_of(unit) - table_len,
+                0xaa,
+            );
+        }
+        index.push(((table_len + body.len()) >> alignment) as u32);
+        let mut bytes = Vec::from(*b"ZISO");
+        bytes.extend_from_slice(&24_u32.to_le_bytes());
+        bytes.extend_from_slice(&(data.len() as u64).to_le_bytes());
+        bytes.extend_from_slice(&(block_size as u32).to_le_bytes());
+        bytes.extend_from_slice(&[1, alignment, 0, 0]);
+        for entry in index {
+            bytes.extend_from_slice(&entry.to_le_bytes());
+        }
+        bytes.extend_from_slice(&body);
+        bytes
+    }
+
+    #[test]
+    fn zso_reads_lz4_and_raw_blocks_with_alignment() {
+        // `ziso.py` pads after it decides to keep a block compressed, so at alignment 12 every
+        // compressed span is longer than the block.
+        for alignment in [0_u8, 2, 6, 12] {
+            for len in [2048 * 4, 2048 * 4 + 100] {
+                let data = v1_payload(len);
+                let bytes = zso_image(&data, 2048, alignment);
+                let mut reader =
+                    CsoReader::new(std::io::Cursor::new(bytes)).expect("valid zso image");
+                let mut output = vec![0; len];
+                reader.read_offset(0, &mut output).expect("full zso read");
+                assert_eq!(output, data, "alignment {alignment} len {len}");
+                let mut window = [0; 3000];
+                reader
+                    .read_offset(1000, &mut window)
+                    .expect("cross-block zso read");
+                assert_eq!(window, data[1000..4000]);
+            }
+        }
+    }
+
+    #[test]
+    fn zso_rejects_bad_headers_and_damaged_blocks() {
+        let data = v1_payload(2048 * 2);
+        let good = zso_image(&data, 2048, 0);
+        for (offset, value) in [(20, 2), (4, 0), (0, b'X')] {
+            let mut bytes = good.clone();
+            bytes[offset] = value;
+            assert!(
+                CsoReader::new(std::io::Cursor::new(bytes)).is_err(),
+                "byte {offset}"
+            );
+        }
+        // An empty span, and a block that ends before its data does.
+        let start = 24 + 3 * 4;
+        for end in [start, start + 20] {
+            let mut bytes = good.clone();
+            bytes[28..32].copy_from_slice(&(end as u32).to_le_bytes());
+            let mut reader = CsoReader::new(std::io::Cursor::new(bytes)).expect("ordered index");
+            let error = reader
+                .read_offset(0, &mut [0; 2048])
+                .expect_err("damaged zso block");
+            assert_eq!(error.kind(), io::ErrorKind::InvalidData, "end {end}");
+        }
     }
 
     #[test]

@@ -21,6 +21,8 @@ type EmulatorDocumentOptions = {
   msu1Files?: Readonly<Record<string, string>>;
   /** Zip the dolphin core unpacks into its system folder; it fails to boot without it. */
   systemZipUrl?: string;
+  /** The dolphin core runs a Wii disc: Wii Remote controls, and no GameCube card. */
+  wii?: boolean;
   /**
    * Build a silent player for an unattended boot check. It starts at once,
    * never takes focus, and leaves out the save and audio bridges, so it
@@ -481,6 +483,9 @@ const createReportCoreErrors = (gameId: string) => `
         });
       })();`;
 
+const coreErrorsScript = (gameName: string, options: EmulatorDocumentOptions) => `
+    <script>${createReportCoreErrors(options.saveId || gameName)}</script>`;
+
 /** A slow connection MUST NOT end a load, so past this the page only says that it takes long. */
 const PLAYER_LOAD_SLOW_SECONDS = 120;
 
@@ -906,17 +911,25 @@ const FORWARD_DOLPHIN_PERF_LINES = `
       })();`;
 
 /**
- * EmulatorJS has no GameCube control scheme, so the dolphin core would get
- * its generic touch gamepad and generic names in the controls menu. This sets a
- * GameCube touch layout and gives the menu's rows the names of the buttons the
- * core reads them as. EmulatorJS builds that menu in its constructor, so the rows
- * are renamed when the loader puts the finished player on `window.EJS_emulator`.
- * It also lets the core save states.
+ * EmulatorJS has no GameCube or Wii control scheme, so the dolphin core would get its generic touch gamepad and
+ * generic names in the controls menu. This sets a touch layout and gives the menu's rows the names of the buttons the
+ * core reads them as. EmulatorJS builds that menu in its constructor, so the rows are renamed when the loader puts
+ * the finished player on `window.EJS_emulator`. It also lets the core save states.
  */
-const GAMECUBE_PLAYER = `
+const createDolphinPlayer = (gamepad: string, buttonNames: string) => `
       (() => {
         window.EJS_VirtualGamepadSettings = [
-          { type: "button", text: "A", id: "a", location: "right", left: 20, top: 60, bold: true, input_value: 8 },
+${gamepad}
+        ];
+        // Keyed by RetroArch button number, since the row labels may be translated.
+        const buttonNames = {
+${buttonNames}
+        };
+${HOOK_PLAYER}
+      })();`;
+
+const GAMECUBE_PLAYER = createDolphinPlayer(
+  `          { type: "button", text: "A", id: "a", location: "right", left: 20, top: 60, bold: true, input_value: 8 },
           { type: "button", text: "B", id: "b", location: "right", left: -35, top: 95, bold: true, input_value: 0 },
           { type: "button", text: "X", id: "x", location: "right", left: 78, top: 42, bold: true, input_value: 9 },
           { type: "button", text: "Y", id: "y", location: "right", left: 8, top: 0, bold: true, input_value: 1 },
@@ -928,16 +941,29 @@ const GAMECUBE_PLAYER = `
           { type: "button", text: "R", id: "r", location: "top", right: 10, top: -40, bold: true, block: true, input_value: 13 },
           { type: "button", text: "Z", id: "z", location: "top", right: 10, bold: true, block: true, input_value: 11 },
           { type: "button", text: "Fast", id: "speed_fast", location: "center", left: -35, top: 50, fontSize: 15, block: true, input_value: 27 },
-          { type: "button", text: "Slow", id: "speed_slow", location: "center", left: 95, top: 50, fontSize: 15, block: true, input_value: 29 },
-        ];
-        // Keyed by RetroArch button number, since the row labels may be translated.
-        const buttonNames = {
-          2: "TRIFORCE COIN", 10: "TRIFORCE TEST", 11: "Z", 12: "L", 13: "R", 14: "L ANALOG", 15: "R ANALOG",
+          { type: "button", text: "Slow", id: "speed_slow", location: "center", left: 95, top: 50, fontSize: 15, block: true, input_value: 29 },`,
+  `          2: "TRIFORCE COIN", 10: "TRIFORCE TEST", 11: "Z", 12: "L", 13: "R", 14: "L ANALOG", 15: "R ANALOG",
           16: "STICK RIGHT", 17: "STICK LEFT", 18: "STICK DOWN", 19: "STICK UP",
-          20: "C-STICK RIGHT", 21: "C-STICK LEFT", 22: "C-STICK DOWN", 23: "C-STICK UP",
-        };
-${HOOK_PLAYER}
-      })();`;
+          20: "C-STICK RIGHT", 21: "C-STICK LEFT", 22: "C-STICK DOWN", 23: "C-STICK UP",`,
+);
+
+/** An upright Wii Remote, which is how the core reads a RetroPad on a Wii disc. */
+const WII_PLAYER = createDolphinPlayer(
+  `          { type: "button", text: "A", id: "a", location: "right", left: 20, top: 60, bold: true, input_value: 8 },
+          { type: "button", text: "B", id: "b", location: "right", left: -35, top: 95, bold: true, input_value: 0 },
+          { type: "button", text: "1", id: "one", location: "right", left: 78, top: 42, bold: true, input_value: 9 },
+          { type: "button", text: "2", id: "two", location: "right", left: 8, top: 0, bold: true, input_value: 1 },
+          { type: "zone", id: "tilt", location: "left", left: "65%", top: "-42%", joystickInput: true, inputValues: [16, 17, 18, 19] },
+          { type: "dpad", id: "dpad", location: "left", left: "50%", top: "50%", joystickInput: false, inputValues: [4, 5, 6, 7] },
+          { type: "button", text: "-", id: "minus", location: "center", left: -35, top: -10, fontSize: 15, block: true, input_value: 2 },
+          { type: "button", text: "Home", id: "home", location: "center", left: 30, top: -10, fontSize: 15, block: true, input_value: 15 },
+          { type: "button", text: "+", id: "plus", location: "center", left: 95, top: -10, fontSize: 15, block: true, input_value: 3 },
+          { type: "button", text: "Shake", id: "shake", location: "top", right: 10, bold: true, block: true, input_value: 13 },
+          { type: "button", text: "Fast", id: "speed_fast", location: "center", left: -35, top: 50, fontSize: 15, block: true, input_value: 27 },
+          { type: "button", text: "Slow", id: "speed_slow", location: "center", left: 95, top: 50, fontSize: 15, block: true, input_value: 29 },`,
+  `          0: "B", 1: "2", 2: "-", 3: "+", 8: "A", 9: "1", 13: "SHAKE", 15: "HOME",
+          16: "TILT RIGHT", 17: "TILT LEFT", 18: "TILT DOWN", 19: "TILT UP",`,
+);
 
 /**
  * Dolphin keeps its card as one `.gci` file per save, and reads them only as the core starts. RetroArch gives each
@@ -1022,14 +1048,19 @@ const createGameCubeCardScript = (saveId: string) => `
 const playerControlsScript = (gameName: string, options: EmulatorDocumentOptions) =>
   createPlayerControlsScript(toScriptString(options.saveId || gameName), toScriptString(options.gameLabel || gameName));
 
+/** A Wii disc keeps its saves in the console's own storage, so only a GameCube game gets the memory card. */
+const dolphinPlayerScripts = (gameName: string, { headless, saveId, wii }: EmulatorDocumentOptions) => `
+    <script>${FORWARD_DOLPHIN_PERF_LINES}</script>
+    <script>${wii ? WII_PLAYER : GAMECUBE_PLAYER}</script>${
+      headless || wii
+        ? ""
+        : `
+    <script>${createGameCubeCardScript(saveId || gameName)}</script>`
+    }`;
+
 const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDocumentOptions) => `
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
-    <script>${PREPARE_EMULATORJS}</script>${
-      core === "3ds"
-        ? `
-    <script>${createReportCoreErrors(options.saveId || gameName)}</script>`
-        : ""
-    }
+    <script>${PREPARE_EMULATORJS}</script>${core === "3ds" ? coreErrorsScript(gameName, options) : ""}
     <script>${createFast7zScript()}</script>
     <script>${core === PS2_CORE ? createPs2DiscScript(!options.headless) : gameFileScript(gameName, core)}</script>${
       core === PS2_CORE
@@ -1043,18 +1074,7 @@ const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDo
     <script>${createReportPlayerLoad(options.saveId || gameName)}</script>
     <script>${LABEL_MENU_BUTTONS}</script>`
     }
-    <script>${TOLERATE_WAKE_LOCK_DENIAL}</script>${
-      core === "dolphin"
-        ? `
-    <script>${FORWARD_DOLPHIN_PERF_LINES}</script>
-    <script>${GAMECUBE_PLAYER}</script>${
-      options.headless
-        ? ""
-        : `
-    <script>${createGameCubeCardScript(options.saveId || gameName)}</script>`
-    }`
-        : ""
-    }${
+    <script>${TOLERATE_WAKE_LOCK_DENIAL}</script>${core === "dolphin" ? dolphinPlayerScripts(gameName, options) : ""}${
       options.headless
         ? ""
         : `

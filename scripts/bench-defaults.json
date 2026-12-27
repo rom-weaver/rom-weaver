@@ -34,6 +34,7 @@
       "xz",
       "zst",
       "cso",
+      "zso",
       "pbp",
       "chd",
       "gcz",
@@ -118,7 +119,6 @@
       "bz2": "intentionally unsupported: bz2 create is disabled",
       "xz": "intentionally unsupported: xz create is disabled",
       "zst": "intentionally unsupported: zst create is disabled",
-      "cso": "intentionally unsupported: cso create is disabled",
       "wia": "intentionally unsupported: wia create is disabled",
       "tgc": "intentionally unsupported: tgc create is disabled",
       "wbfs": "intentionally unsupported: wbfs create is disabled",
@@ -136,6 +136,8 @@
     },
     "disc_compress_input_formats": [
       "rvz",
+      "cso",
+      "zso",
       "wia",
       "wbfs",
       "tgc"

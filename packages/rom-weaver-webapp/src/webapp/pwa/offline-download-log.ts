@@ -42,6 +42,11 @@ const cacheWithDownloadLog = async (cache: Cache, request: Request | string, res
   }
 };
 
+const transferMbpsOf = (transferByteCount: number, durationMs: number) =>
+  transferByteCount > 0 && durationMs > 0
+    ? Math.round(((transferByteCount * 8) / (durationMs * 1000)) * 100) / 100
+    : null;
+
 // Timing MUST come from the worker's network fetch, because page timings also include service-worker work.
 // Transfer sizes follow https://www.w3.org/TR/resource-timing/#dom-performanceresourcetiming-transfersize.
 const observeDownloadTimings = (log: DownloadLog) => {
@@ -64,10 +69,7 @@ const observeDownloadTimings = (log: DownloadLog) => {
         transferByteCount,
         encodedByteCount: timing.encodedBodySize,
         decodedByteCount: timing.decodedBodySize,
-        transferMbps:
-          transferByteCount > 0 && durationMs > 0
-            ? Math.round(((transferByteCount * 8) / (durationMs * 1000)) * 100) / 100
-            : null,
+        transferMbps: transferMbpsOf(transferByteCount, durationMs),
         httpCacheHit: transferByteCount === 0 && timing.decodedBodySize > 0,
         protocol: timing.nextHopProtocol,
       });

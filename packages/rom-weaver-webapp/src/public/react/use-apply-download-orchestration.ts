@@ -48,6 +48,7 @@ import {
 } from "./emulator-session-store.ts";
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
 import { loadEmulatorRom, releaseLoadedEmulatorRom, renameRomToOutput } from "./components/emulator-load-rom.ts";
+import { loadedRomStorageFields } from "./components/loaded-rom-entry.ts";
 import { startOpenRequest, watchOpenRequests } from "./emulator-open-request.ts";
 import { useRomWeaverSettings } from "./settings-context.tsx";
 import { useLatestRef } from "./use-latest-ref.ts";
@@ -190,42 +191,49 @@ const createApplyProgressHandler = ({
   setProgress: SessionState["setProgress"];
 }) => {
   let clearedPatchRowProgress = false;
+  const recordCompressionStart = () => {
+    const timing = applyExecutionTimingRef.current;
+    if (timing.compressionStartedAt !== null) return;
+    const now = Date.now();
+    timing.compressionStartedAt = now;
+    if (typeof timing.applyStartedAt === "number") {
+      setCompletedApplyTimeMs(Math.max(0, now - timing.applyStartedAt));
+    }
+  };
+  const routeInputProgress = (event: ProgressEvent, details: ReturnType<typeof getProgressDetails>) => {
+    const info = getStableInputInfo(getProgressStagedInputInfo(event), effectiveInputs);
+    if (!info.id) return;
+    mergeRomInput(info, {
+      ...getChecksumProgressInfoPatch(details),
+      progress: toInputProgress(event),
+    });
+  };
+  const routePatchProgress = (event: ProgressEvent, details: ReturnType<typeof getProgressDetails>) => {
+    const order = typeof details.order === "number" ? details.order : -1;
+    const patch = (order >= 0 ? activePatches[order] : undefined) || activePatches[0] || null;
+    if (!patch) {
+      setPatchProgress(toInputProgress(event));
+      return;
+    }
+    const key = getPatchKey(patch);
+    setPatchProgressByKey((current) => ({ ...current, [key]: toInputProgress(event) }));
+    setPatchProgress(null);
+  };
+  const routeRunProgress = (event: ProgressEvent) => {
+    if (!clearedPatchRowProgress) {
+      setPatchProgressByKey({});
+      clearedPatchRowProgress = true;
+    }
+    setPatchProgress(null);
+    setProgress(toInputProgress(event));
+  };
   return (event: ProgressEvent) => {
     if (abortController.signal.aborted) return;
     const details = getProgressDetails(event);
-    if (details.stage === "compress" && applyExecutionTimingRef.current.compressionStartedAt === null) {
-      const now = Date.now();
-      applyExecutionTimingRef.current.compressionStartedAt = now;
-      if (typeof applyExecutionTimingRef.current.applyStartedAt === "number") {
-        setCompletedApplyTimeMs(Math.max(0, now - applyExecutionTimingRef.current.applyStartedAt));
-      }
-    }
-    if (details.role === "input" && details.stage !== "apply") {
-      const info = getStableInputInfo(getProgressStagedInputInfo(event), effectiveInputs);
-      if (info.id) {
-        mergeRomInput(info, {
-          ...getChecksumProgressInfoPatch(details),
-          progress: toInputProgress(event),
-        });
-      }
-    } else if (details.role === "patch" && details.stage !== "apply") {
-      const order = typeof details.order === "number" ? details.order : -1;
-      const patch = (order >= 0 ? activePatches[order] : undefined) || activePatches[0] || null;
-      if (patch) {
-        const key = getPatchKey(patch);
-        setPatchProgressByKey((current) => ({ ...current, [key]: toInputProgress(event) }));
-        setPatchProgress(null);
-      } else {
-        setPatchProgress(toInputProgress(event));
-      }
-    } else {
-      if (!clearedPatchRowProgress) {
-        setPatchProgressByKey({});
-        clearedPatchRowProgress = true;
-      }
-      setPatchProgress(null);
-      setProgress(toInputProgress(event));
-    }
+    if (details.stage === "compress") recordCompressionStart();
+    if (details.role === "input" && details.stage !== "apply") routeInputProgress(event, details);
+    else if (details.role === "patch" && details.stage !== "apply") routePatchProgress(event, details);
+    else routeRunProgress(event);
     onProgress?.(event);
   };
 };
@@ -376,6 +384,8 @@ type PostApplyActionsOptions = {
   releaseLargeGames?: () => void;
   retainedEntry?: EmulatorSessionEntry | null;
   setCurrentGame: (id: string) => void;
+  /** SHA-1 of the ROM that the patches were applied to. */
+  sourceSha1?: string;
   testBehavior: PostApplyActionBehavior;
 };
 
@@ -398,6 +408,61 @@ const claimPostApplyRun = (
   return true;
 };
 
+/** Resolves to whether the download started. */
+const runAutomaticDownload = async ({
+  download,
+  focusDownload,
+  isCurrent,
+  onAutomaticActionFailed,
+}: Pick<PostApplyActionsOptions, "download" | "focusDownload" | "onAutomaticActionFailed"> & {
+  isCurrent: () => boolean;
+}): Promise<boolean> => {
+  try {
+    await Promise.resolve(download());
+    return true;
+  } catch {
+    if (!isCurrent()) return false;
+    onAutomaticActionFailed?.("download");
+    // Browsers can reject a download started after the Run gesture expired. The pending
+    // button remains available, and focusing it gives the user a direct recovery path.
+    focusDownload();
+    return false;
+  }
+};
+
+/** Loads the output for Test. Resolves to `undefined` when it has no file, was discarded, or lost to a newer game. */
+const loadAutomaticTestRom = async ({
+  isCurrent,
+  isNewest,
+  loadRom,
+  onAutomaticActionFailed,
+  outputFileName,
+  playableOutput,
+  releaseLargeGames,
+}: {
+  isCurrent: () => boolean;
+  isNewest: () => boolean;
+  loadRom: typeof loadEmulatorRom;
+  onAutomaticActionFailed: PostApplyActionsOptions["onAutomaticActionFailed"];
+  outputFileName: string;
+  playableOutput: EmulatorPlayableOutput;
+  releaseLargeGames: () => void;
+}) => {
+  releaseLargeGames();
+  const blob = await playableOutput.getBlob?.();
+  if (!isCurrent()) return undefined;
+  if (!blob) {
+    onAutomaticActionFailed?.("test");
+    return undefined;
+  }
+  const loaded = await loadRom(blob, outputFileName);
+  if (!(isCurrent() && isNewest())) {
+    releaseLoadedEmulatorRom(loaded);
+    return undefined;
+  }
+  return loaded;
+};
+
 const runPostApplyActions = async ({
   addSessionEntry,
   core,
@@ -415,24 +480,13 @@ const runPostApplyActions = async ({
   releaseLargeGames = releaseLargeEntries,
   retainedEntry,
   setCurrentGame: selectCurrentGame,
+  sourceSha1,
   testBehavior,
 }: PostApplyActionsOptions): Promise<PostApplyActionsResult> => {
   const shouldDownload = postApplyDownloadBehaviorOption(downloadBehavior).automatic;
   const shouldTest = postApplyTestBehaviorOption(testBehavior).automatic;
-  let downloaded = false;
-
-  if (shouldDownload) {
-    try {
-      await Promise.resolve(download());
-      downloaded = true;
-    } catch {
-      if (!isCurrent()) return { downloaded, tested: false };
-      onAutomaticActionFailed?.("download");
-      // Browsers can reject a download started after the Run gesture expired. The pending
-      // button remains available, and focusing it gives the user a direct recovery path.
-      focusDownload();
-    }
-  }
+  const downloaded =
+    shouldDownload && (await runAutomaticDownload({ download, focusDownload, isCurrent, onAutomaticActionFailed }));
 
   if (!(shouldTest && isCurrent() && isNewestGame())) return { downloaded, tested: false };
   if (!core) return { downloaded, tested: false };
@@ -442,30 +496,28 @@ const runPostApplyActions = async ({
   if (!entry) {
     try {
       const playableOutput = output.output as EmulatorPlayableOutput;
-      releaseLargeGames();
-      const blob = await playableOutput.getBlob?.();
-      if (!isCurrent()) return { downloaded, tested: false };
-      if (!blob) {
-        onAutomaticActionFailed?.("test");
-        return { downloaded, tested: false };
-      }
       const outputFileName = playableOutput.fileName || fileName;
-      const loaded = await loadRom(blob, outputFileName);
-      if (!(isCurrent() && isNewest())) {
-        releaseLoadedEmulatorRom(loaded);
-        return { downloaded, tested: false };
-      }
+      const loaded = await loadAutomaticTestRom({
+        isCurrent,
+        isNewest,
+        loadRom,
+        onAutomaticActionFailed,
+        outputFileName,
+        playableOutput,
+        releaseLargeGames,
+      });
+      if (!loaded) return { downloaded, tested: false };
       entry = {
         blob: loaded.blob,
         checksum: loaded.checksum,
         saveIds: loaded.saveIds,
+        gameCode: loaded.gameCode,
+        sourceSha1,
         core,
         fileName: renameRomToOutput(outputFileName, loaded.fileName),
         id: playableOutput.id || `apply-${fileName}`,
         platform,
-        ...(loaded.release ? { releaseRom: loaded.release } : {}),
-        sizeBytes: loaded.blob.size,
-        ...(loaded.expandedSizeBytes === undefined ? {} : { expandedSizeBytes: loaded.expandedSizeBytes }),
+        ...loadedRomStorageFields(loaded),
         source: "apply",
       };
       addSessionEntry(entry);
@@ -666,7 +718,161 @@ const describePostApplyEmulator = (
   const platform = romInput?.info.romType?.platform;
   const core = getEmulatorJsCore(platform, fileName);
   const retainedEntry = core ? getApplyEntry(fileName) || getApplyEntry() : null;
-  return { core, fileName, platform, retainedEntry };
+  return { core, fileName, platform, retainedEntry, sourceSha1: romInput?.info.sha1 };
+};
+
+const watchNewestGameFromClick = (request: ApplyRunRequest, isNewestGameRef: MutableRefObject<() => boolean>): void => {
+  // A queued run counts from its click, not from when it starts.
+  if (!request.applyQueued) isNewestGameRef.current = watchOpenRequests();
+};
+
+/** Resolves to whether this click may start a run. Any other outcome of the click is handled here. */
+const passApplyPrimaryGates = async (
+  { lifecycle, refs, request, session, workflow }: ApplyDownloadOrchestrationContext,
+  pendingDownloadResult: ApplyWorkflowResult | null,
+): Promise<boolean> => {
+  if (refs.patchChangePendingRef.current && !request.busy) {
+    traceApplyPrimaryAction("queued: patch change pending");
+    lifecycle.setApplyQueued(true);
+    return false;
+  }
+  return !(await handleApplyPrimaryGate({
+    activeSettings: request.activeSettings,
+    applyQueueBlocked: request.applyQueueBlocked,
+    busy: request.busy,
+    canQueueApply: request.canQueueApply,
+    canStartApply: request.canStartApply,
+    cancelActiveOperation: lifecycle.cancelActiveOperation,
+    clearActiveApplyProgress: lifecycle.clearActiveApplyProgress,
+    downloadOutput: workflow.downloadOutput,
+    effectiveResolvedOutputName: request.effectiveResolvedOutputName,
+    hasPendingDownload: request.hasPendingDownload,
+    lifecycle,
+    onError: workflow.onError,
+    pendingDownloadFileName: request.pendingDownloadFileName,
+    pendingDownloadFileNameRef: refs.pendingDownloadFileNameRef,
+    pendingDownloadResult,
+    setOutputErrorMessage: session.setOutputErrorMessage,
+  }));
+};
+
+// React state does not turn the button busy synchronously. Use the run's existing controller
+// as the immediate lock so a queued effect or rapid second click cannot start another apply.
+const isApplyRunActive = ({ activeAbortControllerRef }: ApplyRunRefs): boolean => {
+  if (!activeAbortControllerRef.current) return false;
+  traceApplyPrimaryAction("ignored: abort controller still active", {
+    aborted: activeAbortControllerRef.current.signal.aborted,
+  });
+  return true;
+};
+
+/** Locks the session for a new run, clears what the last one left, and picks the run's validation settings. */
+const beginApplyRun = ({ lifecycle, refs, request, session }: ApplyDownloadOrchestrationContext) => {
+  const { activeSettings, checksumOverrideChecked, hasStrictInputChecksumMismatch } = request;
+  const useChecksumOverride = hasStrictInputChecksumMismatch && checksumOverrideChecked;
+  if (useChecksumOverride) lifecycle.markChecksumOverrideUsed();
+  const validation = useChecksumOverride
+    ? {
+        ...activeSettings.validation,
+        requireInputChecksumMatch: false,
+      }
+    : activeSettings.validation;
+  const abortController = new AbortController();
+  lifecycle.rememberAbortController(abortController);
+  session.setBusy(true);
+  lifecycle.clearDismissibleErrors();
+  lifecycle.invalidateCompletedOutputState();
+  refs.applyExecutionTimingRef.current = {
+    applyStartedAt: Date.now(),
+    compressionStartedAt: null,
+  };
+  session.setProgress(createIndeterminateWorkflowProgress({ label: "Applying patch...", stage: "apply" }));
+  return { abortController, validation };
+};
+
+/** Frees the session for the next run. */
+const endApplyRun = (
+  { lifecycle, refs, session }: ApplyDownloadOrchestrationContext,
+  abortController: AbortController,
+): void => {
+  if (refs.activeAbortControllerRef.current === abortController) lifecycle.rememberAbortController(null);
+  refs.applyExecutionTimingRef.current = {
+    applyStartedAt: null,
+    compressionStartedAt: null,
+  };
+  lifecycle.clearActiveApplyProgress();
+  session.setBusy(false);
+};
+
+const createApplyRunInput = (
+  { lifecycle, refs, request, session, workflow }: ApplyDownloadOrchestrationContext,
+  abortController: AbortController,
+  validation: ApplyPatchFormSettings["validation"],
+): Parameters<ApplyRunWorkflow["applyPatches"]>[0] => {
+  const { activePatches, activePatchOptions, activeSettings, defaultPatchBasis, effectiveInputs } = request;
+  return {
+    inputs: effectiveInputs,
+    options: {
+      ...activeSettings,
+      input: {
+        ...activeSettings.input,
+        containerInputsEnabled: request.containerInputsEnabled,
+      },
+      onProgress: createApplyProgressHandler({
+        abortController,
+        activePatches,
+        applyExecutionTimingRef: refs.applyExecutionTimingRef,
+        effectiveInputs,
+        getPatchKey: lifecycle.getPatchKey,
+        getStableInputInfo: lifecycle.getStableInputInfo,
+        mergeRomInput: lifecycle.mergeRomInput,
+        onProgress: workflow.onProgress,
+        setCompletedApplyTimeMs: session.setCompletedApplyTimeMs,
+        setPatchProgress: session.setPatchProgress,
+        setPatchProgressByKey: session.setPatchProgressByKey,
+        setProgress: session.setProgress,
+      }),
+      output: {
+        ...activeSettings.output,
+        compression: request.requestedCompression,
+        outputName: request.requestedOutputName,
+      },
+      signal: abortController.signal,
+      validation,
+      workers: {
+        ...activeSettings.workers,
+        threads: request.resolvedThreads,
+      },
+    },
+    patches: activePatches,
+    defaultPatchBasis,
+    ...(activePatchOptions ? { patchOptions: activePatchOptions } : {}),
+  };
+};
+
+/** Shows a run's error. A cancelled run shows none. */
+const handleApplyRunFailure = (
+  { lifecycle, request, session, workflow }: ApplyDownloadOrchestrationContext,
+  error: unknown,
+  { abortController, bootCheckOwner }: { abortController: AbortController; bootCheckOwner: string },
+): void => {
+  const normalizedError = toError(error);
+  // No output will come from this run, so no boot check will use the context.
+  releaseBootCheckAudioContext(bootCheckOwner);
+  if (abortController.signal.aborted && getErrorCode(normalizedError) === "CANCELLED") {
+    lifecycle.resetCompletedOutputState();
+    lifecycle.clearActiveApplyProgress();
+    return;
+  }
+  logUiError("Apply workflow failed", normalizedError);
+  session.setOutputErrorMessage(
+    formatCodedErrorForDisplay(
+      normalizedError,
+      createBrowserLocalizer((request.activeSettings as { language?: string }).language),
+    ),
+  );
+  lifecycle.resetCompletedOutputState();
+  workflow.onError?.(normalizedError);
 };
 
 // Owns the apply-and-download workflow for the patcher session: queueing/cancellation gating, the
@@ -702,163 +908,28 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
       runPrimaryAction: async () => {
         const currentContext = contextRef.current;
         const { lifecycle, refs, request, session, workflow } = currentContext;
-        const {
-          setBusy,
-          setCompletedApplyTimeMs,
-          setOutputErrorMessage,
-          setPatchProgress,
-          setPatchProgressByKey,
-          setProgress,
-        } = session;
-        const {
-          activePatches,
-          activePatchOptions,
-          activeSettings,
-          applyQueueBlocked,
-          busy,
-          canQueueApply,
-          canStartApply,
-          checksumOverrideChecked,
-          containerInputsEnabled,
-          defaultPatchBasis,
-          effectiveInputs,
-          effectiveResolvedOutputName,
-          hasPendingDownload,
-          hasStrictInputChecksumMismatch,
-          pendingDownloadFileName,
-          requestedCompression,
-          requestedOutputName,
-          resolvedThreads,
-        } = request;
-        const {
-          cancelActiveOperation,
-          clearActiveApplyProgress,
-          clearDismissibleErrors,
-          getPatchKey,
-          getStableInputInfo,
-          invalidateCompletedOutputState,
-          mergeRomInput,
-          rememberAbortController,
-          resetCompletedOutputState,
-          setApplyQueued,
-          markChecksumOverrideUsed,
-          selectTestView,
-        } = lifecycle;
-        const { applyPatches, downloadOutput, onApplyComplete, onError, onProgress } = workflow;
-        const {
-          activeAbortControllerRef,
-          applyExecutionTimingRef,
-          pendingDownloadFileNameRef,
-          pendingDownloadResultRef,
-          patchChangePendingRef,
-        } = refs;
+        const { setApplyQueued, selectTestView } = lifecycle;
+        const { applyPatches, downloadOutput, onApplyComplete } = workflow;
+        const { pendingDownloadResultRef } = refs;
         const pendingDownloadResult = pendingDownloadResultRef.current;
-        // A queued run counts from its click, not from when it starts.
-        if (!request.applyQueued) isNewestGameRef.current = watchOpenRequests();
+        watchNewestGameFromClick(request, isNewestGameRef);
         prepareApplyResources(currentContext, pendingDownloadResult, {
           enabledRef: verifyBootAfterApplyRef,
           owner: bootCheckOwner,
         });
-        if (patchChangePendingRef.current && !busy) {
-          traceApplyPrimaryAction("queued: patch change pending");
-          setApplyQueued(true);
-          return;
-        }
-        if (
-          await handleApplyPrimaryGate({
-            activeSettings,
-            applyQueueBlocked,
-            busy,
-            canQueueApply,
-            canStartApply,
-            cancelActiveOperation,
-            clearActiveApplyProgress,
-            downloadOutput,
-            effectiveResolvedOutputName,
-            hasPendingDownload,
-            lifecycle,
-            onError,
-            pendingDownloadFileName,
-            pendingDownloadFileNameRef,
-            pendingDownloadResult,
-            setOutputErrorMessage,
-          })
-        )
-          return;
-        // React state does not turn the button busy synchronously. Use the run's existing controller
-        // as the immediate lock so a queued effect or rapid second click cannot start another apply.
-        if (activeAbortControllerRef.current) {
-          traceApplyPrimaryAction("ignored: abort controller still active", {
-            aborted: activeAbortControllerRef.current.signal.aborted,
-          });
-          return;
-        }
+        if (!(await passApplyPrimaryGates(currentContext, pendingDownloadResult)) || isApplyRunActive(refs)) return;
         traceApplyPrimaryAction("starting apply");
         setApplyQueued(false);
         const isNewestGame = isNewestGameRef.current;
-        const useChecksumOverride = hasStrictInputChecksumMismatch && checksumOverrideChecked;
-        if (useChecksumOverride) markChecksumOverrideUsed();
-        const runtimeValidationSettings = useChecksumOverride
-          ? {
-              ...activeSettings.validation,
-              requireInputChecksumMatch: false,
-            }
-          : activeSettings.validation;
-        const abortController = new AbortController();
-        rememberAbortController(abortController);
-        setBusy(true);
-        clearDismissibleErrors();
-        invalidateCompletedOutputState();
-        applyExecutionTimingRef.current = {
-          applyStartedAt: Date.now(),
-          compressionStartedAt: null,
-        };
-        setProgress(createIndeterminateWorkflowProgress({ label: "Applying patch...", stage: "apply" }));
+        const { abortController, validation } = beginApplyRun(currentContext);
         try {
           await waitForNextUiPaint();
-          const result = await applyPatches({
-            inputs: effectiveInputs,
-            options: {
-              ...activeSettings,
-              input: {
-                ...activeSettings.input,
-                containerInputsEnabled,
-              },
-              onProgress: createApplyProgressHandler({
-                abortController,
-                activePatches,
-                applyExecutionTimingRef,
-                effectiveInputs,
-                getPatchKey,
-                getStableInputInfo,
-                mergeRomInput,
-                onProgress,
-                setCompletedApplyTimeMs,
-                setPatchProgress,
-                setPatchProgressByKey,
-                setProgress,
-              }),
-              output: {
-                ...activeSettings.output,
-                compression: requestedCompression,
-                outputName: requestedOutputName,
-              },
-              signal: abortController.signal,
-              validation: runtimeValidationSettings,
-              workers: {
-                ...activeSettings.workers,
-                threads: resolvedThreads,
-              },
-            },
-            patches: activePatches,
-            defaultPatchBasis,
-            ...(activePatchOptions ? { patchOptions: activePatchOptions } : {}),
-          });
+          const result = await applyPatches(createApplyRunInput(currentContext, abortController, validation));
           const initialDownloadFileName = recordApplyCompletion(currentContext, result);
           // Any change that retires the output also clears the pending result.
           const isCurrent = () => pendingDownloadResultRef.current === result;
           if (claimPostApplyRun(postApplyResultRef, result)) {
-            const { core, fileName, platform, retainedEntry } = describePostApplyEmulator(
+            const { core, fileName, platform, retainedEntry, sourceSha1 } = describePostApplyEmulator(
               session,
               result,
               initialDownloadFileName,
@@ -882,36 +953,15 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
               platform,
               retainedEntry,
               setCurrentGame,
+              sourceSha1,
               testBehavior: postApplyTestBehaviorRef.current,
             });
           }
           if (isCurrent()) onApplyComplete?.(result);
         } catch (error) {
-          const normalizedError = toError(error);
-          // No output will come from this run, so no boot check will use the context.
-          releaseBootCheckAudioContext(bootCheckOwner);
-          if (abortController.signal.aborted && getErrorCode(normalizedError) === "CANCELLED") {
-            resetCompletedOutputState();
-            clearActiveApplyProgress();
-            return;
-          }
-          logUiError("Apply workflow failed", normalizedError);
-          setOutputErrorMessage(
-            formatCodedErrorForDisplay(
-              normalizedError,
-              createBrowserLocalizer((activeSettings as { language?: string }).language),
-            ),
-          );
-          resetCompletedOutputState();
-          onError?.(normalizedError);
+          handleApplyRunFailure(currentContext, error, { abortController, bootCheckOwner });
         } finally {
-          if (activeAbortControllerRef.current === abortController) rememberAbortController(null);
-          applyExecutionTimingRef.current = {
-            applyStartedAt: null,
-            compressionStartedAt: null,
-          };
-          clearActiveApplyProgress();
-          setBusy(false);
+          endApplyRun(currentContext, abortController);
         }
       },
     }),

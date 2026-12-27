@@ -5,6 +5,7 @@ import {
   areAptPackagesInstalled,
   findLibclangDir,
   installAptPackages,
+  ubuntuSourceList,
   main,
 } from "./install-system-dependencies.mjs";
 
@@ -237,4 +238,10 @@ test("CMake below libarchive's 3.17 minimum retains package fallback", () => {
   };
   assert.equal(installAptPackages(["cmake"], run), true);
   assert.equal(calls.filter(([command]) => command === "sudo").length, 2);
+});
+
+test("falls back to sources.list where Ubuntu has no deb822 source file", () => {
+  assert.equal(ubuntuSourceList((path) => path === "/etc/apt/sources.list"), "/etc/apt/sources.list");
+  assert.equal(ubuntuSourceList(() => true), "/etc/apt/sources.list.d/ubuntu.sources");
+  assert.equal(ubuntuSourceList(() => false), "/etc/apt/sources.list.d/ubuntu.sources");
 });

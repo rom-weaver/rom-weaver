@@ -3143,7 +3143,7 @@ fn patch_apply_compress_format_overrides_mismatched_extension_with_warning() {
 fn patch_apply_rejects_extract_only_output_extension() {
     let temp = setup_temp_dir();
     let (original, patch) = make_bps_patch_fixture(&temp);
-    let output_base = temp.child("patched.cso");
+    let output_base = temp.child("patched.wia");
 
     let apply_output = command_stdout(
         &[

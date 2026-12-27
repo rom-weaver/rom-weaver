@@ -199,18 +199,21 @@ const cookedBinIsoName = async (
   return chosen.fileName.replace(/\.bin$/i, ".iso");
 };
 
+/** Cores that play a disc's CD audio only when they get its cue sheet with the tracks. */
+const CUE_SHEET_CORES: ReadonlySet<string> = new Set(["psx", "segaSaturn"]);
+
 /**
- * The cue sheet and track files of the disc that holds `chosen`, when the Saturn core plays it and it has more than
- * one track. Returns `undefined` for another core, a single-track disc, or a sheet that names a file the extract did
- * not produce.
+ * The cue sheet and track files of the disc that holds `chosen`, when its core needs them and it has more than one
+ * track. Returns `undefined` for another core, a single-track disc, or a sheet that names a file the extract did not
+ * produce.
  */
-const multiTrackSaturnDisc = async (
+const multiTrackDisc = async (
   core: string | undefined,
   chosen: ArchiveOutput,
   outputs: readonly ArchiveOutput[],
   readOutput: ReadOutput,
 ) => {
-  if (core !== "segaSaturn") return undefined;
+  if (!(core && CUE_SHEET_CORES.has(core))) return undefined;
   for (const cue of outputs.filter((output) => /\.cue$/i.test(output.fileName))) {
     const { files, tracks } = await readCueSheet(cue, readOutput);
     if (tracks.length < 2) continue;
@@ -247,7 +250,7 @@ const playableExtract = async (
   options: NonNullable<Parameters<BrowserApi["prepareEmulatorDisc"]>[3]>,
 ) => {
   const { chosen, outputs, core, platform, chdPlatform, romFileName, sourceName, saveName } = extract;
-  const disc = await multiTrackSaturnDisc(core, chosen, outputs, api.getIngestOutputBlob);
+  const disc = await multiTrackDisc(core, chosen, outputs, api.getIngestOutputBlob);
   if (disc) {
     const bundle = await api.prepareEmulatorDisc(disc.cue, disc.tracks, saveName, options);
     return {
@@ -308,6 +311,7 @@ const playableChd = (probe: RomProbe, blob: Blob, fileName: string, archived: bo
     blob,
     ...sharedSaveIdentity(core, probe.discId, payloadSha1),
     fileName,
+    ...(probe.gameId ? { gameCode: probe.gameId } : {}),
     ...(probe.platform ? { platform: probe.platform } : {}),
   };
 };
@@ -362,7 +366,7 @@ const loadEmulatorDirectDisc = async (
   const identity = discId
     ? discSaveIdentity(discId, async () => [await directDiscChecksum(blob, gameId)])
     : { checksum: await directDiscChecksum(blob, gameId) };
-  return { blob, ...identity, fileName, platform };
+  return { blob, ...identity, fileName, gameCode: gameId, platform };
 };
 
 type LoadedEmulatorRom = {
@@ -375,6 +379,8 @@ type LoadedEmulatorRom = {
    */
   saveIds?: () => Promise<string[]>;
   fileName: string;
+  /** The product code that the engine read from a disc the player cannot read directly, such as a CHD. */
+  gameCode?: string;
   platform?: string;
   expandedSizeBytes?: number;
   /**
@@ -430,13 +436,120 @@ const loadArchivedChd = async (chd: ArchiveOutput, archived: Blob, options: Load
   }
 };
 
+const isPbpFileName = (fileName: string) => /\.pbp$/i.test(fileName.trim());
+
+type ReportRomProgress = (progress: {
+  label?: string;
+  message?: string;
+  percent?: number | null;
+  stage?: string;
+}) => void;
+
+/** Tries the formats that play without an ingest. `chd` is the probe of a CHD that still needs one. */
+const loadWithoutIngest = async (
+  blob: Blob,
+  fileName: string,
+  api: BrowserApi,
+  options: LoadEmulatorRomOptions,
+  onProgress: ReportRomProgress,
+): Promise<{ chd?: RomProbe; loaded?: LoadedEmulatorRom }> => {
+  if (isPbpFileName(fileName)) {
+    const loaded = await loadEmulatorPbp(blob, fileName, api, { onProgress, signal: options.signal });
+    if (loaded) return { loaded };
+  }
+  const chd = isChdFileName(fileName) ? await probeEmulatorChd(blob, fileName, api.probeRom, options) : undefined;
+  if (chd) {
+    const loaded = playableChd(chd, blob, fileName, options.archivedChd);
+    if (loaded) return { loaded };
+  }
+  if (isDolphinDirectDiscName(fileName)) {
+    const loaded = await loadEmulatorDirectDisc(blob, fileName, api.probeRom, options);
+    if (loaded) return { loaded };
+  }
+  return { chd };
+};
+
+/** Disposes of an ingest's outputs once, apart from the one that the player reads. */
+const ownIngestOutputs = (outputs: readonly ArchiveOutput[]) => {
+  // The chosen ROM's output stays until the game closes, so the player reads it from storage instead of a copy.
+  let kept: ArchiveOutput | undefined;
+  let released: Promise<unknown> | undefined;
+  return {
+    keep: (output: ArchiveOutput | undefined) => {
+      kept = output;
+    },
+    release: () => {
+      released ??= Promise.all(
+        outputs.filter((output) => output !== kept).map((output) => output.dispose().catch(() => undefined)),
+      );
+      return released;
+    },
+  };
+};
+
+type IngestResult = Awaited<ReturnType<BrowserApi["ingestRom"]>>["result"];
+
+/** A plain ROM file, which plays from the file the visitor gave. */
+const loadCopiedInPlaceRom = async (
+  bare: IngestResult["assets"][number],
+  blob: Blob,
+  fileName: string,
+): Promise<LoadedEmulatorRom> => {
+  const checksum = normalizedSha1(bare.checksums?.sha1);
+  if (!checksum) throw new Error("rom-weaver did not return the ROM SHA-1 checksum.");
+  const core = getEmulatorJsCore(bare.platform, fileName);
+  await assertPlayable3ds(core, readBlobRange(blob));
+  const identity = sharedSaveIdentity(core, bare.checksums?.[DISC_ID_ALGORITHM], checksum);
+  return { blob, ...identity, fileName, ...(bare.platform ? { platform: bare.platform } : {}) };
+};
+
+const loadExtractedRom = async (
+  api: BrowserApi,
+  extract: {
+    chd: RomProbe | undefined;
+    checksum: string;
+    chosen: ArchiveOutput;
+    fileName: string;
+    outputs: readonly ArchiveOutput[];
+  },
+  options: LoadEmulatorRomOptions,
+  onProgress: ReportRomProgress,
+): Promise<{ kept: ArchiveOutput | undefined; loaded: LoadedEmulatorRom }> => {
+  const { chd, checksum, chosen, fileName, outputs } = extract;
+  const platform = chosen.romType?.platform;
+  const romFileName = (await cookedBinIsoName(chosen, outputs, api.getIngestOutputBlob)) ?? chosen.fileName;
+  const core = getEmulatorJsCore(platform ?? chd?.platform, romFileName);
+  const identity = sharedSaveIdentity(
+    core,
+    chd ? chd.discId : chosen.checksums?.[DISC_ID_ALGORITHM],
+    checksum,
+    // Archived discs played as they were for a while, with their saves under the CHD's payload SHA-1.
+    options.archivedChd ? chdPayloadSha1(chd) : undefined,
+  );
+  // The save ID stays that of the chosen file, also for a disc that plays as a ZIP, so earlier saves are found.
+  const playable = await playableExtract(
+    api,
+    {
+      chosen,
+      outputs,
+      core,
+      platform,
+      chdPlatform: chd?.platform,
+      romFileName,
+      sourceName: fileName,
+      saveName: identity.checksum,
+    },
+    { onProgress, signal: options.signal },
+  );
+  return { kept: playable.kept, loaded: { ...identity, ...(platform ? { platform } : {}), ...playable.rom } };
+};
+
 const readEmulatorRom = async (
   blob: Blob,
   fileName: string,
   options: LoadEmulatorRomOptions,
 ): Promise<LoadedEmulatorRom> => {
   const api = await import("../../../platform/browser/browser-api.ts");
-  const { getIngestOutputBlob, getIngestOutputFile, ingestRom, probeRom, readIngestOutputRange } = api;
   let sequence = 0;
   const onProgress = (progress: { label?: string; message?: string; percent?: number | null; stage?: string }) =>
     options.onProgress?.({
@@ -448,20 +561,9 @@ const readEmulatorRom = async (
       stage: (progress.stage as WorkflowProgress["stage"]) || "checksum",
       workflow: "apply",
     });
-  if (/\.pbp$/i.test(fileName.trim())) {
-    const loaded = await loadEmulatorPbp(blob, fileName, api, { onProgress, signal: options.signal });
-    if (loaded) return loaded;
-  }
-  const chd = isChdFileName(fileName) ? await probeEmulatorChd(blob, fileName, probeRom, options) : undefined;
-  if (chd) {
-    const loaded = playableChd(chd, blob, fileName, options.archivedChd);
-    if (loaded) return loaded;
-  }
-  if (isDolphinDirectDiscName(fileName)) {
-    const loaded = await loadEmulatorDirectDisc(blob, fileName, probeRom, options);
-    if (loaded) return loaded;
-  }
-  const { outputs, result } = await ingestRom(blob, fileName, {
+  const { chd, loaded } = await loadWithoutIngest(blob, fileName, api, options, onProgress);
+  if (loaded) return loaded;
+  const { outputs, result } = await api.ingestRom(blob, fileName, {
     // The CHD's own probe already has its disc ID.
     checksumAlgorithms: chd || isCartridgeName(fileName) ? ["sha1"] : ["sha1", DISC_ID_ALGORITHM],
     identify: false,
@@ -471,25 +573,10 @@ const readEmulatorRom = async (
     onProgress,
     signal: options.signal,
   });
-  // The chosen ROM's output stays until the game closes, so the player reads it from storage instead of a copy.
-  let kept: ArchiveOutput | undefined;
-  let released: Promise<unknown> | undefined;
-  const releaseOutputs = () => {
-    released ??= Promise.all(
-      outputs.filter((output) => output !== kept).map((output) => output.dispose().catch(() => undefined)),
-    );
-    return released;
-  };
+  const ownedOutputs = ownIngestOutputs(outputs);
   try {
     const bare = result.assets.find((asset) => asset.copiedInPlace);
-    if (bare) {
-      const checksum = normalizedSha1(bare.checksums?.sha1);
-      if (!checksum) throw new Error("rom-weaver did not return the ROM SHA-1 checksum.");
-      const core = getEmulatorJsCore(bare.platform, fileName);
-      await assertPlayable3ds(core, readBlobRange(blob));
-      const identity = sharedSaveIdentity(core, bare.checksums?.[DISC_ID_ALGORITHM], checksum);
-      return { blob, ...identity, fileName, ...(bare.platform ? { platform: bare.platform } : {}) };
-    }
+    if (bare) return await loadCopiedInPlaceRom(bare, blob, fileName);
     const chosen = pickEmulatorRomOutput(outputs);
     const checksum = normalizedSha1(chosen.checksums?.sha1);
     if (!checksum) throw new Error("rom-weaver did not return the extracted ROM SHA-1 checksum.");
@@ -498,48 +585,25 @@ const readEmulatorRom = async (
     const playName = outputs.length === 1 ? compressedPlayName(fileName, chosen.fileName, platform) : undefined;
     if (playName) {
       // The payload's header is still in the ingest output; read only that, not the whole game.
-      await assertPlayable3ds("3ds", (offset, length) => readIngestOutputRange(chosen, offset, length));
+      await assertPlayable3ds("3ds", (offset, length) => api.readIngestOutputRange(chosen, offset, length));
       return { blob, checksum, fileName: playName, ...(platform ? { platform } : {}) };
     }
-    if (/\.pbp$/i.test(chosen.fileName.trim())) {
+    if (isPbpFileName(chosen.fileName)) {
       // The extracted Blob outlives its output; release the ingest copy before the bundle stages another.
-      const extracted = await getIngestOutputBlob(chosen);
-      await releaseOutputs();
+      const extracted = await api.getIngestOutputBlob(chosen);
+      await ownedOutputs.release();
       return await readEmulatorRom(extracted, chosen.fileName, options);
     }
     if (isChdFileName(chosen.fileName) && !isChdFileName(fileName)) {
-      const archived = await getIngestOutputFile(chosen);
-      kept = chosen;
+      const archived = await api.getIngestOutputFile(chosen);
+      ownedOutputs.keep(chosen);
       return await loadArchivedChd(chosen, archived, options);
     }
-    const romFileName = (await cookedBinIsoName(chosen, outputs, getIngestOutputBlob)) ?? chosen.fileName;
-    const core = getEmulatorJsCore(platform ?? chd?.platform, romFileName);
-    const identity = sharedSaveIdentity(
-      core,
-      chd ? chd.discId : chosen.checksums?.[DISC_ID_ALGORITHM],
-      checksum,
-      // Archived discs played as they were for a while, with their saves under the CHD's payload SHA-1.
-      options.archivedChd ? chdPayloadSha1(chd) : undefined,
-    );
-    // The save ID stays that of the chosen file, also for a disc that plays as a ZIP, so earlier saves are found.
-    const playable = await playableExtract(
-      api,
-      {
-        chosen,
-        outputs,
-        core,
-        platform,
-        chdPlatform: chd?.platform,
-        romFileName,
-        sourceName: fileName,
-        saveName: identity.checksum,
-      },
-      { onProgress, signal: options.signal },
-    );
-    kept = playable.kept;
-    return { ...identity, ...(platform ? { platform } : {}), ...playable.rom };
+    const playable = await loadExtractedRom(api, { chd, checksum, chosen, fileName, outputs }, options, onProgress);
+    ownedOutputs.keep(playable.kept);
+    return playable.loaded;
   } finally {
-    await releaseOutputs();
+    await ownedOutputs.release();
   }
 };
 

@@ -412,6 +412,43 @@ const headingAt = (entry, offset) => {
   return found;
 };
 
+/** @param {SearchRoute} route @param {SearchEntry} entry @param {string} headingLabels */
+const entrySearchFields = (route, entry, headingLabels) =>
+  entry.id === null
+    ? [
+        { tokens: searchTokens(route.title), weight: 4 },
+        { tokens: searchTokens(route.label), weight: 3 },
+        { tokens: searchTokens(entry.label), weight: 4 },
+        { tokens: searchTokens(route.description), weight: 2 },
+        { tokens: searchTokens(headingLabels), weight: 3 },
+        { tokens: searchTokens(entry.text), weight: 1 },
+      ]
+    : [
+        { tokens: searchTokens(entry.label), weight: 4 },
+        { tokens: searchTokens(headingLabels), weight: 3 },
+        { tokens: searchTokens(entry.text), weight: 1 },
+      ];
+
+/**
+ * The entry's score once an exact match of the literal in its text is counted.
+ * @param {number} score the token score @param {SearchRoute} route @param {SearchEntry} entry
+ * @param {string} headingLabels @param {SearchLiteral} literal
+ */
+const scoreExactLiteral = (score, route, entry, headingLabels, literal) => {
+  const inLabel = [entry.label, headingLabels].some(
+    (label) => locateLiteral(normalizeLiteral(label).text, literal)?.exact,
+  );
+  if (!literal.flag) return score + (inLabel ? LITERAL_LABEL_BONUS : LITERAL_TEXT_BONUS);
+  const repeats = countLiteral(literalText(entry), literal) - 1;
+  const inReference = route.slug === "docs/cli" ? FLAG_REFERENCE_BONUS : 0;
+  return (
+    FLAG_SCORE +
+    inReference +
+    (inLabel ? FLAG_LABEL_BONUS : 0) +
+    FLAG_REPEAT_BONUS * Math.min(repeats, FLAG_REPEAT_LIMIT)
+  );
+};
+
 /**
  * @param {readonly SearchRoute[]} routes
  * @param {string} query
@@ -430,38 +467,11 @@ const searchDocs = (routes, query, limit = 8) => {
   routes.forEach((route, routeIndex) => {
     route.searchEntries.forEach((entry, entryIndex) => {
       const headingLabels = (entry.headings ?? []).map((heading) => heading.label).join(" ");
-      const fields =
-        entry.id === null
-          ? [
-              { tokens: searchTokens(route.title), weight: 4 },
-              { tokens: searchTokens(route.label), weight: 3 },
-              { tokens: searchTokens(entry.label), weight: 4 },
-              { tokens: searchTokens(route.description), weight: 2 },
-              { tokens: searchTokens(headingLabels), weight: 3 },
-              { tokens: searchTokens(entry.text), weight: 1 },
-            ]
-          : [
-              { tokens: searchTokens(entry.label), weight: 4 },
-              { tokens: searchTokens(headingLabels), weight: 3 },
-              { tokens: searchTokens(entry.text), weight: 1 },
-            ];
-      let score = scoreEntry(queryTokens, fields, required);
+      let score = scoreEntry(queryTokens, entrySearchFields(route, entry, headingLabels), required);
       if (score === 0) return;
       const literalMatch = literal ? locateLiteral(literalText(entry), literal) : null;
-      if (literalMatch?.exact && literal) {
-        const inLabel = [entry.label, headingLabels].some(
-          (label) => locateLiteral(normalizeLiteral(label).text, literal)?.exact,
-        );
-        if (literal.flag) {
-          const repeats = countLiteral(literalText(entry), literal) - 1;
-          const inReference = route.slug === "docs/cli" ? FLAG_REFERENCE_BONUS : 0;
-          score =
-            FLAG_SCORE +
-            inReference +
-            (inLabel ? FLAG_LABEL_BONUS : 0) +
-            FLAG_REPEAT_BONUS * Math.min(repeats, FLAG_REPEAT_LIMIT);
-        } else score += inLabel ? LITERAL_LABEL_BONUS : LITERAL_TEXT_BONUS;
-      } else if (literalMatch) score += LITERAL_PREFIX_BONUS;
+      if (literalMatch?.exact && literal) score = scoreExactLiteral(score, route, entry, headingLabels, literal);
+      else if (literalMatch) score += LITERAL_PREFIX_BONUS;
       matches.push({ entry, literalMatch, route, routeIndex, entryIndex, score });
     });
   });

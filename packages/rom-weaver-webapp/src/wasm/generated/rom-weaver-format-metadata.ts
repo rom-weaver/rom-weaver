@@ -629,6 +629,14 @@ export const ROM_WEAVER_COMPRESSION_METADATA = {
       "level": null,
       "profileKind": "none"
     },
+    "lz4": {
+      "aliases": [],
+      "level": {
+        "max": 12,
+        "min": 1
+      },
+      "profileKind": "standard"
+    },
     "lzma": {
       "aliases": [],
       "level": {
@@ -742,6 +750,7 @@ export const ROM_WEAVER_FILE_FILTERS = {
     ".zst",
     ".lz4",
     ".cso",
+    ".zso",
     ".ecm",
     ".ciso",
     ".pbp",
@@ -850,6 +859,7 @@ export const ROM_WEAVER_FILE_FILTERS = {
     ".rom",
     ".chd",
     ".cso",
+    ".zso",
     ".ciso",
     ".ecm",
     ".pbp",
@@ -1238,10 +1248,10 @@ export const ROM_WEAVER_CONTAINER_FORMATS = [
       "ciso"
     ],
     "capabilities": {
-      "create": false,
+      "create": true,
       "createThreads": {
-        "maxThreads": 1,
-        "parallel": false
+        "maxThreads": null,
+        "parallel": true
       },
       "extract": true,
       "extractThreads": {
@@ -1257,6 +1267,30 @@ export const ROM_WEAVER_CONTAINER_FORMATS = [
     ],
     "magic": [],
     "name": "cso"
+  },
+  {
+    "aliases": [
+      "ziso"
+    ],
+    "capabilities": {
+      "create": true,
+      "createThreads": {
+        "maxThreads": null,
+        "parallel": true
+      },
+      "extract": true,
+      "extractThreads": {
+        "maxThreads": null,
+        "parallel": true
+      },
+      "probeDetails": true
+    },
+    "defaultOutput": null,
+    "extensions": [
+      ".zso"
+    ],
+    "magic": [],
+    "name": "zso"
   },
   {
     "aliases": [],
@@ -1660,6 +1694,7 @@ export const ROM_WEAVER_CONTAINER_FORMAT_ALIASES = {
   "tbz2": "tar.bz2",
   "tgz": "tar.gz",
   "txz": "tar.xz",
+  "ziso": "zso",
   "zstandard": "zst",
   "zstd": "zst"
 } as const;

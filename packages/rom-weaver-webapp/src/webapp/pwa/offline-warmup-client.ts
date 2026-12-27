@@ -285,6 +285,54 @@ const scheduleOfflineWarmup = (options: ScheduleOfflineWarmupOptions = {}): (() 
   let watchedUpdate: ServiceWorker | null = null;
   let docImageFormatPromise: ReturnType<typeof detectDocsImageFormat> | null = null;
 
+  const sendPolicy = async (controller: ServiceWorker, enabled: boolean, requestSignal: AbortSignal) => {
+    const payload: Record<string, unknown> = { enabled };
+    if (enabled) {
+      docImageFormatPromise ??= detectDocsImageFormat();
+      payload.docImageFormat = await docImageFormatPromise;
+    }
+    const reply = await postPump(
+      controller,
+      "set-offline-copy-enabled",
+      undefined,
+      PUMP_TIMEOUT_MS,
+      payload,
+      requestSignal,
+    );
+    if (reply.action !== "offline-copy-state" || reply.enabled !== enabled) {
+      throw new Error(String(reply.error ?? "offline copy setting returned an invalid response"));
+    }
+    return reply;
+  };
+
+  const applyPolicy = async (
+    controller: ServiceWorker,
+    {
+      enabled,
+      policyGeneration,
+      requestSignal,
+    }: { enabled: boolean; policyGeneration: number; requestSignal: AbortSignal },
+  ) => {
+    if (signal.aborted) return false;
+    try {
+      const reply = await sendPolicy(controller, enabled, requestSignal);
+      if (!signal.aborted && policyGeneration === generation) {
+        updateOfflineCopyState({ pending: false, error: null });
+        if (!enabled) options.onProgress?.(reply as unknown as OfflineWarmupProgress);
+        persistOfflineReady(enabled && reply.ready === true);
+      }
+      return true;
+    } catch (error) {
+      if (!signal.aborted && policyGeneration === generation) {
+        policyController = null;
+        policyEnabled = null;
+        updateOfflineCopyState({ pending: false, error: formatError(error), downloadRequested: false });
+        logger.warn("offline copy setting failed", { enabled, error: formatError(error) });
+      }
+      return false;
+    }
+  };
+
   const synchronizePolicy = () => {
     const controller = serviceWorker.controller;
     const enabled = offlineCopyState.enabled;
@@ -292,44 +340,9 @@ const scheduleOfflineWarmup = (options: ScheduleOfflineWarmupOptions = {}): (() 
     if (policyController === controller && policyEnabled === enabled) return policyChain;
     policyController = controller;
     policyEnabled = enabled;
-    const currentGeneration = generation;
-    const requestSignal = requestController.signal;
+    const change = { enabled, policyGeneration: generation, requestSignal: requestController.signal };
     updateOfflineCopyState({ pending: true, error: null });
-    policyChain = policyChain.then(async () => {
-      if (signal.aborted) return false;
-      try {
-        const payload: Record<string, unknown> = { enabled };
-        if (enabled) {
-          docImageFormatPromise ??= detectDocsImageFormat();
-          payload.docImageFormat = await docImageFormatPromise;
-        }
-        const reply = await postPump(
-          controller,
-          "set-offline-copy-enabled",
-          undefined,
-          PUMP_TIMEOUT_MS,
-          payload,
-          requestSignal,
-        );
-        if (reply.action !== "offline-copy-state" || reply.enabled !== enabled) {
-          throw new Error(String(reply.error ?? "offline copy setting returned an invalid response"));
-        }
-        if (!signal.aborted && currentGeneration === generation) {
-          updateOfflineCopyState({ pending: false, error: null });
-          if (!enabled) options.onProgress?.(reply as unknown as OfflineWarmupProgress);
-          persistOfflineReady(enabled && reply.ready === true);
-        }
-        return true;
-      } catch (error) {
-        if (!signal.aborted && currentGeneration === generation) {
-          policyController = null;
-          policyEnabled = null;
-          updateOfflineCopyState({ pending: false, error: formatError(error), downloadRequested: false });
-          logger.warn("offline copy setting failed", { enabled, error: formatError(error) });
-        }
-        return false;
-      }
-    });
+    policyChain = policyChain.then(() => applyPolicy(controller, change));
     return policyChain;
   };
 
@@ -367,135 +380,163 @@ const scheduleOfflineWarmup = (options: ScheduleOfflineWarmupOptions = {}): (() 
     return true;
   };
 
+  const isLoopCurrent = (loopGeneration: number) =>
+    !signal.aborted && offlineCopyState.enabled && loopGeneration === generation;
+
+  const waitForInteractiveWork = async () => {
+    const waitStartedAt = performance.now();
+    logger.debug("offline warm-up waiting for interactive work", { pauseCount });
+    await waitForResume();
+    logger.debug("offline warm-up interactive wait ended", {
+      aborted: signal.aborted,
+      durationMs: performance.now() - waitStartedAt,
+      pauseCount,
+    });
+  };
+
+  const backOffAfterFailure = async (message: string, error: string) => {
+    consecutiveFailures += 1;
+    const delay = Math.min(MAX_FAILURE_DELAY_MS, 1000 * 2 ** consecutiveFailures);
+    logger.warn(message, { delayMs: delay, error });
+    await waitMs(delay, signal);
+  };
+
+  const requestPump = (
+    controller: ServiceWorker,
+    loopGeneration: number,
+    identifyGroupIds: string[] | undefined,
+  ): Promise<Record<string, unknown>> =>
+    postPump(
+      controller,
+      "offline-warmup-pump",
+      (interim) => {
+        if (isLoopCurrent(loopGeneration)) options.onProgress?.(interim as unknown as OfflineWarmupProgress);
+      },
+      PUMP_TIMEOUT_MS,
+      identifyGroupIds ? { identifyGroupIds } : {},
+      requestController.signal,
+    );
+
+  /** Drops the bumps that the pump which downloaded `unit` has served. */
+  const retireServedBumps = (unit: string, identifyGroupIds: string[] | undefined) => {
+    for (let i = activeBumps.length - 1; i >= 0; i -= 1) {
+      const bumpTarget = activeBumps[i];
+      if (identifyGroupIds && bumpTarget?.kind === "identify-groups") {
+        // Retire only completed/requested groups. A second ROM may have
+        // bumped a different group while this pump was still in flight.
+        const completedGroup = identifyGroupIds.find((id) => unit === `identify-group:${id}`);
+        const groupIds = bumpTarget.groupIds.filter((id) =>
+          completedGroup ? id !== completedGroup : !identifyGroupIds.includes(id),
+        );
+        if (groupIds.length) activeBumps[i] = { ...bumpTarget, groupIds };
+        else activeBumps.splice(i, 1);
+      } else if (!(unit && bumpTarget && matchesBump(unit, bumpTarget))) activeBumps.splice(i, 1);
+    }
+  };
+
+  const waitForNextPump = async () => {
+    const idleStartedAt = performance.now();
+    await waitForIdle(signal, idleDelayMs);
+    logger.debug("offline warm-up idle wait ended", {
+      aborted: signal.aborted,
+      durationMs: performance.now() - idleStartedAt,
+      idleMechanism,
+    });
+  };
+
+  /** Handles a successful pump reply. Returns false when no further pump is needed. */
+  const finishPump = async (progress: OfflineWarmupProgress, identifyGroupIds: string[] | undefined) => {
+    consecutiveFailures = 0;
+    options.onProgress?.(progress);
+    if (progress.ready) {
+      logger.debug("offline warm-up complete", {
+        cachedBytes: progress.cachedBytes,
+        totalBytes: progress.totalBytes,
+      });
+      return false;
+    }
+    retireServedBumps(typeof progress.unit === "string" ? progress.unit : "", identifyGroupIds);
+    if (saveData && !started && activeBumps.length === 0) {
+      logger.debug("offline warm-up stopped; data saver is on and no bump is pending");
+      return false;
+    }
+    await waitForNextPump();
+    return true;
+  };
+
+  /** Data saver limits a pump to the requested identify groups until a full download starts. */
+  const limitedGroupIds = () =>
+    saveData && !started
+      ? activeBumps.flatMap((target) => (target.kind === "identify-groups" ? target.groupIds : []))
+      : undefined;
+
+  /** Runs one pump and the wait that follows it. Returns false when the loop MUST exit. */
+  const runPump = async (controller: ServiceWorker, loopGeneration: number): Promise<boolean> => {
+    const currentPump = ++pumpNumber;
+    const pumpStartedAt = performance.now();
+    logger.debug("offline warm-up pump requested", {
+      pumpNumber: currentPump,
+      sincePreviousPumpMs: previousPumpCompletedAt === null ? null : pumpStartedAt - previousPumpCompletedAt,
+    });
+    const identifyGroupIds = limitedGroupIds();
+    let reply: Record<string, unknown>;
+    try {
+      reply = await requestPump(controller, loopGeneration, identifyGroupIds);
+    } catch (error) {
+      if (signal.aborted || loopGeneration !== generation) return false;
+      previousPumpCompletedAt = performance.now();
+      logger.debug("offline warm-up pump completed", {
+        durationMs: previousPumpCompletedAt - pumpStartedAt,
+        outcome: "error",
+        pumpNumber: currentPump,
+      });
+      await backOffAfterFailure("offline warm-up pump failed", formatError(error));
+      return true;
+    }
+    if (!isLoopCurrent(loopGeneration) || reply.enabled === false) return false;
+    previousPumpCompletedAt = performance.now();
+    logger.debug("offline warm-up pump completed", {
+      action: reply.action,
+      cachedFiles: reply.cachedFiles,
+      cachedInstallByteCount: reply.cachedBytes,
+      totalInstallByteCount: reply.totalBytes,
+      transferredByteCount: reply.transferredBytes,
+      durationMs: previousPumpCompletedAt - pumpStartedAt,
+      pendingUnits: reply.pendingUnits,
+      pumpNumber: currentPump,
+      ready: reply.ready,
+      totalFiles: reply.totalFiles,
+      unit: reply.unit,
+    });
+    if (reply.action === "offline-warmup-failed") {
+      await backOffAfterFailure("offline warm-up unit failed", String(reply.error));
+      return true;
+    }
+    return finishPump(reply as unknown as OfflineWarmupProgress, identifyGroupIds);
+  };
+
+  /** Runs one pump once nothing holds the warm-up back. Returns false when the loop MUST exit. */
+  const runLoopPass = async (loopGeneration: number): Promise<boolean> => {
+    while (pauseCount > 0 && !signal.aborted) await waitForInteractiveWork();
+    if ((await pauseForPendingUpdate()) || !isLoopCurrent(loopGeneration)) return false;
+    if (nav?.onLine === false) {
+      // Nothing can download offline. The loop exits; the online listener
+      // and any bump restart it.
+      logger.debug("offline warm-up paused; browser is offline");
+      return false;
+    }
+    const controller = serviceWorker.controller;
+    return controller ? runPump(controller, loopGeneration) : false;
+  };
+
   const runLoop = async () => {
     if (loopRunning) return;
     loopRunning = true;
     const loopGeneration = generation;
     try {
       if (!(await synchronizePolicy())) return;
-      while (!signal.aborted && offlineCopyState.enabled && loopGeneration === generation) {
-        while (pauseCount > 0 && !signal.aborted) {
-          const waitStartedAt = performance.now();
-          logger.debug("offline warm-up waiting for interactive work", { pauseCount });
-          await waitForResume();
-          logger.debug("offline warm-up interactive wait ended", {
-            aborted: signal.aborted,
-            durationMs: performance.now() - waitStartedAt,
-            pauseCount,
-          });
-        }
-        if (
-          (await pauseForPendingUpdate()) ||
-          signal.aborted ||
-          !offlineCopyState.enabled ||
-          loopGeneration !== generation
-        ) {
-          return;
-        }
-        if (nav?.onLine === false) {
-          // Nothing can download offline. The loop exits; the online listener
-          // and any bump restart it.
-          logger.debug("offline warm-up paused; browser is offline");
-          return;
-        }
-        const controller = serviceWorker.controller;
-        if (!controller) return;
-        const currentPump = ++pumpNumber;
-        const pumpStartedAt = performance.now();
-        logger.debug("offline warm-up pump requested", {
-          pumpNumber: currentPump,
-          sincePreviousPumpMs: previousPumpCompletedAt === null ? null : pumpStartedAt - previousPumpCompletedAt,
-        });
-        const identifyGroupIds =
-          saveData && !started
-            ? activeBumps.flatMap((target) => (target.kind === "identify-groups" ? target.groupIds : []))
-            : undefined;
-        let reply: Record<string, unknown>;
-        try {
-          reply = await postPump(
-            controller,
-            "offline-warmup-pump",
-            (interim) => {
-              if (offlineCopyState.enabled && loopGeneration === generation && !signal.aborted) {
-                options.onProgress?.(interim as unknown as OfflineWarmupProgress);
-              }
-            },
-            PUMP_TIMEOUT_MS,
-            identifyGroupIds ? { identifyGroupIds } : {},
-            requestController.signal,
-          );
-        } catch (error) {
-          if (signal.aborted || loopGeneration !== generation) return;
-          previousPumpCompletedAt = performance.now();
-          logger.debug("offline warm-up pump completed", {
-            durationMs: previousPumpCompletedAt - pumpStartedAt,
-            outcome: "error",
-            pumpNumber: currentPump,
-          });
-          consecutiveFailures += 1;
-          const delay = Math.min(MAX_FAILURE_DELAY_MS, 1000 * 2 ** consecutiveFailures);
-          logger.warn("offline warm-up pump failed", { delayMs: delay, error: formatError(error) });
-          await waitMs(delay, signal);
-          continue;
-        }
-        if (!offlineCopyState.enabled || loopGeneration !== generation || signal.aborted) return;
-        if (reply.enabled === false) return;
-        previousPumpCompletedAt = performance.now();
-        logger.debug("offline warm-up pump completed", {
-          action: reply.action,
-          cachedFiles: reply.cachedFiles,
-          cachedInstallByteCount: reply.cachedBytes,
-          totalInstallByteCount: reply.totalBytes,
-          transferredByteCount: reply.transferredBytes,
-          durationMs: previousPumpCompletedAt - pumpStartedAt,
-          pendingUnits: reply.pendingUnits,
-          pumpNumber: currentPump,
-          ready: reply.ready,
-          totalFiles: reply.totalFiles,
-          unit: reply.unit,
-        });
-        if (reply.action === "offline-warmup-failed") {
-          consecutiveFailures += 1;
-          const delay = Math.min(MAX_FAILURE_DELAY_MS, 1000 * 2 ** consecutiveFailures);
-          logger.warn("offline warm-up unit failed", { delayMs: delay, error: String(reply.error) });
-          await waitMs(delay, signal);
-          continue;
-        }
-        consecutiveFailures = 0;
-        const progress = reply as unknown as OfflineWarmupProgress;
-        options.onProgress?.(progress);
-        if (progress.ready) {
-          logger.debug("offline warm-up complete", {
-            cachedBytes: progress.cachedBytes,
-            totalBytes: progress.totalBytes,
-          });
-          return;
-        }
-        const unit = typeof progress.unit === "string" ? progress.unit : "";
-        for (let i = activeBumps.length - 1; i >= 0; i -= 1) {
-          const bumpTarget = activeBumps[i];
-          if (identifyGroupIds && bumpTarget?.kind === "identify-groups") {
-            // Retire only completed/requested groups. A second ROM may have
-            // bumped a different group while this pump was still in flight.
-            const completedGroup = identifyGroupIds.find((id) => unit === `identify-group:${id}`);
-            const groupIds = bumpTarget.groupIds.filter((id) =>
-              completedGroup ? id !== completedGroup : !identifyGroupIds.includes(id),
-            );
-            if (groupIds.length) activeBumps[i] = { ...bumpTarget, groupIds };
-            else activeBumps.splice(i, 1);
-          } else if (!(unit && bumpTarget && matchesBump(unit, bumpTarget))) activeBumps.splice(i, 1);
-        }
-        if (saveData && !started && activeBumps.length === 0) {
-          logger.debug("offline warm-up stopped; data saver is on and no bump is pending");
-          return;
-        }
-        const idleStartedAt = performance.now();
-        await waitForIdle(signal, idleDelayMs);
-        logger.debug("offline warm-up idle wait ended", {
-          aborted: signal.aborted,
-          durationMs: performance.now() - idleStartedAt,
-          idleMechanism,
-        });
+      while (isLoopCurrent(loopGeneration)) {
+        if (!(await runLoopPass(loopGeneration))) return;
       }
     } finally {
       loopRunning = false;

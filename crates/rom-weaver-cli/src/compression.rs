@@ -183,6 +183,12 @@ const COMPRESSION_CODECS: &[CompressionCodecMetadata] = &[
         profile_kind: "zstd",
     },
     CompressionCodecMetadata {
+        name: "lz4",
+        aliases: &[],
+        level: Some(CompressionCodecLevelMetadata { min: 1, max: 12 }),
+        profile_kind: "standard",
+    },
+    CompressionCodecMetadata {
         name: "lzma",
         aliases: &[],
         level: Some(CompressionCodecLevelMetadata { min: 0, max: 9 }),

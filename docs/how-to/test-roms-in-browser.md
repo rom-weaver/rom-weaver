@@ -22,6 +22,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 - [Play with an MSU-1 audio pack](#play-with-an-msu-1-audio-pack)
 - [Switch games or stop](#switch-games-or-stop)
 - [Use saves and fullscreen](#use-saves-and-fullscreen)
+  - [Start a hack with the original game's save](#start-a-hack-with-the-original-games-save)
 - [Load a save from another emulator](#load-a-save-from-another-emulator)
 - [Export and restore a save](#export-and-restore-a-save)
 - [Keep tested ROMs across visits](#keep-tested-roms-across-visits)
@@ -33,7 +34,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 ## Check platform support
 
 1. Check [browser emulator support](../reference/formats.md#browser-emulator-support) for your game's platform and the bundled core limitations.
-2. For Wii, Dreamcast, or Sega CD games, use an emulator for that platform. PlayStation 2 and Nintendo 3DS games need [**Enable alpha tools**](#load-a-rom). Converting, patching, or identifying a ROM in rom-weaver does not mean the browser player supports it.
+2. For Dreamcast or Sega CD games, use an emulator for that platform. Wii, PlayStation 2, and Nintendo 3DS games need [**Enable alpha tools**](#load-a-rom). Converting, patching, or identifying a ROM in rom-weaver does not mean the browser player supports it.
 3. Keep the original ROM and use a copy when testing a patch.
 
 ## Load a ROM
@@ -49,11 +50,11 @@ A Sony PlayStation, Sega Mega Drive, or Genesis CHD opens without extraction. So
 
 A CHD for any other platform, including Saturn, is extracted first. A `.chd` inside a ZIP or 7z archive works too. It is extracted into one track file, except a PlayStation 2 CHD while alpha tools are on.
 
-A Saturn disc with more than one track, from a CHD or an archive, reaches the player as a ZIP of its cue sheet and tracks. The core needs the cue sheet to find the CD audio. The player unpacks the ZIP into memory, so such a disc needs more memory than a single-track one.
+A PlayStation or Saturn disc with more than one track reaches the player as a ZIP of its cue sheet and tracks when it has to be extracted, such as from an archive. The core needs the cue sheet to find the CD audio. The player unpacks the ZIP into memory, so such a disc needs more memory than a single-track one.
 
 A GameCube game runs on the Dolphin core. Add its disc image or DOL file; [Browser emulator support](../reference/formats.md#browser-emulator-support) lists the accepted formats and limits.
 
-Nintendo 3DS and PlayStation 2 support are unfinished alpha features and are off by default. To try them, open **Settings** and turn on **Enable alpha tools**. With it off, 3DS games, PlayStation 2 discs, and PlayStation 2 saves do not load in the Emulator.
+Wii, Nintendo 3DS, and PlayStation 2 support are unfinished alpha features and are off by default. To try them, open **Settings** and turn on **Enable alpha tools**. With it off, Wii discs, 3DS games, PlayStation 2 discs, and PlayStation 2 saves do not load in the Emulator.
 
 PlayStation 2 games run on the bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) BIOS and share one memory card, as on the console. The card is kept with your other emulator saves. Save states are not available for PlayStation 2.
 
@@ -156,6 +157,18 @@ The panel above EmulatorJS shows the current file name and complete SHA-1, or th
 
 Use the fullscreen button above the player to enter fullscreen. The player bar stays on screen, with a button to leave. On iPhone and iPad, the button uses a full-viewport player because Safari does not offer fullscreen for this type of content.
 
+### Start a hack with the original game's save
+
+A hack, another revision, or another region of a game is a different ROM, so it has a save of its own. When you load a ROM that has no in-game save and another version of the game has one, the Emulator offers to copy it:
+
+1. Load the hack or the other version in the Emulator.
+2. Select **Copy save** beside the save that you want to start with. The game restarts with the copy.
+3. To go back, select **Undo** in the message over the game. The game restarts with the save it had before, or with none.
+
+The save that you copy from stays as it is, and later progress in one version does not change the other. A copy may not work when the versions store their saves differently, so check the game's Continue menu. Save states are not copied, because a state fits only the ROM that made it.
+
+If the game stored a save after you opened it, the Emulator asks before it overwrites that save. If the game stored progress between the copy and **Undo**, that progress stays in **Saves & storage** as a conflicting copy. See [Versions of a game](../reference/formats.md#versions-of-a-game) for how rom-weaver recognizes them.
+
 ## Load a save from another emulator
 
 1. Drop the save in the Emulator, or on the home page and select **Play with it**. You can drop its ROM with it; the home page then opens the Emulator without asking.
@@ -180,7 +193,8 @@ If a save cannot be converted for the loaded game, the game starts without it an
 - **PlayStation 2:** while alpha tools are on, a `.psu`, `.max`, or `.cbs` export is added to a copy of the shared memory card. A whole `.ps2` card replaces it for the session. Import either one in **Saves & storage** to keep it.
 - **PSP and Nintendo 3DS:** saves cannot be loaded, because these systems keep each save as a folder of files.
 - **Atari Lynx and Atari 7800:** saves cannot be loaded, because their cores read no save file.
-- **Wii and Dreamcast:** the player has no core for these systems.
+- **Wii:** saves cannot be loaded, because the console keeps each save as a folder of files.
+- **Dreamcast:** the player has no core for this system.
 
 ## Export and restore a save
 
@@ -212,6 +226,8 @@ An import replaces the stored save for that ROM. When one exists, the import for
 When a game saves after another tab or an import changed its stored save, rom-weaver keeps both. The changed save stays, and the game's own save is listed beside it as a **conflicting copy**. The next play uses the stored save. To use the copy instead, select **Export** beside it, then import that file. PlayStation 2 games share one memory card, so two of them open in two tabs can do this too.
 
 If the stored save cannot be read when a game starts, the page says so and the game starts without it. The stored save stays, and a new in-game save goes to a conflicting copy. A new save state still replaces the stored one.
+
+A stored PlayStation 2 card of the wrong size cannot be used. When a game starts, the card is kept in **Saves & storage** as **PlayStation 2 memory card (wrong size)**, and the game starts with a blank card that saves as usual. The page says so.
 
 To import a raw SRAM or save-state file:
 

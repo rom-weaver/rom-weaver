@@ -352,11 +352,11 @@ patch from it with `patch create --code`.",
 Pack files into an archive, disc image, or ROM-specific compressed format.
 
 The format comes from the --output extension, so `--output game.chd` writes a
-CHD. Formats that can be written: zip, 7z, chd, rvz, and z3ds.
+CHD. Formats that can be written: zip, 7z, chd, rvz, z3ds, cso, and zso.
 
 Repeat --input to put several files in one archive. Single-payload formats take
-one input instead: point --input at the .cue or .gdi for a disc image, or at a
-single 3DS ROM for Z3DS.
+one input instead: point --input at the .cue or .gdi for a disc image, at a
+single 3DS ROM for Z3DS, or at a PSP or PS2 .iso for CSO or ZSO.
 
   rom-weaver compress --input game.cue --output game.chd
 
@@ -384,10 +384,10 @@ A compressed or archived input is unpacked first, up to eight levels deep, so a
 disc inside a .zip converts straight to .chd. Pass --select when an archive
 holds more than one ROM. An archive converted to .zip or .7z keeps every file.
 
-Formats that can be written: zip, 7z, chd, rvz, z3ds, and the uncompressed form
-of what is inside, such as .iso, .gcm, .cue, .gdi, .cci, .z64, or .xiso. A
-conversion that makes no sense, such as a cartridge ROM to .chd or .iso, stops
-with the formats that file can become.
+Formats that can be written: zip, 7z, chd, rvz, z3ds, cso, zso, and the
+uncompressed form of what is inside, such as .iso, .gcm, .cue, .gdi, .cci, .z64,
+or .xiso. A conversion that makes no sense, such as a cartridge ROM to .chd or
+.iso, stops with the formats that file can become.
 
 A patch converts to another patch format when you pass the ROM it was made for:
 

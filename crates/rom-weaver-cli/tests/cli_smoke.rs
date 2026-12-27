@@ -96,7 +96,7 @@ mod formats;
 #[cfg(all(
     unix,
     any(
-        all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"),
+        all(target_os = "linux", target_arch = "x86_64"),
         all(
             target_os = "macos",
             any(target_arch = "x86_64", target_arch = "aarch64")

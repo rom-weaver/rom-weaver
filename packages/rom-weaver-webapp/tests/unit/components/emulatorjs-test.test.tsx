@@ -45,9 +45,12 @@ vi.mock("../../../src/public/react/components/emulator-load-rom.ts", () => ({
   releaseLoadedEmulatorRom: (loaded?: { release?: () => Promise<void> }) => void loaded?.release?.(),
 }));
 
+const copyOfferMocks = vi.hoisted(() => ({ copy: vi.fn(), find: vi.fn(async (): Promise<unknown[]> => []) }));
 vi.mock("../../../src/storage/browser/emulator-saves.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../src/storage/browser/emulator-saves.ts")>()),
   clearPendingTestSave: pendingSaveMocks.clearPendingTestSave,
+  copyEmulatorSaveSram: copyOfferMocks.copy,
+  findSavesOfOtherVersions: copyOfferMocks.find,
   loadDroppedSram: pendingSaveMocks.loadDroppedSram,
   readPendingTestSaves: async () => {
     const held = await pendingSaveMocks.readPendingTestSave();
@@ -62,9 +65,9 @@ vi.mock("../../../src/public/react/components/emulator-document.ts", () => ({
     _gameUrl: string,
     _gameName: string,
     _core: string,
-    options?: { biosUrl?: string; systemZipUrl?: string },
+    options?: { biosUrl?: string; systemZipUrl?: string; wii?: boolean },
   ) =>
-    `<!doctype html><html><body>${options?.biosUrl ? `EJS_biosUrl = ${JSON.stringify(options.biosUrl)}` : ""}${options?.systemZipUrl ? `EJS_systemZip = ${JSON.stringify(options.systemZipUrl)}` : ""}</body></html>`,
+    `<!doctype html><html><body>${options?.biosUrl ? `EJS_biosUrl = ${JSON.stringify(options.biosUrl)}` : ""}${options?.systemZipUrl ? `EJS_systemZip = ${JSON.stringify(options.systemZipUrl)}` : ""}${options?.wii ? "EJS_wii" : ""}</body></html>`,
   createEmulatorGameIdentity: ({ checksum, core }: { checksum: string; core?: string }) => ({
     checksum,
     gameId: 1,
@@ -367,6 +370,82 @@ describe("EmulatorTestView", () => {
     view.rerender(withSettings(<EmulatorTestView />));
     expect(screen.getByText("Save loaded and game restarted. Check the game's Continue menu.")).toBeTruthy();
     expect(screen.queryByText("zelda.srm")).toBeNull();
+  });
+
+  it("dismisses each save message until the next one", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    pendingSaveMocks.readPendingTestSave.mockResolvedValue({
+      bytes: new Uint8Array([1, 2, 3, 4]),
+      fileName: "zelda.srm",
+      gameId: "zelda-a-link-to-the-past",
+      platform: "snes",
+      updatedAt: 1,
+    });
+    loadRomMock.mockImplementation(async (blob: Blob) => ({
+      blob,
+      checksum: "b".repeat(40),
+      fileName: "zelda.sfc",
+      platform: "snes",
+    }));
+    const dismissMessage = () => fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+
+    render(withSettings(<EmulatorTestView />));
+    await screen.findByText("zelda.srm");
+    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
+      target: { files: [new File(["rom"], "zelda.sfc")] },
+    });
+    await screen.findByText("Waiting for EmulatorJS to load the save bytes.");
+    dismissMessage();
+    expect(screen.queryByText("Waiting for EmulatorJS to load the save bytes.")).toBeNull();
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: { gameId: "b".repeat(40), kind: "sram-loaded", source: "rom-weaver-emulator" },
+          source: document.querySelector("iframe")?.contentWindow,
+        }),
+      );
+    });
+    expect(screen.getByText(/^Save loaded and game restarted/)).toBeTruthy();
+    dismissMessage();
+    expect(screen.queryByText(/^Save loaded and game restarted/)).toBeNull();
+  });
+
+  it("offers Undo over the restarted game after a copy, and reports a player that cannot take it", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    const saveId = "b".repeat(40);
+    copyOfferMocks.find.mockResolvedValueOnce([{ gameId: "a".repeat(40), label: "zelda.sfc", updatedAt: 1 }]);
+    copyOfferMocks.copy.mockResolvedValueOnce({ gameId: saveId, sram: new Uint8Array([1]) });
+    loadRomMock.mockImplementation(async (blob: Blob) => ({
+      blob,
+      checksum: saveId,
+      fileName: "hack.sfc",
+      platform: "snes",
+    }));
+    render(withSettings(<EmulatorTestView />));
+    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
+      target: { files: [new File(["rom"], "hack.sfc")] },
+    });
+    const copy = await screen.findByLabelText("Copy save from zelda.sfc");
+    const firstPlayer = document.querySelector("iframe");
+    expect(copy.closest(".emulator-player-frame")).not.toBeNull();
+    fireEvent.click(copy);
+    const undo = await screen.findByText("Undo");
+    expect(undo.closest(".emulator-player-frame")).not.toBeNull();
+    expect(document.querySelector("iframe")).not.toBe(firstPlayer);
+    expect(screen.queryByText("Waiting for EmulatorJS to load the save bytes.")).toBeNull();
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: { gameId: saveId, kind: "sram-load-failed", source: "rom-weaver-emulator" },
+          source: document.querySelector("iframe")?.contentWindow,
+        }),
+      );
+    });
+    expect(screen.getByText(/^EmulatorJS could not load the save bytes/)).toBeTruthy();
   });
 
   it("loads a held save that names a disc by the ID its file had before formats shared one", async () => {
@@ -1090,6 +1169,28 @@ describe("EmulatorTestView", () => {
 
     const frame = (await screen.findByTitle("EmulatorJS test for game.rvz")) as HTMLIFrameElement;
     expect(frame.srcdoc).toMatch(/EJS_systemZip = ".*\/emulatorjs\/data\/dolphin\/dolphin-sys\.zip"/);
+    expect(getEmulatorSessionState().entries[0]?.core).toBe("dolphin");
+  });
+
+  it("boots a Wii disc with Wii Remote controls while alpha tools are on", async () => {
+    enableAlphaTools();
+    stubObjectUrls();
+    vi.stubGlobal("crossOriginIsolated", true);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    loadRomMock.mockResolvedValue({
+      blob: new Blob(["disc"]),
+      checksum: "b".repeat(40),
+      fileName: "wii.rvz",
+      platform: "Nintendo Wii",
+    });
+
+    render(withSettings(<EmulatorTestView />));
+    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
+      target: { files: [new File(["disc"], "wii.rvz")] },
+    });
+
+    const frame = (await screen.findByTitle("EmulatorJS test for wii.rvz")) as HTMLIFrameElement;
+    expect(frame.srcdoc).toContain("EJS_wii");
     expect(getEmulatorSessionState().entries[0]?.core).toBe("dolphin");
   });
 

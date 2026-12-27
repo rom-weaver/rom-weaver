@@ -96,6 +96,15 @@ type PendingImport = {
 
 const isZipFile = (file: File) => /\.zip$/i.test(file.name) || file.type === "application/zip";
 
+/** Says what an import does to the stored save: an exported PS2 save is added to the card, any other replaces it. */
+const replacedSaveMessage = ({ file, kind }: PendingImport, replaced: EmulatorSaveRecord, localizer: Localizer) => {
+  const addsToCard = kind === "ps2Card" && !isPs2CardName(file.name);
+  return localizer.message(addsToCard ? "ui.saves.emulator.importAddsToCard" : "ui.saves.emulator.importReplaces", {
+    date: new Date(replaced.updatedAt).toLocaleString(localizer.locale),
+    label: replaced.label,
+  });
+};
+
 const readSaveBackup = async (file: File) => (isZipFile(file) ? extractEmulatorSaveExport(file) : file);
 
 const importSaveBackup = async (file: File) => importEmulatorSave(await readSaveBackup(file));
@@ -347,8 +356,6 @@ const EmulatorSavesPanel = ({
     }
   };
 
-  const addsToCard = pendingImport?.kind === "ps2Card" && !isPs2CardName(pendingImport.file.name);
-
   return (
     <section aria-labelledby="emulator-saves-title" className="emulator-saves-panel">
       <div className="emulator-saves-heading">
@@ -447,15 +454,7 @@ const EmulatorSavesPanel = ({
           ) : null}
           <ImportSlotField disabled={importing} kind={pendingImport.kind} onChange={setImportSlot} slot={importSlot} />
           {replacedSave ? (
-            <p className="emulator-saves-error">
-              {localizer.message(
-                addsToCard ? "ui.saves.emulator.importAddsToCard" : "ui.saves.emulator.importReplaces",
-                {
-                  date: new Date(replacedSave.updatedAt).toLocaleString(localizer.locale),
-                  label: replacedSave.label,
-                },
-              )}
-            </p>
+            <p className="emulator-saves-error">{replacedSaveMessage(pendingImport, replacedSave, localizer)}</p>
           ) : null}
           <div className="emulator-save-import-actions">
             <button

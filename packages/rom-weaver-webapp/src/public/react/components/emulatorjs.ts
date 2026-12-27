@@ -132,8 +132,20 @@ const coreReadsChd = (core?: string): boolean => !!core && CHD_CAPABLE_CORES.has
 
 const WII_PLATFORM = "Nintendo Wii";
 
-/** The dolphin core plays GameCube only. A Wii disc has a platform but no core. */
+/** A Wii disc plays on the dolphin core while alpha tools are on. */
 const isWiiPlatform = (platform?: string): boolean => platform?.trim() === WII_PLATFORM;
+
+const coreForPlatform = (platform: string): string | undefined => {
+  if (isWiiPlatform(platform)) return areAlphaToolsEnabled() ? "dolphin" : undefined;
+  return enabledCore(PLATFORM_CORES[platform]);
+};
+
+/**
+ * The core a game takes save files for. A Wii game runs on the dolphin core but keeps each save as a folder in the
+ * console's own storage, so it takes neither a GameCube card save nor any other save file.
+ */
+const getSaveTargetCore = <Core extends string | undefined>(core: Core, platform?: string): Core | "wii" =>
+  isWiiPlatform(platform) ? "wii" : core;
 
 /**
  * Discs the dolphin core reads as they are: raw ISO and GCM images and the RVZ,
@@ -168,7 +180,7 @@ const getEmulatorJsCore = (platform?: string, fileName?: string): string | undef
     .match(/\.[^./]+$/)?.[0];
   if (extension && UNBOOTABLE_EXTENSIONS.has(extension)) return undefined;
   const normalizedPlatform = platform?.trim();
-  if (normalizedPlatform) return enabledCore(PLATFORM_CORES[normalizedPlatform]);
+  if (normalizedPlatform) return coreForPlatform(normalizedPlatform);
   return extension ? enabledCore(EXTENSION_CORES[extension]) : undefined;
 };
 
@@ -319,6 +331,7 @@ export {
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   getSaveFileCore,
+  getSaveTargetCore,
   hasFdsDiskSignature,
   hasWebgl2,
   isDolphinDirectDiscName,

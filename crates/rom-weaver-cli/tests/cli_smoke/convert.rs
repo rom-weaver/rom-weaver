@@ -10,6 +10,12 @@ fn text(path: &Path) -> &str {
     path.to_str().expect("path")
 }
 
+fn stem_of(path: &Path) -> &str {
+    path.file_stem()
+        .and_then(|stem| stem.to_str())
+        .expect("stem")
+}
+
 fn convert(input: &Path, output: &Path, extra: &[&str], code: i32) -> Value {
     let mut args = vec!["convert", text(input), "--output", text(output), "--json"];
     args.extend_from_slice(extra);
@@ -149,6 +155,45 @@ fn a_cso_becomes_a_chd_and_comes_back_as_the_same_iso() {
 
     // A CD-format CHD holds a CUE and BIN; its only track is the ISO.
     assert_eq!(converted(chd.path(), temp.child("back.iso").path()), iso);
+}
+
+#[test]
+fn one_track_discs_become_cso_and_zso_and_come_back() {
+    let temp = setup_temp_dir();
+    let iso = cd_iso(24);
+    let plain = temp.child("game.iso");
+    fs::write(plain.path(), &iso).expect("iso");
+    let cue = write_cue(&temp, "disc", "MODE2/2352", &raw_sectors(&iso, 2));
+    let chd = temp.child("game.chd");
+    converted(plain.path(), chd.path());
+    for (format, magic) in [("cso", b"CISO"), ("zso", b"ZISO")] {
+        let output = temp.child(format!("from-iso.{format}"));
+        let bytes = converted(plain.path(), output.path());
+        assert_eq!(&bytes[..4], magic);
+        // The raw sectors of a CUE or CHD are unwrapped first, so the image is the same.
+        for source in [&*cue, chd.path()] {
+            convert(
+                source,
+                temp.child(format!("plan.{format}")).path(),
+                &["--dry-run"],
+                0,
+            );
+            let name = stem_of(source);
+            let from_track = temp.child(format!("from-{name}.{format}"));
+            assert_eq!(converted(source, from_track.path()), bytes, "{name}");
+        }
+        let back = temp.child(format!("back-{format}.iso"));
+        assert_eq!(converted(output.path(), back.path()), iso);
+
+        // The user data alone would lose the audio track.
+        let (two_tracks, _) = write_two_track_cue(&temp, &format!("two-{format}"));
+        refused(
+            &two_tracks,
+            temp.child(format!("two.{format}")).path(),
+            &[],
+            "this disc has 2 tracks",
+        );
+    }
 }
 
 #[test]
@@ -335,12 +380,18 @@ fn an_xbox_image_is_rebuilt_both_ways_and_refused_as_chd() {
         fs::read(iso.path()).expect("iso")
     );
     refused(iso.path(), temp.child("game.chd").path(), &[], "Xbox XISO");
+    refused(
+        iso.path(),
+        temp.child("game.cso").path(),
+        &[],
+        "no useful cso form",
+    );
     fs::write(temp.child("cd.iso").path(), cd_iso(20)).expect("iso");
     refused(
         temp.child("cd.iso").path(),
         temp.child("cd.xiso").path(),
         &[],
-        "it can be written as .chd, .cue, .zip, .7z",
+        "it can be written as .chd, .cso, .zso, .cue, .zip, .7z",
     );
 }
 
@@ -582,7 +633,9 @@ fn conversions_that_make_no_sense_say_what_is_possible() {
         (&rom, "game.chd", &[], "--format chd-raw"),
         (&rom, "game.rvz", &[], "not a GameCube or Wii disc"),
         (&rom, "game.z3ds", &[], "not a 3DS image"),
-        (&rom, "game.cso", &[], "can read cso but not write it"),
+        (&rom, "game.wbfs", &[], "can read wbfs but not write it"),
+        (&rom, "game.cso", &[], "no useful cso form"),
+        (&rom, "game.zso", &[], "no useful zso form"),
         (&rom, "game.rar", &[], "can read rar but not write it"),
         (&rom, "copy.sfc", &[], "already a .sfc"),
         (&rom, "game", &[], "no file extension"),
