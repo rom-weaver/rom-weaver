@@ -2,10 +2,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getWorkbenchActivity, subscribeWorkbenchRunFinish } from "../../../src/lib/activity-store.ts";
-import { StartOverProvider } from "../../../src/public/react/components/ds/start-over.tsx";
-import type { ApplyWorkflowOptions } from "../../../src/types/workflow-runtime-types.ts";
 import { CompressForm } from "../../../src/webapp/components/compress-form.tsx";
+import { StartOverProvider } from "../../../src/public/react/components/ds/start-over.tsx";
 import { ContainerInputRejectedError } from "../../../src/webapp/compress-service.ts";
+import type { ApplyWorkflowOptions } from "../../../src/types/workflow-runtime-types.ts";
 
 const service = vi.hoisted(() => ({
   compressFiles: vi.fn(),
@@ -35,7 +35,7 @@ const addFiles = (files: File[]) => {
 };
 const ready = async () =>
   waitFor(() =>
-    expect((screen.getByRole("button", { exact: true, name: "Compress" }) as HTMLButtonElement).disabled).toBe(false),
+    expect((screen.getByRole("button", { name: "Compress", exact: true }) as HTMLButtonElement).disabled).toBe(false),
   );
 
 describe("CompressForm", () => {
@@ -43,11 +43,12 @@ describe("CompressForm", () => {
 
   it("offers Cancel while a disc is written, and refuses a dropped file until then", async () => {
     let signal: AbortSignal | undefined;
+    let stopWriting: () => void = () => undefined;
     discRewrite.layOutDiscFiles.mockImplementation(
       (_files, _split, _compression, options: { signal: AbortSignal }) =>
         new Promise((_resolve, reject) => {
           signal = options.signal;
-          signal.addEventListener("abort", () => reject(new Error("aborted")));
+          stopWriting = () => reject(new Error("aborted"));
         }),
     );
     render(<CompressForm />);
@@ -58,7 +59,7 @@ describe("CompressForm", () => {
     // CHD reads the disc as it is; ZIP writes it first.
     fireEvent.change(screen.getByRole("combobox", { name: "Output format" }), { target: { value: "zip" } });
     await ready();
-    fireEvent.click(screen.getByRole("button", { exact: true, name: "Compress" }));
+    fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
     expect(await screen.findByRole("button", { name: /cancel/i })).toBeTruthy();
 
     await waitFor(() => expect(signal).toBeDefined());
@@ -68,6 +69,10 @@ describe("CompressForm", () => {
     expect(signal?.aborted).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
     expect(signal?.aborted).toBe(true);
+    // The cancelled write is still winding down, and a file can already be added.
+    addFiles([new File(["x"], "notes.txt")]);
+    expect(await screen.findByText("notes.txt")).toBeTruthy();
+    await act(async () => stopWriting());
     await waitFor(() => expect(screen.queryByRole("button", { name: /cancel/i })).toBeNull());
     expect(service.compressFiles).not.toHaveBeenCalled();
   });
@@ -84,10 +89,10 @@ describe("CompressForm", () => {
       target: { value: "release" },
     });
     fireEvent.click(screen.getByRole("button", { name: /^Options / }));
-    fireEvent.change(screen.getByRole("combobox", { exact: true, name: "Compression level" }), {
+    fireEvent.change(screen.getByRole("combobox", { name: "Compression level", exact: true }), {
       target: { value: "low" },
     });
-    fireEvent.click(screen.getByRole("button", { exact: true, name: "Compress" }));
+    fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
     // The run saves by itself. Its tap is too old for an iOS share sheet, so this save is not interactive (#1893).
     expect(await screen.findByText("Done. release.zip is in your downloads.")).toBeTruthy();
     expect(output.saveAs.mock.calls).toEqual([[{ fileName: "release.zip" }]]);
@@ -98,8 +103,8 @@ describe("CompressForm", () => {
       expect.objectContaining({
         output: expect.objectContaining({
           compression: "zip",
-          container: expect.objectContaining({ profile: "low" }),
           outputName: "release",
+          container: expect.objectContaining({ profile: "low" }),
         }),
       }),
       expect.anything(),
@@ -108,7 +113,7 @@ describe("CompressForm", () => {
     );
     expect(output.dispose).not.toHaveBeenCalled();
     expect(onSessionChange).toHaveBeenLastCalledWith(true);
-    fireEvent.click(screen.getByRole("button", { exact: true, name: "Remove fix.bps" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove fix.bps", exact: true }));
     await waitFor(() => expect(output.dispose).toHaveBeenCalledOnce());
     expect(screen.queryByRole("button", { name: /Download/ })).toBeNull();
     unmount();
@@ -123,7 +128,7 @@ describe("CompressForm", () => {
       service.compressFiles.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
       const { rerender, unmount } = render(<CompressForm pageDrop={drop(1, "one.sfc")} />);
       await ready();
-      fireEvent.click(screen.getByRole("button", { exact: true, name: "Compress" }));
+      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
       await waitFor(() => expect(service.compressFiles).toHaveBeenCalledOnce());
       const refused = drop(2, "two.sfc");
       rerender(<CompressForm pageDrop={refused} />);
@@ -143,7 +148,7 @@ describe("CompressForm", () => {
       expect(await screen.findByText("two.sfc")).toBeTruthy();
       service.compressFiles.mockResolvedValueOnce(makeOutput("both.zip"));
       await ready();
-      fireEvent.click(screen.getByRole("button", { exact: true, name: "Compress" }));
+      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
       await screen.findByText("Done. both.zip is in your downloads.");
       expect(service.compressFiles.mock.calls[1]?.[0].map((file: File) => file.name)).toEqual(["one.sfc", "two.sfc"]);
       unmount();
@@ -154,7 +159,7 @@ describe("CompressForm", () => {
       service.compressFiles.mockResolvedValueOnce(saving);
       const { rerender, unmount } = render(<CompressForm pageDrop={drop(1, "one.sfc")} />);
       await ready();
-      fireEvent.click(screen.getByRole("button", { exact: true, name: "Compress" }));
+      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
       const again = await screen.findByRole("button", { name: "Download one.zip again" });
       let saved: () => void = () => undefined;
       saving.saveAs.mockReturnValueOnce(new Promise<undefined>((resolve) => (saved = () => resolve(undefined))));
@@ -174,7 +179,7 @@ describe("CompressForm", () => {
       service.compressFiles.mockResolvedValueOnce(saving);
       const { rerender, unmount } = render(<CompressForm pageDrop={drop(1, "one.sfc")} />);
       await ready();
-      fireEvent.click(screen.getByRole("button", { exact: true, name: "Compress" }));
+      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
       await waitFor(() => expect(saving.saveAs).toHaveBeenCalledOnce());
       rerender(<CompressForm pageDrop={drop(2, "two.sfc")} />);
       expect(saving.dispose).not.toHaveBeenCalled();
@@ -206,7 +211,7 @@ describe("CompressForm", () => {
     const { unmount } = render(<CompressForm />);
     addFiles([new File(["rom"], "game.sfc")]);
     await ready();
-    fireEvent.click(screen.getByRole("button", { exact: true, name: "Compress" }));
+    fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
     const download = await screen.findByRole("button", { name: /Download/ });
     // The form reports the finish in an effect that can run after the button appears.
     await waitFor(() => expect(finished).toHaveBeenCalledOnce());
@@ -225,7 +230,7 @@ describe("CompressForm", () => {
     let signal: AbortSignal | undefined;
     service.compressFiles.mockImplementation((_files: File[], options: ApplyWorkflowOptions) => {
       signal = options.signal;
-      options.onProgress?.({ label: "runtime details", percent: 40, stage: "output" });
+      options.onProgress?.({ stage: "output", label: "runtime details", percent: 40 });
       return new Promise((resolve) => {
         finish = resolve;
       });
@@ -233,7 +238,7 @@ describe("CompressForm", () => {
     render(<CompressForm />);
     addFiles([new File(["rom"], "game.sfc")]);
     await ready();
-    fireEvent.click(screen.getByRole("button", { exact: true, name: "Compress" }));
+    fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
     expect(await screen.findByText("40%")).toBeTruthy();
     expect(screen.getByText("runtime details")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
@@ -247,15 +252,15 @@ describe("CompressForm", () => {
 
   it.each([
     {
-      engineText: "Unknown disc format",
-      fileName: "dvd.iso",
       format: "rvz" as const,
+      fileName: "dvd.iso",
+      engineText: "Unknown disc format",
       message: "RVZ only stores GameCube and Wii disc images, and dvd.iso is not one. Choose another output format.",
     },
     {
-      engineText: "not a 3DS image",
-      fileName: "game.3ds",
       format: "z3ds" as const,
+      fileName: "game.3ds",
+      engineText: "not a 3DS image",
       message: "Z3DS only stores Nintendo 3DS files, and game.3ds is not one. Choose another output format.",
     },
   ])(
@@ -267,7 +272,7 @@ describe("CompressForm", () => {
       render(<CompressForm />);
       addFiles([new File(["rom"], "game.sfc")]);
       await ready();
-      fireEvent.click(screen.getByRole("button", { exact: true, name: "Compress" }));
+      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
       const alert = await screen.findByRole("alert");
       expect(alert.textContent).toContain(message);
       expect(alert.textContent).not.toContain(engineText);
@@ -286,7 +291,7 @@ describe("CompressForm", () => {
     const { unmount } = render(<CompressForm />);
     addFiles([new File(["rom"], "game.sfc")]);
     await ready();
-    fireEvent.click(screen.getByRole("button", { exact: true, name: "Compress" }));
+    fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
     await waitFor(() => expect(service.compressFiles).toHaveBeenCalledOnce());
     const signal = service.compressFiles.mock.calls[0]?.[1].signal as AbortSignal;
     unmount();
@@ -297,7 +302,7 @@ describe("CompressForm", () => {
 
   it("handles each page drop once and resets an unsupported format after adding a file", async () => {
     const first = new File([new Uint8Array(2048)], "disc.iso");
-    const pageDrop = { files: [first], id: 1 };
+    const pageDrop = { id: 1, files: [first] };
     const { rerender } = render(<CompressForm pageDrop={pageDrop} />);
     await ready();
     fireEvent.change(screen.getByRole("combobox", { name: "Output format" }), { target: { value: "chd" } });
@@ -321,7 +326,7 @@ describe("CompressForm", () => {
       addFiles([new File(["rom"], "game.sfc")]);
       await ready();
       expect(screen.queryByRole("button", { name: "Clear and start over" })).toBeNull();
-      fireEvent.click(screen.getByRole("button", { exact: true, name: "Compress" }));
+      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
       await screen.findByRole("button", { name: /Download/ });
       const startOverButton = screen.getByRole("button", { name: "Clear and start over" });
       fireEvent.click(startOverButton);
@@ -338,14 +343,14 @@ describe("CompressForm", () => {
 
     it("selects CHD for an ISO dropped from the guide", async () => {
       const iso = new File([new Uint8Array(2048)], "disc.iso");
-      render(<CompressForm pageDrop={{ files: [iso], id: 1, requestedFormat: "chd" }} />);
+      render(<CompressForm pageDrop={{ id: 1, files: [iso], requestedFormat: "chd" }} />);
       await ready();
       await waitFor(() => expect(formatSelect().value).toBe("chd"));
     });
 
     it("selects CHD for a cue sheet with its track", async () => {
       const files = [cue("track01.bin"), new File([new Uint8Array(2352)], "track01.bin")];
-      render(<CompressForm pageDrop={{ files, id: 1, requestedFormat: "chd" }} />);
+      render(<CompressForm pageDrop={{ id: 1, files, requestedFormat: "chd" }} />);
       await ready();
       await waitFor(() => expect(formatSelect().value).toBe("chd"));
     });
@@ -370,14 +375,14 @@ describe("CompressForm", () => {
     });
 
     it("keeps the default for an ordinary Compress entry", async () => {
-      render(<CompressForm pageDrop={{ files: [new File([new Uint8Array(2048)], "disc.iso")], id: 1 }} />);
+      render(<CompressForm pageDrop={{ id: 1, files: [new File([new Uint8Array(2048)], "disc.iso")] }} />);
       await ready();
       expect(formatSelect().value).toBe("zip");
     });
 
     it("explains the missing cue sheet for a lone track, then selects CHD when it arrives", async () => {
       const track = new File([new Uint8Array(2352)], "track01.bin");
-      render(<CompressForm pageDrop={{ files: [track], id: 1, requestedFormat: "chd" }} />);
+      render(<CompressForm pageDrop={{ id: 1, files: [track], requestedFormat: "chd" }} />);
       await ready();
       expect(await screen.findByText(/Add its \.cue sheet/)).toBeTruthy();
       expect(formatSelect().value).toBe("zip");
@@ -389,7 +394,7 @@ describe("CompressForm", () => {
 
     it("stops waiting for the cue sheet once the reader picks a format", async () => {
       const track = new File([new Uint8Array(2352)], "track01.bin");
-      render(<CompressForm pageDrop={{ files: [track], id: 1, requestedFormat: "chd" }} />);
+      render(<CompressForm pageDrop={{ id: 1, files: [track], requestedFormat: "chd" }} />);
       await ready();
       await screen.findByText(/Add its \.cue sheet/);
       fireEvent.change(formatSelect(), { target: { value: "7z" } });
@@ -402,15 +407,15 @@ describe("CompressForm", () => {
 
   it.each([
     {
-      expected: "chd",
+      label: "CUE/BIN disc",
       files: [
         new File(['FILE "track01.bin" BINARY\n  TRACK 01 MODE1/2352\n'], "disc.cue"),
         new File([new Uint8Array(2352)], "track01.bin"),
       ],
-      label: "CUE/BIN disc",
+      expected: "chd",
     },
-    { expected: "z3ds", files: [new File([new Uint8Array(64)], "game.3ds")], label: "game.3ds" },
-    { expected: "rvz", files: [new File([new Uint8Array(2048)], "game.gcm")], label: "game.gcm" },
+    { label: "game.3ds", files: [new File([new Uint8Array(64)], "game.3ds")], expected: "z3ds" },
+    { label: "game.gcm", files: [new File([new Uint8Array(2048)], "game.gcm")], expected: "rvz" },
   ])("auto-selects $expected for $label and keeps a manual override", async ({ files, expected }) => {
     const { unmount } = render(<CompressForm />);
     addFiles(files);
@@ -459,17 +464,17 @@ describe("CompressForm", () => {
 
       await ready();
       expect(service.extractCompressEntries.mock.calls[0]?.[1]).toEqual(["disc/game.iso"]);
-      expect(screen.getByRole("button", { exact: true, name: "Remove game.iso" })).toBeTruthy();
-      expect(screen.queryByRole("button", { exact: true, name: "Remove readme.txt" })).toBeNull();
-      expect(screen.queryByRole("button", { exact: true, name: "Remove disc.zip" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Remove game.iso", exact: true })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Remove readme.txt", exact: true })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Remove disc.zip", exact: true })).toBeNull();
       expect(extracted[0]?.output.dispose).not.toHaveBeenCalled();
 
-      fireEvent.click(screen.getByRole("button", { exact: true, name: "Remove game.iso" }));
+      fireEvent.click(screen.getByRole("button", { name: "Remove game.iso", exact: true }));
       await waitFor(() => expect(extracted[0]?.output.dispose).toHaveBeenCalledOnce());
     });
 
     it("names the output after the archive instead of its first entry", async () => {
-      archive({ "game.sfc": "rom", "readme.txt": "notes" });
+      archive({ "readme.txt": "notes", "game.sfc": "rom" });
       render(<CompressForm />);
       addFiles([new File(["zip"], "Great Game.zip")]);
       fireEvent.click(await screen.findByRole("button", { name: "Add 2 files" }));
@@ -489,8 +494,8 @@ describe("CompressForm", () => {
       expect(keep.checked).toBe(false);
       fireEvent.click(screen.getByRole("button", { name: "Add 1 file" }));
       await ready();
-      expect(screen.getByRole("button", { exact: true, name: "Remove game.sfc" })).toBeTruthy();
-      expect(screen.getByRole("button", { exact: true, name: "Remove fix.bps" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Remove game.sfc", exact: true })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Remove fix.bps", exact: true })).toBeTruthy();
     });
 
     it("adds the archive unchanged when Keep packed is on without extracting anything", async () => {
@@ -501,8 +506,8 @@ describe("CompressForm", () => {
       fireEvent.click(await screen.findByRole("switch", { name: "Keep packed" }));
       fireEvent.click(screen.getByRole("button", { name: "Add archive" }));
       await ready();
-      expect(screen.getByRole("button", { exact: true, name: "Remove game.zip" })).toBeTruthy();
-      expect(screen.queryByRole("button", { exact: true, name: "Remove game.sfc" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Remove game.zip", exact: true })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Remove game.sfc", exact: true })).toBeNull();
       expect(service.extractCompressEntries).not.toHaveBeenCalled();
     });
 
@@ -522,7 +527,7 @@ describe("CompressForm", () => {
       if (stage === "extracted") fireEvent.click(await screen.findByRole("button", { name: "Add 1 file" }));
 
       await ready();
-      expect(screen.getByRole("button", { exact: true, name: "Remove broken.zip" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Remove broken.zip", exact: true })).toBeTruthy();
       expect(screen.getByRole("alert").textContent).toContain(
         "broken.zip could not be opened, so it was added unchanged. Unsupported archive",
       );
@@ -538,7 +543,7 @@ describe("CompressForm", () => {
       );
       render(<CompressForm />);
       addFiles([new File(["zip"], "slow.zip")]);
-      fireEvent.click(await screen.findByRole("button", { exact: true, name: "Remove slow.zip" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Remove slow.zip", exact: true }));
       const signal = service.listCompressInput.mock.calls[0]?.[2]?.signal as AbortSignal;
       expect(signal.aborted).toBe(true);
       await act(async () => finish({ entries: [{ path: "a.bin" }, { path: "b.bin" }] }));
@@ -592,7 +597,7 @@ describe("CompressForm", () => {
       fireEvent.click(screen.getByRole("button", { name: "Add 1 file" }));
 
       await ready();
-      expect(screen.getByRole("button", { exact: true, name: "Remove game.iso" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Remove game.iso", exact: true })).toBeTruthy();
       expect(service.extractCompressEntries).not.toHaveBeenCalled();
       await waitFor(() => expect(held[1]?.output.dispose).toHaveBeenCalledOnce());
       expect(held[0]?.output.dispose).not.toHaveBeenCalled();

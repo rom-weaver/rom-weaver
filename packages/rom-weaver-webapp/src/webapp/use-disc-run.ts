@@ -41,7 +41,6 @@ const useDiscRun = (compressRun: CompressRun) => {
   const isStopping = useCallback(() => !!abortRef.current?.signal.aborted, []);
 
   // They describe the output, so they go when it does.
-
   return { cancel, isStopping, preparing, run, warnings: compressRun.output ? warnings : [] };
 };
 

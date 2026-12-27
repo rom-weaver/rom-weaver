@@ -52,8 +52,8 @@ import {
   getFormActivityState,
   toRunProgress,
 } from "./compress-form-state.ts";
-import { readDiscRunFiles, useConvertDisc } from "./convert-disc.ts";
 import { ConvertPatchNotice } from "./convert-patch-notice.tsx";
+import { readDiscRunFiles, useConvertDisc } from "./convert-disc.ts";
 
 type ConvertFormProps = {
   /** True while the save converter shows; the form keeps its files. */
@@ -325,10 +325,10 @@ const ConvertOutputStep = ({
       compress={buildOutputCompressionPanel({
         disabled,
         extraChildren: discOptions.field,
+        readouts: discOptions.readout,
         fields: panel?.fields,
         note: panel?.note,
         onFieldChange: (key, value, updates) => onFieldChange(updates || { [key]: value }),
-        readouts: discOptions.readout,
       })}
       disabled={disabled || staging}
       fileName={fileName}
@@ -450,8 +450,8 @@ const ConvertForm = ({
   const [validationError, setValidationError] = useState("");
   const inputInfo = useValidatedInputs(files, {
     getFormats: getConvertFormats,
-    onError: setValidationError,
     unvalidatedFormats: UNVALIDATED_FORMATS,
+    onError: setValidationError,
   });
   const [runFormat, setRunFormat] = useState("");
   const [selectedFormat, setSelectedFormat] = useState("");
@@ -664,34 +664,34 @@ const ConvertForm = ({
   };
 
   useAgentWorkflow("convert", {
+    getState: () => ({
+      sources: files.map(describeAgentSource),
+      busy,
+      downloadBusy,
+      staging,
+      progress,
+      error: error || null,
+      splitBinByTrack: split,
+      options: { format, formats, outputName: name, overrides },
+      output: downloadMeta ? { fileName: downloadMeta.name } : null,
+    }),
     actions: {
-      cancel: {
-        description: "Cancel the active conversion or download.",
-        enabled: disabled,
-        execute: cancel,
+      run: {
+        description: "Convert the staged files to the selected format in one step.",
+        enabled: canRun,
+        execute: run,
       },
       download: {
         description: "Download the converted output; several extracted files download as one ZIP.",
         enabled: hasOutput && !disabled,
         execute: download,
       },
-      run: {
-        description: "Convert the staged files to the selected format in one step.",
-        enabled: canRun,
-        execute: run,
+      cancel: {
+        description: "Cancel the active conversion or download.",
+        enabled: disabled,
+        execute: cancel,
       },
     },
-    getState: () => ({
-      busy,
-      downloadBusy,
-      error: error || null,
-      options: { format, formats, outputName: name, overrides },
-      output: downloadMeta ? { fileName: downloadMeta.name } : null,
-      progress,
-      sources: files.map(describeAgentSource),
-      splitBinByTrack: split,
-      staging,
-    }),
   });
 
   return (
@@ -716,7 +716,7 @@ const ConvertForm = ({
           heroLabelCoarse={localizer.message("ui.convert.tap")}
           info={<p>{localizer.message("ui.convert.local")}</p>}
           inputId="convert-input-picker"
-          lead={{ description: "ui.hero.convertDescription", line1: "ui.hero.convertThesis" }}
+          lead={{ line1: "ui.hero.convertThesis", description: "ui.hero.convertDescription" }}
           multiple
           onFiles={stageFiles}
         />
@@ -746,9 +746,9 @@ const ConvertForm = ({
               setSelectedFormat(value);
             }}
             onRun={() => void run()}
+            runBlocked={needsCue}
             panel={panel}
             progress={progress}
-            runBlocked={needsCue}
             saveStarted={saveStarted}
             staging={staging}
           />

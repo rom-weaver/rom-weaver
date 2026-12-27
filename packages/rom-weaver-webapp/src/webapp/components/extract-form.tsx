@@ -1,34 +1,34 @@
 import { Archive, Gamepad, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { setWorkbenchActivity } from "../../lib/activity-store.ts";
-import { getDiscOrigin, hasSplitChoice } from "../../lib/disc/disc-model.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
+import { getDiscOrigin, hasSplitChoice } from "../../lib/disc/disc-model.ts";
 import { DiscCard, SplitBinField, SplitBinReadout } from "../../public/react/components/ds/disc-card.tsx";
 import { Drawer } from "../../public/react/components/ds/drawer.tsx";
-import { InlineProgress, Notice, RunButton } from "../../public/react/components/ds/feedback.tsx";
-import { FinishedNote } from "../../public/react/components/ds/finished-note.tsx";
 import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
+import { InlineProgress, Notice, RunButton } from "../../public/react/components/ds/feedback.tsx";
 import { StepSection } from "../../public/react/components/ds/layout.tsx";
-import { SelectionCheckList, type SelectionItem } from "../../public/react/components/ds/selection.tsx";
+import { FinishedNote } from "../../public/react/components/ds/finished-note.tsx";
 import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
+import { SelectionCheckList, type SelectionItem } from "../../public/react/components/ds/selection.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
-import type { PageFileDrop } from "../../public/react/public-types.ts";
-import { useUiLocalizer } from "../../public/react/settings-context.tsx";
-import { useStagedFiles } from "../../public/react/staged-files.ts";
-import { canTestOriginal, testOriginal } from "../../public/react/test-original.ts";
 import { useBusyDropNotice } from "../../public/react/use-busy-drop-notice.tsx";
 import { EXTRACT_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
+import type { PageFileDrop } from "../../public/react/public-types.ts";
+import { useStagedFiles } from "../../public/react/staged-files.ts";
+import { canTestOriginal, testOriginal } from "../../public/react/test-original.ts";
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
+import { setWorkbenchActivity } from "../../lib/activity-store.ts";
+import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
 import {
   isCdSheetWithTracks,
   isCiaFile,
-  isDiscSheet,
   outputPath,
   percentText,
   selectExtractSource,
   skippedNotice,
   zipName,
+  isDiscSheet,
 } from "../extract-service.ts";
 import { useExtractSession } from "../use-extract-session.ts";
 import { CiaNotice, useCiaHandoff } from "./cia-handoff.tsx";
@@ -91,9 +91,9 @@ const ExtractedFiles = ({
       {session.zipProgress ? (
         <InlineProgress
           label={session.zipProgress.label}
-          onCancel={session.cancelZip}
           percent={session.zipProgress.percent}
           value={percentText(session.zipProgress.percent)}
+          onCancel={session.cancelZip}
         />
       ) : null}
       <SelectionCheckList
@@ -170,9 +170,9 @@ const ExtractFilesStep = ({
       {progress ? (
         <InlineProgress
           label={progress.label}
-          onCancel={session.cancelRun}
           percent={progress.percent}
           value={percentText(progress.percent)}
+          onCancel={session.cancelRun}
         />
       ) : null}
       {hasSplitChoice(discs) ? (
@@ -214,19 +214,8 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
   const cia = useCiaHandoff(onUseFilesInConvert);
   const { setFile: setCiaFile } = cia;
   const session = useExtractSession(localizer);
-  const {
-    busy,
-    discs,
-    downloadBusy,
-    error,
-    extract,
-    isStopping,
-    outputs,
-    progress,
-    reset,
-    setError,
-    writtenZip,
-  } = session;
+  const { busy, discs, downloadBusy, error, extract, isStopping, outputs, progress, reset, setError, writtenZip } =
+    session;
   const { busyDropNotice, refuseDrop } = useBusyDropNotice(busy);
   const handledDropRef = useRef(0);
 
@@ -293,11 +282,29 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
   useStagedFiles(!!usedFile);
   const totalBytes = outputs.reduce((sum, output) => sum + output.size, 0);
   useAgentWorkflow("extract", {
+    getState: () => ({
+      source: describeAgentSource(source),
+      busy,
+      downloadBusy,
+      progress,
+      downloadProgress: session.zipProgress,
+      zipReady: !!writtenZip,
+      error: error || cia.message || null,
+      skippedFiles: skipped,
+      splitBinByTrack: session.split,
+      outputs: outputs.map((output) => ({
+        id: output.path,
+        fileName: output.fileName,
+        relativePath: output.relativePath,
+        size: output.size,
+      })),
+      totalBytes,
+    }),
     actions: {
-      cancel: {
-        description: "Cancel extraction or ZIP creation.",
-        enabled: busy || downloadBusy,
-        execute: session.cancel,
+      retry: {
+        description: "Extract the source again with the current BIN layout.",
+        enabled: !!source && !busy && !downloadBusy,
+        execute: () => (source ? extract(source, companionFiles) : undefined),
       },
       downloadAll: {
         description: "Download every extracted output, using a ZIP when needed.",
@@ -309,30 +316,12 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
         enabled: !!writtenZip && !downloadBusy,
         execute: () => downloadZip(),
       },
-      retry: {
-        description: "Extract the source again with the current BIN layout.",
-        enabled: !!source && !busy && !downloadBusy,
-        execute: () => (source ? extract(source, companionFiles) : undefined),
+      cancel: {
+        description: "Cancel extraction or ZIP creation.",
+        enabled: busy || downloadBusy,
+        execute: session.cancel,
       },
     },
-    getState: () => ({
-      busy,
-      downloadBusy,
-      downloadProgress: session.zipProgress,
-      error: error || cia.message || null,
-      outputs: outputs.map((output) => ({
-        fileName: output.fileName,
-        id: output.path,
-        relativePath: output.relativePath,
-        size: output.size,
-      })),
-      progress,
-      skippedFiles: skipped,
-      source: describeAgentSource(source),
-      splitBinByTrack: session.split,
-      totalBytes,
-      zipReady: !!writtenZip,
-    }),
   });
   return (
     <section className="panel extract-tool" id="extract-container">
@@ -347,8 +336,8 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
         info={<p>{localizer.message("ui.extract.local")}</p>}
         inputId="extract-input-picker"
         lead={{
-          description: "ui.hero.extractDescription",
           line1: "ui.hero.extractThesis",
+          description: "ui.hero.extractDescription",
         }}
         multiple
         onFiles={stageFiles}
