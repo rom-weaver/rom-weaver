@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EmulatorSaveOffer } from "../../../src/public/react/components/emulator-save-offer.tsx";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
@@ -79,6 +79,33 @@ it("keeps the game's own save when the visitor says so", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Keep this save" }));
   expect(screen.queryByRole("status")).toBeNull();
   expect(saves.copy).toHaveBeenCalledOnce();
+});
+
+it("dismisses the offer and the replace question without copying", async () => {
+  const dismissNotice = () => fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+  const { rerender } = render(offerFor());
+  await copyButton();
+  dismissNotice();
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(saves.copy).not.toHaveBeenCalled();
+
+  saves.copy.mockResolvedValueOnce("exists");
+  rerender(offerFor({ id: "next" }));
+  fireEvent.click(await copyButton());
+  await screen.findByRole("button", { name: "Replace save" });
+  dismissNotice();
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(saves.copy).toHaveBeenCalledOnce();
+});
+
+it("stays dismissed when the copy finds a save afterwards", async () => {
+  let finishCopy: (outcome: string) => void = () => undefined;
+  saves.copy.mockReturnValueOnce(new Promise((resolve) => (finishCopy = resolve)));
+  render(offerFor());
+  fireEvent.click(await copyButton());
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+  await act(async () => finishCopy("exists"));
+  expect(screen.queryByRole("status")).toBeNull();
 });
 
 it("reports a failed copy and leaves the offer up", async () => {

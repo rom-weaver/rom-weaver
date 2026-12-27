@@ -86,7 +86,8 @@ const EmulatorSaveOffer = ({
         { replace },
       );
       if (outcome === "exists") {
-        setOffer({ ...offer, replacement: source });
+        // The visitor can dismiss the offer, or load another game, while the copy runs.
+        setOffer((current) => (current?.entryId === offer.entryId ? { ...current, replacement: source } : current));
         return;
       }
       dismiss();
@@ -100,19 +101,21 @@ const EmulatorSaveOffer = ({
   const { replacement } = offer;
   if (replacement) {
     return (
-      <Notice className="emulator-save-offer" id="emulator-save-offer" level="warn">
-        <b>{localizer.message("ui.test.saveOffer.exists.summary")}</b>{" "}
-        {localizer.message("ui.test.saveOffer.exists.detail", { fileName: replacement.label })}
+      <Notice className="emulator-save-offer" id="emulator-save-offer" level="warn" onDismiss={dismiss}>
+        <b>{localizer.message("ui.test.saveOffer.exists.summary")}</b>
+        <span className="emulator-save-offer-detail">
+          {localizer.message("ui.test.saveOffer.exists.detail", { fileName: replacement.label })}
+        </span>
         <span className="emulator-save-offer-actions">
           <button
-            className="btn slim danger"
+            className="btn danger"
             disabled={disabled || copying}
             onClick={() => void copy(replacement, true)}
             type="button"
           >
             {localizer.message("ui.test.saveOffer.exists.replace")}
           </button>
-          <button className="btn slim ghost" disabled={copying} onClick={dismiss} type="button">
+          <button className="btn ghost" disabled={copying} onClick={dismiss} type="button">
             {localizer.message("ui.test.saveOffer.exists.keep")}
           </button>
         </span>
@@ -121,19 +124,25 @@ const EmulatorSaveOffer = ({
   }
   return (
     <Notice className="emulator-save-offer" id="emulator-save-offer" level="info" onDismiss={dismiss}>
-      <b>{localizer.message("ui.test.saveOffer.summary")}</b> {localizer.message("ui.test.saveOffer.detail")}
+      <b>{localizer.message("ui.test.saveOffer.summary")}</b>
+      <span className="emulator-save-offer-detail">{localizer.message("ui.test.saveOffer.detail")}</span>
       <ul>
         {offer.saves.map((source) => (
           <li key={source.gameId}>
             <span>
-              <span className="mono">{source.label}</span>{" "}
-              {localizer.message("ui.test.saveOffer.savedAt", {
-                date: new Date(source.updatedAt).toLocaleString(localizer.locale),
-              })}
+              <span className="mono">{source.label}</span>
+              <span className="emulator-save-offer-detail">
+                {localizer.message("ui.test.saveOffer.savedAt", {
+                  date: new Date(source.updatedAt).toLocaleString(localizer.locale, {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  }),
+                })}
+              </span>
             </span>
             <button
               aria-label={localizer.message("ui.test.saveOffer.copyNamed", { fileName: source.label })}
-              className="btn slim"
+              className="btn primary"
               disabled={disabled || copying}
               onClick={() => void copy(source)}
               type="button"
