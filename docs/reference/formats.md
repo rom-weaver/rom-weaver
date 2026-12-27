@@ -390,7 +390,7 @@ Two ROMs with different save IDs can be versions of one game. The Emulator page 
 
 | System | What names the game |
 | ------ | ------------------- |
-| Game Boy Advance, Nintendo DS, Nintendo 64, GameCube | The game code without its region letter, so regions match |
+| Game Boy Advance, Nintendo DS, Nintendo 64 | The game code without its region letter, so regions match |
 | Game Boy, Game Boy Color | The header title and, when present, the maker's code without its region letter |
 | Super Nintendo | The header title |
 | Mega Drive or Genesis | The serial number without its revision |
@@ -398,10 +398,11 @@ Two ROMs with different save IDs can be versions of one game. The Emulator page 
 | PlayStation | The program name in `SYSTEM.CNF`, such as `SLUS_005.94`. Regions have different ones. |
 | Saturn | The product number |
 
-- A ROM that you patched on Apply also matches the save of the ROM it was made from, on every system except PlayStation, Saturn, and GameCube, which use the table only.
+- A ROM that you patched on Apply also matches the save of the ROM it was made from, on every system except PlayStation and Saturn, which use the table only.
 - A hack that changes the name in the table does not match. Neither does a PlayStation PBP, or a ROM that you load from a file for a system that the table leaves out, such as the NES.
 - A save from before rom-weaver recorded these names matches after you load its own ROM once.
 - PlayStation 2 games need no copy, because all of them share one memory card.
+- The offer does not cover GameCube, whose saves stay on the player's own memory card.
 
 ### Platforms without a browser core
 
