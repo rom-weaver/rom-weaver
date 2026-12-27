@@ -279,7 +279,6 @@ archive with one at its root, and you passed no --patch of your own."
         not(target_arch = "wasm32"),
         arg(
             long = "compress-format",
-            value_name = "FORMAT",
             ignore_case = true,
             value_parser = CreateFormatValueParser,
             visible_alias = "format",
