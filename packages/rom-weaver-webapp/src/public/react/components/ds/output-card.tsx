@@ -93,6 +93,96 @@ const OutputField = ({
   </div>
 );
 
+/** Warns when the typed name already ends in an extension the output will not have, or will have twice. */
+const OutputNameWarning = ({ fileName, outputExtensions }: Pick<OutputCardProps, "fileName" | "outputExtensions">) => {
+  const localizer = useUiLocalizer();
+  // The format selector appends the extension, so a name that already ends in
+  // an output-looking extension would be saved doubled (`game.zip.zip`).
+  const doubledExtension = detectOutputLikeExtension(fileName);
+  if (doubledExtension) {
+    return (
+      <p aria-live="polite" className="patch-off-note outname-ext-warn" role="alert">
+        <TriangleAlert aria-hidden="true" />
+        <span>
+          {localizer.message("ui.output.doubledExtension.before")} <code>.{doubledExtension}</code>
+          {localizer.message("ui.output.doubledExtension.after")}
+        </span>
+      </p>
+    );
+  }
+  const mismatchedExtension = detectMismatchedExtension(fileName, outputExtensions);
+  if (!mismatchedExtension) return null;
+  return (
+    <p aria-live="polite" className="patch-off-note outname-ext-warn" role="alert">
+      <TriangleAlert aria-hidden="true" />
+      <span>
+        {localizer.message("ui.output.extensionMismatch", {
+          expected: stripLeadingExtensionDot(outputExtensions?.[0]).toLowerCase(),
+          extension: mismatchedExtension,
+        })}
+      </span>
+    </p>
+  );
+};
+
+/** The switch between the ROM's identified title and the input file's name. */
+const OutputNameSourceToggle = ({
+  disabled,
+  nameSource,
+}: {
+  disabled?: boolean;
+  nameSource: NonNullable<OutputCardProps["nameSource"]>;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <div className="optsgroup opts-name-source">
+      <label className="checkrow outname-source">
+        <input
+          checked={nameSource.on}
+          disabled={disabled}
+          onChange={(event) => nameSource.onChange(event.currentTarget.checked)}
+          type="checkbox"
+        />
+        <ScanSearch aria-hidden="true" />
+        <span>{localizer.message("ui.output.nameFromIdentified")}</span>
+        <span className="mono outname-source-name">{nameSource.identifiedName}</span>
+      </label>
+    </div>
+  );
+};
+
+/** The compressed format picker, for outputs that offer a choice of one, and the codec settings after it. */
+const OutputCompressionGroup = ({ compress, disabled }: { compress: OutputCompressPanel; disabled?: boolean }) => {
+  const localizer = useUiLocalizer();
+  const label = compress.formatLabel || localizer.message("ui.output.type");
+  const formatField =
+    compress.formatOptions?.length && compress.onFormatChange ? (
+      <OutputField label={label} labelInfo={compress.formatInfo}>
+        <DropdownSelect
+          aria-label={label}
+          className="select"
+          disabled={disabled}
+          id={compress.formatId}
+          onChange={(event) => compress.onFormatChange?.(event.currentTarget.value)}
+          value={compress.formatValue || ""}
+        >
+          {compress.formatOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </DropdownSelect>
+      </OutputField>
+    ) : null;
+  if (!(formatField || compress.children)) return null;
+  return (
+    <div className="optsgroup opts-compression-fields">
+      {formatField}
+      {compress.children}
+    </div>
+  );
+};
+
 const OutputCard = ({
   className,
   fileName,
@@ -116,51 +206,9 @@ const OutputCard = ({
   const localizer = useUiLocalizer();
   const resolvedFileNameLabel = fileNameLabel || localizer.message("ui.output.filename");
   const resolvedFormatLabel = formatLabel || localizer.message("ui.output.format");
-  const resolvedCompressionFormatLabel = compress?.formatLabel || localizer.message("ui.output.type");
-  // The format selector appends the extension, so a name that already ends in
-  // an output-looking extension would be saved doubled (`game.zip.zip`).
-  const doubledExtension = detectOutputLikeExtension(fileName);
-  const mismatchedExtension = doubledExtension ? null : detectMismatchedExtension(fileName, outputExtensions);
-  const compressionFields =
-    compress?.formatOptions?.length && compress.onFormatChange ? (
-      <OutputField label={resolvedCompressionFormatLabel} labelInfo={compress.formatInfo}>
-        <DropdownSelect
-          aria-label={resolvedCompressionFormatLabel}
-          className="select"
-          disabled={disabled}
-          id={compress.formatId}
-          onChange={(event) => compress.onFormatChange?.(event.currentTarget.value)}
-          value={compress.formatValue || ""}
-        >
-          {compress.formatOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </DropdownSelect>
-      </OutputField>
-    ) : null;
   return (
     <div className={join("card outcard", className)}>
-      {doubledExtension ? (
-        <p aria-live="polite" className="patch-off-note outname-ext-warn" role="alert">
-          <TriangleAlert aria-hidden="true" />
-          <span>
-            {localizer.message("ui.output.doubledExtension.before")} <code>.{doubledExtension}</code>
-            {localizer.message("ui.output.doubledExtension.after")}
-          </span>
-        </p>
-      ) : mismatchedExtension ? (
-        <p aria-live="polite" className="patch-off-note outname-ext-warn" role="alert">
-          <TriangleAlert aria-hidden="true" />
-          <span>
-            {localizer.message("ui.output.extensionMismatch", {
-              expected: stripLeadingExtensionDot(outputExtensions?.[0]).toLowerCase(),
-              extension: mismatchedExtension,
-            })}
-          </span>
-        </p>
-      ) : null}
+      <OutputNameWarning fileName={fileName} outputExtensions={outputExtensions} />
       <div className="outbar">
         <div className="fname fname-group">
           <textarea
@@ -206,27 +254,8 @@ const OutputCard = ({
           readouts={compress?.readouts}
         >
           <div className="optsgrid">
-            {nameSource ? (
-              <div className="optsgroup opts-name-source">
-                <label className="checkrow outname-source">
-                  <input
-                    checked={nameSource.on}
-                    disabled={disabled}
-                    onChange={(event) => nameSource.onChange(event.currentTarget.checked)}
-                    type="checkbox"
-                  />
-                  <ScanSearch aria-hidden="true" />
-                  <span>{localizer.message("ui.output.nameFromIdentified")}</span>
-                  <span className="mono outname-source-name">{nameSource.identifiedName}</span>
-                </label>
-              </div>
-            ) : null}
-            {compress && (compressionFields || compress.children) ? (
-              <div className="optsgroup opts-compression-fields">
-                {compressionFields}
-                {compress.children}
-              </div>
-            ) : null}
+            {nameSource ? <OutputNameSourceToggle disabled={disabled} nameSource={nameSource} /> : null}
+            {compress ? <OutputCompressionGroup compress={compress} disabled={disabled} /> : null}
             {compress?.extraChildren ? (
               <div className="optsgroup opts-extra-fields">{compress.extraChildren}</div>
             ) : null}

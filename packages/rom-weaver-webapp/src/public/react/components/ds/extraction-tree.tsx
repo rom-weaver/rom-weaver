@@ -227,6 +227,55 @@ const ExtractName = ({ displayName, fileName, folderPath, identified }: ExtractN
   );
 };
 
+type DrawerSizes = { outputSize?: number; ratioText: string; sourceSize?: number };
+
+/** The sizes the drawer header reads out. Archive entries report their combined size, a plain chain its own ends. */
+const getDrawerSizes = ({
+  fileEntries,
+  fileSize,
+  last,
+  levels,
+  parentCompressions,
+}: Pick<ExtractPanelProps, "fileEntries" | "fileSize" | "parentCompressions"> & {
+  last: ExtractionLevel;
+  levels: ExtractionLevel[];
+}): DrawerSizes => {
+  const first = levels[0];
+  const hasFileEntries = !!fileEntries?.length;
+  const entriesSize = typeof fileSize === "number" ? fileSize : getEntryTotalSize(fileEntries);
+  const outputSize = hasFileEntries ? entriesSize : last.sizeBytes;
+  const hasSource = hasFileEntries ? !!parentCompressions?.length : levels.length > 1;
+  const sourceSize = hasSource ? first?.sizeBytes : undefined;
+  const sizes = {
+    outputSize: isValidExtractionSize(outputSize) ? outputSize : undefined,
+    sourceSize: isValidExtractionSize(sourceSize) ? sourceSize : undefined,
+  };
+  if (!hasFileEntries && first) return { ...sizes, ratioText: formatRatio(first, last) };
+  const ratioText =
+    sizes.sourceSize && sizes.outputSize ? ` (${Math.round((sizes.sourceSize / sizes.outputSize) * 100)}%)` : "";
+  return { ...sizes, ratioText };
+};
+
+const ExtractSizeReadout = ({ outputSize, ratioText, sourceSize }: DrawerSizes) => {
+  const { formatBytes } = useUiLocalizer();
+  const outputSizeLabel = formatExtractionSize(outputSize, formatBytes) || "";
+  if (!outputSizeLabel) return null;
+  return (
+    <DrawerReadout>
+      {sourceSize && outputSize ? (
+        <>
+          <span className="extract-size-source">{formatExtractionSize(sourceSize, formatBytes)}</span>
+          <span aria-hidden="true"> → </span>
+          {outputSizeLabel}
+          {ratioText}
+        </>
+      ) : (
+        outputSizeLabel
+      )}
+    </DrawerReadout>
+  );
+};
+
 /** Just the Files drawer (no name line) - for cards that render the name separately. */
 const ExtractDrawer = ({
   decompressionTimeMs,
@@ -242,48 +291,12 @@ const ExtractDrawer = ({
   const levels = buildExtractionLevels(fileName, fileSize, fileEntries, parentCompressions, localizer.formatBytes);
   const resolvedTiming = timing ?? formatExtractionElapsedMs(decompressionTimeMs);
   const timingLabel = formatExtractionTimingLabel(resolvedTiming);
-  const first = levels[0];
   const last = levels.at(-1);
   if (!last) return null;
   const depths = levels.map((level, index) => level.depth ?? index);
   const leafIndex = findLeafIndex(levels, fileName);
-  const hasFileEntries = !!fileEntries?.length;
   const typeText = typeLabel?.trim();
-  const outputSize = hasFileEntries
-    ? typeof fileSize === "number"
-      ? fileSize
-      : getEntryTotalSize(fileEntries)
-    : last.sizeBytes;
-  const sourceSize = hasFileEntries
-    ? parentCompressions?.length
-      ? first?.sizeBytes
-      : undefined
-    : levels.length > 1
-      ? first?.sizeBytes
-      : undefined;
-  const validOutputSize = isValidExtractionSize(outputSize) ? outputSize : undefined;
-  const validSourceSize = isValidExtractionSize(sourceSize) ? sourceSize : undefined;
-  const outputSizeLabel = formatExtractionSize(validOutputSize, localizer.formatBytes) || "";
-  const ratioText =
-    !hasFileEntries && first && last
-      ? formatRatio(first, last)
-      : validSourceSize && validOutputSize && validOutputSize > 0
-        ? ` (${Math.round((validSourceSize / validOutputSize) * 100)}%)`
-        : "";
-  const sizeReadout = outputSizeLabel ? (
-    <DrawerReadout>
-      {validSourceSize && validOutputSize && validOutputSize > 0 ? (
-        <>
-          <span className="extract-size-source">{formatExtractionSize(validSourceSize, localizer.formatBytes)}</span>
-          <span aria-hidden="true"> → </span>
-          {outputSizeLabel}
-          {ratioText}
-        </>
-      ) : (
-        outputSizeLabel
-      )}
-    </DrawerReadout>
-  ) : null;
+  const sizes = getDrawerSizes({ fileEntries, fileSize, last, levels, parentCompressions });
   return (
     <Drawer
       bodyClassName="taskbody"
@@ -293,7 +306,7 @@ const ExtractDrawer = ({
       labelIcon={<Archive aria-hidden="true" />}
       readouts={
         <>
-          {sizeReadout}
+          <ExtractSizeReadout {...sizes} />
           {typeText ? <DrawerReadout>{typeText}</DrawerReadout> : null}
           {timingLabel ? <DrawerReadout time>{timingLabel}</DrawerReadout> : null}
         </>

@@ -1,3 +1,4 @@
+import type { Localizer } from "../../presentation/localization/index.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { Fragment } from "react";
 import { PlatformName } from "../../public/react/components/ds/platform-name.tsx";
@@ -25,6 +26,14 @@ const HALF_ROW_MAX_CHARS = 16;
  * three lines beside an empty column. */
 const halfRowClass = (value: string): string | undefined => (value.length < HALF_ROW_MAX_CHARS ? "ck-half" : undefined);
 
+const PlatformNames = ({ names }: { names: readonly string[] }) =>
+  names.map((name, index) => (
+    <Fragment key={name}>
+      {index ? " · " : null}
+      <PlatformName name={name} />
+    </Fragment>
+  ));
+
 const EvidenceRow = ({
   label,
   values,
@@ -41,56 +50,104 @@ const EvidenceRow = ({
       className={halfRowClass(value)}
       copyValue={values.join(" · ")}
       label={label}
-      value={
-        platforms
-          ? values.map((name, index) => (
-              <Fragment key={name}>
-                {index ? " · " : null}
-                <PlatformName name={name} />
-              </Fragment>
-            ))
-          : value
-      }
+      value={platforms ? <PlatformNames names={values} /> : value}
     />
   );
 };
 
-const IdentifyDrawer = ({
-  defaultOpen,
-  identification,
-  integrated,
-  memberPath,
-  platformTag,
+type IdentifyMatches = ParsedIdentifyLookupResult["matches"];
+
+const IdentifyStatusReadout = ({
+  condition,
+  matchCount,
+  status,
 }: {
-  defaultOpen?: boolean;
-  integrated?: boolean;
-  identification?: ParsedIdentifyLookupResult;
-  /** Archive-relative member path, when the identified ROM came out of a container. */
-  memberPath?: string;
-  /** Detected system tag (e.g. "PSX · CD") shown on the drawer whether or not a title matched. */
-  platformTag?: string;
+  condition: ParsedIdentifyLookupResult["condition"];
+  matchCount: number;
+  status: ParsedIdentifyLookupResult["status"] | undefined;
 }) => {
   const localizer = useUiLocalizer();
-  const matches = identification?.matches ?? [];
-  const { condition, database, evidence, hint, platformCandidates, quality, status } = identification ?? {};
-  // The system tag alone is worth a drawer, as is a structured condition
-  // (database required / unsupported media profile) or a match. A database that
-  // answered and held no record still renders, as localizer.message("ui.identifyDrawer.unidentified"): the staging
-  // card holds this slot with a placeholder, so a drawer that vanished on
-  // arrival would shift the card exactly as a late one does. `unavailable` is
-  // the exception - the packs never loaded, so there is no lookup to report and
-  // the card's own "Title lookup unavailable" note carries it instead.
-  if (!(matches.length || condition || platformTag || (status && status !== "unavailable"))) return null;
-  const sourceParts = [database?.source ? identifySourceLabel(database.source) : "", database?.packFormat || ""].filter(
-    Boolean,
+  if (condition)
+    return <DrawerReadout muted>{localizer.message(`ui.identifyDrawer.condition.${condition}`)}</DrawerReadout>;
+  if (status === "matched") return <DrawerReadout>{localizer.message("ui.file.identified")}</DrawerReadout>;
+  if (status === "ambiguous") return <DrawerReadout muted>{identifyMatchCountLabel(matchCount)}</DrawerReadout>;
+  if (status) return <DrawerReadout muted>{localizer.message("ui.identifyDrawer.unidentified")}</DrawerReadout>;
+  return null;
+};
+
+/** The collapsed drawer's head: the system, then the lookup's outcome. */
+const IdentifyReadouts = ({
+  condition,
+  matchCount,
+  platforms,
+  status,
+  systemTag,
+}: Parameters<typeof IdentifyStatusReadout>[0] & { platforms: string[]; systemTag: string | undefined }) => (
+  <>
+    {systemTag ? (
+      <DrawerReadout>{platforms.length ? <PlatformNames names={platforms} /> : systemTag}</DrawerReadout>
+    ) : null}
+    <IdentifyStatusReadout condition={condition} matchCount={matchCount} status={status} />
+  </>
+);
+
+const IdentifyNames = ({ names }: { names: string[] }) => {
+  const localizer = useUiLocalizer();
+  if (!names.length) return null;
+  return (
+    <div className="ck-group identify-drawer-group">
+      <div className="ck-group-head">{localizer.message("ui.identifyDrawer.names")}</div>
+      <div className="ckrows identify-drawer-names">
+        {names.map((name) => (
+          <ChecksumRow
+            ariaLabel={localizer.message("ui.identifyDrawer.copyName", { name })}
+            className={["identify-name-row", halfRowClass(name)].filter(Boolean).join(" ")}
+            copyValue={name}
+            key={name}
+            value={name}
+          />
+        ))}
+      </div>
+    </div>
   );
-  const componentEvidence =
-    evidence &&
-    typeof evidence.requiredComponentsMatched === "number" &&
-    typeof evidence.requiredComponentsTotal === "number"
-      ? identifyComponentEvidenceLabel(evidence.requiredComponentsMatched, evidence.requiredComponentsTotal)
-      : "";
-  const names = uniqueIdentifyDisplayNames(matches);
+};
+
+type PlatformCandidates = NonNullable<ParsedIdentifyLookupResult["platformCandidates"]>;
+
+const PlatformCandidatesRow = ({ candidates }: { candidates: PlatformCandidates }) => {
+  const localizer = useUiLocalizer();
+  return (
+    <ChecksumRow
+      label={localizer.message("ui.identifyDrawer.platformCandidates")}
+      copyValue={candidates
+        .map((candidate) => [candidate.platform, candidate.confidence, candidate.evidence].filter(Boolean).join(" · "))
+        .join(" · ")}
+      value={candidates.map((candidate, index) => (
+        <Fragment key={`${candidate.platform}/${candidate.confidence}/${candidate.evidence}`}>
+          {index ? " · " : null}
+          <PlatformName name={candidate.platform} />
+          {[candidate.confidence, candidate.evidence]
+            .filter(Boolean)
+            .map((detail) => ` · ${detail}`)
+            .join("")}
+        </Fragment>
+      ))}
+    />
+  );
+};
+
+const getDatabaseParts = (database: ParsedIdentifyLookupResult["database"]) =>
+  [database?.source ? identifySourceLabel(database.source) : "", database?.packFormat || ""].filter(Boolean);
+
+const getComponentEvidence = (evidence: ParsedIdentifyLookupResult["evidence"]) =>
+  evidence &&
+  typeof evidence.requiredComponentsMatched === "number" &&
+  typeof evidence.requiredComponentsTotal === "number"
+    ? identifyComponentEvidenceLabel(evidence.requiredComponentsMatched, evidence.requiredComponentsTotal)
+    : "";
+
+/** The distinct values that the matched titles report, one list per evidence row. */
+const collectMatchFacts = (matches: IdentifyMatches, localizer: Localizer) => {
   const platforms = unique(matches.map((match) => match.platform));
   const algorithms = unique(matches.map((match) => match.algorithm.toUpperCase()));
   const variants = unique(matches.map((match) => match.variant));
@@ -115,6 +172,46 @@ const IdentifyDrawer = ({
     ),
   );
   const legacyVariant = matches.some((match) => match.legacyVariant);
+  return { algorithms, discs, dumpTags, languages, legacyVariant, platforms, regions, revisions, sources, variants };
+};
+
+const MatchEvidenceRows = ({ matches }: { matches: IdentifyMatches }) => {
+  const localizer = useUiLocalizer();
+  const { algorithms, discs, dumpTags, languages, legacyVariant, platforms, regions, revisions, sources, variants } =
+    collectMatchFacts(matches, localizer);
+  return (
+    <>
+      <EvidenceRow label={localizer.message("ui.identifyDrawer.matchedBy")} values={algorithms} />
+      <EvidenceRow label={localizer.message("ui.identifyDrawer.variant")} values={variants} />
+      <EvidenceRow label={localizer.message("ui.identifyDrawer.platform")} platforms values={platforms} />
+      <EvidenceRow label={localizer.message("ui.identifyDrawer.region")} values={regions} />
+      <EvidenceRow label={localizer.message("ui.identifyDrawer.language")} values={languages} />
+      <EvidenceRow label={localizer.message("ui.identifyDrawer.revision")} values={revisions} />
+      <EvidenceRow label={localizer.message("ui.identifyDrawer.disc")} values={discs} />
+      <EvidenceRow label={localizer.message("ui.identifyDrawer.source")} values={sources} />
+      {legacyVariant ? (
+        <EvidenceRow
+          label={localizer.message("ui.identifyDrawer.variantClass")}
+          values={[localizer.message("ui.identifyDrawer.legacyVariant")]}
+        />
+      ) : null}
+      <EvidenceRow label={localizer.message("ui.identifyDrawer.dumpStatus")} values={dumpTags} />
+    </>
+  );
+};
+
+/** Everything the lookup reported about how it reached its answer. */
+const IdentifyEvidence = ({
+  identification,
+  memberPath,
+}: {
+  identification: ParsedIdentifyLookupResult;
+  memberPath: string | undefined;
+}) => {
+  const localizer = useUiLocalizer();
+  const { database, evidence, matches, platformCandidates, quality, status } = identification;
+  const sourceParts = getDatabaseParts(database);
+  const componentEvidence = getComponentEvidence(evidence);
   // A finished lookup that matched nothing still opens the drawer, on the
   // localizer.message("ui.identifyDrawer.unidentified") readout alone - no localizer.message("ui.identifyDrawer.evidence") head over no rows.
   const hasEvidence = !!(
@@ -128,6 +225,75 @@ const IdentifyDrawer = ({
     memberPath ||
     status === "ambiguous"
   );
+  if (!hasEvidence) return null;
+  return (
+    <div className="ck-group identify-drawer-group">
+      <div className="ck-group-head">{localizer.message("ui.identifyDrawer.evidence")}</div>
+      <div className="ckrows identify-drawer-evidence">
+        {quality ? (
+          <EvidenceRow
+            label={localizer.message("ui.identifyDrawer.quality")}
+            values={[localizer.message(`ui.identifyDrawer.quality.${quality}`)]}
+          />
+        ) : null}
+        {sourceParts.length ? (
+          <EvidenceRow label={localizer.message("ui.identifyDrawer.database")} values={[sourceParts.join(" · ")]} />
+        ) : null}
+        {platformCandidates?.length ? <PlatformCandidatesRow candidates={platformCandidates} /> : null}
+        {componentEvidence ? (
+          <EvidenceRow
+            label={localizer.message("ui.identifyDrawer.components")}
+            values={[
+              componentEvidence,
+              ...(evidence?.layoutMatched === false ? [localizer.message("ui.identifyDrawer.layoutDiffers")] : []),
+            ]}
+          />
+        ) : null}
+        <EvidenceRow label={localizer.message("ui.identifyDrawer.missing")} values={evidence?.missing ?? []} />
+        <EvidenceRow label={localizer.message("ui.identifyDrawer.unexpected")} values={evidence?.unexpected ?? []} />
+        <MatchEvidenceRows matches={matches} />
+        {memberPath ? (
+          <EvidenceRow label={localizer.message("ui.identifyDrawer.archiveMember")} values={[memberPath]} />
+        ) : null}
+        {status === "ambiguous" ? (
+          <EvidenceRow
+            label={localizer.message("ui.identifyDrawer.candidates")}
+            values={[identifyMatchCountLabel(matches.length)]}
+          />
+        ) : null}
+      </div>
+    </div>
+  );
+};
+
+const IdentifyDrawer = ({
+  defaultOpen,
+  identification,
+  integrated,
+  memberPath,
+  platformTag,
+}: {
+  defaultOpen?: boolean;
+  integrated?: boolean;
+  identification?: ParsedIdentifyLookupResult;
+  /** Archive-relative member path, when the identified ROM came out of a container. */
+  memberPath?: string;
+  /** Detected system tag (e.g. "PSX · CD") shown on the drawer whether or not a title matched. */
+  platformTag?: string;
+}) => {
+  const localizer = useUiLocalizer();
+  const matches = identification?.matches ?? [];
+  const { condition, hint, status } = identification ?? {};
+  // The system tag alone is worth a drawer, as is a structured condition
+  // (database required / unsupported media profile) or a match. A database that
+  // answered and held no record still renders, as localizer.message("ui.identifyDrawer.unidentified"): the staging
+  // card holds this slot with a placeholder, so a drawer that vanished on
+  // arrival would shift the card exactly as a late one does. `unavailable` is
+  // the exception - the packs never loaded, so there is no lookup to report and
+  // the card's own "Title lookup unavailable" note carries it instead.
+  if (!(matches.length || condition || platformTag || (status && status !== "unavailable"))) return null;
+  const names = uniqueIdentifyDisplayNames(matches);
+  const platforms = unique(matches.map((match) => match.platform));
   // The matched title's own platform outranks the probe's tag.
   const systemTag = platforms.length ? platforms.map(abbreviatePlatform).join(" · ") : platformTag?.trim();
 
@@ -139,29 +305,13 @@ const IdentifyDrawer = ({
       label={localizer.message("ui.identifyDrawer.identify")}
       labelIcon={<ScanSearch aria-hidden="true" />}
       readouts={
-        <>
-          {systemTag ? (
-            <DrawerReadout>
-              {platforms.length
-                ? platforms.map((name, index) => (
-                    <Fragment key={name}>
-                      {index ? " · " : null}
-                      <PlatformName name={name} />
-                    </Fragment>
-                  ))
-                : systemTag}
-            </DrawerReadout>
-          ) : null}
-          {condition ? (
-            <DrawerReadout muted>{localizer.message(`ui.identifyDrawer.condition.${condition}`)}</DrawerReadout>
-          ) : status === "matched" ? (
-            <DrawerReadout>{localizer.message("ui.file.identified")}</DrawerReadout>
-          ) : status === "ambiguous" ? (
-            <DrawerReadout muted>{identifyMatchCountLabel(matches.length)}</DrawerReadout>
-          ) : status ? (
-            <DrawerReadout muted>{localizer.message("ui.identifyDrawer.unidentified")}</DrawerReadout>
-          ) : null}
-        </>
+        <IdentifyReadouts
+          condition={condition}
+          matchCount={matches.length}
+          platforms={platforms}
+          status={status}
+          systemTag={systemTag}
+        />
       }
     >
       <div className="identify-drawer-body">
@@ -171,117 +321,13 @@ const IdentifyDrawer = ({
             {hint || localizer.message("ui.identifyDrawer.unsupported")}
           </p>
         ) : null}
-        {names.length ? (
-          <div className="ck-group identify-drawer-group">
-            <div className="ck-group-head">{localizer.message("ui.identifyDrawer.names")}</div>
-            <div className="ckrows identify-drawer-names">
-              {names.map((name) => (
-                <ChecksumRow
-                  ariaLabel={localizer.message("ui.identifyDrawer.copyName", { name })}
-                  className={["identify-name-row", halfRowClass(name)].filter(Boolean).join(" ")}
-                  copyValue={name}
-                  key={name}
-                  value={name}
-                />
-              ))}
-            </div>
-          </div>
-        ) : null}
+        <IdentifyNames names={names} />
         {!identification && systemTag ? (
           <div className="ckrows">
             <EvidenceRow label={localizer.message("ui.identifyDrawer.system")} values={[systemTag]} />
           </div>
         ) : null}
-        {identification && hasEvidence ? (
-          <div className="ck-group identify-drawer-group">
-            <div className="ck-group-head">{localizer.message("ui.identifyDrawer.evidence")}</div>
-            <div className="ckrows identify-drawer-evidence">
-              {quality ? (
-                <EvidenceRow
-                  label={localizer.message("ui.identifyDrawer.quality")}
-                  values={[localizer.message(`ui.identifyDrawer.quality.${quality}`)]}
-                />
-              ) : null}
-              {sourceParts.length ? (
-                <EvidenceRow
-                  label={localizer.message("ui.identifyDrawer.database")}
-                  values={[sourceParts.join(" · ")]}
-                />
-              ) : null}
-              {platformCandidates?.length ? (
-                <ChecksumRow
-                  label={localizer.message("ui.identifyDrawer.platformCandidates")}
-                  copyValue={platformCandidates
-                    .map((candidate) =>
-                      [candidate.platform, candidate.confidence, candidate.evidence].filter(Boolean).join(" · "),
-                    )
-                    .join(" · ")}
-                  value={platformCandidates.map((candidate, index) => (
-                    <Fragment key={`${candidate.platform}/${candidate.confidence}/${candidate.evidence}`}>
-                      {index ? " · " : null}
-                      <PlatformName name={candidate.platform} />
-                      {[candidate.confidence, candidate.evidence]
-                        .filter(Boolean)
-                        .map((detail) => ` · ${detail}`)
-                        .join("")}
-                    </Fragment>
-                  ))}
-                />
-              ) : null}
-              {componentEvidence ? (
-                <EvidenceRow
-                  label={localizer.message("ui.identifyDrawer.components")}
-                  values={[
-                    componentEvidence,
-                    ...(evidence?.layoutMatched === false
-                      ? [localizer.message("ui.identifyDrawer.layoutDiffers")]
-                      : []),
-                  ]}
-                />
-              ) : null}
-              {evidence?.missing?.length ? (
-                <EvidenceRow label={localizer.message("ui.identifyDrawer.missing")} values={evidence.missing} />
-              ) : null}
-              {evidence?.unexpected?.length ? (
-                <EvidenceRow label={localizer.message("ui.identifyDrawer.unexpected")} values={evidence.unexpected} />
-              ) : null}
-              <EvidenceRow label={localizer.message("ui.identifyDrawer.matchedBy")} values={algorithms} />
-              <EvidenceRow label={localizer.message("ui.identifyDrawer.variant")} values={variants} />
-              <EvidenceRow label={localizer.message("ui.identifyDrawer.platform")} platforms values={platforms} />
-              {regions.length ? (
-                <EvidenceRow label={localizer.message("ui.identifyDrawer.region")} values={regions} />
-              ) : null}
-              {languages.length ? (
-                <EvidenceRow label={localizer.message("ui.identifyDrawer.language")} values={languages} />
-              ) : null}
-              {revisions.length ? (
-                <EvidenceRow label={localizer.message("ui.identifyDrawer.revision")} values={revisions} />
-              ) : null}
-              {discs.length ? <EvidenceRow label={localizer.message("ui.identifyDrawer.disc")} values={discs} /> : null}
-              {sources.length ? (
-                <EvidenceRow label={localizer.message("ui.identifyDrawer.source")} values={sources} />
-              ) : null}
-              {legacyVariant ? (
-                <EvidenceRow
-                  label={localizer.message("ui.identifyDrawer.variantClass")}
-                  values={[localizer.message("ui.identifyDrawer.legacyVariant")]}
-                />
-              ) : null}
-              {dumpTags.length ? (
-                <EvidenceRow label={localizer.message("ui.identifyDrawer.dumpStatus")} values={dumpTags} />
-              ) : null}
-              {memberPath ? (
-                <EvidenceRow label={localizer.message("ui.identifyDrawer.archiveMember")} values={[memberPath]} />
-              ) : null}
-              {status === "ambiguous" ? (
-                <EvidenceRow
-                  label={localizer.message("ui.identifyDrawer.candidates")}
-                  values={[identifyMatchCountLabel(matches.length)]}
-                />
-              ) : null}
-            </div>
-          </div>
-        ) : null}
+        {identification ? <IdentifyEvidence identification={identification} memberPath={memberPath} /> : null}
       </div>
     </Drawer>
   );

@@ -8,6 +8,7 @@ import { getPrimaryInputAsset, type InputAsset, isChecksummableInputAsset } from
 import { shouldIdentifySource } from "../input/input-identification-policy.ts";
 import { getPreparedAssetFileName } from "./apply-source-staging.ts";
 import type { InputSession, StagedSource } from "./apply-workflow-state.ts";
+import { storeCalculatedChecksums, storePrecomputedChecksums } from "./asset-checksum-results.ts";
 import {
   calculateStandardInputChecksumsForFile,
   cloneChecksumRomProbe,
@@ -19,11 +20,6 @@ import {
   getAssetSourceSize,
   getInputAssetChecksums,
   getPatchFilePrecomputedChecksumMs,
-  getPatchFilePrecomputedChecksums,
-  getPatchFilePrecomputedChecksumVariants,
-  getPatchFilePrecomputedIdentification,
-  getPatchFilePrecomputedIdentifyRetry,
-  getPatchFilePrecomputedRomType,
 } from "./staged-source-checksums.ts";
 
 const logger = createLogger("apply-input-identify");
@@ -59,6 +55,9 @@ const hashLookupCoversAsset = (asset: InputAsset): boolean =>
   !(asset.groupId || asset.discGroupId || asset.trackNumber !== undefined || asset.chdCodecMode !== undefined) &&
   !/\.(chd|cue|gdi|iso|bin)$/i.test(asset.fileName);
 
+const isMatchedLookup = (found: Awaited<ReturnType<typeof lookupExpectedRom>>): boolean =>
+  !!found && found.status !== "unknown" && (found.matches?.length ?? 1) > 0;
+
 /**
  * An ingest that stopped waiting for identify data reports `unavailable` while the pack keeps
  * loading. Once that load succeeds, look the already-computed checksums up again and update the
@@ -88,8 +87,7 @@ const reidentifyAssetWhenLoaded = ({
       ...(typeof asset.size === "number" ? { size: asset.size } : {}),
     });
     if (found?.status === "unavailable") return;
-    const matched = !!found && found.status !== "unknown" && (found.matches?.length ?? 1) > 0;
-    if (!(matched || hashLookupCoversAsset(asset))) return;
+    if (!(isMatchedLookup(found) || hashLookupCoversAsset(asset))) return;
     if (!isCurrent() || asset.identification !== pending) return;
     asset.identification = found ?? ({ matches: [], status: "unknown" } satisfies ParsedIdentifyResolution);
     onIdentified();
@@ -122,6 +120,78 @@ const reidentifyWhenLoaded = <TSource>({
     retry,
   });
 
+type StageChecksumPass<TSource> = {
+  adapters: InputChecksumAdapters<TSource>;
+  session: InputSession<TSource>;
+  stage: StagedSource<TSource>;
+  stageIndex: number;
+};
+
+const calculateAssetChecksums = <TSource>(
+  asset: InputAsset,
+  assetIndex: number,
+  order: number,
+  { adapters, session, stage, stageIndex }: StageChecksumPass<TSource>,
+) =>
+  calculateStandardInputChecksumsForFile({
+    emitProgress: adapters.emitProgress,
+    file: asset.file,
+    identify: shouldIdentifySource(asset.file),
+    logLevel: adapters.settings.logging?.level,
+    onLog: adapters.settings.logging?.sink,
+    progressId: session.synthetic
+      ? `${adapters.workflowId}:${stage.state.id}:${stageIndex}:${assetIndex}`
+      : `${adapters.workflowId}:${stage.state.id}:${assetIndex}`,
+    role: "input",
+    runtime: adapters.runtime,
+    state: {
+      ...stage.state,
+      decompressionTimeMs: getAssetDecompressionTimeMs(asset, stage.state.decompressionTimeMs),
+      fileName: getPreparedAssetFileName(asset, stage.state.fileName),
+      order,
+      parentCompressions: getAssetParentCompressions(asset, stage.parentCompressions),
+      size: asset.size,
+      sourceSize: getAssetSourceSize(asset, stage.state.sourceSize),
+      wasDecompressed: asset.preparation?.wasDecompressed ?? stage.state.wasDecompressed,
+    },
+    workflow: "apply",
+  });
+
+const checksumStageAssets = async <TSource>(assets: InputAsset[], pass: StageChecksumPass<TSource>): Promise<void> => {
+  const { adapters, session, stage } = pass;
+  let resolvedOrder = 0;
+  for (let assetIndex = 0; assetIndex < assets.length; assetIndex += 1) {
+    const asset = assets[assetIndex];
+    if (!(asset?.file && isChecksummableInputAsset(asset))) continue;
+    const order = resolvedOrder;
+    resolvedOrder += 1;
+    if (asset.checksums) continue;
+    const reidentify = (retry: Promise<boolean>) => reidentifyWhenLoaded({ adapters, asset, retry, session, stage });
+    // A bare ROM checksummed in place (`ingest`) carries its real elapsed time; an archive leaf
+    // checksummed during extract has none → 0, which renders as "from extract".
+    if (storePrecomputedChecksums(asset, getPatchFilePrecomputedChecksumMs(asset.file) ?? 0, reidentify)) continue;
+    const checksumStartedAt = Date.now();
+    const checksumResult = await calculateAssetChecksums(asset, assetIndex, order, pass);
+    storeCalculatedChecksums(asset, checksumResult, checksumStartedAt);
+    asset.romProbe = checksumResult.romProbe;
+    if (checksumResult.identifyRetry) reidentify(checksumResult.identifyRetry);
+  }
+};
+
+/** Show the primary asset's checksums on the stage's own card. */
+const syncStageChecksums = <TSource>(stage: StagedSource<TSource>, assets: InputAsset[]): void => {
+  const primaryAsset = getPrimaryInputAsset(assets);
+  const primaryChecksums = getInputAssetChecksums(primaryAsset);
+  if (primaryChecksums) {
+    stage.state.checksums = primaryChecksums;
+    stage.state.checksumVariants = cloneChecksumVariants(primaryAsset?.checksumVariants);
+    stage.state.identification = cloneIdentification(primaryAsset?.identification);
+    stage.state.checksumTimeMs = primaryAsset?.checksumTimeMs;
+    stage.state.romProbe = cloneChecksumRomProbe(primaryAsset?.romProbe);
+    stage.state.romType = cloneRomType(primaryAsset?.romType);
+  }
+};
+
 const finalizeApplyInputChecksums = async <TSource>(
   session: InputSession<TSource> | undefined,
   adapters: InputChecksumAdapters<TSource>,
@@ -133,71 +203,8 @@ const finalizeApplyInputChecksums = async <TSource>(
     const stage = checksumStages[index];
     if (!(stage && stage.state.status === "ready" && stage.preparedInputAssets?.[0]?.file)) continue;
     const assets = stage.preparedInputAssets || [];
-    let resolvedOrder = 0;
-    for (let assetIndex = 0; assetIndex < assets.length; assetIndex += 1) {
-      const asset = assets[assetIndex];
-      if (!(asset?.file && isChecksummableInputAsset(asset))) continue;
-      const order = resolvedOrder;
-      resolvedOrder += 1;
-      if (asset.checksums) continue;
-      const precomputed = getPatchFilePrecomputedChecksums(asset.file);
-      if (precomputed) {
-        asset.checksums = precomputed;
-        asset.checksumVariants = getPatchFilePrecomputedChecksumVariants(asset.file);
-        asset.identification = getPatchFilePrecomputedIdentification(asset.file);
-        asset.romType = getPatchFilePrecomputedRomType(asset.file);
-        // A bare ROM checksummed in place (`ingest`) carries its real elapsed time; an archive leaf
-        // checksummed during extract has none → 0, which renders as "from extract".
-        asset.checksumTimeMs = getPatchFilePrecomputedChecksumMs(asset.file) ?? 0;
-        const precomputedRetry = getPatchFilePrecomputedIdentifyRetry(asset.file);
-        if (precomputedRetry) reidentifyWhenLoaded({ adapters, asset, retry: precomputedRetry, session, stage });
-        continue;
-      }
-      const checksumFileName = getPreparedAssetFileName(asset, stage.state.fileName);
-      const checksumStartedAt = Date.now();
-      const checksumResult = await calculateStandardInputChecksumsForFile({
-        emitProgress: adapters.emitProgress,
-        file: asset.file,
-        identify: shouldIdentifySource(asset.file),
-        logLevel: adapters.settings.logging?.level,
-        onLog: adapters.settings.logging?.sink,
-        progressId: session.synthetic
-          ? `${adapters.workflowId}:${stage.state.id}:${index}:${assetIndex}`
-          : `${adapters.workflowId}:${stage.state.id}:${assetIndex}`,
-        role: "input",
-        runtime: adapters.runtime,
-        state: {
-          ...stage.state,
-          decompressionTimeMs: getAssetDecompressionTimeMs(asset, stage.state.decompressionTimeMs),
-          fileName: checksumFileName,
-          order,
-          parentCompressions: getAssetParentCompressions(asset, stage.parentCompressions),
-          size: asset.size,
-          sourceSize: getAssetSourceSize(asset, stage.state.sourceSize),
-          wasDecompressed: asset.preparation?.wasDecompressed ?? stage.state.wasDecompressed,
-        },
-        workflow: "apply",
-      });
-      asset.checksums = checksumResult.checksums;
-      asset.checksumVariants = checksumResult.variants;
-      asset.identification = checksumResult.identification;
-      asset.romProbe = checksumResult.romProbe;
-      asset.romType = checksumResult.romType;
-      asset.checksumTimeMs = Date.now() - checksumStartedAt;
-      if (checksumResult.identifyRetry) {
-        reidentifyWhenLoaded({ adapters, asset, retry: checksumResult.identifyRetry, session, stage });
-      }
-    }
-    const primaryAsset = getPrimaryInputAsset(assets);
-    const primaryChecksums = getInputAssetChecksums(primaryAsset);
-    if (primaryChecksums) {
-      stage.state.checksums = primaryChecksums;
-      stage.state.checksumVariants = cloneChecksumVariants(primaryAsset?.checksumVariants);
-      stage.state.identification = cloneIdentification(primaryAsset?.identification);
-      stage.state.checksumTimeMs = primaryAsset?.checksumTimeMs;
-      stage.state.romProbe = cloneChecksumRomProbe(primaryAsset?.romProbe);
-      stage.state.romType = cloneRomType(primaryAsset?.romType);
-    }
+    await checksumStageAssets(assets, { adapters, session, stage, stageIndex: index });
+    syncStageChecksums(stage, assets);
   }
   if (session.synthetic) adapters.syncInputSessionView();
   return !!(selected && session.view.state.status === "ready" && selected.preparedInputAssets?.[0]?.file);

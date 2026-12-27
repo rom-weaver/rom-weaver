@@ -34,6 +34,57 @@ const getRebuiltTrackPath = (result: Parameters<typeof getTerminalEvent>[0]): st
   return typeof track?.path === "string" ? track.path : "";
 };
 
+type DcpApplyInput = Parameters<ApplyDcpPatch>[0];
+type StagedDcpInput = Awaited<ReturnType<RuntimeWorkerIo["stageSource"]>>;
+
+// The name of the input track that the rebuilt data track replaces.
+const getRebuiltTrackFileName = (
+  result: Parameters<typeof getRebuiltTrackPath>[0],
+  stagedTracks: StagedDcpInput[],
+  tracks: DcpApplyInput["tracks"],
+): string => {
+  const rebuiltPath = getRebuiltTrackPath(result);
+  const trackIndex = stagedTracks.findIndex((track) => track.filePath === rebuiltPath);
+  const trackFileName = tracks[trackIndex]?.fileName;
+  if (!trackFileName) throw new Error(`DCP apply rebuilt an unknown track: ${rebuiltPath || "(none reported)"}`);
+  return trackFileName;
+};
+
+// Write a copy of the sheet that points at the staged tracks, and return its path.
+const writeStagedSheet = async ({
+  rootPath,
+  sheet,
+  stagedSheet,
+  stagedTracks,
+  tracks,
+}: Pick<DcpApplyInput, "sheet" | "tracks"> & {
+  rootPath: string;
+  stagedSheet: StagedDcpInput;
+  stagedTracks: StagedDcpInput[];
+}): Promise<string> => {
+  // A sheet names a track by its file on disk, which can differ from the asset's display name (a
+  // CHD's first track is listed as `disc.bin` but extracted as `disc (Track 1).bin`).
+  const trackPathByName = new Map(
+    tracks.flatMap((track, index) => {
+      const stagedPath = stagedTracks[index]?.filePath || "";
+      return [track.fileName, stagedPath].map(
+        (name) => [getPathBaseName(name, name).toLowerCase(), stagedPath] as const,
+      );
+    }),
+  );
+  const resolveTrackPath = (name: string) => trackPathByName.get(getPathBaseName(name, name).toLowerCase());
+  const sheetText = await readStagedCueText(stagedSheet.filePath);
+  const isGdi = /\.gdi$/i.test(sheet.fileName);
+  const sheetPath = joinPath(rootPath, getPathBaseName(sheet.fileName, isGdi ? "disc.gdi" : "disc.cue"));
+  await writeTextToBrowserVfs(
+    sheetPath,
+    isGdi
+      ? replaceGdiFileReferences(sheetText, resolveTrackPath)
+      : replaceCueFileReferences(sheetText, resolveTrackPath),
+  );
+  return sheetPath;
+};
+
 // A `.dcp` rebuilds the GD-ROM data track inside the disc's filesystem, so the engine needs the whole
 // disc: the sheet plus every track it references. Staged tracks keep their own paths (an extracted
 // track stays where ingest put it), so a copy of the sheet pointing at those paths is written into the
@@ -68,26 +119,7 @@ const createBrowserDcpApply =
     let scopeAdopted = false;
     try {
       if (!(stagedSheet && stagedPatch)) throw new Error("DCP apply inputs were not staged");
-      // A sheet names a track by its file on disk, which can differ from the asset's display name (a
-      // CHD's first track is listed as `disc.bin` but extracted as `disc (Track 1).bin`).
-      const trackPathByName = new Map(
-        tracks.flatMap((track, index) => {
-          const stagedPath = stagedTracks[index]?.filePath || "";
-          return [track.fileName, stagedPath].map(
-            (name) => [getPathBaseName(name, name).toLowerCase(), stagedPath] as const,
-          );
-        }),
-      );
-      const resolveTrackPath = (name: string) => trackPathByName.get(getPathBaseName(name, name).toLowerCase());
-      const sheetText = await readStagedCueText(stagedSheet.filePath);
-      const isGdi = /\.gdi$/i.test(sheet.fileName);
-      const sheetPath = joinPath(scope.rootPath, getPathBaseName(sheet.fileName, isGdi ? "disc.gdi" : "disc.cue"));
-      await writeTextToBrowserVfs(
-        sheetPath,
-        isGdi
-          ? replaceGdiFileReferences(sheetText, resolveTrackPath)
-          : replaceCueFileReferences(sheetText, resolveTrackPath),
-      );
+      const sheetPath = await writeStagedSheet({ rootPath: scope.rootPath, sheet, stagedSheet, stagedTracks, tracks });
       const outputPath = joinPath(scope.rootPath, DCP_REBUILT_TRACK_FILE_NAME);
       const command = createRomWeaverCommand("patch-apply", {
         filter: ["rom", "patch"],
@@ -114,10 +146,7 @@ const createBrowserDcpApply =
       );
       if (!(result.ok && result.exitCode === 0))
         await throwRomWeaverFailureWithBrowserOutputContext(result, "DCP patch apply failed", "apply DCP patch output");
-      const rebuiltPath = getRebuiltTrackPath(result);
-      const trackIndex = stagedTracks.findIndex((track) => track.filePath === rebuiltPath);
-      const trackFileName = tracks[trackIndex]?.fileName;
-      if (!trackFileName) throw new Error(`DCP apply rebuilt an unknown track: ${rebuiltPath || "(none reported)"}`);
+      const trackFileName = getRebuiltTrackFileName(result, stagedTracks, tracks);
       const emitted = getEmittedFileDetails(result);
       const output = await workerIo.createWorkerOutput(
         {

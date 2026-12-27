@@ -38,20 +38,26 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Convert ROMs and disc images in the browser](https://rom-weaver.com/docs/convert-files-browser): Convert a ROM or disc image in one step on the Convert page. Compress a raw file or extract a compressed one, without uploads.
 - [How to compress ROMs to CHD, RVZ or Z3DS](https://rom-weaver.com/docs/convert-roms-browser): Package files or compress compatible disc images without applying a patch.
 - [Extract and decompress RVZ to ISO](https://rom-weaver.com/docs/convert-rvz-to-iso): Convert a GameCube or Wii RVZ disc image to ISO on your device.
-- [Compress ISO or BIN/CUE to CHD](https://rom-weaver.com/docs/convert-to-chd): Create a CHD from a supported disc image without applying a patch.
+- [CHD converter: ISO or BIN/CUE to CHD](https://rom-weaver.com/docs/convert-to-chd): Create a CHD from a supported disc image without applying a patch.
 - [CHD to ISO converter](https://rom-weaver.com/docs/extract-chd): Convert DVD CHDs to ISO, CD CHDs to BIN/CUE, and Dreamcast GD-ROM CHDs to GDI and tracks.
 - [Converter CHD em ISO, BIN/CUE ou GDI (português do Brasil)](https://rom-weaver.com/docs/pt-br/extract-chd): Descompacte CHD no navegador, sem enviar o disco.
 - [Converter ISO ou BIN/CUE em CHD (português do Brasil)](https://rom-weaver.com/docs/pt-br/convert-to-chd): Compacte uma imagem de disco em CHD no navegador.
 - [Converter RVZ em ISO (português do Brasil)](https://rom-weaver.com/docs/pt-br/convert-rvz-to-iso): Extraia um RVZ de GameCube ou Wii para ISO no navegador.
 - [Aplicar um patch em uma ROM (português do Brasil)](https://rom-weaver.com/docs/pt-br/apply-rom-patches): Aplique patches BPS, IPS, UPS e xdelta no navegador e corrija erros de checksum.
+- [Converter Z3DS ou ZCCI em CCI (português do Brasil)](https://rom-weaver.com/docs/pt-br/extract-z3ds): Descompacte ROMs de 3DS no navegador, sem enviar arquivos.
+- [Converter ISO em RVZ (português do Brasil)](https://rom-weaver.com/docs/pt-br/convert-to-rvz): Compacte uma ISO de GameCube ou Wii em RVZ no navegador.
 - [Convertir CHD a ISO, BIN/CUE o GDI (español)](https://rom-weaver.com/docs/es/extract-chd): Descomprime un CHD en el navegador, sin subir el disco.
 - [Convertir ISO o BIN/CUE a CHD (español)](https://rom-weaver.com/docs/es/convert-to-chd): Comprime una imagen de disco en el navegador, sin subirla.
 - [Convertir RVZ a ISO (español)](https://rom-weaver.com/docs/es/convert-rvz-to-iso): Extrae la ISO de un RVZ de GameCube o Wii en tu dispositivo.
 - [Parchear una ROM (español)](https://rom-weaver.com/docs/es/apply-rom-patches): Aplica parches BPS, IPS, UPS y xdelta en el navegador.
+- [Convertir Z3DS o ZCCI a CCI (español)](https://rom-weaver.com/docs/es/extract-z3ds): Descomprime ROMs de 3DS en el navegador, sin subir archivos.
+- [Convertir ISO a RVZ (español)](https://rom-weaver.com/docs/es/convert-to-rvz): Comprime una ISO de GameCube o Wii en el navegador.
 - [Ubah CHD ke ISO, BIN/CUE, atau GDI (Bahasa Indonesia)](https://rom-weaver.com/docs/id/extract-chd): Ekstrak CHD langsung di browser tanpa mengunggah berkas.
 - [Ubah ISO atau BIN/CUE ke CHD (Bahasa Indonesia)](https://rom-weaver.com/docs/id/convert-to-chd): Kompres satu cakram beserta semua treknya menjadi CHD.
 - [Ubah RVZ ke ISO (Bahasa Indonesia)](https://rom-weaver.com/docs/id/convert-rvz-to-iso): Ekstrak ISO dari berkas RVZ GameCube atau Wii.
 - [Menerapkan patch ROM (Bahasa Indonesia)](https://rom-weaver.com/docs/id/apply-rom-patches): Terapkan patch BPS, IPS, UPS, dan xdelta di browser dan atasi galat checksum.
+- [Ubah Z3DS atau ZCCI ke CCI (Bahasa Indonesia)](https://rom-weaver.com/docs/id/extract-z3ds): Ekstrak ROM 3DS di browser tanpa mengunggah berkas.
+- [Ubah ISO ke RVZ (Bahasa Indonesia)](https://rom-weaver.com/docs/id/convert-to-rvz): Kompres ISO GameCube atau Wii menjadi RVZ di browser.
 - [Compress ISO to RVZ](https://rom-weaver.com/docs/convert-to-rvz): Create an RVZ from a GameCube or Wii disc image with the Compress tool.
 - [3DS to Z3DS and ZCCI: compress 3DS ROMs online](https://rom-weaver.com/docs/convert-to-z3ds): Compress `.3ds`, `.cci`, `.cxi`, `.app`, `.cia`, or `.3dsx` files to `.zcci`, `.zcxi`, `.zcia`, or `.z3dsx`.
 - [Z3DS or ZCCI to CCI: decompress 3DS ROMs online](https://rom-weaver.com/docs/extract-z3ds): Decompress `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, or `.z3dsx` files to `.cci`, `.cxi`, `.cia`, or `.3dsx`.

@@ -5,6 +5,7 @@ import {
   getNamedSourcePath,
 } from "../../storage/shared/binary/source-file-utils.ts";
 import type { RomTypeTag } from "../../types/checksum.ts";
+import type { ParsedIngestRomAsset } from "../../types/ingest.ts";
 import type { CandidateSelectionRequest, SelectionFileCandidate } from "../../types/selection.ts";
 import type { SourceRef } from "../../types/source.ts";
 import type { WorkflowRuntime } from "../../types/workflow-runtime-adapter.ts";
@@ -154,6 +155,33 @@ const readBlobPrefix = async (blob: Blob, length: number) => {
   return prefix;
 };
 
+/** Decide a source whose bytes are an archive although its name does not say so. */
+const resolveArchiveMagicSource = (
+  source: LazyBrowserSource,
+  archiveMagicType: string,
+  options: InputPreparationOptions,
+): LazyBrowserSource | null => {
+  const { fileName } = source;
+  // An extension-less container (a gzip named `game`) is classified by name, so give it the extension
+  // its signature proves; staging then extracts it like `game.gz`. Types without a recognised
+  // archive extension stay rejected.
+  const magicFileName = `${fileName}.${archiveMagicType}`;
+  if (getArchiveType({ fileName: magicFileName }) && !hasConventionalFileNameExtension(fileName)) {
+    emitInputPreparationTrace(options, "lazy browser source accepted by archive magic", {
+      archiveMagicType,
+      fileName,
+      magicFileName,
+    });
+    return { ...source, fileName: magicFileName };
+  }
+  emitInputPreparationTrace(options, "lazy browser source rejected", {
+    archiveMagicType,
+    fileName,
+    reason: "archive-magic-without-extension",
+  });
+  return null;
+};
+
 const getLazyBrowserSource = async (
   source: SourceRef,
   fallbackFileName: string,
@@ -229,24 +257,7 @@ const getLazyBrowserSource = async (
     readBytes: archiveHeader.byteLength,
   });
   if (archiveMagicType && !getArchiveType({ fileName })) {
-    // An extension-less container (a gzip named `game`) is classified by name, so give it the extension
-    // its signature proves; staging then extracts it like `game.gz`. Types without a recognised
-    // archive extension stay rejected.
-    const magicFileName = `${fileName}.${archiveMagicType}`;
-    if (getArchiveType({ fileName: magicFileName }) && !hasConventionalFileNameExtension(fileName)) {
-      emitInputPreparationTrace(options, "lazy browser source accepted by archive magic", {
-        archiveMagicType,
-        fileName,
-        magicFileName,
-      });
-      return { blob, fileHandle, fileName: magicFileName };
-    }
-    emitInputPreparationTrace(options, "lazy browser source rejected", {
-      archiveMagicType,
-      fileName,
-      reason: "archive-magic-without-extension",
-    });
-    return null;
+    return resolveArchiveMagicSource({ blob, fileHandle, fileName }, archiveMagicType, options);
   }
   emitInputPreparationTrace(options, "lazy browser source accepted", {
     fileName,
@@ -398,6 +409,19 @@ const reportCueInputCandidates = ({
   });
 };
 
+const applyDiscFormat = (
+  assets: InputAsset[],
+  format: ParsedIngestRomAsset["discFormat"],
+  chdCreateMode: ParsedIngestRomAsset["chdCreateMode"],
+): void => {
+  for (const asset of assets)
+    asset.file.metadata = {
+      ...asset.file.metadata,
+      format,
+      ...(chdCreateMode ? { chdCreateMode } : {}),
+    };
+};
+
 const ingestDiscInputAssets = async (
   assets: InputAsset[],
   source: SourceRef,
@@ -438,13 +462,7 @@ const ingestDiscInputAssets = async (
       if (emitted?.copiedInPlace && (identify || !shouldIdentifySource(asset.file)))
         attachIngestAssetMetadata(asset.file, emitted, ingested, Date.now() - (firstProgressAt || startedAt));
     }
-    if (verdict?.discFormat)
-      for (const asset of assets)
-        asset.file.metadata = {
-          ...asset.file.metadata,
-          format: verdict.discFormat,
-          ...(verdict.chdCreateMode ? { chdCreateMode: verdict.chdCreateMode } : {}),
-        };
+    if (verdict?.discFormat) applyDiscFormat(assets, verdict.discFormat, verdict.chdCreateMode);
     return assets;
   } finally {
     await Promise.all(
@@ -595,36 +613,146 @@ const withWeaveRomProvenance = (source: SourceRef, assets: InputAsset[]): InputA
   return attachInputPreparationMetrics(assets, { ...existing, parentCompressions: provenance });
 };
 
+const isSheetFileName = (fileName: string) => isCueEntryFileName(fileName) || isGdiEntryFileName(fileName);
+
+/** The sources as one ordered NFS image, when every one of them is a part of it. */
+const findCompleteNfsGroup = (sources: SourceRef[], options: ApplyWorkflowOptions | undefined) => {
+  if (
+    options?.input?.containerInputsEnabled === false ||
+    !sources.every((source): source is File => source instanceof File)
+  )
+    return undefined;
+  const nfsFiles = groupNfsFiles(sources);
+  return nfsFiles && nfsFiles.length === sources.length ? nfsFiles : undefined;
+};
+
+type DirectSourcesByFile = Map<PatchFileInstance, { source: SourceRef | undefined; index: number }>;
+type SheetTrackReference = ReturnType<typeof parseCueFileReferences>[number] | { fileName: string; patchable: boolean };
+
+// A redump GD-ROM dump ships a `.gdi` alongside the `.cue` for the same
+// disc. Find a sibling `.gdi` that references the same tracks so it rides on
+// the disc (its own GDI section) instead of becoming a separate ROM.
+const findSiblingGdi = (
+  files: PatchFileInstance[],
+  used: Set<PatchFileInstance>,
+  references: SheetTrackReference[],
+): { file: PatchFileInstance; text: string } | undefined => {
+  const cueBinNames = new Set(references.map((reference) => getBaseFileName(reference.fileName).toLowerCase()));
+  for (const file of files) {
+    if (!file || used.has(file) || !isGdiEntryFileName(file.fileName)) continue;
+    const text = decodeUtf8(getPatchFileBytes(file));
+    const gdiRefs = parseGdiFileReferences(text).map((name) => getBaseFileName(name).toLowerCase());
+    if (gdiRefs.length > 0 && gdiRefs.every((name) => cueBinNames.has(name))) return { file, text };
+  }
+  return undefined;
+};
+
+/** Group one cue or gdi sheet with its tracks (and a cue's sibling gdi), marking each grouped file as used. */
+const buildSheetGroup = (
+  sheetFile: PatchFileInstance,
+  sheetIndex: number,
+  files: PatchFileInstance[],
+  fileByName: Map<string, PatchFileInstance>,
+  used: Set<PatchFileInstance>,
+  options: ApplyWorkflowOptions | undefined,
+): { gdiFile: PatchFileInstance | undefined; groupAssets: InputAsset[] } => {
+  const isCue = isCueEntryFileName(sheetFile.fileName);
+  const sheetText = decodeUtf8(getPatchFileBytes(sheetFile));
+  const cueText = isCue ? sheetText : undefined;
+  const references: SheetTrackReference[] = isCue
+    ? parseCueFileReferences(sheetText)
+    : parseGdiFileReferences(sheetText).map((fileName) => ({ fileName, patchable: true }));
+  const groupId = makeInputId(sheetIndex, sheetFile.fileName, normalizeArchiveEntryName, "-group");
+  const siblingGdi = isCue ? findSiblingGdi(files, used, references) : undefined;
+  const gdiText = isCue ? siblingGdi?.text : sheetText;
+  const missingReferences: string[] = [];
+  const trackAssets: InputAsset[] = [];
+  for (const reference of references) {
+    const trackFile = fileByName.get(getBaseFileName(reference.fileName).toLowerCase());
+    if (!trackFile) {
+      missingReferences.push(reference.fileName);
+      continue;
+    }
+    used.add(trackFile);
+    trackAssets.push(
+      makeTrackAsset(
+        makeInputId(sheetIndex, trackFile.fileName, normalizeArchiveEntryName),
+        trackFile.fileName,
+        trackFile,
+        groupId,
+        { ...reference, member: reference.fileName },
+        { cueText, gdiText },
+      ),
+    );
+  }
+  const sheetAsset = isCue
+    ? makeCueAsset(`${groupId}-cue`, sheetFile.fileName, sheetFile, groupId, sheetText)
+    : makeGdiAsset(`${groupId}-gdi`, sheetFile.fileName, sheetFile, groupId, sheetText);
+  reportCueInputCandidates({
+    candidates: [
+      makeAssetSelectionCandidate(sheetAsset),
+      ...trackAssets.map(makeAssetSelectionCandidate),
+      ...missingReferences.map((fileName) => makeMissingTrackSelectionCandidate(sheetIndex, fileName, groupId, true)),
+    ],
+    cueFileName: sheetFile.fileName,
+    groupId,
+    missingReferences,
+    options,
+    patchable: missingReferences.length === 0 && trackAssets.some((asset) => asset.patchable),
+    trackFileNames: trackAssets.map((asset) => asset.fileName),
+  });
+  if (missingReferences.length)
+    throw new Error(`${isCue ? "CUE" : "GDI"} file references missing file(s): ${missingReferences.join(", ")}`);
+  used.add(sheetFile);
+  const groupAssets = [sheetAsset, ...trackAssets];
+  if (siblingGdi) {
+    used.add(siblingGdi.file);
+    groupAssets.push(
+      makeGdiAsset(`${groupId}-gdi`, siblingGdi.file.fileName, siblingGdi.file, groupId, siblingGdi.text),
+    );
+  }
+  return { gdiFile: siblingGdi?.file, groupAssets };
+};
+
+const readDirectSourceFile = async (
+  file: PatchFileInstance,
+  sourceByFile: DirectSourcesByFile,
+): Promise<File | undefined> => {
+  const source = sourceByFile.get(file)?.source;
+  if (!source) throw new Error("Disc source is unavailable");
+  if (source instanceof File) return source;
+  const access = createSourceAccessFromSource(source, file.fileName);
+  const blob = access.getBlob() || (await access.getFileHandle()?.getFile());
+  return blob ? new File([blob], file.fileName) : undefined;
+};
+
 const prepareMultipleDirectInputAssets = async (
   sources: SourceRef[],
   options: ApplyWorkflowOptions | undefined,
   runtime: InputPreparationRuntime = { name: "browser", sidecars: {} },
 ): Promise<InputAsset[] | null> => {
-  if (
-    options?.input?.containerInputsEnabled !== false &&
-    sources.every((source): source is File => source instanceof File)
-  ) {
-    const nfsFiles = groupNfsFiles(sources);
-    if (nfsFiles && nfsFiles.length === sources.length) {
-      const [source, ...companions] = nfsFiles;
-      const file = await createInputPreparationPatchFile(source, source.name, "rom", options);
-      return resolveArchiveInputAssets(file, options, 0, runtime, undefined, companions);
-    }
+  const nfsFiles = findCompleteNfsGroup(sources, options);
+  if (nfsFiles) {
+    const [source, ...companions] = nfsFiles;
+    const file = await createInputPreparationPatchFile(source, source.name, "rom", options);
+    return resolveArchiveInputAssets(file, options, 0, runtime, undefined, companions);
   }
   const fallbackFileName = (index: number) => `input-${index + 1}.bin`;
   const fileNames = sources.map(
     (source, index) => getNamedSourceFileName(source, { fallback: fallbackFileName(index) }) || fallbackFileName(index),
   );
-  if (!fileNames.some((fileName) => isCueEntryFileName(fileName) || isGdiEntryFileName(fileName))) return null;
+  if (!fileNames.some(isSheetFileName)) return null;
   // Only the sheets are read as text below; the tracks stay lazy.
   const files = await Promise.all(
     sources.map((source, index) =>
-      isCueEntryFileName(fileNames[index] || "") || isGdiEntryFileName(fileNames[index] || "")
+      isSheetFileName(fileNames[index] || "")
         ? createPatchFile(source, fallbackFileName(index))
         : createLazyPatchFile(source, fallbackFileName(index)),
     ),
   );
-  const sourceByFile = new Map(files.map((file, index) => [file, { source: sources[index], index }]));
+  const sourceByFile: DirectSourcesByFile = new Map(
+    files.map((file, index) => [file, { source: sources[index], index }]),
+  );
   const fileByName = new Map<string, PatchFileInstance>();
   for (const file of files) {
     const key = getBaseFileName(file.fileName).toLowerCase();
@@ -639,88 +767,13 @@ const prepareMultipleDirectInputAssets = async (
   for (const sheetFile of sheets) {
     if (used.has(sheetFile)) continue;
     const sheetIndex = sourceByFile.get(sheetFile)?.index ?? 0;
-    const isCue = isCueEntryFileName(sheetFile.fileName);
-    const sheetText = decodeUtf8(getPatchFileBytes(sheetFile));
-    const cueText = isCue ? sheetText : undefined;
-    const references = isCue
-      ? parseCueFileReferences(sheetText)
-      : parseGdiFileReferences(sheetText).map((fileName) => ({ fileName, patchable: true }));
-    const groupId = makeInputId(sheetIndex, sheetFile.fileName, normalizeArchiveEntryName, "-group");
-    // A redump GD-ROM dump ships a `.gdi` alongside the `.cue` for the same
-    // disc. Find a sibling `.gdi` that references the same tracks so it rides on
-    // the disc (its own GDI section) instead of becoming a separate ROM.
-    const cueBinNames = new Set(references.map((reference) => getBaseFileName(reference.fileName).toLowerCase()));
-    let gdiFile: PatchFileInstance | undefined;
-    let gdiText: string | undefined = isCue ? undefined : sheetText;
-    for (const file of isCue ? files : []) {
-      if (!file || used.has(file) || !isGdiEntryFileName(file.fileName)) continue;
-      const text = decodeUtf8(getPatchFileBytes(file));
-      const gdiRefs = parseGdiFileReferences(text).map((name) => getBaseFileName(name).toLowerCase());
-      if (gdiRefs.length > 0 && gdiRefs.every((name) => cueBinNames.has(name))) {
-        gdiFile = file;
-        gdiText = text;
-        break;
-      }
-    }
-    const missingReferences: string[] = [];
-    const trackAssets: InputAsset[] = [];
-    for (const reference of references) {
-      const trackFile = fileByName.get(getBaseFileName(reference.fileName).toLowerCase());
-      if (!trackFile) {
-        missingReferences.push(reference.fileName);
-        continue;
-      }
-      used.add(trackFile);
-      trackAssets.push(
-        makeTrackAsset(
-          makeInputId(sheetIndex, trackFile.fileName, normalizeArchiveEntryName),
-          trackFile.fileName,
-          trackFile,
-          groupId,
-          { ...reference, member: reference.fileName },
-          { cueText, gdiText },
-        ),
-      );
-    }
-    const sheetAsset = isCue
-      ? makeCueAsset(`${groupId}-cue`, sheetFile.fileName, sheetFile, groupId, sheetText)
-      : makeGdiAsset(`${groupId}-gdi`, sheetFile.fileName, sheetFile, groupId, sheetText);
-    reportCueInputCandidates({
-      candidates: [
-        makeAssetSelectionCandidate(sheetAsset),
-        ...trackAssets.map(makeAssetSelectionCandidate),
-        ...missingReferences.map((fileName) => makeMissingTrackSelectionCandidate(sheetIndex, fileName, groupId, true)),
-      ],
-      cueFileName: sheetFile.fileName,
-      groupId,
-      missingReferences,
-      options,
-      patchable: missingReferences.length === 0 && trackAssets.some((asset) => asset.patchable),
-      trackFileNames: trackAssets.map((asset) => asset.fileName),
-    });
-    if (missingReferences.length)
-      throw new Error(`${isCue ? "CUE" : "GDI"} file references missing file(s): ${missingReferences.join(", ")}`);
-    used.add(sheetFile);
-    const groupAssets = [sheetAsset, ...trackAssets];
-    if (gdiFile) {
-      used.add(gdiFile);
-      groupAssets.push(makeGdiAsset(`${groupId}-gdi`, gdiFile.fileName, gdiFile, groupId, gdiText ?? ""));
-    }
+    const { gdiFile, groupAssets } = buildSheetGroup(sheetFile, sheetIndex, files, fileByName, used, options);
     if (!runtime.ingest?.run) {
       assets.push(...groupAssets);
       continue;
     }
     const groupFiles = [...new Set([gdiFile || sheetFile, ...groupAssets.map((asset) => asset.file)])];
-    const ingestFiles = await Promise.all(
-      groupFiles.map(async (file) => {
-        const source = sourceByFile.get(file)?.source;
-        if (!source) throw new Error("Disc source is unavailable");
-        if (source instanceof File) return source;
-        const access = createSourceAccessFromSource(source, file.fileName);
-        const blob = access.getBlob() || (await access.getFileHandle()?.getFile());
-        return blob ? new File([blob], file.fileName) : undefined;
-      }),
-    );
+    const ingestFiles = await Promise.all(groupFiles.map((file) => readDirectSourceFile(file, sourceByFile)));
     const [sheetSource, ...trackSources] = ingestFiles;
     const companions = trackSources.filter((source): source is File => !!source);
     if (!sheetSource) throw new Error("Disc sheet source is unavailable");

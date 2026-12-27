@@ -109,107 +109,124 @@ const loadManifest = async (): Promise<ArchiveStressManifest> => {
   return manifest;
 };
 
+// Narrowing to one case is how a single suspect (e.g. many-entries) gets re-run on a device
+// without paying for the multi-GiB memory cases first.
+const selectArchiveStressCases = (manifest: ArchiveStressManifest, caseIds: readonly string[] | undefined) => {
+  const selected =
+    caseIds && caseIds.length > 0 ? manifest.cases.filter((entry) => caseIds.includes(entry.id)) : manifest.cases;
+  if (selected.length === 0) {
+    throw new Error(`No archive corpus cases matched ${JSON.stringify(caseIds ?? [])}`);
+  }
+  return selected;
+};
+
+const runArchiveStressCase = async ({
+  onEvent,
+  onStep,
+  root,
+  steps,
+  testCase,
+}: Pick<ArchiveStressOptions, "onEvent" | "onStep"> & {
+  root: FileSystemDirectoryHandle;
+  steps: BrowserFormatMatrixStep[];
+  testCase: ArchiveStressCase;
+}): Promise<void> => {
+  const caseStartedAt = performance.now();
+  const running: BrowserFormatMatrixStep = {
+    command: "extract",
+    name: testCase.id,
+    status: "running",
+    timestamp: new Date().toISOString(),
+  };
+  steps.push(running);
+  onStep?.(running);
+  setActiveCase(testCase);
+  const directoryName = `rom-weaver-ios-stress-${testCase.id}-${Date.now()}`;
+  const sourcePath = `${OPFS_GUEST_ROOT}/${directoryName}/${testCase.fileName}`;
+  const outDir = `${OPFS_GUEST_ROOT}/${directoryName}/out`;
+  const worker = createBrowserWorkerClient({});
+  const cleanup = async () => {
+    worker.terminate();
+    await worker.whenClosed();
+    await root.removeEntry(directoryName, { recursive: true }).catch(() => undefined);
+  };
+  let operationFailed = false;
+  try {
+    const response = await fetch(testCase.url, { cache: "no-store" });
+    if (!response.ok) throw new Error(`${testCase.id}: fixture fetch failed with ${response.status}`);
+    await writeResponseToOpfs(root, sourcePath, response);
+    const sharedMemoryMaximumPages = resolveAppleMobileSharedMemoryMaximumPages();
+    await worker.init({
+      runtimeMounts: [OPFS_GUEST_ROOT],
+      ...(sharedMemoryMaximumPages ? { sharedMemoryMaximumPages } : {}),
+      wasmUrl: new URL("./rom-weaver-app.wasm", import.meta.url).href,
+      workGuestPath: OPFS_GUEST_ROOT,
+    });
+    const events: RomWeaverRunJsonEvent[] = [];
+    const result = await worker.runJson(
+      createRomWeaverCommand("extract", {
+        checksum: ["sha256"],
+        output: outDir,
+        input: sourcePath,
+        threads: "auto",
+      }),
+      {
+        onEvent(event) {
+          events.push(event);
+          onEvent?.(event);
+        },
+      },
+    );
+    const terminal = terminalEvent(events);
+    if (!result.ok || result.exitCode !== 0 || terminal.status !== "succeeded") {
+      throw new Error(`${testCase.id}: ${terminal.label || result.stderr || "extract failed"}`);
+    }
+    verifyEmittedFiles(testCase, terminal);
+    const succeeded: BrowserFormatMatrixStep = {
+      command: `extract ceiling=${resolveMemoryCeilingBytes()} effectiveThreads=${terminal.effective_threads ?? "unknown"}`,
+      durationMs: Math.round(performance.now() - caseStartedAt),
+      name: testCase.id,
+      status: "succeeded",
+      terminalStatus: terminal.status,
+      timestamp: new Date().toISOString(),
+    };
+    steps.push(succeeded);
+    onStep?.(succeeded);
+    setActiveCase(null);
+  } catch (error) {
+    operationFailed = true;
+    setActiveCase(null);
+    const failed: BrowserFormatMatrixStep = {
+      command: "extract",
+      durationMs: Math.round(performance.now() - caseStartedAt),
+      error: error instanceof Error ? error.message : String(error),
+      name: testCase.id,
+      status: "failed",
+      timestamp: new Date().toISOString(),
+    };
+    steps.push(failed);
+    onStep?.(failed);
+    throw error;
+  } finally {
+    await cleanup().catch((error: unknown) => {
+      if (!operationFailed) throw error;
+    });
+  }
+};
+
 const runBrowserArchiveStress = async (options: ArchiveStressOptions = {}): Promise<BrowserFormatMatrixSummary> => {
   const interrupted = getInterruptedArchiveStressCase();
   if (interrupted) {
     throw new Error(`Previous archive case ${interrupted.id} was interrupted after ${interrupted.startedAt}`);
   }
   const manifest = await loadManifest();
-  // Narrowing to one case is how a single suspect (e.g. many-entries) gets re-run on a device
-  // without paying for the multi-GiB memory cases first.
-  const selected =
-    options.caseIds && options.caseIds.length > 0
-      ? manifest.cases.filter((entry) => options.caseIds?.includes(entry.id))
-      : manifest.cases;
-  if (selected.length === 0) {
-    throw new Error(`No archive corpus cases matched ${JSON.stringify(options.caseIds ?? [])}`);
-  }
+  const selected = selectArchiveStressCases(manifest, options.caseIds);
   const root = await navigator.storage.getDirectory();
   const steps: BrowserFormatMatrixStep[] = [];
   const startedAt = performance.now();
 
   for (const testCase of selected) {
-    const caseStartedAt = performance.now();
-    const running: BrowserFormatMatrixStep = {
-      command: "extract",
-      name: testCase.id,
-      status: "running",
-      timestamp: new Date().toISOString(),
-    };
-    steps.push(running);
-    options.onStep?.(running);
-    setActiveCase(testCase);
-    const directoryName = `rom-weaver-ios-stress-${testCase.id}-${Date.now()}`;
-    const sourcePath = `${OPFS_GUEST_ROOT}/${directoryName}/${testCase.fileName}`;
-    const outDir = `${OPFS_GUEST_ROOT}/${directoryName}/out`;
-    const worker = createBrowserWorkerClient({});
-    const cleanup = async () => {
-      worker.terminate();
-      await worker.whenClosed();
-      await root.removeEntry(directoryName, { recursive: true }).catch(() => undefined);
-    };
-    let operationFailed = false;
-    try {
-      const response = await fetch(testCase.url, { cache: "no-store" });
-      if (!response.ok) throw new Error(`${testCase.id}: fixture fetch failed with ${response.status}`);
-      await writeResponseToOpfs(root, sourcePath, response);
-      const sharedMemoryMaximumPages = resolveAppleMobileSharedMemoryMaximumPages();
-      await worker.init({
-        runtimeMounts: [OPFS_GUEST_ROOT],
-        ...(sharedMemoryMaximumPages ? { sharedMemoryMaximumPages } : {}),
-        wasmUrl: new URL("./rom-weaver-app.wasm", import.meta.url).href,
-        workGuestPath: OPFS_GUEST_ROOT,
-      });
-      const events: RomWeaverRunJsonEvent[] = [];
-      const result = await worker.runJson(
-        createRomWeaverCommand("extract", {
-          checksum: ["sha256"],
-          output: outDir,
-          input: sourcePath,
-          threads: "auto",
-        }),
-        {
-          onEvent(event) {
-            events.push(event);
-            options.onEvent?.(event);
-          },
-        },
-      );
-      const terminal = terminalEvent(events);
-      if (!result.ok || result.exitCode !== 0 || terminal.status !== "succeeded") {
-        throw new Error(`${testCase.id}: ${terminal.label || result.stderr || "extract failed"}`);
-      }
-      verifyEmittedFiles(testCase, terminal);
-      const succeeded: BrowserFormatMatrixStep = {
-        command: `extract ceiling=${resolveMemoryCeilingBytes()} effectiveThreads=${terminal.effective_threads ?? "unknown"}`,
-        durationMs: Math.round(performance.now() - caseStartedAt),
-        name: testCase.id,
-        status: "succeeded",
-        terminalStatus: terminal.status,
-        timestamp: new Date().toISOString(),
-      };
-      steps.push(succeeded);
-      options.onStep?.(succeeded);
-      setActiveCase(null);
-    } catch (error) {
-      operationFailed = true;
-      setActiveCase(null);
-      const failed: BrowserFormatMatrixStep = {
-        command: "extract",
-        durationMs: Math.round(performance.now() - caseStartedAt),
-        error: error instanceof Error ? error.message : String(error),
-        name: testCase.id,
-        status: "failed",
-        timestamp: new Date().toISOString(),
-      };
-      steps.push(failed);
-      options.onStep?.(failed);
-      throw error;
-    } finally {
-      await cleanup().catch((error: unknown) => {
-        if (!operationFailed) throw error;
-      });
-    }
+    await runArchiveStressCase({ onEvent: options.onEvent, onStep: options.onStep, root, steps, testCase });
   }
 
   return {

@@ -133,6 +133,18 @@ const isIndex = (value) => typeof value === "number" && Number.isSafeInteger(val
 const isStringArray = (value) => Array.isArray(value) && value.every((item) => typeof item === "string");
 
 /**
+ * @param {unknown} fields
+ * @param {string} where
+ */
+const validateRawFields = (fields, where) => {
+  if (!fields || typeof fields !== "object" || Array.isArray(fields))
+    throw new Error(`${where} has invalid rawFields.`);
+  for (const [key, field] of Object.entries(fields)) {
+    if (typeof field !== "string") throw new Error(`${where} raw field ${key} is not a string.`);
+  }
+};
+
+/**
  * @param {unknown} value
  * @param {string} where
  * @returns {StoredCheat}
@@ -154,12 +166,7 @@ const validateStoredCheat = (value, where) => {
     throw new Error(`${where} has invalid importWarnings.`);
   }
   if (cheat.rawFields !== undefined) {
-    const fields = cheat.rawFields;
-    if (!fields || typeof fields !== "object" || Array.isArray(fields))
-      throw new Error(`${where} has invalid rawFields.`);
-    for (const [key, field] of Object.entries(fields)) {
-      if (typeof field !== "string") throw new Error(`${where} raw field ${key} is not a string.`);
-    }
+    validateRawFields(cheat.rawFields, where);
   }
   if (!isIndex(cheat.sourceIndex)) throw new Error(`${where} has an invalid index.`);
   return /** @type {StoredCheat} */ (cheat);
@@ -265,6 +272,23 @@ export const expandCheatShard = async (shard, sha256Hex) => {
 };
 
 /**
+ * The raw source fields the file stores: those {@link expandRawFields} cannot
+ * restore from the rest of the record.
+ * @param {RawFields} fields
+ * @returns {RawFields}
+ */
+const storedRawFields = (fields) => {
+  /** @type {RawFields} */
+  const rawFields = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (key === "desc" || key === "code") continue;
+    if (key === "enable" && value === "false") continue;
+    rawFields[key] = value;
+  }
+  return rawFields;
+};
+
+/**
  * Reduce a full record to what the file stores. Inverse of the expansion in
  * {@link expandCheatShard}; the builder calls it once per record.
  * @param {ExpandedCheat} record
@@ -280,13 +304,7 @@ export const storeCheat = (record) => {
   if ((record.rawFields.code ?? null) !== record.rawCode) {
     throw new Error(`${record.sourceFile} cheat ${record.sourceIndex}: rawCode differs from its code field.`);
   }
-  /** @type {RawFields} */
-  const rawFields = {};
-  for (const [key, value] of Object.entries(record.rawFields)) {
-    if (key === "desc" || key === "code") continue;
-    if (key === "enable" && value === "false") continue;
-    rawFields[key] = value;
-  }
+  const rawFields = storedRawFields(record.rawFields);
   return {
     ...(hasDesc ? { description: record.description } : {}),
     rawCode: record.rawCode,

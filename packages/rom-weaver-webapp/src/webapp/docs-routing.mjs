@@ -513,6 +513,22 @@ const DOC_SOURCES = Object.freeze([
   }),
   Object.freeze({
     audience: "browser",
+    englishSlug: "docs/extract-z3ds",
+    file: "pt-br/how-to/extract-z3ds-browser.md",
+    label: "Descompactar Z3DS em CCI (navegador)",
+    locale: "pt-BR",
+    slug: "docs/pt-br/extract-z3ds",
+  }),
+  Object.freeze({
+    audience: "browser",
+    englishSlug: "docs/convert-to-rvz",
+    file: "pt-br/how-to/convert-to-rvz-browser.md",
+    label: "Compactar ISO em RVZ (navegador)",
+    locale: "pt-BR",
+    slug: "docs/pt-br/convert-to-rvz",
+  }),
+  Object.freeze({
+    audience: "browser",
     englishSlug: "docs/extract-chd",
     file: "es/how-to/extract-chd-browser.md",
     label: "Descomprimir CHD (navegador)",
@@ -545,6 +561,22 @@ const DOC_SOURCES = Object.freeze([
   }),
   Object.freeze({
     audience: "browser",
+    englishSlug: "docs/extract-z3ds",
+    file: "es/how-to/extract-z3ds-browser.md",
+    label: "Descomprimir Z3DS a CCI (navegador)",
+    locale: "es",
+    slug: "docs/es/extract-z3ds",
+  }),
+  Object.freeze({
+    audience: "browser",
+    englishSlug: "docs/convert-to-rvz",
+    file: "es/how-to/convert-to-rvz-browser.md",
+    label: "Comprimir ISO a RVZ (navegador)",
+    locale: "es",
+    slug: "docs/es/convert-to-rvz",
+  }),
+  Object.freeze({
+    audience: "browser",
     englishSlug: "docs/extract-chd",
     file: "id/how-to/extract-chd-browser.md",
     label: "Ekstrak CHD ke ISO, BIN/CUE, atau GDI",
@@ -574,6 +606,22 @@ const DOC_SOURCES = Object.freeze([
     label: "Terapkan patch ROM",
     locale: "id",
     slug: "docs/id/apply-rom-patches",
+  }),
+  Object.freeze({
+    audience: "browser",
+    englishSlug: "docs/extract-z3ds",
+    file: "id/how-to/extract-z3ds-browser.md",
+    label: "Ubah Z3DS ke CCI",
+    locale: "id",
+    slug: "docs/id/extract-z3ds",
+  }),
+  Object.freeze({
+    audience: "browser",
+    englishSlug: "docs/convert-to-rvz",
+    file: "id/how-to/convert-to-rvz-browser.md",
+    label: "Ubah ISO ke RVZ",
+    locale: "id",
+    slug: "docs/id/convert-to-rvz",
   }),
 ]);
 

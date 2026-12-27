@@ -102,6 +102,23 @@ const readRecords = async (): Promise<Map<string, unknown>> => {
   }
 };
 
+const describeRecord = (gameId: string, value: unknown, present: ReadonlySet<string>): KeptRom => {
+  if (!isReadableRecord(value) || value.gameId !== gameId) {
+    return {
+      gameId,
+      fileName: isRecord(value) && typeof value.fileName === "string" ? value.fileName : gameId,
+      size: 0,
+      status: "unreadable",
+    };
+  }
+  return {
+    gameId,
+    fileName: value.fileName,
+    size: value.size,
+    status: present.has(value.storageName) ? "ready" : "removed",
+  };
+};
+
 const reconcile = async (): Promise<KeptRom[]> => {
   const records = await readRecords();
   const { names = [] } = await requestKeptRomFile({ action: "list" });
@@ -111,22 +128,9 @@ const reconcile = async (): Promise<KeptRom[]> => {
   const roms: KeptRom[] = [];
   for (const [gameId, value] of records) {
     if (isRecord(value) && typeof value.storageName === "string") referenced.add(value.storageName);
-    if (!isReadableRecord(value) || value.gameId !== gameId) {
-      unknownVersion = true;
-      roms.push({
-        gameId,
-        fileName: isRecord(value) && typeof value.fileName === "string" ? value.fileName : gameId,
-        size: 0,
-        status: "unreadable",
-      });
-      continue;
-    }
-    roms.push({
-      gameId,
-      fileName: value.fileName,
-      size: value.size,
-      status: present.has(value.storageName) ? "ready" : "removed",
-    });
+    const rom = describeRecord(gameId, value, present);
+    if (rom.status === "unreadable") unknownVersion = true;
+    roms.push(rom);
   }
   // Future records MAY reference files differently; an older app MUST preserve them.
   if (!unknownVersion) {

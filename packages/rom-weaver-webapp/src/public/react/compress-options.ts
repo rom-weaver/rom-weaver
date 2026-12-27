@@ -296,124 +296,102 @@ const resolveChdPanelMode = (settings: SettingsLike, source?: unknown): "cd" | "
   return resolvedMode === "cd" ? "cd" : "dvd";
 };
 
+/** The panel of a format with one codec: its codec field, the format's own fields, then the level. */
+const buildSingleCodecPanel = (
+  key: "rvzCodec" | "sevenZipCodec" | "zipCodec",
+  settings: SettingsLike,
+  formatFields: CompressField[] = [],
+): CompressPanelModel => {
+  const codec = editableStr(settings, key, COMPRESSION_DEFAULTS[key]);
+  const codecSummary = codec || COMPRESSION_DEFAULTS[key];
+  const levelOverridden = hasCompressionCodecLevelOverride(codec);
+  return {
+    fields: [
+      {
+        chip: codecChip(key, codecSummary, settings, levelOverridden),
+        info: FIELD_INFO[key],
+        key,
+        kind: "codec",
+        label: getSettingsLabel(key),
+        options: getCompressionCodecOptions(key),
+        placeholder: COMPRESSION_DEFAULTS[key],
+        value: codec,
+      },
+      ...formatFields,
+      levelField(settings, levelOverridden),
+    ],
+  };
+};
+
+/**
+ * GD-ROM media reuses the CD codec set; surface the engine-detected disc type
+ * so the output reflects the GD-vs-CD media the create will actually produce.
+ * The verdict comes from the Rust ingest/checksum identity pass (`metadata.format`),
+ * not a TS regex over the cue text / file name.
+ */
+const getChdDiscLabel = (source: SourceLike | undefined) => {
+  if (!source) return null;
+  // A staged generic-codec hint hides only an identity medium that contradicts it.
+  const stagedCodecMode = source.chdCodecMode;
+  const identityFormat = source.metadata?.format;
+  return !stagedCodecMode || discFormatToChdMode(identityFormat) === stagedCodecMode
+    ? getDiscFormatLabel(identityFormat)
+    : null;
+};
+
+const buildChdPanel = (settings: SettingsLike, source?: unknown): CompressPanelModel => {
+  const mode = resolveChdPanelMode(settings, source);
+  const discLabel = getChdDiscLabel(source as SourceLike | undefined);
+  const codecKey = mode === "cd" ? "chdCreateCdCodecs" : "chdCreateDvdCodecs";
+  const defaultCodecs = mode === "cd" ? CHD_CD_DEFAULT_CODECS : CHD_DVD_DEFAULT_CODECS;
+  const codecValue = mode ? editableStr(settings, codecKey, defaultCodecs) : "";
+  const codecSummary = codecValue || (mode ? defaultCodecs : "");
+  const levelOverridden = hasCompressionCodecLevelOverride(codecValue);
+  return {
+    fields: [
+      {
+        chip: codecChip(codecKey, codecSummary, settings, levelOverridden),
+        info: FIELD_INFO[codecKey],
+        key: codecKey,
+        kind: "codec",
+        label: getSettingsLabel(codecKey),
+        mono: true,
+        multiple: true,
+        options: getCompressionCodecOptions(codecKey),
+        placeholder: defaultCodecs,
+        suggestions: getCompressionCodecSuggestions(codecKey),
+        value: codecValue,
+      },
+      levelField(settings, levelOverridden),
+    ],
+    note: discLabel ?? undefined,
+  };
+};
+
 const buildCompressPanel = (format: string, settings: SettingsLike, source?: unknown): CompressPanelModel | null => {
   const normalized = String(format || "").toLowerCase();
 
   if (normalized === "zip") {
-    const codec = editableStr(settings, "zipCodec", COMPRESSION_DEFAULTS.zipCodec);
-    const codecSummary = codec || COMPRESSION_DEFAULTS.zipCodec;
-    const levelOverridden = hasCompressionCodecLevelOverride(codec);
-    const level = levelField(settings, levelOverridden);
-    return {
-      fields: [
-        {
-          chip: codecChip("zipCodec", codecSummary, settings, levelOverridden),
-          info: FIELD_INFO.zipCodec,
-          key: "zipCodec",
-          kind: "codec",
-          label: getSettingsLabel("zipCodec"),
-          options: getCompressionCodecOptions("zipCodec"),
-          placeholder: COMPRESSION_DEFAULTS.zipCodec,
-          value: codec,
-        },
-        level,
-      ],
-    };
+    return buildSingleCodecPanel("zipCodec", settings);
   }
   if (normalized === "7z") {
-    const codec = editableStr(settings, "sevenZipCodec", COMPRESSION_DEFAULTS.sevenZipCodec);
-    const codecSummary = codec || COMPRESSION_DEFAULTS.sevenZipCodec;
-    const levelOverridden = hasCompressionCodecLevelOverride(codec);
-    const level = levelField(settings, levelOverridden);
-    return {
-      fields: [
-        {
-          chip: codecChip("sevenZipCodec", codecSummary, settings, levelOverridden),
-          info: FIELD_INFO.sevenZipCodec,
-          key: "sevenZipCodec",
-          kind: "codec",
-          label: getSettingsLabel("sevenZipCodec"),
-          options: getCompressionCodecOptions("sevenZipCodec"),
-          placeholder: COMPRESSION_DEFAULTS.sevenZipCodec,
-          value: codec,
-        },
-        level,
-      ],
-    };
+    return buildSingleCodecPanel("sevenZipCodec", settings);
   }
   if (normalized === "rvz") {
-    const codec = editableStr(settings, "rvzCodec", COMPRESSION_DEFAULTS.rvzCodec);
-    const codecSummary = codec || COMPRESSION_DEFAULTS.rvzCodec;
-    const levelOverridden = hasCompressionCodecLevelOverride(codec);
-    const level = levelField(settings, levelOverridden);
-    return {
-      fields: [
-        {
-          chip: codecChip("rvzCodec", codecSummary, settings, levelOverridden),
-          info: FIELD_INFO.rvzCodec,
-          key: "rvzCodec",
-          kind: "codec",
-          label: getSettingsLabel("rvzCodec"),
-          options: getCompressionCodecOptions("rvzCodec"),
-          placeholder: COMPRESSION_DEFAULTS.rvzCodec,
-          value: codec,
-        },
-        {
-          info: FIELD_INFO.rvzBlockSize,
-          key: "rvzBlockSize",
-          kind: "text",
-          label: getSettingsLabel("rvzBlockSize"),
-          mono: true,
-          placeholder: String(COMPRESSION_DEFAULTS.rvzBlockSize),
-          value: str(settings, "rvzBlockSize"),
-        },
-        level,
-      ],
-    };
+    return buildSingleCodecPanel("rvzCodec", settings, [
+      {
+        info: FIELD_INFO.rvzBlockSize,
+        key: "rvzBlockSize",
+        kind: "text",
+        label: getSettingsLabel("rvzBlockSize"),
+        mono: true,
+        placeholder: String(COMPRESSION_DEFAULTS.rvzBlockSize),
+        value: str(settings, "rvzBlockSize"),
+      },
+    ]);
   }
   if (normalized === "chd") {
-    const mode = resolveChdPanelMode(settings, source);
-    // GD-ROM media reuses the CD codec set; surface the engine-detected disc type
-    // so the output reflects the GD-vs-CD media the create will actually produce.
-    // The verdict comes from the Rust ingest/checksum identity pass (`metadata.format`),
-    // not a TS regex over the cue text / file name.
-    // A staged generic-codec hint hides only an identity medium that contradicts it.
-    const stagedCodecMode = (source as SourceLike | undefined)?.chdCodecMode;
-    const identityFormat = (source as SourceLike | undefined)?.metadata?.format;
-    const discLabel =
-      source && (!stagedCodecMode || discFormatToChdMode(identityFormat) === stagedCodecMode)
-        ? getDiscFormatLabel(identityFormat)
-        : null;
-    const cd = editableStr(settings, "chdCreateCdCodecs", CHD_CD_DEFAULT_CODECS);
-    const dvd = editableStr(settings, "chdCreateDvdCodecs", CHD_DVD_DEFAULT_CODECS);
-    const codecKey = mode === "cd" ? "chdCreateCdCodecs" : "chdCreateDvdCodecs";
-    const codecValue = mode === "cd" ? cd : mode === "dvd" ? dvd : "";
-    const codecSummary =
-      codecValue || (mode === "cd" ? CHD_CD_DEFAULT_CODECS : mode === "dvd" ? CHD_DVD_DEFAULT_CODECS : "");
-    const levelOverridden = hasCompressionCodecLevelOverride(codecValue);
-    const level = levelField(settings, levelOverridden);
-    return {
-      fields: [
-        {
-          chip: codecChip(codecKey, codecSummary, settings, levelOverridden),
-          info: FIELD_INFO[codecKey],
-          key: codecKey,
-          kind: "codec",
-          label:
-            codecKey === "chdCreateCdCodecs"
-              ? getSettingsLabel("chdCreateCdCodecs")
-              : getSettingsLabel("chdCreateDvdCodecs"),
-          mono: true,
-          multiple: true,
-          options: getCompressionCodecOptions(codecKey),
-          placeholder: mode === "cd" ? CHD_CD_DEFAULT_CODECS : CHD_DVD_DEFAULT_CODECS,
-          suggestions: getCompressionCodecSuggestions(codecKey),
-          value: codecValue,
-        },
-        level,
-      ],
-      note: discLabel ?? undefined,
-    };
+    return buildChdPanel(settings, source);
   }
   if (normalized === "z3ds") {
     const level = levelField(settings);

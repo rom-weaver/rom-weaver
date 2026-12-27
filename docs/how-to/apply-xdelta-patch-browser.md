@@ -86,4 +86,4 @@ A disc image's output starts on a compressed disc format, such as **.chd**. [Cho
 - [Create a ROM patch](create-rom-patches.md): publish your own xdelta.
 - [xdelta and other formats compared](../explanation/patch-formats.md#xdelta-and-vcdiff): what xdelta records.
 - [Apply patches with the CLI](cli-apply.md): the same work from a terminal.
-- Other formats: [BPS](apply-bps-patch-browser.md), [IPS](apply-ips-patch-browser.md), [UPS](apply-ups-patch-browser.md), and [the rest](apply-rom-patches.md).
+- Other formats: [BPS](apply-bps-patch-browser.md), [IPS](apply-ips-patch-browser.md), and [UPS](apply-ups-patch-browser.md). For the rest, see [how to patch a ROM](apply-rom-patches.md).

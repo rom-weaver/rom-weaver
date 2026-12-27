@@ -5,7 +5,12 @@ import { getProgressEventPercent } from "../../presentation/workflow-presentatio
 import type { SourceRef } from "../../types/source.ts";
 import type { PatchFileInstance } from "../../types/workflow-internal.ts";
 import type { WorkflowRuntime } from "../../types/workflow-runtime-adapter.ts";
-import type { CreatePatchInput, CreatePatchResult, JsonValue } from "../../types/workflow-runtime-types.ts";
+import type {
+  CreatePatchInput,
+  CreatePatchResult,
+  JsonValue,
+  PublicOutput,
+} from "../../types/workflow-runtime-types.ts";
 import { toPublicOutput } from "../apply/patch-apply-service.ts";
 import {
   createSingleFileArchiveOutput,
@@ -38,67 +43,127 @@ const getCreateOutputName = (options: CreatePatchInput["options"]) =>
   sanitizeTypedOutputName(options?.output?.outputName);
 const { traceWorkflowStage, traceWorkflowStageBlock } = createWorkflowTracer("create");
 
+type CreateOptions = NonNullable<CreatePatchInput["options"]>;
+type CreateSourceRole = "original" | "modified";
+type CreateContext = { options: CreateOptions; runtime: WorkflowRuntime };
+
+const optionsForRole = (options: CreateOptions, role: CreateSourceRole) => ({
+  ...options,
+  onCandidatesFound: options.onCandidatesFound
+    ? (event: Parameters<NonNullable<typeof options.onCandidatesFound>>[0]) =>
+        options.onCandidatesFound?.({ ...event, role } as typeof event)
+    : undefined,
+});
+
+const prepareCreateSource = (
+  { options, runtime }: CreateContext,
+  source: SourceRef,
+  role: CreateSourceRole,
+  selectedArchiveEntry?: string,
+): Promise<CreateSourceInput> => {
+  if (!shouldPrepareWorkflowSource(source, options, selectedArchiveEntry)) {
+    traceWorkflowStage(options, "stage.skip", "source.prepare", role, {
+      reason: "direct source",
+      sourceName: getWorkflowSourceFileName(source, `${role}.bin`),
+    });
+    return Promise.resolve(source);
+  }
+  return traceWorkflowStageBlock(
+    options,
+    "source.prepare",
+    role,
+    () =>
+      prepareInputAssets(source, optionsForRole(options, role), 0, runtime, selectedArchiveEntry).then((assets) => {
+        const selected = getPrimaryInputAsset(assets);
+        if (!selected) throw new Error(`${role} source did not contain a patchable file`);
+        return selected.file;
+      }),
+    () => ({
+      selectedArchiveEntry,
+      sourceName: getWorkflowSourceFileName(source, `${role}.bin`),
+    }),
+  );
+};
+
+const createCompressedPatchOutput = async (
+  { options, runtime }: CreateContext,
+  patchFile: PatchFileInstance,
+  format: string,
+) => {
+  const compression = getArchiveOutputCompression(getCreateCompression(options), "create patch");
+  if (compression === "none") {
+    traceWorkflowStage(options, "stage.skip", "compress", "output", { reason: "output compression disabled" });
+    return toPublicOutput(patchFile, runtime);
+  }
+  return createSingleFileArchiveOutput({
+    compression,
+    entryFile: patchFile,
+    entryNameDetailKey: "patchEntryName",
+    fallbackEntryName: patchFile.fileName || `patch.${format}`,
+    options,
+    runtime,
+    trace: (operation, details) => traceWorkflowStageBlock(options, "compress", "output", operation, details),
+    unsupportedRuntimeMessage: "Patch output compression requires the rom-weaver wasm runtime",
+  });
+};
+
+/** Compress a created patch, or dispose the uncompressed one when that fails. */
+const compressCreatedPatch = async (
+  context: CreateContext,
+  patchFile: PatchFileInstance,
+  createdOutput: PublicOutput,
+  format: string,
+) => {
+  try {
+    return await createCompressedPatchOutput(context, patchFile, format);
+  } catch (error) {
+    // Compression deletes the uncompressed patch only once it has finished, and nothing else holds that file.
+    await Promise.resolve(createdOutput.dispose?.()).catch(() => undefined);
+    throw error;
+  }
+};
+
+const resolveCreateOutput = (
+  options: CreateOptions,
+  original: CreateSourceInput,
+  modified: CreateSourceInput | undefined,
+  format: string,
+) => {
+  const defaultPatchFileName = getDefaultCreatePatchOutputFileName(
+    getWorkflowSourceFileName(modified ?? original, modified ? "modified.bin" : "original.bin"),
+    format,
+  );
+  const requestedFileName = getCreateOutputName(options) || defaultPatchFileName;
+  const compression = getArchiveOutputCompression(getCreateCompression(options), "create patch");
+  const basePatchFileName =
+    compression !== "none" && hasArchiveFileName(requestedFileName, compression)
+      ? defaultPatchFileName
+      : requestedFileName;
+  return { basePatchFileName, compression };
+};
+
+const toKnownCrc32 = (value: string | undefined): string | undefined => {
+  const normalized = String(value || "")
+    .trim()
+    .toLowerCase();
+  return CRC32_HEX_REGEX.test(normalized) ? normalized : undefined;
+};
+
+/** The cheat-code source arguments, each absent when it is not set. */
+const getCodeArgs = (input: CreatePatchInput, codes: string[]) => ({
+  ...(codes.length ? { codes } : {}),
+  ...(input.codeKind ? { codeKind: input.codeKind } : {}),
+  ...(input.codeSystem ? { codeSystem: input.codeSystem } : {}),
+});
+
 const runCreateWorkflow = async (input: CreatePatchInput, runtime: WorkflowRuntime): Promise<CreatePatchResult> => {
   const options = input.options || {};
   requireOutputName(options.output?.outputName);
   const format = getCreateFormat(options);
-  const optionsForRole = (role: "original" | "modified") => ({
-    ...options,
-    onCandidatesFound: options.onCandidatesFound
-      ? (event: Parameters<NonNullable<typeof options.onCandidatesFound>>[0]) =>
-          options.onCandidatesFound?.({ ...event, role } as typeof event)
-      : undefined,
-  });
-  const prepareCreateSource = (
-    source: SourceRef,
-    role: "original" | "modified",
-    selectedArchiveEntry?: string,
-  ): Promise<CreateSourceInput> => {
-    if (!shouldPrepareWorkflowSource(source, options, selectedArchiveEntry)) {
-      traceWorkflowStage(options, "stage.skip", "source.prepare", role, {
-        reason: "direct source",
-        sourceName: getWorkflowSourceFileName(source, `${role}.bin`),
-      });
-      return Promise.resolve(source);
-    }
-    return traceWorkflowStageBlock(
-      options,
-      "source.prepare",
-      role,
-      () =>
-        prepareInputAssets(source, optionsForRole(role), 0, runtime, selectedArchiveEntry).then((assets) => {
-          const selected = getPrimaryInputAsset(assets);
-          if (!selected) throw new Error(`${role} source did not contain a patchable file`);
-          return selected.file;
-        }),
-      () => ({
-        selectedArchiveEntry,
-        sourceName: getWorkflowSourceFileName(source, `${role}.bin`),
-      }),
-    );
-  };
-
-  const createCompressedPatchOutput = async (patchFile: PatchFileInstance) => {
-    const compression = getArchiveOutputCompression(getCreateCompression(options), "create patch");
-    if (compression === "none") {
-      traceWorkflowStage(options, "stage.skip", "compress", "output", { reason: "output compression disabled" });
-      return toPublicOutput(patchFile, runtime);
-    }
-    return createSingleFileArchiveOutput({
-      compression,
-      entryFile: patchFile,
-      entryNameDetailKey: "patchEntryName",
-      fallbackEntryName: patchFile.fileName || `patch.${format}`,
-      options,
-      runtime,
-      trace: (operation, details) => traceWorkflowStageBlock(options, "compress", "output", operation, details),
-      unsupportedRuntimeMessage: "Patch output compression requires the rom-weaver wasm runtime",
-    });
-  };
-
+  const context: CreateContext = { options, runtime };
   const createPatchCapability = runtime.patch.createPatch;
   const shouldUseWorkerCreate = !!createPatchCapability;
-  const original = await prepareCreateSource(input.original, "original", input.selectedOriginalEntryName);
+  const original = await prepareCreateSource(context, input.original, "original", input.selectedOriginalEntryName);
 
   if (shouldUseWorkerCreate) {
     reportProgress(options, {
@@ -111,26 +176,14 @@ const runCreateWorkflow = async (input: CreatePatchInput, runtime: WorkflowRunti
     const codes = (input.codes || []).map((code) => String(code || "").trim()).filter((code) => !!code);
     const modified = codes.length
       ? undefined
-      : await prepareCreateSource(input.modified as SourceRef, "modified", input.selectedModifiedEntryName);
-    const defaultPatchFileName = getDefaultCreatePatchOutputFileName(
-      getWorkflowSourceFileName(modified ?? original, modified ? "modified.bin" : "original.bin"),
-      format,
-    );
-    const requestedFileName = getCreateOutputName(options) || defaultPatchFileName;
-    const compression = getArchiveOutputCompression(getCreateCompression(options), "create patch");
-    const basePatchFileName =
-      compression !== "none" && hasArchiveFileName(requestedFileName, compression)
-        ? defaultPatchFileName
-        : requestedFileName;
+      : await prepareCreateSource(context, input.modified as SourceRef, "modified", input.selectedModifiedEntryName);
+    const { basePatchFileName, compression } = resolveCreateOutput(options, original, modified, format);
     // Embed the source crc32 into the patch file name via Rust `--checksum-name`
     // (the engine owns the parse/embed; see patch_filename_checksum.rs) so
     // checksumless formats round trip a "right ROM?" guard back into apply/validate.
     // Pass the already-known crc32 so Rust need not re-read the original; it renames
     // the emitted file, which flows back as the output name.
-    const normalizedSourceCrc32 = String(input.originalCrc32 || "")
-      .trim()
-      .toLowerCase();
-    const sourceCrc32 = CRC32_HEX_REGEX.test(normalizedSourceCrc32) ? normalizedSourceCrc32 : undefined;
+    const sourceCrc32 = toKnownCrc32(input.originalCrc32);
     const result = await traceWorkflowStageBlock(
       options,
       "create",
@@ -140,9 +193,7 @@ const runCreateWorkflow = async (input: CreatePatchInput, runtime: WorkflowRunti
           checksumName: !!sourceCrc32,
           format,
           logLevel: getCreateLogLevel(options),
-          ...(codes.length ? { codes } : {}),
-          ...(input.codeKind ? { codeKind: input.codeKind } : {}),
-          ...(input.codeSystem ? { codeSystem: input.codeSystem } : {}),
+          ...getCodeArgs(input, codes),
           metadata: getCreateMetadata(options),
           ...(modified ? { modified: modified as SourceRef } : {}),
           onLog: options.onLog,
@@ -165,14 +216,7 @@ const runCreateWorkflow = async (input: CreatePatchInput, runtime: WorkflowRunti
       materializeBlob: false,
       preferExternalFilePath: true,
     });
-    let output: Awaited<ReturnType<typeof createCompressedPatchOutput>>;
-    try {
-      output = await createCompressedPatchOutput(patchFile);
-    } catch (error) {
-      // Compression deletes the uncompressed patch only once it has finished, and nothing else holds that file.
-      await Promise.resolve(result.output.dispose?.()).catch(() => undefined);
-      throw error;
-    }
+    const output = await compressCreatedPatch(context, patchFile, result.output, format);
     const compressionTimeMs = roundElapsedMs(output?.timing);
     return {
       format,

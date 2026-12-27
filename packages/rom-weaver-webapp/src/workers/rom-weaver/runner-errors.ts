@@ -56,10 +56,7 @@ const stripEngineDisplayTag = (
   return detail && !stripped.includes(detail) ? `${stripped}: ${detail}` : stripped;
 };
 
-const getRomWeaverFailureMessage = (
-  result: Partial<RomWeaverRunJsonResult> | null | undefined,
-  fallback = "rom-weaver operation failed",
-) => {
+const getLastFailedEventMessage = (result: Partial<RomWeaverRunJsonResult> | null | undefined): string | undefined => {
   const events = Array.isArray(result?.events) ? result.events : [];
   for (let index = events.length - 1; index >= 0; index -= 1) {
     const event = events[index];
@@ -67,12 +64,27 @@ const getRomWeaverFailureMessage = (
     const label = getRomWeaverRunEventLabel(event).trim();
     if (label) return event.error_code ? stripEngineDisplayTag(label, event.error_code, event.error_fields) : label;
   }
+  return undefined;
+};
 
+const getLastNonJsonLine = (result: Partial<RomWeaverRunJsonResult> | null | undefined): string | undefined => {
   const nonJsonLines = Array.isArray(result?.nonJsonLines) ? result.nonJsonLines : [];
   for (let index = nonJsonLines.length - 1; index >= 0; index -= 1) {
     const line = String(nonJsonLines[index] || "").trim();
     if (line) return line;
   }
+  return undefined;
+};
+
+const getRomWeaverFailureMessage = (
+  result: Partial<RomWeaverRunJsonResult> | null | undefined,
+  fallback = "rom-weaver operation failed",
+) => {
+  const eventMessage = getLastFailedEventMessage(result);
+  if (eventMessage !== undefined) return eventMessage;
+
+  const nonJsonLine = getLastNonJsonLine(result);
+  if (nonJsonLine !== undefined) return nonJsonLine;
 
   const errorMessage = describeError((result as { error?: unknown } | null | undefined)?.error, { context: true });
   if (errorMessage) return errorMessage;

@@ -13,6 +13,7 @@ import type { WorkflowRuntime } from "../../types/workflow-runtime-adapter.ts";
 import type { CreateWorkflowOptions, ProgressEvent, TrimInput } from "../../types/workflow-runtime-types.ts";
 import { getCompressionOutputExtension, isCompressionFormat } from "../compression/container-format-registry.ts";
 import { reidentifyAssetWhenLoaded } from "./apply-input-checksums.ts";
+import { storeCalculatedChecksums, storePrecomputedChecksums } from "./asset-checksum-results.ts";
 import { RomWeaverError } from "../errors.ts";
 import { identifiedOutputBaseName } from "../../presentation/identify-title.ts";
 import { getPrimaryInputAsset, type InputAsset, isChecksummableInputAsset } from "../input/input-assets.ts";
@@ -39,11 +40,6 @@ import {
   cloneRomType,
   getInputAssetChecksums,
   getPatchFilePrecomputedChecksumMs,
-  getPatchFilePrecomputedChecksums,
-  getPatchFilePrecomputedChecksumVariants,
-  getPatchFilePrecomputedIdentification,
-  getPatchFilePrecomputedIdentifyRetry,
-  getPatchFilePrecomputedRomType,
 } from "./staged-source-checksums.ts";
 
 type SourceStatus = TrimWorkflowSourceState["status"];
@@ -347,17 +343,8 @@ class TrimWorkflowController<TSource, TDestination> extends BaseWorkflowControll
       const asset = assets[index];
       if (!(asset?.file && isChecksummableInputAsset(asset))) continue;
       if (asset.checksums) continue;
-      const precomputed = getPatchFilePrecomputedChecksums(asset.file);
-      if (precomputed) {
-        asset.checksums = precomputed;
-        asset.checksumVariants = getPatchFilePrecomputedChecksumVariants(asset.file);
-        asset.identification = getPatchFilePrecomputedIdentification(asset.file);
-        asset.romType = getPatchFilePrecomputedRomType(asset.file);
-        asset.checksumTimeMs = getPatchFilePrecomputedChecksumMs(asset.file) ?? 0;
-        const precomputedRetry = getPatchFilePrecomputedIdentifyRetry(asset.file);
-        if (precomputedRetry) this.reidentifyWhenLoaded(stage, asset, precomputedRetry);
-        continue;
-      }
+      const reidentify = (retry: Promise<boolean>) => this.reidentifyWhenLoaded(stage, asset, retry);
+      if (storePrecomputedChecksums(asset, getPatchFilePrecomputedChecksumMs(asset.file) ?? 0, reidentify)) continue;
       const checksumStartedAt = Date.now();
       const checksumResult = await calculateStandardInputChecksumsForFile({
         emitProgress: (event) => this.emitProgress(event),
@@ -371,12 +358,8 @@ class TrimWorkflowController<TSource, TDestination> extends BaseWorkflowControll
         state: getAssetChecksumState(asset, stage, index),
         workflow: "trim",
       });
-      asset.checksums = checksumResult.checksums;
-      asset.checksumVariants = checksumResult.variants;
-      asset.identification = checksumResult.identification;
-      asset.romType = checksumResult.romType;
-      asset.checksumTimeMs = Date.now() - checksumStartedAt;
-      if (checksumResult.identifyRetry) this.reidentifyWhenLoaded(stage, asset, checksumResult.identifyRetry);
+      storeCalculatedChecksums(asset, checksumResult, checksumStartedAt);
+      if (checksumResult.identifyRetry) reidentify(checksumResult.identifyRetry);
     }
     const primaryAsset = getPrimaryInputAsset(assets);
     const primaryChecksums = getInputAssetChecksums(primaryAsset);

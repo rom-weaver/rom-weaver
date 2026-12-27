@@ -121,6 +121,98 @@ const applyCodecSelection = (
   };
 };
 
+/** The part of the page on screen, which a phone keyboard or pinch zoom makes smaller than the window. */
+const getVisibleViewport = () => {
+  const viewport = globalThis.visualViewport;
+  return {
+    height: viewport?.height ?? globalThis.innerHeight,
+    left: viewport?.offsetLeft ?? 0,
+    top: viewport?.offsetTop ?? 0,
+    width: viewport?.width ?? globalThis.innerWidth,
+  };
+};
+
+/** The lowest the list may reach under the field: the viewport's end, or the first action button below the field. */
+const getBelowBoundary = (rect: DOMRect, viewportHeight: number): number => {
+  let belowBoundary = viewportHeight - DROPDOWN_MARGIN;
+  if (typeof document === "undefined") return belowBoundary;
+  for (const blocker of document.querySelectorAll(ACTION_BLOCKER_SELECTOR)) {
+    const blockerRect = blocker.getBoundingClientRect();
+    const overlapsHorizontally = blockerRect.right > rect.left && blockerRect.left < rect.right;
+    if (overlapsHorizontally && blockerRect.top >= rect.bottom && blockerRect.top < belowBoundary) {
+      belowBoundary = blockerRect.top - DROPDOWN_MARGIN;
+    }
+  }
+  return belowBoundary;
+};
+
+/** Where the option list goes for a field at `rect`, and how tall it may be. */
+const layOutDropdown = (
+  rect: DOMRect,
+  optionCount: number,
+  measuredHeight: number | undefined,
+): { frame: DropdownFrame; placement: DropdownPlacement } => {
+  const viewport = getVisibleViewport();
+  const belowBoundary = getBelowBoundary(rect, viewport.height);
+  const spaceBelow = belowBoundary - rect.bottom;
+  const spaceAbove = rect.top - DROPDOWN_MARGIN;
+  const placement: DropdownPlacement = spaceBelow < DROPDOWN_MIN_HEIGHT && spaceAbove > spaceBelow ? "above" : "below";
+  const availableSpace = Math.max(
+    DROPDOWN_MIN_HEIGHT,
+    placement === "above" ? spaceAbove - DROPDOWN_GAP : spaceBelow - DROPDOWN_GAP,
+  );
+  const maxHeight = Math.min(DROPDOWN_MAX_HEIGHT, availableSpace);
+  const estimatedContentHeight = Math.max(
+    OPTION_ROW_HEIGHT + OPTION_LIST_CHROME_HEIGHT,
+    optionCount * OPTION_ROW_HEIGHT + OPTION_LIST_CHROME_HEIGHT,
+  );
+  const contentHeight = Math.min(DROPDOWN_MAX_HEIGHT, measuredHeight ?? estimatedContentHeight);
+  const placementHeight = Math.min(maxHeight, contentHeight);
+  const top =
+    placement === "above"
+      ? viewport.top + Math.max(DROPDOWN_MARGIN, rect.top - DROPDOWN_GAP - placementHeight)
+      : viewport.top + Math.min(rect.bottom + DROPDOWN_GAP, belowBoundary - placementHeight);
+  const left =
+    viewport.left + Math.max(DROPDOWN_MARGIN, Math.min(rect.left, viewport.width - DROPDOWN_MARGIN - rect.width));
+  return {
+    frame: {
+      left: Math.round(left),
+      maxHeight: Math.round(maxHeight),
+      top: Math.round(top),
+      width: Math.round(rect.width),
+    },
+    placement,
+  };
+};
+
+const isInVisibleViewport = (rect: DOMRect | undefined): boolean => {
+  const viewport = getVisibleViewport();
+  return (
+    !!rect &&
+    rect.top >= viewport.top + DROPDOWN_MARGIN &&
+    rect.bottom <= viewport.top + viewport.height - DROPDOWN_MARGIN &&
+    rect.left >= viewport.left + DROPDOWN_MARGIN &&
+    rect.right <= viewport.left + viewport.width - DROPDOWN_MARGIN
+  );
+};
+
+const getDropdownStyle = (frame: DropdownFrame | null): CSSProperties | undefined =>
+  frame
+    ? {
+        left: frame.left,
+        maxHeight: frame.maxHeight,
+        position: "fixed",
+        top: frame.top,
+        width: frame.width,
+        zIndex: 10000,
+      }
+    : undefined;
+
+const getPortalTarget = (input: HTMLInputElement | null): Element | null => {
+  if (typeof document === "undefined") return null;
+  return input?.closest("dialog, main, [role=dialog], [role=region]") ?? document.body;
+};
+
 const getSuggestionValue = (option: CompressionCodecOption): string => option.value;
 const getSuggestionSearchText = (option: CompressionCodecOption): string =>
   `${option.label} ${option.value} ${option.searchText || ""}`.toLowerCase();
@@ -187,48 +279,9 @@ const CodecCombobox = ({
     (measuredHeight?: number) => {
       const rect = inputRef.current?.getBoundingClientRect();
       if (!rect) return;
-      const viewport = globalThis.visualViewport;
-      const viewportTop = viewport?.offsetTop ?? 0;
-      const viewportLeft = viewport?.offsetLeft ?? 0;
-      const viewportHeight = viewport?.height ?? globalThis.innerHeight;
-      const viewportWidth = viewport?.width ?? globalThis.innerWidth;
-      let belowBoundary = viewportHeight - DROPDOWN_MARGIN;
-      if (typeof document !== "undefined") {
-        for (const blocker of document.querySelectorAll(ACTION_BLOCKER_SELECTOR)) {
-          const blockerRect = blocker.getBoundingClientRect();
-          const overlapsHorizontally = blockerRect.right > rect.left && blockerRect.left < rect.right;
-          if (overlapsHorizontally && blockerRect.top >= rect.bottom && blockerRect.top < belowBoundary) {
-            belowBoundary = blockerRect.top - DROPDOWN_MARGIN;
-          }
-        }
-      }
-      const spaceBelow = belowBoundary - rect.bottom;
-      const spaceAbove = rect.top - DROPDOWN_MARGIN;
-      const nextPlacement = spaceBelow < DROPDOWN_MIN_HEIGHT && spaceAbove > spaceBelow ? "above" : "below";
-      const availableSpace = Math.max(
-        DROPDOWN_MIN_HEIGHT,
-        nextPlacement === "above" ? spaceAbove - DROPDOWN_GAP : spaceBelow - DROPDOWN_GAP,
-      );
-      const maxHeight = Math.min(DROPDOWN_MAX_HEIGHT, availableSpace);
-      const estimatedContentHeight = Math.max(
-        OPTION_ROW_HEIGHT + OPTION_LIST_CHROME_HEIGHT,
-        filteredSuggestions.length * OPTION_ROW_HEIGHT + OPTION_LIST_CHROME_HEIGHT,
-      );
-      const contentHeight = Math.min(DROPDOWN_MAX_HEIGHT, measuredHeight ?? estimatedContentHeight);
-      const placementHeight = Math.min(maxHeight, contentHeight);
-      const top =
-        nextPlacement === "above"
-          ? viewportTop + Math.max(DROPDOWN_MARGIN, rect.top - DROPDOWN_GAP - placementHeight)
-          : viewportTop + Math.min(rect.bottom + DROPDOWN_GAP, belowBoundary - placementHeight);
-      const left =
-        viewportLeft + Math.max(DROPDOWN_MARGIN, Math.min(rect.left, viewportWidth - DROPDOWN_MARGIN - rect.width));
+      const { frame, placement: nextPlacement } = layOutDropdown(rect, filteredSuggestions.length, measuredHeight);
       setPlacement(nextPlacement);
-      setDropdownFrame({
-        left: Math.round(left),
-        maxHeight: Math.round(maxHeight),
-        top: Math.round(top),
-        width: Math.round(rect.width),
-      });
+      setDropdownFrame(frame);
     },
     [filteredSuggestions.length],
   );
@@ -273,19 +326,9 @@ const CodecCombobox = ({
 
   const focusInputIntoView = () => {
     const input = inputRef.current;
-    const rect = input?.getBoundingClientRect();
-    const viewport = globalThis.visualViewport;
-    const viewportTop = viewport?.offsetTop ?? 0;
-    const viewportLeft = viewport?.offsetLeft ?? 0;
-    const viewportHeight = viewport?.height ?? globalThis.innerHeight;
-    const viewportWidth = viewport?.width ?? globalThis.innerWidth;
-    const alreadyVisible =
-      rect &&
-      rect.top >= viewportTop + DROPDOWN_MARGIN &&
-      rect.bottom <= viewportTop + viewportHeight - DROPDOWN_MARGIN &&
-      rect.left >= viewportLeft + DROPDOWN_MARGIN &&
-      rect.right <= viewportLeft + viewportWidth - DROPDOWN_MARGIN;
-    if (!alreadyVisible) input?.scrollIntoView({ block: "center", inline: "nearest" });
+    if (!isInVisibleViewport(input?.getBoundingClientRect())) {
+      input?.scrollIntoView({ block: "center", inline: "nearest" });
+    }
     for (const delay of [80, 220, 420]) {
       globalThis.setTimeout(syncViewportPosition, delay);
     }
@@ -375,23 +418,13 @@ const CodecCombobox = ({
     return () => cancelAnimationFrame(frame);
   }, [visible, updateDropdownFrame]);
 
-  const dropdownStyle: CSSProperties | undefined = dropdownFrame
-    ? {
-        left: dropdownFrame.left,
-        maxHeight: dropdownFrame.maxHeight,
-        position: "fixed",
-        top: dropdownFrame.top,
-        width: dropdownFrame.width,
-        zIndex: 10000,
-      }
-    : undefined;
   const dropdown = visible ? (
     <div
       className={placement === "above" ? "codec-combobox-list above" : "codec-combobox-list"}
       id={listboxId}
       ref={listRef}
       role="listbox"
-      style={dropdownStyle}
+      style={getDropdownStyle(dropdownFrame)}
     >
       {filteredSuggestions.map((option, index) => (
         <div
@@ -412,10 +445,7 @@ const CodecCombobox = ({
       ))}
     </div>
   ) : null;
-  const portalTarget =
-    typeof document === "undefined"
-      ? null
-      : (inputRef.current?.closest("dialog, main, [role=dialog], [role=region]") ?? document.body);
+  const portalTarget = getPortalTarget(inputRef.current);
 
   return (
     <div className="codec-combobox">

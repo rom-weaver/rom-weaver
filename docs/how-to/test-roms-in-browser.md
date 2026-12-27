@@ -49,6 +49,8 @@ A Sony PlayStation, Sega Mega Drive, or Genesis CHD opens without extraction. So
 
 A CHD for any other platform, including Saturn, is extracted first. A `.chd` inside a ZIP or 7z archive works too. It is extracted into one track file, except a PlayStation 2 CHD while alpha tools are on.
 
+A Saturn disc with more than one track, from a CHD or an archive, reaches the player as a ZIP of its cue sheet and tracks. The core needs the cue sheet to find the CD audio. The player unpacks the ZIP into memory, so such a disc needs more memory than a single-track one.
+
 A GameCube game runs on the Dolphin core. Add its disc image or DOL file; [Browser emulator support](../reference/formats.md#browser-emulator-support) lists the accepted formats and limits.
 
 Nintendo 3DS and PlayStation 2 support are unfinished alpha features and are off by default. To try them, open **Settings** and turn on **Enable alpha tools**. With it off, 3DS games, PlayStation 2 discs, and PlayStation 2 saves do not load in the Emulator.

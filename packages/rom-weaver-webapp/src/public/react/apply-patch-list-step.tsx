@@ -35,6 +35,112 @@ const getCheatOrder = (entries: MixedEntry[], disabledFlags?: readonly boolean[]
   return order;
 };
 
+type CheatPosition = { id: string; position: number };
+
+/** Places each cheat card before the patch it was dragged to; an unplaced one follows the patches. */
+const mixListEntries = (
+  cheatIds: readonly string[],
+  cheatOrder: readonly CheatPosition[],
+  patchCount: number,
+): MixedEntry[] => {
+  const currentCheatIds = new Set(cheatIds);
+  const orderedCheatIds = [
+    ...cheatOrder.filter(({ id }) => currentCheatIds.has(id)).map(({ id }) => id),
+    ...cheatIds.filter((id) => !cheatOrder.some((entry) => entry.id === id)),
+  ];
+  const cheatPositions = new Map(cheatOrder.map(({ id, position }) => [id, Math.min(position, patchCount)]));
+  const mixedEntries: MixedEntry[] = [];
+  for (let position = 0; position <= patchCount; position += 1) {
+    for (const id of orderedCheatIds) {
+      if ((cheatPositions.get(id) ?? patchCount) === position) mixedEntries.push({ kind: "cheat", id });
+    }
+    if (position < patchCount) mixedEntries.push({ kind: "patch", index: position });
+  }
+  return mixedEntries;
+};
+
+/** The first patch in the chain has no previous output, so its "previous" is the ROM. */
+const resolveBasisChoice = (basis: PatchInputBasis, isChainInput: boolean): PatchInputBasis =>
+  isChainInput && basis === "previous" ? "base" : basis;
+
+const describePredecessors = (
+  predecessors: readonly PatchStackItemState[],
+  weaveMeta: readonly (WeavePatchMeta | undefined)[] | undefined,
+) =>
+  predecessors.map((predecessor, predecessorIndex) => {
+    const predecessorMeta = weaveMeta?.[predecessorIndex];
+    return {
+      id: predecessorMeta?.id,
+      label: predecessorMeta?.name || predecessor.fileName || `Patch ${predecessorIndex + 1}`,
+      outputChecks: predecessorMeta?.outputChecks,
+    };
+  });
+
+const PatchCountMeta = ({
+  disabledCount,
+  enabledBytes,
+  enabledCount,
+}: {
+  disabledCount: number;
+  enabledBytes: number;
+  enabledCount: number;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <>
+      <span className="rb mono">{localizer.messageCount("ui.patch.fileCount", enabledCount)}</span>
+      {disabledCount ? (
+        <span className="rb mono muted">{localizer.messageCount("ui.patch.disabledCount", disabledCount)}</span>
+      ) : null}
+      {enabledBytes ? <span className="rb mono">{formatByteSize(enabledBytes)}</span> : null}
+    </>
+  );
+};
+
+/**
+ * One list-level order warning: the first enabled patch whose input matches a patch it
+ * does not follow. Fixing one link re-plans the chain; any remaining break surfaces next.
+ */
+const PatchOrderNote = ({
+  disabledFlags,
+  enabledIndexes,
+  patches,
+  patchStack,
+}: {
+  disabledFlags?: readonly boolean[];
+  enabledIndexes: readonly number[];
+  patches: readonly PatchStackItemState[];
+  patchStack: PatcherStackController;
+}) => {
+  const localizer = useUiLocalizer();
+  const outOfOrder = patches.findIndex(
+    (item, index) => !disabledFlags?.[index] && item.chainVerdict?.expectedPredecessor !== undefined,
+  );
+  if (outOfOrder < 0) return null;
+  const predecessorPosition = patches[outOfOrder]?.chainVerdict?.expectedPredecessor ?? -1;
+  const predecessorIndex = enabledIndexes[predecessorPosition] ?? -1;
+  if (predecessorIndex < 0) return null;
+  const patchName = patches[outOfOrder]?.fileName || `patch ${outOfOrder + 1}`;
+  const predecessorName = patches[predecessorIndex]?.fileName || `patch ${predecessorIndex + 1}`;
+  const destination = outOfOrder < predecessorIndex ? predecessorIndex : predecessorIndex + 1;
+  return (
+    <p aria-live="polite" className="patch-off-note" id="rom-weaver-patch-order-note">
+      <TriangleAlert aria-hidden="true" />
+      <span>
+        {localizer.message("ui.chain.orderNote", { patch: patchName, predecessor: predecessorName })}{" "}
+        <button
+          className="btn ghost slim"
+          id="rom-weaver-button-fix-patch-order"
+          onClick={() => patchStack.reorder(outOfOrder, destination)}
+          type="button"
+        >
+          {localizer.message("ui.chain.fixOrder")}
+        </button>
+      </span>
+    </p>
+  );
+};
+
 const commonPatchMetaValue = (
   weaveMeta: readonly (WeavePatchMeta | undefined)[],
   field: "author" | "version",
@@ -218,7 +324,7 @@ const ApplyPatchListStep = ({
   wrongRomRecovery?: WrongRomRecovery;
 }) => {
   const [bulkEditing, setBulkEditing] = useState(false);
-  const [cheatOrder, setCheatOrder] = useState<Array<{ id: string; position: number }>>([]);
+  const [cheatOrder, setCheatOrder] = useState<CheatPosition[]>([]);
   const bulkEditButtonRef = useRef<HTMLButtonElement>(null);
   const closeBulkEditor = () => {
     setBulkEditing(false);
@@ -226,22 +332,14 @@ const ApplyPatchListStep = ({
   };
   const total = patches.length;
   const cheatCards = cheats?.cards || [];
-  const currentCheatIds = new Set(cheatCards.map(({ record }) => record.id));
-  const orderedCheatIds = [
-    ...cheatOrder.filter(({ id }) => currentCheatIds.has(id)).map(({ id }) => id),
-    ...cheatCards.map(({ record }) => record.id).filter((id) => !cheatOrder.some((entry) => entry.id === id)),
-  ];
-  const cheatPositions = new Map(cheatOrder.map(({ id, position }) => [id, Math.min(position, total)]));
-  const mixedEntries: Array<{ kind: "patch"; index: number } | { kind: "cheat"; id: string }> = [];
-  for (let position = 0; position <= total; position += 1) {
-    for (const id of orderedCheatIds) {
-      if ((cheatPositions.get(id) ?? total) === position) mixedEntries.push({ kind: "cheat", id });
-    }
-    if (position < total) mixedEntries.push({ kind: "patch", index: position });
-  }
+  const mixedEntries = mixListEntries(
+    cheatCards.map(({ record }) => record.id),
+    cheatOrder,
+    total,
+  );
   const visibleEntries = mixedEntries;
   const canReorder = visibleEntries.length > 1 && patches.every((item) => item.progress || item.canRemove);
-  const publishCheatOrder = (entries: typeof mixedEntries) => {
+  const publishCheatOrder = (entries: MixedEntry[]) => {
     cheats?.onOrderChange(getCheatOrder(entries, disabledFlags));
   };
   const reorderMixed = (from: number, to: number) => {
@@ -250,7 +348,7 @@ const ApplyPatchListStep = ({
     if (!moved) return;
     if (cheats) {
       let patchPosition = 0;
-      const nextOrder: Array<{ id: string; position: number }> = [];
+      const nextOrder: CheatPosition[] = [];
       for (const entry of next) {
         if (entry.kind === "patch") patchPosition += 1;
         else nextOrder.push({ id: entry.id, position: patchPosition });
@@ -277,7 +375,7 @@ const ApplyPatchListStep = ({
   useEffect(() => {
     const snapshot = JSON.parse(cheatOrderKey) as {
       hasCheats: boolean;
-      entries: typeof mixedEntries;
+      entries: MixedEntry[];
       disabledFlags?: readonly boolean[];
     };
     if (!snapshot.hasCheats) return;
@@ -307,6 +405,20 @@ const ApplyPatchListStep = ({
       ),
   );
   const localizer = useUiLocalizer();
+  const renderCheatEntry = (id: string, orderIndex: number) => {
+    const cheat = cheatCards.find(({ record }) => record.id === id);
+    return cheat ? (
+      <Fragment key={`cheat:${id}`}>
+        {cheats?.renderCard(
+          cheat,
+          reorderList.displayIndex(orderIndex) + 1,
+          canReorder,
+          reorderList.handleProps(orderIndex),
+          reorderList.rowProps(orderIndex),
+        )}
+      </Fragment>
+    ) : null;
+  };
   return (
     <StepSection
       fault={fault}
@@ -342,13 +454,7 @@ const ApplyPatchListStep = ({
       }
       meta={
         total > 0 ? (
-          <>
-            <span className="rb mono">{localizer.messageCount("ui.patch.fileCount", enabledCount)}</span>
-            {disabledCount ? (
-              <span className="rb mono muted">{localizer.messageCount("ui.patch.disabledCount", disabledCount)}</span>
-            ) : null}
-            {enabledBytes ? <span className="rb mono">{formatByteSize(enabledBytes)}</span> : null}
-          </>
+          <PatchCountMeta disabledCount={disabledCount} enabledBytes={enabledBytes} enabledCount={enabledCount} />
         ) : undefined
       }
       num="3"
@@ -378,43 +484,28 @@ const ApplyPatchListStep = ({
         ref={reorderList.containerRef}
       >
         {visibleEntries.map((entry, orderIndex) => {
-          if (entry.kind === "cheat") {
-            const cheat = cheatCards.find(({ record }) => record.id === entry.id);
-            return cheat ? (
-              <Fragment key={`cheat:${entry.id}`}>
-                {cheats?.renderCard(
-                  cheat,
-                  reorderList.displayIndex(orderIndex) + 1,
-                  canReorder,
-                  reorderList.handleProps(orderIndex),
-                  reorderList.rowProps(orderIndex),
-                )}
-              </Fragment>
-            ) : null;
-          }
+          if (entry.kind === "cheat") return renderCheatEntry(entry.id, orderIndex);
           const index = entry.index;
           const item = patches[index];
           if (!item) return null;
+          const meta = weaveMeta?.[index];
+          const hasImplicitPredecessor = implicitPredecessors[index] ?? false;
           return (
             <PatchCard
-              basisChoice={
-                index === chainInputIndex && (weaveMeta?.[index]?.basis || patchInputBasis) === "previous"
-                  ? "base"
-                  : weaveMeta?.[index]?.basis || patchInputBasis
-              }
+              basisChoice={resolveBasisChoice(meta?.basis || patchInputBasis, index === chainInputIndex)}
               basisDisabled={patchInputBasisDisabled}
               weaveSessionMatches={weaveSessionMatches}
               canReorder={canReorder}
               chainChip={chainChipText(
                 item,
-                implicitPredecessors[index] ?? false,
+                hasImplicitPredecessor,
                 enabledIndexes,
                 localizer,
                 patches.map((patch, patchIndex) => weaveMeta?.[patchIndex]?.name || patch.fileName),
               )}
               expectedRomName={expectedRomName}
               handleProps={reorderList.handleProps(orderIndex)}
-              hasImplicitPredecessor={implicitPredecessors[index] ?? false}
+              hasImplicitPredecessor={hasImplicitPredecessor}
               index={index}
               orderIndex={orderIndex}
               isChainInput={index === chainInputIndex}
@@ -422,7 +513,7 @@ const ApplyPatchListStep = ({
               isDisabled={!!disabledFlags?.[index]}
               item={item}
               key={item.key ?? `${index}:${item.fileName}`}
-              meta={weaveMeta?.[index]}
+              meta={meta}
               onBasisChange={(basis) => onPatchInputBasisChange?.(index, basis)}
               onDraftValidityChange={(error) => onDraftValidityChange?.(index, error)}
               onMetaChange={onWeaveMetaChange ? (updates) => onWeaveMetaChange(index, updates) : undefined}
@@ -431,14 +522,7 @@ const ApplyPatchListStep = ({
               outputCheckHint={!!weaveOutputCheckHint && index === chainOutputIndex}
               overrideAvailable={overrideAvailable}
               patchStack={patchStack}
-              predecessors={patches.slice(0, index).map((predecessor, predecessorIndex) => {
-                const predecessorMeta = weaveMeta?.[predecessorIndex];
-                return {
-                  id: predecessorMeta?.id,
-                  label: predecessorMeta?.name || predecessor.fileName || `Patch ${predecessorIndex + 1}`,
-                  outputChecks: predecessorMeta?.outputChecks,
-                };
-              })}
+              predecessors={describePredecessors(patches.slice(0, index), weaveMeta)}
               previousBasisAvailable={index !== chainInputIndex}
               position={reorderList.displayIndex(orderIndex) + 1}
               romActuals={item.targetValue ? romActualsById?.get(item.targetValue) : undefined}
@@ -453,36 +537,14 @@ const ApplyPatchListStep = ({
         })}
       </div>
       {cheats?.controls}
-      {(() => {
-        // One list-level order warning: the first enabled patch whose input matches a patch it
-        // does not follow. Fixing one link re-plans the chain; any remaining break surfaces next.
-        const outOfOrder = patches.findIndex(
-          (item, index) => !disabledFlags?.[index] && item.chainVerdict?.expectedPredecessor !== undefined,
-        );
-        if (outOfOrder < 0 || !canReorder) return null;
-        const predecessorPosition = patches[outOfOrder]?.chainVerdict?.expectedPredecessor ?? -1;
-        const predecessorIndex = enabledIndexes[predecessorPosition] ?? -1;
-        if (predecessorIndex < 0) return null;
-        const patchName = patches[outOfOrder]?.fileName || `patch ${outOfOrder + 1}`;
-        const predecessorName = patches[predecessorIndex]?.fileName || `patch ${predecessorIndex + 1}`;
-        const destination = outOfOrder < predecessorIndex ? predecessorIndex : predecessorIndex + 1;
-        return (
-          <p aria-live="polite" className="patch-off-note" id="rom-weaver-patch-order-note">
-            <TriangleAlert aria-hidden="true" />
-            <span>
-              {localizer.message("ui.chain.orderNote", { patch: patchName, predecessor: predecessorName })}{" "}
-              <button
-                className="btn ghost slim"
-                id="rom-weaver-button-fix-patch-order"
-                onClick={() => patchStack.reorder(outOfOrder, destination)}
-                type="button"
-              >
-                {localizer.message("ui.chain.fixOrder")}
-              </button>
-            </span>
-          </p>
-        );
-      })()}
+      {canReorder ? (
+        <PatchOrderNote
+          disabledFlags={disabledFlags}
+          enabledIndexes={enabledIndexes}
+          patches={patches}
+          patchStack={patchStack}
+        />
+      ) : null}
       {notice}
     </StepSection>
   );

@@ -66,6 +66,14 @@ const componentChecks = (component: ParsedIdentifyExpectedComponent): ParsedWeav
   return { checksums, ...(component.size > 0 ? { size: component.size } : {}) };
 };
 
+const memberChecks = (
+  components: readonly ParsedIdentifyExpectedComponent[],
+  member: string,
+): ParsedWeaveChecks | undefined => {
+  const component = memberComponent(components, member);
+  return component ? componentChecks(component) : undefined;
+};
+
 /** Lane identity: the target selector decides which entries share a lane. */
 const laneKey = (target: NonNullable<WeaveApplySession["entries"][number]["target"]>): string => JSON.stringify(target);
 
@@ -91,9 +99,7 @@ const fillMemberLaneChecks = (
     if (seenLanes.has(key)) continue;
     seenLanes.add(key);
     if (entry.input || entry.inputChecks) continue;
-    const component = memberComponent(components, target.member);
-    if (!component) continue;
-    const checks = componentChecks(component);
+    const checks = memberChecks(components, target.member);
     if (checks) fills.set(index, checks);
   }
   return fills;

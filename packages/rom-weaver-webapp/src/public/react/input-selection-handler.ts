@@ -38,6 +38,15 @@ const parseHostSelectionRequest = (
   }
 };
 
+const readHostPrompt = (requestJson: string) => {
+  const parsed = parseHostSelectionRequest(requestJson);
+  return {
+    heading: String(parsed?.heading || "Select an entry"),
+    multiSelect: parsed?.mode === "many",
+    rawCandidates: Array.isArray(parsed?.candidates) ? parsed.candidates : [],
+  };
+};
+
 const createHostSelectionCandidates = (
   rawCandidates: Array<{ label?: string; value?: string; size?: number | null }>,
 ): SelectionCandidate[] =>
@@ -50,6 +59,16 @@ const createHostSelectionCandidates = (
     ...(typeof candidate?.size === "number" && Number.isFinite(candidate.size) ? { size: candidate.size } : {}),
     type: "file",
   }));
+
+const resolveSelectedIndexes = (
+  choice: CandidateSelectionChoice,
+  candidates: SelectionCandidate[],
+  multiSelect: boolean,
+): number[] => {
+  // Multi-select choices carry the full ordered set in `ids`; single-select uses `id`.
+  const chosenIds = multiSelect && Array.isArray(choice?.ids) ? choice.ids : [choice?.id];
+  return chosenIds.map((id) => candidates.findIndex((candidate) => candidate.id === id)).filter((index) => index >= 0);
+};
 
 /** Routes host prompts to the active mounted form, with a last-registered fallback for embeds. */
 const selectionHandlers = new Map<string, SelectCandidateFile>();
@@ -79,10 +98,7 @@ const installHostSelectionHandler = () => {
   if (hostHandlerInstalled) return;
   hostHandlerInstalled = true;
   setInputSelectionHandler(async (requestJson) => {
-    const parsed = parseHostSelectionRequest(requestJson);
-    const rawCandidates = Array.isArray(parsed?.candidates) ? parsed.candidates : [];
-    const heading = String(parsed?.heading || "Select an entry");
-    const multiSelect = parsed?.mode === "many";
+    const { heading, multiSelect, rawCandidates } = readHostPrompt(requestJson);
     if (!rawCandidates.length) {
       logger.trace("selection prompt skipped - no candidates in request", { heading, multiSelect });
       return [];
@@ -94,7 +110,6 @@ const installHostSelectionHandler = () => {
     }
     const candidates = createHostSelectionCandidates(rawCandidates);
     const sourceName = getSelectionSourceName(heading);
-    const indexOfId = (id: string | undefined): number => candidates.findIndex((candidate) => candidate.id === id);
     logger.trace("prompting user to select entries to extract", {
       activeFormId: activeSelectionFormId ?? null,
       candidateCount: candidates.length,
@@ -110,9 +125,7 @@ const installHostSelectionHandler = () => {
         sourceName,
         warnings: [],
       });
-      // Multi-select choices carry the full ordered set in `ids`; single-select uses `id`.
-      const chosenIds = multiSelect && Array.isArray(choice?.ids) ? choice.ids : [choice?.id];
-      const selectedIndexes = chosenIds.map((id) => indexOfId(id)).filter((index) => index >= 0);
+      const selectedIndexes = resolveSelectedIndexes(choice, candidates, multiSelect);
       if (!selectedIndexes.length) {
         logger.trace("user dismissed selection prompt without a valid choice - cancelling", {
           choiceId: choice?.id ?? null,

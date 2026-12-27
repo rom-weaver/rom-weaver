@@ -262,6 +262,12 @@ const createRunWasmMemory = (importsEnvMemory: boolean, options: BrowserOpfsCrea
       })
     : undefined;
 
+const addRunEnv = (env: RomWeaverEnv, opfsRunId: string, sharedMemory: SharedThreadMemory | undefined) => {
+  env.ROM_WEAVER_OPFS_RUN_ID = opfsRunId;
+  // The engine plans concurrent decoders against this; it cannot read a memory's maximum itself.
+  if (sharedMemory) env.ROM_WEAVER_MEMORY_LIMIT_BYTES = String(sharedMemory.maximumBytes);
+};
+
 const createThreadSpawnerDrain = (threadSpawner: BrowserThreadSpawner) => {
   let drained = false;
   return async () => {
@@ -274,6 +280,91 @@ const createThreadSpawnerDrain = (threadSpawner: BrowserThreadSpawner) => {
       // drain best-effort; worker failures already surfaced through the run result
     });
   };
+};
+
+/** What one run has reached so far. The guest run and its teardown both update it. */
+type RunProgress = {
+  computeDoneAtMs: number | null;
+  exitCode: number | null;
+  failure: { error: unknown } | undefined;
+  scratchCleanupFailed: boolean;
+  setupDoneAtMs: number | null;
+  succeeded: boolean;
+};
+
+/** Mark the run failed. The first recorded error is the one the run reports. */
+const recordRunFailure = (progress: RunProgress, trace: (message: string) => void, error: unknown) => {
+  progress.failure ??= { error };
+  progress.exitCode = 1;
+  progress.succeeded = false;
+  trace(`[browser-opfs] run failed ${formatErrorForTrace(error)}`);
+};
+
+/** Release what one run opened. Every step runs even when an earlier one fails. */
+const releaseRunResources = async ({
+  closeables,
+  invalidateMountCacheAfterRun,
+  mountCache,
+  mounts,
+  opfsProxy,
+  opfsRunId,
+  progress,
+  proxyBlobInputs,
+  trace,
+  workGuestPath,
+}: {
+  closeables: { close(): unknown }[];
+  invalidateMountCacheAfterRun: boolean;
+  mountCache: BrowserOpfsMountCache;
+  mounts: Awaited<ReturnType<typeof buildBrowserOpfsWasiFds>>["mounts"];
+  opfsProxy: BrowserOpfsProxyRuntime;
+  opfsRunId: string;
+  progress: RunProgress;
+  proxyBlobInputs: NormalizedVirtualFile[];
+  trace: (message: string) => void;
+  workGuestPath: string;
+}) => {
+  try {
+    closeSyncFiles(closeables);
+  } catch (error) {
+    recordRunFailure(progress, trace, error);
+  }
+  try {
+    await Promise.resolve(cleanupBrowserOpfsMounts(mounts));
+  } catch (error) {
+    recordRunFailure(progress, trace, error);
+  }
+  try {
+    // Worker Drops MUST remain observable even after their descriptors and adapters close.
+    opfsProxy.client.throwIfWriteFailed();
+  } catch (error) {
+    recordRunFailure(progress, trace, error);
+  }
+  for (const file of proxyBlobInputs) opfsProxy.unregisterBlobSource(file.path);
+  try {
+    if (!progress.succeeded || invalidateMountCacheAfterRun) await mountCache.invalidateMounts(mounts);
+  } catch (error) {
+    recordRunFailure(progress, trace, error);
+  }
+  try {
+    await cleanupBrowserOpfsRunScratch({ runIds: new Set([opfsRunId]), trace, workGuestPath });
+  } catch (error) {
+    trace(`[browser-opfs] run scratch cleanup failed ${formatErrorForTrace(error)}`);
+    progress.scratchCleanupFailed = true;
+  }
+};
+
+// A poisoned proxy is the authority for recycling the runner. Thread teardown can wrap or
+// replace a recorded failure, and a guest that handles EIO and exits non-zero records none;
+// both surface the bare poison error. Successful runs are left untouched.
+const resolveRunFailure = (
+  failure: { error: unknown } | undefined,
+  ok: boolean,
+  client: BrowserOpfsProxyRuntime["client"],
+): { error: unknown } | undefined => {
+  if (failure) return { error: resolveProxyPoisonFailure(failure.error, client) };
+  if (!ok && client.isPoisoned()) return { error: resolveProxyPoisonFailure(undefined, client) };
+  return undefined;
 };
 
 export async function createRomWeaverBrowserOpfs(options: BrowserOpfsCreateOptions = {}) {
@@ -395,11 +486,9 @@ export async function createRomWeaverBrowserOpfs(options: BrowserOpfsCreateOptio
         threaded,
       });
       const opfsRunId = runOptions.env?.ROM_WEAVER_OPFS_RUN_ID || createVfsPathId();
-      env.ROM_WEAVER_OPFS_RUN_ID = opfsRunId;
       const sharedMemory = createRunWasmMemory(importsEnvMemory, options);
       const wasmMemory = sharedMemory?.memory;
-      // The engine plans concurrent decoders against this; it cannot read a memory's maximum itself.
-      if (sharedMemory) env.ROM_WEAVER_MEMORY_LIMIT_BYTES = String(sharedMemory.maximumBytes);
+      addRunEnv(env, opfsRunId, sharedMemory);
       const envList = Object.entries(env).map(([key, value]) => `${key}=${String(value)}`);
       const threadIdState = createThreadIdState();
       const mountHandles = {
@@ -416,15 +505,19 @@ export async function createRomWeaverBrowserOpfs(options: BrowserOpfsCreateOptio
       const proxyBlobInputs = registerProxyBlobInputs(virtualFiles, opfsProxy, trace);
 
       const closeables: { close(): unknown }[] = [];
-      let runSucceeded = false;
       // Setup timing includes mounts, instantiation, and the wait for thread workers.
       // Compute ends when wasi.start returns; teardown includes worker drain and buffer flushes.
       const nowMs = (): number => (typeof performance === "undefined" ? 0 : performance.now());
       const runStartedAtMs = nowMs();
       const threadWorkersAtRunStart = readThreadWorkerCensus() ?? 0;
-      let setupDoneAtMs: number | null = null;
-      let computeDoneAtMs: number | null = null;
-      let exitCode: number | null = null;
+      const progress: RunProgress = {
+        computeDoneAtMs: null,
+        exitCode: null,
+        failure: undefined,
+        scratchCleanupFailed: false,
+        setupDoneAtMs: null,
+        succeeded: false,
+      };
       const resolvedSyncAccessMode = resolveRunSyncAccessMode({
         baseMode: options.syncAccessMode,
         runMode: runOptions.syncAccessMode,
@@ -503,14 +596,6 @@ export async function createRomWeaverBrowserOpfs(options: BrowserOpfsCreateOptio
         stderrCollector.flush();
         return { stderr: decodeChunks(stderrChunks), stdout: decodeChunks(stdoutChunks) };
       };
-      let failure: { error: unknown } | undefined;
-      let scratchCleanupFailed = false;
-      const recordFailure = (error: unknown) => {
-        failure ??= { error };
-        exitCode = 1;
-        runSucceeded = false;
-        trace(`[browser-opfs] run failed ${formatErrorForTrace(error)}`);
-      };
 
       try {
         trace("[browser-opfs] instantiate start");
@@ -527,18 +612,18 @@ export async function createRomWeaverBrowserOpfs(options: BrowserOpfsCreateOptio
         trace("[browser-opfs] thread spawner ready wait start");
         await threadSpawner.ready;
         trace("[browser-opfs] thread spawner ready");
-        setupDoneAtMs = nowMs();
-        exitCode = await startWasiInstance({
+        progress.setupDoneAtMs = nowMs();
+        progress.exitCode = await startWasiInstance({
           instance,
           onEngineCrash: runOptions.onEngineCrash,
-          setupMs: setupDoneAtMs - runStartedAtMs,
+          setupMs: progress.setupDoneAtMs - runStartedAtMs,
           threadSpawner,
           trace,
           wasi,
         });
-        computeDoneAtMs = nowMs();
+        progress.computeDoneAtMs = nowMs();
         trace(
-          `[perf] wasi.start returned exitCode=${String(exitCode)} computeMs=${(computeDoneAtMs - setupDoneAtMs).toFixed(1)}`,
+          `[perf] wasi.start returned exitCode=${String(progress.exitCode)} computeMs=${(progress.computeDoneAtMs - progress.setupDoneAtMs).toFixed(1)}`,
         );
         trace("[browser-opfs] waitForWorkers start");
         await threadSpawner.waitForWorkers();
@@ -547,71 +632,48 @@ export async function createRomWeaverBrowserOpfs(options: BrowserOpfsCreateOptio
         traceDirectWasiFileIoStats(trace, wasi, "[perf] direct file io");
         traceRandomAccessFileIoStats(trace, fds, "[perf] random access file io");
         // Outputs are already OPFS-backed; the flush above commits the remaining buffered writes.
-        runSucceeded = true;
+        progress.succeeded = true;
       } catch (error) {
-        recordFailure(error);
+        recordRunFailure(progress, trace, error);
       } finally {
         traceRunResourceStats(trace, opfsProxy.client.handleStats(), threadWorkersAtRunStart, sharedMemory);
-        trace(`[browser-opfs] cleanup start succeeded=${runSucceeded}`);
+        trace(`[browser-opfs] cleanup start succeeded=${progress.succeeded}`);
         // Drain before tearing down mounts (mirrors the success path's waitForWorkers→flush order) so
         // pool workers release their OPFS handles before the mount handles are closed.
         await drainThreadSpawnerOnce();
-        try {
-          closeSyncFiles(closeables);
-        } catch (error) {
-          recordFailure(error);
-        }
-        try {
-          await Promise.resolve(cleanupBrowserOpfsMounts(mounts));
-        } catch (error) {
-          recordFailure(error);
-        }
-        try {
-          // Worker Drops MUST remain observable even after their descriptors and adapters close.
-          opfsProxy.client.throwIfWriteFailed();
-        } catch (error) {
-          recordFailure(error);
-        }
-        for (const file of proxyBlobInputs) opfsProxy.unregisterBlobSource(file.path);
-        try {
-          if (!runSucceeded || runOptions.invalidateMountCacheAfterRun) await mountCache.invalidateMounts(mounts);
-        } catch (error) {
-          recordFailure(error);
-        }
-        try {
-          await cleanupBrowserOpfsRunScratch({ runIds: new Set([opfsRunId]), trace, workGuestPath });
-        } catch (error) {
-          trace(`[browser-opfs] run scratch cleanup failed ${formatErrorForTrace(error)}`);
-          scratchCleanupFailed = true;
-        }
+        await releaseRunResources({
+          closeables,
+          invalidateMountCacheAfterRun: Boolean(runOptions.invalidateMountCacheAfterRun),
+          mountCache,
+          mounts,
+          opfsProxy,
+          opfsRunId,
+          progress,
+          proxyBlobInputs,
+          trace,
+          workGuestPath,
+        });
         trace("[browser-opfs] cleanup done");
         traceRunTimings(trace, {
           command,
-          computeDoneAtMs,
-          exitCode,
+          computeDoneAtMs: progress.computeDoneAtMs,
+          exitCode: progress.exitCode,
           request,
           runEndedAtMs: nowMs(),
           runStartedAtMs,
-          runSucceeded,
-          setupDoneAtMs,
+          runSucceeded: progress.succeeded,
+          setupDoneAtMs: progress.setupDoneAtMs,
           stagingMs: runOptions.stagingMs,
         });
       }
-      // A poisoned proxy is the authority for recycling the runner. Thread teardown can wrap or
-      // replace a recorded failure, and a guest that handles EIO and exits non-zero records none;
-      // both surface the bare poison error. Successful runs are left untouched.
-      const ok = runSucceeded && exitCode === 0;
-      if (failure) failure = { error: resolveProxyPoisonFailure(failure.error, opfsProxy.client) };
-      else if (!ok && opfsProxy.client.isPoisoned()) {
-        failure = { error: resolveProxyPoisonFailure(undefined, opfsProxy.client) };
-      }
+      const ok = progress.succeeded && progress.exitCode === 0;
       return {
         command,
-        ...failure,
-        exitCode: exitCode ?? 1,
+        ...resolveRunFailure(progress.failure, ok, opfsProxy.client),
+        exitCode: progress.exitCode ?? 1,
         ok,
         request,
-        scratchCleanupFailed,
+        scratchCleanupFailed: progress.scratchCleanupFailed,
         ...flushStreams(),
       };
     },

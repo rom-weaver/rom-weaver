@@ -101,6 +101,99 @@ const getLinearReorderTarget = (row: RowSnapshot, snapshot: RowSnapshot[], from:
   return target;
 };
 
+/** The slot a row that is not being dragged slides to while the grabbed row hovers over `to`. */
+const getShiftedIndex = (index: number, { from, to }: Pick<DragState, "from" | "to">): number => {
+  if (index > from && index <= to) return index - 1;
+  if (index >= to && index < from) return index + 1;
+  return index;
+};
+
+const isSecondaryMouseButton = (event: ReactPointerEvent<HTMLElement>): boolean =>
+  event.pointerType === "mouse" && event.button !== 0;
+
+const isMultiColumnGrid = (container: HTMLElement): boolean => {
+  const { display, gridTemplateColumns } = getComputedStyle(container);
+  return display === "grid" && gridTemplateColumns.split(" ").length > 1;
+};
+
+/** Every row's box at drag start, or null when a row is not in the DOM yet. */
+const snapshotRows = (
+  rows: ReadonlyMap<number, HTMLElement>,
+  count: number,
+  containerTop: number,
+): RowSnapshot[] | null => {
+  const snapshot: RowSnapshot[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const element = rows.get(index);
+    if (!element) {
+      logger.warn("reorder aborted: row element missing", { count, index });
+      return null;
+    }
+    // Drop any in-flight FLIP transition so the grabbed stack tracks the pointer cleanly.
+    element.style.transition = "";
+    const rect = element.getBoundingClientRect();
+    snapshot.push({
+      bottomRel: rect.bottom - containerTop,
+      height: rect.height,
+      mid: rect.top + rect.height / 2,
+      midX: rect.left + rect.width / 2,
+      midY: rect.top + rect.height / 2,
+      topRel: rect.top - containerTop,
+      width: rect.width,
+    });
+  }
+  return snapshot;
+};
+
+// Some automation layers and browsers can deliver a late pointerdown after
+// the pointer has already been released. Keep the drag state alive in that
+// case; pointer capture is an enhancement, not a reason to abort the drag.
+const capturePointer = (event: ReactPointerEvent<HTMLElement>): boolean => {
+  try {
+    if (event.pointerId !== undefined) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return event.currentTarget.hasPointerCapture(event.pointerId);
+    }
+  } catch {
+    // Fall back to document listeners.
+  }
+  return false;
+};
+
+/** Follows a drag whose pointer could not be captured, and returns the call that stops following it. */
+const listenOnDocument = (
+  pointerId: number,
+  updateDrag: (clientX: number, clientY: number) => void,
+  finishDrag: (commit: boolean, pointerId: number) => void,
+): (() => void) => {
+  const onMove = (nativeEvent: PointerEvent) => {
+    if (nativeEvent.pointerId === pointerId) updateDrag(nativeEvent.clientX, nativeEvent.clientY);
+  };
+  const onMouseMove = (nativeEvent: MouseEvent) => updateDrag(nativeEvent.clientX, nativeEvent.clientY);
+  const onUp = (nativeEvent: PointerEvent) => {
+    if (nativeEvent.pointerId === pointerId) finishDrag(true, pointerId);
+  };
+  const onMouseUp = () => finishDrag(true, pointerId);
+  const onCancel = (nativeEvent: PointerEvent) => {
+    if (nativeEvent.pointerId === pointerId) finishDrag(false, pointerId);
+  };
+  if (pointerId >= 0) {
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerup", onUp);
+    document.addEventListener("pointercancel", onCancel);
+  } else {
+    document.addEventListener("mousemove", onMouseMove);
+    document.addEventListener("mouseup", onMouseUp);
+  }
+  return () => {
+    document.removeEventListener("pointermove", onMove);
+    document.removeEventListener("pointerup", onUp);
+    document.removeEventListener("pointercancel", onCancel);
+    document.removeEventListener("mousemove", onMouseMove);
+    document.removeEventListener("mouseup", onMouseUp);
+  };
+};
+
 const useListReorder = ({ count, disabled, onReorder }: UseListReorderArgs) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const rowsRef = useRef<Map<number, HTMLElement>>(new Map());
@@ -226,82 +319,25 @@ const useListReorder = ({ count, disabled, onReorder }: UseListReorderArgs) => {
   };
 
   const begin = (from: number) => (event: ReactPointerEvent<HTMLElement>) => {
-    if (disabled) return;
-    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (disabled || isSecondaryMouseButton(event)) return;
     const container = containerRef.current;
     if (!container) return;
     const containerTop = container.getBoundingClientRect().top;
-    const containerStyle = getComputedStyle(container);
-    const grid = containerStyle.display === "grid" && containerStyle.gridTemplateColumns.split(" ").length > 1;
-    const snapshot: RowSnapshot[] = [];
-    for (let index = 0; index < count; index += 1) {
-      const element = rowsRef.current.get(index);
-      if (!element) {
-        logger.warn("reorder aborted: row element missing", { count, index });
-        return;
-      }
-      // Drop any in-flight FLIP transition so the grabbed stack tracks the pointer cleanly.
-      element.style.transition = "";
-      const rect = element.getBoundingClientRect();
-      snapshot.push({
-        bottomRel: rect.bottom - containerTop,
-        height: rect.height,
-        mid: rect.top + rect.height / 2,
-        midX: rect.left + rect.width / 2,
-        midY: rect.top + rect.height / 2,
-        topRel: rect.top - containerTop,
-        width: rect.width,
-      });
-    }
+    const grid = isMultiColumnGrid(container);
+    const snapshot = snapshotRows(rowsRef.current, count, containerTop);
+    if (!snapshot) return;
     snapshotRef.current = snapshot;
     startXRef.current = event.clientX;
     startYRef.current = event.clientY;
     suppressClickRef.current = false;
     activeHandleRef.current = event.currentTarget;
-    // Some automation layers and browsers can deliver a late pointerdown after
-    // the pointer has already been released. Keep the drag state alive in that
-    // case; pointer capture is an enhancement, not a reason to abort the drag.
-    let captured = false;
-    try {
-      if (event.pointerId !== undefined) {
-        event.currentTarget.setPointerCapture(event.pointerId);
-        captured = event.currentTarget.hasPointerCapture(event.pointerId);
-      }
-    } catch {
-      // Fall back to document listeners below.
-    }
+    const captured = capturePointer(event);
     logger.trace("drag begin", { count, from });
     const next = { dx: 0, dy: 0, from, grid, to: from };
     dragRef.current = next;
     setDrag(next);
     if (!captured) {
-      const pointerId = event.pointerId ?? -1;
-      const onMove = (nativeEvent: PointerEvent) => {
-        if (nativeEvent.pointerId === pointerId) updateDrag(nativeEvent.clientX, nativeEvent.clientY);
-      };
-      const onMouseMove = (nativeEvent: MouseEvent) => updateDrag(nativeEvent.clientX, nativeEvent.clientY);
-      const onUp = (nativeEvent: PointerEvent) => {
-        if (nativeEvent.pointerId === pointerId) finishDrag(true, pointerId);
-      };
-      const onMouseUp = () => finishDrag(true, pointerId);
-      const onCancel = (nativeEvent: PointerEvent) => {
-        if (nativeEvent.pointerId === pointerId) finishDrag(false, pointerId);
-      };
-      if (pointerId >= 0) {
-        document.addEventListener("pointermove", onMove);
-        document.addEventListener("pointerup", onUp);
-        document.addEventListener("pointercancel", onCancel);
-      } else {
-        document.addEventListener("mousemove", onMouseMove);
-        document.addEventListener("mouseup", onMouseUp);
-      }
-      cleanupPointerListenersRef.current = () => {
-        document.removeEventListener("pointermove", onMove);
-        document.removeEventListener("pointerup", onUp);
-        document.removeEventListener("pointercancel", onCancel);
-        document.removeEventListener("mousemove", onMouseMove);
-        document.removeEventListener("mouseup", onMouseUp);
-      };
+      cleanupPointerListenersRef.current = listenOnDocument(event.pointerId ?? -1, updateDrag, finishDrag);
     }
   };
 
@@ -383,14 +419,7 @@ const useListReorder = ({ count, disabled, onReorder }: UseListReorderArgs) => {
     const snapshot = snapshotRef.current;
     const row = snapshot[index];
     if (!row) return undefined;
-    const destinationIndex =
-      current.to > current.from
-        ? index > current.from && index <= current.to
-          ? index - 1
-          : index
-        : index >= current.to && index < current.from
-          ? index + 1
-          : index;
+    const destinationIndex = getShiftedIndex(index, current);
     const destination = snapshot[destinationIndex];
     if (!destination) return undefined;
     const dx = destination.midX - row.midX;
@@ -428,10 +457,7 @@ const useListReorder = ({ count, disabled, onReorder }: UseListReorderArgs) => {
   // the cards as they slide around the open slot.
   const displayIndex = (index: number) => {
     if (!drag || drag.to === drag.from) return index;
-    if (index === drag.from) return drag.to;
-    if (drag.to > drag.from && index > drag.from && index <= drag.to) return index - 1;
-    if (drag.to < drag.from && index >= drag.to && index < drag.from) return index + 1;
-    return index;
+    return index === drag.from ? drag.to : getShiftedIndex(index, drag);
   };
 
   return {

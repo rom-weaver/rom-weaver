@@ -5,6 +5,7 @@ import {
   Z3DS_COMPRESSION_INPUT_EXTENSIONS,
   Z3DS_DECOMPRESSION_INPUT_EXTENSIONS,
 } from "../lib/compression/rom-specific-format-support.ts";
+import { DOC_SOURCES } from "./docs-routing.mjs";
 
 /**
  * A guide's picker: which tool receives the file, and which files the picker offers. A guide with
@@ -54,7 +55,7 @@ const anyFile = (
   labelId: guide.labelId,
 });
 
-/** Keyed by docs slug, like `RELATED_LINKS`. */
+/** Keyed by English docs slug, like `RELATED_LINKS`. */
 const GUIDE_CONVERSIONS: Record<string, GuideConversion> = {
   "docs/checksum-roms-browser": anyFile({
     destination: "checksum",
@@ -99,8 +100,14 @@ const GUIDE_CONVERSIONS: Record<string, GuideConversion> = {
   "docs/trim-roms-browser": anyFile({ destination: "trim", labelId: "ui.docs.chooseRomToTrim" }),
 };
 
+/** A guide's picker; a translation uses the one of the English guide it translates. */
+const guideConversionFor = (slug: string): GuideConversion | undefined => {
+  const englishSlug = DOC_SOURCES.find((source) => source.slug === slug)?.englishSlug;
+  return GUIDE_CONVERSIONS[englishSlug ?? slug];
+};
+
 /** What the drop router needs to open a guide's tool for a matching drop, or nothing for a disc conversion. */
 const guideFilesFor = (conversion: GuideConversion | undefined) =>
   conversion?.names ? { names: conversion.names, single: !conversion.multiple } : undefined;
 
-export { GUIDE_CONVERSIONS, guideFilesFor };
+export { GUIDE_CONVERSIONS, guideConversionFor, guideFilesFor };

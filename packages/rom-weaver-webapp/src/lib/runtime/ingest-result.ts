@@ -23,6 +23,7 @@ import type {
   IngestRomAsset,
   PatchDescriptor,
 } from "../../wasm/generated/rom-weaver-rust-types.d.ts";
+import { omitUndefined } from "../omit-undefined.ts";
 import { parseChecksumVariants } from "./run-result-parsing.ts";
 import { asRecord, getCommandResult, toNumberValue, toStringValue } from "./strict-wire-values.ts";
 import type { WireRecord } from "./strict-wire-values.ts";
@@ -37,37 +38,48 @@ const toChecksumMap = (value: unknown): ChecksumMap => {
   return map as ChecksumMap;
 };
 
+const parseRecordList = <T>(value: unknown, parse: (entry: unknown) => T | undefined): T[] => {
+  if (!Array.isArray(value)) return [];
+  return value.map((entry) => parse(entry)).filter((entry): entry is T => entry !== undefined);
+};
+
 /* The matched record's own components. A component with neither a size nor a
    checksum describes nothing, so it is dropped rather than rendered empty. */
-const parseExpectedComponents = (value: unknown): ParsedIdentifyExpectedComponent[] => {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map((entry): ParsedIdentifyExpectedComponent | undefined => {
-      const record = asRecord(entry) as WireRecord<IdentifyComponent> | undefined;
-      if (!record) return undefined;
-      const size = toNumberValue(record.size) ?? 0;
-      const crc32 = toStringValue(record.crc32);
-      const md5 = toStringValue(record.md5);
-      const sha1 = toStringValue(record.sha1);
-      const sha256 = toStringValue(record.sha256);
-      if (!(size || crc32 || md5 || sha1 || sha256)) return undefined;
-      const hashScope = toStringValue(record.hash_scope);
-      const filename = toStringValue(record.filename);
-      const track = toNumberValue(record.track);
-      return {
-        role: toStringValue(record.role) || "primary_payload",
-        ordinal: toNumberValue(record.ordinal) ?? 0,
-        size,
-        ...(track === undefined ? {} : { track }),
-        ...(hashScope ? { hashScope } : {}),
-        ...(filename ? { filename } : {}),
-        ...(crc32 ? { crc32 } : {}),
-        ...(md5 ? { md5 } : {}),
-        ...(sha1 ? { sha1 } : {}),
-        ...(sha256 ? { sha256 } : {}),
-      };
-    })
-    .filter((entry): entry is ParsedIdentifyExpectedComponent => entry !== undefined);
+const parseExpectedComponent = (value: unknown): ParsedIdentifyExpectedComponent | undefined => {
+  const record = asRecord(value) as WireRecord<IdentifyComponent> | undefined;
+  if (!record) return undefined;
+  const size = toNumberValue(record.size) ?? 0;
+  const checksums = omitUndefined({
+    crc32: toStringValue(record.crc32),
+    md5: toStringValue(record.md5),
+    sha1: toStringValue(record.sha1),
+    sha256: toStringValue(record.sha256),
+  });
+  if (!(size || Object.keys(checksums).length)) return undefined;
+  return {
+    role: toStringValue(record.role) || "primary_payload",
+    ordinal: toNumberValue(record.ordinal) ?? 0,
+    size,
+    ...omitUndefined({
+      track: toNumberValue(record.track),
+      hashScope: toStringValue(record.hash_scope),
+      filename: toStringValue(record.filename),
+    }),
+    ...checksums,
+  };
+};
+
+const parseIdentifyProvenance = (value: unknown): ParsedIdentifyProvenance | undefined => {
+  const item = asRecord(value) as WireRecord<IdentifyProvenance> | undefined;
+  const source = toStringValue(item?.source);
+  if (!source) return undefined;
+  return omitUndefined<ParsedIdentifyProvenance>({
+    license: toStringValue(item?.license),
+    source,
+    sourceCommit: toStringValue(item?.source_commit),
+    sourceName: toStringValue(item?.source_name),
+    sourceUrl: toStringValue(item?.source_url),
+  });
 };
 
 const parseIdentifyMatch = (value: unknown): ParsedIdentifyTitleMatch | undefined => {
@@ -76,53 +88,26 @@ const parseIdentifyMatch = (value: unknown): ParsedIdentifyTitleMatch | undefine
   const name = toStringValue(match.name);
   const platform = toStringValue(match.platform);
   if (!(name && platform)) return undefined;
-  const provenance = Array.isArray(match.provenance)
-    ? match.provenance
-        .map((value): ParsedIdentifyProvenance | undefined => {
-          const item = asRecord(value) as WireRecord<IdentifyProvenance> | undefined;
-          const source = toStringValue(item?.source);
-          if (!source) return undefined;
-          const license = toStringValue(item?.license);
-          const sourceCommit = toStringValue(item?.source_commit);
-          const sourceName = toStringValue(item?.source_name);
-          const sourceUrl = toStringValue(item?.source_url);
-          return {
-            ...(license ? { license } : {}),
-            source,
-            ...(sourceCommit ? { sourceCommit } : {}),
-            ...(sourceName ? { sourceName } : {}),
-            ...(sourceUrl ? { sourceUrl } : {}),
-          };
-        })
-        .filter((item): item is ParsedIdentifyProvenance => item !== undefined)
-    : [];
-  const dumpTags = toStringList(match.dump_tags);
-  const alternateNames = toStringList(match.alternate_names);
-  const expectedComponents = parseExpectedComponents(match.expected_components);
-  const gameId = toStringValue(match.game_id);
-  const region = toStringValue(match.region);
-  const language = toStringValue(match.language);
-  const discNumber = toNumberValue(match.disc_number);
-  const revision = toStringValue(match.revision);
-  const parent = toStringValue(match.parent);
-  return {
+  const provenance = parseRecordList(match.provenance, parseIdentifyProvenance);
+  const expectedComponents = parseRecordList(match.expected_components, parseExpectedComponent);
+  return omitUndefined<ParsedIdentifyTitleMatch>({
     algorithm: toStringValue(match.algorithm) || "",
     database: toStringValue(match.database) || "",
     name,
     platform,
     variant: toStringValue(match.variant) || "raw",
-    ...(provenance.length ? { provenance } : {}),
-    ...(match.legacy_variant === true ? { legacyVariant: true } : {}),
-    ...(dumpTags ? { dumpTags } : {}),
-    ...(alternateNames ? { alternateNames } : {}),
-    ...(expectedComponents.length ? { expectedComponents } : {}),
-    ...(gameId ? { gameId } : {}),
-    ...(region ? { region } : {}),
-    ...(language ? { language } : {}),
-    ...(discNumber === undefined ? {} : { discNumber }),
-    ...(revision ? { revision } : {}),
-    ...(parent ? { parent } : {}),
-  };
+    provenance: provenance.length ? provenance : undefined,
+    legacyVariant: match.legacy_variant === true ? true : undefined,
+    dumpTags: toStringList(match.dump_tags),
+    alternateNames: toStringList(match.alternate_names),
+    expectedComponents: expectedComponents.length ? expectedComponents : undefined,
+    gameId: toStringValue(match.game_id),
+    region: toStringValue(match.region),
+    language: toStringValue(match.language),
+    discNumber: toNumberValue(match.disc_number),
+    revision: toStringValue(match.revision),
+    parent: toStringValue(match.parent),
+  });
 };
 
 /** One human-readable label per wire `DetectionEvidence` variant (externally tagged on `kind`). */
@@ -167,6 +152,17 @@ const parseIdentifyEvidence = (value: unknown): ParsedIdentifyEvidence | undefin
   return Object.keys(evidence).length ? evidence : undefined;
 };
 
+const parseIdentifyDatabase = (value: unknown): ParsedIdentifyLookupResult["database"] => {
+  const database = asRecord(value);
+  if (!database) return undefined;
+  const info = omitUndefined({
+    canonicalizationProfile: toStringValue(database.canonicalization_profile),
+    packFormat: toStringValue(database.pack_format),
+    source: toStringValue(database.source),
+  });
+  return Object.keys(info).length ? info : undefined;
+};
+
 /**
  * Optional extended fields (quality, candidates, evidence, database,
  * condition) parsed defensively: today the ingest wire carries only
@@ -181,27 +177,12 @@ const parseIdentifyLookupExtensions = (record: Record<string, unknown>): Partial
     const hint = toStringValue(record.hint);
     if (hint) extensions.hint = hint;
   }
-  const platformCandidates = Array.isArray(record.platform_candidates)
-    ? record.platform_candidates
-        .map(parsePlatformCandidate)
-        .filter((candidate): candidate is ParsedIdentifyPlatformCandidate => candidate !== undefined)
-    : [];
+  const platformCandidates = parseRecordList(record.platform_candidates, parsePlatformCandidate);
   if (platformCandidates.length) extensions.platformCandidates = platformCandidates;
   const evidence = parseIdentifyEvidence(record.evidence);
   if (evidence) extensions.evidence = evidence;
-  const database = asRecord(record.database);
-  if (database) {
-    const source = toStringValue(database.source);
-    const packFormat = toStringValue(database.pack_format);
-    const canonicalizationProfile = toStringValue(database.canonicalization_profile);
-    if (source || packFormat || canonicalizationProfile) {
-      extensions.database = {
-        ...(canonicalizationProfile ? { canonicalizationProfile } : {}),
-        ...(packFormat ? { packFormat } : {}),
-        ...(source ? { source } : {}),
-      };
-    }
-  }
+  const database = parseIdentifyDatabase(record.database);
+  if (database) extensions.database = database;
   return extensions;
 };
 
@@ -224,39 +205,26 @@ const parseRomAsset = (value: unknown): ParsedIngestRomAsset | undefined => {
   if (!record) return undefined;
   const path = toStringValue(record.path);
   if (!path) return undefined;
-  const asset: ParsedIngestRomAsset = {
+  return omitUndefined<ParsedIngestRomAsset>({
     checksums: toChecksumMap(record.checksums),
     checksumVariants: parseChecksumVariants(record) ?? [],
     copiedInPlace: record.copied_in_place === true,
     fileName: toStringValue(record.file_name) || path,
     path,
     sizeBytes: toNumberValue(record.size_bytes) ?? 0,
-  };
-  const kind = toStringValue(record.kind);
-  if (kind !== undefined) asset.kind = kind;
-  const platform = toStringValue(record.platform);
-  if (platform !== undefined) asset.platform = platform;
-  const discFormat = toStringValue(record.disc_format);
-  if (discFormat !== undefined) asset.discFormat = discFormat;
-  const recommendedFormat = toStringValue(record.recommended_format);
-  if (recommendedFormat !== undefined) asset.recommendedFormat = recommendedFormat;
-  const chdCreateMode = toStringValue(record.chd_create_mode);
-  if (chdCreateMode !== undefined) asset.chdCreateMode = chdCreateMode;
-  const discGroupId = toStringValue(record.disc_group_id);
-  if (discGroupId !== undefined) asset.discGroupId = discGroupId;
-  const trackNumber = toNumberValue(record.track_number);
-  if (trackNumber !== undefined) asset.trackNumber = trackNumber;
-  const cueText = toStringValue(record.cue_text);
-  if (cueText !== undefined) asset.cueText = cueText;
-  const gdiText = toStringValue(record.gdi_text);
-  if (gdiText !== undefined) asset.gdiText = gdiText;
-  const extractTimeMs = toNumberValue(record.extract_time_ms);
-  if (extractTimeMs !== undefined) asset.extractTimeMs = extractTimeMs;
-  const checksumMs = toNumberValue(record.checksum_ms);
-  if (checksumMs !== undefined) asset.checksumMs = checksumMs;
-  const identification = parseIdentifyLookup(record.identification);
-  if (identification) asset.identification = identification;
-  return asset;
+    kind: toStringValue(record.kind),
+    platform: toStringValue(record.platform),
+    discFormat: toStringValue(record.disc_format),
+    recommendedFormat: toStringValue(record.recommended_format),
+    chdCreateMode: toStringValue(record.chd_create_mode),
+    discGroupId: toStringValue(record.disc_group_id),
+    trackNumber: toNumberValue(record.track_number),
+    cueText: toStringValue(record.cue_text),
+    gdiText: toStringValue(record.gdi_text),
+    extractTimeMs: toNumberValue(record.extract_time_ms),
+    checksumMs: toNumberValue(record.checksum_ms),
+    identification: parseIdentifyLookup(record.identification),
+  });
 };
 
 /** Parse one wire `PatchDescriptor` record (shared with the weave-parse result reader). */
@@ -265,39 +233,28 @@ export const parsePatchDescriptor = (value: unknown): ParsedPatchDescriptor | un
   if (!record) return undefined;
   const leafPath = toStringValue(record.leaf_path);
   if (!leafPath) return undefined;
-  const descriptor: ParsedPatchDescriptor = {
+  const sourceChecksumVariants = Array.isArray(record.source_checksum_variants)
+    ? record.source_checksum_variants.map(toChecksumMap).filter((checksums) => Object.keys(checksums).length > 0)
+    : [];
+  return omitUndefined<ParsedPatchDescriptor>({
     fileName: toStringValue(record.file_name) || leafPath,
     filenameChecksums: toChecksumMap(record.filename_checksums),
     format: toStringValue(record.format) || "unknown",
     isValidPatch: record.is_valid_patch === true,
     leafPath,
     sizeBytes: toNumberValue(record.size_bytes) ?? 0,
-  };
-  const patchCrc32 = toNumberValue(record.patch_crc32);
-  if (patchCrc32 !== undefined) descriptor.patchCrc32 = patchCrc32;
-  const sourceSize = toNumberValue(record.source_size);
-  if (sourceSize !== undefined) descriptor.sourceSize = sourceSize;
-  const targetSize = toNumberValue(record.target_size);
-  if (targetSize !== undefined) descriptor.targetSize = targetSize;
-  const sourceCrc32 = toNumberValue(record.source_crc32);
-  if (sourceCrc32 !== undefined) descriptor.sourceCrc32 = sourceCrc32;
-  const targetCrc32 = toNumberValue(record.target_crc32);
-  if (targetCrc32 !== undefined) descriptor.targetCrc32 = targetCrc32;
-  const minimumSourceSize = toNumberValue(record.minimum_source_size);
-  if (minimumSourceSize !== undefined) descriptor.minimumSourceSize = minimumSourceSize;
-  const recordCount = toNumberValue(record.record_count);
-  if (recordCount !== undefined) descriptor.recordCount = recordCount;
-  const filenameSize = toNumberValue(record.filename_size);
-  if (filenameSize !== undefined) descriptor.filenameSize = filenameSize;
-  const sidecarOrder = toNumberValue(record.sidecar_order);
-  if (sidecarOrder !== undefined) descriptor.sidecarOrder = sidecarOrder;
-  const sourceIdentification = parseIdentifyLookup(record.source_identification);
-  if (sourceIdentification) descriptor.sourceIdentification = sourceIdentification;
-  const sourceChecksumVariants = Array.isArray(record.source_checksum_variants)
-    ? record.source_checksum_variants.map(toChecksumMap).filter((checksums) => Object.keys(checksums).length > 0)
-    : [];
-  if (sourceChecksumVariants.length) descriptor.sourceChecksumVariants = sourceChecksumVariants;
-  return descriptor;
+    patchCrc32: toNumberValue(record.patch_crc32),
+    sourceSize: toNumberValue(record.source_size),
+    targetSize: toNumberValue(record.target_size),
+    sourceCrc32: toNumberValue(record.source_crc32),
+    targetCrc32: toNumberValue(record.target_crc32),
+    minimumSourceSize: toNumberValue(record.minimum_source_size),
+    recordCount: toNumberValue(record.record_count),
+    filenameSize: toNumberValue(record.filename_size),
+    sidecarOrder: toNumberValue(record.sidecar_order),
+    sourceIdentification: parseIdentifyLookup(record.source_identification),
+    sourceChecksumVariants: sourceChecksumVariants.length ? sourceChecksumVariants : undefined,
+  });
 };
 
 /**

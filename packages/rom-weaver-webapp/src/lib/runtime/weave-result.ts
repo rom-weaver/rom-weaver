@@ -23,6 +23,7 @@ import type {
   WeaveRom,
   RomWeaverWeave,
 } from "../../wasm/generated/rom-weaver-rust-types.d.ts";
+import { omitUndefined } from "../omit-undefined.ts";
 import { parsePatchDescriptor } from "./ingest-result.ts";
 import { asRecord, getCommandResult, toNumberValue, toStringValue } from "./strict-wire-values.ts";
 import type { WireRecord } from "./strict-wire-values.ts";
@@ -99,40 +100,25 @@ const parseWeaveRom = (value: unknown): ParsedWeaveRom | undefined => {
 
 const parseWeavePatchEntry = (value: unknown): ParsedWeavePatchEntry => {
   const record = (asRecord(value) || {}) as WireRecord<WeavePatchEntry>;
-  const entry: ParsedWeavePatchEntry = {};
-  const input = parsePatchInput(record.input);
-  if (input) entry.input = input;
-  const target = parsePatchInput(record.target);
-  if (target) entry.target = target;
-  const inputChecksRef = toStringValue(record.inputChecksRef);
-  if (inputChecksRef) entry.inputChecksRef = inputChecksRef;
-  const outputChecksRef = toStringValue(record.outputChecksRef);
-  if (outputChecksRef) entry.outputChecksRef = outputChecksRef;
-  const id = toStringValue(record.id);
-  if (id !== undefined) entry.id = id;
-  const version = toStringValue(record.version);
-  if (version !== undefined) entry.version = version;
-  if (record.optional === true) entry.optional = true;
-  const name = toStringValue(record.name);
-  if (name !== undefined) entry.name = name;
-  const description = toStringValue(record.description);
-  if (description !== undefined) entry.description = description;
-  const author = toStringValue(record.author);
-  if (author !== undefined) entry.author = author;
-  const label = toStringValue(record.label);
-  if (label !== undefined) entry.label = label;
-  const url = toStringValue(record.url);
-  if (url !== undefined) entry.url = url;
-  const path = toStringValue(record.path);
-  if (path !== undefined) entry.path = path;
-  const inputChecks = parseChecks(record.inputChecks);
-  if (inputChecks) entry.inputChecks = inputChecks;
-  const outputChecks = parseChecks(record.outputChecks);
-  if (outputChecks) entry.outputChecks = outputChecks;
-  const header = parseHeaderMode(record.header);
-  if (header !== undefined) entry.header = header;
-  if (record.basis === "base" || record.basis === "previous") entry.basis = record.basis;
-  return entry;
+  return omitUndefined<ParsedWeavePatchEntry>({
+    input: parsePatchInput(record.input),
+    target: parsePatchInput(record.target),
+    inputChecksRef: toStringValue(record.inputChecksRef),
+    outputChecksRef: toStringValue(record.outputChecksRef),
+    id: toStringValue(record.id),
+    version: toStringValue(record.version),
+    optional: record.optional === true ? true : undefined,
+    name: toStringValue(record.name),
+    description: toStringValue(record.description),
+    author: toStringValue(record.author),
+    label: toStringValue(record.label),
+    url: toStringValue(record.url),
+    path: toStringValue(record.path),
+    inputChecks: parseChecks(record.inputChecks),
+    outputChecks: parseChecks(record.outputChecks),
+    header: parseHeaderMode(record.header),
+    basis: record.basis === "base" || record.basis === "previous" ? record.basis : undefined,
+  });
 };
 
 const parseWeaveOutput = (value: unknown): ParsedWeaveOutput | undefined => {
