@@ -107,7 +107,7 @@ The install script covers macOS and Linux: it downloads the latest release to `~
 
 Windows, Scoop, PowerShell, cargo-binstall, mise, Docker, shell completions, updating, removing, and building from source are all in [Install the CLI](./docs/how-to/install-cli.md).
 
-Release binaries have the identify and cheat databases built in, which `identify` and cheat baking read. A source build with `cargo install` needs `rom-weaver setup` afterwards to download that data.
+Release binaries have the identify and cheat databases built in, which `identify` and cheat baking read.
 
 Hitting `Permission denied`? See [File permissions](./docs/reference/cli.md#file-permissions).
 

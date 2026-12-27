@@ -1,6 +1,6 @@
 # Install the CLI
 
-Every way to install the rom-weaver command-line tool: package managers, verified install scripts, npm, Docker, and building from source.
+Every way to install the rom-weaver command-line tool: package managers, verified install scripts, npm, and Docker, with building from source as a fallback.
 
 Each method installs the same `rom-weaver` CLI; pick the one that fits your machine and move on to your [first apply](../tutorials/cli-first-weave.md#first-apply).
 
@@ -15,9 +15,9 @@ Each method installs the same `rom-weaver` CLI; pick the one that fits your mach
 - [npm](#npm)
 - [cargo-binstall](#cargo-binstall)
 - [mise](#mise)
+- [Run in Docker](#run-in-docker)
 - [Source install](#source-install)
   - [Install the data without a network](#install-the-data-without-a-network)
-- [Run in Docker](#run-in-docker)
 - [Install shell completions](#install-shell-completions)
 - [Update or remove](#update-or-remove)
 - [Development checkout](#development-checkout)
@@ -156,9 +156,40 @@ The generic GitHub backend installs only one release asset. The identify and che
 rom-weaver man --install
 ```
 
+## Run in Docker
+
+A Linux CLI image is published for each release. It carries its own runtime, so nothing but Docker is required:
+
+```bash
+docker run --rm \
+  --user "$(id -u):$(id -g)" \
+  --volume "$PWD:/work" \
+  ghcr.io/rom-weaver/rom-weaver-cli:latest \
+  probe --input /work/game.iso
+```
+
+The image's working directory is `/work`; mount the directory holding your ROMs there and pass paths under `/work`. Arguments after the image name go straight to `rom-weaver`, so `--help` and every subcommand work unchanged. The generated manpages are present under `/usr/local/share/man/man1`; the image has no `man(1)` program, so use the [CLI reference](../reference/cli.md) or copy a page out with `docker cp`.
+
+`--user "$(id -u):$(id -g)"` is what makes the output usable. Bind-mounted files keep their host ownership. Without that flag, the container runs as the base image's `nonroot` user (uid 65532). The container may refuse permission to read your files, and anything it writes ends up owned by a uid that does not exist on the host. rom-weaver reads no user config, and the image bundles its databases under `/usr/local/share`. Normal commands therefore need no home directory or matching container account.
+
+The image is distroless. It contains the CLI, runtime libraries, databases, and packaged documentation, but no shell. `--entrypoint sh` cannot start a shell in this image.
+
+Mount read-only sources with `:ro` and give writes their own destination:
+
+```bash
+docker run --rm \
+  --user "$(id -u):$(id -g)" \
+  --volume "$HOME/roms:/work/in:ro" \
+  --volume "$PWD/out:/work/out" \
+  ghcr.io/rom-weaver/rom-weaver-cli:latest \
+  patch apply --input /work/in/game.sfc --patch /work/in/hack.bps --output /work/out/patched.sfc
+```
+
+Tags follow the release: `latest`, the exact version (`X.Y.Z`), and the minor series (`X.Y`). Stable releases also receive a major-series tag once the project reaches 1.0. Prereleases publish under `beta` instead of `latest`. The image is built for `linux/amd64` and `linux/arm64`; Docker selects the native variant on Apple Silicon and other arm64 hosts.
+
 ## Source install
 
-Install the current source build. This requires Rust 1.95, CMake, Clang, and a native compiler toolchain.
+Build from source only when no release binary fits your system, or to try unreleased changes. This requires Rust 1.95, CMake, Clang, and a native compiler toolchain.
 
 ```bash
 git clone https://github.com/rom-weaver/rom-weaver.git
@@ -190,37 +221,6 @@ rom-weaver setup --from rom-weaver-identify-data.tar.br
 ```
 
 One archive serves as many machines as you like. Use the archive built for the version you installed; `setup` verifies the packs against the archive's own index. It does not compare the archive's release version with the CLI version.
-
-## Run in Docker
-
-A Linux CLI image is published for each release. It carries its own runtime, so nothing but Docker is required:
-
-```bash
-docker run --rm \
-  --user "$(id -u):$(id -g)" \
-  --volume "$PWD:/work" \
-  ghcr.io/rom-weaver/rom-weaver-cli:latest \
-  probe --input /work/game.iso
-```
-
-The image's working directory is `/work`; mount the directory holding your ROMs there and pass paths under `/work`. Arguments after the image name go straight to `rom-weaver`, so `--help` and every subcommand work unchanged. The generated manpages are present under `/usr/local/share/man/man1`; the image has no `man(1)` program, so use the [CLI reference](../reference/cli.md) or copy a page out with `docker cp`.
-
-`--user "$(id -u):$(id -g)"` is what makes the output usable. Bind-mounted files keep their host ownership. Without that flag, the container runs as the base image's `nonroot` user (uid 65532). The container may refuse permission to read your files, and anything it writes ends up owned by a uid that does not exist on the host. rom-weaver reads no user config, and the image bundles its databases under `/usr/local/share`. Normal commands therefore need no home directory or matching container account.
-
-The image is distroless. It contains the CLI, runtime libraries, databases, and packaged documentation, but no shell. `--entrypoint sh` cannot start a shell in this image.
-
-Mount read-only sources with `:ro` and give writes their own destination:
-
-```bash
-docker run --rm \
-  --user "$(id -u):$(id -g)" \
-  --volume "$HOME/roms:/work/in:ro" \
-  --volume "$PWD/out:/work/out" \
-  ghcr.io/rom-weaver/rom-weaver-cli:latest \
-  patch apply --input /work/in/game.sfc --patch /work/in/hack.bps --output /work/out/patched.sfc
-```
-
-Tags follow the release: `latest`, the exact version (`X.Y.Z`), and the minor series (`X.Y`). Stable releases also receive a major-series tag once the project reaches 1.0. Prereleases publish under `beta` instead of `latest`. The image is built for `linux/amd64` and `linux/arm64`; Docker selects the native variant on Apple Silicon and other arm64 hosts.
 
 ## Install shell completions
 
