@@ -103,6 +103,7 @@ const buildFinalRomInputRow = ({
     chdMode: info.chdMode ?? existing?.chdMode,
     cueText: info.cueText ?? existing?.cueText,
     gdiText: info.gdiText ?? existing?.gdiText,
+    sheetFileName: info.sheetFileName ?? existing?.sheetFileName,
     groupId: info.groupId ?? existing?.groupId,
     id,
     info: mergeRowInfo({ existing, finalized, index, info }),

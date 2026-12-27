@@ -69,6 +69,8 @@ type ApplyWorkflowResolvedInput = {
   splitBinAvailable?: boolean;
   cueText?: string;
   gdiText?: string;
+  /** File name of the CUE or GDI that describes this track's disc. */
+  sheetFileName?: string;
   decompressionTimeMs?: number;
   wasDecompressed?: boolean;
 };

@@ -557,6 +557,7 @@ const toStagedInputInfos = (input: ApplyWorkflowInputState | null, originals: Bi
       decompressionTimeMs: resolved.decompressionTimeMs,
       fileName: getStagedInputFileName(resolved, input, originals, index),
       gdiText: resolved.gdiText,
+      sheetFileName: resolved.sheetFileName,
       groupId: resolved.groupId,
       id: resolved.id,
       identification,

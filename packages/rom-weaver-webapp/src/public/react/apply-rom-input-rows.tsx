@@ -299,9 +299,11 @@ const discGroupDisplayName = (
   localizer: ReturnType<typeof useUiLocalizer>,
 ): string => {
   const archiveFileName = groupRows.find((row) => row.archivePathEntries?.length)?.archivePathEntries?.[0]?.fileName;
+  const sheetFileName = groupRows.find((row) => row.sheetFileName)?.sheetFileName;
   return (
     (archiveFileName && discDisplayName(archiveFileName)) ||
     (cueRow?.info.fileName && discDisplayName(cueRow.info.fileName)) ||
+    (sheetFileName && discDisplayName(sheetFileName)) ||
     (firstTrackName ? discDisplayName(firstTrackName) : localizer.message("ui.apply.disc"))
   );
 };

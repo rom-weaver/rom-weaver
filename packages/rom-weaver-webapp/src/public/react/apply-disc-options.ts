@@ -12,15 +12,29 @@ const readApplyDisc = (rows: RomInputRowState[]): Disc | undefined => {
     .map((row) => ({ name: row.info.fileName, size: row.size ?? row.sourceSize ?? 0 }));
   const [first] = tracks;
   if (!(text && first)) return undefined;
-  const sheetName = `${first.name.replace(/( \(Track \d+\))?\.[^.]+$/i, "")}.${gdiText ? "gdi" : "cue"}`;
+  const sheetName =
+    rows.find((row) => row.sheetFileName)?.sheetFileName ||
+    `${first.name.replace(/( \(Track \d+\))?\.[^.]+$/i, "")}.${gdiText ? "gdi" : "cue"}`;
   return describeDisc({ name: sheetName, size: new TextEncoder().encode(text).byteLength }, text, tracks);
 };
 
-/** The discs among Apply's ROM cards, each card's rows given together. */
-const readApplyDiscs = (groups: RomInputGroup[]): Disc[] =>
-  groups.flatMap(
-    (group) => readApplyDisc(group.kind === "disc" ? group.rows.map((entry) => entry.row) : [group.row]) ?? [],
-  );
+/** Apply renames a one-BIN CUE set after the output, as `createArchiveEntriesFromOutputAssets` does. */
+const nameAsSaved = (disc: Disc, outputName: string): Disc => {
+  if (!(disc.sheetKind === "cue" && disc.referenced.length === 1)) return disc;
+  return {
+    ...disc,
+    files: disc.files.map((file) => ({ name: `${outputName}.bin`, size: file.size })),
+    name: outputName,
+    sheet: { name: `${outputName}.cue`, size: disc.sheet.size },
+  };
+};
+
+/** The discs among Apply's ROM cards, each card's rows given together, named as Apply saves them. */
+const readApplyDiscs = (groups: RomInputGroup[], outputName: string): Disc[] =>
+  groups.flatMap((group) => {
+    const disc = readApplyDisc(group.kind === "disc" ? group.rows.map((entry) => entry.row) : [group.row]);
+    return disc ? nameAsSaved(disc, outputName) : [];
+  });
 
 /** The container the ROM was unpacked from, for the switch's "CHD in" wording. */
 const readApplyDiscOrigin = (romInputs: RomInputRowState[]) => {

@@ -206,9 +206,9 @@ const YoullGet = ({ rows }: { rows: YoullGetRow[] }) => {
 /** The "You'll get" rows for discs written as `.bin/.cue`, as one archive, or as CHD. */
 const listDiscResults = (
   localizer: Localizer,
-  request: { discs: Disc[]; split: boolean; format: string; outputName: string; alwaysWritten?: boolean },
+  request: Pick<DiscOptionsRequest, "alwaysWritten" | "discs" | "format" | "outputName" | "split" | "unknownSizes">,
 ): YoullGetRow[] => {
-  const { discs, split, format, outputName, alwaysWritten } = request;
+  const { discs, split, format, outputName, alwaysWritten, unknownSizes } = request;
   if (format === "chd") return [{ detail: localizer.message("ui.disc.compressed"), name: `${outputName}.chd` }];
   const plans = discs.map((disc) => planDiscLayout(disc, split, alwaysWritten));
   if (format === "zip" || format === "7z") {
@@ -218,7 +218,7 @@ const listDiscResults = (
   }
   return plans.flatMap((plan) =>
     plan.outputs.map((output) => ({
-      detail: output.size === null ? "" : formatByteSize(output.size),
+      detail: unknownSizes || output.size === null ? "" : formatByteSize(output.size),
       name: output.name,
     })),
   );
@@ -237,6 +237,8 @@ type DiscOptionsRequest = {
   note?: string;
   /** The run writes the disc files anew even when their layout stays the same. */
   alwaysWritten?: boolean;
+  /** The run can change file sizes, so none are listed. */
+  unknownSizes?: boolean;
 };
 
 /** The disc parts of the output step: the switch, its header chip, and the files the run writes. */

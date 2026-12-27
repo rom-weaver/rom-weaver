@@ -784,13 +784,15 @@ function ApplyWorkflowFormView({
   const { emulatorCore, emulatorFileName, emulatorPlatform } = resolveEmulatorTarget(emulatorInput, outputState);
   const discOptions = buildDiscOptions(localizer, {
     disabled: outputDisabled,
-    discs: readApplyDiscs(groupRomInputs(romInputs)),
+    discs: readApplyDiscs(groupRomInputs(romInputs), outputState.displayFileName),
     format: outputState.compressionFormat,
     note: localizer.message("ui.disc.patchNote"),
     onChange: (split) => controllers.output.setOutputSplitBin?.(split),
     origin: readApplyDiscOrigin(romInputs),
     outputName: outputState.displayFileName,
     split: !!outputState.outputSplitBin,
+    // Patching can change a file's size, which is not known before the run.
+    unknownSizes: true,
   });
   const outputExtraFields = (
     <>

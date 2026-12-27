@@ -5,6 +5,7 @@ import { CompressForm } from "../../src/webapp/components/compress-form.tsx";
 import { ConvertForm } from "../../src/webapp/components/convert-form.tsx";
 import { ExtractForm } from "../../src/webapp/components/extract-form.tsx";
 import { ApplyPatchForm } from "../../src/public/react/index.tsx";
+import { buildPbp, buildPbpDiscBytes } from "../wasm/pbp-fixture.mjs";
 import { mount, readStoredZipEntries, selectFileInputs } from "./patcher-test-shared.js";
 
 const SECTOR = 2352;
@@ -39,6 +40,25 @@ const stage = async (inputId, files) => {
 };
 
 const splitSwitch = () => document.querySelector(".disc-split input[role=switch]");
+const splitOn = async () => {
+  await expect.poll(() => splitSwitch()?.disabled).toBe(false);
+  splitSwitch().click();
+  await expect.poll(() => splitSwitch().checked).toBe(true);
+};
+const chooseFormat = async (container, value) => {
+  const format = () => document.querySelector(`${container} select[aria-label="Output format"]`);
+  await expect.poll(() => format()?.disabled).toBe(false);
+  format().value = value;
+  format().dispatchEvent(new Event("change", { bubbles: true }));
+};
+const readZip = async (selector) => {
+  const saved = await commands.clickAndReadDownload(selector);
+  return readStoredZipEntries(Uint8Array.from(atob(saved.contentBase64), (char) => char.charCodeAt(0)));
+};
+const entrySizes = (entries) =>
+  Object.fromEntries(
+    entries.filter((entry) => entry.fileName.endsWith(".bin")).map((e) => [e.fileName, e.bytes.length]),
+  );
 const cardText = () => document.querySelector(".disc-card")?.textContent ?? "";
 
 test("Convert writes one BIN for a disc with several, or one per track with the switch on", async () => {
@@ -107,6 +127,160 @@ test("Compress lists the files a ZIP of the disc holds", async () => {
     root.unmount();
   }
 });
+
+test("Convert merges a PBP's tracks into one BIN, or writes one per track with the switch on", async () => {
+  // Track 2 is audio with its INDEX 00 at sector 50, 150 sectors before INDEX 01.
+  const disc = { audioStartSector: 200, discId: "SLUS00001", iso: buildPbpDiscBytes(320, 3) };
+  const root = mount(createElement(ConvertForm));
+  try {
+    await stage("#convert-input-picker", [new File([buildPbp([disc])], "Night.pbp")]);
+    expect(cardText()).toContain("Track 2");
+    await chooseFormat("#convert-container", "none");
+
+    const download = async () => {
+      await expect.poll(() => document.querySelector("#convert-run")?.disabled).toBe(false);
+      document.querySelector("#convert-run").click();
+      await expect
+        .poll(() => document.querySelector("#convert-run")?.textContent ?? "", { timeout: 60000 })
+        .toContain("Download again");
+      return readZip("#convert-run");
+    };
+
+    const merged = await download();
+    expect(entrySizes(merged)).toEqual({ "Night.bin": 320 * SECTOR });
+    const bin = merged.find((entry) => entry.fileName === "Night.bin").bytes;
+
+    await splitOn();
+    const split = await download();
+    expect(entrySizes(split)).toEqual({
+      "Night (Track 1).bin": 50 * SECTOR,
+      "Night (Track 2).bin": 270 * SECTOR,
+    });
+    const second = split.find((entry) => entry.fileName === "Night (Track 2).bin").bytes;
+    expect(second).toEqual(bin.subarray(50 * SECTOR));
+  } finally {
+    root.unmount();
+  }
+});
+
+test("Compress writes a ZIP with one BIN per track with the switch on", async () => {
+  const root = mount(createElement(CompressForm, {}));
+  try {
+    await stage("#compress-input-picker", [cue(), track(1, 3), track(2, 2)]);
+    await chooseFormat("", "zip");
+    await splitOn();
+    const run = () =>
+      [...document.querySelectorAll("#compress-container button")].find((button) =>
+        /^(Compress|Download)/.test(button.textContent.trim()),
+      );
+    await expect.poll(() => run()?.disabled).toBe(false);
+    run().click();
+    await expect.poll(() => run()?.textContent ?? "", { timeout: 60000 }).toContain("Download");
+    run().id = "compress-download";
+    // The entries are deflated, so measure them inflated.
+    const entries = await Promise.all(
+      (await readZip("#compress-download")).map(async (entry) => {
+        const stream = new Blob([entry.bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+        return { bytes: new Uint8Array(await new Response(stream).arrayBuffer()), fileName: entry.fileName };
+      }),
+    );
+    expect(entrySizes(entries)).toEqual({
+      "Night (Track 1).bin": 3 * SECTOR,
+      "Night (Track 2).bin": 2 * SECTOR,
+    });
+  } finally {
+    root.unmount();
+  }
+});
+
+test("A BIN without its CUE is offered as .bin/.cue, which waits for the CUE", async () => {
+  const sector = new Uint8Array(SECTOR * 16);
+  for (let offset = 0; offset < sector.length; offset += SECTOR) {
+    sector.fill(0xff, offset + 1, offset + 11);
+    sector[offset + 15] = 2;
+  }
+  const root = mount(createElement(ConvertForm));
+  try {
+    await expect.poll(() => document.querySelector("#convert-input-picker")).not.toBeNull();
+    selectFileInputs(document.querySelector("#convert-input-picker"), [new File([sector], "Night.bin")]);
+    await chooseFormat("#convert-container", "none");
+    await expect.poll(() => splitSwitch()?.disabled).toBe(true);
+    expect(document.querySelector(".disc-split")?.parentElement?.textContent).toContain("Needs the CUE first.");
+    expect(document.querySelector("#convert-run").disabled).toBe(true);
+    await chooseFormat("#convert-container", "zip");
+    await expect.poll(() => document.querySelector("#convert-run").disabled).toBe(false);
+  } finally {
+    root.unmount();
+  }
+});
+
+// Track names that share nothing with the sheet's, so a name taken from the wrong file shows.
+const twoBinDisc = () => [
+  new File(
+    [
+      'FILE "track01.bin" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\nFILE "track02.bin" BINARY\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n',
+    ],
+    "disc.cue",
+  ),
+  new File([new Uint8Array(3 * SECTOR).fill(1)], "track01.bin"),
+  new File([new Uint8Array(2 * SECTOR).fill(2)], "track02.bin"),
+];
+const oneBinDisc = () => [
+  new File(
+    [
+      'FILE "track01.bin" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    INDEX 00 00:00:02\n    INDEX 01 00:00:03\n',
+    ],
+    "disc.cue",
+  ),
+  new File([new Uint8Array(5 * SECTOR).fill(1)], "track01.bin"),
+];
+
+for (const [label, files, split] of [
+  ["a merged two-BIN CUE", twoBinDisc, false],
+  ["a split two-BIN CUE", twoBinDisc, true],
+  ["a one-BIN CUE", oneBinDisc, false],
+  ["a split one-BIN CUE", oneBinDisc, true],
+]) {
+  test(`Apply lists the names it saves for ${String(label)}`, async () => {
+    const root = mount(createElement(ApplyPatchForm, { defaultSettings: { output: { compression: "none" } } }));
+    try {
+      const input = () => document.getElementById("rom-weaver-input-file-unified");
+      await expect.poll(input).not.toBeNull();
+      selectFileInputs(input(), files());
+      // Appends one sector to the first BIN, so the input sizes are not the saved ones.
+      const last = files()[1].size;
+      const patch = new File(
+        [
+          "PATCH", // An IPS run-length record: offset, zero size, run length 2352, value.
+          new Uint8Array([(last >> 16) & 0xff, (last >> 8) & 0xff, last & 0xff, 0, 0, 0x09, 0x30, 9]),
+          "EOF",
+        ],
+        "fix.ips",
+      );
+      selectFileInputs(input(), [patch]);
+      await expect.poll(() => splitSwitch()?.checked).toBe(false);
+      if (split) await splitOn();
+      const run = () => document.getElementById("rom-weaver-button-apply");
+      await expect.poll(() => run()?.disabled, { timeout: 30000 }).toBe(false);
+      const listed = () =>
+        [...document.querySelectorAll(".youll-get li")].map((row) => [...row.children].map((c) => c.textContent));
+      await expect.poll(() => listed().length).toBeGreaterThan(1);
+      const rows = listed();
+      expect(rows.map(([, size]) => size).join("")).toBe("");
+      // A one-BIN set keeps its file card; a set of several files has a disc card named after its sheet.
+      const cardName = document.querySelector("#app .card-name")?.textContent ?? "";
+      expect(cardName.startsWith(files().length > 2 ? "disc" : "track01")).toBe(true);
+      run().click();
+      await expect.poll(() => run()?.textContent ?? "", { timeout: 60000 }).toContain("Download");
+      const saved = (await readZip("#rom-weaver-button-apply")).map((entry) => entry.fileName);
+      expect(rows.map(([name]) => name).sort((a, b) => a.localeCompare(b))).toEqual(
+        saved.sort((a, b) => a.localeCompare(b)),
+      );
+    } finally {
+      root.unmount();
+    }
+  });
+}
 
 test("Apply saves one BIN with the switch off, with the patch applied", async () => {
   const root = mount(createElement(ApplyPatchForm, { defaultSettings: { output: { compression: "none" } } }));

@@ -168,7 +168,8 @@ const describeConvertOutput = (
   },
 ) => {
   const { activeFormat, activeSettings, current, disc, files, mode, outputName } = request;
-  const hasDisc = disc.discs.length > 0;
+  // A BIN that lacks its CUE is still a disc: `.bin/.cue` is offered, and waits for the sheet.
+  const hasDisc = disc.discs.length > 0 || !!disc.binWithoutCue;
   const { format, formats, source } = resolveConvertFormat(current, activeFormat, mode, hasDisc);
   const isRaw = format === RAW_OUTPUT;
   const formatOptions = createOutputOptions(formats, source, {
@@ -178,7 +179,8 @@ const describeConvertOutput = (
   // A loose disc is named after its sheet, not whichever track was added first.
   const looseSheet = disc.container ? undefined : disc.discs[0]?.sheet;
   const names = resolveConvertNames(looseSheet ? [looseSheet] : files, isRaw, outputName);
-  return { ...names, format, formatOptions, formats, isRaw, panel };
+  const needsCue = isRaw && !!disc.binWithoutCue;
+  return { ...names, format, formatOptions, formats, isRaw, needsCue, panel };
 };
 
 type CompressRun = ReturnType<typeof useCompressRun>;
@@ -267,6 +269,7 @@ const ConvertOutputStep = ({
   onRun,
   panel,
   progress,
+  runBlocked,
   saveStarted,
   staging,
 }: {
@@ -288,6 +291,8 @@ const ConvertOutputStep = ({
   onRun: () => void;
   panel: ReturnType<typeof buildCompressPanel> | null;
   progress: Parameters<typeof toRunProgress>[0];
+  /** The chosen format cannot run yet, while the other settings stay editable. */
+  runBlocked: boolean;
   saveStarted: boolean;
   staging: boolean;
 }) => {
@@ -299,7 +304,7 @@ const ConvertOutputStep = ({
         <>
           <YoullGet rows={discOptions.rows} />
           <OutputRunAction
-            disabled={disabled || staging}
+            disabled={disabled || staging || runBlocked}
             download={downloadMeta}
             finished={downloadMeta ? { fileName: downloadMeta.name, saveStarted } : undefined}
             icon={hasOutput ? <Download aria-hidden="true" /> : <Repeat aria-hidden="true" />}
@@ -471,7 +476,7 @@ const ConvertForm = ({
     files,
     validated: current?.validated ?? null,
   });
-  const { format, fileName, formatOptions, formats, isRaw, name, panel, typedName } = describeConvertOutput(localizer, {
+  const output = describeConvertOutput(localizer, {
     activeFormat,
     activeSettings,
     current,
@@ -480,6 +485,7 @@ const ConvertForm = ({
     mode: getDefaultCompressionMode(settings),
     outputName,
   });
+  const { format, fileName, formatOptions, formats, isRaw, name, needsCue, panel, typedName } = output;
   const extractOutputs = extractSession.outputs;
   const zipFileName = `${name}.zip`;
   const extractRun = describeExtractRun(extractSession, typedName, zipFileName);
@@ -495,7 +501,7 @@ const ConvertForm = ({
   const { clearOutput: clearCompressOutput, isStopping: isCompressStopping, setError: setCompressError } = compressRun;
   const { isStopping: isExtractStopping, reset: resetExtract, setError: setExtractError } = extractSession;
 
-  const canRun = !(disabled || staging || disc.missingTracks) && files.length > 0;
+  const canRun = !(disabled || staging || disc.missingTracks || needsCue) && files.length > 0;
 
   const autoSavedRef = useRef<typeof extractOutputs | null>(null);
 
@@ -728,6 +734,7 @@ const ConvertForm = ({
               setSelectedFormat(value);
             }}
             onRun={() => void run()}
+            runBlocked={needsCue}
             panel={panel}
             progress={progress}
             saveStarted={saveStarted}

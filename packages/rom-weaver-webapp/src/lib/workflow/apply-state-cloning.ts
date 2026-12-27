@@ -222,15 +222,21 @@ const cloneResolvedInputStatesForStage = <TSource>(
   const assets = (stage.preparedInputAssets || []).filter((asset) => asset.kind !== "cue" && asset.kind !== "gdi");
   if (!assets.length) return [cloneResolvedInputState(stage.state, stage.parentCompressions, selectedStage)];
   const primaryAsset = getPrimaryInputAsset(assets);
-  return assets.map((asset, index) =>
-    cloneResolvedInputAssetState(
+  const sheetNames = new Map(
+    (stage.preparedInputAssets || [])
+      .filter((asset) => asset.kind === "cue" || asset.kind === "gdi")
+      .map((asset) => [asset.groupId, asset.fileName]),
+  );
+  return assets.map((asset, index) => ({
+    ...cloneResolvedInputAssetState(
       asset,
       index,
       stage.parentCompressions,
       selectedStage && asset.id === primaryAsset?.id,
       stage.state.selectedCandidateId,
     ),
-  );
+    sheetFileName: sheetNames.get(asset.groupId),
+  }));
 };
 
 export { cloneInputState, clonePatchRequirements, clonePatchState, cloneResolvedInputStatesForStage };
