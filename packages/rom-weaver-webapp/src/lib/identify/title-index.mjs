@@ -315,6 +315,25 @@ const baseTitle = (name) => {
  */
 
 /**
+ * The row for a normalized title, added when this is its first display spelling.
+ * @param {Map<string, { name: string; slugs: Set<string> }>} byNormalized
+ * @param {string} normalized
+ * @param {string} name
+ */
+const mergeTitleRow = (byNormalized, normalized, name) => {
+  let row = byNormalized.get(normalized);
+  if (!row) {
+    row = { name, slugs: new Set() };
+    byNormalized.set(normalized, row);
+  } else if (name < row.name) {
+    // Several display spellings fold to one key; the first by plain string
+    // sort is the stored one, so the choice does not depend on input order.
+    row.name = name;
+  }
+  return row;
+};
+
+/**
  * Merge entries by normalized title and serialize them. Titles are ordered by
  * normalized key then display name and pack indexes ascending, so a rebuild
  * over the same input is byte-identical.
@@ -330,15 +349,7 @@ const encodeTitleIndex = (entries) => {
     if (!name) continue;
     const normalized = normalizeTitle(name);
     if (!normalized) continue;
-    let row = byNormalized.get(normalized);
-    if (!row) {
-      row = { name, slugs: new Set() };
-      byNormalized.set(normalized, row);
-    } else if (name < row.name) {
-      // Several display spellings fold to one key; the first by plain string
-      // sort is the stored one, so the choice does not depend on input order.
-      row.name = name;
-    }
+    const row = mergeTitleRow(byNormalized, normalized, name);
     for (const slug of entry.slugs || []) {
       if (!slug) throw new Error("title index: a title entry has an empty pack slug");
       row.slugs.add(slug);
@@ -358,6 +369,24 @@ const encodeTitleIndex = (entries) => {
 
 /** @param {string} message */
 const invalid = (message) => new Error(`title index is invalid: ${message}`);
+
+/**
+ * @param {unknown} row
+ * @param {number} packCount
+ * @returns {TitleRow}
+ */
+const parseTitleRow = (row, packCount) => {
+  if (!Array.isArray(row) || row.length !== 2) throw invalid("a title row is not a [name, packs] pair");
+  const [name, indexes] = row;
+  if (typeof name !== "string" || !name) throw invalid("a title name is empty or not a string");
+  if (!(Array.isArray(indexes) && indexes.length)) throw invalid(`${name}: no pack indexes`);
+  for (const index of indexes) {
+    if (!Number.isInteger(index) || index < 0 || index >= packCount) {
+      throw invalid(`${name}: pack index ${String(index)} is out of range`);
+    }
+  }
+  return { name, normalized: normalizeTitle(name), packs: [...indexes] };
+};
 
 /**
  * Parse and validate a title index. Every shape and bound is checked so a
@@ -385,16 +414,7 @@ const parseTitleIndex = (text) => {
   /** @type {TitleRow[]} */
   const titles = [];
   for (const row of data.titles) {
-    if (!Array.isArray(row) || row.length !== 2) throw invalid("a title row is not a [name, packs] pair");
-    const [name, indexes] = row;
-    if (typeof name !== "string" || !name) throw invalid("a title name is empty or not a string");
-    if (!(Array.isArray(indexes) && indexes.length)) throw invalid(`${name}: no pack indexes`);
-    for (const index of indexes) {
-      if (!Number.isInteger(index) || index < 0 || index >= packs.length) {
-        throw invalid(`${name}: pack index ${String(index)} is out of range`);
-      }
-    }
-    titles.push({ name, normalized: normalizeTitle(name), packs: [...indexes] });
+    titles.push(parseTitleRow(row, packs.length));
   }
   return { packs, titles };
 };

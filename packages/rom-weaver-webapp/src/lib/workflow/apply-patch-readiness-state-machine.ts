@@ -124,6 +124,70 @@ const createChecksumPreflightVerdict = ({
   };
 };
 
+/**
+ * A user-typed expected input CRC32 (8 hex chars; longer hashes are enforced by
+ * the engine at apply time) joins the patch's own requirements: it feeds the
+ * header auto-resolution and the preflight verdict exactly like a filename token.
+ */
+const getUserInputCrc32 = <TSource>(stage: StagedSource<TSource>): string | undefined =>
+  stage.state.validateInputChecksum && /^(0x)?[0-9a-f]{8}$/i.test(stage.state.validateInputChecksum.trim())
+    ? stage.state.validateInputChecksum.trim()
+    : undefined;
+
+/**
+ * Any declared or embedded source check, in any algorithm, is the patch's own evidence and leaves
+ * the layout decision to it (and the engine).
+ */
+const hasDeclaredSourceChecks = <TSource>(stage: StagedSource<TSource>, declaredInputChecks?: string): boolean =>
+  !!stage.state.requirements?.hasSourceChecksums ||
+  !!stage.state.inputChecks?.trim() ||
+  !!declaredInputChecks?.trim() ||
+  !!stage.state.validateInputChecksum?.trim();
+
+type LayoutArguments = Parameters<typeof resolveApplyHeaderMode>;
+
+// Previous-output checks MUST keep the preceding layout; they describe patched bytes,
+// not a separate layout of the original ROM. Explicit drawer choices still win over both.
+const resolveChainHeaderMode = <TSource>(
+  wanted: LayoutArguments[0],
+  available: LayoutArguments[1],
+  previousLayout: StagedSource<TSource>["state"] | undefined,
+) => {
+  const headerResolution = resolveApplyHeaderMode(wanted, available);
+  if (headerResolution && previousLayout?.headerResolution) {
+    headerResolution.mode = previousLayout.headerChoice ?? previousLayout.headerResolution.mode;
+    headerResolution.decided = previousLayout.headerChoice !== undefined || previousLayout.headerResolution.decided;
+  }
+  return headerResolution;
+};
+
+/** The N64 counterpart of {@link resolveChainHeaderMode}. */
+const resolveChainN64ByteOrder = <TSource>(
+  wanted: LayoutArguments[0],
+  available: LayoutArguments[1],
+  previousLayout: StagedSource<TSource>["state"] | undefined,
+) => {
+  const n64Resolution = resolveApplyN64ByteOrder(wanted, available);
+  if (n64Resolution && previousLayout?.n64Resolution) {
+    n64Resolution.mode = previousLayout.n64ByteOrderChoice ?? previousLayout.n64Resolution.mode;
+    n64Resolution.decided = previousLayout.n64ByteOrderChoice !== undefined || previousLayout.n64Resolution.decided;
+  }
+  return n64Resolution;
+};
+
+const getN64ModeChecksums = (target: InputAsset, mode: string) =>
+  mode === "keep"
+    ? getInputAssetChecksums(target)
+    : target.checksumVariants?.find(
+        (variant) => (variant.applyCompatibility?.n64ByteOrder || variant.applyCompatibility?.n64_byte_order) === mode,
+      )?.checksums;
+
+/** The size of the bytes the patch sees: the file's own size, less a header of known size that is removed. */
+const getStagedSize = (target: InputAsset, removedBytes: number | undefined): number | undefined => {
+  const rawSize = toFiniteSize(target.size);
+  return rawSize !== undefined && removedBytes !== undefined ? rawSize - removedBytes : rawSize;
+};
+
 const createApplyPatchChecksumPreflight = <TSource>(
   stage: StagedSource<TSource>,
   target: InputAsset,
@@ -134,13 +198,7 @@ const createApplyPatchChecksumPreflight = <TSource>(
 ): InternalPatchChecksumPreflight => {
   const requirements = stage.state.requirements;
   const filenameCrc32 = filenameCrc32Applies ? requirements?.filenameCrc32 : undefined;
-  // A user-typed expected input CRC32 (8 hex chars; longer hashes are enforced by
-  // the engine at apply time) joins the patch's own requirements: it feeds the
-  // header auto-resolution and the preflight verdict exactly like a filename token.
-  const userInputCrc32 =
-    stage.state.validateInputChecksum && /^(0x)?[0-9a-f]{8}$/i.test(stage.state.validateInputChecksum.trim())
-      ? stage.state.validateInputChecksum.trim()
-      : undefined;
+  const userInputCrc32 = getUserInputCrc32(stage);
   // Header decision first: when the effective handling is "strip" (auto-decided from the
   // patch's required checksum, or user-chosen in the drawer), the apply runs against the
   // headerless bytes - so the preflight must compare those, not the raw file.
@@ -150,46 +208,21 @@ const createApplyPatchChecksumPreflight = <TSource>(
   };
   const available = { checksums: getInputAssetChecksums(target), checksumVariants: target.checksumVariants };
   // A patch with no checksum evidence of its own applies to the layout the weave's ROM check
-  // matched. Any declared or embedded source check, in any algorithm, is the patch's own evidence
-  // and leaves the decision to it (and the engine). The weave CRC32 only steers the decision; it
-  // never joins the preflight requirement.
+  // matched. The weave CRC32 only steers the decision; it never joins the preflight requirement.
   const ownLayoutEvidence =
     wanted.sourceCrc32 !== undefined ||
     wanted.filenameCrc32 !== undefined ||
-    !!requirements?.hasSourceChecksums ||
-    !!stage.state.inputChecks?.trim() ||
-    !!declaredInputChecks?.trim() ||
-    !!stage.state.validateInputChecksum?.trim();
+    hasDeclaredSourceChecks(stage, declaredInputChecks);
   const layoutWanted = !ownLayoutEvidence && weaveLayoutCrc32 ? { sourceCrc32: weaveLayoutCrc32 } : wanted;
-  const headerResolution = resolveApplyHeaderMode(layoutWanted, available);
-  // Previous-output checks MUST keep the preceding layout; they describe patched bytes,
-  // not a separate layout of the original ROM. Explicit drawer choices still win below.
-  if (headerResolution && previousLayout?.headerResolution) {
-    headerResolution.mode = previousLayout.headerChoice ?? previousLayout.headerResolution.mode;
-    headerResolution.decided = previousLayout.headerChoice !== undefined || previousLayout.headerResolution.decided;
-  }
+  const headerResolution = resolveChainHeaderMode(layoutWanted, available, previousLayout);
   stage.state.headerResolution = headerResolution;
-  const n64Resolution = resolveApplyN64ByteOrder(layoutWanted, available);
-  if (n64Resolution && previousLayout?.n64Resolution) {
-    n64Resolution.mode = previousLayout.n64ByteOrderChoice ?? previousLayout.n64Resolution.mode;
-    n64Resolution.decided = previousLayout.n64ByteOrderChoice !== undefined || previousLayout.n64Resolution.decided;
-  }
+  const n64Resolution = resolveChainN64ByteOrder(layoutWanted, available, previousLayout);
   stage.state.n64Resolution = n64Resolution;
   const effectiveHeaderMode = stage.state.headerChoice ?? headerResolution?.mode ?? "keep";
   const headerRemoved = effectiveHeaderMode === "strip" && !!headerResolution;
   const effectiveN64Mode = stage.state.n64ByteOrderChoice ?? n64Resolution?.mode ?? "keep";
-  const n64Checksums =
-    effectiveN64Mode === "keep"
-      ? getInputAssetChecksums(target)
-      : target.checksumVariants?.find(
-          (variant) =>
-            (variant.applyCompatibility?.n64ByteOrder || variant.applyCompatibility?.n64_byte_order) ===
-            effectiveN64Mode,
-        )?.checksums;
-  const strippedBytes = headerResolution?.strippedBytes;
-  const rawSize = typeof target.size === "number" && Number.isFinite(target.size) ? target.size : undefined;
-  const actualSize =
-    headerRemoved && rawSize !== undefined && strippedBytes !== undefined ? rawSize - strippedBytes : rawSize;
+  const n64Checksums = getN64ModeChecksums(target, effectiveN64Mode);
+  const actualSize = getStagedSize(target, headerRemoved ? headerResolution?.strippedBytes : undefined);
   const actualCrc32 = headerRemoved
     ? headerResolution?.headerlessCrc32
     : toNormalizedCrc32(n64Checksums?.crc32 ?? getInputAssetChecksums(target)?.crc32);

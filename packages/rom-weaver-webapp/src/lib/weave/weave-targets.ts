@@ -127,6 +127,24 @@ type WeaveRomVerdict = {
   missing: string[];
 };
 
+type SuppliedRomChecks = { checksums?: Readonly<Record<string, string | undefined>>; size?: number };
+
+/** The `[key, value]` pairs of a token list, normalized; tokens without a key or value are dropped. */
+const parseWeaveRomTokens = (tokens: string): Array<[string, string]> =>
+  tokens
+    .split(",")
+    .map((token): [string, string] => {
+      const [rawKey = "", rawValue = ""] = token.split("=");
+      return [rawKey.trim().toLowerCase(), rawValue.trim().toLowerCase()];
+    })
+    .filter(([key, value]) => !!(key && value));
+
+/** What the supplied ROM has for a token's key, in the token's own spelling; empty when it is not known. */
+const readSuppliedCheck = (key: string, actual: SuppliedRomChecks): string | undefined => {
+  if (key === "size") return actual.size === undefined ? undefined : String(actual.size);
+  return actual.checksums?.[key]?.trim().toLowerCase().replace(/^0x/, "");
+};
+
 /**
  * Compare a weave's expected-ROM tokens (`algo=hex`, `size=N`) with the supplied ROM file's own
  * checksums and size. The weave's checks describe the file as supplied (weave export and
@@ -135,37 +153,22 @@ type WeaveRomVerdict = {
  * conversion and would let them steer its automatic header decision. Algorithms the checksums do
  * not carry are listed in `missing` for the caller to compute; `unknown` means nothing compared.
  */
-const compareWeaveRomChecks = (
-  tokens: string,
-  actual: { checksums?: Readonly<Record<string, string | undefined>>; size?: number },
-): WeaveRomVerdict => {
+const compareWeaveRomChecks = (tokens: string, actual: SuppliedRomChecks): WeaveRomVerdict => {
   let compared = 0;
   const missing: string[] = [];
-  for (const token of tokens.split(",")) {
-    const [rawKey = "", rawValue = ""] = token.split("=");
-    const key = rawKey.trim().toLowerCase();
-    const expected = rawValue.trim().toLowerCase();
-    if (!(key && expected)) continue;
-    if (key === "size") {
-      if (actual.size === undefined) continue;
-      compared += 1;
-      if (String(actual.size) !== expected)
-        return {
-          message: `Input size mismatch; expected ${expected}, actual ${actual.size}`,
-          missing,
-          status: "mismatch",
-        };
-      continue;
-    }
-    const value = actual.checksums?.[key]?.trim().toLowerCase().replace(/^0x/, "");
+  for (const [key, expected] of parseWeaveRomTokens(tokens)) {
+    const value = readSuppliedCheck(key, actual);
     if (!value) {
-      if (!missing.includes(key)) missing.push(key);
+      if (key !== "size" && !missing.includes(key)) missing.push(key);
       continue;
     }
     compared += 1;
     if (value !== expected)
       return {
-        message: `Input checksum mismatch for ${key}; expected ${expected}, actual ${value}`,
+        message:
+          key === "size"
+            ? `Input size mismatch; expected ${expected}, actual ${value}`
+            : `Input checksum mismatch for ${key}; expected ${expected}, actual ${value}`,
         missing,
         status: "mismatch",
       };

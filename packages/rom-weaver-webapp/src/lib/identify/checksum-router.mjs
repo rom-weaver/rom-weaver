@@ -148,6 +148,112 @@ const at = (array, index) => array[index] ?? 0;
 const bigAt = (array, index) => array[index] ?? 0n;
 
 /**
+ * Scratch arrays one construction reuses across attempts, named as in the
+ * reference. `reverseOrder` has a non-zero sentinel after the last key.
+ * @typedef {{
+ *   size: number;
+ *   reverseOrder: BigUint64Array;
+ *   reverseH: Uint8Array;
+ *   alone: Uint32Array;
+ *   t2count: Uint8Array;
+ *   t2hash: BigUint64Array;
+ * }} ConstructionState
+ * @typedef {ReturnType<typeof filterGeometry>} FilterGeometry
+ */
+
+/**
+ * Fill `reverseOrder` with the key hashes, grouped by their leading block bits.
+ * @param {bigint[]} identities @param {bigint} seed @param {number} blockBits
+ * @param {Uint32Array} startPos @param {BigUint64Array} reverseOrder
+ */
+const orderHashesByBlock = (identities, seed, blockBits, startPos, reverseOrder) => {
+  const block = 1 << blockBits;
+  const size = identities.length;
+  for (let i = 0; i < block; i += 1) startPos[i] = Number((BigInt(i) * BigInt(size)) >> BigInt(blockBits));
+  const maskBlock = block - 1;
+  for (const identity of identities) {
+    const hash = mixSplit(identity, seed);
+    let segmentIndex = Number(hash >> BigInt(64 - blockBits));
+    while (bigAt(reverseOrder, at(startPos, segmentIndex)) !== 0n) segmentIndex = (segmentIndex + 1) & maskBlock;
+    reverseOrder[at(startPos, segmentIndex)] = hash;
+    startPos[segmentIndex] = at(startPos, segmentIndex) + 1;
+  }
+};
+
+/**
+ * Add every hash to its three slots. False when a slot counter overflowed, so
+ * this seed cannot be used.
+ * @param {ConstructionState} state @param {FilterGeometry} geometry
+ */
+const addHashesToSlots = ({ size, reverseOrder, t2count, t2hash }, { segmentLength, segmentCountLength }) => {
+  let error = false;
+  for (let i = 0; i < size; i += 1) {
+    const hash = bigAt(reverseOrder, i);
+    const [h0, h1, h2] = hashBatch(hash, segmentLength, segmentCountLength);
+    t2count[h0] = at(t2count, h0) + 4;
+    t2hash[h0] = bigAt(t2hash, h0) ^ hash;
+    t2count[h1] = (at(t2count, h1) + 4) ^ 1;
+    t2hash[h1] = bigAt(t2hash, h1) ^ hash;
+    t2count[h2] = (at(t2count, h2) + 4) ^ 2;
+    t2hash[h2] = bigAt(t2hash, h2) ^ hash;
+    if (at(t2count, h0) < 4 || at(t2count, h1) < 4 || at(t2count, h2) < 4) error = true;
+  }
+  return !error;
+};
+
+/**
+ * Peel slots that hold a single hash until none is left, recording the order in
+ * `reverseOrder` and `reverseH`. Returns how many hashes were peeled; the
+ * construction succeeded only when that is all of them.
+ * @param {ConstructionState} state @param {FilterGeometry} geometry
+ */
+const peelSlots = (
+  { reverseOrder, reverseH, alone, t2count, t2hash },
+  { segmentLength, segmentCountLength, arrayLength },
+) => {
+  let queueSize = 0;
+  for (let i = 0; i < arrayLength; i += 1) {
+    alone[queueSize] = i;
+    queueSize += at(t2count, i) >> 2 === 1 ? 1 : 0;
+  }
+  let stackSize = 0;
+  while (queueSize > 0) {
+    queueSize -= 1;
+    const index = at(alone, queueSize);
+    if (at(t2count, index) >> 2 !== 1) continue;
+    const hash = bigAt(t2hash, index);
+    const found = at(t2count, index) & 3;
+    reverseH[stackSize] = found;
+    reverseOrder[stackSize] = hash;
+    stackSize += 1;
+    const slots = hashBatch(hash, segmentLength, segmentCountLength);
+    for (const step of [1, 2]) {
+      const other = slotAt(slots, found + step);
+      alone[queueSize] = other;
+      queueSize += at(t2count, other) >> 2 === 2 ? 1 : 0;
+      t2count[other] = (at(t2count, other) - 4) ^ mod3(found + step);
+      t2hash[other] = bigAt(t2hash, other) ^ hash;
+    }
+  }
+  return stackSize;
+};
+
+/**
+ * Set the fingerprints in reverse peeling order, so each key's own slot is
+ * written after the two slots it depends on.
+ * @param {ConstructionState} state @param {FilterGeometry} geometry @param {Uint8Array} fingerprints
+ */
+const assignFingerprints = ({ size, reverseOrder, reverseH }, { segmentLength, segmentCountLength }, fingerprints) => {
+  for (let i = size - 1; i >= 0; i -= 1) {
+    const hash = bigAt(reverseOrder, i);
+    const found = at(reverseH, i);
+    const slots = hashBatch(hash, segmentLength, segmentCountLength);
+    fingerprints[slotAt(slots, found)] =
+      fingerprintOf(hash) ^ at(fingerprints, slotAt(slots, found + 1)) ^ at(fingerprints, slotAt(slots, found + 2));
+  }
+};
+
+/**
  * Build one pack's filter over its keys. Duplicate keys are collapsed first;
  * the reference construction cannot peel duplicates.
  * @param {string} slug
@@ -157,20 +263,27 @@ const bigAt = (array, index) => array[index] ?? 0n;
 const buildPackFilter = (slug, keys) => {
   const identities = [...new Set([...keys].map(keyIdentity))];
   const size = identities.length;
-  const { segmentLength, segmentCount, segmentCountLength, arrayLength } = filterGeometry(size);
+  const geometry = filterGeometry(size);
+  const { segmentLength, segmentCount, segmentCountLength, arrayLength } = geometry;
   const fingerprints = new Uint8Array(arrayLength);
   if (size === 0) {
     return { slug, keyCount: 0, seed: seedForAttempt(0), segmentLength, segmentCountLength, fingerprints };
   }
   const reverseOrder = new BigUint64Array(size + 1);
-  const reverseH = new Uint8Array(size);
-  const alone = new Uint32Array(arrayLength);
   const t2count = new Uint8Array(arrayLength);
   const t2hash = new BigUint64Array(arrayLength);
+  /** @type {ConstructionState} */
+  const state = {
+    size,
+    reverseOrder,
+    reverseH: new Uint8Array(size),
+    alone: new Uint32Array(arrayLength),
+    t2count,
+    t2hash,
+  };
   let blockBits = 1;
   while (1 << blockBits < segmentCount) blockBits += 1;
-  const block = 1 << blockBits;
-  const startPos = new Uint32Array(block);
+  const startPos = new Uint32Array(1 << blockBits);
 
   for (let attempt = 0; attempt < MAX_CONSTRUCTION_ATTEMPTS; attempt += 1) {
     const seed = seedForAttempt(attempt);
@@ -178,60 +291,10 @@ const buildPackFilter = (slug, keys) => {
     reverseOrder[size] = 1n;
     t2count.fill(0);
     t2hash.fill(0n);
-    for (let i = 0; i < block; i += 1) startPos[i] = Number((BigInt(i) * BigInt(size)) >> BigInt(blockBits));
-    const maskBlock = block - 1;
-    for (const identity of identities) {
-      const hash = mixSplit(identity, seed);
-      let segmentIndex = Number(hash >> BigInt(64 - blockBits));
-      while (bigAt(reverseOrder, at(startPos, segmentIndex)) !== 0n) segmentIndex = (segmentIndex + 1) & maskBlock;
-      reverseOrder[at(startPos, segmentIndex)] = hash;
-      startPos[segmentIndex] = at(startPos, segmentIndex) + 1;
-    }
-    let error = false;
-    for (let i = 0; i < size; i += 1) {
-      const hash = bigAt(reverseOrder, i);
-      const [h0, h1, h2] = hashBatch(hash, segmentLength, segmentCountLength);
-      t2count[h0] = at(t2count, h0) + 4;
-      t2hash[h0] = bigAt(t2hash, h0) ^ hash;
-      t2count[h1] = (at(t2count, h1) + 4) ^ 1;
-      t2hash[h1] = bigAt(t2hash, h1) ^ hash;
-      t2count[h2] = (at(t2count, h2) + 4) ^ 2;
-      t2hash[h2] = bigAt(t2hash, h2) ^ hash;
-      if (at(t2count, h0) < 4 || at(t2count, h1) < 4 || at(t2count, h2) < 4) error = true;
-    }
-    if (error) continue;
-    let queueSize = 0;
-    for (let i = 0; i < arrayLength; i += 1) {
-      alone[queueSize] = i;
-      queueSize += at(t2count, i) >> 2 === 1 ? 1 : 0;
-    }
-    let stackSize = 0;
-    while (queueSize > 0) {
-      queueSize -= 1;
-      const index = at(alone, queueSize);
-      if (at(t2count, index) >> 2 !== 1) continue;
-      const hash = bigAt(t2hash, index);
-      const found = at(t2count, index) & 3;
-      reverseH[stackSize] = found;
-      reverseOrder[stackSize] = hash;
-      stackSize += 1;
-      const slots = hashBatch(hash, segmentLength, segmentCountLength);
-      for (const step of [1, 2]) {
-        const other = slotAt(slots, found + step);
-        alone[queueSize] = other;
-        queueSize += at(t2count, other) >> 2 === 2 ? 1 : 0;
-        t2count[other] = (at(t2count, other) - 4) ^ mod3(found + step);
-        t2hash[other] = bigAt(t2hash, other) ^ hash;
-      }
-    }
-    if (stackSize !== size) continue;
-    for (let i = size - 1; i >= 0; i -= 1) {
-      const hash = bigAt(reverseOrder, i);
-      const found = at(reverseH, i);
-      const slots = hashBatch(hash, segmentLength, segmentCountLength);
-      fingerprints[slotAt(slots, found)] =
-        fingerprintOf(hash) ^ at(fingerprints, slotAt(slots, found + 1)) ^ at(fingerprints, slotAt(slots, found + 2));
-    }
+    orderHashesByBlock(identities, seed, blockBits, startPos, reverseOrder);
+    if (!addHashesToSlots(state, geometry)) continue;
+    if (peelSlots(state, geometry) !== size) continue;
+    assignFingerprints(state, geometry, fingerprints);
     return { slug, keyCount: size, seed, segmentLength, segmentCountLength, fingerprints };
   }
   throw new Error(`checksum router: could not build a filter for ${slug} after ${MAX_CONSTRUCTION_ATTEMPTS} attempts`);
@@ -311,6 +374,59 @@ const encodeChecksumRouter = (packs) => {
 const invalid = (message) => new Error(`checksum router is invalid: ${message}`);
 
 /**
+ * Read the pack that starts at `start`, checking every bound. `end` is the
+ * offset after its fingerprints.
+ * @param {Uint8Array} data
+ * @param {DataView} view
+ * @param {number} start
+ * @param {TextDecoder} decoder
+ * @param {Set<string>} seen slugs read so far; this pack's slug is added
+ * @returns {{ pack: PackFilter; end: number }}
+ */
+const readPackFilter = (data, view, start, decoder, seen) => {
+  let offset = start;
+  if (offset + 2 > data.length) throw invalid("truncated pack header");
+  const slugLength = view.getUint16(offset, true);
+  offset += 2;
+  if (slugLength === 0 || slugLength > MAX_SLUG_BYTES || offset + slugLength + 24 > data.length) {
+    throw invalid("truncated pack slug");
+  }
+  let slug;
+  try {
+    slug = decoder.decode(data.subarray(offset, offset + slugLength));
+  } catch {
+    throw invalid("pack slug is not UTF-8");
+  }
+  offset += slugLength;
+  if (seen.has(slug)) throw invalid(`duplicate pack ${slug}`);
+  seen.add(slug);
+  const keyCount = view.getUint32(offset, true);
+  offset += 4;
+  const seed = view.getBigUint64(offset, true);
+  offset += 8;
+  const segmentLength = view.getUint32(offset, true);
+  offset += 4;
+  const segmentCountLength = view.getUint32(offset, true);
+  offset += 4;
+  const arrayLength = view.getUint32(offset, true);
+  offset += 4;
+  if (segmentLength === 0 || (segmentLength & (segmentLength - 1)) !== 0) throw invalid(`${slug}: segment length`);
+  if (arrayLength > MAX_ARRAY_LENGTH || offset + arrayLength > data.length) throw invalid(`${slug}: truncated`);
+  // Every slot index the batch can produce MUST exist: h0 < segmentCountLength, h2 < h0 + 3 * segmentLength.
+  if (
+    segmentCountLength % segmentLength !== 0 ||
+    arrayLength % segmentLength !== 0 ||
+    segmentCountLength + 2 * segmentLength > arrayLength
+  ) {
+    throw invalid(`${slug}: segment layout`);
+  }
+  if (keyCount > 0 && arrayLength === 0) throw invalid(`${slug}: empty filter with keys`);
+  const fingerprints = data.slice(offset, offset + arrayLength);
+  offset += arrayLength;
+  return { pack: { slug, keyCount, seed, segmentLength, segmentCountLength, fingerprints }, end: offset };
+};
+
+/**
  * Parse RWCR1 bytes. Every bound is checked so a corrupt or truncated file
  * fails here instead of producing wrong routes.
  * @param {ArrayBuffer | Uint8Array} bytes
@@ -329,45 +445,9 @@ const parseChecksumRouter = (bytes) => {
   const packs = [];
   const seen = new Set();
   for (let i = 0; i < packCount; i += 1) {
-    if (offset + 2 > data.length) throw invalid("truncated pack header");
-    const slugLength = view.getUint16(offset, true);
-    offset += 2;
-    if (slugLength === 0 || slugLength > MAX_SLUG_BYTES || offset + slugLength + 24 > data.length) {
-      throw invalid("truncated pack slug");
-    }
-    let slug;
-    try {
-      slug = decoder.decode(data.subarray(offset, offset + slugLength));
-    } catch {
-      throw invalid("pack slug is not UTF-8");
-    }
-    offset += slugLength;
-    if (seen.has(slug)) throw invalid(`duplicate pack ${slug}`);
-    seen.add(slug);
-    const keyCount = view.getUint32(offset, true);
-    offset += 4;
-    const seed = view.getBigUint64(offset, true);
-    offset += 8;
-    const segmentLength = view.getUint32(offset, true);
-    offset += 4;
-    const segmentCountLength = view.getUint32(offset, true);
-    offset += 4;
-    const arrayLength = view.getUint32(offset, true);
-    offset += 4;
-    if (segmentLength === 0 || (segmentLength & (segmentLength - 1)) !== 0) throw invalid(`${slug}: segment length`);
-    if (arrayLength > MAX_ARRAY_LENGTH || offset + arrayLength > data.length) throw invalid(`${slug}: truncated`);
-    // Every slot index the batch can produce MUST exist: h0 < segmentCountLength, h2 < h0 + 3 * segmentLength.
-    if (
-      segmentCountLength % segmentLength !== 0 ||
-      arrayLength % segmentLength !== 0 ||
-      segmentCountLength + 2 * segmentLength > arrayLength
-    ) {
-      throw invalid(`${slug}: segment layout`);
-    }
-    if (keyCount > 0 && arrayLength === 0) throw invalid(`${slug}: empty filter with keys`);
-    const fingerprints = data.slice(offset, offset + arrayLength);
-    offset += arrayLength;
-    packs.push({ slug, keyCount, seed, segmentLength, segmentCountLength, fingerprints });
+    const { pack, end } = readPackFilter(data, view, offset, decoder, seen);
+    packs.push(pack);
+    offset = end;
   }
   if (offset !== data.length) throw invalid("trailing bytes");
   return { packs };

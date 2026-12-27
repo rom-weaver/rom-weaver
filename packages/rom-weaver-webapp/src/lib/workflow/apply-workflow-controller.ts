@@ -1,6 +1,5 @@
 import { sanitizeTypedOutputName } from "../path-utils.ts";
 import { type DcpReadinessContext, evaluateDcpPatchStage, isDcpPatchName, isDcpPatchStage } from "./apply-dcp-patch.ts";
-import { createVfsFileRef, isVfsFileRef } from "../../storage/vfs/source-ref.ts";
 import type {
   ApplyWorkflowWeaveSources,
   ApplyWorkflowInputState,
@@ -15,6 +14,7 @@ import type { WorkflowRuntime } from "../../types/workflow-runtime-adapter.ts";
 import type { PatchValidationPlan } from "../../wasm/index.ts";
 import type {
   ApplyWorkflowOptions,
+  CreatePatchInput,
   PatchInput,
   ProgressEvent,
   PublicOutput,
@@ -75,6 +75,21 @@ import {
   type PatchTargetValidationAdapters,
   validateApplyPatchTargets,
 } from "./apply-patch-target-validation.ts";
+import { createRecordingApplyRuntime, createRecordingCreateRuntime, mergeWarnings } from "./apply-combined-patch.ts";
+import {
+  createChainFingerprint,
+  createChainLayoutFingerprint,
+  createLayoutProbes,
+  deleteTargetsWithoutChain,
+  getLayoutProbeTarget,
+  groupPlanEntriesByTarget,
+  keepProbeVerdicts,
+  type PatchBasis,
+  type PatchChainMeta,
+  type PatchPlanEntry,
+} from "./apply-patch-chain-plan.ts";
+import { type PatchOption, writePatchIdentityOptions, writePatchVerificationOptions } from "./apply-patch-options.ts";
+import { createWeaveExportSources } from "./apply-weave-export-sources.ts";
 import {
   applyPreparedInputMetadata,
   applyPreparedPatchMetadata,
@@ -131,6 +146,23 @@ type WeaveRomRunCheck =
  * raw patch, not its parent archive) can still render the archive-nesting "extract section". */
 type NestedPatchSourceMetadata = { __nestedParentCompressions?: InputParentCompression[] };
 
+const countSources = (input: unknown): number => {
+  if (Array.isArray(input)) return input.length;
+  return input ? 1 : 0;
+};
+
+type ValidatePatchesOptions = {
+  /** Index-aligned declared chain metadata (weave/user basis + checks) per staged patch. */
+  chainMeta?: ReadonlyMap<number, PatchChainMeta>;
+  defaultPatchBasis?: PatchBasis;
+  disabledIndexes?: ReadonlySet<number>;
+  /** The active weave's expected ROM; present (even undefined) replaces the stored one. */
+  weaveRom?: Partial<WeaveRomExpectation>;
+  /** Set when a newer input change is queued behind this pass: the ROM about to be replaced is
+   * not hashed for the weave's checks, and its patches stay a retryable "unknown". */
+  skipWeaveRomHash?: boolean;
+};
+
 type ApplyWorkflowSnapshot = BaseWorkflowSnapshot & {
   chainPlans: ReadonlyMap<string, PatchValidationPlan>;
   input: ApplyWorkflowInputState | null;
@@ -142,6 +174,15 @@ type ApplyWorkflowSnapshot = BaseWorkflowSnapshot & {
     outputName: string;
   };
 };
+
+type PickedCandidate = { candidate: SelectionCandidate; request?: CandidateSelectionRequest };
+
+/** The file that staging already extracted for a picked patch, when it extracted every branch. */
+const getPickedLeafFile = (picked: PickedCandidate | undefined): PatchFileInstance | undefined =>
+  picked?.request && getPatchLeafFileForSelection(picked.request, picked.candidate.id);
+
+const getPickedLeafParentCompressions = (picked: PickedCandidate | undefined): InputParentCompression[] | undefined =>
+  picked?.request && getPatchLeafParentCompressionsForSelection(picked.request, picked.candidate.id);
 
 class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowController<
   TSource,
@@ -286,81 +327,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     const session = this.inputSession;
     const selectedOwner = this.getSelectedInputOwner();
     const inputStage = selectedOwner || session?.view;
-    const inputAssets = (inputStage?.preparedInputAssets || []).filter((asset) => asset.patchable);
-    const primaryAsset = getPrimaryInputAsset(inputAssets);
-    const sourceForFile = (file: PatchFileInstance | undefined, fallback: TSource, fileName: string): SourceRef => {
-      const external = file ? getPatchFileExternalSource(file, fileName) : undefined;
-      if (!external) return fallback as unknown as SourceRef;
-      if (isVfsFileRef(external.source)) {
-        return createVfsFileRef(external.source.vfs, external.source.path, {
-          fileName,
-          mediaType: external.source.mediaType,
-        });
-      }
-      return { fileName, size: external.size, source: external.source };
-    };
-    let exportError: string | undefined;
-    const patchTargets = this.patches.map((stage, index) => {
-      const targetId = stage.state.targetInputId;
-      if (!targetId) {
-        exportError = `Patch ${index + 1} has no resolved ROM target`;
-        return undefined;
-      }
-      const target = inputAssets.find((asset) => asset.id === targetId);
-      if (!target) {
-        exportError = `Patch ${index + 1} target belongs to a different ROM source`;
-        return undefined;
-      }
-      if (target.kind === "track" && !target.member)
-        exportError = `Patch ${index + 1} track has no stable member locator`;
-      if (target.member && inputAssets.filter((asset) => asset.member === target.member).length > 1)
-        exportError = `Patch ${index + 1} member locator is ambiguous: ${target.member}`;
-      return target;
-    });
-    const memberTarget = patchTargets.find((target) => target?.member);
-    const romChecksums = getInputAssetChecksums(memberTarget || primaryAsset);
-    const rom =
-      primaryAsset && inputStage
-        ? {
-            fileName: memberTarget?.member
-              ? inputStage.state.fileName || primaryAsset.fileName || "rom.bin"
-              : primaryAsset.file.fileName || primaryAsset.fileName || inputStage.state.fileName || "rom.bin",
-            originalSource: inputStage.source as unknown as SourceRef,
-            size: memberTarget?.size ?? primaryAsset.size,
-            source: memberTarget?.member
-              ? (inputStage.source as unknown as SourceRef)
-              : sourceForFile(
-                  primaryAsset.file,
-                  inputStage.source,
-                  primaryAsset.file.fileName || primaryAsset.fileName,
-                ),
-            ...(memberTarget?.member ? { member: memberTarget.member } : {}),
-            ...(romChecksums ? { checksums: { ...romChecksums } } : {}),
-            ...(inputStage.state.romType?.recommendedFormat
-              ? { recommendedFormat: inputStage.state.romType.recommendedFormat }
-              : {}),
-          }
-        : null;
-    const patches = this.patches.map((stage, index) => {
-      const selectedCandidate = stage.state.candidates.find(
-        (candidate) => candidate.id === stage.state.selectedCandidateId,
-      );
-      const selectedFileName =
-        selectedCandidate && "fileName" in selectedCandidate ? selectedCandidate.fileName : undefined;
-      const fileName = stage.preparedPatchFile?.fileName || selectedFileName || stage.state.fileName || "patch.bin";
-      return {
-        fileName,
-        originalSource: stage.source as unknown as SourceRef,
-        size: stage.preparedPatchFile?.fileSize || stage.state.size,
-        source: sourceForFile(stage.preparedPatchFile, stage.source, fileName),
-        target:
-          stage.state.patchTarget ??
-          (patchTargets[index]?.member
-            ? { rom: true as const, member: patchTargets[index].member }
-            : ({ rom: true } as const)),
-      };
-    });
-    return { patches, rom, ...(exportError ? { error: exportError } : {}) };
+    return createWeaveExportSources(inputStage, this.patches);
   }
 
   async setInput(
@@ -378,7 +345,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
       this.weaveRomLayout = undefined;
       this.chainLayoutBases.clear();
       this.trace("input.set.start", {
-        inputCount: Array.isArray(input) ? input.length : input ? 1 : 0,
+        inputCount: countSources(input),
       });
       this.validateSources?.(input);
       const retainedInputs = Array.isArray(input) ? [...input] : [input];
@@ -452,8 +419,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
           status: this.inputSession.view.state.status,
         });
       } catch (error) {
-        if (replacementSessionCreated) await this.releaseInputSession();
-        else await this.releaseOwnedSources(retainedInputs);
+        await (replacementSessionCreated ? this.releaseInputSession() : this.releaseOwnedSources(retainedInputs));
         this.inputs = [];
         this.trace("input.set.fail", {
           error,
@@ -804,31 +770,33 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     for (const stage of stages) {
       const sidecarPatches = this.stageSidecarPatches(stage);
       if (!sidecarPatches.length) continue;
-      // Preferred path: the dialog already ran off the streamed `patch-manifest` while the ROM hashed;
-      // apply that pick off the materialized leaves - no second dialog, no re-ingest.
-      if (await this.applyEarlySidecarSelection(stage, sidecarPatches)) {
-        if (appendSidecarPatches) this.rememberDiscoveredSidecarSource(stage.source);
-        continue;
-      }
-      // A lone sidecar auto-adds (no prompt), reusing the already-extracted leaf. (The apply
-      // execution skips its own discovery once rows exist.)
-      if (sidecarPatches.length === 1) {
-        const only = sidecarPatches[0];
-        if (only) {
-          this.trace("patch.implicit.sidecar-auto-add", { fileName: only.file.fileName });
-          await this.addFannedOutPatch(only.file, only.parentCompressions);
-        }
-        if (appendSidecarPatches) this.rememberDiscoveredSidecarSource(stage.source);
-        continue;
-      }
-      // Fallback (early dialog never ran): surface the multi-select by re-staging the archive as a
-      // patch source.
-      this.trace("patch.implicit.sidecar-surface", { count: sidecarPatches.length, fileName: stage.state.fileName });
-      // The staging cache is reference-counted, so the patch flow can share the exact source object
-      // with the input flow without conflating a same-metadata but different File.
-      await this.surfaceArchivePatchSelection(stage.source);
+      await this.addStageSidecarPatches(stage, sidecarPatches);
       if (appendSidecarPatches) this.rememberDiscoveredSidecarSource(stage.source);
     }
+  }
+
+  /** Add the sidecar patches found in one input's archive, asking which to use when there are several. */
+  private async addStageSidecarPatches(
+    stage: StagedSource<TSource>,
+    sidecarPatches: PreparedSidecarPatch[],
+  ): Promise<void> {
+    // Preferred path: the dialog already ran off the streamed `patch-manifest` while the ROM hashed;
+    // apply that pick off the materialized leaves - no second dialog, no re-ingest.
+    if (await this.applyEarlySidecarSelection(stage, sidecarPatches)) return;
+    // A lone sidecar auto-adds (no prompt), reusing the already-extracted leaf. (The apply
+    // execution skips its own discovery once rows exist.)
+    const [only] = sidecarPatches;
+    if (only && sidecarPatches.length === 1) {
+      this.trace("patch.implicit.sidecar-auto-add", { fileName: only.file.fileName });
+      await this.addFannedOutPatch(only.file, only.parentCompressions);
+      return;
+    }
+    // Fallback (early dialog never ran): surface the multi-select by re-staging the archive as a
+    // patch source.
+    this.trace("patch.implicit.sidecar-surface", { count: sidecarPatches.length, fileName: stage.state.fileName });
+    // The staging cache is reference-counted, so the patch flow can share the exact source object
+    // with the input flow without conflating a same-metadata but different File.
+    await this.surfaceArchivePatchSelection(stage.source);
   }
 
   // Headless/libretro path: apply the sidecar patch(es) whose name matches the ROM, with no selection
@@ -948,101 +916,23 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     });
   }
 
-  async setPatchOption(
-    index: number,
-    option: {
-      id?: string;
-      input?: ApplyWorkflowPatchState["patchInput"];
-      target?: ApplyWorkflowPatchState["patchTarget"];
-      inputChecks?: string;
-      outputChecks?: string;
-      basis?: "base" | "previous";
-      validateInputChecksum?: string;
-      validateOutputChecksum?: string;
-      header?: "keep" | "strip";
-      n64ByteOrder?: "keep" | "big-endian" | "little-endian" | "byte-swapped";
-    },
-  ): Promise<void> {
+  async setPatchOption(index: number, option: PatchOption): Promise<void> {
     return this.mutate("setPatchOption", async () => {
       const stage = this.patches[index];
       if (!stage) throw new RomWeaverError("INVALID_INPUT", `Patch ${index + 1} was not found`);
       const bareMemberRuleBefore = this.getBareMemberRuleKey();
-      let verificationChanged = false;
-      if ("inputChecks" in option) {
-        const value = option.inputChecks?.trim() || undefined;
-        verificationChanged ||= stage.state.inputChecks !== value;
-        stage.state.inputChecks = value;
-      }
-      if ("id" in option) {
-        verificationChanged ||= stage.state.patchId !== option.id?.trim();
-        stage.state.patchId = option.id?.trim() || undefined;
-      }
+      let verificationChanged = writePatchIdentityOptions(stage.state, option);
       if ("input" in option) {
         verificationChanged ||= JSON.stringify(stage.state.patchInput) !== JSON.stringify(option.input);
         stage.state.patchInput = option.input;
-        if (option.input && "patch" in option.input) {
-          const producerId = option.input.patch;
-          const producerIndex = this.patches.findIndex((candidate) => candidate.state.patchId === producerId);
-          if (producerIndex < 0 || producerIndex >= index)
-            throw new RomWeaverError("INVALID_INPUT", `Patch input producer is unavailable: ${producerId}`);
-          const producerTargetId = this.patches[producerIndex]?.state.targetInputId;
-          const producerTarget = this.getPatchableInputAssets().find((asset) => asset.id === producerTargetId);
-          if (producerTarget) assignApplyPatchTarget(stage, producerTarget);
-          else clearApplyPatchTarget(stage);
-        } else if (option.input?.member) {
-          const member = option.input.member;
-          await this.hashBareFileChecksums();
-          const matches = findMemberAssets(member, this.getPatchableInputAssets(), this.getBareMemberRule());
-          if (matches.length === 1) assignApplyPatchTarget(stage, matches[0] as InputAsset);
-          else clearApplyPatchTarget(stage);
-        }
+        await this.bindPatchToRef(stage, index, option.input, "input");
       }
       if ("target" in option) {
         verificationChanged ||= JSON.stringify(stage.state.patchTarget) !== JSON.stringify(option.target);
         stage.state.patchTarget = option.target;
-        const target = option.target;
-        if (target && "patch" in target) {
-          const producerIndex = this.patches.findIndex((candidate) => candidate.state.patchId === target.patch);
-          if (producerIndex < 0 || producerIndex >= index)
-            throw new RomWeaverError("INVALID_INPUT", `Patch target producer is unavailable: ${target.patch}`);
-          const producerTargetId = this.patches[producerIndex]?.state.targetInputId;
-          const producerTarget = this.getPatchableInputAssets().find((asset) => asset.id === producerTargetId);
-          if (producerTarget) assignApplyPatchTarget(stage, producerTarget);
-          else clearApplyPatchTarget(stage);
-        } else if (target?.member) {
-          await this.hashBareFileChecksums();
-          const matches = findMemberAssets(target.member, this.getPatchableInputAssets(), this.getBareMemberRule());
-          if (matches.length === 1) assignApplyPatchTarget(stage, matches[0] as InputAsset);
-          else clearApplyPatchTarget(stage);
-        }
+        await this.bindPatchToRef(stage, index, option.target, "target");
       }
-      if ("outputChecks" in option) {
-        const value = option.outputChecks?.trim() || undefined;
-        verificationChanged ||= stage.state.outputChecks !== value;
-        stage.state.outputChecks = value;
-      }
-      if ("basis" in option) {
-        verificationChanged ||= stage.state.basisChoice !== option.basis;
-        stage.state.basisChoice = option.basis;
-      }
-      if ("validateInputChecksum" in option) {
-        const value = option.validateInputChecksum?.trim() || undefined;
-        verificationChanged ||= stage.state.validateInputChecksum !== value;
-        stage.state.validateInputChecksum = value;
-      }
-      if ("validateOutputChecksum" in option) {
-        const value = option.validateOutputChecksum?.trim() || undefined;
-        verificationChanged ||= stage.state.validateOutputChecksum !== value;
-        stage.state.validateOutputChecksum = value;
-      }
-      if ("header" in option) {
-        verificationChanged ||= stage.state.headerChoice !== option.header;
-        stage.state.headerChoice = option.header;
-      }
-      if ("n64ByteOrder" in option) {
-        verificationChanged ||= stage.state.n64ByteOrderChoice !== option.n64ByteOrder;
-        stage.state.n64ByteOrderChoice = option.n64ByteOrder;
-      }
+      if (writePatchVerificationOptions(stage.state, option)) verificationChanged = true;
       // Any of these change what the run verifies (the header changes which bytes
       // the apply runs against; a user input check joins the preflight
       // requirements), so the checksum preflight - and with it the target
@@ -1055,6 +945,41 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
         await this.refreshPatchReadiness();
       this.recomputeOutputState();
     });
+  }
+
+  /** Point a patch at the ROM asset that its declared input or target names. */
+  private async bindPatchToRef(
+    stage: StagedSource<TSource>,
+    index: number,
+    ref: ApplyWorkflowPatchState["patchInput"] | ApplyWorkflowPatchState["patchTarget"],
+    role: "input" | "target",
+  ): Promise<void> {
+    if (ref && "patch" in ref) {
+      const producerIndex = this.patches.findIndex((candidate) => candidate.state.patchId === ref.patch);
+      if (producerIndex < 0 || producerIndex >= index)
+        throw new RomWeaverError("INVALID_INPUT", `Patch ${role} producer is unavailable: ${ref.patch}`);
+      this.assignProducerTarget(stage, this.patches[producerIndex]);
+      return;
+    }
+    if (!ref?.member) return;
+    await this.hashBareFileChecksums();
+    this.assignMemberTarget(stage, ref.member);
+  }
+
+  /** Take over the ROM target of the patch whose output this one reads, when it has one. */
+  private assignProducerTarget(stage: StagedSource<TSource>, producer: StagedSource<TSource> | undefined): void {
+    const target = producer
+      ? this.getPatchableInputAssets().find((asset) => asset.id === producer.state.targetInputId)
+      : undefined;
+    if (target) assignApplyPatchTarget(stage, target);
+    else clearApplyPatchTarget(stage);
+  }
+
+  /** Target the one asset that `member` names; an unknown or ambiguous member leaves the patch without a target. */
+  private assignMemberTarget(stage: StagedSource<TSource>, member: string): void {
+    const matches = findMemberAssets(member, this.getPatchableInputAssets(), this.getBareMemberRule());
+    if (matches.length === 1) assignApplyPatchTarget(stage, matches[0] as InputAsset);
+    else clearApplyPatchTarget(stage);
   }
 
   async run(): Promise<ApplyResult<TDestination>> {
@@ -1123,61 +1048,16 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
       await this.prepareRun();
       if (!(this.patches.length || this.cheatRecords.length))
         throw new RomWeaverError("INVALID_INPUT", "Select at least one patch or cheat to combine");
-      const assets = this.getPreparedInputAssets();
-      if (assets.length !== 1 || !assets[0]?.patchable)
-        throw new RomWeaverError(
-          "INVALID_INPUT",
-          "Combined patches require exactly one ROM file; multi-file ROMs are not supported",
-        );
-      const original = assets[0];
-      const originalSource = getPatchFileExternalSource(original.file, original.fileName);
-      if (!originalSource) throw new RomWeaverError("INVALID_INPUT", "The prepared original ROM is not readable");
+      const { original, originalSource } = this.getCombinableRom();
       const outputName = sanitizeTypedOutputName(settings.output?.outputName);
       if (!outputName) throw new RomWeaverError("INVALID_SETTINGS", "Output name is required");
-      const applyPatch = this.runtime.patch.applyPatch;
-      const createPatch = this.runtime.patch.createPatch;
       const createSource = this.runtime.output.createSource;
       if (!createSource)
         throw new RomWeaverError("UNSUPPORTED_FORMAT", "Combined patch output is unavailable in this runtime");
       const intermediateOutputs: PublicOutput[] = [];
       const modifiedSources: SourceRef[] = [];
-      const applyInput = this.createPatchInput((progress) => this.emitApplyWorkerProgress(progress));
-      // The final-output check describes the finished (header/N64/repair-finalised) result. This
-      // intermediate forces header "keep", a finishing mode the check cannot be compared under, so the
-      // workflow would skip it anyway; clearing it here states that and keeps headered ROMs combinable.
-      applyInput.patchOptions = applyInput.patchOptions?.map((option) => ({
-        ...option,
-        validateOutputChecksum: undefined,
-      }));
-      applyInput.options = {
-        ...applyInput.options,
-        retainUncompressedOutput: undefined,
-        // The user's Apply name MAY carry an archive extension that would misclassify the raw intermediate ROM.
-        output: { ...applyInput.options?.output, compression: "none", header: "keep", outputName: original.fileName },
-      };
-      const runtime: WorkflowRuntime = {
-        ...this.runtime,
-        patch: {
-          ...this.runtime.patch,
-          applyPatch: applyPatch
-            ? async (...args) => {
-                const output = await applyPatch(...args);
-                intermediateOutputs.push(output);
-                return output;
-              }
-            : undefined,
-        },
-        output: {
-          ...this.runtime.output,
-          // Chaining MUST use the prepared source: public output paths may belong to a download-only VFS.
-          createSource: async (source, fileName) => {
-            modifiedSources.push(source);
-            const output = await createSource(source, fileName);
-            intermediateOutputs.push(output);
-            return output;
-          },
-        },
-      };
+      const applyInput = this.createCombinedApplyInput(original.fileName);
+      const runtime = createRecordingApplyRuntime(this.runtime, createSource, intermediateOutputs, modifiedSources);
       let createdOutput: PublicOutput | undefined;
       let succeeded = false;
       try {
@@ -1185,46 +1065,19 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
         if (applied.outputs.length !== 1 || modifiedSources.length !== 1)
           throw new RomWeaverError("INVALID_INPUT", "Combined patches require exactly one modified ROM output");
         this.abortController.signal.throwIfAborted();
-        const createRuntime: WorkflowRuntime = {
-          ...this.runtime,
-          patch: {
-            ...this.runtime.patch,
-            createPatch: createPatch
-              ? async (...args) => {
-                  const result = await createPatch(...args);
-                  intermediateOutputs.push(result.output);
-                  return result;
-                }
-              : undefined,
-          },
-        };
+        const createRuntime = createRecordingCreateRuntime(this.runtime, intermediateOutputs);
         const created = await runCreateWorkflow(
           {
             original: originalSource,
             modified: modifiedSources[0],
             originalCrc32: getInputAssetChecksums(original)?.crc32,
-            options: {
-              ...cloneValue(settings),
-              output: { ...cloneValue(settings.output), outputName },
-              signal: this.abortController.signal,
-              onLog: settings.logging?.sink ?? this.settings.logging?.sink,
-              onProgress: (progress) =>
-                this.emitProgress({
-                  ...progress,
-                  stage: progress.stage === "output" ? "compress" : "create",
-                  details: isRecord(progress.details) ? progress.details : undefined,
-                  id: `${this.id}:worker:create`,
-                  role: "worker",
-                  workflow: "create",
-                }),
-            },
+            options: this.createCombinedCreateOptions(settings, outputName),
           },
           createRuntime,
         );
         createdOutput = created.output;
         this.abortController.signal.throwIfAborted();
         const output = wrapPublicOutput<TDestination>(created.output, this.runtime, 0);
-        const warnings = [...(applied.warnings || []), ...(created.warnings || [])];
         const result: CreateResult<TDestination> = {
           original: { id: original.id, fileName: original.fileName, kind: original.kind, size: original.size },
           modified: {
@@ -1236,7 +1089,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
           output,
           type: created.format as CreateResult<TDestination>["type"],
           sizeSummary: { ...created.sizeSummary, outputSize: output.size },
-          ...(warnings.length ? { warnings } : {}),
+          ...mergeWarnings(applied, created),
         };
         succeeded = true;
         return result;
@@ -1249,6 +1102,59 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
         if (!succeeded && createdOutput) await createdOutput.dispose();
       }
     });
+  }
+
+  /** The single prepared ROM file that a combined patch describes. */
+  private getCombinableRom() {
+    const assets = this.getPreparedInputAssets();
+    if (assets.length !== 1 || !assets[0]?.patchable)
+      throw new RomWeaverError(
+        "INVALID_INPUT",
+        "Combined patches require exactly one ROM file; multi-file ROMs are not supported",
+      );
+    const original = assets[0];
+    const originalSource = getPatchFileExternalSource(original.file, original.fileName);
+    if (!originalSource) throw new RomWeaverError("INVALID_INPUT", "The prepared original ROM is not readable");
+    return { original, originalSource };
+  }
+
+  private createCombinedApplyInput(outputName: string): PatchInput {
+    const applyInput = this.createPatchInput((progress) => this.emitApplyWorkerProgress(progress));
+    // The final-output check describes the finished (header/N64/repair-finalised) result. This
+    // intermediate forces header "keep", a finishing mode the check cannot be compared under, so the
+    // workflow would skip it anyway; clearing it here states that and keeps headered ROMs combinable.
+    applyInput.patchOptions = applyInput.patchOptions?.map((option) => ({
+      ...option,
+      validateOutputChecksum: undefined,
+    }));
+    applyInput.options = {
+      ...applyInput.options,
+      retainUncompressedOutput: undefined,
+      // The user's Apply name MAY carry an archive extension that would misclassify the raw intermediate ROM.
+      output: { ...applyInput.options?.output, compression: "none", header: "keep", outputName },
+    };
+    return applyInput;
+  }
+
+  private createCombinedCreateOptions(
+    settings: Partial<CreateSettings>,
+    outputName: string,
+  ): CreatePatchInput["options"] {
+    return {
+      ...cloneValue(settings),
+      output: { ...cloneValue(settings.output), outputName },
+      signal: this.abortController.signal,
+      onLog: settings.logging?.sink ?? this.settings.logging?.sink,
+      onProgress: (progress) =>
+        this.emitProgress({
+          ...progress,
+          stage: progress.stage === "output" ? "compress" : "create",
+          details: isRecord(progress.details) ? progress.details : undefined,
+          id: `${this.id}:worker:create`,
+          role: "worker",
+          workflow: "create",
+        }),
+    };
   }
 
   private emitApplyWorkerProgress(progress: ProgressEvent): void {
@@ -1396,20 +1302,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
       sourceSize: stage.state.sourceSize,
     });
     if (isDcpPatchName(stage.state.fileName)) {
-      // Take the DCP as is, before any ingest or selection runs; see apply-dcp-patch.ts.
-      // Lazy: the wasm apply streams the DCP from its source, so it is never read whole here.
-      const patchFile = await createLazyPatchFile(stage.source as never, stage.state.fileName || "patch.dcp");
-      stage.preparedPatchFile = patchFile;
-      applyPreparedPatchMetadata(stage, {
-        decompressionTimeMs: 0,
-        file: patchFile,
-        parentCompressions: [],
-        sourceSize: patchFile.fileSize,
-        wasDecompressed: false,
-      });
-      this.addDirectCandidate(stage, stage.state.role, stage.index, stage.state.id);
-      stage.state.selectedCandidateId = stage.state.candidates[0]?.id;
-      await this.parsePatch(stage);
+      await this.stageDcpPatch(stage);
       return stage;
     }
     const requests: CandidateSelectionRequest[] = [];
@@ -1478,6 +1371,23 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
       warningCount: stage.state.warnings.length,
     });
     return stage;
+  }
+
+  private async stageDcpPatch(stage: StagedSource<TSource>): Promise<void> {
+    // Take the DCP as is, before any ingest or selection runs; see apply-dcp-patch.ts.
+    // Lazy: the wasm apply streams the DCP from its source, so it is never read whole here.
+    const patchFile = await createLazyPatchFile(stage.source as never, stage.state.fileName || "patch.dcp");
+    stage.preparedPatchFile = patchFile;
+    applyPreparedPatchMetadata(stage, {
+      decompressionTimeMs: 0,
+      file: patchFile,
+      parentCompressions: [],
+      sourceSize: patchFile.fileSize,
+      wasDecompressed: false,
+    });
+    this.addDirectCandidate(stage, stage.state.role, stage.index, stage.state.id);
+    stage.state.selectedCandidateId = stage.state.candidates[0]?.id;
+    await this.parsePatch(stage);
   }
 
   private async prepareSelectedSource(
@@ -1627,9 +1537,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     stage.selectedArchiveEntry = firstInternal?.archiveEntry;
     // Reuse the already-extracted leaf file when the source pre-extracted every branch (patch
     // multi-select); otherwise fall back to extracting the selected entry in prepareSelectedSource.
-    const firstLeaf =
-      (firstInternal?.request && getPatchLeafFileForSelection(firstInternal.request, firstInternal.candidate.id)) ||
-      undefined;
+    const firstLeaf = getPickedLeafFile(firstInternal);
     this.trace("patch.multiselect.first", {
       candidateId: firstInternal?.candidate?.id,
       leafFound: !!firstLeaf,
@@ -1638,10 +1546,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     if (firstLeaf) {
       stage.preparedPatchFile = firstLeaf;
       // Keep the archive-nesting chain on the first pick too so its row shows the extract section.
-      const firstParentCompressions =
-        (firstInternal?.request &&
-          getPatchLeafParentCompressionsForSelection(firstInternal.request, firstInternal.candidate.id)) ||
-        undefined;
+      const firstParentCompressions = getPickedLeafParentCompressions(firstInternal);
       if (firstParentCompressions?.length) {
         stage.parentCompressions = normalizeParentCompressions(firstParentCompressions);
         // Carry the extract elapsed time onto the stage so the row shows it (prepareSelectedSource
@@ -1658,10 +1563,8 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     // Each additional pick becomes its own patch-stack entry, mirroring implicit-patch discovery.
     for (const id of restIds) {
       const internal = stage.internalCandidates.get(id);
-      const leaf = internal?.request && getPatchLeafFileForSelection(internal.request, internal.candidate.id);
-      const parentCompressions =
-        (internal?.request && getPatchLeafParentCompressionsForSelection(internal.request, internal.candidate.id)) ||
-        [];
+      const leaf = getPickedLeafFile(internal);
+      const parentCompressions = getPickedLeafParentCompressions(internal) || [];
       this.trace("patch.multiselect.rest", { candidateId: internal?.candidate?.id, leafFound: !!leaf, publicId: id });
       if (!leaf) continue;
       await this.addFannedOutPatch(leaf, parentCompressions);
@@ -2071,15 +1974,9 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
         const producer = this.patches.find(
           (candidate, producerIndex) => producerIndex < index && candidate.state.patchId === targetRef.patch,
         );
-        const target = producer
-          ? this.getPatchableInputAssets().find((asset) => asset.id === producer.state.targetInputId)
-          : undefined;
-        if (target) assignApplyPatchTarget(patch, target);
-        else clearApplyPatchTarget(patch);
+        this.assignProducerTarget(patch, producer);
       } else if (targetRef?.member) {
-        const matches = findMemberAssets(targetRef.member, this.getPatchableInputAssets(), this.getBareMemberRule());
-        if (matches.length === 1) assignApplyPatchTarget(patch, matches[0] as InputAsset);
-        else clearApplyPatchTarget(patch);
+        this.assignMemberTarget(patch, targetRef.member);
       }
       await this.evaluatePatchReadiness(patch);
     }
@@ -2089,254 +1986,239 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
    * Deep-validates staged, targeted patches after the cheap readiness preflight.
    * Disabled patches wait until they are re-enabled.
    */
-  async validatePatches(options?: {
-    /** Index-aligned declared chain metadata (weave/user basis + checks) per staged patch. */
-    chainMeta?: ReadonlyMap<
-      number,
-      { basis?: "auto" | "base" | "previous"; inputChecks?: string; outputChecks?: string }
-    >;
-    defaultPatchBasis?: "auto" | "base" | "previous";
-    disabledIndexes?: ReadonlySet<number>;
-    /** The active weave's expected ROM; present (even undefined) replaces the stored one. */
-    weaveRom?: Partial<WeaveRomExpectation>;
-    /** Set when a newer input change is queued behind this pass: the ROM about to be replaced is
-     * not hashed for the weave's checks, and its patches stay a retryable "unknown". */
-    skipWeaveRomHash?: boolean;
-  }): Promise<void> {
+  async validatePatches(options?: ValidatePatchesOptions): Promise<void> {
     return this.mutate("validatePatches", async () => {
       const bareMemberRuleBefore = this.getBareMemberRuleKey();
       if (options && "weaveRom" in options) this.setWeaveRom(options.weaveRom);
       const weaveRomVerdict = await this.verifyWeaveRom({ skipHash: options?.skipWeaveRomHash === true });
       if (this.updateWeaveRomLayout(weaveRomVerdict)) await this.refreshPatchReadiness();
-      const disabledIndexes = options?.disabledIndexes;
-      // A toggle can change which patch runs first, and only that patch's file-name crc32 applies:
-      // the patches gaining or losing that role re-run their preflight below.
-      const firstEnabledBefore = this.getFirstEnabledPatches();
-      this.disabledPatches = new Set(this.patches.filter((_, index) => disabledIndexes?.has(index)));
-      // A DCP runs alone, so adding, removing, or toggling any other patch changes its verdict.
-      this.refreshDcpStages();
-      // A new `rom.member` or a toggled member patch changes which members a bare file may stand in for.
-      if (this.getBareMemberRuleKey() !== bareMemberRuleBefore) await this.refreshPatchReadiness();
-      const firstEnabledAfter = this.getFirstEnabledPatches();
-      const firstEnabledMoved = new Set(
-        [...firstEnabledBefore, ...firstEnabledAfter].filter(
-          (patch) => firstEnabledBefore.has(patch) !== firstEnabledAfter.has(patch),
-        ),
-      );
-      const assets = this.getPatchableInputAssets();
-      const pending: Array<{
-        chain?: { basis?: "auto" | "base" | "previous"; inputChecks?: string; outputChecks?: string };
-        chainFingerprint?: string;
-        preflight: InternalPatchChecksumPreflight;
-        stage: StagedSource<TSource>;
-        target: InputAsset;
-      }> = [];
-      const previousByTarget = new Map<string, StagedSource<TSource>>();
-      let skippedDisabled = 0;
-      for (const [index, stage] of this.patches.entries()) {
-        if (disabledIndexes?.has(index)) {
-          skippedDisabled += 1;
-          continue;
-        }
-        if (!(stage.state.status === "ready" && stage.state.targetInputId && stage.state.checksumPreflight)) continue;
-        if (!(stage.parsedPatch && stage.preparedPatchFile)) continue;
-        // The planner receives a linear patch list. An explicit named producer is resolved by
-        // apply-time execution, so planning it against the current visual order would report a
-        // false predecessor mismatch after a reorder or partial selection.
-        if (stage.state.patchInput && "patch" in stage.state.patchInput) continue;
-        const target = assets.find(
-          (asset) => asset.id === stage.state.targetInputId || asset.fileName === stage.state.targetInputId,
-        );
-        if (!target) continue;
-        const chain = options?.chainMeta?.get(index);
-        const basis = chain?.basis ?? stage.state.basisChoice ?? options?.defaultPatchBasis ?? this.defaultPatchBasis;
-        if (
-          basis !== "auto" ||
-          !previousByTarget.has(target.id) ||
-          !target.checksumVariants?.some(isTransformVariant) ||
-          firstEnabledMoved.has(stage)
-        ) {
-          await this.evaluatePatchReadiness(
-            stage,
-            chain?.inputChecks,
-            basis === "previous" ? previousByTarget.get(target.id)?.state : undefined,
-          );
-        }
-        const preflight = stage.state.checksumPreflight;
-        if (!preflight) continue;
-        pending.push({ chain, preflight, stage, target });
-        previousByTarget.set(target.id, stage);
-      }
-      // Plan-mode verdicts depend on chain position, so each target chain gets a fingerprint of
-      // its ordered enabled members + declarations; any order/enablement/declaration change
-      // invalidates every member's cached verdict.
-      const chainsByTarget = new Map<string, typeof pending>();
-      for (const entry of pending) {
-        const bucket = chainsByTarget.get(entry.target.id);
-        if (bucket) bucket.push(entry);
-        else chainsByTarget.set(entry.target.id, [entry]);
-      }
-      const unresolvedLayout = new Set<StagedSource<TSource>>();
-      for (const targetId of this.chainLayoutBases.keys()) {
-        if (!chainsByTarget.has(targetId)) this.chainLayoutBases.delete(targetId);
-      }
-      for (const [targetId, chain] of chainsByTarget) {
-        const target = chain[0]?.target;
-        const defaultBasis = options?.defaultPatchBasis ?? this.defaultPatchBasis;
-        const hasAuto = chain
-          .slice(1)
-          .some((entry) => (entry.chain?.basis ?? entry.stage.state.basisChoice ?? defaultBasis) === "auto");
-        if (
-          target?.checksumVariants?.some(isTransformVariant) &&
-          hasAuto &&
-          weaveRomVerdict?.status !== "unavailable" &&
-          !options?.skipWeaveRomHash
-        ) {
-          const sources = [target.file, ...chain.map((entry) => entry.stage.preparedPatchFile)];
-          const layoutFingerprint = JSON.stringify({
-            target: [target.id, target.size, target.checksums, target.checksumVariants],
-            defaultBasis,
-            chain: chain.map((entry) => [
-              entry.stage.state.id,
-              entry.stage.state.selectedCandidateId,
-              entry.stage.state.requirements,
-              entry.chain,
-              entry.stage.state.basisChoice,
-              entry.stage.state.inputChecks,
-              entry.stage.state.outputChecks,
-              entry.stage.state.validateInputChecksum,
-              entry.stage.state.validateOutputChecksum,
-              entry.stage.state.headerChoice,
-              entry.stage.state.n64ByteOrderChoice,
-            ]),
-          });
-          let cached = this.chainLayoutBases.get(targetId);
-          if (
-            cached?.fingerprint !== layoutFingerprint ||
-            sources.some((source, index) => cached?.sources[index] !== source)
-          ) {
-            // AUTO basis MUST come from the engine's endpoint planner, including embedded
-            // evidence. Probe original bytes on isolated states before grouping by layout.
-            const probes: typeof chain = chain.map((entry) => ({
-              ...entry,
-              stage: {
-                ...entry.stage,
-                state: {
-                  ...entry.stage.state,
-                  headerChoice: "keep" as const,
-                  n64ByteOrderChoice: "keep" as const,
-                  patchValidation: undefined,
-                  chainVerdict: undefined,
-                },
-              },
-            }));
-            let bases: Array<"base" | "previous"> | undefined;
-            const started = Date.now();
-            await validateApplyPatchTargets(probes, {
-              defaultPatchBasis: defaultBasis,
-              emitProgress: () => undefined,
-              onChainPlan: (_id, plan) => {
-                if (
-                  plan.per_patch.length === chain.length &&
-                  plan.per_patch.every((entry, index) => entry.index === index)
-                )
-                  bases = plan.per_patch.map((entry) => entry.basis);
-              },
-              runtime: this.runtime,
-              settings: {
-                ...this.settings,
-                compatibility: { ...this.settings.compatibility, removeHeader: false },
-              },
-              signal: this.abortController.signal,
-              workflowId: this.id,
-            });
-            this.trace("patch.layout.plan", {
-              targetId,
-              patches: chain.length,
-              elapsedMs: Date.now() - started,
-              resolved: !!bases,
-            });
-            if (bases && !this.abortController.signal.aborted) {
-              cached = { fingerprint: layoutFingerprint, sources, bases };
-              this.chainLayoutBases.set(targetId, cached);
-            } else {
-              this.chainLayoutBases.delete(targetId);
-              for (const [index, entry] of chain.entries()) {
-                const verdict = probes[index]?.stage.state.patchValidation;
-                entry.stage.state.patchValidation = verdict ? { ...verdict, status: "unknown" } : undefined;
-                unresolvedLayout.add(entry.stage);
-              }
-              continue;
-            }
-          }
-          for (const [index, entry] of chain.entries()) {
-            await this.evaluatePatchReadiness(
-              entry.stage,
-              entry.chain?.inputChecks,
-              cached.bases[index] === "previous" ? chain[index - 1]?.stage.state : undefined,
-            );
-            if (entry.stage.state.checksumPreflight) entry.preflight = entry.stage.state.checksumPreflight;
-          }
-        }
-        const fingerprint = JSON.stringify({
-          chain: chain.map((entry) => [
-            entry.stage.state.id,
-            entry.chain?.basis ?? "auto",
-            entry.chain?.inputChecks ?? "",
-            entry.chain?.outputChecks ?? "",
-          ]),
-          defaultPatchBasis: options?.defaultPatchBasis ?? "auto",
-          targetId,
-          // The ROM verdict joins the key so a retried hash that now resolves re-runs the chain.
-          weaveRom: this.weaveRom ? { ...this.weaveRom, status: weaveRomVerdict?.status ?? "unknown" } : null,
-        });
-        for (const entry of chain) entry.chainFingerprint = fingerprint;
-      }
+      const firstEnabledMoved = await this.updateDisabledPatches(options?.disabledIndexes, bareMemberRuleBefore);
+      const { pending, skippedDisabled } = await this.collectPlanEntries(options, firstEnabledMoved);
+      const chainsByTarget = groupPlanEntriesByTarget(pending);
+      const unresolvedLayout = await this.fingerprintChains(chainsByTarget, options, weaveRomVerdict);
       // Plans for targets with no live chain are stale (target removed / patches retargeted);
       // targets whose chain is fully cached keep their still-valid plan (the group call skips).
-      for (const targetId of this.latestChainPlans.keys()) {
-        if (!chainsByTarget.has(targetId)) this.latestChainPlans.delete(targetId);
-      }
+      deleteTargetsWithoutChain(this.latestChainPlans, chainsByTarget);
       if (skippedDisabled > 0) {
         this.trace("patch.validate.skip-disabled", {
           pendingCount: pending.length,
           skippedCount: skippedDisabled,
         });
       }
-      const adapters: PatchTargetValidationAdapters = {
-        defaultPatchBasis: options?.defaultPatchBasis ?? "auto",
-        emitProgress: (event) => this.emitProgress(event),
-        onChainPlan: (targetId, plan) => {
-          this.latestChainPlans.set(targetId, plan);
-          this.trace("patch.validate.plan", {
-            failed: plan.failed_count,
-            passed: plan.passed_count,
-            status: plan.status,
-            suggestedOrder: plan.suggested_order?.join(",") ?? "",
-            targetId,
-          });
-        },
-        runtime: this.runtime,
-        settings: this.settings,
-        signal: this.abortController.signal,
-        ...(weaveRomVerdict?.status === "mismatch" || weaveRomVerdict?.status === "unavailable"
-          ? {
-              weaveRom: {
-                message: weaveRomVerdict.message || "Input checksum mismatch",
-                status: weaveRomVerdict.status,
-              },
-            }
-          : {}),
-        workflowId: this.id,
-      };
       // Batch patches by input and header decision to share one runner boot and mount. Independent
       // groups still run concurrently; transient failures become retryable unknown verdicts.
       await validateApplyPatchTargets(
         pending.filter((entry) => !unresolvedLayout.has(entry.stage)),
-        adapters,
+        this.createValidationAdapters(options, weaveRomVerdict),
       );
       this.recomputeOutputState();
     });
+  }
+
+  /** Store which patches are toggled off. Returns the patches that gained or lost the first place on
+   * their target. */
+  private async updateDisabledPatches(
+    disabledIndexes: ReadonlySet<number> | undefined,
+    bareMemberRuleBefore: string,
+  ): Promise<ReadonlySet<StagedSource<TSource>>> {
+    // A toggle can change which patch runs first, and only that patch's file-name crc32 applies:
+    // the patches gaining or losing that role re-run their preflight afterwards.
+    const firstEnabledBefore = this.getFirstEnabledPatches();
+    this.disabledPatches = new Set(this.patches.filter((_, index) => disabledIndexes?.has(index)));
+    // A DCP runs alone, so adding, removing, or toggling any other patch changes its verdict.
+    this.refreshDcpStages();
+    // A new `rom.member` or a toggled member patch changes which members a bare file may stand in for.
+    if (this.getBareMemberRuleKey() !== bareMemberRuleBefore) await this.refreshPatchReadiness();
+    const firstEnabledAfter = this.getFirstEnabledPatches();
+    return new Set(
+      [...firstEnabledBefore, ...firstEnabledAfter].filter(
+        (patch) => firstEnabledBefore.has(patch) !== firstEnabledAfter.has(patch),
+      ),
+    );
+  }
+
+  /** The asset a patch can be planned against now; undefined while it is not staged, parsed and targeted. */
+  private findPlannableTarget(stage: StagedSource<TSource>, assets: InputAsset[]): InputAsset | undefined {
+    if (!(stage.state.status === "ready" && stage.state.targetInputId && stage.state.checksumPreflight))
+      return undefined;
+    if (!(stage.parsedPatch && stage.preparedPatchFile)) return undefined;
+    // The planner receives a linear patch list. An explicit named producer is resolved by
+    // apply-time execution, so planning it against the current visual order would report a
+    // false predecessor mismatch after a reorder or partial selection.
+    if (stage.state.patchInput && "patch" in stage.state.patchInput) return undefined;
+    return assets.find(
+      (asset) => asset.id === stage.state.targetInputId || asset.fileName === stage.state.targetInputId,
+    );
+  }
+
+  /** The enabled patches that can be planned, in order, each with an up-to-date preflight. */
+  private async collectPlanEntries(
+    options: ValidatePatchesOptions | undefined,
+    firstEnabledMoved: ReadonlySet<StagedSource<TSource>>,
+  ): Promise<{ pending: PatchPlanEntry<TSource>[]; skippedDisabled: number }> {
+    const assets = this.getPatchableInputAssets();
+    const defaultBasis = options?.defaultPatchBasis ?? this.defaultPatchBasis;
+    const pending: PatchPlanEntry<TSource>[] = [];
+    const previousByTarget = new Map<string, StagedSource<TSource>>();
+    let skippedDisabled = 0;
+    for (const [index, stage] of this.patches.entries()) {
+      if (options?.disabledIndexes?.has(index)) {
+        skippedDisabled += 1;
+        continue;
+      }
+      const target = this.findPlannableTarget(stage, assets);
+      if (!target) continue;
+      const chain = options?.chainMeta?.get(index);
+      const basis = chain?.basis ?? stage.state.basisChoice ?? defaultBasis;
+      const previous = previousByTarget.get(target.id);
+      const previousLayout = basis === "previous" ? previous?.state : undefined;
+      if (
+        basis !== "auto" ||
+        !previous ||
+        !target.checksumVariants?.some(isTransformVariant) ||
+        firstEnabledMoved.has(stage)
+      ) {
+        await this.evaluatePatchReadiness(stage, chain?.inputChecks, previousLayout);
+      }
+      const preflight = stage.state.checksumPreflight;
+      if (!preflight) continue;
+      pending.push({ chain, preflight, stage, target });
+      previousByTarget.set(target.id, stage);
+    }
+    return { pending, skippedDisabled };
+  }
+
+  /** Stamp every chain with its fingerprint. Returns the patches whose chain layout could not be
+   * resolved; those keep their probe verdict and are not validated in this pass. */
+  private async fingerprintChains(
+    chainsByTarget: ReadonlyMap<string, PatchPlanEntry<TSource>[]>,
+    options: ValidatePatchesOptions | undefined,
+    weaveRomVerdict: WeaveRomRunCheck | undefined,
+  ): Promise<ReadonlySet<StagedSource<TSource>>> {
+    const unresolvedLayout = new Set<StagedSource<TSource>>();
+    deleteTargetsWithoutChain(this.chainLayoutBases, chainsByTarget);
+    const defaultBasis = options?.defaultPatchBasis ?? this.defaultPatchBasis;
+    const canProbe = weaveRomVerdict?.status !== "unavailable" && !options?.skipWeaveRomHash;
+    for (const [targetId, chain] of chainsByTarget) {
+      const probeTarget = canProbe ? getLayoutProbeTarget(chain, defaultBasis) : undefined;
+      if (probeTarget && !(await this.resolveChainLayout(probeTarget, chain, defaultBasis))) {
+        for (const entry of chain) unresolvedLayout.add(entry.stage);
+        continue;
+      }
+      const fingerprint = createChainFingerprint(
+        targetId,
+        chain,
+        options?.defaultPatchBasis ?? "auto",
+        this.getWeaveRomFingerprint(weaveRomVerdict),
+      );
+      for (const entry of chain) entry.chainFingerprint = fingerprint;
+    }
+    return unresolvedLayout;
+  }
+
+  // The ROM verdict joins the key so a retried hash that now resolves re-runs the chain.
+  private getWeaveRomFingerprint(verdict: WeaveRomRunCheck | undefined) {
+    return this.weaveRom ? { ...this.weaveRom, status: verdict?.status ?? "unknown" } : null;
+  }
+
+  /** Re-run the chain's preflights with the header and byte order each patch really sees. False when
+   * the engine could not tell which basis each patch has. */
+  private async resolveChainLayout(
+    target: InputAsset,
+    chain: PatchPlanEntry<TSource>[],
+    defaultBasis: PatchBasis,
+  ): Promise<boolean> {
+    const sources = [target.file, ...chain.map((entry) => entry.stage.preparedPatchFile)];
+    const layoutFingerprint = createChainLayoutFingerprint(target, chain, defaultBasis);
+    let cached = this.chainLayoutBases.get(target.id);
+    if (
+      cached?.fingerprint !== layoutFingerprint ||
+      sources.some((source, index) => cached?.sources[index] !== source)
+    ) {
+      const { bases, probes } = await this.probeChainLayout(target.id, chain, defaultBasis);
+      if (!bases || this.abortController.signal.aborted) {
+        this.chainLayoutBases.delete(target.id);
+        keepProbeVerdicts(chain, probes);
+        return false;
+      }
+      cached = { fingerprint: layoutFingerprint, sources, bases };
+      this.chainLayoutBases.set(target.id, cached);
+    }
+    for (const [index, entry] of chain.entries()) {
+      await this.evaluatePatchReadiness(
+        entry.stage,
+        entry.chain?.inputChecks,
+        cached.bases[index] === "previous" ? chain[index - 1]?.stage.state : undefined,
+      );
+      if (entry.stage.state.checksumPreflight) entry.preflight = entry.stage.state.checksumPreflight;
+    }
+    return true;
+  }
+
+  // AUTO basis MUST come from the engine's endpoint planner, including embedded
+  // evidence. Probe original bytes on isolated states before grouping by layout.
+  private async probeChainLayout(
+    targetId: string,
+    chain: PatchPlanEntry<TSource>[],
+    defaultBasis: PatchBasis,
+  ): Promise<{ bases: Array<"base" | "previous"> | undefined; probes: PatchPlanEntry<TSource>[] }> {
+    const probes = createLayoutProbes(chain);
+    let bases: Array<"base" | "previous"> | undefined;
+    const started = Date.now();
+    await validateApplyPatchTargets(probes, {
+      defaultPatchBasis: defaultBasis,
+      emitProgress: () => undefined,
+      onChainPlan: (_id, plan) => {
+        if (plan.per_patch.length === chain.length && plan.per_patch.every((entry, index) => entry.index === index))
+          bases = plan.per_patch.map((entry) => entry.basis);
+      },
+      runtime: this.runtime,
+      settings: {
+        ...this.settings,
+        compatibility: { ...this.settings.compatibility, removeHeader: false },
+      },
+      signal: this.abortController.signal,
+      workflowId: this.id,
+    });
+    this.trace("patch.layout.plan", {
+      targetId,
+      patches: chain.length,
+      elapsedMs: Date.now() - started,
+      resolved: !!bases,
+    });
+    return { bases, probes };
+  }
+
+  private createValidationAdapters(
+    options: ValidatePatchesOptions | undefined,
+    weaveRomVerdict: WeaveRomRunCheck | undefined,
+  ): PatchTargetValidationAdapters {
+    return {
+      defaultPatchBasis: options?.defaultPatchBasis ?? "auto",
+      emitProgress: (event) => this.emitProgress(event),
+      onChainPlan: (targetId, plan) => {
+        this.latestChainPlans.set(targetId, plan);
+        this.trace("patch.validate.plan", {
+          failed: plan.failed_count,
+          passed: plan.passed_count,
+          status: plan.status,
+          suggestedOrder: plan.suggested_order?.join(",") ?? "",
+          targetId,
+        });
+      },
+      runtime: this.runtime,
+      settings: this.settings,
+      signal: this.abortController.signal,
+      ...(weaveRomVerdict?.status === "mismatch" || weaveRomVerdict?.status === "unavailable"
+        ? {
+            weaveRom: {
+              message: weaveRomVerdict.message || "Input checksum mismatch",
+              status: weaveRomVerdict.status,
+            },
+          }
+        : {}),
+      workflowId: this.id,
+    };
   }
 
   protected computeSnapshot(): ApplyWorkflowSnapshot {
@@ -2413,6 +2295,27 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     return this.inputs;
   }
 
+  private createPatchExecutionOption(patch: StagedSource<TSource>): NonNullable<PatchInput["patchOptions"]>[number] {
+    return {
+      ...(patch.state.patchId ? { id: patch.state.patchId } : {}),
+      ...(patch.state.patchInput ? { input: patch.state.patchInput } : {}),
+      ...(patch.state.patchTarget ? { target: patch.state.patchTarget } : {}),
+      ...(patch.state.inputChecks ? { inputChecks: patch.state.inputChecks } : {}),
+      ...(this.memberChecksFor(patch) ? { memberChecks: this.memberChecksFor(patch) } : {}),
+      ...(patch.state.outputChecks ? { outputChecks: patch.state.outputChecks } : {}),
+      basis: patch.state.basisChoice,
+      // User drawer choice wins; otherwise only a checksum-proven decision acts.
+      // An undecided one is left unset so the engine's own inference runs.
+      header:
+        patch.state.headerChoice ??
+        (patch.state.headerResolution?.decided ? patch.state.headerResolution.mode : undefined),
+      n64ByteOrder: patch.state.n64ByteOrderChoice,
+      resolvedN64ByteOrder: patch.state.n64Resolution?.decided ? patch.state.n64Resolution.mode : undefined,
+      validateInputChecksum: patch.state.validateInputChecksum,
+      validateOutputChecksum: patch.state.validateOutputChecksum,
+    };
+  }
+
   private createPatchInput(onProgress?: ApplyWorkflowOptions["onProgress"]): PatchInput {
     return {
       cheatRecords: this.cheatRecords.map((record) => cloneValue(record)),
@@ -2422,24 +2325,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
       options: this.createExecutionOptions(onProgress),
       parsedPatches: this.patches.map((patch) => patch.parsedPatch).filter(Boolean) as ParsedPatchLike[],
       patches: this.patches.map((patch) => patch.source) as never,
-      patchOptions: this.patches.map((patch) => ({
-        ...(patch.state.patchId ? { id: patch.state.patchId } : {}),
-        ...(patch.state.patchInput ? { input: patch.state.patchInput } : {}),
-        ...(patch.state.patchTarget ? { target: patch.state.patchTarget } : {}),
-        ...(patch.state.inputChecks ? { inputChecks: patch.state.inputChecks } : {}),
-        ...(this.memberChecksFor(patch) ? { memberChecks: this.memberChecksFor(patch) } : {}),
-        ...(patch.state.outputChecks ? { outputChecks: patch.state.outputChecks } : {}),
-        basis: patch.state.basisChoice,
-        // User drawer choice wins; otherwise only a checksum-proven decision acts.
-        // An undecided one is left unset so the engine's own inference runs.
-        header:
-          patch.state.headerChoice ??
-          (patch.state.headerResolution?.decided ? patch.state.headerResolution.mode : undefined),
-        n64ByteOrder: patch.state.n64ByteOrderChoice,
-        resolvedN64ByteOrder: patch.state.n64Resolution?.decided ? patch.state.n64Resolution.mode : undefined,
-        validateInputChecksum: patch.state.validateInputChecksum,
-        validateOutputChecksum: patch.state.validateOutputChecksum,
-      })),
+      patchOptions: this.patches.map((patch) => this.createPatchExecutionOption(patch)),
       patchTargets: this.patches.map((patch) => patch.state.targetInputId || "auto"),
       ...(this.weaveRomMember ? { rootMember: this.weaveRomMember } : {}),
       ...(this.getBareFileChecksums() ? { bareFileChecksums: { ...this.getBareFileChecksums() } } : {}),
