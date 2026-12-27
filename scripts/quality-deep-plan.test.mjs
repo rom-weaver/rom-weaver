@@ -149,6 +149,20 @@ test("a rotation runs the week it names, or the current one", () => {
   assert.throws(() => planRotation("other", { now }), /Unknown rotating mutation lane/);
 });
 
+test("a sample keeps a few shards of the week, spread over the whole lane", () => {
+  for (const lane of ["wide", "webapp"]) {
+    const week = planRotation(lane, { selection: "3" });
+    const sample = planRotation(lane, { sample: "3", selection: "3" });
+    assert.equal(new Set(sample.map(({ spec }) => spec)).size, 3);
+    const positions = sample.map(({ spec }) => week.findIndex((shard) => shard.spec === spec));
+    const third = Math.floor(week.length / 3);
+    assert.deepEqual(positions.map((position) => Math.min(2, Math.floor(position / third))), [0, 1, 2]);
+    assert.deepEqual(planRotation(lane, { sample: "999", selection: "3" }), week);
+  }
+  for (const sample of ["0", "-1", "1.5", "all", " 2"])
+    assert.throws(() => planRotation("wide", { sample }), /Invalid sample/);
+});
+
 test("the rotation command writes one output for each lane", (context) => {
   const scratch = path.resolve(".agent/quality-deep-plan-tests");
   fs.mkdirSync(scratch, { recursive: true });
@@ -163,6 +177,7 @@ test("the rotation command writes one output for each lane", (context) => {
       env: {
         ...process.env,
         MUTATION_ROTATION: "2",
+        MUTATION_SAMPLE: "2",
         GITHUB_OUTPUT: outputPath,
       },
     },
@@ -179,7 +194,7 @@ test("the rotation command writes one output for each lane", (context) => {
       }),
   );
   assert.deepEqual(outputs, {
-    wide_shards: planRotation("wide", { selection: "2" }),
-    webapp_shards: planRotation("webapp", { selection: "2" }),
+    wide_shards: planRotation("wide", { sample: "2", selection: "2" }),
+    webapp_shards: planRotation("webapp", { sample: "2", selection: "2" }),
   });
 });

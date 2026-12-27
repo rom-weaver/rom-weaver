@@ -1001,7 +1001,7 @@ Setting `mutation_only=true` on dispatch skips the non-mutation `assurance` and 
 - `mutation-wide` mutates the containers and CLI crates, the save engine, and the core file I/O (`.config/mutants-wide.toml`).
 - `mutation-webapp` mutates the webapp's `lib`, `platform`, `storage`, `wasm`, and `workers` TypeScript, and runs the unit tests against it with StrykerJS.
 
-Together they are too large for one week, so each scheduled run takes one eighth and the next week takes the next eighth (`planRotation` in `scripts/quality-deep-plan.mjs`). The week comes from the date, so a skipped run is not made up until its turn comes again. To run a week by hand, set `rotation` to `0` through `7`, or to `current`. The lanes hold at most 12 of the 20 runners, because they run on a weekday and pull requests need some.
+Together they are too large for one week, so each scheduled run takes one eighth and the next week takes the next eighth (`planRotation` in `scripts/quality-deep-plan.mjs`). The week comes from the date, so a skipped run is not made up until its turn comes again. To run a week by hand, set `rotation` to `0` through `7`, or to `current`. Set `sample` to run only that many shards of each lane. The lanes hold at most 12 of the 20 runners, because they run on a weekday and pull requests need some.
 
 StrykerJS has its own manifest and lockfile in `packages/rom-weaver-webapp/mutation`, so an ordinary webapp install does not download it. It edits the sources in place and restores them afterward, because the tests read files outside the package. A file's path decides its week, so edits never move a file out of the rotation.
 
