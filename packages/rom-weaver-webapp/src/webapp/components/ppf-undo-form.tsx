@@ -10,6 +10,7 @@ import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
 import { NeedsInput, StepSection } from "../../public/react/components/ds/layout.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
+import { useBusyDropNotice } from "../../public/react/use-busy-drop-notice.tsx";
 import { ARCHIVE_FILE_EXTENSIONS, ROM_FILE_EXTENSIONS } from "../../public/react/file-classification.ts";
 import { WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
@@ -254,22 +255,33 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
   );
   const acceptInputs = useCallback(
     (droppedRom?: File | null, ppf?: File | null) => {
+      if (droppedRom === undefined && ppf === undefined) return;
+      clearOutput();
       if (droppedRom === null) setRom(null);
       if (ppf === null) setPatch(null);
       if (droppedRom) selectRom(droppedRom);
       if (ppf) selectPatch(ppf);
     },
-    [selectPatch, selectRom],
+    [clearOutput, selectPatch, selectRom],
   );
   const { stage, opening, warnings, dialog, release, getPrepared } = usePpfUndoInputs(acceptInputs, setError, afterRun);
   useEffect(() => () => release(rom), [release, rom]);
   useEffect(() => () => release(patch), [release, patch]);
+  const locked = isPpfUndoLocked(busy, opening);
+  const { busyDropNotice, refuseDrop } = useBusyDropNotice(locked);
   const stageFiles = useCallback(
     (files: File[]) => {
-      clearOutput();
+      if (!files.length) return;
+      // Taking out an input already stopped the restore, so its replacement is welcome.
+      if (opening || (busy && !abortRef.current?.signal.aborted)) {
+        refuseDrop();
+        return;
+      }
+      // The loaded inputs and the restored ROM stay until the new files replace them.
+      setError("");
       void stage(files);
     },
-    [clearOutput, stage],
+    [busy, opening, refuseDrop, stage],
   );
   const prepared = getPrepared(rom);
   const { compressionSource, formatLabelSource, restoredExtension } = describeRestoredRom(rom, prepared);
@@ -285,7 +297,6 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
     pageDrop.onConsumed?.();
   }, [pageDrop, stageFiles]);
 
-  const locked = isPpfUndoLocked(busy, opening);
   const canRun = !!(rom && patch && outputName.trim()) && !locked && !output;
   const restore = async () => {
     if (!(canRun && rom && patch)) return;
@@ -400,6 +411,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
           { extensions: ARCHIVE_FILE_EXTENSIONS, label: "Archives & containers" },
         ]}
       />
+      {busyDropNotice}
       {opening ? <p role="status">Opening ROM and patch inputs…</p> : null}
       {[...warnings, ...runtimeWarnings].map((warning) => (
         <Notice key={warning} level="warn">

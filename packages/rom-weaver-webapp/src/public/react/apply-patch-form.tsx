@@ -67,6 +67,7 @@ import { SelectionTree } from "./components/ds/selection.tsx";
 import { useInputSelectionHandler } from "./input-selection-handler.ts";
 import { getBinarySourceListStableIds, sameBinarySourceLists } from "./input-session-helpers.ts";
 import type { BinarySource, PatcherStackController, PatcherUiController } from "./patcher-form.ts";
+import { isRomInputLoading } from "./patcher-ui-state.ts";
 import { useLocalApplyPatchFormSession } from "./patcher-form-session.ts";
 import type { ApplyPatchFormProps, CandidateSelectionPrompt } from "./public-types.ts";
 import {
@@ -392,27 +393,60 @@ const holdsOnlyRoms = (entries: Awaited<ReturnType<typeof readDropEntries>>): bo
   );
 };
 
-/** Takes the archive whose file pick was cancelled off the bench. */
-const removeCancelledSource = (
+/** The bench slot of the patch archive that a picker asks about; it is still loading. */
+const findPendingPatchIndex = (
+  sourceName: string,
+  patches: readonly BinarySource[],
+  stackController: PatcherStackController,
+) =>
+  stackController
+    .getState()
+    .items.findIndex(
+      ({ progress }, index) =>
+        !!progress && getReactBinarySourceFileName(patches[index] ?? null, "").toLowerCase() === sourceName,
+    );
+
+/** After a pass that did not finish staging, notes what the next pass MUST stage again. */
+const forgetFailedStaging = ({
+  aborted,
+  refs,
+  snapshot,
+  sync,
+  workflow,
+}: {
+  aborted: boolean;
+  refs: Parameters<typeof restageOnNextRun>[1];
+  snapshot: Pick<ApplyWorkflowSessionInput, "inputs">;
+  sync: { inputs: BinarySource[] };
+  workflow: Parameters<typeof restageOnNextRun>[0];
+}): void => {
+  if (aborted) restageOnNextRun(workflow, refs);
+  // The workflow now holds the ROM that failed, so going back to the last one MUST load it again.
+  else if (!sameBinarySourceLists(sync.inputs, snapshot.inputs)) refs.forceInputWorkflowRefreshRef.current = true;
+};
+
+/**
+ * Takes the archive whose file pick was cancelled off the bench, and puts back what it had replaced.
+ * Files that are already loaded MUST stay: some pickers open for files that are not on the bench at all,
+ * such as several ROMs dropped at once or the patches found beside a ROM.
+ */
+const undoCancelledSource = (
   request: CandidateSelectionPrompt,
+  patches: readonly BinarySource[],
   stackController: PatcherStackController,
   uiController: PatcherUiController,
 ): void => {
-  const normalizedSourceName = request.sourceName.trim().toLowerCase();
-  const namesSource = (value: string) => value.trim().toLowerCase() === normalizedSourceName;
+  const normalizedSourceName = request.sourceName.toLowerCase();
+  // A drop that waits for the user's choice has added nothing yet.
+  if (!normalizedSourceName) return;
   if (request.role === "patch") {
-    const items = stackController.getState().items;
-    const matchingIndex = items.findIndex((item) => [item.fileName, item.archiveFileName].some(namesSource));
-    const removeIndex = matchingIndex >= 0 ? matchingIndex : items.length - 1;
-    if (removeIndex >= 0) stackController.removeItem(removeIndex);
+    const pendingIndex = findPendingPatchIndex(normalizedSourceName, patches, stackController);
+    if (pendingIndex >= 0) stackController.undoItem(pendingIndex);
     return;
   }
   if (request.role !== "input") return;
-  const romInputs = uiController.getState().romInputs;
-  const matchingInput = romInputs.find((entry) => [entry.info.fileName, entry.info.archiveName].some(namesSource));
-  const fallbackInput = romInputs.at(-1);
-  const removeId = matchingInput?.id || fallbackInput?.id;
-  if (removeId) uiController.removeRomInput?.(removeId);
+  // The engine can name a file inside the ROM's archive, so any ROM that is still loading is the one asked about.
+  if (uiController.getState().romInputs.some(isRomInputLoading)) uiController.undoRomInput?.();
 };
 
 const describeWeaveChecks = (
@@ -1192,8 +1226,10 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         weaveSourcesRef.current = workflow.getWeaveExportSources();
         return await callback(publishPreparedWorkflow(workflow, handlers, snapshot));
       } catch (error) {
-        if (!staged && signal?.aborted)
-          restageOnNextRun(workflow, { forceInputWorkflowRefreshRef, forcePatchWorkflowRefreshRef, restageOnRunRef });
+        if (!staged) {
+          const refs = { forceInputWorkflowRefreshRef, forcePatchWorkflowRefreshRef, restageOnRunRef };
+          forgetFailedStaging({ aborted: !!signal?.aborted, refs, snapshot, sync: workflowSyncRef.current, workflow });
+        }
         throw toPrepareError(error, snapshot);
       } finally {
         emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow cleanup");
@@ -2079,7 +2115,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   );
 
   handleSelectionCancelledRef.current = (request) =>
-    removeCancelledSource(request, resolvedStackController, resolvedUiController);
+    undoCancelledSource(request, currentPatchesRef.current, resolvedStackController, resolvedUiController);
 
   const createActionEnabled = combinedReady && !anyJobBusy && !props.disabled;
   useAgentWorkflow(

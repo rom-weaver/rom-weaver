@@ -12,6 +12,7 @@ type DropRejection = {
 };
 
 const SPLIT_WBFS_PART_REGEX = /\.wbf[1-9]\d*$/i;
+const DISC_SHEET_REGEX = /\.(?:cue|gdi)$/i;
 const JSON_NAME_REGEX = /\.json$/i;
 
 const stemOf = (name: string) => name.replace(/\.[^./\\]*$/, "").toLowerCase();
@@ -33,6 +34,23 @@ const separateSplitWbfs = (files: File[]): { rejection: DropRejection | null; re
   };
 };
 
+/** A bare name whose extension matches no ROM, patch, archive, or weave; JSON is left for the weave probe. */
+const isUnrelatedFileName = (name: string) => hasExtension(name) && !isRecognisedEntryName(name);
+
+/**
+ * Hold back the unrelated files of a drop on a form that already has a ROM: they would replace it. A drop that
+ * brings a disc sheet keeps every file, since a sheet can name its tracks anything.
+ */
+const separateUnrelatedFiles = (files: File[]): { rejection: DropRejection | null; remaining: File[] } => {
+  const unrelated = files.filter((file) => isUnrelatedFileName(file.name));
+  if (!unrelated.length || files.some((file) => DISC_SHEET_REGEX.test(file.name)))
+    return { rejection: null, remaining: files };
+  return {
+    rejection: { kind: "unsupportedPatch", names: unrelated.map((file) => file.name) },
+    remaining: files.filter((file) => !unrelated.includes(file)),
+  };
+};
+
 const isRecognisedEntryName = (name: string) =>
   isRomFileName(name) ||
   isPatchFileName(name) ||
@@ -45,12 +63,14 @@ type RomCandidates = {
   archives: ReadonlyMap<File, readonly string[]>;
   /** Bare files that are not patches or archives. */
   inputs: readonly File[];
+  /** The form already holds a ROM, which an unrecognised file MUST NOT replace. */
+  romLoaded?: boolean;
   /** Bare files a dropped disc sheet references as tracks; never screened out whatever their name. */
   sheetReferenced?: ReadonlySet<File>;
 };
 
 /**
- * Sort the ROM-bucket candidates of a drop that already holds a recognised ROM. Held back: a candidate
+ * Sort the ROM-bucket candidates once a recognised ROM is in the drop or already loaded. Held back: a candidate
  * whose name carries an extension that matches no ROM, patch, or archive name (a `.rnp` file, or an
  * archive holding only `readme.txt`). It is neither a patch nor ROM-like, so it is not
  * offered as a second ROM. Extension-less names are left alone, as is an archive with any
@@ -63,6 +83,7 @@ const screenRomCandidates = (
   const archives = [...candidates.archives.keys()];
   const inputs = [...candidates.inputs];
   const hasRecognisedRom =
+    candidates.romLoaded ||
     inputs.some((file) => isRomFileName(file.name)) ||
     archives.some((file) =>
       (candidates.archives.get(file) ?? []).some((name) => isRomFileName(name) || isArchiveFileName(name)),
@@ -118,4 +139,4 @@ const separateIngestPatches = async (
   };
 };
 
-export { type DropRejection, separateIngestPatches, separateSplitWbfs, screenRomCandidates };
+export { type DropRejection, separateIngestPatches, separateSplitWbfs, separateUnrelatedFiles, screenRomCandidates };

@@ -40,6 +40,8 @@ type PatcherUiController = StoreController<PatcherUiState> & {
   provideRomInputFile?: (file: BinarySource | null) => void;
   provideRomInputFiles?: (files: FileList | BinarySource[] | null) => void;
   removeRomInput?: (id: string) => void;
+  /** Take back the ROM just added, bringing back the one it replaced. */
+  undoRomInput?: () => void;
   toggleRomInputChecksums?: (id: string, open?: boolean) => void;
   providePatchInputFiles?: (fileList: FileList | BinarySource[] | null) => void;
   setChecksumOverride?: (checked: boolean) => void;
@@ -53,6 +55,8 @@ type PatcherStackController = StoreController<PatchStackState> & {
   removeItem: (index: number) => void;
   /** Swap one staged patch for a new file in place, keeping its slot metadata. */
   replaceItem: (index: number, source: BinarySource) => void;
+  /** Take back the patch just added at this slot, bringing back the one it replaced. */
+  undoItem: (index: number) => void;
   setPatchTarget?: (index: number, targetInputId: string) => void;
   setPatchOption?: (
     index: number,

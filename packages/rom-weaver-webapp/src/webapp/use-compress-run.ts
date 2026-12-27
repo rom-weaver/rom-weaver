@@ -57,6 +57,8 @@ const useCompressRun = (localizer: Localizer) => {
   );
 
   const cancel = useCallback(() => abortRef.current?.abort(), []);
+  /** The run was cancelled and is still winding down. */
+  const isStopping = useCallback(() => !!abortRef.current?.signal.aborted, []);
 
   const saveAutomatically = async (result: PublicOutput, runId: number) => {
     // The forms MUST NOT release the output while it is being saved, by the run or by a download tap.
@@ -144,6 +146,7 @@ const useCompressRun = (localizer: Localizer) => {
     download,
     downloadBusy,
     error,
+    isStopping,
     output,
     progress,
     run,
