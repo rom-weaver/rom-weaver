@@ -58,6 +58,7 @@ const RomSearchResultSummary = (
         <span className="identify-search-result-name">{props.title.name}</span>
         <span className="identify-search-result-meta">
           <PlatformName name={props.title.platform} />
+          {props.title.serial ? ` · ${props.title.serial}` : null}
         </span>
       </>
     );

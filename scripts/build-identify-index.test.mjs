@@ -28,6 +28,7 @@ import {
   main,
   mediaProfileFor,
   mergeLegacyFallbackGames,
+  mergeLibretroGames,
   packGroupFor,
   parseClrMameProDat,
   parseGoodToolsHeaderedGames,
@@ -1209,4 +1210,17 @@ test("serial, parallel, and cached builds emit identical files", async (t) => {
   }
   assert.deepEqual(outputs[1], outputs[0]);
   assert.deepEqual(outputs[2], outputs[0]);
+});
+
+test("Libretro records keep every disc serial through the merge of duplicate blocks", () => {
+  const block = (serial) =>
+    `game ( name "Disc" serial "${serial}" rom ( name "Disc.bin" size 16 crc AABBCCDD serial "${serial}" ) )`;
+  const parsed = parseLibretroGames(
+    `${block("SLUS-00594")}\n${block("SLUS-80594-0")}`,
+    "Sony - PlayStation",
+    "metadat/redump/Sony - PlayStation.dat",
+  );
+  const merged = mergeLibretroGames([], parsed.games);
+  assert.equal(merged.length, 1);
+  assert.deepEqual(merged[0].serials, ["SLUS-00594", "SLUS-80594-0"]);
 });

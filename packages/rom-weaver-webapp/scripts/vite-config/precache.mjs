@@ -71,8 +71,8 @@ export const injectPrecacheManifest = async ({ distDir, swDest, swSrc }) => {
     // Hashed asset names already change with their bytes; only the rest need a revision.
     dontCacheBustURLsMatching: /^assets\//,
     globDirectory: distDir,
-    // The checksum router, title index, and ROM hack links are warm-up data, like the
-    // packs. Their raw files and Brotli sidecars stay out of the precache.
+    // The checksum router, title and game ID indexes, and ROM hack links are warm-up
+    // data, like the packs. Their raw files and Brotli sidecars stay out of the precache.
     globIgnores: [
       "**/*.map",
       "assets/identify-*.pack.br",
@@ -82,6 +82,8 @@ export const injectPrecacheManifest = async ({ distDir, swDest, swSrc }) => {
       "assets/identify-cheats-*.json.br",
       "assets/identify-title-index.json",
       "assets/identify-title-index.json.br",
+      "assets/identify-serial-index.json",
+      "assets/identify-serial-index.json.br",
       "assets/identify-rom-hack-links.json",
       "assets/identify-rom-hack-links.json.br",
       "assets/offline-pages-*.json",

@@ -10,6 +10,7 @@ ROMWeaver builds deterministic RWFP1 packs from pinned Libretro and OpenGood dat
 - [RWFP1 records](#rwfp1-records)
 - [Checksum router](#checksum-router)
 - [Title index](#title-index)
+- [Game ID index](#game-id-index)
 - [Browser installation](#browser-installation)
 - [Native installation](#native-installation)
 - [Cheat shards](#cheat-shards)
@@ -89,9 +90,17 @@ The browser verifies and stages the index for the WASM `identify --name --title-
 
 The native CLI can read an explicit title-index file through the same command. Packaged CLI data does not include that index: `scripts/build-identify-release-data.mjs` removes `titleIndex` from every release index.
 
+## Game ID index
+
+`serial-index.json` maps the disc serials and cartridge game codes that the Libretro DATs record to the releases that carry them, so `SLUS-00594` or `BPEE` finds a game without a ROM or a platform. Only platforms and records with a `serial` field are listed. The file is JSON: `[slug, [[releaseName, serial, ...], ...]]` for each pack, sorted so a rebuild over the same records is byte-identical. The shared builder and reader live in `packages/rom-weaver-webapp/src/lib/identify/serial-index.mjs`, and `index.json` records the file under `serialIndex`.
+
+A lookup ignores case and punctuation. It also accepts the four-character code inside a Nintendo serial (`GALE` or `GALE01` for `DL-DOL-GALE-USA`) and a PlayStation serial without its disc suffix. The browser reads the file only for text that could be an ID: text with a digit, a Nintendo prefix, or a single four-character word. A match lists the game first, then only the releases that carry the ID.
+
+The index is browser data only. `scripts/build-identify-release-data.mjs` removes `serialIndex` from every release index.
+
 ## Browser installation
 
-The web build emits each pack as a Brotli static asset. The service worker precaches `index.json` and `catalog.json` with the app under one service-worker revision. Packs, the checksum router, and the title index are not precached: the background warm-up downloads the default group, which includes the router and the title index, and the optional groups the user has ticked in Settings.
+The web build emits each pack as a Brotli static asset. The service worker precaches `index.json` and `catalog.json` with the app under one service-worker revision. Packs, the checksum router, the title index, and the game ID index are not precached: the background warm-up downloads the default group, which includes the router and both indexes, and the optional groups the user has ticked in Settings.
 
 The Settings page can install a complete optional group. The service worker checks every pack before it marks the group as installed.
 

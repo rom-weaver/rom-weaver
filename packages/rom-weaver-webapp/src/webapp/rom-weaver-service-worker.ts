@@ -1017,13 +1017,16 @@ registerRoute(({ request, url }) => isEmulatorJsAssetRequest(request, url), serv
    explicit group install, or an on-demand single-pack fetch during an identify
    run. Identify requests MUST stay local once cached. The checksum router
    (`identify-checksum-routes.bin`), the title index
-   (`identify-title-index.json`), the ROM hack links
+   (`identify-title-index.json`), the game ID index
+   (`identify-serial-index.json`), the ROM hack links
    (`identify-rom-hack-links.json`) and the cheat shards
    (`identify-cheats-<slug>.json`) are members of their platform's group and
    take the same path. */
 const isIdentifyPackRequest = (url: URL) =>
   url.origin === self.location.origin &&
-  /\/assets\/identify-(?:.*\.(?:pack|bin)|cheats-.*\.json|(?:title-index|rom-hack-links)\.json)$/u.test(url.pathname);
+  /\/assets\/identify-(?:.*\.(?:pack|bin)|cheats-.*\.json|(?:title-index|serial-index|rom-hack-links)\.json)$/u.test(
+    url.pathname,
+  );
 
 // Use a low-priority fetch hint for background traffic; the browser decides whether to honor it.
 const fetchForWarmup = (input: Request | string, init?: RequestInit) =>

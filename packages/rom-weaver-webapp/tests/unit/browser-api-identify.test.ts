@@ -8,6 +8,7 @@ const loadIdentifyPackSelection = vi.fn();
 const loadIdentifyHackLinks = vi.fn(async (): Promise<unknown> => undefined);
 const loadIdentifyTitleIndex = vi.fn();
 const mapIdentifyTitleSearchMatches = vi.fn();
+const searchIdentifySerials = vi.fn(async (): Promise<unknown[]> => []);
 const invokeRomWeaverIdentifyHashWorker = vi.fn();
 const invokeRomWeaverIdentifyTitlesWorker = vi.fn();
 
@@ -26,6 +27,7 @@ vi.mock("../../src/platform/browser/identify-packs.ts", () => ({
   loadIdentifyPackSelection,
   loadIdentifyTitleIndex,
   mapIdentifyTitleSearchMatches,
+  searchIdentifySerials,
 }));
 
 vi.mock("../../src/lib/runtime/wasm-command-runtime.ts", () => ({
@@ -468,6 +470,35 @@ describe("identifyTitles", () => {
 
     await expect(identifyTitles("sonic")).rejects.toThrow("bad index");
     expect(cleanup).toHaveBeenCalledOnce();
+  });
+
+  it("lists a game ID's releases before the names and drops the repeated row", async () => {
+    loadIdentifyTitleIndex.mockResolvedValue({ blob: new Blob(["index"]), fileName: "title-index.json" });
+    stageSource.mockResolvedValue({ cleanup: vi.fn().mockResolvedValue(undefined), filePath: "/db/title-index.json" });
+    invokeRomWeaverIdentifyTitlesWorker.mockResolvedValue({ matches: [] });
+    const byName = [
+      { name: "Metal Gear Solid", platform: "Sony PlayStation", slug: "sony-playstation" },
+      { name: "Metal Gear", platform: "MSX", slug: "msx" },
+    ];
+    const byId = { ...byName[0], releases: ["Metal Gear Solid (USA) (Disc 1)"], serial: "SLUS-00594" };
+    mapIdentifyTitleSearchMatches.mockResolvedValue(byName);
+    searchIdentifySerials.mockResolvedValueOnce([byId]);
+
+    await expect(identifyTitles("SLUS-00594")).resolves.toEqual({ status: "ok", titles: [byId, byName[1]] });
+  });
+
+  it("does not report no match when the game ID index could not load", async () => {
+    loadIdentifyTitleIndex.mockResolvedValue({ blob: new Blob(["index"]), fileName: "title-index.json" });
+    stageSource.mockResolvedValue({ cleanup: vi.fn().mockResolvedValue(undefined), filePath: "/db/title-index.json" });
+    invokeRomWeaverIdentifyTitlesWorker.mockResolvedValue({ matches: [] });
+    mapIdentifyTitleSearchMatches.mockResolvedValue([]);
+    searchIdentifySerials.mockRejectedValueOnce(new IdentifyDataUnavailableError("game ID index is invalid"));
+
+    await expect(identifyTitles("SLUS-00594")).resolves.toEqual({
+      status: "unavailable",
+      titles: [],
+      unavailableReason: "game ID index is invalid",
+    });
   });
 
   it("reports a title-index load failure as unavailable", async () => {

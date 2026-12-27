@@ -4461,7 +4461,7 @@ msgstr "Perfil de juego"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.searchPlaceholder"
-msgstr "Juego, sistema o suma de verificación"
+msgstr "Juego, ID, sistema o suma de verificación"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5786,7 +5786,7 @@ msgstr "Ningún juego de la base de datos de trucos de {platform} coincide con e
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.nameNoMatch"
-msgstr "Ningún juego en los datos de identificación tiene ese nombre."
+msgstr "Ningún juego en los datos de identificación tiene ese nombre o ID."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -27,6 +27,8 @@
 /crates/rom-weaver-cli/data/identify/v1/checksum-routes.bin.br
 /crates/rom-weaver-cli/data/identify/v1/title-index.json
 /crates/rom-weaver-cli/data/identify/v1/title-index.json.br
+/crates/rom-weaver-cli/data/identify/v1/serial-index.json
+/crates/rom-weaver-cli/data/identify/v1/serial-index.json.br
 /crates/rom-weaver-cli/data/identify/v1/rom-hack-links.json
 /crates/rom-weaver-cli/data/identify/v1/rom-hack-links.json.br
 /crates/rom-weaver-cli/data/identify/v1/cheats-*.json

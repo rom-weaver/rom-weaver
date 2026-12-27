@@ -4,6 +4,7 @@ import {
   loadIdentifyPackForPlatform,
   loadIdentifyTitleIndex,
   mapIdentifyTitleSearchMatches,
+  searchIdentifySerials,
 } from "./identify-packs.ts";
 import {
   invokeRomWeaverIdentifyHashWorker,
@@ -20,6 +21,7 @@ import { ApplyWorkflowController } from "../../lib/workflow/apply-workflow-contr
 import { CreateWorkflowController } from "../../lib/workflow/create-workflow-controller.ts";
 import { ChecksumWorkflowController } from "../../lib/workflow/checksum-workflow-controller.ts";
 import { TrimWorkflowController } from "../../lib/workflow/trim-workflow-controller.ts";
+import { normalizeTitle } from "../../lib/identify/title-index.mjs";
 import { aggregateIdentifyStatus, hasIdentifiedRom } from "../../types/identify.ts";
 import type {
   ParsedIdentifyCandidate,
@@ -397,6 +399,23 @@ type BrowserIdentifyTitle = {
   name: string;
   platform: string;
   slug: string;
+  /** The game ID that found this title. */
+  serial?: string;
+  /** With `serial`, the releases of this title that carry it. */
+  releases?: string[];
+};
+
+/**
+ * One list from the ID and name searches, without the name row an ID row repeats. Text with a
+ * digit is an ID first; a plain word such as a four-letter code stays behind the names that hold it.
+ */
+const mergeTitleHits = (query: string, byId: BrowserIdentifyTitle[], byName: BrowserIdentifyTitle[]) => {
+  const key = (title: BrowserIdentifyTitle) => `${title.slug}\0${title.name}`;
+  const found = new Set(byId.map(key));
+  const names = byName.filter((title) => !found.has(key(title)));
+  const wanted = normalizeTitle(query);
+  const namesFirst = !/\d/u.test(query) && names.some((title) => normalizeTitle(title.name).includes(wanted));
+  return namesFirst ? [...names, ...byId] : [...byId, ...names];
 };
 
 type BrowserIdentifyTitleSearch =
@@ -482,6 +501,32 @@ const identifyName = async (
   }
 };
 
+type BrowserIdentifyIdSearch = { titles: BrowserIdentifyTitle[]; unavailableReason: string };
+
+/** The titles a typed game ID names. An unloadable ID index is reported, never thrown. */
+const searchTitlesById = async (name: string, signal?: AbortSignal): Promise<BrowserIdentifyIdSearch> => {
+  try {
+    return { titles: await waitForIdentifyDownload(searchIdentifySerials(name), signal), unavailableReason: "" };
+  } catch (error) {
+    if (!(error instanceof IdentifyDataUnavailableError)) throw error;
+    return { titles: [], unavailableReason: error.message };
+  }
+};
+
+/** Names still answer without the ID index; only an empty answer has to say the IDs were never searched. */
+const titleSearchAnswer = (
+  name: string,
+  byId: BrowserIdentifyIdSearch,
+  byName: BrowserIdentifyTitle[],
+  limit: number | undefined,
+): BrowserIdentifyTitleSearch => {
+  const titles = mergeTitleHits(name, byId.titles, byName);
+  if (!titles.length && byId.unavailableReason) {
+    return { status: "unavailable", titles: [], unavailableReason: byId.unavailableReason };
+  }
+  return { status: "ok", titles: titles.slice(0, limit ?? titles.length) };
+};
+
 /**
  * Search every platform's validated title index through WASM. The index stays
  * a raw staged file so Rust owns normalization, scoring, and result ordering.
@@ -501,6 +546,7 @@ const identifyTitles = async (
     if (!(error instanceof IdentifyDataUnavailableError)) throw error;
     return { status: "unavailable", titles: [], unavailableReason: error.message };
   }
+  const byId = await searchTitlesById(name, options.signal);
   options.signal?.throwIfAborted();
   const staged = await workerIo.stageSource({
     fallbackFileName: titleIndex.fileName,
@@ -520,7 +566,7 @@ const identifyTitles = async (
       },
       options.onProgress,
     );
-    return { status: "ok", titles: await mapIdentifyTitleSearchMatches(result.matches) };
+    return titleSearchAnswer(name, byId, await mapIdentifyTitleSearchMatches(result.matches), options.limit);
   } catch (error) {
     if (!(error instanceof IdentifyDataUnavailableError)) throw error;
     return { status: "unavailable", titles: [], unavailableReason: error.message };

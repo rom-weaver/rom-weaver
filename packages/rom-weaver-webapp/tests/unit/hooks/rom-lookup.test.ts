@@ -65,6 +65,25 @@ describe("hack links", () => {
   });
 });
 
+describe("a title found by game ID", () => {
+  const releases = [match("Game (USA)"), match("Game (Europe)")];
+  const listFor = async (ids: string[]) => {
+    mockedByName.mockResolvedValue({ matches: releases, status: "ambiguous" });
+    const hook = renderHook(() => useRomLookup(MESSAGES));
+    const title = { name: "Game", platform: "Test System", releases: ids, serial: "SLUS-00594", slug: "test-system" };
+    await act(async () => hook.result.current.select({ kind: "title", query: "SLUS-00594", title }));
+    return hook.result.current.versions.map((release) => release.name);
+  };
+
+  it("lists only the releases that carry the ID", async () => {
+    expect(await listFor(["Game (Europe)"])).toEqual(["Game (Europe)"]);
+  });
+
+  it("lists every release when the pack names none of them", async () => {
+    expect(await listFor(["Game (Old Name)"])).toEqual(["Game (USA)", "Game (Europe)"]);
+  });
+});
+
 describe("useRomLookup", () => {
   const search = async (text: string) => {
     const hook = renderHook(() => useRomLookup(MESSAGES));

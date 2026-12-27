@@ -212,12 +212,13 @@ export const buildIdentifyReleaseData = (options) => {
       });
     copyFileSync(join(input, licenseFile), join(dataDir, licenseFile));
     const archiveGroups = group.default ? groups : [group];
-    // The checksum router and the title index are browser-only; a release
-    // archive never carries either.
+    // The checksum router, title index, and game ID index are browser-only; a
+    // release archive never carries them.
     const {
       checksumRoutes: _checksumRoutes,
       hackLinks: _hackLinks,
       titleIndex: _titleIndex,
+      serialIndex: _serialIndex,
       ...indexWithoutRouter
     } = index;
     // The links cover every platform, so only the default archive carries them.

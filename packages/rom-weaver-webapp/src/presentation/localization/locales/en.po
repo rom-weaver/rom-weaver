@@ -4461,7 +4461,7 @@ msgstr "Game profile"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.searchPlaceholder"
-msgstr "Game, system, or checksum"
+msgstr "Game, ID, system, or checksum"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5786,7 +5786,7 @@ msgstr "No game in the {platform} cheat database matches this ROM. Identify the 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.nameNoMatch"
-msgstr "No game in the identification data has that name."
+msgstr "No game in the identification data has that name or ID."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

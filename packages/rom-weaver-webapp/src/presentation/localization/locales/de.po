@@ -4461,7 +4461,7 @@ msgstr "Spielprofil"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.searchPlaceholder"
-msgstr "Spiel, System oder Prüfsumme"
+msgstr "Spiel, ID, System oder Prüfsumme"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5786,7 +5786,7 @@ msgstr "Kein Spiel in der Cheat-Datenbank für {platform} passt zu dieser ROM. I
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.nameNoMatch"
-msgstr "Kein Spiel in den Identifikationsdaten hat diesen Namen."
+msgstr "Kein Spiel in den Identifikationsdaten hat diesen Namen oder diese ID."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -118,7 +118,7 @@ const loadIdentifyFindEntries = async (
   if (result.status === "unavailable") return [];
   return result.titles.map((title) => ({
     action: { type: "identify", selection: { kind: "title", query: normalized, title } },
-    hint: identifyLabel,
+    hint: title.serial ? `${identifyLabel} · ${title.serial}` : identifyLabel,
     id: `identify:title:${title.slug}:${title.name}`,
     keywords: "",
     kind: "tool",

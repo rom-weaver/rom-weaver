@@ -4365,7 +4365,7 @@ msgstr "Perfil do jogo"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.searchPlaceholder"
-msgstr "Jogo, sistema ou checksum"
+msgstr "Jogo, ID, sistema ou checksum"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5690,7 +5690,7 @@ msgstr "Nenhum jogo no banco de trapaças de {platform} corresponde a esta ROM. 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.nameNoMatch"
-msgstr "Nenhum jogo nos dados de identificação tem esse nome."
+msgstr "Nenhum jogo nos dados de identificação tem esse nome ou ID."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

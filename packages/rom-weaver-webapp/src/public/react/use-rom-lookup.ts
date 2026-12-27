@@ -24,10 +24,18 @@ const SEARCH_DELAY_MS = 300;
  */
 const VERSIONS_LIMIT = 200;
 
-/** Records of exactly the chosen title; the pack search also returns every superstring. */
+/**
+ * Records of exactly the chosen title; the pack search also returns every superstring. A title
+ * found by game ID keeps only the releases that carry the ID, when the pack still names them.
+ */
 const releasesOf = (title: ExpectedRomTitle, matches: ParsedIdentifyTitleMatch[]) => {
   const wanted = normalizeTitle(title.name);
-  return matches.filter((match) => normalizeTitle(baseTitle(match.name)) === wanted);
+  const releases = matches.filter((match) => normalizeTitle(baseTitle(match.name)) === wanted);
+  const carriers = new Set(title.releases);
+  const carrying = releases.filter((match) =>
+    [match.name, ...(match.alternateNames ?? [])].some((name) => carriers.has(name)),
+  );
+  return carrying.length ? carrying : releases;
 };
 
 /**

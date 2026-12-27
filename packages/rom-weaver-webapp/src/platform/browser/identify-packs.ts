@@ -8,7 +8,13 @@ import {
   parseChecksumRouter,
   routeChecksums,
 } from "../../lib/identify/checksum-router.mjs";
-import { parseTitleIndex, TITLE_INDEX_FORMAT } from "../../lib/identify/title-index.mjs";
+import { baseTitle, parseTitleIndex, TITLE_INDEX_FORMAT } from "../../lib/identify/title-index.mjs";
+import {
+  looksLikeSerial,
+  lookupSerial,
+  parseSerialIndex,
+  SERIAL_INDEX_FORMAT,
+} from "../../lib/identify/serial-index.mjs";
 import {
   findCatalogPlatformBySlug,
   parseIdentifyCatalog,
@@ -87,6 +93,7 @@ type IdentifyIndex = {
   cheats?: unknown[];
   checksumRoutes?: ChecksumRoutesEntry;
   titleIndex?: TitleIndexEntry;
+  serialIndex?: IndexedDataFile & { format?: string };
   hackLinks?: IndexedDataFile;
   format: string;
   /** Upstream database revisions, logged so a page and a worker can be compared. */
@@ -562,6 +569,57 @@ const loadIdentifyHackLinks = async (): Promise<LoadedHackLinks | undefined> => 
   }
 };
 
+/**
+ * The game ID index, or `undefined` for data built without one. A load that fails
+ * throws `IdentifyDataUnavailableError`, so the caller never reports it as "no match".
+ */
+const loadSerialIndex = async (): Promise<ReturnType<typeof parseSerialIndex> | undefined> => {
+  const { serialIndex: entry } = await getIndex();
+  if (!entry) return undefined;
+  if (entry.format !== SERIAL_INDEX_FORMAT || !entry.sha256) {
+    logger.error("game ID index entry is invalid", { format: entry.format, hasSha256: Boolean(entry.sha256) });
+    throw new IdentifyDataUnavailableError("The ROM identify game ID index entry is invalid");
+  }
+  const bytes = await fetchPackBytes(entry);
+  await verifyPackBytes(entry, bytes);
+  try {
+    const parsed = parseSerialIndex(new TextDecoder().decode(bytes));
+    logger.debug("game ID index loaded", { bytes: bytes.byteLength, ids: parsed.releases.size });
+    return parsed;
+  } catch (cause) {
+    logger.error("game ID index is invalid", { error: describe(cause), file: entry.file });
+    throw new IdentifyDataUnavailableError(`ROM identify game ID index is invalid: ${describe(cause)}`, { cause });
+  }
+};
+
+const getSerialIndex = () => shareDownload("serial-index", loadSerialIndex);
+
+/** A title found by game ID: the ID as the database writes it, and the releases that carry it. */
+type IdentifySerialHit = IdentifyTitleHit & { serial: string; releases: string[] };
+
+/** One row per game and platform for a typed ID. Text that cannot be an ID loads nothing. */
+const searchIdentifySerials = async (query: string): Promise<IdentifySerialHit[]> => {
+  if (!looksLikeSerial(query)) return [];
+  const serials = await getSerialIndex();
+  if (!serials) return [];
+  const found = lookupSerial(serials, query);
+  if (!found.length) return [];
+  const [index, catalog] = await Promise.all([getIndex(), getCatalog()]);
+  const defaults = defaultPackSlugs(index);
+  const rows = new Map<string, IdentifySerialHit>();
+  for (const hit of found) {
+    const system = systemForSlug(index, catalog, hit.slug);
+    if (!system) throw new IdentifyDataUnavailableError(`ROM identify game ID index names unknown pack: ${hit.slug}`);
+    const name = baseTitle(hit.name);
+    const key = `${hit.slug}\0${name}`;
+    const row = rows.get(key);
+    if (!row)
+      rows.set(key, { name, platform: system.platform, releases: [hit.name], serial: hit.serial, slug: hit.slug });
+    else if (!row.releases.includes(hit.name)) row.releases.push(hit.name);
+  }
+  return [...rows.values()].sort((left, right) => Number(defaults.has(right.slug)) - Number(defaults.has(left.slug)));
+};
+
 /** Catalog platforms that never made it into the shipped index still get a loadable system record. */
 const systemForSlug = (index: IdentifyIndex, catalog: IdentifyCatalog | undefined, slug: string) => {
   const indexed = index.systems.find((system) => system.slug === slug);
@@ -934,6 +992,7 @@ export {
   resetIdentifyPackCache,
   loadIdentifyTitleIndex,
   mapIdentifyTitleSearchMatches,
+  searchIdentifySerials,
   selectIdentifySlugs,
   setIdentifyPackGroupWanted,
 };

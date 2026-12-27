@@ -37,6 +37,7 @@ import {
 } from "./import-libretro-cheats.mjs";
 import { CHECKSUM_ROUTER_FORMAT } from "../packages/rom-weaver-webapp/src/lib/identify/checksum-router.mjs";
 import { TITLE_INDEX_FORMAT } from "../packages/rom-weaver-webapp/src/lib/identify/title-index.mjs";
+import { SERIAL_INDEX_FORMAT } from "../packages/rom-weaver-webapp/src/lib/identify/serial-index.mjs";
 
 const scriptDir = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const rootDir = resolve(scriptDir, "..");
@@ -106,11 +107,16 @@ const hasCurrentChecksumRouter = (dataDir, entry) => hasIndexedFile(dataDir, ent
 // matches index.json - is stale and MUST be rebuilt.
 const hasCurrentTitleIndex = (dataDir, entry) => hasIndexedFile(dataDir, entry, TITLE_INDEX_FORMAT);
 
+// The browser searches game IDs through this file.
+const hasCurrentSerialIndex = (dataDir, entry) => hasIndexedFile(dataDir, entry, SERIAL_INDEX_FORMAT);
+
 const hasCurrentHackLinks = (dataDir, entry) =>
   hasIndexedFile(dataDir, entry, HACK_LINKS_FORMAT) && entry.sha256 === sha256(readFileSync(HACK_LINKS_SOURCE));
 
 const hasCurrentLookupFiles = (dataDir, index) =>
-  hasCurrentTitleIndex(dataDir, index.titleIndex) && hasCurrentHackLinks(dataDir, index.hackLinks);
+  hasCurrentTitleIndex(dataDir, index.titleIndex) &&
+  hasCurrentSerialIndex(dataDir, index.serialIndex) &&
+  hasCurrentHackLinks(dataDir, index.hackLinks);
 
 // Cheat shards are built from the same Libretro archive as the packs, so a data
 // dir that predates them, or whose shard set or bytes drifted, MUST be rebuilt.

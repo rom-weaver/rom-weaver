@@ -147,6 +147,7 @@ const WASM_RUNTIME_SUPPORT = new Set([
   "packages/rom-weaver-webapp/src/lib/errors.ts",
   "packages/rom-weaver-webapp/src/lib/identify/checksum-router.mjs",
   "packages/rom-weaver-webapp/src/lib/identify/identify-catalog.ts",
+  "packages/rom-weaver-webapp/src/lib/identify/serial-index.mjs",
   "packages/rom-weaver-webapp/src/lib/identify/sha256-hex.ts",
   "packages/rom-weaver-webapp/src/lib/identify/title-index.mjs",
   "packages/rom-weaver-webapp/src/lib/input/input-assets.ts",

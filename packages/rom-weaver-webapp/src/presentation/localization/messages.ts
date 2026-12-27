@@ -3290,7 +3290,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.identify.searchRefine": msg({ id: "ui.identify.searchRefine", message: "Not the ROM you meant?" }),
   "ui.identify.searchPlaceholder": msg({
     id: "ui.identify.searchPlaceholder",
-    message: "Game, system, or checksum",
+    message: "Game, ID, system, or checksum",
   }),
   "ui.identify.search": msg({ id: "ui.identify.search", message: "Search" }),
   "ui.identify.searchAgain": msg({ id: "ui.identify.searchAgain", message: "Search again" }),
@@ -3318,7 +3318,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.identify.nameNoMatch": msg({
     id: "ui.identify.nameNoMatch",
-    message: "No game in the identification data has that name.",
+    message: "No game in the identification data has that name or ID.",
   }),
   "ui.identify.nameUnavailable": msg({
     id: "ui.identify.nameUnavailable",
