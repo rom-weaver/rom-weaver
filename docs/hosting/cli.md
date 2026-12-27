@@ -1,3 +1,6 @@
+<!-- START doctoc -->
+<!-- END doctoc -->
+
 <!-- START doctoc --> <!-- END doctoc -->
 
 # CLI usage has moved

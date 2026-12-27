@@ -1,53 +1,42 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
 import { planDeepMutation, planRotation, ROTATION_WEEKS } from "./quality-deep-plan.mjs";
 
-const { load } = createRequire(import.meta.url)("js-yaml");
+const DAY_MS = 24 * 60 * 60 * 1000;
+// 3 AM in New York on the first Friday of 2027, when a scheduled run stops waiting.
+const FRIDAY = Date.UTC(2027, 0, 1, 8);
 
-test("weekly schedule and case-insensitive all dispatch expand to all 64 shards", () => {
-  for (const input of [
-    { eventName: "schedule", mutationShard: "" },
-    { eventName: "schedule", mutationShard: "3/64" },
-    { eventName: "workflow_dispatch", mutationShard: "all" },
-    { eventName: "workflow_dispatch", mutationShard: "ALL" },
-    { eventName: "workflow_dispatch", mutationShard: "All" },
-  ]) {
-    const shards = planDeepMutation(input);
-    assert.equal(shards.length, 64);
-    assert.deepEqual(shards[0], { spec: "0/64", label: "0", artifact: "0" });
-    assert.deepEqual(shards[63], { spec: "63/64", label: "63", artifact: "63" });
+test("case-insensitive all dispatch expands to all 98 shards", () => {
+  for (const mutationShard of ["all", "ALL", "All"]) {
+    const shards = planDeepMutation({ eventName: "workflow_dispatch", mutationShard });
+    assert.equal(shards.length, 98);
+    assert.deepEqual(shards[0], { spec: "0/98", label: "0", artifact: "0" });
+    assert.deepEqual(shards[97], { spec: "97/98", label: "97", artifact: "97" });
   }
 });
 
-test("the two scheduled days split the sweep evenly and together run every shard once", () => {
-  const { schedule } = load(fs.readFileSync(".github/workflows/quality-deep.yml", "utf8")).on;
-  const days = schedule.map(({ cron }) =>
-    planDeepMutation({ eventName: "schedule", schedule: cron }).map((shard) => shard.spec),
-  );
-  assert.deepEqual(days.map((day) => day.length), [32, 32]);
-  const all = Array.from({ length: 64 }, (_, index) => `${index}/64`);
+test("seven scheduled days in a row split the sweep evenly and run every shard once", () => {
+  const days = Array.from({ length: 7 }, (_, day) => {
+    const now = FRIDAY + day * DAY_MS;
+    const shards = planDeepMutation({ eventName: "schedule", mutationShard: "3/98", now });
+    // A run that GitHub starts hours late still belongs to its day.
+    assert.deepEqual(planDeepMutation({ eventName: "schedule", now: now + 12 * 60 * 60 * 1000 }), shards);
+    return shards.map((shard) => shard.spec);
+  });
+  assert.deepEqual(days.map((day) => day.length), Array(7).fill(14));
+  const all = Array.from({ length: 98 }, (_, index) => `${index}/98`);
   assert.deepEqual(new Set(days.flat()), new Set(all));
-  // A manual full sweep is never halved.
-  assert.equal(
-    planDeepMutation({
-      eventName: "workflow_dispatch",
-      mutationShard: "all",
-      schedule: schedule[0].cron,
-    }).length,
-    64,
-  );
 });
 
-test("single shard dispatch defaults to 0/64 and preserves custom denominators without slashes in artifact names", () => {
+test("single shard dispatch defaults to 0/98 and preserves custom denominators without slashes in artifact names", () => {
   assert.deepEqual(planDeepMutation({ eventName: "workflow_dispatch", mutationShard: "" }), [
-    { spec: "0/64", label: "0", artifact: "0" },
+    { spec: "0/98", label: "0", artifact: "0" },
   ]);
-  assert.deepEqual(planDeepMutation({ eventName: "workflow_dispatch", mutationShard: "25/64" }), [
-    { spec: "25/64", label: "25", artifact: "25" },
+  assert.deepEqual(planDeepMutation({ eventName: "workflow_dispatch", mutationShard: "25/98" }), [
+    { spec: "25/98", label: "25", artifact: "25" },
   ]);
   assert.deepEqual(planDeepMutation({ eventName: "workflow_dispatch", mutationShard: "2/16" }), [
     { spec: "2/16", label: "2/16", artifact: "2-of-16" },
@@ -58,19 +47,19 @@ test("comma-separated shard lists accept bare indices and explicit i/n entries",
   assert.deepEqual(
     planDeepMutation({
       eventName: "workflow_dispatch",
-      mutationShard: "1, 3, 4/64, 63",
+      mutationShard: "1, 3, 4/98, 97",
     }),
     [
-      { spec: "1/64", label: "1", artifact: "1" },
-      { spec: "3/64", label: "3", artifact: "3" },
-      { spec: "4/64", label: "4", artifact: "4" },
-      { spec: "63/64", label: "63", artifact: "63" },
+      { spec: "1/98", label: "1", artifact: "1" },
+      { spec: "3/98", label: "3", artifact: "3" },
+      { spec: "4/98", label: "4", artifact: "4" },
+      { spec: "97/98", label: "97", artifact: "97" },
     ],
   );
 });
 
 test("invalid, padded all, whitespace-only, out-of-range, empty, and duplicate shard entries fail", () => {
-  for (const bad of [" all ", "   ", "64", "64/64", "17/16", "1,,3", "1,", "abc", "1,1", "1,1/64", "-1"]) {
+  for (const bad of [" all ", "   ", "98", "98/98", "17/16", "1,,3", "1,", "abc", "1,1", "1,1/98", "-1"]) {
     assert.throws(
       () => planDeepMutation({ eventName: "workflow_dispatch", mutationShard: bad }),
       /shard/i,
@@ -103,26 +92,25 @@ test("CLI writes planned shards JSON to stdout and GITHUB_OUTPUT", (context) => 
     env: {
       ...process.env,
       GITHUB_EVENT_NAME: "workflow_dispatch",
-      MUTATION_SHARD: "1,3,63",
+      MUTATION_SHARD: "1,3,97",
       GITHUB_OUTPUT: outputPath,
     },
   });
   assert.equal(result.status, 0, result.stderr);
   const expected = JSON.stringify([
-    { spec: "1/64", label: "1", artifact: "1" },
-    { spec: "3/64", label: "3", artifact: "3" },
-    { spec: "63/64", label: "63", artifact: "63" },
+    { spec: "1/98", label: "1", artifact: "1" },
+    { spec: "3/98", label: "3", artifact: "3" },
+    { spec: "97/98", label: "97", artifact: "97" },
   ]);
   assert.equal(result.stdout.trim(), expected);
   assert.equal(fs.readFileSync(outputPath, "utf8"), `shards=${expected}\n`);
 });
 
 test("eleven scheduled weeks in a row run every rotating shard exactly once", () => {
-  const friday = Date.UTC(2027, 0, 1, 8);
   for (const lane of ["wide", "webapp"]) {
     const specs = [];
     for (let week = 0; week < ROTATION_WEEKS; week++) {
-      const now = friday + week * 7 * 24 * 60 * 60 * 1000;
+      const now = FRIDAY + week * 7 * 24 * 60 * 60 * 1000;
       const shards = planRotation(lane, { now });
       assert.ok(shards.length > 0, lane);
       // A run that GitHub starts hours late still belongs to its week.
@@ -134,6 +122,21 @@ test("eleven scheduled weeks in a row run every rotating shard exactly once", ()
     assert.equal(specs.length, count, lane);
     const all = Array.from({ length: count }, (_, index) => `${index}/${count}`);
     assert.deepEqual(new Set(specs), new Set(all));
+  }
+});
+
+test("a scheduled rotation runs its day's part, and seven days run the whole week", () => {
+  // The week turns over on Thursday, as the epoch did.
+  const thursday = FRIDAY - DAY_MS;
+  for (const lane of ["wide", "webapp"]) {
+    const week = planRotation(lane, { now: thursday });
+    const days = Array.from({ length: 7 }, (_, day) =>
+      planRotation(lane, { now: thursday + day * DAY_MS, daily: true }),
+    );
+    const sizes = days.map((day) => day.length);
+    assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1, lane);
+    assert.equal(sizes.reduce((sum, size) => sum + size), week.length, lane);
+    assert.deepEqual(new Set(days.flat().map(({ spec }) => spec)), new Set(week.map(({ spec }) => spec)));
   }
 });
 
@@ -176,6 +179,7 @@ test("the rotation command writes one output for each lane", (context) => {
       encoding: "utf8",
       env: {
         ...process.env,
+        GITHUB_EVENT_NAME: "workflow_dispatch",
         MUTATION_ROTATION: "2",
         MUTATION_SAMPLE: "2",
         GITHUB_OUTPUT: outputPath,

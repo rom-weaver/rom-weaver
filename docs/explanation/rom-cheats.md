@@ -1,3 +1,6 @@
+<!-- START doctoc -->
+<!-- END doctoc -->
+
 # ROM cheats
 
 A cheat code names an address and a value. That address can refer to cartridge ROM or runtime memory (RAM, or an emulator's own state).

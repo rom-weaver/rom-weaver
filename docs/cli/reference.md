@@ -1,3 +1,6 @@
+<!-- START doctoc -->
+<!-- END doctoc -->
+
 <!-- START doctoc --> <!-- END doctoc -->
 
 # The CLI reference has moved
