@@ -2360,6 +2360,36 @@ msgstr "Choose files to checksum"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.emptyFiles"
+msgstr "This folder has no folders or files to show."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.pick"
+msgstr "Add"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.pickNamed"
+msgstr "Add {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.select"
+msgstr "Select"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.selected"
+msgstr "Selected"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.selectNamed"
+msgstr "Select {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.fromDevice"
 msgstr "Choose from this device"
 
@@ -9151,7 +9181,7 @@ msgstr "The emulator is taking a long time to load."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.settingsNote"
-msgstr "The Emulator lists and plays ROMs from this server. Changes here save as you type. The password is forgotten when you close the tab."
+msgstr "Add files lists this server on every page, and the Emulator plays ROMs from it. Changes here save as you type. The password is forgotten when you close the tab."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

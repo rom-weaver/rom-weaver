@@ -2237,8 +2237,17 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.remoteLibrary.settingsNote": msg({
     id: "ui.remoteLibrary.settingsNote",
     message:
-      "The Emulator lists and plays ROMs from this server. Changes here save as you type. The password is forgotten when you close the tab.",
+      "Add files lists this server on every page, and the Emulator plays ROMs from it. Changes here save as you type. The password is forgotten when you close the tab.",
   }),
+  "ui.remoteLibrary.emptyFiles": msg({
+    id: "ui.remoteLibrary.emptyFiles",
+    message: "This folder has no folders or files to show.",
+  }),
+  "ui.remoteLibrary.pick": msg({ id: "ui.remoteLibrary.pick", message: "Add" }),
+  "ui.remoteLibrary.pickNamed": msg({ id: "ui.remoteLibrary.pickNamed", message: "Add {fileName}" }),
+  "ui.remoteLibrary.select": msg({ id: "ui.remoteLibrary.select", message: "Select" }),
+  "ui.remoteLibrary.selected": msg({ id: "ui.remoteLibrary.selected", message: "Selected" }),
+  "ui.remoteLibrary.selectNamed": msg({ id: "ui.remoteLibrary.selectNamed", message: "Select {fileName}" }),
   "ui.remoteLibrary.fromDevice": msg({ id: "ui.remoteLibrary.fromDevice", message: "Choose from this device" }),
   "ui.remoteLibrary.addressInvalid": msg({
     id: "ui.remoteLibrary.addressInvalid",

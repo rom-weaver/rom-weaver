@@ -97,7 +97,6 @@ import { useRomWeaverAssetBaseUrl, useRomWeaverSettings, useUiLocalizer } from "
 import { getErrorCode } from "../../presentation/errors.ts";
 import { keepTestRom } from "../../storage/browser/kept-roms.ts";
 import { KeptRomsPanel } from "./kept-roms-panel.tsx";
-import { AddFilesDialog, useServerAddFiles } from "./remote-add-files.tsx";
 import { RemoteLibraryPanel } from "./remote-library-panel.tsx";
 import { useEmulatorGameUrl } from "./use-emulator-game-url.ts";
 import { type SaveWarnings, useEmulatorSaveReport } from "./use-emulator-save-report.ts";
@@ -1274,7 +1273,6 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     return controller.signal;
   };
 
-  const addFiles = useServerAddFiles("emulator-test-file-input");
   const playRemote = ({ file, dispose }: { file: File; dispose: () => Promise<void> }) => {
     remoteFilesRef.current.add(file);
     playbackDisposersRef.current.set(file, dispose);
@@ -1392,10 +1390,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         inputId="emulator-test-file-input"
         lead={{ line1: "ui.hero.testThesis", description: "ui.hero.testDescription" }}
         multiple={true}
-        onBrowseStart={(event) => {
-          prepareEmulatorAudioContext();
-          addFiles.onBrowseStart(event);
-        }}
+        onBrowseStart={() => prepareEmulatorAudioContext()}
         onDropStart={() => prepareEmulatorAudioContext()}
         onFiles={handleDroppedFiles}
         onboarding={
@@ -1407,6 +1402,18 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
             onStart={startTestSample}
           />
         }
+        renderServerFiles={(close) => (
+          <RemoteLibraryPanel
+            browseOnOpen
+            disabled={loadingGame}
+            onOpenSettings={close}
+            onPlay={(source) => {
+              close();
+              return playRemote(source);
+            }}
+            onPlayStart={beginLibraryPlayback}
+          />
+        )}
         supported={[
           { extensions: ROM_FILE_EXTENSIONS, label: "ROMs" },
           { extensions: ["zip", "7z"], label: "Archives" },
@@ -1425,7 +1432,6 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           return handleFiles([file]);
         }}
       />
-      <AddFilesDialog {...addFiles} disabled={loadingGame} onPlay={playRemote} onPlayStart={beginLibraryPlayback} />
       <KeepNotice message={keepNotice} />
       {currentGame ? (
         <>

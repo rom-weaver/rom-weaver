@@ -2360,6 +2360,36 @@ msgstr "Dateien für die Prüfsumme wählen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.emptyFiles"
+msgstr "Dieser Ordner enthält keine Ordner oder Dateien."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.pick"
+msgstr "Hinzufügen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.pickNamed"
+msgstr "{fileName} hinzufügen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.select"
+msgstr "Auswählen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.selected"
+msgstr "Ausgewählt"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.selectNamed"
+msgstr "{fileName} auswählen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.fromDevice"
 msgstr "Von diesem Gerät wählen"
 
@@ -9151,7 +9181,7 @@ msgstr "Das Laden des Emulators dauert lange."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.settingsNote"
-msgstr "Der Emulator listet ROMs von diesem Server auf und spielt sie ab. Änderungen hier werden beim Tippen gespeichert. Das Passwort wird vergessen, wenn du den Tab schließt."
+msgstr "„Dateien hinzufügen“ listet diesen Server auf jeder Seite auf, und der Emulator spielt ROMs davon ab. Änderungen hier werden beim Tippen gespeichert. Das Passwort wird vergessen, wenn du den Tab schließt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -308,7 +308,7 @@ The Emulator can list a folder on a WebDAV server, a web server that lists its f
 4. Close **Settings**. The fields save as you type.
 5. Select **Browse**, then **Open** a folder or **Play** a ROM.
 
-Once a server is set up, **Add files** on the Emulator page also lists its folder. Select **Choose from this device** there to open a local file instead.
+Once a server is set up, **Add files** on every page also lists its folder. Select **Choose from this device** there to open a local file instead. Outside the Emulator, **Select** the files you want, then **Add** them, or use **Add** beside a file on a page that takes one. These downloads stay in browser storage until you next open the app.
 
 To edit or remove the server, select **Change server**, then edit the fields or select **Forget server**.
 
@@ -323,7 +323,7 @@ The server must allow requests from the rom-weaver site with [CORS](https://deve
 
 Nextcloud does not send these headers by default, so it needs server configuration first.
 
-Only ROM files and ZIP or 7z archives are listed. A disc made of several files, such as a `.cue` with its `.bin` tracks, plays only from an archive. Saves are not synchronized with the server.
+In the Emulator, only ROM files and ZIP or 7z archives are listed, and a disc made of several files, such as a `.cue` with its `.bin` tracks, plays only from an archive. Other pages list the file types they accept. Saves are not synchronized with the server.
 
 ## Disable save storage
 

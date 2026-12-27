@@ -2264,6 +2264,36 @@ msgstr "Escolher arquivos para calcular o checksum"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.emptyFiles"
+msgstr "Esta pasta não tem pastas nem arquivos."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.pick"
+msgstr "Adicionar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.pickNamed"
+msgstr "Adicionar {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.select"
+msgstr "Selecionar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.selected"
+msgstr "Selecionado"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.selectNamed"
+msgstr "Selecionar {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.fromDevice"
 msgstr "Escolher deste dispositivo"
 
@@ -9055,7 +9085,7 @@ msgstr "O emulador está demorando para carregar."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.settingsNote"
-msgstr "O Emulador lista e executa as ROMs deste servidor. As alterações são salvas enquanto você digita. A senha é esquecida quando você fecha a aba."
+msgstr "“Adicionar arquivos” lista este servidor em todas as páginas, e o Emulador executa ROMs dele. As alterações são salvas enquanto você digita. A senha é esquecida quando você fecha a aba."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

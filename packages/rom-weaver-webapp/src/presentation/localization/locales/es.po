@@ -2360,6 +2360,36 @@ msgstr "Elegir archivos para calcular su suma de verificación"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.emptyFiles"
+msgstr "Esta carpeta no tiene carpetas ni archivos."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.pick"
+msgstr "Añadir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.pickNamed"
+msgstr "Añadir {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.select"
+msgstr "Seleccionar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.selected"
+msgstr "Seleccionado"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.selectNamed"
+msgstr "Seleccionar {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.fromDevice"
 msgstr "Elegir de este dispositivo"
 
@@ -9151,7 +9181,7 @@ msgstr "El emulador está tardando mucho en cargarse."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.settingsNote"
-msgstr "El Emulador muestra y ejecuta las ROM de este servidor. Los cambios se guardan mientras escribes. La contraseña se olvida al cerrar la pestaña."
+msgstr "Al añadir archivos se muestra este servidor en todas las páginas, y el Emulador ejecuta sus ROM. Los cambios se guardan mientras escribes. La contraseña se olvida al cerrar la pestaña."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

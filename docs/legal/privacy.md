@@ -51,7 +51,7 @@ There are no analytics, advertising, or tracking scripts in the deployed app.
 
 If you open a sample workflow, a weave from a URL, or any other remote file, your browser fetches that one thing from wherever it lives, and that server sees the same ordinary request information.
 
-If you connect your own server to the Emulator, your browser talks to it only when you browse or play from it, which includes opening **Add files** on the Emulator. The user name and password go to that server and nowhere else.
+If you connect your own server to the Emulator, your browser talks to it only when you browse or play from it, which includes opening **Add files** on any page. The user name and password go to that server and nowhere else.
 
 ## Browser agents and MCP
 

@@ -1,32 +1,55 @@
 // @vitest-environment happy-dom
-import { cleanup, createEvent, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { saveRemoteServer } from "../../../src/lib/remote/remote-server.ts";
-import { AddFilesDialog, useServerAddFiles } from "../../../src/public/react/remote-add-files.tsx";
+import { UnifiedDropZone } from "../../../src/public/react/components/ds/unified-drop-zone.tsx";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 
-const listRemoteFolder = vi.hoisted(() => vi.fn(async () => []));
+const listRemoteFolder = vi.hoisted(() => vi.fn());
+const fetchRemoteFile = vi.hoisted(() => vi.fn());
 vi.mock("../../../src/lib/remote/remote-directory.ts", () => ({ listRemoteFolder }));
+vi.mock("../../../src/lib/remote/remote-file-fetch.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../src/lib/remote/remote-file-fetch.ts")>()),
+  fetchRemoteFile,
+}));
 
-const AddFiles = () => {
-  const addFiles = useServerAddFiles("rom-input");
-  return (
-    <>
-      <input id="rom-input" type="file" onClick={addFiles.onBrowseStart} />
-      <AddFilesDialog {...addFiles} onPlay={async () => true} />
-    </>
-  );
-};
-const renderAddFiles = () => {
+const entry = (name: string) => ({
+  etag: null,
+  kind: "file",
+  modifiedAt: null,
+  name,
+  path: name,
+  size: 3,
+  url: `https://host.example/roms/${name}`,
+});
+const onFiles = vi.fn();
+const dispose = vi.fn(async () => undefined);
+const renderDropZone = (props: { accept?: string; multiple?: boolean } = {}) => {
   const view = render(
     <RomWeaverSettingsProvider settings={{}}>
-      <AddFiles />
+      <UnifiedDropZone
+        addLabel="Add"
+        heroLabel="Drop a file"
+        heroLabelCoarse="Tap to add a file"
+        inputId="rom-input"
+        onFiles={onFiles}
+        {...props}
+      />
     </RomWeaverSettingsProvider>,
   );
   return view.container.querySelector("#rom-input") as HTMLInputElement;
 };
 /** Clicks the input and reports whether the file picker would open. */
 const opensPicker = (input: HTMLInputElement) => fireEvent(input, createEvent.click(input));
+const useServer = () => saveRemoteServer({ kind: "s3", rootUrl: "https://host.example/roms/", username: "" });
+
+beforeEach(() => {
+  listRemoteFolder.mockResolvedValue([entry("a.nes"), entry("b.bps"), entry("notes.txt")]);
+  fetchRemoteFile.mockImplementation(async (url: string) => ({
+    cleanup: dispose,
+    file: new File(["ROM"], url.split("/").at(-1) ?? ""),
+  }));
+});
 
 afterEach(() => {
   cleanup();
@@ -36,19 +59,19 @@ afterEach(() => {
 
 describe("Add files with a server", () => {
   it("opens the file picker when no server is set up", () => {
-    expect(opensPicker(renderAddFiles())).toBe(true);
+    expect(opensPicker(renderDropZone())).toBe(true);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(listRemoteFolder).not.toHaveBeenCalled();
   });
 
-  it("lists the server, and still reaches the file picker", () => {
-    saveRemoteServer({ kind: "s3", rootUrl: "https://host.example/roms/", username: "" });
-    const input = renderAddFiles();
+  it("lists the server, and still reaches the file picker", async () => {
+    useServer();
+    const input = renderDropZone();
     expect(listRemoteFolder).not.toHaveBeenCalled();
 
     expect(opensPicker(input)).toBe(false);
-    expect(screen.getByRole("dialog")).toBeTruthy();
-    expect(listRemoteFolder).toHaveBeenCalledOnce();
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    await waitFor(() => expect(listRemoteFolder).toHaveBeenCalledOnce());
 
     const picked = vi.fn();
     // On window, after React's handler has had its say on the input's click.
@@ -60,5 +83,47 @@ describe("Add files with a server", () => {
     expect(picked.mock.calls).toEqual([[false]]);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(opensPicker(input)).toBe(false);
+  });
+
+  it("hands the ticked server files to the page together", async () => {
+    useServer();
+    opensPicker(renderDropZone({ accept: ".nes,.bps" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Select a.nes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select b.bps" }));
+    expect(screen.queryByText("notes.txt")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 files" }));
+
+    await waitFor(() => expect(onFiles).toHaveBeenCalledOnce());
+    expect(onFiles.mock.calls[0]?.[0].map((file: File) => file.name)).toEqual(["a.nes", "b.bps"]);
+    expect(dispose).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("adds one file at a time to a page that takes one", async () => {
+    useServer();
+    opensPicker(renderDropZone({ multiple: false }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add notes.txt" }));
+
+    await waitFor(() => expect(onFiles).toHaveBeenCalledOnce());
+    expect(onFiles.mock.calls[0]?.[0].map((file: File) => file.name)).toEqual(["notes.txt"]);
+  });
+
+  it("frees what it downloaded when a later file fails", async () => {
+    useServer();
+    fetchRemoteFile.mockImplementationOnce(async () => ({ cleanup: dispose, file: new File(["ROM"], "a.nes") }));
+    fetchRemoteFile.mockImplementationOnce(async () => {
+      throw new Error("gone");
+    });
+    opensPicker(renderDropZone());
+
+    fireEvent.click(await screen.findByRole("button", { name: "Select a.nes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select b.bps" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 files" }));
+
+    expect(await screen.findByText(/gone/)).toBeTruthy();
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(onFiles).not.toHaveBeenCalled();
   });
 });

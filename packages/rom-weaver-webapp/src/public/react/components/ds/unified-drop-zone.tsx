@@ -1,10 +1,12 @@
 import { BookOpen } from "lucide-react";
 import { type MouseEvent, type ReactNode, useRef, useContext } from "react";
+import { createLazySource, LazyDialog } from "../../../../webapp/components/lazy-part.tsx";
 import { createLogger } from "../../../../lib/logging.ts";
 import { markDropReceived } from "../../../../lib/perf/op-perf-marks.ts";
 import type { MessageId } from "../../../../presentation/localization/catalog.ts";
 import { resolveAssetUrl } from "../../asset-url.ts";
 import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "../../settings-context.tsx";
+import { useServerAddFiles } from "../../use-server-add-files.ts";
 import { guideLink } from "../../workflow-guides.ts";
 import { FileClaimContext } from "./file-claim-context.tsx";
 import { HeroDetailsContext } from "./hero-details-context.tsx";
@@ -19,6 +21,9 @@ import { DropZone, InfoPopover, StepSection } from "./layout.tsx";
  */
 
 const logger = createLogger("unified-drop-zone");
+
+/** Loaded when a visitor with a server first opens Add files. */
+const SERVER_FILES_DIALOG = createLazySource(() => import("../../remote-add-files.tsx"));
 
 type SupportedFileGroup = {
   label: string;
@@ -71,6 +76,8 @@ type UnifiedDropZoneProps = {
   afterDropZone?: ReactNode;
   /** Status content rendered inside the step 1 body, above the drop target. */
   beforeDropZone?: ReactNode;
+  /** Replaces the server list in Add files, for a page that does more than take files. */
+  renderServerFiles?: (close: () => void) => ReactNode;
 };
 
 const HeroGuideLink = ({ guide }: { guide: WorkflowGuide }) => {
@@ -145,6 +152,7 @@ const UnifiedDropZone = ({
   onDropStart,
   onFiles,
   onboarding,
+  renderServerFiles,
   supported,
   title,
   ...dropZoneProps
@@ -168,6 +176,7 @@ const UnifiedDropZone = ({
     }
     onFiles(files);
   };
+  const server = useServerAddFiles(inputRef);
   const supportedFormats = supported?.length ? <SupportedFormats groups={supported} /> : null;
   const popover =
     info || supportedFormats ? (
@@ -212,11 +221,39 @@ const UnifiedDropZone = ({
         heroAction={localizer.message("ui.drop.addFiles")}
         inputRef={inputRef}
         multiple={multiple}
-        onBrowseStart={onBrowseStart}
+        onBrowseStart={(event) => {
+          onBrowseStart?.(event);
+          server.onBrowseStart(event);
+        }}
         onDropStart={onDropStart}
         onFiles={emit}
       />
       {afterDropZone}
+      {server.open ? (
+        <LazyDialog
+          area="server-files"
+          onClose={server.close}
+          onReload={() => window.location.reload()}
+          source={SERVER_FILES_DIALOG}
+        >
+          {(ServerFilesDialog) => (
+            <ServerFilesDialog
+              chooseFromDevice={server.chooseFromDevice}
+              close={server.close}
+              picker={{
+                accept: dropZoneProps.accept,
+                multiple,
+                onPick: (files) => {
+                  onDropStart?.();
+                  emit(files);
+                },
+              }}
+            >
+              {renderServerFiles?.(server.close)}
+            </ServerFilesDialog>
+          )}
+        </LazyDialog>
+      ) : null}
       {big ? (
         <>
           <HeroHelp
