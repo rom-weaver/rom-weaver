@@ -263,11 +263,13 @@ Use **Protect saves and ROMs from automatic removal** in **Saves & storage** to 
 
 The Emulator can list a folder on a WebDAV server, a web server that lists its folders, or a public S3 bucket, and play ROMs from it. Your browser connects to the server directly.
 
-1. On the Emulator page, under **Your server**, select **Add a server**. **Settings** opens on the server fields.
+1. On the Emulator page, under **Load a game**, select **Add a server** in **Your server**. **Settings** opens on the server fields.
 2. Choose the server type and enter the folder's address. For S3, enter the bucket's address.
 3. For WebDAV or a web folder that asks you to sign in, enter the user name and password. The password is forgotten when you close the tab.
 4. Close **Settings**. The fields save as you type.
 5. Select **Browse**, then **Open** a folder or **Play** a ROM.
+
+Once a server is set up, **Add files** on the Emulator page also lists its folder. Select **Choose from this device** there to open a local file instead.
 
 To edit or remove the server, select **Change server**, then edit the fields or select **Forget server**.
 

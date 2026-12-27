@@ -1,5 +1,5 @@
 import { BookOpen } from "lucide-react";
-import { type ReactNode, useRef, useContext } from "react";
+import { type MouseEvent, type ReactNode, useRef, useContext } from "react";
 import { createLogger } from "../../../../lib/logging.ts";
 import { markDropReceived } from "../../../../lib/perf/op-perf-marks.ts";
 import type { MessageId } from "../../../../presentation/localization/catalog.ts";
@@ -61,8 +61,8 @@ type UnifiedDropZoneProps = {
   headerExtra?: ReactNode;
   /** Fires at the drop gesture, before files enter routing or staging. */
   onDropStart?: () => void;
-  /** Fires from the file input's user activation, before the picker opens. */
-  onBrowseStart?: () => void;
+  /** Fires from the file input's user activation, before the picker opens. `preventDefault` keeps it closed. */
+  onBrowseStart?: (event: MouseEvent<HTMLInputElement>) => void;
   /** Fires when the page shell took the files, so anything `onDropStart` began can be undone. */
   onDropClaimed?: () => void;
   onFiles: (files: File[]) => void;

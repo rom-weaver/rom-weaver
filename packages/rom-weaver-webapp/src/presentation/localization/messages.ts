@@ -2022,6 +2022,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "The Emulator lists and plays ROMs from this server. Changes here save as you type. The password is forgotten when you close the tab.",
   }),
+  "ui.remoteLibrary.fromDevice": msg({ id: "ui.remoteLibrary.fromDevice", message: "Choose from this device" }),
   "ui.remoteLibrary.addressInvalid": msg({
     id: "ui.remoteLibrary.addressInvalid",
     message: "Enter a full address that starts with https:// or http://. It is not saved yet.",

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { listRemoteFolder, type RemoteEntry } from "../../lib/remote/remote-directory.ts";
 import { fetchRemoteFile, RemoteFetchError, type RemoteFile } from "../../lib/remote/remote-file-fetch.ts";
@@ -114,13 +114,24 @@ const openServerSettings = () => {
 
 type RemoteLibraryProps = {
   active?: boolean;
+  /** Lists the root folder right away, for a view the visitor opened to pick a file. */
+  browseOnOpen?: boolean;
   disabled?: boolean;
+  /** Fires before Settings opens, so a surrounding dialog can close first. */
+  onOpenSettings?: () => void;
   onPlay: (source: { file: File; dispose: () => Promise<void> }) => Promise<unknown>;
   onPlayStart?: () => AbortSignal;
 };
 
 /** The saved server's folders. Remounted when Settings changes the server. */
-const RemoteLibrary = ({ active = true, disabled = false, onPlay, onPlayStart }: RemoteLibraryProps) => {
+const RemoteLibrary = ({
+  active = true,
+  browseOnOpen = false,
+  disabled = false,
+  onOpenSettings,
+  onPlay,
+  onPlayStart,
+}: RemoteLibraryProps) => {
   const localizer = useUiLocalizer();
   const [server] = useState<RemoteServer | null>(readRemoteServer);
   const [password] = useState(readRemotePassword);
@@ -130,6 +141,7 @@ const RemoteLibrary = ({ active = true, disabled = false, onPlay, onPlayStart }:
   const [error, setError] = useState("");
   const abortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
+  const headingId = useId();
 
   useEffect(() => {
     mountedRef.current = true;
@@ -189,6 +201,11 @@ const RemoteLibrary = ({ active = true, disabled = false, onPlay, onPlayStart }:
       if (!signal.aborted) setListing({ entries, path });
     });
 
+  const browseOnOpenRef = useRef(browseOnOpen && server ? () => void open(server, "") : null);
+  useEffect(() => {
+    browseOnOpenRef.current?.();
+  }, []);
+
   const play = (target: RemoteServer, entry: RemoteEntry) => {
     const parentSignal = onPlayStart?.();
     void run(async (signal) => {
@@ -214,15 +231,22 @@ const RemoteLibrary = ({ active = true, disabled = false, onPlay, onPlayStart }:
   };
 
   return (
-    <section aria-busy={busy} aria-labelledby="test-remote-library-title" className="emulator-saves-panel">
+    <section aria-busy={busy} aria-labelledby={headingId} className="emulator-saves-panel">
       <div className="emulator-saves-heading">
         <div>
-          <h3 className="dlg-section-title" id="test-remote-library-title">
+          <h3 className="dlg-section-title" id={headingId}>
             {localizer.message("ui.remoteLibrary.title")}
           </h3>
-          <p>{localizer.message("ui.remoteLibrary.description")}</p>
+          {browseOnOpen ? null : <p>{localizer.message("ui.remoteLibrary.description")}</p>}
         </div>
-        <button className="btn slim ghost" type="button" onClick={openServerSettings}>
+        <button
+          className="btn slim ghost"
+          type="button"
+          onClick={() => {
+            onOpenSettings?.();
+            openServerSettings();
+          }}
+        >
           {localizer.message(server ? "ui.remoteLibrary.edit" : "ui.remoteLibrary.add")}
         </button>
       </div>
@@ -261,4 +285,4 @@ const RemoteLibraryPanel = (props: RemoteLibraryProps) => {
   return <RemoteLibrary key={revision} {...props} />;
 };
 
-export { RemoteLibraryPanel };
+export { RemoteLibraryPanel, type RemoteLibraryProps };

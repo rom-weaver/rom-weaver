@@ -9815,6 +9815,11 @@ msgstr "The Emulator lists and plays ROMs from this server. Changes here save as
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.fromDevice"
+msgstr "Choose from this device"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.addressInvalid"
 msgstr "Enter a full address that starts with https:// or http://. It is not saved yet."
 

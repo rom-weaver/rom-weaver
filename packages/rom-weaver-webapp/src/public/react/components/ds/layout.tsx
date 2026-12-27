@@ -1,5 +1,5 @@
 import { ChevronDown, Upload } from "lucide-react";
-import { type ReactNode, type Ref, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, type Ref, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { readDataTransferFiles } from "../../../../lib/input/dropped-files.ts";
 import { perfNow, recordDrop } from "../../../../lib/runtime/perf-latency.ts";
 import { InfoToggle } from "../../../../presentation/react/info-toggle.tsx";
@@ -237,7 +237,7 @@ const DropZone = ({
   /** Fires as soon as the user supplies files, before any staging work begins. */
   onDropStart?: () => void;
   /** Fires from the file input's user activation, before the picker opens. */
-  onBrowseStart?: () => void;
+  onBrowseStart?: (event: MouseEvent<HTMLInputElement>) => void;
   onFiles: (files: File[]) => void;
   id?: string;
   inputId?: string;

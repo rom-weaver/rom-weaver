@@ -9815,6 +9815,11 @@ msgstr "El Emulador muestra y ejecuta las ROM de este servidor. Los cambios se g
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.fromDevice"
+msgstr "Elegir de este dispositivo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.addressInvalid"
 msgstr "Escribe una dirección completa que empiece por https:// o http://. Todavía no está guardada."
 

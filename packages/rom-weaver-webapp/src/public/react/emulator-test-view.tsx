@@ -94,6 +94,7 @@ import { useRomWeaverAssetBaseUrl, useRomWeaverSettings, useUiLocalizer } from "
 import { getErrorCode } from "../../presentation/errors.ts";
 import { keepTestRom } from "../../storage/browser/kept-roms.ts";
 import { KeptRomsPanel } from "./kept-roms-panel.tsx";
+import { AddFilesDialog, useServerAddFiles } from "./remote-add-files.tsx";
 import { RemoteLibraryPanel } from "./remote-library-panel.tsx";
 import { useEmulatorGameUrl } from "./use-emulator-game-url.ts";
 import { type SaveWarnings, useEmulatorSaveReport } from "./use-emulator-save-report.ts";
@@ -1216,6 +1217,13 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     return controller.signal;
   };
 
+  const addFiles = useServerAddFiles("emulator-test-file-input");
+  const playRemote = ({ file, dispose }: { file: File; dispose: () => Promise<void> }) => {
+    remoteFilesRef.current.add(file);
+    playbackDisposersRef.current.set(file, dispose);
+    return handleFiles([file]);
+  };
+
   const getAgentStartButton = () => {
     const button = iframeRef.current?.contentDocument?.querySelector<HTMLElement>(".ejs_start_button");
     return button?.getClientRects().length ? button : null;
@@ -1280,6 +1288,15 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           <>
             <PendingSaveTray onDiscard={() => void discardPendingSave()} save={pendingSave} />
             <RomLoadProgress progress={loadProgress} />
+            {/* With a game up, the player takes this spot and Add files still reaches the server. */}
+            {currentGame ? null : (
+              <RemoteLibraryPanel
+                active={active}
+                disabled={loadingGame}
+                onPlay={playRemote}
+                onPlayStart={beginLibraryPlayback}
+              />
+            )}
           </>
         }
         beforeDropZone={
@@ -1314,7 +1331,10 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         inputId="emulator-test-file-input"
         lead={{ line1: "ui.hero.testThesis", description: "ui.hero.testDescription" }}
         multiple={true}
-        onBrowseStart={() => prepareEmulatorAudioContext()}
+        onBrowseStart={(event) => {
+          prepareEmulatorAudioContext();
+          addFiles.onBrowseStart(event);
+        }}
         onDropStart={() => prepareEmulatorAudioContext()}
         onFiles={handleDroppedFiles}
         onboarding={
@@ -1344,16 +1364,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           return handleFiles([file]);
         }}
       />
-      <RemoteLibraryPanel
-        active={active}
-        disabled={loadingGame}
-        onPlayStart={beginLibraryPlayback}
-        onPlay={({ file, dispose }) => {
-          remoteFilesRef.current.add(file);
-          playbackDisposersRef.current.set(file, dispose);
-          return handleFiles([file]);
-        }}
-      />
+      <AddFilesDialog {...addFiles} disabled={loadingGame} onPlay={playRemote} onPlayStart={beginLibraryPlayback} />
       <KeepNotice message={keepNotice} />
       {currentGame ? (
         <>
