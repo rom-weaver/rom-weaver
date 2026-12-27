@@ -1,0 +1,124 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RemoteFetchError } from "../../../src/lib/remote/remote-file-fetch.ts";
+import { RemoteLibraryPanel } from "../../../src/public/react/remote-library-panel.tsx";
+import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
+
+const listRemoteFolder = vi.hoisted(() => vi.fn());
+const fetchRemoteFile = vi.hoisted(() => vi.fn());
+vi.mock("../../../src/lib/remote/remote-directory.ts", () => ({ listRemoteFolder }));
+vi.mock("../../../src/lib/remote/remote-file-fetch.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../src/lib/remote/remote-file-fetch.ts")>()),
+  fetchRemoteFile,
+}));
+
+const entry = (path: string, kind: "file" | "folder" = "file") => ({
+  etag: null,
+  kind,
+  modifiedAt: null,
+  name: path.replace(/\/$/, "").split("/").at(-1),
+  path,
+  size: kind === "file" ? 3 : null,
+  url: `https://host.example/roms/${path}`,
+});
+const onPlay = vi.fn(async (_source: { file: File; dispose: () => Promise<void> }) => true as boolean);
+const renderPanel = () =>
+  render(
+    <RomWeaverSettingsProvider settings={{}}>
+      <RemoteLibraryPanel onPlay={onPlay} />
+    </RomWeaverSettingsProvider>,
+  );
+const connect = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Add a server" }));
+  fireEvent.change(screen.getByLabelText("Folder address (https://…)"), {
+    target: { value: "https://host.example/roms/" },
+  });
+  fireEvent.change(screen.getByLabelText("User name"), { target: { value: "ash" } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "pikachu" } });
+  fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+};
+const authorization = `Basic ${btoa("ash:pikachu")}`;
+
+beforeEach(() => {
+  listRemoteFolder.mockResolvedValue([entry("gba/", "folder"), entry("a.nes"), entry("notes.txt"), entry("disc.cue")]);
+});
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.clearAllMocks();
+});
+
+describe("RemoteLibraryPanel", () => {
+  it("lists folders and playable files, and keeps the password out of local storage", async () => {
+    renderPanel();
+    connect();
+
+    expect(await screen.findByText("a.nes")).toBeTruthy();
+    expect(screen.getByText("gba/")).toBeTruthy();
+    expect(screen.queryByText("notes.txt")).toBeNull();
+    expect(screen.queryByText("disc.cue")).toBeNull();
+    expect(listRemoteFolder).toHaveBeenCalledWith(
+      { authorization, kind: "webdav", rootUrl: "https://host.example/roms/" },
+      "",
+      expect.any(AbortSignal),
+    );
+    expect(localStorage.getItem("rom-weaver-remote-server")).not.toContain("pikachu");
+    expect(sessionStorage.getItem("rom-weaver-remote-server-password")).toBe("pikachu");
+  });
+
+  it("does not contact a saved server until asked, and forgets it", async () => {
+    renderPanel();
+    connect();
+    await screen.findByText("a.nes");
+    cleanup();
+    listRemoteFolder.mockClear();
+
+    renderPanel();
+    expect(listRemoteFolder).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Forget server" }));
+
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+    expect(screen.getByRole("button", { name: "Add a server" })).toBeTruthy();
+  });
+
+  it("downloads a file with the sign-in and hands it to the player", async () => {
+    const file = new File(["ROM"], "a.nes");
+    const dispose = vi.fn(async () => undefined);
+    fetchRemoteFile.mockResolvedValue({ cleanup: dispose, file });
+    renderPanel();
+    connect();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Play a.nes" }));
+
+    await waitFor(() => expect(onPlay).toHaveBeenCalledWith({ dispose, file }));
+    expect(fetchRemoteFile).toHaveBeenCalledWith(
+      "https://host.example/roms/a.nes",
+      expect.objectContaining({ authorization, fallbackFileName: "a.nes" }),
+    );
+    expect(dispose).not.toHaveBeenCalled();
+  });
+
+  it("frees a download that the player does not take", async () => {
+    const dispose = vi.fn(async () => undefined);
+    fetchRemoteFile.mockResolvedValue({ cleanup: dispose, file: new File(["ROM"], "a.nes") });
+    onPlay.mockResolvedValueOnce(false);
+    renderPanel();
+    connect();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Play a.nes" }));
+
+    await waitFor(() => expect(dispose).toHaveBeenCalledOnce());
+  });
+
+  it("explains a server that blocks the request", async () => {
+    listRemoteFolder.mockRejectedValue(new RemoteFetchError("blocked", "https://host.example/roms/", "blocked"));
+    renderPanel();
+    connect();
+
+    expect(await screen.findByText(/allows this site \(CORS\)/)).toBeTruthy();
+  });
+});

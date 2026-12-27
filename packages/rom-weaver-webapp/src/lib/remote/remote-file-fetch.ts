@@ -40,6 +40,8 @@ type RemoteFetchProgress = {
 };
 
 type FetchRemoteFileOptions = {
+  /** Sent as the `Authorization` header, for a server that the visitor signed in to. */
+  authorization?: string;
   /** Fallback name when neither Content-Disposition nor the URL tail has one. */
   fallbackFileName?: string;
   maxBytes?: number;
@@ -91,10 +93,15 @@ function sanitizeFileName(name: string): string {
 }
 
 /** Fetch and check the status, turning the two network failure shapes into typed errors. */
-async function openRemoteResponse(url: string, signal: AbortSignal | undefined): Promise<Response> {
+async function openRemoteResponse(
+  url: string,
+  signal: AbortSignal | undefined,
+  authorization?: string,
+): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(url, { cache: "no-store", credentials: "omit", mode: "cors", signal });
+    const headers = authorization ? { Authorization: authorization } : undefined;
+    response = await fetch(url, { cache: "no-store", credentials: "omit", headers, mode: "cors", signal });
   } catch (error) {
     if (signal?.aborted) throw new RemoteFetchError("aborted", url, "download aborted");
     // A TypeError from fetch() is the CORS/network-failure shape.
@@ -207,9 +214,9 @@ async function drainResponseBody(
 }
 
 async function fetchRemoteFile(url: string, options: FetchRemoteFileOptions = {}): Promise<RemoteFile> {
-  const { fallbackFileName, maxBytes = DEFAULT_MAX_BYTES, onProgress, signal } = options;
+  const { authorization, fallbackFileName, maxBytes = DEFAULT_MAX_BYTES, onProgress, signal } = options;
   logger.debug(`fetching remote file: ${url}`);
-  const response = await openRemoteResponse(url, signal);
+  const response = await openRemoteResponse(url, signal, authorization);
   const totalBytes = readDeclaredLength(response);
   if (totalBytes !== null && totalBytes > maxBytes) {
     await response.body?.cancel().catch(() => undefined);
@@ -313,5 +320,5 @@ async function fetchRemoteFiles(entries: readonly RemoteFetchEntry[], signal?: A
   }
 }
 
-export type { RemoteFetchEntry, RemoteFetchErrorKind };
-export { fetchRemoteFiles, RemoteFetchError };
+export type { RemoteFetchEntry, RemoteFetchErrorKind, RemoteFile };
+export { fetchRemoteFile, fetchRemoteFiles, RemoteFetchError };

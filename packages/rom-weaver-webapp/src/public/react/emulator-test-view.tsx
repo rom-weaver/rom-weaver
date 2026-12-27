@@ -90,6 +90,7 @@ import { bytesEqual } from "../../lib/bytes-equal.ts";
 import { getErrorCode } from "../../presentation/errors.ts";
 import { keepTestRom } from "../../storage/browser/kept-roms.ts";
 import { KeptRomsPanel } from "./kept-roms-panel.tsx";
+import { RemoteLibraryPanel } from "./remote-library-panel.tsx";
 import { useLatestRef } from "./use-latest-ref.ts";
 import { StorageFullRecovery } from "./storage-full-recovery.tsx";
 import type { PageFileDrop } from "./public-types.ts";
@@ -100,6 +101,9 @@ const WEBGL2_ERROR = "EmulatorJS testing requires a browser with WebGL 2.";
 const TEST_SAMPLE_ASSET = "hello-world.nes";
 const TEST_ACTIVITY_KEY = "test";
 const isMsu1Sidecar = (file: File) => /\.(msu|pcm|msu1)$/i.test(file.name);
+
+const shouldKeepRom = (keepingEnabled: boolean, alwaysKept: WeakSet<File>, file: File) =>
+  keepingEnabled || alwaysKept.has(file);
 
 const getTestSampleTutorialSteps = (localizer: ReturnType<typeof useUiLocalizer>): readonly SampleTutorialStep[] => [
   {
@@ -300,6 +304,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   const [sampleError, setSampleError] = useState("");
   const [keepNotice, setKeepNotice] = useState("");
   const keptFilesRef = useRef(new WeakSet<File>());
+  // Games from the visitor's server are cached for offline play, whatever the setting says.
+  const remoteFilesRef = useRef(new WeakSet<File>());
   const playbackDisposersRef = useRef(new WeakMap<File, () => Promise<void>>());
   const keepingEnabledRef = useRef(settings.keepTestedRomsEnabled === true);
   keepingEnabledRef.current = settings.keepTestedRomsEnabled === true;
@@ -365,7 +371,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     const file = currentGame.originalFile;
     let current = true;
     const started = (event: MessageEvent) => {
-      if (event.source !== iframeRef.current?.contentWindow || !keepingEnabledRef.current) return;
+      const wanted = shouldKeepRom(keepingEnabledRef.current, remoteFilesRef.current, file);
+      if (event.source !== iframeRef.current?.contentWindow || !wanted) return;
       const data = event.data as { source?: string; kind?: string; gameId?: string } | null;
       if (data?.source !== "rom-weaver-emulator" || data.kind !== "game-started" || data.gameId !== saveId) return;
       if (keptFilesRef.current.has(file)) return;
@@ -1143,6 +1150,17 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     }
   };
 
+  const beginLibraryPlayback = () => {
+    // Reading the ROM can outlast this tap, so the audio is unlocked now.
+    prepareEmulatorAudioContext();
+    loadAbortControllerRef.current?.abort();
+    const controller = new AbortController();
+    loadAbortControllerRef.current = controller;
+    return controller.signal;
+  };
+
+  const libraryBusy = busy || preparing;
+
   const getAgentStartButton = () => {
     const button = iframeRef.current?.contentDocument?.querySelector<HTMLElement>(".ejs_start_button");
     return button?.getClientRects().length ? button : null;
@@ -1340,18 +1358,21 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
 
       <KeptRomsPanel
         active={active}
-        disabled={busy || preparing}
-        onPlayStart={() => {
-          // Reading the kept ROM can outlast this tap, so the audio is unlocked now.
-          prepareEmulatorAudioContext();
-          loadAbortControllerRef.current?.abort();
-          const controller = new AbortController();
-          loadAbortControllerRef.current = controller;
-          return controller.signal;
-        }}
+        disabled={libraryBusy}
+        onPlayStart={beginLibraryPlayback}
         onPlay={({ file, dispose }) => {
           // Replaying MUST NOT replace the kept original.
           keptFilesRef.current.add(file);
+          playbackDisposersRef.current.set(file, dispose);
+          return handleFiles([file]);
+        }}
+      />
+      <RemoteLibraryPanel
+        active={active}
+        disabled={libraryBusy}
+        onPlayStart={beginLibraryPlayback}
+        onPlay={({ file, dispose }) => {
+          remoteFilesRef.current.add(file);
           playbackDisposersRef.current.set(file, dispose);
           return handleFiles([file]);
         }}

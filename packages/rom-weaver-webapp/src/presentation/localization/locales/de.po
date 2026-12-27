@@ -6706,7 +6706,7 @@ msgstr "ROMs und Dateien"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.description"
-msgstr "Bei aktivierter Einstellung werden getestete ROMs gespeichert. Ausschalten behält vorhandene Dateien."
+msgstr "Bei aktivierter Einstellung werden getestete ROMs gespeichert, ROMs von deinem Server immer. Ausschalten behält vorhandene Dateien."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8882,3 +8882,118 @@ msgstr "Spielstand umwandeln"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteConvertSave"
 msgstr "Damit er in einem anderen Emulator oder auf einer Flashcart lädt."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.title"
+msgstr "Dein Server"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.description"
+msgstr "Spiele ROMs von deinem eigenen WebDAV-, Web- oder S3-Server. Jedes gespielte ROM wird auch unter „Gespeicherte ROMs“ für die Offline-Nutzung abgelegt."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.add"
+msgstr "Server hinzufügen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.edit"
+msgstr "Server ändern"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.forget"
+msgstr "Server vergessen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.cancel"
+msgstr "Abbrechen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.kind"
+msgstr "Servertyp"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.kindHttp"
+msgstr "Verzeichnisliste im Web"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.kindS3"
+msgstr "Öffentlicher S3-Bucket"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.address"
+msgstr "Ordneradresse (https://…)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.username"
+msgstr "Benutzername"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.password"
+msgstr "Passwort"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.connect"
+msgstr "Verbinden"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.browse"
+msgstr "Durchsuchen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.up"
+msgstr "Eine Ebene höher"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.refresh"
+msgstr "Aktualisieren"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.open"
+msgstr "Öffnen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.openNamed"
+msgstr "{fileName} öffnen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.playNamed"
+msgstr "{fileName} spielen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.empty"
+msgstr "Dieser Ordner enthält keine Ordner oder ROMs zum Anzeigen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.downloading"
+msgstr "{fileName} wird heruntergeladen: {size}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.error.blocked"
+msgstr "Der Server ist nicht erreichbar. Prüfe die Adresse und ob der Server diese Website zulässt (CORS)."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.error.denied"
+msgstr "Der Server hat die Anfrage abgelehnt. Prüfe Benutzernamen und Passwort."

@@ -6706,7 +6706,7 @@ msgstr "ROMs and files"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.description"
-msgstr "ROMs you play are kept only while “Keep tested ROMs on this device” is on. Turning it off keeps existing files."
+msgstr "ROMs you play are kept only while “Keep tested ROMs on this device” is on, except ones from your server, which are always kept. Turning it off keeps existing files."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8882,3 +8882,118 @@ msgstr "Convert the save"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteConvertSave"
 msgstr "Make it load in another emulator or on a flashcart."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.title"
+msgstr "Your server"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.description"
+msgstr "Play ROMs from your own WebDAV, web, or S3 server. Each one you play is also saved under Kept ROMs for offline play."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.add"
+msgstr "Add a server"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.edit"
+msgstr "Change server"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.forget"
+msgstr "Forget server"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.cancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.kind"
+msgstr "Server type"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.kindHttp"
+msgstr "Web folder listing"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.kindS3"
+msgstr "Public S3 bucket"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.address"
+msgstr "Folder address (https://…)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.username"
+msgstr "User name"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.password"
+msgstr "Password"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.connect"
+msgstr "Connect"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.browse"
+msgstr "Browse"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.up"
+msgstr "Up one folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.refresh"
+msgstr "Refresh"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.open"
+msgstr "Open"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.openNamed"
+msgstr "Open {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.playNamed"
+msgstr "Play {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.empty"
+msgstr "This folder has no folders or ROMs to show."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.downloading"
+msgstr "Downloading {fileName}: {size}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.error.blocked"
+msgstr "Couldn't reach the server. Check the address, and that the server allows this site (CORS)."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.error.denied"
+msgstr "The server refused the request. Check the user name and password."

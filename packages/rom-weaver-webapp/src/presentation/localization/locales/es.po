@@ -6706,7 +6706,7 @@ msgstr "ROMs y archivos"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.description"
-msgstr "Solo se guardan las ROMs probadas con la opción activada. Desactivarla conserva los archivos."
+msgstr "Las ROMs probadas se guardan con la opción activada; las de tu servidor, siempre. Desactivarla conserva los archivos."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8882,3 +8882,118 @@ msgstr "Convertir la partida"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteConvertSave"
 msgstr "Haz que se cargue en otro emulador o en una flashcart."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.title"
+msgstr "Tu servidor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.description"
+msgstr "Juega ROMs desde tu propio servidor WebDAV, web o S3. Cada una que juegues se guarda también en ROMs guardadas para jugar sin conexión."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.add"
+msgstr "Añadir un servidor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.edit"
+msgstr "Cambiar servidor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.forget"
+msgstr "Olvidar servidor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.cancel"
+msgstr "Cancelar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.kind"
+msgstr "Tipo de servidor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.kindHttp"
+msgstr "Índice de carpetas web"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.kindS3"
+msgstr "Bucket S3 público"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.address"
+msgstr "Dirección de la carpeta (https://…)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.username"
+msgstr "Nombre de usuario"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.password"
+msgstr "Contraseña"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.connect"
+msgstr "Conectar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.browse"
+msgstr "Explorar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.up"
+msgstr "Subir una carpeta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.refresh"
+msgstr "Actualizar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.open"
+msgstr "Abrir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.openNamed"
+msgstr "Abrir {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.playNamed"
+msgstr "Jugar {fileName}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.empty"
+msgstr "Esta carpeta no tiene carpetas ni ROMs que mostrar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.downloading"
+msgstr "Descargando {fileName}: {size}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.error.blocked"
+msgstr "No se pudo acceder al servidor. Comprueba la dirección y que el servidor permita este sitio (CORS)."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.error.denied"
+msgstr "El servidor rechazó la solicitud. Comprueba el usuario y la contraseña."

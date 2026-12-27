@@ -1843,7 +1843,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.keptRoms.description": msg({
     id: "ui.keptRoms.description",
     message:
-      "ROMs you play are kept only while “Keep tested ROMs on this device” is on. Turning it off keeps existing files.",
+      "ROMs you play are kept only while “Keep tested ROMs on this device” is on, except ones from your server, which are always kept. Turning it off keeps existing files.",
   }),
   "ui.keptRoms.protect": msg({ id: "ui.keptRoms.protect", message: "Protect saves and ROMs from automatic removal" }),
   "ui.keptRoms.persistence.granted": msg({
@@ -1863,6 +1863,45 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.keptRoms.keepFailed": msg({
     id: "ui.keptRoms.keepFailed",
     message: "The game started, but its ROM could not be kept. Free space in Saves & storage and try again.",
+  }),
+  "ui.remoteLibrary.title": msg({ id: "ui.remoteLibrary.title", message: "Your server" }),
+  "ui.remoteLibrary.description": msg({
+    id: "ui.remoteLibrary.description",
+    message:
+      "Play ROMs from your own WebDAV, web, or S3 server. Each one you play is also saved under Kept ROMs for offline play.",
+  }),
+  "ui.remoteLibrary.add": msg({ id: "ui.remoteLibrary.add", message: "Add a server" }),
+  "ui.remoteLibrary.edit": msg({ id: "ui.remoteLibrary.edit", message: "Change server" }),
+  "ui.remoteLibrary.forget": msg({ id: "ui.remoteLibrary.forget", message: "Forget server" }),
+  "ui.remoteLibrary.cancel": msg({ id: "ui.remoteLibrary.cancel", message: "Cancel" }),
+  "ui.remoteLibrary.kind": msg({ id: "ui.remoteLibrary.kind", message: "Server type" }),
+  "ui.remoteLibrary.kindHttp": msg({ id: "ui.remoteLibrary.kindHttp", message: "Web folder listing" }),
+  "ui.remoteLibrary.kindS3": msg({ id: "ui.remoteLibrary.kindS3", message: "Public S3 bucket" }),
+  "ui.remoteLibrary.address": msg({ id: "ui.remoteLibrary.address", message: "Folder address (https://…)" }),
+  "ui.remoteLibrary.username": msg({ id: "ui.remoteLibrary.username", message: "User name" }),
+  "ui.remoteLibrary.password": msg({ id: "ui.remoteLibrary.password", message: "Password" }),
+  "ui.remoteLibrary.connect": msg({ id: "ui.remoteLibrary.connect", message: "Connect" }),
+  "ui.remoteLibrary.browse": msg({ id: "ui.remoteLibrary.browse", message: "Browse" }),
+  "ui.remoteLibrary.up": msg({ id: "ui.remoteLibrary.up", message: "Up one folder" }),
+  "ui.remoteLibrary.refresh": msg({ id: "ui.remoteLibrary.refresh", message: "Refresh" }),
+  "ui.remoteLibrary.open": msg({ id: "ui.remoteLibrary.open", message: "Open" }),
+  "ui.remoteLibrary.openNamed": msg({ id: "ui.remoteLibrary.openNamed", message: "Open {fileName}" }),
+  "ui.remoteLibrary.playNamed": msg({ id: "ui.remoteLibrary.playNamed", message: "Play {fileName}" }),
+  "ui.remoteLibrary.empty": msg({
+    id: "ui.remoteLibrary.empty",
+    message: "This folder has no folders or ROMs to show.",
+  }),
+  "ui.remoteLibrary.downloading": msg({
+    id: "ui.remoteLibrary.downloading",
+    message: "Downloading {fileName}: {size}",
+  }),
+  "ui.remoteLibrary.error.blocked": msg({
+    id: "ui.remoteLibrary.error.blocked",
+    message: "Couldn't reach the server. Check the address, and that the server allows this site (CORS).",
+  }),
+  "ui.remoteLibrary.error.denied": msg({
+    id: "ui.remoteLibrary.error.denied",
+    message: "The server refused the request. Check the user name and password.",
   }),
   "ui.saves.emulator.exportAll": msg({ id: "ui.saves.emulator.exportAll", message: "Export all saves" }),
   "ui.storageFull.keptUsage": msg({

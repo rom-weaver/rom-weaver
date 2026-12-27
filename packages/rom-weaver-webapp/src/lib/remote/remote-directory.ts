@@ -151,8 +151,14 @@ const parseXml = (text: string, url: URL, rootName: string): Document => {
   return document;
 };
 
+// Matched by hand: happy-dom's `getElementsByTagNameNS` finds nothing in parsed XML.
+const davElements = (parent: Element | Document, name: string): Element[] =>
+  Array.from(parent.getElementsByTagName("*")).filter(
+    (element) => element.localName === name && element.namespaceURI === "DAV:",
+  );
+
 const davText = (element: Element, name: string): string | null =>
-  element.getElementsByTagNameNS("DAV:", name)[0]?.textContent?.trim() || null;
+  davElements(element, name)[0]?.textContent?.trim() || null;
 
 const listWebDav = async (source: RemoteSource, root: URL, folder: URL, signal?: AbortSignal) => {
   const response = await request(
@@ -162,10 +168,10 @@ const listWebDav = async (source: RemoteSource, root: URL, folder: URL, signal?:
     signal,
   );
   const document = parseXml(response.text, folder, "multistatus");
-  return Array.from(document.getElementsByTagNameNS("DAV:", "response"), (element) => {
+  return davElements(document, "response").map((element) => {
     const href = davText(element, "href");
     if (!href) return null;
-    return childEntry(root, folder, href, element.getElementsByTagNameNS("DAV:", "collection").length > 0, {
+    return childEntry(root, folder, href, davElements(element, "collection").length > 0, {
       etag: davText(element, "getetag"),
       modifiedAt: readDate(davText(element, "getlastmodified")),
       size: readNumber(davText(element, "getcontentlength")),
@@ -243,4 +249,5 @@ const listRemoteFolder = async (source: RemoteSource, path = "", signal?: AbortS
   );
 };
 
+export type { RemoteEntry, RemoteSourceKind };
 export { listRemoteFolder };
