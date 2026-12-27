@@ -583,6 +583,21 @@ const createPwaServiceWorkerClient = ({
       else reloadHiddenIdleTab("hidden");
     });
 
+    const startUncontrolledPage = () => {
+      if (pendingReloadReason === COI_RELOAD_REASON_NOT_CONTROLLING) {
+        logServiceWorkerClient("uncontrolled reload skipped; page already reloaded for control");
+      } else if (isCrossOriginIsolationKnown() && isCrossOriginIsolated()) {
+        // Server headers already isolated us, so the service worker has no COEP to inject.
+        // It claims this client on its own; the controllerchange handler finishes the wiring.
+        logServiceWorkerClient("uncontrolled reload skipped; page is already cross-origin isolated");
+        startServiceWorkerUpdateChecks();
+      } else {
+        reloadWhenReadyForControl();
+        return;
+      }
+      refreshCacheVersion();
+    };
+
     registerServiceWorker({
       // An unisolated first visit needs the worker before the boot gate can release. Pages that
       // already have server or worker COOP/COEP headers can keep registration off the load path.
@@ -625,18 +640,7 @@ const createPwaServiceWorkerClient = ({
         setVersion(controllerVersion || "unknown", "Service worker is registered and ready to take control", "ready");
         checkForUpdate("initial service worker update check failed");
         if (!serviceWorker.controller) {
-          if (pendingReloadReason === COI_RELOAD_REASON_NOT_CONTROLLING) {
-            logServiceWorkerClient("uncontrolled reload skipped; page already reloaded for control");
-          } else if (isCrossOriginIsolationKnown() && isCrossOriginIsolated()) {
-            // Server headers already isolated us, so the service worker has no COEP to inject.
-            // It claims this client on its own; the controllerchange handler finishes the wiring.
-            logServiceWorkerClient("uncontrolled reload skipped; page is already cross-origin isolated");
-            startServiceWorkerUpdateChecks();
-          } else {
-            reloadWhenReadyForControl();
-            return;
-          }
-          refreshCacheVersion();
+          startUncontrolledPage();
           return;
         }
         syncCrossOriginIsolationMode({ allowReload: true });

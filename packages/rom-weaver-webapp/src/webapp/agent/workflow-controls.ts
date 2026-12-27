@@ -46,6 +46,36 @@ function getWorkflowSurfaces(view: string) {
   return [panel, ...listboxes.filter((element) => !panel.contains(element))];
 }
 
+const describeOptions = (control: Control) =>
+  control instanceof HTMLSelectElement
+    ? Array.from(control.options).map((option) => ({
+        value: option.value,
+        label: option.text,
+        disabled: option.matches(":disabled"),
+      }))
+    : undefined;
+
+const describeField = (control: Control, index: number) => {
+  const checkbox = control instanceof HTMLInputElement && ["checkbox", "radio"].includes(control.type);
+  const file = control instanceof HTMLInputElement && control.type === "file";
+  const options = describeOptions(control);
+  return {
+    element: control,
+    key: `field-${index}`,
+    label: label(control),
+    type: checkbox ? "boolean" : "string",
+    inputType: control instanceof HTMLInputElement ? control.type : control.tagName.toLowerCase(),
+    value: checkbox ? control.checked : control.value,
+    editable: !(file || control.matches(":disabled") || ("readOnly" in control && control.readOnly)),
+    options,
+    min: control.getAttribute("min"),
+    max: control.getAttribute("max"),
+    step: control.getAttribute("step"),
+    maxLength: "maxLength" in control && control.maxLength >= 0 ? control.maxLength : undefined,
+    files: file ? Array.from(control.files ?? []).map(({ name, size }) => ({ name, size })) : undefined,
+  };
+};
+
 export function getWorkflowControls(view: string) {
   const surfaces = getWorkflowSurfaces(view);
   const fields = Array.from(
@@ -65,33 +95,7 @@ export function getWorkflowControls(view: string) {
   );
   return {
     modalOpen: surfaces.some((surface) => surface.matches('[role="dialog"],dialog')),
-    fields: fields.map((control, index) => {
-      const checkbox = control instanceof HTMLInputElement && ["checkbox", "radio"].includes(control.type);
-      const file = control instanceof HTMLInputElement && control.type === "file";
-      const options =
-        control instanceof HTMLSelectElement
-          ? Array.from(control.options).map((option) => ({
-              value: option.value,
-              label: option.text,
-              disabled: option.matches(":disabled"),
-            }))
-          : undefined;
-      return {
-        element: control,
-        key: `field-${index}`,
-        label: label(control),
-        type: checkbox ? "boolean" : "string",
-        inputType: control instanceof HTMLInputElement ? control.type : control.tagName.toLowerCase(),
-        value: checkbox ? control.checked : control.value,
-        editable: !(file || control.matches(":disabled") || ("readOnly" in control && control.readOnly)),
-        options,
-        min: control.getAttribute("min"),
-        max: control.getAttribute("max"),
-        step: control.getAttribute("step"),
-        maxLength: "maxLength" in control && control.maxLength >= 0 ? control.maxLength : undefined,
-        files: file ? Array.from(control.files ?? []).map(({ name, size }) => ({ name, size })) : undefined,
-      };
-    }),
+    fields: fields.map(describeField),
     buttons: buttons.map((element, index) => ({
       element,
       key: `control-${index}`,
@@ -101,17 +105,17 @@ export function getWorkflowControls(view: string) {
   };
 }
 
-export function configureWorkflowControl(view: string, key: string, value: unknown) {
-  const field = getWorkflowControls(view).fields.find((item) => item.key === key);
-  if (!(field && field.editable)) throw new Error("The field is unavailable or read-only");
+type WorkflowField = ReturnType<typeof getWorkflowControls>["fields"][number];
+
+const configureCheckedField = (element: Control, value: unknown) => {
+  if (typeof value !== "boolean" || !(element instanceof HTMLInputElement))
+    throw new Error("Expected a boolean field value");
+  if (element.type === "radio" && !value && element.checked) throw new Error("Select another radio option instead");
+  if (element.checked !== value) element.click();
+};
+
+function assertFieldValue(field: WorkflowField, value: unknown): asserts value is string {
   const element = field.element;
-  if (field.type === "boolean") {
-    if (typeof value !== "boolean" || !(element instanceof HTMLInputElement))
-      throw new Error("Expected a boolean field value");
-    if (element.type === "radio" && !value && element.checked) throw new Error("Select another radio option instead");
-    if (element.checked !== value) element.click();
-    return;
-  }
   if (typeof value !== "string" || value.length > 100000)
     throw new Error("Expected a string field value of at most 100000 characters");
   if (
@@ -125,14 +129,24 @@ export function configureWorkflowControl(view: string, key: string, value: unkno
   candidate.value = value;
   if (candidate.value !== value || !candidate.checkValidity())
     throw new Error(candidate.validationMessage || "Invalid field value");
+}
+
+const getControlPrototype = (element: Control) => {
+  if (element instanceof HTMLInputElement) return HTMLInputElement.prototype;
+  return element instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLTextAreaElement.prototype;
+};
+
+export function configureWorkflowControl(view: string, key: string, value: unknown) {
+  const field = getWorkflowControls(view).fields.find((item) => item.key === key);
+  if (!(field && field.editable)) throw new Error("The field is unavailable or read-only");
+  const element = field.element;
+  if (field.type === "boolean") {
+    configureCheckedField(element, value);
+    return;
+  }
+  assertFieldValue(field, value);
   // React's value tracker MUST observe the event after the native setter changes the value.
-  const prototype =
-    element instanceof HTMLInputElement
-      ? HTMLInputElement.prototype
-      : element instanceof HTMLSelectElement
-        ? HTMLSelectElement.prototype
-        : HTMLTextAreaElement.prototype;
-  const descriptor = Object.getOwnPropertyDescriptor(prototype, "value");
+  const descriptor = Object.getOwnPropertyDescriptor(getControlPrototype(element), "value");
   if (!descriptor?.set) throw new Error("This field does not support configuration");
   descriptor.set.call(element, value);
   element.dispatchEvent(new Event("input", { bubbles: true }));
