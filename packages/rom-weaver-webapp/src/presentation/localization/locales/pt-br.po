@@ -6704,6 +6704,11 @@ msgstr "Sites de ROM hacks"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.hackSearch"
+msgstr "Buscar ROM hacks"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.headerLabel"
 msgstr "Cabeçalho da ROM"
 

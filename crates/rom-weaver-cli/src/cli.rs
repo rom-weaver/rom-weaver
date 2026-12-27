@@ -472,6 +472,9 @@ pub fn cli_command() -> clap::Command {
         .mut_subcommand("patch", |patch| {
             patch.mut_subcommand("apply", crate::command_args::shorten_patch_apply_help)
         })
+        .mut_subcommand("cheat", |cheat| {
+            cheat.mut_subcommand("list", crate::command_args::decorate_cheat_list)
+        })
         .mut_subcommand(
             "legacy-weave-apply",
             crate::command_args::shorten_patch_apply_help,
@@ -1190,7 +1193,13 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
             mode,
         );
     }
-    if let Some(message) = missing_argument(&cli) {
+    if let Some(message) = missing_argument(&cli).or_else(|| match &cli.command {
+        CliCommand::Weave(command)
+        | CliCommand::App(Commands::Patch(PatchCommands::Apply(command))) => {
+            command.unused_cheat_flag(command.bundle.is_some() && !command.without_cheats)
+        }
+        _ => None,
+    }) {
         return print_argument_result(
             matched_subcommand_mut(&mut parser, &matches)
                 .error(clap::error::ErrorKind::MissingRequiredArgument, message),
@@ -1301,7 +1310,7 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
     let is_apply_tui =
         matches!(&command, Commands::Patch(PatchCommands::Apply(apply)) if apply.tui);
     let stdin_name = matches.subcommand().and_then(|(name, args)| {
-        if matches!(name, "extract" | "compress") {
+        if matches!(name, "extract" | "compress" | "convert") {
             args.get_one::<String>("stdin_name").map(String::as_str)
         } else {
             None

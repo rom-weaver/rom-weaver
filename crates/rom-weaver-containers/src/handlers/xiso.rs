@@ -1,6 +1,6 @@
 use super::*;
 use crate::xdvdfs::blockdev::BlockDeviceWrite as XdvdfsBlockDeviceWrite;
-use rom_weaver_core::CancellationToken;
+use rom_weaver_core::{CancellationToken, IoOp, IoResultExt};
 use tracing::debug;
 
 type XisoSourceDevice = XdvdfsOffsetWrapper<BufReader<File>, io::Error>;
@@ -26,6 +26,70 @@ impl<W: XdvdfsBlockDeviceWrite<io::Error>> XdvdfsBlockDeviceWrite<io::Error>
 
     async fn len(&mut self) -> io::Result<u64> {
         self.inner.len().await
+    }
+}
+
+/// What writing an XISO loses. The rebuild keeps the files, so the source image cannot be made
+/// again from the output.
+pub const XISO_REBUILD_WARNING: &str = "the XISO drops the video partition and unused space, which cannot be restored; keep the original";
+
+/// Entry totals of one rebuild.
+#[derive(Default)]
+struct XisoRebuildCounts {
+    files: usize,
+    directories: usize,
+}
+
+/// One XDVDFS image rebuild and the progress it reports.
+struct XisoRebuild<'a> {
+    context: &'a OperationContext,
+    command: &'static str,
+    stage: &'static str,
+    label: String,
+    execution: &'a ThreadExecution,
+}
+
+impl XisoRebuild<'_> {
+    /// Writes the files of `source` to `output` as a new XDVDFS image.
+    fn run(
+        &self,
+        source: &mut XisoSourceFilesystem,
+        output: File,
+    ) -> std::result::Result<XisoRebuildCounts, String> {
+        let mut output = CancelCheckedImage {
+            inner: BufWriter::new(output),
+            cancel: self.context.cancel(),
+        };
+        let mut counts = XisoRebuildCounts::default();
+        let mut completed_steps = 0usize;
+        // On error `output` is dropped on return, before the caller removes the file: Windows
+        // cannot remove an open file.
+        crate::xdvdfs::write::img::create_xdvdfs_image(source, &mut output, |progress| {
+            use crate::xdvdfs::write::img::ProgressInfo;
+            match progress {
+                ProgressInfo::FileCount(count) => counts.files = count,
+                ProgressInfo::DirCount(count) => counts.directories = count,
+                ProgressInfo::DirAdded(_, _) | ProgressInfo::FileAdded(_, _) => {
+                    completed_steps = completed_steps.saturating_add(1);
+                }
+                ProgressInfo::DiscoveredDirectory(_) | ProgressInfo::FinishedPacking => return,
+            }
+            emit_container_step_progress(
+                &ContainerProgressContext {
+                    context: self.context,
+                    command: self.command,
+                    format: XISO.name,
+                    stage: self.stage,
+                    thread_execution: Some(self.execution),
+                },
+                completed_steps,
+                counts.files.saturating_add(counts.directories),
+                self.label.as_str(),
+            );
+        })
+        .map_err(|error| error.to_string())?;
+        output.inner.flush().map_err(|error| error.to_string())?;
+        Ok(counts)
     }
 }
 
@@ -55,6 +119,32 @@ impl XisoContainerHandler {
                 source_path.display()
             ))
         })
+    }
+
+    /// The one Xbox disc image a `create` request names. An XISO is not compressed, so it takes no
+    /// codec or level.
+    fn open_create_source<'a>(
+        &self,
+        request: &'a ContainerCreateRequest,
+    ) -> Result<(&'a Path, XisoSourceFilesystem)> {
+        let [input] = request.inputs.as_slice() else {
+            return Err(RomWeaverError::Validation(
+                "xiso create requires exactly one Xbox disc image, such as an .iso".into(),
+            ));
+        };
+        if request.codec.is_some() || request.level.is_some() {
+            return Err(RomWeaverError::Validation(
+                "xiso is not compressed, so it takes no codec or level".into(),
+            ));
+        }
+        if !input.is_file() {
+            return Err(RomWeaverError::Validation(format!(
+                "`{}` is not a file; xiso create reads one Xbox disc image",
+                input.display()
+            )));
+        }
+        let source = self.open_source_filesystem(input)?;
+        Ok((input.as_path(), source))
     }
 
     fn output_name(&self, source: &Path) -> String {
@@ -141,89 +231,31 @@ impl ContainerHandlerOperations for XisoContainerHandler {
         request.ensure_output_is_not_source(&output_path)?;
 
         let output_file = create_extract_output_file(&output_path, request.overwrite)?;
-        let mut output = CancelCheckedImage {
-            inner: BufWriter::new(output_file),
-            cancel: context.cancel(),
+        let rebuild = XisoRebuild {
+            context,
+            command: "extract",
+            stage: "extract",
+            label: format!("extracting `{}`", XISO.name),
+            execution: &execution,
         };
-        let extract_progress_label = format!("extracting `{}`", XISO.name);
-        let mut listed_entries = 0usize;
-        let mut listed_directories = 0usize;
-        let mut completed_steps = 0usize;
-        let extract_result = crate::xdvdfs::write::img::create_xdvdfs_image(
-            &mut source_fs,
-            &mut output,
-            |progress| match progress {
-                crate::xdvdfs::write::img::ProgressInfo::FileCount(count) => {
-                    listed_entries = count;
-                    let total_steps = listed_entries.saturating_add(listed_directories);
-                    emit_container_step_progress(
-                        &ContainerProgressContext {
-                            context,
-                            command: "extract",
-                            format: XISO.name,
-                            stage: "extract",
-                            thread_execution: Some(&execution),
-                        },
-                        completed_steps,
-                        total_steps,
-                        extract_progress_label.as_str(),
-                    );
-                }
-                crate::xdvdfs::write::img::ProgressInfo::DirCount(count) => {
-                    listed_directories = count;
-                    let total_steps = listed_entries.saturating_add(listed_directories);
-                    emit_container_step_progress(
-                        &ContainerProgressContext {
-                            context,
-                            command: "extract",
-                            format: XISO.name,
-                            stage: "extract",
-                            thread_execution: Some(&execution),
-                        },
-                        completed_steps,
-                        total_steps,
-                        extract_progress_label.as_str(),
-                    );
-                }
-                crate::xdvdfs::write::img::ProgressInfo::DirAdded(_, _)
-                | crate::xdvdfs::write::img::ProgressInfo::FileAdded(_, _) => {
-                    completed_steps = completed_steps.saturating_add(1);
-                    let total_steps = listed_entries.saturating_add(listed_directories);
-                    emit_container_step_progress(
-                        &ContainerProgressContext {
-                            context,
-                            command: "extract",
-                            format: XISO.name,
-                            stage: "extract",
-                            thread_execution: Some(&execution),
-                        },
-                        completed_steps,
-                        total_steps,
-                        extract_progress_label.as_str(),
-                    );
-                }
-                crate::xdvdfs::write::img::ProgressInfo::DiscoveredDirectory(_)
-                | crate::xdvdfs::write::img::ProgressInfo::FinishedPacking => {}
-            },
-        );
-        if let Err(error) = extract_result {
-            // Close the output first: Windows cannot remove an open file.
-            drop(output);
-            let _ = fs::remove_file(&output_path);
-            return context
-                .cancel()
-                .or_cancelled(Err(RomWeaverError::Validation(format!(
-                    "xiso extract failed while rebuilding `{}`: {error}",
-                    request.source.display()
-                ))));
-        }
-        output.inner.flush()?;
+        let counts = match rebuild.run(&mut source_fs, output_file) {
+            Ok(counts) => counts,
+            Err(error) => {
+                let _ = fs::remove_file(&output_path);
+                return context
+                    .cancel()
+                    .or_cancelled(Err(RomWeaverError::Validation(format!(
+                        "xiso extract failed while rebuilding `{}`: {error}",
+                        request.source.display()
+                    ))));
+            }
+        };
         let output_bytes = fs::metadata(&output_path)?.len();
         debug!(
             format = XISO.name,
             output_bytes,
-            files = listed_entries,
-            directories = listed_directories,
+            files = counts.files,
+            directories = counts.directories,
             "xiso extract complete"
         );
 
@@ -264,11 +296,72 @@ impl ContainerHandlerOperations for XisoContainerHandler {
         request.check_output(&output_path)
     }
 
+    fn validate_create(
+        &self,
+        request: &ContainerCreateRequest,
+        _context: &OperationContext,
+    ) -> Result<()> {
+        self.open_create_source(request).map(drop)
+    }
+
     fn create(
         &self,
-        _request: &ContainerCreateRequest,
-        _context: &OperationContext,
+        request: &ContainerCreateRequest,
+        context: &OperationContext,
     ) -> Result<OperationReport> {
-        Err(extract_only_create_error(XISO.name))
+        let (input, mut source_fs) = self.open_create_source(request)?;
+        let execution = context.plan_threads(ThreadCapability::single_threaded());
+        debug!(
+            format = XISO.name,
+            source = %input.display(),
+            output = %request.output.display(),
+            "xiso create start (rebuild XDVDFS image)"
+        );
+        if let Some(parent) = request.output.parent() {
+            fs::create_dir_all(parent).io_op(IoOp::CreateDir, parent)?;
+        }
+        let output_file = File::create(&request.output).io_op(IoOp::Create, &request.output)?;
+        let rebuild = XisoRebuild {
+            context,
+            command: "compress",
+            stage: "create",
+            label: format!("creating `{}`", XISO.name),
+            execution: &execution,
+        };
+        let counts = match rebuild.run(&mut source_fs, output_file) {
+            Ok(counts) => counts,
+            Err(error) => {
+                let _ = fs::remove_file(&request.output);
+                return context
+                    .cancel()
+                    .or_cancelled(Err(RomWeaverError::Validation(format!(
+                        "xiso create failed while rebuilding `{}`: {error}",
+                        input.display()
+                    ))));
+            }
+        };
+        let output_bytes = fs::metadata(&request.output)?.len();
+        debug!(
+            format = XISO.name,
+            output_bytes,
+            files = counts.files,
+            directories = counts.directories,
+            "xiso create done"
+        );
+        let mut report = OperationReport::succeeded(
+            OperationFamily::Container,
+            Some(XISO.name.to_string()),
+            "create",
+            format!(
+                "created {} `{}` from `{}` ({output_bytes} bytes)",
+                XISO.name,
+                request.output.display(),
+                input.display()
+            ),
+            Some(100.0),
+            Some(execution),
+        );
+        attach_integrity_warnings(&mut report, vec![XISO_REBUILD_WARNING.to_string()]);
+        Ok(report)
     }
 }

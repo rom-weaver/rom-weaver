@@ -730,6 +730,69 @@ fn cheat_list_falls_back_to_the_title() {
 }
 
 #[test]
+fn cheat_list_shows_only_the_selected_cheats() {
+    let temp = setup_temp_dir();
+    let rom = nes_rom();
+    let database = write_cheat_database(&temp, &rom);
+    let input = temp.child("game.nes");
+    fs::write(input.path(), &rom).expect("fixture");
+    let input_s = input.path().to_str().expect("path");
+    let list = |extra: &[&str], code: i32| {
+        let args = [
+            &[
+                "cheat",
+                "list",
+                input_s,
+                "--cheat-database",
+                &database,
+                "--jsonl",
+            ],
+            extra,
+        ]
+        .concat();
+        parse_single_json_line(&command_stdout(&args, code))
+    };
+    let names = |report: &Value| {
+        report["details"]["cheat_list"]["entries"]
+            .as_array()
+            .expect("entries")
+            .iter()
+            .map(|entry| {
+                entry["description"]
+                    .as_str()
+                    .expect("description")
+                    .to_owned()
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(names(&list(&[], 0)).len(), 4);
+    let selected = list(&["--cheat", "High score"], 0);
+    assert_eq!(names(&selected), ["High score"]);
+    assert!(
+        selected["label"]
+            .as_str()
+            .is_some_and(|label| label.starts_with("1 cheat(s)")),
+        "{selected}"
+    );
+    let unknown = list(&["--cheat", "No such cheat"], 1);
+    assert!(
+        unknown["label"].to_string().contains("No such cheat"),
+        "{unknown}"
+    );
+
+    // Old scripts can still pass the conflict flag, which help no longer lists.
+    assert_eq!(names(&list(&["--allow-cheat-conflicts"], 0)).len(), 4);
+    let help = |args: &[&str]| String::from_utf8(command_stdout(args, 0)).expect("UTF-8 help");
+    let list_help = help(&["cheat", "list", "--help"]);
+    assert!(
+        !list_help.contains("--allow-cheat-conflicts"),
+        "{list_help}"
+    );
+    assert!(list_help.contains("List only this cheat"), "{list_help}");
+    assert!(help(&["patch", "create", "--help"]).contains("--allow-cheat-conflicts"));
+}
+
+#[test]
 fn cheat_list_names_the_missing_shard() {
     let temp = setup_temp_dir();
     let input = temp.child("game.nes");

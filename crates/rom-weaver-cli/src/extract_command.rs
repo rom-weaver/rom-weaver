@@ -77,7 +77,7 @@ impl CliApp {
             no_ignore = args.no_ignore,
             no_nested_extract = args.no_nested_extract,
             force = args.force,
-            threads = %args.threads,
+            threads = %args.threading.threads,
             "starting extract command"
         );
         let ExtractCommand {
@@ -93,7 +93,7 @@ impl CliApp {
             checksum,
             checksum_rom,
             probe,
-            threads,
+            threading: ThreadArgs { threads },
         } = args;
         let kind_filter = Self::archive_entry_kind_filter(rom_filter, patch_filter);
         // `--checksum` hashes every output; `--checksum-rom` hashes only ROM-like outputs and is
@@ -136,21 +136,7 @@ impl CliApp {
             }
         };
         if let Some(parent) = parent.as_deref() {
-            let refusal = self
-                .require_readable_file(
-                    OperationFamily::Container,
-                    None,
-                    parent,
-                    context.single_thread_execution(),
-                )
-                .or_else(|| {
-                    Self::reject_chd_parent_for_non_chd(
-                        "extract",
-                        Some(handler.as_ref()),
-                        Some(parent),
-                        &source,
-                    )
-                });
+            let refusal = self.extract_parent_failure(&source, Some(parent), handler.as_ref());
             if let Some(report) = refusal {
                 remove_created_empty_dirs(&created_dirs);
                 return self.finish("extract", report);
@@ -228,6 +214,21 @@ impl CliApp {
             return Err(Box::new(report));
         }
         self.probe_extract_container(source, probe_threads)
+    }
+
+    /// The failure for a `--parent` that is missing or that the input is not a CHD for. A dry run
+    /// checks it too.
+    pub(super) fn extract_parent_failure(
+        &self,
+        source: &Path,
+        parent: Option<&Path>,
+        handler: &dyn ContainerHandler,
+    ) -> Option<OperationReport> {
+        let parent = parent?;
+        self.require_readable_file(OperationFamily::Container, None, parent, None)
+            .or_else(|| {
+                Self::reject_chd_parent_for_non_chd("extract", Some(handler), Some(parent), source)
+            })
     }
 
     /// Finds the container handler for a readable extract input.

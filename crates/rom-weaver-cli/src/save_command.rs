@@ -89,8 +89,10 @@ impl CliApp {
                 input: args.template.unwrap_or_default(),
                 assignments: args.assignments,
                 output: args.output,
-                game: args.game,
-                rom_sha1: None,
+                detection: SaveDetectionArgs {
+                    game: args.game,
+                    rom_sha1: None,
+                },
                 dry_run: args.dry_run,
                 force: args.force,
             },
@@ -102,10 +104,11 @@ impl CliApp {
     fn run_save_identify(&self, args: SaveIdentifyCommand) -> AppRunOutcome {
         let command = "save-identify";
         let registry = SaveGameRegistry::default();
-        let input = match self.load_save_input(&args.input, args.game, args.rom_sha1) {
-            Ok(input) => input,
-            Err(report) => return self.finish(command, *report),
-        };
+        let input =
+            match self.load_save_input(&args.input, args.detection.game, args.detection.rom_sha1) {
+                Ok(input) => input,
+                Err(report) => return self.finish(command, *report),
+            };
         // An unknown game id is not an error here: the save is reported as unrecognized.
         if let Err(error) = registry.ensure_selection(&input)
             && error.code() != Some("save_game_unsupported")
@@ -190,10 +193,11 @@ impl CliApp {
     fn run_save_inspect(&self, args: SaveInspectCommand) -> AppRunOutcome {
         let command = "save-inspect";
         let registry = SaveGameRegistry::default();
-        let input = match self.load_save_input(&args.input, args.game, args.rom_sha1) {
-            Ok(input) => input,
-            Err(report) => return self.finish(command, *report),
-        };
+        let input =
+            match self.load_save_input(&args.input, args.detection.game, args.detection.rom_sha1) {
+                Ok(input) => input,
+                Err(report) => return self.finish(command, *report),
+            };
         let (recognition, identity, document) =
             match self.load_save_document(command, &input, &registry) {
                 Ok(loaded) => loaded,
@@ -264,10 +268,11 @@ impl CliApp {
     fn run_save_get(&self, args: SaveGetCommand) -> AppRunOutcome {
         let command = "save-get";
         let registry = SaveGameRegistry::default();
-        let input = match self.load_save_input(&args.input, args.game, args.rom_sha1) {
-            Ok(input) => input,
-            Err(report) => return self.finish(command, *report),
-        };
+        let input =
+            match self.load_save_input(&args.input, args.detection.game, args.detection.rom_sha1) {
+                Ok(input) => input,
+                Err(report) => return self.finish(command, *report),
+            };
         let (recognition, _identity, document) =
             match self.load_save_document(command, &input, &registry) {
                 Ok(loaded) => loaded,
@@ -303,11 +308,14 @@ impl CliApp {
     pub(super) fn run_save_set(&self, args: SaveSetCommand) -> AppRunOutcome {
         let command = "save-set";
         let registry = SaveGameRegistry::default();
-        let input =
-            match self.load_save_input(&args.input, args.game.clone(), args.rom_sha1.clone()) {
-                Ok(input) => input,
-                Err(report) => return self.finish(command, *report),
-            };
+        let input = match self.load_save_input(
+            &args.input,
+            args.detection.game.clone(),
+            args.detection.rom_sha1.clone(),
+        ) {
+            Ok(input) => input,
+            Err(report) => return self.finish(command, *report),
+        };
         self.run_save_write(command, input, args, &registry, false)
     }
 
@@ -333,9 +341,20 @@ impl CliApp {
             Err(error) => return self.finish(command, save_error_report("edit", error)),
         };
 
+        // The default output takes a free name, so only a named one can be occupied.
+        if args.dry_run
+            && (result.preview.changed || create)
+            && let Some(path) = args.output.as_deref()
+            && let Err(error) = check_save_output(&args.input, path, args.force)
+        {
+            return self.finish(command, save_error_report("output", error));
+        }
+
         let mut output = None;
-        if !args.dry_run && (result.preview.changed || create) {
-            if create && !result.preview.changed {
+        // An explicit output MUST exist after a success, so unchanged values still write it.
+        let writes_unchanged = create || args.output.is_some();
+        if !args.dry_run && (result.preview.changed || writes_unchanged) {
+            if !result.preview.changed {
                 result.bytes = match unchanged_save(&input, &identity) {
                     Ok(bytes) => Some(bytes),
                     Err(error) => {
@@ -437,7 +456,8 @@ impl CliApp {
                 ),
             );
         };
-        let input = match self.load_save_input(&path, args.game, args.rom_sha1) {
+        let input = match self.load_save_input(&path, args.detection.game, args.detection.rom_sha1)
+        {
             Ok(input) => input,
             Err(report) => return self.finish(command, *report),
         };
@@ -806,6 +826,17 @@ fn edited_extension(
 }
 
 /// `game-edited.sav`, numbered when that name is taken. `extension` replaces the input's own.
+/// The checks a save write makes on its output before it writes.
+fn check_save_output(input: &Path, output: &Path, force: bool) -> Result<()> {
+    if !input.as_os_str().is_empty() && paths_refer_to_same_file(input, output) {
+        return Err(RomWeaverError::ValidationCode(
+            ValidationCodeError::new("save_output_is_source")
+                .with_message("the edited save output must differ from the source"),
+        ));
+    }
+    check_output_available(output, force)
+}
+
 fn resolve_save_output(
     input: &Path,
     requested: Option<&Path>,

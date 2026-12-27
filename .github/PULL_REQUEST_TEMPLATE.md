@@ -12,12 +12,13 @@ List the checks you ran and any testing that remains. For a bug fix or anything 
 
 ## Screenshots
 
-Anything with a visible effect - webapp UI, CLI output, generated reports - needs a before and an after, as images or a short recording. Delete this section when the change has none.
+**Required** for anything with a visible effect - webapp UI, CLI output, generated reports. Add a before and an after, as images or a short recording, before asking for review. A note that they are still to come does not count; for the webapp, capture them from the pull request preview or a local build. Delete this section only when the change has no visible effect.
 
 ## Checklist
 
 - [ ] The pull request title follows the [commit conventions](https://github.com/rom-weaver/rom-weaver/blob/main/docs/development/commits.md).
 - [ ] Relevant tests and documentation are updated.
+- [ ] Before and after screenshots are attached, or the change has no visible effect.
 - [ ] Translations of changed English guides and UI text are updated, or listed above as pending ([how](https://github.com/rom-weaver/rom-weaver/blob/main/docs/development/development.md#translations)).
 - [ ] No copyrighted ROMs, disc images, firmware, keys, or personal files are included.
 - [ ] I have read the [contribution guide](https://github.com/rom-weaver/rom-weaver/blob/main/CONTRIBUTING.md) and [code of conduct](https://github.com/rom-weaver/rom-weaver/blob/main/.github/CODE_OF_CONDUCT.md).

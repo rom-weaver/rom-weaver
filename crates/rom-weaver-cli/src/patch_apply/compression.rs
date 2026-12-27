@@ -158,6 +158,7 @@ impl CliApp {
             warning_note
         );
         Self::append_report_warnings(report, compression_plan.warning);
+        Self::append_report_warnings(report, Self::report_warnings(&compress_report));
         if output_was_inferred {
             *terminal_output_source = compression_plan.output_path;
         }

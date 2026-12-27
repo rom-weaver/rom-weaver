@@ -12,15 +12,43 @@ struct TrimBatchConfig<'a> {
     context: &'a OperationContext,
     thread_execution: &'a Option<ThreadExecution>,
     source_count: usize,
+    /// The files the user named, as opposed to the ones a folder scan found.
+    named: &'a BTreeSet<PathBuf>,
+}
+
+/// One source a trim run could not process.
+struct TrimFailure {
+    /// The file, or the archive that holds it.
+    path: PathBuf,
+    /// The ROM inside the archive at `path`.
+    member: Option<String>,
+    message: String,
+    error_kind: Option<rom_weaver_core::RomWeaverErrorKind>,
+}
+
+impl TrimFailure {
+    fn to_json(&self) -> Value {
+        let mut failure = json!({
+            "path": self.path.display().to_string(),
+            "message": self.message,
+        });
+        if let Some(member) = &self.member {
+            failure["member"] = json!(member);
+        }
+        if let Some(kind) = self.error_kind {
+            failure["error_kind"] = json!(kind);
+        }
+        failure
+    }
 }
 
 #[derive(Default)]
 struct TrimBatchState {
     trimmed_count: usize,
     already_trimmed_count: usize,
-    failed_count: usize,
-    first_error: Option<String>,
-    first_error_kind: Option<rom_weaver_core::RomWeaverErrorKind>,
+    failures: Vec<TrimFailure>,
+    /// Existing outputs a folder scan left as they were.
+    kept_outputs: Vec<PathBuf>,
     mode_counts: BTreeMap<&'static str, usize>,
     single_detail: Option<String>,
     single_metadata: Option<Value>,
@@ -50,6 +78,8 @@ struct TrimSummary {
     report_format: String,
     processed: usize,
     skips: TrimSkips,
+    /// Scanned files left out because they are the output of another source.
+    skipped_outputs: Vec<PathBuf>,
     dry_run: bool,
     operation: TrimOperation,
     irreversible_warning: &'static str,
@@ -58,13 +88,6 @@ struct TrimSummary {
 
 impl CliApp {
     pub(super) fn run_compress(&self, args: CompressCommand) -> AppRunOutcome {
-        match self.suggest_trim_for_xiso(&args) {
-            Some(outcome) => outcome,
-            None => self.run_compress_command(args),
-        }
-    }
-
-    fn run_compress_command(&self, args: CompressCommand) -> AppRunOutcome {
         trace!(
             input_count = args.input.len(),
             output = %args.output.display(),
@@ -73,7 +96,7 @@ impl CliApp {
             level = ?args.level,
             rvz_block_size = ?args.rvz_block_size,
             parent = ?args.parent.as_ref().map(|path| path.display().to_string()),
-            threads = %args.threads,
+            threads = %args.threading.threads,
             "starting compress command"
         );
         let CompressCommand {
@@ -87,7 +110,7 @@ impl CliApp {
             parent,
             force,
             dry_run,
-            threads,
+            threading: ThreadArgs { threads },
         } = args;
         let requested_format = match format {
             Some(value) => {
@@ -280,61 +303,6 @@ impl CliApp {
         None
     }
 
-    /// `compress` cannot write an XISO, so offer `trim` for one XDVDFS input with XISO output.
-    /// Returns `None` when it does not apply or the prompt is declined.
-    fn suggest_trim_for_xiso(&self, args: &CompressCommand) -> Option<AppRunOutcome> {
-        let [source] = args.input.as_slice() else {
-            return None;
-        };
-        let requested_format = args.format.as_deref().map(str::trim);
-        let resolution = self
-            .resolve_container_output_format(requested_format, &args.output, "--format", "")
-            .ok()?;
-        let handler = self.containers.find_by_name(&resolution.format)?;
-        if !handler.descriptor().matches_name("xiso") || handler.capabilities().create {
-            return None;
-        }
-        if !is_xdvdfs_image(source) {
-            return None;
-        }
-        trace!(
-            source = %source.display(),
-            output = %args.output.display(),
-            dry_run = args.dry_run,
-            assume_yes = self.assume_yes,
-            interactive = self.interactive_selection_enabled,
-            "compress to XISO requested for an XDVDFS image; suggesting trim"
-        );
-        let message = format!(
-            "compress cannot write XISO, but `{}` is already an XDVDFS image, so `trim` can write the XISO to `{}`",
-            source.display(),
-            args.output.display()
-        );
-        if !args.dry_run && !self.assume_yes {
-            if !self.interactive_selection_enabled {
-                return Some(self.finish(
-                    "compress",
-                    OperationReport::failed(
-                        OperationFamily::Container,
-                        Some("xiso".to_string()),
-                        "validate",
-                        format!(
-                            "{message}; pass --yes to run trim instead, rerun in an interactive terminal, or run `rom-weaver trim -i <input> -o <output>`"
-                        ),
-                        None,
-                    ),
-                ));
-            }
-            if !self
-                .prompter
-                .confirm(&format!("{message}. Run trim instead?"), &[])
-            {
-                return None;
-            }
-        }
-        Some(self.run_trim(TrimCommand::rebuild_xiso(args, source)))
-    }
-
     /// Resolves the output format, codec, level, and create-capable handler for `compress`.
     pub(super) fn plan_compress(
         &self,
@@ -483,7 +451,18 @@ impl CliApp {
             report.label = format!("{}; warning: {warning}", report.label);
             Self::append_report_warnings(&mut report, [warning.to_string()]);
         }
+        Self::append_report_warnings(
+            &mut report,
+            Self::output_loss_warning(&plan.resolved_format),
+        );
         report
+    }
+
+    /// The warning for an output format that cannot hold everything its source does.
+    pub(super) fn output_loss_warning(format: &str) -> Option<String> {
+        format
+            .eq_ignore_ascii_case("xiso")
+            .then(|| XISO_REBUILD_WARNING.to_string())
     }
 
     pub(super) fn compress_create(
@@ -674,7 +653,7 @@ impl CliApp {
             rom_filter = args.rom_filter_enabled(),
             no_extract = args.no_extract,
             revert_marker = args.revert_marker,
-            threads = %args.threads,
+            threads = %args.threading.threads,
             "starting trim command"
         );
         let filter_patches_only = args.rom_filter
@@ -697,7 +676,7 @@ impl CliApp {
             no_extract,
             revert_marker,
             force,
-            threads,
+            threading: ThreadArgs { threads },
         } = args;
         let operation = if revert {
             TrimOperation::Revert
@@ -723,7 +702,7 @@ impl CliApp {
             return self.finish(
                 "trim",
                 fail_error("validate", RomWeaverError::Validation(
-                    "trim does not support a patch-only archive filter; use --filter rom or --no-filter".into(),
+                    "trim does not support a patch-only archive filter; omit --filter, or use --no-filter to consider every file".into(),
                 )),
             );
         }
@@ -762,6 +741,13 @@ impl CliApp {
             }
         };
 
+        let named = Self::named_trim_files(&source);
+        let (trim_sources, skipped_outputs) = if in_place || output.is_some() {
+            (trim_sources, Vec::new())
+        } else {
+            Self::split_trim_outputs(trim_sources, &named, &extension, force)
+        };
+
         // Report format reflects the kind(s) actually collected, so xiso trims are not
         // mislabeled `nds`.
         let report_format = Self::trim_report_format(&trim_sources);
@@ -796,6 +782,7 @@ impl CliApp {
             context: &context,
             thread_execution: &thread_execution,
             source_count: trim_sources.len(),
+            named: &named,
         };
         if let Err(error) = Self::validate_trim_batch_destinations(&trim_sources, &config) {
             Self::cleanup_temp_paths(&cleanup_paths);
@@ -810,13 +797,14 @@ impl CliApp {
             report_format,
             processed: trim_sources.len(),
             skips,
+            skipped_outputs,
             dry_run,
             operation,
             irreversible_warning: Self::irreversible_trim_warning(operation, &state),
             thread_execution,
         };
         Self::cleanup_temp_paths(&cleanup_paths);
-        let report = if state.failed_count > 0 {
+        let report = if !state.failures.is_empty() {
             Self::trim_failure_report(summary, state)
         } else {
             Self::trim_success_report(summary, state)
@@ -939,55 +927,230 @@ impl CliApp {
         }
     }
 
+    /// The files the user named, by canonical path. Folder arguments are left out.
+    fn named_trim_files(inputs: &[PathBuf]) -> BTreeSet<PathBuf> {
+        inputs
+            .iter()
+            .filter(|input| input.is_file())
+            .map(|input| Self::trim_path_key(input))
+            .collect()
+    }
+
+    /// The canonical form of `path`, or of its folder when the file does not exist yet.
+    fn trim_path_key(path: &Path) -> PathBuf {
+        fs::canonicalize(path).unwrap_or_else(|_| {
+            let parent = path.parent().unwrap_or_else(|| Path::new("."));
+            fs::canonicalize(parent)
+                .unwrap_or_else(|_| parent.to_path_buf())
+                .join(path.file_name().unwrap_or_default())
+        })
+    }
+
+    /// The file on disk a source came from: itself, or the archive that holds it.
+    fn trim_source_file(source: &TrimSource) -> &Path {
+        source.archive_origin.as_deref().unwrap_or(&source.path)
+    }
+
+    /// The name of an extracted ROM inside its archive, or `None` for a loose file.
+    fn trim_source_member(source: &TrimSource) -> Option<String> {
+        source.archive_origin.as_ref()?;
+        let member = source
+            .repack_root
+            .as_ref()
+            .and_then(|root| source.path.strip_prefix(root).ok())
+            .or_else(|| source.path.file_name().map(Path::new))
+            .unwrap_or(&source.path);
+        Some(member.display().to_string())
+    }
+
+    /// How a message names a source: its path, or `ARCHIVE (MEMBER)`.
+    fn trim_source_label(source: &TrimSource) -> String {
+        trim_subject(
+            &Self::trim_source_file(source).display().to_string(),
+            Self::trim_source_member(source).as_deref(),
+        )
+    }
+
+    /// Split off the scanned files that are the output of another source, so a second run over a
+    /// folder does not trim what the first one wrote. A file the user named is always kept, and so
+    /// is an archive holding several ROMs, since trim packs one ROM per archive.
+    ///
+    /// A source that would write over itself (`game.xiso` under `--extension xiso`) has a name that
+    /// does not mark it as a trim output. It is split off only when nothing is overwritten, so
+    /// `--force` still reports the clash instead of replacing what may be an original.
+    fn split_trim_outputs(
+        sources: Vec<TrimSource>,
+        named: &BTreeSet<PathBuf>,
+        extension: &str,
+        force: bool,
+    ) -> (Vec<TrimSource>, Vec<PathBuf>) {
+        let files: Vec<PathBuf> = sources
+            .iter()
+            .map(|source| Self::trim_path_key(Self::trim_source_file(source)))
+            .collect();
+        let outputs: Vec<PathBuf> = sources
+            .iter()
+            .map(|source| Self::trim_path_key(&Self::sibling_trim_output_path(source, extension)))
+            .collect();
+        let mut sources_per_file = BTreeMap::new();
+        let mut producers = BTreeMap::new();
+        for (index, (file, output)) in files.iter().zip(&outputs).enumerate() {
+            *sources_per_file.entry(file).or_insert(0_usize) += 1;
+            if file != output {
+                producers
+                    .entry((output, sources[index].kind.mode_label()))
+                    .or_insert(index);
+            }
+        }
+        let producer_of = |index: usize| -> Option<usize> {
+            let file = &files[index];
+            if named.contains(file)
+                || sources_per_file[file] > 1
+                || (force && *file == outputs[index])
+            {
+                return None;
+            }
+            producers
+                .get(&(file, sources[index].kind.mode_label()))
+                .copied()
+        };
+        // Archives can name each other's outputs in a loop, which has no original to trace back to.
+        let is_output = |index: usize| {
+            let mut current = index;
+            for _ in 0..sources.len() {
+                match producer_of(current) {
+                    Some(producer) => current = producer,
+                    None => return current != index,
+                }
+            }
+            false
+        };
+        let is_output: Vec<bool> = (0..sources.len()).map(is_output).collect();
+        let mut kept = Vec::new();
+        let mut skipped = Vec::new();
+        for (source, is_output) in sources.into_iter().zip(is_output) {
+            if is_output {
+                debug!(path = %source.path.display(), "trim skipped the output of another source");
+                skipped.push(Self::trim_source_file(&source).to_path_buf());
+            } else {
+                kept.push(source);
+            }
+        }
+        (kept, skipped)
+    }
+
+    /// Report the outputs of an earlier run that this one left alone, so a file that only looks
+    /// like one is never passed over in silence.
+    fn attach_trim_outputs(
+        report: &mut OperationReport,
+        kept_outputs: &[PathBuf],
+        skipped_outputs: &[PathBuf],
+    ) {
+        const LISTED: usize = 5;
+        let list = |paths: &[&PathBuf]| {
+            let mut names: Vec<String> = paths
+                .iter()
+                .take(LISTED)
+                .map(|path| format!("`{}`", path.display()))
+                .collect();
+            if paths.len() > LISTED {
+                names.push(format!("and {} more", paths.len() - LISTED));
+            }
+            names.join(", ")
+        };
+        let paths = |paths: &[PathBuf]| -> Vec<String> {
+            paths
+                .iter()
+                .map(|path| path.display().to_string())
+                .collect()
+        };
+        if let Some(Value::Object(details)) = report.details.as_mut() {
+            if !kept_outputs.is_empty() {
+                details.insert("kept_outputs".into(), json!(paths(kept_outputs)));
+            }
+            if !skipped_outputs.is_empty() {
+                details.insert("skipped_outputs".into(), json!(paths(skipped_outputs)));
+            }
+        }
+        let mut warnings = Vec::new();
+        if !kept_outputs.is_empty() {
+            warnings.push(format!(
+                "{} output(s) already exist and were left as they are; pass --force to write them again: {}",
+                kept_outputs.len(),
+                list(&kept_outputs.iter().collect::<Vec<_>>())
+            ));
+        }
+        let kept: BTreeSet<PathBuf> = kept_outputs
+            .iter()
+            .map(|path| Self::trim_path_key(path))
+            .collect();
+        let unlisted: Vec<&PathBuf> = skipped_outputs
+            .iter()
+            .filter(|path| !kept.contains(&Self::trim_path_key(path)))
+            .collect();
+        if !unlisted.is_empty() {
+            warnings.push(format!(
+                "{} file(s) were not used as input because they are the outputs of other files in this run: {}",
+                unlisted.len(),
+                list(&unlisted)
+            ));
+        }
+        Self::append_report_warnings(report, warnings);
+    }
+
     fn trim_failure_report(summary: TrimSummary, state: TrimBatchState) -> OperationReport {
         let TrimSummary {
             report_format,
             processed,
             skips,
+            skipped_outputs,
             dry_run,
             operation,
             irreversible_warning,
             thread_execution,
         } = summary;
-        let skipped_unsupported = skips.unsupported;
-        let first_error_kind = state.first_error_kind;
+        let first_error_kind = state
+            .failures
+            .first()
+            .and_then(|failure| failure.error_kind);
+        let failures: Vec<Value> = state.failures.iter().map(TrimFailure::to_json).collect();
+        let details = json!({
+            "processed": processed,
+            "operation": match operation {
+                TrimOperation::Trim => "trim",
+                TrimOperation::Revert => "revert",
+            },
+            "trimmed": state.trimmed_count,
+            "changed": state.trimmed_count,
+            "already_target": state.already_trimmed_count,
+            "failed": failures.len(),
+            "failures": failures,
+            "skipped_unsupported": skips.unsupported,
+            "mode_counts": state.mode_counts,
+            "dry_run": dry_run,
+            "writes": state.planned_outputs,
+        });
+        let first_failure = details["failures"]
+            .get(0)
+            .map(|failure| {
+                let (subject, message) = trim_failure_parts(failure);
+                format!("{subject}: {message}")
+            })
+            .unwrap_or_default();
+        let label = match trim_failure_summary(&details) {
+            Some(summary) => format!("{summary}; first failure: {first_failure}"),
+            None => first_failure,
+        };
         let mut report = OperationReport::failed(
             OperationFamily::Command,
             Some(report_format),
             "trim",
-            format!(
-                "{} completed with failures; processed={} trimmed={} already_trimmed={} failed={} skipped_unsupported={}; first_error={}",
-                if dry_run {
-                    if operation == TrimOperation::Trim {
-                        "trim simulation"
-                    } else {
-                        "trim revert simulation"
-                    }
-                } else if operation == TrimOperation::Trim {
-                    "trim"
-                } else {
-                    "trim revert"
-                },
-                processed,
-                state.trimmed_count,
-                state.already_trimmed_count,
-                state.failed_count,
-                skipped_unsupported,
-                state.first_error.unwrap_or_else(|| "(none)".to_string()),
-            ),
+            label,
             thread_execution,
         );
         report.error_kind = first_error_kind;
-        report.details = Some(json!({
-            "processed": processed,
-            "changed": state.trimmed_count,
-            "already_target": state.already_trimmed_count,
-            "failed": state.failed_count,
-            "skipped_unsupported": skipped_unsupported,
-            "mode_counts": state.mode_counts,
-            "dry_run": dry_run,
-            "writes": state.planned_outputs,
-        }));
+        report.details = Some(details);
+        Self::attach_trim_outputs(&mut report, &state.kept_outputs, &skipped_outputs);
         Self::attach_gamecube_wii_skips(&mut report, skips);
         let emitted = Self::build_emitted_file_detail_values(
             report.details.as_ref(),
@@ -1021,6 +1184,7 @@ impl CliApp {
             report_format,
             processed,
             skips,
+            skipped_outputs,
             dry_run,
             operation,
             irreversible_warning,
@@ -1069,6 +1233,7 @@ impl CliApp {
                 "read_only": false,
                 "processed": processed,
                 "notes": ["destination write access is not validated during dry run"],
+                "trimmed": state.trimmed_count,
                 "would_change": state.trimmed_count,
                 "already_target": state.already_trimmed_count,
                 "skipped_unsupported": skipped_unsupported,
@@ -1076,6 +1241,7 @@ impl CliApp {
         } else {
             report.details = Some(json!({
                 "processed": processed,
+                "trimmed": state.trimmed_count,
                 "changed": state.trimmed_count,
                 "already_target": state.already_trimmed_count,
                 "skipped_unsupported": skipped_unsupported,
@@ -1088,6 +1254,7 @@ impl CliApp {
         {
             details.extend(metadata);
         }
+        Self::attach_trim_outputs(&mut report, &state.kept_outputs, &skipped_outputs);
         Self::attach_gamecube_wii_skips(&mut report, skips);
         if let Some(warning) = irreversible_warning.strip_prefix("; warning=") {
             Self::append_report_warnings(&mut report, [warning.to_string()]);
@@ -1102,10 +1269,18 @@ impl CliApp {
             explicit_output.to_path_buf()
         } else if config.in_place {
             trim_source.path.clone()
-        } else if let Some(archive) = trim_source.archive_origin.as_ref() {
-            Self::archive_sidecar_trim_output_path(archive, trim_source, config.extension)
         } else {
-            Self::default_trim_output_path(trim_source, config.extension)
+            Self::sibling_trim_output_path(trim_source, config.extension)
+        }
+    }
+
+    /// Where `--extension` puts the output: beside the source, or beside its archive.
+    fn sibling_trim_output_path(trim_source: &TrimSource, extension: &str) -> PathBuf {
+        match trim_source.archive_origin.as_ref() {
+            Some(archive) => {
+                Self::archive_sidecar_trim_output_path(archive, trim_source, extension)
+            }
+            None => Self::default_trim_output_path(trim_source, extension),
         }
     }
 
@@ -1119,17 +1294,12 @@ impl CliApp {
         let mut outputs = BTreeMap::new();
         for source in sources {
             let output = Self::trim_destination(source, config);
-            let key = fs::canonicalize(&output).unwrap_or_else(|_| {
-                let parent = output.parent().unwrap_or_else(|| Path::new("."));
-                fs::canonicalize(parent)
-                    .unwrap_or_else(|_| parent.to_path_buf())
-                    .join(output.file_name().unwrap_or_default())
-            });
-            if let Some(previous) = outputs.insert(key, &source.path) {
+            let key = Self::trim_path_key(&output);
+            if let Some(previous) = outputs.insert(key, source) {
                 return Err(RomWeaverError::Validation(format!(
                     "trim output collision: `{}` and `{}` both write `{}`; use separate destinations",
-                    previous.display(),
-                    source.path.display(),
+                    Self::trim_source_label(previous),
+                    Self::trim_source_label(source),
                     output.display(),
                 )));
             }
@@ -1145,7 +1315,7 @@ impl CliApp {
                 return Err(RomWeaverError::Validation(format!(
                     "trim output `{}` would overwrite input `{}`; use --in-place for intentional replacement",
                     output.display(),
-                    input.path.display(),
+                    Self::trim_source_label(input),
                 )));
             }
         }
@@ -1158,10 +1328,21 @@ impl CliApp {
         config: &TrimBatchConfig<'_>,
         state: &mut TrimBatchState,
     ) {
-        if !self.confirm_trim_source_repack(trim_source, config, state) {
+        let repack_root = trim_source.repack_root.as_ref();
+        let unchanged = if repack_root.is_some() {
+            match self.unchanged_repack_outcome(trim_source, config) {
+                Ok(outcome) => outcome,
+                Err(error) => {
+                    Self::record_trim_error(state, trim_source, &error);
+                    return;
+                }
+            }
+        } else {
+            None
+        };
+        if unchanged.is_none() && !self.confirm_trim_source_repack(trim_source, config, state) {
             return;
         }
-        let repack_root = trim_source.repack_root.as_ref();
         let output_path = Self::trim_destination(trim_source, config);
         // --in-place and archive repack rewrite the source on purpose, so the
         // overwrite guard only covers the new files --output/--extension name.
@@ -1170,30 +1351,46 @@ impl CliApp {
             match self.plan_trim_output(trim_source.kind, &trim_source.path, &output_path) {
                 Ok(plan) => plan,
                 Err(error) => {
-                    Self::record_trim_failure_with_kind(
-                        state,
-                        format!("{}: {error}", trim_source.path.display()),
-                        Some(error.kind()),
-                    );
+                    Self::record_trim_error(state, trim_source, &error);
                     return;
                 }
             }
         } else {
             TrimOutputPlan::Direct
         };
+        // A rerun over a folder finishes what is missing. An output the user named, or one whose
+        // source they named, is refused below instead.
+        if writes_new_file
+            && !config.force
+            && config.explicit_output.is_none()
+            && output_path.is_file()
+            && !config
+                .named
+                .contains(&Self::trim_path_key(Self::trim_source_file(trim_source)))
+        {
+            debug!(
+                path = %trim_source.path.display(),
+                output = %output_path.display(),
+                "trim kept an existing output"
+            );
+            state.already_trimmed_count = state.already_trimmed_count.saturating_add(1);
+            state.kept_outputs.push(output_path);
+            return;
+        }
         if writes_new_file
             && let Err(error) = Self::check_named_output(&output_path, config.force, config.dry_run)
         {
-            Self::record_trim_failure_with_kind(state, error.to_string(), Some(error.kind()));
+            Self::record_trim_error(state, trim_source, &error);
             return;
         }
         let output_label = if let Some(archive) = trim_source
             .archive_origin
             .as_ref()
-            .filter(|_| repack_root.is_some())
+            .filter(|_| repack_root.is_some() && unchanged.is_none())
         {
             format!("repack `{}`", archive.display())
         } else if config.in_place {
+            // Also an archive that needs no repack.
             "in-place".to_string()
         } else {
             output_path.display().to_string()
@@ -1219,29 +1416,31 @@ impl CliApp {
             .then(|| {
                 Self::read_revert_footer(&trim_source.path).is_ok_and(|footer| footer.is_some())
             });
-        let trim_result = self.trim_file_into_output(
-            &trim_source.path,
-            &output_path,
-            &output_plan,
-            TrimRequest {
-                in_place: config.in_place || repack_root.is_some(),
-                dry_run: config.dry_run,
-                operation: config.operation,
-                kind: trim_source.kind,
-                revert_marker: config.revert_marker,
-            },
-            config.context,
-        );
-        let trim_result = match (trim_result, repack_root) {
-            (Ok(outcome), Some(repack_root)) if !config.dry_run => {
-                let archive = trim_source
-                    .archive_origin
-                    .as_ref()
-                    .expect("repack source carries its archive origin");
-                self.repack_archive(archive, repack_root, config.context)
-                    .map(|()| outcome)
-            }
-            (result, _) => result,
+        let trim_result = match unchanged {
+            Some(outcome) => Ok(outcome),
+            None => self
+                .trim_file_into_output(
+                    &trim_source.path,
+                    &output_path,
+                    &output_plan,
+                    TrimRequest {
+                        in_place: config.in_place || repack_root.is_some(),
+                        dry_run: config.dry_run,
+                        operation: config.operation,
+                        kind: trim_source.kind,
+                        revert_marker: config.revert_marker,
+                    },
+                    config.context,
+                )
+                .and_then(|outcome| {
+                    if let Some(repack_root) = repack_root
+                        && !config.dry_run
+                    {
+                        let archive = Self::trim_source_file(trim_source);
+                        self.repack_archive(archive, repack_root, config.context)?;
+                    }
+                    Ok(outcome)
+                }),
         };
         match trim_result {
             Ok(outcome) => {
@@ -1296,12 +1495,35 @@ impl CliApp {
                 }
                 Self::record_trim_outcome(outcome, config, state);
             }
-            Err(error) => Self::record_trim_failure_with_kind(
-                state,
-                format!("{}: {error}", trim_source.path.display()),
-                Some(error.kind()),
-            ),
+            Err(error) => Self::record_trim_error(state, trim_source, &error),
         }
+    }
+
+    /// The outcome of an `--in-place` archive whose ROM is already at its target size, or `None`
+    /// when the archive has to be rebuilt. Measured without writing, so an archive with nothing to
+    /// change is neither confirmed nor touched.
+    fn unchanged_repack_outcome(
+        &self,
+        trim_source: &TrimSource,
+        config: &TrimBatchConfig<'_>,
+    ) -> Result<Option<NdsTrimOutcome>> {
+        let outcome = self.trim_file(
+            &trim_source.path,
+            &trim_source.path,
+            TrimRequest {
+                in_place: true,
+                dry_run: true,
+                operation: config.operation,
+                kind: trim_source.kind,
+                revert_marker: config.revert_marker,
+            },
+        )?;
+        trace!(
+            archive = %Self::trim_source_file(trim_source).display(),
+            already_target_size = outcome.already_target_size,
+            "measured the ROM of an in-place archive"
+        );
+        Ok(outcome.already_target_size.then_some(outcome))
     }
 
     fn confirm_trim_source_repack(
@@ -1333,15 +1555,17 @@ impl CliApp {
             Ok(false) => {
                 Self::record_trim_failure(
                     state,
+                    trim_source,
                     format!(
                         "--in-place repack declined for `{}`; archive left unchanged",
                         archive.display()
                     ),
+                    None,
                 );
                 false
             }
             Err(error) => {
-                Self::record_trim_failure_with_kind(state, error.to_string(), Some(error.kind()));
+                Self::record_trim_error(state, trim_source, &error);
                 self.emit_running(
                     OperationLabel {
                         command: "trim",
@@ -1386,20 +1610,31 @@ impl CliApp {
         )))
     }
 
-    fn record_trim_failure(state: &mut TrimBatchState, message: String) {
-        Self::record_trim_failure_with_kind(state, message, None);
+    fn record_trim_error(
+        state: &mut TrimBatchState,
+        trim_source: &TrimSource,
+        error: &RomWeaverError,
+    ) {
+        Self::record_trim_failure(state, trim_source, error.to_string(), Some(error.kind()));
     }
 
-    fn record_trim_failure_with_kind(
+    fn record_trim_failure(
         state: &mut TrimBatchState,
-        message: String,
+        trim_source: &TrimSource,
+        mut message: String,
         error_kind: Option<rom_weaver_core::RomWeaverErrorKind>,
     ) {
-        state.failed_count = state.failed_count.saturating_add(1);
-        if state.first_error.is_none() {
-            state.first_error = Some(message);
-            state.first_error_kind = error_kind;
+        let member = Self::trim_source_member(trim_source);
+        if let Some(member) = &member {
+            // The extracted copy is gone by the time the user reads this.
+            message = message.replace(&trim_source.path.display().to_string(), member);
         }
+        state.failures.push(TrimFailure {
+            path: Self::trim_source_file(trim_source).to_path_buf(),
+            member,
+            message,
+            error_kind,
+        });
     }
 
     fn record_trim_outcome(
@@ -1542,7 +1777,8 @@ impl CliApp {
     }
 
     /// Rebuild `archive` from the trimmed contents staged in `repack_root`, writing to a temporary
-    /// sibling file first and renaming over the original so a failed build never destroys it.
+    /// sibling file first and renaming over the original so a failed build never destroys it. A
+    /// symlink keeps pointing at the archive, and the archive keeps its permissions.
     pub(super) fn repack_archive(
         &self,
         archive: &Path,
@@ -1574,11 +1810,12 @@ impl CliApp {
             )));
         }
 
-        let parent = archive
+        let target = fs::canonicalize(archive).unwrap_or_else(|_| archive.to_path_buf());
+        let parent = target
             .parent()
             .map(Path::to_path_buf)
             .unwrap_or_else(|| PathBuf::from("."));
-        let file_name = archive
+        let file_name = target
             .file_name()
             .and_then(|value| value.to_str())
             .unwrap_or("archive");
@@ -1636,7 +1873,10 @@ impl CliApp {
             )));
         }
 
-        if let Err(error) = fs::rename(&temp_output, archive) {
+        if let Ok(metadata) = fs::metadata(&target) {
+            let _ = fs::set_permissions(&temp_output, metadata.permissions());
+        }
+        if let Err(error) = fs::rename(&temp_output, &target) {
             let _ = fs::remove_file(&temp_output);
             return Err(RomWeaverError::Validation(format!(
                 "repack of `{}` could not replace the original archive: {error}",
@@ -1645,6 +1885,46 @@ impl CliApp {
         }
         Ok(())
     }
+}
+
+/// The file and message of one entry of a trim report's `failures`.
+pub(super) fn trim_failure_parts(failure: &Value) -> (String, &str) {
+    let text = |key: &str| failure.get(key).and_then(Value::as_str);
+    let subject = trim_subject(text("path").unwrap_or_default(), text("member"));
+    (subject, text("message").unwrap_or_default())
+}
+
+fn trim_subject(path: &str, member: Option<&str>) -> String {
+    match member {
+        Some(member) => format!("{path} ({member})"),
+        None => path.to_string(),
+    }
+}
+
+/// The closing line of a trim batch with failures. A single file needs none: its failure says it all.
+pub(super) fn trim_failure_summary(details: &Value) -> Option<String> {
+    let count = |key: &str| details.get(key).and_then(Value::as_u64).unwrap_or(0);
+    let processed = count("processed");
+    if processed <= 1 {
+        return None;
+    }
+    let dry_run = details.get("dry_run").and_then(Value::as_bool) == Some(true);
+    let (action, done, unchanged) = if details.get("operation") == Some(&json!("revert")) {
+        ("restore", "restored", "already full size")
+    } else {
+        ("trim", "trimmed", "already trimmed")
+    };
+    let (failed_to, would_be) = if dry_run {
+        ("would fail to", "would be ")
+    } else {
+        ("failed to", "")
+    };
+    Some(format!(
+        "{} of {processed} files {failed_to} {action}; {} {would_be}{done}, {} {unchanged}",
+        count("failed"),
+        count("trimmed"),
+        count("already_target"),
+    ))
 }
 
 /// A staged create reports the sibling it wrote; name the output the user asked for.
@@ -1725,6 +2005,7 @@ pub(super) fn ensure_compress_preserves_inputs(
 }
 
 /// Whether `path` is an XDVDFS image, judged by content. Misnamed or unreadable files are not.
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn is_xdvdfs_image(path: &Path) -> bool {
     File::open(path).is_ok_and(|file| XdvdfsOffsetWrapper::new(BufReader::new(file)).is_ok())
 }

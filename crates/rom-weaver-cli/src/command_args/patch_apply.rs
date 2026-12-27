@@ -278,6 +278,7 @@ archive with one at its root, and you passed no --patch of your own."
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
+            short = 'f',
             long = "compress-format",
             ignore_case = true,
             value_parser = CreateFormatValueParser,
@@ -776,6 +777,31 @@ impl PatchApplyCommand {
         .into_iter()
         .filter_map(|(flag, used)| used.then_some(flag))
         .collect()
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl PatchApplyCommand {
+    /// Why a cheat flag of this run has no cheat to work on, if one does. `weave_cheats` says
+    /// whether a weave brings cheats of its own, which `--cheat-system` and `--game` also serve.
+    pub fn unused_cheat_flag(&self, weave_cheats: bool) -> Option<&'static str> {
+        if self.codes.is_empty() {
+            if self.code_system.is_some() {
+                return Some("--code-system names the console of a --code; add one, or drop it");
+            }
+            if self.code_kind != default_code_kind() {
+                return Some("--code-kind names the scheme of a --code; add one, or drop it");
+            }
+        }
+        if self.cheat_selection.cheats.is_empty() && !weave_cheats {
+            if self.cheat_selection.game.is_some() {
+                return Some("--game picks the game to look a --cheat up in; add one, or drop it");
+            }
+            if self.cheat_selection.cheat_system.is_some() {
+                return Some("--cheat-system names the console of a --cheat; add one, or drop it");
+            }
+        }
+        None
     }
 }
 

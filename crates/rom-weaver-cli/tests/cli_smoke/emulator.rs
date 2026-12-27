@@ -202,15 +202,143 @@ fn test_dry_run_does_not_require_runtime_or_write() {
     let output = temp.child("frame.png");
     let missing_rom = temp.child("missing.nes");
     let missing_runtime = temp.child("missing runtime");
+    let rom = nes(&temp);
     let event = run(
         missing_runtime.path(),
-        missing_rom.path(),
+        &rom,
         &["--dry-run", "--screenshot", output.path().to_str().unwrap()],
         0,
     );
     assert_eq!(event["details"]["dry_run"], true);
     assert_eq!(event["details"]["status"], "planned");
     assert!(!output.path().exists());
+    // The real run refuses these, so the plan does too.
+    let event = run(
+        missing_runtime.path(),
+        missing_rom.path(),
+        &["--dry-run"],
+        1,
+    );
+    assert!(
+        event["error"]["message"]
+            .to_string()
+            .contains("missing.nes")
+    );
+    fs::write(output.path(), b"taken").expect("existing output");
+    let event = run(
+        missing_runtime.path(),
+        &rom,
+        &["--dry-run", "--screenshot", output.path().to_str().unwrap()],
+        1,
+    );
+    assert!(
+        event["error"]["message"]
+            .to_string()
+            .contains("refusing to overwrite")
+    );
+}
+
+#[test]
+fn test_select_needs_an_archive() {
+    let temp = TempDir::new().unwrap();
+    let runtime = runtime(&temp, CAPTURE);
+    let rom = nes(&temp);
+    for extra in [&["-s", "other.nes"][..], &["-s", "other.nes", "--dry-run"]] {
+        let event = run(&runtime, &rom, extra, 1);
+        assert!(
+            event["error"]["message"]
+                .to_string()
+                .contains("--select picks a file inside an archive"),
+            "{event}"
+        );
+    }
+}
+
+/// Packs a runtime as a release archive and returns its path and SHA-256.
+fn runtime_archive(temp: &TempDir, runtime: &Path) -> (String, String) {
+    let encoder = GzEncoder::new(Vec::new(), DeflateCompression::default());
+    let mut builder = tar::Builder::new(encoder);
+    builder.append_dir_all(".", runtime).expect("pack runtime");
+    let bytes = builder.into_inner().unwrap().finish().unwrap();
+    let path = temp.child("runtime.tar.gz");
+    fs::write(path.path(), &bytes).expect("runtime archive");
+    (path.path().to_str().unwrap().to_owned(), sha256(&bytes))
+}
+
+#[test]
+fn emulator_install_archive_replaces_a_damaged_runtime() {
+    let temp = TempDir::new().unwrap();
+    let source = runtime(&temp, "exit 0");
+    let (archive, digest) = runtime_archive(&temp, &source);
+    let installed = temp.path().join("installed");
+    let install = |extra: &[&str], code: i32| {
+        let args = [
+            &[
+                "--json",
+                "emulator",
+                "install",
+                "--runtime-dir",
+                installed.to_str().unwrap(),
+            ],
+            extra,
+        ]
+        .concat();
+        parse_single_json_line(&command_stdout(&args, code))
+    };
+    let from_archive = ["--archive", &archive, "--sha256", &digest];
+    install(&from_archive, 0);
+    let retroarch = installed.join("bin/retroarch");
+    let good = fs::read(&retroarch).unwrap();
+
+    // An intact runtime is kept when nothing asks for another one.
+    let kept = install(&[], 0);
+    assert!(
+        kept["label"].to_string().contains("already installed"),
+        "{kept}"
+    );
+
+    fs::write(&retroarch, b"damaged").unwrap();
+    let hint = install(&[], 1);
+    assert!(
+        hint["error"]["message"]
+            .to_string()
+            .contains("emulator install --force"),
+        "{hint}"
+    );
+    // An archive that fails its check leaves the runtime alone.
+    let wrong = "0".repeat(64);
+    install(&["--archive", &archive, "--sha256", &wrong], 1);
+    assert_eq!(fs::read(&retroarch).unwrap(), b"damaged");
+
+    for extra in [&[][..], &["--force"]] {
+        fs::write(&retroarch, b"damaged").unwrap();
+        let repaired = install(&[&from_archive[..], extra].concat(), 0);
+        assert!(
+            repaired["label"]
+                .to_string()
+                .contains("Installed the emulator runtime"),
+            "{repaired}"
+        );
+        assert_eq!(fs::read(&retroarch).unwrap(), good);
+    }
+    // Nothing is left beside the runtime.
+    let mut names = fs::read_dir(temp.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect::<Vec<_>>();
+    names.sort();
+    assert_eq!(names, ["installed", "runtime", "runtime.tar.gz"]);
+
+    // Other files in the folder are never replaced, even when it also holds a runtime.
+    fs::write(installed.join("notes.txt"), b"mine").unwrap();
+    let refused = install(&[&from_archive[..], &["--force"]].concat(), 1);
+    assert!(
+        refused["error"]["message"]
+            .to_string()
+            .contains("notes.txt"),
+        "{refused}"
+    );
+    assert_eq!(fs::read(installed.join("notes.txt")).unwrap(), b"mine");
 }
 
 fn add_core(runtime: &Path, id: &str, extensions: &[&str], firmware: &[&str]) {

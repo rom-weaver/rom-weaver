@@ -192,7 +192,7 @@ pub(super) fn hack_links_path(database_dir: Option<PathBuf>) -> Option<PathBuf> 
     data_roots(&database_dir)
         .into_iter()
         .map(|root| root.join(HACK_LINKS_FILE))
-        .find(|path| path.is_file())
+        .find(|path| crate::builtin_data::is_file(path))
 }
 
 /// The browser passes the staged file explicitly.

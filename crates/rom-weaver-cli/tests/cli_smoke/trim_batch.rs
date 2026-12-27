@@ -1,4 +1,5 @@
 use super::shared::*;
+use serde_json::json;
 
 #[test]
 fn trim_reports_percent_100_in_json() {
@@ -679,8 +680,8 @@ fn trim_xiso_rebuilds_and_warns_irreversible() {
     );
 }
 
-#[test]
-fn compress_to_xiso_from_xdvdfs_input_runs_trim_with_yes() {
+/// Runs `compress` on an XDVDFS image with an `.xiso` output and checks that it wrote the XISO.
+fn assert_compress_writes_an_xiso(extra_args: &[&str]) {
     let temp = setup_temp_dir();
     let source_tree = temp.child("xiso-source");
     fs::create_dir_all(source_tree.path()).expect("source tree root");
@@ -688,54 +689,32 @@ fn compress_to_xiso_from_xdvdfs_input_runs_trim_with_yes() {
     write_xiso_fixture_from_directory(source_tree.path(), source.path());
     let output = temp.child("out.xiso");
 
-    let stdout = command_stdout(
-        &[
-            "compress",
-            "--input",
-            source.path().to_str().expect("path"),
-            "--output",
-            output.path().to_str().expect("path"),
-            "--yes",
-            "--json",
-        ],
-        0,
-    );
+    let mut args = vec![
+        "compress",
+        "--input",
+        source.path().to_str().expect("path"),
+        "--output",
+        output.path().to_str().expect("path"),
+        "--json",
+    ];
+    args.extend_from_slice(extra_args);
+    let terminal = parse_single_json_line(&command_stdout(&args, 0));
 
-    let terminal = parse_single_json_line(&stdout);
-    assert_eq!(terminal["command"], "trim");
-    assert_eq!(terminal["status"], "succeeded");
-    assert_eq!(terminal["details"]["output_format"], "xiso");
-    assert!(output.path().is_file());
+    assert_eq!(terminal["command"], "compress", "{terminal}");
+    assert_eq!(terminal["format"], "xiso", "{terminal}");
+    assert_eq!(terminal["status"], "succeeded", "{terminal}");
+    let written = fs::read(output.path()).expect("xiso output");
+    assert_eq!(&written[32 * 2048..][..20], b"MICROSOFT*XBOX*MEDIA");
 }
 
 #[test]
-fn compress_to_xiso_from_xdvdfs_input_without_yes_suggests_trim_and_writes_nothing() {
-    let temp = setup_temp_dir();
-    let source_tree = temp.child("xiso-source");
-    fs::create_dir_all(source_tree.path()).expect("source tree root");
-    let source = temp.child("source.iso");
-    write_xiso_fixture_from_directory(source_tree.path(), source.path());
-    let output = temp.child("out.xiso");
+fn compress_to_xiso_from_xdvdfs_input_writes_it_with_yes() {
+    assert_compress_writes_an_xiso(&["--yes"]);
+}
 
-    let stdout = command_stdout(
-        &[
-            "compress",
-            "--input",
-            source.path().to_str().expect("path"),
-            "--output",
-            output.path().to_str().expect("path"),
-            "--json",
-        ],
-        1,
-    );
-
-    let terminal = parse_single_json_line(&stdout);
-    assert_eq!(terminal["command"], "compress");
-    assert_eq!(terminal["status"], "failed");
-    let text = terminal.to_string();
-    assert!(text.contains("`trim` can write the XISO"), "{text}");
-    assert!(text.contains("--yes"), "{text}");
-    assert!(!output.path().exists());
+#[test]
+fn compress_to_xiso_from_xdvdfs_input_writes_it_without_yes() {
+    assert_compress_writes_an_xiso(&[]);
 }
 
 #[test]
@@ -793,13 +772,9 @@ fn trim_xiso_revert_is_rejected() {
     );
 }
 
-/// The failure label a single rejected trim input reports around the engine's message.
-fn rejected_trim_label(source: &Path, dry_run: bool, message: &str) -> String {
-    let verb = if dry_run { "trim simulation" } else { "trim" };
-    format!(
-        "{verb} completed with failures; processed=1 trimmed=0 already_trimmed=0 failed=1 skipped_unsupported=0; first_error={}: validation failed: {message}",
-        source.display()
-    )
+/// The failure label a single rejected trim input reports: its path, then the engine's message.
+fn rejected_trim_label(source: &Path, message: &str) -> String {
+    format!("{}: validation failed: {message}", source.display())
 }
 
 /// One of each GameCube/Wii disc form trim used to convert to RVZ: a raw `.iso`, a `.gcm` copy of
@@ -2773,7 +2748,6 @@ fn trim_output_container_must_be_valid_for_the_input_type() {
                 message,
                 rejected_trim_label(
                     source.path(),
-                    dry_run,
                     &format!(
                         "{label} is not a valid trim output for NDS/DSi ROMs: `{}` must end in one of .zip, .7z, or be a plain name such as `.nds` that writes the trimmed file itself",
                         output.path().display()
@@ -2943,7 +2917,6 @@ fn trim_3ds_output_accepts_only_the_z3ds_descriptor_extensions_that_match_the_pa
                     terminal["label"].as_str().expect("label"),
                     rejected_trim_label(
                         rom_3ds.path(),
-                        dry_run,
                         &format!(
                             "`{}` is not a valid trim output for 3DS ROMs: the Z3DS name `.{extension}` marks a different 3DS file type than this trimmed image, so a Z3DS output must end in .z3ds or {descriptor} for the {payload} image in this file",
                             output.path().display()
@@ -3007,7 +2980,6 @@ fn trim_3ds_output_rejects_a_descriptor_extension_when_the_payload_is_unrecogniz
         terminal["label"].as_str().expect("label"),
         rejected_trim_label(
             rom_3ds.path(),
-            true,
             &format!(
                 "`{}` is not a valid trim output for 3DS ROMs: the Z3DS name `.zcci` marks a different 3DS file type than this trimmed image, so a Z3DS output must end in .z3ds",
                 output.path().display()
@@ -3036,7 +3008,6 @@ fn trim_xiso_into_chd_is_rejected_before_writing() {
                 terminal["label"].as_str().expect("label"),
                 rejected_trim_label(
                     xiso.path(),
-                    dry_run,
                     &format!(
                         "`{}` is an Xbox XISO image, which cannot be stored as CHD: `{}` must end in .xiso, .zip, or .7z",
                         xiso.path().display(),
@@ -3798,4 +3769,411 @@ fn probe_trim_members_ends_the_nested_pass_at_the_first_needed_archive() {
         0,
     );
     assert_eq!(nested_member_lines(&trim.stderr).len(), 2);
+}
+
+/// A GBA ROM with `data` bytes of content, padded with 0xFF to `size`.
+fn write_padded_gba(path: &Path, data: usize, size: usize) {
+    let mut rom = vec![0x5A_u8; data];
+    rom.resize(size, 0xFF);
+    fs::write(path, rom).expect("GBA fixture");
+}
+
+fn path_str(path: &Path) -> &str {
+    path.to_str().expect("UTF-8 path")
+}
+
+fn file_names(directory: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(directory)
+        .expect("directory")
+        .map(|entry| {
+            let name = entry.expect("entry").file_name();
+            name.into_string().expect("UTF-8 name")
+        })
+        .collect();
+    names.sort();
+    names
+}
+
+/// The human stderr of a run, without colour or progress lines.
+fn human_stderr(args: &[&str], code: i32) -> String {
+    let args = [args, &["--no-progress"]].concat();
+    let output = command_output_with_env(&args, &[], code);
+    assert!(output.stdout.is_empty(), "{output:?}");
+    String::from_utf8(output.stderr).expect("UTF-8 stderr")
+}
+
+#[test]
+fn trim_of_a_folder_runs_again_without_touching_its_own_outputs() {
+    let temp = setup_temp_dir();
+    let lib = temp.child("lib");
+    fs::create_dir_all(lib.path()).expect("mkdir");
+    write_padded_gba(lib.child("a.gba").path(), 5000, 0x4000);
+    write_padded_gba(lib.child("b.gba").path(), 6000, 0x4000);
+    let lib_s = path_str(lib.path());
+    let output = |name: &str| lib.child(name).path().display().to_string();
+    run_single_json_event(&["trim", lib_s, "--json"], 0);
+    // An edit shows whether a later run writes the output again.
+    fs::write(lib.child("a.trim.gba").path(), b"edited").expect("edit");
+
+    let kept = json!([output("a.trim.gba"), output("b.trim.gba")]);
+    for flags in [&["--json"][..], &["--dry-run", "--json"][..]] {
+        let args = [&["trim", lib_s], flags].concat();
+        let report = run_single_json_event(&args, 0);
+        let details = &report["details"];
+        assert_eq!(report["status"], "succeeded");
+        assert_eq!(details["processed"], 2);
+        assert_eq!(details["trimmed"], 0);
+        assert_eq!(details["already_target"], 2);
+        assert_eq!(details["kept_outputs"], kept);
+        assert_eq!(details["skipped_outputs"], kept);
+        assert_eq!(
+            details["warnings"],
+            json!([format!(
+                "2 output(s) already exist and were left as they are; pass --force to write them again: `{}`, `{}`",
+                output("a.trim.gba"),
+                output("b.trim.gba")
+            )])
+        );
+    }
+    let stderr = human_stderr(&["trim", lib_s], 0);
+    assert!(
+        stderr.contains("warning: 2 output(s) already exist"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("trim: no files written"), "{stderr}");
+    assert_eq!(
+        fs::read(lib.child("a.trim.gba").path()).expect("kept output"),
+        b"edited"
+    );
+
+    // A new ROM is trimmed on the next run.
+    write_padded_gba(lib.child("c.gba").path(), 7000, 0x4000);
+    let report = run_single_json_event(&["trim", lib_s, "--json"], 0);
+    assert_eq!(report["details"]["processed"], 3);
+    assert_eq!(report["details"]["trimmed"], 1);
+    assert_eq!(report["details"]["already_target"], 2);
+
+    let report = run_single_json_event(&["trim", lib_s, "--force", "--json"], 0);
+    assert_eq!(report["details"]["trimmed"], 3);
+    assert_eq!(report["details"].get("kept_outputs"), None);
+    assert_eq!(
+        report["details"]["skipped_outputs"],
+        json!([
+            output("a.trim.gba"),
+            output("b.trim.gba"),
+            output("c.trim.gba")
+        ])
+    );
+    assert!(
+        report["details"]["warnings"][0]
+            .as_str()
+            .expect("warning")
+            .starts_with("3 file(s) were not used as input because they are the outputs"),
+        "{report}"
+    );
+    assert_eq!(
+        fs::read(lib.child("a.trim.gba").path()).expect("forced output"),
+        vec![0x5A_u8; 5000]
+    );
+    assert_eq!(
+        file_names(lib.path()),
+        [
+            "a.gba",
+            "a.trim.gba",
+            "b.gba",
+            "b.trim.gba",
+            "c.gba",
+            "c.trim.gba"
+        ]
+    );
+}
+
+#[test]
+fn trim_of_a_folder_runs_again_with_revert_and_custom_extensions() {
+    for (flags, output) in [
+        (&["--revert"][..], "game.untrim.gba"),
+        (&["--extension", "small.{ext}"][..], "game.small.gba"),
+        (&["--extension", "zip"][..], "game.zip"),
+        (&["--extension", "bak"][..], "game.bak"),
+    ] {
+        let temp = setup_temp_dir();
+        let lib = temp.child("lib");
+        fs::create_dir_all(lib.path()).expect("mkdir");
+        write_padded_gba(lib.child("game.gba").path(), 5000, 5100);
+        let args = [&["trim", path_str(lib.path()), "--json"], flags].concat();
+        assert_eq!(run_single_json_event(&args, 0)["details"]["trimmed"], 1);
+        let first = fs::read(lib.child(output).path()).expect("output");
+        let again = run_single_json_event(&args, 0);
+        assert_eq!(again["details"]["processed"], 1, "{output}");
+        assert_eq!(again["details"]["trimmed"], 0, "{output}");
+        assert_eq!(
+            again["details"]["kept_outputs"],
+            json!([lib.child(output).path().display().to_string()])
+        );
+        assert_eq!(
+            fs::read(lib.child(output).path()).expect("output"),
+            first,
+            "{output}"
+        );
+        let mut expected = ["game.gba", output];
+        expected.sort_unstable();
+        assert_eq!(file_names(lib.path()), expected);
+    }
+}
+
+/// An `.iso` trimmed to `.xiso` writes a name that trims to itself.
+#[test]
+fn trim_of_an_xiso_folder_runs_again_without_replacing_a_same_named_original() {
+    let temp = setup_temp_dir();
+    let tree = temp.child("tree");
+    let lib = temp.child("lib");
+    fs::create_dir_all(tree.path()).expect("mkdir");
+    fs::create_dir_all(lib.path()).expect("mkdir");
+    fs::write(tree.child("default.xbe").path(), [7_u8; 4096]).expect("xbe");
+    write_xiso_fixture_from_directory(tree.path(), lib.child("game.iso").path());
+    let args = [
+        "trim",
+        path_str(lib.path()),
+        "--extension",
+        "xiso",
+        "--json",
+    ];
+    run_single_json_event(&args, 0);
+    let first = fs::read(lib.child("game.xiso").path()).expect("output");
+    let again = run_single_json_event(&args, 0);
+    assert_eq!(again["details"]["processed"], 1);
+    assert_eq!(again["details"]["already_target"], 1);
+    // `game.xiso` may be an original, so --force does not replace it.
+    let forced = run_single_json_event(&[&args[..], &["--force"]].concat(), 1);
+    assert!(
+        forced["label"]
+            .as_str()
+            .expect("label")
+            .contains("would overwrite input"),
+        "{forced}"
+    );
+    assert_eq!(
+        fs::read(lib.child("game.xiso").path()).expect("output"),
+        first
+    );
+}
+
+#[test]
+fn trim_never_drops_a_file_that_only_looks_like_an_output() {
+    let temp = setup_temp_dir();
+    let lib = temp.child("lib");
+    fs::create_dir_all(lib.path()).expect("mkdir");
+    let rom = lib.child("a.gba");
+    let output = lib.child("a.trim.gba");
+    write_padded_gba(rom.path(), 5000, 0x4000);
+    write_padded_gba(output.path(), 6000, 0x4000);
+
+    // Named files keep the refusals, and nothing is written.
+    let before = fs::read(output.path()).expect("output");
+    let label = |args: &[&str]| {
+        run_single_json_event(&[&["trim", "--json"], args].concat(), 1)["label"]
+            .as_str()
+            .expect("label")
+            .to_string()
+    };
+    let both = label(&[path_str(rom.path()), path_str(output.path())]);
+    assert!(both.contains("would overwrite input"), "{both}");
+    let one = label(&[path_str(rom.path())]);
+    assert!(one.contains("refusing to overwrite"), "{one}");
+    assert_eq!(fs::read(output.path()).expect("output"), before);
+
+    // Without its source, the same name is an ordinary ROM.
+    fs::remove_file(rom.path()).expect("remove");
+    let report = run_single_json_event(&["trim", path_str(lib.path()), "--json"], 0);
+    assert_eq!(report["details"]["trimmed"], 1);
+    assert_eq!(report["details"].get("skipped_outputs"), None);
+    assert!(lib.child("a.trim.trim.gba").path().exists());
+
+    // Two archives that name each other's output are both originals: neither is dropped.
+    let swapped = temp.child("swapped");
+    fs::create_dir_all(swapped.path()).expect("mkdir");
+    for (archive, member) in [("a.zip", "b.gba"), ("b.zip", "a.gba")] {
+        write_padded_gba(temp.child(member).path(), 5000, 0x4000);
+        pack_archive(swapped.child(archive).path(), &[temp.child(member).path()]);
+    }
+    let swapped = label(&[path_str(swapped.path()), "--extension", "zip"]);
+    assert!(swapped.contains("would overwrite input"), "{swapped}");
+}
+
+#[test]
+fn trim_hides_filter_from_help_but_still_accepts_it() {
+    let help = String::from_utf8(command_stdout(&["trim", "--help"], 0)).expect("UTF-8");
+    assert!(!help.contains("--filter"), "{help}");
+    assert!(help.contains("--no-filter"), "{help}");
+    let temp = setup_temp_dir();
+    let rom = temp.child("a.gba");
+    write_padded_gba(rom.path(), 5000, 0x4000);
+    let report = run_single_json_event(
+        &["trim", path_str(rom.path()), "--filter", "rom", "--json"],
+        0,
+    );
+    assert_eq!(report["details"]["trimmed"], 1);
+    let refused = run_single_json_event(
+        &["trim", path_str(rom.path()), "--filter", "patch", "--json"],
+        1,
+    );
+    assert_eq!(
+        refused["label"],
+        "validation failed: trim does not support a patch-only archive filter; omit --filter, or use --no-filter to consider every file"
+    );
+}
+
+#[test]
+fn trim_reports_every_failed_file() {
+    let temp = setup_temp_dir();
+    let lib = temp.child("lib");
+    fs::create_dir_all(lib.path()).expect("mkdir");
+    let bad = [lib.child("a.nds"), lib.child("b.nds")];
+    for rom in &bad {
+        fs::write(rom.path(), [1_u8; 100]).expect("bad ROM");
+    }
+    write_padded_gba(lib.child("c.gba").path(), 5000, 0x4000);
+    let reason = |rom: &assert_fs::fixture::ChildPath| {
+        format!(
+            "input is too small to contain a valid NDS/DSi header: `{}`",
+            rom.path().display()
+        )
+    };
+    let error_line = |rom: &assert_fs::fixture::ChildPath| {
+        format!("error: {}: {}", rom.path().display(), reason(rom))
+    };
+
+    assert_eq!(
+        human_stderr(&["trim", path_str(bad[0].path())], 1).trim_end(),
+        error_line(&bad[0])
+    );
+    let lib_s = path_str(lib.path());
+    assert_eq!(
+        human_stderr(&["trim", lib_s, "--dry-run"], 1)
+            .lines()
+            .collect::<Vec<_>>(),
+        [
+            error_line(&bad[0]),
+            error_line(&bad[1]),
+            "2 of 3 files would fail to trim; 1 would be trimmed, 0 already trimmed".to_string(),
+        ]
+    );
+    let report = run_single_json_event(&["trim", lib_s, "--json"], 1);
+    assert_eq!(
+        report["label"],
+        format!(
+            "2 of 3 files failed to trim; 1 trimmed, 0 already trimmed; first failure: {}: validation failed: {}",
+            bad[0].path().display(),
+            reason(&bad[0])
+        )
+    );
+    let details = &report["details"];
+    assert_eq!(details["failed"], 2);
+    assert_eq!(details["trimmed"], 1);
+    assert_eq!(details["changed"], 1);
+    assert_eq!(
+        details["failures"],
+        json!(
+            bad.iter()
+                .map(|rom| json!({
+                    "path": rom.path().display().to_string(),
+                    "message": format!("validation failed: {}", reason(rom)),
+                    "error_kind": "validation",
+                }))
+                .collect::<Vec<_>>()
+        )
+    );
+
+    // A ROM inside an archive is named by the archive, not by its deleted temporary copy.
+    let archive = temp.child("bad.zip");
+    pack_archive(archive.path(), &[bad[0].path()]);
+    let report = run_single_json_event(&["trim", path_str(archive.path()), "--json"], 1);
+    assert_eq!(
+        report["details"]["failures"],
+        json!([{
+            "path": archive.path().display().to_string(),
+            "member": "a.nds",
+            "message": "validation failed: input is too small to contain a valid NDS/DSi header: `a.nds`",
+            "error_kind": "validation",
+        }])
+    );
+    assert_eq!(
+        human_stderr(&["trim", path_str(archive.path())], 1).trim_end(),
+        format!(
+            "error: {} (a.nds): input is too small to contain a valid NDS/DSi header: `a.nds`",
+            archive.path().display()
+        )
+    );
+}
+
+#[test]
+fn trim_reports_the_trimmed_count_under_one_name() {
+    let temp = setup_temp_dir();
+    let rom = temp.child("a.gba");
+    write_padded_gba(rom.path(), 5000, 0x4000);
+    let dry = run_single_json_event(&["trim", path_str(rom.path()), "--dry-run", "--json"], 0);
+    assert_eq!(dry["details"]["trimmed"], 1);
+    assert_eq!(dry["details"]["would_change"], 1);
+    let real = run_single_json_event(&["trim", path_str(rom.path()), "--json"], 0);
+    assert_eq!(real["details"]["trimmed"], 1);
+    assert_eq!(real["details"]["changed"], 1);
+}
+
+#[test]
+fn trim_in_place_leaves_an_archive_with_nothing_to_trim_alone() {
+    let temp = setup_temp_dir();
+    let rom = temp.child("game.gba");
+    let note = temp.child("readme.txt");
+    let archive = temp.child("game.zip");
+    fs::write(rom.path(), [0x5A_u8; 5000]).expect("rom");
+    fs::write(note.path(), b"keep me").expect("note");
+    pack_archive(archive.path(), &[rom.path(), note.path()]);
+    // A trailing byte survives only when the archive is not rebuilt.
+    let mut bytes = fs::read(archive.path()).expect("archive");
+    let comment_length = bytes.len() - 2;
+    bytes[comment_length] = 1;
+    bytes.push(b'!');
+    fs::write(archive.path(), &bytes).expect("archive comment");
+
+    // The other file would need --yes, but only for a rebuild.
+    for flags in [&["--json"][..], &["--json", "--revert-marker"][..]] {
+        let args = [&["trim", "--in-place", path_str(archive.path())], flags].concat();
+        let report = run_single_json_event(&args, 0);
+        assert_eq!(report["details"]["already_target"], 1);
+        assert_eq!(report["details"]["trimmed"], 0);
+        assert_eq!(fs::read(archive.path()).expect("archive"), bytes);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn trim_in_place_repack_keeps_the_archive_mode_and_symlink() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let temp = setup_temp_dir();
+    let rom = temp.child("game.gba");
+    let archive = temp.child("game.zip");
+    let link = temp.child("link.zip");
+    write_padded_gba(rom.path(), 5000, 0x4000);
+    pack_archive(archive.path(), &[rom.path()]);
+    fs::set_permissions(archive.path(), fs::Permissions::from_mode(0o600)).expect("mode");
+    std::os::unix::fs::symlink("game.zip", link.path()).expect("symlink");
+
+    let report = run_single_json_event(&["trim", "--in-place", path_str(link.path()), "--json"], 0);
+    assert_eq!(report["details"]["trimmed"], 1);
+    let metadata = fs::symlink_metadata(link.path()).expect("link");
+    assert!(metadata.file_type().is_symlink());
+    let mode = fs::metadata(archive.path())
+        .expect("archive")
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o600);
+    assert_eq!(
+        archive_files(archive.path(), temp.child("out").path()),
+        std::collections::BTreeMap::from([(PathBuf::from("game.gba"), vec![0x5A_u8; 5000])])
+    );
+    assert_eq!(
+        file_names(temp.path()),
+        ["game.gba", "game.zip", "link.zip", "out"]
+    );
 }

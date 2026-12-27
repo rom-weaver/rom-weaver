@@ -959,3 +959,46 @@ fn a_patch_conversion_refuses_what_does_not_fit_a_patch() {
     );
     assert!(!temp.child("new").path().exists());
 }
+
+#[test]
+fn a_sheet_output_named_like_its_track_is_refused_before_anything_is_written() {
+    let temp = setup_temp_dir();
+    let iso = temp.child("disc.iso");
+    fs::write(iso.path(), cd_iso(20)).expect("iso");
+    let needle = "would hold both the disc sheet and a track";
+    for name in ["game.bin", "GAME.BIN"] {
+        refused(
+            iso.path(),
+            temp.child(name).path(),
+            &["--format", "cue"],
+            needle,
+        );
+    }
+
+    // `--force` replaces an older output, never one half of the set with the other.
+    let occupied = temp.child("occupied.bin");
+    fs::write(occupied.path(), b"keep").expect("occupied");
+    for extra in [
+        vec!["--format", "cue", "--force"],
+        vec!["--format", "cue", "--force", "--dry-run"],
+    ] {
+        let report = convert(iso.path(), occupied.path(), &extra, 1);
+        assert!(
+            report["label"].as_str().expect("label").contains(needle),
+            "{report}"
+        );
+        assert_eq!(fs::read(occupied.path()).expect("kept"), b"keep");
+    }
+
+    // A container's tracks are known only when the conversion runs.
+    let (cue, _) = write_two_track_cue(&temp, "source");
+    let chd = temp.child("source.chd");
+    converted(&cue, chd.path());
+    let output = temp.child("out/game.bin");
+    let report = convert(chd.path(), output.path(), &["--format", "cue"], 1);
+    assert!(
+        report["label"].as_str().expect("label").contains(needle),
+        "{report}"
+    );
+    assert!(!temp.child("out").path().exists());
+}

@@ -325,7 +325,7 @@ impl CliApp {
             no_ignore = args.no_ignore,
             no_nested_extract = args.no_nested_extract,
             checksum_algorithms = args.checksum.len(),
-            threads = %args.threads,
+            threads = %args.threading.threads,
             "starting ingest command"
         );
         let IngestCommand {
@@ -343,7 +343,7 @@ impl CliApp {
             split_bin,
             checksum,
             force,
-            threads,
+            threading: ThreadArgs { threads },
         } = args;
         if let Some(invalid) = preserve_nested_formats.iter().find(|name| {
             !self
