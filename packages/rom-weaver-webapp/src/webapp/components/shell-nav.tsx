@@ -24,8 +24,11 @@ type WorkflowTab = {
   id: string;
   /** Full name: Find, the document title, and the page heading use it. */
   label: string;
+  /** The label's catalog entry; the English `label` stands in without one. */
+  labelId?: MessageId;
   /** Short name for the nav, where the group heading already carries the noun. */
   railLabel?: string;
+  railLabelId?: MessageId;
 };
 type NavGroup = "cheats" | "files" | "patches" | "project" | "roms";
 
@@ -38,7 +41,7 @@ const NAV_GROUP_TITLES: Record<NavGroup, MessageId> = {
 };
 
 /** A page that opens a workflow view at its own URL. Its nav row is a plain link. */
-type WorkflowEntryLink = Pick<WorkflowTab, "href" | "icon" | "label"> & {
+type WorkflowEntryLink = Pick<WorkflowTab, "href" | "icon" | "label" | "labelId"> & {
   /** The tab whose row this one follows. Without it the row sits under Cheats. */
   after?: string;
   id: keyof typeof WORKFLOW_ENTRY_ROUTES;
@@ -69,6 +72,17 @@ type NavEntry = {
   trailing?: ReactNode;
 };
 type NavSectionData = { entries: NavEntry[]; id: string; title: string; content?: ReactNode };
+
+/** The same tabs or entry links with their names in the reader's language. */
+const localizeNavLabels = <Item extends Pick<WorkflowTab, "label" | "labelId" | "railLabel" | "railLabelId">>(
+  items: readonly Item[],
+  localizer: Localizer,
+): Item[] =>
+  items.map((item) => ({
+    ...item,
+    label: item.labelId ? localizer.message(item.labelId) : item.label,
+    railLabel: item.railLabelId ? localizer.message(item.railLabelId) : item.railLabel,
+  }));
 
 /**
  * The full name, when it is safe to use as the accessible name of a row that
@@ -342,4 +356,4 @@ const MenuSheet = ({
 };
 
 export type { NavEntry, NavGroup, NavSectionData, WorkflowEntryLink, WorkflowTab };
-export { activateOnClick, MenuSheet, NAV_GROUP_TITLES, PhoneDock, SideNav, fullNameFor };
+export { activateOnClick, localizeNavLabels, MenuSheet, NAV_GROUP_TITLES, PhoneDock, SideNav, fullNameFor };

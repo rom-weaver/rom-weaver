@@ -86,8 +86,14 @@ describe("ui catalog", () => {
     expect(pt.messageCount("ui.extract.downloadFiles", 3)).toBe("Baixar 3 arquivos como ZIP");
     expect(pt.message("ui.errorRecovery.memory")).toMatch(/^Feche outras abas/);
     expect(pt.message("ui.step.apply")).toBe("Aplicar");
-    // Other pages are not translated yet, so they read as English rather than a raw id.
+    // The short menu label is the same word in both languages.
     expect(pt.message("ui.nav.docs")).toBe(en.message("ui.nav.docs"));
+    expect(pt.message("ui.docs.chooseCompressedDisc")).toBe("Escolher um arquivo CHD ou RVZ");
+    expect(pt.message("ui.docs.toolApply")).toBe("Aplicar patches em ROMs");
+    expect(pt.message("error.PATCH_TARGET_MISMATCH")).toBe(
+      "Este patch foi feito para outra ROM. Escolha a ROM que ele espera.",
+    );
+    expect(pt.message("ui.settings.title")).toBe("Configurações");
   });
 
   it("translates the chrome for es/de instead of echoing English", () => {
@@ -117,7 +123,7 @@ describe("ui catalog", () => {
     const es = createLocalizer("es");
     const de = createLocalizer("de");
     expect(getSettingsFieldLabel("accent", es)).toBe("Color de acento");
-    expect(getSettingsFieldLabel("weavePackage", es)).toBe("Paquete");
+    expect(getSettingsFieldLabel("weavePackage", es)).toBe("Qué incluye un weave compartido");
     expect(getSettingsFieldLabel("emulatorSaveStorageEnabled", de)).toBe(
       "Emulator-Spielstände auf diesem Gerät speichern",
     );
@@ -134,6 +140,12 @@ describe("messageCount", () => {
     // Spanish selects a distinct plural form and translates instead of echoing English.
     expect(es.messageCount("ui.patch.offCount", 1)).toMatch(/^1 parche está/);
     expect(es.messageCount("ui.patch.offCount", 2)).toMatch(/^2 parches están/);
+  });
+
+  it("counts one Find result in the singular", () => {
+    const en = createLocalizer("en");
+    expect(en.messageCount("ui.find.resultCount", 1)).toBe("1 result");
+    expect(en.messageCount("ui.find.resultCount", 2)).toBe("2 results");
   });
 
   it("states the real number of games that share a save layout", () => {

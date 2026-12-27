@@ -31,6 +31,8 @@ An archive can produce several results. Each result names its member so you can 
 
 An unknown ROM shows one neutral **No match** notice above its card, with its checksums still listed. It means no matching checksum was found in the available data. It does not prove that your file is corrupt. Homebrew, modified ROMs, and unlisted releases can be unknown.
 
+A matched ROM also lists **ROM hack websites**. Links go to pages about that game, or to site searches when no page is known. The links open in a new tab.
+
 If several records share the checksums, read every candidate. If identification data could not load, check your connection and select **Retry identification**. When only some ROMs in an archive could not be classified, the matched ones still show their results, and Retry identification runs the archive again.
 
 <figure class="docs-screenshot">
@@ -72,7 +74,7 @@ Open **ROM header** below the results to read a ROM's own header. To change one,
 2. Open **Make a RetroArch playlist** below the results.
 3. Enter the **Database name**: RetroArch's name for the system, such as `Nintendo - Super Nintendo Entertainment System`. The playlist file takes this name.
 4. Enter the **Folder on the device**: the folder these files are in on the device that runs RetroArch, such as `/storage/roms/snes`.
-5. Select **Download**, then copy the `.lpl` file into RetroArch's playlists folder.
+5. Select **Download `<database name>.lpl`**, then copy the `.lpl` file into RetroArch's playlists folder.
 
 Each game appears under the name Identify found. Identify cannot name a file with no match. It also cannot name one with differently named matches, or one without exactly one ROM. The drawer lists those files and keeps the download off. Select **Replace the ROMs** and add the files without them, or select **List them under their file names**.
 

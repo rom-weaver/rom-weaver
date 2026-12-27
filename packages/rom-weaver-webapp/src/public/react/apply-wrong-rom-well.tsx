@@ -4,6 +4,9 @@ import type { MessageId } from "../../presentation/localization/catalog.ts";
 import type { WrongRomAllowance, WrongRomRecovery } from "./apply-wrong-rom.ts";
 import { resolveAssetUrl } from "./asset-url.ts";
 import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "./settings-context.tsx";
+import { guideLink } from "./workflow-guides.ts";
+
+const FIX_CHECKSUM_GUIDE = "docs/fix-checksum-errors";
 
 type Phase = "idle" | "confirming" | "accepted";
 
@@ -62,6 +65,7 @@ const WrongRomActions = ({ recovery }: { recovery: WrongRomRecovery }) => {
   const localizer = useUiLocalizer();
   const assetBaseUrl = useRomWeaverAssetBaseUrl();
   const { always, anywayRef, backRef, confirm, goBack, open, phase, setAlways } = usePatchAnywayChoice(recovery);
+  const help = guideLink(FIX_CHECKSUM_GUIDE, localizer.message("ui.wrongRom.help"), localizer);
   return (
     <>
       <RecoveryNote phase={phase} recovery={recovery} />
@@ -129,11 +133,12 @@ const WrongRomActions = ({ recovery }: { recovery: WrongRomRecovery }) => {
       </div>
       <a
         className="pfault-help"
-        href={resolveAssetUrl(assetBaseUrl, "docs/fix-checksum-errors")}
+        href={resolveAssetUrl(assetBaseUrl, FIX_CHECKSUM_GUIDE)}
+        hrefLang={help.hrefLang}
         rel="noreferrer"
         target="_blank"
       >
-        {localizer.message("ui.wrongRom.help")}
+        {help.text}
       </a>
     </>
   );

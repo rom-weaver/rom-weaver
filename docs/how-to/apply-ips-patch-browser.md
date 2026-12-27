@@ -31,7 +31,7 @@ A ZIP or 7z that holds either file works as it is.
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches).
 2. Drop the ROM and the `.ips` file into **Inputs**, or choose **Add files**.
 3. Wait for **Checksumming** to finish.
-4. [Check the ROM yourself](#check-the-rom-yourself). The patch card's **Checks** line shows **IPS** and **Ready, not checked** for any ROM. The patch has no checksum to compare.
+4. [Check the ROM yourself](#check-the-rom-yourself). The patch card's **Checks** line shows **Ready, not checked** for any ROM, because the patch has no checksum to compare. In **Simple** view it also shows **IPS**.
 5. Choose **Apply & download** and save the patched ROM.
 
 The download is named after the ROM and the patch, such as `game [hack].sfc`. Your original ROM stays unchanged. [Choose the output and apply](apply-rom-patches.md#choose-the-output-and-apply) covers the filename, ZIP or 7z output, and other options.
@@ -78,7 +78,7 @@ An IPS patch cannot start a change at or beyond 16 MiB. Patches for larger files
 
 ## Try it with practice files
 
-1. Save [hello-world.nes](https://rom-weaver.com/hello-world.nes), a small homebrew ROM, and [hello-to-rom.ips](../samples/practice-patches/hello-to-rom.ips), a 18-byte patch.
+1. Save [hello-world.nes](https://rom-weaver.com/hello-world.nes), a small homebrew ROM, and [hello-to-rom.ips](../samples/practice-patches/hello-to-rom.ips), an 18-byte patch.
 2. Add both to [Apply](https://rom-weaver.com/apply-rom-patches).
 3. Compare the ROM card's CRC32 with `3e30b9b3` yourself. The IPS patch cannot check it for you.
 4. Choose **Apply & download**.

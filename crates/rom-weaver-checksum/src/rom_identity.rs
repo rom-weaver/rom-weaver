@@ -188,6 +188,21 @@ pub fn detect_rom_identity(prefix: &[u8], total_len: u64, extension: Option<&str
     RomIdentity::default()
 }
 
+/// The game's product code in `prefix` (the first bytes of a decoded disc image), for the systems
+/// whose discs name one: PlayStation and PlayStation 2.
+pub fn detect_disc_game_code(prefix: &[u8]) -> Option<String> {
+    let SectorFraming {
+        frame, data_offset, ..
+    } = SectorFraming::detect(prefix);
+    let code = platform_detection::playstation_disc_code(&PrefixDisc {
+        bytes: prefix,
+        frame,
+        data_offset,
+    });
+    trace!(?code, "disc product code");
+    code
+}
+
 /// A streaming sink that captures the first ≤[`DETECT_PREFIX_BYTES`] of a byte
 /// stream for identity detection, independent of any checksum being computed over
 /// the same bytes. Feed it alongside a [`crate::StreamingChecksum`] /

@@ -503,6 +503,7 @@ function collectRomWeaverSourceInputPaths(
   }
   if (command.type === "identify" || command.type === "ingest") {
     pushPathValues(paths, command.args.database);
+    pushPathValue(paths, command.args.hack_links);
   }
 }
 

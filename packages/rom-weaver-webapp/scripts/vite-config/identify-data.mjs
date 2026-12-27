@@ -62,6 +62,7 @@ const identifyChecksumRouterEntries = identifyDataIndex.checksumRoutes
 // The title index rides with the default packs for the same reason as the
 // router: the cross-platform name search needs it before any pack is loaded.
 const identifyTitleIndexEntries = identifyDataIndex.titleIndex ? [identifyPackEntry(identifyDataIndex.titleIndex)] : [];
+const identifyHackLinkEntries = identifyDataIndex.hackLinks ? [identifyPackEntry(identifyDataIndex.hackLinks)] : [];
 const identifyDefaultPackGroup = {
   id: "default",
   label: "Built-in systems",
@@ -70,6 +71,7 @@ const identifyDefaultPackGroup = {
     ...identifyCheatEntriesForSlugs(identifyPackGroups.defaultSystems.map((system) => system.slug)),
     ...identifyChecksumRouterEntries,
     ...identifyTitleIndexEntries,
+    ...identifyHackLinkEntries,
   ],
   required: true,
 };

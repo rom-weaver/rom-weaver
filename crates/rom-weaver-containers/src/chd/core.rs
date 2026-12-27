@@ -613,11 +613,11 @@ impl ChdContainerHandler {
         parent: Option<&Path>,
         header: ChdHeader,
         media_kind: ChdMediaKind,
-    ) -> rom_weaver_checksum::RomIdentity {
+    ) -> (rom_weaver_checksum::RomIdentity, Option<String>) {
         let frame_bytes = match media_kind {
             ChdMediaKind::CdRom | ChdMediaKind::GdRom => Some(Self::CD_FRAME_BYTES as usize),
             ChdMediaKind::Raw | ChdMediaKind::HardDisk | ChdMediaKind::Dvd => None,
-            ChdMediaKind::Av => return rom_weaver_checksum::RomIdentity::default(),
+            ChdMediaKind::Av => return Default::default(),
         };
         // With subcode interleaved, the raw prefix must be proportionally larger
         // than the user-data prefix the detector needs.
@@ -663,7 +663,7 @@ impl ChdContainerHandler {
             Ok(prefix) => prefix,
             Err(error) => {
                 trace!(%error, "chd probe: decoded prefix read failed; skipping identity");
-                return rom_weaver_checksum::RomIdentity::default();
+                return Default::default();
             }
         };
         let (user_data, user_total_len, extension) = match frame_bytes {
@@ -696,7 +696,8 @@ impl ChdContainerHandler {
             trace!(detected = ?identity.disc_format, "chd probe: GD-ROM metadata overrides sniffed medium");
             identity.disc_format = Some(rom_weaver_checksum::DiscFormat::GdRom);
         }
-        identity
+        let game_code = rom_weaver_checksum::detect_disc_game_code(&user_data);
+        (identity, game_code)
     }
 
     pub(super) fn header_sha1_hex(&self, header: ChdHeader) -> Option<String> {

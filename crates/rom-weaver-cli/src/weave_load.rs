@@ -433,7 +433,7 @@ fn check_weave_destination(path: &Path, leaf: bool) -> Result<()> {
             format!("refusing symlink weave output `{}`", path.display()),
         )),
         Ok(_) if leaf => Err(RomWeaverError::Validation(format!(
-            "refusing to overwrite existing weave output `{}`",
+            "refusing to overwrite existing weave output `{}`; move or remove it, or choose another --output directory",
             path.display()
         ))),
         Ok(metadata) if !metadata.is_dir() => Err(RomWeaverError::Validation(format!(

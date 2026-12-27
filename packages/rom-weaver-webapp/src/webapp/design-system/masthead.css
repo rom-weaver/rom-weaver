@@ -544,11 +544,11 @@
   color: var(--ink);
   background: var(--well);
 }
-.rw-app .guide-nav-list a[aria-current="page"] {
+.rw-app .guide-nav-list a[aria-current] {
   color: var(--thread-text);
   background: color-mix(in oklab, var(--thread) 12%, var(--well));
 }
-/* Browser / Terminal: one choice for every task shelf, on the rail and in the phone drawer. */
+/* Browser / CLI: one choice for every task shelf, on the rail and in the phone drawer. */
 .rw-app .docs-audience {
   display: grid;
   grid-template-columns: 1fr 1fr;

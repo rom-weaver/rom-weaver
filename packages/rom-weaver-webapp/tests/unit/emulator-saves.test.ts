@@ -5,7 +5,11 @@ import {
   configureEmulatorSaveStorage,
   clearPendingTestSave,
   clearEmulatorSavePreview,
+  copyEmulatorSaveSram,
+  type EmulatorSaveCopy,
+  undoEmulatorSaveCopy,
   deleteEmulatorSave,
+  findSavesOfOtherVersions,
   importEmulatorSave,
   importEmulatorSavePart,
   importPs2MemoryCard,
@@ -16,6 +20,7 @@ import {
   parseSerializedEmulatorSave,
   readPendingTestSave,
   readPendingTestSaves,
+  rememberEmulatorGameKey,
   replaceEmulatorSaveSram,
   setEmulatorSavePreview,
   stagePendingTestSave,
@@ -1067,6 +1072,169 @@ describe("saves that the formats of a disc share", () => {
   it("uses the shared ID when the file had no save", async () => {
     seed(saveOf(shared, [1]));
     await expect(adoptEmulatorSave(shared, [])).resolves.toBe(shared);
+  });
+});
+
+describe("copies between versions of a game", () => {
+  const original = "a".repeat(40);
+  const hack = "b".repeat(40);
+  const otherGame = "c".repeat(40);
+  const saveOf = (gameId: string, fields: Partial<EmulatorSaveRecord> = {}): EmulatorSaveRecord => ({
+    gameId,
+    gameName: gameId,
+    label: `${gameId[0]}.gba`,
+    sram: new Uint8Array([1, 2, 3]),
+    updatedAt: 5,
+    ...fields,
+  });
+  const seed = (...saves: EmulatorSaveRecord[]) => {
+    const database = new FakeDatabase();
+    for (const save of saves) database.seed(save.gameId, save);
+    vi.stubGlobal("indexedDB", createFakeIndexedDb(database));
+    return database;
+  };
+  const psxCard = (firstBlockState: number) => {
+    const card = new Uint8Array(128 * 1024);
+    card.set([0x4d, 0x43]);
+    for (let block = 1; block <= 15; block += 1) card[block * 128] = 0xa0;
+    card[128] = firstBlockState;
+    return card;
+  };
+  const search = { gameId: hack, gameKey: "gba:AXV" };
+
+  beforeEach(() => configureEmulatorSaveStorage(true));
+
+  it("adds the game's key to a save that the ROM already has, and to each save it stores later", async () => {
+    const database = seed(saveOf(original));
+    await rememberEmulatorGameKey(original, "gba:AXV");
+    expect(database.stored(original)).toEqual(saveOf(original, { gameKey: "gba:AXV" }));
+
+    await rememberEmulatorGameKey(otherGame, "gba:BPE");
+    expect(database.stored(otherGame)).toBeUndefined();
+    await loadDroppedSram(otherGame, new Uint8Array([9]), "c.gba");
+    expect(database.stored(otherGame)).toMatchObject({ gameKey: "gba:BPE", sram: new Uint8Array([9]) });
+  });
+
+  it("finds the saves of the same game only, newest first", async () => {
+    const revision = "d".repeat(40);
+    seed(
+      saveOf(original, { gameKey: "gba:AXV" }),
+      saveOf(revision, { gameKey: "gba:AXV", updatedAt: 9 }),
+      saveOf(otherGame, { gameKey: "gba:BPE" }),
+      saveOf("e".repeat(40)),
+    );
+    await expect(findSavesOfOtherVersions(search)).resolves.toEqual([
+      { gameId: revision, label: "d.gba", updatedAt: 9 },
+      { gameId: original, label: "a.gba", updatedAt: 5 },
+    ]);
+    await expect(findSavesOfOtherVersions({ gameId: hack })).resolves.toEqual([]);
+  });
+
+  it("finds the save of the ROM that a hack was made from without a key", async () => {
+    seed(saveOf(original), saveOf(otherGame));
+    const found = await findSavesOfOtherVersions({ gameId: hack, sourceId: original });
+    expect(found.map(({ gameId }) => gameId)).toEqual([original]);
+  });
+
+  it("finds nothing when the game has a save of its own, unless that save is empty", async () => {
+    const other = saveOf(original, { gameKey: "gba:AXV" });
+    seed(other, saveOf(hack));
+    await expect(findSavesOfOtherVersions(search)).resolves.toEqual([]);
+    for (const sram of [new Uint8Array(64), new Uint8Array(64).fill(0xff), psxCard(0xa0)]) {
+      seed(other, saveOf(hack, { sram }));
+      await expect(findSavesOfOtherVersions(search)).resolves.toHaveLength(1);
+    }
+    seed(other, saveOf(hack, { sram: psxCard(0x51) }));
+    await expect(findSavesOfOtherVersions(search)).resolves.toEqual([]);
+  });
+
+  it("does not offer an empty save, a save state alone, or anything while save storage is off", async () => {
+    seed(saveOf(original, { gameKey: "gba:AXV", sram: psxCard(0xa0) }));
+    await expect(findSavesOfOtherVersions(search)).resolves.toEqual([]);
+    seed(saveOf(original, { gameKey: "gba:AXV", sram: undefined, state: new Uint8Array([1]) }));
+    await expect(findSavesOfOtherVersions(search)).resolves.toEqual([]);
+    seed(saveOf(original, { gameKey: "gba:AXV" }));
+    configureEmulatorSaveStorage(false);
+    await expect(findSavesOfOtherVersions(search)).resolves.toEqual([]);
+  });
+
+  it("copies the in-game save and leaves the source and its save state alone", async () => {
+    const source = saveOf(original, { gameKey: "gba:AXV", state: new Uint8Array([7]) });
+    const database = seed(source);
+    await rememberEmulatorGameKey(hack, "gba:AXV");
+    await expect(copyEmulatorSaveSram({ from: original, label: "b.gba", to: hack })).resolves.toMatchObject({
+      gameId: hack,
+    });
+    expect(database.stored(original)).toEqual(source);
+    expect(database.stored(hack)).toEqual(
+      saveOf(hack, { gameKey: "gba:AXV", label: "b.gba", updatedAt: expect.any(Number) }),
+    );
+  });
+
+  it("replaces a save of the game only when asked, and keeps its save state", async () => {
+    const own = saveOf(hack, { sram: new Uint8Array([8, 9]), state: new Uint8Array([6]) });
+    const database = seed(saveOf(original), own);
+    const copy = { from: original, label: "b.gba", to: hack };
+    await expect(copyEmulatorSaveSram(copy)).resolves.toBe("exists");
+    expect(database.stored(hack)).toEqual(own);
+    await expect(copyEmulatorSaveSram(copy, { replace: true })).resolves.toMatchObject({ previous: own });
+    expect(database.stored(hack)).toMatchObject({ sram: new Uint8Array([1, 2, 3]), state: new Uint8Array([6]) });
+  });
+
+  const copyOver = async () => {
+    const copied = await copyEmulatorSaveSram({ from: original, label: "b.gba", to: hack }, { replace: true });
+    return copied as EmulatorSaveCopy;
+  };
+
+  it("keeps the save-state slots that the game filled after a copy when it undoes the copy", async () => {
+    const slots = [{ key: "slot-2", savedAt: 6, size: 1, slot: 2 }];
+    for (const before of [[saveOf(hack, { sram: new Uint8Array([8, 9]) })], []]) {
+      const database = seed(saveOf(original), ...before);
+      const copied = await copyOver();
+      database.seed(hack, { ...(database.stored(hack) as EmulatorSaveRecord), slots });
+      await undoEmulatorSaveCopy(copied);
+      expect(database.stored(hack)).toMatchObject({ gameId: hack, slots });
+    }
+  });
+
+  it("undoes a copy, with the save state that the game made since", async () => {
+    const state = new Uint8Array([6]);
+    const own = saveOf(hack, { sram: new Uint8Array([8, 9]) });
+    for (const { before, expected, made } of [
+      { before: [own], expected: own, made: undefined },
+      { before: [own], expected: { ...own, state }, made: state },
+      { before: [], expected: undefined, made: undefined },
+      { before: [], expected: { gameId: hack, state }, made: state },
+    ]) {
+      const database = seed(saveOf(original), ...before);
+      const copied = await copyOver();
+      if (made) await writeEmulatorSave({ ...(database.stored(hack) as EmulatorSaveRecord), state: made });
+      await undoEmulatorSaveCopy(copied);
+      if (expected) expect(database.stored(hack)).toMatchObject(expected);
+      else expect(database.stored(hack)).toBeUndefined();
+      if (!before.length && made) expect(database.stored(hack)).not.toHaveProperty("sram");
+      expect(database.stored(original)).toEqual(saveOf(original));
+      expect(database.stored(`${hack}-conflict`)).toBeUndefined();
+    }
+  });
+
+  it("keeps the progress made since a copy when the copy is undone", async () => {
+    const own = saveOf(hack, { sram: new Uint8Array([8, 9]) });
+    const database = seed(saveOf(original), own);
+    const copied = await copyOver();
+    const progress = new Uint8Array([1, 2, 4]);
+    await writeEmulatorSave({ ...(database.stored(hack) as EmulatorSaveRecord), sram: progress });
+    await undoEmulatorSaveCopy(copied);
+    expect(database.stored(hack)).toEqual(own);
+    expect(database.stored(`${hack}-conflict`)).toMatchObject({ sram: progress });
+  });
+
+  it("fails when the source was deleted meanwhile", async () => {
+    const database = seed(saveOf(hack));
+    await expect(copyEmulatorSaveSram({ from: original, label: "b.gba", to: hack })).rejects.toThrow(
+      "no longer exists",
+    );
+    expect(database.stored(hack)).toEqual(saveOf(hack));
   });
 });
 

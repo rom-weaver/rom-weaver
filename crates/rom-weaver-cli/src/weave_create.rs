@@ -956,7 +956,7 @@ fn require_unique_weave_source_names(
     {
         if !seen_names.insert(name) {
             return Err(RomWeaverError::Validation(format!(
-                "duplicate source file name `{name}`; use --weave to disambiguate archive members"
+                "duplicate source file name `{name}`; rename one of the files, or pack them into one archive with `weave create --weave ARCHIVE`"
             )));
         }
     }

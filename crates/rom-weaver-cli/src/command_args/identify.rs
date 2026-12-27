@@ -59,6 +59,14 @@ pub struct IdentifyCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub database: Vec<PathBuf>,
+    /// ROM hack link data that the browser stages; the native CLI finds its installed copy.
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(long = "hack-links", value_name = "JSON", hide = true)
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub hack_links: Option<PathBuf>,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(long = "system", value_name = "SYSTEM", help = IDENTIFY_SYSTEM_HELP)
@@ -260,7 +268,7 @@ pub struct IdentifyDatabaseDirCommand {
         arg(
             long = "database-dir",
             value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
+            help = "Identify database directory [default: the per-user data directory]"
         )
     )]
     #[serde(default)]
@@ -282,7 +290,7 @@ pub struct IdentifyDatabaseSystemCommand {
         arg(
             long = "database-dir",
             value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
+            help = "Identify database directory [default: the per-user data directory]"
         )
     )]
     #[serde(default)]
@@ -304,7 +312,7 @@ pub struct IdentifyDatabaseImportCommand {
         arg(
             long = "database-dir",
             value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
+            help = "Identify database directory [default: the per-user data directory]"
         )
     )]
     #[serde(default)]
@@ -354,7 +362,7 @@ pub struct IdentifyDatabaseInstallCommand {
         arg(
             long = "database-dir",
             value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
+            help = "Identify database directory [default: the per-user data directory]"
         )
     )]
     #[serde(default)]
@@ -387,7 +395,7 @@ pub struct IdentifyDatabaseGroupCommand {
         arg(
             long = "database-dir",
             value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
+            help = "Identify database directory [default: the per-user data directory]"
         )
     )]
     #[serde(default)]
@@ -425,7 +433,7 @@ pub struct IdentifyDatabaseUpdateCommand {
         arg(
             long = "database-dir",
             value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
+            help = "Identify database directory [default: the per-user data directory]"
         )
     )]
     #[serde(default)]
