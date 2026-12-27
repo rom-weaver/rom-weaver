@@ -25,6 +25,8 @@ mod extract_support;
 mod formats;
 pub mod libarchive;
 mod libarchive_support;
+#[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
+mod lz4_wasm_shim;
 pub mod nod;
 #[cfg(test)]
 pub(crate) mod test_support;
