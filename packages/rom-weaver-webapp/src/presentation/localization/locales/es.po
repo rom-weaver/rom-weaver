@@ -2350,6 +2350,11 @@ msgstr "Cerrar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.close.confirm"
+msgstr "Cerrar juego"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.memory"
 msgstr "Cierra otras pestañas que consuman mucha memoria antes de volver a intentarlo. Si el problema persiste, usa la CLI nativa para este archivo."
 
@@ -2357,6 +2362,11 @@ msgstr "Cierra otras pestañas que consuman mucha memoria antes de volver a inte
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.closeFolder"
 msgstr "Cerrar la carpeta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.close.title"
+msgstr "¿Cerrar este juego?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5715,6 +5725,11 @@ msgstr "Exigir coincidencia de entrada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.close.held"
+msgstr "Solo esta página conserva tu posición. Si cierras el juego, se pierde."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.open"
 msgstr "Abrir"
 
@@ -8605,6 +8620,11 @@ msgstr "La partida nueva está lista. Edita sus propiedades o descárgala."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.close.plain"
+msgstr "El juego se cierra."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.unidentified"
 msgstr "No se pudo identificar el juego."
 
@@ -9962,6 +9982,11 @@ msgstr "Tu posición está guardada, y también la partida del juego."
 #: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.savedNoSave"
 msgstr "Tu posición está guardada."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.close.stored"
+msgstr "Tu posición sigue guardada. Añade la misma ROM para volver a tener Continuar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

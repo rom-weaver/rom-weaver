@@ -1,5 +1,4 @@
 import { useCallback, useRef, type RefObject } from "react";
-import { triggerBrowserDownload } from "../../platform/browser/browser-download.ts";
 import {
   deleteEmulatorStateSlot,
   listEmulatorStateSlots,
@@ -10,6 +9,7 @@ import {
 } from "../../storage/browser/emulator-saves.ts";
 import { EMULATOR_STATE_SLOTS } from "../../storage/browser/emulator-state-slots.ts";
 import type { EmulatorPlayerCommand } from "./components/emulator-player-controls.ts";
+import { downloadBytes, getFileStem } from "./emulator-download.ts";
 import { takePlayerState } from "./emulator-stopped-game.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 
@@ -30,7 +30,7 @@ type StateActionContext = {
   onSaved: () => void;
   /** The "Save State Location" setting asks for a file instead of a slot. */
   downloads: boolean;
-  /** Set while the game has no player; loading then starts one at that place. */
+  /** Set while no game has started; loading then starts one at that place. */
   stopped: boolean;
   resumeWith: (data: Uint8Array) => void;
   send: (command: EmulatorPlayerCommand, value?: unknown, focus?: boolean) => void;
@@ -59,23 +59,25 @@ const usePlayerStateActions = ({
   // The save that waits for the frame's state, and what its slot held before.
   const savingRef = useRef<{ undo?: () => void; replaced?: boolean }>(undefined);
 
+  const postState = useCallback(
+    (data: Uint8Array) =>
+      frameRef.current?.contentWindow?.postMessage(
+        { data, gameId: saveId, kind: "load-state", source: "rom-weaver-emulator" },
+        "*",
+      ),
+    [frameRef, saveId],
+  );
+
   /** Puts the game back where `takePlayerState` found it. */
   const returnTo = useCallback(() => {
     const before = takePlayerState(frameRef.current);
     if (!before) return undefined;
-    return () =>
-      frameRef.current?.contentWindow?.postMessage(
-        { data: before.data, gameId: saveId, kind: "load-state", source: "rom-weaver-emulator" },
-        "*",
-      );
-  }, [frameRef, saveId]);
+    return () => postState(before.data);
+  }, [frameRef, postState]);
 
-  const baseName = fileName.replace(/\.[^.]*$/, "");
+  const baseName = getFileStem(fileName);
   const download = useCallback(
-    (data: Uint8Array, name: string) => {
-      const blob = new Blob([new Uint8Array(data)], { type: "application/octet-stream" });
-      void triggerBrowserDownload(blob, name, { interactive: true }).catch(onFailed);
-    },
+    (data: Uint8Array, name: string) => void downloadBytes(data, name).catch(onFailed),
     [onFailed],
   );
 
@@ -168,13 +170,10 @@ const usePlayerStateActions = ({
     (data: Uint8Array, message: string) => {
       if (stopped) return resumeWith(data);
       const undo = returnTo();
-      frameRef.current?.contentWindow?.postMessage(
-        { data, gameId: saveId, kind: "load-state", source: "rom-weaver-emulator" },
-        "*",
-      );
+      postState(data);
       return showToast(message, undo);
     },
-    [frameRef, resumeWith, returnTo, saveId, showToast, stopped],
+    [postState, resumeWith, returnTo, showToast, stopped],
   );
   const loadSlot = useCallback(
     (slot: number, focus?: boolean) => {

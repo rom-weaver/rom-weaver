@@ -9,12 +9,14 @@ import {
   importEmulatorSavePart,
   listEmulatorRecentSaves,
   listEmulatorSaves,
+  PS2_MEMORY_CARD_ID,
   readEmulatorRecentSaveTime,
   readEmulatorSave,
   readEmulatorStopState,
   replaceEmulatorSaveSram,
   saveEmulatorStopState,
   setEmulatorRecentSaveLimit,
+  undoEmulatorSaveCopy,
   writeEmulatorSave,
 } from "../../src/storage/browser/emulator-saves.ts";
 import { createMemoryIndexedDb } from "./emulator-player-fixture.ts";
@@ -131,6 +133,31 @@ describe("recent in-game saves", () => {
     const [, older] = await listEmulatorRecentSaves(gameId);
     await deleteEmulatorRecentSave(gameId, older?.key ?? "");
     expect([await inUse(), await listed()]).toEqual([2, [2]]);
+  });
+
+  it("removes a record that its last listed save leaves empty, and Undo brings both back", async () => {
+    const from = "b".repeat(40);
+    await importEmulatorSavePart({ data: new Uint8Array([2, 0]), part: "sram", sha1: from });
+    await undoEmulatorSaveCopy(await copyEmulatorSaveSram({ from, label: "game.nes", to: gameId }));
+    const [only] = await listEmulatorRecentSaves(gameId);
+    if (!only) throw new Error("The undone copy was not listed.");
+    const emptied = await deleteEmulatorRecentSave(gameId, only.key);
+    expect(await readEmulatorSave(gameId)).toBeUndefined();
+    await addEmulatorRecentSave(gameId, only, { emptied });
+    expect(await listed()).toEqual([2]);
+  });
+
+  it("keeps no hidden copy of a PlayStation 2 memory card", async () => {
+    const card = (value: number) => ({
+      gameId: PS2_MEMORY_CARD_ID,
+      gameName: PS2_MEMORY_CARD_ID,
+      label: "card",
+      sram: new Uint8Array([value, 0]),
+      updatedAt: value,
+    });
+    await writeEmulatorSave(card(1));
+    await writeEmulatorSave(card(2));
+    expect(await listEmulatorRecentSaves(PS2_MEMORY_CARD_ID)).toEqual([]);
   });
 
   it("goes with its game", async () => {

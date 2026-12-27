@@ -433,3 +433,21 @@ button.emulator-tile-name {
     border-radius: var(--r-l);
   }
 }
+
+.rw-app .emulator-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--sp-s);
+}
+
+.rw-app .emulator-actions .btn {
+  justify-content: flex-start;
+  height: auto;
+  min-height: max(44px, var(--ctl));
+  padding: var(--sp-xs) var(--sp-m);
+  text-align: start;
+}
+
+.rw-app .emulator-actions .btn svg {
+  flex: none;
+}

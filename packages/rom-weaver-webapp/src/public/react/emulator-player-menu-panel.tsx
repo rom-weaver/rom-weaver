@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import type { EmulatorStateSlot } from "../../storage/browser/emulator-saves.ts";
 import type { EmulatorPlayerCommand, EmulatorPlayerState } from "./components/emulator-player-controls.ts";
 import type { PlayerMenuData } from "./components/emulator-player-menu-script.ts";
-import { coreKeepsSaveList } from "./components/emulator-document.ts";
+import { coreKeepsSaveList } from "./components/emulatorjs.ts";
 import { CheatsEditor, ControlsEditor } from "./emulator-menu-controls.tsx";
 import { type MenuContext, MENU_TABS, menuRows, type MenuTab } from "./emulator-menu-features.ts";
 import { MenuSaves } from "./emulator-menu-saves.tsx";
@@ -22,7 +22,7 @@ type MenuGame = {
   stopKey: string | undefined;
   heldPlace: StopPlace | undefined;
   frameRef: { readonly current: HTMLIFrameElement | null };
-  resumeWith: (data: Uint8Array | undefined) => void;
+  resumeWith: (data: Uint8Array | undefined, options?: { restarts?: boolean }) => void;
   onRestartWithSave: () => void;
   onImportSave: (file: File) => void;
   onCopySlot: (element: HTMLElement | null) => void;
@@ -45,6 +45,8 @@ type PlayerMenuPanelProps = {
   storageEnabled: boolean;
   fullscreen: boolean;
   stopped: boolean;
+  /** A game has started and can take or give a state. */
+  isRunning: boolean;
   onStop: () => void;
   onToggleFullscreen: () => void;
   onBeforeRestartPlayer: () => void;
@@ -96,6 +98,7 @@ const usePendingRestart = ({
 
 const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
   const { game, tab, onClose, data, player, send, actions, stopped, storageEnabled, pending } = props;
+  const { isRunning } = props;
   const localizer = useUiLocalizer();
   const { preferences, change } = usePlayerPreferences();
   const saves = usePlayerSaves({ ...game, onFailed: props.onFailed });
@@ -138,9 +141,11 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
     setSlotSize: (slotSize) => change({ slotSize }),
     slotSize: preferences.slotSize,
     stop: () => {
-      onClose();
+      // A stopped game asks first, and its menu stays so the focus can return to the row.
+      if (!stopped) onClose();
       props.onStop();
     },
+    stopped,
     toggleFullscreen: () => {
       props.onToggleFullscreen();
       onClose();
@@ -192,7 +197,7 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
         slots={props.slots}
         slotSize={preferences.slotSize}
         stopKey={game.stopKey}
-        stopped={stopped}
+        stopped={!isRunning}
         thumbnails={props.thumbnails}
       />
     ) : (

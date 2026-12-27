@@ -5,9 +5,10 @@ import { formatAge } from "./emulator-save-age.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 
 /** When the newest in-game save of this game was stored, for the cores that list their saves. */
-const useStoredSaveTime = (saveId: string) => {
+const useStoredSaveTime = (saveId: string, hasSaveList: boolean) => {
   const [time, setTime] = useState<{ savedAt: number; readAt: number }>();
   useEffect(() => {
+    if (!hasSaveList) return undefined;
     let current = true;
     const read = () =>
       void readEmulatorRecentSaveTime(getRunningSaveId(saveId))
@@ -28,7 +29,7 @@ const useStoredSaveTime = (saveId: string) => {
       clearInterval(timer);
       window.removeEventListener(EMULATOR_SAVES_CHANGED_EVENT, changed);
     };
-  }, [saveId]);
+  }, [hasSaveList, saveId]);
   return time;
 };
 
@@ -36,15 +37,17 @@ const PlayerTitleRow = ({
   title,
   system,
   saveId,
+  hasSaveList,
   onOpenSaves,
 }: {
   title: string;
   system: string;
   saveId: string;
+  hasSaveList: boolean;
   onOpenSaves: () => void;
 }) => {
   const localizer = useUiLocalizer();
-  const time = useStoredSaveTime(saveId);
+  const time = useStoredSaveTime(saveId, hasSaveList);
   const age = time ? formatAge(time.savedAt, time.readAt, localizer.locale) : "";
   // Under a second, the formatted age is a bare "now", which reads badly after the verb in some languages.
   const justNow = time !== undefined && time.readAt - time.savedAt < 1000;

@@ -8,7 +8,7 @@ import {
 } from "./emulator-player-controls.ts";
 import { PLAYER_DEFAULT_SETTINGS, TAG_PLAYER_SETTINGS } from "./emulator-player-menu-script.ts";
 import { SAVE_CHECK_SCRIPT } from "./emulator-save-check.ts";
-import { PS2_CORE } from "./emulatorjs.ts";
+import { coreKeepsSaveList, PS2_CORE } from "./emulatorjs.ts";
 
 const toScriptString = (value: string) => JSON.stringify(value).replace(/</g, "\\u003c");
 
@@ -720,10 +720,6 @@ ${KEEP_LENT_CONTEXT_OPEN}
         }, true);
       })();`;
 
-/** Cores whose saves are a shared card or folders, so they have no list of recent saves and no save check. */
-const CORES_WITHOUT_SAVE_LIST: ReadonlySet<string> = new Set(["3ds", "dolphin", "psp", PS2_CORE]);
-const coreKeepsSaveList = (core: string) => !CORES_WITHOUT_SAVE_LIST.has(core);
-
 /** A resumed state is on screen once the core's frame number has counted up this many times. */
 const RESUMED_FRAME_ADVANCES = 2;
 
@@ -1379,4 +1375,4 @@ ${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` 
 </html>`;
 };
 
-export { coreKeepsSaveList, createEmulatorDocument, createEmulatorGameIdentity, hashString, SHIPPED_CORES };
+export { createEmulatorDocument, createEmulatorGameIdentity, hashString, SHIPPED_CORES };

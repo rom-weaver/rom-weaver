@@ -8,6 +8,7 @@ import {
   saveEmulatorStopState,
 } from "../../storage/browser/emulator-saves.ts";
 import { PS2_CORE } from "./components/emulatorjs.ts";
+import { useLatestRef } from "./use-latest-ref.ts";
 
 const logger = createLogger("emulator-stopped-game");
 
@@ -49,10 +50,10 @@ const playerWindow = (frame: HTMLIFrameElement | null) => (frame?.contentWindow 
 
 const hasStartedGame = (frame: HTMLIFrameElement | null) => playerWindow(frame)?.__romWeaverGameStarted === true;
 
-/** The running game's state, or undefined when the player can't give one now. */
+/** The running game's state: null when the player can't give one now, undefined when taking it failed. */
 const takePlayerState = (frame: HTMLIFrameElement | null) => {
   try {
-    return playerWindow(frame)?.__romWeaverTakeStopState?.() ?? undefined;
+    return playerWindow(frame)?.__romWeaverTakeStopState?.() ?? null;
   } catch (error) {
     logger.warn("could not take a save state", { message: String(error) });
     return undefined;
@@ -114,14 +115,8 @@ const storeStop = async (
   },
 ): Promise<StopOutcome> => {
   const player = playerWindow(frame);
-  let taken: TakenState | null | undefined;
-  let takeFailed = false;
-  try {
-    taken = player?.__romWeaverTakeStopState?.();
-  } catch (error) {
-    logger.warn("could not take the stop state", { message: String(error) });
-    takeFailed = true;
-  }
+  const taken = takePlayerState(frame);
+  const takeFailed = taken === undefined;
   const picture = await taken?.thumbnail.catch(() => undefined);
   // Copies, because the originals belong to the frame that is about to go.
   const thumbnail = picture ? new Uint8Array(picture) : undefined;
@@ -234,11 +229,14 @@ const useStoppedGame = ({
   };
 
   // The state the next player of one game returns to, handed over once.
-  const resumeRef = useRef<{ data: Uint8Array; entryId: string; stopKey: string }>(undefined);
+  const resumeRef = useRef<{ data: Uint8Array; entryId: string; stopKey: string; revision: number }>(undefined);
+  // An Undo runs a callback from before the restarts in between.
+  const revisionRef = useLatestRef(revision);
   /** `playerEntryId` is the game of the player that asks. */
   const takeResumeState = (playerEntryId: string | undefined) => {
     const held = resumeRef.current;
-    const isForThisGame = held?.entryId === entryId && held?.stopKey === stopKey;
+    // A save chosen after the state was, restarts the player and takes its place.
+    const isForThisGame = held?.entryId === entryId && held?.stopKey === stopKey && held?.revision === revision;
     if (!(held && isForThisGame && held.entryId === playerEntryId)) return undefined;
     resumeRef.current = undefined;
     return held.data;
@@ -262,9 +260,11 @@ const useStoppedGame = ({
     }
     return undefined;
   };
-  const leave = (resume: Uint8Array | undefined) => {
+  /** `restarts`: the caller restarts the player itself, with the save the state belongs to. */
+  const leave = (resume: Uint8Array | undefined, { restarts = false } = {}) => {
     onLeave();
-    resumeRef.current = resume && entryId && stopKey ? { data: resume, entryId, stopKey } : undefined;
+    const next = revisionRef.current + (restarts ? 1 : 0);
+    resumeRef.current = resume && entryId && stopKey ? { data: resume, entryId, revision: next, stopKey } : undefined;
     setStopped(undefined);
   };
   return {

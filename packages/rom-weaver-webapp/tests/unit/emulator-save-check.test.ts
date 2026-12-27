@@ -121,6 +121,11 @@ describe("the once-a-second save check", () => {
     await settle();
     expect(player.posted("save-sram")).toHaveLength(1);
     expect(await stored()).toEqual([1, 2]);
+    player.saveInGame([3, 4]);
+    player.gameManager.saveSaveFiles();
+    await settle();
+    expect(await stored()).toEqual([3, 4]);
+    expect(await stored(COPY)).toBeUndefined();
   });
 
   it("says that a state brought the save back, so the replaced one is listed first", async () => {
@@ -148,6 +153,43 @@ describe("the once-a-second save check", () => {
     expect(await listed()).toContainEqual([2, 9]);
     expect(await stored()).toEqual([3, 9]);
     expect(await stored(COPY)).toBeUndefined();
+  });
+
+  it("compares a save that arrives during a flush with the flushed one", async () => {
+    await importSave([1, 9]);
+    const player = await play();
+    player.saveInGame([2, 9]);
+    // The flush is still writing when the next save arrives.
+    database.delayNextOpen(30);
+    const flush = flushEmulatorPlayerSave(SHA1);
+    player.saveInGame([3, 9]);
+    player.gameManager.saveSaveFiles();
+    await flush;
+    await settle();
+    expect(await stored()).toEqual([3, 9]);
+    expect(await stored(COPY)).toBeUndefined();
+  });
+
+  it("rejects a failed flush and still stores the save after it", async () => {
+    await importSave([1, 9]);
+    const player = await play();
+    player.saveInGame([2, 9]);
+    database.failOpens(1);
+    await expect(flushEmulatorPlayerSave(SHA1)).rejects.toThrow();
+    player.gameManager.saveSaveFiles();
+    await settle();
+    expect(await stored()).toEqual([2, 9]);
+  });
+
+  it("lists a save stored just before the final one, which no check has listed", async () => {
+    await importSave([1, 9]);
+    const player = await play();
+    player.saveInGame([2, 9]);
+    player.gameManager.saveSaveFiles();
+    await settle();
+    expect(await listed()).not.toContainEqual([2, 9]);
+    await flushEmulatorPlayerSave(SHA1);
+    expect(await listed()).toContainEqual([2, 9]);
   });
 
   it("sends a save again after a write that failed", async () => {

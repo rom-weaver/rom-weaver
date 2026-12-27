@@ -11,7 +11,7 @@ import { DropdownSelect } from "./components/ds/dropdown-select.tsx";
 import { MenuTiles, type MenuTile } from "./emulator-menu-tiles.tsx";
 import type { PlayerStateActions } from "./emulator-player-actions.ts";
 import { usePictureUrl } from "./emulator-picture-url.ts";
-import { SLOT_SIZES, type SlotSize } from "./emulator-player-preferences.ts";
+import { SLOT_SIZES, type SlotSize } from "../../storage/browser/emulator-state-slots.ts";
 import { formatAge } from "./emulator-save-age.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 

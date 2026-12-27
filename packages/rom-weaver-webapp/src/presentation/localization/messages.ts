@@ -805,6 +805,17 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.player.saveStoredShort": msg({ id: "ui.player.saveStoredShort", message: "Saved {age}" }),
   "ui.player.saveStoredShortJustNow": msg({ id: "ui.player.saveStoredShortJustNow", message: "Saved just now" }),
+  "ui.player.close.title": msg({ id: "ui.player.close.title", message: "Close this game?" }),
+  "ui.player.close.confirm": msg({ id: "ui.player.close.confirm", message: "Close game" }),
+  "ui.player.close.stored": msg({
+    id: "ui.player.close.stored",
+    message: "Your place stays saved. Add the same ROM to get Resume again.",
+  }),
+  "ui.player.close.held": msg({
+    id: "ui.player.close.held",
+    message: "Only this page holds your place. Closing the game loses it.",
+  }),
+  "ui.player.close.plain": msg({ id: "ui.player.close.plain", message: "The game closes." }),
   "ui.player.stopped.title": msg({ id: "ui.player.stopped.title", message: "Stopped" }),
   "ui.player.stopped.saved": msg({
     id: "ui.player.stopped.saved",

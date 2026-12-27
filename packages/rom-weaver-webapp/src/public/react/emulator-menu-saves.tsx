@@ -2,7 +2,7 @@ import { Download, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { MenuTiles, type MenuTile } from "./emulator-menu-tiles.tsx";
-import type { SlotSize } from "./emulator-player-preferences.ts";
+import type { SlotSize } from "../../storage/browser/emulator-state-slots.ts";
 import type { PlayerSaves } from "./emulator-player-saves.ts";
 import { formatAge } from "./emulator-save-age.ts";
 import { useUiLocalizer } from "./settings-context.tsx";

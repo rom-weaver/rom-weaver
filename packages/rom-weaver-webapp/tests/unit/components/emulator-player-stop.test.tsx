@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addEntry,
   disposeEntry,
   getEmulatorSessionState,
+  restartCurrentGameWithSave,
   type EmulatorSessionEntry,
 } from "../../../src/public/react/emulator-session-store.ts";
+import { useStoppedGame } from "../../../src/public/react/emulator-stopped-game.ts";
 import { usePlayerSaves } from "../../../src/public/react/emulator-player-saves.ts";
 import { PlayerTitleRow } from "../../../src/public/react/emulator-player-title.tsx";
 import { EmulatorTestView } from "../../../src/public/react/emulator-test-view.tsx";
@@ -345,8 +347,176 @@ describe("Stop", () => {
   it("reads no listed save for the age in the title row", async () => {
     await addEmulatorRecentSave(SHA1, { data: new Uint8Array([1, 9]), savedAt: Date.now() });
     storage.reads.length = 0;
-    render(<PlayerTitleRow onOpenSaves={() => undefined} saveId={SHA1} system="SNES" title="game.sfc" />);
+    render(<PlayerTitleRow hasSaveList onOpenSaves={() => undefined} saveId={SHA1} system="SNES" title="game.sfc" />);
     await waitFor(() => expect(document.querySelector(".emulator-save-age")).toBeTruthy());
     expect(storage.reads.filter(({ store }) => store === "recent-saves")).toEqual([]);
+  });
+});
+
+/** A stopped game whose place `take` gives, or has none to give. */
+const stopGame = async (take?: () => unknown, settings?: Parameters<typeof view>[0]) => {
+  openView(settings);
+  const { player } = await play(take);
+  player.saveInGame([2, 3]);
+  pressStop();
+  await findStartOver();
+  // The stopped view takes the focus in an effect, which MUST run before a test moves it.
+  await settle();
+};
+const findStartOver = () => screen.findByRole("button", { hidden: true, name: "Start from the beginning" });
+const dialog = () => screen.queryByRole("dialog", { hidden: true, name: "Close this game?" });
+const askToClose = async () => {
+  pressStop();
+  await settle();
+  return dialog() as HTMLElement;
+};
+const pressInDialog = (name: string) => fireEvent.click(within(dialog() as HTMLElement).getByText(name));
+
+describe("Stop on a stopped game", () => {
+  it("closes the game once confirmed, and the same ROM offers Resume again", async () => {
+    await stopGame();
+    expect((await askToClose()).textContent).toContain("Your place stays saved.");
+    pressInDialog("Close game");
+    await settle();
+    expect(getEmulatorSessionState().entries).toEqual([]);
+    act(() => addEntry(entry({ id: "again" })));
+    expect(await findResume()).toBeTruthy();
+  });
+
+  it.each(["Cancel", "Escape", "outside"])("keeps the stopped game on %s, with its Resume", async (way) => {
+    await stopGame();
+    const stopButton = screen.getByRole("button", { hidden: true, name: "Stop" });
+    stopButton.focus();
+    await askToClose();
+    if (way === "Cancel") pressInDialog("Cancel");
+    else if (way === "Escape") fireEvent.keyDown(document, { key: "Escape" });
+    else fireEvent.click(document.querySelector(".rw-modal-backdrop") as HTMLElement);
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(stopButton);
+    expect(getEmulatorSessionState().entries).toHaveLength(1);
+    fireEvent.click(await findResume());
+    const next = attachPlayer(await findFrame(), [0xff, 0xff]);
+    next.start();
+    await settle();
+    expect(Array.from(next.memory())).toEqual([5, 6, 7]);
+  });
+
+  it("says that a place only this page holds is lost", async () => {
+    failStopWrite.reason = new Error("full");
+    await stopGame();
+    expect((await askToClose()).textContent).toContain("Only this page holds your place.");
+  });
+
+  it("promises no stored place once it has been deleted", async () => {
+    await stopGame();
+    await deleteEmulatorSave(SHA1);
+    expect((await askToClose()).textContent).toContain("Only this page holds your place.");
+  });
+
+  it("says only that the game closes when there is no place to resume", async () => {
+    await stopGame(() => null);
+    const text = (await askToClose()).textContent;
+    expect(text).toContain("The game closes.");
+    expect(text).not.toContain("place");
+  });
+
+  it("asks from the menu's Stop row too, and keeps the menu", async () => {
+    await stopGame();
+    fireEvent.click(screen.getByRole("button", { hidden: true, name: "Menu" }));
+    const panel = screen.getByRole("tabpanel", { hidden: true });
+    fireEvent.click(within(panel).getByRole("button", { hidden: true, name: "Stop" }));
+    await settle();
+    pressInDialog("Cancel");
+    expect(screen.queryByRole("tabpanel", { hidden: true })).toBeTruthy();
+  });
+
+  it("lets no dropped file reach the page behind the dialog", async () => {
+    await stopGame();
+    const dropped = vi.fn();
+    document.addEventListener("drop", dropped);
+    await askToClose();
+    fireEvent.drop(document.querySelector(".rw-modal-card") as HTMLElement);
+    expect(dropped).not.toHaveBeenCalled();
+    document.removeEventListener("drop", dropped);
+  });
+
+  it("shows the dialog inside the fullscreen player, and leaves fullscreen on close", async () => {
+    let full: Element | null = null;
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => full });
+    const exitFullscreen = vi.fn(async () => {
+      full = null;
+    });
+    Object.assign(document, { exitFullscreen });
+    await stopGame();
+    const shell = document.querySelector<HTMLElement>(".emulator-player-shell") as HTMLElement;
+    shell.requestFullscreen = async () => undefined;
+    full = shell;
+    act(() => void document.dispatchEvent(new Event("fullscreenchange")));
+    expect(shell.contains(await askToClose())).toBe(true);
+    pressInDialog("Close game");
+    expect(exitFullscreen).toHaveBeenCalledOnce();
+    // The browser reports it after the player has gone.
+    act(() => void document.dispatchEvent(new Event("fullscreenchange")));
+    act(() => addEntry(entry({ id: "again" })));
+    await findResume();
+    expect(document.querySelector(".emulator-player-shell")?.className).not.toContain("is-fullscreen");
+    Reflect.deleteProperty(document, "fullscreenElement");
+  });
+
+  it("asks nothing for a running game", async () => {
+    openView();
+    await play();
+    pressStop();
+    expect(dialog()).toBeNull();
+    await findStartOver();
+    expect(dialog()).toBeNull();
+  });
+});
+
+describe("a pending Resume", () => {
+  it("gives way to a save chosen before the game starts", async () => {
+    await stopGame();
+    fireEvent.click(await findResume());
+    await findFrame();
+    await importEmulatorSavePart({ data: new Uint8Array([8, 8]), part: "sram", sha1: SHA1 });
+    act(() => restartCurrentGameWithSave("game"));
+    await settle();
+    const next = attachPlayer(await findFrame(), [0xff, 0xff]);
+    next.start();
+    await settle();
+    expect(Array.from(next.memory())).toEqual([8, 8]);
+  });
+
+  it("stays with a state whose save restarts the player, also from an older callback", () => {
+    const options = {
+      busy: false,
+      checksum: SHA1,
+      core: "snes",
+      entryId: "game",
+      frameRef: { current: null },
+      onLeave: () => undefined,
+      onStopFailed: () => undefined,
+      onStopped: () => undefined,
+      onUnload: () => undefined,
+      saveId: SHA1,
+      storageEnabled: false,
+    };
+    const hook = renderHook((revision) => useStoppedGame({ ...options, revision }), { initialProps: 0 });
+    const older = hook.result.current.resumeWith;
+    hook.rerender(1);
+    act(() => older(new Uint8Array([4]), { restarts: true }));
+    hook.rerender(2);
+    expect(hook.result.current.takeResumeState("game")).toEqual(new Uint8Array([4]));
+  });
+});
+
+describe("the title row", () => {
+  it("shows no save age for a system without a list of saves", async () => {
+    await addEmulatorRecentSave(SHA1, { data: new Uint8Array([1, 9]), savedAt: Date.now() });
+    render(
+      <PlayerTitleRow hasSaveList={false} onOpenSaves={() => undefined} saveId={SHA1} system="PSP" title="game.iso" />,
+    );
+    await settle();
+    expect(document.querySelector(".emulator-save-age")).toBeNull();
   });
 });

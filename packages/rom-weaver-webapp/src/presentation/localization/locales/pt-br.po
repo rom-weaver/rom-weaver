@@ -2254,6 +2254,11 @@ msgstr "Fechar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.close.confirm"
+msgstr "Fechar jogo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.memory"
 msgstr "Feche outras abas que usam muita memória antes de tentar de novo. Se o problema continuar, use a CLI nativa para este arquivo."
 
@@ -2261,6 +2266,11 @@ msgstr "Feche outras abas que usam muita memória antes de tentar de novo. Se o 
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.closeFolder"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.close.title"
+msgstr "Fechar este jogo?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5619,6 +5629,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.close.held"
+msgstr "Só esta página guarda sua posição. Fechar o jogo a perde."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.open"
 msgstr "Abrir"
 
@@ -8509,6 +8524,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.close.plain"
+msgstr "O jogo será fechado."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.unidentified"
 msgstr ""
 
@@ -9866,6 +9886,11 @@ msgstr "Sua posição está salva, assim como o save do jogo."
 #: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.savedNoSave"
 msgstr "Sua posição está salva."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.close.stored"
+msgstr "Sua posição continua salva. Adicione a mesma ROM para ter Continuar de novo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

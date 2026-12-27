@@ -2350,6 +2350,11 @@ msgstr "Schließen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.close.confirm"
+msgstr "Spiel schließen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.memory"
 msgstr "Schließe andere speicherintensive Tabs, bevor du es erneut versuchst. Wenn das Problem weiterhin auftritt, verwende die native CLI für diese Datei."
 
@@ -2357,6 +2362,11 @@ msgstr "Schließe andere speicherintensive Tabs, bevor du es erneut versuchst. W
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.closeFolder"
 msgstr "Ordner schließen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.close.title"
+msgstr "Dieses Spiel schließen?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5715,6 +5725,11 @@ msgstr "Eingabe-Übereinstimmung erzwingen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.close.held"
+msgstr "Nur diese Seite hält deine Stelle. Wenn du das Spiel schließt, geht sie verloren."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.open"
 msgstr "Öffnen"
 
@@ -8605,6 +8620,11 @@ msgstr "Der neue Spielstand ist bereit. Bearbeite seine Eigenschaften oder lade 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.close.plain"
+msgstr "Das Spiel wird geschlossen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.unidentified"
 msgstr "Das Spiel konnte nicht identifiziert werden."
 
@@ -9962,6 +9982,11 @@ msgstr "Deine Stelle ist gespeichert, ebenso der Spielstand aus dem Spiel."
 #: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.savedNoSave"
 msgstr "Deine Stelle ist gespeichert."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.close.stored"
+msgstr "Deine Stelle bleibt gespeichert. Füge dieselbe ROM hinzu, um wieder „Weiter“ angeboten zu bekommen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -70,8 +70,8 @@ type BarState = {
 
 /** A touch screen keeps the few buttons a thumb needs; the rest are in the menu. */
 const TOUCH_BUTTONS = new Set(["stop", "play", "fast", "rewind", "save", "load", "menu", "full"]);
-/** What still works while the game is stopped: the menu starts the game with what is picked there. */
-const STOPPED_BUTTONS = new Set(["play", "load", "controls", "cheats", "menu", "full"]);
+/** What still works while the game is stopped: Stop closes it, and the menu starts it with what is picked there. */
+const STOPPED_BUTTONS = new Set(["stop", "play", "load", "controls", "cheats", "menu", "full"]);
 
 const speedCaption = (ratio: string, localizer: Localizer) => {
   const speed = Number.parseFloat(ratio);

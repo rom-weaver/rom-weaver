@@ -2350,6 +2350,11 @@ msgstr "Close"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.close.confirm"
+msgstr "Close game"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.memory"
 msgstr "Close other memory-heavy tabs before trying again. If this keeps happening, use the native CLI for this file."
 
@@ -2357,6 +2362,11 @@ msgstr "Close other memory-heavy tabs before trying again. If this keeps happeni
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.closeFolder"
 msgstr "Close the folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.close.title"
+msgstr "Close this game?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5715,6 +5725,11 @@ msgstr "Only patch ROMs whose checksum matches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.close.held"
+msgstr "Only this page holds your place. Closing the game loses it."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.open"
 msgstr "Open"
 
@@ -8605,6 +8620,11 @@ msgstr "The fresh save is ready. Edit its properties or download it."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.close.plain"
+msgstr "The game closes."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.unidentified"
 msgstr "The game could not be identified."
 
@@ -9962,6 +9982,11 @@ msgstr "Your place is saved, and so is the in-game save."
 #: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.savedNoSave"
 msgstr "Your place is saved."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.close.stored"
+msgstr "Your place stays saved. Add the same ROM to get Resume again."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

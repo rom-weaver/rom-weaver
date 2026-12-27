@@ -22,7 +22,9 @@ const usePlayerFullscreen = (currentGame: EmulatorSessionEntry | null) => {
 
   useEffect(() => {
     if (typeof document === "undefined") return undefined;
-    const handleFullscreenChange = () => setFullscreen(document.fullscreenElement === playerShellRef.current);
+    // A player that was removed leaves no element on either side, which is not fullscreen.
+    const handleFullscreenChange = () =>
+      setFullscreen(Boolean(document.fullscreenElement) && document.fullscreenElement === playerShellRef.current);
     document.addEventListener("fullscreenchange", handleFullscreenChange);
     return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
   }, []);

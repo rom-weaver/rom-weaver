@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { triggerBrowserDownload } from "../../platform/browser/browser-download.ts";
 import {
   addEmulatorRecentSave,
   clearEmulatorSavePreview,
@@ -15,6 +14,7 @@ import {
 } from "../../storage/browser/emulator-saves.ts";
 import { EMULATOR_SAVES_CHANGED_EVENT } from "../../storage/browser/emulator-state-slots.ts";
 import { PS2_CORE } from "./components/emulatorjs.ts";
+import { downloadBytes, getFileStem } from "./emulator-download.ts";
 import { takePlayerState } from "./emulator-stopped-game.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 
@@ -23,7 +23,7 @@ type SavesContext = {
   fileName: string;
   core: string;
   frameRef: { readonly current: HTMLIFrameElement | null };
-  resumeWith: (data: Uint8Array | undefined) => void;
+  resumeWith: (data: Uint8Array | undefined, options?: { restarts?: boolean }) => void;
   /** Mounts a fresh player, which reads the stored save. */
   onRestartWithSave: () => void;
   showToast: (text: string, undo?: () => void) => void;
@@ -77,7 +77,7 @@ const usePlayerSaves = ({
       await replaceEmulatorSaveSram(saveId, data);
       if (preview) setEmulatorSavePreview(saveId, preview);
       else clearEmulatorSavePreview(saveId);
-      resumeWith(state);
+      resumeWith(state, { restarts: true });
       onRestartWithSave();
       return previous;
     },
@@ -88,7 +88,7 @@ const usePlayerSaves = ({
     async (data: Uint8Array) => {
       try {
         const taken = takePlayerState(frameRef.current);
-        const place = taken && new Uint8Array(taken.data);
+        const place = taken ? new Uint8Array(taken.data) : undefined;
         const { preview, sram } = await restartFrom(data);
         const undo = sram && (() => void restartFrom(sram, { preview, state: place }).catch(onFailed));
         showToast(localizer.message("ui.player.restartedWithSave"), undo);
@@ -103,9 +103,9 @@ const usePlayerSaves = ({
     async ({ key, data, savedAt, copied }: EmulatorRecentSave) => {
       const runningId = getRunningSaveId(saveId);
       try {
-        await deleteEmulatorRecentSave(runningId, key);
+        const emptied = await deleteEmulatorRecentSave(runningId, key);
         showToast(localizer.message("ui.player.deletedSave"), () => {
-          void addEmulatorRecentSave(runningId, { copied, data, savedAt }).catch(onFailed);
+          void addEmulatorRecentSave(runningId, { copied, data, savedAt }, { emptied }).catch(onFailed);
         });
       } catch (reason) {
         onFailed(reason);
@@ -117,9 +117,7 @@ const usePlayerSaves = ({
   const exportBytes = useCallback(
     (data: Uint8Array) => {
       const extension = core === PS2_CORE ? "ps2" : "srm";
-      const blob = new Blob([new Uint8Array(data)], { type: "application/octet-stream" });
-      const name = `${fileName.replace(/\.[^.]*$/, "")}.${extension}`;
-      void triggerBrowserDownload(blob, name, { interactive: true }).catch(onFailed);
+      void downloadBytes(data, `${getFileStem(fileName)}.${extension}`).catch(onFailed);
     },
     [core, fileName, onFailed],
   );

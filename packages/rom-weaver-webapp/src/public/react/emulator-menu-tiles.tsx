@@ -1,7 +1,7 @@
 import { Ellipsis, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { join } from "./components/ds/cx.ts";
-import type { SlotSize } from "./emulator-player-preferences.ts";
+import type { SlotSize } from "../../storage/browser/emulator-state-slots.ts";
 
 type MenuTileTool = { key: string; icon: LucideIcon; label: string; disabled?: boolean; onClick: () => void };
 

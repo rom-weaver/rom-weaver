@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { triggerBrowserDownload } from "../../platform/browser/browser-download.ts";
 import { listEmulatorStateSlots, type EmulatorStateSlot } from "../../storage/browser/emulator-saves.ts";
 import { EMULATOR_STATES_CHANGED_EVENT } from "../../storage/browser/emulator-state-slots.ts";
 import type { EmulatorPlayerCommand, EmulatorPlayerState } from "./components/emulator-player-controls.ts";
 import type { PlayerMenuData } from "./components/emulator-player-menu-script.ts";
 import { useBarFit } from "./emulator-bar-fit.ts";
 import { useFullscreenIdle } from "./emulator-fullscreen-idle.ts";
+import { downloadBytes, getFileStem } from "./emulator-download.ts";
 import { nextStateSlot, usePlayerStateActions } from "./emulator-player-actions.ts";
 import { BarButton, barButtons, type BarActions, type MenuOpener } from "./emulator-player-buttons.tsx";
 import { type MenuGame, PlayerMenuPanel, usePendingRestart } from "./emulator-player-menu-panel.tsx";
@@ -24,14 +24,12 @@ type FrameMessage = {
   menu?: PlayerMenuData;
 };
 
-const screenshotName = ({ format = "png" }: FrameMessage, fileName: string) =>
-  `${fileName.replace(/\.[^.]*$/, "")}.${format}`;
+const screenshotName = ({ format = "png" }: FrameMessage, fileName: string) => `${getFileStem(fileName)}.${format}`;
 
 const downloadScreenshot = (message: FrameMessage, fileName: string) => {
   const { data, format = "png" } = message;
   if (!data) return undefined;
-  const blob = new Blob([new Uint8Array(data)], { type: `image/${format}` });
-  return triggerBrowserDownload(blob, screenshotName(message, fileName), { interactive: true });
+  return downloadBytes(data, screenshotName(message, fileName), `image/${format}`);
 };
 
 type EmulatorPlayerBarProps = {
@@ -100,6 +98,8 @@ const EmulatorPlayerBar = ({
   const { saveId, fileName, showToast } = game;
   const [player, setPlayer] = useState<EmulatorPlayerState>();
   const [slots, setSlots] = useState<EmulatorStateSlot[]>([]);
+  // A player reports only once its game has started, and each new player has a bar of its own.
+  const isRunning = player !== undefined && !stopped;
   // The slot the player picked for the next Save.
   const [chosenSlot, setChosenSlot] = useState<number>();
   const focusGameRef = useRef(false);
@@ -152,7 +152,7 @@ const EmulatorPlayerBar = ({
     saveId,
     send,
     showToast,
-    stopped,
+    stopped: !isRunning,
     storageEnabled,
   });
   const { stateStored, saveFailed, downloadTaken } = actions;
@@ -289,6 +289,7 @@ const EmulatorPlayerBar = ({
       data={menuData}
       fullscreen={fullscreen}
       game={game}
+      isRunning={isRunning}
       nextSlot={nextSlot}
       onBeforeRestartPlayer={onBeforeRestartPlayer}
       pending={pending}

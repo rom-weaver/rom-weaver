@@ -1176,6 +1176,11 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     [],
   );
 
+  /** A chosen save restarts the player, and the offer that led to it is reported. */
+  const restartWithChangedSave = (entryId: string) => {
+    saveReport.expectOfferRestart(entryId);
+    restartCurrentGameWithSave(entryId);
+  };
   const unloadGame = () => {
     loadAbortControllerRef.current?.abort();
     loadAbortControllerRef.current = null;
@@ -1399,10 +1404,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                   );
                   setError({ ...errorFields(reason, summary), summary });
                 }}
-                onSaveChanged={(entryId) => {
-                  saveReport.expectOfferRestart(entryId);
-                  restartCurrentGameWithSave(entryId);
-                }}
+                onSaveChanged={restartWithChangedSave}
                 menuSlot={copySlot}
                 onDismissed={() => playerToast.showToast(localizer.message("ui.player.copyFromMenu"))}
                 playerFrame={offerSlot}
@@ -1427,10 +1429,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                 onFrameLoad={sendVisibility}
                 onImportSave={(file) => stageOrApplyDroppedSave([file], [])}
                 onRestartPlayer={restartPlayer}
-                onRestartWithSave={() => {
-                  saveReport.expectOfferRestart(currentGame.id);
-                  restartCurrentGameWithSave(currentGame.id);
-                }}
+                onRestartWithSave={() => restartWithChangedSave(currentGame.id)}
                 onToggleFullscreen={toggleFullscreen}
                 playerToast={playerToast}
                 preparing={preparing}

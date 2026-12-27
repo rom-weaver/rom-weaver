@@ -9,8 +9,10 @@ import {
   getEmulatorJsAspectRatio,
   isWiiPlatform,
   PS2_CORE,
+  coreKeepsSaveList,
 } from "./components/emulatorjs.ts";
 import { prepareEmulatorAudioContext } from "./emulator-audio-context.ts";
+import { useCloseConfirm } from "./emulator-close-confirm.tsx";
 import { EmulatorPlayerBar } from "./emulator-player-bar.tsx";
 import { PlayerToastView, type usePlayerToast } from "./emulator-player-toast.tsx";
 import { PlayerTitleRow } from "./emulator-player-title.tsx";
@@ -112,6 +114,14 @@ const EmulatorPlayer = ({
   const menuState = usePlayerMenu(playerKey, identity.saveId);
   const [menuHost, setMenuHost] = useState<HTMLDivElement | null>(null);
   const { stopped, stopKey } = stoppedGame;
+  const closeConfirm = useCloseConfirm({
+    // Closing from fullscreen leaves fullscreen.
+    onClose: () => {
+      if (fullscreen || pseudoFullscreen) onToggleFullscreen();
+    },
+    stoppedGame,
+    storageEnabled,
+  });
   const menuGame = {
     core,
     fileName: game.fileName,
@@ -143,6 +153,7 @@ const EmulatorPlayer = ({
         <PlayerTitleRow
           onOpenSaves={() => menuState.open("menu", "save")}
           saveId={identity.saveId}
+          hasSaveList={coreKeepsSaveList(core)}
           system={game.platform || core.toUpperCase()}
           title={game.fileName}
         />
@@ -194,13 +205,14 @@ const EmulatorPlayer = ({
           onBeforeRestartPlayer={() => prepareEmulatorAudioContext(identity.gameName)}
           onRestartPlayer={onRestartPlayer}
           onResume={stoppedGame.resume}
-          onStop={() => void stoppedGame.stop()}
+          onStop={closeConfirm.pressStop}
           onToggleFullscreen={onToggleFullscreen}
           shellRef={shellRef}
           stopped={Boolean(stopped)}
           storageEnabled={storageEnabled}
           touch={touch}
         />
+        {closeConfirm.dialog}
       </div>
     </dialog>
   );

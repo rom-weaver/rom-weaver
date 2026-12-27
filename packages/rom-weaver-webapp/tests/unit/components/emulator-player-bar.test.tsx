@@ -62,7 +62,11 @@ const BarHost = ({ game, ...props }: HostProps) => {
 const startBar = (
   props: Partial<HostProps> = {},
   state: Partial<EmulatorPlayerState> = {},
-  { core = "nes", heldPlace }: { core?: string; heldPlace?: { data: Uint8Array } } = {},
+  {
+    core = "nes",
+    heldPlace,
+    started = true,
+  }: { core?: string; heldPlace?: { data: Uint8Array }; started?: boolean } = {},
 ) => {
   const frame = document.createElement("iframe");
   document.body.append(frame);
@@ -112,7 +116,7 @@ const startBar = (
       window.dispatchEvent(event);
     });
   const commands = () => sent.map((message) => message.command);
-  receive({
+  const report = {
     kind: "player-state",
     state: {
       canSaveState: true,
@@ -128,7 +132,8 @@ const startBar = (
       volume: 0.5,
       ...state,
     },
-  });
+  };
+  if (started) receive(report);
   return { ...handlers, commands, frame, game, receive, sent };
 };
 
@@ -299,6 +304,7 @@ describe("player bar", () => {
     const bar = startBar({ canResume: true, stopped: true });
     const enabled = [...document.querySelectorAll<HTMLButtonElement>(".emulator-bar button:not(:disabled)")];
     expect(enabled.map((button) => button.dataset.barId)).toEqual([
+      "stop",
       "play",
       "load",
       "controls",
@@ -691,12 +697,12 @@ describe("player menu in-game saves", () => {
     fireEvent.click(document.querySelectorAll(".emulator-tile-picture")[1] as HTMLElement);
     await waitFor(() => expect(bar.game.onRestartWithSave).toHaveBeenCalledTimes(1));
     expect(saved.replace).toHaveBeenLastCalledWith("game", new Uint8Array([2, 9]));
-    expect(bar.game.resumeWith).toHaveBeenLastCalledWith(undefined);
+    expect(bar.game.resumeWith).toHaveBeenLastCalledWith(undefined, { restarts: true });
     expect(openMenu()).toBeNull();
     press("button", "Undo");
     await waitFor(() => expect(bar.game.onRestartWithSave).toHaveBeenCalledTimes(2));
     expect(saved.replace).toHaveBeenLastCalledWith("game", new Uint8Array([1, 9]));
-    expect(bar.game.resumeWith).toHaveBeenLastCalledWith(state);
+    expect(bar.game.resumeWith).toHaveBeenLastCalledWith(state, { restarts: true });
   });
 
   it("deletes an older save, and Undo lists it again", async () => {
@@ -706,11 +712,11 @@ describe("player menu in-game saves", () => {
     fireEvent.click(buttons[1] as HTMLElement);
     await waitFor(() => expect(saved.remove).toHaveBeenCalledWith("game", "old"));
     press("button", "Undo");
-    expect(saved.add).toHaveBeenLastCalledWith("game", {
-      copied: undefined,
-      data: new Uint8Array([2, 9]),
-      savedAt: Date.parse("2026-01-02T03:04:00Z"),
-    });
+    expect(saved.add).toHaveBeenLastCalledWith(
+      "game",
+      { copied: undefined, data: new Uint8Array([2, 9]), savedAt: Date.parse("2026-01-02T03:04:00Z") },
+      { emptied: undefined },
+    );
   });
 
   it("keeps as many saves as picked, from then on", async () => {
@@ -828,5 +834,31 @@ describe("player menu controls and cheats", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Code" }), { target: { value: "CCCC" } });
     press("button", "Add cheat");
     expect(bar.sent.at(-1)).toMatchObject({ command: "cheat-add", value: { code: "CCCC", name: "Speed" } });
+  });
+});
+
+describe("save states before the game has started", () => {
+  const openStates = async () => {
+    listEmulatorStateSlots.mockResolvedValue([{ slot: 2 }]);
+    saved.slotData.mockResolvedValue({ data: new Uint8Array([8]) });
+    const bar = startBar({}, {}, { started: false });
+    bar.receive({ kind: "menu-request" });
+    fireEvent.click(screen.getByRole("tab", { name: "Save states" }));
+    await screen.findByRole("button", { name: "Load slot 2" });
+    return bar;
+  };
+
+  it("takes no Save", async () => {
+    await openStates();
+    const panel = within(screen.getByRole("tabpanel"));
+    expect((panel.getByRole("button", { name: "Save to slot 1" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("hands a picked slot to the game's start instead of saying it loaded", async () => {
+    const bar = await openStates();
+    press("button", "Load slot 2");
+    await waitFor(() => expect(bar.game.resumeWith).toHaveBeenCalledWith(new Uint8Array([8])));
+    expect(bar.commands()).not.toContain("load-state");
+    expect(screen.queryByText(/Loaded/)).toBeNull();
   });
 });

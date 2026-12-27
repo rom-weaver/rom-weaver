@@ -6,7 +6,7 @@ import type { Localizer } from "../../presentation/localization/index.ts";
 import { EMULATOR_RECENT_SAVE_COUNTS } from "../../storage/browser/emulator-state-slots.ts";
 import type { EmulatorPlayerCommand, EmulatorPlayerState } from "./components/emulator-player-controls.ts";
 import type { PlayerMenuData, PlayerSetting } from "./components/emulator-player-menu-script.ts";
-import { SLOT_SIZES, type SlotSize } from "./emulator-player-preferences.ts";
+import { SLOT_SIZES, type SlotSize } from "../../storage/browser/emulator-state-slots.ts";
 
 const MENU_TABS = ["play", "states", "save", "picture", "capture", "controls", "cheats", "core"] as const;
 
@@ -63,6 +63,7 @@ type MenuContext = {
   holdRewind: (held: boolean) => void;
   playPause: (fromPointer: boolean) => void;
   stop: () => void;
+  stopped: boolean;
   restart: (fromPointer: boolean) => void;
   toggleFullscreen: () => void;
   slotSize: SlotSize;
@@ -226,7 +227,9 @@ const playRows = (context: MenuContext, settings: SettingPicker): MenuRow[] => {
     ),
     {
       ...action(row("stop", "ui.player.bar.stop", "Exit Emulation"), text("ui.player.bar.stop"), context.stop),
-      note: text("ui.player.setting.stopNote"),
+      // Stop also closes a stopped game.
+      needsGame: false,
+      note: context.stopped ? undefined : text("ui.player.setting.stopNote"),
     },
     action(row("restart", "ui.player.restart", "Restart"), text("ui.player.restart"), context.restart),
     ...settings.pick("disk", { label: text("ui.player.setting.disc"), tab: "play" }),

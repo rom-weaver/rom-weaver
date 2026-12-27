@@ -2,7 +2,7 @@ import {
   EMULATOR_SAVES_CHANGED_EVENT,
   EMULATOR_STATE_SLOTS,
   EMULATOR_STATES_CHANGED_EVENT,
-  readStoredPlayerPreferences,
+  readPlayerPreferences,
 } from "./emulator-state-slots.ts";
 import { bytesEqual } from "../../lib/bytes-equal.ts";
 import { createLogger } from "../../lib/logging.ts";
@@ -647,7 +647,7 @@ const setEmulatorRecentSaveLimit = (limit: number | undefined) => {
   unstoredRecentSaveLimit = limit;
 };
 
-const recentSaveLimit = () => unstoredRecentSaveLimit ?? readStoredPlayerPreferences().savesKept;
+const recentSaveLimit = () => unstoredRecentSaveLimit ?? readPlayerPreferences().savesKept;
 
 /** A save to put on a record's list. `move` gives a save that is already listed this newer time. */
 type RecentAddition = { data: Uint8Array; savedAt: number; copied?: boolean; move?: boolean };
@@ -738,9 +738,14 @@ const putRecordListing = (
   });
 };
 
-/** The save that `next` takes the place of, which has to be listed before it is overwritten. */
+/**
+ * The save that `next` takes the place of, which has to be listed before it is overwritten. The PS2 card keeps no
+ * list, and a hidden copy of it would cost 8 MB.
+ */
 const replacedSave = (previous: EmulatorSaveRecord | undefined, next: EmulatorSaveRecord): RecentAddition[] =>
-  previous?.sram && !(next.sram && bytesEqual(previous.sram, next.sram))
+  previous?.sram &&
+  previous.gameId.replace(CONFLICTING_COPY, "") !== PS2_MEMORY_CARD_ID &&
+  !(next.sram && bytesEqual(previous.sram, next.sram))
     ? [{ data: previous.sram, savedAt: previous.updatedAt }]
     : [];
 
@@ -1229,32 +1234,41 @@ const listEmulatorRecentSaves = async (gameId: string): Promise<EmulatorRecentSa
 const readEmulatorRecentSaveTime = async (gameId: string): Promise<number | undefined> =>
   (await readEmulatorSave(gameId))?.recent?.[0]?.savedAt;
 
-/** Removes one recent save from the list. The save in use stays in the record. */
-const deleteEmulatorRecentSave = async (gameId: string, key: string): Promise<void> => {
+/**
+ * Removes one recent save from the list. The save in use stays in the record. A record left with no save at all is
+ * removed and returned, so an undo can put it back.
+ */
+const deleteEmulatorRecentSave = async (gameId: string, key: string): Promise<EmulatorSaveRecord | undefined> => {
+  let emptied: EmulatorSaveRecord | undefined;
   await runStateTransaction(({ games, saves }) => {
     const request = games.get(gameId);
     request.onsuccess = () => {
       const previous = normalizeRecord(request.result);
       if (!previous) return;
       const next = { ...previous, recent: previous.recent?.filter((meta) => meta.key !== key) ?? [] };
-      games.put(copyRecord(next), gameId);
+      if (hasAnySave(next)) games.put(copyRecord(next), gameId);
+      else {
+        emptied = next;
+        games.delete(gameId);
+      }
       deleteUnreferenced({ blobs: saves, games }, { gameId, keys: [key], keysOf: recentKeys });
     };
   });
   announceSaves(gameId);
+  return emptied;
 };
 
 /** Lists a save again, with its own time: the undo of a deletion, and a save that stayed unchanged in a game. */
 const addEmulatorRecentSave = async (
   gameId: string,
   addition: RecentAddition,
-  { onlyInUse = false }: { onlyInUse?: boolean } = {},
+  { onlyInUse = false, emptied }: { onlyInUse?: boolean; emptied?: EmulatorSaveRecord } = {},
 ): Promise<void> => {
   let changed = false;
   await runStateTransaction((stores) => {
     const request = stores.games.get(gameId);
     request.onsuccess = () => {
-      const record = normalizeRecord(request.result);
+      const record = normalizeRecord(request.result) ?? emptied;
       if (!record || (onlyInUse && !(record.sram && bytesEqual(record.sram, addition.data)))) return;
       changed = true;
       putRecordListing(stores, record, { additions: [addition] });
@@ -1811,6 +1825,8 @@ type EmulatorSaveSession = {
    * empty when the stored save was not read, which keeps this player's saves off it.
    */
   stored?: { sram?: Uint8Array };
+  /** This player changed the stored SRAM and has not put it on the recent list. */
+  isUnlisted?: boolean;
   /** Where this player's saves go once something else has changed the game's stored save. */
   conflictId?: string;
   /** The player's latest write, which can still be running when the player is removed. */
@@ -1962,6 +1978,7 @@ const warnListing = (error: unknown) =>
 /** Notes the save that a starting game loads. A save from before the list existed joins it here. */
 const startSession = async (session: EmulatorSaveSession, record: EmulatorSaveRecord | undefined, history = false) => {
   session.stored = { sram: record?.sram };
+  session.isUnlisted = false;
   session.conflictId = undefined;
   undoneCopies.delete(session.gameId);
   if (!(history && record?.sram)) return;
@@ -2030,10 +2047,10 @@ const isSameSram = (sram: Uint8Array, other: Uint8Array | undefined) => !!other 
 const choosePlayerSramTarget = (
   data: Uint8Array,
   { current, isUndone, loaded }: { current?: Uint8Array; isUndone: boolean; loaded?: Uint8Array },
-): "conflict" | "none" | "save" => {
+): "conflict" | "none" | "refused" | "save" => {
   const hasProgress = !isSameSram(data, loaded);
   // Blank memory MUST NOT replace a save: an old state brings back the save memory of its own time.
-  if (current && isBlankSram(data) && !isBlankSram(current)) return "none";
+  if (current && isBlankSram(data) && !isBlankSram(current)) return "refused";
   const canStore = current ? isBlankSram(current) || isSameSram(current, loaded) : hasProgress;
   if (canStore && !isUndone) return "save";
   // Without progress of its own, this player has nothing to keep.
@@ -2050,6 +2067,7 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
   const { conflictId, gameId, stored } = session;
   if (!stored) {
     await saveEmulatorSram(update);
+    session.isUnlisted = true;
     session.stored = { sram: data };
     return;
   }
@@ -2066,21 +2084,25 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
   // A player that still holds an undone copy MUST NOT bring it back.
   const isUndone = !conflictId && undoneCopies.has(gameId);
   let nextConflictId = conflictId;
+  let isRefused = false;
   await runStateTransaction((stores) => {
     const request = stores.games.get(saveId);
     request.onsuccess = () => {
       const previous = normalizeRecord(request.result);
       const target = choosePlayerSramTarget(data, { current: previous?.sram, isUndone, loaded: stored.sram });
-      if (target === "none") return;
+      // The next real save is still compared with the save this player last held.
+      isRefused = target === "refused";
       if (target === "save") {
         const next = { ...previous, ...(conflictId ? copy : own), gameId: saveId };
         putRecordListing(stores, next, { additions: message.replaced ? replacedSave(previous, next) : [] });
         return;
       }
-      // An import replaces a whole record, so the copy carries the save state for when it is put to use.
-      storeConflict(stores.games, gameId, { ...previous, ...copy }, (storedId) => {
-        nextConflictId = storedId;
-      });
+      if (target === "conflict") {
+        // An import replaces a whole record, so the copy carries the save state for when it is put to use.
+        storeConflict(stores.games, gameId, { ...previous, ...copy }, (storedId) => {
+          nextConflictId = storedId;
+        });
+      }
     };
   });
   if (nextConflictId !== conflictId) {
@@ -2090,6 +2112,8 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
     });
   }
   session.conflictId = nextConflictId;
+  if (isRefused) return;
+  session.isUnlisted ||= !isSameSram(data, stored.sram);
   session.stored = { sram: data };
 };
 
@@ -2117,8 +2141,10 @@ const storePlayerState = async (message: EmulatorSaveMessage, data: Uint8Array, 
 };
 
 /** Lists the save that a player just stored, in the record that took it. */
-const listPlayerSave = async ({ conflictId, gameId }: EmulatorSaveSession, data: Uint8Array): Promise<void> => {
-  await addEmulatorRecentSave(conflictId ?? gameId, { data, move: true, savedAt: Date.now() }, { onlyInUse: true });
+const listPlayerSave = async (session: EmulatorSaveSession, data: Uint8Array): Promise<void> => {
+  const saveId = session.conflictId ?? session.gameId;
+  await addEmulatorRecentSave(saveId, { data, move: true, savedAt: Date.now() }, { onlyInUse: true });
+  session.isUnlisted = false;
 };
 
 /** Resolves to false for a save that is not meant to be stored. */
@@ -2152,11 +2178,9 @@ const storeFinalSave = async (message: EmulatorSaveMessage, session: EmulatorSav
   await Promise.allSettled([finalSave, session.write]);
   if (!session.stored) return false;
   const { sram } = session.stored;
-  if (!(sram && bytesEqual(sram, data))) {
-    await storePlayerSram(message, data, session);
-    // No later check comes for this player, so its last save is listed now.
-    if (message.history) await listPlayerSave(session, data);
-  }
+  if (!(sram && bytesEqual(sram, data))) await storePlayerSram(message, data, session);
+  // No later check comes for this player, so a save it has not listed is listed now.
+  if (message.history && session.isUnlisted) await listPlayerSave(session, data);
   return true;
 };
 
@@ -2202,7 +2226,11 @@ const flushEmulatorPlayerSave = async (gameId: string): Promise<void> => {
   if (!(session && saveStorageEnabled && isCurrentSession(session))) return;
   const player = session.source as Window & { __romWeaverTakeSave?: () => EmulatorSaveMessage | null };
   const message = player.__romWeaverTakeSave?.();
-  if (message) await storeFinalSave(message, session);
+  if (!message) return;
+  // In the write order, so a save that arrives meanwhile is compared with this one.
+  const write = storeFinalSave(message, session);
+  session.write = write;
+  await write;
 };
 
 const sendResumeState = (session: EmulatorSaveSession) => {
