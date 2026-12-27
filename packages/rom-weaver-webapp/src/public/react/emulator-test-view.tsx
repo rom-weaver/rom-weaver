@@ -459,15 +459,6 @@ const readSaveLoadStatus = (message: PlayerMessage | undefined): "failed" | "loa
   return message?.kind === "sram-load-failed" ? "failed" : undefined;
 };
 
-type SaveLoadResult = { gameName: string; revision: number; status: "failed" | "loaded" };
-
-/** The result of the player's save load, when it is the shown game's latest one. */
-const currentSaveLoadStatus = (result: SaveLoadResult | undefined, gameName: string | undefined, revision: number) =>
-  result?.gameName === gameName && result?.revision === revision ? result.status : undefined;
-
-const currentSaveWarnings = (warnings: SaveWarnings | undefined, gameId: string | undefined, revision: number) =>
-  revision && warnings?.gameId === gameId && warnings?.revision === revision ? warnings.list : undefined;
-
 const coreOfGame = (game: EmulatorSessionEntry | null) => {
   if (!game) return null;
   return game.core || getEmulatorJsCore(game.platform, game.fileName);
@@ -483,9 +474,6 @@ const loadedSaveMessage = (
 };
 
 const msu1PickLabel = (pack: EmulatorSessionEntry["msu1Pack"]) => (pack ? "ui.test.msu1.replace" : "ui.test.msu1.add");
-
-const saveStatusClass = (status: "failed" | "loaded" | undefined) =>
-  join("save-status emulator-save-status", status === "loaded" && "is-ready", status === "failed" && "is-failed");
 
 /** The practice ROM, or undefined once another load takes over. */
 const fetchSampleRom = async (url: string, signal: AbortSignal, superseded: () => boolean) => {
@@ -578,7 +566,11 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   const heldCardSaveRef = useRef<PendingTestSave>(undefined);
   const dropTurnRef = useRef(0);
   const [ignoredSaves, setIgnoredSaves] = useState<{ names: string[]; used: string }>();
-  const [saveLoadResult, setSaveLoadResult] = useState<SaveLoadResult>();
+  const [saveLoadResult, setSaveLoadResult] = useState<{
+    gameName: string;
+    revision: number;
+    status: "loaded" | "failed";
+  }>();
   // The running game whose stored save could not be read.
   const [unreadSaveId, setUnreadSaveId] = useState<string>();
   const [fullscreen, setFullscreen] = useState(false);
@@ -787,8 +779,14 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     window.addEventListener("message", handleSaveLoad);
     return () => window.removeEventListener("message", handleSaveLoad);
   }, [currentGameId, currentIdentity, savePreviewRevision]);
-  const shownSaveWarnings = currentSaveWarnings(saveWarnings, currentGame?.id, savePreviewRevision);
-  const saveLoadStatus = currentSaveLoadStatus(saveLoadResult, currentIdentity?.gameName, savePreviewRevision);
+  const shownSaveWarnings =
+    savePreviewRevision && saveWarnings?.gameId === currentGame?.id && saveWarnings?.revision === savePreviewRevision
+      ? saveWarnings.list
+      : undefined;
+  const saveLoadStatus =
+    saveLoadResult?.gameName === currentIdentity?.gameName && saveLoadResult?.revision === savePreviewRevision
+      ? saveLoadResult.status
+      : undefined;
   let saveLoadMessage = "Waiting for EmulatorJS to load the save bytes.";
   if (saveLoadStatus === "loaded") {
     saveLoadMessage = loadedSaveMessage(currentGame, previewOnlyGameId === currentGame?.id, localizer);
@@ -1521,7 +1519,14 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                 </>
               ) : null}
               {currentGame?.savePreviewRevision ? (
-                <p className={saveStatusClass(saveLoadStatus)} role="status">
+                <p
+                  className={join(
+                    "save-status emulator-save-status",
+                    saveLoadStatus === "loaded" && "is-ready",
+                    saveLoadStatus === "failed" && "is-failed",
+                  )}
+                  role="status"
+                >
                   {saveLoadMessage}
                 </p>
               ) : null}
