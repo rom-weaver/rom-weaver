@@ -10,6 +10,7 @@ import { SelectionCheckList, type SelectionItem } from "../../public/react/compo
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { EXTRACT_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
+import { useStagedFiles } from "../../public/react/staged-files.ts";
 import { canTestOriginal, testOriginal } from "../../public/react/test-original.ts";
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
@@ -233,6 +234,7 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
   const downloadZip = () => (source ? session.downloadZip(zipName(source)) : undefined);
 
   const usedFile = source ?? cia.file;
+  useStagedFiles(!!usedFile);
   const totalBytes = outputs.reduce((sum, output) => sum + output.size, 0);
   useAgentWorkflow("extract", {
     getState: () => ({

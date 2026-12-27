@@ -3557,6 +3557,14 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.loadFailed.copy",
     message: "rom-weaver may have been updated since you opened this tab. Reload to get the latest version.",
   }),
+  "ui.loadFailed.dialogTitle": msg({ id: "ui.loadFailed.dialogTitle", message: "This didn’t open" }),
+  "ui.loadFailed.guide": msg({ id: "ui.loadFailed.guide", message: "This guide didn’t load." }),
+  "ui.loadFailed.settings": msg({ id: "ui.loadFailed.settings", message: "Settings didn’t load." }),
+  "ui.loadFailed.retryCopy": msg({
+    id: "ui.loadFailed.retryCopy",
+    message:
+      "Check your connection and try again. If that doesn’t help, reload the page. Reloading removes the files you added.",
+  }),
   "ui.cheats.badge.rom": msg({ id: "ui.cheats.badge.rom", message: "ROM cheat" }),
   "ui.cheats.short.unsupported": msg({ id: "ui.cheats.short.unsupported", message: "N/A" }),
   "ui.cheats.delivery.rom": msg({ id: "ui.cheats.delivery.rom", message: "Written into the ROM" }),

@@ -1805,6 +1805,11 @@ msgstr "Check the save in the game: {warnings}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.retryCopy"
+msgstr "Check your connection and try again. If that doesn’t help, reload the page. Reloading removes the files you added."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.playerFailed.detail"
 msgstr "Check your connection, then select Stop and load the game again."
 
@@ -7340,6 +7345,11 @@ msgstr "Settings"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.settings"
+msgstr "Settings didn’t load."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.loomChecked"
 msgstr "SHA-1 checked"
 
@@ -8320,8 +8330,18 @@ msgstr "This core has no settings."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.dialogTitle"
+msgstr "This didn’t open"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "error.CHECKSUM_MISMATCH"
 msgstr "This file's checksum doesn't match the expected one. Check that you chose the right ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.guide"
+msgstr "This guide didn’t load."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
