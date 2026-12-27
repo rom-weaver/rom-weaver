@@ -271,7 +271,7 @@ Use the method you installed with:
 | `cargo install` (source) | `git pull`, then `cargo install` again | `cargo uninstall rom-weaver-cli` |
 | Docker | `docker pull ghcr.io/rom-weaver/rom-weaver-cli:latest` | `docker rmi ghcr.io/rom-weaver/rom-weaver-cli:latest` |
 
-After you update a method that ships only the executable, refresh the manpages and databases with `rom-weaver man --install` and `rom-weaver setup --force`.
+After you update a method that ships only the executable, refresh the manpages with `rom-weaver man --install`. A source build also needs `rom-weaver setup --force` to refresh the databases.
 
 The macOS and Linux install script writes these files. If you set one of its `ROM_WEAVER_` folder variables, look in that folder instead:
 

@@ -59,7 +59,7 @@ The length sets the algorithm: CRC32, MD5, SHA-1, or SHA-256. If you also know t
 
 ## Install the default identify data
 
-Release packages include the default local database. After a Cargo or binary-only install, install the database that matches the CLI release:
+Release binaries have the local database built in, optional groups included, so there is nothing to install. A source build such as `cargo install` has none; install the database that matches the CLI release:
 
 ```bash
 rom-weaver setup
@@ -79,7 +79,7 @@ Choose `optional-arcade`, `optional-computers`, `optional-engines`, `optional-mo
 
 The `optional-computers` group contains the supported computer systems.
 
-Install one group:
+Release binaries already include these groups. With a source build, install one group:
 
 ```bash
 rom-weaver database install-group optional-computers

@@ -375,7 +375,7 @@ PC Engine CD inputs use `syscard3.pce` with the packaged Beetle defaults. The Su
 
 `identify` computes CRC32, MD5, and SHA-1. It searches the raw ROM and common checksum variants.
 
-Native release packages include default Libretro packs plus OpenGood legacy fallbacks, and the Libretro cheat shards for the platforms in the [cheat database reference](cheat-database.md). Each pack uses Brotli, and optional groups use separate Brotli-compressed tar archives. The default `bundled-identify-data` feature enables packaged lookup.
+Release binaries have every pack group built in: the Libretro packs plus OpenGood legacy fallbacks, and the Libretro cheat shards for the platforms in the [cheat database reference](cheat-database.md). Source builds have none until `setup`. Each pack uses Brotli, and optional groups also ship as separate Brotli-compressed tar archives. The default `bundled-identify-data` feature enables built-in and packaged lookup.
 
 Native identify performs no network access.
 
