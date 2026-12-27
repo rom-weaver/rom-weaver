@@ -1,10 +1,15 @@
+import { Music, Save, X } from "lucide-react";
+import { useRef } from "react";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
 import type { ProgressViewModel } from "../../presentation/workflow-presentation.ts";
+import type { PendingTestSave } from "../../storage/browser/emulator-saves.ts";
 import { ChecksumRow } from "./components/ds/checksum-list.tsx";
+import { join } from "./components/ds/cx.ts";
 import { FileProgress, Notice } from "./components/ds/feedback.tsx";
 import { dismissClosedGameNotice, type EmulatorSessionEntry, removeMsu1Pack } from "./emulator-session-store.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 import { StorageFullRecovery } from "./storage-full-recovery.tsx";
+import type { SaveLoadStatus } from "./use-emulator-save-report.ts";
 
 type EmulatorError = {
   blocksPlayer?: boolean;
@@ -156,6 +161,126 @@ const Msu1Status = ({ game }: { game: EmulatorSessionEntry }) => {
   );
 };
 
+/** The held save that waits for its ROM. */
+const PendingSaveTray = ({ onDiscard, save }: { onDiscard: () => void; save: PendingTestSave | undefined }) => {
+  if (!save) return null;
+  return (
+    <div className="drop-tray emulator-pending-save">
+      <div className="drop-tray-row">
+        <span className="drop-tray-label">
+          <Save aria-hidden="true" /> Save to load
+        </span>
+        <div className="drop-tray-control">
+          <span className="emulator-pending-file">
+            <span className="mono">{save.fileName}</span>
+            <button aria-label="Discard save" className="emulator-pending-discard" onClick={onDiscard} type="button">
+              <X aria-hidden="true" />
+            </button>
+          </span>
+          <p className="save-status">Add the ROM of the game that made this save.</p>
+          {save.memoryOnly ? (
+            <p className="save-status is-failed">
+              Save storage is off, so reloading or closing this page loses this save.
+            </p>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/** Why the ROM that was picked could not be kept on this device. */
+const KeepNotice = ({ message }: { message: string }) => {
+  const localizer = useUiLocalizer();
+  if (!message) return null;
+  return (
+    <p role="status">
+      {localizer.message("ui.keptRoms.keepFailed")}
+      <StorageFullRecovery message={message} />
+    </p>
+  );
+};
+
+const msu1PickLabel = (pack: EmulatorSessionEntry["msu1Pack"]) => (pack ? "ui.test.msu1.replace" : "ui.test.msu1.add");
+
+/** Adds, replaces, or removes the MSU-1 pack of a Super Nintendo game. */
+const Msu1Controls = ({
+  disabled,
+  game,
+  onFiles,
+}: {
+  disabled: boolean;
+  game: EmulatorSessionEntry;
+  onFiles: (files: File[]) => void;
+}) => {
+  const localizer = useUiLocalizer();
+  const msu1InputRef = useRef<HTMLInputElement>(null);
+  if (game.core !== "snes") return null;
+  return (
+    <>
+      <div className="step-head-buttons">
+        <input
+          accept=".msu,.pcm,.zip,.msu1"
+          hidden
+          multiple
+          onChange={(event) => {
+            const files = Array.from(event.currentTarget.files ?? []);
+            event.currentTarget.value = "";
+            if (!files.length) return;
+            onFiles(files);
+          }}
+          ref={msu1InputRef}
+          type="file"
+        />
+        <button
+          className="btn ghost slim"
+          disabled={disabled}
+          onClick={() => msu1InputRef.current?.click()}
+          type="button"
+        >
+          <Music aria-hidden="true" />
+          {localizer.message(msu1PickLabel(game.msu1Pack))}
+        </button>
+        <Msu1RemoveButton game={game} />
+      </div>
+      <Msu1Status game={game} />
+    </>
+  );
+};
+
+/** How the player's load of the save went. */
+const SaveLoadMessage = ({
+  message,
+}: {
+  message: { dismiss: () => void; status: SaveLoadStatus; text: string } | undefined;
+}) => {
+  const localizer = useUiLocalizer();
+  if (!message) return null;
+  return (
+    <div className="emulator-save-status">
+      <p
+        className={join(
+          "save-status",
+          message.status === "loaded" && "is-ready",
+          message.status === "failed" && "is-failed",
+        )}
+        role="status"
+      >
+        {message.text}
+      </p>
+      <button
+        aria-label={localizer.message("ui.common.dismiss")}
+        className="emulator-pending-discard"
+        onClick={message.dismiss}
+        title={localizer.message("ui.common.dismiss")}
+        type="button"
+      >
+        <X aria-hidden="true" />
+      </button>
+    </div>
+  );
+};
+
 const SaveWarningsNotice = ({ warnings }: { warnings: readonly string[] | undefined }) => {
   const localizer = useUiLocalizer();
   if (!warnings?.length) return null;
@@ -196,11 +321,13 @@ const PlayerPlaceholder = ({ blocked, preparing }: { blocked: boolean; preparing
 export {
   type EmulatorError,
   GameChecksums,
-  Msu1RemoveButton,
-  Msu1Status,
+  KeepNotice,
+  Msu1Controls,
+  PendingSaveTray,
   PlayerLoadNotice,
   PlayerPlaceholder,
   RomLoadProgress,
+  SaveLoadMessage,
   SaveWarningsNotice,
   TestNotices,
 };
