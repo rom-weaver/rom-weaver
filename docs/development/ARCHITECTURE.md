@@ -36,6 +36,7 @@ A React webapp drives the WASM build over a JSON event protocol.
 - [Dreamcast `.dcp` patches (the filesystem-level apply path)](#dreamcast-dcp-patches-the-filesystem-level-apply-path)
 - [rom-weaver-weave.json weaves](#rom-weaver-weavejson-weaves)
 - [Rust and TypeScript boundary](#rust-and-typescript-boundary)
+- [Save engine, identify, emulation, and MCP](#save-engine-identify-emulation-and-mcp)
 - [Build graph](#build-graph)
 - [Webapp UI - the loom workbench](#webapp-ui---the-loom-workbench)
 - [Testing](#testing)
@@ -197,6 +198,13 @@ The [webapp integration guide](../hosting/webapp-integration.md) documents URL a
 - **Worker URLs always come from `?worker&url`.** A worker entrypoint is referenced as `import workerUrl from "./x.worker.ts?worker&url"`, never as `new URL("./x.worker.ts", import.meta.url)`. Only the `?worker&url` form makes Vite emit a *built* worker chunk; a bare `new URL()` that Vite's worker detection cannot statically match degrades to a plain asset copy and ships the raw TypeScript into `dist/assets/`, which then 404s or parse-fails in production (dev hides it by transforming `.ts` on the fly). Detection is fragile - it misses the URL inside a `??` chain, or when the `new Worker()` call lives in another module - so the import form is the rule, not a case-by-case judgement. Self-referential imports (a worker that transitively imports its own URL, as the WASI thread worker does to self-spawn) are fine: the URL resolves to the thread worker's own chunk from whichever chunk holds the reference, so no duplicate is emitted.
 - **Workers share one runtime chunk.** During production builds, the `rom-weaver-share-worker-runtime-chunks` plugin in `packages/rom-weaver-webapp/scripts/vite-config/worker-chunks.mjs` emits `?worker&url` imports as entries in the main build graph. One code-splitting pass then covers the app and workers. The `wasm-runtime` group selects modules reachable only from worker entries. It keeps `includeDependenciesRecursively` off to avoid moving modules used by the document entry into the worker runtime chunk. For the same reason, `src/wasm/index.ts` re-exports `rom-weaver-browser-opfs-api.ts` as types only. Development uses Vite's worker handling because the plugin has `apply: "build"`.
 
+## Save engine, identify, emulation, and MCP
+
+- **Save engine.** `crates/rom-weaver-core/src/save/` owns save containers, formats, the typed schema catalog, and layout conversion. The CLI `save` command and the browser Save Editor use the same Rust handlers. See [Save Editor development](save-editor.md).
+- **Identify.** `scripts/build-identify-index.mjs` builds RWFP1 packs from pinned Libretro and OpenGood data. The CLI (`identify_command.rs`, `identify_database.rs`) and the webapp read the same Brotli assets. See [ROM identify data](identify-data.md).
+- **Emulation.** `rom-weaver test` boots a ROM with a separate RetroArch and libretro runtime that the CLI does not embed; its code is in `rom_test` and `emulator_runtime` in `crates/rom-weaver-cli`. The webapp's Emulator page runs self-hosted EmulatorJS cores. See [Native emulator runtime](emulator-runtime.md).
+- **MCP and discovery.** `packages/rom-weaver-webapp/functions/` holds the Cloudflare Pages Functions. `mcp.js` passes requests to `src/webapp/mcp-server.mjs`, which only searches the documentation and lists formats. Static and Docker deployments do not serve it.
+
 ## Build graph
 
 ```text
@@ -219,7 +227,7 @@ The React webapp's presentation layer uses the "loom workbench" design language 
   - the collapsible drawer (`drawer.tsx`, the `.cks` grid-rows pattern; replaces `<details>`), file cards, checksum rows (the whole row is the copy control), the weave meter + recessed progress panels, the step 1 Inputs hero/add-row drop zone, and the `needs-input` directives that point empty sections back to step 1.
 - **Steps.** Every workflow renders numbered loom stages: `1 Inputs`, then per-mode sections (apply: ROM/Patches/Apply; create: Original/Modified/Patch; trim: ROM/Trim).
 - **Theming.** `<html data-theme>` via `packages/rom-weaver-webapp/src/webapp/theme.ts`; the toggle plays the circle-wipe view transition and updates `<meta name="theme-color">`.
-- **Localization.** UI chrome strings live in the `ui.*` namespace of `packages/rom-weaver-webapp/src/presentation/localization/catalog.ts` (en/es/de) and are consumed via `useUiLocalizer()` (settings `language` → `createBrowserLocalizer`). Plural ids end in `.one`/`.other` and resolve via `Localizer.messageCount`. The translations themselves live in the `.po` files under `localization/locales/`, which are the source of truth; the `.ts` catalogs beside them are compiled output, untracked, and rebuilt by a Vite plugin on every dev, build, preview, and vitest run. Only the English catalog is in the main bundle; every other locale is its own chunk, fetched the first time the locale resolves. The boot gate in `webapp.ts` preloads the active locale so the first render is translated, and `useUiLocalizer()` re-issues the localizer when a catalog lands. A test that reads translated text synchronously calls `preloadCatalog(locale)` first.
+- **Localization.** UI chrome strings live in the `ui.*` namespace of `packages/rom-weaver-webapp/src/presentation/localization/catalog.ts` (de/en/es/pt-br) and are consumed via `useUiLocalizer()` (settings `language` → `createBrowserLocalizer`). Plural ids end in `.one`/`.other` and resolve via `Localizer.messageCount`. The translations themselves live in the `.po` files under `localization/locales/`, which are the source of truth; the `.ts` catalogs beside them are compiled output, untracked, and rebuilt by a Vite plugin on every dev, build, preview, and vitest run. Only the English catalog is in the main bundle; every other locale is its own chunk, fetched the first time the locale resolves. The boot gate in `webapp.ts` preloads the active locale so the first render is translated, and `useUiLocalizer()` re-issues the localizer when a catalog lands. A test that reads translated text synchronously calls `preloadCatalog(locale)` first.
 - **Test hooks.** Browser tests rely on the `rom-weaver-*` element ids and a few structural classes (`.card`/`.file`, `.ck`/`.ck-k`/`.ck-v`, `.meter`/`.track`, `.outopts .cks-head`, `.rw-modal.select-modal .seltree`); keep them when touching the markup.
 
 ## Testing
@@ -229,7 +237,7 @@ The React webapp's presentation layer uses the "loom workbench" design language 
 | Rust unit | `crates/*/tests/unit/`, inline `#[test]` | Per-format parsers, registry, I/O, and threads. |
 | CLI smoke | `crates/rom-weaver-cli/tests/cli_smoke/` | End-to-end CLI runs against synthesized fixtures, per command family. Shared helpers in `shared.rs`. |
 | React unit | `packages/rom-weaver-webapp/tests/unit/` | Patcher state layer plus the loom UI contract (DS primitives, shell, stores, apply-view markup) - vitest, node/happy-dom. |
-| WASM node | `packages/rom-weaver-webapp/tests/wasm/` | Worker client, OPFS protocols, format metadata (vitest, node). |
+| WASM | `packages/rom-weaver-webapp/tests/wasm/` | Worker client, OPFS protocols, format metadata (vitest, Chromium). |
 | Browser | `packages/rom-weaver-webapp/tests/browser/` | Playwright + vitest integration tests of the real worker/OPFS/wasm stack, including mobile-Safari-specific cases. |
 
 The live app's axe-core audit runs from `packages/rom-weaver-webapp/scripts/run-webapp-e2e.mjs` against the served production build and covers every workflow tab plus Settings, candidate selection, reset confirmation, patch editing and reordering, and every guided Apply/Create step in both themes at desktop and mobile sizes. The Chromium pass also unions CSS usage across those states and enforces the unused-byte budget in `packages/rom-weaver-webapp/performance-budgets.json`; WebKit runs the same accessibility states without Chromium-only CSS coverage.

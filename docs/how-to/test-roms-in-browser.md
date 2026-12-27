@@ -2,7 +2,7 @@
 
 Emulate, play, and test local ROMs and patched games before downloading them. Open [ROM Emulator](https://rom-weaver.com/rom-emulator) to play local games through EmulatorJS.
 
-Play NES, SNES, Game Boy, GBA, Nintendo 64, Nintendo DS, GameCube, and PlayStation games.
+Play games for Nintendo (NES, Famicom Disk System, SNES, Game Boy, Game Boy Color, GBA, Nintendo 64, DS, and GameCube), Sega (Master System, Game Gear, Mega Drive, and Saturn), Atari (7800 and Lynx), and Sony (PlayStation and PSP) systems.
 
 Your ROM stays on your device; no upload or account is required.
 
@@ -33,7 +33,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 ## Check platform support
 
 1. Check [browser emulator support](../reference/formats.md#browser-emulator-support) for your game's platform and the bundled core limitations.
-2. For Wii, Dreamcast, or PlayStation 2 games, use an emulator for that platform. Converting, patching, or identifying a ROM in rom-weaver does not mean the browser player supports it.
+2. For Wii, Dreamcast, or Sega CD games, use an emulator for that platform. PlayStation 2 and Nintendo 3DS games need [**Enable alpha tools**](#load-a-rom). Converting, patching, or identifying a ROM in rom-weaver does not mean the browser player supports it.
 3. Keep the original ROM and use a copy when testing a patch.
 
 ## Load a ROM

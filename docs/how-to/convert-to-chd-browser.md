@@ -23,9 +23,7 @@ Compress ISO or BIN/CUE disc images to CHD locally in your browser. Use this CHD
 2. Add the `.iso`, or add the `.cue` or `.gdi` sheet with every referenced track file.
 3. Keep only that disc's files in **Inputs**.
 
-On this page, choosing or dropping an ISO, or a cue sheet with every track it names, opens Compress. **CHD** is selected once the files can make one. The same holds when you open Compress from this page's links. A different **Output** choice of yours is kept. A single `.bin` also opens Compress, which asks for its `.cue` sheet and every other track. **CHD** is selected once they are all added.
-
-On this page, use **Choose an ISO or CUE/BIN disc**, or drop the disc here. Either opens Compress with an ISO, or a cue sheet with every track it names.
+On this page, use **Choose an ISO or CUE/BIN disc**, or drop the disc here. An ISO, or a cue sheet with every track it names, opens Compress. **CHD** is selected once the files can make one. The same holds when you open Compress from this page's links. A different **Output** choice of yours is kept. A single `.bin` also opens Compress, which asks for its `.cue` sheet and every other track. **CHD** is selected once they are all added.
 
 For a CD, include the audio tracks. See [Convert a BIN/CUE disc to CHD](#convert-a-bincue-disc-to-chd).
 

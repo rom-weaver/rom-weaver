@@ -86,13 +86,18 @@ npm audit signatures
 
 ## Control the install scripts' check
 
-The install scripts run the digest query against the file they just downloaded. A definite negative stops the install; an unanswered question does not:
+The install scripts run the digest query against the file they just downloaded. For the binary, a definite negative stops the install; an unanswered question does not:
 
 | Outcome | Behavior |
 | --- | --- |
 | This repository attested these bytes | installs |
 | Nothing attested them - empty response or HTTP 404 | **refuses** |
 | The check could not run - offline, rate-limited, 5xx | warns, installs |
+
+The identify data and documentation archives get the same query, after it installs the binary:
+
+- A definite negative for the identify data skips the data and keeps the install going. Run `rom-weaver setup` to add it.
+- A definite negative for the documentation archive stops the script, with the binary already installed.
 
 [Why an unanswered check installs anyway](../explanation/release-provenance.md#why-an-unanswered-check-installs-anyway) covers the reasoning behind that last row. Every refusal prints the way past it:
 
@@ -104,4 +109,4 @@ sh -c 'curl -fsSL \
 
 The assignment belongs on `sh`, not on `curl`: putting it at the front of the pipeline sets it for the download and not for the script that reads the variable, so the install refuses again.
 
-Going the other way, `ROM_WEAVER_REQUIRE_ATTESTATION=1` promotes the could-not-run warning to a refusal too, so an install that could not be verified fails rather than proceeding.
+Going the other way, `ROM_WEAVER_REQUIRE_ATTESTATION=1` promotes the could-not-run warning to a refusal too, so a binary that could not be verified is not installed. Identify data that could not be verified is skipped, and an unverified documentation archive stops the script.

@@ -1151,7 +1151,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.create.tutorial.output.tryIt": msg({
     id: "ui.create.tutorial.output.tryIt",
-    message: "Press Create & download. The guide closes when the download starts.",
+    message: "Press Create & download patch. The guide closes when the download starts.",
   }),
   "ui.create.tutorial.swap": msg({ id: "ui.create.tutorial.swap", message: "Swap" }),
   "ui.create.tutorial.archive": msg({ id: "ui.create.tutorial.archive", message: "Archive" }),

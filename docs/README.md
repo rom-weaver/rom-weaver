@@ -65,7 +65,7 @@ Guided runs in the app: [Apply](https://rom-weaver.com/apply-rom-patches?guide=a
 | Convert a Nintendo 3DS CIA to CCI | [Convert CIA to CCI](how-to/convert-cia-to-cci-browser.md) |
 | Use cheat codes | [Add cheats](how-to/use-browser-cheats.md) |
 | Play a game or back up progress | [Play and test a ROM](how-to/test-roms-in-browser.md) |
-| Change saved progress | [Edit a save](how-to/edit-gen3-saves.md) or [create a fresh save](how-to/create-game-saves-browser.md) |
+| Change saved progress | [Edit a save](how-to/edit-game-saves.md) or [create a fresh save](how-to/create-game-saves-browser.md) |
 | Use a save in another emulator or flashcart | [Convert a save](how-to/convert-game-saves-browser.md) |
 | Work without an internet connection | [Set up offline use](how-to/browser-settings.md#prepare-for-offline-use) |
 | Connect an AI agent | [Use MCP and browser agents](how-to/use-mcp.md) |
@@ -136,7 +136,7 @@ Procedures for specific tasks.
 - [Undo a PPF patch](how-to/undo-ppf-browser.md)
 - [Play and test ROMs in the browser](how-to/test-roms-in-browser.md)
 - [Fix a source ROM checksum mismatch](how-to/fix-checksum-errors.md)
-- [Edit a game save](how-to/edit-gen3-saves.md)
+- [Edit a game save](how-to/edit-game-saves.md)
 - [Edit Pokémon saves](how-to/edit-pokemon-saves-browser.md)
 - [Edit Zelda saves](how-to/edit-zelda-saves-browser.md)
 - [Edit GBA saves](how-to/edit-gba-saves-browser.md)
