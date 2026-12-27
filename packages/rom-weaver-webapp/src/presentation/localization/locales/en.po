@@ -6800,6 +6800,11 @@ msgstr "ROM hack websites"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.hackSearch"
+msgstr "Search for ROM hacks"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.headerLabel"
 msgstr "ROM header"
 
