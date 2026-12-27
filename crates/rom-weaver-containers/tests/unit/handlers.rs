@@ -3082,13 +3082,13 @@ mod tests {
     }
 
     #[test]
-    fn xiso_capabilities_allow_extract_but_disable_create() {
+    fn xiso_capabilities_allow_extract_and_create() {
         let registry = ContainerRegistry::new();
         let handler = registry.find_by_name("xiso").expect("xiso handler");
         let capabilities = handler.capabilities();
         assert!(!capabilities.probe_details);
         assert!(capabilities.extract);
-        assert!(!capabilities.create);
+        assert!(capabilities.create);
         assert_eq!(
             capabilities.extract_threads,
             ThreadCapability::single_threaded()
