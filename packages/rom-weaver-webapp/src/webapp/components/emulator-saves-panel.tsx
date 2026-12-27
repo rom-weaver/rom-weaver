@@ -245,14 +245,24 @@ const ExtraSlotList = ({ save, onDelete }: { save: EmulatorSaveRecord; onDelete:
 /** What a delete waits to be confirmed for: one slot, or without one the game's whole save. */
 type PendingDelete = { save: EmulatorSaveRecord; slot?: number };
 
+/** Also offers to export the save first, so it can be kept before it is deleted. */
 const DeleteSaveDialog = ({
   target,
+  error,
+  exporting,
+  readyId,
   onCancel,
   onConfirm,
+  onExport,
 }: {
   target: PendingDelete | null;
+  error: string;
+  exporting: boolean;
+  /** The save whose export is built and waits for one more tap to download. */
+  readyId: string | undefined;
   onCancel: () => void;
   onConfirm: (target: PendingDelete) => void;
+  onExport: (save: EmulatorSaveRecord) => void;
 }) => {
   const localizer = useUiLocalizer();
   if (!target) return null;
@@ -261,13 +271,35 @@ const DeleteSaveDialog = ({
   return (
     <ConfirmDialog
       body={
-        slot === undefined
-          ? localizer.message("ui.saves.emulator.deleteBody", { label })
-          : localizer.message("ui.saves.emulator.deleteSlotBody", { label, slot })
+        <>
+          {slot === undefined
+            ? localizer.message("ui.saves.emulator.deleteBody", { label })
+            : localizer.message("ui.saves.emulator.deleteSlotBody", { label, slot })}
+          {error ? (
+            <p className="emulator-saves-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </>
       }
       cancelLabel={localizer.message("ui.common.cancel")}
+      confirmDisabled={exporting}
       confirmLabel={localizer.message("ui.saves.emulator.delete")}
       danger
+      extraAction={
+        <button
+          aria-busy={exporting}
+          className="btn ghost"
+          disabled={exporting}
+          onClick={() => onExport(save)}
+          type="button"
+        >
+          <Download aria-hidden="true" />
+          {readyId === save.gameId
+            ? localizer.message("ui.common.download")
+            : localizer.message("ui.saves.emulator.export")}
+        </button>
+      }
       onCancel={onCancel}
       onConfirm={() => onConfirm(target)}
       open
@@ -346,6 +378,11 @@ const EmulatorSavesPanel = ({
 
   const reportActionError = (reason: unknown) => {
     setError(reason instanceof Error ? reason.message : String(reason));
+  };
+
+  const askDelete = (target: PendingDelete) => {
+    setError("");
+    setPendingDelete(target);
   };
 
   const confirmDelete = ({ save, slot }: PendingDelete) => {
@@ -571,7 +608,7 @@ const EmulatorSavesPanel = ({
                     state: formatSaveSize(save.state, localizer),
                   })}
                 </span>
-                <ExtraSlotList onDelete={(slot) => setPendingDelete({ save, slot })} save={save} />
+                <ExtraSlotList onDelete={(slot) => askDelete({ save, slot })} save={save} />
               </div>
               <div className="emulator-save-actions">
                 <button
@@ -586,7 +623,7 @@ const EmulatorSavesPanel = ({
                     ? localizer.message("ui.common.download")
                     : localizer.message("ui.saves.emulator.export")}
                 </button>
-                <button className="btn slim ghost" onClick={() => setPendingDelete({ save })} type="button">
+                <button className="btn slim ghost" onClick={() => askDelete({ save })} type="button">
                   <Trash2 aria-hidden="true" /> {localizer.message("ui.saves.emulator.delete")}
                 </button>
               </div>
@@ -594,7 +631,15 @@ const EmulatorSavesPanel = ({
           ))}
         </ul>
       ) : null}
-      <DeleteSaveDialog onCancel={() => setPendingDelete(null)} onConfirm={confirmDelete} target={pendingDelete} />
+      <DeleteSaveDialog
+        error={error}
+        exporting={exportingId !== null}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={confirmDelete}
+        onExport={(save) => void exportSave(save)}
+        readyId={readyExport?.gameId}
+        target={pendingDelete}
+      />
     </section>
   );
 };

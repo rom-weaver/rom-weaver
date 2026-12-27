@@ -266,7 +266,7 @@ Use **Protect saves and ROMs from automatic removal** in **Saves & storage** to 
 
 New save states and SRAM are not stored while this setting is off, and the Emulator warns about it beside the game. Existing saves remain in **Saves & storage** until you delete them.
 
-Use the **Delete** action in **Saves & storage** to remove one game's saves; it asks first. Use your browser's site-data controls to remove all rom-weaver data.
+Use the **Delete** action in **Saves & storage** to remove one game's saves. It asks first, and you can select **Export** in that question to keep a copy. Use your browser's site-data controls to remove all rom-weaver data.
 
 ## Fix a game that does not start
 

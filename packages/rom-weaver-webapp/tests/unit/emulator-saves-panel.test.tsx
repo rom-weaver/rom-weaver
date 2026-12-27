@@ -215,6 +215,35 @@ describe("EmulatorSavesPanel delete", () => {
     expect(mocks.deleteEmulatorSave).not.toHaveBeenCalled();
   });
 
+  it("exports the save from the question and leaves the question open", async () => {
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+
+    fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
+    fireEvent.click(confirmDialog().getByRole("button", { name: "Export" }));
+
+    await waitFor(() => expect(mocks.triggerBrowserDownload).toHaveBeenCalledTimes(1));
+    expect(mocks.createEmulatorSaveExport).toHaveBeenCalledWith(SAVE);
+    expect(mocks.deleteEmulatorSave).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(confirmDialog().getByRole("button", { name: "Delete" }).hasAttribute("disabled")).toBe(false),
+    );
+  });
+
+  it("shows a refused export in the question and offers the download again", async () => {
+    mocks.triggerBrowserDownload.mockRejectedValueOnce(new Error("Download was blocked"));
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+
+    fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
+    fireEvent.click(confirmDialog().getByRole("button", { name: "Export" }));
+
+    expect((await confirmDialog().findByRole("alert")).textContent).toBe("Download was blocked");
+    fireEvent.click(await confirmDialog().findByRole("button", { name: "Download" }));
+    await waitFor(() => expect(mocks.triggerBrowserDownload).toHaveBeenCalledTimes(2));
+    expect(mocks.compressEmulatorSaveExport).toHaveBeenCalledTimes(1);
+  });
+
   it("asks before it deletes one save-state slot", async () => {
     mocks.listEmulatorSaves.mockResolvedValue([{ ...SAVE, slots: [{ savedAt: 1, size: 10, slot: 3 }] }]);
     render(<EmulatorSavesPanel />);

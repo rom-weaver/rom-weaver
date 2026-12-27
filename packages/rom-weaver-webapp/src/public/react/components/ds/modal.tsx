@@ -194,6 +194,8 @@ const ConfirmDialog = ({
   cancelLabel = "Cancel",
   danger,
   leaving,
+  extraAction,
+  confirmDisabled,
   onConfirm,
   onCancel,
 }: {
@@ -204,6 +206,9 @@ const ConfirmDialog = ({
   cancelLabel?: string;
   danger?: boolean;
   leaving?: boolean;
+  /** A third button between Cancel and confirm that leaves the dialog open, such as Export before a delete. */
+  extraAction?: ReactNode;
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) => {
@@ -221,7 +226,13 @@ const ConfirmDialog = ({
           <X aria-hidden="true" />
           {cancelLabel}
         </button>
-        <button className={join("btn", danger ? "danger" : "primary")} onClick={onConfirm} type="button">
+        {extraAction}
+        <button
+          className={join("btn", danger ? "danger" : "primary")}
+          disabled={confirmDisabled}
+          onClick={onConfirm}
+          type="button"
+        >
           {leaving ? null : <ConfirmIcon aria-hidden="true" />}
           {confirmLabel}
         </button>
