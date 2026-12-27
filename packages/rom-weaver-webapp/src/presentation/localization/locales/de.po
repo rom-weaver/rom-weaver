@@ -360,6 +360,11 @@ msgstr "{count, plural, one {# Datei} other {# Dateien}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.importFailed"
+msgstr "{count, plural, one {# Datei konnte} other {# Dateien konnten}} nicht importiert werden: {names}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseFormatHint"
 msgstr "{count, plural, one {# Spiel verwendet} other {# Spiele teilen sich}} dieses Spielstandlayout, daher lässt sich allein anhand der Datei nicht erkennen, welches {count, plural, one {es} other {sie}} geschrieben hat."
 
@@ -397,6 +402,11 @@ msgstr "{count, plural, one {# Patch ist aus - zum Einschließen einschalten} ot
 #: src/presentation/localization/messages.ts
 msgid "ui.find.resultCount"
 msgstr "{count, plural, one {# Ergebnis} other {# Ergebnisse}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.imported"
+msgstr "{count, plural, one {# Spielstand importiert.} other {# Spielstände importiert.}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -552,6 +562,11 @@ msgstr "{name} ist ein Nintendo-3DS-Paket, kein Archiv. „Umwandeln“ macht da
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaUnsupportedTitle"
 msgstr "{name} ist ein Update, ein herunterladbarer Inhalt oder ein Systemtitel. Nur Spiele, Demos und Homebrew lassen sich in CCI umwandeln."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.keptRoms.deleteBody"
+msgstr "{name} wird von diesem Gerät gelöscht. Das lässt sich nicht rückgängig machen. Die Spielstände bleiben erhalten."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3265,6 +3280,21 @@ msgstr "Slot {slot} löschen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.keptRoms.deleteConfirm"
+msgstr "Diese ROM löschen?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteSlotConfirm"
+msgstr "Diesen Savestate löschen?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteConfirm"
+msgstr "Diesen Spielstand löschen?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.deletedSlot"
 msgstr "Slot {slot} gelöscht"
 
@@ -4750,6 +4780,11 @@ msgstr "Der Import ersetzt den gespeicherten Spielstand für {label}, zuletzt ge
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.importReplacesMany"
+msgstr "Der Import ersetzt die gespeicherten Spielstände von {count} Spielen. Exportiere vorher alle Spielstände, um sie zu behalten."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.formatFolder"
 msgstr "im Ordner"
 
@@ -4897,6 +4932,11 @@ msgstr "Benötigt"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.convertSaveBody3"
 msgstr "Das funktioniert mit jedem Spiel der unterstützten Systeme und lässt den Inhalt des Spielstands unverändert. Um den Inhalt zu ändern, nutze den Spielstand-Editor. Savestates von Emulatoren lassen sich nicht umwandeln."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteRecent"
+msgstr "Auch die früheren Spielstände werden gelöscht. Ein Export enthält sie nicht."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7295,11 +7335,6 @@ msgstr "Entfernen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.keptRoms.remove"
-msgstr "Entfernen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.romHeader.removeHeader"
 msgstr "{bytes}-Byte-Header entfernen"
 
@@ -7982,6 +8017,11 @@ msgstr "Spielstand in Platz {slot} speichern"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.tab.states"
 msgstr "Speicherstände"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.storageOff.detail"
+msgstr "Das Speichern ist deaktiviert, daher gehen Spielstände verloren, wenn das Spiel geschlossen wird. Aktiviere „Emulator-Spielstände auf diesem Gerät speichern“ in den Einstellungen, um sie zu behalten."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9100,6 +9140,11 @@ msgstr "Die Identifikationsdaten sind auf diesem Gerät nicht verfügbar, daher 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteBody"
+msgstr "Der Spielstand im Spiel und alle Savestates von {label} werden von diesem Gerät gelöscht. Das lässt sich nicht rückgängig machen. Exportiere sie vorher, um sie zu behalten."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.unstored"
 msgstr "Der Spielstand aus dem Spiel konnte nicht gespeichert werden."
 
@@ -9205,6 +9250,11 @@ msgstr "Die gepatchte ROM mit geprüften Prüfsummen. Speichere die Kette als We
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteStopBody"
+msgstr "Die Stelle, an der du {label} gestoppt hast, wird von diesem Gerät gelöscht. Das lässt sich nicht rückgängig machen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identify.versionsNoMatch"
 msgstr "Die Daten dieser Plattform führen keine Version dieses Spiels."
 
@@ -9277,6 +9327,11 @@ msgstr "Die Kompatibilitätsseite des Spielstand-Editors listet jedes unterstüt
 #: src/presentation/localization/messages.ts
 msgid "ui.player.stateFailed"
 msgstr "Der Savestate konnte nicht gespeichert werden."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteSlotBody"
+msgstr "Der Savestate in Slot {slot} von {label} wird von diesem Gerät gelöscht. Das lässt sich nicht rückgängig machen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10467,6 +10522,11 @@ msgstr "Deine Stelle wurde nicht gespeichert."
 #: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.unsaved"
 msgstr "Deine Stelle wurde nicht gespeichert. Der Spielstand aus dem Spiel bleibt erhalten."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.storageOff.summary"
+msgstr "Deine Spielstände werden nicht gespeichert."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

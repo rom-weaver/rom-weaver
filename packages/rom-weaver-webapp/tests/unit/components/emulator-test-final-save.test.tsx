@@ -429,3 +429,13 @@ describe("a save copied from another version while the game runs", () => {
     await screen.findByLabelText("Copy save from game.gba");
   });
 });
+
+it.each([
+  { shown: true, saveStorage: false },
+  { shown: false, saveStorage: true },
+])("warns beside the game that saves are not kept: $shown, with save storage $saveStorage", async (row) => {
+  addEntry(entry());
+  openView(row.saveStorage);
+  await findFrame();
+  expect(screen.queryByText("Your saves are not being kept.") !== null).toBe(row.shown);
+});

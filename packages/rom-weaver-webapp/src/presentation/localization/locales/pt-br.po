@@ -264,6 +264,11 @@ msgstr "{count, plural, one {# arquivo} other {# arquivos}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.importFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseFormatHint"
 msgstr "{count, plural, one {# jogo compartilha} other {# jogos compartilham}} este layout de save, então o arquivo sozinho não permite saber qual deles o gravou."
 
@@ -301,6 +306,11 @@ msgstr "{count, plural, one {# patch está desativado - ative-o para incluí-lo}
 #: src/presentation/localization/messages.ts
 msgid "ui.find.resultCount"
 msgstr "{count, plural, one {# resultado} other {# resultados}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.imported"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -456,6 +466,11 @@ msgstr "{name} é um pacote de Nintendo 3DS, não um arquivo compactado. O Conve
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaUnsupportedTitle"
 msgstr "{name} é uma atualização, conteúdo para download ou um título do sistema. Só jogos, demos e homebrew podem ser convertidos para CCI."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.keptRoms.deleteBody"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3169,6 +3184,21 @@ msgstr "Excluir o slot {slot}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.keptRoms.deleteConfirm"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteSlotConfirm"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteConfirm"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.deletedSlot"
 msgstr "Slot {slot} excluído"
 
@@ -4654,6 +4684,11 @@ msgstr "A importação substitui o save armazenado de {label}, alterado pela úl
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.importReplacesMany"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.formatFolder"
 msgstr "na pasta"
 
@@ -4801,6 +4836,11 @@ msgstr "Precisa de"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.convertSaveBody3"
 msgstr "Funciona com qualquer jogo dos sistemas compatíveis e mantém o conteúdo do save. Para mudar o que há dentro dele, use o Editor de saves. Os save states do emulador não podem ser convertidos."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteRecent"
+msgstr "Os jogos salvos anteriores também são excluídos. Uma exportação não os inclui."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7199,11 +7239,6 @@ msgstr "Remover"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.keptRoms.remove"
-msgstr "Remover"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.romHeader.removeHeader"
 msgstr "Remover o cabeçalho de {bytes} bytes"
 
@@ -7886,6 +7921,11 @@ msgstr "Salvar estado no espaço {slot}"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.tab.states"
 msgstr "Estados salvos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.storageOff.detail"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9004,6 +9044,11 @@ msgstr "Os dados de identificação não estão disponíveis neste dispositivo, 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.unstored"
 msgstr "Não foi possível salvar o save do jogo."
 
@@ -9109,6 +9154,11 @@ msgstr "A ROM modificada, com os checksums verificados. Salve a sequência como 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteStopBody"
+msgstr "O ponto em que você parou em {label} é excluído deste dispositivo. Esta ação não pode ser desfeita."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identify.versionsNoMatch"
 msgstr "Os dados da plataforma não listam nenhuma versão deste jogo."
 
@@ -9181,6 +9231,11 @@ msgstr "A página de compatibilidade do Editor de saves lista todos os jogos, ca
 #: src/presentation/localization/messages.ts
 msgid "ui.player.stateFailed"
 msgstr "Não foi possível guardar o estado salvo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteSlotBody"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10371,6 +10426,11 @@ msgstr "Sua posição não foi salva."
 #: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.unsaved"
 msgstr "Sua posição não foi salva. O save do jogo foi mantido."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.storageOff.summary"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

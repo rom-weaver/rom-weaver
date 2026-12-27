@@ -7,13 +7,13 @@ vi.mock("../../../src/storage/browser/emulator-saves.ts", () => ({
   createEmulatorSaveExport: vi.fn(),
   deleteEmulatorSave: vi.fn(),
   hasExportableSave: () => true,
-  importEmulatorSave: vi.fn(),
   importEmulatorSavePart: vi.fn(),
   listEmulatorSaves: vi.fn(async () => []),
 }));
 vi.mock("../../../src/storage/browser/emulator-save-export.ts", () => ({
   compressEmulatorSaveExport: vi.fn(),
-  extractEmulatorSaveExport: vi.fn(),
+  extractEmulatorSaveExports: vi.fn(),
+  importEmulatorSaveBackups: vi.fn(),
 }));
 vi.mock("../../../src/platform/browser/browser-download.ts", () => ({ triggerBrowserDownload: vi.fn() }));
 

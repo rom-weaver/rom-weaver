@@ -254,7 +254,7 @@ Restore the save in a browser that has the same ROM:
 
 **Saves & storage** also accepts the older uncompressed JSON export.
 
-To back up every game, select **Export all saves** in **Saves & storage**. Keep the downloaded ZIP separately from browser data. It contains one JSON backup per game. Extract the ZIP, then import each JSON file to restore its save.
+To back up every game, select **Export all saves** in **Saves & storage**. Keep the downloaded ZIP separately from browser data. It contains one JSON backup per game. Import the ZIP to restore every save in it; the page says how many were imported.
 
 A game that holds only the place from **Stop** shows as **Where you stopped**. It has no backup.
 
@@ -291,7 +291,7 @@ To load a save without the ROM's SHA-1, [drop it in the Emulator](#load-a-save-f
 
 The setting starts off. It keeps original files, including compressed archives, after the game starts. A failed copy shows a notice while the game keeps running. Apply outputs and created patches are excluded.
 
-Select **Remove** in the Emulator, or **Delete** beside the ROM's size in **Saves & storage**. These actions keep its save. Turning the setting off stops new copies and keeps existing ones.
+Select **Delete** beside the ROM in the Emulator or in **Saves & storage**, then confirm. This keeps its save. Turning the setting off stops new copies and keeps existing ones.
 
 When storage fills, select **Open Saves & storage** in the job's error message. Delete unneeded kept ROMs, close **Saves & storage**, then select **Try again**. The app never evicts kept ROMs automatically. [Browser storage is full](browser-settings.md#browser-storage-is-full) lists other space you can free.
 
@@ -303,9 +303,9 @@ Use **Protect saves and ROMs from automatic removal** in **Saves & storage** to 
 2. Clear **Store emulator saves on this device**.
 3. Select **Save**.
 
-New save states and SRAM are not stored while this setting is off. The player menu does not offer stored saves or save states then. Existing saves remain in **Saves & storage** until you delete them.
+New save states and SRAM are not stored while this setting is off. The Emulator warns about it beside the game. The player menu does not offer stored saves or save states then. Existing saves remain in **Saves & storage** until you delete them.
 
-Use the **Delete** action in **Saves & storage** to remove one game. Use your browser's site-data controls to remove all rom-weaver data.
+Use the **Delete** action in **Saves & storage** to remove one game's saves. It asks first, and you can select **Export** in that question to keep a copy. Use your browser's site-data controls to remove all rom-weaver data.
 
 ## Fix a game that does not start
 
