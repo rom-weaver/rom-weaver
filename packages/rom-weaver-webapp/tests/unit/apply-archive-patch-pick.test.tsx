@@ -67,12 +67,12 @@ const prepared = (fileName: string) => ({
   fileName,
   fileSize: 8,
 });
-const drop = async (container: HTMLElement, dropped: string | File) => {
+const drop = async (container: HTMLElement, ...dropped: (string | File)[]) => {
   const picker = container.querySelector('input[id^="rom-weaver-input-file-unified"]') as HTMLInputElement;
   await act(async () => {
     Object.defineProperty(picker, "files", {
       configurable: true,
-      value: [typeof dropped === "string" ? file(dropped) : dropped],
+      value: dropped.map((entry) => (typeof entry === "string" ? file(entry) : entry)),
     });
     fireEvent.change(picker);
   });
@@ -201,8 +201,8 @@ describe("one patch picked from an archive", () => {
   it("is not asked for again when a patch is added while the ROM still loads", async () => {
     const finishRom = await holdRom();
     const container = renderForm();
-    await drop(container, "rom.sfc");
-    await drop(container, "pack.zip");
+    // The ROM and the archive MUST load in the same pass, because a later pass waits for the ROM.
+    await drop(container, "rom.sfc", "pack.zip");
     await pick(["one.ips"]);
     await drop(container, "last.ips");
     await pause(200);
