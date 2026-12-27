@@ -8,8 +8,8 @@
 //! `cheats-<platform slug>.json` spelling the data build writes are read too.
 
 use std::{
+    borrow::Cow,
     collections::{BTreeMap, BTreeSet},
-    fs,
     io::Read,
     path::{Path, PathBuf},
 };
@@ -349,7 +349,10 @@ fn default_directory(system: CheatSystem) -> Result<PathBuf> {
                 .map(|root| root.join("cheats")),
         );
         for directory in directories {
-            if candidates.iter().any(|name| directory.join(name).is_file()) {
+            if candidates
+                .iter()
+                .any(|name| crate::builtin_data::is_file(&directory.join(name)))
+            {
                 return Ok(directory);
             }
         }
@@ -361,7 +364,7 @@ fn default_directory(system: CheatSystem) -> Result<PathBuf> {
 /// shards carry every field the CLI needs.
 fn load_manifest(directory: &Path) -> Option<CheatDatabaseManifest> {
     let path = directory.join("manifest.json");
-    let bytes = fs::read(&path).ok()?;
+    let bytes = crate::builtin_data::read(&path).ok()?;
     match serde_json::from_slice::<CheatDatabaseManifest>(&bytes) {
         Ok(manifest) => Some(manifest),
         Err(error) => {
@@ -386,7 +389,7 @@ pub(crate) fn load_shard(directory: &Path, system: CheatSystem) -> Result<CheatS
     let Some(path) = candidates
         .iter()
         .map(|name| directory.join(name))
-        .find(|path| path.is_file())
+        .find(|path| crate::builtin_data::is_file(path))
     else {
         return Err(shard_missing_error(directory, slug));
     };
@@ -402,14 +405,14 @@ pub(crate) fn load_shard(directory: &Path, system: CheatSystem) -> Result<CheatS
         MAX_SHARD_BYTES
     };
     check_shard_file_size(&path, limit)?;
-    let raw = fs::read(&path).map_err(|error| {
+    let raw = crate::builtin_data::read(&path).map_err(|error| {
         RomWeaverError::Validation(format!(
             "could not read the cheat database shard `{}`: {error}",
             path.display()
         ))
     })?;
     let bytes = if compressed {
-        decompress_shard(&raw, &path, MAX_SHARD_BYTES)?
+        Cow::Owned(decompress_shard(&raw, &path, MAX_SHARD_BYTES)?)
     } else {
         raw
     };
@@ -434,7 +437,7 @@ pub(crate) fn load_shard(directory: &Path, system: CheatSystem) -> Result<CheatS
 fn shard_missing_error(directory: &Path, slug: &str) -> RomWeaverError {
     RomWeaverError::Validation(format!(
         "the cheat database has no shard `{slug}.json.br` in `{}`; install it with \
-         `rom-weaver setup`",
+         `rom-weaver setup`, or pass --cheat-database with a directory that has it",
         directory.display()
     ))
 }
@@ -446,9 +449,7 @@ const MAX_COMPRESSED_SHARD_BYTES: u64 = 64 * 1024 * 1024;
 
 /// Reject an oversized shard from its directory entry, before any read.
 fn check_shard_file_size(path: &Path, limit: u64) -> Result<()> {
-    let size = fs::metadata(path)
-        .map(|metadata| metadata.len())
-        .unwrap_or(0);
+    let size = crate::builtin_data::len(path).unwrap_or(0);
     if size > limit {
         return Err(RomWeaverError::Validation(format!(
             "the cheat database shard `{}` is {size} bytes, over the {limit}-byte limit",
@@ -652,6 +653,8 @@ pub(crate) fn is_rom_bakeable(entry: &ClassifiedCheatRecord) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     fn record(id: &str, description: &str) -> CheatRecord {

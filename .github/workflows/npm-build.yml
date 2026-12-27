@@ -470,10 +470,12 @@ jobs:
       - name: Generate CLI documentation
         run: cargo run --locked -p rom-weaver-cli --example generate_manpages -- --write
 
+      # The installers take the license of the built-in identify data from here.
       - name: Package CLI documentation
         run: |
-          tar -czf rom-weaver-cli-assets.tar.gz -C docs man completions
-          (cd docs && zip -qr ../rom-weaver-cli-assets.zip man completions)
+          cp crates/rom-weaver-cli/data/identify/v1/libretro-database-LICENSE docs/
+          tar -czf rom-weaver-cli-assets.tar.gz -C docs man completions libretro-database-LICENSE
+          (cd docs && zip -qr ../rom-weaver-cli-assets.zip man completions libretro-database-LICENSE)
 
       - name: Upload CLI documentation artifact
         uses: actions/upload-artifact@v7

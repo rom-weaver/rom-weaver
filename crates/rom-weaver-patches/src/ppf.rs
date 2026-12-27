@@ -295,8 +295,8 @@ impl PatchHandler for PpfPatchHandler {
         let undo = match options {
             Some(PatchCreateFormatOptions::PpfUndo) => true,
             Some(PatchCreateFormatOptions::Solid(_)) => {
-                return Err(RomWeaverError::Validation(
-                    "SOLID metadata options require --format solid or a .solid output".into(),
+                return Err(RomWeaverError::usage(
+                    "SOLID metadata options require --format solid or a .solid output",
                 ));
             }
             Some(PatchCreateFormatOptions::DpsFinalPath(_)) => {
@@ -1674,9 +1674,11 @@ fn validate_ppf2_input_len(parsed: &ParsedPpfPatch, input_len: u64) -> Result<()
     if let Some(expected_len) = parsed.expected_input_len
         && input_len != expected_len
     {
-        return Err(RomWeaverError::Validation(format!(
-            "PPF2 input size invalid; expected {expected_len}, got {input_len}"
-        )));
+        return Err(rom_weaver_core::patch_size_mismatch(
+            "input",
+            expected_len,
+            input_len,
+        ));
     }
     Ok(())
 }

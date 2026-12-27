@@ -3,7 +3,7 @@
 //! (xdelta3-main.h, `main_armor_parse_appheader`).
 use super::*;
 use crate::shared::checksum_io::checksum_path_cached;
-use rom_weaver_core::ERROR_CODE_PATCH_CHECKSUM_MISMATCH;
+use rom_weaver_core::patch_checksum_mismatch;
 
 const ARMOR_HEX_LEN: usize = 64;
 
@@ -51,10 +51,7 @@ pub(super) fn verify_armor_source(
     let actual = checksum_path_cached(source_path, "blake3", context)?;
     trace!(expected, actual, "xdelta armor source digest");
     if actual != expected {
-        return Err(RomWeaverError::coded(
-            ERROR_CODE_PATCH_CHECKSUM_MISMATCH,
-            format!("source file BLAKE3 mismatch: expected {expected}, got {actual}"),
-        ));
+        return Err(patch_checksum_mismatch("input", "blake3", expected, actual));
     }
     Ok(())
 }
@@ -71,9 +68,8 @@ pub(super) fn verify_armor_target(
     let actual = checksum_path_cached(output_path, "blake3", context)?;
     trace!(expected, actual, "xdelta armor target digest");
     if actual != expected {
-        return Err(RomWeaverError::coded(
-            ERROR_CODE_PATCH_CHECKSUM_MISMATCH,
-            format!("target BLAKE3 mismatch after apply: expected {expected}, got {actual}"),
+        return Err(patch_checksum_mismatch(
+            "output", "blake3", expected, actual,
         ));
     }
     Ok(())

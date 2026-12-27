@@ -208,7 +208,10 @@ fn render_hdiff_patch<W: Write>(
             if old_len != header.old_data_size {
                 return Err(RomWeaverError::ValidationCode(
                     hdiff_validation_code("HDIFF_SOURCE_SIZE_MISMATCH")
-                        .with_message("HDiffPatch source size mismatch")
+                        .with_message(format!(
+                            "input size mismatch; expected {} byte(s), actual {}",
+                            header.old_data_size, old_len
+                        ))
                         .with_field("expected", header.old_data_size)
                         .with_field("actual", old_len),
                 ));
@@ -247,7 +250,10 @@ fn render_hdiff_patch<W: Write>(
             if old_len != header.old_data_size {
                 return Err(RomWeaverError::ValidationCode(
                     hdiff_validation_code("HDIFF_SOURCE_SIZE_MISMATCH")
-                        .with_message("HDiffPatch source size mismatch")
+                        .with_message(format!(
+                            "input size mismatch; expected {} byte(s), actual {}",
+                            header.old_data_size, old_len
+                        ))
                         .with_field("expected", header.old_data_size)
                         .with_field("actual", old_len),
                 ));
@@ -1273,7 +1279,10 @@ fn check_hdiff13_sizes(old_data: &HdiffOldData, header: &ParsedHdiff13) -> Resul
     if old_data_size != expected_old_data_size {
         return Err(RomWeaverError::ValidationCode(
             hdiff_validation_code("HDIFF_SOURCE_SIZE_MISMATCH")
-                .with_message("HDiffPatch source size mismatch")
+                .with_message(format!(
+                    "input size mismatch; expected {} byte(s), actual {}",
+                    expected_old_data_size, old_data_size
+                ))
                 .with_field("expected", expected_old_data_size)
                 .with_field("actual", old_data_size),
         ));

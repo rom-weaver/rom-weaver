@@ -180,7 +180,7 @@ pub struct SaveSetCommand {
             short,
             long,
             value_name = "PATH",
-            help = "Where to write the edited save"
+            help = "Where to write the edited save. Defaults to a new file beside the input, such as game-edited.sav"
         )
     )]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
@@ -271,7 +271,7 @@ pub struct SaveConvertCommand {
             short,
             long,
             value_name = "PATH",
-            help = "Where to write the converted save; a folder for n64-files, or when a memory card holds several saves [default: beside the input]"
+            help = "Where to write the converted save; a folder for n64-files, or when a memory card holds several saves. Defaults to a new file beside the input"
         )
     )]
     #[cfg_attr(feature = "typescript-types", ts(optional))]

@@ -192,11 +192,16 @@ runs:
       # nothing to rustc.
       env:
         MACOSX_DEPLOYMENT_TARGET: ${{ runner.os == 'macOS' && inputs.macos-deployment-target || '' }}
+        # The binary compiles this tree in, so it needs no separate database.
+        ROM_WEAVER_BUILTIN_IDENTIFY_DIR: target/identify-release/builtin/share/rom-weaver/identify/v1
       run: cargo build --locked --release --package rom-weaver-cli --target ${{ inputs.target }}
 
     - name: Build release CLI
       if: inputs.build == 'cross'
       shell: bash
+      # Relative, because cross mounts the workspace at another path (Cross.toml passes it through).
+      env:
+        ROM_WEAVER_BUILTIN_IDENTIFY_DIR: target/identify-release/builtin/share/rom-weaver/identify/v1
       run: cross build --locked --release --package rom-weaver-cli --target ${{ inputs.target }}
 
     # vswhere locates the installed Visual Studio, and VsDevCmd.bat puts the
@@ -210,6 +215,7 @@ runs:
       shell: cmd
       env:
         RUSTFLAGS: -C target-feature=+crt-static
+        ROM_WEAVER_BUILTIN_IDENTIFY_DIR: target/identify-release/builtin/share/rom-weaver/identify/v1
         BINARY: target\${{ inputs.target }}\release\${{ inputs.binary }}
       run: |
         for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set "VSINSTALL=%%i"

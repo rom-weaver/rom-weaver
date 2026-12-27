@@ -808,17 +808,34 @@ fn json_missing_subcommand_error_hides_internal_commands() {
         let json = run_single_json_event(&args, 2);
         let message = json["error"]["message"].as_str().expect("message");
         assert!(message.contains("requires a subcommand"), "{message}");
+        let error = json["error"].to_string();
         for hidden in ["ingest", "plan-extract-batch", "legacy-weave-apply"] {
-            assert!(!message.contains(hidden), "{hidden} leaked: {message}");
+            assert!(!error.contains(hidden), "{hidden} leaked: {error}");
         }
     }
     let json = run_single_json_event(&["--json"], 2);
     assert!(
-        json["error"]["message"]
-            .as_str()
-            .expect("message")
-            .contains("compress")
+        json["error"]["valid_values"]
+            .as_array()
+            .expect("valid values")
+            .contains(&serde_json::json!("compress"))
     );
+}
+
+#[test]
+fn human_missing_subcommand_error_hides_internal_commands() {
+    let output = command_output_with_env(&["-v"], &[], 2);
+    let message = String::from_utf8(output.stderr).expect("UTF-8 error");
+    assert!(message.contains("requires a subcommand"), "{message}");
+    assert!(message.contains("compress"), "{message}");
+    for hidden in [
+        "ingest",
+        "tools",
+        "plan-extract-batch",
+        "legacy-weave-apply",
+    ] {
+        assert!(!message.contains(hidden), "{hidden} leaked: {message}");
+    }
 }
 
 #[test]
@@ -847,7 +864,7 @@ fn stream_notes_keep_the_flag_help_they_follow() {
         ),
         (
             &["patch", "apply", "--help"][..],
-            &["Optional when a weave already names the output. - writes one completed"][..],
+            &["beside the ROM, with a number added if that is taken. - writes one completed"][..],
         ),
         (
             &["patch", "create", "--help"][..],
@@ -855,7 +872,7 @@ fn stream_notes_keep_the_flag_help_they_follow() {
         ),
         (
             &["save", "set", "--help"][..],
-            &["Where to write the edited save. - writes one completed"][..],
+            &["beside the input, such as game-edited.sav. - writes one completed"][..],
         ),
     ] {
         let help = String::from_utf8(command_stdout(args, 0)).expect("utf-8");

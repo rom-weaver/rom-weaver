@@ -42,7 +42,9 @@ pub(crate) fn decorate(command: Command) -> Command {
         })
         .mut_subcommand("playlist", |playlist| {
             decorate_many(playlist).mut_arg(FILE, |file| {
-                file.help("A game file; an alternative to -i, --input for a .lpl --output")
+                // The .lpl flags set the command's current heading, which a new arg would take.
+                file.help_heading(None)
+                    .help("A game file; an alternative to -i, --input for a .lpl --output")
             })
         })
         // Patches stay behind --patch so their order reads clearly; only the ROM

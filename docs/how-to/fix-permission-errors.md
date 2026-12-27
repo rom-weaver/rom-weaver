@@ -5,7 +5,7 @@ Get past a `Permission denied` error from the CLI. The message says what was ref
 [File permissions](../reference/cli.md#file-permissions) explains the format and when the checks run.
 
 ```text
-error: i/o error: cannot open `/roms/game.iso`: Permission denied (os error 13)
+error: cannot open `/roms/game.iso`: Permission denied (os error 13)
 (`/roms/game.iso` is mode 0600 owned by 0:0; this process runs as 1000:1000)
 ```
 

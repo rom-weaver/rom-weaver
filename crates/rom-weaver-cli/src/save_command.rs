@@ -1,4 +1,8 @@
-use std::{collections::HashSet, fs::OpenOptions, num::IntErrorKind};
+use std::{
+    collections::HashSet,
+    fs::OpenOptions,
+    num::{IntErrorKind, ParseIntError},
+};
 
 use super::*;
 use rom_weaver_core::paths_refer_to_same_file;
@@ -61,9 +65,7 @@ impl CliApp {
                 command,
                 save_error_report(
                     "validate",
-                    RomWeaverError::Validation(
-                        "save create requires --output unless --dry-run is set".to_string(),
-                    ),
+                    RomWeaverError::usage("save create requires --output unless --dry-run is set"),
                 ),
             );
         }
@@ -74,8 +76,8 @@ impl CliApp {
             }
         } else {
             let Some(game) = &args.game else {
-                return self.finish(command, save_error_report("validate", RomWeaverError::Validation(
-                    "fresh save generation requires --game; use save list-games to list supported games".to_string())));
+                return self.finish(command, save_error_report("validate", RomWeaverError::usage(
+                    "fresh save generation requires --game; use save list-games to list supported games")));
             };
             match registry.generate(game) {
                 Ok(input) => input,
@@ -248,12 +250,7 @@ impl CliApp {
                 let (recognition, message) = *failure;
                 return Err(Box::new(self.finish(
                     command,
-                    save_report(
-                        OperationStatus::Failed,
-                        "recognize",
-                        message,
-                        Some(json!({ SAVE_DETAILS_KEY: { "recognition": recognition } })),
-                    ),
+                    Self::unrecognized_save_report(recognition, message),
                 )));
             }
         };
@@ -262,6 +259,26 @@ impl CliApp {
             Err(error) => Err(Box::new(
                 self.finish(command, save_error_report("validate", error)),
             )),
+        }
+    }
+
+    /// A save that no handler reads exits 2 from every `save` command, as `save identify` does,
+    /// even when the message blames a failed integrity check. An ambiguous one exits 1.
+    fn unrecognized_save_report(recognition: SaveRecognition, message: String) -> OperationReport {
+        let unsupported = matches!(
+            recognition.outcome,
+            SaveRecognitionOutcome::Unsupported { .. }
+        );
+        let report = save_report(
+            OperationStatus::Failed,
+            "recognize",
+            message,
+            Some(json!({ SAVE_DETAILS_KEY: { "recognition": recognition } })),
+        );
+        if unsupported {
+            report.with_error_code(rom_weaver_core::ERROR_CODE_OPERATION_UNSUPPORTED)
+        } else {
+            report
         }
     }
 
@@ -281,14 +298,7 @@ impl CliApp {
         let Some(field) = document.fields.iter().find(|field| field.id == args.field) else {
             return self.finish(
                 command,
-                save_error_report(
-                    "get",
-                    RomWeaverError::ValidationCode(
-                        ValidationCodeError::new("save_field_invalid")
-                            .with_message("the save field ID is invalid")
-                            .with_field("field", args.field),
-                    ),
-                ),
+                save_error_report("get", unknown_field_error(&document, &args.field)),
             );
         };
         self.finish(
@@ -541,7 +551,9 @@ impl CliApp {
                     "validate",
                     RomWeaverError::ValidationCode(
                         ValidationCodeError::new("save_rom_sha1_invalid")
-                            .with_message("the ROM SHA-1 must contain 40 hexadecimal characters")
+                            .with_message(format!(
+                                "--rom-sha1 must be 40 hexadecimal characters, not `{value}`"
+                            ))
                             .with_field("rom_sha1", value),
                     ),
                 )));
@@ -604,7 +616,7 @@ fn unsupported_save_message(
                 "This save failed its integrity checks for {game_name}. It may be blank, corrupt, or from another game."
             )
         }
-        _ => "unsupported operation: ROMWeaver has no editor for this save".to_string(),
+        _ => "unsupported operation: rom-weaver has no editor for this save".to_string(),
     }
 }
 
@@ -628,14 +640,19 @@ fn parse_save_assignments(
             let (field_id, raw_value) = assignment.split_once('=').ok_or_else(|| {
                 RomWeaverError::ValidationCode(
                     ValidationCodeError::new("save_assignment_invalid")
-                        .with_message("a save assignment must use FIELD=VALUE")
+                        .with_message(format!("`{assignment}` is not a FIELD=VALUE assignment"))
                         .with_field("assignment", assignment.as_str()),
                 )
             })?;
             if field_id.is_empty() || !fields.insert(field_id.to_string()) {
+                let message = if field_id.is_empty() {
+                    format!("`{assignment}` names no save field; use FIELD=VALUE")
+                } else {
+                    format!("save field `{field_id}` is set more than once; keep one value")
+                };
                 return Err(RomWeaverError::ValidationCode(
                     ValidationCodeError::new("save_edit_conflict")
-                        .with_message("a save field can appear only once per edit")
+                        .with_message(message)
                         .with_field("field", field_id),
                 ));
             }
@@ -643,13 +660,7 @@ fn parse_save_assignments(
                 .fields
                 .iter()
                 .find(|field| field.id == field_id)
-                .ok_or_else(|| {
-                    RomWeaverError::ValidationCode(
-                        ValidationCodeError::new("save_field_invalid")
-                            .with_message("the save field ID is invalid")
-                            .with_field("field", field_id),
-                    )
-                })?;
+                .ok_or_else(|| unknown_field_error(document, field_id))?;
             Ok(SaveEdit {
                 field: field_id.to_string(),
                 value: parse_save_value(field, raw_value)?,
@@ -658,44 +669,81 @@ fn parse_save_assignments(
         .collect()
 }
 
+/// How many field IDs an unknown-field error lists.
+const LISTED_SAVE_FIELDS: usize = 12;
+
+fn unknown_field_error(document: &SaveDocument, requested: &str) -> RomWeaverError {
+    let ids = || document.fields.iter().map(|field| field.id.as_str());
+    let hint = rom_weaver_core::did_you_mean_suffix(requested, ids().map(|id| (id, id)));
+    let hint = hint.strip_suffix('?').unwrap_or(&hint);
+    let listed = ids()
+        .take(LISTED_SAVE_FIELDS)
+        .collect::<Vec<_>>()
+        .join(", ");
+    let count = document.fields.len();
+    let fields = if count > LISTED_SAVE_FIELDS {
+        format!("it has {count} fields, such as {listed}")
+    } else {
+        format!("valid fields: {listed}")
+    };
+    RomWeaverError::ValidationCode(
+        ValidationCodeError::new("save_field_invalid")
+            .with_message(format!(
+                "this save has no field `{requested}`{hint}; {fields}. Run `rom-weaver save \
+                 export-schema SAVE` for every field ID, or `rom-weaver save inspect SAVE` for the \
+                 current values"
+            ))
+            .with_field("field", requested),
+    )
+}
+
+/// What a number field takes, such as `a whole number from 0 to 255`, and whether `error` is
+/// about the size of the number.
+fn number_field_needs(field: &SaveField, signed: bool, error: &ParseIntError) -> String {
+    let (lowest, highest) = if signed {
+        (i64::from(i32::MIN), i64::from(i32::MAX))
+    } else {
+        (0, i64::from(u32::MAX))
+    };
+    let min = field.constraints.min.unwrap_or(lowest);
+    let max = field.constraints.max.unwrap_or(highest);
+    let out_of_range = matches!(
+        error.kind(),
+        IntErrorKind::PosOverflow | IntErrorKind::NegOverflow
+    );
+    let note = if out_of_range { "out of range: " } else { "" };
+    format!(
+        "{note}save field `{}` needs a whole number from {min} to {max}",
+        field.id
+    )
+}
+
 fn parse_save_value(field: &SaveField, raw: &str) -> Result<SaveValue> {
+    let type_error = |needs: &str| {
+        RomWeaverError::ValidationCode(
+            ValidationCodeError::new("save_value_type_invalid")
+                .with_message(format!("{needs}, not `{raw}`"))
+                .with_field("field", field.id.as_str())
+                .with_field("value", raw),
+        )
+    };
     match &field.value {
         SaveValue::Text(_) => Ok(SaveValue::Text(raw.to_string())),
-        SaveValue::U32(_) => raw.parse::<u32>().map(SaveValue::U32).map_err(|error| {
-            let message = match error.kind() {
-                IntErrorKind::PosOverflow => "the save field value is out of range",
-                _ => "the save field needs an unsigned integer",
-            };
-            RomWeaverError::ValidationCode(
-                ValidationCodeError::new("save_value_type_invalid")
-                    .with_message(message)
-                    .with_field("field", field.id.as_str())
-                    .with_field("value", raw),
-            )
-        }),
-        SaveValue::I32(_) => raw.parse::<i32>().map(SaveValue::I32).map_err(|error| {
-            let message = match error.kind() {
-                IntErrorKind::PosOverflow | IntErrorKind::NegOverflow => {
-                    "the save field value is out of range"
-                }
-                _ => "the save field needs a signed integer",
-            };
-            RomWeaverError::ValidationCode(
-                ValidationCodeError::new("save_value_type_invalid")
-                    .with_message(message)
-                    .with_field("field", field.id.as_str())
-                    .with_field("value", raw),
-            )
-        }),
+        SaveValue::U32(_) => raw
+            .parse::<u32>()
+            .map(SaveValue::U32)
+            .map_err(|error| type_error(&number_field_needs(field, false, &error))),
+        SaveValue::I32(_) => raw
+            .parse::<i32>()
+            .map(SaveValue::I32)
+            .map_err(|error| type_error(&number_field_needs(field, true, &error))),
         SaveValue::Bool(_) => match raw.to_ascii_lowercase().as_str() {
             "true" | "yes" | "1" => Ok(SaveValue::Bool(true)),
             "false" | "no" | "0" => Ok(SaveValue::Bool(false)),
-            _ => Err(RomWeaverError::ValidationCode(
-                ValidationCodeError::new("save_value_type_invalid")
-                    .with_message("the save field needs true or false")
-                    .with_field("field", field.id.as_str())
-                    .with_field("value", raw),
-            )),
+            _ => Err(type_error(&format!(
+                "save field `{}` needs true or false",
+                field.id
+            ))),
         },
         SaveValue::Enum(_) => field
             .constraints
@@ -707,7 +755,11 @@ fn parse_save_value(field: &SaveField, raw: &str) -> Result<SaveValue> {
             .ok_or_else(|| {
                 RomWeaverError::ValidationCode(
                     ValidationCodeError::new("save_enum_invalid")
-                        .with_message("the save enum value is invalid")
+                        .with_message(format!(
+                            "save field `{}` cannot be `{raw}`; choose one of: {}",
+                            field.id,
+                            field.constraints.choices.join(", ")
+                        ))
                         .with_field("field", field.id.as_str())
                         .with_field("value", raw),
                 )
@@ -715,7 +767,10 @@ fn parse_save_value(field: &SaveField, raw: &str) -> Result<SaveValue> {
         SaveValue::List(_) | SaveValue::Table(_) | SaveValue::Object(_) => {
             Err(RomWeaverError::ValidationCode(
                 ValidationCodeError::new("save_value_type_invalid")
-                    .with_message("this structured save field cannot use FIELD=VALUE syntax")
+                    .with_message(format!(
+                        "save field `{}` holds a list or table, which FIELD=VALUE cannot set",
+                        field.id
+                    ))
                     .with_field("field", field.id.as_str()),
             ))
         }

@@ -122,7 +122,7 @@ apply and verifies the input, as long as the file name survives."
             long = "assume-in",
             value_name = "ALGO=HEX",
             value_delimiter = ',',
-            value_parser = crate::expect_tokens::validate_expect_token,
+            value_parser = crate::expect_tokens::validate_checksum_token,
             help = "Take the original ROM's checksum on trust rather than reading the file, as in crc32=1234abcd (repeatable, comma-separable)"
         )
     )]
@@ -134,6 +134,7 @@ apply and verifies the input, as long as the file name survives."
         arg(
             long = "code",
             value_name = "CODE",
+            help_heading = "Cheats",
             action = ArgAction::Append,
             help = "Build the patch from a Game Genie or GameShark/Pro Action Replay code instead of a second ROM. Repeat for each code; cannot be used with --modified"
         )
@@ -146,6 +147,7 @@ apply and verifies the input, as long as the file name survives."
         arg(
             long = "code-system",
             value_name = "SYSTEM",
+            help_heading = "Cheats",
             value_parser = cheat_system_parser,
             help = "Console the --code values are for (nes, snes, genesis, 32x, sms, gamegear, sg1000, gameboy, gameboy-color, gba, psx), when the ROM header does not say"
         )
@@ -158,6 +160,7 @@ apply and verifies the input, as long as the file name survives."
         arg(
             long = "code-kind",
             value_name = "KIND",
+            help_heading = "Cheats",
             default_value = "auto",
             help = "Cheat scheme: auto, game-genie, gameshark/par, xploder, pro-action-rocky, gold-finger, game-shark-v1[-raw], or action-replay-v3[-raw]"
         )
@@ -179,6 +182,7 @@ apply and verifies the input, as long as the file name survives."
         arg(
             long = "solid-system",
             value_name = "SYSTEM",
+            help_heading = "Format-specific options",
             help = "SOLID patches only: console the ROM is for"
         )
     )]
@@ -190,6 +194,7 @@ apply and verifies the input, as long as the file name survives."
         arg(
             long = "solid-game",
             value_name = "NAME",
+            help_heading = "Format-specific options",
             help = "SOLID patches only: name of the game"
         )
     )]
@@ -201,6 +206,7 @@ apply and verifies the input, as long as the file name survives."
         arg(
             long = "solid-hack",
             value_name = "NAME",
+            help_heading = "Format-specific options",
             help = "SOLID patches only: name of the hack"
         )
     )]
@@ -212,6 +218,7 @@ apply and verifies the input, as long as the file name survives."
         arg(
             long = "solid-version",
             value_name = "VERSION",
+            help_heading = "Format-specific options",
             help = "SOLID patches only: version of the hack. Switches the patch to its extended header"
         )
     )]
@@ -223,6 +230,7 @@ apply and verifies the input, as long as the file name survives."
         arg(
             long = "solid-author",
             value_name = "NAME",
+            help_heading = "Format-specific options",
             help = "SOLID patches only: who made the hack. Switches the patch to its extended header"
         )
     )]
@@ -234,6 +242,7 @@ apply and verifies the input, as long as the file name survives."
         arg(
             long = "solid-contact",
             value_name = "CONTACT",
+            help_heading = "Format-specific options",
             help = "SOLID patches only: how to reach the author. Switches the patch to its extended header"
         )
     )]
@@ -245,6 +254,7 @@ apply and verifies the input, as long as the file name survives."
         arg(
             long = "solid-comment",
             value_name = "TEXT",
+            help_heading = "Format-specific options",
             help = "SOLID patches only: free-form note. Switches the patch to its extended header"
         )
     )]
@@ -255,6 +265,7 @@ apply and verifies the input, as long as the file name survives."
         not(target_arch = "wasm32"),
         arg(
             long = "solid-extended",
+            help_heading = "Format-specific options",
             help = "SOLID patches only: use the extended header even with none of the extended fields filled in"
         )
     )]
@@ -265,6 +276,7 @@ apply and verifies the input, as long as the file name survives."
         not(target_arch = "wasm32"),
         arg(
             long = "ppf-undo",
+            help_heading = "Format-specific options",
             help = "PPF patches only: store the original bytes in each record so `patch undo` can revert the patch"
         )
     )]
@@ -275,6 +287,7 @@ apply and verifies the input, as long as the file name survives."
         not(target_arch = "wasm32"),
         arg(
             long = "xdelta-secondary",
+            help_heading = "Format-specific options",
             default_value = "none",
             value_parser = ["auto", "lzma", "djw", "fgk", "none"],
             help = "xdelta patches only: compress the patch's own contents",

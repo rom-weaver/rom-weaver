@@ -170,18 +170,18 @@ impl CliApp {
             {
                 let codec_name = name.trim();
                 if codec_name.is_empty() {
-                    return Err(RomWeaverError::Validation(format!(
+                    return Err(RomWeaverError::usage(format!(
                         "{flag_name} contains an empty codec entry"
                     )));
                 }
                 let trimmed_level = level_text.trim();
                 if trimmed_level.is_empty() {
-                    return Err(RomWeaverError::Validation(format!(
+                    return Err(RomWeaverError::usage(format!(
                         "{flag_name} level cannot be empty"
                     )));
                 }
                 let parsed_level = trimmed_level.parse::<i32>().map_err(|_| {
-                    RomWeaverError::Validation(format!(
+                    RomWeaverError::usage(format!(
                         "{flag_name} level `{trimmed_level}` is not a valid integer"
                     ))
                 })?;
@@ -194,7 +194,7 @@ impl CliApp {
                 if let Some(existing_level) = level
                     && existing_level != entry_level
                 {
-                    return Err(RomWeaverError::Validation(format!(
+                    return Err(RomWeaverError::usage(format!(
                         "{flag_name} mixes conflicting codec levels ({existing_level} and {entry_level}); use one shared `:level` value or rely on {profile_flag} <min|very-low|low|medium|high|very-high|max>"
                     )));
                 }
@@ -210,14 +210,14 @@ impl CliApp {
         for raw in codecs {
             let trimmed = raw.trim();
             if trimmed.is_empty() {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "{flag_name} cannot be empty"
                 )));
             }
             for entry in trimmed.split([',', '+']) {
                 let entry = entry.trim();
                 if entry.is_empty() {
-                    return Err(RomWeaverError::Validation(format!(
+                    return Err(RomWeaverError::usage(format!(
                         "{flag_name} contains an empty codec entry"
                     )));
                 }
@@ -337,18 +337,18 @@ impl CliApp {
     ) -> Result<PatchApplyCompressionOptions> {
         if no_compress {
             if compress_format.is_some() {
-                return Err(RomWeaverError::Validation(
-                    "--no-compress cannot be combined with --compress-format".to_string(),
+                return Err(RomWeaverError::usage(
+                    "--no-compress cannot be combined with --compress-format",
                 ));
             }
             if !compress_codec.is_empty() {
-                return Err(RomWeaverError::Validation(
-                    "--no-compress cannot be combined with --compress-codec".to_string(),
+                return Err(RomWeaverError::usage(
+                    "--no-compress cannot be combined with --compress-codec",
                 ));
             }
             if compress_level.is_some() {
-                return Err(RomWeaverError::Validation(
-                    "--no-compress cannot be combined with --compress-level".to_string(),
+                return Err(RomWeaverError::usage(
+                    "--no-compress cannot be combined with --compress-level",
                 ));
             }
             return Ok(PatchApplyCompressionOptions {
@@ -365,9 +365,7 @@ impl CliApp {
             Some(value) => {
                 let trimmed = value.trim();
                 if trimmed.is_empty() {
-                    return Err(RomWeaverError::Validation(
-                        "--compress-format cannot be empty".to_string(),
-                    ));
+                    return Err(RomWeaverError::usage("--compress-format cannot be empty"));
                 }
                 Some(trimmed.to_string())
             }
@@ -424,10 +422,11 @@ impl CliApp {
             return Ok(options);
         }
 
+        // A folder has no useful extension, so name the real problem first.
+        check_output_available(output, true)?;
         let Some(output_extension) = output.extension().and_then(|value| value.to_str()) else {
-            return Err(RomWeaverError::Validation(
-                "output has no file extension; pass --no-compress for a raw ROM or use --compress-format <name>"
-                    .to_string(),
+            return Err(RomWeaverError::usage(
+                "output has no file extension; pass --no-compress for a raw ROM or use --compress-format <name>",
             ));
         };
         if self.containers.find_by_output_extension(output).is_some() {
@@ -443,7 +442,7 @@ impl CliApp {
             .is_some_and(|source_extension| source_extension.eq_ignore_ascii_case(output_extension))
         {
             if is_ambiguous_disc_image_extension(output_extension) {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "output extension `.{output_extension}` is ambiguous between a raw ROM and a disc image; pass --no-compress or --compress-format <name>"
                 )));
             }
@@ -454,7 +453,7 @@ impl CliApp {
         let source_hint = source_extension
             .map(|extension| format!(" (selected ROM leaf extension is `.{extension}`)"))
             .unwrap_or_else(|| " (the selected ROM leaf has no file extension)".to_string());
-        Err(RomWeaverError::Validation(format!(
+        Err(RomWeaverError::usage(format!(
             "output extension `.{output_extension}` is neither a registered container nor the selected ROM leaf extension{source_hint}; pass --no-compress, --compress-format <name>, or use the ROM extension"
         )))
     }
@@ -512,7 +511,7 @@ impl CliApp {
         }
 
         let Some(extension_display) = extension_display else {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "output has no file extension; pass {flag_label} <name> or use {missing_extension_label}{raw_output_hint}"
             )));
         };
@@ -522,7 +521,7 @@ impl CliApp {
                 format: resolved.to_string(),
                 warning: None,
             }),
-            None => Err(RomWeaverError::Validation(format!(
+            None => Err(RomWeaverError::usage(format!(
                 "output extension `{extension_display}` is not a supported {format_noun}; pass {flag_label} <name> or use a supported extension{raw_output_hint}{}",
                 supported_formats
                     .map(|formats| format!(". Supported output formats: {formats}"))
@@ -603,7 +602,7 @@ impl CliApp {
             options.profile,
         );
         if options.level_explicit && level.is_none() {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "{resolved_format} does not accept --compress-level"
             )));
         }
@@ -701,14 +700,14 @@ impl CliApp {
             "rvz" | "z3ds" => ["zstd"].as_slice(),
             "chd" => CHD_CREATE_CODECS,
             _ => {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "{format} does not accept --compress-codec"
                 )));
             }
         };
         let requested_codecs = codec.split('+').map(str::trim).collect::<Vec<_>>();
         if !format.eq_ignore_ascii_case("chd") && requested_codecs.len() > 1 {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "{format} accepts one --compress-codec value"
             )));
         }
@@ -722,7 +721,7 @@ impl CliApp {
                         .iter()
                         .any(|alias| alias.eq_ignore_ascii_case(requested))
             }) else {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "unsupported {format} codec `{requested}`"
                 )));
             };
@@ -730,7 +729,7 @@ impl CliApp {
                 .iter()
                 .any(|name| name.eq_ignore_ascii_case(codec_metadata.name))
             {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "unsupported {format} codec `{requested}`"
                 )));
             }
@@ -739,7 +738,7 @@ impl CliApp {
         }
         if format.eq_ignore_ascii_case("chd") {
             if canonical_codecs.len() > 4 {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "chd supports at most 4 codecs; received {}",
                     canonical_codecs.len()
                 )));
@@ -749,8 +748,8 @@ impl CliApp {
                 .is_some_and(|codec| *codec == "store")
                 && canonical_codecs.len() > 1
             {
-                return Err(RomWeaverError::Validation(
-                    "chd codec `store` cannot be combined with additional codecs".to_string(),
+                return Err(RomWeaverError::usage(
+                    "chd codec `store` cannot be combined with additional codecs",
                 ));
             }
             if canonical_codecs
@@ -758,21 +757,20 @@ impl CliApp {
                 .skip(1)
                 .any(|codec| *codec == "avhuff")
             {
-                return Err(RomWeaverError::Validation(
-                    "chd codec `avhuff` must be the first codec when multiple codecs are provided"
-                        .to_string(),
+                return Err(RomWeaverError::usage(
+                    "chd codec `avhuff` must be the first codec when multiple codecs are provided",
                 ));
             }
         }
         if let (Some(level), Some(codec_metadata)) = (level, primary_metadata) {
             let Some(range) = codec_metadata.level else {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "{format} codec `{}` does not accept --level",
                     codec_metadata.name
                 )));
             };
             if !(range.min..=range.max).contains(&level) {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "compression level {level} is invalid for {format} codec `{}` (expected {}..={})",
                     codec_metadata.name, range.min, range.max
                 )));
@@ -835,13 +833,11 @@ impl CliApp {
     pub(super) fn normalize_trim_extension(extension: &str) -> Result<String> {
         let extension = extension.trim();
         if extension.is_empty() {
-            return Err(RomWeaverError::Validation(
-                "--extension cannot be empty".to_string(),
-            ));
+            return Err(RomWeaverError::usage("--extension cannot be empty"));
         }
         if extension.contains('/') || extension.contains('\\') {
-            return Err(RomWeaverError::Validation(
-                "--extension cannot contain path separators".to_string(),
+            return Err(RomWeaverError::usage(
+                "--extension cannot contain path separators",
             ));
         }
         Ok(extension.to_string())

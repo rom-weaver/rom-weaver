@@ -26,7 +26,6 @@
   "files": [
     "bin/rom-weaver",
     "LICENSE",
-    "share/rom-weaver/identify/v1/**",
     "CLI_NOTICE",
     "third_party/licenses/**"
   ],

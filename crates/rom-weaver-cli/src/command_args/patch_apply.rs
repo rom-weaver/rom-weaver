@@ -8,8 +8,7 @@ pub const PATCH_APPLY_ABOUT: &str = "Apply one or more patches to a ROM, in orde
 pub const PATCH_APPLY_LONG_ABOUT: &str = "\
 Apply one or more patches to a ROM, in order.
 
-Use `rom-weaver patch apply` for the canonical command. The compatibility
-spelling `rom-weaver weave` runs the same command.
+The old spelling `rom-weaver weave --input ...` runs this same command.
 
 Repeat --patch once per patch. They run left to right, each one on the result
 of the last. --input takes a plain ROM, an archive, or a single-payload
@@ -17,11 +16,11 @@ compressed format (the ROM inside is found for you), or a
 rom-weaver-weave.json that already names the ROM, the patches, and the
 output.
 
-When --output names the selected ROM leaf's extension, rom-weaver writes a
-plain ROM, except for ambiguous disc-image extensions such as .bin.
+When --output has the ROM's own extension, rom-weaver writes a plain ROM,
+except for ambiguous disc-image extensions such as .bin.
 For explicit raw .bin output, pass --no-compress (or --raw).
 Alternatively, pass --compress-format <name> to choose a container.
-A registered container extension such as .zip compresses the result.
+The extension of a compressed format, such as .zip or .chd, compresses the result.
 Pass --no-compress (or --raw) to force a plain ROM, or use --compress-format,
 --compress-codec, and --compress-level (also accepted as --format, --codec,
 and --level) to force compression. Without --output, an ordinary file apply
@@ -113,7 +112,7 @@ pub struct PatchApplyCommand {
             short = 's',
             long = "select",
             value_name = "GLOB",
-            help_heading = "Archive/weave",
+            help_heading = "Archives and weaves",
             help = "Pick which file to use when the ROM or a patch is inside an archive, by exact name, folder, or glob (repeatable). --patch-select overrides it for the patch it follows"
         )
     )]
@@ -125,7 +124,7 @@ pub struct PatchApplyCommand {
         arg(
             long = "target",
             value_name = "GLOB",
-            help_heading = "Archive/weave",
+            help_heading = "Archives and weaves",
             help = "For a .cue or .gdi input, which track gets the patch. Matched like --select and must hit exactly one track"
         )
     )]
@@ -138,7 +137,7 @@ pub struct PatchApplyCommand {
             long = "filter",
             value_enum,
             value_delimiter = ',',
-            help_heading = "Archive/weave",
+            help_heading = "Archives and weaves",
             help = FILTER_HELP
         )
     )]
@@ -149,7 +148,7 @@ pub struct PatchApplyCommand {
         not(target_arch = "wasm32"),
         arg(
             long,
-            help_heading = "Archive/weave",
+            help_heading = "Archives and weaves",
             help = "Do not look inside archives; treat the input and every patch as raw files"
         )
     )]
@@ -158,7 +157,7 @@ pub struct PatchApplyCommand {
     pub no_extract: bool,
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        arg(long, help_heading = "Archive/weave", help = NO_IGNORE_HELP)
+        arg(long, help_heading = "Archives and weaves", help = NO_IGNORE_HELP)
     )]
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
@@ -187,7 +186,7 @@ the ROM inside the input archive."
             long = "patch-select",
             value_name = "GLOB",
             action = clap::ArgAction::Append,
-            help_heading = "Archive/weave",
+            help_heading = "Archives and weaves",
             help = "Pick which file to use inside the --patch archive before it. Repeatable, one per --patch; falls back to --select"
         )
     )]
@@ -201,7 +200,7 @@ the ROM inside the input archive."
             long,
             value_name = "PATH",
             help_heading = "Basic",
-            help = "Where to write the patched ROM. Optional when a weave already names the output"
+            help = "Where to write the patched ROM. Defaults to the name a weave gives, or else to `<name>-patched.<ext>` beside the ROM, with a number added if that is taken"
         )
     )]
     #[serde(default)]
@@ -213,7 +212,7 @@ the ROM inside the input archive."
             long = "weave",
             value_name = "WEAVE",
             visible_alias = "bundle",
-            help_heading = "Archive/weave",
+            help_heading = "Archives and weaves",
             help = "Follow a rom-weaver-weave.json recipe: a file path, or an http(s) URL",
             long_help = "\
 Follow a rom-weaver-weave.json recipe, which lists the patches, their order,
@@ -233,7 +232,7 @@ archive with one at its root, and you passed no --patch of your own."
         arg(
             long = "with",
             value_name = "GLOB",
-            help_heading = "Archive/weave",
+            help_heading = "Archives and weaves",
             help = "Turn on a weave patch the weave leaves off by default, matched by name or file name (repeatable)"
         )
     )]
@@ -245,7 +244,7 @@ archive with one at its root, and you passed no --patch of your own."
         arg(
             long = "without",
             value_name = "GLOB",
-            help_heading = "Archive/weave",
+            help_heading = "Archives and weaves",
             help = "Turn off a weave patch, matched by name or file name (repeatable)"
         )
     )]
@@ -256,7 +255,7 @@ archive with one at its root, and you passed no --patch of your own."
         not(target_arch = "wasm32"),
         arg(
             long = "without-cheats",
-            help_heading = "Archive/weave",
+            help_heading = "Archives and weaves",
             help = "Ignore every cheat the weave records and run only its patch chain"
         )
     )]
@@ -343,8 +342,8 @@ Without :level, a codec follows the --compress-level profile."
             long = "assume-in",
             value_name = "ALGO=HEX",
             value_delimiter = ',',
-            value_parser = crate::expect_tokens::validate_expect_token,
-            help_heading = "Compatibility",
+            value_parser = crate::expect_tokens::validate_checksum_token,
+            help_heading = "Checksums",
             help = ASSUME_IN_HELP,
             long_help = ASSUME_IN_LONG_HELP
         )
@@ -358,8 +357,8 @@ Without :level, a codec follows the --compress-level profile."
             long = "expect-in",
             value_name = "ALGO=HEX",
             value_delimiter = ',',
-            value_parser = crate::expect_tokens::validate_expect_token,
-            help_heading = "Compatibility",
+            value_parser = crate::expect_tokens::validate_checksum_token,
+            help_heading = "Checksums",
             help = "Stop unless the ROM about to be patched has this checksum, as in crc32=1234abcd (repeatable, comma-separable)",
             long_help = "\
 Stop unless the ROM about to be patched has this checksum, as in
@@ -468,7 +467,7 @@ A patch without it keeps the shared --default-patch-basis rule."
         arg(
             long = "patch-input-check",
             value_name = "ALGO=HEX",
-            help_heading = "Diagnostics/authoring",
+            help_heading = "Checksums",
             help = "Expected input checks for the preceding patch (repeatable, comma-separable)"
         )
     )]
@@ -481,7 +480,7 @@ A patch without it keeps the shared --default-patch-basis rule."
         arg(
             long = "patch-output-check",
             value_name = "ALGO=HEX",
-            help_heading = "Diagnostics/authoring",
+            help_heading = "Checksums",
             help = "Expected output checks for the preceding patch (repeatable, comma-separable)"
         )
     )]
@@ -578,7 +577,7 @@ output is written back in the order the input arrived in."
         not(target_arch = "wasm32"),
         arg(
             long,
-            help_heading = "Compatibility",
+            help_heading = "Checksums",
             help = "Apply the patch even when its own checksums do not match. Can produce a broken ROM"
         )
     )]
@@ -591,8 +590,8 @@ output is written back in the order the input arrived in."
             long = "expect-out",
             value_name = "ALGO=HEX",
             value_delimiter = ',',
-            value_parser = crate::expect_tokens::validate_expect_token,
-            help_heading = "Diagnostics/authoring",
+            value_parser = crate::expect_tokens::validate_checksum_token,
+            help_heading = "Checksums",
             help = "Fail unless the patched ROM has this checksum, as in sha1=abc... (repeatable, comma-separable)"
         )
     )]
@@ -605,7 +604,7 @@ output is written back in the order the input arrived in."
             long = "code",
             value_name = "CODE",
             action = ArgAction::Append,
-            help_heading = "Diagnostics/authoring",
+            help_heading = "Cheats",
             help = "Game Genie or GameShark/Pro Action Replay code to bake into the ROM. Repeat for each code"
         )
     )]
@@ -618,7 +617,7 @@ output is written back in the order the input arrived in."
             long = "code-system",
             value_name = "SYSTEM",
             value_parser = cheat_system_parser,
-            help_heading = "Diagnostics/authoring",
+            help_heading = "Cheats",
             help = "Console the --code values are for (nes, snes, genesis, 32x, sms, gamegear, sg1000, gameboy, gameboy-color, gba, psx), when the ROM header does not say"
         )
     )]
@@ -631,7 +630,7 @@ output is written back in the order the input arrived in."
             long = "code-kind",
             value_name = "KIND",
             default_value = "auto",
-            help_heading = "Diagnostics/authoring",
+            help_heading = "Cheats",
             help = "Cheat scheme: auto, game-genie, gameshark/par, xploder, pro-action-rocky, gold-finger, game-shark-v1[-raw], or action-replay-v3[-raw]"
         )
     )]
@@ -665,7 +664,7 @@ output is written back in the order the input arrived in."
             long = "emit-weave",
             visible_alias = "emit-bundle",
             value_name = "PATH",
-            help_heading = "Diagnostics/authoring",
+            help_heading = "Archives and weaves",
             help = "Also write a rom-weaver-weave.json recording this run, so someone else can repeat it",
             long_help = "\
 Also write a rom-weaver-weave.json recording this run, so someone else can
@@ -697,7 +696,7 @@ the replay needs the same option."
         not(target_arch = "wasm32"),
         arg(
             long = "tui",
-            help_heading = "Diagnostics/authoring",
+            help_heading = "Archives and weaves",
             help = "Ask for each patch's name, version, and author, then apply and write rom-weaver-weave.json in the current folder. Needs a terminal"
         )
     )]

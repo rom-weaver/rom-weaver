@@ -81,7 +81,7 @@ pub struct IdentifyCommand {
             value_name = "QUERY",
             requires = "name_scope",
             conflicts_with_all = ["input", "hash"],
-            help = "Search the database for games whose name matches QUERY, instead of identifying a file or checksum"
+            help = "Search for games whose name matches QUERY, instead of identifying a file or checksum. Needs --system, --database, or --title-index"
         )
     )]
     #[serde(default)]
@@ -114,7 +114,8 @@ pub struct IdentifyCommand {
         not(target_arch = "wasm32"),
         arg(
             long,
-            help = "Assert that identify performs no network access (it never does natively; this flag records the guarantee)"
+            hide = true,
+            help = "Accepted for compatibility; identify never uses the network"
         )
     )]
     #[serde(default)]
@@ -135,7 +136,7 @@ pub struct IdentifyCommand {
         not(target_arch = "wasm32"),
         arg(
             long = "exhaustive-database-search",
-            help = "Search every installed pack instead of only the packs the detected platform routes to"
+            help = "Search every installed pack, not only the ones for the system the ROM looks like"
         )
     )]
     #[serde(default)]
@@ -201,7 +202,7 @@ pub enum IdentifyDatabaseCommands {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
-            about = "List every catalog platform, its source, and whether its pack is installed"
+            about = "List every known system, where its data comes from, and whether its pack is installed"
         )
     )]
     List(Box<IdentifyDatabaseDirCommand>),
@@ -278,7 +279,10 @@ pub struct IdentifyDatabaseDirCommand {
 pub struct IdentifyDatabaseSystemCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        arg(value_name = "SYSTEM", help = "Canonical platform name or alias")
+        arg(
+            value_name = "SYSTEM",
+            help = "System name, or a common short name such as psx"
+        )
     )]
     pub system: String,
     #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
@@ -311,7 +315,7 @@ pub struct IdentifyDatabaseInstallCommand {
         arg(
             value_name = "SYSTEM",
             required_unless_present = "all",
-            help = "Canonical platform name or alias"
+            help = "System name, or a common short name such as psx"
         )
     )]
     #[serde(default)]
@@ -322,7 +326,7 @@ pub struct IdentifyDatabaseInstallCommand {
         arg(
             long,
             conflicts_with = "system",
-            help = "Install every platform in the dump"
+            help = "Install every system in the download or --from file"
         )
     )]
     #[serde(default)]
@@ -351,7 +355,7 @@ pub struct IdentifyDatabaseInstallCommand {
 pub struct IdentifyDatabaseGroupCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        arg(value_name = "GROUP", help = "Optional identify pack group to install")
+        arg(value_name = "GROUP", help = crate::identify_builtin::OPTIONAL_GROUPS_HELP)
     )]
     pub group: String,
     #[cfg_attr(
@@ -379,7 +383,7 @@ pub struct IdentifyDatabaseUpdateCommand {
         not(target_arch = "wasm32"),
         arg(
             value_name = "SYSTEM",
-            help = "Canonical platform name or alias; omit to update every installed pack"
+            help = "System name, or a common short name such as psx; omit to update every installed pack"
         )
     )]
     #[serde(default)]

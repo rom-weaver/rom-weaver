@@ -24,10 +24,14 @@ describe("IdentifyHackLinks", () => {
     const { container } = render(
       <IdentifyHackLinks matches={parseMatches(wireMatch([direct, unsafe]), wireMatch([direct]))} />,
     );
-    const anchors = [...container.querySelectorAll("a")];
-    expect(anchors.map((anchor) => anchor.getAttribute("href"))).toEqual([direct.url]);
-    expect(anchors[0]?.getAttribute("target")).toBe("_blank");
-    expect(anchors[0]?.getAttribute("rel")).toBe("noreferrer");
+    // Once as a header icon and once as a row.
+    for (const selector of [".identify-hack-shortcuts a", "ul a"]) {
+      const anchors = [...container.querySelectorAll(selector)];
+      expect(anchors.map((anchor) => anchor.getAttribute("href"))).toEqual([direct.url]);
+      expect(anchors[0]?.getAttribute("target")).toBe("_blank");
+      expect(anchors[0]?.getAttribute("rel")).toBe("noreferrer");
+    }
+    expect(container.querySelectorAll("a")).toHaveLength(2);
   });
 
   it("renders nothing for a match without links", () => {

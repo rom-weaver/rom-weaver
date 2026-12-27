@@ -125,13 +125,13 @@ rom-weaver patch create \
 
 ## Use the cheat database instead of typing codes
 
-Install the shards once:
+Release binaries have the database built in. With a source build such as `cargo install`, install the shards once:
 
 ```bash
 rom-weaver setup
 ```
 
-That puts them in `cheats` beside the identify packs, which is where every cheat flag looks by default. `--cheat-database DIR` and `$ROM_WEAVER_CHEAT_DATABASE` point somewhere else.
+That puts them in `cheats` beside the identify packs. Every cheat flag finds the built-in or installed shards by default. `--cheat-database DIR` and `$ROM_WEAVER_CHEAT_DATABASE` point somewhere else.
 
 See what the database has for a ROM:
 

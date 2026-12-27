@@ -14,6 +14,7 @@ The script takes no other options. Set variables before `sh`, not before `curl`:
 
   ROM_WEAVER_VERSION                  release to install [default: latest]
   ROM_WEAVER_INSTALL_DIR              folder for the binary [default: ~/.local/bin]
+  ROM_WEAVER_WITH_EMULATOR=1          also install the emulator runtime for `rom-weaver test`
   ROM_WEAVER_SKIP_ATTESTATION=1       install without the build provenance check
   ROM_WEAVER_REQUIRE_ATTESTATION=1    stop when that check cannot run
   ROM_WEAVER_MAN_DIR                  folder for the man pages
@@ -164,7 +165,15 @@ case "$asset" in
 esac
 echo "Installed rom-weaver to $install_dir/rom-weaver"
 
-if curl --fail --location --proto '=https' --tlsv1.2 \
+# Release binaries have the identify data built in. Older releases, which
+# ROM_WEAVER_VERSION can still install, need the separate download. A dry run
+# reads and writes nothing.
+built_in_data=0
+if "$install_dir/rom-weaver" setup --dry-run --json 2>/dev/null </dev/null |
+  grep -q 'identify database is built in'; then
+  built_in_data=1
+  echo "ROM identify data is built in"
+elif curl --fail --location --proto '=https' --tlsv1.2 \
   --output "$tmp_dir/$identify_asset" "$release_url/$identify_asset"; then
   if command -v sha256sum >/dev/null 2>&1; then
     identify_digest=$(sha256sum "$tmp_dir/$identify_asset" | cut -d ' ' -f 1)
@@ -233,8 +242,20 @@ if curl --fail --location --proto '=https' --tlsv1.2 \
   install -m 0644 "$tmp_dir/completions/rom-weaver.fish" "$fish_completion_dir/rom-weaver.fish"
   install -m 0644 "$tmp_dir/completions/rom-weaver.elv" "$elvish_completion_dir/rom-weaver.elv"
   echo "Installed man pages and shell completions"
+  if [ "$built_in_data" = 1 ] && [ -f "$tmp_dir/libretro-database-LICENSE" ]; then
+    mkdir -p "$install_dir/share/rom-weaver/identify/v1"
+    install -m 0644 "$tmp_dir/libretro-database-LICENSE" "$install_dir/share/rom-weaver/identify/v1/"
+  fi
 else
   echo "rom-weaver: CLI documentation asset unavailable; installed the binary only" >&2
+fi
+
+# The emulator runtime that `rom-weaver test` needs is large, so it is opt-in.
+if [ "${ROM_WEAVER_WITH_EMULATOR:-0}" = 1 ]; then
+  if ! "$install_dir/rom-weaver" emulator install; then
+    echo "rom-weaver: the emulator runtime was not installed" >&2
+    echo "rom-weaver: run \`rom-weaver emulator install\` to try again" >&2
+  fi
 fi
 
 case ":$PATH:" in

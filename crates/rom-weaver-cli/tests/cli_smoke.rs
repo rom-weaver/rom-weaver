@@ -107,6 +107,8 @@ mod formats;
 mod emit_weave;
 #[path = "cli_smoke/emulator.rs"]
 mod emulator;
+#[path = "cli_smoke/errors.rs"]
+mod errors;
 #[path = "cli_smoke/format_coverage.rs"]
 mod format_coverage;
 
@@ -115,6 +117,9 @@ mod dry_run;
 
 #[path = "cli_smoke/flag_consistency.rs"]
 mod flag_consistency;
+
+#[path = "cli_smoke/help_text.rs"]
+mod help_text;
 
 #[path = "cli_smoke/playlist.rs"]
 mod playlist;

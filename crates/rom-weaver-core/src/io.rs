@@ -154,10 +154,13 @@ pub fn check_output_available(output_path: &Path, overwrite: bool) -> Result<()>
 /// The refusal for an output that exists and was not forced, for callers whose own
 /// occupancy check sees what [`ensure_output_available`] does not (a dangling link).
 pub fn overwrite_refusal(output_path: &Path) -> RomWeaverError {
-    RomWeaverError::Validation(format!(
-        "refusing to overwrite existing output `{}` (pass --force to overwrite it)",
-        output_path.display()
-    ))
+    RomWeaverError::coded(
+        crate::ERROR_CODE_OUTPUT_EXISTS,
+        format!(
+            "refusing to overwrite existing output `{}` (pass --force to overwrite it)",
+            output_path.display()
+        ),
+    )
 }
 
 /// Where a command writes an output that may replace an existing file. A new output

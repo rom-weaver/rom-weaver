@@ -534,14 +534,14 @@ records: Array<CheatRecord>,
  */
 exportPatches?: boolean, };
 
-export type CompressCommand = { rvz_block_size?: number, input: Array<string>, entry_names?: Array<string>, format?: string, output: string, codec?: Array<string>, level?: CompressionLevelProfile, parent?: string, force?: boolean, dry_run?: boolean, threads?: ThreadBudget, };
+export type CompressCommand = { input: Array<string>, entry_names?: Array<string>, format?: string, output: string, codec?: Array<string>, level?: CompressionLevelProfile, rvz_block_size?: number, parent?: string, force?: boolean, dry_run?: boolean, threads?: ThreadBudget, };
 
 export type TrimCommand = { input: Array<string>, output?: string, extension?: string, in_place?: boolean, dry_run?: boolean, revert?: boolean, recursive?: boolean, filter?: Array<FilterKind>,
 /**
  * `--filter` has no "off" value, so this stays the visible way to disable
  * the ROM filter entirely (and keeps older scripts working).
  */
-rom_filter?: boolean, no_extract?: boolean, revert_marker?: boolean, force?: boolean, threads?: ThreadBudget, };
+rom_filter?: boolean, no_extract?: boolean, select?: Array<string>, revert_marker?: boolean, force?: boolean, threads?: ThreadBudget, };
 
 export type PatchApplyCommand = { input: string, select?: Array<string>, target?: string, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, patches?: Array<string>, patch_select?: Array<string>, output?: string, weave?: string, with_patches?: Array<string>, without_patches?: Array<string>, without_cheats?: boolean, no_compress?: boolean, compress_format?: string, compress_codec?: Array<string>, compress_level?: CompressionLevelProfile, assume_in?: Array<string>, expect_in?: Array<string>, patch_header?: Array<PatchApplyHeaderMode>, patch_basis?: Array<PatchBasisMode>,
 /**

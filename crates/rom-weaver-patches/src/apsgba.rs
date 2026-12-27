@@ -12,6 +12,7 @@ use rom_weaver_core::{
     IoResultExt, OperationContext, OperationFamily, OperationReport, PatchApplyRequest,
     PatchCapabilities, PatchCreateRequest, PatchHandler, PatchValidateRequest, ProbeConfidence,
     Result, RomWeaverError, SharedBlockCacheReader, SharedThreadPool, ThreadCapability,
+    patch_checksum_mismatch, patch_size_mismatch,
 };
 use tracing::{debug, trace};
 
@@ -95,10 +96,11 @@ impl PatchHandler for ApsGbaPatchHandler {
         let expected_input_size = u64::from(patch.source_size);
         let actual_input_size = fs::metadata(&request.input)?.len();
         if actual_input_size != expected_input_size {
-            return Err(RomWeaverError::Validation(format!(
-                "APSGBA input size invalid; expected {expected_input_size}, got {}",
-                actual_input_size
-            )));
+            return Err(patch_size_mismatch(
+                "input",
+                expected_input_size,
+                actual_input_size,
+            ));
         }
         crate::ensure_plausible_output_size(
             self.descriptor.name,
@@ -197,10 +199,11 @@ impl PatchHandler for ApsGbaPatchHandler {
         let expected_input_size = u64::from(patch.source_size);
         let actual_input_size = fs::metadata(&request.input)?.len();
         if actual_input_size != expected_input_size {
-            return Err(RomWeaverError::Validation(format!(
-                "APSGBA input size invalid; expected {expected_input_size}, got {}",
-                actual_input_size
-            )));
+            return Err(patch_size_mismatch(
+                "input",
+                expected_input_size,
+                actual_input_size,
+            ));
         }
         crate::ensure_plausible_output_size(
             self.descriptor.name,
@@ -511,7 +514,7 @@ fn apply_apsgba_patch_in_memory(
 
         if validate_checksums {
             let source_slice = source.get(offset..offset + source_len).unwrap_or_default();
-            verify_block_crc16("Source", offset, record.source_crc16, source_slice)?;
+            verify_block_crc16("input", offset, record.source_crc16, source_slice)?;
         }
 
         for index in 0..write_len {
@@ -525,7 +528,7 @@ fn apply_apsgba_patch_in_memory(
 
         if validate_checksums {
             let output_slice = output.get(offset..offset + write_len).unwrap_or_default();
-            verify_block_crc16("Target", offset, record.target_crc16, output_slice)?;
+            verify_block_crc16("output", offset, record.target_crc16, output_slice)?;
         }
     }
     Ok(())
@@ -547,7 +550,7 @@ fn apply_apsgba_patch_in_place(
 
         if validate_checksums {
             verify_block_crc16(
-                "Source",
+                "input",
                 offset,
                 record.source_crc16,
                 &source_block[..source_len],
@@ -569,7 +572,7 @@ fn apply_apsgba_patch_in_place(
 
         if validate_checksums {
             verify_block_crc16(
-                "Target",
+                "output",
                 offset,
                 record.target_crc16,
                 &patched_block[..write_len],
@@ -621,7 +624,7 @@ fn prepare_apsgba_write(
     source.read_exact_at(source_offset, &mut source_block)?;
 
     if validate_checksums {
-        verify_block_crc16("Source", offset, record.source_crc16, &source_block)?;
+        verify_block_crc16("input", offset, record.source_crc16, &source_block)?;
     }
 
     let write_len = output_len.saturating_sub(offset).min(APS_GBA_BLOCK_SIZE);
@@ -632,7 +635,7 @@ fn prepare_apsgba_write(
     }
 
     if validate_checksums {
-        verify_block_crc16("Target", offset, record.target_crc16, &patched)?;
+        verify_block_crc16("output", offset, record.target_crc16, &patched)?;
     }
 
     Ok(PreparedWrite {
@@ -870,23 +873,22 @@ fn crc16_padded_block(block: &[u8]) -> u16 {
 
 /// Accepts a stored block CRC16 that matches the zero-padded 64 KiB block or only the bytes
 /// present (0xffff when none). The present-bytes form is what rom-weaver 0.24.0 patches carry.
-fn verify_block_crc16(label: &str, offset: usize, stored: u16, present: &[u8]) -> Result<()> {
+fn verify_block_crc16(side: &str, offset: usize, stored: u16, present: &[u8]) -> Result<()> {
     let padded = crc16_padded_block(present);
     if padded == stored {
         return Ok(());
     }
     if crc16_bytes(present) == stored {
         trace!(
-            "APSGBA {} crc16 at offset {offset} matched the legacy present-bytes convention",
-            label.to_lowercase()
+            "APSGBA {side} crc16 at offset {offset} matched the legacy present-bytes convention"
         );
         return Ok(());
     }
-    Err(RomWeaverError::coded(
-        rom_weaver_core::ERROR_CODE_PATCH_CHECKSUM_MISMATCH,
-        format!(
-            "{label} checksum invalid at offset {offset}; expected: {stored:04x}, Actual: {padded:04x}"
-        ),
+    Err(patch_checksum_mismatch(
+        side,
+        format_args!("crc16 at offset {offset}"),
+        format_args!("{stored:04x}"),
+        format_args!("{padded:04x}"),
     ))
 }
 

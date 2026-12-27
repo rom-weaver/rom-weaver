@@ -49,9 +49,10 @@ fn new_name(args: &RenameCommand) -> Result<String> {
     if let Some(name) = &args.name {
         return Ok(name.clone());
     }
-    let rom = args.rom.as_deref().ok_or_else(|| {
-        RomWeaverError::Validation("pass --rom or --name to say what to rename to".to_string())
-    })?;
+    let rom = args
+        .rom
+        .as_deref()
+        .ok_or_else(|| RomWeaverError::usage("pass --rom or --name to say what to rename to"))?;
     Ok(msu1::Msu1Target::beside_rom(rom)?.name)
 }
 

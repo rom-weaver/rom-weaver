@@ -49,6 +49,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 - [Supported formats](#supported-formats)
 - [JSON output](#json-output)
   - [Exit codes](#exit-codes)
+  - [Error object](#error-object)
 - [File permissions](#file-permissions)
 - [Man pages](#man-pages)
 
@@ -157,6 +158,8 @@ Native human stdout contains only requested results. An explicit file output is 
 
 When rom-weaver infers an output name or writes additional files, it prints those names.
 
+On an interactive stderr, a line that already states the result, such as `patch apply: wrote PATH`, replaces the `COMMAND: complete` line. Each of these lines names the command as you type it.
+
 `--help` wraps to the terminal width, up to 100 columns. When stdout is not a terminal, help keeps its source line breaks.
 
 Progress, errors, and diagnostic logs use stderr. Elapsed time appears in verbose logs and JSON reports. Human output escapes terminal control characters in filenames and other values; JSON retains the original values through JSON escaping.
@@ -182,6 +185,8 @@ In human output, a dry run shows the plan and a no-write notice. JSON plans carr
 `--force` overwrites an output that already exists on commands that support it. Without it, a command that would overwrite stops before writing anything, except that `trim` of a folder keeps the existing outputs and writes the missing ones. On commands that write a file (`compress`, `convert`, `trim`, `patch apply`, `patch create`, `weave create`, `save`, `header`, and `patch undo`), an output path that is a directory is refused with and without `--force`, in the form ``output `PATH` is a directory; choose a different --output path``. `extract`, `weave parse`, `save convert --format n64-files`, and a `playlist` folder layout write into a directory by design. `ingest` stops when it would unpack into a directory that already holds files, unless `--force` is given. `-y`/`--yes` answers confirmations with yes; it does not choose between candidates.
 
 rom-weaver only asks interactive questions when stdin and stderr are both terminals and neither JSON mode is active. Otherwise, it decides on its own or fails.
+
+When `extract` asks which ROM of an archive to keep, the last choice is `all files`. It extracts what the same command extracts without a prompt. When the list shows files that the ignore rules skip, the choice says that it leaves them out.
 
 `rom-weaver formats` prints the [Supported formats](formats.md) tables for the build you are running, except DCP, which uses its own Dreamcast workflow. Add `--json` for a machine-readable copy. Its JSON stays a top-level catalog object for compatibility, rather than a result document.
 
@@ -249,7 +254,7 @@ Interactive `ingest` prompts for the ROM before extracting any ROM it offers: it
 
 The ignore rules recognize these documentation file names, case-insensitively, in any folder, bare or with a `.md` extension (`README`, `LICENSE.md`): `README`, `LICENSE`, `LICENCE`, `COPYING`, `NOTICE`, `AUTHORS`, `CREDITS`, `CHANGELOG`, `CHANGES`, `TODO`, `INSTALL`, `HISTORY`, `CONTRIBUTORS`, and `CONTRIBUTING`. They are skipped like `.txt` files, so they neither make a patch-only archive a ROM source nor make ROM selection ambiguous, and `--no-ignore` stops skipping them (`--filter rom` and `--filter patch` still reject these names). `.md` is also the Mega Drive ROM extension, so it is ignored only behind these names; `sonic.md` stays a ROM. Other Markdown extensions (`.markdown`) are always ignored. Only the whole file name matches: `README.1ST` and `README Hack v1.1` are not recognized, and neither are unignored extension-less tools such as `xdelta3`. Those remain ROM candidates without a reliable patch signature, so they can cause ROM ambiguity or classify an otherwise patch-only archive as a ROM source.
 
-Not every command takes all five. `extract` has no `--no-extract`, since unpacking is the whole job. `weave parse` takes `--select`, `--filter`, and `--no-extract`, which there reports the weave's contents without unpacking them. `convert` takes only `--select` and `--no-ignore`. `trim` always looks for ROMs, adds `--no-filter` to consider every file in an archive, and omits `--select` and `--no-ignore`. It still accepts `--filter rom` for older scripts, but the flag changes nothing and help does not list it; `--filter patch` alone is an error. `rom-weaver <command> --help` is authoritative.
+Not every command takes all five. `extract` has no `--no-extract`, since unpacking is the whole job. `weave parse` takes `--select`, `--filter`, and `--no-extract`, which there reports the weave's contents without unpacking them. `convert` takes only `--select` and `--no-ignore`. `trim` always looks for ROMs, adds `--no-filter` to consider every file in an archive, and omits `--no-ignore`. Its `--select` picks among the ROMs inside the archives it opens: files named or found outside an archive are trimmed as usual, and a pattern that picks no ROM is an error. With `--in-place`, it picks the one ROM to trim and the archive keeps the others. It still accepts `--filter rom` for older scripts, but the flag changes nothing and help does not list it; `--filter patch` alone is an error. `rom-weaver <command> --help` is authoritative.
 
 `extract` also unpacks archives found inside the input, up to eight levels deep; `--no-nested-extract` stops after the first layer. If any output file already exists, extraction stops before writing anything, unless `--force` is given. While extracting it can hash what it writes (`--checksum ALGO`, or `--checksum-rom ALGO` for the ROMs only) and report each file's format and platform (`--probe`). Hashing covers the files extracted from the input, including the `.bin` tracks of a CHD or PBP. A `.cue` or `.gdi` sheet that extraction generates for a disc is text rom-weaver writes, not a file taken from the input, so it is never hashed.
 
@@ -375,7 +380,7 @@ PC Engine CD inputs use `syscard3.pce` with the packaged Beetle defaults. The Su
 
 `identify` computes CRC32, MD5, and SHA-1. It searches the raw ROM and common checksum variants.
 
-Native release packages include default Libretro packs plus OpenGood legacy fallbacks, and the Libretro cheat shards for the platforms in the [cheat database reference](cheat-database.md). Each pack uses Brotli, and optional groups use separate Brotli-compressed tar archives. The default `bundled-identify-data` feature enables packaged lookup.
+Release binaries have every pack group built in: the Libretro packs plus OpenGood legacy fallbacks, and the Libretro cheat shards for the platforms in the [cheat database reference](cheat-database.md). Source builds have none until `setup`. Each pack uses Brotli, and optional groups also ship as separate Brotli-compressed tar archives. The default `bundled-identify-data` feature enables built-in and packaged lookup.
 
 Native identify performs no network access.
 
@@ -391,7 +396,7 @@ Native identify performs no network access.
 - `--system NAME` searches only one system's pack. It takes a canonical platform name or a common alias (`snes`, `nes`). The names available depend on the installed identify index (for example `psx` resolves only once the index is installed). An unknown name is an error.
 - `--database-dir DIR` names the directory of installed packs (`*.pack` plus an optional `catalog.json`, or the `full-v1/` tree installed by `setup`).
 - `--exhaustive-database-search` searches every installed pack instead of only the packs the detected platform routes to.
-- `--offline` asserts that identify performs no network access. Natively it never does; the flag records the guarantee in the log.
+- `--offline` is accepted for compatibility and changes nothing. Identify never uses the network.
 
 ### Identify database directory
 
@@ -399,7 +404,7 @@ Installed packs live in one directory. The default is the per-user data director
 
 ### `setup`
 
-`rom-weaver setup` installs the identify packs and the cheat shards into the directory above, downloading them from this version's GitHub release. It is for installs that ship only the executable - `cargo install`, `cargo binstall`, and `mise`; Homebrew, scoop, npm, and the Docker image place that data beside the binary already. The install scripts do too when `brotli` is on `PATH`; without it they skip the data, and `setup` installs it. `setup` checks the user-installed `full-v1/` database; data beside the executable does not satisfy that check.
+`rom-weaver setup` installs the identify packs and the cheat shards into the directory above, downloading them from this version's GitHub release. It is for source builds such as `cargo install`. Release binaries have this data built in, so there `setup` downloads nothing unless you pass `--force` or `--from`. A per-user copy that another release installed is replaced, not reported as current. `setup` checks the user-installed `full-v1/` database; data beside the executable does not satisfy that check.
 
 - `--database-dir DIR` installs somewhere other than the per-user data directory.
 - `--from ARCHIVE` installs a local `rom-weaver-identify-data.tar.br` and makes no network request. Its packs are verified against the index it carries. This check does not establish that the archive came from the same release as the CLI.
@@ -420,12 +425,14 @@ Native builds only; the browser build reports them as unsupported. Every subcomm
 | `path` | Print the identify database directory. |
 | `remove <SYSTEM>` | Remove one system's installed packs and cheat shards from the user database directory. |
 | `install-all` | Install the default database for this rom-weaver version. The same as [`setup`](#setup), with the same flags. |
-| `install-group <GROUP> [--from <ARCHIVE>]` | Download or import one optional pack group. |
+| `install-group <GROUP> [--from <ARCHIVE>]` | Download or import one optional pack group: `optional-arcade`, `optional-computers`, `optional-engines`, `optional-mobile`, or `optional-extended`. |
 | `import-redump <ZIP>` | Build a pack from a local Redump DAT ZIP. |
 | `install <SYSTEM> \| --all [--from <ZIP>]` | Install one Redump system pack, or every platform in the dump with `--all`. Without `--from`, download the DAT from Redump. |
 | `update [SYSTEM] [--from <ZIP>]` | Update one or all installed Redump packs. Without `--from`, download current DAT files. |
 
 `status` includes raw packs in the database directory and compressed packs under `full-v1/packs/`. Size and SHA-256 describe the stored file bytes, including compression. When both copies exist for one slug, the raw pack takes precedence. `remove` deletes both copies and their cheat shards; it does not delete data packaged beside the executable.
+
+The subcommands that change the database (`install-all`, `install-group`, `import-redump`, `install`, `update`, and `remove`) print one line on stderr that says what they did. `-q` hides it. An import that leaves out games over the size limits of a pack also warns with their count, which JSON reports in `details.skipped_over_caps`.
 
 `<SYSTEM>` is a canonical platform name or alias. Platforms that OpenGood covers stay built in and do not install from Redump.
 
@@ -441,7 +448,7 @@ A match lists pages about the game on ROM hack websites. The text output prints 
 The terminal report has the `matched`, `ambiguous`, or `unknown` status. JSON reports put the typed result in `details.identify`. Optional result fields, present when known:
 
 - `quality`: `exact`, `partial`, or `metadata_only`.
-- `condition`: `database_required` (the detected platform's pack is not installed) or `unsupported_media_profile` (the detected or `--system` platform's pack expects per-track hashes but the input was hashed as one payload). When no platform is detected or requested, identify reports neither condition. Both come with a `hint` naming the cause; identify never downloads a pack itself, so a missing database is installed with `rom-weaver setup`. `status` stays `unknown`.
+- `condition`: `database_required` (no pack is available at all, or the detected platform's pack is not installed) or `unsupported_media_profile` (the detected or `--system` platform's pack expects per-track hashes but the input was hashed as one payload). When packs are available but no platform is detected or requested, identify reports neither condition. Both come with a `hint` naming the cause; identify never downloads a pack itself, so a missing database is installed with `rom-weaver setup`. `status` stays `unknown`.
 - `platform_candidates`: detected platforms with `confidence` and `evidence`.
 - `media`, `components`: the input's media kind and hashed components.
 - `database`: the pack that answered - `source`, `pack_format` (`RWFP1`), and `canonicalization_profile`.
@@ -485,6 +492,8 @@ Native `checksum --digest --algo ALGO` prints only the primary checksum in lower
 | `-i`, `--input CHD` | Required. The CHD to check. A positional `CHD` works too. |
 | `--parent CHD` | The parent of a differential CHD. Required for a differential CHD, refused for any other. |
 | `-j`, `--threads auto\|N` | Threads for decoding. Default `auto`. |
+
+On success, `verify` prints the verdict, the size of the data inside the CHD, and each checksum once. When the header stores no SHA-1, it prints the computed data SHA-1.
 
 The command fails, with exit code 1, when a hunk cannot be read or decoded (the error names the hunk) or when a computed SHA-1 differs from the stored one (the error gives both). A CHD whose header stores no SHA-1 passes with a warning, because there is nothing to compare. `details.chd` holds `hunks`, `logical_bytes`, `computed_raw_sha1`, `raw_sha1`, `sha1`, `parent_sha1`, and `sha1_verified`.
 
@@ -553,7 +562,7 @@ The directory layout is in [Cheat database reference](cheat-database.md). The re
 
 The flags shared by `patch apply` (also spelled `patch weave` or legacy `weave --input`) and `patch validate`. The task-shaped recipes live in [Apply patches from the CLI](../how-to/cli-apply.md).
 
-Under `Basic`, `patch apply --help` puts the common `--input`, `--patch`, and `--output` task first. The complete list uses the `Basic`, `Archive/weave`, `Compatibility`, `Diagnostics/authoring`, `Cheats`, and `Performance` headings.
+Under `Basic`, `patch apply --help` puts the common `--input`, `--patch`, and `--output` task first. The complete list uses the `Basic`, `Archives and weaves`, `Checksums`, `Compatibility`, `Cheats`, and `Performance` headings.
 
 ### Inputs
 
@@ -617,7 +626,7 @@ A named producer must be selected and precede its consumer. Member selection app
 - `--expect-in ALGO=HEX` stops unless the ROM about to be patched matches.
 - `--expect-out ALGO=HEX` fails unless the finished ROM matches.
 - `--assume-in ALGO=HEX` takes a checksum on trust rather than reading the ROM to compute it. It is a speed option for scripts and verifies nothing.
-- `--patch-input-check ALGO=HEX` and `--patch-output-check ALGO=HEX` check the bytes before and after the preceding `--patch`.
+- `--patch-input-check ALGO=HEX` and `--patch-output-check ALGO=HEX` check the bytes before and after the preceding `--patch`. They also accept an exact size, `size=N`.
 
 ### Header and byte-order flags
 
@@ -724,7 +733,7 @@ SOLID output accepts `--solid-system`, `--solid-game`, and `--solid-hack` for it
 | `--output-header auto\|keep\|strip` | Header policy for the finished ROM, recorded in the weave. |
 | `--checksum ALGO`, `--algo ALGO` | Checksums to record for the ROM. Repeatable or comma-separated. The default is `crc32,md5,sha1`. |
 | `--patch-input-check`, `--patch-output-check` | Expected checks around the preceding patch. The earlier spellings `--patch-expect-in` and `--patch-expect-out` still work but are hidden from `--help`. |
-| `--assume-in` | Supplied ROM checksums used without reading the file to verify them. |
+| `--assume-in` | Supplied ROM checksums, and optionally the exact size as `size=N`, used without reading the file to verify them. |
 | `--weave ARCHIVE`, `--weave-rom ROM`, `--no-weave-rom` | Archive packaging, the file packed as the ROM, and exclusion of ROM bytes. `--weave-rom` and `--no-weave-rom` conflict. |
 | `--msu1 PATH` | Packs MSU-1 audio into the `--weave` archive. Accepts a folder, a `.zip` or `.msu1` archive, or `.msu` and `.pcm` files. Repeat for each file. |
 | `--schema-ref URL` | Adds a `$schema` URL; omitted by default. |
@@ -963,13 +972,13 @@ The full support matrix - every patch format, container and compressed ROM or di
 
 ## JSON output
 
-Pass `--json` to make an operation command write one complete JSON result document to stdout, on success or failure. `schema_version` is `1`. `exit_code` and the top-level terminal report describe the final exit status. `error` is `null` on success and an error object on failure. `warnings` collects unique warnings. Commands with more than one terminal report also include the complete `reports` array. Existing command-specific data stays under `details`. A trim of a folder or of several inputs with no eligible file succeeds with `details.processed`, `trimmed`, and `already_target` set to zero, and `skipped_unsupported` set to the number of unsupported inputs.
+Pass `--json` to make an operation command write one complete JSON result document to stdout, on success or failure. `schema_version` is `1`. `exit_code` and the top-level terminal report describe the final exit status. `error` is `null` on success and an [error object](#error-object) on failure. `warnings` collects unique warnings. Commands with more than one terminal report also include the complete `reports` array. Existing command-specific data stays under `details`. A trim of a folder or of several inputs with no eligible file succeeds with `details.processed`, `trimmed`, and `already_target` set to zero, and `skipped_unsupported` set to the number of unsupported inputs.
 
 Every `trim` report that reached the files, dry run or not, carries `details.trimmed`: how many files were trimmed or restored, or would be. `changed` (a real run) and `would_change` (a dry run) hold the same number and stay for older consumers. `kept_outputs` lists the existing outputs a folder run left alone, and `skipped_outputs` the files it did not use as input because they are outputs of other files in the run; each is present only when it has entries.
 
 When some files fail, `details.failures` has one entry per failed file: `path`, `message`, `error_kind`, and, for a ROM inside an archive, `member`. `details.failed` is their count, and `details.operation` is `trim` or `revert`. Human output prints one `error: PATH: reason` line per failed file (`error: ARCHIVE (MEMBER): reason` inside an archive), then, for more than one input file, a line that counts the failed, trimmed, and already trimmed files.
 
-Use `--jsonl` when a consumer needs the event stream. It writes progress and terminal events as JSON lines to stdout. Failed, unsupported, and cancelled terminal events include `details.error` with `code`, `message`, and `exit_code`. A final failure or cancellation event records a nonzero exit when earlier events do not reflect it.
+Use `--jsonl` when a consumer needs the event stream. It writes progress and terminal events as JSON lines to stdout. Failed, unsupported, and cancelled terminal events include `details.error` with the same [error object](#error-object). A final failure or cancellation event records a nonzero exit when earlier events do not reflect it.
 
 `--no-progress` and `--quiet` suppress running events. `--json --progress` instead keeps the single stdout document and writes JSON progress events to stderr. JSON diagnostics also use stderr as JSON lines.
 
@@ -983,7 +992,52 @@ rom-weaver --json probe --input game.sfc | jq
 
 ### Exit codes
 
-`rom-weaver` returns `0` on success, `1` when an operation fails, `2` for an unsupported operation or a command-line usage error, and `130` when a run is cancelled. A `trim` given a single file or archive with nothing trim can use is an operation failure (`1`) with the error code `trim.unsupported_input`, or `trim.unsupported_disc` for a GameCube or Wii disc, and writes nothing; a folder or multi-input run with nothing to trim still returns `0`.
+`rom-weaver` returns one of four codes:
+
+| Code | Meaning |
+| --- | --- |
+| `0` | The command succeeded. |
+| `1` | The operation failed: a missing or unreadable input, an existing output, a file of the wrong kind, a checksum mismatch, or damaged data. |
+| `2` | The command line is wrong whatever the files hold (an unknown value, options that exclude each other, a missing option), or it asks for something rom-weaver does not support, such as writing a format it can only read. |
+| `130` | The run was cancelled. |
+
+A file nothing recognizes gives a code that depends on the command:
+
+- `identify` returns `0`. "No match" is an answer, and `details` holds it.
+- `save identify`, `inspect`, `get`, `set`, and `export-schema` return `2` for a save no editor supports. A save that several games fit returns `1` until `--game` picks one.
+- `trim` returns `1` for a single file or archive with nothing it can trim, with the error code `trim.unsupported_input`, or `trim.unsupported_disc` for a GameCube or Wii disc, and writes nothing. A folder or multi-input run with nothing to trim returns `0`.
+- Other commands return `1`.
+
+### Error object
+
+A failure's `error` object holds:
+
+| Field | Value |
+| --- | --- |
+| `code` | A stable identifier. Scripts match this, not the message. |
+| `message` | What went wrong. |
+| `exit_code` | The process exit code. |
+| `hint` | What to do next. Present only for failures that have a hint. |
+
+An error found while reading the arguments also has `arguments` (the options or arguments at fault), `valid_values` (the accepted values or subcommands), `usage` (the usage line, or `null`), and `tips` (suggested corrections). Its `command` is the command that was named, or `cli` when none was recognized.
+
+These codes mean the same in every command:
+
+| Code | Exit | Meaning |
+| --- | --- | --- |
+| `cli.invalid_arguments` | `2` | The command line is wrong. |
+| `operation.unsupported` | `2` | rom-weaver does not support what was asked. |
+| `input.not_found` | `1` | An input path does not exist. |
+| `output.exists` | `1` | The output exists and `--force` was not given. |
+| `io.permission_denied` | `1` | The system refused access to a file or directory. |
+| `io.storage_full` | `1` | The disk is full. |
+| `patch.checksum_mismatch` | `1` | The ROM, or the patched result, does not have the expected checksum. |
+| `patch.size_mismatch` | `1` | The ROM does not have the size the patch expects. |
+| `operation.failed` | `1` | A failure with no code of its own. |
+
+Other codes name one specific failure, such as `disc.not_gamecube_wii` or `save_field_invalid`.
+
+Human output prints `error:` and the message on stderr, then a `hint:` line when there is one. `-v` adds a `code:` line.
 
 ## File permissions
 
@@ -992,13 +1046,13 @@ During normal execution, inputs are checked for readability before a command doe
 Denials name the path, the operation, and the identities involved:
 
 ```text
-error: i/o error: cannot open `/roms/game.iso`: Permission denied (os error 13)
+error: cannot open `/roms/game.iso`: Permission denied (os error 13)
 (`/roms/game.iso` is mode 0600 owned by 0:0; this process runs as 1000:1000)
 ```
 
-The message identifies what was refused, who owns it, and which identity made the request. Only a genuinely missing path is reported as `input path does not exist`. A directory given where an input file is expected is reported as ``input is a directory, not a file: `PATH` `` (`compress` and `trim` accept directories and walk them). Both preflight messages carry `error_kind` `validation` in JSON. A file that exists but cannot be reached, including one behind a directory without search permission, is reported as a denial. [Fix a permission error](../how-to/fix-permission-errors.md) gives the corrective steps.
+The message identifies what was refused, who owns it, and which identity made the request. Only a genuinely missing path is reported as `input path does not exist`. A directory given where an input file is expected is reported as ``input is a directory, not a file: `PATH` `` (`compress` and `trim` accept directories and walk them). Both preflight messages carry `error_kind` `validation` in JSON, and a missing path has the error code `input.not_found`. A file that exists but cannot be reached, including one behind a directory without search permission, is reported as a denial. [Fix a permission error](../how-to/fix-permission-errors.md) gives the corrective steps.
 
-Permission failures exit `1`. Under `--json`, the result document has `"status": "failed"` and `"exit_code": 1`, carrying `"stage": "validate"` when the preflight caught them. Under `--jsonl`, they arrive as a terminal event.
+Permission failures exit `1` with the error code `io.permission_denied`. Under `--json`, the result document has `"status": "failed"` and `"exit_code": 1`, carrying `"stage": "validate"` when the preflight caught them. Under `--jsonl`, they arrive as a terminal event.
 
 ## Man pages
 

@@ -923,8 +923,8 @@ fn tui_recipe_replays_aligned_per_patch_header_modes() {
 
 #[test]
 fn selection_prompt_hints_at_arrow_keys_and_echoes_other_bad_input() {
-    const ARROW_HINT: &str = "arrow and function keys do not work here. Enter 1..2 or `q`.";
-    const ECHO: &str = "invalid selection `abc`. Enter 1..2 or `q`.";
+    const ARROW_HINT: &str = "arrow and function keys do not work here. Enter 1..3 or `q`.";
+    const ECHO: &str = "invalid selection `abc`. Enter 1..3 or `q`.";
     for (typed, message) in [(&b"2\x1b[D\n"[..], ARROW_HINT), (&b"abc\n"[..], ECHO)] {
         let temp = setup_temp_dir();
         for name in ["alpha.gba", "beta.gba"] {
@@ -1009,5 +1009,115 @@ fn explicit_output_write_is_confirmed_once_on_a_terminal() {
             1,
             "{flags:?}: {transcript}"
         );
+        assert!(
+            !transcript.contains("compress: complete"),
+            "{flags:?}: {transcript}"
+        );
     }
+}
+
+#[test]
+fn terminal_success_line_spells_the_command_as_typed() {
+    let temp = fixture();
+    let mut command = isolated_command(&temp);
+    command.env("TERM", "xterm").args([
+        "patch",
+        "apply",
+        "game.nes",
+        "--patch",
+        "main.ips",
+        "-o",
+        "out.nes",
+        "--no-compress",
+        "-v",
+    ]);
+    let (status, transcript) = run_on_terminal(command, &[]);
+    assert!(status.success(), "{transcript}");
+    assert!(transcript.contains("patch apply: wrote "), "{transcript}");
+    assert!(
+        transcript.contains("patch apply: finished in "),
+        "{transcript}"
+    );
+    assert!(!transcript.contains("patch-apply"), "{transcript}");
+}
+
+#[test]
+fn extract_prompt_ends_with_an_all_files_choice_that_matches_a_pipe() {
+    const IGNORED_NOTE: &str =
+        "3. all files, except notes and other ignored files (--no-ignore keeps them)";
+    // The archive's second file, the last choice as shown, then extra flags.
+    for (second, choice, flags) in [
+        ("beta.gba", "3. all files\r\n", &[][..]),
+        ("notes.txt", IGNORED_NOTE, &[][..]),
+        ("notes.txt", "3. all files\r\n", &["--no-ignore"][..]),
+        ("beta.gba", "3. all files\r\n", &["--filter", "rom"][..]),
+    ] {
+        let temp = setup_temp_dir();
+        for name in ["alpha.gba", second] {
+            fs::write(temp.child(name).path(), name).expect("ROM fixture");
+        }
+        let archive = isolated_command(&temp)
+            .args(["compress", "alpha.gba", second, "-o", "multi.zip"])
+            .output()
+            .expect("compress CLI");
+        assert!(archive.status.success(), "{archive:?}");
+        let listing = |folder: &str| {
+            let mut names = fs::read_dir(temp.child(folder).path())
+                .expect("output folder")
+                .map(|entry| entry.expect("entry").file_name())
+                .collect::<Vec<_>>();
+            names.sort();
+            names
+        };
+
+        let mut command = isolated_command(&temp);
+        command
+            .args(["extract", "multi.zip", "-o", "picked"])
+            .args(flags);
+        let (status, transcript) = run_on_terminal(command, &[("selection> ", &b"3\n"[..])]);
+        assert!(status.success(), "{flags:?}: {transcript}");
+        assert!(transcript.contains(choice), "{flags:?}: {transcript}");
+        assert!(
+            transcript.contains("Enter a number between 1 and 3, or `q` to cancel."),
+            "{flags:?}: {transcript}"
+        );
+
+        let piped = isolated_command(&temp)
+            .args(["extract", "multi.zip", "-o", "piped"])
+            .args(flags)
+            .output()
+            .expect("piped extract");
+        assert!(piped.status.success(), "{piped:?}");
+        assert_eq!(listing("picked"), listing("piped"), "{second} {flags:?}");
+
+        let mut command = isolated_command(&temp);
+        command
+            .args(["extract", "multi.zip", "-o", "one"])
+            .args(flags);
+        let (status, transcript) = run_on_terminal(command, &[("selection> ", &b"1\n"[..])]);
+        assert!(status.success(), "{flags:?}: {transcript}");
+        assert_eq!(listing("one"), ["alpha.gba"], "{flags:?}");
+    }
+}
+
+#[test]
+fn ingest_prompt_has_no_all_files_choice() {
+    let temp = setup_temp_dir();
+    for name in ["alpha.gba", "beta.gba"] {
+        fs::write(temp.child(name).path(), name).expect("ROM fixture");
+    }
+    let archive = isolated_command(&temp)
+        .args(["compress", "alpha.gba", "beta.gba", "-o", "multi.zip"])
+        .output()
+        .expect("compress CLI");
+    assert!(archive.status.success(), "{archive:?}");
+    let mut command = isolated_command(&temp);
+    command.args(["ingest", "multi.zip", "-o", "out"]);
+    let (status, transcript) = run_on_terminal(command, &[("selection> ", &b"1\n"[..])]);
+    assert!(status.success(), "{transcript}");
+    assert!(
+        transcript.contains("Enter a number between 1 and 2, or `q` to cancel."),
+        "{transcript}"
+    );
+    assert!(!transcript.contains("all files"), "{transcript}");
 }

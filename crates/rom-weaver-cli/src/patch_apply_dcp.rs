@@ -50,6 +50,9 @@ impl CliApp {
         let fail = |stage: &str, message: String| {
             OperationReport::failed(OperationFamily::Patch, None, stage, message, single.clone())
         };
+        let refuse_flags = |message: String| {
+            fail("validate", message).with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS)
+        };
         let fail_error = |stage: &str, error: RomWeaverError| {
             OperationReport::failed_with_error(
                 OperationFamily::Patch,
@@ -63,8 +66,7 @@ impl CliApp {
         // A `.dcp` rebuilds the whole data track, so the byte-level header /
         // checksum transforms and chaining do not apply.
         if args.patches.len() != 1 {
-            return fail(
-                "validate",
+            return refuse_flags(
                 "a .dcp patch must be applied on its own (no patch chaining)".to_string(),
             );
         }
@@ -79,10 +81,7 @@ impl CliApp {
             || has_declared_check(&args.patch_input_check)
             || has_declared_check(&args.patch_output_check)
         {
-            return fail(
-                "validate",
-                "a .dcp patch cannot be combined with --expect-in, --expect-out, --patch-input-check, or --patch-output-check; checksum guards are unsupported for rebuilt GD-ROM filesystems".to_string(),
-            );
+            return refuse_flags("a .dcp patch cannot be combined with --expect-in, --expect-out, --patch-input-check, or --patch-output-check; checksum guards are unsupported for rebuilt GD-ROM filesystems".to_string());
         }
         if args.patch_header.contains(&PatchApplyHeaderMode::Strip)
             || args.output_header.is_some()
@@ -92,26 +91,17 @@ impl CliApp {
                 .iter()
                 .any(|mode| mode.target().is_some())
         {
-            return fail(
-                    "validate",
-                    "a .dcp patch cannot be combined with --patch-header strip, --output-header, --repair-checksum, or --n64-byte-order".to_string(),
-                );
+            return refuse_flags("a .dcp patch cannot be combined with --patch-header strip, --output-header, --repair-checksum, or --n64-byte-order".to_string());
         }
         // A `.dcp` rebuilds the GD-ROM filesystem rather than patching ROM bytes,
         // and it auto-selects the high-density data track. Cheats (which patch
         // byte offsets) and an explicit `--target` track have no effect here, so
         // reject them instead of silently dropping them.
         if !args.codes.is_empty() {
-            return fail(
-                    "validate",
-                    "a .dcp patch cannot be combined with --code; cheats patch ROM byte offsets, not a rebuilt GD-ROM filesystem".to_string(),
-                );
+            return refuse_flags("a .dcp patch cannot be combined with --code; cheats patch ROM byte offsets, not a rebuilt GD-ROM filesystem".to_string());
         }
         if !args.cheat_records.is_empty() || !args.cheat_selection.cheats.is_empty() {
-            return fail(
-                "validate",
-                "a .dcp patch cannot be combined with --cheat or other database cheats; cheats patch ROM byte offsets, not a rebuilt GD-ROM filesystem".to_string(),
-            );
+            return refuse_flags("a .dcp patch cannot be combined with --cheat or other database cheats; cheats patch ROM byte offsets, not a rebuilt GD-ROM filesystem".to_string());
         }
         // Optional weave cheats are skipped like the other patch formats do;
         // a required one cannot be baked into a rebuilt GD-ROM filesystem.
@@ -151,10 +141,7 @@ impl CliApp {
                 .collect::<Vec<_>>();
         }
         if args.target.is_some() {
-            return fail(
-                    "validate",
-                    "a .dcp patch ignores --target; the GD-ROM high-density data track is selected automatically".to_string(),
-                );
+            return refuse_flags("a .dcp patch ignores --target; the GD-ROM high-density data track is selected automatically".to_string());
         }
 
         let dcp_path = args.patches[0].clone();

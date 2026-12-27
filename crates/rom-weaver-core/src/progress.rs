@@ -90,6 +90,17 @@ pub struct ProgressEvent {
 }
 
 impl ProgressEvent {
+    /// The process exit code of a run that ends with this event. A failure's kind and code can
+    /// make it 2 where [`OperationStatus::exit_code`] alone says 1.
+    pub fn exit_code(&self) -> u8 {
+        match self.status {
+            OperationStatus::Failed => {
+                crate::failure_exit_code(self.error_kind, self.error_code.as_deref())
+            }
+            status => status.exit_code(),
+        }
+    }
+
     /// Base event carrying only the six flattened thread-execution fields,
     /// derived from `execution` (all `None` when it is `None`). Intended for
     /// struct-update syntax so each emit site maps a `ThreadExecution` in

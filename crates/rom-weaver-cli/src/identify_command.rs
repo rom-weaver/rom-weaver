@@ -980,16 +980,22 @@ impl CliApp {
         // `--limit` only caps a name search, so accepting it silently on the
         // file and checksum paths would promise a cap that never applies.
         if args.limit.is_some() {
-            return Some(self.finish(
-                "identify",
-                identify_failed("--limit applies to --name only".to_string(), None),
-            ));
+            return Some(
+                self.finish(
+                    "identify",
+                    identify_failed("--limit applies to --name only".to_string(), None)
+                        .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
+                ),
+            );
         }
         if args.title_index.is_some() {
-            return Some(self.finish(
-                "identify",
-                identify_failed("--title-index requires --name".to_string(), None),
-            ));
+            return Some(
+                self.finish(
+                    "identify",
+                    identify_failed("--title-index requires --name".to_string(), None)
+                        .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
+                ),
+            );
         }
         None
     }
@@ -1005,13 +1011,15 @@ impl CliApp {
         if args.input.is_some() == has_hash {
             return self.finish(
                 "identify",
-                identify_failed("provide exactly one of --input or --hash".to_string(), None),
+                identify_failed("provide exactly one of --input or --hash".to_string(), None)
+                    .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
             );
         }
         if args.size.is_some() && !has_hash {
             return self.finish(
                 "identify",
-                identify_failed("--size only applies with --hash".to_string(), None),
+                identify_failed("--size only applies with --hash".to_string(), None)
+                    .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
             );
         }
         if has_hash {
@@ -1020,7 +1028,8 @@ impl CliApp {
         let Some(mut input) = args.input.take() else {
             return self.finish(
                 "identify",
-                identify_failed("identify needs --input <ROM>".to_string(), None),
+                identify_failed("identify needs --input <ROM>".to_string(), None)
+                    .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
             );
         };
         let from_stdin = input == Path::new("-");
@@ -1289,6 +1298,7 @@ impl CliApp {
                 message.to_string(),
                 None,
             )
+            .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS)
         };
         let hash_failed_error = |error: RomWeaverError| {
             OperationReport::failed_with_error(
@@ -1337,10 +1347,15 @@ impl CliApp {
                 return self.finish("identify", hash_failed_error(error));
             }
         };
+        // With no pack at all nothing was searched, which is not a miss.
+        let searched = !databases.packs.is_empty();
         let label = match lookup.status {
             IdentifyStatus::Matched => format!("identified {}", lookup.matches[0].name),
             IdentifyStatus::Ambiguous => format!("found {} possible titles", lookup.matches.len()),
-            IdentifyStatus::Unknown => "no title matched the supplied database".to_string(),
+            IdentifyStatus::Unknown if searched => {
+                "no title matched the supplied database".to_string()
+            }
+            IdentifyStatus::Unknown => NO_IDENTIFY_DATABASE_LABEL.to_string(),
         };
         // Without a file there are no input components; the record's own
         // components are what the caller came for, so an unambiguous match
@@ -1368,8 +1383,8 @@ impl CliApp {
             components,
             database: None,
             evidence: None,
-            condition: None,
-            hint: None,
+            condition: (!searched).then(|| "database_required".to_string()),
+            hint: (!searched).then(|| NO_IDENTIFY_DATABASE_HINT.to_string()),
         };
         let mut report = OperationReport::succeeded(
             OperationFamily::Command,
@@ -1411,34 +1426,29 @@ impl CliApp {
     /// explicitly: an unscoped search would load every installed pack.
     fn identify_by_name(&self, query: &str, args: &IdentifyCommand) -> Result<OperationReport> {
         if args.input.is_some() || !args.hash.is_empty() {
-            return Err(RomWeaverError::Validation(
+            return Err(RomWeaverError::usage(
                 "--name searches the database by title, so it cannot be combined with --input or \
-                 --hash"
-                    .to_string(),
+                 --hash",
             ));
         }
         if let Some(path) = &args.title_index {
             if !args.database.is_empty() || args.system.is_some() || args.size.is_some() {
-                return Err(RomWeaverError::Validation(
-                    "--title-index cannot be combined with --database, --system, or --size"
-                        .to_string(),
+                return Err(RomWeaverError::usage(
+                    "--title-index cannot be combined with --database, --system, or --size",
                 ));
             }
             return super::identify_title_search::search_title_index(path, query, args.limit);
         }
         if args.database.is_empty() && args.system.is_none() {
-            return Err(RomWeaverError::Validation(
+            return Err(RomWeaverError::usage(
                 "--name needs an explicit pack selection: pass --system <SYSTEM> or --database \
-                 <PACK>"
-                    .to_string(),
+                 <PACK>",
             ));
         }
         // A zero limit would report `unknown` for a query that does match, so
         // the report would deny a title the database holds.
         if args.limit == Some(0) {
-            return Err(RomWeaverError::Validation(
-                "--limit must be at least 1".to_string(),
-            ));
+            return Err(RomWeaverError::usage("--limit must be at least 1"));
         }
         let selected = Self::packs_for_name_search(args)?;
         let parsed = NameQuery::new(query)?;
@@ -1532,7 +1542,7 @@ impl CliApp {
                 .resolve_entry(system)
                 .or_else(|| IdentifyCatalog::builtin().resolve_platform(system).cloned())
                 .ok_or_else(|| {
-                    RomWeaverError::Validation(format!(
+                    RomWeaverError::usage(format!(
                         "unknown system `{system}`: it is not in the identify catalog. Run \
                          `rom-weaver database list` to see the known platform names and \
                          aliases"
@@ -1824,14 +1834,17 @@ fn resolve_identify_system_override(
             );
             Ok(Some(entry))
         }
-        None => Err(Box::new(identify_failed(
-            format!(
-                "unknown system `{name}`: it is not in the identify catalog. \
+        None => Err(Box::new(
+            identify_failed(
+                format!(
+                    "unknown system `{name}`: it is not in the identify catalog. \
                  Run `rom-weaver database list` to see the known \
                  platform names and aliases"
-            ),
-            None,
-        ))),
+                ),
+                None,
+            )
+            .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
+        )),
     }
 }
 
@@ -1888,6 +1901,11 @@ struct IdentifyPackSelection {
     platform_candidates: Vec<PlatformCandidate>,
 }
 
+/// The label and hint when no identify pack is available, so nothing was searched.
+const NO_IDENTIFY_DATABASE_LABEL: &str = "no identify database is available";
+const NO_IDENTIFY_DATABASE_HINT: &str = "no identify database is available, so nothing was \
+     searched; run `rom-weaver setup` to install it, or pass `--database` with a pack file";
+
 /// The one hint for a platform whose identify pack is not installed, shared by
 /// the `--system` error and the `database_required` condition.
 fn missing_identify_pack_hint(platform: &str) -> String {
@@ -1908,6 +1926,14 @@ fn identify_unknown_condition(
         return (
             Some("database_required".to_string()),
             Some(missing_identify_pack_hint(platform)),
+        );
+    }
+    // A routed platform is either selected or listed as missing, so nothing to
+    // search here means there is no database at all.
+    if selected.is_empty() {
+        return (
+            Some("database_required".to_string()),
+            Some(NO_IDENTIFY_DATABASE_HINT.to_string()),
         );
     }
     // Without a detected or requested platform every pack is searched, so a CD
@@ -1982,10 +2008,10 @@ fn identify_input_report(
         IdentifyStatus::Matched => format!("identified {}", matches[0].name),
         IdentifyStatus::Ambiguous => format!("found {} possible titles", matches.len()),
         IdentifyStatus::Unknown => match condition.as_deref() {
-            Some("database_required") => format!(
-                "no identify pack installed for {}",
-                missing_platforms.first().map(String::as_str).unwrap_or("?")
-            ),
+            Some("database_required") => match missing_platforms.first() {
+                Some(platform) => format!("no identify pack installed for {platform}"),
+                None => NO_IDENTIFY_DATABASE_LABEL.to_string(),
+            },
             Some("unsupported_media_profile") => {
                 "this input's media profile is not supported yet".to_string()
             }

@@ -1867,7 +1867,12 @@ fn ingest_rejects_unsupported_checksum_algorithm() {
         message.contains("invalid value 'not-a-real-algo'"),
         "{message}"
     );
-    assert!(message.contains("crc32"), "{message}");
+    assert!(
+        report["error"]["valid_values"]
+            .as_array()
+            .is_some_and(|values| values.contains(&serde_json::json!("crc32"))),
+        "{report}"
+    );
     assert!(assert.get_output().stderr.is_empty());
 }
 

@@ -20,10 +20,6 @@ test("generates a manifest from the release checksum", () => {
       writeFileSync(join(checksums, `${asset}.sha256`), `${digit.repeat(64)}  ${asset}\n`);
     }
     writeFileSync(
-      join(checksums, "rom-weaver-identify-data.tar.br.sha256"),
-      `${"d".repeat(64)}  rom-weaver-identify-data.tar.br\n`,
-    );
-    writeFileSync(
       join(checksums, "rom-weaver-cli-assets.zip.sha256"),
       `${"e".repeat(64)}  rom-weaver-cli-assets.zip\n`,
     );
@@ -38,15 +34,8 @@ test("generates a manifest from the release checksum", () => {
     const manifest = JSON.parse(readFileSync(output, "utf8"));
     assert.equal(manifest.version, "1.2.3");
     assert.equal(manifest.bin, "rom-weaver.exe");
-    assert.deepEqual(manifest.depends, ["brotli"]);
+    assert.equal(manifest.depends, undefined);
     assert.deepEqual(manifest.installer.script, [
-      '$identifyArchive = Join-Path $dir "rom-weaver-identify-data.tar.br"',
-      '$identifyTar = Join-Path $dir "rom-weaver-identify-data.tar"',
-      '& brotli --decompress --force "--output=$identifyTar" $identifyArchive',
-      'if ($LASTEXITCODE -ne 0) { throw "failed to decompress identify data" }',
-      "& tar --extract --file $identifyTar --directory $dir",
-      'if ($LASTEXITCODE -ne 0) { throw "failed to extract identify data" }',
-      "Remove-Item $identifyArchive, $identifyTar -Force",
       '$docsArchive = Join-Path $dir "rom-weaver-cli-assets.zip"',
       '$docsDir = Join-Path $dir "docs"',
       "Expand-Archive -LiteralPath $docsArchive -DestinationPath $docsDir -Force",
@@ -56,14 +45,12 @@ test("generates a manifest from the release checksum", () => {
       const asset = `rom-weaver-${platform}.tar.gz`;
       assert.deepEqual(manifest.architecture[architecture].hash, [
         digit.repeat(64),
-        "d".repeat(64),
         "e".repeat(64),
       ]);
       // Scoop extracts the archive; the stable `rom-weaver.exe` inside it is
       // what `bin` points at, so the URL carries no rename fragment.
       assert.deepEqual(manifest.architecture[architecture].url, [
         `https://github.com/rom-weaver/rom-weaver/releases/download/v1.2.3/${asset}`,
-        "https://github.com/rom-weaver/rom-weaver/releases/download/v1.2.3/rom-weaver-identify-data.tar.br",
         "https://github.com/rom-weaver/rom-weaver/releases/download/v1.2.3/rom-weaver-cli-assets.zip",
       ]);
     }

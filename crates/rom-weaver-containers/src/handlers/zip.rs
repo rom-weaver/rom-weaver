@@ -60,7 +60,7 @@ impl ZipContainerHandler {
                 ZipCompressionMethod::Zstd => (-7..=22).contains(&level),
             };
             if !in_range {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "level `{level}` is invalid for {} codec `{}`",
                     self.descriptor.name,
                     self.method_name(method)
@@ -69,7 +69,7 @@ impl ZipContainerHandler {
         }
 
         if method == ZipCompressionMethod::Stored && level.is_some() {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "{} codec `store` does not accept --level",
                 self.descriptor.name
             )));

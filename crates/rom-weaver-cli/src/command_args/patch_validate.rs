@@ -80,7 +80,7 @@ pub struct PatchValidateCommand {
             long = "assume-in",
             value_name = "ALGO=HEX",
             value_delimiter = ',',
-            value_parser = crate::expect_tokens::validate_expect_token,
+            value_parser = crate::expect_tokens::validate_checksum_token,
             help = ASSUME_IN_HELP,
             long_help = ASSUME_IN_LONG_HELP
         )

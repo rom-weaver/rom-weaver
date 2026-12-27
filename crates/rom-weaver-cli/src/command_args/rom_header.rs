@@ -12,7 +12,7 @@ pub struct HeaderCommonArgs {
             short = 's',
             long,
             value_name = "GLOB",
-            help = "Pick the ROM archive payload by name, folder, or glob (repeatable)"
+            help = SELECT_HELP
         )
     )]
     #[serde(default)]

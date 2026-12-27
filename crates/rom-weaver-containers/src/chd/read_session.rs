@@ -19,7 +19,7 @@ impl ChdReadSession {
     pub(super) fn open(source: &Path, parent_source: Option<&Path>) -> Result<Self> {
         Self::open_rust(source, parent_source).map_err(|rust_error| {
             RomWeaverError::Validation(format!(
-                "failed to open chd `{}` with rust backend ({rust_error})",
+                "failed to open chd `{}`: {rust_error}",
                 source.display()
             ))
         })

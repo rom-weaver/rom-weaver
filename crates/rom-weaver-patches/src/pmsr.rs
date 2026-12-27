@@ -12,6 +12,7 @@ use rom_weaver_core::{
     FormatDescriptor, IoOp, IoResultExt, OperationContext, OperationFamily, OperationReport,
     PatchApplyRequest, PatchCapabilities, PatchCreateRequest, PatchHandler, PatchValidateRequest,
     ProbeConfidence, Result, RomWeaverError, SharedThreadPool, ThreadCapability,
+    patch_checksum_mismatch,
 };
 
 use crate::shared::checked::checked_add;
@@ -619,7 +620,9 @@ fn validate_paper_mario_source(input_path: &Path) -> Result<()> {
     if source_len != PAPER_MARIO_USA10_FILE_SIZE {
         return Err(RomWeaverError::coded(
             rom_weaver_core::ERROR_CODE_PATCH_CHECKSUM_MISMATCH,
-            "Source ROM checksum mismatch",
+            format!(
+                "input size mismatch; expected {PAPER_MARIO_USA10_FILE_SIZE} byte(s), actual {source_len}"
+            ),
         ));
     }
 
@@ -633,10 +636,13 @@ fn validate_paper_mario_source(input_path: &Path) -> Result<()> {
         }
         hasher.update(&buffer[..read]);
     }
-    if hasher.finalize() != PAPER_MARIO_USA10_CRC32 {
-        return Err(RomWeaverError::coded(
-            rom_weaver_core::ERROR_CODE_PATCH_CHECKSUM_MISMATCH,
-            "Source ROM checksum mismatch",
+    let actual = hasher.finalize();
+    if actual != PAPER_MARIO_USA10_CRC32 {
+        return Err(patch_checksum_mismatch(
+            "input",
+            "crc32",
+            format_args!("{PAPER_MARIO_USA10_CRC32:08x}"),
+            format_args!("{actual:08x}"),
         ));
     }
     Ok(())

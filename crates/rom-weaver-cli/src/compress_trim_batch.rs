@@ -313,15 +313,19 @@ impl CliApp {
         context: &OperationContext,
         probe_threads: &Option<ThreadExecution>,
     ) -> std::result::Result<CompressPlan, Box<OperationReport>> {
-        let fail = |format: Option<String>, stage: &str, message: String| {
-            Box::new(OperationReport::failed(
-                OperationFamily::Container,
-                format,
-                stage,
-                message,
-                probe_threads.clone(),
-            ))
-        };
+        let fail_coded =
+            |format: Option<String>, stage: &str, code: &'static str, message: String| {
+                Box::new(
+                    OperationReport::failed(
+                        OperationFamily::Container,
+                        format,
+                        stage,
+                        message,
+                        probe_threads.clone(),
+                    )
+                    .with_error_code(code),
+                )
+            };
         let fail_error = |format: Option<String>, stage: &str, error: RomWeaverError| {
             Box::new(OperationReport::failed_with_error(
                 OperationFamily::Container,
@@ -357,24 +361,27 @@ impl CliApp {
         );
 
         let Some(handler) = self.containers.find_by_name(&resolved_format) else {
-            return Err(fail(
+            return Err(fail_coded(
                 Some(resolved_format.clone()),
                 "probe",
+                rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS,
                 unregistered_output_format_message(&resolved_format),
             ));
         };
         let capabilities = handler.capabilities();
         if !capabilities.probe_details && !capabilities.extract && !capabilities.create {
-            return Err(fail(
+            return Err(fail_coded(
                 Some(resolved_format.clone()),
                 "probe",
+                rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS,
                 unregistered_output_format_message(&resolved_format),
             ));
         }
         if !capabilities.create {
-            return Err(fail(
+            return Err(fail_coded(
                 Some(handler.descriptor().name.to_string()),
                 "validate",
+                rom_weaver_core::ERROR_CODE_OPERATION_UNSUPPORTED,
                 extract_only_create_validation_message(handler.descriptor().name),
             ));
         }
@@ -652,6 +659,7 @@ impl CliApp {
             recursive = args.recursive,
             rom_filter = args.rom_filter_enabled(),
             no_extract = args.no_extract,
+            selections = args.select.len(),
             revert_marker = args.revert_marker,
             threads = %args.threading.threads,
             "starting trim command"
@@ -674,6 +682,7 @@ impl CliApp {
             filter: _,
             rom_filter: _,
             no_extract,
+            select,
             revert_marker,
             force,
             threading: ThreadArgs { threads },
@@ -701,8 +710,8 @@ impl CliApp {
         if !rom_filter && filter_patches_only {
             return self.finish(
                 "trim",
-                fail_error("validate", RomWeaverError::Validation(
-                    "trim does not support a patch-only archive filter; omit --filter, or use --no-filter to consider every file".into(),
+                fail_error("validate", RomWeaverError::usage(
+                    "trim does not support a patch-only archive filter; omit --filter, or use --no-filter to consider every file",
                 )),
             );
         }
@@ -719,13 +728,28 @@ impl CliApp {
             return self.finish("trim", report);
         }
 
+        if no_extract
+            && !select.is_empty()
+            && let Some(first) = source.first()
+        {
+            return self.finish(
+                "trim",
+                fail_error(
+                    "validate",
+                    source_resolution::select_without_archive("--select", first, true),
+                ),
+            );
+        }
+
         let mut skips = TrimSkips::default();
         let mut cleanup_paths: Vec<PathBuf> = Vec::new();
+        let selection = RefCell::new(TrimSelection::new(&select));
         let collect_options = TrimCollectOptions {
             recursive,
             rom_filter,
             no_extract,
             in_place,
+            selection: &selection,
             context: &context,
         };
         let trim_sources = match self.collect_trim_input_files(
@@ -740,6 +764,13 @@ impl CliApp {
                 return self.finish("trim", fail_error("validate", error));
             }
         };
+
+        if let Err(error) =
+            Self::require_select_reached(&select, &source, &trim_sources, selection.into_inner())
+        {
+            Self::cleanup_temp_paths(&cleanup_paths);
+            return self.finish("trim", fail_error("validate", error));
+        }
 
         let named = Self::named_trim_files(&source);
         let (trim_sources, skipped_outputs) = if in_place || output.is_some() {
@@ -810,6 +841,29 @@ impl CliApp {
             Self::trim_success_report(summary, state)
         };
         self.finish("trim", report)
+    }
+
+    /// Every `--select` pattern MUST pick a ROM inside an archive. A lone input that yields
+    /// nothing is refused here as it would be without the flag.
+    fn require_select_reached(
+        select: &[String],
+        inputs: &[PathBuf],
+        trim_sources: &[TrimSource],
+        selection: TrimSelection,
+    ) -> Result<()> {
+        let Some(first) = inputs.first().filter(|_| !select.is_empty()) else {
+            return Ok(());
+        };
+        if !selection.opened_archive {
+            return Err(source_resolution::select_without_archive(
+                "--select", first, false,
+            ));
+        }
+        selection.matcher.ensure_all_matched()?;
+        if trim_sources.is_empty() && inputs.len() == 1 && first.is_file() {
+            return Err(Self::unsupported_trim_input_error(first));
+        }
+        Ok(())
     }
 
     /// Unreadable named inputs must fail up front: collection would otherwise count

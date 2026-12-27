@@ -1,4 +1,5 @@
 use std::{
+    cell::RefCell,
     collections::{BTreeMap, BTreeSet, HashSet, VecDeque},
     fs,
     fs::File,
@@ -177,7 +178,7 @@ match a file that is stored slightly differently."
         command(
             about = "Identify a ROM title from its checksums",
             long_about = "\
-Identify a ROM title from its checksums and local RWFP1 database packs.
+Identify a ROM title from its checksums, using title data on this computer.
 
 Archives are opened automatically. The command checks the raw ROM and its
 common header and byte-order variants. Repeat --database to search more than
@@ -257,8 +258,8 @@ A .zip --output holds the playlist and its discs, with the files each .cue,
 (ending in `/`, or without an extension) holds the same files. The discs are
 copied into it; --mode move moves them and --mode hardlink links them. --layout
 arranges both for a frontend, --rename names the discs `<game> (Disc N)` keeping
-each disc's number, and --compress compresses each disc, to RVZ for GameCube and Wii and to CHD for
-other discs:
+each disc's number, and --compress compresses each disc, to RVZ for GameCube and
+Wii and to CHD for other discs:
 
   rom-weaver playlist -i 'FF7 (Disc 1).cue' -i 'FF7 (Disc 2).cue' \\
     -o roms/psx --layout folder
@@ -423,7 +424,7 @@ footer recording what was cut."
     Trim(TrimCommand),
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(subcommand, about = "Apply, create, or check ROM patches")
+        command(subcommand, about = "Apply, create, check, or undo ROM patches")
     )]
     Patch(PatchCommands),
     #[cfg_attr(
@@ -440,7 +441,7 @@ footer recording what was cut."
     Bundle(WeaveCommands),
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(subcommand, about = "Inspect and edit supported persistent game saves")
+        command(subcommand, about = "Inspect, edit, create, and convert game saves")
     )]
     Save(SaveCommands),
     #[cfg_attr(
@@ -819,7 +820,7 @@ impl N64ByteOrderTarget {
 pub enum SaveCommands {
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(about = "List supported games and fresh save generation support")
+        command(about = "List supported games and whether each can be created without a template")
     )]
     ListGames(SaveListGamesCommand),
     #[cfg_attr(
@@ -1684,7 +1685,36 @@ struct TrimCollectOptions<'a> {
     rom_filter: bool,
     no_extract: bool,
     in_place: bool,
+    selection: &'a RefCell<TrimSelection>,
     context: &'a OperationContext,
+}
+
+/// The `--select` picks among the ROMs inside the archives trim opens, and what they reached.
+struct TrimSelection {
+    matcher: SelectionMatcher,
+    opened_archive: bool,
+    /// Trim-eligible members no pattern picked.
+    passed_over: usize,
+}
+
+impl TrimSelection {
+    fn new(select: &[String]) -> Self {
+        Self {
+            matcher: SelectionMatcher::new(select),
+            opened_archive: false,
+            passed_over: 0,
+        }
+    }
+
+    /// Whether the member `path`, extracted under `root`, is one to trim.
+    fn takes(&mut self, path: &Path, root: &Path) -> bool {
+        let member = path.strip_prefix(root).unwrap_or(path);
+        let taken = self.matcher.matches(&member.to_string_lossy());
+        if !taken {
+            self.passed_over += 1;
+        }
+        taken
+    }
 }
 
 /// Inputs trim collected but did not trim. `unsupported` counts every skipped item;
@@ -2043,6 +2073,9 @@ mod identify_title_search;
 mod identify_hack_links;
 pub use identify_hack_links::{IdentifyHackLink, IdentifyHackLinkKind};
 pub use identify_title_search::{IdentifyTitleSearchMatch, IdentifyTitleSearchResult};
+
+#[cfg(not(target_arch = "wasm32"))]
+mod builtin_data;
 
 #[path = "identify_builtin.rs"]
 mod identify_builtin;
