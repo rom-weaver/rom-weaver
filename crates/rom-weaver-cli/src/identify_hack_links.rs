@@ -298,7 +298,10 @@ impl HackLinkSource {
 }
 
 fn read_hack_links(path: &Path) -> Result<HackLinkDatabase> {
-    let bytes = fs::read(path)?;
+    #[cfg(not(target_arch = "wasm32"))]
+    let bytes = crate::builtin_data::read(path)?;
+    #[cfg(target_arch = "wasm32")]
+    let bytes = std::fs::read(path)?;
     if path.extension().is_some_and(|extension| extension == "br") {
         let raw =
             super::identify_builtin::decompress_standalone(&bytes, &path.display().to_string())?;

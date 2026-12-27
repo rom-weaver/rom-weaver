@@ -14,6 +14,7 @@ The script takes no other options. Set variables before `sh`, not before `curl`:
 
   ROM_WEAVER_VERSION                  release to install [default: latest]
   ROM_WEAVER_INSTALL_DIR              folder for the binary [default: ~/.local/bin]
+  ROM_WEAVER_WITH_EMULATOR=1          also install the emulator runtime for `rom-weaver test`
   ROM_WEAVER_SKIP_ATTESTATION=1       install without the build provenance check
   ROM_WEAVER_REQUIRE_ATTESTATION=1    stop when that check cannot run
   ROM_WEAVER_MAN_DIR                  folder for the man pages
@@ -235,6 +236,14 @@ if curl --fail --location --proto '=https' --tlsv1.2 \
   echo "Installed man pages and shell completions"
 else
   echo "rom-weaver: CLI documentation asset unavailable; installed the binary only" >&2
+fi
+
+# The emulator runtime that `rom-weaver test` needs is large, so it is opt-in.
+if [ "${ROM_WEAVER_WITH_EMULATOR:-0}" = 1 ]; then
+  if ! "$install_dir/rom-weaver" emulator install; then
+    echo "rom-weaver: the emulator runtime was not installed" >&2
+    echo "rom-weaver: run \`rom-weaver emulator install\` to try again" >&2
+  fi
 fi
 
 case ":$PATH:" in

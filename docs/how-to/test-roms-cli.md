@@ -23,7 +23,7 @@ Install the CLI version that you want to use. On Linux, the N64 and PSP cores ne
 sudo apt-get install libgl1 zlib1g
 ```
 
-No display server or GPU is required. Then install the matching runtime:
+No display server or GPU is required. Then install the matching runtime. The [install scripts](install-cli.md#install-script-macos-linux) can do this in the same run when `ROM_WEAVER_WITH_EMULATOR=1` is set. Otherwise run:
 
 ```sh
 rom-weaver emulator install

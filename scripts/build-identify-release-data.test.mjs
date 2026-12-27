@@ -102,6 +102,25 @@ test("builds deterministic Brotli packs and a stable release archive", () => {
   }
 });
 
+test("writes a built-in tree that holds the optional groups too", () => {
+  const { input, root } = fixture({ grouped: true });
+  const result = buildIdentifyReleaseData({
+    archive: join(root, "identify.tar.br"),
+    input,
+    out: join(root, "release"),
+    tree: true,
+  });
+
+  const index = JSON.parse(readFileSync(join(result.builtin, "index.json"), "utf8"));
+  assert.deepEqual(
+    index.systems.map((system) => system.slug),
+    ["alpha", "zeta"],
+  );
+  for (const system of index.systems) assert.ok(existsSync(join(result.builtin, system.brotliFile)));
+  assert.ok(existsSync(join(result.builtin, "cheats", "alpha.json.br")));
+  assert.ok(existsSync(join(result.builtin, "libretro-database-LICENSE")));
+});
+
 test("creates a missing release archive directory", () => {
   const { input, root } = fixture();
   const archive = join(root, "target", "rom-weaver-identify-data.tar.br");

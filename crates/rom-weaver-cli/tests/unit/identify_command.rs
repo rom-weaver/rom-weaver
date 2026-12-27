@@ -1111,6 +1111,27 @@ fn rom_display(details: &Value) -> String {
 }
 
 #[test]
+fn identify_reports_that_no_database_is_available() {
+    let temp = assert_fs::TempDir::new().expect("temporary directory");
+    let rom = temp.path().join("rom.bin");
+    fs::write(&rom, vec![0x44_u8; 48]).expect("rom fixture");
+
+    let (app, sink) = recording_app();
+    let mut args = identify_args(Some(rom), Vec::new());
+    args.database_dir = Some(temp.path().join("empty"));
+    assert_eq!(app.run_identify(args).status, OperationStatus::Succeeded);
+
+    let details = identify_details(&sink);
+    assert_eq!(details["status"], json!("unknown"));
+    assert_eq!(details["condition"], json!("database_required"));
+    let hint = details["hint"]
+        .as_str()
+        .expect("a hint accompanies the condition");
+    assert!(hint.contains("`rom-weaver setup`"), "{hint}");
+    assert_eq!(last_label(&sink), "no identify database is available");
+}
+
+#[test]
 fn identify_hints_at_the_missing_pack_for_a_routed_platform() {
     let temp = assert_fs::TempDir::new().expect("temporary directory");
     let dir = temp.path().join("db");
