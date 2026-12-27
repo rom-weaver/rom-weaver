@@ -923,6 +923,10 @@ jobs:
           path: target/emulator-release
           merge-multiple: true
 
+      # Every platform packages the same sources, so the release carries one copy.
+      - name: Merge the emulator source archives
+        run: scripts/ci/merge-emulator-sources.sh target/emulator-release
+
       - name: Upload emulator runtime release assets
         env:
           GH_TOKEN: ${{ github.token }}

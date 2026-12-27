@@ -72,6 +72,8 @@ The build creates three release files:
 
 The source archive contains the exact upstream source archives, source lock, build and smoke scripts, verifier, and license files. These materials let users rebuild the runtime from the pinned sources. Build dates can make rebuilt binary bytes differ.
 
+Every platform's source archive holds the same files, so CI publishes one copy as `rom-weaver-emulator-sources.tar.gz`. `scripts/ci/merge-emulator-sources.sh` fails when any platform's files differ.
+
 ## Verify and smoke-test the runtime
 
 Verify the unpacked runtime manifest and file hashes:
@@ -114,7 +116,7 @@ The CLI rejects extra manifest fields, unsafe or duplicate paths, symbolic links
 
 ## Release flow
 
-CI builds and smoke-tests all four runtimes on their native runners from the pinned source lock. The release fan-out attaches each runtime archive, its SHA-256 sidecar, and its source archive while the GitHub release is still a draft. Draft publication waits for every platform's artifacts and checks to succeed.
+CI builds and smoke-tests all four runtimes on their native runners from the pinned source lock. The release fan-out attaches each runtime archive, its SHA-256 sidecar, and the shared source archive while the GitHub release is still a draft. Draft publication waits for every platform's artifacts and checks to succeed.
 
 The runtime checksum is the deliberate exception to the project's general rule against release checksum sidecars. `rom-weaver emulator install` needs the public sidecar before it downloads and installs the optional runtime.
 
