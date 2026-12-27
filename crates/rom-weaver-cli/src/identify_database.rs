@@ -548,29 +548,22 @@ fn redump_endpoint(platform: &str) -> Option<&'static str> {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn download_redump_dat(platform: &str, database_dir: &Path) -> Result<PathBuf> {
-    use std::io::Read;
     let endpoint = redump_endpoint(platform).ok_or_else(|| {
         RomWeaverError::Validation(format!("Redump has no DAT download for `{platform}`"))
     })?;
     fs::create_dir_all(database_dir)?;
     let url = format!("http://redump.org/datfile/{endpoint}/");
     trace!(platform, url, "downloading Redump DAT");
-    let mut response = ureq::get(&url).call().map_err(|error| {
-        RomWeaverError::Validation(format!(
-            "Redump DAT download failed for `{platform}`: {error}"
-        ))
-    })?;
-    let mut reader = response
-        .body_mut()
-        .with_config()
-        .limit(MAX_DUMP_ENTRY_BYTES * 2)
-        .reader();
-    let mut bytes = Vec::new();
-    reader.read_to_end(&mut bytes).map_err(|error| {
-        RomWeaverError::Validation(format!(
-            "Redump DAT download failed for `{platform}`: {error}"
-        ))
-    })?;
+    let bytes = crate::download::download_bytes(
+        &url,
+        MAX_DUMP_ENTRY_BYTES * 2,
+        &process_cancellation_token(),
+        |reason| {
+            RomWeaverError::Validation(format!(
+                "Redump DAT download failed for `{platform}`: {reason}"
+            ))
+        },
+    )?;
     let path = database_dir.join(format!(".{endpoint}-redump-dat.zip"));
     super::path_access::write_atomic(&path, &bytes)?;
     Ok(path)

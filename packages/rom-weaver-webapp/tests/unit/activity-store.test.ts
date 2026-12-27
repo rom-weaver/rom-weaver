@@ -3,6 +3,7 @@ import {
   getWorkbenchActivity,
   setWorkbenchActivity,
   subscribeWorkbenchActivity,
+  subscribeWorkbenchRunFinish,
   subscribeWorkbenchRunStart,
 } from "../../src/lib/activity-store.ts";
 
@@ -66,5 +67,87 @@ describe("activity store", () => {
     expect(getWorkbenchActivity().state).toBe("running");
     setWorkbenchActivity("trim", { state: "idle" });
     expect(getWorkbenchActivity().state).toBe("idle");
+  });
+
+  it("shows the most urgent workflow, and the next one down when it settles", () => {
+    const states = ["done", "ready", "failed", "staging", "running"] as const;
+    for (const state of states) {
+      setWorkbenchActivity(state, { stage: `${state} stage`, state });
+      expect(getWorkbenchActivity()).toEqual({ stage: `${state} stage`, state });
+    }
+    for (const state of [...states].reverse()) {
+      expect(getWorkbenchActivity().state).toBe(state);
+      setWorkbenchActivity(state, { state: "idle" });
+    }
+    expect(getWorkbenchActivity()).toEqual({ stage: "", state: "idle" });
+  });
+
+  it("notifies when only the stage line changes, and not for a less urgent workflow", () => {
+    setWorkbenchActivity("apply", { stage: "Apply - 10%", state: "running" });
+    const listener = vi.fn();
+    const unsubscribe = subscribeWorkbenchActivity(listener);
+    setWorkbenchActivity("apply", { stage: "Apply - 20%", state: "running" });
+    expect(getWorkbenchActivity().stage).toBe("Apply - 20%");
+    setWorkbenchActivity("trim", { stage: "Reading", state: "staging" });
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    setWorkbenchActivity("apply", { state: "idle" });
+    setWorkbenchActivity("trim", { state: "idle" });
+  });
+
+  it("reports a finished run only for a run that succeeded, and only once nothing else runs", () => {
+    const finished = vi.fn();
+    const unsubscribe = subscribeWorkbenchRunFinish(finished);
+    const publish = (id: string, state: "done" | "failed" | "idle" | "ready" | "running", saving = false) =>
+      setWorkbenchActivity(id, { saving, state });
+    publish("apply", "running");
+    publish("apply", "failed");
+    publish("apply", "done");
+    publish("apply", "running");
+    publish("apply", "idle");
+    expect(finished).not.toHaveBeenCalled();
+
+    // A save in another workflow is not a run, so it does not hold the report back.
+    publish("trim", "running", true);
+    publish("apply", "running");
+    publish("create", "running");
+    publish("apply", "done");
+    expect(finished).not.toHaveBeenCalled();
+    publish("create", "done");
+    expect(finished.mock.calls).toEqual([["create"]]);
+
+    publish("trim", "done");
+    unsubscribe();
+    publish("create", "running");
+    publish("create", "done");
+    expect(finished).toHaveBeenCalledTimes(1);
+    for (const id of ["apply", "create", "trim"]) publish(id, "idle");
+  });
+
+  it("starts no run for a save, and reports a run that a save turns into", () => {
+    const started = vi.fn();
+    const finished = vi.fn();
+    const unsubscribe = [subscribeWorkbenchRunStart(started), subscribeWorkbenchRunFinish(finished)];
+    setWorkbenchActivity("convert", { saving: true, state: "running" });
+    setWorkbenchActivity("convert", { state: "running" });
+    expect(started).not.toHaveBeenCalled();
+    setWorkbenchActivity("convert", { state: "done" });
+    expect(finished.mock.calls).toEqual([["convert"]]);
+    for (const stop of unsubscribe) stop();
+    setWorkbenchActivity("convert", { state: "idle" });
+  });
+
+  it("notifies when only the state changes, and keeps the first of two equal workflows", () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeWorkbenchActivity(listener);
+    setWorkbenchActivity("apply", { state: "staging" });
+    setWorkbenchActivity("apply", { state: "running" });
+    expect(listener).toHaveBeenCalledTimes(2);
+    setWorkbenchActivity("trim", { stage: "Trimming", state: "running" });
+    expect(getWorkbenchActivity()).toEqual({ stage: "", state: "running" });
+    unsubscribe();
+    setWorkbenchActivity("apply", { state: "idle" });
+    expect(getWorkbenchActivity().stage).toBe("Trimming");
+    setWorkbenchActivity("trim", { state: "idle" });
   });
 });

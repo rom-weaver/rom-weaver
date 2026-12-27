@@ -90,6 +90,9 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/convert-files-browser": {
     tools: [{ labelId: "ui.docs.toolConvert", view: "convert" }],
   },
+  "docs/convert-game-saves-browser": {
+    tools: [{ entry: "convert-save", labelId: "ui.docs.toolConvertSave", view: "convert" }],
+  },
   "docs/convert-roms-browser": {
     tools: [{ labelId: "ui.docs.toolCompress", view: "compress" }],
   },
@@ -140,6 +143,9 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   },
   "docs/get-started": {
     tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
+  },
+  "docs/edit-rom-headers": {
+    tools: [{ labelId: "ui.docs.toolIdentify", view: "identify" }],
   },
   "docs/identify-roms-browser": {
     tools: [{ labelId: "ui.docs.toolIdentify", view: "identify" }],

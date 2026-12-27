@@ -574,6 +574,8 @@ impl CliApp {
                 };
             }
             report = rename_reported_path(report, &request.output, &expected_output);
+        } else if report.status != OperationStatus::Succeeded {
+            discard_in_progress_output(&expected_output);
         }
         if report.status == OperationStatus::Succeeded
             && let Some(warning) = format_warning.as_deref()
@@ -1646,7 +1648,11 @@ impl CliApp {
 }
 
 /// A staged create reports the sibling it wrote; name the output the user asked for.
-fn rename_reported_path(mut report: OperationReport, from: &Path, to: &Path) -> OperationReport {
+pub(super) fn rename_reported_path(
+    mut report: OperationReport,
+    from: &Path,
+    to: &Path,
+) -> OperationReport {
     fn replace_strings(value: &mut Value, from: &str, to: &str) {
         match value {
             Value::String(text) if text.contains(from) => *text = text.replace(from, to),

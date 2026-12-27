@@ -59,6 +59,7 @@ const LINK_AUDIT_WORKFLOW_ROUTES = [
   "file-checksum",
   "compress-files",
   "convert-files",
+  "convert-save",
   "extract-files",
   "rom-emulator",
   "apply-patches",

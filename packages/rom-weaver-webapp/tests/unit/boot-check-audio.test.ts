@@ -119,6 +119,17 @@ describe("boot check audio context", () => {
     expect(takeBootCheckAudioContext("apply")).toEqual({ context: taken?.context });
   });
 
+  it("closes a context whose close the player replaced", () => {
+    prepareBootCheckAudioContext();
+    const lent = takeBootCheckAudioContext()?.context as AudioContext & { romWeaverClose?: () => Promise<void> };
+    const romWeaverClose = vi.fn(async () => undefined);
+    lent.romWeaverClose = romWeaverClose;
+
+    restoreBootCheckAudioContext(undefined, lent, false);
+
+    expect(romWeaverClose).toHaveBeenCalledOnce();
+  });
+
   it("still arms a check when the browser has no Web Audio", () => {
     vi.stubGlobal("window", {});
     prepareBootCheckAudioContext();

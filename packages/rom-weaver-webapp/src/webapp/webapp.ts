@@ -605,7 +605,7 @@ const renderWebappRoot = (): undefined => {
         // The prerendered shell knows only the built-in defaults; server defaults apply after hydration.
         ...getBuiltInDefaultSettings(),
         alphaToolsEnabled: readHydrationAlphaToolsEnabled(),
-        language: document.documentElement.lang || "en",
+        language: document.documentElement.dataset.shellLanguage || document.documentElement.lang || "en",
         // index.html also paints the runtime chip from this flag, so the first client render must agree.
         offlineCopyEnabled: document.documentElement.dataset.offlineCopyEnabled !== "false",
         // index.html paints the thread count from saved settings alone, before host-config/settings.js runs.

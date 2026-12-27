@@ -31,9 +31,9 @@ mod threads;
 pub use access::{access_advice, effective_ids, in_container};
 pub use cancel::{
     CancellationToken, changes_committed, clear_in_progress_outputs, complete_in_progress_output,
-    mark_changes_committed, process_cancellation_token, register_in_progress_output,
-    register_live_temp_dir, remove_in_progress_outputs, remove_live_temp_dirs,
-    unregister_live_temp_dir, with_output_creation,
+    discard_in_progress_output, mark_changes_committed, process_cancellation_token,
+    register_in_progress_output, register_live_temp_dir, remove_in_progress_outputs,
+    remove_live_temp_dirs, unregister_live_temp_dir, with_output_creation,
 };
 pub use common_files::{
     ArchiveEntryKindFilter, COMMON_CONTAINER_FILE_EXTENSIONS, CONTAINER_FILTER_FILE_EXTENSIONS,
@@ -122,14 +122,15 @@ pub use report_details::{
     operation_report_details,
 };
 pub use save::{
-    RAW_SAVE_FILE_EXTENSIONS, SaveChangePreview, SaveConfidence, SaveConstraint, SaveContainerKind,
+    ConvertedSave, DEFAULT_SAVE_FILL, RAW_SAVE_FILE_EXTENSIONS, SaveChangePreview, SaveConfidence,
+    SaveConstraint, SaveContainerKind, SaveConversion, SaveConvertInput, SaveConvertOptions,
     SaveDetectionInput, SaveDocument, SaveEdit, SaveEditResult, SaveField, SaveFieldChange,
     SaveFieldKind, SaveFieldValue, SaveFormatCandidate, SaveGameCandidate, SaveGameDefinition,
     SaveGameFile, SaveGameIdentity, SaveGameRegistry, SaveGameVariant, SaveIntegrity,
-    SaveIntegrityIssue, SaveIntegrityState, SaveRecognition, SaveRecognitionConfidence,
+    SaveIntegrityIssue, SaveIntegrityState, SaveLayout, SaveRecognition, SaveRecognitionConfidence,
     SaveRecognitionOutcome, SaveRecognitionReason, SaveSection, SaveValue, SchemaSaveHandler,
-    apply_save_edits, candidate_save_formats, detect_save, parse_save, unwrap_save_container,
-    unwrap_save_container_for, validate_save_edits,
+    apply_save_edits, candidate_save_formats, convert_save, detect_save, parse_save,
+    unwrap_save_container, unwrap_save_container_for, validate_save_edits,
 };
 pub use selection::{SelectionMatcher, normalize_archive_name};
 pub use suggest::{closest_name, did_you_mean_suffix};

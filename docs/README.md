@@ -47,6 +47,7 @@ Guided runs in the app: [Apply](https://rom-weaver.com/apply-rom-patches?guide=a
 | Add a patch recipe to my release page | [Add an Apply button](hosting/webapp-integration.md#add-an-apply-button) |
 | Share changes I made | [Create a patch](how-to/create-rom-patches.md) or [weave a recipe](how-to/create-bundles.md) |
 | Find which game or revision a file contains | [Identify a ROM by checksum](how-to/identify-roms-browser.md) |
+| Remove, add, or fix a ROM header | [Add or remove a ROM header](how-to/edit-rom-headers-browser.md) |
 | Find a ROM from an existing CRC32, MD5, or SHA-1 hash | [Search ROM checksums](how-to/search-rom-checksums-browser.md) |
 | Check a file against an expected checksum | [Checksum a file](how-to/checksum-roms-browser.md) |
 | Take files out of an archive | [Extract files](how-to/extract-files-browser.md) |
@@ -65,6 +66,7 @@ Guided runs in the app: [Apply](https://rom-weaver.com/apply-rom-patches?guide=a
 | Use cheat codes | [Add cheats](how-to/use-browser-cheats.md) |
 | Play a game or back up progress | [Play and test a ROM](how-to/test-roms-in-browser.md) |
 | Change saved progress | [Edit a save](how-to/edit-gen3-saves.md) or [create a fresh save](how-to/create-game-saves-browser.md) |
+| Use a save in another emulator or flashcart | [Convert a save](how-to/convert-game-saves-browser.md) |
 | Work without an internet connection | [Set up offline use](how-to/browser-settings.md#prepare-for-offline-use) |
 | Connect an AI agent | [Use MCP and browser agents](how-to/use-mcp.md) |
 
@@ -98,6 +100,7 @@ Procedures for specific tasks.
 - [Create a ROM patch](how-to/create-rom-patches.md)
 - [Share multiple ROM patches as one weave](how-to/create-bundles.md)
 - [Identify a ROM by checksum](how-to/identify-roms-browser.md)
+- [Add or remove a ROM header](how-to/edit-rom-headers-browser.md)
 - [Search ROM checksums](how-to/search-rom-checksums-browser.md)
 - [Checksum a file](how-to/checksum-roms-browser.md)
 - [Extract files from an archive or disc image](how-to/extract-files-browser.md)
@@ -111,6 +114,7 @@ Procedures for specific tasks.
 - [Converter RVZ em ISO (português do Brasil)](pt-br/how-to/convert-rvz-to-iso-browser.md)
 - [Aplicar um patch em uma ROM (português do Brasil)](pt-br/how-to/apply-rom-patches.md)
 - [Convertir CHD a ISO, BIN/CUE o GDI (español)](es/how-to/extract-chd-browser.md)
+- [Convertir ISO o BIN/CUE a CHD (español)](es/how-to/convert-to-chd-browser.md)
 - [Convertir RVZ a ISO (español)](es/how-to/convert-rvz-to-iso-browser.md)
 - [Parchear una ROM (español)](es/how-to/apply-rom-patches.md)
 - [Ubah CHD ke ISO, BIN/CUE, atau GDI (Bahasa Indonesia)](id/how-to/extract-chd-browser.md)
@@ -133,6 +137,7 @@ Procedures for specific tasks.
 - [Edit Mario saves](how-to/edit-mario-saves-browser.md)
 - [Edit PS1 memory card saves](how-to/edit-ps1-saves-browser.md)
 - [Create game saves in the browser](how-to/create-game-saves-browser.md)
+- [Convert game saves in the browser](how-to/convert-game-saves-browser.md)
 - [Settings and offline use](how-to/browser-settings.md)
 - [Use MCP and browser agents](how-to/use-mcp.md)
 
@@ -148,6 +153,7 @@ Procedures for specific tasks.
 - [Bake cheat codes into a ROM](how-to/bake-cheat-codes.md)
 - [Edit a game save from the CLI](how-to/cli-save.md)
 - [Create game saves with the CLI](how-to/create-game-saves-cli.md)
+- [Convert game saves with the CLI](how-to/convert-game-saves-cli.md)
 - [Trim a ROM from the CLI](how-to/cli-trim.md)
 - [Make an M3U playlist from the CLI](how-to/cli-playlist.md)
 - [Extract, convert, and compress archives](how-to/work-with-archives.md)

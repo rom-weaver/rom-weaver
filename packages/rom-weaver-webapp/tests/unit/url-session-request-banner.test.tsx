@@ -71,4 +71,18 @@ describe("UrlSessionBanner", () => {
     render(<UrlSessionBanner onRetry={vi.fn()} state={state({ phase: "done" })} />);
     expect(screen.getByRole("status", { hidden: true }).textContent).toBe("");
   });
+
+  it("says that the visitor's ROM was kept, and can be dismissed", () => {
+    const onDismiss = vi.fn();
+    render(
+      <UrlSessionBanner
+        onDismiss={onDismiss}
+        onRetry={() => undefined}
+        state={state({ phase: "done", romLeftOut: true })}
+      />,
+    );
+    expect(screen.getByRole("status").textContent).toContain("The ROM you added was kept.");
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
 });

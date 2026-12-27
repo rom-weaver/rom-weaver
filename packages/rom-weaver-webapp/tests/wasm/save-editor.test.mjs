@@ -363,3 +363,22 @@ test("the real WASM command path lists and opens a combined N64 .srm through its
     { sourceContents: original, sourceFileName: "japan.srm" },
   );
 });
+
+test("the real WASM command path converts a save to DeSmuME and back", async () => {
+  const original = Uint8Array.from({ length: 0x10000 }, (_, index) => (index * 31 + (index >>> 8)) & 0xff);
+  await withTempFixture(
+    async ({ opfsHandle, sourcePath, worker }) => {
+      const convert = async (args) => {
+        const result = await worker.runJson({ args: { args, type: "convert" }, type: "save" });
+        const { outputs } = assertRunJsonSucceeded(result, { command: "save-convert" }).details.save_convert;
+        expect(outputs).toHaveLength(1);
+        return outputs[0];
+      };
+      const wrapped = await convert({ format: "dsv", input: [sourcePath], output: `${sourcePath}.dsv` });
+      expect(wrapped).toMatchObject({ size: original.byteLength + 122, suffix: ".dsv" });
+      const raw = await convert({ format: "raw", input: [wrapped.path], output: `${sourcePath}.back` });
+      expect(new Uint8Array(await readGuestFile(opfsHandle, raw.path))).toEqual(original);
+    },
+    { sourceContents: original, sourceFileName: "game.sav" },
+  );
+});

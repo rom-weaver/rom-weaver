@@ -927,25 +927,16 @@ fn local_archive_bytes(path: &Path, what: &str) -> Result<Vec<u8>> {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn download_archive_bytes(url: &str) -> Result<Vec<u8>> {
-    use std::io::Read;
-    let mut response = ureq::get(url).call().map_err(|error| {
-        RomWeaverError::Validation(format!(
-            "identify data download failed for `{url}`: {error}"
-        ))
-    })?;
-    let mut bytes = Vec::new();
-    response
-        .body_mut()
-        .with_config()
-        .limit(MAX_ARCHIVE_BYTES)
-        .reader()
-        .read_to_end(&mut bytes)
-        .map_err(|error| {
+    crate::download::download_bytes(
+        url,
+        MAX_ARCHIVE_BYTES,
+        &rom_weaver_core::process_cancellation_token(),
+        |reason| {
             RomWeaverError::Validation(format!(
-                "identify data download failed for `{url}`: {error}"
+                "identify data download failed for `{url}`: {reason}"
             ))
-        })?;
-    Ok(bytes)
+        },
+    )
 }
 
 /// The optional groups the release publishes archives for.
