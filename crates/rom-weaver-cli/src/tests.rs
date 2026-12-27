@@ -2388,6 +2388,7 @@ fn ingest_with_prompts(
         preserve_nested_formats: Vec::new(),
         split_bin: None,
         checksum: vec!["crc32".to_string()],
+        force: false,
         threads: ThreadBudget::Fixed(1),
     }));
     let event = last.0.lock().unwrap();
