@@ -488,7 +488,7 @@ type PatchFormatCaseContext = {
 
 /** Create a patch in one format and apply it, or check that the format fails the way it is expected to. */
 const runPatchFormatCase = async (context: PatchFormatCaseContext) => {
-  const { dir, expectations, format, inputs, opfsHandle, runCommand, threads } = context;
+  const { dir, expectations, format, inputs, runCommand, threads } = context;
   const { modified, modifiedPath, original, originalPath } = inputs;
   const extension = patchExtension(format);
   assert(typeof extension === "string", `missing patch extension for ${format}`);
