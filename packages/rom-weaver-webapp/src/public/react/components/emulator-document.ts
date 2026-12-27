@@ -170,8 +170,8 @@ const CORE_DEFAULT_OPTIONS: Readonly<Record<string, Readonly<Record<string, stri
 };
 
 /**
- * Drop a previously saved "Disabled" choice for either hidden setting, and a
- * saved core that is not shipped, which the Core row would show as "undefined".
+ * Drop a previously saved "Disabled" choice for either hidden setting. Also
+ * drop a saved unshipped core, which the Core row would show as "undefined".
  * EmulatorJS stores per game settings under `ejs-<id>-settings` and a stored
  * value beats `EJS_defaultOptions`, so hiding a row does not undo a choice
  * already made in it. Safe to delete once no such saved setting can be in the
@@ -241,8 +241,8 @@ const TOLERATE_WAKE_LOCK_DENIAL = `{const w=navigator.wakeLock,r=w?.request?.bin
 
 /**
  * Fix three EmulatorJS behaviors before `loader.js` runs. The nightly loads as
- * a module and never sets `window.EmulatorJS`, so these hook the finished
- * player on `window.EJS_emulator`.
+ * a module and never sets `window.EmulatorJS`. These hook the finished player
+ * on `window.EJS_emulator` instead.
  *
  * Its constructor asks `cdn.emulatorjs.org` for the latest version when the
  * hostname is `localhost`/`127.0.0.1`, a third-party request that this app
@@ -1070,12 +1070,10 @@ const createGameCubeCardScript = (saveId: string) => `
       })();`;
 
 /**
- * Keep EmulatorJS to the core files that are shipped. It offers other cores, and saving one stops the game from
- * starting; `getCores` feeds both the Core menu and that saved choice. The nightly is a module that can download a
- * core from its constructor, so `EJS_paths` makes the loader import a wrapper that patches the class before that.
+ * Limit EmulatorJS to shipped cores, because saving another core stops the game from starting. Its constructor can
+ * already download a core, so the loader imports a wrapper that patches the class first.
  *
- * `webgl2Enabled` has no menu row, so saved settings never hold it and EmulatorJS would read no value instead of the
- * default, then ask for a `-legacy` core.
+ * Saved settings never hold `webgl2Enabled`. Without a value, EmulatorJS asks for a `-legacy` core.
  */
 const createShippedCoresScript = (dataUrl: string) => `
       (() => {

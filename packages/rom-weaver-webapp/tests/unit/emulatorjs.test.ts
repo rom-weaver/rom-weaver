@@ -191,7 +191,7 @@ const pageScripts = (page: string): string[] =>
       return page.slice(location.startTag.endOffset, location.endTag?.startOffset ?? location.endOffset);
     });
 
-/** Runs the page's player wrapper against a stand-in player module, the way the loader imports it. */
+/** Runs the page's player wrapper against a stand-in player module, as the loader imports it. */
 const loadWrappedPlayer = async (cores: Record<string, string[]> = {}) => {
   const player = `export default class {
     getCores() { return ${JSON.stringify(cores)}; }
