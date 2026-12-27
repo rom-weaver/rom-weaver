@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { readEmulatorGameKey } from "../../../src/public/react/components/emulator-game-key.ts";
 
@@ -136,4 +137,14 @@ it("reads the product number of a Saturn disc", async () => {
   const system = rom(2048, { 0: "SEGA SEGASATURN SEGA TP T-999   T-99901G  V1.000" });
   await expect(key("segaSaturn", system)).resolves.toBe("segaSaturn:T-99901G");
   await expect(key("segaSaturn", toRawSectors(system, 1))).resolves.toBe("segaSaturn:T-99901G");
+});
+
+it("names one game for the test game and its hack, which have different bytes", async () => {
+  const [original, hack] = ["moon-keep", "moon-keep-hard-mode"].map((name) =>
+    Uint8Array.from(readFileSync(new URL(`../../fixtures/save-offer/${name}.gb`, import.meta.url))),
+  );
+  if (!(original && hack)) throw new Error("the test games are missing");
+  expect(original).not.toEqual(hack);
+  await expect(key("gb", original)).resolves.toBe("gb:MOONKEEP");
+  await expect(key("gb", hack)).resolves.toBe("gb:MOONKEEP");
 });
