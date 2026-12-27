@@ -407,9 +407,15 @@ fn image_companions(input: &Path) -> Vec<Companion> {
     for extension in wanted {
         for cased in [extension.to_string(), extension.to_ascii_uppercase()] {
             let name = format!("{stem}.{cased}");
-            if dir.join(&name).is_file() {
+            let path = dir.join(&name);
+            // A case-insensitive filesystem finds one file under both spellings.
+            if path.is_file()
+                && !found.iter().any(|companion: &Companion| {
+                    rom_weaver_core::paths_refer_to_same_file(&companion.source, &path)
+                })
+            {
                 found.push(Companion {
-                    source: dir.join(&name),
+                    source: path,
                     name,
                     reference: None,
                 });
