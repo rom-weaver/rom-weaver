@@ -12,10 +12,18 @@ import type { NoticeState, PatcherSectionNoticeKey, PatcherUiState, StoreControl
 type ApplyPatchFormSettings = ApplySettings;
 type ApplyPatchFormMode = "apply" | "weave" | "bundle" | "create";
 type BinarySource = File | FileSystemFileHandle;
+/** A ROM from a link can arrive long after the page opened, so it MUST NOT replace one the visitor added since. */
+type LinkedRom = {
+  file: File;
+  /** The form keeps the visitor's ROM and does not use this one. */
+  onLeftOut: () => void;
+};
 type PageFileDrop = {
   onConsumed?: () => void;
   files: File[];
   id: number;
+  /** The ROM among `files` that a link brought. */
+  linkedRom?: LinkedRom;
   /** The container the drop asks Compress to select once its files can make one. */
   requestedFormat?: string;
 };
@@ -28,6 +36,7 @@ type PatcherUiController = StoreController<PatcherUiState> & {
   clearRomInput?: () => void;
   /** Retire a finished run's pending download as soon as new files are accepted for routing. */
   discardCompletedOutput?: () => void;
+  hasRomInput?: () => boolean;
   provideRomInputFile?: (file: BinarySource | null) => void;
   provideRomInputFiles?: (files: FileList | BinarySource[] | null) => void;
   removeRomInput?: (id: string) => void;
@@ -128,6 +137,7 @@ export type {
   ApplyPatchFormSettings,
   BinarySource,
   NoticeController,
+  LinkedRom,
   PageFileDrop,
   PatcherOutputController,
   PatcherStackController,
