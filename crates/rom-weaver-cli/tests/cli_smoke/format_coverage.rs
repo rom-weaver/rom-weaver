@@ -4,7 +4,7 @@
 // The gate reads `formats --json` and fails when a registered container or patch format has no
 // entry in the coverage tables below. Every named test must exist in the test sources, so
 // renaming or deleting one breaks the gate. The gate checks that a test exists, not what it
-// asserts; `nfs`, `cso` and `tgc` point at container-crate unit tests, not a CLI extract.
+// asserts; `nfs` and `tgc` point at container-crate unit tests, not a CLI extract.
 
 use super::shared::*;
 use serde_json::Value;
@@ -163,7 +163,8 @@ fn test_exists(name: &str) -> bool {
 }
 
 /// Container formats: the named test extracts (and for creatable formats, compresses) real data
-/// and compares bytes. `nfs`, `tgc` and `cso` are covered by the container-crate unit tests only.
+/// and compares bytes. `nfs`, `tgc` and maxcso-style
+/// `cso` images are covered by the container-crate unit tests only.
 const CONTAINER_EXTRACT: &[(&str, &str)] = &[
     ("zip", "archive_container_formats_round_trip"),
     ("7z", "archive_container_formats_round_trip"),
@@ -210,6 +211,7 @@ const CONTAINER_EXTRACT: &[(&str, &str)] = &[
     ),
     ("ecm", "ecm_extract_matches_unecm_output"),
     ("cso", "cso_extract_round_trips_to_iso_output"),
+    ("zso", "cso_and_zso_compress_probe_and_extract_round_trip"),
     ("pbp", "extract_pbp_select_cue_emits_matching_bin_pair"),
     ("chd", "chd_compress_and_extract_raw_round_trip"),
     ("gc-ciso", "gamecube_ciso_extracts_and_converts_byte_exact"),
@@ -240,6 +242,8 @@ const CONTAINER_CREATE: &[(&str, &str)] = &[
     ("chd", "chd_compress_and_extract_raw_round_trip"),
     ("rvz", "rvz_compress_and_extract_round_trips"),
     ("z3ds", "z3ds_compress_probe_and_extract_round_trip"),
+    ("cso", "cso_and_zso_compress_probe_and_extract_round_trip"),
+    ("zso", "cso_and_zso_compress_probe_and_extract_round_trip"),
 ];
 
 /// Patch formats that can be created: the named test runs `patch create` then `patch apply` and

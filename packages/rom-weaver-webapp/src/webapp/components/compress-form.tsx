@@ -3,7 +3,6 @@ import { Download, FileArchive } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { getFileNameWithoutExtension } from "../../lib/input/path-utils.ts";
-import { getLiteralFileNameExtension, getOutputExtensions } from "../../lib/output/output-name-validation.ts";
 import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
@@ -21,7 +20,6 @@ import { createOutputOptions } from "../../public/react/output-view-model.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import {
   allowsDefaultCompressionSpecial,
-  getDefaultCompressionArchive,
   getDefaultCompressionMode,
   useRomWeaverSettings,
   useUiLocalizer,
@@ -30,6 +28,12 @@ import { getCompressFormats, getDefaultCompressFormat, isOpenableCompressInput }
 import { useCompressRun } from "../use-compress-run.ts";
 import { useValidatedInputs } from "../use-validated-inputs.ts";
 import { useCompressArchiveInputs } from "./compress-archive-inputs.tsx";
+import {
+  getContainerOutputExtensions,
+  getFallbackArchiveFormat,
+  getFormActivityState,
+  toRunProgress,
+} from "./compress-form-state.ts";
 import { TrimToXisoNotice } from "./compress-trim-notice.tsx";
 
 type CompressFormProps = {
@@ -45,10 +49,187 @@ const UNVALIDATED_FORMATS: CompressionFormat[] = ["zip", "7z"];
 const BIN_NAME = /\.bin$/i;
 const SHEET_NAME = /\.(?:cue|gdi)$/i;
 
+// A lone track names no sheet, so the disc layout is unknown until its cue or gdi arrives.
+const isMissingSheet = (files: File[]) =>
+  files.some((file) => BIN_NAME.test(file.name)) && !files.some((file) => SHEET_NAME.test(file.name));
+
+type StagedCompressFile = { file: File; id: number; sourceName?: string };
+
+// The formats the staged files allow, with the chosen one or the preferred default. The preferred format
+// needs the validated files; until they are read, the fallback archive stands.
+const resolveCompressFormat = (
+  current: ReturnType<typeof useValidatedInputs<CompressionFormat>> | null,
+  selectedFormat: string,
+  mode: ReturnType<typeof getDefaultCompressionMode>,
+) => {
+  const formats = current?.formats ?? [];
+  const fallback = getFallbackArchiveFormat(mode);
+  const defaultFormat = current?.validated
+    ? getDefaultCompressFormat(current.validated, { allowSpecial: allowsDefaultCompressionSpecial(mode), fallback })
+    : fallback;
+  return {
+    format: formats.find((value) => value === selectedFormat) || defaultFormat,
+    formats,
+    source: current?.source ?? null,
+  };
+};
+
+/** The staged files, then the archives that are still opening. */
+const CompressFileCards = ({
+  disabled,
+  onCancelOpening,
+  onRemove,
+  pendingArchives,
+  stagedFiles,
+}: {
+  disabled: boolean;
+  onCancelOpening: (id: number) => void;
+  onRemove: (id: number) => void;
+  pendingArchives: ReturnType<typeof useCompressArchiveInputs>["pending"];
+  stagedFiles: StagedCompressFile[];
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <div className="cards compress-files">
+      {stagedFiles.map(({ file, id }) => (
+        <FileCard
+          key={id}
+          meta={<span className="fsize mono">{formatByteSize(file.size)}</span>}
+          name={<span className="nm mono">{file.name}</span>}
+          {...(canTestOriginal(undefined, file.name)
+            ? { onTest: () => void testOriginal(file), testLabel: localizer.message("ui.apply.testOriginal") }
+            : {})}
+          onRemove={disabled ? undefined : () => onRemove(id)}
+          removeLabel={localizer.message("ui.compress.removeFile", { name: file.name })}
+        />
+      ))}
+      {pendingArchives.map((archive) => (
+        <FileCard
+          className="pending-card"
+          key={archive.id}
+          meta={
+            <>
+              <span className="fsize mono">{formatByteSize(archive.size)}</span>
+              <StageStatus
+                id={`compress-open-${archive.id}`}
+                label={localizer.message(archive.phase === "reading" ? "ui.compress.reading" : "ui.compress.opening")}
+                percent={archive.percent}
+              />
+            </>
+          }
+          name={<span className="nm mono">{archive.name}</span>}
+          onRemove={() => onCancelOpening(archive.id)}
+          removeLabel={localizer.message("ui.compress.removeFile", { name: archive.name })}
+          stageBar={stageBarValue(true, archive.percent)}
+        />
+      ))}
+    </div>
+  );
+};
+
+/** Step 2: the output's name, format and options, with the button that runs and then downloads. */
+const CompressOutputStep = ({
+  compressRun,
+  files,
+  format,
+  formatOptions,
+  name,
+  onFieldChange,
+  onFileNameChange,
+  onFormatChange,
+  onRun,
+  panel,
+  staging,
+}: {
+  compressRun: ReturnType<typeof useCompressRun>;
+  files: File[];
+  format: CompressionFormat;
+  formatOptions: ReturnType<typeof createOutputOptions>;
+  name: string;
+  onFieldChange: (changes: Record<string, string>) => void;
+  onFileNameChange: (value: string) => void;
+  onFormatChange: (value: string) => void;
+  onRun: () => void;
+  panel: ReturnType<typeof buildCompressPanel>;
+  staging: boolean;
+}) => {
+  const localizer = useUiLocalizer();
+  const { busy, cancel, download, downloadBusy, output, progress, saveStarted } = compressRun;
+  const disabled = busy || downloadBusy;
+  const totalSize = files.reduce((sum, file) => sum + file.size, 0);
+  return (
+    <WorkflowOutputStep
+      action={
+        <OutputRunAction
+          disabled={disabled || staging}
+          download={output ? { name: output.fileName, size: formatByteSize(output.size) } : undefined}
+          finished={output ? { fileName: output.fileName, saveStarted } : undefined}
+          icon={output ? <Download aria-hidden="true" /> : <FileArchive aria-hidden="true" />}
+          onClick={() => (output ? void download() : onRun())}
+          progress={busy ? toRunProgress(progress, localizer.message("ui.compress.running"), cancel) : undefined}
+        >
+          {localizer.message("ui.compress.run")}
+        </OutputRunAction>
+      }
+      compress={buildOutputCompressionPanel({
+        disabled,
+        fields: panel?.fields,
+        note: panel?.note,
+        onFieldChange: (key, value, updates) => onFieldChange(updates || { [key]: value }),
+      })}
+      disabled={disabled || staging}
+      fileName={name}
+      fileNameLabel={localizer.message("ui.apply.outputFilename")}
+      format={format}
+      outputExtensions={getContainerOutputExtensions(files, format)}
+      formatOptions={formatOptions}
+      meta={<span className="rb mono">{formatByteSize(totalSize)}</span>}
+      num="2"
+      onFileNameChange={onFileNameChange}
+      onFormatChange={onFormatChange}
+      secondary={<StartOverButton disabled={disabled} show={!!output} />}
+      title={localizer.message("ui.apply.outputOptions.output")}
+      woven={!!output}
+    />
+  );
+};
+
+const CompressNotices = ({
+  error,
+  needsSheet,
+  onDismissError,
+  onRetry,
+  staging,
+  wantedFormat,
+}: {
+  error: string;
+  needsSheet: boolean;
+  onDismissError: () => void;
+  onRetry: () => void;
+  staging: boolean;
+  wantedFormat: string | null;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <>
+      {wantedFormat && needsSheet && !staging ? (
+        <Notice level="info">
+          {localizer.message("ui.compress.addCueSheet", { format: wantedFormat.toUpperCase() })}
+        </Notice>
+      ) : null}
+      {error ? (
+        <Notice level="error" onDismiss={onDismissError} onRetry={onRetry}>
+          {error}
+        </Notice>
+      ) : null}
+    </>
+  );
+};
+
 const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFormat }: CompressFormProps) => {
   const localizer = useUiLocalizer();
   const settings = useRomWeaverSettings();
-  const [stagedFiles, setStagedFiles] = useState<Array<{ file: File; id: number; sourceName?: string }>>([]);
+  const [stagedFiles, setStagedFiles] = useState<StagedCompressFile[]>([]);
   const files = useMemo(() => stagedFiles.map((entry) => entry.file), [stagedFiles]);
   const nextFileId = useRef(0);
   const [selectedFormat, setSelectedFormat] = useState<string>("");
@@ -56,7 +237,7 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
   const [outputName, setOutputName] = useState("");
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const compressRun = useCompressRun(localizer);
-  const { busy, clearOutput, download, downloadBusy, error, output, progress, saveStarted, setError } = compressRun;
+  const { busy, clearOutput, download, downloadBusy, error, output, progress, setError } = compressRun;
   const { cancel: cancelRun } = compressRun;
   const inputInfo = useValidatedInputs(files, {
     getFormats: getCompressFormats,
@@ -65,7 +246,7 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
   });
   const handledDropRef = useRef(0);
   const nextId = useCallback(() => ++nextFileId.current, []);
-  const addStaged = useCallback((entries: Array<{ file: File; id: number; sourceName?: string }>) => {
+  const addStaged = useCallback((entries: StagedCompressFile[]) => {
     if (entries.length) setStagedFiles((previous) => [...previous, ...entries]);
   }, []);
   const {
@@ -79,29 +260,19 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
   const staging = opening || (files.length > 0 && inputInfo?.files !== files);
   const disabled = busy || downloadBusy;
   const activeSettings = { ...settings, ...overrides };
-  const formats = inputInfo?.files === files ? inputInfo.formats : [];
-  const defaultCompressionMode = getDefaultCompressionMode(settings);
-  const archiveDefault = getDefaultCompressionArchive(defaultCompressionMode);
-  const fallbackFormat = archiveDefault === "7z" ? "7z" : "zip";
-  const defaultFormat =
-    inputInfo?.files === files && inputInfo.validated
-      ? getDefaultCompressFormat(inputInfo.validated, {
-          allowSpecial: allowsDefaultCompressionSpecial(defaultCompressionMode),
-          fallback: fallbackFormat,
-        })
-      : fallbackFormat;
-  const format = formats.find((value) => value === selectedFormat) || defaultFormat;
-  const source = inputInfo?.files === files ? inputInfo.source : null;
+  const current = inputInfo?.files === files ? inputInfo : null;
+  const { format, formats, source } = resolveCompressFormat(
+    current,
+    selectedFormat,
+    getDefaultCompressionMode(settings),
+  );
   const formatOptions = createOutputOptions(formats, source);
   const panel = buildCompressPanel(format, activeSettings, source);
   // Entries from an opened archive are named after the archive rather than whichever entry came first.
   const generatedName = getFileNameWithoutExtension(stagedFiles[0]?.sourceName || files[0]?.name || "archive");
   const name = outputName || generatedName;
-  const totalSize = files.reduce((sum, file) => sum + file.size, 0);
 
-  // A lone track names no sheet, so the disc layout is unknown until its cue or gdi arrives.
-  const needsSheet =
-    files.some((file) => BIN_NAME.test(file.name)) && !files.some((file) => SHEET_NAME.test(file.name));
+  const needsSheet = isMissingSheet(files);
 
   const stageFiles = useCallback(
     (added: File[]) => {
@@ -143,16 +314,24 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
   }, [files.length, onSessionChange, opening, output]);
 
   useEffect(() => {
-    let state: "running" | "staging" | "failed" | "done" | "ready" | "idle" = "idle";
-    if (busy || downloadBusy) state = "running";
-    else if (staging) state = "staging";
-    else if (error) state = "failed";
-    else if (output) state = "done";
-    else if (files.length) state = "ready";
+    const state = getFormActivityState({
+      busy: busy || downloadBusy,
+      failed: !!error,
+      hasFiles: files.length > 0,
+      hasOutput: !!output,
+      staging,
+    });
     setWorkbenchActivity("compress-form", { saving: downloadBusy && !busy, state });
   }, [busy, downloadBusy, error, files.length, output, staging]);
 
   useEffect(() => () => setWorkbenchActivity("compress-form", { state: "idle" }), []);
+
+  const removeStagedFile = (id: number) => {
+    clearOutput();
+    setError("");
+    releaseArchiveEntry(id);
+    setStagedFiles((previous) => previous.filter((entry) => entry.id !== id));
+  };
 
   const run = async () => {
     if (disabled || staging || !files.length) return;
@@ -211,51 +390,13 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
         addLabel={localizer.message("ui.drop.addFiles")}
         afterDropZone={
           stagedFiles.length || opening ? (
-            <div className="cards compress-files">
-              {stagedFiles.map(({ file, id }) => (
-                <FileCard
-                  key={id}
-                  meta={<span className="fsize mono">{formatByteSize(file.size)}</span>}
-                  name={<span className="nm mono">{file.name}</span>}
-                  {...(canTestOriginal(undefined, file.name)
-                    ? { onTest: () => void testOriginal(file), testLabel: localizer.message("ui.apply.testOriginal") }
-                    : {})}
-                  onRemove={
-                    disabled
-                      ? undefined
-                      : () => {
-                          clearOutput();
-                          setError("");
-                          releaseArchiveEntry(id);
-                          setStagedFiles((previous) => previous.filter((entry) => entry.id !== id));
-                        }
-                  }
-                  removeLabel={localizer.message("ui.compress.removeFile", { name: file.name })}
-                />
-              ))}
-              {pendingArchives.map((archive) => (
-                <FileCard
-                  className="pending-card"
-                  key={archive.id}
-                  meta={
-                    <>
-                      <span className="fsize mono">{formatByteSize(archive.size)}</span>
-                      <StageStatus
-                        id={`compress-open-${archive.id}`}
-                        label={localizer.message(
-                          archive.phase === "reading" ? "ui.compress.reading" : "ui.compress.opening",
-                        )}
-                        percent={archive.percent}
-                      />
-                    </>
-                  }
-                  name={<span className="nm mono">{archive.name}</span>}
-                  onRemove={() => cancelOpening(archive.id)}
-                  removeLabel={localizer.message("ui.compress.removeFile", { name: archive.name })}
-                  stageBar={stageBarValue(true, archive.percent)}
-                />
-              ))}
-            </div>
+            <CompressFileCards
+              disabled={disabled}
+              onCancelOpening={cancelOpening}
+              onRemove={removeStagedFile}
+              pendingArchives={pendingArchives}
+              stagedFiles={stagedFiles}
+            />
           ) : null
         }
         big={!(files.length || opening)}
@@ -273,49 +414,16 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
         onFiles={stageFiles}
       />
       {files.length ? (
-        <WorkflowOutputStep
-          action={
-            <OutputRunAction
-              disabled={disabled || staging}
-              download={output ? { name: output.fileName, size: formatByteSize(output.size) } : undefined}
-              finished={output ? { fileName: output.fileName, saveStarted } : undefined}
-              icon={output ? <Download aria-hidden="true" /> : <FileArchive aria-hidden="true" />}
-              onClick={() => void (output ? download() : run())}
-              progress={
-                busy
-                  ? {
-                      label: progress?.label || localizer.message("ui.compress.running"),
-                      percent: progress?.percent ?? null,
-                      value: typeof progress?.percent === "number" ? `${Math.round(progress.percent)}%` : "",
-                      onCancel: compressRun.cancel,
-                    }
-                  : undefined
-              }
-            >
-              {localizer.message("ui.compress.run")}
-            </OutputRunAction>
-          }
-          compress={buildOutputCompressionPanel({
-            disabled,
-            fields: panel?.fields,
-            note: panel?.note,
-            onFieldChange: (key, value, updates) => {
-              clearOutput();
-              setOverrides((previous) => ({ ...previous, ...(updates || { [key]: value }) }));
-            },
-          })}
-          disabled={disabled || staging}
-          fileName={name}
-          fileNameLabel={localizer.message("ui.apply.outputFilename")}
+        <CompressOutputStep
+          compressRun={compressRun}
+          files={files}
           format={format}
-          // Compress saves the container itself, so its extension leads the warning.
-          outputExtensions={[
-            ...getOutputExtensions([], format, { inputFileName: files[0]?.name }),
-            ...files.map((file) => getLiteralFileNameExtension(file.name)),
-          ]}
           formatOptions={formatOptions}
-          meta={<span className="rb mono">{formatByteSize(totalSize)}</span>}
-          num="2"
+          name={name}
+          onFieldChange={(changes) => {
+            clearOutput();
+            setOverrides((previous) => ({ ...previous, ...changes }));
+          }}
           onFileNameChange={(value) => {
             clearOutput();
             setOutputName(value);
@@ -325,9 +433,9 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
             setWantedFormat(null);
             setSelectedFormat(value);
           }}
-          secondary={<StartOverButton disabled={disabled} show={!!output} />}
-          title={localizer.message("ui.apply.outputOptions.output")}
-          woven={!!output}
+          onRun={() => void run()}
+          panel={panel}
+          staging={staging}
         />
       ) : (
         <GhostSteps steps={[{ num: "2", title: localizer.message("ui.apply.outputOptions.output") }]} />
@@ -339,16 +447,14 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
         sourceName={stagedFiles[0]?.sourceName}
         staging={staging}
       />
-      {wantedFormat && needsSheet && !staging ? (
-        <Notice level="info">
-          {localizer.message("ui.compress.addCueSheet", { format: wantedFormat.toUpperCase() })}
-        </Notice>
-      ) : null}
-      {error ? (
-        <Notice level="error" onDismiss={() => setError("")} onRetry={() => void run()}>
-          {error}
-        </Notice>
-      ) : null}
+      <CompressNotices
+        error={error}
+        needsSheet={needsSheet}
+        onDismissError={() => setError("")}
+        onRetry={() => void run()}
+        staging={staging}
+        wantedFormat={wantedFormat}
+      />
       {selectionDialog}
     </section>
   );

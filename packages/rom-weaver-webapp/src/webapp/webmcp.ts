@@ -1,4 +1,4 @@
-import { getAgentWorkflow } from "./agent/workflow-registry.ts";
+import { type AgentWorkflow, getAgentWorkflow } from "./agent/workflow-registry.ts";
 import { configureWorkflowControl, executeWorkflowControl, getWorkflowControls } from "./agent/workflow-controls.ts";
 import { createLogger } from "../lib/logging.ts";
 import { ROM_WEAVER_FORMAT_METADATA } from "../wasm/generated/rom-weaver-format-metadata.ts";
@@ -166,6 +166,24 @@ export function installWebMcp(actions?: WorkflowActions) {
       if (state.revision !== expected) throw new Error("The workflow changed; read its state and try again");
       return state;
     };
+    const assertActionable = () => {
+      if (controller.signal.aborted) throw new Error("Tool registration was cancelled");
+      if (approvalPending) throw new Error("Wait for the pending approval first");
+    };
+    const runWorkflowAction = (
+      workflow: Parameters<typeof executeWorkflowControl>[0],
+      key: string,
+      callback: AgentWorkflow["actions"][string] | undefined,
+    ) => {
+      if (!callback) {
+        executeWorkflowControl(workflow, key);
+        return;
+      }
+      if (!callback.enabled) throw new Error("The workflow action is no longer ready");
+      void Promise.resolve(callback.execute()).catch((error: unknown) =>
+        logger.warn("Workflow action failed", { workflow, action: key, message: String(error) }),
+      );
+    };
     const settle = () => new Promise<void>((resolve) => window.setTimeout(resolve, 0));
     tools.push(
       {
@@ -195,8 +213,7 @@ export function installWebMcp(actions?: WorkflowActions) {
           additionalProperties: false,
         },
         execute: async (input) => {
-          if (controller.signal.aborted) throw new Error("Tool registration was cancelled");
-          if (approvalPending) throw new Error("Wait for the pending approval first");
+          assertActionable();
           const state = checkRevision(input);
           if (typeof input !== "object" || input === null || !("value" in input)) throw new Error("Missing value");
           configureWorkflowControl(state.workflow, stringArgument(input, "field"), input.value);
@@ -215,8 +232,7 @@ export function installWebMcp(actions?: WorkflowActions) {
           additionalProperties: false,
         },
         execute: async (input) => {
-          if (controller.signal.aborted) throw new Error("Tool registration was cancelled");
-          if (approvalPending) throw new Error("Wait for the pending approval first");
+          assertActionable();
           const state = checkRevision(input);
           const key = stringArgument(input, "action");
           const action = state.actions.find((item) => item.key === key);
@@ -229,17 +245,7 @@ export function installWebMcp(actions?: WorkflowActions) {
             if (controller.signal.aborted) throw new Error("Tool registration was cancelled");
             if (readState().revision !== state.revision || activeWorkflow().adapter !== adapter)
               throw new Error("The workflow changed; read its state and request approval again");
-            const callback = adapter.actions[key];
-            if (callback) {
-              if (!callback.enabled) throw new Error("The workflow action is no longer ready");
-              void Promise.resolve(callback.execute()).catch((error: unknown) =>
-                logger.warn("Workflow action failed", {
-                  workflow: state.workflow,
-                  action: key,
-                  message: String(error),
-                }),
-              );
-            } else executeWorkflowControl(state.workflow, key);
+            runWorkflowAction(state.workflow, key, adapter.actions[key]);
             await settle();
             return { status: "dispatched", workflow: state.workflow };
           } finally {

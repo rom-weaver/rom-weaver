@@ -3,7 +3,7 @@ use super::*;
 pub(super) const EMITTED_ARCHIVE_EXTENSIONS: &[&str] = &[
     ".7z", ".zip", ".zipx", ".tar", ".tgz", ".tar.gz", ".tbz2", ".tar.bz2", ".txz", ".tar.xz",
     ".zst", ".zstd", ".gz", ".bz2", ".xz", ".chd", ".rvz", ".gcz", ".wbfs", ".wia", ".cso",
-    ".ciso", ".rar", ".pbp", ".z3d", ".z3ds",
+    ".ciso", ".zso", ".rar", ".pbp", ".z3d", ".z3ds",
 ];
 pub(super) const EMITTED_ROM_EXTENSIONS: &[&str] = &[
     ".iso", ".img", ".bin", ".gdi", ".nds", ".dsi", ".srl", ".gba", ".3ds", ".3dsx", ".app",

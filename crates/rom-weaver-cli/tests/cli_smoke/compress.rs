@@ -316,8 +316,74 @@ fn gamecube_ciso_extracts_and_converts_byte_exact() {
 }
 
 #[test]
-fn compress_cso_rejects_extract_only_output() {
-    assert_compress_extract_only_rejection("cso", "out.cso");
+fn cso_and_zso_compress_probe_and_extract_round_trip() {
+    let temp = setup_temp_dir();
+    let mut iso = pseudo_random_bytes(300 * 2048, 11);
+    iso[2048..200 * 2048].fill(0x33);
+    fs::write(temp.child("game.iso").path(), &iso).expect("fixture");
+    for (format, codec, level) in [("cso", "deflate", 9), ("zso", "lz4", 12)] {
+        let output = temp.child(format!("game.{format}"));
+        let events = parse_json_lines(&command_stdout(
+            &[
+                "compress",
+                "--input",
+                temp.child("game.iso").path().to_str().expect("path"),
+                "--output",
+                output.path().to_str().expect("path"),
+                "--jsonl",
+            ],
+            0,
+        ));
+        assert_running_percent_event(&events, "compress", format);
+        let report = events.last().expect("terminal event");
+        assert_eq!(report["status"], "succeeded", "{report}");
+        assert_eq!(report["format"], format);
+        // The default profile is the codec's highest level.
+        assert_eq!(report["details"]["compression"]["codec"], codec);
+        assert_eq!(report["details"]["compression"]["level"], level);
+        let len = fs::metadata(output.path()).expect("output").len();
+        assert!(len < iso.len() as u64 / 2, "{format}: {len} bytes");
+
+        let probe = parse_single_json_line(&command_stdout(
+            &[
+                "probe",
+                "--input",
+                output.path().to_str().expect("path"),
+                "--no-extract",
+                "--jsonl",
+            ],
+            0,
+        ));
+        assert_eq!(probe["format"], format, "{probe}");
+        assert!(
+            probe["label"]
+                .as_str()
+                .expect("label")
+                .contains(&format!("{} bytes uncompressed", iso.len())),
+            "{probe}"
+        );
+
+        let out_dir = temp.child(format!("extract-{format}"));
+        command_stdout(
+            &[
+                "extract",
+                "--input",
+                output.path().to_str().expect("path"),
+                "--output",
+                out_dir.path().to_str().expect("path"),
+            ],
+            0,
+        );
+        assert_eq!(
+            fs::read(out_dir.child("game.iso").path()).expect("extracted"),
+            iso
+        );
+    }
+}
+
+#[test]
+fn compress_pbp_rejects_extract_only_output() {
+    assert_compress_extract_only_rejection("pbp", "out.pbp");
 }
 
 #[test]
@@ -727,7 +793,7 @@ fn compress_without_format_rejects_extensionless_output() {
 fn compress_without_format_rejects_extract_only_output_extension() {
     let temp = setup_temp_dir();
     fs::write(temp.child("source.bin").path(), b"payload").expect("fixture");
-    let output_path = temp.child("out.cso");
+    let output_path = temp.child("out.wia");
 
     let output = command_stdout(
         &[

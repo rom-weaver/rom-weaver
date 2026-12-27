@@ -155,21 +155,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-#~ msgid "ui.test.saveOffer.detail"
-#~ msgstr "Kopiere ihn, um dort weiterzuspielen. Das Spiel startet neu, und der andere Spielstand bleibt unverändert. Die Kopie funktioniert eventuell nicht, wenn die Versionen Spielstände unterschiedlich speichern."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-#~ msgid "ui.test.saveOffer.exists.keep"
-#~ msgstr "Spielstand behalten"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-#~ msgid "ui.test.saveOffer.savedAt"
-#~ msgstr "gespeichert am {date}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", eine Ausgabe-Endung. Die Formatauswahl fügt die Endung hinzu; entferne sie, um einen doppelten Namen zu vermeiden."
 
@@ -5936,7 +5921,7 @@ msgstr "Drücke Anwenden und herunterladen. Die Anleitung schließt sich, wenn d
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.output.tryIt"
-msgstr "Drücke Erstellen und herunterladen. Die Anleitung schließt sich, wenn der Download startet."
+msgstr "Drücke Create & download patch. Die Anleitung schließt sich, wenn der Download startet."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7765,6 +7750,11 @@ msgstr "Der Service Worker ist aktiv und die Offline-Kopie ist bereit. Solange d
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.detail"
+msgstr "Die alte Karte liegt unter „Spielstände & Speicher“ als „PlayStation 2 memory card (wrong size)“. Die neue Karte speichert wie gewohnt."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.header.extensionInfo"
 msgstr "Die Ausgabe-Endung folgt der Auswahl: {headeredExtension} mit Header, {headerlessExtension} ohne."
 
@@ -7892,6 +7882,11 @@ msgstr "Die Suche ist fehlgeschlagen."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.duplicateBody"
 msgstr "Die ausgewählten Eingaben scheinen dieselbe ROM zu sein. Als Original-ROM und modifizierte ROM verwenden?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.summary"
+msgstr "Die gespeicherte Speicherkarte hatte die falsche Größe, daher wurde das Spiel mit einer neuen gestartet."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

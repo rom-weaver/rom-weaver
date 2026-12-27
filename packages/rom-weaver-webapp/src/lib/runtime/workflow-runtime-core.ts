@@ -61,6 +61,45 @@ const isCueOutput = (output: PublicOutput) => CUE_FILE_REGEX.test(output.fileNam
 const withOutputFileName = (output: PublicOutput, fileName: string): PublicOutput =>
   output.fileName === fileName ? output : { ...output, fileName };
 
+/** Name each requested CHD entry's output, falling back to the lone cue or data output. */
+const matchChdOutputsToEntries = (
+  entries: readonly string[],
+  extractedOutputs: PublicOutput[],
+  cueOutput: PublicOutput | null,
+  dataOutputs: PublicOutput[],
+): PublicOutput[] => {
+  const loneDataOutput = dataOutputs.length === 1 ? dataOutputs[0] : null;
+  return entries
+    .map((entryName) => {
+      const normalizedEntryName = getPathBaseName(entryName, entryName).toLowerCase();
+      const exactOutput = extractedOutputs.find((output) => {
+        const outputName = getPathBaseName(output.fileName || output.path || "", "").toLowerCase();
+        return outputName === normalizedEntryName;
+      });
+      const output = exactOutput || (CUE_FILE_REGEX.test(entryName) ? cueOutput : loneDataOutput);
+      return output ? withOutputFileName(output, getPathBaseName(entryName, entryName)) : null;
+    })
+    .filter((output): output is PublicOutput => !!output);
+};
+
+/** The outputs a CHD extraction with a cue entry keeps, renamed to their requested entries. */
+const selectChdOutputs = (
+  entries: readonly string[],
+  cueEntryName: string,
+  extractedOutputs: PublicOutput[],
+): PublicOutput[] => {
+  const cueOutput = extractedOutputs.find(isCueOutput) || null;
+  const dataOutputs = extractedOutputs.filter((output) => !isCueOutput(output));
+  if (dataOutputs.length > 1) {
+    return [
+      ...(cueOutput ? [withOutputFileName(cueOutput, getPathBaseName(cueEntryName, cueEntryName))] : []),
+      ...dataOutputs,
+    ];
+  }
+  const outputs = matchChdOutputsToEntries(entries, extractedOutputs, cueOutput, dataOutputs);
+  return outputs.length ? outputs : extractedOutputs;
+};
+
 const assertNoLegacyRomSpecificCreateFields = (request: object) => {
   const legacyFields = LEGACY_ROM_SPECIFIC_CREATE_FIELDS.filter((field) => Object.hasOwn(request, field));
   if (!legacyFields.length) return;
@@ -150,47 +189,107 @@ const toPatchWorkerFiles = (sources: RuntimeWorkerPathSource[], patchMetadata: A
 const attachApplySummary = <TOutput extends PublicOutput>(output: TOutput, summary: PatchApplySummary | null) =>
   summary ? Object.assign(output, { _applySummary: summary }) : output;
 
+type ApplyPatchRequest = Parameters<NonNullable<WorkflowRuntime["patch"]["applyPatch"]>>[0];
+type CreatePatchRequest = Parameters<NonNullable<WorkflowRuntime["patch"]["createPatch"]>>[0];
+
+const stageApplySources = async (
+  adapter: PatchRuntimeAdapter,
+  input: ApplyPatchRequest["input"],
+  patches: ApplyPatchRequest["patches"],
+  traceContext: RuntimePatchTraceContext,
+): Promise<RuntimeWorkerPathSource[]> => {
+  const stageStartedAt = Date.now();
+  traceRuntimePatchApply(traceContext, "patch.apply.stage.start", {
+    patchCount: patches.length,
+  });
+  try {
+    const workerSources = await adapter.workerIo.stageSources([
+      {
+        fallbackFileName: "input.bin",
+        pathBucket: "input",
+        pathPrefix: "apply-input",
+        scope: "apply",
+        source: input,
+        trace: traceContext,
+      },
+      ...patches.map((patch, index) => ({
+        fallbackFileName: patch.patchFileName || `patch-${index + 1}.bin`,
+        pathBucket: "patches" as const,
+        pathPrefix: `apply-patch-${index + 1}`,
+        scope: "apply" as const,
+        source: patch.patchFile,
+        trace: traceContext,
+      })),
+    ]);
+    const [inputSource, ...patchSources] = workerSources;
+    traceRuntimePatchApply(traceContext, "patch.apply.stage.finish", {
+      durationMs: Date.now() - stageStartedAt,
+      input: summarizeRuntimeWorkerPathSource(inputSource),
+      patches: patchSources.map((source, index) => summarizeRuntimeWorkerPathSource(source, index)),
+    });
+    return workerSources;
+  } catch (error) {
+    traceRuntimePatchApply(traceContext, "patch.apply.stage.fail", {
+      durationMs: Date.now() - stageStartedAt,
+      error,
+      patchCount: patches.length,
+    });
+    throw error;
+  }
+};
+
+const getApplySummary = (result: Parameters<RuntimeWorkerIo["createWorkerOutput"]>[0]): PatchApplySummary | null =>
+  result.applySummary && typeof result.applySummary === "object" ? (result.applySummary as PatchApplySummary) : null;
+
+const createModifiedPatchSourceRequest = (
+  modified: NonNullable<CreatePatchRequest["modified"]>,
+  trace: RuntimePatchTraceContext,
+) => ({
+  fallbackFileName: "modified.bin",
+  pathBucket: "input" as const,
+  pathPrefix: "create-patch-modified",
+  scope: "create-patch" as const,
+  source: modified,
+  trace,
+});
+
+const toCreatePatchWorkerInput = (
+  {
+    checksumName,
+    codeKind,
+    codes,
+    codeSystem,
+    format,
+    logLevel,
+    metadata,
+    outputName,
+    signal,
+    sourceCrc32,
+    threads,
+  }: CreatePatchRequest,
+  originalSource: RuntimeWorkerPathSource,
+  modifiedSource: RuntimeWorkerPathSource | undefined,
+): RuntimePatchCreateWorkerInput => ({
+  checksumName,
+  ...(codes?.length ? { codes } : {}),
+  ...(codeKind ? { codeKind } : {}),
+  ...(codeSystem ? { codeSystem } : {}),
+  format,
+  logLevel,
+  metadata: toWorkerMetadata(metadata),
+  ...(modifiedSource ? { modifiedFileName: modifiedSource.fileName, modifiedFilePath: modifiedSource.filePath } : {}),
+  originalFileName: originalSource.fileName,
+  originalFilePath: originalSource.filePath,
+  outputName,
+  signal,
+  sourceCrc32,
+  threads: threads ?? undefined,
+});
+
 const createSharedPatchRuntime = (adapter: PatchRuntimeAdapter): WorkflowRuntime["patch"] => ({
   applyPatch: async ({ input, patches, options, logLevel, onLog, onProgress, signal }) => {
     const traceContext = { logLevel, onLog };
-    const stageStartedAt = Date.now();
-    traceRuntimePatchApply(traceContext, "patch.apply.stage.start", {
-      patchCount: patches.length,
-    });
-    let workerSources: RuntimeWorkerPathSource[];
-    try {
-      workerSources = await adapter.workerIo.stageSources([
-        {
-          fallbackFileName: "input.bin",
-          pathBucket: "input",
-          pathPrefix: "apply-input",
-          scope: "apply",
-          source: input,
-          trace: traceContext,
-        },
-        ...patches.map((patch, index) => ({
-          fallbackFileName: patch.patchFileName || `patch-${index + 1}.bin`,
-          pathBucket: "patches" as const,
-          pathPrefix: `apply-patch-${index + 1}`,
-          scope: "apply" as const,
-          source: patch.patchFile,
-          trace: traceContext,
-        })),
-      ]);
-      const [inputSource, ...patchSources] = workerSources;
-      traceRuntimePatchApply(traceContext, "patch.apply.stage.finish", {
-        durationMs: Date.now() - stageStartedAt,
-        input: summarizeRuntimeWorkerPathSource(inputSource),
-        patches: patchSources.map((source, index) => summarizeRuntimeWorkerPathSource(source, index)),
-      });
-    } catch (error) {
-      traceRuntimePatchApply(traceContext, "patch.apply.stage.fail", {
-        durationMs: Date.now() - stageStartedAt,
-        error,
-        patchCount: patches.length,
-      });
-      throw error;
-    }
+    const workerSources = await stageApplySources(adapter, input, patches, traceContext);
     try {
       const [inputSource, ...patchSources] = workerSources;
       if (!inputSource) throw new Error("Patch worker input was not staged for applying");
@@ -227,11 +326,12 @@ const createSharedPatchRuntime = (adapter: PatchRuntimeAdapter): WorkflowRuntime
         });
         throw error;
       }
+      const applySummary = getApplySummary(result);
       traceRuntimePatchApply(traceContext, "patch.apply.worker.finish", {
         durationMs: Date.now() - workerStartedAt,
         fileName: result.fileName,
         outputSize: result.size,
-        timing: result.applySummary && typeof result.applySummary === "object" ? result.applySummary.timing : undefined,
+        timing: applySummary?.timing,
       });
       return attachApplySummary(
         await adapter.workerIo.createWorkerOutput(
@@ -239,31 +339,14 @@ const createSharedPatchRuntime = (adapter: PatchRuntimeAdapter): WorkflowRuntime
           result.fileName || "patched.bin",
           adapter.workerOutputFailureMessage,
         ),
-        result.applySummary && typeof result.applySummary === "object"
-          ? (result.applySummary as PatchApplySummary)
-          : null,
+        applySummary,
       );
     } finally {
       await cleanupWorkerSources(workerSources);
     }
   },
-  createPatch: async ({
-    original,
-    modified,
-    codes,
-    codeSystem,
-    codeKind,
-    format,
-    metadata,
-    outputName,
-    checksumName,
-    sourceCrc32,
-    threads,
-    logLevel,
-    onLog,
-    onProgress,
-    signal,
-  }) => {
+  createPatch: async (request) => {
+    const { original, modified, codes, format, outputName, logLevel, onLog, onProgress } = request;
     const traceContext = { logLevel, onLog };
     // The cheat-code path has no second ROM to stage: the engine synthesizes the
     // modified image from the codes and diffs it against the original.
@@ -276,42 +359,14 @@ const createSharedPatchRuntime = (adapter: PatchRuntimeAdapter): WorkflowRuntime
         source: original,
         trace: traceContext,
       },
-      ...(modified
-        ? [
-            {
-              fallbackFileName: "modified.bin",
-              pathBucket: "input" as const,
-              pathPrefix: "create-patch-modified",
-              scope: "create-patch" as const,
-              source: modified,
-              trace: traceContext,
-            },
-          ]
-        : []),
+      ...(modified ? [createModifiedPatchSourceRequest(modified, traceContext)] : []),
     ]);
     try {
       const [originalSource, modifiedSource] = workerSources;
       if (!originalSource) throw new Error("Create patch worker inputs were not staged");
       if (!(modifiedSource || codes?.length)) throw new Error("Create patch worker inputs were not staged");
       const result = await adapter.invokeCreatePatchWorker(
-        {
-          checksumName,
-          ...(codes?.length ? { codes } : {}),
-          ...(codeKind ? { codeKind } : {}),
-          ...(codeSystem ? { codeSystem } : {}),
-          format,
-          logLevel,
-          metadata: toWorkerMetadata(metadata),
-          ...(modifiedSource
-            ? { modifiedFileName: modifiedSource.fileName, modifiedFilePath: modifiedSource.filePath }
-            : {}),
-          originalFileName: originalSource.fileName,
-          originalFilePath: originalSource.filePath,
-          outputName,
-          signal,
-          sourceCrc32,
-          threads: threads ?? undefined,
-        },
+        toCreatePatchWorkerInput(request, originalSource, modifiedSource),
         onProgress ? forwardCreatePatchProgress(onProgress) : undefined,
         onLog,
       );
@@ -655,35 +710,7 @@ const createSharedCompressionRuntime = (
       `${registration.label} compression extraction is unavailable`,
     );
     if (!cueEntryName) return extracted;
-    const cueOutput = extracted.outputs.find(isCueOutput) || null;
-    const dataOutputs = extracted.outputs.filter((output) => !isCueOutput(output));
-    if (dataOutputs.length > 1) {
-      const outputs = [
-        ...(cueOutput && cueEntryName
-          ? [withOutputFileName(cueOutput, getPathBaseName(cueEntryName, cueEntryName))]
-          : []),
-        ...dataOutputs,
-      ];
-      return createCompressionExtractResult(transferRetainedOutputOwnership(extracted.outputs, outputs).outputs);
-    }
-    const outputs = request.entries
-      .map((entryName) => {
-        const normalizedEntryName = getPathBaseName(entryName, entryName).toLowerCase();
-        const exactOutput =
-          extracted.outputs.find((output) => {
-            const outputName = getPathBaseName(output.fileName || output.path || "", "").toLowerCase();
-            return outputName === normalizedEntryName;
-          }) || null;
-        const fallbackOutput = CUE_FILE_REGEX.test(entryName)
-          ? cueOutput
-          : dataOutputs.length === 1
-            ? dataOutputs[0]
-            : null;
-        const output = exactOutput || fallbackOutput;
-        return output ? withOutputFileName(output, getPathBaseName(entryName, entryName)) : null;
-      })
-      .filter((output): output is PublicOutput => !!output);
-    const retainedOutputs = outputs.length ? outputs : extracted.outputs;
+    const retainedOutputs = selectChdOutputs(request.entries, cueEntryName, extracted.outputs);
     return createCompressionExtractResult(transferRetainedOutputOwnership(extracted.outputs, retainedOutputs).outputs);
   };
   const extractSingleOutputRomSpecific = async (

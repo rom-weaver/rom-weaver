@@ -14,7 +14,9 @@ For the browser, use [Extract files](extract-files-browser.md) or [Compress](con
 - [Convert a ROM or disc image](#convert-a-rom-or-disc-image)
 - [Compress a ROM or disc image instead](#compress-a-rom-or-disc-image-instead)
   - [Create a CHD from a CUE/BIN set](#create-a-chd-from-a-cuebin-set)
+  - [Create a CSO or ZSO from an ISO](#create-a-cso-or-zso-from-an-iso)
   - [Extract a CHD](#extract-a-chd)
+  - [Check a CHD](#check-a-chd)
   - [Extract an ISO from RVZ](#extract-an-iso-from-rvz)
   - [Convert a 3DS CIA to CCI](#convert-a-3ds-cia-to-cci)
 - [Look up what is supported](#look-up-what-is-supported)
@@ -104,7 +106,7 @@ A conversion that makes no sense stops and lists the formats the file can become
 
 ## Compress a ROM or disc image instead
 
-An archive is not the same thing as a compressed disc image. If your goal is a smaller file your emulator still boots directly, you probably want CHD, RVZ, Z3DS, or a trim rather than a ZIP:
+An archive is not the same thing as a compressed disc image. If your goal is a smaller file your emulator still boots directly, you probably want CHD, RVZ, Z3DS, CSO, ZSO, or a trim rather than a ZIP:
 
 ### Create a CHD from a CUE/BIN set
 
@@ -115,6 +117,23 @@ rom-weaver compress --input disc.cue --output disc.chd
 ```
 
 Keep the CUE and BIN files together until the command finishes. The output CHD contains the disc tracks, so it replaces the set only when the emulator you use supports CHD.
+
+### Create a CSO or ZSO from an ISO
+
+Use CSO for PSP games in PPSSPP, and ZSO for PlayStation 2 games in Open PS2 Loader:
+
+```sh
+rom-weaver compress --input psp-game.iso --output psp-game.cso
+rom-weaver compress --input ps2-game.iso --output ps2-game.zso
+```
+
+If the disc is a CUE and BIN with one data track, use `convert` with the `.cue` instead. To get the ISO back, extract the file:
+
+```sh
+rom-weaver extract --input psp-game.cso --output psp-files
+```
+
+[CSO and ZSO output](../reference/formats.md#cso-and-zso-output) lists the block sizes, levels, and limits.
 
 ### Extract a CHD
 
@@ -143,6 +162,16 @@ This writes `disc.cue`, `disc (Track 1).bin`, `disc (Track 2).bin`, and so on. U
 Keep the CUE or GDI sheet in the same folder as its BIN files, and open the sheet in your emulator.
 
 To check either command, extract the [practice disc](../samples/compressed-disc/practice-disc.chd). It is a CD with one track, so you get one BIN of 32,768 bytes with SHA-1 `ba1af47af57aed5590c30358f4b7dc247cf26e94`.
+
+### Check a CHD
+
+Check that a CHD still matches the checksums stored in its header. This writes no file:
+
+```sh
+rom-weaver verify --input disc.chd
+```
+
+A differential CHD also needs its parent: add `--parent parent.chd`. See [`verify`](../reference/cli.md#verify) for what a failure reports.
 
 ### Extract an ISO from RVZ
 

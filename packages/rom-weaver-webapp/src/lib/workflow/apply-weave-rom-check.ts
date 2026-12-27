@@ -80,6 +80,40 @@ const variantSize = (variant: ChecksumVariant, rawSize: number): number | undefi
   return typeof stripped === "number" && Number.isFinite(stripped) ? rawSize - stripped : undefined;
 };
 
+/** The id of the staged variant whose bytes pass every declared check, hashing missing algorithms once. */
+const matchTransformVariant = async (
+  expectation: WeaveRomExpectation,
+  asset: InputAsset,
+  computed: WeakMap<object, ComputedChecksums>,
+  computeChecksums: ComputeAssetChecksums,
+): Promise<string | undefined> => {
+  const key = asset.file as object;
+  const variants = (asset.checksumVariants || []).filter(isTransformVariant);
+  const compareVariants = () => {
+    const missing = new Set<string>();
+    for (const variant of variants) {
+      const size = variantSize(variant, asset.size);
+      const variantVerdict = compareWeaveRomChecks(expectation.checks, {
+        checksums: { ...variant.checksums, ...computed.get(key)?.variants[variant.id] },
+        ...(size === undefined ? {} : { size }),
+      });
+      if (variantVerdict.status === "mismatch") continue;
+      if (!variantVerdict.missing.length) return { matched: variant.id, missing: [] };
+      for (const algorithm of variantVerdict.missing) missing.add(algorithm);
+    }
+    return { matched: undefined, missing: [...missing] };
+  };
+  let variantCheck = compareVariants();
+  const unhashed = variantCheck.missing.filter(
+    (algorithm) => !computed.get(key)?.variantAlgorithms.includes(algorithm),
+  );
+  if (!variantCheck.matched && unhashed.length) {
+    rememberComputed(computed, key, unhashed, await computeChecksums(asset, unhashed));
+    variantCheck = compareVariants();
+  }
+  return variantCheck.matched;
+};
+
 /**
  * Verify the supplied ROM against a weave's `rom.checks`, whatever its patches target, as the CLI
  * weave apply does. Staging computes CRC32, MD5 and SHA-1 only; other declared algorithms (such
@@ -129,30 +163,8 @@ const verifyWeaveRom = async (
     }
   }
   if (verdict.status === "mismatch") {
-    const variants = (asset.checksumVariants || []).filter(isTransformVariant);
-    const compareVariants = () => {
-      const missing = new Set<string>();
-      for (const variant of variants) {
-        const size = variantSize(variant, asset.size);
-        const variantVerdict = compareWeaveRomChecks(expectation.checks, {
-          checksums: { ...variant.checksums, ...computed.get(key)?.variants[variant.id] },
-          ...(size === undefined ? {} : { size }),
-        });
-        if (variantVerdict.status === "mismatch") continue;
-        if (!variantVerdict.missing.length) return { matched: variant.id, missing: [] };
-        for (const algorithm of variantVerdict.missing) missing.add(algorithm);
-      }
-      return { matched: undefined, missing: [...missing] };
-    };
-    let variantCheck = compareVariants();
-    const unhashed = variantCheck.missing.filter(
-      (algorithm) => !computed.get(key)?.variantAlgorithms.includes(algorithm),
-    );
-    if (!variantCheck.matched && unhashed.length) {
-      rememberComputed(computed, key, unhashed, await computeChecksums(asset, unhashed));
-      variantCheck = compareVariants();
-    }
-    if (variantCheck.matched) return { assetId: asset.id, missing: [], status: "match", variant: variantCheck.matched };
+    const variant = await matchTransformVariant(expectation, asset, computed, computeChecksums);
+    if (variant) return { assetId: asset.id, missing: [], status: "match", variant };
   }
   return { ...verdict, assetId: asset.id };
 };

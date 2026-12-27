@@ -180,7 +180,8 @@ const useFormatNotes = (): { compress: string | null; create: string } => {
     ROM_WEAVER_CREATE_PATCH_FORMAT_POLICY.supportedCreateFormats.map((name) => `.${name}`),
   );
   const creatable = APPLY_FORMATS.filter((format) => format.extensions.some((ext) => browserCreateExtensions.has(ext)));
-  const compressible = EXTRACT_FORMATS.filter((format) => format.capabilities.create);
+  // A format without output defaults, such as CSO, can be written by the CLI only.
+  const compressible = EXTRACT_FORMATS.filter((format) => format.capabilities.create && format.defaultOutput);
   return {
     compress:
       compressible.length > 0 && compressible.length < EXTRACT_FORMATS.length

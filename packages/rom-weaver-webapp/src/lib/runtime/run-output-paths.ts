@@ -47,6 +47,44 @@ type RomWeaverOutputScope = {
   selectOutputPath: (sourcePath: string, outputFileName: string, blockedPaths?: Array<string | undefined>) => string;
 };
 
+/** Drops one reference to `filePath` and reports whether it was the last one. */
+const releasePathReference = (remainingPathReferences: Map<string, number>, filePath: string): boolean => {
+  const remainingCount = (remainingPathReferences.get(filePath) || 1) - 1;
+  if (remainingCount) remainingPathReferences.set(filePath, remainingCount);
+  else remainingPathReferences.delete(filePath);
+  return !remainingCount;
+};
+
+/** One cleanup per output; the scope itself is cleaned up once every output has been removed. */
+const createScopedOutputCleanups = (
+  outputPaths: readonly string[],
+  removeOutputPath: (filePath: string) => Promise<void>,
+  cleanupScope: () => Promise<void>,
+): Array<() => Promise<void>> => {
+  let remainingOutputs = outputPaths.length;
+  const remainingPathReferences = new Map<string, number>();
+  for (const filePath of outputPaths) {
+    remainingPathReferences.set(filePath, (remainingPathReferences.get(filePath) || 0) + 1);
+  }
+  return outputPaths.map((filePath) => {
+    let releasedReference = false;
+    let removePath = false;
+    let removedOutput = false;
+    return createCleanupOnce(async () => {
+      if (!releasedReference) {
+        removePath = releasePathReference(remainingPathReferences, filePath);
+        releasedReference = true;
+      }
+      if (!removedOutput) {
+        if (removePath) await removeOutputPath(filePath);
+        remainingOutputs -= 1;
+        removedOutput = true;
+      }
+      if (!remainingOutputs) await cleanupScope();
+    });
+  });
+};
+
 const createRomWeaverOutputScope = (): RomWeaverOutputScope => {
   const rootPath = joinVfsPath(WORK_ROOT_PATH, OPERATION_ROOT_NAME, createVfsPathId());
   const releaseOwnership = registerBrowserTransientOpfsPath(rootPath);
@@ -60,31 +98,7 @@ const createRomWeaverOutputScope = (): RomWeaverOutputScope => {
       await cleanup();
       return [];
     }
-    let remainingOutputs = outputPaths.length;
-    const remainingPathReferences = new Map<string, number>();
-    for (const filePath of outputPaths) {
-      remainingPathReferences.set(filePath, (remainingPathReferences.get(filePath) || 0) + 1);
-    }
-    return outputPaths.map((filePath) => {
-      let releasedReference = false;
-      let removePath = false;
-      let removedOutput = false;
-      return createCleanupOnce(async () => {
-        if (!releasedReference) {
-          const remainingPathReferencesCount = (remainingPathReferences.get(filePath) || 1) - 1;
-          if (remainingPathReferencesCount) remainingPathReferences.set(filePath, remainingPathReferencesCount);
-          else remainingPathReferences.delete(filePath);
-          removePath = !remainingPathReferencesCount;
-          releasedReference = true;
-        }
-        if (!removedOutput) {
-          if (removePath) await removeOutputPath(filePath);
-          remainingOutputs -= 1;
-          removedOutput = true;
-        }
-        if (!remainingOutputs) await cleanup();
-      });
-    });
+    return createScopedOutputCleanups(outputPaths, removeOutputPath, cleanup);
   };
   const selectOutputPath: RomWeaverOutputScope["selectOutputPath"] = (
     sourcePath,

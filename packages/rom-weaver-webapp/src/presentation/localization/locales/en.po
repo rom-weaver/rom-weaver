@@ -155,21 +155,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-#~ msgid "ui.test.saveOffer.detail"
-#~ msgstr "Copy it to start from there. The game restarts, and the other save stays as it is. The copy may not work if the versions store saves differently."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-#~ msgid "ui.test.saveOffer.exists.keep"
-#~ msgstr "Keep this save"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-#~ msgid "ui.test.saveOffer.savedAt"
-#~ msgstr "saved {date}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", an output extension. The format selector adds the extension; remove it to avoid a doubled name."
 
@@ -5936,7 +5921,7 @@ msgstr "Press Apply & download. The guide closes when the download starts."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.output.tryIt"
-msgstr "Press Create & download. The guide closes when the download starts."
+msgstr "Press Create & download patch. The guide closes when the download starts."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7765,6 +7750,11 @@ msgstr "The offline copy is ready. While you're online, rom-weaver may still use
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.detail"
+msgstr "The old card is kept in Saves & storage as “PlayStation 2 memory card (wrong size)”. The new card saves as usual."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.header.extensionInfo"
 msgstr "The output extension follows the choice: {headeredExtension} with the header, {headerlessExtension} without."
 
@@ -7892,6 +7882,11 @@ msgstr "The search didn't finish. Try again."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.duplicateBody"
 msgstr "The selected inputs appear to be the same ROM. Use them as Original and Modified?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.summary"
+msgstr "The stored memory card was the wrong size, so the game started with a new one."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

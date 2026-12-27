@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Localizer } from "../presentation/localization/index.ts";
 import { releaseLargeEntries } from "../public/react/emulator-session-store.ts";
-import type { PublicOutput } from "../types/workflow-runtime-types.ts";
+import type { CompressionWorkflowOptions, PublicOutput } from "../types/workflow-runtime-types.ts";
 import {
   type ExtractProgress,
   extractErrorMessage,
@@ -22,6 +22,64 @@ const binCount = (entries: { filename: string }[]): number =>
 const selectedOutputs = (outputs: PublicOutput[], ids: string[]) => {
   const selected = new Set(ids);
   return outputs.filter((output) => selected.has(output.path));
+};
+
+const loadCompressionRuntime = async () =>
+  (await import("../platform/browser/workflow-runtime.ts")).browserRuntime.compression;
+
+type RunProgressHandler = NonNullable<CompressionWorkflowOptions["onProgress"]>;
+
+const extractFile = async (
+  localizer: Localizer,
+  request: {
+    companions: File[];
+    file: File;
+    onProgress: RunProgressHandler;
+    signal: AbortSignal;
+    splitBin: boolean;
+  },
+) => {
+  const { companions, file, onProgress, signal, splitBin } = request;
+  const compression = await loadCompressionRuntime();
+  const result = await compression.extract?.({
+    source: file,
+    ...(companions.length ? { companionFiles: companions } : {}),
+    entries: [],
+    extractAll: true,
+    options: { chdSplitBin: splitBin, signal, onProgress },
+  });
+  if (!result) throw new Error(localizer.message("ui.extract.unavailable"));
+  return result;
+};
+
+/** Whether the run was not cancelled and no newer run replaced it. */
+const isActiveRun = (signal: AbortSignal, runId: number, runIdRef: { current: number }) =>
+  !signal.aborted && runId === runIdRef.current;
+
+/** Whether extracting one BIN per track gives more than one BIN, and more than the normal extraction does. */
+const probeTrackSplit = async (localizer: Localizer, file: File, signal: AbortSignal): Promise<boolean> => {
+  const { probe } = await loadCompressionRuntime();
+  if (!probe) throw new Error(localizer.message("ui.extract.readUnavailable"));
+  const normal = await probe({ source: file, options: { signal } });
+  const split = await probe({ source: file, options: { chdSplitBin: true, signal } });
+  return binCount(split.entries) > 1 && binCount(split.entries) > binCount(normal.entries);
+};
+
+const createOutputsZip = async (
+  localizer: Localizer,
+  request: { chosen: PublicOutput[]; onProgress: RunProgressHandler; outputName: string; signal: AbortSignal },
+): Promise<PublicOutput> => {
+  const { chosen, onProgress, outputName, signal } = request;
+  const compression = await loadCompressionRuntime();
+  const result = await compression.create?.({
+    entries: chosen.map((output) => ({ filePath: output.path, filename: outputPath(output) })),
+    format: "zip",
+    options: { onProgress, outputName, preservePaths: true, signal, zipCodec: "store" },
+  });
+  if (!result) throw new Error(localizer.message("ui.extract.zipUnavailable"));
+  const archive = "output" in result ? result.output : result;
+  if (!archive) throw new Error(localizer.message("ui.extract.zipNotCreated"));
+  return archive;
 };
 
 // A ZIP written for other choices is stale. It stays hidden until the choices match again.
@@ -84,23 +142,17 @@ const useExtractSession = (localizer: Localizer) => {
       const nestedLabel = localizer.message("ui.extract.nested", { name: file.name });
       setProgress({ label, percent: null });
       try {
-        const { browserRuntime } = await import("../platform/browser/workflow-runtime.ts");
-        const result = await browserRuntime.compression.extract?.({
-          source: file,
-          ...(companions.length ? { companionFiles: companions } : {}),
-          entries: [],
-          extractAll: true,
-          options: {
-            chdSplitBin: splitBin,
-            signal: abort.signal,
-            onProgress: (event) => {
-              if (runId !== runIdRef.current) return;
-              const nested = isNestedExtract(event);
-              setProgress((previous) => nextProgress(previous, nested ? nestedLabel : label, event.percent));
-            },
+        const result = await extractFile(localizer, {
+          companions,
+          file,
+          onProgress: (event) => {
+            if (runId !== runIdRef.current) return;
+            const nested = isNestedExtract(event);
+            setProgress((previous) => nextProgress(previous, nested ? nestedLabel : label, event.percent));
           },
+          signal: abort.signal,
+          splitBin,
         });
-        if (!result) throw new Error(localizer.message("ui.extract.unavailable"));
         if (runId !== runIdRef.current) {
           await Promise.all(result.outputs.map((output) => output.dispose()));
           return;
@@ -109,7 +161,7 @@ const useExtractSession = (localizer: Localizer) => {
         setOutputs(result.outputs);
         setWarnings(result.warnings ?? []);
       } catch (cause) {
-        if (!abort.signal.aborted && runId === runIdRef.current) setError(extractErrorMessage(localizer, cause, file));
+        if (isActiveRun(abort.signal, runId, runIdRef)) setError(extractErrorMessage(localizer, cause, file));
       } finally {
         if (runId === runIdRef.current) {
           abortRef.current = null;
@@ -137,15 +189,10 @@ const useExtractSession = (localizer: Localizer) => {
       setProgress({ label: localizer.message("ui.extract.readingTracks", { name: file.name }), percent: null });
       let askSplit = false;
       try {
-        const { browserRuntime } = await import("../platform/browser/workflow-runtime.ts");
-        const probe = browserRuntime.compression.probe;
-        if (!probe) throw new Error(localizer.message("ui.extract.readUnavailable"));
-        const normal = await probe({ source: file, options: { signal: abort.signal } });
-        const split = await probe({ source: file, options: { chdSplitBin: true, signal: abort.signal } });
+        askSplit = await probeTrackSplit(localizer, file, abort.signal);
         if (runId !== runIdRef.current) return;
-        askSplit = binCount(split.entries) > 1 && binCount(split.entries) > binCount(normal.entries);
       } catch (cause) {
-        if (!abort.signal.aborted && runId === runIdRef.current) setError(extractErrorMessage(localizer, cause, file));
+        if (isActiveRun(abort.signal, runId, runIdRef)) setError(extractErrorMessage(localizer, cause, file));
         return;
       } finally {
         if (runId === runIdRef.current) {
@@ -185,6 +232,13 @@ const useExtractSession = (localizer: Localizer) => {
     setError(localizer.message("ui.extract.cancelled"));
   };
 
+  const saveSingleOutput = async (output: PublicOutput, name: string | undefined, interactive: boolean) => {
+    const saving = outputRef.current;
+    const fileName = name || output.fileName;
+    await output.saveAs({ fileName, interactive });
+    if (outputRef.current === saving) setSavedName(fileName);
+  };
+
   // One file downloads under its own name, or `names.single` when given. Several files download together as
   // one uncompressed ZIP named `names.zip`. The ZIP's write also saves it, not interactively. `downloadZip`
   // saves it again (#1893). A download no tap started MUST pass `interactive: false`.
@@ -198,9 +252,7 @@ const useExtractSession = (localizer: Localizer) => {
     try {
       const [single] = chosen;
       if (chosen.length === 1 && single) {
-        const fileName = names.single || single.fileName;
-        await single.saveAs({ fileName, interactive });
-        if (outputRef.current === saving) setSavedName(fileName);
+        await saveSingleOutput(single, names.single, interactive);
         return;
       }
       const label = localizer.message("ui.extract.creatingZip", { name: names.zip });
@@ -209,23 +261,14 @@ const useExtractSession = (localizer: Localizer) => {
         fileName: names.zip,
         onKept: () => keepFor(key),
         write: async (signal) => {
-          const { browserRuntime } = await import("../platform/browser/workflow-runtime.ts");
-          const result = await browserRuntime.compression.create?.({
-            entries: chosen.map((output) => ({ filePath: output.path, filename: outputPath(output) })),
-            format: "zip",
-            options: {
-              onProgress: (event) => {
-                if (!signal.aborted) setZipProgress((previous) => nextProgress(previous, label, event.percent));
-              },
-              outputName: names.zip,
-              preservePaths: true,
-              signal,
-              zipCodec: "store",
+          const archive = await createOutputsZip(localizer, {
+            chosen,
+            onProgress: (event) => {
+              if (!signal.aborted) setZipProgress((previous) => nextProgress(previous, label, event.percent));
             },
+            outputName: names.zip,
+            signal,
           });
-          if (!result) throw new Error(localizer.message("ui.extract.zipUnavailable"));
-          const archive = "output" in result ? result.output : result;
-          if (!archive) throw new Error(localizer.message("ui.extract.zipNotCreated"));
           setZipProgress(null);
           return archive;
         },

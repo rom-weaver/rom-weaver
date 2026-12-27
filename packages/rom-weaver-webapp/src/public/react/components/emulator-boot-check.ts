@@ -251,6 +251,16 @@ const captureBootFrame = async (
   return { frames, reason: "blank-frame", samples, status: "blank" };
 };
 
+/** Whether the player or its core has reported that the game cannot start, with the core's detail if it gave one. */
+const readStartFailure = (
+  emulator: EmulatorInstance | undefined,
+  bootFailureOf: SampleOptions["bootFailureOf"],
+): { detail?: string } | undefined => {
+  if (emulator?.failedToStart) return {};
+  const detail = bootFailureOf?.();
+  return detail ? { detail } : undefined;
+};
+
 const sampleUntilDeadline = async ({
   bootFailureOf,
   clock,
@@ -268,10 +278,9 @@ const sampleUntilDeadline = async ({
   let loaded = false;
   while (clock.now() < deadline) {
     const emulator = emulatorOf();
-    if (emulator) loaded = true;
-    if (emulator?.failedToStart) return { frames, reason: "failed-to-start", samples, status: "blank" };
-    const bootFailure = bootFailureOf?.();
-    if (bootFailure) return { detail: bootFailure, frames, reason: "failed-to-start", samples, status: "blank" };
+    loaded = loaded || !!emulator;
+    const failure = readStartFailure(emulator, bootFailureOf);
+    if (failure) return { ...failure, frames, reason: "failed-to-start", samples, status: "blank" };
     frames = readFrameCount(emulator);
     const screenshot = emulator?.gameManager?.screenshot;
     if (clock.isStopped() || !(emulator && frames >= minFrames && screenshot)) {
@@ -295,8 +304,9 @@ const sampleUntilDeadline = async ({
     if (clock.now() >= deadline) break;
     await sleep(Math.min(sampleIntervalMs, Math.max(0, deadline - clock.now())), signal);
   }
-  if (samples > 0) return { frames, reason: "blank-frame", samples, status: "blank" };
-  return { frames, loaded, status: "timeout" };
+  return samples > 0
+    ? { frames, reason: "blank-frame", samples, status: "blank" }
+    : { frames, loaded, status: "timeout" };
 };
 
 /**

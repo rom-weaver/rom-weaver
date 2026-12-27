@@ -158,6 +158,25 @@ const assertPlayable3ds = async (core: string | undefined, read: ReadRange) => {
 
 const baseName = (fileName: string) => fileName.replace(/^.*[\\/]/, "").toLowerCase();
 
+const createReleaseOnce = (dispose: () => Promise<void>) => {
+  let released: Promise<void> | undefined;
+  return () => {
+    released ??= dispose().catch(() => undefined);
+    return released;
+  };
+};
+
+type CueSheet = { files: string[]; tracks: string[] };
+type ReadOutput = (output: ArchiveOutput) => Promise<Blob>;
+
+const readCueSheet = async (cue: ArchiveOutput, readOutput: ReadOutput): Promise<CueSheet> => {
+  const lines = (await (await readOutput(cue)).text()).split(/\r?\n/).map((line) => line.trim());
+  return {
+    files: lines.flatMap((line) => line.match(/^FILE\s+"?(.+?)"?\s+\S+$/i)?.[1] ?? []).map(baseName),
+    tracks: lines.flatMap((line) => line.match(/^TRACK\s+\d+\s+(\S+)$/i)?.[1] ?? []),
+  };
+};
+
 /**
  * EmulatorJS pairs a lone `.bin` with an invented `MODE1/2352` cue sheet, so a
  * disc whose extracted cue holds a single 2048-byte data track MUST reach the
@@ -167,19 +186,88 @@ const baseName = (fileName: string) => fileName.replace(/^.*[\\/]/, "").toLowerC
 const cookedBinIsoName = async (
   chosen: ArchiveOutput,
   outputs: readonly ArchiveOutput[],
-  readOutput: (output: ArchiveOutput) => Promise<Blob>,
+  readOutput: ReadOutput,
 ): Promise<string | undefined> => {
   if (!/\.bin$/i.test(chosen.fileName)) return undefined;
   const cue = outputs.find((output) => /\.cue$/i.test(output.fileName));
   if (!cue) return undefined;
-  const lines = (await (await readOutput(cue)).text()).split(/\r?\n/).map((line) => line.trim());
-  const files = lines.flatMap((line) => line.match(/^FILE\s+"?(.+?)"?\s+\S+$/i)?.[1] ?? []);
-  const tracks = lines.flatMap((line) => line.match(/^TRACK\s+\d+\s+(\S+)$/i)?.[1] ?? []);
+  const { files, tracks } = await readCueSheet(cue, readOutput);
   const [file] = files;
   const [track] = tracks;
   if (files.length !== 1 || tracks.length !== 1 || !file || !track) return undefined;
-  if (baseName(file) !== baseName(chosen.fileName) || !/^MODE[12]\/2048$/i.test(track)) return undefined;
+  if (file !== baseName(chosen.fileName) || !/^MODE[12]\/2048$/i.test(track)) return undefined;
   return chosen.fileName.replace(/\.bin$/i, ".iso");
+};
+
+/** Cores that play a disc's CD audio only when they get its cue sheet with the tracks. */
+const CUE_SHEET_CORES: ReadonlySet<string> = new Set(["psx", "segaSaturn"]);
+
+/**
+ * The cue sheet and track files of the disc that holds `chosen`, when its core needs them and it has more than one
+ * track. Returns `undefined` for another core, a single-track disc, or a sheet that names a file the extract did not
+ * produce.
+ */
+const multiTrackDisc = async (
+  core: string | undefined,
+  chosen: ArchiveOutput,
+  outputs: readonly ArchiveOutput[],
+  readOutput: ReadOutput,
+) => {
+  if (!(core && CUE_SHEET_CORES.has(core))) return undefined;
+  for (const cue of outputs.filter((output) => /\.cue$/i.test(output.fileName))) {
+    const { files, tracks } = await readCueSheet(cue, readOutput);
+    if (tracks.length < 2) continue;
+    // The sheet names the stored files. `fileName` drops "(Track 1)" from a split disc's first track.
+    if (!files.includes(baseName(chosen.path))) continue;
+    const names = [...new Set(files)];
+    const found = names.flatMap((name) => outputs.find((output) => baseName(output.path) === name) ?? []);
+    return found.length === names.length ? { cue, tracks: found } : undefined;
+  }
+  return undefined;
+};
+
+type ExtractedRom = {
+  chosen: ArchiveOutput;
+  outputs: readonly ArchiveOutput[];
+  core: string | undefined;
+  platform: string | undefined;
+  /** The platform a CHD's own probe named, for a disc whose extracted track names none. */
+  chdPlatform: string | undefined;
+  romFileName: string;
+  /** The name of the file the ROM was extracted from. */
+  sourceName: string;
+  saveName: string;
+};
+
+/**
+ * The file the player gets for an extracted ROM. The core takes one file, so a disc with audio tracks reaches it as a
+ * ZIP of its cue sheet and track files: a lone BIN has no track list, and the core plays no CD audio from it. `kept`
+ * is the output that file reads from, which the caller MUST NOT dispose with the others.
+ */
+const playableExtract = async (
+  api: BrowserApi,
+  extract: ExtractedRom,
+  options: NonNullable<Parameters<BrowserApi["prepareEmulatorDisc"]>[3]>,
+) => {
+  const { chosen, outputs, core, platform, chdPlatform, romFileName, sourceName, saveName } = extract;
+  const disc = await multiTrackDisc(core, chosen, outputs, api.getIngestOutputBlob);
+  if (disc) {
+    const bundle = await api.prepareEmulatorDisc(disc.cue, disc.tracks, saveName, options);
+    return {
+      kept: undefined,
+      rom: {
+        ...bundle,
+        // A stored disc bundle MUST report its unpacked size, or the player keeps the file it was made from.
+        expandedSizeBytes: [disc.cue, ...disc.tracks].reduce((total, { size }) => total + size, 0),
+        fileName: `${sourceName.trim().replace(/\.[^./]+$/, "")}.zip`,
+        platform: platform ?? chdPlatform,
+      },
+    };
+  }
+  const extracted = await api.getIngestOutputFile(chosen);
+  await assertPlayable3ds(getEmulatorJsCore(platform, romFileName), readBlobRange(extracted));
+  const release = createReleaseOnce(() => chosen.dispose());
+  return { kept: chosen, rom: { blob: extracted, fileName: romFileName, release } };
 };
 
 /**
@@ -301,14 +389,6 @@ type LoadedEmulatorRom = {
    * the game plays. The caller MUST keep `blob` readable until the game is closed, then call this once.
    */
   release?: () => Promise<void>;
-};
-
-const createReleaseOnce = (dispose: () => Promise<void>) => {
-  let released: Promise<void> | undefined;
-  return () => {
-    released ??= dispose().catch(() => undefined);
-    return released;
-  };
 };
 
 /** Release the stored file behind a loaded ROM that the caller will not play. */
@@ -439,18 +519,31 @@ const readEmulatorRom = async (
       return await loadArchivedChd(chosen, archived, options);
     }
     const romFileName = (await cookedBinIsoName(chosen, outputs, getIngestOutputBlob)) ?? chosen.fileName;
-    const extracted = await getIngestOutputFile(chosen);
-    await assertPlayable3ds(getEmulatorJsCore(platform, romFileName), readBlobRange(extracted));
+    const core = getEmulatorJsCore(platform ?? chd?.platform, romFileName);
     const identity = sharedSaveIdentity(
-      getEmulatorJsCore(platform ?? chd?.platform, romFileName),
+      core,
       chd ? chd.discId : chosen.checksums?.[DISC_ID_ALGORITHM],
       checksum,
       // Archived discs played as they were for a while, with their saves under the CHD's payload SHA-1.
       options.archivedChd ? chdPayloadSha1(chd) : undefined,
     );
-    kept = chosen;
-    const release = createReleaseOnce(() => chosen.dispose());
-    return { blob: extracted, ...identity, fileName: romFileName, release, ...(platform ? { platform } : {}) };
+    // The save ID stays that of the chosen file, also for a disc that plays as a ZIP, so earlier saves are found.
+    const playable = await playableExtract(
+      api,
+      {
+        chosen,
+        outputs,
+        core,
+        platform,
+        chdPlatform: chd?.platform,
+        romFileName,
+        sourceName: fileName,
+        saveName: identity.checksum,
+      },
+      { onProgress, signal: options.signal },
+    );
+    kept = playable.kept;
+    return { ...identity, ...(platform ? { platform } : {}), ...playable.rom };
   } finally {
     await releaseOutputs();
   }

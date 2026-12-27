@@ -21,6 +21,20 @@ const FixGuideLink = ({ section }: { section: keyof typeof FIX_GUIDE_SECTIONS })
   );
 };
 
+const getRecoveryAdvice = (code: string | undefined) => {
+  switch (code) {
+    case "OUT_OF_MEMORY":
+      return "memory";
+    case "ARCHIVE_DEPTH_EXCEEDED":
+      return "archiveDepth";
+    case "SELECTION_NOT_FOUND":
+    case "NO_SELECTABLE_CANDIDATE":
+      return "selection";
+    default:
+      return null;
+  }
+};
+
 /**
  * Display coded workflow errors with recovery guidance. The workflow code comes from `code`, else from the
  * `CODE: ` prefix `formatCodedErrorForDisplay` writes; engine failures carry theirs from the Rust error code.
@@ -38,7 +52,6 @@ const WorkflowErrorMessage = ({
   const localizer = useUiLocalizer();
   const assetBaseUrl = useRomWeaverAssetBaseUrl();
   const code = getDisplayedErrorCode(message, codeProp);
-  const archiveDepth = code === "ARCHIVE_DEPTH_EXCEEDED";
   const memory = code === "OUT_OF_MEMORY";
   const storageFull = code ? code === "STORAGE_FULL" : STORAGE_FULL_MESSAGE_REGEX.test(message);
   if (code === "ARCHIVE_READ_FAILED") {
@@ -52,13 +65,7 @@ const WorkflowErrorMessage = ({
       </>
     );
   }
-  const recovery = memory
-    ? "memory"
-    : archiveDepth
-      ? "archiveDepth"
-      : code === "SELECTION_NOT_FOUND" || code === "NO_SELECTABLE_CANDIDATE"
-        ? "selection"
-        : null;
+  const recovery = getRecoveryAdvice(code);
   return (
     <>
       {message}

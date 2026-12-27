@@ -26,7 +26,8 @@ on:
   # Rust input changed since the last green nightly, so a quiet day costs one
   # `Changes` job.
   schedule:
-    - cron: "41 5 * * *"
+    # In the evening, for 3 AM Eastern: see scripts/ci/wait-until-night.mjs.
+    - cron: "37 0 * * *"
 
 # Least privilege: most of this workflow only reads the repo. The deploy job
 # widens its own permissions rather than granting them workflow-wide.
@@ -45,8 +46,9 @@ jobs:
   changes:
     name: Changes
     runs-on: ubuntu-24.04
-    # A cold identify-data cache rebuilds the packs here; see below.
-    timeout-minutes: 30
+    # A cold identify-data cache rebuilds the packs here; see below. The nightly also waits
+    # here for up to 5 hours, until 3 AM Eastern.
+    timeout-minutes: ${{ github.event_name == 'schedule' && 330 || 30 }}
     permissions:
       contents: read
       # The nightly reads its own run history to find the last green nightly.
@@ -94,6 +96,10 @@ jobs:
       # the history between them. The base is fetched by SHA below.
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Wait until 3 AM Eastern
+        if: github.event_name == 'schedule' && github.run_attempt == 1
+        run: node scripts/ci/wait-until-night.mjs
 
       # A matrix can only be fed by an upstream job's output, so the shared
       # target list is resolved here rather than in the job that consumes it.

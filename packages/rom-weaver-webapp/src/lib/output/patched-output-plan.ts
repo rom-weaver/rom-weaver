@@ -52,6 +52,33 @@ const resolveChdCreateMode = (
   return chdOutputMode || "auto";
 };
 
+const createChdPlanFields = ({
+  chdOutputMode,
+  patchedFileName,
+  resolveChdCodecMode,
+  resolveChdCompressionCodecs,
+  romFile,
+}: Pick<
+  CreatePatchedOutputPlanInput,
+  "chdOutputMode" | "patchedFileName" | "resolveChdCodecMode" | "resolveChdCompressionCodecs" | "romFile"
+>) => {
+  const inputFileName = getCompressionIntermediateFileName(patchedFileName, "chd", romFile, {
+    chdOutputMode: chdOutputMode || undefined,
+  });
+  const createMode = resolveChdCreateMode(romFile, chdOutputMode);
+  const codecMode =
+    typeof resolveChdCodecMode === "function" ? resolveChdCodecMode(inputFileName, createMode) : createMode;
+  return {
+    chdCodecMode: codecMode,
+    chdCompressionCodecs:
+      typeof resolveChdCompressionCodecs === "function" ? resolveChdCompressionCodecs(codecMode) : null,
+    chdCreateMode: createMode,
+    chdCuePath: romFile?.metadata?.cuePath,
+    chdSourceMode: isLooseChdAutoSource(romFile || {}) ? undefined : chdModeFromMetadata(romFile?.metadata),
+    inputFileName: inputFileName,
+  };
+};
+
 const createPatchedOutputPlan = ({
   romFile,
   patchedFileName,
@@ -84,21 +111,17 @@ const createPatchedOutputPlan = ({
     });
   }
   if (compression === "chd") {
-    const inputFileName = getCompressionIntermediateFileName(patchedFileName, "chd", romFile, {
-      chdOutputMode: chdOutputMode || undefined,
-    });
-    const createMode = resolveChdCreateMode(romFile, chdOutputMode);
-    const codecMode =
-      typeof resolveChdCodecMode === "function" ? resolveChdCodecMode(inputFileName, createMode) : createMode;
-    return Object.assign({}, basePlan, {
-      chdCodecMode: codecMode,
-      chdCompressionCodecs:
-        typeof resolveChdCompressionCodecs === "function" ? resolveChdCompressionCodecs(codecMode) : null,
-      chdCreateMode: createMode,
-      chdCuePath: romFile?.metadata?.cuePath,
-      chdSourceMode: isLooseChdAutoSource(romFile || {}) ? undefined : chdModeFromMetadata(romFile?.metadata),
-      inputFileName: inputFileName,
-    });
+    return Object.assign(
+      {},
+      basePlan,
+      createChdPlanFields({
+        chdOutputMode,
+        patchedFileName,
+        resolveChdCodecMode,
+        resolveChdCompressionCodecs,
+        romFile,
+      }),
+    );
   }
   if (compression === "rvz") {
     return Object.assign({}, basePlan, {

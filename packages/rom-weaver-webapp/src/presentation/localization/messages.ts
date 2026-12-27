@@ -1068,7 +1068,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.create.tutorial.output.tryIt": msg({
     id: "ui.create.tutorial.output.tryIt",
-    message: "Press Create & download. The guide closes when the download starts.",
+    message: "Press Create & download patch. The guide closes when the download starts.",
   }),
   "ui.create.tutorial.swap": msg({ id: "ui.create.tutorial.swap", message: "Swap" }),
   "ui.create.tutorial.archive": msg({ id: "ui.create.tutorial.archive", message: "Archive" }),
@@ -1153,6 +1153,15 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.test.saveUnread.detail",
     message:
       "Any stored save is unchanged. If there is one, an in-game save you make now is kept beside it in Saves & storage. Load the game again to retry.",
+  }),
+  "ui.test.cardSetAside.summary": msg({
+    id: "ui.test.cardSetAside.summary",
+    message: "The stored memory card was the wrong size, so the game started with a new one.",
+  }),
+  "ui.test.cardSetAside.detail": msg({
+    id: "ui.test.cardSetAside.detail",
+    message:
+      "The old card is kept in Saves & storage as “PlayStation 2 memory card (wrong size)”. The new card saves as usual.",
   }),
   "ui.test.saveNotStored.summary": msg({
     id: "ui.test.saveNotStored.summary",

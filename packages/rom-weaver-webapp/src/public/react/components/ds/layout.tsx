@@ -124,6 +124,71 @@ const InfoPopover = ({ title, children }: { title?: string; children: ReactNode 
   );
 };
 
+type FormatEntry = { format: string; key: string };
+
+/** The format pills as reed lanes: a short list repeats to fill one lane, a longer one splits over two. */
+const getFormatRows = (formats: readonly string[]): FormatEntry[][] => {
+  if (formats.length < 4) {
+    const row: FormatEntry[] = [];
+    for (let repeat = 0; repeat < 12 / formats.length; repeat += 1) {
+      for (const format of formats) row.push({ format, key: `${repeat}-${format}` });
+    }
+    return [row];
+  }
+  const formatSplit = Math.ceil(formats.length / 2);
+  const entries = formats.map((format) => ({ format, key: format }));
+  return [entries.slice(0, formatSplit), entries.slice(formatSplit)];
+};
+
+const FormatLanes = ({ formats, laneRef }: { formats: readonly string[]; laneRef: Ref<HTMLSpanElement> }) => (
+  <span aria-hidden="true" className="formats" ref={laneRef}>
+    {getFormatRows(formats).map((row) => (
+      <span className="formats-lane" key={row.map((entry) => entry.format).join("|")}>
+        <span className="formats-track">
+          {[0, 1].map((copy) => (
+            <span className="formats-set" key={copy}>
+              {row.map(({ format, key }) => (
+                <span className="fmt mono" key={key}>
+                  {format}
+                </span>
+              ))}
+            </span>
+          ))}
+        </span>
+      </span>
+    ))}
+  </span>
+);
+
+const DropLabel = ({
+  label,
+  labelCoarse,
+  reading,
+  readingLabel,
+}: {
+  label: ReactNode;
+  labelCoarse?: ReactNode;
+  reading: boolean;
+  readingLabel?: ReactNode;
+}) => {
+  const localizer = useUiLocalizer();
+  if (reading) return <span>{readingLabel ?? localizer.message("ui.drop.readingFolder")}</span>;
+  if (!labelCoarse) return <span>{label}</span>;
+  return (
+    <>
+      <span className="pointer-copy fine">{label}</span>
+      <span className="pointer-copy coarse">{labelCoarse}</span>
+    </>
+  );
+};
+
+const DropHints = ({ hint, hintCoarse }: { hint?: ReactNode; hintCoarse?: ReactNode }) => (
+  <>
+    {hint ? <span className="hint fine">{hint}</span> : null}
+    {hintCoarse ? <span className="hint coarse">{hintCoarse}</span> : null}
+  </>
+);
+
 /**
  * Drag-and-drop / click-to-browse file affordance backed by a hidden file
  * input. `big` is the hero (empty-state) variant with optional format pills;
@@ -205,20 +270,6 @@ const DropZone = ({
       window.removeEventListener("dragend", clear, true);
     };
   }, [dragging]);
-  const formatSplit = Math.ceil((formats?.length || 0) / 2);
-  const formatRows: { format: string; key: string }[][] = [];
-  if (formats?.length) {
-    if (formats.length < 4) {
-      const row: { format: string; key: string }[] = [];
-      for (let repeat = 0; repeat < 12 / formats.length; repeat += 1) {
-        for (const format of formats) row.push({ format, key: `${repeat}-${format}` });
-      }
-      formatRows.push(row);
-    } else {
-      const entries = formats.map((format) => ({ format, key: format }));
-      formatRows.push(entries.slice(0, formatSplit), entries.slice(formatSplit));
-    }
-  }
 
   const emit = (list: FileList | null) => {
     if (!list || list.length === 0) return;
@@ -230,43 +281,13 @@ const DropZone = ({
 
   // The drop instruction. In the hero it sits below the fell line as the woven
   // cloth; in the compact add-row it rides inline in the button.
-  const renderLabelBody = () =>
-    reading ? (
-      <span>{readingLabel ?? localizer.message("ui.drop.readingFolder")}</span>
-    ) : labelCoarse ? (
-      <>
-        <span className="pointer-copy fine">{label}</span>
-        <span className="pointer-copy coarse">{labelCoarse}</span>
-      </>
-    ) : (
-      <span>{label}</span>
-    );
+  const labelBody = <DropLabel label={label} labelCoarse={labelCoarse} reading={reading} readingLabel={readingLabel} />;
   const mainNode = (
     <span className={join("main", big ? "bead" : "btnish")}>
       {reading ? <span aria-hidden="true" className="spinner" /> : <Upload aria-hidden="true" />}
-      {big ? heroAction : renderLabelBody()}
+      {big ? heroAction : labelBody}
     </span>
   );
-  const formatsNode =
-    big && formats?.length ? (
-      <span aria-hidden="true" className="formats" ref={formatsRef}>
-        {formatRows.map((row) => (
-          <span className="formats-lane" key={row.map((entry) => entry.format).join("|")}>
-            <span className="formats-track">
-              {[0, 1].map((copy) => (
-                <span className="formats-set" key={copy}>
-                  {row.map(({ format, key }) => (
-                    <span className="fmt mono" key={key}>
-                      {format}
-                    </span>
-                  ))}
-                </span>
-              ))}
-            </span>
-          </span>
-        ))}
-      </span>
-    ) : null;
 
   // A <label> wrapping the hidden file input is natively clickable and
   // keyboard-accessible (focus lands on the input), so no role/tabindex needed.
@@ -321,15 +342,14 @@ const DropZone = ({
           </div>
           {/* woven cloth below the fell: the drop instruction, then the format reed */}
           <div className="drop-base">
-            <span className="drop-belowlabel">{renderLabelBody()}</span>
-            {formatsNode}
+            <span className="drop-belowlabel">{labelBody}</span>
+            {formats?.length ? <FormatLanes formats={formats} laneRef={formatsRef} /> : null}
           </div>
         </>
       ) : (
         <>
           {mainNode}
-          {hint ? <span className="hint fine">{hint}</span> : null}
-          {hintCoarse ? <span className="hint coarse">{hintCoarse}</span> : null}
+          <DropHints hint={hint} hintCoarse={hintCoarse} />
         </>
       )}
       <input

@@ -794,6 +794,48 @@ const settleSelectedPacks = async (
   };
 };
 
+/** The systems behind the slugs the hints selected. A slug the index does not list is only logged. */
+const hintedSystems = (
+  hints: IdentifyPackHints,
+  selected: readonly string[],
+  index: IdentifyIndex,
+  catalog: IdentifyCatalog | undefined,
+): IdentifySystem[] => {
+  const systems: IdentifySystem[] = [];
+  const unmatched: string[] = [];
+  for (const slug of selected) {
+    const system = systemForSlug(index, catalog, slug);
+    if (!system) {
+      unmatched.push(slug);
+      continue;
+    }
+    systems.push(system);
+  }
+  logger.debug("identify pack selection", {
+    hints: [hints.platform ? `platform=${hints.platform}` : "", hints.fileName ? `file=${hints.fileName}` : ""]
+      .filter(Boolean)
+      .join(" "),
+    selected: selected.join(" "),
+    source: "hints",
+    ...(unmatched.length ? { unmatched: unmatched.join(" ") } : {}),
+  });
+  return systems;
+};
+
+const cartridgeFallbackSystems = (index: IdentifyIndex): IdentifySystem[] => {
+  // Generic cartridge files often have no useful extension or header. Keep
+  // the bounded cartridge fallback, but do not load every optical pack.
+  const systems = index.systems.filter((system) => CARTRIDGE_FALLBACK_SLUGS.has(system.slug));
+  // Optional packs in the fallback set may be skipped offline; any other
+  // pack failure fails the lookup. Name the set that is about to be fetched.
+  logger.debug("identify pack selection", {
+    packs: systems.length,
+    selected: systems.map((system) => system.slug).join(" "),
+    source: "cartridge-fallback",
+  });
+  return systems;
+};
+
 /**
  * Load the packs an input could match. Throws {@link IdentifyDataUnavailableError}
  * when the database - not the ROM - is the problem.
@@ -816,38 +858,7 @@ const loadIdentifyPackSelection = async (
     logger.debug("checksum router selected no pack", { digests: digests.join(" ") });
     return { packs: [] };
   }
-  let systems: IdentifySystem[];
-  if (selected.length) {
-    systems = [];
-    const unmatched: string[] = [];
-    for (const slug of selected) {
-      const system = systemForSlug(index, catalog, slug);
-      if (!system) {
-        unmatched.push(slug);
-        continue;
-      }
-      systems.push(system);
-    }
-    logger.debug("identify pack selection", {
-      hints: [hints.platform ? `platform=${hints.platform}` : "", hints.fileName ? `file=${hints.fileName}` : ""]
-        .filter(Boolean)
-        .join(" "),
-      selected: selected.join(" "),
-      source: "hints",
-      ...(unmatched.length ? { unmatched: unmatched.join(" ") } : {}),
-    });
-  } else {
-    // Generic cartridge files often have no useful extension or header. Keep
-    // the bounded cartridge fallback, but do not load every optical pack.
-    systems = index.systems.filter((system) => CARTRIDGE_FALLBACK_SLUGS.has(system.slug));
-    // Optional packs in the fallback set may be skipped offline; any other
-    // pack failure fails the lookup. Name the set that is about to be fetched.
-    logger.debug("identify pack selection", {
-      packs: systems.length,
-      selected: systems.map((system) => system.slug).join(" "),
-      source: "cartridge-fallback",
-    });
-  }
+  const systems = selected.length ? hintedSystems(hints, selected, index, catalog) : cartridgeFallbackSystems(index);
   if (!systems.length) {
     logger.error("identify index lists no usable database", {
       indexSystems: index.systems.length,

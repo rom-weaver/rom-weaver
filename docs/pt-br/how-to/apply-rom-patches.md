@@ -59,19 +59,19 @@ Depois de mudar a ordem, abra **Verificações** de novo. Um patch pode ter sido
 
 ## Se a ROM não corresponder
 
-O cartão mostra **As verificações falharam**, e a aplicação fica bloqueada. As causas mais comuns são:
+O cartão mostra **Este patch precisa de outra ROM**, e a aplicação fica bloqueada. As causas mais comuns são:
 
 - região ou revisão diferente da que o autor usou;
 - ROM que já recebeu outro patch;
 - cabeçalho de copiador sobrando ou faltando em uma ROM de Super Nintendo;
 - patches na ordem errada.
 
-Compare o valor **Calculado** com o **Esperado** e troque a ROM. **Aplicar mesmo assim** ignora a verificação, mas não conserta a ROM. Se o cartão mostrar **O arquivo de patch está danificado**, baixe o patch de novo.
+O cartão informa o que o patch **Precisa de** e o que **Você adicionou**. Selecione **Escolher outra ROM** para trocá-la. **Aplicar o patch mesmo assim** ignora a verificação, mas não conserta a ROM. Se o cartão mostrar **O arquivo de patch está danificado**, baixe o patch de novo.
 
 [Corrigir erros de checksum (em inglês)](../../how-to/fix-checksum-errors.md) trata de cada causa em ordem.
 
 ## Testar o resultado
 
-Escolha **Abrir na aba Testar** para jogar a ROM modificada no navegador ou abra-a no seu emulador. Teste as partes que o patch altera: chegar à tela de título não prova que tudo funciona.
+Escolha **Jogar** para testar a ROM modificada no navegador ou abra-a no seu emulador. Teste as partes que o patch altera: chegar à tela de título não prova que tudo funciona.
 
 O [guia completo (em inglês)](../../how-to/apply-rom-patches.md) cobre trapaças, patches de Dreamcast, áudio MSU-1 e a criação de um patch combinado.

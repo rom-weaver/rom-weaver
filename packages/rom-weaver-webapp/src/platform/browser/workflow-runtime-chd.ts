@@ -132,6 +132,265 @@ const collectCueSidecarPaths = async (cuePath: string): Promise<string[]> => {
   return uniqueNonEmptyStrings(sidecarPaths);
 };
 
+type ChdCreateInput = Parameters<NonNullable<RomSpecificRuntimeAdapter["createChd"]>>[0];
+type ChdTraceContext = Pick<ChdCreateInput, "logLevel" | "onLog">;
+type StagedChdSource = Awaited<ReturnType<RuntimeWorkerIo["stageSource"]>>;
+
+const stageChdImageSources = async (
+  workerIo: RuntimeWorkerIo,
+  imageFiles: ChdCreateInput["imageFiles"],
+  trace: ChdTraceContext,
+): Promise<StagedChdSource[]> => {
+  if (!imageFiles?.length) return [];
+  return workerIo.stageSources(
+    imageFiles.map((entry, index) => ({
+      fallbackFileName: entry.fileName || `track-${index + 1}.bin`,
+      pathPrefix: `${CHD_ROM_SPECIFIC_FORMAT.pathPrefix.sidecar}-${index + 1}`,
+      scope: CHD_ROM_SPECIFIC_FORMAT.scope,
+      source: entry.source,
+      trace,
+    })),
+  );
+};
+
+// Rewrite a staged `.cue` or `.gdi` so its track references name the separately staged track files.
+const pointSheetAtStagedTracks = async (
+  sheetPath: string,
+  stagedImageSources: StagedChdSource[],
+  imageFiles: ChdCreateInput["imageFiles"],
+): Promise<void> => {
+  const isGdi = /\.gdi$/i.test(sheetPath);
+  if (!(isGdi || /\.cue$/i.test(sheetPath))) return;
+  if (!isGdi && stagedImageSources.length === 1) {
+    // The cue is the main input and its track staged separately. Staging can land the track on
+    // a collision-suffixed path (e.g. `disc-2.bin`) that no longer matches the name the cue
+    // references, so point the cue at the staged file or the disc-layout read fails with
+    // "No such file or directory (os error 44)".
+    const stagedImagePath = stagedImageSources[0]?.filePath || "";
+    if (stagedImagePath)
+      await rewriteStagedCue(sheetPath, (contents) => replaceCuePatchFileName(contents, stagedImagePath));
+    return;
+  }
+  const stagedTracks = new Map(
+    stagedImageSources.map((entry, index) => [
+      getPathBaseName(imageFiles?.[index]?.fileName || entry.fileName).toLowerCase(),
+      entry.filePath,
+    ]),
+  );
+  const replaceReferences = isGdi ? replaceGdiFileReferences : replaceCueFileReferences;
+  await rewriteStagedCue(sheetPath, (contents) =>
+    replaceReferences(contents, (name) => stagedTracks.get(getPathBaseName(name).toLowerCase())),
+  );
+};
+
+const isolateStagedCue = async (
+  stagedCuePath: string,
+  isolatedRootPath: string,
+  trace: ChdTraceContext,
+): Promise<string> => {
+  const isolatedCuePath = joinPath(isolatedRootPath, getPathBaseName(stagedCuePath, "disc.cue"));
+  await writeTextToBrowserVfs(isolatedCuePath, await readStagedCueText(stagedCuePath));
+  emitBrowserWorkflowTrace(trace, "chd cue isolated from staged siblings", {
+    cuePath: isolatedCuePath,
+    stagedCuePath,
+  });
+  return isolatedCuePath;
+};
+
+const hydrateCueSidecars = async (cuePath: string, stagedInputPaths: string[], trace: ChdTraceContext) => {
+  const sidecarPaths = await collectCueSidecarPaths(cuePath);
+  for (const sidecarPath of sidecarPaths) {
+    if (!stagedInputPaths.includes(sidecarPath)) stagedInputPaths.push(sidecarPath);
+  }
+  emitBrowserWorkflowTrace(trace, "chd cue sidecars hydrated", { cuePath, sidecarPaths });
+};
+
+// Resolve the path the engine compresses: the source itself, or the disc sheet once it names its staged
+// tracks. Every file the engine must see is added to `stagedInputPaths`.
+const prepareChdInputSheet = async ({
+  cueFilePath,
+  imageFiles,
+  isolatedRootPath,
+  requestedMode,
+  sourcePath,
+  stagedImageSources,
+  stagedInputPaths,
+  trace,
+}: Pick<ChdCreateInput, "cueFilePath" | "imageFiles"> & {
+  isolatedRootPath: string;
+  requestedMode: string;
+  sourcePath: string;
+  stagedImageSources: StagedChdSource[];
+  stagedInputPaths: string[];
+  trace: ChdTraceContext;
+}): Promise<string> => {
+  let chdInputPath = sourcePath;
+  const normalizedCueFilePath = String(cueFilePath || "").trim();
+  if (normalizedCueFilePath) {
+    if (!stagedInputPaths.includes(normalizedCueFilePath)) stagedInputPaths.push(normalizedCueFilePath);
+    chdInputPath = normalizedCueFilePath;
+    if (sourcePath !== normalizedCueFilePath) {
+      await rewriteStagedCue(normalizedCueFilePath, (contents) => replaceCuePatchFileName(contents, sourcePath));
+    }
+  } else if (stagedImageSources.length > 0) {
+    await pointSheetAtStagedTracks(chdInputPath, stagedImageSources, imageFiles);
+  }
+  // A cue now pointing at its staged tracks by absolute path is compressed from a private directory:
+  // GD-ROM layout reads prefer a `.gdi` of the same stem beside the cue, and the shared staging
+  // directory can still hold another disc's retained `disc-2.gdi` whose tracks are gone. A `cd`
+  // layout never looks for that `.gdi`, so it keeps the staged cue.
+  if (
+    requestedMode !== "cd" &&
+    /\.cue$/i.test(chdInputPath) &&
+    !normalizedCueFilePath &&
+    stagedImageSources.length > 0
+  ) {
+    const isolatedCuePath = await isolateStagedCue(chdInputPath, isolatedRootPath, trace);
+    chdInputPath = isolatedCuePath;
+    stagedInputPaths.push(isolatedCuePath);
+  }
+
+  // Disc sheets MUST hydrate every referenced track before worker threads read the layout.
+  if (/\.(cue|gdi)$/i.test(chdInputPath)) {
+    await hydrateCueSidecars(chdInputPath, stagedInputPaths, trace);
+  }
+  return chdInputPath;
+};
+
+type ChdOutputNames = {
+  actualOutputFileName: string;
+  directOutputFileName: string;
+  directOutputPath: string;
+  fileName: string;
+  outputName: string | undefined;
+  shouldSplitBin: boolean;
+  stagedOutputFileName: string;
+  stagedSourceFileName: string;
+};
+
+// The name the engine gives a single-file extraction. A CD writes several files, so it has none.
+const getChdDirectOutputFileName = (
+  fileName: string,
+  mode: ChdCreateInput["mode"],
+  shouldPreseedSingleBinCdOutputs: boolean,
+): string => {
+  if (mode === "cd") return "";
+  if (shouldPreseedSingleBinCdOutputs) return getChdCdOutputFileName(fileName, "bin");
+  return getRomSpecificExtractedFileName("chd", { fileName, metadata: { format: mode || undefined } });
+};
+
+const isChdCueOutput = (entry: ExtractedFileEntry | null | undefined) =>
+  !!entry && (String(entry.kind || "").toLowerCase() === "cue" || /\.cue$/i.test(entry.fileName || entry.path || ""));
+
+const sameExtractedFile = (left: ExtractedFileEntry | null | undefined, right: ExtractedFileEntry | null | undefined) =>
+  !!(left && right) &&
+  normalizeEntryPath(left.path || left.fileName) === normalizeEntryPath(right.path || right.fileName);
+
+const pushUniqueExtractedFile = (entries: ExtractedFileEntry[], entry: ExtractedFileEntry | null | undefined) => {
+  if (!entry) return;
+  if (entries.some((candidate) => sameExtractedFile(candidate, entry))) return;
+  entries.push(entry);
+};
+
+const findPrimaryChdFile = (
+  assets: ExtractedFileEntry[],
+  dataFiles: ExtractedFileEntry[],
+  {
+    actualOutputFileName,
+    directOutputFileName,
+    directOutputPath,
+    fileName,
+    outputName,
+    stagedOutputFileName,
+  }: ChdOutputNames,
+): ExtractedFileEntry | undefined => {
+  for (const expectedName of [outputName, actualOutputFileName, stagedOutputFileName]) {
+    const expectedFile = expectedName ? findExtractedFile(assets, expectedName) : null;
+    if (expectedFile) return expectedFile;
+  }
+  if (dataFiles[0]) return dataFiles[0];
+  if (directOutputPath)
+    return {
+      fileName: directOutputFileName || stagedOutputFileName || actualOutputFileName || fileName,
+      path: directOutputPath,
+    };
+  return assets[0];
+};
+
+const selectChdOutputs = (assets: ExtractedFileEntry[], names: ChdOutputNames) => {
+  const cue = assets.find((entry) => entry.kind === "cue") || assets.find((entry) => /\.cue$/i.test(entry.fileName));
+  const dataFiles = assets.filter((entry) => !isChdCueOutput(entry));
+  const primary = findPrimaryChdFile(assets, dataFiles, names);
+  const outputFiles: ExtractedFileEntry[] = [];
+  pushUniqueExtractedFile(outputFiles, cue);
+  if (!isChdCueOutput(primary)) pushUniqueExtractedFile(outputFiles, primary);
+  for (const entry of dataFiles) pushUniqueExtractedFile(outputFiles, entry);
+  return {
+    cueFile: cue,
+    outputFiles,
+    primaryFile: primary,
+  };
+};
+
+const createChdOutput = async (
+  workerIo: RuntimeWorkerIo,
+  entry: ExtractedFileEntry,
+  primaryFile: ExtractedFileEntry | undefined,
+  cleanup: (() => Promise<void>) | undefined,
+  { directOutputFileName, fileName, outputName, shouldSplitBin, stagedSourceFileName }: ChdOutputNames,
+) => {
+  const isCue = isChdCueOutput(entry);
+  const normalizedFileName = normalizeRomSpecificEntryNameForSource(entry.fileName, stagedSourceFileName, fileName);
+  const fileNameForOutput = getChdExtractedOutputName({
+    directOutputFileName,
+    entry,
+    fileName,
+    normalizedFileName,
+    outputName,
+    primaryFile,
+    shouldSplitBin,
+  });
+  return workerIo.createWorkerOutput(
+    {
+      checksums: isCue ? undefined : entry.checksums,
+      cleanup,
+      fileName: fileNameForOutput,
+      filePath: entry.path,
+      romType: isCue ? undefined : romTypeFromEmittedFile(entry),
+      size: entry.sizeBytes,
+    },
+    fileNameForOutput,
+    "CHD extraction worker did not return browser output",
+  );
+};
+
+const createChdOutputs = async (
+  workerIo: RuntimeWorkerIo,
+  outputScope: ReturnType<typeof createRomWeaverOutputScope>,
+  { cueFile, outputFiles, primaryFile }: ReturnType<typeof selectChdOutputs>,
+  names: ChdOutputNames,
+) => {
+  if (!outputFiles.length) throw new Error("CHD extraction did not emit any output files");
+  const outputPaths = outputFiles.map((entry) => String(entry.path || "").trim());
+  if (outputPaths.some((filePath) => !filePath)) {
+    throw new Error("CHD extraction returned an output without a browser VFS path");
+  }
+  const outputCleanups = await outputScope.createOutputCleanups(outputPaths, (filePath) => browserVfs.remove(filePath));
+  const outputs = [];
+  try {
+    for (const [index, entry] of outputFiles.entries()) {
+      const output = await createChdOutput(workerIo, entry, primaryFile, outputCleanups[index], names);
+      outputs.push(output);
+      if (!isChdCueOutput(entry)) attachRomSpecificOutputMetadata(output, { chdCuePath: cueFile?.path });
+    }
+  } catch (error) {
+    await Promise.all(outputs.map((output) => output.dispose().catch(() => undefined)));
+    await outputScope.cleanup().catch(() => undefined);
+    throw error;
+  }
+  return createCompressionExtractResult(outputs);
+};
+
 const createBrowserChdRuntime = (
   workerIo: RuntimeWorkerIo,
 ): Pick<RomSpecificRuntimeAdapter, "createChd" | "extractChd"> => ({
@@ -158,95 +417,24 @@ const createBrowserChdRuntime = (
       source,
       trace: { logLevel, onLog },
     });
-    const stagedImageSources = imageFiles?.length
-      ? await workerIo.stageSources(
-          imageFiles.map((entry, index) => ({
-            fallbackFileName: entry.fileName || `track-${index + 1}.bin`,
-            pathPrefix: `${CHD_ROM_SPECIFIC_FORMAT.pathPrefix.sidecar}-${index + 1}`,
-            scope: CHD_ROM_SPECIFIC_FORMAT.scope,
-            source: entry.source,
-            trace: { logLevel, onLog },
-          })),
-        )
-      : [];
+    const stagedImageSources = await stageChdImageSources(workerIo, imageFiles, { logLevel, onLog });
     const cueScope = createRomWeaverOutputScope();
 
     try {
       const stagedInputPaths = [workerInput.filePath, ...stagedImageSources.map((entry) => entry.filePath)];
-      let chdInputPath = workerInput.filePath;
       const requestedMode = String(sourceMode || mode || "")
         .trim()
         .toLowerCase();
-      const normalizedCueFilePath = String(cueFilePath || "").trim();
-      if (normalizedCueFilePath) {
-        if (!stagedInputPaths.includes(normalizedCueFilePath)) stagedInputPaths.push(normalizedCueFilePath);
-        chdInputPath = normalizedCueFilePath;
-        if (workerInput.filePath !== normalizedCueFilePath) {
-          await rewriteStagedCue(normalizedCueFilePath, (contents) =>
-            replaceCuePatchFileName(contents, workerInput.filePath),
-          );
-        }
-      } else if (/\.gdi$/i.test(chdInputPath) && stagedImageSources.length > 0) {
-        const stagedTracks = new Map(
-          stagedImageSources.map((entry, index) => [
-            getPathBaseName(imageFiles?.[index]?.fileName || entry.fileName).toLowerCase(),
-            entry.filePath,
-          ]),
-        );
-        await rewriteStagedCue(chdInputPath, (contents) =>
-          replaceGdiFileReferences(contents, (name) => stagedTracks.get(getPathBaseName(name).toLowerCase())),
-        );
-      } else if (/\.cue$/i.test(chdInputPath) && stagedImageSources.length === 1) {
-        // The cue is the main input and its track staged separately. Staging can land the track on
-        // a collision-suffixed path (e.g. `disc-2.bin`) that no longer matches the name the cue
-        // references, so point the cue at the staged file or the disc-layout read fails with
-        // "No such file or directory (os error 44)".
-        const stagedImagePath = stagedImageSources[0]?.filePath || "";
-        if (stagedImagePath)
-          await rewriteStagedCue(chdInputPath, (contents) => replaceCuePatchFileName(contents, stagedImagePath));
-      } else if (/\.cue$/i.test(chdInputPath) && stagedImageSources.length > 1) {
-        const stagedTracks = new Map(
-          stagedImageSources.map((entry, index) => [
-            getPathBaseName(imageFiles?.[index]?.fileName || entry.fileName).toLowerCase(),
-            entry.filePath,
-          ]),
-        );
-        await rewriteStagedCue(chdInputPath, (contents) =>
-          replaceCueFileReferences(contents, (name) => stagedTracks.get(getPathBaseName(name).toLowerCase())),
-        );
-      }
-      // A cue now pointing at its staged tracks by absolute path is compressed from a private directory:
-      // GD-ROM layout reads prefer a `.gdi` of the same stem beside the cue, and the shared staging
-      // directory can still hold another disc's retained `disc-2.gdi` whose tracks are gone. A `cd`
-      // layout never looks for that `.gdi`, so it keeps the staged cue.
-      if (
-        requestedMode !== "cd" &&
-        /\.cue$/i.test(chdInputPath) &&
-        !normalizedCueFilePath &&
-        stagedImageSources.length > 0
-      ) {
-        const isolatedCuePath = joinPath(cueScope.rootPath, getPathBaseName(chdInputPath, "disc.cue"));
-        await writeTextToBrowserVfs(isolatedCuePath, await readStagedCueText(chdInputPath));
-        emitBrowserWorkflowTrace({ logLevel, onLog }, "chd cue isolated from staged siblings", {
-          cuePath: isolatedCuePath,
-          stagedCuePath: chdInputPath,
-        });
-        chdInputPath = isolatedCuePath;
-        stagedInputPaths.push(isolatedCuePath);
-      }
-
-      // Disc sheets MUST hydrate every referenced track before worker threads read the layout.
-      if (/\.(cue|gdi)$/i.test(chdInputPath)) {
-        const cueSidecarPaths = await collectCueSidecarPaths(chdInputPath);
-        for (const sidecarPath of cueSidecarPaths) {
-          if (!stagedInputPaths.includes(sidecarPath)) stagedInputPaths.push(sidecarPath);
-        }
-        emitBrowserWorkflowTrace({ logLevel, onLog }, "chd cue sidecars hydrated", {
-          cuePath: chdInputPath,
-          sidecarPaths: cueSidecarPaths,
-        });
-      }
-
+      const chdInputPath = await prepareChdInputSheet({
+        cueFilePath,
+        imageFiles,
+        isolatedRootPath: cueScope.rootPath,
+        requestedMode,
+        sourcePath: workerInput.filePath,
+        stagedImageSources,
+        stagedInputPaths,
+        trace: { logLevel, onLog },
+      });
       const outputFileName = outputName || "output.chd";
       const codecs = normalizeCodecEntries(compressionCodecs);
       const result = await invokeRomWeaverCompressionCreateWorker(
@@ -301,21 +489,12 @@ const createBrowserChdRuntime = (
       const outDirPath = outputScope.rootPath;
       const stagedSourceFileName = getPathDerivedFileName(workerSource.filePath, workerSource.fileName || fileName);
       const shouldPreseedSingleBinCdOutputs = mode !== "cd" && CHD_SINGLE_BIN_OUTPUT_REGEX.test(outputName || "");
-      const actualOutputFileName =
-        mode === "cd"
-          ? ""
-          : shouldPreseedSingleBinCdOutputs
-            ? getChdCdOutputFileName(fileName, "bin")
-            : getRomSpecificExtractedFileName("chd", { fileName, metadata: { format: mode || undefined } });
-      const stagedOutputFileName =
-        mode === "cd"
-          ? ""
-          : shouldPreseedSingleBinCdOutputs
-            ? getChdCdOutputFileName(stagedSourceFileName, "bin")
-            : getRomSpecificExtractedFileName("chd", {
-                fileName: stagedSourceFileName,
-                metadata: { format: mode || undefined },
-              });
+      const actualOutputFileName = getChdDirectOutputFileName(fileName, mode, shouldPreseedSingleBinCdOutputs);
+      const stagedOutputFileName = getChdDirectOutputFileName(
+        stagedSourceFileName,
+        mode,
+        shouldPreseedSingleBinCdOutputs,
+      );
       const shouldSplitBin = mode === "cd" && splitBin !== false;
       const directOutputFileName = outputName || actualOutputFileName;
       const directOutputPath = stagedOutputFileName ? joinPath(outDirPath, stagedOutputFileName) : "";
@@ -336,104 +515,18 @@ const createBrowserChdRuntime = (
           onProgress,
           onLog,
         );
-      const isChdCueOutput = (entry: ExtractedFileEntry | null | undefined) =>
-        !!entry &&
-        (String(entry.kind || "").toLowerCase() === "cue" || /\.cue$/i.test(entry.fileName || entry.path || ""));
-      const sameExtractedFile = (
-        left: ExtractedFileEntry | null | undefined,
-        right: ExtractedFileEntry | null | undefined,
-      ) =>
-        !!(left && right) &&
-        normalizeEntryPath(left.path || left.fileName) === normalizeEntryPath(right.path || right.fileName);
-      const pushUniqueExtractedFile = (entries: ExtractedFileEntry[], entry: ExtractedFileEntry | null | undefined) => {
-        if (!entry) return;
-        if (entries.some((candidate) => sameExtractedFile(candidate, entry))) return;
-        entries.push(entry);
-      };
-      const selectChdOutputs = (value: Awaited<ReturnType<typeof runExtract>>) => {
-        const cue =
-          value.assets.find((entry) => entry.kind === "cue") ||
-          value.assets.find((entry) => /\.cue$/i.test(entry.fileName));
-        const dataFiles = value.assets.filter((entry) => !isChdCueOutput(entry));
-        const primary =
-          (outputName ? findExtractedFile(value.assets, outputName) : null) ||
-          (actualOutputFileName ? findExtractedFile(value.assets, actualOutputFileName) : null) ||
-          (stagedOutputFileName ? findExtractedFile(value.assets, stagedOutputFileName) : null) ||
-          dataFiles[0] ||
-          (directOutputPath
-            ? {
-                fileName: directOutputFileName || stagedOutputFileName || actualOutputFileName || fileName,
-                path: directOutputPath,
-              }
-            : null) ||
-          value.assets[0];
-        const outputFiles: ExtractedFileEntry[] = [];
-        pushUniqueExtractedFile(outputFiles, cue);
-        if (!isChdCueOutput(primary)) pushUniqueExtractedFile(outputFiles, primary);
-        for (const entry of dataFiles) pushUniqueExtractedFile(outputFiles, entry);
-        return {
-          cueFile: cue,
-          outputFiles,
-          primaryFile: primary,
-        };
-      };
-      const createChdOutputs = async (
-        cueFile: ReturnType<typeof selectChdOutputs>["cueFile"],
-        outputFiles: ReturnType<typeof selectChdOutputs>["outputFiles"],
-        primaryFile: ReturnType<typeof selectChdOutputs>["primaryFile"],
-      ) => {
-        if (!outputFiles.length) throw new Error("CHD extraction did not emit any output files");
-        const outputPaths = outputFiles.map((entry) => String(entry.path || "").trim());
-        if (outputPaths.some((filePath) => !filePath)) {
-          throw new Error("CHD extraction returned an output without a browser VFS path");
-        }
-        const outputCleanups = await outputScope.createOutputCleanups(outputPaths, (filePath) =>
-          browserVfs.remove(filePath),
-        );
-        const outputs = [];
-        try {
-          for (const [index, entry] of outputFiles.entries()) {
-            const isCue = isChdCueOutput(entry);
-            const normalizedFileName = normalizeRomSpecificEntryNameForSource(
-              entry.fileName,
-              stagedSourceFileName,
-              fileName,
-            );
-            const fileNameForOutput = getChdExtractedOutputName({
-              directOutputFileName,
-              entry,
-              fileName,
-              normalizedFileName,
-              outputName,
-              primaryFile,
-              shouldSplitBin,
-            });
-            const output = await workerIo.createWorkerOutput(
-              {
-                checksums: isCue ? undefined : entry.checksums,
-                cleanup: outputCleanups[index],
-                fileName: fileNameForOutput,
-                filePath: entry.path,
-                romType: isCue ? undefined : romTypeFromEmittedFile(entry),
-                size: entry.sizeBytes,
-              },
-              fileNameForOutput,
-              "CHD extraction worker did not return browser output",
-            );
-            outputs.push(output);
-            if (!isCue) attachRomSpecificOutputMetadata(output, { chdCuePath: cueFile?.path });
-          }
-        } catch (error) {
-          await Promise.all(outputs.map((output) => output.dispose().catch(() => undefined)));
-          await outputScope.cleanup().catch(() => undefined);
-          throw error;
-        }
-        return createCompressionExtractResult(outputs);
-      };
-
       const extracted = await runExtract();
-      const selected = selectChdOutputs(extracted);
-      const result = await createChdOutputs(selected.cueFile, selected.outputFiles, selected.primaryFile);
+      const names: ChdOutputNames = {
+        actualOutputFileName,
+        directOutputFileName,
+        directOutputPath,
+        fileName,
+        outputName,
+        shouldSplitBin,
+        stagedOutputFileName,
+        stagedSourceFileName,
+      };
+      const result = await createChdOutputs(workerIo, outputScope, selectChdOutputs(extracted.assets, names), names);
       outputScopeAdopted = true;
       return result;
     } finally {

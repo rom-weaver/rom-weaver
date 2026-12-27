@@ -27,7 +27,7 @@ O Compactar cria somente CHDs de CD, GD-ROM e DVD. Ele não cria CHDs de disco r
 2. Digite o nome do arquivo de saída, sem a extensão.
 3. Mantenha os codecs padrão ou abra **Opções** para alterar a compactação.
 4. Selecione **Compactar** e aguarde o resultado.
-5. Selecione **Baixar** e salve o arquivo `.chd`.
+5. O arquivo `.chd` é baixado quando fica pronto. Se ele não for salvo, selecione **Baixar**.
 
 O seletor de saída oferece CHD apenas para entradas de disco compatíveis. Trocar a extensão não converte o disco.
 

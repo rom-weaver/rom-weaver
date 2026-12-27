@@ -14,7 +14,7 @@ test("generates a formula from release checksums", () => {
       ["darwin-arm64", "a"],
       ["darwin-x64", "b"],
       ["linux-arm64-musl", "c"],
-      ["linux-x64-gnu", "d"],
+      ["linux-x64-musl", "d"],
     ]) {
       writeFileSync(
         join(checksums, `rom-weaver-${platform}.tar.gz.sha256`),
@@ -42,7 +42,7 @@ test("generates a formula from release checksums", () => {
     assert.match(formula, /releases\/download\/v1\.2\.3\/rom-weaver-darwin-arm64\.tar\.gz/);
     assert.match(formula, /releases\/download\/v1\.2\.3\/rom-weaver-darwin-x64\.tar\.gz/);
     assert.match(formula, /releases\/download\/v1\.2\.3\/rom-weaver-linux-arm64-musl\.tar\.gz/);
-    assert.match(formula, /releases\/download\/v1\.2\.3\/rom-weaver-linux-x64-gnu\.tar\.gz/);
+    assert.match(formula, /releases\/download\/v1\.2\.3\/rom-weaver-linux-x64-musl\.tar\.gz/);
     assert.match(formula, new RegExp(`sha256 "${"a".repeat(64)}"`));
     assert.match(formula, new RegExp(`sha256 "${"b".repeat(64)}"`));
     assert.match(formula, new RegExp(`sha256 "${"c".repeat(64)}"`));

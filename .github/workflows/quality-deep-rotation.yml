@@ -11,8 +11,8 @@ on:
         type: string
         default: ""
   schedule:
-    # The day after quality-deep.yml, so the two do not compete for runners.
-    - cron: "0 8 * * 5"
+    # Every day, for 3 AM Eastern (scripts/ci/wait-until-night.mjs): that day's part of the week.
+    - cron: "27 0 * * *"
 permissions:
   contents: read
 concurrency:
@@ -22,24 +22,27 @@ jobs:
   plan:
     name: Plan rotating mutation shards
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # Up to 5 hours of waiting for the night.
+    timeout-minutes: 310
     outputs:
       wide_shards: ${{ steps.rotation.outputs.wide_shards }}
       webapp_shards: ${{ steps.rotation.outputs.webapp_shards }}
     steps:
       - uses: actions/checkout@v7
-      - name: Plan this week's rotating shards
+      - name: Wait until 3 AM Eastern
+        if: github.event_name == 'schedule' && github.run_attempt == 1
+        run: node scripts/ci/wait-until-night.mjs
+      - name: Plan this run's rotating shards
         id: rotation
         env:
           MUTATION_ROTATION: ${{ inputs.rotation || 'current' }}
           MUTATION_SAMPLE: ${{ inputs.sample || '' }}
         run: node scripts/quality-deep-plan.mjs rotation
 
-  # The two lanes use 12 of the 20 pooled runners, so a pull request opened on
-  # the same weekday still gets some.
   mutation-wide:
     name: Deep quality (wide mutation ${{ matrix.shard.label }})
     needs: plan
+    if: needs.plan.outputs.wide_shards != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     strategy:
@@ -78,6 +81,8 @@ jobs:
   mutation-webapp:
     name: Deep quality (webapp mutation ${{ matrix.shard.label }})
     needs: plan
+    # A week has fewer webapp shards than days.
+    if: needs.plan.outputs.webapp_shards != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     strategy:

@@ -28,6 +28,24 @@ const pairMarkerClass = (label: ReactNode): string | false => {
   return false;
 };
 
+const stringOr = (node: ReactNode, fallback: string): string => (typeof node === "string" ? node : fallback);
+
+/** A row's verified/mismatch verdict. */
+const ChecksumMark = ({ mark }: { mark: "bad" | "ok" }) => {
+  const localizer = useUiLocalizer();
+  return (
+    <span
+      className={join("ck-mark", mark)}
+      title={mark === "ok" ? localizer.message("ui.checks.matchesRom") : localizer.message("ui.checks.mismatchesRom")}
+    >
+      {mark === "ok" ? <Check aria-hidden="true" /> : <X aria-hidden="true" />}
+      <span className="sr-only">
+        {mark === "ok" ? localizer.message("ui.checks.matches") : localizer.message("ui.checks.mismatch")}
+      </span>
+    </span>
+  );
+};
+
 /** A single value row. Click (or Enter/Space) copies `copyValue`.
  * `label` is optional for value-only rows. `mark` renders a per-row
  * verified/mismatch verdict (expected-vs-computed rows). */
@@ -49,20 +67,20 @@ const ChecksumRow = ({
   mark?: "bad" | "ok";
 }) => {
   const localizer = useUiLocalizer();
-  const text = copyValue ?? (typeof value === "string" ? value : "");
+  const text = copyValue ?? stringOr(value, "");
   const { copied, copy } = useClipboardCopy(text);
   const fit = typeof value === "string" && value.length >= FIT_VALUE_MIN_CHARS;
   const hasLabel = label !== undefined && label !== null;
   // The name carries the visible value too: speech users target a control by
   // what it shows (WCAG 2.5.3, axe label-content-name-mismatch).
-  const visibleValue = typeof value === "string" ? value : text;
+  const visibleValue = stringOr(value, text);
 
   return (
     <button
       aria-label={
         ariaLabel ??
         localizer.message("ui.checks.copy", {
-          label: typeof label === "string" ? label : localizer.message("ui.checks.value"),
+          label: stringOr(label, localizer.message("ui.checks.value")),
           value: visibleValue,
         })
       }
@@ -81,19 +99,7 @@ const ChecksumRow = ({
           text extraction (axe joins sibling text verbatim); the grid drops it. */}
       {hasLabel ? " " : null}
       <span className={join("ck-v", fit && "ck-fit", copied && "copied")}>{value}</span>
-      {mark ? (
-        <span
-          className={join("ck-mark", mark)}
-          title={
-            mark === "ok" ? localizer.message("ui.checks.matchesRom") : localizer.message("ui.checks.mismatchesRom")
-          }
-        >
-          {mark === "ok" ? <Check aria-hidden="true" /> : <X aria-hidden="true" />}
-          <span className="sr-only">
-            {mark === "ok" ? localizer.message("ui.checks.matches") : localizer.message("ui.checks.mismatch")}
-          </span>
-        </span>
-      ) : null}
+      {mark ? <ChecksumMark mark={mark} /> : null}
       <span aria-hidden="true" className={join("copy", copied && "copied")}>
         {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
       </span>
@@ -119,6 +125,48 @@ const PendingChecksumRow = ({ className, label, length }: { className?: string; 
   </div>
 );
 
+type ChecksumMatch = { ok: boolean; label: ReactNode };
+
+/** The verdict chip in the drawer header. */
+const ChecksumMatchMark = ({ match }: { match: ChecksumMatch }) => (
+  <DrawerMark
+    className={match.ok ? "cks-match" : "cks-match bad"}
+    ok={match.ok}
+    title={match.ok ? "Verified" : "Verification failed"}
+  >
+    {match.ok ? <Check aria-hidden="true" /> : <X aria-hidden="true" />}
+    {match.label ? <span className="sr-only">{match.label}</span> : null}
+  </DrawerMark>
+);
+
+/** The checksum drawer's header readouts. */
+const ChecksumReadouts = ({
+  match,
+  sublabel,
+  summary,
+  timing,
+  verifying,
+}: {
+  match?: ChecksumMatch;
+  sublabel?: ReactNode;
+  summary?: ReactNode;
+  timing?: ReactNode;
+  verifying?: boolean;
+}) => (
+  <>
+    {summary}
+    {sublabel ? <DrawerReadout muted>{sublabel}</DrawerReadout> : null}
+    {verifying ? (
+      <DrawerReadout muted>Checking…</DrawerReadout>
+    ) : (
+      <>
+        {timing ? <DrawerReadout time>{timing}</DrawerReadout> : null}
+        {match ? <ChecksumMatchMark match={match} /> : null}
+      </>
+    )}
+  </>
+);
+
 /** Collapsible container for checksum rows with a summary label, timing, and optional verdict. */
 const ChecksumList = ({
   action,
@@ -140,7 +188,7 @@ const ChecksumList = ({
   action?: ReactNode;
   label: ReactNode;
   timing?: ReactNode;
-  match?: { ok: boolean; label: ReactNode };
+  match?: ChecksumMatch;
   /** A deferred verification is still running: show a subtle "Checking…" readout in place of the
    * verdict chip (the card's verify-bar carries the motion; the body stays fully visible). */
   verifying?: boolean;
@@ -171,27 +219,13 @@ const ChecksumList = ({
       open={open}
       readouts={
         summary || sublabel || shownTiming || match || verifying ? (
-          <>
-            {summary}
-            {sublabel ? <DrawerReadout muted>{sublabel}</DrawerReadout> : null}
-            {verifying ? (
-              <DrawerReadout muted>Checking…</DrawerReadout>
-            ) : (
-              <>
-                {shownTiming ? <DrawerReadout time>{shownTiming}</DrawerReadout> : null}
-                {match ? (
-                  <DrawerMark
-                    className={match.ok ? "cks-match" : "cks-match bad"}
-                    ok={match.ok}
-                    title={match.ok ? "Verified" : "Verification failed"}
-                  >
-                    {match.ok ? <Check aria-hidden="true" /> : <X aria-hidden="true" />}
-                    {match.label ? <span className="sr-only">{match.label}</span> : null}
-                  </DrawerMark>
-                ) : null}
-              </>
-            )}
-          </>
+          <ChecksumReadouts
+            match={match}
+            sublabel={sublabel}
+            summary={summary}
+            timing={shownTiming}
+            verifying={verifying}
+          />
         ) : undefined
       }
     >

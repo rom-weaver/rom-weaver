@@ -8,18 +8,12 @@ import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-const linuxLibc = () => {
-  if (process.platform !== "linux") return null;
-  const report = process.report?.getReport?.();
-  return report?.header?.glibcVersionRuntime ? "gnu" : "musl";
-};
-
 const platformPackage = (() => {
   if (process.platform === "darwin") return `@rom-weaver/darwin-${process.arch}`;
   if (process.platform === "win32") return `@rom-weaver/win32-${process.arch}-msvc`;
   if (process.platform === "linux" && ["arm64", "ia32", "x64"].includes(process.arch)) {
-    const libc = process.arch === "x64" ? linuxLibc() : "musl";
-    return `@rom-weaver/linux-${process.arch}-${libc}`;
+    // The musl builds are static, so they also run on glibc systems.
+    return `@rom-weaver/linux-${process.arch}-musl`;
   }
   return null;
 })();

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { buildPbp, buildPbpDiscBytes } from "../wasm/pbp-fixture.mjs";
+import { DISC_ID_ALGORITHM } from "../../src/lib/disc-id.ts";
 import type { WorkflowProgress } from "../../src/platform/browser/browser-api.ts";
 import {
   loadEmulatorRom,
@@ -18,6 +19,7 @@ const workflowMocks = vi.hoisted(() => ({
   checksumDispose: vi.fn(async () => undefined),
   checksumOptions: vi.fn(),
   checksumOn: vi.fn(),
+  prepareEmulatorDisc: vi.fn(),
   prepareEmulatorPbp: vi.fn(),
   readIngestOutputRange: vi.fn(async (_output: unknown, _offset: number, _length: number) => new Uint8Array(0)),
 }));
@@ -39,6 +41,7 @@ vi.mock("../../src/platform/browser/browser-api.ts", () => ({
   getIngestOutputFile: workflowMocks.getIngestOutputFile,
   ingestRom: workflowMocks.ingestRom,
   probeRom: workflowMocks.probeRom,
+  prepareEmulatorDisc: workflowMocks.prepareEmulatorDisc,
   prepareEmulatorPbp: workflowMocks.prepareEmulatorPbp,
   readIngestOutputRange: workflowMocks.readIngestOutputRange,
 }));
@@ -60,6 +63,7 @@ beforeEach(() => {
   workflowMocks.checksumDispose.mockClear();
   workflowMocks.checksumOptions.mockClear();
   workflowMocks.checksumOn.mockClear();
+  workflowMocks.prepareEmulatorDisc.mockReset();
   workflowMocks.prepareEmulatorPbp.mockReset();
   workflowMocks.readIngestOutputRange.mockReset();
   workflowMocks.ingestRom.mockImplementation(async (_blob, _fileName, options) => {
@@ -206,16 +210,16 @@ describe("CHD disc images", () => {
     expect(workflowMocks.ingestRom).toHaveBeenCalled();
   });
 
-  const extractDisc = (cueSheet: string) => {
+  const extractDisc = (cueSheet: string, platform = "Sega Saturn") => {
     workflowMocks.probeRom.mockResolvedValueOnce({
       chd: { rawSha1: "c".repeat(40) },
       entries: [],
-      platform: "Sega Saturn",
+      platform,
     });
     const disc = { checksums: { sha1: "e".repeat(40) }, dispose: workflowMocks.outputDispose };
     workflowMocks.ingestRom.mockResolvedValueOnce({
       outputs: [
-        { ...disc, fileName: "Game.bin", romType: { platform: "Sega Saturn" } },
+        { ...disc, fileName: "Game.bin", romType: { platform } },
         { ...disc, fileName: "Game.cue" },
       ],
       result: { assets: [{ copiedInPlace: false }] },
@@ -237,15 +241,123 @@ describe("CHD disc images", () => {
 
   it.each([
     ["a raw-sector track", 'FILE "Game.bin" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n'],
-    [
-      "several tracks",
-      'FILE "Game.bin" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    INDEX 01 00:02:00\n',
-    ],
     ["a track in another file", 'FILE "Other.bin" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n'],
   ])("keeps the BIN name for a cue with %s", async (_label, cueSheet) => {
     extractDisc(cueSheet);
 
     await expect(loadEmulatorRom(new Blob(["chd"]), "game.chd")).resolves.toMatchObject({ fileName: "Game.bin" });
+  });
+
+  it("keeps the BIN name for a PSP cue with several tracks", async () => {
+    extractDisc(
+      'FILE "Game.bin" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    INDEX 01 00:02:00\n',
+      "Sony Playstation Portable",
+    );
+
+    await expect(loadEmulatorRom(new Blob(["zip"]), "game.zip")).resolves.toMatchObject({ fileName: "Game.bin" });
+    expect(workflowMocks.prepareEmulatorDisc).not.toHaveBeenCalled();
+  });
+
+  const saturnCue = (tracks: readonly (readonly [file: string, mode: string])[]) =>
+    tracks
+      .map(
+        ([file, mode], index) =>
+          `${index && file === tracks[index - 1]?.[0] ? "" : `FILE "${file}" BINARY\n`}  TRACK 0${index + 1} ${mode}\n    INDEX 01 00:00:00\n`,
+      )
+      .join("");
+
+  it.each([
+    [
+      "one BIN per track",
+      ["Game (Track 1).bin", "Game (Track 2).bin"],
+      saturnCue([
+        ["Game (Track 1).bin", "MODE1/2352"],
+        ["Game (Track 2).bin", "AUDIO"],
+      ]),
+    ],
+    [
+      "one BIN of all tracks",
+      ["Game.bin"],
+      saturnCue([
+        ["Game.bin", "MODE1/2352"],
+        ["Game.bin", "AUDIO"],
+      ]),
+    ],
+  ])("plays a Saturn disc with audio tracks as a ZIP of its cue sheet and %s", async (_label, bins, cueSheet) => {
+    const discId = "d".repeat(40);
+    workflowMocks.probeRom.mockResolvedValueOnce({
+      chd: { rawSha1: "c".repeat(40) },
+      discId: discId,
+      entries: [],
+      platform: "Sega Saturn",
+    });
+    const disc = (stored: string, size: number, sha1: string) => ({
+      checksums: { sha1 },
+      dispose: workflowMocks.outputDispose,
+      // As the engine reports them: a split disc's first track loses "(Track 1)" from its name, not from its file.
+      fileName: stored.replace(" (Track 1)", ""),
+      path: `/work/${stored}`,
+      size,
+    });
+    const cue = disc("Game.cue", 100, "9".repeat(40));
+    const tracks = bins.map((stored, index) => disc(stored, 2352, `${index + 1}`.repeat(40)));
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [...tracks, cue],
+      result: { assets: [{ copiedInPlace: false }] },
+    });
+    // Read for the 2048-byte check, then for the track list.
+    workflowMocks.getIngestOutputBlob
+      .mockResolvedValueOnce(new Blob([cueSheet]))
+      .mockResolvedValueOnce(new Blob([cueSheet]));
+    const release = vi.fn(async () => undefined);
+    const bundle = new Blob(["zip"]);
+    workflowMocks.prepareEmulatorDisc.mockResolvedValueOnce({ blob: bundle, release });
+
+    const loaded = await loadEmulatorRom(new Blob(["chd"]), "game.chd");
+
+    expect(loaded).toMatchObject({
+      checksum: discId,
+      expandedSizeBytes: 100 + bins.length * 2352,
+      fileName: "game.zip",
+      platform: "Sega Saturn",
+      release,
+    });
+    expect(loaded.blob).toBe(bundle);
+    // The earlier save of this file is still found under its first track file's SHA-1.
+    await expect(loaded.saveIds?.()).resolves.toEqual(["1".repeat(40), discId]);
+    expect(workflowMocks.prepareEmulatorDisc).toHaveBeenCalledWith(cue, tracks, discId, expect.anything());
+    // The ZIP holds copies, so every extracted file is gone.
+    expect(workflowMocks.outputDispose).toHaveBeenCalledTimes(bins.length + 1);
+  });
+
+  it("plays a zipped PlayStation disc with audio tracks as a ZIP of its cue sheet and tracks", async () => {
+    const discId = "d".repeat(40);
+    const disc = (fileName: string, size: number, sha1: string) => ({
+      checksums: { sha1, [DISC_ID_ALGORITHM]: discId },
+      dispose: workflowMocks.outputDispose,
+      fileName,
+      path: `/work/${fileName}`,
+      romType: { platform: "Sony PlayStation" },
+      size,
+    });
+    const cue = disc("Game.cue", 100, "9".repeat(40));
+    const tracks = [disc("Game.bin", 2352, "1".repeat(40))];
+    const cueSheet = 'FILE "Game.bin" BINARY\n  TRACK 01 MODE2/2352\n  TRACK 02 AUDIO\n';
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [...tracks, cue],
+      result: { assets: [{ copiedInPlace: false }] },
+    });
+    workflowMocks.getIngestOutputBlob
+      .mockResolvedValueOnce(new Blob([cueSheet]))
+      .mockResolvedValueOnce(new Blob([cueSheet]));
+    workflowMocks.prepareEmulatorDisc.mockResolvedValueOnce({ blob: new Blob(["zip"]) });
+
+    await expect(loadEmulatorRom(new Blob(["zip"]), "game.zip")).resolves.toMatchObject({
+      checksum: discId,
+      fileName: "game.zip",
+      platform: "Sony PlayStation",
+    });
+    expect(workflowMocks.prepareEmulatorDisc).toHaveBeenCalledWith(cue, tracks, discId, expect.anything());
   });
 
   it("extracts a CHD the probe could not name a platform for", async () => {

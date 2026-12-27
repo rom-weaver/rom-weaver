@@ -184,6 +184,45 @@ const laneCheckTokens = (fills: ReadonlyMap<number, ParsedWeaveChecks>, ids: rea
     }),
   );
 
+type PatchOption = Parameters<NonNullable<PatcherStackController["setPatchOption"]>>[1];
+
+/** The run options a weave entry declares for its patch. */
+const getEntryPatchOption = (entry: WeaveApplySession["entries"][number], index: number): PatchOption => {
+  // Only a first patch's own declared input state seeds its input checksum, whichever ROM
+  // file or member it reads. The weave's rom.checks describe the file as supplied: a seeded
+  // CRC32 would join the preflight and steer the header decision for a patch made for
+  // headerless bytes. The workflow compares rom.checks with the supplied file instead.
+  const readsPatchOutput = !!entry.input && "patch" in entry.input;
+  const inputChecks = index === 0 && !readsPatchOutput ? entry.inputChecks?.checksums : undefined;
+  const validateInputChecksum = inputChecks?.sha1 || inputChecks?.md5 || inputChecks?.crc32;
+  return {
+    ...(entry.id ? { id: entry.id } : {}),
+    ...(entry.input ? { input: entry.input } : {}),
+    ...(entry.target ? { target: entry.target } : {}),
+    ...(entry.basis ? { basis: entry.basis } : {}),
+    ...(entry.header === "keep" || entry.header === "strip" ? { header: entry.header } : {}),
+    ...(validateInputChecksum ? { validateInputChecksum } : {}),
+  };
+};
+
+/** Seed each lane in turn, stopping as soon as `canSeed` no longer holds. */
+const seedLateLaneChecks = async (
+  lateChecks: ReadonlyMap<number, ParsedWeaveChecks>,
+  setPatchOption: (index: number, option: PatchOption) => unknown,
+  canSeed: () => boolean,
+) => {
+  const lastIndex = Math.max(...lateChecks.keys());
+  for (const [index, checks] of lateChecks) {
+    if (!canSeed()) return;
+    await Promise.resolve(
+      setPatchOption(index, {
+        inputChecks: weaveCheckTokens(checks) || "",
+        revalidate: index === lastIndex,
+      }),
+    );
+  }
+};
+
 const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /**
@@ -328,11 +367,63 @@ const useWeaveApplySession = ({
       const meta = createWeavePatchMetadata(patches, session.entries, ids);
       setWeaveMetaById(meta);
       memberLaneChecksRef.current = new Map();
+      const isCurrent = () => seedGenerationRef.current === generation;
+      const trackLateLaneChecks = (late: MemberLaneResolution["late"]) => {
+        // The lookup finished after the bound: seed the lanes once it lands, unless the seed was
+        // replaced or the user already started Apply with the checks the weave declared.
+        void late
+          ?.then(async (lateChecks) => {
+            if (!(isCurrent() && lateChecks) || applyStartedRef?.current) return;
+            // The lookup completed, so the checks are no longer skipped even with nothing to seed.
+            setMemberChecksSkipped(false);
+            lateTrackedRef.current = false;
+            if (!lateChecks.size) return;
+            memberLaneChecksRef.current = laneCheckTokens(lateChecks, ids);
+            // Apply started, or the patch list changed, during an earlier lane await.
+            await seedLateLaneChecks(
+              lateChecks,
+              (index, option) => controllersRef.current.patchStack?.setPatchOption?.(index, option),
+              () => isCurrent() && !applyStartedRef?.current,
+            );
+          })
+          .catch((error: unknown) => logger.warn("weave late member lane checks failed", { error }));
+      };
+      const seedEntryOptions = async (memberLaneChecks: MemberLaneResolution["fills"]) => {
+        // Seed header modes through normal options. The weave's ROM checksum
+        // belongs only to the chain input; reactive sync owns the chain output
+        // because it applies only while the full weave chain remains intact.
+        for (const [index, entry] of session.entries.entries()) {
+          if (!isCurrent()) return;
+          await Promise.resolve(
+            controllersRef.current.patchStack?.setPatchOption?.(index, {
+              ...getEntryPatchOption(entry, index),
+              ...(memberLaneChecks.has(index)
+                ? { inputChecks: weaveCheckTokens(memberLaneChecks.get(index)) || "" }
+                : {}),
+              // A local weave can finish staging before its session metadata lands. Its option update
+              // clears the earlier verdict, so revalidate once after the final seeded entry.
+              revalidate: index === session.entries.length - 1,
+            }),
+          );
+        }
+      };
+      const seedOutputDefaults = async () => {
+        if (!isCurrent()) return;
+        // Output defaults emulate user edits so later real edits win. Each setter merges into the
+        // settings snapshot captured at ITS render, so consecutive same-tick calls would clobber one
+        // another - yield a task between calls so each reads the committed result of the previous.
+        const defaults = session.outputDefaults;
+        if (defaults.name) {
+          controllersRef.current.output?.setDisplayFileName(stripOutputNameExtension(defaults.name));
+          await nextTask();
+        }
+        if (!isCurrent()) return;
+        if (defaults.header) controllersRef.current.output?.setOutputHeader?.(defaults.header);
+      };
       // The controller work runs task-chained straight from the match, so everything lands while the
       // patches are still staging - well before the apply button arms. Deferring longer would race a
       // fast apply click: any settings commit cancels a queued apply (by design for real user edits).
       void (async () => {
-        const isCurrent = () => seedGenerationRef.current === generation;
         try {
           // Let the patch-list state commit so the option mutations snapshot the new list.
           await nextTask();
@@ -347,69 +438,9 @@ const useWeaveApplySession = ({
           memberLaneChecksRef.current = laneCheckTokens(memberLaneChecks, ids);
           setMemberChecksSkipped(skipped);
           lateTrackedRef.current = skipped || !!late;
-          // The lookup finished after the bound: seed the lanes once it lands, unless the seed was
-          // replaced or the user already started Apply with the checks the weave declared.
-          void late
-            ?.then(async (lateChecks) => {
-              if (!(isCurrent() && lateChecks) || applyStartedRef?.current) return;
-              // The lookup completed, so the checks are no longer skipped even with nothing to seed.
-              setMemberChecksSkipped(false);
-              lateTrackedRef.current = false;
-              if (!lateChecks.size) return;
-              memberLaneChecksRef.current = laneCheckTokens(lateChecks, ids);
-              const lastIndex = Math.max(...lateChecks.keys());
-              for (const [index, checks] of lateChecks) {
-                // Apply started, or the patch list changed, during an earlier lane await.
-                if (!isCurrent() || applyStartedRef?.current) return;
-                await Promise.resolve(
-                  controllersRef.current.patchStack?.setPatchOption?.(index, {
-                    inputChecks: weaveCheckTokens(checks) || "",
-                    revalidate: index === lastIndex,
-                  }),
-                );
-              }
-            })
-            .catch((error: unknown) => logger.warn("weave late member lane checks failed", { error }));
-          // Seed header modes through normal options. The weave's ROM checksum
-          // belongs only to the chain input; reactive sync owns the chain output
-          // because it applies only while the full weave chain remains intact.
-          for (const [index, entry] of session.entries.entries()) {
-            if (!isCurrent()) return;
-            // Only a first patch's own declared input state seeds its input checksum, whichever ROM
-            // file or member it reads. The weave's rom.checks describe the file as supplied: a seeded
-            // CRC32 would join the preflight and steer the header decision for a patch made for
-            // headerless bytes. The workflow compares rom.checks with the supplied file instead.
-            const readsPatchOutput = !!entry.input && "patch" in entry.input;
-            const inputChecks = index === 0 && !readsPatchOutput ? entry.inputChecks?.checksums : undefined;
-            const validateInputChecksum = inputChecks?.sha1 || inputChecks?.md5 || inputChecks?.crc32;
-            await Promise.resolve(
-              controllersRef.current.patchStack?.setPatchOption?.(index, {
-                ...(entry.id ? { id: entry.id } : {}),
-                ...(entry.input ? { input: entry.input } : {}),
-                ...(entry.target ? { target: entry.target } : {}),
-                ...(entry.basis ? { basis: entry.basis } : {}),
-                ...(entry.header === "keep" || entry.header === "strip" ? { header: entry.header } : {}),
-                ...(validateInputChecksum ? { validateInputChecksum } : {}),
-                ...(memberLaneChecks.has(index)
-                  ? { inputChecks: weaveCheckTokens(memberLaneChecks.get(index)) || "" }
-                  : {}),
-                // A local weave can finish staging before its session metadata lands. Its option update
-                // clears the earlier verdict, so revalidate once after the final seeded entry.
-                revalidate: index === session.entries.length - 1,
-              }),
-            );
-          }
-          if (!isCurrent()) return;
-          // Output defaults emulate user edits so later real edits win. Each setter merges into the
-          // settings snapshot captured at ITS render, so consecutive same-tick calls would clobber one
-          // another - yield a task between calls so each reads the committed result of the previous.
-          const defaults = session.outputDefaults;
-          if (defaults.name) {
-            controllersRef.current.output?.setDisplayFileName(stripOutputNameExtension(defaults.name));
-            await nextTask();
-          }
-          if (!isCurrent()) return;
-          if (defaults.header) controllersRef.current.output?.setOutputHeader?.(defaults.header);
+          trackLateLaneChecks(late);
+          await seedEntryOptions(memberLaneChecks);
+          await seedOutputDefaults();
         } finally {
           if (isCurrent()) {
             seedAbortRef.current = null;

@@ -167,6 +167,11 @@ const createDeferredPrecache = ({
     return (await caches.open(cacheName)).match(file.key);
   };
 
+  const notifyCached = (key: string, byteLength: number) => {
+    for (const listener of progressListeners) listener(key, byteLength);
+    for (const listener of cachedListeners) listener();
+  };
+
   /** Caches `response` as `file` and reports it. Returns false when the offline copy was turned off or reset. */
   const storeFile = async (
     cache: Cache,
@@ -177,8 +182,7 @@ const createDeferredPrecache = ({
     if (!policy) await write();
     else if (!(await policy.write(write, generation))) return false;
     transferSizes.forget(file.key);
-    for (const listener of progressListeners) listener(file.key, file.sizeBytes ?? byteLength);
-    for (const listener of cachedListeners) listener();
+    notifyCached(file.key, file.sizeBytes ?? byteLength);
     return true;
   };
 
@@ -210,6 +214,38 @@ const createDeferredPrecache = ({
     return { response, storageError };
   };
 
+  /** The file's running download, or a new one when none is running. `onBytes` receives its progress. */
+  const joinDownload = (
+    file: (typeof files)[number],
+    { cache, generation, onBytes }: { cache: Cache; generation: number | undefined; onBytes?: (delta: number) => void },
+  ): InFlight => {
+    const running = inFlight.get(file.key);
+    if (running) {
+      // Credit what already arrived so the joiner's progress starts where the download is.
+      if (onBytes) {
+        running.listeners.add(onBytes);
+        if (running.loadedBytes > 0) onBytes(running.loadedBytes);
+      }
+      return running;
+    }
+    const entry: InFlight = {
+      listeners: new Set(onBytes ? [onBytes] : []),
+      loadedBytes: 0,
+      promise: Promise.resolve().then(() => downloadAndStore(file, { cache, entry, generation })),
+    };
+    inFlight.set(file.key, entry);
+    return entry;
+  };
+
+  const settleDownload = async (key: string, pending: InFlight): Promise<ObtainedFile> => {
+    try {
+      const { response, storageError } = await pending.promise;
+      return { response: response.clone(), storageError };
+    } finally {
+      if (inFlight.get(key) === pending) inFlight.delete(key);
+    }
+  };
+
   /** Gets a file from the cache or the network. `storageError` is set when full storage kept the download from being cached. */
   const obtain = async (
     url: string,
@@ -226,34 +262,12 @@ const createDeferredPrecache = ({
     const cache = await caches.open(cacheName);
     const cached = await cache.match(file.key);
     if (cached) {
-      for (const listener of progressListeners) listener(file.key, file.sizeBytes ?? 0);
-      for (const listener of cachedListeners) listener();
+      notifyCached(file.key, file.sizeBytes ?? 0);
       return { response: cached };
     }
     if (backgroundGeneration !== undefined && !(await isCurrent(backgroundGeneration)))
       return { response: Response.error() };
-    let pending = inFlight.get(file.key);
-    if (pending) {
-      // Credit what already arrived so the joiner's progress starts where the download is.
-      if (onBytes) {
-        pending.listeners.add(onBytes);
-        if (pending.loadedBytes > 0) onBytes(pending.loadedBytes);
-      }
-    } else {
-      const entry: InFlight = {
-        listeners: new Set(onBytes ? [onBytes] : []),
-        loadedBytes: 0,
-        promise: Promise.resolve().then(() => downloadAndStore(file, { cache, entry, generation })),
-      };
-      pending = entry;
-      inFlight.set(file.key, pending);
-    }
-    try {
-      const { response, storageError } = await pending.promise;
-      return { response: response.clone(), storageError };
-    } finally {
-      if (inFlight.get(file.key) === pending) inFlight.delete(file.key);
-    }
+    return settleDownload(file.key, joinDownload(file, { cache, generation, onBytes }));
   };
 
   const serve = async (url: string, onBytes?: (delta: number) => void): Promise<Response> =>
@@ -293,17 +307,20 @@ const createDeferredPrecache = ({
   ) => {
     let next = 0;
     let failed = false;
+    const downloadFile = async (file: (typeof files)[number]) => {
+      try {
+        const { storageError } = await obtain(file.url, { backgroundGeneration: generation });
+        if (storageError) throw storageError;
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
+    };
     const run = async () => {
       while (!failed && shouldContinue() && (await isCurrent(generation))) {
         const file = batch[next++];
         if (!file) return;
-        try {
-          const { storageError } = await obtain(file.url, { backgroundGeneration: generation });
-          if (storageError) throw storageError;
-        } catch (error) {
-          failed = true;
-          throw error;
-        }
+        await downloadFile(file);
       }
     };
     const concurrency = isMultiplexedHost ? MULTIPLEXED_DOWNLOAD_CONCURRENCY : HTTP1_DOWNLOAD_CONCURRENCY;
@@ -376,13 +393,14 @@ const createDeferredPrecache = ({
     if (policy && !(await policy.isEnabled())) return;
     const generation = policy?.token();
     const [source, destination] = await Promise.all([caches.open(sourceCacheName), caches.open(cacheName)]);
+    const store = (key: string, response: Response) => {
+      const write = () => destination.put(key, response);
+      return policy ? policy.write(write, generation) : write();
+    };
     for (const file of await requiredFiles()) {
       if (await destination.match(file.key)) continue;
       const cached = await source.match(file.key);
-      if (cached) {
-        if (policy) await policy.write(() => destination.put(file.key, cached), generation);
-        else await destination.put(file.key, cached);
-      }
+      if (cached) await store(file.key, cached);
     }
   };
 

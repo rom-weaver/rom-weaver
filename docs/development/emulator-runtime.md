@@ -21,7 +21,7 @@ The runtime targets are:
 
 | Target | Host | Core library suffix |
 | --- | --- | --- |
-| `linux-x64-gnu` | Linux x86-64 with GNU libc 2.39 or later | `.so` |
+| `linux-x64-gnu` | Linux x86-64 with GNU libc 2.35 or later | `.so` |
 | `darwin-x64` | macOS Intel | `.dylib` |
 | `darwin-arm64` | macOS Apple Silicon | `.dylib` |
 | `win32-x64` | Windows x64 | `.dll` |

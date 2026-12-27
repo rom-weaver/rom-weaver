@@ -191,7 +191,7 @@ Native builds keep a second safety net: if the bridge thread cannot start for an
 
 `scripts/install-jwasm.sh` builds and installs the assembler (pinned to JWasm `v2.20`; plain C, builds anywhere in seconds). It runs in the `Dockerfile` builder stage on `amd64`, in `.github/actions/build-cli-platform` for the native x86-64 Linux leg, and in `ci.yml`'s Rust job so the test suite actually covers the x86-64 loop. JWasm rather than the alternatives because asmc is itself written in assembly (so it only bootstraps on an x86 host, and its repo ships prebuilt binaries instead) and uasm's tree no longer compiles on a current Unix host; all three emit a byte-identical object from this source.
 
-**Known gap:** the `linux-x64-musl` npm package builds through `cross`, which compiles inside cross-rs' own container where that script never runs, so that one binary keeps the C loop. Closing it means a repo-root `Cross.toml` with a `pre-build` that inlines the install (the project directory is not mounted during `pre-build`, so it cannot call the script), which would apply to every `cross` leg of the release fan-out. `linux-x64-gnu`, the Docker image, and anything built from source with the assembler present are unaffected.
+The `linux-x64-musl` binary builds through `cross`, inside cross-rs' own container where that script never runs, so the repo-root `Cross.toml` inlines the same pinned install in a `pre-build` step for that target. Keep the two versions the same.
 
 The libarchive CMake build always gets `-DROM_WEAVER_7Z_SDK_DECODER=1`; native builds also get `-DROM_WEAVER_7Z_SDK_LZMA2_ENCODER=1`. Both get only the opaque glue include directory, never the SDK headers, so the two capability boundaries remain independent.
 

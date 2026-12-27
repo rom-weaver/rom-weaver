@@ -298,6 +298,34 @@ const usePlaylistAgent = (input: PlaylistAgentInput) => {
   });
 };
 
+type ReadinessInput = {
+  format: PlaylistFormat;
+  locked: boolean;
+  nameProblem: ReturnType<typeof checkGameName>;
+  outputPlan: BrowserPlaylistPlan | null;
+  plan: BrowserPlaylistPlan | null;
+  planning: boolean;
+  rename: boolean;
+};
+
+const getReadiness = ({ format, locked, nameProblem, outputPlan, plan, planning, rename }: ReadinessInput) => {
+  const actionsReady = !!plan && !planning && !locked && !nameProblem;
+  // Without an output plan, the ZIP or rename action waits.
+  const needsOutputPlan = format === "zip" || (format === "folder" && rename);
+  return { actionsReady, outputReady: actionsReady && (!needsOutputPlan || !!outputPlan) };
+};
+
+type OutputStepInput = {
+  hasPreview: boolean;
+  plan: BrowserPlaylistPlan | null;
+  planError: string;
+  source: PlaylistSource | null;
+};
+
+/** The output step opens for a plan, or to ask for the game name that the plan is missing. */
+const showsOutputStep = ({ hasPreview, plan, planError, source }: OutputStepInput) =>
+  plan ? hasPreview : !!source && planError.includes(GAME_NAME_NEEDED);
+
 const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   const localizer = useUiLocalizer();
   const { busy, busyRef, done, error: actionError, runAction, setDone, setError: setActionError } = useBusyAction();
@@ -387,10 +415,15 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
 
   const format = resolveFormat({ canRename, format: chosenFormat }, plan);
   const locked = !!busy;
-  const actionsReady = !!plan && !planning && !locked && !nameProblem;
-  // Without an output plan, the ZIP or rename action waits.
-  const needsOutputPlan = format === "zip" || (format === "folder" && rename);
-  const outputReady = actionsReady && (!needsOutputPlan || !!outputPlan);
+  const { actionsReady, outputReady } = getReadiness({
+    format,
+    locked,
+    nameProblem,
+    outputPlan,
+    plan,
+    planning,
+    rename,
+  });
   const { folder, previewTree } = usePlaylistTrees({
     companions,
     format,
@@ -421,7 +454,6 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   });
 
   const refusedKey = planned.refused.join("\n");
-  const nameNeeded = !plan && !!source && planError.includes(GAME_NAME_NEEDED);
   const errorNotice = (
     <ErrorNotice
       error={error}
@@ -484,7 +516,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
         refused={refusedKey === dismissedRefusal ? [] : planned.refused}
         strayFiles={getStrayFiles(source, { plan: !!plan, planning })}
       />
-      {(plan && previewTree) || nameNeeded ? (
+      {showsOutputStep({ hasPreview: !!previewTree, plan, planError, source }) ? (
         <PlaylistOutputStep
           action={action}
           canSaveInFolder={!!plan && canRename && isAllAtTop(plan)}

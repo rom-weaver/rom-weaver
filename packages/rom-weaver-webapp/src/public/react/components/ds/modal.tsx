@@ -24,6 +24,31 @@ const getFocusableElements = (root: HTMLElement): HTMLElement[] =>
     return style.display !== "none" && style.visibility !== "hidden";
   });
 
+/** Where Tab has to go instead of its default, or null when the default stays inside the dialog. */
+const getTabWrapTarget = (dialog: HTMLElement, focusable: HTMLElement[], backward: boolean): HTMLElement | null => {
+  const active = document.activeElement;
+  const first = focusable[0];
+  const last = focusable.at(-1);
+  if (first === undefined || last === undefined) return null;
+  const wrapped = backward ? last : first;
+  if (!dialog.contains(active)) return wrapped;
+  const edge = backward ? first : last;
+  return active === edge || active === dialog ? wrapped : null;
+};
+
+/** Makes everything beside the dialog inert, and returns the call that puts each back as it was. */
+const inertSiblings = (dialog: HTMLElement): (() => void) => {
+  const previousInert = new Map<HTMLElement, boolean>();
+  for (const sibling of Array.from(dialog.parentElement?.children ?? [])) {
+    if (sibling === dialog || !(sibling instanceof HTMLElement)) continue;
+    previousInert.set(sibling, sibling.inert);
+    sibling.inert = true;
+  }
+  return () => {
+    for (const [sibling, inert] of previousInert) sibling.inert = inert;
+  };
+};
+
 const ModalShell = ({
   open,
   onBackdrop,
@@ -57,12 +82,7 @@ const ModalShell = ({
     const dialog = dialogRef.current;
     if (!dialog) return undefined;
     const nativeDialog = dialog.closest("dialog:modal");
-    const previousInert = new Map<HTMLElement, boolean>();
-    for (const sibling of Array.from(dialog.parentElement?.children ?? [])) {
-      if (sibling === dialog || !(sibling instanceof HTMLElement)) continue;
-      previousInert.set(sibling, sibling.inert);
-      sibling.inert = true;
-    }
+    const restoreSiblings = inertSiblings(dialog);
     const keepFocusInside = (event: FocusEvent) => {
       if (dialog.inert) return;
       if (event.target instanceof Node && dialog.contains(event.target)) return;
@@ -76,21 +96,10 @@ const ModalShell = ({
         dialog.focus();
         return;
       }
-      const active = document.activeElement;
-      const first = focusable[0];
-      const last = focusable.at(-1);
-      if (first === undefined) return;
-      if (last === undefined) return;
-      if (!dialog.contains(active)) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus();
-      } else if (event.shiftKey && (active === first || active === dialog)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (active === last || active === dialog)) {
-        event.preventDefault();
-        first.focus();
-      }
+      const target = getTabWrapTarget(dialog, focusable, event.shiftKey);
+      if (!target) return;
+      event.preventDefault();
+      target.focus();
     };
     document.addEventListener("focusin", keepFocusInside);
     document.addEventListener("keydown", wrapTabFocus);
@@ -98,7 +107,7 @@ const ModalShell = ({
     return () => {
       document.removeEventListener("focusin", keepFocusInside);
       document.removeEventListener("keydown", wrapTabFocus);
-      for (const [sibling, inert] of previousInert) sibling.inert = inert;
+      restoreSiblings();
       previousFocus?.focus();
       // History traversal can leave focus outside the still-open Settings dialog.
       if (

@@ -70,6 +70,38 @@ const getListedOutputEntryName = (entry: ListedOutputEntry | null | undefined): 
 
 const isCueEntryName = (entryName: string): boolean => /\.cue$/i.test(getPathBaseName(entryName, entryName));
 
+// Drop any prefix before a source name inside the leaf (`<prefix><source stem>.ext` or `<prefix>-<source stem>`).
+const stripSourceStemPrefix = (leafName: string, sourceStem: string): string => {
+  const sourceStemWithExtension = `${sourceStem}.`;
+  const sourceStemIndex = leafName.indexOf(sourceStemWithExtension);
+  if (sourceStemIndex > 0) return leafName.slice(sourceStemIndex);
+  if (sourceStemIndex !== -1) return leafName;
+  const sourceStemSuffix = `-${sourceStem}`;
+  const sourceStemSuffixIndex = leafName.lastIndexOf(sourceStemSuffix);
+  if (sourceStemSuffixIndex > 0 && sourceStemSuffixIndex + sourceStemSuffix.length === leafName.length)
+    return sourceStem;
+  return leafName;
+};
+
+// Rename a leaf that carries the staged file's name so it carries the source file's name instead.
+const rebaseLeafName = (
+  leafName: string,
+  {
+    sourceBaseName,
+    sourceStem,
+    stagedBaseName,
+    stagedStem,
+  }: { sourceBaseName: string; sourceStem: string; stagedBaseName: string; stagedStem: string },
+): string => {
+  if (leafName === stagedBaseName) return sourceBaseName;
+  if (leafName === stagedStem) return sourceStem;
+  // `.`-suffixed (`<stem>.cue`, `<stem>.track02.bin`) and redump-style `<stem> (Track N).bin`
+  // outputs both rebase onto the logical source stem.
+  if (leafName.startsWith(`${stagedStem}.`) || leafName.startsWith(`${stagedStem} (Track `))
+    return `${sourceStem}${leafName.slice(stagedStem.length)}`;
+  return stripSourceStemPrefix(leafName, sourceStem);
+};
+
 const normalizeRomSpecificListEntries = <TEntry extends ListedOutputEntry>(
   entries: TEntry[],
   stagedFileName: string,
@@ -86,24 +118,7 @@ const normalizeRomSpecificListEntries = <TEntry extends ListedOutputEntry>(
     const normalizedEntryName = normalizeEntryPath(entryName);
     const pathParts = normalizedEntryName.split("/");
     const leafName = pathParts.pop() || normalizedEntryName;
-    let normalizedLeafName = leafName;
-    if (leafName === stagedBaseName) normalizedLeafName = sourceBaseName;
-    else if (leafName === stagedStem) normalizedLeafName = sourceStem;
-    else if (leafName.startsWith(`${stagedStem}.`) || leafName.startsWith(`${stagedStem} (Track `))
-      // `.`-suffixed (`<stem>.cue`, `<stem>.track02.bin`) and redump-style `<stem> (Track N).bin`
-      // outputs both rebase onto the logical source stem.
-      normalizedLeafName = `${sourceStem}${leafName.slice(stagedStem.length)}`;
-    else {
-      const sourceStemWithExtension = `${sourceStem}.`;
-      const sourceStemIndex = leafName.indexOf(sourceStemWithExtension);
-      if (sourceStemIndex > 0) normalizedLeafName = leafName.slice(sourceStemIndex);
-      else if (sourceStemIndex === -1) {
-        const sourceStemSuffix = `-${sourceStem}`;
-        const sourceStemSuffixIndex = leafName.lastIndexOf(sourceStemSuffix);
-        if (sourceStemSuffixIndex > 0 && sourceStemSuffixIndex + sourceStemSuffix.length === leafName.length)
-          normalizedLeafName = sourceStem;
-      }
-    }
+    const normalizedLeafName = rebaseLeafName(leafName, { sourceBaseName, sourceStem, stagedBaseName, stagedStem });
     if (normalizedLeafName === leafName) return entry;
     const normalizedName = pathParts.length ? `${pathParts.join("/")}/${normalizedLeafName}` : normalizedLeafName;
     return {

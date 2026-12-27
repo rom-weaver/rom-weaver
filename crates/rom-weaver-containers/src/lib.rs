@@ -25,6 +25,8 @@ mod extract_support;
 mod formats;
 pub mod libarchive;
 mod libarchive_support;
+#[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
+mod lz4_wasm_shim;
 pub mod nod;
 #[cfg(test)]
 pub(crate) mod test_support;
@@ -119,6 +121,7 @@ const ZSTD_SIGNATURE: [u8; 4] = [0x28, 0xB5, 0x2F, 0xFD];
 const LZ4_SIGNATURE: [u8; 4] = [0x04, 0x22, 0x4D, 0x18];
 const LZ4_LEGACY_SIGNATURE: [u8; 4] = [0x02, 0x21, 0x4C, 0x18];
 const CSO_SIGNATURE: [u8; 4] = *b"CISO";
+const ZSO_SIGNATURE: [u8; 4] = *b"ZISO";
 const PBP_SIGNATURE: [u8; 4] = [0x00, b'P', b'B', b'P'];
 
 fn supported_codec_clause(supported_codecs: &[&str]) -> String {
@@ -202,7 +205,10 @@ pub(crate) use stream::{StreamCompression, StreamContainerHandler};
 
 #[path = "handlers/cso.rs"]
 mod cso;
-pub(crate) use cso::CsoContainerHandler;
+pub(crate) use cso::{CsoContainerHandler, CsoKind};
+
+#[path = "handlers/cso_create.rs"]
+mod cso_create;
 
 #[path = "handlers/sevenz.rs"]
 mod sevenz;

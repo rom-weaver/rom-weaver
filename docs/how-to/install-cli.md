@@ -28,6 +28,8 @@ Each method installs the same `rom-weaver` CLI; pick the one that fits your mach
 
 Every method here installs a binary built for the release: macOS arm64 and x86-64; Linux x86-64 GNU plus x86-64, arm64, and i686 musl; and Windows arm64, x86-64, and x86.
 
+The macOS builds need macOS 11 or later. The install script, Homebrew, and npm use the static musl builds on Linux, which need no particular C library. The x86-64 GNU archive on the [release page](https://github.com/rom-weaver/rom-weaver/releases) needs glibc 2.39 or later.
+
 Some install methods deliver only the executable, so two extra steps finish them: `rom-weaver man --install` for the manpages, and `rom-weaver setup` for the identify and cheat databases. `identify` and cheat baking read that data; other operations can also use it for title lookup and weave checks. Raw cheat codes supplied with `--code` do not need the database.
 
 | Method | Manpages | Identify and cheat data |
@@ -61,9 +63,9 @@ Scoop stores the generated manpages under the app directory's `docs\man` folder.
 
 ## Install script (macOS, Linux)
 
-Downloads the latest release to `~/.local/bin` and checks its build provenance, refusing a definite verification failure. If the check cannot run, it warns and continues unless `ROM_WEAVER_REQUIRE_ATTESTATION=1` is set. Set `ROM_WEAVER_INSTALL_DIR` to choose another directory, or `ROM_WEAVER_VERSION` to install a specific release. See [Verify a download](verify-downloads.md) to run that check yourself or change how strict it is.
+Downloads the latest release to `~/.local/bin` and checks its build provenance, refusing a binary that definitely fails the check. If the check cannot run, it warns and continues unless `ROM_WEAVER_REQUIRE_ATTESTATION=1` is set. Set `ROM_WEAVER_INSTALL_DIR` to choose another directory, or `ROM_WEAVER_VERSION` to install a specific release. See [Verify a download](verify-downloads.md) to run that check yourself or change how strict it is.
 
-The same provenance policy checks the identify-data and documentation archives before extraction. It extracts the identify and cheat databases when `brotli` is on `PATH`; without `brotli`, it skips those databases and tells you to run `rom-weaver setup`. It also installs manpages under `~/.local/share/man/man1` and completions under the standard per-user shell directories.
+The script also checks the identify-data and documentation archives before extracting them. If the identify data fails the check, the script skips it and carries on. If the documentation archive fails, the script stops there, with the binary already installed. It extracts the identify and cheat databases when `brotli` is on `PATH`; without `brotli`, it skips those databases and tells you to run `rom-weaver setup`. It also installs manpages under `~/.local/share/man/man1` and completions under the standard per-user shell directories. To change those places, set `ROM_WEAVER_MAN_DIR`, `ROM_WEAVER_BASH_COMPLETION_DIR`, `ROM_WEAVER_ZSH_COMPLETION_DIR`, `ROM_WEAVER_FISH_COMPLETION_DIR`, or `ROM_WEAVER_ELVISH_COMPLETION_DIR`.
 
 ```bash
 sh -c 'curl -fsSL \
@@ -74,7 +76,7 @@ The outer `sh -c` runs the command with POSIX shell syntax.
 
 ## Install script (Windows)
 
-The PowerShell equivalent, installing to `%LOCALAPPDATA%\rom-weaver\bin`. It honors the same environment variables and runs the same checks. It extracts the identify and cheat databases when `brotli` is on `PATH`; without `brotli`, it skips them and tells you to run `rom-weaver setup`. Manpages go under `docs\man` (Windows has no standard manpath), and PowerShell completion goes under `completions`.
+The PowerShell equivalent, installing to `%LOCALAPPDATA%\rom-weaver\bin`. It reads `ROM_WEAVER_VERSION`, `ROM_WEAVER_INSTALL_DIR`, `ROM_WEAVER_SKIP_ATTESTATION`, and `ROM_WEAVER_REQUIRE_ATTESTATION`, and runs the same checks. It extracts the identify and cheat databases when `brotli` is on `PATH`; without `brotli`, it skips them and tells you to run `rom-weaver setup`. Manpages go under `docs\man` (Windows has no standard manpath), and PowerShell completion goes under `completions`.
 
 ```powershell
 irm https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/install.ps1 | iex
@@ -208,6 +210,12 @@ rom-weaver completions fish > ~/.config/fish/completions/rom-weaver.fish
 ```
 
 `bash`, `zsh`, `fish`, `powershell`, and `elvish` are supported.
+
+Zsh reads `~/.zfunc` only when it is on `fpath`. Add `fpath=(~/.zfunc $fpath)` to `~/.zshrc`, above the `compinit` line. This also applies to the completion file the install script writes there. For PowerShell, save the script, then add the line `. "$HOME\rom-weaver.ps1"` to the file `$PROFILE` names:
+
+```powershell
+rom-weaver completions powershell > "$HOME\rom-weaver.ps1"
+```
 
 ## Development checkout
 

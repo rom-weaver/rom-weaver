@@ -415,8 +415,10 @@ const FilledCheckRow = ({
   );
 };
 
-const databaseByteValue = (database?: DatabaseFill): string =>
-  typeof database?.size === "number" && Number.isFinite(database.size) ? String(Math.floor(database.size)) : "";
+const wholeByteValue = (bytes: number | undefined): string =>
+  typeof bytes === "number" && Number.isFinite(bytes) ? String(Math.floor(bytes)) : "";
+
+const databaseByteValue = (database?: DatabaseFill): string => wholeByteValue(database?.size);
 
 /* Variant ids that ARE the base group rather than a transform of it: `raw` is
    the untransformed file, and `manual` is the identify hash path's echo of the
@@ -499,6 +501,135 @@ const VariantGroups = ({
   );
 };
 
+const hasExpectedChecks = (expected: SourceInfoExpectedChecks | undefined): boolean =>
+  !!(Object.keys(expected?.checksums || {}).length || typeof expected?.size === "number");
+
+/** The computed set the expectation describes: the file's own checks, else the first variant that fits. */
+const findExpectedMatch = (
+  expected: SourceInfoExpectedChecks,
+  base: ComputedCheckSet,
+  variants: ChecksumVariant[],
+  bytes: number | undefined,
+): ComputedCheckSet | undefined =>
+  [
+    base,
+    ...variants.map((variant) => ({
+      byteValue: getVariantBytes(variant, bytes),
+      checksums: variant.checksums,
+      id: variant.id,
+      label: variant.label,
+    })),
+  ].find((set) => matchesExpected(expected, set));
+
+/* BYTES rides directly after CRC32 - the two short rows pair onto one grid
+   row in wide drawers, so they stay adjacent in the DOM. */
+const BaseCheckRows = ({
+  byteValue,
+  checksums,
+  database,
+}: {
+  byteValue: string;
+  checksums?: SourceInfoChecksums | null;
+  database?: DatabaseFill;
+}) => (
+  <>
+    <FilledCheckRow computed={checksums?.crc32 || ""} databaseValue={database?.checksums.crc32} label="CRC32" />
+    <FilledCheckRow computed={byteValue} databaseValue={databaseByteValue(database)} label="BYTES" />
+    <FilledCheckRow computed={checksums?.md5 || ""} databaseValue={database?.checksums.md5} label="MD5" />
+    <FilledCheckRow computed={checksums?.sha1 || ""} databaseValue={database?.checksums.sha1} label="SHA-1" />
+  </>
+);
+
+/** Every computed group plus the expected one, for a file that does not satisfy an expectation. */
+const UnmatchedCheckGroups = ({
+  baseGroupLabel,
+  baseRows,
+  bytes,
+  checksums,
+  checksumVariants,
+  database,
+  databaseVariantId,
+  expected,
+  expectedMismatch,
+  grouped,
+}: {
+  baseGroupLabel: string;
+  baseRows: ReactNode;
+  bytes?: number;
+  checksums?: SourceInfoChecksums | null;
+  checksumVariants?: ChecksumVariant[];
+  database?: DatabaseFill;
+  databaseVariantId?: string;
+  expected?: SourceInfoExpectedChecks;
+  expectedMismatch: boolean;
+  /** Give the base rows their own labeled group, to match the groups after them. */
+  grouped: boolean;
+}) => (
+  <>
+    {grouped ? (
+      <div className="ck-group">
+        <div className="ck-group-head">{baseGroupLabel}</div>
+        {baseRows}
+      </div>
+    ) : (
+      baseRows
+    )}
+    {expected ? (
+      <ExpectedChecksGroup bytes={bytes} checksums={checksums} expected={expected} mismatch={expectedMismatch} />
+    ) : null}
+    <VariantGroups
+      bytes={bytes}
+      database={database}
+      databaseVariantId={databaseVariantId}
+      variants={checksumVariants}
+    />
+  </>
+);
+
+/** Splits the record's checks by the group they complete: the file's own, or one variant's. */
+const assignDatabaseChecks = (
+  database: IdentifyRecordChecks | undefined,
+): { baseDatabase?: IdentifyRecordChecks; variantDatabase?: IdentifyRecordChecks } => {
+  if (!database) return {};
+  return isBaseVariantId(database.variantId) ? { baseDatabase: database } : { variantDatabase: database };
+};
+
+/** The verified group for a satisfied expectation, with every other computed set folded away. */
+const SatisfiedCheckGroups = ({
+  baseGroupLabel,
+  baseRows,
+  bytes,
+  database,
+  databaseVariantId,
+  expected,
+  matched,
+  variants,
+}: {
+  baseGroupLabel: string;
+  baseRows: ReactNode;
+  bytes?: number;
+  database?: DatabaseFill;
+  databaseVariantId?: string;
+  expected: SourceInfoExpectedChecks;
+  matched: ComputedCheckSet;
+  variants: ChecksumVariant[];
+}) => {
+  const baseMatched = matched.id === "base";
+  return (
+    <>
+      <MatchedExpectedGroup expected={expected} matched={matched} />
+      <CollapsedVariantGroups
+        baseLabel={baseMatched ? undefined : baseGroupLabel}
+        baseRows={baseMatched ? undefined : baseRows}
+        bytes={bytes}
+        database={database}
+        databaseVariantId={databaseVariantId}
+        variants={variants.filter((variant) => variant.id !== matched.id)}
+      />
+    </>
+  );
+};
+
 const SourceInfoList = ({
   bytes,
   checksums,
@@ -546,12 +677,12 @@ const SourceInfoList = ({
   trim?: TrimFixDetails | null;
 }) => {
   const localizer = useUiLocalizer();
-  const hasExpected = !!(Object.keys(expected?.checksums || {}).length || typeof expected?.size === "number");
+  const assertedChecks = hasExpectedChecks(expected) ? expected : undefined;
   if (pending?.length) {
     return (
       <PendingChecks
         defaultOpen={defaultOpen}
-        groups={buildStagingGroups(pending, expected, hasExpected, localizer)}
+        groups={buildStagingGroups(pending, expected, !!assertedChecks, localizer)}
         integrated={integrated}
         label={label ?? localizer.message("ui.checks.title")}
         onToggle={onToggle}
@@ -560,9 +691,8 @@ const SourceInfoList = ({
       />
     );
   }
-  const hasBytes = typeof bytes === "number" && Number.isFinite(bytes);
-  if (!(hasBytes || checksums || database || hasExpected || lead || progress || trim?.detected)) return null;
-  const byteValue = hasBytes ? String(Math.floor(bytes as number)) : "";
+  const byteValue = wholeByteValue(bytes);
+  if (!(byteValue || checksums || database || assertedChecks || lead || progress || trim?.detected)) return null;
   // When transform variants (headerless, auto-trimmed…) are present - or the
   // weave contributes an "Expected" group - the base checksums become one of
   // several groups, so they get their own labeled head ("Unchanged"/"Computed")
@@ -573,33 +703,16 @@ const SourceInfoList = ({
   // A record matched through `raw`/`manual` describes the file itself, so its
   // values complete the base rows; any other variant id sends them to that
   // variant's group instead, where the bytes they describe actually live.
-  const baseDatabase = database && isBaseVariantId(database.variantId) ? database : undefined;
+  const { baseDatabase, variantDatabase } = assignDatabaseChecks(database);
   // A satisfied expectation collapses the drawer to a single verified group -
   // repeating the same hashes as "Computed" (and listing the other transform
   // variants) would only restate what the match already settled.
-  const expectedMatch = hasExpected
-    ? [
-        { byteValue, checksums, id: "base", label: baseGroupLabel },
-        ...variantRows.map((variant) => ({
-          byteValue: getVariantBytes(variant, bytes),
-          checksums: variant.checksums,
-          id: variant.id,
-          label: variant.label,
-        })),
-      ].find((set) => matchesExpected(expected as SourceInfoExpectedChecks, set))
+  const expectedMatch = assertedChecks
+    ? findExpectedMatch(assertedChecks, { byteValue, checksums, id: "base", label: baseGroupLabel }, variantRows, bytes)
     : undefined;
   const expectedMismatch =
-    hasExpected && !expectedMatch && hasExpectedMismatch(expected as SourceInfoExpectedChecks, checksums, byteValue);
-  // BYTES rides directly after CRC32 - the two short rows pair onto one grid
-  // row in wide drawers, so they stay adjacent in the DOM.
-  const baseRows = (
-    <>
-      <FilledCheckRow computed={checksums?.crc32 || ""} databaseValue={baseDatabase?.checksums.crc32} label="CRC32" />
-      <FilledCheckRow computed={byteValue} databaseValue={databaseByteValue(baseDatabase)} label="BYTES" />
-      <FilledCheckRow computed={checksums?.md5 || ""} databaseValue={baseDatabase?.checksums.md5} label="MD5" />
-      <FilledCheckRow computed={checksums?.sha1 || ""} databaseValue={baseDatabase?.checksums.sha1} label="SHA-1" />
-    </>
-  );
+    !!assertedChecks && !expectedMatch && hasExpectedMismatch(assertedChecks, checksums, byteValue);
+  const baseRows = <BaseCheckRows byteValue={byteValue} checksums={checksums} database={baseDatabase} />;
   return (
     <ChecksumList
       action={expectedMismatch ? <ExpectedMismatchInfo /> : undefined}
@@ -612,38 +725,30 @@ const SourceInfoList = ({
       summary={summary}
       timing={timing}
     >
-      {expectedMatch ? (
-        <>
-          <MatchedExpectedGroup expected={expected as SourceInfoExpectedChecks} matched={expectedMatch} />
-          <CollapsedVariantGroups
-            baseLabel={expectedMatch.id === "base" ? undefined : baseGroupLabel}
-            baseRows={expectedMatch.id === "base" ? undefined : baseRows}
-            bytes={bytes}
-            database={baseDatabase ? undefined : database}
-            databaseVariantId={database?.variantId}
-            variants={variantRows.filter((variant) => variant.id !== expectedMatch.id)}
-          />
-        </>
+      {assertedChecks && expectedMatch ? (
+        <SatisfiedCheckGroups
+          baseGroupLabel={baseGroupLabel}
+          baseRows={baseRows}
+          bytes={bytes}
+          database={variantDatabase}
+          databaseVariantId={database?.variantId}
+          expected={assertedChecks}
+          matched={expectedMatch}
+          variants={variantRows}
+        />
       ) : (
-        <>
-          {variantRows.length || hasExpected ? (
-            <div className="ck-group">
-              <div className="ck-group-head">{baseGroupLabel}</div>
-              {baseRows}
-            </div>
-          ) : (
-            baseRows
-          )}
-          {hasExpected ? (
-            <ExpectedChecksGroup bytes={bytes} checksums={checksums} expected={expected} mismatch={expectedMismatch} />
-          ) : null}
-          <VariantGroups
-            bytes={bytes}
-            database={baseDatabase ? undefined : database}
-            databaseVariantId={database?.variantId}
-            variants={checksumVariants}
-          />
-        </>
+        <UnmatchedCheckGroups
+          baseGroupLabel={baseGroupLabel}
+          baseRows={baseRows}
+          bytes={bytes}
+          checksums={checksums}
+          checksumVariants={checksumVariants}
+          database={variantDatabase}
+          databaseVariantId={database?.variantId}
+          expected={assertedChecks}
+          expectedMismatch={expectedMismatch}
+          grouped={!!(variantRows.length || assertedChecks)}
+        />
       )}
       <TrimFixGroup trim={trim} />
       <ExtractTimingGroup timing={extractTiming} />

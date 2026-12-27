@@ -59,21 +59,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-#~ msgid "ui.test.saveOffer.detail"
-#~ msgstr "Copie-o para começar dali. O jogo reinicia, e o outro save não muda. A cópia pode não funcionar se as versões armazenarem saves de formas diferentes."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-#~ msgid "ui.test.saveOffer.exists.keep"
-#~ msgstr "Manter este save"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-#~ msgid "ui.test.saveOffer.savedAt"
-#~ msgstr "salvo em {date}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", uma extensão de saída. O seletor de formato já adiciona a extensão; remova-a para evitar um nome duplicado."
 
@@ -7669,6 +7654,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.detail"
+msgstr "O cartão antigo fica em Saves & storage como “PlayStation 2 memory card (wrong size)”. O novo salva normalmente."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.header.extensionInfo"
 msgstr "A extensão da saída segue a escolha: {headeredExtension} com cabeçalho, {headerlessExtension} sem."
 
@@ -7796,6 +7786,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.duplicateBody"
 msgstr "As entradas selecionadas parecem ser a mesma ROM. Usá-las como original e modificada?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.summary"
+msgstr "O cartão de memória armazenado tinha o tamanho errado, então o jogo começou com um novo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -48,6 +48,139 @@ const toSelectionItem = (output: PublicOutput): SelectionItem => {
   };
 };
 
+const getExtractActivityState = ({
+  busy,
+  error,
+  hasOutputs,
+  hasSource,
+}: {
+  busy: boolean;
+  error: string;
+  hasOutputs: boolean;
+  hasSource: boolean;
+}) => {
+  if (busy) return "running";
+  if (error) return "failed";
+  if (hasOutputs) return "done";
+  return hasSource ? "ready" : "idle";
+};
+
+/** The extracted files: the pick list with its downloads, and the ZIP that a download wrote. */
+const ExtractedFiles = ({
+  onDownload,
+  onDownloadZip,
+  session,
+  source,
+}: {
+  onDownload: (ids: string[]) => void;
+  onDownloadZip: () => void;
+  session: ReturnType<typeof useExtractSession>;
+  source: File;
+}) => {
+  const localizer = useUiLocalizer();
+  const { downloadBusy, outputs, writtenZip } = session;
+  return (
+    <>
+      <p className="pdesc">{localizer.message("ui.extract.selectFiles")}</p>
+      {isCdSheetWithTracks(source, outputs) ? <p className="pdesc">{localizer.message("ui.extract.cdHelp")}</p> : null}
+      {session.zipProgress ? (
+        <InlineProgress
+          label={session.zipProgress.label}
+          percent={session.zipProgress.percent}
+          value={percentText(session.zipProgress.percent)}
+          onCancel={session.cancelZip}
+        />
+      ) : null}
+      <SelectionCheckList
+        disabled={downloadBusy}
+        items={outputs.map(toSelectionItem)}
+        onSelectionChange={session.choose}
+        onSubmit={onDownload}
+        submitLabel={(count) => localizer.messageCount("ui.extract.downloadFiles", count)}
+      />
+      {outputs.some((output) => canTestOriginal(undefined, output.fileName)) ? (
+        <button
+          className="btn slim ghost test-original"
+          onClick={() => void testOriginal(source)}
+          title={localizer.message("ui.apply.testOriginal")}
+          type="button"
+        >
+          <Gamepad aria-hidden="true" />
+          {localizer.message("ui.file.test")}
+        </button>
+      ) : null}
+      {writtenZip ? (
+        <>
+          <p className="pdesc">{localizer.message("ui.extract.zipReady", { name: zipName(source) })}</p>
+          <RunButton
+            disabled={downloadBusy}
+            icon={<Archive aria-hidden="true" />}
+            id="extract-download-zip"
+            onClick={onDownloadZip}
+          >
+            {localizer.message("ui.extract.downloadZip", { name: zipName(source) })}
+          </RunButton>
+        </>
+      ) : null}
+      {session.savedName && !downloadBusy ? <FinishedNote fileName={session.savedName} saveStarted /> : null}
+      <div className="support-prompt-slot" />
+    </>
+  );
+};
+
+/** Step 2: the running extraction, then its files and what can be done with them. */
+const ExtractFilesStep = ({
+  onDownload,
+  onDownloadZip,
+  onRetry,
+  session,
+  source,
+}: {
+  onDownload: (ids: string[]) => void;
+  onDownloadZip: () => void;
+  onRetry: () => void;
+  session: ReturnType<typeof useExtractSession>;
+  source: File;
+}) => {
+  const localizer = useUiLocalizer();
+  const { busy, downloadBusy, outputs, progress, splitPrompt } = session;
+  const canRetry = !(busy || outputs.length || splitPrompt);
+  const totalBytes = outputs.reduce((sum, output) => sum + output.size, 0);
+  return (
+    <StepSection
+      meta={
+        outputs.length ? (
+          <>
+            <span className="rb mono">{localizer.messageCount("ui.extract.fileCount", outputs.length)}</span>
+            <span className="rb mono">{formatByteSize(totalBytes)}</span>
+          </>
+        ) : undefined
+      }
+      num="2"
+      title={localizer.message("ui.file.files")}
+      woven={outputs.length > 0}
+    >
+      {progress ? (
+        <InlineProgress
+          label={progress.label}
+          percent={progress.percent}
+          value={percentText(progress.percent)}
+          onCancel={session.cancelRun}
+        />
+      ) : null}
+      {outputs.length ? (
+        <ExtractedFiles onDownload={onDownload} onDownloadZip={onDownloadZip} session={session} source={source} />
+      ) : null}
+      {canRetry ? (
+        <RunButton icon={<RotateCcw aria-hidden="true" />} onClick={onRetry}>
+          {localizer.message("ui.extract.again")}
+        </RunButton>
+      ) : null}
+      <StartOverButton disabled={downloadBusy || !!progress} show={outputs.length > 0 && !progress} />
+    </StepSection>
+  );
+};
+
 const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
   const localizer = useUiLocalizer();
   const [source, setSource] = useState<File | null>(null);
@@ -91,7 +224,7 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
   }, [pageDrop, stageFiles]);
 
   useEffect(() => {
-    const state = busy ? "running" : error ? "failed" : outputs.length ? "done" : source ? "ready" : "idle";
+    const state = getExtractActivityState({ busy, error, hasOutputs: outputs.length > 0, hasSource: !!source });
     setWorkbenchActivity(EXTRACT_ACTIVITY_KEY, { saving: downloadBusy && !busy, state });
   }, [busy, downloadBusy, error, outputs.length, source]);
   useEffect(() => () => setWorkbenchActivity(EXTRACT_ACTIVITY_KEY, { state: "idle" }), []);
@@ -100,7 +233,6 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
   const downloadZip = () => (source ? session.downloadZip(zipName(source)) : undefined);
 
   const usedFile = source ?? cia.file;
-  const canRetry = !(busy || outputs.length || splitPrompt);
   const totalBytes = outputs.reduce((sum, output) => sum + output.size, 0);
   useAgentWorkflow("extract", {
     getState: () => ({
@@ -165,86 +297,13 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
         title={localizer.message("ui.extract.archive")}
       />
       {source ? (
-        <StepSection
-          meta={
-            outputs.length ? (
-              <>
-                <span className="rb mono">{localizer.messageCount("ui.extract.fileCount", outputs.length)}</span>
-                <span className="rb mono">{formatByteSize(totalBytes)}</span>
-              </>
-            ) : undefined
-          }
-          num="2"
-          title={localizer.message("ui.file.files")}
-          woven={outputs.length > 0}
-        >
-          {progress ? (
-            <InlineProgress
-              label={progress.label}
-              percent={progress.percent}
-              value={percentText(progress.percent)}
-              onCancel={session.cancelRun}
-            />
-          ) : null}
-          {outputs.length ? (
-            <>
-              <p className="pdesc">{localizer.message("ui.extract.selectFiles")}</p>
-              {isCdSheetWithTracks(source, outputs) ? (
-                <p className="pdesc">{localizer.message("ui.extract.cdHelp")}</p>
-              ) : null}
-              {session.zipProgress ? (
-                <InlineProgress
-                  label={session.zipProgress.label}
-                  percent={session.zipProgress.percent}
-                  value={percentText(session.zipProgress.percent)}
-                  onCancel={session.cancelZip}
-                />
-              ) : null}
-              <SelectionCheckList
-                disabled={downloadBusy}
-                items={outputs.map(toSelectionItem)}
-                onSelectionChange={session.choose}
-                onSubmit={(ids) => void download(ids)}
-                submitLabel={(count) => localizer.messageCount("ui.extract.downloadFiles", count)}
-              />
-              {outputs.some((output) => canTestOriginal(undefined, output.fileName)) ? (
-                <button
-                  className="btn slim ghost test-original"
-                  onClick={() => void testOriginal(source)}
-                  title={localizer.message("ui.apply.testOriginal")}
-                  type="button"
-                >
-                  <Gamepad aria-hidden="true" />
-                  {localizer.message("ui.file.test")}
-                </button>
-              ) : null}
-              {writtenZip ? (
-                <>
-                  <p className="pdesc">{localizer.message("ui.extract.zipReady", { name: zipName(source) })}</p>
-                  <RunButton
-                    disabled={downloadBusy}
-                    icon={<Archive aria-hidden="true" />}
-                    id="extract-download-zip"
-                    onClick={() => void downloadZip()}
-                  >
-                    {localizer.message("ui.extract.downloadZip", { name: zipName(source) })}
-                  </RunButton>
-                </>
-              ) : null}
-              {session.savedName && !downloadBusy ? <FinishedNote fileName={session.savedName} saveStarted /> : null}
-              <div className="support-prompt-slot" />
-            </>
-          ) : null}
-          {canRetry ? (
-            <RunButton
-              icon={<RotateCcw aria-hidden="true" />}
-              onClick={() => void startExtract(source, companionFiles)}
-            >
-              {localizer.message("ui.extract.again")}
-            </RunButton>
-          ) : null}
-          <StartOverButton disabled={downloadBusy || !!progress} show={outputs.length > 0 && !progress} />
-        </StepSection>
+        <ExtractFilesStep
+          onDownload={(ids) => void download(ids)}
+          onDownloadZip={() => void downloadZip()}
+          onRetry={() => void startExtract(source, companionFiles)}
+          session={session}
+          source={source}
+        />
       ) : (
         <GhostSteps steps={[{ num: "2", title: localizer.message("ui.file.files") }]} />
       )}

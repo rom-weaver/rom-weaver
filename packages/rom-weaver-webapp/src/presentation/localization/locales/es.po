@@ -155,21 +155,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-#~ msgid "ui.test.saveOffer.detail"
-#~ msgstr "Cópiala para empezar desde ahí. El juego se reinicia y la otra partida no cambia. La copia puede no funcionar si las versiones guardan las partidas de forma distinta."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-#~ msgid "ui.test.saveOffer.exists.keep"
-#~ msgstr "Conservar esta partida"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-#~ msgid "ui.test.saveOffer.savedAt"
-#~ msgstr "guardada el {date}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", una extensión de salida. El selector de formato agrega la extensión; elimínala para evitar un nombre duplicado."
 
@@ -5936,7 +5921,7 @@ msgstr "Pulsa Aplicar y descargar. La guía se cierra cuando empieza la descarga
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.output.tryIt"
-msgstr "Pulsa Crear y descargar. La guía se cierra cuando empieza la descarga."
+msgstr "Pulsa Create & download patch. La guía se cierra cuando empieza la descarga."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7765,6 +7750,11 @@ msgstr "El service worker está activo y la copia sin conexión está lista. Pue
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.detail"
+msgstr "La tarjeta antigua se conserva en Partidas y almacenamiento como «PlayStation 2 memory card (wrong size)». La nueva guarda como siempre."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.header.extensionInfo"
 msgstr "La extensión de salida sigue la opción: {headeredExtension} con encabezado, {headerlessExtension} sin él."
 
@@ -7892,6 +7882,11 @@ msgstr "La búsqueda falló."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.duplicateBody"
 msgstr "Las entradas seleccionadas parecen ser la misma ROM. ¿Usarlas como ROM original y modificada?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.summary"
+msgstr "La tarjeta de memoria guardada tenía un tamaño incorrecto, así que el juego empezó con una nueva."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -29,6 +29,9 @@ Download an edited copy with its checksums repaired. Files stay on your device.
 | Mario Kart 64 | Nintendo 64 | 2 KiB EEPROM | Mario GP cup trophies, sound mode, and Time Trial records |
 | Paper Mario | Nintendo 64 | 128 KiB FlashRAM | Coins, Star Pieces, and Star Points |
 | Mario Party, Mario Party 2 | Nintendo 64 | 2 KiB EEPROM | Progression, board records, and minigame records |
+| Paper Mario: The Thousand-Year Door | GameCube | `.gci` | Coins, level, Star Points, Star Pieces, Shine Sprites, Piantas, and shop points in each used slot |
+| Super Mario Sunshine | GameCube | `.gci` | Lives in each used slot |
+| Super Mario Galaxy, Super Mario Galaxy 2 | Wii | Decrypted `GameData.bin` | Star Bits, deaths, and Hungry Luma counts in each used slot |
 | Mario Kart: Double Dash!! | GameCube | `.gci` system file | Unlocked karts and features, Grand Prix results, Time Trial records, and the record name |
 | Mario Party 4 | GameCube, USA | `.gci` | Board records, total stars, unlocks, and rumble |
 | Mario Party 5 | GameCube, Europe and USA | `.gci` | Board records, total stars, unlocks, and rumble in each file |
@@ -45,6 +48,7 @@ The [schema catalog](../../data/save-schemas/README.md) lists every field and om
 ## What do you need?
 
 - The game's battery save from your emulator, such as `.srm`, `.sav`, `.eep`, `.fla`, or `.gci`. An emulator save state does not work.
+- For the Galaxy games, the decrypted `GameData.bin`. The console-encrypted `data.bin` does not open.
 - For the Nintendo 64 games, the libretro Mupen64Plus-Next combined `.srm` also opens. Super Mario 64, Paper Mario, and both Mario Party games need the canonical byte order. The editor rejects a byte-swapped save.
 
 ## Edit the save
@@ -62,6 +66,9 @@ The [schema catalog](../../data/save-schemas/README.md) lists every field and om
    - Mario Party 4
    - Mario Party 5
    - Mario Party 6
+   - Paper Mario: The Thousand-Year Door
+   - Super Mario Sunshine
+   - Super Mario Galaxy and Super Mario Galaxy 2
 3. For the other games, select **Choose game profile**. Pick the game and file, such as **Super Mario 64 (EEPROM, Mario A)**, then select **Open profile**.
 4. Check the integrity result. If checks block editing, restore a known-good backup.
 5. Change the fields, then select **Preview changes**.
@@ -79,10 +86,10 @@ The editor lists retail games only. A Super Mario World or Super Mario 64 hack s
 
 ## Test the edited save
 
-Load the copy in your emulator, or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-gen3-saves.md#test-the-edited-copy) covers both.
+Load the copy in your emulator, or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
 
 ## Related
 
-- [How to use the online game save editor](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
+- [How to use the online game save editor](edit-game-saves.md): recognition, safety checks, and backups for every supported game.
 - [Games by platform](../reference/save-editor.md#games-by-platform): every supported game and its profiles.
 - [Edit a game save from the CLI](cli-save.md): the same edits from a terminal.

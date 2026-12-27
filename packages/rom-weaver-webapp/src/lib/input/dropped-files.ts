@@ -50,14 +50,16 @@ const collectEntryFiles = async (entry: FileSystemEntry, fallback?: File | null)
   return [];
 };
 
+type DroppedItem = {
+  kind: string;
+  webkitGetAsEntry?: () => FileSystemEntry | null;
+  getAsFile?: () => File | null;
+  getAsFileSystemHandle?: () => Promise<FileSystemHandle | null>;
+};
+
 type DroppedFilesTransfer = {
   files: ArrayLike<File>;
-  items?: ArrayLike<{
-    kind: string;
-    webkitGetAsEntry?: () => FileSystemEntry | null;
-    getAsFile?: () => File | null;
-    getAsFileSystemHandle?: () => Promise<FileSystemHandle | null>;
-  }>;
+  items?: ArrayLike<DroppedItem>;
 };
 
 // Chromium hands out a handle for a dropped folder. The handle can be written to, which the flat file list cannot.
@@ -79,6 +81,25 @@ const rememberDroppedDirectory = async (
     for (const file of read) droppedDirectories.set(file, directory as FileSystemDirectoryHandle);
   }
   return read;
+};
+
+const listFlatFiles = (dataTransfer: DroppedFilesTransfer): File[] => {
+  const files = dataTransfer.files ? Array.from(dataTransfer.files) : [];
+  return files.filter((file) => !isHiddenName(file.name));
+};
+
+/** Start reading one dropped entry. MUST be called while the drop handler runs. */
+const readDroppedEntry = (
+  item: DroppedItem,
+  entry: FileSystemEntry,
+  file: File | null | undefined,
+): Promise<File[]> => {
+  // WebKit can expose an unreadable filesystem entry for a valid in-memory
+  // File. Keep that File as the entry's fallback.
+  const files = collectEntryFiles(entry, file);
+  // Ask for the handle now: like the entry, it is only available while the drop handler runs.
+  const handle = entry.isDirectory ? item.getAsFileSystemHandle?.().catch(() => null) : undefined;
+  return handle ? rememberDroppedDirectory(files, handle) : files;
 };
 
 // Replayed drops MUST reuse flattened files so browser entry reads cannot delay delivery again.
@@ -115,21 +136,13 @@ const readDataTransferFiles = async (dataTransfer: DroppedFilesTransfer | null):
     // Capture the File before entry reading yields and the transfer clears.
     const file = item.getAsFile?.();
     if (entry) {
-      // WebKit can expose an unreadable filesystem entry for a valid in-memory
-      // File. Keep that File as the entry's fallback.
-      const files = collectEntryFiles(entry, file);
-      // Ask for the handle now: like the entry, it is only available while the drop handler runs.
-      const handle = entry.isDirectory ? item.getAsFileSystemHandle?.().catch(() => null) : undefined;
-      collected.push(handle ? rememberDroppedDirectory(files, handle) : files);
+      collected.push(readDroppedEntry(item, entry, file));
       hadDirectory ||= entry.isDirectory;
     } else if (file && !isHiddenName(file.name)) {
       fallbackFiles.push(file);
     }
   }
-  if (!hasEntrySupport) {
-    const files = dataTransfer.files ? Array.from(dataTransfer.files) : [];
-    return files.filter((file) => !isHiddenName(file.name));
-  }
+  if (!hasEntrySupport) return listFlatFiles(dataTransfer);
   const files = [...(await Promise.all(collected)).flat(), ...fallbackFiles];
   logger.trace("read dropped files", {
     count: files.length,

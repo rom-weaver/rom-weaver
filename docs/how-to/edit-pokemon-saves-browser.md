@@ -49,7 +49,7 @@ The editor repairs the save's checksums. Your original file stays unchanged.
 
 ## Test the edited save
 
-Load the copy in your emulator, or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-gen3-saves.md#test-the-edited-copy) covers both.
+Load the copy in your emulator, or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
 
 ## Can I edit a ROM hack save?
 
@@ -57,6 +57,6 @@ The editor lists retail games only. A hack save opens only if it passes the reta
 
 ## Related
 
-- [How to use the online game save editor](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
+- [How to use the online game save editor](edit-game-saves.md): recognition, safety checks, and backups for every supported game.
 - [Save Editor support](../reference/save-editor.md): fields, recognition, and integrity rules for each generation.
 - [Edit a game save from the CLI](cli-save.md): the same edits from a terminal.

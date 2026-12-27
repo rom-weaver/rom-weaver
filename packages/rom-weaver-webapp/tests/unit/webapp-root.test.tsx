@@ -904,12 +904,16 @@ describe("page-level drag and drop", () => {
     await waitFor(() => expect(container.querySelector("#column")?.className).not.toContain("rw-page-dragging"));
   });
 
-  it("opens Extract for a CHD dropped on the Extract CHD guide", async () => {
-    const { called } = await renderRoot({ currentView: "docs", docsSlug: "docs/extract-chd" });
+  it.each([
+    ["docs/extract-chd", "game.chd"],
+    ["docs/es/extract-chd", "game.chd"],
+    ["docs/pt-br/extract-z3ds", "game.zcci"],
+  ])("opens Extract for a file dropped on %s", async (docsSlug, fileName) => {
+    const { called } = await renderRoot({ currentView: "docs", docsSlug });
     await preloadWorkflowRoute("extract");
 
     act(() => {
-      document.dispatchEvent(fileDragEvent("drop", document.body, [new File(["disc"], "game.chd")]));
+      document.dispatchEvent(fileDragEvent("drop", document.body, [new File(["disc"], fileName)]));
     });
 
     await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("extract"), { timeout: 5000 });

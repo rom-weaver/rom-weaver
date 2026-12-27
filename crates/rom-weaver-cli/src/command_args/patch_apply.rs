@@ -281,7 +281,8 @@ archive with one at its root, and you passed no --patch of your own."
             help_heading = "Basic",
             help = "Format to compress the patched ROM into [default: from the --output extension]",
             long_help = "\
-Format to compress the patched ROM into, such as zip, 7z, chd, rvz, or z3ds.
+Format to compress the patched ROM into, such as zip, 7z, chd, rvz, z3ds,
+cso, or zso.
 
 Normally you do not need this: the format comes from the --output extension.
 Pass it when the output name has no usable extension. If it disagrees with the

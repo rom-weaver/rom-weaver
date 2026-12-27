@@ -61,6 +61,6 @@ Back up the emulator's current card, then replace it with the edited copy. Load 
 
 ## Related
 
-- [How to use the online game save editor](edit-gen3-saves.md): recognition, safety checks, and backups for every supported game.
+- [How to use the online game save editor](edit-game-saves.md): recognition, safety checks, and backups for every supported game.
 - [Save containers](../reference/save-editor.md#save-containers): how the card wrappers and PlayStation 3 or Portable exports are kept.
 - [Edit a game save from the CLI](cli-save.md): the same edits from a terminal.

@@ -1,6 +1,6 @@
 # Use MCP and browser agents
 
-Connect an MCP client or browser agent to rom-weaver to run ROM patching, hashing, and format tools locally without uploading files.
+Connect an MCP client to rom-weaver to search its documentation and supported formats. Connect a browser agent to run patching, hashing, and format workflows in your browser without uploading files.
 
 <!-- START doctoc -->
 ## Table of contents

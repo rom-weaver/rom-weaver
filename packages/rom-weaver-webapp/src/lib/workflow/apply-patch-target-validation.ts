@@ -231,6 +231,14 @@ const groupKeyFor = <TSource>(prepared: PreparedValidation<TSource>, settings: P
 
 type PlanValidationVerdict = NonNullable<PatchValidateResult["plan"]>["per_patch"][number];
 
+const toChainMatch = (
+  matched: PlanValidationVerdict["matched"],
+): NonNullable<StagedSource<unknown>["state"]["chainVerdict"]>["matched"] => {
+  if (matched.kind === "patch_output") return { index: matched.index, kind: "patch_output" };
+  if (matched.kind === "base") return { kind: "base", variant: matched.variant };
+  return { kind: "none" };
+};
+
 const applyPlanValidationResult = <TSource>(
   prepared: PreparedValidation<TSource>,
   planVerdict: PlanValidationVerdict,
@@ -262,12 +270,7 @@ const applyPlanValidationResult = <TSource>(
     ...(planVerdict.execution ? { direction: planVerdict.execution.direction } : {}),
     basis: planVerdict.basis,
     basisSource: planVerdict.basis_source,
-    matched:
-      planVerdict.matched.kind === "patch_output"
-        ? { index: planVerdict.matched.index, kind: "patch_output" }
-        : planVerdict.matched.kind === "base"
-          ? { kind: "base", variant: planVerdict.matched.variant }
-          : { kind: "none" },
+    matched: toChainMatch(planVerdict.matched),
     ...(planVerdict.expected_predecessor === undefined
       ? {}
       : { expectedPredecessor: planVerdict.expected_predecessor }),
@@ -327,6 +330,25 @@ const applyPreparedValidationResult = <TSource>(
       continue;
     }
     applyFallbackValidationResult(preparedEntry, result, startedAt, validationKey);
+  }
+};
+
+const applyFailedValidation = <TSource>(
+  prepared: PreparedValidation<TSource>[],
+  error: unknown,
+  adapters: PatchTargetValidationAdapters,
+) => {
+  const normalized = toRomWeaverError(error);
+  // A cancelled run or transient worker failure marks the WHOLE batch retryable "unknown"; a real
+  // non-transient failure (e.g. the shared input mismatches its requirements) fails every grouped
+  // patch as "invalid" - they all target the same input.
+  const transient = adapters.signal.aborted || TRANSIENT_VALIDATION_ERROR_CODES.has(normalized.code);
+  for (const { entry, startedAt, validationKey } of prepared) {
+    applyPatchVerdict(entry.stage, entry.target, validationKey, startedAt, {
+      errorCode: getEngineError(error)?.code,
+      message: normalized.message,
+      status: transient ? "unknown" : "invalid",
+    });
   }
 };
 
@@ -428,18 +450,7 @@ const validatePreparedGroup = async <TSource>(
     applyPreparedValidationResult(prepared, result, adapters);
     applyWeaveRomMismatch(prepared, adapters);
   } catch (error) {
-    const normalized = toRomWeaverError(error);
-    // A cancelled run or transient worker failure marks the WHOLE batch retryable "unknown"; a real
-    // non-transient failure (e.g. the shared input mismatches its requirements) fails every grouped
-    // patch as "invalid" - they all target the same input.
-    const transient = adapters.signal.aborted || TRANSIENT_VALIDATION_ERROR_CODES.has(normalized.code);
-    for (const { entry, startedAt, validationKey } of prepared) {
-      applyPatchVerdict(entry.stage, entry.target, validationKey, startedAt, {
-        errorCode: getEngineError(error)?.code,
-        message: normalized.message,
-        status: transient ? "unknown" : "invalid",
-      });
-    }
+    applyFailedValidation(prepared, error, adapters);
   }
 };
 

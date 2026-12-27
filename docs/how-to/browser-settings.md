@@ -22,11 +22,29 @@ Change preferences, prepare offline assets, back up game saves, and manage local
 
 Open **Settings** from navigation, or **Menu** → **Settings** at the bottom-right on a phone. Change preferences, then select **Save**.
 
-Settings covers language, byte units, output defaults, compression, and the practice-run links. Select the information button beside a setting to read what it does. **Show practice-run links** adds links such as **Patch a practice ROM** below empty drop zones for [practice runs](../reference/guided-runs.md). **Ask for support after a run** shows a small card under the download after a successful run, with links to buy a coffee or star the project; turning it off, or choosing **Don’t ask** on the card, stops it. **Advanced** exposes worker threads, codecs, and RVZ block size. Keep automatic thread selection unless limiting resources.
+Select the information button beside a setting to read what it does.
+
+| Group | Settings |
+| --- | --- |
+| Webapp | **Language**, **Accent**, **File size units**, **Log level**, **Show detailed file information**, **Keep an offline copy**, **Show practice-run links**, **Ask for support after a run**, **Enable alpha tools** |
+| Compression | **Download format**, **Compression level**, **Threads** |
+| Codecs and RVZ | ZIP, 7z, RVZ, CD, and DVD codecs, and the RVZ block size |
+| Behavior | **What a shared weave includes**, **Download after patching**, **Open the Emulator after patching**, **Verify boot after Apply**, **Store emulator saves on this device**, **Keep tested ROMs on this device**, **Repair the header checksum**, **Name outputs after the identified title**, **Only patch ROMs whose checksum matches** |
+
+The ones most likely to change a result:
+
+- **Only patch ROMs whose checksum matches** (on by default) stops Apply when a patch was made for a different ROM.
+- **Repair the header checksum** (off by default) corrects the checksum stored inside the patched game, for systems that have one.
+- **Name outputs after the identified title** (on by default) uses the identified game name. Turn it off to name outputs after the input file.
+- **Verify boot after Apply** (off by default) boots the result in a hidden emulator, for systems the Emulator can play.
+- **Keep tested ROMs on this device** (off by default) keeps a copy of each ROM you play in the Emulator.
+- **Enable alpha tools** (off by default) adds PlayStation 2 and Nintendo 3DS to the Emulator.
+
+**Show practice-run links** adds links such as **Patch a practice ROM** below empty drop zones for [practice runs](../reference/guided-runs.md). **Ask for support after a run** shows a small card under the download after a successful run, with links to buy a coffee or star the project; turning it off, or choosing **Don’t ask** on the card, stops it. **Advanced** shows **Threads**, the codecs, and the RVZ block size. Keep automatic thread selection unless limiting resources.
 
 A self-hosted copy can choose other starting values; your saved changes still apply there, and **Defaults** returns to that copy's values.
 
-No setting hides or unlocks a tool. The Save Editor's **Beta** badge marks a newer tool that is open to everyone.
+Apart from **Enable alpha tools**, no setting hides or unlocks a feature. The Save Editor's **Beta** badge marks a newer tool that is open to everyone.
 
 On phones, leave Settings with bottom-right **Close**, a right swipe from the left edge, or the browser's back gesture.
 

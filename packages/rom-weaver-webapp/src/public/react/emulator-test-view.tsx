@@ -275,6 +275,11 @@ type EmulatorTestViewProps = {
   pageDrop?: PageFileDrop | null;
 };
 
+const SAVE_NOTICES = {
+  cardSetAside: { detail: "ui.test.cardSetAside.detail", summary: "ui.test.cardSetAside.summary" },
+  unread: { detail: "ui.test.saveUnread.detail", summary: "ui.test.saveUnread.summary" },
+} as const;
+
 /** The save offer reports the restarts it makes, except when the player could not take the save. */
 const isReportedByOffer = (
   isOfferRestart: boolean,
@@ -326,8 +331,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   const [dismissedSaveMessage, setDismissedSaveMessage] = useState<string>();
   const [offerRestart, setOfferRestart] = useState<string>();
   const [playerFrame, setPlayerFrame] = useState<HTMLDivElement | null>(null);
-  // The running game whose stored save could not be read.
-  const [unreadSaveId, setUnreadSaveId] = useState<string>();
+  // What to tell the running game's player about the stored save it did not start with.
+  const [saveNotice, setSaveNotice] = useState<{ saveId: string; kind: keyof typeof SAVE_NOTICES }>();
   const [fullscreen, setFullscreen] = useState(false);
   const [pseudoFullscreen, setPseudoFullscreen] = useState(false);
   const currentGame = entries.find((entry) => entry.id === currentGameId) || null;
@@ -421,9 +426,10 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     (frame: HTMLIFrameElement | null) => {
       iframeRef.current = frame;
       if (!(frame && saveId)) return undefined;
-      setUnreadSaveId(undefined);
+      setSaveNotice(undefined);
       const unregister = registerEmulatorSaveBridge(frame, saveId, {
-        onReadFailed: () => setUnreadSaveId(saveId),
+        onReadFailed: () => setSaveNotice({ kind: "unread", saveId }),
+        onCardSetAside: () => setSaveNotice({ kind: "cardSetAside", saveId }),
         onWriteFailed: (reason, kind) =>
           setError({
             ...errorFields(reason, localizerRef.current.message("ui.test.saveNotStored.detail")),
@@ -1089,7 +1095,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
 
   const workflowEmpty = !(currentGame || busy);
   const showPlayer = Boolean(currentGame);
-  const saveUnread = showPlayer && unreadSaveId !== undefined && unreadSaveId === saveId;
+  const showSaveNotice = showPlayer && saveNotice !== undefined && saveNotice.saveId === saveId;
   const sampleTutorialReady = !sampleLoading && currentGame?.fileName === TEST_SAMPLE_ASSET;
 
   const scrolledGameRef = useRef<string | null>(null);
@@ -1265,7 +1271,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           </>
         }
         beforeDropZone={
-          error || invalidFds || ignoredSaves || saveUnread || (!currentGame && closedGameName) ? (
+          error || invalidFds || ignoredSaves || showSaveNotice || (!currentGame && closedGameName) ? (
             <>
               {!currentGame && closedGameName ? (
                 <Notice id="emulator-test-closed-game" level="info" onDismiss={dismissClosedGameNotice}>
@@ -1279,10 +1285,10 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                   {ignoredSaves.names.join(", ")}.
                 </Notice>
               ) : null}
-              {saveUnread ? (
-                <Notice id="emulator-test-save-unread" level="warn" onDismiss={() => setUnreadSaveId(undefined)}>
-                  <b>{localizer.message("ui.test.saveUnread.summary")}</b>{" "}
-                  {localizer.message("ui.test.saveUnread.detail")}
+              {showSaveNotice ? (
+                <Notice id="emulator-test-save-unread" level="warn" onDismiss={() => setSaveNotice(undefined)}>
+                  <b>{localizer.message(SAVE_NOTICES[saveNotice.kind].summary)}</b>{" "}
+                  {localizer.message(SAVE_NOTICES[saveNotice.kind].detail)}
                 </Notice>
               ) : null}
               {invalidFds && currentGame ? (

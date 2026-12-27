@@ -58,6 +58,38 @@ const testButtonProps = (file: BinarySource | null, fileName: string, staging: b
     ? { onTest: () => void testOriginal(file), testLabel }
     : {};
 
+/** The row's own notice: the workflow message placed on it, else the staged source's warning. */
+const renderSourceNotice = (
+  role: "modified" | "original",
+  sourceState: CreateDisplaySourceState | null,
+  runtimeNotice: CreateSourceStepRuntimeNotice,
+) => {
+  const { message, messagePlacement, errorCode, messageDismissible, clearWorkflowMessage } = runtimeNotice;
+  if (message && messagePlacement === role) {
+    return (
+      <Notice
+        id={`patch-builder-${role}-error-message`}
+        level={errorCode === "AMBIGUOUS_SELECTION" ? "warn" : "error"}
+        onDismiss={messageDismissible ? clearWorkflowMessage : undefined}
+      >
+        <WorkflowErrorMessage message={message} />
+      </Notice>
+    );
+  }
+  const sourceNoticeMessage = getSourceNoticeMessage(sourceState);
+  if (!sourceNoticeMessage) return null;
+  return (
+    <Notice id={`patch-builder-${role}-error-message`} level={getSourceNoticeLevel(sourceState)}>
+      <WorkflowErrorMessage code={getSourceNoticeCode(sourceState)} message={sourceNoticeMessage} />
+    </Notice>
+  );
+};
+
+const getSourceCardState = (sourceState: CreateDisplaySourceState | null) => {
+  if (hasSourceQueueWarning(sourceState)) return "bad";
+  return sourceState?.status === "ready" ? "ok" : undefined;
+};
+
 const buildCreateSourceStep = ({
   num,
   role,
@@ -72,7 +104,6 @@ const buildCreateSourceStep = ({
   checksumProgress = null,
   runtimeNotice,
 }: CreateSourceStepOptions): CreatePatchFormViewModel["originalStep"] => {
-  const { message, messagePlacement, errorCode, messageDismissible, clearWorkflowMessage } = runtimeNotice;
   const displayInfo = getDisplaySourceInfo(sourceState, fileName);
   const identification = getDisplaySourceIdentification(sourceState);
   const sourceChecksumProgress = isChecksumProgress(checksumProgress) ? checksumProgress : null;
@@ -87,21 +118,7 @@ const buildCreateSourceStep = ({
   // checksum phase reads plain "Checksumming…".
   const stageLabel = stageStatusLabel("Checksumming", !sourceChecksumProgress && !!sourceProgress);
   const stageBytes = displayInfo?.size ?? displayInfo?.sourceSize;
-  const sourceNoticeMessage = getSourceNoticeMessage(sourceState);
-  const runtimeNoticeVisible = !!message && messagePlacement === role;
-  const notice = runtimeNoticeVisible ? (
-    <Notice
-      id={`patch-builder-${role}-error-message`}
-      level={errorCode === "AMBIGUOUS_SELECTION" ? "warn" : "error"}
-      onDismiss={messageDismissible ? clearWorkflowMessage : undefined}
-    >
-      <WorkflowErrorMessage message={message} />
-    </Notice>
-  ) : sourceNoticeMessage ? (
-    <Notice id={`patch-builder-${role}-error-message`} level={getSourceNoticeLevel(sourceState)}>
-      <WorkflowErrorMessage code={getSourceNoticeCode(sourceState)} message={sourceNoticeMessage} />
-    </Notice>
-  ) : null;
+  const notice = renderSourceNotice(role, sourceState, runtimeNotice);
   return {
     id: `patch-builder-row-${role}`,
     items: file
@@ -137,7 +154,7 @@ const buildCreateSourceStep = ({
               },
               removeLabel,
               stageBar: stageBarValue(staging, stagePct),
-              state: hasSourceQueueWarning(sourceState) ? "bad" : sourceState?.status === "ready" ? "ok" : undefined,
+              state: getSourceCardState(sourceState),
             },
             id: `${num}:card`,
           },

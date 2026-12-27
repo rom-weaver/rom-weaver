@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-#[cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 const PLATFORM: &str = "linux-x64-gnu";
 #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
 const PLATFORM: &str = "darwin-x64";
@@ -21,7 +21,7 @@ const PLATFORM: &str = "darwin-arm64";
 #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
 const PLATFORM: &str = "win32-x64";
 #[cfg(not(any(
-    all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"),
+    all(target_os = "linux", target_arch = "x86_64"),
     all(
         target_os = "macos",
         any(target_arch = "x86_64", target_arch = "aarch64")
@@ -129,8 +129,15 @@ fn invalid(message: impl Into<String>) -> RomWeaverError {
     RomWeaverError::Validation(message.into())
 }
 
+/// The Linux runtime is a glibc program. A static musl CLI also runs on systems
+/// without glibc, where that runtime could not start.
+fn missing_glibc() -> bool {
+    cfg!(all(target_os = "linux", target_env = "musl"))
+        && !Path::new("/lib64/ld-linux-x86-64.so.2").exists()
+}
+
 fn supported_host() -> Result<()> {
-    if PLATFORM == "unsupported" {
+    if PLATFORM == "unsupported" || missing_glibc() {
         return Err(invalid(
             "native ROM testing supports Linux x64/glibc, macOS x64/arm64, and Windows x64; use browser Test on this host",
         ));
@@ -644,7 +651,7 @@ pub(crate) fn run(command: &EmulatorCommand, dry_run: bool) -> Result<Value> {
 #[cfg(all(
     test,
     any(
-        all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"),
+        all(target_os = "linux", target_arch = "x86_64"),
         all(
             target_os = "macos",
             any(target_arch = "x86_64", target_arch = "aarch64")
