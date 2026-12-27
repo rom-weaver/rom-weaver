@@ -4,12 +4,13 @@ import { claimBrowserSource, releaseBrowserSource } from "../../storage/browser/
 import { getNamedSource } from "../../storage/shared/binary/source-file-utils.ts";
 import { createRuntimeOutputFromVfs } from "../../storage/vfs/runtime-output.ts";
 import { isVfsFileRef } from "../../storage/vfs/source-ref.ts";
-import type { LargeFileVfs } from "../../storage/vfs/types.ts";
+import type { LargeFileVfs, VfsFileRef } from "../../storage/vfs/types.ts";
 import type {
   RuntimeWorkerIo,
   RuntimeWorkerPathSource,
   RuntimeWorkerSourceRequest,
 } from "../../types/workflow-runtime-adapter.ts";
+import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import { createBrowserOpfsSourceRef } from "../../workers/protocol/browser-opfs-source-ref.ts";
 import { WORKER_OPFS_MOUNTPOINT } from "../../workers/shared/worker-storage/storage-layout.ts";
 
@@ -110,6 +111,95 @@ const wrapCachedStagedSource = (key: string, cached: CachedStagedSource): Staged
   };
 };
 
+/** One stageSource call: how it creates the source ref, and the cache slot it fills. */
+type StagingRun = {
+  cacheKey: string | null;
+  scope: RuntimeWorkerSourceRequest["scope"];
+  stageFromSource: () => Promise<StagedBrowserSource>;
+  stageToken: number;
+  trace: RuntimeWorkerSourceRequest["trace"];
+};
+
+// Reuse an already-staged copy: cancel any pending cleanup and hand back another ref-counted wrapper.
+const reuseCachedStagedSource = (
+  key: string,
+  entry: CachedStagedSource,
+  { scope, trace }: Pick<StagingRun, "scope" | "trace">,
+): StagedBrowserSource => {
+  if (entry.cleanupTimer) {
+    clearTimeout(entry.cleanupTimer);
+    entry.cleanupTimer = undefined;
+  }
+  entry.refCount += 1;
+  emitBrowserRuntimeVfsTrace(trace, "stageSource reusing cached staged source ref", {
+    fileName: entry.staged.fileName,
+    filePath: entry.staged.filePath,
+    scope,
+    size: entry.staged.size,
+    virtual: !!entry.staged.virtual,
+  });
+  return wrapCachedStagedSource(key, entry);
+};
+
+// Cache virtual input registrations and existing OPFS references under the source identity.
+// Probe, list, and extract passes can then share the same guest path and cleanup lifetime.
+const cacheStagedSource = (
+  resolved: StagedBrowserSource,
+  { cacheKey, scope, stageToken, trace }: StagingRun,
+): StagedBrowserSource => {
+  if (!cacheKey) return resolved;
+  const entry: CachedStagedSource = {
+    refCount: 1,
+    staged: resolved,
+  };
+  // Defer a matching in-flight release until the live consumer drops its reference.
+  if (releasedStagingSources.get(cacheKey) === stageToken) {
+    releasedStagingSources.delete(cacheKey);
+    entry.cleanupWhenIdle = true;
+  }
+  // Do not replace a concurrently cached entry; this stage's wrapper will clean up its duplicate.
+  if (stagedSourceCache.get(cacheKey)) {
+    emitBrowserRuntimeVfsTrace(trace, "stageSource skipped caching (key already live)", {
+      fileName: resolved.fileName,
+      filePath: resolved.filePath,
+      scope,
+    });
+    return wrapCachedStagedSource(cacheKey, entry);
+  }
+  stagedSourceCache.set(cacheKey, entry);
+  emitBrowserRuntimeVfsTrace(trace, "stageSource cached staged source ref", {
+    fileName: resolved.fileName,
+    filePath: resolved.filePath,
+    scope,
+    size: resolved.size,
+    virtual: !!resolved.virtual,
+  });
+  return wrapCachedStagedSource(cacheKey, entry);
+};
+
+/** The source's own VFS file when it already lives on this VFS, so staging can use it in place. */
+const resolveDirectVfsSource = (source: unknown, vfs: LargeFileVfs): VfsFileRef | null => {
+  const directSource = getNamedSource(source as Parameters<typeof getNamedSource>[0]);
+  const directVfsSource = isVfsFileRef(directSource) ? directSource : isVfsFileRef(source) ? source : null;
+  return directVfsSource && directVfsSource.vfs === vfs ? directVfsSource : null;
+};
+
+type WorkerOutput = Parameters<RuntimeWorkerIo["createWorkerOutput"]>[0];
+
+const resolveWorkerOutputLocation = (result: WorkerOutput, fallbackFileName: string) => ({
+  fileName: result.fileName || result.outputRef?.fileName || result.patchFileName || fallbackFileName,
+  filePath: result.outputRef?.filePath || result.filePath || result.patchFilePath,
+});
+
+const copyWorkerOutputMetadata = (result: WorkerOutput, output: PublicOutput) => {
+  if (result.checksumVariants?.length) output.checksumVariants = result.checksumVariants;
+  if (result.romType) output.romType = result.romType;
+  if (result.cueText) output.cueText = result.cueText;
+  if (result.gdiText) output.gdiText = result.gdiText;
+  if (result.discGroupId) output.discGroupId = result.discGroupId;
+  if (typeof result.trackNumber === "number") output.trackNumber = result.trackNumber;
+};
+
 const createBrowserRuntimeVfsIo = ({
   mountPoint = WORKER_OPFS_MOUNTPOINT,
   vfs,
@@ -174,6 +264,71 @@ const createBrowserRuntimeVfsIo = ({
     if (!stat) throw new Error(`Browser worker input path is not available: ${filePath}`);
     return stat;
   };
+  const stageDirectVfsSource = async (
+    directVfsSource: VfsFileRef,
+    { fallbackFileName, scope, trace }: Pick<RuntimeWorkerSourceRequest, "fallbackFileName" | "scope" | "trace">,
+  ): Promise<RuntimeWorkerPathSource> => {
+    emitBrowserRuntimeVfsTrace(trace, "stageSource using direct vfs source", {
+      fileName: directVfsSource.fileName || fallbackFileName,
+      filePath: directVfsSource.path,
+      scope,
+    });
+    await waitForBrowserOpfsBootCleanup();
+    const stat = await assertStagedPath(directVfsSource.path);
+    return {
+      cleanup: async () => undefined,
+      fileName: directVfsSource.fileName || fallbackFileName,
+      filePath: directVfsSource.path,
+      size: stat?.size,
+    };
+  };
+  const cacheVerifiedSource = async (staged: StagedBrowserSource, run: StagingRun, verifiedMessage: string) => {
+    const stat = await assertStagedPath(staged.filePath);
+    emitBrowserRuntimeVfsTrace(run.trace, verifiedMessage, {
+      filePath: staged.filePath,
+      size: staged.size ?? stat.size,
+    });
+    return cacheStagedSource(
+      {
+        ...staged,
+        size: staged.size ?? stat.size,
+      },
+      run,
+    );
+  };
+  const retryStaging = async (failed: StagedBrowserSource, run: StagingRun, error: unknown) => {
+    emitBrowserRuntimeVfsTrace(run.trace, "stageSource path verify failed, retrying", {
+      filePath: failed.filePath,
+      message: error instanceof Error ? error.message : String(error),
+    });
+    await failed.cleanup().catch(() => undefined);
+    const staged = await run.stageFromSource();
+    try {
+      return await cacheVerifiedSource(staged, run, "stageSource retry path verified");
+    } catch (retryError) {
+      emitBrowserRuntimeVfsTrace(run.trace, "stageSource retry failed", {
+        filePath: staged.filePath,
+        message: retryError instanceof Error ? retryError.message : String(retryError),
+      });
+      await staged.cleanup().catch(() => undefined);
+      throw retryError instanceof Error ? retryError : error;
+    }
+  };
+  const runStaging = async (run: StagingRun): Promise<StagedBrowserSource> => {
+    const staged = await run.stageFromSource();
+    emitBrowserRuntimeVfsTrace(run.trace, "stageSource source ref created", {
+      fileName: staged.fileName,
+      filePath: staged.filePath,
+      size: staged.size,
+      virtual: !!staged.virtual,
+    });
+    if (staged.virtual) return cacheStagedSource(staged, run);
+    try {
+      return await cacheVerifiedSource(staged, run, "stageSource path verified");
+    } catch (error) {
+      return retryStaging(staged, run, error);
+    }
+  };
   const stageSource: RuntimeWorkerIo["stageSource"] = async ({
     fallbackFileName,
     pathBucket,
@@ -189,23 +344,8 @@ const createBrowserRuntimeVfsIo = ({
       pathPrefix,
       scope,
     });
-    const directSource = getNamedSource(source as Parameters<typeof getNamedSource>[0]);
-    const directVfsSource = isVfsFileRef(directSource) ? directSource : isVfsFileRef(source) ? source : null;
-    if (directVfsSource && directVfsSource.vfs === vfs) {
-      emitBrowserRuntimeVfsTrace(trace, "stageSource using direct vfs source", {
-        fileName: directVfsSource.fileName || fallbackFileName,
-        filePath: directVfsSource.path,
-        scope,
-      });
-      await waitForBrowserOpfsBootCleanup();
-      const stat = await assertStagedPath(directVfsSource.path);
-      return {
-        cleanup: async () => undefined,
-        fileName: directVfsSource.fileName || fallbackFileName,
-        filePath: directVfsSource.path,
-        size: stat?.size,
-      };
-    }
+    const directVfsSource = resolveDirectVfsSource(source, vfs);
+    if (directVfsSource) return stageDirectVfsSource(directVfsSource, { fallbackFileName, scope, trace });
     // The wait lives here, not at the top of stageSource, so the in-flight stage is still published
     // synchronously and a concurrent release or same-source stage sees it while the sweep finishes.
     const stageFromSource = async () => {
@@ -229,121 +369,25 @@ const createBrowserRuntimeVfsIo = ({
     // stage it targets so a later re-stage under the same key is never cleaned by a stale release.
     nextStageToken += 1;
     const stageToken = nextStageToken;
+    const run: StagingRun = { cacheKey, scope, stageFromSource, stageToken, trace };
+    // No stable cache key (e.g. a non-object source): nothing to coalesce against, stage directly.
+    if (!cacheKey) return runStaging(run);
     // A fresh stage of this source supersedes any earlier release marker (e.g. the same File
     // re-added after a cancelled candidate selection).
-    if (cacheKey) releasedStagingSources.delete(cacheKey);
-    // Reuse an already-staged copy: cancel any pending cleanup and hand back another ref-counted wrapper.
-    const reuseCachedEntry = (key: string, entry: CachedStagedSource): StagedBrowserSource => {
-      if (entry.cleanupTimer) {
-        clearTimeout(entry.cleanupTimer);
-        entry.cleanupTimer = undefined;
-      }
-      entry.refCount += 1;
-      emitBrowserRuntimeVfsTrace(trace, "stageSource reusing cached staged source ref", {
-        fileName: entry.staged.fileName,
-        filePath: entry.staged.filePath,
-        scope,
-        size: entry.staged.size,
-        virtual: !!entry.staged.virtual,
-      });
-      return wrapCachedStagedSource(key, entry);
-    };
-    const cached = cacheKey ? stagedSourceCache.get(cacheKey) : undefined;
-    if (cacheKey && cached) return reuseCachedEntry(cacheKey, cached);
+    releasedStagingSources.delete(cacheKey);
+    const cached = stagedSourceCache.get(cacheKey);
+    if (cached) return reuseCachedStagedSource(cacheKey, cached, run);
     // Coalesce in-flight preparation so one source does not receive duplicate guest paths.
-    if (cacheKey) {
-      // Recheck after failures because another waiter may already have published a replacement stage.
-      let inFlight = pendingStages.get(cacheKey);
-      while (inFlight) {
-        emitBrowserRuntimeVfsTrace(trace, "stageSource awaiting in-flight stage of same source", { scope });
-        await inFlight.promise.catch(() => undefined);
-        const settled = stagedSourceCache.get(cacheKey);
-        if (settled) return reuseCachedEntry(cacheKey, settled);
-        inFlight = pendingStages.get(cacheKey);
-      }
+    // Recheck after failures because another waiter may already have published a replacement stage.
+    // No await may sit between the end of this loop and the publish below, or two waiters could both stage.
+    let inFlight = pendingStages.get(cacheKey);
+    while (inFlight) {
+      emitBrowserRuntimeVfsTrace(trace, "stageSource awaiting in-flight stage of same source", { scope });
+      await inFlight.promise.catch(() => undefined);
+      const settled = stagedSourceCache.get(cacheKey);
+      if (settled) return reuseCachedStagedSource(cacheKey, settled, run);
+      inFlight = pendingStages.get(cacheKey);
     }
-    // Cache virtual input registrations and existing OPFS references under the source identity.
-    // Probe, list, and extract passes can then share the same guest path and cleanup lifetime.
-    const cacheStagedSource = (resolved: StagedBrowserSource): StagedBrowserSource => {
-      if (!cacheKey) return resolved;
-      const entry: CachedStagedSource = {
-        refCount: 1,
-        staged: resolved,
-      };
-      // Defer a matching in-flight release until the live consumer drops its reference.
-      if (releasedStagingSources.get(cacheKey) === stageToken) {
-        releasedStagingSources.delete(cacheKey);
-        entry.cleanupWhenIdle = true;
-      }
-      // Do not replace a concurrently cached entry; this stage's wrapper will clean up its duplicate.
-      if (stagedSourceCache.get(cacheKey)) {
-        emitBrowserRuntimeVfsTrace(trace, "stageSource skipped caching (key already live)", {
-          fileName: resolved.fileName,
-          filePath: resolved.filePath,
-          scope,
-        });
-        return wrapCachedStagedSource(cacheKey, entry);
-      }
-      stagedSourceCache.set(cacheKey, entry);
-      emitBrowserRuntimeVfsTrace(trace, "stageSource cached staged source ref", {
-        fileName: resolved.fileName,
-        filePath: resolved.filePath,
-        scope,
-        size: resolved.size,
-        virtual: !!resolved.virtual,
-      });
-      return wrapCachedStagedSource(cacheKey, entry);
-    };
-    const runStaging = async (): Promise<StagedBrowserSource> => {
-      let staged = await stageFromSource();
-      emitBrowserRuntimeVfsTrace(trace, "stageSource source ref created", {
-        fileName: staged.fileName,
-        filePath: staged.filePath,
-        size: staged.size,
-        virtual: !!staged.virtual,
-      });
-      if (staged.virtual) {
-        return cacheStagedSource(staged);
-      }
-      try {
-        const stat = await assertStagedPath(staged.filePath);
-        emitBrowserRuntimeVfsTrace(trace, "stageSource path verified", {
-          filePath: staged.filePath,
-          size: staged.size ?? stat.size,
-        });
-        return cacheStagedSource({
-          ...staged,
-          size: staged.size ?? stat.size,
-        });
-      } catch (error) {
-        emitBrowserRuntimeVfsTrace(trace, "stageSource path verify failed, retrying", {
-          filePath: staged.filePath,
-          message: error instanceof Error ? error.message : String(error),
-        });
-        await staged.cleanup().catch(() => undefined);
-        staged = await stageFromSource();
-        try {
-          const stat = await assertStagedPath(staged.filePath);
-          emitBrowserRuntimeVfsTrace(trace, "stageSource retry path verified", {
-            filePath: staged.filePath,
-            size: staged.size ?? stat.size,
-          });
-          return cacheStagedSource({
-            ...staged,
-            size: staged.size ?? stat.size,
-          });
-        } catch (retryError) {
-          emitBrowserRuntimeVfsTrace(trace, "stageSource retry failed", {
-            filePath: staged.filePath,
-            message: retryError instanceof Error ? retryError.message : String(retryError),
-          });
-          await staged.cleanup().catch(() => undefined);
-          throw retryError instanceof Error ? retryError : error;
-        }
-      }
-    };
-    // No stable cache key (e.g. a non-object source): nothing to coalesce against, stage directly.
-    if (!cacheKey) return runStaging();
     // Publish this stage as in-flight so a concurrent same-source pass coalesces onto it (above) rather
     // than starting a duplicate stage. Resolved in `finally` after the entry is cached, so the waiter
     // then finds it in the resolved-entry cache.
@@ -355,7 +399,7 @@ const createBrowserRuntimeVfsIo = ({
       token: stageToken,
     });
     try {
-      return await runStaging();
+      return await runStaging(run);
     } finally {
       pendingStages.delete(cacheKey);
       settleInFlight();
@@ -364,8 +408,7 @@ const createBrowserRuntimeVfsIo = ({
 
   const workerIo: RuntimeWorkerIo = {
     createWorkerOutput: async (result, fallbackFileName, failureMessage) => {
-      const fileName = result.fileName || result.outputRef?.fileName || result.patchFileName || fallbackFileName;
-      const filePath = result.outputRef?.filePath || result.filePath || result.patchFilePath;
+      const { fileName, filePath } = resolveWorkerOutputLocation(result, fallbackFileName);
       if (filePath) {
         const resultCleanup = result.cleanup;
         const cleanup = async () => {
@@ -379,12 +422,7 @@ const createBrowserRuntimeVfsIo = ({
             size: result.outputRef?.size || result.size,
             timing: result.timing,
           });
-          if (result.checksumVariants?.length) output.checksumVariants = result.checksumVariants;
-          if (result.romType) output.romType = result.romType;
-          if (result.cueText) output.cueText = result.cueText;
-          if (result.gdiText) output.gdiText = result.gdiText;
-          if (result.discGroupId) output.discGroupId = result.discGroupId;
-          if (typeof result.trackNumber === "number") output.trackNumber = result.trackNumber;
+          copyWorkerOutputMetadata(result, output);
           return output;
         } catch (error) {
           await cleanup();
