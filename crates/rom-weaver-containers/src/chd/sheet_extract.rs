@@ -5,8 +5,8 @@
 use super::*;
 use rom_weaver_core::{
     ContainerCapabilities, ContainerHandler, ContainerHandlerRegistration, CreateSupport,
-    DiscSheetKind, detect_disc_sheet, enumerate_disc_sheet_refs, paths_refer_to_same_file,
-    traced_container_handler,
+    DiscSheetKind, detect_disc_sheet, enumerate_disc_sheet_file_names, enumerate_disc_sheet_refs,
+    paths_refer_to_same_file, traced_container_handler,
 };
 
 pub(crate) const CUE_SHEET: FormatDescriptor = FormatDescriptor {
@@ -88,6 +88,8 @@ struct SheetDisc {
     high_density_first: Option<u32>,
     /// Distinct track files the sheet names.
     track_files: Vec<PathBuf>,
+    /// Every name the sheet declares. None of these files may be overwritten.
+    source_files: Vec<PathBuf>,
 }
 
 impl DiscSheetHandler {
@@ -127,10 +129,16 @@ impl DiscSheetHandler {
                 (layout, high_density_first)
             }
         };
+        // `track_files` drops case variants, which can be different files.
+        let source_files = enumerate_disc_sheet_file_names(source)?
+            .iter()
+            .map(|name| directory.join(name))
+            .collect();
         Ok(SheetDisc {
             layout,
             high_density_first,
             track_files,
+            source_files,
         })
     }
 
@@ -164,7 +172,7 @@ impl DiscSheetHandler {
             request.ensure_output_is_not_source(output)?;
             if output.exists()
                 && disc
-                    .track_files
+                    .source_files
                     .iter()
                     .any(|track| paths_refer_to_same_file(track, output))
             {
@@ -344,7 +352,9 @@ impl ContainerHandlerOperations for DiscSheetHandler {
         _context: &OperationContext,
     ) -> Result<()> {
         let disc = self.load(&request.source)?;
-        self.planned_outputs(&disc, request).map(drop)
+        self.planned_outputs(&disc, request)?
+            .iter()
+            .try_for_each(|output| request.check_output(output))
     }
 
     fn extract(

@@ -172,3 +172,51 @@ fn disc_sheet_extract_keeps_its_source_tracks_and_names_missing_ones() {
     );
     assert!(!temp.child("out").path().exists());
 }
+
+#[test]
+fn disc_sheet_dry_run_reports_existing_output() {
+    let temp = setup_temp_dir();
+    write(&temp, "disc.bin", &track_bytes(1, 8));
+    let cue = "FILE \"disc.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n";
+    write(&temp, "disc.cue", cue.as_bytes());
+    let source = path_of(&temp, "disc.cue");
+    let out = path_of(&temp, "out");
+    extract(&temp, "disc.cue", "out", &[]);
+
+    let refused = run(
+        &["extract", "--input", &source, "--output", &out, "--dry-run"],
+        1,
+    );
+    assert!(
+        refused.contains("disc.bin") || refused.contains("disc.cue"),
+        "{refused}"
+    );
+}
+
+#[test]
+fn disc_sheet_extract_protects_case_variant_track_names() {
+    let temp = setup_temp_dir();
+    let track = track_bytes(1, 8);
+    write(&temp, "track.bin", &track);
+    // A second file on a case-sensitive filesystem, the same one elsewhere.
+    write(&temp, "TRACK.bin", &track);
+    let cue = "FILE \"track.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n\
+               FILE \"TRACK.bin\" BINARY\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n";
+    write(&temp, "TRACK.cue", cue.as_bytes());
+
+    let refused = run(
+        &[
+            "extract",
+            "--input",
+            &path_of(&temp, "TRACK.cue"),
+            "--output",
+            &path_of(&temp, "."),
+            "--select",
+            "TRACK.bin",
+            "--force",
+        ],
+        1,
+    );
+    assert!(refused.contains("over a track"), "{refused}");
+    assert_eq!(read(&temp, "TRACK.bin"), track);
+}
