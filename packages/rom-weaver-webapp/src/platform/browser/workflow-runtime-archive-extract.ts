@@ -40,7 +40,7 @@ type ArchiveExtractRun = {
   workflowInput: CompressionExtractInput;
 };
 
-type IngestResult = Awaited<ReturnType<typeof invokeRomWeaverIngestWorker>>;
+type IngestWorkerResult = Awaited<ReturnType<typeof invokeRomWeaverIngestWorker>>;
 type OutputScope = ReturnType<typeof createRomWeaverOutputScope>;
 
 const getExtractRelativePath = (rootPath: string, outputPath: string): string => {
@@ -206,7 +206,7 @@ const isDataAsset = (asset: ParsedIngestRomAsset): boolean => {
 
 const createDescendPatchOutputs = async (
   { workerIo }: ArchiveExtractRun,
-  extracted: IngestResult,
+  extracted: IngestWorkerResult,
   outputScope: OutputScope,
   cleanupFailure: (error: unknown) => Promise<never>,
 ): Promise<CompressionExtractResult> => {
@@ -235,7 +235,7 @@ const createDescendPatchOutputs = async (
 
 const createDescendRomOutputs = async (
   { archive, workerIo, workflowInput }: ArchiveExtractRun,
-  extracted: IngestResult,
+  extracted: IngestWorkerResult,
   outputScope: OutputScope,
   cleanupFailure: (error: unknown) => Promise<never>,
 ): Promise<CompressionExtractResult> => {
@@ -364,7 +364,7 @@ const findFallbackOutput = async (
 };
 
 const selectMatchedOutput = async (
-  extracted: IngestResult,
+  extracted: IngestWorkerResult,
   entryName: string,
   outputPathCandidates: string[],
 ): Promise<ExtractedFileEntry> => {
