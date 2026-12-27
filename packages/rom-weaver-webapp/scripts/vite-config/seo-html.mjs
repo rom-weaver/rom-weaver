@@ -232,6 +232,8 @@ export const WORKFLOW_ROUTE_LASTMOD_SOURCES = Object.freeze({
   ],
   "rom-emulator": [
     "src/public/react/emulator-test-view.tsx",
+    "src/public/react/emulator-test-view-parts.tsx",
+    "src/public/react/emulator-player.tsx",
     "src/public/react/workflow-guides.ts",
     "src/webapp/components/workflow-about.tsx",
   ],
