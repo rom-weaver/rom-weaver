@@ -1065,6 +1065,16 @@ msgstr "La partida guardada no cambia. Lo que guardes ahora en el juego se conse
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.summary"
+msgstr "La tarjeta de memoria guardada tenía un tamaño incorrecto, así que el juego empezó con una nueva."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.detail"
+msgstr "La tarjeta antigua se conserva en Partidas y almacenamiento como «PlayStation 2 memory card (wrong size)». La nueva guarda como siempre."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.saveNotStored.summary"
 msgstr "No se pudo guardar tu última partida."
 
