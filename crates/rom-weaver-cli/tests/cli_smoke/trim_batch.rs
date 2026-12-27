@@ -4255,22 +4255,26 @@ fn trim_select_that_picks_nothing_writes_nothing() {
     let loose = temp.child("loose.gba");
     fs::write(loose.path(), build_test_padded_rom(0x3456, 0x4000, 0x00)).expect("ROM fixture");
 
-    for (args, message) in [
+    for (args, message, code) in [
         (
             vec![path_str(&archive), "--select", "c.gba"],
             "requested selections were not found: c.gba",
+            1,
         ),
         (
             vec![path_str(loose.path()), "--select", "*.gba"],
             "is not one",
+            1,
         ),
+        // Two flags that cannot be combined are a usage mistake.
         (
             vec![path_str(&archive), "--select", "b.gba", "--no-extract"],
             "--no-extract opens none",
+            2,
         ),
     ] {
         let args = [vec!["trim"], args, vec!["--json"]].concat();
-        let report = run_single_json_event(&args, 1);
+        let report = run_single_json_event(&args, code);
         let label = report["label"].as_str().expect("label");
         assert!(label.contains(message), "{args:?}: {label}");
     }
