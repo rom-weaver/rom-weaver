@@ -96,6 +96,7 @@ pub struct PpfUndoCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
+            short = 'f',
             long = "compress-format",
             value_name = "FORMAT",
             ignore_case = true,

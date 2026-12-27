@@ -1,7 +1,7 @@
 use rom_weaver_containers::libarchive::RegularArchiveFileEntry;
 
 use super::weave_apply::resolve_weave_checks;
-use super::weave_load::{LoadedWeaveSource, WeaveOutputGuard, weave_archive_target};
+use super::weave_load::{LoadedWeaveSource, WeaveDestination, WeaveOutputGuard};
 use super::weave_parse::parse_weave_bytes;
 use super::weave_schema::cheat_entry_count_label;
 use super::*;
@@ -235,7 +235,10 @@ impl CliApp {
         let extract_dir = if args.no_extract {
             None
         } else {
-            args.output.as_deref()
+            args.output.as_deref().map(|dir| WeaveDestination {
+                dir,
+                overwrite: args.force,
+            })
         };
         let rom_extractable = args.filter.is_empty() || args.rom_filter();
         let patch_extractable = args.filter.is_empty() || args.patch_filter();
@@ -341,6 +344,12 @@ impl CliApp {
                         "weave output paths conflict as file and directory".to_owned(),
                     ));
                 }
+                if rom_weaver_core::paths_refer_to_same_file(target, source) {
+                    return Err(RomWeaverError::Validation(format!(
+                        "weave output `{}` is the weave archive itself; choose a different --output folder",
+                        target.display()
+                    )));
+                }
             }
             let staging = context.temp_paths().next_path("weave-parse", None);
             let format_name = loaded.archive_format.expect("archive format");
@@ -351,12 +360,16 @@ impl CliApp {
                 staged.push((target, entry, path));
             }
             for (target, entry, staged_path) in staged {
-                weave_archive_target(entry, extract_dir)?;
+                extract_dir.target(entry)?;
                 if let Some(parent) = target.parent() {
                     fs::create_dir_all(parent)?;
                 }
-                weave_archive_target(entry, extract_dir)?;
-                let mut file = outputs.create(target)?;
+                extract_dir.target(entry)?;
+                let mut file = if extract_dir.overwrite {
+                    outputs.create_or_replace(target)?
+                } else {
+                    outputs.create(target)?
+                };
                 rom_weaver_core::copy_retrying_interrupted(
                     &mut File::open(staged_path)?,
                     &mut file,
@@ -374,7 +387,7 @@ impl CliApp {
                 }
             }
         }
-        outputs.commit();
+        outputs.commit()?;
         let rom_checks = resolve_weave_checks(
             &weave,
             weave.rom.as_ref().and_then(|rom| rom.checks.as_ref()),
@@ -415,7 +428,7 @@ impl CliApp {
         path: Option<&str>,
         planned: &mut BTreeMap<PathBuf, RegularArchiveFileEntry>,
         loaded: &LoadedWeaveSource,
-        extract_dir: Option<&Path>,
+        extract_dir: Option<WeaveDestination<'_>>,
         entry_label: &str,
     ) -> Result<WeaveSourceRef> {
         if let Some(url) = url.map(str::trim).filter(|value| !value.is_empty()) {
@@ -443,7 +456,7 @@ impl CliApp {
                 path: path.to_owned(),
             });
         };
-        let target = weave_archive_target(entry, extract_dir)?;
+        let target = extract_dir.target(entry)?;
         planned.insert(target.clone(), entry.clone());
         Ok(WeaveSourceRef::ExtractedPath {
             extracted_path: Self::normalize_emitted_path_string(&target.to_string_lossy()),
@@ -462,7 +475,7 @@ fn resolve_weave_msu1_sources<'a>(
     members: &[String],
     loaded: &LoadedWeaveSource,
     planned: &mut BTreeMap<PathBuf, RegularArchiveFileEntry>,
-    mut destination: impl FnMut(&str) -> Option<&'a Path>,
+    mut destination: impl FnMut(&str) -> Option<WeaveDestination<'a>>,
 ) -> Result<Vec<WeaveSourceRef>> {
     if loaded.kind != WeaveSourceKind::Archive {
         return Ok(members
@@ -478,7 +491,7 @@ fn resolve_weave_msu1_sources<'a>(
             let Some(extract_dir) = destination(path) else {
                 return Ok(WeaveSourceRef::Path { path: path.clone() });
             };
-            let target = weave_archive_target(entry, extract_dir)?;
+            let target = extract_dir.target(entry)?;
             planned.insert(target.clone(), entry.clone());
             Ok(WeaveSourceRef::ExtractedPath {
                 extracted_path: CliApp::normalize_emitted_path_string(&target.to_string_lossy()),

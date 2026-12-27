@@ -123,6 +123,8 @@ pub(super) fn render_success(
         "patch-validate" => label_line(surface, event),
         "weave-parse" => render_weave_parse(surface, event),
         "checksum" => render_checksum(surface, event, selection),
+        // `setup` under another name, so it says what it did the same way.
+        "database" if event.stage == "install-all" => label_line(&surface.diagnostics(), event),
         "database" => render_database(surface, event),
         "identify" => render_identify(surface, event),
         "setup" => label_line(&surface.diagnostics(), event),
@@ -928,12 +930,7 @@ fn append_plan_targets(label: &str, value: Option<&Value>, pairs: &mut Vec<(Stri
 /// A multi-file run renders one block per file, in input order, each led by a `File` line;
 /// a single file renders its block alone.
 fn render_checksum(surface: &Surface, event: &ProgressEvent, selection: &OutputSelection) {
-    let files = event
-        .details
-        .as_ref()
-        .and_then(|details| details.get("files"))
-        .and_then(Value::as_array);
-    let Some(files) = files else {
+    if !has_checksum_files(event) {
         let source = selection
             .checksum_input
             .as_deref()
@@ -948,13 +945,37 @@ fn render_checksum(surface: &Surface, event: &ProgressEvent, selection: &OutputS
             })
             .map(|source| ("Source".to_string(), source));
         return render_checksum_file(surface, event, source, selection.probe);
-    };
+    }
+    render_checksum_files(surface, event, selection);
+}
+
+fn checksum_files(event: &ProgressEvent) -> Option<&Vec<Value>> {
+    event.details.as_ref()?.get("files")?.as_array()
+}
+
+/// Whether `event` is a `checksum` report on several files.
+pub(super) fn has_checksum_files(event: &ProgressEvent) -> bool {
+    event.command == "checksum" && checksum_files(event).is_some()
+}
+
+/// Renders one block per hashed file and returns the message of each file that failed.
+pub(super) fn render_checksum_files(
+    surface: &Surface,
+    event: &ProgressEvent,
+    selection: &OutputSelection,
+) -> Vec<String> {
+    let mut errors = Vec::new();
+    let mut is_first = true;
     let mut file_event = ProgressEvent {
         details: None,
         ..event.clone()
     };
-    for (index, file) in files.iter().enumerate() {
-        if index > 0 {
+    for file in checksum_files(event).into_iter().flatten() {
+        if let Some(message) = file.pointer("/error/message").and_then(Value::as_str) {
+            errors.push(message.to_string());
+            continue;
+        }
+        if !std::mem::take(&mut is_first) {
             surface.line("");
         }
         file_event.label = file
@@ -972,6 +993,7 @@ fn render_checksum(surface: &Surface, event: &ProgressEvent, selection: &OutputS
         .map(|source| ("File".to_string(), source));
         render_checksum_file(surface, &file_event, source, selection.probe);
     }
+    errors
 }
 
 /// How `checksum_source` names an input that is not inside an archive.

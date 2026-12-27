@@ -106,6 +106,21 @@ impl CliApp {
                     no_ignore,
                     resolve_filter,
                 )
+            })
+            .and_then(|resolved| {
+                let shown = if from_stdin {
+                    Path::new("-")
+                } else {
+                    source.as_path()
+                };
+                Self::refuse_unused_select(
+                    "--select",
+                    &select,
+                    shown,
+                    no_extract,
+                    resolved.extracted_archives,
+                )?;
+                Ok(resolved)
             }) {
             Ok(resolved) => resolved,
             Err(error) => {

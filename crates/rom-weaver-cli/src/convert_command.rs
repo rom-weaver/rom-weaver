@@ -510,10 +510,11 @@ impl CliApp {
         if args.select.is_empty() {
             return Ok(());
         }
-        Err(validation(format!(
-            "--select picks a file inside an archive, and `{}` is not one",
-            args.input.display()
-        )))
+        Err(super::source_resolution::select_without_archive(
+            "--select",
+            &args.input,
+            false,
+        ))
     }
 
     fn plan_convert_container(&self, run: &ConvertRun<'_>) -> Result<CompressPlan> {

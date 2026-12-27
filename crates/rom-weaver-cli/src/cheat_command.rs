@@ -191,8 +191,17 @@ impl CliApp {
             Ok(resolved) => resolved,
             Err(error) => return self.finish("cheat", fail_error(error)),
         };
-        let entries = resolved
-            .available
+        let listed = if args.selection.cheats.is_empty() {
+            &resolved.available
+        } else {
+            &resolved.selected
+        };
+        tracing::trace!(
+            available = resolved.available.len(),
+            listed = listed.len(),
+            "listing cheats"
+        );
+        let entries = listed
             .iter()
             .map(|entry| CheatListEntry {
                 id: entry.record.id.clone(),
