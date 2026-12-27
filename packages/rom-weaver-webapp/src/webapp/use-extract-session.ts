@@ -207,6 +207,9 @@ const useExtractSession = (localizer: Localizer) => {
     [extract, localizer],
   );
 
+  /** The run was cancelled and is still winding down. */
+  const isStopping = useCallback(() => !!abortRef.current?.signal.aborted, []);
+
   /** Drops the current run, prompt, error, and outputs before another source is staged. */
   const reset = useCallback(() => {
     runIdRef.current += 1;
@@ -313,6 +316,7 @@ const useExtractSession = (localizer: Localizer) => {
     downloadZip,
     error,
     extract,
+    isStopping,
     outputs,
     progress,
     reset,

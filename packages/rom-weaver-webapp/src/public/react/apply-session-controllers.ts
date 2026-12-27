@@ -31,6 +31,7 @@ const useLiveStoreController = <State>(state: State) => {
 const inertStackController: PatcherStackController = {
   ...createStaticStoreController({ items: [] }),
   removeItem: () => undefined,
+  undoItem: () => undefined,
   replaceItem: () => undefined,
   reorder: () => undefined,
 };

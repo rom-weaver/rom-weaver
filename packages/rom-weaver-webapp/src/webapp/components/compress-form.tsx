@@ -12,6 +12,7 @@ import { FileCard } from "../../public/react/components/ds/file-card.tsx";
 import { StageStatus, stageBarValue } from "../../public/react/components/ds/staging-meta.tsx";
 import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
+import { useBusyDropNotice } from "../../public/react/use-busy-drop-notice.tsx";
 import { COMPRESS_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import { OutputRunAction, WorkflowOutputStep } from "../../public/react/components/ds/workflow-output-step.tsx";
 import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
@@ -237,8 +238,8 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
   const [outputName, setOutputName] = useState("");
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const compressRun = useCompressRun(localizer);
-  const { busy, clearOutput, download, downloadBusy, error, output, progress, setError } = compressRun;
-  const { cancel: cancelRun } = compressRun;
+  const { busy, clearOutput, download, downloadBusy, error, isStopping, output, progress, setError } = compressRun;
+  const { busyDropNotice, refuseDrop } = useBusyDropNotice(busy);
   const inputInfo = useValidatedInputs(files, {
     getFormats: getCompressFormats,
     unvalidatedFormats: UNVALIDATED_FORMATS,
@@ -281,13 +282,16 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
         setError(localizer.message("ui.extract.waitForDownload"));
         return;
       }
-      cancelRun();
+      if (busy && !isStopping()) {
+        refuseDrop();
+        return;
+      }
       clearOutput();
       setError("");
       addStaged(added.filter((file) => !isOpenableCompressInput(file)).map((file) => ({ file, id: nextId() })));
       for (const file of added.filter(isOpenableCompressInput)) void openArchive(file);
     },
-    [addStaged, cancelRun, clearOutput, downloadBusy, localizer, nextId, openArchive, setError],
+    [addStaged, busy, clearOutput, downloadBusy, isStopping, localizer, nextId, openArchive, refuseDrop, setError],
   );
 
   useEffect(() => {
@@ -304,10 +308,10 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
   useEffect(() => {
     if (!pageDrop || pageDrop.id === handledDropRef.current) return;
     handledDropRef.current = pageDrop.id;
-    if (pageDrop.requestedFormat && !downloadBusy) setWantedFormat(pageDrop.requestedFormat);
+    if (pageDrop.requestedFormat && !disabled) setWantedFormat(pageDrop.requestedFormat);
     stageFiles(pageDrop.files);
     pageDrop.onConsumed?.();
-  }, [downloadBusy, pageDrop, stageFiles]);
+  }, [disabled, pageDrop, stageFiles]);
 
   useEffect(() => {
     onSessionChange?.(files.length > 0 || opening || !!output);
@@ -447,6 +451,7 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
         sourceName={stagedFiles[0]?.sourceName}
         staging={staging}
       />
+      {busyDropNotice}
       <CompressNotices
         error={error}
         needsSheet={needsSheet}

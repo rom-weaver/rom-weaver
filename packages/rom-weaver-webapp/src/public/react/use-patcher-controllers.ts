@@ -1,5 +1,5 @@
 import type { ParsedWeavePatchInput } from "../../types/weave.ts";
-import { type Dispatch, type SetStateAction, useMemo } from "react";
+import { type Dispatch, type SetStateAction, useMemo, useRef } from "react";
 import { markPatchArchiveReplacement } from "../../lib/input/patch-archive-replacement.ts";
 import { createLogger } from "../../lib/logging.ts";
 import { createRomInputRow } from "./apply-session-inputs.ts";
@@ -12,9 +12,10 @@ import type {
   StagedInputInfo,
 } from "./apply-session-types.ts";
 import { reorder } from "./components/ds/use-list-reorder.ts";
+import { sameBinarySourceLists } from "./input-session-helpers.ts";
 import type { BinarySource } from "./patcher-form.ts";
 import { toError } from "./patcher-form-session-utils.ts";
-import type { PatcherSectionNoticeKey, RomInputRowState } from "./patcher-ui-state.ts";
+import { isRomInputLoading, type PatcherSectionNoticeKey, type RomInputRowState } from "./patcher-ui-state.ts";
 import { useLatestRef } from "./use-latest-ref.ts";
 import { getReactBinarySourceFileName } from "./workflow-adapters.ts";
 
@@ -62,6 +63,8 @@ interface InputUiControllerContext {
 // the live context through a ref); the parent merges in the store's getState/subscribe.
 const useInputUiController = (context: InputUiControllerContext) => {
   const contextRef = useLatestRef(context);
+  /** The inputs that the current ones replaced, for a pick that is cancelled. */
+  const replacedInputsRef = useRef<BinarySource[]>([]);
   return useMemo(
     () => ({
       clearRomInput: () => {
@@ -129,7 +132,20 @@ const useInputUiController = (context: InputUiControllerContext) => {
           providedCount: providedInputs.length,
           providedSources: getTraceSourceSummaries(providedInputs, "Input"),
         });
+        // A ROM that was itself still loading never settled, so an undo goes back past it.
+        if (!(sameBinarySourceLists(nextInputs, state.effectiveInputs) || state.romInputs.some(isRomInputLoading)))
+          replacedInputsRef.current = state.effectiveInputs;
         actions.updateInputs(nextInputs);
+      },
+      undoRomInput: () => {
+        const { actions, state } = contextRef.current;
+        const replaced = replacedInputsRef.current;
+        replacedInputsRef.current = [];
+        actions.emitSessionTrace("undoRomInput requested", {
+          previousCount: state.effectiveInputs.length,
+          restoredCount: replaced.length,
+        });
+        actions.updateInputs(replaced);
       },
       removeRomInput: (id: string) => {
         const { actions, state } = contextRef.current;
@@ -202,6 +218,8 @@ const applyPatchInfoUpdates = (
 // the parent merges in the store's getState/subscribe.
 const usePatchStackController = (context: PatchStackControllerContext) => {
   const contextRef = useLatestRef(context);
+  /** The patch that each in-place replacement took the slot of, for a pick that is cancelled. */
+  const replacedPatchesRef = useRef(new WeakMap<BinarySource, BinarySource>());
   return useMemo(
     () => ({
       removeItem: (index: number) => {
@@ -222,8 +240,23 @@ const usePatchStackController = (context: PatchStackControllerContext) => {
           index,
           replacedName,
         });
+        const replaced = state.activePatches[index];
+        if (replaced && replaced !== nextSource) replacedPatchesRef.current.set(nextSource, replaced);
         actions.updatePatches(
           state.activePatches.map((patch, patchIndex) => (patchIndex === index ? nextSource : patch)),
+        );
+      },
+      undoItem: (index: number) => {
+        const { actions, state } = contextRef.current;
+        const added = state.activePatches[index];
+        if (!added) return;
+        const replaced = replacedPatchesRef.current.get(added);
+        replacedPatchesRef.current.delete(added);
+        actions.updatePatches(
+          state.activePatches.flatMap((patch, patchIndex) => {
+            if (patchIndex !== index) return [patch];
+            return replaced ? [replaced] : [];
+          }),
         );
       },
       reorder: (from: number, to: number) => {

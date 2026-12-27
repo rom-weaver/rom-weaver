@@ -12,6 +12,10 @@ import {
 
 const runNow = (task: () => void) => task();
 
+/** The picker was closed without a choice. */
+const isSelectionSkipped = (cause: unknown) =>
+  cause instanceof Error && "code" in cause && cause.code === "WORKFLOW_SELECTION_SKIPPED";
+
 const getErrorMessage = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
 /** `afterRun` delays deleting an input's extracted files until the restore that may read them settles. */
@@ -71,7 +75,7 @@ const usePpfUndoInputs = (
         if (abort.signal.aborted) return;
         publish(chosen, collected);
       } catch (cause) {
-        if (!abort.signal.aborted) {
+        if (!(abort.signal.aborted || isSelectionSkipped(cause))) {
           onInputs(null, null);
           onError(getErrorMessage(cause));
         }

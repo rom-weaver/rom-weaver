@@ -43,7 +43,7 @@ import {
   toError,
 } from "./patcher-form-session-utils.ts";
 import { createOutputSizeSummary } from "./patcher-presentation.ts";
-import type { InputProgress, NoticeState, RomInputRowState } from "./patcher-ui-state.ts";
+import { type InputProgress, isRomInputLoading, type NoticeState, type RomInputRowState } from "./patcher-ui-state.ts";
 import {
   buildNoticeViewState,
   buildOutputViewState,
@@ -159,10 +159,7 @@ const hasStagingProgress = (
   patchProgress: InputProgress | null,
   patchProgressByKey: Record<string, InputProgress>,
   romInputs: RomInputRowState[],
-) =>
-  !!patchProgress ||
-  Object.keys(patchProgressByKey).length > 0 ||
-  romInputs.some((entry) => entry.loading || !!entry.progress);
+) => !!patchProgress || Object.keys(patchProgressByKey).length > 0 || romInputs.some(isRomInputLoading);
 
 type RomInputRowPatch = Omit<Partial<RomInputRowState>, "info"> & { info?: Partial<RomInputRowState["info"]> };
 
