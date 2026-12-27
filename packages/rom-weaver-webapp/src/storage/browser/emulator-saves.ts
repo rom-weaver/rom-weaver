@@ -455,6 +455,14 @@ const adoptEmulatorSave = async (sharedId: string, ownIds: readonly string[]): P
 
 type UpdatePartResult = { record: EmulatorSaveRecord; written: boolean };
 
+const toError = (error: unknown): Error => (error instanceof Error ? error : new Error(String(error)));
+
+/** The names of a record about to be written. An import keeps those that the save already has. */
+const saveNames = (update: EmulatorSaveUpdate, previous: EmulatorSaveRecord | undefined, preserveMetadata: boolean) => {
+  const { gameName, label } = preserveMetadata && previous ? previous : update;
+  return { gameName, label };
+};
+
 /** `keepExisting` leaves a part that is already stored alone, decided inside the writing transaction. */
 const updatePartResult = async (
   kind: EmulatorSavePart,
@@ -485,8 +493,7 @@ const updatePartResult = async (
           written = true;
           next = {
             gameId: update.gameId,
-            gameName: preserveMetadata && previous ? previous.gameName : update.gameName,
-            label: preserveMetadata && previous ? previous.label : update.label,
+            ...saveNames(update, previous, preserveMetadata),
             ...(previous?.state ? { state: previous.state } : {}),
             ...(previous?.sram ? { sram: previous.sram } : {}),
             [kind]: copyBytes(update.data),
@@ -494,7 +501,7 @@ const updatePartResult = async (
           };
           store.put(copyRecord(next), update.gameId);
         } catch (error) {
-          failure = error instanceof Error ? error : new Error(String(error));
+          failure = toError(error);
           transaction.abort();
         }
       };
@@ -1102,6 +1109,13 @@ const readCurrentPs2MemoryCard = async (): Promise<Uint8Array | undefined> => {
   }
 };
 
+/** Drops what the session holds as stored when the save it is about to load is not the stored one. */
+const resetUnstoredSession = (session: EmulatorSaveSession) => {
+  if (savePreviews.has(session.gameId)) session.stored = undefined;
+  // Save storage can be turned on while the game runs, and the game does not hold the save stored before that.
+  else if (!saveStorageEnabled) session.stored = {};
+};
+
 const isMessageFromSession = (
   event: MessageEvent<unknown>,
   session: EmulatorSaveSession,
@@ -1114,9 +1128,7 @@ const answerSaveRequest = async (session: EmulatorSaveSession, kind: "load-sram"
   const { gameId } = session;
   const reply = (data: Uint8Array | null) => postToSession(session, { data, gameId, kind, source: MESSAGE_SOURCE });
   if (kind === "load-sram") {
-    if (savePreviews.has(gameId)) session.stored = undefined;
-    // Save storage can be turned on while the game runs, and the game does not hold the save stored before that.
-    else if (!saveStorageEnabled) session.stored = {};
+    resetUnstoredSession(session);
     if (gameId === PS2_MEMORY_CARD_ID) {
       reply(await readPs2MemoryCard(session));
       return;
@@ -1176,6 +1188,7 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
   const own = { gameId, gameName: update.gameName, label: update.label, sram: data, updatedAt: Date.now() };
   const copy = { ...own, gameName: `${gameId}-conflict`, label: `${update.label} (conflicting copy)` };
   const saveId = conflictId ?? gameId;
+  const written = conflictId ? copy : own;
   let nextConflictId = conflictId;
   await runTransaction("readwrite", (store) => {
     const request = store.get(saveId);
@@ -1184,7 +1197,7 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
       const current = previous?.sram;
       const isLoaded = (sram: Uint8Array) => !!stored.sram && bytesEqual(sram, stored.sram);
       if (current ? isBlankSram(current) || isLoaded(current) : !isLoaded(data)) {
-        store.put(copyRecord({ ...previous, ...(conflictId ? copy : own), gameId: saveId }), saveId);
+        store.put(copyRecord({ ...previous, ...written, gameId: saveId }), saveId);
         return;
       }
       // Without progress of its own, this player has nothing to keep.
