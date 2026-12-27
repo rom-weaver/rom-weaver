@@ -107,6 +107,44 @@ test(
   CASE_TIMEOUT_MS,
 );
 
+/** A one-block `.gcs`, the file a GameShark writes: its header, the card's directory entry, and the save. */
+const createGameSharkSave = () => {
+  const entry = new Uint8Array(0x40);
+  entry.set(new TextEncoder().encode("GXTE01"));
+  entry[6] = 0xff;
+  entry.set(new TextEncoder().encode("browser-test"), 8);
+  entry.set([0, 1, 0xff, 0xff], 0x38);
+  const save = new Uint8Array(0x150 + 0x2000).fill(7, 0x150);
+  save.set(new TextEncoder().encode("GCSAVE"));
+  save.set(entry, 0x110);
+  return save;
+};
+
+test(
+  "Test converts a dropped GameCube save and has it on the core's card before the game starts",
+  async () => {
+    mountTestView();
+    const files = [new File([await readDol()], "gxtest.dol"), new File([createGameSharkSave()], "save.gcs")];
+    selectFileInputs(document.getElementById("emulator-test-file-input"), files);
+
+    await expect.poll(() => currentPlayer()?.__romWeaverGameStarted, { timeout: 150_000 }).toBe(true);
+    const { FS } = currentPlayer().EJS_emulator.gameManager;
+    // The core makes its own folders beside the card when it starts, which shows that this is the folder it reads.
+    const coreFolders = FS.readdir("/data/saves/dolphin-emu/User");
+    expect(coreFolders).toEqual(expect.arrayContaining(["Config", "GC"]));
+    expect(FS.analyzePath("/data/saves/User").exists).toBe(false);
+    const card = "/data/saves/dolphin-emu/User/GC/USA/Card A";
+    expect(FS.readdir(card)).toContain("01-GXTE-browser-test.gci");
+    const save = FS.readFile(`${card}/01-GXTE-browser-test.gci`);
+    expect(save.length).toBe(0x2040);
+    expect(save[0x40]).toBe(7);
+    expect(screen.queryByRole("alert")?.textContent).toBeUndefined();
+    expect(await screen.findByText(/^Save loaded/)).toBeTruthy();
+    FS.unlink(`${card}/01-GXTE-browser-test.gci`);
+  },
+  CASE_TIMEOUT_MS,
+);
+
 test(
   "the headless boot check boots a GameCube DOL",
   async () => {

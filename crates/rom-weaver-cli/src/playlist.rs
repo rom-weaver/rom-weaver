@@ -268,7 +268,7 @@ enum PlaylistOutput {
 }
 
 /// Whether `path` is an existing folder or ends in a separator.
-fn names_folder(path: &Path) -> bool {
+pub(super) fn names_folder(path: &Path) -> bool {
     path.is_dir()
         || path
             .as_os_str()

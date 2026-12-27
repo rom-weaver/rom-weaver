@@ -9,6 +9,8 @@ import { getAgentWorkflow } from "../../../src/webapp/agent/workflow-registry.ts
 
 const {
   compressFiles,
+  convertSaves,
+  triggerBrowserDownload,
   createSave,
   listSaveGames,
   identifySave,
@@ -18,12 +20,15 @@ const {
   listEmulatorSaves,
   replaceEmulatorSaveSram,
   setEmulatorSavePreview,
+  stageEmulatorCardFiles,
   clearPendingTestSave,
   stagePendingTestSave,
   restartCurrentGameWithSave,
   useEmulatorSession,
 } = vi.hoisted(() => ({
   compressFiles: vi.fn(),
+  convertSaves: vi.fn(),
+  triggerBrowserDownload: vi.fn(async () => undefined),
   identifySave: vi.fn(),
   createSave: vi.fn(),
   listSaveGames: vi.fn(),
@@ -33,6 +38,7 @@ const {
   listEmulatorSaves: vi.fn(),
   replaceEmulatorSaveSram: vi.fn(),
   setEmulatorSavePreview: vi.fn(),
+  stageEmulatorCardFiles: vi.fn(),
   clearPendingTestSave: vi.fn(),
   stagePendingTestSave: vi.fn(),
   restartCurrentGameWithSave: vi.fn(),
@@ -47,12 +53,19 @@ vi.mock("../../../src/platform/browser/browser-save-api.ts", () => ({
   previewSaveFields,
   setSaveFields,
 }));
+vi.mock("../../../src/platform/browser/browser-save-convert-api.ts", () => ({ convertSaves }));
+vi.mock("../../../src/platform/browser/browser-download.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../src/platform/browser/browser-download.ts")>()),
+  triggerBrowserDownload,
+}));
 vi.mock("../../../src/webapp/compress-service.ts", () => ({ compressFiles }));
 vi.mock("../../../src/platform/browser/workflow-runtime.ts", () => ({ browserRuntime: {} }));
 vi.mock("../../../src/storage/browser/emulator-saves.ts", () => ({
   listEmulatorSaves,
+  readImportBytes: async (file: Blob) => new Uint8Array(await file.arrayBuffer()),
   replaceEmulatorSaveSram,
   setEmulatorSavePreview,
+  stageEmulatorCardFiles,
   clearPendingTestSave,
   stagePendingTestSave,
 }));
@@ -227,19 +240,28 @@ describe("SaveEditor", () => {
     expect(container.querySelector(".notice.warn")?.textContent).toContain("Other.sfc does not match this save");
     expect(container.querySelector(".save-status")).toBeNull();
   });
-  it("does not offer Test for a GameCube save, whose memory card the dolphin core cannot take as a raw save", async () => {
+  it("offers Test for a GameCube save only while a GameCube game is loaded", async () => {
     useEmulatorSession.mockReturnValue({
       currentGameId: "rom-1",
-      entries: [{ id: "rom-1", checksum: "b".repeat(40), core: "dolphin", fileName: "Game.rvz" }],
+      entries: [{ id: "rom-1", checksum: "b".repeat(40), core: "snes", fileName: "Game.sfc" }],
     });
-    inspectSave.mockResolvedValueOnce({
+    inspectSave.mockResolvedValue({
       ...documentResult([textField()]),
       document: { ...documentResult([textField()]).document, platform: "gamecube", save_format: "gamecube_gci" },
     });
     const { container } = render(<SaveEditor onSessionChange={vi.fn()} onSelectTab={vi.fn()} />);
     await chooseFile();
-    expect(container.querySelector(".notice.warn")?.textContent).toContain("Game.rvz does not match this save");
+    expect(container.querySelector(".notice.warn")?.textContent).toContain("Game.sfc does not match this save");
     expect(screen.queryByRole("button", { name: "Test save in ROM" })).toBeNull();
+
+    cleanup();
+    useEmulatorSession.mockReturnValue({
+      currentGameId: "rom-2",
+      entries: [{ id: "rom-2", checksum: "c".repeat(40), core: "dolphin", fileName: "Game.rvz" }],
+    });
+    render(<SaveEditor onSessionChange={vi.fn()} onSelectTab={vi.fn()} />);
+    await chooseFile();
+    expect(await screen.findByRole("button", { name: "Test save in ROM" })).toBeTruthy();
   });
   it("tests the raw bytes of a wrapped save in the ROM on Test", async () => {
     const checksum = "a".repeat(40);
@@ -251,7 +273,7 @@ describe("SaveEditor", () => {
       ...documentResult([textField()]),
       document: { ...documentResult([textField()]).document, save_size: 4 },
     });
-    inspectSave.mockResolvedValueOnce({ rawSave: new Uint8Array([1, 2, 3, 4]) });
+    convertSaves.mockResolvedValueOnce({ files: [new File([new Uint8Array([1, 2, 3, 4])], "save.srm")], warnings: [] });
     const onSelectTab = vi.fn();
     render(<SaveEditor onSessionChange={vi.fn()} onSelectTab={onSelectTab} />);
     const input = document.querySelector("input[type=file]");
@@ -265,24 +287,47 @@ describe("SaveEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Test save in ROM" }));
     await waitFor(() => expect(clearPendingTestSave).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(setEmulatorSavePreview).toHaveBeenCalledWith(checksum, new Uint8Array([1, 2, 3, 4])));
-    expect(inspectSave).toHaveBeenLastCalledWith(
-      expect.objectContaining({ game: "pokemon-ruby", rawSave: true, source: expect.any(Blob) }),
+    expect(convertSaves).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        files: [expect.objectContaining({ name: "save.sps", size: 6 })],
+        format: "retroarch",
+        system: "gba",
+      }),
     );
     expect(restartCurrentGameWithSave).toHaveBeenCalledWith("rom-1");
     expect(onSelectTab).toHaveBeenCalledWith("test");
   });
-  it("stages the game's own save for a file whose save is a window or a synthesized card", async () => {
-    // A .psv or combined N64 .srm differs in length from the save the editor shows.
+  it("tests an edited GameCube save from the player's card", async () => {
+    const checksum = "a".repeat(40);
+    useEmulatorSession.mockReturnValue({
+      currentGameId: "rom-1",
+      entries: [{ id: "rom-1", checksum, core: "dolphin", fileName: "Melee.iso" }],
+    });
+    inspectSave.mockResolvedValueOnce({
+      document: { ...documentResult([textField()]).document, platform: "gamecube", save_size: 0x2040 },
+    });
+    convertSaves.mockResolvedValueOnce({ files: [new File([new Uint8Array(0x2040)], "save.gci")], warnings: [] });
+    render(<SaveEditor onSessionChange={vi.fn()} onSelectTab={vi.fn()} />);
+    await chooseFile("save.gcs");
+    fireEvent.click(await screen.findByRole("button", { name: "Test save in ROM" }));
+    await waitFor(() => expect(restartCurrentGameWithSave).toHaveBeenCalledWith("rom-1"));
+    expect(stageEmulatorCardFiles).toHaveBeenCalledWith(
+      checksum,
+      [expect.objectContaining({ path: expect.any(String) })],
+      true,
+    );
+    expect(setEmulatorSavePreview).not.toHaveBeenCalled();
+  });
+  it("stages the whole file, which Test converts for the ROM that loads", async () => {
     inspectSave.mockResolvedValueOnce({
       document: { ...documentResult([textField()]).document, save_size: 131072 },
     });
-    inspectSave.mockResolvedValueOnce({ rawSave: new Uint8Array([7, 8, 9]) });
     const onSelectTab = vi.fn();
     render(<SaveEditor onSessionChange={vi.fn()} onSelectTab={onSelectTab} />);
     await chooseFile("save.psv");
     fireEvent.click(screen.getByRole("button", { name: "Choose ROM and test" }));
     await waitFor(() => expect(stagePendingTestSave).toHaveBeenCalledTimes(1));
-    expect(stagePendingTestSave.mock.calls[0][0].data).toEqual(new Uint8Array([7, 8, 9]));
+    expect(stagePendingTestSave.mock.calls[0][0].data).toMatchObject({ name: "save.psv", size: 4 });
     expect(onSelectTab).toHaveBeenCalledWith("test");
   });
   it("keeps a save ready while the user chooses a ROM on Test", async () => {
@@ -296,7 +341,7 @@ describe("SaveEditor", () => {
     await waitFor(() =>
       expect(stagePendingTestSave).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: new Uint8Array([115, 97, 118, 101]),
+          data: expect.objectContaining({ name: "game.sav", size: 4 }),
           fileName: "game.sav",
           gameId: "pokemon-ruby",
           platform: "gba",
@@ -306,10 +351,15 @@ describe("SaveEditor", () => {
     expect(onSelectTab).toHaveBeenCalledWith("test");
   });
   it.each(["unchanged", "edited"])("drops a Test of the old %s save when a new save is added", async (state) => {
-    let finishRead: (value: object) => void = () => undefined;
-    inspectSave.mockImplementation(({ rawSave }: { rawSave?: boolean }) =>
-      rawSave ? new Promise((resolve) => (finishRead = resolve)) : Promise.resolve(documentResult([textField()])),
-    );
+    const checksum = "a".repeat(40);
+    useEmulatorSession.mockReturnValue({
+      currentGameId: "rom-1",
+      entries: [{ id: "rom-1", checksum, core: "gba", fileName: "Ruby.gba" }],
+    });
+    inspectSave.mockResolvedValue(documentResult([textField()]));
+    let finishConversion: (value: object) => void = () => undefined;
+    convertSaves.mockImplementation(() => new Promise((resolve) => (finishConversion = resolve)));
+    const converted = (byte: number) => ({ files: [new File([new Uint8Array([byte])], "save.srm")], warnings: [] });
     setSaveFields.mockResolvedValueOnce({
       output: {
         dispose: vi.fn(),
@@ -326,20 +376,20 @@ describe("SaveEditor", () => {
       />
     );
     const { rerender } = render(form(1, "old.sav"));
-    const test = (await screen.findByRole("button", { name: "Choose ROM and test" })) as HTMLButtonElement;
+    const test = (await screen.findByRole("button", { name: "Test save in ROM" })) as HTMLButtonElement;
     await waitFor(() => expect(test.disabled).toBe(false));
     if (state === "edited") fireEvent.change(screen.getByLabelText("Name"), { target: { value: "MAY" } });
     fireEvent.click(test);
-    const rawReads = () => inspectSave.mock.calls.filter(([input]) => input.rawSave).length;
-    await waitFor(() => expect(rawReads()).toBe(1));
+    await waitFor(() => expect(convertSaves).toHaveBeenCalledTimes(1));
 
-    // The new save is still being recognized when the old one's data arrives.
+    // The new save is still being recognized when the old one has been converted.
     let finishIdentify: (value: object) => void = () => undefined;
     identifySave.mockReturnValueOnce(new Promise((resolve) => (finishIdentify = resolve)));
     rerender(form(2, "new.sav"));
     await screen.findByText("new.sav");
-    await act(async () => finishRead({ rawSave: new Uint8Array([1]) }));
-    expect(stagePendingTestSave).not.toHaveBeenCalled();
+    await act(async () => finishConversion(converted(1)));
+    expect(setEmulatorSavePreview).not.toHaveBeenCalled();
+    expect(restartCurrentGameWithSave).not.toHaveBeenCalled();
     expect(onSelectTab).not.toHaveBeenCalled();
     expect(getWorkbenchActivity().state).toBe("running");
 
@@ -348,13 +398,13 @@ describe("SaveEditor", () => {
         recognition: { candidates: [{ identity: { id: "pokemon-ruby" } }], outcome: { recognized: {} } },
       }),
     );
-    const testAgain = (await screen.findByRole("button", { name: "Choose ROM and test" })) as HTMLButtonElement;
+    const testAgain = (await screen.findByRole("button", { name: "Test save in ROM" })) as HTMLButtonElement;
     await waitFor(() => expect(testAgain.disabled).toBe(false));
     fireEvent.click(testAgain);
-    await waitFor(() => expect(rawReads()).toBe(2));
-    await act(async () => finishRead({ rawSave: new Uint8Array([2]) }));
+    await waitFor(() => expect(convertSaves).toHaveBeenCalledTimes(2));
+    await act(async () => finishConversion(converted(2)));
     await waitFor(() => expect(onSelectTab).toHaveBeenCalledWith("test"));
-    expect(stagePendingTestSave.mock.calls.map(([save]) => save.fileName)).toEqual(["new.sav"]);
+    expect(setEmulatorSavePreview.mock.calls).toEqual([[checksum, new Uint8Array([2])]]);
   });
   it("generates supported fresh saves and downloads unchanged defaults", async () => {
     inspectSave.mockResolvedValueOnce({
@@ -982,6 +1032,44 @@ describe("SaveEditor", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Download edited copy" }));
     expect(written.saveAs).toHaveBeenCalledTimes(2);
     expect(written.saveAs).toHaveBeenLastCalledWith({ fileName: "edited.sav", interactive: true });
+  });
+  it("writes the edited save in another layout", async () => {
+    const written = writtenOutput();
+    setSaveFields.mockResolvedValueOnce({ output: written });
+    convertSaves.mockResolvedValueOnce({
+      files: [new File([new Uint8Array([9])], "converted.gsv")],
+      warnings: ["the save was padded"],
+    });
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    await chooseFile();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "MAY" } });
+    const format = screen.getByLabelText("Output format") as HTMLSelectElement;
+    expect([...format.options].map((option) => option.value)).toEqual(
+      expect.arrayContaining(["sav", "layout:sps", "layout:gsv"]),
+    );
+    // Another system's layouts are not offered.
+    expect([...format.options].map((option) => option.value)).not.toContain("layout:gme");
+    fireEvent.change(format, { target: { value: "layout:gsv" } });
+    const write = screen.getByRole("button", { name: "Write edited copy" }) as HTMLButtonElement;
+    expect(write.disabled).toBe(true);
+    const template = new File(["old"], "old.gsv");
+    fireEvent.change(document.querySelector("#save-editor-template") as HTMLInputElement, {
+      target: { files: [template] },
+    });
+    fireEvent.click(write);
+    await waitFor(() =>
+      expect(triggerBrowserDownload).toHaveBeenCalledWith(expect.any(File), "game-edited.gsv", expect.anything()),
+    );
+    expect(setSaveFields).toHaveBeenLastCalledWith(expect.objectContaining({ outputName: "game-edited.sav" }));
+    const { files, ...options } = convertSaves.mock.calls[0][0];
+    expect(files[0].name).toBe("game-edited.sav");
+    expect(options).toMatchObject({ baseName: "game-edited", format: "gsv", template });
+    expect(await screen.findByText("the save was padded")).toBeTruthy();
+    expect(written.saveAs).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Download edited copy" }));
+    expect(triggerBrowserDownload).toHaveBeenLastCalledWith(expect.any(File), "game-edited.gsv", {
+      interactive: true,
+    });
   });
   it("downloads a ZIP of the written save when ZIP is chosen", async () => {
     const written = writtenOutput();
