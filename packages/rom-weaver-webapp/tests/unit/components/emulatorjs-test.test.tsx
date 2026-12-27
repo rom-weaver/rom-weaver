@@ -62,9 +62,9 @@ vi.mock("../../../src/public/react/components/emulator-document.ts", () => ({
     _gameUrl: string,
     _gameName: string,
     _core: string,
-    options?: { biosUrl?: string; systemZipUrl?: string },
+    options?: { biosUrl?: string; systemZipUrl?: string; wii?: boolean },
   ) =>
-    `<!doctype html><html><body>${options?.biosUrl ? `EJS_biosUrl = ${JSON.stringify(options.biosUrl)}` : ""}${options?.systemZipUrl ? `EJS_systemZip = ${JSON.stringify(options.systemZipUrl)}` : ""}</body></html>`,
+    `<!doctype html><html><body>${options?.biosUrl ? `EJS_biosUrl = ${JSON.stringify(options.biosUrl)}` : ""}${options?.systemZipUrl ? `EJS_systemZip = ${JSON.stringify(options.systemZipUrl)}` : ""}${options?.wii ? "EJS_wii" : ""}</body></html>`,
   createEmulatorGameIdentity: ({ checksum, core }: { checksum: string; core?: string }) => ({
     checksum,
     gameId: 1,
@@ -1111,8 +1111,7 @@ describe("EmulatorTestView", () => {
     });
 
     const frame = (await screen.findByTitle("EmulatorJS test for wii.rvz")) as HTMLIFrameElement;
-    expect(frame.srcdoc).toContain('text: "Shake"');
-    expect(frame.srcdoc).not.toContain("Could not put the save on the GameCube card");
+    expect(frame.srcdoc).toContain("EJS_wii");
     expect(getEmulatorSessionState().entries[0]?.core).toBe("dolphin");
   });
 
