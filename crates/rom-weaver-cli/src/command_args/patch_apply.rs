@@ -673,8 +673,8 @@ repeat it. It records the ROM, the patches in order, database cheats, the output
 name and header choice, and the checksums of the patched ROM before compression.
 
 A weave has no place for --repair-checksum, --n64-byte-order, --code,
---ignore-checksum-validation, --msu1, or the choices made with --select,
---patch-select, and --target. When one of them was used, a warning names it, and
+--ignore-checksum-validation, --msu1, --no-extract, --no-ignore, or the
+choices made with --filter, --select, --patch-select, and --target. When one of them was used, a warning names it, and
 the replay needs the same option."
         )
     )]
@@ -770,6 +770,9 @@ impl PatchApplyCommand {
                 self.patch_select.iter().any(|pattern| !pattern.is_empty()),
             ),
             ("--msu1", !self.msu1.is_empty()),
+            ("--filter", !self.filter.is_empty()),
+            ("--no-extract", self.no_extract),
+            ("--no-ignore", self.no_ignore),
         ]
         .into_iter()
         .filter_map(|(flag, used)| used.then_some(flag))

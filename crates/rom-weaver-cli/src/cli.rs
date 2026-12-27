@@ -2042,7 +2042,7 @@ mod tests {
             .expect("patch apply command");
         let help = apply.render_long_help().to_string();
         assert!(
-            help.contains("Use --default-patch-basis to set one rule for every patch."),
+            help.contains("A patch without it keeps the shared --default-patch-basis rule."),
             "patch basis help must direct shared rules to the shared flag"
         );
         const EXPECTED_SECTIONS: &[(&str, &[&str])] = &[

@@ -327,7 +327,7 @@ const FindPalette = ({
       {showResults && results.length === 0 ? (
         <p className="find-empty">
           {localizer.message("ui.find.empty")}.{" "}
-          <a href={appPathHref("docs", sources.baseHref || "/")} onClick={onClose}>
+          <a href={appPathHref("docs", index.baseHref)} onClick={onClose}>
             {localizer.message("ui.notFound.browseDocs")}
           </a>
         </p>
