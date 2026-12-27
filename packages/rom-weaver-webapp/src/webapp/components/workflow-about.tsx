@@ -7,6 +7,7 @@ import {
   COMPRESS_ABOUT_GUIDES,
   CONVERT_FORMAT_GUIDES,
   EXTRACT_FORMAT_GUIDES,
+  guideLink,
   localizeGuides,
 } from "../../public/react/workflow-guides.ts";
 import type { WORKFLOW_ENTRY_ROUTES } from "../workflow-seo.mjs";
@@ -74,6 +75,7 @@ const WorkflowAbout = ({ routeKey }: { routeKey: AboutRouteKey }) => {
   const assetBaseUrl = useRomWeaverAssetBaseUrl();
   const copy = WORKFLOW_ABOUT[routeKey];
   if (!copy) return null;
+  const formats = guideLink("docs/supported-formats", localizer.message("ui.about.supportedFormats"), localizer);
   return (
     <section className="workflow-about">
       <div>
@@ -83,16 +85,21 @@ const WorkflowAbout = ({ routeKey }: { routeKey: AboutRouteKey }) => {
         ))}
         {copy.guides?.length ? (
           <ul className="workflow-about-guides">
-            {localizeGuides(copy.guides, localizer.locale).map((guide) => (
-              <li key={guide.label}>
-                <a href={resolveAssetUrl(assetBaseUrl, guide.path)}>{localizer.message(guide.label)}</a>
-              </li>
-            ))}
+            {localizeGuides(copy.guides, localizer.locale).map((guide) => {
+              const { hrefLang, text } = guideLink(guide.path, localizer.message(guide.label), localizer);
+              return (
+                <li key={guide.label}>
+                  <a href={resolveAssetUrl(assetBaseUrl, guide.path)} hrefLang={hrefLang}>
+                    {text}
+                  </a>
+                </li>
+              );
+            })}
           </ul>
         ) : null}
         <p>
-          <a href={resolveAssetUrl(assetBaseUrl, "docs/supported-formats")}>
-            {localizer.message("ui.about.supportedFormats")}
+          <a href={resolveAssetUrl(assetBaseUrl, "docs/supported-formats")} hrefLang={formats.hrefLang}>
+            {formats.text}
           </a>
         </p>
       </div>

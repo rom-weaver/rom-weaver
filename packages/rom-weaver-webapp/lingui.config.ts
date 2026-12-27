@@ -4,7 +4,7 @@ import { formatter } from "@lingui/format-po";
 const config: LinguiConfig = {
   locales: ["en", "es", "de", "pt-br"],
   sourceLocale: "en",
-  // pt-br ships only the conversion journey; the rest resolves to English at compile time.
+  // A message with no pt-br translation resolves to English at compile time.
   fallbackLocales: { "pt-br": "en" },
   catalogs: [
     {

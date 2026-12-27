@@ -432,11 +432,20 @@ test("native package changes build every CLI platform", () => {
   }
 });
 
+test("the hack link seed selects the script tests that compare it with the built data", () => {
+  // The webapp static job runs the root script tests.
+  assert.equal(classify("data/rom-hack-links-seed.json").webapp, "true");
+});
+
 test("identify data build scripts select the stacks that run them", () => {
-  // Both scripts are cache-key inputs for the identify-data action, so editing
-  // either forces a cache miss and makes every job using that action rebuild
+  // These are cache-key inputs for the identify-data action, so editing
+  // one forces a cache miss and makes every job using that action rebuild
   // the packs from source.
-  for (const path of ["scripts/build-identify-index.mjs", "scripts/ensure-identify-data.mjs"]) {
+  for (const path of [
+    "data/rom-hack-links.json",
+    "scripts/build-identify-index.mjs",
+    "scripts/ensure-identify-data.mjs",
+  ]) {
     assert.deepEqual(
       classify(path),
       {
@@ -483,10 +492,7 @@ test("dependency and CI changes select their broader checks", () => {
     repo_lint: "false",
     full: "false",
   });
-  for (const path of [
-    ".github/workflows/ci.yml",
-    "scripts/ci/mise-disable-tools.mjs",
-  ]) {
+  for (const path of [".github/workflows/ci.yml", "scripts/ci/mise-disable-tools.mjs"]) {
     assert.deepEqual(
       classify(path),
       {
@@ -1049,7 +1055,11 @@ test("a later push touching only half of the prebuilt Docker rule still runs it"
     "pull_request",
   );
   assert.equal(whole.docker_prebuilt, true);
-  const since = classifyChanges([".github/actions/docker-build-arch/action.yml"], false, "pull_request");
+  const since = classifyChanges(
+    [".github/actions/docker-build-arch/action.yml"],
+    false,
+    "pull_request",
+  );
   assert.equal(since.docker_prebuilt, false);
   assert.equal(narrowSelection(whole, since).docker_prebuilt, true);
 });

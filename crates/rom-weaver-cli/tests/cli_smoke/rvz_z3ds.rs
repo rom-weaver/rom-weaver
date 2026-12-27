@@ -1302,7 +1302,7 @@ fn weave_apply_preserves_wii_wia_hash_warnings() {
 
 #[test]
 fn concurrent_extract_keeps_wii_wia_hash_warnings_with_their_source() {
-    use rom_weaver_app::{ExtractBatchOptions, ExtractCommand, run_extract_batch};
+    use rom_weaver_app::{ExtractBatchOptions, ExtractCommand, ThreadArgs, run_extract_batch};
     use rom_weaver_core::{
         NoninteractivePrompter, OperationStatus, ProgressEvent, ProgressSink, ThreadBudget,
     };
@@ -1379,7 +1379,9 @@ fn concurrent_extract_keeps_wii_wia_hash_warnings_with_their_source() {
             checksum: Vec::new(),
             checksum_rom: Vec::new(),
             probe: false,
-            threads: ThreadBudget::Fixed(1),
+            threading: ThreadArgs {
+                threads: ThreadBudget::Fixed(1),
+            },
         })
         .collect();
     let result = run_extract_batch(

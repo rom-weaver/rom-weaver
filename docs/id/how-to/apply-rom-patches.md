@@ -31,11 +31,13 @@ Belum punya berkas? Buka [latihan terpandu](https://rom-weaver.com/apply-rom-pat
 ## Yang Anda perlukan
 
 - **ROM asli:** salinan gim milik Anda sendiri, dengan versi yang persis disebutkan pembuat patch.
-- **Patch:** berkas `.bps`, `.ips`, `.ups`, `.xdelta`, `.ppf`, atau [format lain yang didukung](../../reference/formats.md#patch-formats).
+- **Patch:** berkas `.bps`, `.ips`, `.ups`, `.xdelta`, `.ppf`, atau [format lain yang didukung](../../reference/formats.md#patch-formats) (bahasa Inggris).
 
 ZIP, 7z, atau RAR yang berisi salah satunya dapat langsung dipakai tanpa diekstrak dulu.
 
 Baca catatan pembuat patch untuk mengetahui wilayah, revisi, checksum, dan apakah ROM harus memiliki header. Bandingkan checksum, bukan nama berkas.
+
+Untuk berkas dan format konsol tertentu, lihat cara patch gim [GameCube atau Wii](../../how-to/patch-gamecube-wii-games-browser.md), [PS2](../../how-to/patch-ps2-games-browser.md), atau [3DS](../../how-to/patch-3ds-roms-browser.md) (semuanya bahasa Inggris). Dump 3DS yang terenkripsi dan yang sudah didekripsi adalah berkas berbeda, jadi patch untuk yang satu tidak berfungsi pada yang lain.
 
 ## Yang diperiksa setiap format
 
@@ -51,7 +53,7 @@ Dengan IPS, proses dapat selesai tanpa galat meskipun ROM-nya salah.
 
 Patch dijalankan dari atas ke bawah. Seret pegangan bernomor untuk mengubah urutan, dan ikuti urutan dari pembuat patch. Matikan patch yang tidak ingin disertakan.
 
-Setelah mengubah urutan, buka **Checks** lagi. Sebuah patch bisa dibuat untuk ROM asli atau untuk hasil patch sebelumnya.
+Setelah mengubah urutan, buka **Checks** lagi. Sebuah patch bisa dibuat untuk ROM asli atau untuk hasil patch sebelumnya. Pilih dasarnya di **Applies to** pada setiap patch; **Automatic** menentukannya dari checksum.
 
 ## Pilih hasil keluaran
 
@@ -68,7 +70,7 @@ Kartu patch menampilkan **This patch needs a different ROM** beserta nama ROM ya
 - header copier berlebih atau hilang pada ROM Super Nintendo;
 - urutan patch salah.
 
-Pilih **Choose another ROM** untuk mengganti ROM-nya. **Patch it anyway** hanya melewati pemeriksaan dan tidak memperbaiki ROM. Jika kartu menampilkan **Patch file is damaged**, unduh ulang patch tersebut.
+Pilih **Choose another ROM** untuk mengganti ROM-nya. **Patch it anyway** hanya melewati pemeriksaan dan tidak memperbaiki ROM. Gim mungkin tidak dapat dimulai atau rusak di tengah permainan. Pengaturan **Only patch ROMs whose checksum matches** di **Settings** aktif secara bawaan; jika dimatikan, patch diterapkan tanpa berhenti. Jika kartu menampilkan **Patch file is damaged**, unduh ulang patch tersebut.
 
 [Memperbaiki galat checksum (bahasa Inggris)](../../how-to/fix-checksum-errors.md) membahas setiap penyebab secara berurutan.
 

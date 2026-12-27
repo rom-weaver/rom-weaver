@@ -237,7 +237,7 @@ RUN apk add --no-cache openssl
 COPY --from=web-server-build /usr/src/static-web-server/target/release/static-web-server /usr/local/bin/static-web-server
 COPY packages/rom-weaver-webapp/sws.toml /etc/sws.toml
 # `--chmod` rather than a following `RUN chmod`, which would copy the script
-# into a second layer. See the sticky-bit caveat in docs/ci.md before reusing
+# into a second layer. See the sticky-bit caveat in docs/development/ci.md before reusing
 # this on a directory: it takes the low nine bits only, which is exactly right
 # for 0755 and lossy for anything setuid or sticky.
 COPY --chmod=0755 packages/rom-weaver-webapp/scripts/docker-entrypoint.sh /usr/local/bin/rom-weaver-docker-entrypoint

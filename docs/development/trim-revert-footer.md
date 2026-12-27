@@ -64,9 +64,9 @@ When no valid footer is present, revert uses the format's size heuristic. A 3DS 
 
 ## Notes and invariants
 
-- **Opt-in.** Default `trim` never writes a footer; only `--revert-marker` does.
+- **Opt-in in the CLI.** CLI `trim` writes a footer only with `--revert-marker`. Browser Trim always writes one for NDS, GBA, and 3DS ROMs.
 - **Only emitted when something was trimmed.** If the input was already at its target size, no footer is written (there is nothing to restore).
 - **Self-contained.** No sidecar file; the trimmed ROM carries everything needed to revert.
-- **Only helps ROMs trimmed by rom-weaver with the flag.** Other tools' trims have no footer and use the fallback path above.
+- **Only helps ROMs trimmed by browser Trim or by the CLI with the flag.** Other tools' trims have no footer and use the fallback path above.
 - **Identified by magic length.** Legacy `RWT\x01` footers are read, never written; new files always get the 12-byte `RW` footer. A future layout needs a new magic that neither reader accepts.
 - **Re-trimming replaces the footer.** Trimming a ROM that already has a footer removes that footer: an NDS/DSi trim truncates to the used-data size, and a GBA/3DS trim strips exactly the footer instead of scanning for padding. With `--revert-marker`, the new footer reuses the existing footer's original size and fill and is always written in the 12-byte `RW` layout, even if the old one was legacy. Without it, the output has no footer, so revert falls back to the size heuristic.

@@ -27,8 +27,9 @@ fn flag_help(help: &str, flag: &str) -> String {
 
 #[test]
 fn stream_notes_extend_the_input_and_output_help() {
-    const STDIN: &str = "Use - to read from stdin";
-    const STDOUT: &str = "Use - to write";
+    const STDIN: &str = "- reads stdin";
+    const STDOUT: &str = "- writes";
+    const STDOUT_NAMED: &str = "or - for stdout";
     for (args, flag, own_help, note) in [
         (
             &["compress"][..],
@@ -46,7 +47,7 @@ fn stream_notes_extend_the_input_and_output_help() {
         (
             &["compress"],
             "-o, --output",
-            "its extension sets the format",
+            "Where to write the archive",
             STDOUT,
         ),
         (
@@ -97,20 +98,20 @@ fn stream_notes_extend_the_input_and_output_help() {
             &["weave", "create"],
             "-o, --output",
             "rom-weaver-weave.json",
-            STDOUT,
+            STDOUT_NAMED,
         ),
         (
             &["save", "create"],
             "-o, --output",
             "Required unless --dry-run",
-            STDOUT,
+            STDOUT_NAMED,
         ),
         (&["save", "set"], "-o, --output", "game-edited.sav", STDOUT),
         (
             &["save", "convert"],
             "-o, --output",
             "beside the input",
-            STDOUT,
+            STDOUT_NAMED,
         ),
     ] {
         let text = flag_help(&help(args), flag);

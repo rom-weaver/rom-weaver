@@ -133,10 +133,10 @@ pub struct CheatSelectionArgs {
         not(target_arch = "wasm32"),
         arg(
             long = "cheat-system",
-            value_name = "SYS",
+            value_name = "SYSTEM",
             value_parser = cheat_system_parser,
             help_heading = "Cheats",
-            help = "Console the cheats are for (nes, snes, genesis, 32x, sms, gamegear, sg1000, gameboy, gameboy-color, gba, psx), when the ROM header does not say"
+            help = "Console the cheats are for (nes, snes, genesis, 32x, sms, gamegear, sg1000, gameboy, gameboy-color, gba, psx), when the ROM header does not say. sg1000 and psx have codes but no cheat database"
         )
     )]
     pub cheat_system: Option<String>,

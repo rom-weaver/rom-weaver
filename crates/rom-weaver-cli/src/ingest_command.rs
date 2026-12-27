@@ -325,13 +325,14 @@ impl CliApp {
             no_ignore = args.no_ignore,
             no_nested_extract = args.no_nested_extract,
             checksum_algorithms = args.checksum.len(),
-            threads = %args.threads,
+            threads = %args.threading.threads,
             "starting ingest command"
         );
         let IngestCommand {
             input: source,
             output: out_dir,
             database,
+            hack_links,
             select,
             sidecar_names,
             sidecar_only,
@@ -342,7 +343,7 @@ impl CliApp {
             split_bin,
             checksum,
             force,
-            threads,
+            threading: ThreadArgs { threads },
         } = args;
         if let Some(invalid) = preserve_nested_formats.iter().find(|name| {
             !self
@@ -373,7 +374,10 @@ impl CliApp {
                 return self.finish("ingest", report);
             }
         }
-        let identify_database = match IdentifyDatabaseSet::load(&database) {
+        let identify_database = match IdentifyDatabaseSet::load(
+            &database,
+            Some(identify_hack_links::HackLinkSource::new(hack_links, None)),
+        ) {
             Ok(identify_database) => identify_database,
             Err(error) => {
                 return self.finish(

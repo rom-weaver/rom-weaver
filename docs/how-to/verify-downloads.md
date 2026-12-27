@@ -94,7 +94,7 @@ The install scripts run the digest query against the file they just downloaded. 
 | Nothing attested them - empty response or HTTP 404 | **refuses** |
 | The check could not run - offline, rate-limited, 5xx | warns, installs |
 
-The identify data and documentation archives get the same query, after it installs the binary:
+The identify data and documentation archives get the same query, after the script installs the binary:
 
 - A definite negative for the identify data skips the data and keeps the install going. Run `rom-weaver setup` to add it.
 - A definite negative for the documentation archive stops the script, with the binary already installed.
@@ -108,5 +108,13 @@ sh -c 'curl -fsSL \
 ```
 
 The assignment belongs on `sh`, not on `curl`: putting it at the front of the pipeline sets it for the download and not for the script that reads the variable, so the install refuses again.
+
+In PowerShell, set the variable in the session, then run the script again:
+
+```powershell
+$env:ROM_WEAVER_SKIP_ATTESTATION = '1'
+irm https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/install.ps1 | iex
+Remove-Item Env:ROM_WEAVER_SKIP_ATTESTATION
+```
 
 Going the other way, `ROM_WEAVER_REQUIRE_ATTESTATION=1` promotes the could-not-run warning to a refusal too, so a binary that could not be verified is not installed. Identify data that could not be verified is skipped, and an unverified documentation archive stops the script.

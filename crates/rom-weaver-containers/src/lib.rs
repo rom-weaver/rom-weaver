@@ -232,6 +232,7 @@ pub(crate) use pbp::PbpContainerHandler;
 
 #[path = "handlers/xiso.rs"]
 mod xiso;
+pub use xiso::XISO_REBUILD_WARNING;
 pub(crate) use xiso::XisoContainerHandler;
 
 #[path = "handlers/nod_shared.rs"]

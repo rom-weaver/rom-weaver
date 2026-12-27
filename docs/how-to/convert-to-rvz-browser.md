@@ -18,12 +18,14 @@ Compress a GameCube or Wii ISO to RVZ with local browser compression. Use this R
 ## Add the ISO
 
 1. Open [Compress](https://rom-weaver.com/compress-files).
-2. Add one GameCube or Wii `.iso` file to **Inputs**, or choose it with **Choose an ISO file** on this page, or drop it here to open Compress with it.
+2. Add one GameCube or Wii `.iso`, `.gcm`, or `.wbfs` file to **Inputs**, or choose it with **Choose an ISO file** on this page, or drop it here to open Compress with it.
 3. Remove other files before choosing the output format.
 
 Use a valid GameCube or Wii disc image. Renaming another console's image to `.iso` does not make it compatible with RVZ.
 
-For a disc inside ZIP, 7z, or another supported container, add the container to Compress. Select the ISO, then select **Add 1 file**.
+Compress takes a whole `.wbfs` file. If yours is split into `.wbf1` and later parts, [extract it to ISO](extract-files-browser.md) first.
+
+For a disc inside ZIP, 7z, or another supported container, add the container to Compress. Select the disc image, then select **Add 1 file**.
 
 ## Create the RVZ
 
@@ -65,7 +67,7 @@ Extract your new RVZ and check the ISO again. Its SHA-1 is `cdb3b5b9a22d56bb1398
 
 | What you see | What to do |
 | --- | --- |
-| **RVZ** is missing from **Output** | Keep one disc image in **Inputs**. The ISO must hold a GameCube or Wii disc, whatever its name says. |
+| **RVZ** is missing from **Output** | Keep one `.iso`, `.gcm`, or `.wbfs` in **Inputs**. It must hold a GameCube or Wii disc, whatever its name says. |
 | The disc is from another console | Use [CHD](convert-to-chd-browser.md) for a CD or DVD image. |
 | The page runs out of memory or storage | Close other heavy tabs and free disk space, or use [native compression](work-with-archives.md#compress-a-rom-or-disc-image-instead). |
 
@@ -73,8 +75,10 @@ Extract your new RVZ and check the ISO again. Its SHA-1 is `cdb3b5b9a22d56bb1398
 
 Open the RVZ in an emulator that supports RVZ for your console. Keep the original ISO until you check the result.
 
-To compare the uncompressed bytes, [decompress the RVZ back to ISO](convert-rvz-to-iso-browser.md). Compare that ISO's checksum with the original through [Identify](identify-roms-browser.md).
+To compare the uncompressed bytes, [decompress the RVZ back to ISO](convert-rvz-to-iso-browser.md). Compare that ISO's checksum with the original in [Checksum file](https://rom-weaver.com/file-checksum).
 
 Keep enough free storage for the ISO and compressed output. The resulting file size depends on the disc contents and compression settings.
+
+To change the game first, [patch the GameCube or Wii disc](patch-gamecube-wii-games-browser.md); Apply can save it as RVZ.
 
 [Choosing a compression format](../explanation/compression-formats.md) compares RVZ with CHD and Z3DS. For other discs, use the [CHD converter](convert-to-chd-browser.md), including for [BIN/CUE to CHD](convert-to-chd-browser.md#convert-a-bincue-disc-to-chd).

@@ -64,9 +64,9 @@ use rom_weaver_checksum::{
 use rom_weaver_checksum::{checksum_reader_execution, checksum_reader_values_with_progress};
 use rom_weaver_containers::{
     CompressFormatRecommendation, ContainerRegistry, GAMECUBE_WII_DISC_HEADER_LEN,
-    ensure_split_wbfs_inputs_complete, extract_only_create_validation_message,
-    is_ambiguous_disc_image_extension, is_gamecube_wii_disc_header,
-    unregistered_output_format_message,
+    XISO_REBUILD_WARNING, ensure_split_wbfs_inputs_complete,
+    extract_only_create_validation_message, is_ambiguous_disc_image_extension,
+    is_gamecube_wii_disc_header, unregistered_output_format_message,
 };
 pub use rom_weaver_core::N64ByteOrder;
 use rom_weaver_core::{
@@ -198,8 +198,9 @@ the cheat shards that `cheat` and weave cheat steps read.
 
 Run it once after installing rom-weaver by a method that ships only the
 executable, such as `cargo binstall` or `cargo install`. The Homebrew, scoop,
-npm, install-script, and Docker packages already carry the database and need
-no setup. Running setup still installs a separate per-user copy.
+npm, and Docker packages already carry the database and need no setup. The
+install scripts add it only when `brotli` is on PATH; without it, run setup.
+Running setup always installs a separate per-user copy.
 
 The download comes from this version's GitHub release and lands in the per-user
 data directory. Repeating setup reports the existing per-user copy; --force
@@ -338,7 +339,7 @@ prints every cheat, or only those --cheat names, with whether it can be baked
 into the ROM.
 
 To use a cheat, bake it into the ROM with `patch apply --cheat`, or make a
-patch from it with `patch create --cheat`.",
+patch from it with `patch create --cheat`. Both take the ID printed here.",
             subcommand_required = true,
             arg_required_else_help = true
         )
@@ -354,11 +355,12 @@ patch from it with `patch create --cheat`.",
 Pack files into an archive, disc image, or ROM-specific compressed format.
 
 The format comes from the --output extension, so `--output game.chd` writes a
-CHD. Formats that can be written: zip, 7z, chd, rvz, z3ds, cso, and zso.
+CHD. Formats that can be written: zip, 7z, chd, rvz, z3ds, cso, zso, and xiso.
 
 Repeat --input to put several files in one archive. Single-payload formats take
 one input instead: point --input at the .cue or .gdi for a disc image, at a
-single 3DS ROM for Z3DS, or at a PSP or PS2 .iso for CSO or ZSO.
+single 3DS ROM for Z3DS, at a PSP or PS2 .iso for CSO or ZSO, or at an Xbox disc
+image for XISO.
 
   rom-weaver compress --input game.cue --output game.chd
 
@@ -406,9 +408,9 @@ A patch converts to another patch format when you pass the ROM it was made for:
 Cut the unused padding off the end of a ROM, making the file smaller without
 changing what a console or emulator reads from it.
 
-Works on NDS-family ROMs (.nds, .dsi, .srl), GBA (.gba), 3DS (.3ds), and XISO
-images. GameCube/Wii discs are not supported here; use `rom-weaver compress`
-to convert them to RVZ.
+Works on NDS-family ROMs (.nds, .dsi, .srl), GBA (.gba), 3DS (.3ds, .cci, .cxi,
+and compressed Z3DS), and XISO images. GameCube/Wii discs are not supported
+here; use `rom-weaver compress` to convert them to RVZ.
 
 By default a new file is written. --in-place overwrites the original, and
 -n/--dry-run reports what would change without touching anything.
@@ -556,8 +558,8 @@ Extract both ROMs first to create a patch for their payloads. For a raw containe
 patch, apply with --no-extract --no-compress to reconstruct Modified exactly.
 
 Instead of a second ROM, --patch converts an existing patch to the output
-format. --code builds the patch from Game Genie or GameShark/Pro Action Replay
-codes, and --cheat from entries of the cheat database."
+format, --code builds the patch from Game Genie or GameShark/Pro Action
+Replay codes, and --cheat builds it from cheats that `cheat list` prints."
         )
     )]
     Create(Box<PatchCreateCommand>),
@@ -760,6 +762,7 @@ pub enum BlankCopierHeader {
     /// A 512-byte SNES copier header
     Snes,
     /// A 512-byte PC Engine copier header
+    #[cfg_attr(not(target_arch = "wasm32"), value(alias = "pc-engine"))]
     Pce,
 }
 
@@ -2036,6 +2039,9 @@ pub use identify_command::{
 mod identify_name_search;
 
 mod identify_title_search;
+
+mod identify_hack_links;
+pub use identify_hack_links::{IdentifyHackLink, IdentifyHackLinkKind};
 pub use identify_title_search::{IdentifyTitleSearchMatch, IdentifyTitleSearchResult};
 
 #[path = "identify_builtin.rs"]
@@ -2203,7 +2209,7 @@ pub use command_args::ConvertCommand;
 pub use command_args::{
     ArchiveSelectionArgs, ChdVerifyCommand, CheatAction, CheatCommand, CheatListArgs,
     CheatSelectionArgs, CheatSubcommand, ChecksumCommand, CompressCommand, ExtractCommand,
-    HeaderAddCommand, HeaderRemoveCommand, HeaderRepairCommand, IdentifyCommand,
+    HeaderAddCommand, HeaderCommonArgs, HeaderRemoveCommand, HeaderRepairCommand, IdentifyCommand,
     IdentifyDatabaseCommands, IdentifyDatabaseDirCommand, IdentifyDatabaseGroupCommand,
     IdentifyDatabaseImportCommand, IdentifyDatabaseInstallCommand, IdentifyDatabaseSystemCommand,
     IdentifyDatabaseUpdateCommand, IdentifySubcommands, IngestCommand, LplCommand, LplOptions,
@@ -2211,9 +2217,10 @@ pub use command_args::{
     PATCH_APPLY_AFTER_LONG_HELP, PATCH_APPLY_HELP_TEMPLATE, PATCH_APPLY_LONG_ABOUT,
     PatchApplyCommand, PatchCreateCommand, PatchValidateCommand, PlanExtractBatchCommand,
     PlaylistCommand, PpfUndoCommand, ProbeCommand, RenameCommand, SaveConvertCommand,
-    SaveCreateCommand, SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand,
-    SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, SetupCommand, TransferMode,
-    TrimCommand, WeaveCreateCommand, WeaveCreatePatchSpec, WeaveParseCommand,
+    SaveCreateCommand, SaveDetectionArgs, SaveExportSchemaCommand, SaveGetCommand,
+    SaveIdentifyCommand, SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, SetupCommand,
+    ThreadArgs, TransferMode, TrimCommand, WeaveCreateCommand, WeaveCreatePatchSpec,
+    WeaveParseCommand,
 };
 
 mod expect_tokens;

@@ -2830,6 +2830,118 @@ fn patch_apply_emit_weave_records_appended_output_extension() {
     assert!(temp.child("custom-output.zip").path().is_file());
 }
 
+/// A weave's checks describe raw ROMs, so a compressed input or output MUST NOT put the
+/// container's own checksum in the emitted weave.
+#[test]
+fn patch_apply_emit_weave_replays_when_the_input_or_output_is_an_archive() {
+    let temp = setup_temp_dir();
+    let (original, patch) = make_bps_patch_fixture(&temp);
+    let archive = temp.child("game.zip");
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            original.path().to_str().expect("path"),
+            "--output",
+            archive.path().to_str().expect("path"),
+            "--json",
+        ],
+        0,
+    );
+    for (case, input, output, extra) in [
+        ("zip-output", &original, "zip-output.zip", None),
+        (
+            "zip-input",
+            &archive,
+            "zip-input.bin",
+            Some("--no-compress"),
+        ),
+    ] {
+        let weave = temp.child(format!("{case}.json"));
+        let output = temp.child(output);
+        let replay = temp.child(format!("{case}-replay.bin"));
+        let mut args = vec![
+            "patch",
+            "apply",
+            "--input",
+            input.path().to_str().expect("path"),
+            "--patch",
+            patch.path().to_str().expect("path"),
+            "--output",
+            output.path().to_str().expect("path"),
+            "--emit-weave",
+            weave.path().to_str().expect("path"),
+            "--json",
+        ];
+        args.extend(extra);
+        let events = String::from_utf8(command_stdout(&args, 0)).expect("UTF-8 report");
+        assert!(!events.contains("does not record"), "{case}: {events}");
+
+        let emitted = fs::read_to_string(weave.path()).expect("emitted weave");
+        for rom in [b"hello old world", b"hello new world"] {
+            let checksum = format!("{:08x}", crc32fast::hash(rom));
+            assert!(emitted.contains(&checksum), "{case}: {emitted}");
+        }
+
+        command_stdout(
+            &[
+                "patch",
+                "apply",
+                "--input",
+                weave.path().to_str().expect("path"),
+                "--output",
+                replay.path().to_str().expect("path"),
+                "--no-compress",
+                "--json",
+            ],
+            0,
+        );
+        assert_eq!(
+            fs::read(replay.path()).expect("replayed ROM"),
+            b"hello new world",
+            "{case}"
+        );
+    }
+}
+
+#[test]
+fn patch_apply_emit_weave_records_the_output_header_and_names_what_it_cannot_record() {
+    let temp = setup_temp_dir();
+    let (original, patch) = make_bps_patch_fixture(&temp);
+    let weave = temp.child("recipe.json");
+    let output = temp.child("out.bin");
+    let events = String::from_utf8(command_stdout(
+        &[
+            "patch",
+            "apply",
+            "--input",
+            original.path().to_str().expect("path"),
+            "--patch",
+            patch.path().to_str().expect("path"),
+            "--output",
+            output.path().to_str().expect("path"),
+            "--no-compress",
+            "--output-header",
+            "keep",
+            "--n64-byte-order",
+            "keep",
+            "--ignore-checksum-validation",
+            "--emit-weave",
+            weave.path().to_str().expect("path"),
+            "--json",
+        ],
+        0,
+    ))
+    .expect("UTF-8 report");
+    assert!(
+        events.contains("does not record --n64-byte-order, --ignore-checksum-validation;"),
+        "{events}"
+    );
+    let emitted: Value = serde_json::from_slice(&fs::read(weave.path()).expect("weave bytes"))
+        .expect("valid emitted weave");
+    assert_eq!(emitted["output"]["header"], "keep");
+}
+
 #[test]
 fn patch_apply_rejects_invalid_codec_before_patching() {
     let temp = setup_temp_dir();
@@ -14305,6 +14417,88 @@ fn default_patch_basis_base_checks_a_step_input_against_the_base_rom_in_apply_an
     }
 }
 
+/// One `--patch-basis` MUST NOT cancel `--default-patch-basis` for the other patches.
+#[test]
+fn a_patch_without_its_own_basis_keeps_the_shared_rule_in_apply_and_validate() {
+    let temp = setup_temp_dir();
+    let (rom, first, second) = write_zero_rom_and_two_ips(&temp, "base.bin");
+    let output = temp.child("out.bin");
+    let rom = rom.to_str().expect("path");
+    let first = first.to_str().expect("path");
+    let second = second.to_str().expect("path");
+    let out = output.path().to_str().expect("path");
+    // As above: base ROM 758d6336 passes and the intermediate fab84ea3 fails only
+    // while the second patch keeps the shared base rule.
+    for (check, code) in [("crc32=758d6336", 0), ("crc32=fab84ea3", 1)] {
+        let chain = [
+            "--input",
+            rom,
+            "--patch",
+            first,
+            "--patch-basis",
+            "base",
+            "--patch",
+            second,
+            "--patch-input-check",
+            check,
+            "--default-patch-basis",
+            "base",
+        ];
+        let mut apply = vec!["patch", "apply"];
+        apply.extend(chain);
+        apply.extend(["--no-compress", "--force", "-o", out]);
+        command_output_with_env(&apply, &[], code);
+        let mut validate = vec!["patch", "validate"];
+        validate.extend(chain);
+        command_output_with_env(&validate, &[], code);
+    }
+}
+
+/// The shared rule can also come from a weave whose patch list `--patch` replaces.
+#[test]
+fn a_patch_without_its_own_basis_keeps_the_shared_rule_of_a_weave() {
+    let temp = setup_temp_dir();
+    let (rom, first, second) = write_zero_rom_and_two_ips(&temp, "base.bin");
+    let weave = temp.child("recipe.json");
+    weave
+        .write_str(
+            r#"{
+                "version": 2,
+                "patchBasis": "base",
+                "rom": { "path": "base.bin" },
+                "patches": [{ "path": "first.ips" }]
+            }"#,
+        )
+        .expect("weave fixture");
+    let output = temp.child("out.bin");
+    for (check, code) in [("crc32=758d6336", 0), ("crc32=fab84ea3", 1)] {
+        command_output_with_env(
+            &[
+                "patch",
+                "apply",
+                "--input",
+                rom.to_str().expect("path"),
+                "--weave",
+                weave.path().to_str().expect("path"),
+                "--patch",
+                first.to_str().expect("path"),
+                "--patch-basis",
+                "base",
+                "--patch",
+                second.to_str().expect("path"),
+                "--patch-input-check",
+                check,
+                "--no-compress",
+                "--force",
+                "-o",
+                output.path().to_str().expect("path"),
+            ],
+            &[],
+            code,
+        );
+    }
+}
+
 #[test]
 fn patch_validate_accepts_and_enforces_size_checks_like_apply() {
     let temp = setup_temp_dir();
@@ -16111,7 +16305,10 @@ fn code_system_is_validated_by_clap_and_lists_every_cheat_system() {
     for subcommand in ["apply", "create"] {
         let help = command_stdout(&["patch", subcommand, "--help"], 0);
         let help = String::from_utf8_lossy(&help);
-        assert!(help.contains("--code-system <SYS>"), "{subcommand}: {help}");
+        assert!(
+            help.contains("--code-system <SYSTEM>"),
+            "{subcommand}: {help}"
+        );
         assert!(help.contains("gameboy-color"), "{subcommand}: {help}");
     }
 }

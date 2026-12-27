@@ -680,8 +680,8 @@ fn trim_xiso_rebuilds_and_warns_irreversible() {
     );
 }
 
-#[test]
-fn compress_to_xiso_from_xdvdfs_input_runs_trim_with_yes() {
+/// Runs `compress` on an XDVDFS image with an `.xiso` output and checks that it wrote the XISO.
+fn assert_compress_writes_an_xiso(extra_args: &[&str]) {
     let temp = setup_temp_dir();
     let source_tree = temp.child("xiso-source");
     fs::create_dir_all(source_tree.path()).expect("source tree root");
@@ -689,54 +689,32 @@ fn compress_to_xiso_from_xdvdfs_input_runs_trim_with_yes() {
     write_xiso_fixture_from_directory(source_tree.path(), source.path());
     let output = temp.child("out.xiso");
 
-    let stdout = command_stdout(
-        &[
-            "compress",
-            "--input",
-            source.path().to_str().expect("path"),
-            "--output",
-            output.path().to_str().expect("path"),
-            "--yes",
-            "--json",
-        ],
-        0,
-    );
+    let mut args = vec![
+        "compress",
+        "--input",
+        source.path().to_str().expect("path"),
+        "--output",
+        output.path().to_str().expect("path"),
+        "--json",
+    ];
+    args.extend_from_slice(extra_args);
+    let terminal = parse_single_json_line(&command_stdout(&args, 0));
 
-    let terminal = parse_single_json_line(&stdout);
-    assert_eq!(terminal["command"], "trim");
-    assert_eq!(terminal["status"], "succeeded");
-    assert_eq!(terminal["details"]["output_format"], "xiso");
-    assert!(output.path().is_file());
+    assert_eq!(terminal["command"], "compress", "{terminal}");
+    assert_eq!(terminal["format"], "xiso", "{terminal}");
+    assert_eq!(terminal["status"], "succeeded", "{terminal}");
+    let written = fs::read(output.path()).expect("xiso output");
+    assert_eq!(&written[32 * 2048..][..20], b"MICROSOFT*XBOX*MEDIA");
 }
 
 #[test]
-fn compress_to_xiso_from_xdvdfs_input_without_yes_suggests_trim_and_writes_nothing() {
-    let temp = setup_temp_dir();
-    let source_tree = temp.child("xiso-source");
-    fs::create_dir_all(source_tree.path()).expect("source tree root");
-    let source = temp.child("source.iso");
-    write_xiso_fixture_from_directory(source_tree.path(), source.path());
-    let output = temp.child("out.xiso");
+fn compress_to_xiso_from_xdvdfs_input_writes_it_with_yes() {
+    assert_compress_writes_an_xiso(&["--yes"]);
+}
 
-    let stdout = command_stdout(
-        &[
-            "compress",
-            "--input",
-            source.path().to_str().expect("path"),
-            "--output",
-            output.path().to_str().expect("path"),
-            "--json",
-        ],
-        1,
-    );
-
-    let terminal = parse_single_json_line(&stdout);
-    assert_eq!(terminal["command"], "compress");
-    assert_eq!(terminal["status"], "failed");
-    let text = terminal.to_string();
-    assert!(text.contains("`trim` can write the XISO"), "{text}");
-    assert!(text.contains("--yes"), "{text}");
-    assert!(!output.path().exists());
+#[test]
+fn compress_to_xiso_from_xdvdfs_input_writes_it_without_yes() {
+    assert_compress_writes_an_xiso(&[]);
 }
 
 #[test]
@@ -744,7 +722,7 @@ fn compress_to_xiso_from_a_missing_or_non_xdvdfs_input_keeps_the_normal_error() 
     let temp = setup_temp_dir();
     let fake = temp.child("fake.xiso");
     fs::write(fake.path(), b"not an xdvdfs image").expect("fake xiso");
-    for (source, code) in [(temp.child("missing.xiso"), 1), (fake, 2)] {
+    for source in [temp.child("missing.xiso"), fake] {
         let output = temp.child("out.xiso");
         let stdout = command_stdout(
             &[
@@ -755,7 +733,7 @@ fn compress_to_xiso_from_a_missing_or_non_xdvdfs_input_keeps_the_normal_error() 
                 output.path().to_str().expect("path"),
                 "--json",
             ],
-            code,
+            1,
         );
         let text = parse_single_json_line(&stdout).to_string();
         assert!(!text.contains("already an XDVDFS image"), "{text}");

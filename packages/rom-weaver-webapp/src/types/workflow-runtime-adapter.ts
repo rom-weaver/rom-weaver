@@ -560,6 +560,8 @@ type WorkflowRuntimeIngest = {
      * archive reports one result per member instead of cancelling on the prompt.
      */
     identifyAllRomEntries?: boolean;
+    /** Report ROM hack website links with each match. */
+    includeHackLinks?: boolean;
     /**
      * Bound the optional identify-data wait (default true) so a stalled lookup cannot block local
      * checksums or queued Apply. The standalone Identify workflow sets false: its result IS the

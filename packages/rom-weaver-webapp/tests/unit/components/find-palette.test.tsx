@@ -162,6 +162,39 @@ describe("Find", () => {
     expect(container.querySelector(".find-palette")).toBeNull();
   });
 
+  it("offers the docs when nothing matches", () => {
+    const { container } = render(withSettings(<Masthead {...props} />));
+    fireEvent.click(container.querySelector(".topbar-find") as HTMLButtonElement);
+    fireEvent.change(findInput(container), { target: { value: "zzqqxx" } });
+    const link = container.querySelector(".find-empty a");
+    expect(link?.textContent).toBe("Browse docs");
+    expect(link?.getAttribute("href")).toBe("/docs");
+    fireEvent.click(link as HTMLAnchorElement);
+    expect(container.querySelector(".find-palette")).toBeNull();
+  });
+
+  it("opens an entry page such as Apply cheats by its own link", () => {
+    const onSelectTab = vi.fn();
+    const { container } = render(
+      withSettings(
+        <Masthead
+          {...props}
+          entryLinks={[
+            { href: "/apply-cheats", icon: <svg aria-hidden="true" />, id: "apply-cheats", label: "Apply cheats" },
+          ]}
+          onSelectTab={onSelectTab}
+        />,
+      ),
+    );
+    fireEvent.click(container.querySelector(".topbar-find") as HTMLButtonElement);
+    fireEvent.change(findInput(container), { target: { value: "game genie" } });
+    const option = container.querySelector('.find-results a[role="option"]') as HTMLAnchorElement;
+    expect(option.getAttribute("href")).toBe("/apply-cheats");
+    fireEvent.click(option);
+    expect(onSelectTab).not.toHaveBeenCalled();
+    expect(container.querySelector(".find-palette")).toBeNull();
+  });
+
   it("highlights the matched text in a result", () => {
     const { container, getByRole } = render(withSettings(<Masthead {...props} />));
     fireEvent.click(container.querySelector(".topbar-find") as HTMLButtonElement);

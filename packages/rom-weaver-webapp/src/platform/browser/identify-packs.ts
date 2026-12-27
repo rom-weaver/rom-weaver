@@ -79,12 +79,15 @@ type IdentifyPackGroup = {
   systems: string[];
 };
 
+type IndexedDataFile = Pick<IdentifySystem, "file" | "rawBytes" | "sha256">;
+
 type IdentifyIndex = {
   catalog?: string;
   /** Cheat shards built beside the packs; parsed by lib/cheats/loader.ts. */
   cheats?: unknown[];
   checksumRoutes?: ChecksumRoutesEntry;
   titleIndex?: TitleIndexEntry;
+  hackLinks?: IndexedDataFile;
   format: string;
   /** Upstream database revisions, logged so a page and a worker can be compared. */
   sources?: Record<string, { revision?: string; release?: string }>;
@@ -481,7 +484,7 @@ const toBrowserPack = (system: IdentifySystem, bytes: ArrayBuffer): BrowserIdent
   slug: system.slug,
 });
 
-const verifyPackBytes = async (system: IdentifySystem, bytes: ArrayBuffer): Promise<void> => {
+const verifyPackBytes = async (system: IndexedDataFile, bytes: ArrayBuffer): Promise<void> => {
   // Size and SHA-256 both gate the pack. A truncated or substituted database
   // MUST NOT reach the parser. A catalog-only pack has no indexed size.
   //
@@ -509,13 +512,13 @@ const verifyPackBytes = async (system: IdentifySystem, bytes: ArrayBuffer): Prom
   }
 };
 
-const packUrl = (system: IdentifySystem): URL => {
+const packUrl = (system: IndexedDataFile): URL => {
   const url = assetUrl(system.file);
   if (system.sha256) url.searchParams.set("sha256", system.sha256);
   return url;
 };
 
-const fetchPackBytes = async (system: IdentifySystem): Promise<ArrayBuffer> => {
+const fetchPackBytes = async (system: IndexedDataFile): Promise<ArrayBuffer> => {
   const url = packUrl(system);
   let response: Response;
   try {
@@ -540,6 +543,24 @@ const loadPack = (system: IdentifySystem): Promise<BrowserIdentifyPack> =>
     await verifyPackBytes(system, bytes);
     return toBrowserPack(system, bytes);
   });
+
+type LoadedHackLinks = { blob: Blob; fileName: string };
+
+/** The ROM hack link data, or `undefined` when it cannot load. The command then links to site searches. */
+const loadIdentifyHackLinks = async (): Promise<LoadedHackLinks | undefined> => {
+  try {
+    const { hackLinks } = await getIndex();
+    if (!hackLinks) return undefined;
+    return await shareDownload("hack-links", async () => {
+      const bytes = await fetchPackBytes(hackLinks);
+      await verifyPackBytes(hackLinks, bytes);
+      return { blob: new Blob([bytes], { type: "application/json" }), fileName: hackLinks.file };
+    });
+  } catch (cause) {
+    logger.warn("ROM hack link data unavailable", { error: describe(cause) });
+    return undefined;
+  }
+};
 
 /** Catalog platforms that never made it into the shipped index still get a loadable system record. */
 const systemForSlug = (index: IdentifyIndex, catalog: IdentifyCatalog | undefined, slug: string) => {
@@ -906,6 +927,7 @@ export {
   IdentifyDataUnavailableError,
   installIdentifyPackGroup,
   listOptionalIdentifyPackGroups,
+  loadIdentifyHackLinks,
   loadIdentifyPackForPlatform,
   loadIdentifyIndexAndCatalog,
   loadIdentifyPackSelection,

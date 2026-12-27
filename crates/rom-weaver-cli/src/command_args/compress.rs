@@ -24,6 +24,7 @@ pub struct CompressCommand {
         arg(
             short = 'f',
             long,
+            value_name = "FORMAT",
             ignore_case = true,
             value_parser = CreateFormatValueParser,
             help = FORMAT_HELP,
@@ -38,7 +39,7 @@ pub struct CompressCommand {
             short = 'o',
             long,
             value_name = "PATH",
-            help = "Where to write the result; its extension sets the format"
+            help = "Where to write the archive"
         )
     )]
     pub output: PathBuf,
@@ -71,7 +72,7 @@ pub struct CompressCommand {
         arg(
             long = "rvz-block-size",
             value_name = "BYTES",
-            help = "RVZ block size in bytes (power of two, 32768 to 1073741824 (1 GiB); default: 131072)"
+            help = "RVZ block size in bytes (power of two, 32768 to 1073741824 (1 GiB)) [default: 131072]"
         )
     )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -98,19 +99,10 @@ pub struct CompressCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub dry_run: bool,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'j',
-            long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub threading: ThreadArgs,
 }
 
 const fn default_max_compression_level() -> CompressionLevelProfile {

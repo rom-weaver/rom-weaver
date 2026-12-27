@@ -15,7 +15,7 @@ use serde_json::json;
 use super::selection_resolution::{SelectionExtract, SelectionResolutionOptions};
 use super::{
     CliApp, Commands, CompressCommand, CompressionLevelProfile, ContainerRegistry, ExtractCommand,
-    LogLevel, N64ByteOrder, N64ByteOrderTransform, RomWeaverWeave, log_filter_spec,
+    LogLevel, N64ByteOrder, N64ByteOrderTransform, RomWeaverWeave, ThreadArgs, log_filter_spec,
 };
 use rom_weaver_checksum::checksum_hex_len;
 
@@ -591,7 +591,9 @@ fn compress_fixture(app: &CliApp, inputs: &[PathBuf], output: &Path, format: &st
         parent: None,
         force: false,
         dry_run: false,
-        threads: ThreadBudget::Fixed(1),
+        threading: ThreadArgs {
+            threads: ThreadBudget::Fixed(1),
+        },
     }));
     assert_eq!(
         outcome.exit_code, 0,
@@ -620,6 +622,7 @@ fn ingest_mixed_archive_preserves_rom_selection_cancellation() {
                     output: temp.path().join(output),
                     database: Vec::new(),
                     select: Vec::new(),
+                    hack_links: None,
                     sidecar_names: Vec::new(),
                     sidecar_only: false,
                     input_name: None,
@@ -629,7 +632,9 @@ fn ingest_mixed_archive_preserves_rom_selection_cancellation() {
                     split_bin: None,
                     checksum: Vec::new(),
                     force: false,
-                    threads: ThreadBudget::Fixed(1),
+                    threading: ThreadArgs {
+                        threads: ThreadBudget::Fixed(1),
+                    },
                 })
             };
             assert_eq!(
@@ -707,7 +712,9 @@ fn extract_rejects_the_ra_checksum_body() {
             checksum: checksum.iter().map(ToString::to_string).collect(),
             checksum_rom: checksum_rom.iter().map(ToString::to_string).collect(),
             probe: false,
-            threads: ThreadBudget::Fixed(1),
+            threading: ThreadArgs {
+                threads: ThreadBudget::Fixed(1),
+            },
         }));
         let rejects_ra = index != 0;
         assert_eq!(outcome.exit_code != 0, rejects_ra, "case {index}");
@@ -764,7 +771,9 @@ fn nested_extract_auto_extracts_all_branches_body() {
         checksum: Vec::new(),
         checksum_rom: Vec::new(),
         probe: false,
-        threads: ThreadBudget::Fixed(1),
+        threading: ThreadArgs {
+            threads: ThreadBudget::Fixed(1),
+        },
     }));
 
     assert_eq!(
@@ -1955,6 +1964,7 @@ fn check_ingest_interactive_sidecar_archive(
         output: output.clone(),
         database: Vec::new(),
         select: Vec::new(),
+        hack_links: None,
         sidecar_names: Vec::new(),
         sidecar_only: false,
         input_name: None,
@@ -1964,7 +1974,9 @@ fn check_ingest_interactive_sidecar_archive(
         split_bin: None,
         checksum: vec!["crc32".to_string()],
         force: false,
-        threads: ThreadBudget::Fixed(1),
+        threading: ThreadArgs {
+            threads: ThreadBudget::Fixed(1),
+        },
     }));
     let calls = prompt.calls.lock().unwrap();
     // A disc (`game.cue` + `game.bin`) is one logical ROM: one prompt entry that keeps both files.
@@ -2227,6 +2239,7 @@ fn check_ingest_interactive_nested_archive_body(extra: Option<&str>) {
         output,
         database: Vec::new(),
         select: Vec::new(),
+        hack_links: None,
         sidecar_names: Vec::new(),
         sidecar_only: false,
         input_name: None,
@@ -2236,7 +2249,9 @@ fn check_ingest_interactive_nested_archive_body(extra: Option<&str>) {
         split_bin: None,
         checksum: vec!["crc32".to_string()],
         force: false,
-        threads: ThreadBudget::Fixed(1),
+        threading: ThreadArgs {
+            threads: ThreadBudget::Fixed(1),
+        },
     }));
     let calls = prompt.calls.lock().unwrap();
     assert!(
@@ -2324,6 +2339,7 @@ fn check_ingest_interactive_stream_wrapped_roms() {
         output: temp.path().join("out"),
         database: Vec::new(),
         select: Vec::new(),
+        hack_links: None,
         sidecar_names: Vec::new(),
         sidecar_only: false,
         input_name: None,
@@ -2333,7 +2349,9 @@ fn check_ingest_interactive_stream_wrapped_roms() {
         split_bin: None,
         checksum: vec!["crc32".to_string()],
         force: false,
-        threads: ThreadBudget::Fixed(1),
+        threading: ThreadArgs {
+            threads: ThreadBudget::Fixed(1),
+        },
     }));
     let events = events.0.lock().unwrap();
     assert_eq!(outcome.exit_code, 0, "{events:?}");
@@ -2386,6 +2404,7 @@ fn ingest_with_prompts(
         output: output.to_path_buf(),
         database: Vec::new(),
         select: Vec::new(),
+        hack_links: None,
         sidecar_names: Vec::new(),
         sidecar_only: false,
         input_name: None,
@@ -2395,7 +2414,9 @@ fn ingest_with_prompts(
         split_bin: None,
         checksum: vec!["crc32".to_string()],
         force: false,
-        threads: ThreadBudget::Fixed(1),
+        threading: ThreadArgs {
+            threads: ThreadBudget::Fixed(1),
+        },
     }));
     let event = last.0.lock().unwrap();
     assert_eq!(outcome.exit_code, 0, "{event}");
@@ -2609,6 +2630,77 @@ fn header_n64_byte_order_runs_from_a_json_command() {
             .collect::<Vec<_>>();
         assert!(std::fs::read(&output).unwrap() == expected, "{order}");
     }
+}
+
+/// The shared option structs are flattened, so their keys must stay beside the command's own.
+#[test]
+fn shared_options_keep_their_flat_json_keys() {
+    let round_trip = |command: serde_json::Value| {
+        let command: Commands = serde_json::from_value(command).expect("a command");
+        serde_json::to_value(command).expect("a serialized command")
+    };
+    for (sent, kept) in [
+        (json!({ "threads": 4 }), json!(4)),
+        (json!({ "threads": "4" }), json!(4)),
+        (json!({ "threads": "auto" }), json!("auto")),
+        (json!({}), json!("auto")),
+    ] {
+        let with = |mut args: serde_json::Value| {
+            args.as_object_mut()
+                .unwrap()
+                .extend(sent.as_object().unwrap().clone());
+            args
+        };
+        let extract = round_trip(json!({
+            "type": "extract",
+            "args": with(json!({ "input": "a.zip", "output": "out" })),
+        }));
+        assert_eq!(extract["args"]["threads"], kept, "{sent}");
+
+        let header = round_trip(json!({
+            "type": "header",
+            "args": {
+                "type": "n64-byte-order",
+                "args": with(json!({
+                    "input": "a.z64", "output": "b.v64", "to": "v64", "select": ["a"], "force": true,
+                })),
+            },
+        }));
+        assert_eq!(
+            header["args"]["args"],
+            json!({
+                "input": "a.z64", "output": "b.v64", "to": "v64", "select": ["a"],
+                "no_extract": false, "no_ignore": false, "threads": kept, "force": true,
+            }),
+        );
+    }
+    for threads in [json!(0), json!(-1), json!("many"), json!(null)] {
+        serde_json::from_value::<Commands>(json!({
+            "type": "extract",
+            "args": { "input": "a.zip", "output": "out", "threads": threads },
+        }))
+        .expect_err("a bad thread count");
+    }
+
+    for args in [
+        json!({ "input": "a.sav", "game": "g", "rom_sha1": "aa" }),
+        json!({ "input": "a.sav", "game": null, "rom_sha1": null }),
+    ] {
+        let command = json!({ "type": "save", "args": { "type": "identify", "args": args } });
+        assert_eq!(round_trip(command.clone()), command);
+    }
+    let bare = round_trip(
+        json!({ "type": "save", "args": { "type": "identify", "args": { "input": "a.sav" } } }),
+    );
+    assert_eq!(bare["args"]["args"]["game"], json!(null));
+
+    let remove = json!({ "type": "remove", "args": { "system": "snes", "database_dir": "packs" } });
+    let remove: super::IdentifyDatabaseCommands =
+        serde_json::from_value(remove).expect("a command");
+    assert_eq!(
+        serde_json::to_value(remove).expect("a serialized command")["args"],
+        json!({ "system": "snes", "database_dir": "packs" }),
+    );
 }
 
 #[test]
