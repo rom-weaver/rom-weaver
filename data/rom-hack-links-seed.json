@@ -1,0 +1,70 @@
+{
+  "hubs": [
+    {
+      "site": "SMW Central",
+      "label": "Super Mario World hacks",
+      "url": "https://www.smwcentral.net/?p=section&s=smwhacks",
+      "platforms": ["nintendo-super-nintendo-entertainment-system"],
+      "titles": ["Super Mario World", "Super Mario World: Super Mario Bros. 4"]
+    },
+    {
+      "site": "SMW Central",
+      "label": "Yoshi's Island hacks",
+      "url": "https://www.smwcentral.net/?p=section&s=yihacks",
+      "platforms": ["nintendo-super-nintendo-entertainment-system"],
+      "titles": ["Super Mario World 2: Yoshi's Island", "Super Mario: Yossy Island"]
+    },
+    {
+      "site": "SMW Central",
+      "label": "Super Mario 64 hacks",
+      "url": "https://www.smwcentral.net/?p=section&s=sm64hacks",
+      "platforms": ["nintendo-nintendo-64"],
+      "titles": ["Super Mario 64"]
+    },
+    {
+      "site": "Metroid Construction",
+      "label": "Metroid hacks",
+      "url": "https://metroidconstruction.com/hacks.php",
+      "platforms": [
+        "nintendo-family-computer-disk-system",
+        "nintendo-game-boy",
+        "nintendo-game-boy-advance",
+        "nintendo-nintendo-entertainment-system",
+        "nintendo-super-nintendo-entertainment-system"
+      ],
+      "titles": [
+        "Metroid",
+        "Metroid II: Return of Samus",
+        "Super Metroid",
+        "Metroid Fusion",
+        "Metroid: Zero Mission"
+      ]
+    },
+    {
+      "site": "Sonic Retro",
+      "label": "Sonic hacks",
+      "url": "https://info.sonicretro.org/Category:All_hacks",
+      "platforms": [
+        "sega-32x",
+        "sega-game-gear",
+        "sega-master-system-mark-iii",
+        "sega-mega-cd-sega-cd",
+        "sega-mega-drive-genesis"
+      ],
+      "titles": [
+        "Sonic the Hedgehog",
+        "Sonic the Hedgehog 2",
+        "Sonic the Hedgehog 3",
+        "Sonic & Knuckles",
+        "Sonic & Knuckles + Sonic the Hedgehog 3",
+        "Sonic the Hedgehog CD",
+        "Sonic CD",
+        "Sonic the Hedgehog Spinball",
+        "Sonic Spinball",
+        "Sonic 3D Blast",
+        "Knuckles' Chaotix",
+        "Chaotix"
+      ]
+    }
+  ]
+}

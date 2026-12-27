@@ -1,13 +1,1 @@
-{
-  "src/lib/apply/workflow.ts": [22, 19, 17, 17],
-  "src/public/react/apply-emulatorjs-action.tsx": [35],
-  "src/public/react/apply-output-fields.tsx": [18],
-  "src/public/react/apply-patch-form.tsx": [58, 54, 45, 30, 29, 16],
-  "src/public/react/apply-workflow-form-view.tsx": [139, 19],
-  "src/public/react/components/emulator-document.ts": [16],
-  "src/public/react/components/emulator-load-rom.ts": [33],
-  "src/public/react/emulator-test-view.tsx": [147, 99, 29, 22, 20, 16],
-  "src/public/react/use-apply-download-orchestration.ts": [41, 31, 29],
-  "src/storage/browser/emulator-saves.ts": [25, 19, 16],
-  "src/webapp/components/emulator-saves-panel.tsx": [19]
-}
+{}

@@ -6,7 +6,7 @@ import {
 } from "../../lib/weave/weave-targets.ts";
 import type { ParsedWeavePatchInput } from "../../types/weave.ts";
 import { testOriginal } from "./test-original.ts";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { WeaveApplySession } from "../../lib/weave/weave-session-model.ts";
 import { cheatDelivery, type ClassifiedCheatRecord } from "../../lib/cheats/index.ts";
 import { emitTraceLog } from "../../lib/logging.ts";
@@ -18,7 +18,7 @@ import type {
   BrowserCreateResult,
   WorkflowProgress,
 } from "../../platform/browser/browser-api.ts";
-import { formatCodedErrorForDisplay, getErrorCode } from "../../presentation/errors.ts";
+import { formatCodedErrorForDisplay } from "../../presentation/errors.ts";
 import { waitForBrowserOpfsBootCleanup } from "../../storage/browser/browser-opfs-cleanup.ts";
 import type {
   ApplyWorkflowWeaveSources,
@@ -66,8 +66,7 @@ import { Modal } from "./components/ds/modal.tsx";
 import { SelectionTree } from "./components/ds/selection.tsx";
 import { useInputSelectionHandler } from "./input-selection-handler.ts";
 import { getBinarySourceListStableIds, sameBinarySourceLists } from "./input-session-helpers.ts";
-import type { BinarySource } from "./patcher-form.ts";
-import { isApplyButtonActionable } from "./patcher-view-models.ts";
+import type { BinarySource, PatcherStackController, PatcherUiController } from "./patcher-form.ts";
 import { useLocalApplyPatchFormSession } from "./patcher-form-session.ts";
 import type { ApplyPatchFormProps, CandidateSelectionPrompt } from "./public-types.ts";
 import {
@@ -101,8 +100,19 @@ import { usePageDropForwarder } from "./workflow-form-effects.ts";
 import { createReactWorkflowId } from "./workflow-form-utils.ts";
 import { createWorkflowHandle, loadBrowserApi } from "./workflow-loader.ts";
 import { createApplyWorkflowSnapshotStore, getEnabledPatchTargetSizes } from "./apply-workflow-snapshot-store.ts";
-import { describeAgentSource, useAgentWorkflow } from "../../webapp/agent/workflow-registry.ts";
+import { useAgentWorkflow } from "../../webapp/agent/workflow-registry.ts";
 import type { WeaveRomExpectation } from "../../lib/workflow/apply-weave-rom-check.ts";
+import {
+  createQueuedPatchReader,
+  diffWorkflowSync,
+  publishPreparedWorkflow,
+  rememberPickedPatches,
+  restageOnNextRun,
+  setWorkflowSettingsIfChanged,
+  stageWorkflowFiles,
+  toPrepareError,
+} from "./apply-workflow-prepare.ts";
+import { createAgentActions, describeAgentState } from "./apply-patch-form-agent.ts";
 
 // The weave's `rom.checks` and `rom.member`, which the workflow verifies against the supplied ROM
 // for every weave, whatever its patches target. `rom.member` is passed even without checks: a bare
@@ -136,90 +146,350 @@ const buildEagerPatchStageInfo = (
   return buildInfo(patch, order, fileName);
 };
 
-const getSinglePatchReplaceIndex = ({
-  forcePatchWorkflowRefresh,
-  inputsChanged,
-  patchesAppended,
-  patchesChanged,
-  preparationSettingsChanged,
-  previousPatches,
-  snapshotPatches,
-}: {
-  forcePatchWorkflowRefresh: boolean;
-  inputsChanged: boolean;
-  patchesAppended: boolean;
-  patchesChanged: boolean;
-  preparationSettingsChanged: boolean;
-  previousPatches: BinarySource[];
-  snapshotPatches: BinarySource[];
-}) => {
-  if (
-    !patchesChanged ||
-    patchesAppended ||
-    forcePatchWorkflowRefresh ||
-    preparationSettingsChanged ||
-    inputsChanged ||
-    !snapshotPatches.length ||
-    snapshotPatches.length !== previousPatches.length
-  )
-    return -1;
-  const previousIds = getBinarySourceListStableIds(previousPatches);
-  const nextIds = getBinarySourceListStableIds(snapshotPatches);
-  let replaceIndex = -1;
-  for (let index = 0; index < nextIds.length; index += 1) {
-    if (previousIds[index] === nextIds[index]) continue;
-    if (replaceIndex !== -1) return -1;
-    replaceIndex = index;
-  }
-  return replaceIndex;
+/**
+ * A patch finished its eager parse while the ROM is still staging (the controller emits an
+ * "awaiting input" event the moment the patch is read, before its queued addPatch mutation).
+ * Reveal the parsed info now so the card leaves "Reading…" independent of the ROM, and DON'T
+ * route the event as progress - that would keep the card busy. The deferred dry-run flips the card to
+ * "Verifying…" once the ROM lands.
+ *
+ * Null for any other event, and while the patch isn't parsed yet: that event routes as normal patch
+ * progress and the card keeps "Reading…".
+ */
+const takeEagerPatchInfo = (
+  event: WorkflowProgress,
+  workflow: ApplyWorkflow | null | undefined,
+  snapshot: ApplyWorkflowSessionInput,
+): { info: PatchStageInfo; order: number } | null => {
+  if (!(event.role === "patch" && event.stage === "verify" && event.id.endsWith(":patch-awaiting-input"))) return null;
+  const order = Number(event.details?.order);
+  if (!(Number.isInteger(order) && workflow)) return null;
+  const info = buildEagerPatchStageInfo(workflow, snapshot, order);
+  return info ? { info, order } : null;
 };
 
-const arePatchesAppended = ({
-  forcePatchWorkflowRefresh,
-  inputsChanged,
-  patchesChanged,
-  preparationSettingsChanged,
-  previousPatches,
-  snapshotPatches,
-}: {
-  forcePatchWorkflowRefresh: boolean;
-  inputsChanged: boolean;
-  patchesChanged: boolean;
-  preparationSettingsChanged: boolean;
-  previousPatches: BinarySource[];
-  snapshotPatches: BinarySource[];
-}) =>
-  patchesChanged &&
-  !forcePatchWorkflowRefresh &&
-  !preparationSettingsChanged &&
-  !inputsChanged &&
-  snapshotPatches.length > previousPatches.length &&
-  sameBinarySourceLists(previousPatches, snapshotPatches.slice(0, previousPatches.length));
+const routeStageProgress = (
+  members: readonly StageBatchMember[],
+  role: WorkflowProgress["role"],
+  event: ProgressEvent,
+): void => {
+  for (const member of members) {
+    if (role === "input") member.handlers.onInputProgress?.(event);
+    else if (role === "patch") member.handlers.onPatchProgress?.(event);
+  }
+};
 
-const setWorkflowSettingsIfChanged = async ({
-  baseSettings,
-  changed,
-  snapshot,
-  workflow,
+type ChainMetaEntry = {
+  id?: string;
+  input?: ParsedWeavePatchInput;
+  basis?: "auto" | "base" | "previous";
+  inputChecks?: string;
+  outputChecks?: string;
+};
+
+const createChainMetaEntry = (
+  id: string | undefined,
+  meta: WeavePatchMeta | undefined,
+  basis: NonNullable<ChainMetaEntry["basis"]>,
+  { inputChecks, outputChecks }: Pick<ChainMetaEntry, "inputChecks" | "outputChecks">,
+): ChainMetaEntry => ({
+  id: meta?.id || id,
+  ...(meta?.input ? { input: meta.input } : {}),
+  ...(basis === "auto" ? {} : { basis }),
+  ...(inputChecks ? { inputChecks } : {}),
+  ...(outputChecks ? { outputChecks } : {}),
+});
+
+/** Picks the ROM file that the weave names inside an archive. */
+const selectWeaveInput = (session: WeaveApplySession | null, request: CandidateSelectionPrompt) => {
+  const members =
+    session?.entries.flatMap((entry) =>
+      [entry.input, entry.target].flatMap((reference) =>
+        reference && "rom" in reference && reference.member ? [reference.member] : [],
+      ),
+    ) || [];
+  if (session?.romMember) members.push(session.romMember);
+  return selectWeaveMembers(members, request.candidates);
+};
+
+const isSelectionPromptSkipped = (
+  handlers: ApplyWorkflowPrepareHandlers | null,
+  { role }: Pick<CandidateSelectionPrompt, "role">,
+): boolean =>
+  (role === "input" && handlers?.selection?.promptInputSelection === false) ||
+  (role === "patch" && handlers?.selection?.promptPatchSelection === false);
+
+const answerSelectionRequest = async (
+  request: CandidateSelectionPrompt,
+  {
+    handlers,
+    selectFile,
+    session,
+  }: {
+    handlers: ApplyWorkflowPrepareHandlers | null;
+    selectFile: ReturnType<typeof useCandidateSelection>["selectFile"];
+    session: WeaveApplySession | null;
+  },
+) => {
+  if (request.role === "input") {
+    const selection = selectWeaveInput(session, request);
+    if (selection) return selection;
+  }
+  if (isSelectionPromptSkipped(handlers, request))
+    throw createWorkflowFormError("WORKFLOW_SELECTION_SKIPPED", `${request.sourceName} requires selection`);
+  return selectFile(request);
+};
+
+const setOutputChecksum = async (stack: PatcherStackController | null, index: number, checksum: string) => {
+  await stack?.setPatchOption?.(index, { validateOutputChecksum: checksum });
+};
+
+const clearOutputChecksum = async (stack: PatcherStackController | null, checksum: string): Promise<void> => {
+  const items = stack?.getState().items || [];
+  for (let index = 0; index < items.length; index++) {
+    if ((items[index]?.validateOutputChecksum || "") === checksum) await setOutputChecksum(stack, index, "");
+  }
+};
+
+/** Puts the weave's expected output on its last patch while the full chain is enabled, and takes it off otherwise. */
+const syncWeaveOutputChecksum = async ({
+  getStack,
+  seededChecksumRef,
+  signal,
+  staleChecksum,
+  targetIndex,
+  weaveChainStatus,
+  weaveOutputChecksum,
 }: {
-  baseSettings: ReturnType<typeof createBaseApplyWorkflowSettings>;
-  changed: boolean;
-  snapshot: ApplyWorkflowSessionInput;
-  workflow: ApplyWorkflow;
+  getStack: () => PatcherStackController | null;
+  seededChecksumRef: MutableRefObject<string>;
+  signal: AbortSignal;
+  /** The value that an earlier weave session seeded, or "". */
+  staleChecksum: string;
+  targetIndex: number;
+  weaveChainStatus: ReturnType<typeof useApplyWeaveChainStatus>["weaveChainStatus"];
+  weaveOutputChecksum: string;
+}): Promise<void> => {
+  // Wait for the stack to settle (same readiness rule as the session seeding)
+  // so the option lands on staged items instead of racing their staging.
+  await waitForPatchStackReady(getStack(), { signal });
+  if (signal.aborted) return;
+  const stack = getStack();
+  // A previous weave session's value stays on its patch when the bench switches sessions
+  // (patches append); clear it so it cannot reject an apply of the remaining patches.
+  if (staleChecksum) {
+    await clearOutputChecksum(stack, staleChecksum);
+    if (signal.aborted) return;
+    seededChecksumRef.current = "";
+  }
+  if (!weaveOutputChecksum || weaveChainStatus === null) return;
+  const items = stack?.getState().items || [];
+  const carrierIndex = items.findIndex((item) => (item.validateOutputChecksum || "") === weaveOutputChecksum);
+  const seeds = weaveChainStatus === "full";
+  if (seeds && carrierIndex === targetIndex) return;
+  if (carrierIndex >= 0) await setOutputChecksum(stack, carrierIndex, "");
+  if (seeds && !signal.aborted && targetIndex >= 0 && targetIndex < items.length) {
+    seededChecksumRef.current = weaveOutputChecksum;
+    await setOutputChecksum(stack, targetIndex, weaveOutputChecksum);
+  }
+};
+
+const resolveFormDefaults = (
+  props: ApplyPatchFormProps,
+  providerSettings: ReturnType<typeof useApplySettings>,
+  providerAssetBaseUrl: string | undefined,
+) => {
+  const defaultSettings = props.defaultSettings || providerSettings;
+  return {
+    defaultSettings,
+    resolvedAssetBaseUrl: props.assetBaseUrl || providerAssetBaseUrl,
+    sourceSettings: props.settings || defaultSettings,
+  };
+};
+
+const getInitialPatches = (props: ApplyPatchFormProps): BinarySource[] => props.patches ?? props.defaultPatches ?? [];
+
+const selectWeaveSession = (
+  dismissed: boolean,
+  localSession: WeaveApplySession | null,
+  propSession: WeaveApplySession | null | undefined,
+): WeaveApplySession | null => (dismissed ? null : localSession || propSession || null);
+
+/** The MSU-1 files the visitor added for this ROM and weave, else the weave's own. */
+const useMsu1Pack = (rom: BinarySource | undefined, session: WeaveApplySession | null) => {
+  const [pack, setPack] = useState<{ rom: typeof rom; session: typeof session; files: File[] }>();
+  const packMatches = pack && pack.rom === rom && pack.session === session;
+  useEffect(() => {
+    if (pack && !packMatches) setPack(undefined);
+  }, [pack, packMatches]);
+  return {
+    msu1Files: packMatches ? pack.files : session?.msu1Files,
+    setMsu1Pack: (files: File[]) => setPack({ files, rom, session }),
+  };
+};
+
+type FormMode = "apply" | "weave" | "create";
+
+/** Each mode's tab: it matches webapp-root's `currentView`. */
+const FORM_VIEWS = { create: "creator", weave: "weave", apply: "patcher" } as const;
+
+const resolveFormMode = (mode: ApplyPatchFormProps["mode"]): FormMode =>
+  mode === "bundle" ? "weave" : (mode ?? "apply");
+
+/** A hidden form stages nothing. */
+const INACTIVE_STAGING = { stageInput: undefined, stagePatches: undefined, validatePatches: undefined };
+
+const getWeaveExportDefaults = (settings: ReturnType<typeof toApplyWorkflowSettings>) => {
+  const storedWeavePackage = String(settings.output?.weavePackage ?? "");
+  const storedWeaveContents = storedWeavePackage.includes(":") ? storedWeavePackage.split(":")[1] : storedWeavePackage;
+  return {
+    defaultWeaveContents: storedWeaveContents === "rom" ? ("rom" as const) : ("patches" as const),
+    defaultWeaveFormat: resolveWeaveArchiveFormat(getDefaultCompressionArchive(getDefaultCompressionMode(settings))),
+  };
+};
+
+type PreStageOutputEstimate = {
+  compression: CompressionFormat;
+  name: string;
+  sourceKey: string;
+};
+
+/** The output the form shows: the workflow's own once it resolved this source set, else the estimate. */
+const resolveOutputDisplay = (
+  snapshot: ReturnType<ReturnType<typeof createApplyWorkflowSnapshotStore>["getSnapshot"]>,
+  estimate: PreStageOutputEstimate | null,
+  expectedPatchCount: number,
+  /** The next Apply stages its files again, so it does not wait for them. */
+  restagesOnRun: boolean,
+) => {
+  const patchesSettled = snapshot.patchCount === expectedPatchCount;
+  const requestedPatchesSettled = expectedPatchCount > 0 ? patchesSettled : snapshot.ready;
+  const outputResolved =
+    !!estimate && snapshot.inputReady && snapshot.outputSourceKey === estimate.sourceKey && requestedPatchesSettled;
+  const applyReady = restagesOnRun || (snapshot.ready && (!expectedPatchCount || patchesSettled));
+  if (outputResolved)
+    return {
+      resolvedOutputCompression: snapshot.outputCompression,
+      resolvedOutputName: snapshot.outputName,
+      resolvedOutputNameKey: snapshot.outputSourceKey,
+      applyReady,
+    };
+  return {
+    resolvedOutputCompression: estimate?.compression,
+    resolvedOutputName: estimate?.name ?? "",
+    resolvedOutputNameKey: estimate?.sourceKey ?? "",
+    applyReady,
+  };
+};
+
+const holdsOnlyRoms = (entries: Awaited<ReturnType<typeof readDropEntries>>): boolean => {
+  const counts = countDropEntries(entries);
+  return (
+    counts.patches === 0 &&
+    counts.weaves === 0 &&
+    !entries.some((entry) => entry.hasPatches) &&
+    counts.roms + counts.unknown > 0
+  );
+};
+
+/** Takes the archive whose file pick was cancelled off the bench. */
+const removeCancelledSource = (
+  request: CandidateSelectionPrompt,
+  stackController: PatcherStackController,
+  uiController: PatcherUiController,
+): void => {
+  const normalizedSourceName = request.sourceName.trim().toLowerCase();
+  const namesSource = (value: string) => value.trim().toLowerCase() === normalizedSourceName;
+  if (request.role === "patch") {
+    const items = stackController.getState().items;
+    const matchingIndex = items.findIndex((item) => [item.fileName, item.archiveFileName].some(namesSource));
+    const removeIndex = matchingIndex >= 0 ? matchingIndex : items.length - 1;
+    if (removeIndex >= 0) stackController.removeItem(removeIndex);
+    return;
+  }
+  if (request.role !== "input") return;
+  const romInputs = uiController.getState().romInputs;
+  const matchingInput = romInputs.find((entry) => [entry.info.fileName, entry.info.archiveName].some(namesSource));
+  const fallbackInput = romInputs.at(-1);
+  const removeId = matchingInput?.id || fallbackInput?.id;
+  if (removeId) uiController.removeRomInput?.(removeId);
+};
+
+const describeWeaveChecks = (
+  session: WeaveApplySession | null,
+  memberChecksSkipped: boolean,
+  disabledPatchCount: number,
+) => ({
+  memberChecksSkipped: memberChecksSkipped && !!session,
+  hasOptionalEntries: !!session?.entries.some((entry) => entry.optional) || disabledPatchCount > 0,
+});
+
+/** The ROM that an enforced weave expects, as view props. */
+const getWeaveRomProps = (enforced: boolean, session: WeaveApplySession | null) => ({
+  ...(enforced && session?.chainEndpointChecks.input
+    ? { weaveExpectedRomChecks: session.chainEndpointChecks.input }
+    : {}),
+  ...(enforced && session?.romExpectation ? { weaveRomExpectation: session.romExpectation } : {}),
+});
+
+/** Over an existing Original, one ROM could replace it or become the Modified ROM, so ask. */
+const CreateRomChoiceModal = ({
+  files,
+  onClose,
+  onModified,
+  onOriginal,
+}: {
+  files: File[];
+  onClose: () => void;
+  onModified: (files: File[]) => void;
+  onOriginal: (files: File[]) => void;
 }) => {
-  if (!changed) return;
-  emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow setSettings start");
-  await workflow.setSettings(baseSettings);
-  emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow setSettings finish");
+  const localizer = useUiLocalizer();
+  return (
+    <Modal
+      onClose={onClose}
+      open
+      subtitle={localizer.message("ui.combinedPatch.romChoice.subtitle", { name: files[0]?.name || "" })}
+      title={localizer.message("ui.combinedPatch.romChoice.title")}
+      variant="select-modal"
+    >
+      <SelectionTree
+        items={[
+          {
+            id: "original",
+            name: localizer.message("ui.combinedPatch.romChoice.replace"),
+            note: localizer.message("ui.combinedPatch.romChoice.replaceNote"),
+            selectable: true,
+          },
+          {
+            id: "modified",
+            name: localizer.message("ui.combinedPatch.romChoice.modified"),
+            note: localizer.message("ui.combinedPatch.romChoice.modifiedNote"),
+            selectable: true,
+          },
+        ]}
+        onSelect={(id) => {
+          onClose();
+          if (id === "original") onOriginal(files);
+          else onModified(files);
+        }}
+      />
+    </Modal>
+  );
 };
 
 function ApplyPatchForm(props: ApplyPatchFormProps) {
   const { onApplyComplete, onInputsChange, onPatchesChange, onProgress: onProgressChange, threads } = props;
-  const mode = props.mode === "bundle" ? "weave" : (props.mode ?? "apply");
+  const mode = resolveFormMode(props.mode);
   const providerSettings = useApplySettings();
   const providerAssetBaseUrl = useRomWeaverAssetBaseUrl();
-  const resolvedAssetBaseUrl = props.assetBaseUrl || providerAssetBaseUrl;
+  const { defaultSettings, resolvedAssetBaseUrl, sourceSettings } = resolveFormDefaults(
+    props,
+    providerSettings,
+    providerAssetBaseUrl,
+  );
   const { startup } = props;
+  const active = props.active !== false;
   const handleSelectionCancelledRef = useRef<(request: CandidateSelectionPrompt) => void>(() => undefined);
   const { candidateSelectionDialog, selectFile } = useCandidateSelection({
     onCancelSelection: (request) => handleSelectionCancelledRef.current(request),
@@ -230,11 +500,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   const [creatingCombined, setCreatingCombined] = useState(false);
   const [completedOutput, setCompletedOutput] = useState<BrowserApplyResult["output"] | null>(null);
   const [completedCheats, setCompletedCheats] = useState<BrowserApplyResult["cheats"]>();
-  const [preStageOutputEstimate, setPreStageOutputEstimate] = useState<{
-    compression: CompressionFormat;
-    name: string;
-    sourceKey: string;
-  } | null>(null);
+  const [preStageOutputEstimate, setPreStageOutputEstimate] = useState<PreStageOutputEstimate | null>(null);
   const [workflowSnapshotStore] = useState(() => createApplyWorkflowSnapshotStore());
   const workflowSnapshot = useSyncExternalStore(
     workflowSnapshotStore.subscribe,
@@ -255,11 +521,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   const selectFileRef = useRef(selectFile);
   selectFileRef.current = selectFile;
   // id matches webapp-root's `currentView` so root routing targets the active tab.
-  useInputSelectionHandler(
-    mode === "create" ? "creator" : mode === "weave" ? "weave" : "patcher",
-    selectFile,
-    props.active !== false,
-  );
+  useInputSelectionHandler(FORM_VIEWS[mode], selectFile, active);
   const lastInputsRef = useRef<BinarySource[]>([]);
   const forceInputWorkflowRefreshRef = useRef(false);
   const lastPatchOrderRef = useRef("");
@@ -330,17 +592,11 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   const propsWithSettings = {
     ...props,
     onSettingsChange: handleSettingsChange,
-    defaultSettings: props.defaultSettings || providerSettings,
+    defaultSettings,
     settings: props.settings,
   };
-  const sourceSettings = props.settings || props.defaultSettings || providerSettings;
   const traceSettings = useMemo(() => toApplyWorkflowSettings(sourceSettings), [sourceSettings]);
-  const storedWeavePackage = String(traceSettings.output?.weavePackage ?? "");
-  const storedWeaveContents = storedWeavePackage.includes(":") ? storedWeavePackage.split(":")[1] : storedWeavePackage;
-  const defaultWeaveContents = storedWeaveContents === "rom" ? "rom" : "patches";
-  const defaultWeaveFormat = resolveWeaveArchiveFormat(
-    getDefaultCompressionArchive(getDefaultCompressionMode(traceSettings)),
-  );
+  const { defaultWeaveContents, defaultWeaveFormat } = getWeaveExportDefaults(traceSettings);
   const emitApplyFormInputTrace = useCallback(
     (message: string, details?: Record<string, unknown>) => {
       emitTraceLog(
@@ -442,7 +698,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   useEffect(() => {
     setWeaveDismissed(false);
   }, [weaveSessionKey]);
-  const activeWeaveSession = weaveDismissed ? null : localWeaveSession || propWeaveSession || null;
+  const activeWeaveSession = selectWeaveSession(weaveDismissed, localWeaveSession, propWeaveSession);
   const activeWeaveSessionRef = useRef(activeWeaveSession);
   activeWeaveSessionRef.current = activeWeaveSession;
   useEffect(() => {
@@ -511,16 +767,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   );
   const buildChainMeta = useCallback(
     (patches: BinarySource[]) => {
-      const chainMeta = new Map<
-        number,
-        {
-          id?: string;
-          input?: ParsedWeavePatchInput;
-          basis?: "auto" | "base" | "previous";
-          inputChecks?: string;
-          outputChecks?: string;
-        }
-      >();
+      const chainMeta = new Map<number, ChainMetaEntry>();
       const disabled = getDisabledPatchIndexes(patches);
       const ids = getPatchIds().slice(0, patches.length);
       const resolved = resolvePatchInputBases({
@@ -543,16 +790,15 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         }),
       );
       ids.forEach((id, index) => {
-        const meta = weaveMetaRef.current.get(id || "");
-        const { inputChecks, outputChecks } = gatedChecks[index] || {};
-        const basis = resolved[index] || "auto";
-        chainMeta.set(index, {
-          id: meta?.id || id,
-          ...(meta?.input ? { input: meta.input } : {}),
-          ...(basis === "auto" ? {} : { basis }),
-          ...(inputChecks ? { inputChecks } : {}),
-          ...(outputChecks ? { outputChecks } : {}),
-        });
+        chainMeta.set(
+          index,
+          createChainMetaEntry(
+            id,
+            weaveMetaRef.current.get(id || ""),
+            resolved[index] || "auto",
+            gatedChecks[index] || {},
+          ),
+        );
       });
       return chainMeta;
     },
@@ -560,7 +806,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   );
 
   // Latest patch list mirror for flows outside the staging pipeline (weave export, archive picks).
-  const currentPatchesRef = useRef<BinarySource[]>(props.patches ?? props.defaultPatches ?? []);
+  const currentPatchesRef = useRef<BinarySource[]>(getInitialPatches(props));
   const handlePatchInputBasisChange = useCallback(
     (index: number, basis: PatchInputBasis) => {
       const ids = getPatchIds();
@@ -650,42 +896,17 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     const staleChecksum = seededWeaveOutputChecksumRef.current;
     const hasStale = staleChecksum !== "" && staleChecksum !== weaveOutputChecksum;
     if ((!weaveOutputChecksum || weaveChainStatus === null) && !hasStale) return;
-    const desired = weaveChainStatus === "full" ? weaveOutputChecksum : "";
     const targetIndex = (activeWeaveSession?.entries.length ?? 0) - 1;
     const abort = new AbortController();
-    void (async () => {
-      // Wait for the stack to settle (same readiness rule as the session seeding)
-      // so the option lands on staged items instead of racing their staging.
-      await waitForPatchStackReady(weaveControllersRef.current.patchStack, { signal: abort.signal });
-      if (abort.signal.aborted) return;
-      const stack = weaveControllersRef.current.patchStack;
-      // A previous weave session's value stays on its patch when the bench switches sessions
-      // (patches append); clear it so it cannot reject an apply of the remaining patches.
-      if (hasStale) {
-        const staleItems = stack?.getState().items || [];
-        for (let index = 0; index < staleItems.length; index++) {
-          if ((staleItems[index]?.validateOutputChecksum || "") === staleChecksum)
-            await Promise.resolve(stack?.setPatchOption?.(index, { validateOutputChecksum: "" }));
-        }
-        if (abort.signal.aborted) return;
-        seededWeaveOutputChecksumRef.current = "";
-      }
-      if (!weaveOutputChecksum || weaveChainStatus === null) return;
-      const items = stack?.getState().items || [];
-      const carrierIndex = items.findIndex((item) => (item.validateOutputChecksum || "") === weaveOutputChecksum);
-      if (desired) {
-        if (carrierIndex === targetIndex) return;
-        if (carrierIndex >= 0)
-          await Promise.resolve(stack?.setPatchOption?.(carrierIndex, { validateOutputChecksum: "" }));
-        if (!abort.signal.aborted && targetIndex >= 0 && targetIndex < items.length) {
-          seededWeaveOutputChecksumRef.current = weaveOutputChecksum;
-          await Promise.resolve(stack?.setPatchOption?.(targetIndex, { validateOutputChecksum: weaveOutputChecksum }));
-        }
-        return;
-      }
-      if (carrierIndex >= 0)
-        await Promise.resolve(stack?.setPatchOption?.(carrierIndex, { validateOutputChecksum: "" }));
-    })();
+    void syncWeaveOutputChecksum({
+      getStack: () => weaveControllersRef.current.patchStack,
+      seededChecksumRef: seededWeaveOutputChecksumRef,
+      signal: abort.signal,
+      staleChecksum: hasStale ? staleChecksum : "",
+      targetIndex,
+      weaveChainStatus,
+      weaveOutputChecksum,
+    });
     return () => {
       abort.abort();
     };
@@ -751,6 +972,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         fileName: request.fileName,
         platform: request.platform,
         sizeBytes: artifact.size,
+        sourceSha1: request.inputSha1,
       });
     } catch (error) {
       await artifact.dispose().catch(() => undefined);
@@ -768,32 +990,12 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
               id: workflowIdRef.current,
               preparationCache: props.preparationCache,
               retainUncompressedOutput,
-              selectFile: async (request) => {
-                if (request.role === "input") {
-                  const session = activeWeaveSessionRef.current;
-                  const members =
-                    session?.entries.flatMap((entry) =>
-                      [entry.input, entry.target].flatMap((reference) =>
-                        reference && "rom" in reference && reference.member ? [reference.member] : [],
-                      ),
-                    ) || [];
-                  if (session?.romMember) members.push(session.romMember);
-                  const selection = selectWeaveMembers(members, request.candidates);
-                  if (selection) return selection;
-                }
-                const handlers = prepareHandlersRef.current;
-                const promptInputSelection = handlers?.selection?.promptInputSelection !== false;
-                const promptPatchSelection = handlers?.selection?.promptPatchSelection !== false;
-                if (
-                  (request.role === "input" && !promptInputSelection) ||
-                  (request.role === "patch" && !promptPatchSelection)
-                )
-                  throw createWorkflowFormError(
-                    "WORKFLOW_SELECTION_SKIPPED",
-                    `${request.sourceName} requires selection`,
-                  );
-                return selectFileRef.current(request);
-              },
+              selectFile: (request) =>
+                answerSelectionRequest(request, {
+                  handlers: prepareHandlersRef.current,
+                  selectFile: selectFileRef.current,
+                  session: activeWeaveSessionRef.current,
+                }),
             }),
       ),
     );
@@ -928,272 +1130,71 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
       try {
         throwIfAborted(signal);
         const baseSettings = createBaseApplyWorkflowSettings(snapshot.options, props.threads);
-        const executionSettingsKey = createWorkflowSettingsKey(baseSettings);
-        const preparationSettingsKey = createWorkflowPreparationSettingsKey(baseSettings);
         const previousSync = workflowSyncRef.current;
-        const executionSettingsChanged = previousSync.executionSettingsKey !== executionSettingsKey;
-        const preparationSettingsChanged = previousSync.preparationSettingsKey !== preparationSettingsKey;
-        const inputsChanged =
-          forceInputWorkflowRefreshRef.current ||
-          preparationSettingsChanged ||
-          !sameBinarySourceLists(previousSync.inputs, snapshot.inputs);
-        const snapshotPatches = toWorkflowPatches(snapshot.patches);
-        const workflowPatchSources = workflow.getPatchSources().filter(isReactBinarySource);
-        const workflowPatchesChanged = !sameBinarySourceLists(workflowPatchSources, previousSync.patches);
-        const patchesChanged =
-          forcePatchWorkflowRefreshRef.current ||
-          preparationSettingsChanged ||
-          !sameBinarySourceLists(previousSync.patches, snapshotPatches) ||
-          workflowPatchesChanged;
-        // Appending patches keeps the existing prefix staged in the workflow (and OPFS).
-        // Only the new tail needs addPatch, so skip the clear-and-re-add of everything.
-        const previousPatches = previousSync.patches;
-        const patchesAppended = arePatchesAppended({
+        const diff = diffWorkflowSync({
+          baseSettings,
+          forceInputWorkflowRefresh: forceInputWorkflowRefreshRef.current,
           forcePatchWorkflowRefresh: forcePatchWorkflowRefreshRef.current,
-          inputsChanged,
-          patchesChanged,
-          preparationSettingsChanged,
-          previousPatches,
-          snapshotPatches,
+          previousSync,
+          snapshot,
+          snapshotPatches: toWorkflowPatches(snapshot.patches),
+          workflow,
         });
-        // A single in-place replacement (same length, exactly one slot swapped, every other patch
-        // identical): the untouched patches keep their staged state + cached verdicts, so only the
-        // swapped slot re-stages and re-validates. An append is handled above; a multi-slot or
-        // length change falls back to clear-and-re-add.
-        const singleReplaceIndex = getSinglePatchReplaceIndex({
-          forcePatchWorkflowRefresh: forcePatchWorkflowRefreshRef.current,
-          inputsChanged,
-          patchesAppended,
-          patchesChanged,
-          preparationSettingsChanged,
-          previousPatches,
-          snapshotPatches,
-        });
-        emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow diff", {
-          executionSettingsChanged,
-          inputsChanged,
-          patchesAppended,
-          patchesChanged,
-          preparationSettingsChanged,
-          singleReplaceIndex,
-          workflowPatchCount: workflowPatchSources.length,
-          workflowPatchesChanged,
-        });
+        const { executionSettingsChanged, preparationSettingsKey } = diff;
         await setWorkflowSettingsIfChanged({ baseSettings, changed: executionSettingsChanged, snapshot, workflow });
         await workflow.setDefaultPatchBasis(snapshot.defaultPatchBasis ?? "auto");
-        if (patchesChanged && !patchesAppended && singleReplaceIndex < 0) {
+        if (diff.patchesRebuilt) {
           emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow clearPatches start");
           await workflow.clearPatches();
           emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow clearPatches finish");
         }
         throwIfAborted(signal);
-        // Start the input operation but DON'T await it yet. addPatch fires its archive extraction
-        // eagerly (outside the controller's mutation queue), so leaving setInput un-awaited lets the
-        // ROM-archive extraction and the patch-archive extraction run at the same time instead of one
-        // after the other. setInput is still *called* before the patches below, so its mutation body is
-        // enqueued first and every patch's readiness still evaluates against a fully staged input.
-        let inputPromise: Promise<void> | null = null;
-        // The ROMs the workflow holds after this pass. A replaced ROM is not staged, or its staging is
-        // cancelled; its patches still are, because an unchanged patch is not staged again.
-        let syncedInputs = snapshot.inputs;
-        if (!inputsChanged) {
-          emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow input skipped", {
-            reason: "unchanged",
-          });
-        } else if (snapshot.inputs.length && isInputSuperseded(snapshot)) {
-          syncedInputs = previousSync.inputs;
-          emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow input skipped", { reason: "superseded" });
-        } else if (snapshot.inputs.length) {
-          emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow setInput start", {
-            inputCount: snapshot.inputs.length,
-          });
-          const queuedInputsChange = queuedInputsChangeRef.current;
-          inputPromise = workflow
-            // Surface the ROM row's done state (clear "checksumming" + populate checksums) the moment
-            // the input is checksummed, before the patch (re)validation inside setInput runs - that
-            // validation is a patch concern and reports only on the patch row.
-            .setInput(snapshot.inputs, {
-              appendSidecarPatches: mode === "create",
-              onPrepared: (state) => {
-                handlers.onInputPrepared?.(state);
-                emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow input prepared", { input: state });
-              },
-              onIdentified: (state) => handlers.onInputState?.(state),
-              onFinalized: (state) => {
-                handlers.onInputState?.(state);
-                if (state?.checksums) handlers.onChecksumReady?.(state);
-                emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow input finalized", { input: state });
-              },
-            })
-            .then(() => {
-              emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow setInput finish", {
-                input: workflow.getInput(),
-              });
-            })
-            .catch((error) => {
-              emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow setInput failed", {
-                code: getErrorCode(error),
-                message: error instanceof Error ? error.message : String(error),
-              });
-              // The same ROM can be queued again before this cancel arrives, so comparing the ROMs is not enough.
-              if (getErrorCode(error) === "CANCELLED" && queuedInputsChangeRef.current !== queuedInputsChange) {
-                syncedInputs = [];
-                return;
-              }
-              if (getErrorCode(error) !== "WORKFLOW_SELECTION_SKIPPED") throw error;
-            });
-        } else {
-          emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow clearInput start");
-          inputPromise = workflow.clearInput().then(() => {
-            emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow clearInput finish");
-          });
-        }
-
-        // Fire every addPatch synchronously (no await between iterations) so each source's staging - the
-        // archive extraction inside stageSource - starts at once, overlapping the input extraction above
-        // and any sibling patch. The controller still applies each patch's readiness through its
-        // serialized mutation queue in call order (after setInput's), so order/state is preserved; only
-        // the heavy extraction now runs concurrently. A single in-place replace swaps just its one slot
-        // (replacePatchAt) so the untouched patches keep their staged state + cached verdicts.
-        const settlePatchMutation = (mutation: Promise<void>) =>
-          mutation
-            .catch((error) => {
-              if (getErrorCode(error) !== "WORKFLOW_SELECTION_SKIPPED") throw error;
-            })
-            .finally(() => {
-              handlers.onPatchState?.(workflow.getPatches());
-            });
-        const buildPatchAdditions = () => {
-          if (!patchesChanged) return [];
-          if (singleReplaceIndex >= 0)
-            return [
-              settlePatchMutation(
-                workflow.replacePatchAt(singleReplaceIndex, snapshotPatches[singleReplaceIndex] as BinarySource),
-              ),
-            ];
-          const additions = patchesAppended ? snapshotPatches.slice(previousPatches.length) : snapshotPatches;
-          return additions.map((patch) => settlePatchMutation(workflow.addPatch(patch)));
-        };
-        const patchAdditions = buildPatchAdditions();
-
-        // A patch dropped while the ROM loads gets a pass of its own, which starts only after this one. Read
-        // it now, so an archive asks for its pick right away instead of when the ROM is done. A pass for other
-        // ROMs is left alone: it cancels this one, so it does not wait long.
-        if (inputPromise && handlers.selection?.promptPatchSelection !== false) {
-          stageQueuedPatchesRef.current = () => {
-            if (workflowHandle.peek() !== workflow) return;
-            const known = new Set(snapshotPatches);
-            const queued = [...queuedStagePassesRef.current]
-              .filter(
-                ({ inputs, options }) =>
-                  sameBinarySourceLists(inputs, snapshot.inputs) &&
-                  createWorkflowPreparationSettingsKey(createBaseApplyWorkflowSettings(options, props.threads)) ===
-                    preparationSettingsKey,
-              )
-              .flatMap(({ patches }) => toWorkflowPatches(patches));
-            workflow.stagePatchesAhead?.(queued.filter((patch) => !known.has(patch)));
-          };
-          stageQueuedPatchesRef.current();
-        }
-
-        // Await the input first so its state is emitted before the patches', matching the previous order
-        // of UI updates; the heavy extraction already overlapped above. On input failure, drain the
-        // concurrently-fired patch promises before surfacing the error so none leak as unhandled.
-        if (inputPromise) {
-          try {
-            await inputPromise;
-          } catch (inputError) {
-            await Promise.allSettled(patchAdditions);
-            throw inputError;
-          } finally {
-            stageQueuedPatchesRef.current = null;
-          }
-          handlers.onInputState?.(workflow.getInput());
-          emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow input state emitted", {
-            input: workflow.getInput(),
-          });
-        }
-        if (patchAdditions.length) {
-          const settled = await Promise.allSettled(patchAdditions);
-          const firstFailure = settled.find((result): result is PromiseRejectedResult => result.status === "rejected");
-          if (firstFailure) throw firstFailure.reason;
-        }
-
-        // A clear-and-re-add rebuilt every stage with default options - replay the
-        // session's per-patch user options (header/PPF-undo/checks) so a filtered
-        // run doesn't silently drop them. A single in-place replace keeps every
-        // untouched stage (and its options), and the swapped slot is a fresh patch,
-        // so there is nothing to replay.
-        if (patchesChanged && !patchesAppended && singleReplaceIndex < 0 && snapshot.patchOptions?.length) {
-          const stagedCount = workflow.getPatches().length;
-          for (const [index, option] of snapshot.patchOptions.entries()) {
-            if (index >= stagedCount) break;
-            if (!(option && Object.keys(option).length)) continue;
-            await workflow.setPatchOption(index, option);
-          }
-        }
+        const stagedInputs = await stageWorkflowFiles({
+          appendSidecarPatches: mode === "create",
+          diff,
+          handlers,
+          isInputSuperseded,
+          previousInputs: previousSync.inputs,
+          queuedInputsChangeRef,
+          readQueuedPatches: createQueuedPatchReader({
+            isCurrent: () => workflowHandle.peek() === workflow,
+            queuedPasses: queuedStagePassesRef.current,
+            snapshot,
+            snapshotPatches: diff.snapshotPatches,
+            stagesTheSame: (options) =>
+              createWorkflowPreparationSettingsKey(createBaseApplyWorkflowSettings(options, props.threads)) ===
+              preparationSettingsKey,
+            toWorkflowPatches,
+            workflow,
+          }),
+          snapshot,
+          stageQueuedPatchesRef,
+          workflow,
+        });
 
         await syncWorkflowOutputOverrides(workflow, snapshot, baseSettings, executionSettingsChanged, {
           baseSettingsApplied: executionSettingsChanged,
-          force: patchesChanged,
+          force: diff.patchesChanged,
         });
-        for (const [archive, picked] of workflow.getPickedPatchSources?.() ?? []) {
-          if (
-            isReactBinarySource(archive) &&
-            isReactBinarySource(picked) &&
-            currentPatchesRef.current.includes(archive)
-          )
-            pickedPatchesRef.current.set(archive, picked);
-        }
+        rememberPickedPatches(workflow, currentPatchesRef.current, pickedPatchesRef.current);
         workflowSyncRef.current = {
-          executionSettingsKey,
-          inputs: syncedInputs.slice(),
+          executionSettingsKey: diff.executionSettingsKey,
+          inputs: stagedInputs.slice(),
           patches: toWorkflowPatches(snapshot.patches),
           preparationSettingsKey,
         };
         workflowSnapshotStore.setOutputSourceKey(getOutputSourceKey(snapshot.inputs, snapshot.patches));
-        if (snapshot.inputs.length && syncedInputs === snapshot.inputs) forceInputWorkflowRefreshRef.current = false;
+        if (snapshot.inputs.length && stagedInputs === snapshot.inputs) forceInputWorkflowRefreshRef.current = false;
         forcePatchWorkflowRefreshRef.current = false;
         staged = true;
         signal?.removeEventListener("abort", abortStaging);
 
-        const input = workflow.getInput();
-        const patches = workflow.getPatches();
         weaveSourcesRef.current = workflow.getWeaveExportSources();
-        const checksums = input?.checksums || null;
-        const resolvedOutput = workflow.getSnapshot().output;
-        handlers.onInputState?.(input);
-        handlers.onPatchState?.(patches);
-        if (input?.checksums) handlers.onChecksumReady?.(input);
-        emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow finish", {
-          hasChecksums: !!input?.checksums,
-          inputStatus: input?.status,
-          outputName: resolvedOutput.outputName,
-          ready: workflow.getSnapshot().ready,
-          patchCount: patches.length,
-        });
-
-        return await callback({
-          checksums,
-          input,
-          patches,
-          workflow,
-        });
+        return await callback(publishPreparedWorkflow(workflow, handlers, snapshot));
       } catch (error) {
-        if (!staged && signal?.aborted) {
-          restageOnRunRef.current = true;
-          forcePatchWorkflowRefreshRef.current = true;
-          if (!workflow.getInput()) forceInputWorkflowRefreshRef.current = true;
-        }
-        const normalized = error instanceof Error ? error : new Error(String(error));
-        if (
-          (normalized as Error & { code?: string }).code === "INVALID_INPUT" &&
-          snapshot.inputs.length > 1 &&
-          snapshot.patches.length > 0
-        ) {
-          throw createWorkflowFormError("AMBIGUOUS_SELECTION", "Patch target selection is required");
-        }
-        throw normalized;
+        if (!staged && signal?.aborted)
+          restageOnNextRun(workflow, { forceInputWorkflowRefreshRef, forcePatchWorkflowRefreshRef, restageOnRunRef });
+        throw toPrepareError(error, snapshot);
       } finally {
         emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow cleanup");
         prepareHandlersRef.current = null;
@@ -1268,33 +1269,12 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
       onProgress: (event) => {
         // Emit once, then fan the typed progress out to whichever buckets are staging, by role.
         const { progressEvent, workflowProgress } = emitWorkflowProgress(event);
-        // A patch finished its eager parse while the ROM is still staging (the controller emits this
-        // "awaiting input" event the moment the patch is read, before its queued addPatch mutation).
-        // Reveal the parsed info now so the card leaves "Reading…" independent of the ROM, and DON'T
-        // route it as progress - that would keep the card busy. The deferred dry-run flips the card to
-        // "Verifying…" once the ROM lands.
-        if (
-          workflowProgress.role === "patch" &&
-          workflowProgress.stage === "verify" &&
-          workflowProgress.id.endsWith(":patch-awaiting-input")
-        ) {
-          const order = Number(workflowProgress.details?.order);
-          const activeWorkflow = workflowHandle.peek();
-          const info =
-            Number.isInteger(order) && activeWorkflow
-              ? buildEagerPatchStageInfo(activeWorkflow, snapshot, order)
-              : null;
-          // Only reveal (and swallow this "waiting" event) once the patch is parsed. If it isn't yet,
-          // fall through so the event routes as normal patch progress and the card keeps "Reading…".
-          if (info) {
-            for (const member of members) member.handlers.onPatchStaged?.(info, order);
-            return;
-          }
+        const parsed = takeEagerPatchInfo(workflowProgress, workflowHandle.peek(), snapshot);
+        if (parsed) {
+          for (const member of members) member.handlers.onPatchStaged?.(parsed.info, parsed.order);
+          return;
         }
-        for (const member of members) {
-          if (workflowProgress.role === "input") member.handlers.onInputProgress?.(progressEvent);
-          else if (workflowProgress.role === "patch") member.handlers.onPatchProgress?.(progressEvent);
-        }
+        routeStageProgress(members, workflowProgress.role, progressEvent);
       },
       selection: {
         promptInputSelection: members.some((member) => member.handlers.selection?.promptInputSelection !== false),
@@ -1878,27 +1858,12 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     ],
   );
 
-  const hasRequestedPatches = expectedWorkflowPatchCountRef.current > 0;
-  const requestedPatchesSettled = hasRequestedPatches
-    ? workflowSnapshot.patchCount === expectedWorkflowPatchCountRef.current
-    : workflowSnapshot.ready;
-  const workflowOutputReady =
-    !!preStageOutputEstimate &&
-    workflowSnapshot.inputReady &&
-    workflowSnapshot.outputSourceKey === preStageOutputEstimate.sourceKey &&
-    requestedPatchesSettled;
-  const resolvedOutputCompression = workflowOutputReady
-    ? workflowSnapshot.outputCompression
-    : preStageOutputEstimate?.compression;
-  const resolvedOutputName = workflowOutputReady ? workflowSnapshot.outputName : (preStageOutputEstimate?.name ?? "");
-  const resolvedOutputNameKey = workflowOutputReady
-    ? workflowSnapshot.outputSourceKey
-    : (preStageOutputEstimate?.sourceKey ?? "");
-  const applyReady =
-    restageOnRunRef.current ||
-    (workflowSnapshot.ready &&
-      (!expectedWorkflowPatchCountRef.current ||
-        workflowSnapshot.patchCount === expectedWorkflowPatchCountRef.current));
+  const { resolvedOutputCompression, resolvedOutputName, resolvedOutputNameKey, applyReady } = resolveOutputDisplay(
+    workflowSnapshot,
+    preStageOutputEstimate,
+    expectedWorkflowPatchCountRef.current,
+    restageOnRunRef.current,
+  );
 
   const {
     localUiController,
@@ -1927,9 +1892,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     cheatNames,
     setPatchOption,
     setPatchTarget,
-    stageInput: props.active === false ? undefined : stageInput,
-    stagePatches: props.active === false ? undefined : stagePatches,
-    validatePatches: props.active === false ? undefined : validatePatches,
+    ...(active ? { stageInput, stagePatches, validatePatches } : INACTIVE_STAGING),
   });
   const resolvedUiController = localUiController;
   const resolvedStackController = localStackController;
@@ -1961,12 +1924,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
 
   const runInput = getRunInput();
   const currentRom = runInput.inputs[0];
-  const [pack, setPack] = useState<{ rom: typeof currentRom; session: typeof activeWeaveSession; files: File[] }>();
-  const packMatches = pack && pack.rom === currentRom && pack.session === activeWeaveSession;
-  const msu1Files = packMatches ? pack.files : activeWeaveSession?.msu1Files;
-  useEffect(() => {
-    if (pack && !packMatches) setPack(undefined);
-  }, [pack, packMatches]);
+  const { msu1Files, setMsu1Pack } = useMsu1Pack(currentRom, activeWeaveSession);
   const combinedRevision = JSON.stringify({
     inputs: getBinarySourceListStableIds(runInput.inputs),
     patches: getBinarySourceListStableIds(runInput.patches),
@@ -1979,10 +1937,9 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     positions: selectedCheatPositionsRef.current,
     weavePositions: selectedCheatWeavePositionsRef.current,
   });
-  const combinedReady =
-    canStartApply &&
-    runInput.inputs.length === 1 &&
-    (runInput.patches.some((_patch, index) => !disabledPatchIds.has(getPatchIds()[index] || "")) || cheatsOn);
+  const isPatchEnabled = (index: number) => !disabledPatchIds.has(getPatchIds()[index] || "");
+  const runHasChanges = runInput.patches.some((_patch, index) => isPatchEnabled(index)) || cheatsOn;
+  const combinedReady = canStartApply && runInput.inputs.length === 1 && runHasChanges;
   const { weaveExport, changeWeavePackage } = useApplyWeaveExport({
     weaveValidationError,
     msu1Files,
@@ -2084,13 +2041,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     }
     void readDropEntries(files)
       .then((entries) => {
-        const counts = countDropEntries(entries);
-        if (
-          counts.patches === 0 &&
-          counts.weaves === 0 &&
-          !entries.some((entry) => entry.hasPatches) &&
-          counts.roms + counts.unknown > 0
-        ) {
+        if (holdsOnlyRoms(entries)) {
           if (files.length !== 1) {
             props.onCreateRomDrop?.(files);
             onSettled?.();
@@ -2117,7 +2068,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   // drop handler so the whole tab is a drop target, not just the dropzone box.
   const handledPageDropIdRef = useRef<number | null>(null);
   usePageDropForwarder(
-    props.active === false ? null : props.pageDrop,
+    active ? props.pageDrop : null,
     (files) =>
       new Promise<void>((resolve) => {
         const linkedRom = props.pageDrop?.linkedRom;
@@ -2127,150 +2078,53 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     handledPageDropIdRef,
   );
 
-  handleSelectionCancelledRef.current = (request) => {
-    const normalizedSourceName = request.sourceName.trim().toLowerCase();
-    if (request.role === "patch") {
-      const items = resolvedStackController.getState().items;
-      const matchingIndex = items.findIndex((item) =>
-        [item.fileName, item.archiveFileName].some((value) => value.trim().toLowerCase() === normalizedSourceName),
-      );
-      const removeIndex = matchingIndex >= 0 ? matchingIndex : items.length - 1;
-      if (removeIndex >= 0) resolvedStackController.removeItem(removeIndex);
-      return;
-    }
-    if (request.role !== "input") return;
-    const romInputs = resolvedUiController.getState().romInputs;
-    const matchingInput = romInputs.find((entry) =>
-      [entry.info.fileName, entry.info.archiveName].some(
-        (value) => value.trim().toLowerCase() === normalizedSourceName,
-      ),
-    );
-    const fallbackInput = romInputs.at(-1);
-    const removeId = matchingInput?.id || fallbackInput?.id;
-    if (removeId) resolvedUiController.removeRomInput?.(removeId);
-  };
+  handleSelectionCancelledRef.current = (request) =>
+    removeCancelledSource(request, resolvedStackController, resolvedUiController);
 
-  const applyActionEnabled =
-    canApplySelection({ patchCount: currentPatchNames.length, enabledPatchCount, cheatsPresent, cheatsOn }) &&
-    isApplyButtonActionable(outputState.applyButton) &&
-    !outputState.applyButton.loading &&
-    !outputState.pendingDownloadFileName;
-  const downloadActionEnabled =
-    !(outputState.applyButton.disabled || outputState.applyButton.loading) && !!outputState.pendingDownloadFileName;
-  const cancelActionEnabled = anyJobBusy;
   const createActionEnabled = combinedReady && !anyJobBusy && !props.disabled;
-  const agentView = { create: "creator", weave: "weave", apply: "patcher" } as const;
   useAgentWorkflow(
-    agentView[mode],
+    FORM_VIEWS[mode],
     {
-      getState: () => {
-        const uiState = resolvedUiController.getState();
-        const stackState = resolvedStackController.getState();
-        return {
+      getState: () =>
+        describeAgentState({
+          activeWeaveSession,
+          anyJobBusy,
+          applyReady,
+          cheatConflictMessage,
+          cheatNames,
+          cheatsOn,
+          completedCheats,
+          getPatchIds,
+          isPatchEnabled,
           mode,
-          sources: lastInputsRef.current.map(describeAgentSource),
-          patches: currentPatchesRef.current.map((source, index) => ({
-            ...describeAgentSource(source),
-            enabled: !disabledPatchIds.has(getPatchIds()[index] || ""),
-            item: stackState.items[index] || null,
-          })),
+          outputState,
+          patchInputBasis,
+          patches: currentPatchesRef.current,
           settings: traceSettings,
-          options: { patchInputBasis },
-          ready: applyReady,
-          staging:
-            uiState.patchInput.loading ||
-            uiState.romInputs.some((input) => input.loading) ||
-            stackState.items.some((item) => !!item.progress),
-          busy: anyJobBusy,
-          error:
-            [uiState.inputNotice, uiState.patchNotice, uiState.outputNotice].find(
-              (notice) => notice.visible && notice.level !== "warning",
-            )?.message ||
-            weaveExport.error ||
-            null,
-          progress: outputState.applyButton.progress || weaveExport.progress,
-          output: {
-            downloadable: !!outputState.pendingDownloadFileName,
-            name: outputState.resolvedOutputName,
-            requestedName: outputState.displayFileName,
-            compression: outputState.compressionFormat,
-            ready: isApplyButtonActionable(outputState.applyButton),
-          },
-          cheats: {
-            enabled: cheatsOn,
-            names: cheatNames,
-            conflict: cheatConflictMessage || null,
-            outputReady: !!completedCheats,
-          },
-          weave: {
-            session: activeWeaveSession
-              ? {
-                  key: activeWeaveSession.key,
-                  name: activeWeaveSession.name,
-                  patchCount: activeWeaveSession.entries.length,
-                }
-              : null,
-            metadata: getPatchIds().map((id) => ({ id, ...weaveMetaById.get(id) })),
-            chainStatus: weaveChainStatus,
-            sessionMatches: weaveSessionMatches,
-            export: {
-              weaveRom: weaveExport.weaveRom,
-              busy: weaveExport.busy,
-              downloadable: weaveExport.downloadable,
-              error: weaveExport.error || weaveExport.blockedReason || null,
-              format: weaveExport.format,
-              progress: weaveExport.progress,
-              ready: weaveExport.ready,
-            },
-          },
-        };
-      },
-      actions: {
-        createPatch: {
-          description: "Create and download a combined patch from the enabled patches and cheats.",
-          enabled: createActionEnabled,
-          execute: () => {
-            if (createActionEnabled) return combinedPatch.run();
-            return undefined;
-          },
-        },
-        apply: {
-          description: "Apply the staged patch stack and download the output.",
-          enabled: applyActionEnabled,
-          execute: () => {
-            if (applyActionEnabled) return resolvedOutputController.runPrimaryAction();
-            return undefined;
-          },
-        },
-        download: {
-          description: "Download the completed patched output.",
-          enabled: downloadActionEnabled,
-          execute: () => {
-            if (downloadActionEnabled) return resolvedOutputController.runPrimaryAction();
-            return undefined;
-          },
-        },
-        cancel: {
-          description: "Cancel the active output operation.",
-          enabled: cancelActionEnabled,
-          execute: () => {
-            if (combinedPatch.busy) return combinedPatch.cancel();
-            if (weaveExport.busy) return weaveExport.cancelExport();
-            if (outputState.applyButton.loading) return resolvedOutputController.cancelPrimaryAction?.();
-            return undefined;
-          },
-        },
-        exportWeave: {
-          description: "Create or download a weave from the staged ROM and patches.",
-          enabled: weaveExport.ready && !anyJobBusy,
-          execute: () => {
-            if (weaveExport.ready && !anyJobBusy) return weaveExport.runExport();
-            return undefined;
-          },
-        },
-      },
+          sources: lastInputsRef.current,
+          stackState: resolvedStackController.getState(),
+          uiState: resolvedUiController.getState(),
+          weaveChainStatus,
+          weaveExport,
+          weaveMetaById,
+          weaveSessionMatches,
+        }),
+      actions: createAgentActions({
+        anyJobBusy,
+        combinedPatch,
+        createEnabled: createActionEnabled,
+        outputController: resolvedOutputController,
+        outputState,
+        selectionEnabled: canApplySelection({
+          patchCount: currentPatchNames.length,
+          enabledPatchCount,
+          cheatsPresent,
+          cheatsOn,
+        }),
+        weaveExport,
+      }),
     },
-    props.active !== false,
+    active,
   );
 
   return (
@@ -2302,7 +2156,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         emulatorOutput={completedOutput}
         msu1={{
           files: msu1Files ?? [],
-          onFiles: (files) => setPack({ files, rom: currentRom, session: activeWeaveSession }),
+          onFiles: setMsu1Pack,
         }}
         weaveExport={weaveExport}
         weaveMetaById={weaveMetaById}
@@ -2313,16 +2167,9 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
           patchStack: resolvedStackController,
           ui: resolvedUiController,
         }}
-        {...(weaveRomEnforced && activeWeaveSession?.chainEndpointChecks.input
-          ? { weaveExpectedRomChecks: activeWeaveSession.chainEndpointChecks.input }
-          : {})}
-        {...(weaveRomEnforced && activeWeaveSession?.romExpectation
-          ? { weaveRomExpectation: activeWeaveSession.romExpectation }
-          : {})}
+        {...getWeaveRomProps(weaveRomEnforced, activeWeaveSession)}
         weaveTools={{
-          memberChecksSkipped: memberChecksSkipped && !!activeWeaveSession,
-          hasOptionalEntries:
-            !!activeWeaveSession?.entries.some((entry) => entry.optional) || disabledPatchIds.size > 0,
+          ...describeWeaveChecks(activeWeaveSession, memberChecksSkipped, disabledPatchIds.size),
           outputVerification,
           setWeavePackage: changeWeavePackage,
         }}
@@ -2353,36 +2200,12 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
       />
       {candidateSelectionDialog}
       {createRomChoice ? (
-        <Modal
+        <CreateRomChoiceModal
+          files={createRomChoice}
           onClose={() => setCreateRomChoice(null)}
-          open
-          subtitle={localizer.message("ui.combinedPatch.romChoice.subtitle", { name: createRomChoice[0]?.name || "" })}
-          title={localizer.message("ui.combinedPatch.romChoice.title")}
-          variant="select-modal"
-        >
-          <SelectionTree
-            items={[
-              {
-                id: "original",
-                name: localizer.message("ui.combinedPatch.romChoice.replace"),
-                note: localizer.message("ui.combinedPatch.romChoice.replaceNote"),
-                selectable: true,
-              },
-              {
-                id: "modified",
-                name: localizer.message("ui.combinedPatch.romChoice.modified"),
-                note: localizer.message("ui.combinedPatch.romChoice.modifiedNote"),
-                selectable: true,
-              },
-            ]}
-            onSelect={(id) => {
-              const files = createRomChoice;
-              setCreateRomChoice(null);
-              if (id === "original") handleUnifiedDrop(files);
-              else props.onCreateRomDrop?.(files, true);
-            }}
-          />
-        </Modal>
+          onModified={(files) => props.onCreateRomDrop?.(files, true)}
+          onOriginal={(files) => handleUnifiedDrop(files)}
+        />
       ) : null}
     </>
   );

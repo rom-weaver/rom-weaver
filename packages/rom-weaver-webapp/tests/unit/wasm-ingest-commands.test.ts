@@ -196,6 +196,32 @@ describe("ingest arguments", () => {
   });
 });
 
+describe("hack link data", () => {
+  it.each([
+    [
+      "ingest",
+      INGEST,
+      (hackLinksPath: string) =>
+        invokeRomWeaverIngestWorker({ hackLinksPath, outDirPath: "/out", sourcePath: "/game.sfc" }),
+    ],
+    [
+      "identify by hash",
+      IDENTIFY,
+      (hackLinksPath: string) => invokeRomWeaverIdentifyHashWorker({ hackLinksPath, hash: "abc" }),
+    ],
+    [
+      "identify by name",
+      IDENTIFY,
+      (hackLinksPath: string) =>
+        invokeRomWeaverIdentifyNameWorker({ databasePaths: ["/snes.pack"], hackLinksPath, name: "Game" }),
+    ],
+  ])("reaches the %s command", async (_name, details, run) => {
+    runJson.mockResolvedValue(succeeded(details));
+    await run("/links.json");
+    expect(sentArgs()).toMatchObject({ hack_links: "/links.json" });
+  });
+});
+
 describe("identify by hash arguments", () => {
   it.each([
     [undefined, {}],

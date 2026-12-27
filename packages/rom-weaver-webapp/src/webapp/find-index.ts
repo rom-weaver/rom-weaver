@@ -87,7 +87,8 @@ const loadIdentifyFindEntries = async (
   const algorithm = identifyHashAlgorithm(hex);
   if (/^[0-9a-f]+$/u.test(hex) && hex.length >= MIN_HASH_LENGTH) {
     if (!algorithm) return [];
-    const result = await lookupExpectedRom({ checksums: { [algorithm]: hex } }, { signal });
+    // The Identify page shows a picked match as it is, links included.
+    const result = await lookupExpectedRom({ checksums: { [algorithm]: hex } }, { includeHackLinks: true, signal });
     if (!result || result.status === "unavailable") return [];
     return result.matches.slice(0, IDENTIFY_RESULT_LIMIT).map((match, index) => ({
       action: { type: "identify", selection: { foundBy: "checksum", kind: "version", match, query: hex } },

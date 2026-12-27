@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { browserRuntime } from "../../src/platform/browser/workflow-runtime.ts";
 import { loadEmulatorRom } from "../../src/public/react/components/emulator-load-rom.ts";
+import { readEmulatorGameKey } from "../../src/public/react/components/emulator-game-key.ts";
 import {
+  copyEmulatorSaveSram,
   deleteEmulatorSave,
+  findSavesOfOtherVersions,
   listEmulatorSaves,
   readEmulatorSave,
+  rememberEmulatorGameKey,
   writeEmulatorSave,
 } from "../../src/storage/browser/emulator-saves.ts";
 import { buildPbp } from "../wasm/pbp-fixture.mjs";
@@ -13,6 +17,19 @@ import { buildPbp } from "../wasm/pbp-fixture.mjs";
 const RAW_SECTOR_BYTES = 2352;
 const SECTORS = 192;
 
+const SYSTEM_CONFIG = "BOOT = cdrom:\\SLUS_999.99;1\r\n";
+
+const directoryRecord = (name, sector, length) => {
+  const record = new Uint8Array(33 + name.length + ((name.length + 1) % 2));
+  const view = new DataView(record.buffer);
+  record[0] = record.length;
+  view.setUint32(2, sector, true);
+  view.setUint32(10, length, true);
+  record[32] = name.length;
+  record.set(new TextEncoder().encode(name), 33);
+  return record;
+};
+
 const buildPlayStationBin = () => {
   const bytes = new Uint8Array(SECTORS * RAW_SECTOR_BYTES);
   for (let lba = 0; lba < SECTORS; lba += 1) {
@@ -20,6 +37,14 @@ const buildPlayStationBin = () => {
     sector.fill(0xff, 1, 11);
     sector[15] = 2;
     const data = sector.subarray(24, 24 + 2048);
+    if (lba === 18) {
+      data.set(directoryRecord("SYSTEM.CNF;1", 20, SYSTEM_CONFIG.length));
+      continue;
+    }
+    if (lba === 20) {
+      data.set(new TextEncoder().encode(SYSTEM_CONFIG));
+      continue;
+    }
     if (lba !== 16) {
       for (let index = 0; index < data.length; index += 1) data[index] = (index * 7 + lba) & 0xff;
       continue;
@@ -27,6 +52,7 @@ const buildPlayStationBin = () => {
     data.set([1, ...new TextEncoder().encode("CD001"), 1]);
     data.set(new TextEncoder().encode("PLAYSTATION"), 8);
     new DataView(data.buffer, data.byteOffset).setUint32(80, SECTORS, true);
+    data.set(directoryRecord("\0", 18, 2048), 156);
   }
   return bytes;
 };
@@ -81,6 +107,18 @@ const save = (gameId, byte) => ({
   updatedAt: 1,
 });
 
+const compressChd = (bin) => {
+  const cue = 'FILE "disc.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n';
+  return compress(
+    {
+      format: "chd",
+      romSpecific: { chd: { imageFiles: [{ fileName: bin.name, source: bin }], mode: "cd", sourceMode: "cd" } },
+      source: new File([cue], "disc.cue"),
+    },
+    "disc.chd",
+  );
+};
+
 const formatsOf = {
   "GameCube disc": async () => {
     const iso = new File([buildGameCubeIso()], "disc.iso");
@@ -92,15 +130,7 @@ const formatsOf = {
   "PlayStation disc": async () => {
     const bytes = buildPlayStationBin();
     const bin = new File([bytes], "disc.bin");
-    const cue = 'FILE "disc.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n';
-    const chd = await compress(
-      {
-        format: "chd",
-        romSpecific: { chd: { imageFiles: [{ fileName: bin.name, source: bin }], mode: "cd", sourceMode: "cd" } },
-        source: new File([cue], "disc.cue"),
-      },
-      "disc.chd",
-    );
+    const chd = await compressChd(bin);
     const zip = await compress({ entries: [{ file: bin, fileName: bin.name }], format: "zip" }, "disc.zip");
     const zippedChd = await compress({ entries: [{ file: chd, fileName: chd.name }], format: "zip" }, "chd.zip");
     return [bin, chd, zip, zippedChd, new File([buildPbp([{ discId: "SLUS99999", iso: bytes }])], "disc.pbp")];
@@ -140,3 +170,28 @@ describe.each(Object.keys(formatsOf))("saves of a %s", (disc) => {
     expect((await readEmulatorSave(shared))?.sram).toEqual(new Uint8Array([1]));
   }, 60_000);
 });
+
+it("offers the save of an original disc to a hack of it in another format", async () => {
+  const bytes = buildPlayStationBin();
+  const original = await load(new File([bytes], "disc.bin"));
+  bytes[100 * RAW_SECTOR_BYTES + 500] ^= 0xff;
+  const hack = await load(await compressChd(new File([bytes], "disc.bin")));
+  expect(hack.checksum).not.toBe(original.checksum);
+  const keys = [];
+  for (const { blob, checksum, gameCode } of [original, hack]) {
+    keys.push(await readEmulatorGameKey({ blob, core: "psx", gameCode }));
+    await rememberEmulatorGameKey(checksum, keys.at(-1));
+  }
+  expect(keys).toEqual(["psx:SLUS-99999", "psx:SLUS-99999"]);
+
+  const stored = { ...save(original.checksum, 1), sram: new Uint8Array([1, 2]) };
+  await writeEmulatorSave(stored);
+  await rememberEmulatorGameKey(original.checksum, keys[0]);
+  const search = { gameId: hack.checksum, gameKey: keys[1] };
+  const [offered] = await findSavesOfOtherVersions(search);
+  expect(offered.gameId).toBe(original.checksum);
+  await copyEmulatorSaveSram({ from: offered.gameId, label: hack.fileName, to: hack.checksum });
+  expect((await readEmulatorSave(hack.checksum))?.sram).toEqual(stored.sram);
+  expect((await readEmulatorSave(original.checksum))?.sram).toEqual(stored.sram);
+  expect(await findSavesOfOtherVersions(search)).toEqual([]);
+}, 60_000);

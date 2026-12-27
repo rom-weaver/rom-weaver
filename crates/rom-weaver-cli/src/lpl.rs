@@ -384,6 +384,7 @@ impl CliApp {
             system: args.lpl.system.clone(),
             database_dir: args.lpl.database_dir.clone(),
             exhaustive_database_search: false,
+            hack_links: None,
         })?;
         packs
             .load_database_packs()

@@ -2036,6 +2036,9 @@ pub use identify_command::{
 mod identify_name_search;
 
 mod identify_title_search;
+
+mod identify_hack_links;
+pub use identify_hack_links::{IdentifyHackLink, IdentifyHackLinkKind};
 pub use identify_title_search::{IdentifyTitleSearchMatch, IdentifyTitleSearchResult};
 
 #[path = "identify_builtin.rs"]

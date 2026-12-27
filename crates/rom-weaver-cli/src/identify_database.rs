@@ -124,7 +124,6 @@ pub(super) fn default_database_dir() -> Result<PathBuf> {
 }
 
 /// Convert a platform name to its stable pack file slug.
-#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn slugify_platform(platform: &str) -> String {
     let mut out = String::with_capacity(platform.len());
     let mut pending_dash = false;

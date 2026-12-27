@@ -432,6 +432,8 @@ Native builds only; the browser build reports them as unsupported. Every subcomm
 
 ### Identify result
 
+A match lists pages about the game on ROM hack websites. The text output prints them under `Hack links:`. JSON adds `hack_links` to each match. Each link has a `site`, a `label`, a `url`, and a `kind`. `direct` is a page about that game. `search` is a site search, given when no page is known. The text output leaves the links out of a `--name` search.
+
 The terminal report has the `matched`, `ambiguous`, or `unknown` status. JSON reports put the typed result in `details.identify`. Optional result fields, present when known:
 
 - `quality`: `exact`, `partial`, or `metadata_only`.
