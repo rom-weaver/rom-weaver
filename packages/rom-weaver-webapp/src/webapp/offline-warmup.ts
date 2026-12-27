@@ -81,6 +81,8 @@ type WarmupDetail = { kind: "emulatorjs" | "identify-group"; name: string } | nu
 type WarmupProgress = OfflineReadyState & {
   detail: WarmupDetail;
   unit: string | null;
+  /** Files' worth of the in-flight batch not yet in `cachedFiles`; see {@link offlineInstallPercent}. */
+  partialFiles?: number;
   /** Bytes of the in-flight unit downloaded so far; null outside a download. */
   unitLoadedBytes: number | null;
   /** Expected size of the in-flight unit; null outside a download. */
@@ -863,21 +865,25 @@ const createOfflineWarmup = ({
 
   /** Download callbacks credit cached files through onBytes. Interim math MUST
    * subtract them from its baseline to prevent double counting and percentage overshoot. */
-  const cachedUnitBytes = async (units: WarmupUnit[]): Promise<number> => {
-    let total = 0;
+  /** Weight of the units' files already cached, and how many EmulatorJS files that is. */
+  const cachedUnitState = async (units: WarmupUnit[]): Promise<{ bytes: number; files: number }> => {
+    let bytes = 0;
+    let files = 0;
     if (units.some((unit) => unit.kind === "emulatorjs-file")) {
       const cachedUrls = await cachedRequestUrls(await caches.open(emulatorJsCacheName));
       for (const unit of units) {
-        if (unit.kind === "emulatorjs-file" && cachedUrls.has(emulatorJsAssetUrl(unit.path)))
-          total += installWeight(unit) ?? 0;
+        if (unit.kind === "emulatorjs-file" && cachedUrls.has(emulatorJsAssetUrl(unit.path))) {
+          bytes += installWeight(unit) ?? 0;
+          files += 1;
+        }
       }
     }
     for (const unit of units) {
       if (unit.kind !== "identify-group") continue;
       const cachedUrls = await cachedRequestUrls(await caches.open(identifyOptionalCacheName));
-      total += cachedGroupState(cachedUrls, unit.group).bytes;
+      bytes += cachedGroupState(cachedUrls, unit.group).bytes;
     }
-    return total;
+    return { bytes, files };
   };
 
   const unitLabel = (unit: WarmupUnit) =>
@@ -940,22 +946,28 @@ const createOfflineWarmup = ({
     // Add in-flight bytes to one batch baseline so progress rises during the download.
     let onBytes: ((delta: number) => void) | undefined;
     let onCached: (() => void) | undefined;
+    // Share of each EmulatorJS file in the batch downloaded so far, from 0 to 1.
+    const fileShares = new Map<WarmupUnit, number>();
     let flushInterims = () => Promise.resolve();
     if (onInterim) {
-      const [baseline, batchCachedBytes] = await Promise.all([getReadyState(), cachedUnitBytes(batch)]);
+      const [baseline, batchCached] = await Promise.all([getReadyState(), cachedUnitState(batch)]);
+      // Like the bytes below, the batch's cached files are credited again by their shares.
+      const baseCachedFiles = Math.max(0, baseline.cachedFiles - batchCached.files);
       const detail = unitDetail(batchHead, batch.length);
       const label = unitLabel(batchHead);
       const unitTotalBytes = batch.reduce((sum, batchUnit) => sum + unitBytes(batchUnit), 0);
       // onBytes credits the batch's cached share again. Remove it from the baseline so cachedBytes stays monotonic.
-      const baseCachedBytes = Math.max(0, baseline.cachedBytes - batchCachedBytes);
+      const baseCachedBytes = Math.max(0, baseline.cachedBytes - batchCached.bytes);
       let loadedBytes = 0;
       const progress = createOfflineProgressReporter(
         async () => {
           const unitLoadedBytes = Math.min(loadedBytes, unitTotalBytes || loadedBytes);
+          const batchFiles = [...fileShares.values()].reduce((sum, share) => sum + share, 0);
           return installProgress.record({
             ...baseline,
             cachedBytes: Math.min(baseCachedBytes + unitLoadedBytes, baseline.totalBytes || Number.MAX_SAFE_INTEGER),
             detail,
+            partialFiles: Math.max(0, baseCachedFiles + batchFiles - baseline.cachedFiles),
             ready: false,
             unit: label,
             unitLoadedBytes,
@@ -989,13 +1001,20 @@ const createOfflineWarmup = ({
       // The first update MUST name the unit even before its percentage changes.
       void progress.update();
     }
+    const onFileBytes = (unit: WarmupUnit) =>
+      onBytes &&
+      ((delta: number) => {
+        const weight = unitBytes(unit);
+        fileShares.set(unit, weight > 0 ? Math.min(1, (fileShares.get(unit) ?? 0) + delta / weight) : 0);
+        onBytes(delta);
+      });
     // Remove completed files by identity because a priority bump can replace or reorder the live queue.
     const failedUnits: WarmupUnit[] = [];
     try {
       const results = await settleWithConcurrency(batch, emulatorJsBatchSize, async (batchUnit) => {
         try {
           if (batchUnit.kind === "emulatorjs-file") {
-            const stored = await downloadEmulatorJsFile(batchUnit, onBytes);
+            const stored = await downloadEmulatorJsFile(batchUnit, onFileBytes(batchUnit));
             onCached?.();
             if (stored && queue) queue = queue.filter((candidate) => candidate !== batchUnit);
           } else {

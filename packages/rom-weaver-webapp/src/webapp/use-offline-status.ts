@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { OfflineWarmupDisplayProgress, RuntimeState } from "./components/shell.tsx";
 import { isReactWebappDevelopmentMode } from "./development-defaults.ts";
 import { logLaunchPaintTiming } from "./pwa/launch-paint-timing.ts";
 import {
   createOfflineWarmupProgressGate,
+  getInitialOfflineCopyState,
   getOfflineCopyState,
   listenForOfflinePrecacheProgress,
   listenForServiceWorkerLog,
@@ -11,7 +12,10 @@ import {
   queryOfflineReadyState,
   readInitialOfflineReady,
   scheduleOfflineWarmup,
+  subscribeOfflineCopyState,
 } from "./pwa/offline-warmup-client.ts";
+import { offlineInstallPercent } from "./pwa/offline-install-percent.ts";
+import { useCountingPercent } from "./use-counting-percent.ts";
 
 /** Offline warm-up progress plus the development-only runtime-state preview. */
 const useOfflineStatus = () => {
@@ -27,8 +31,19 @@ const useOfflineStatus = () => {
     setPreviewRuntimeState(state);
     setPreviewUpdateDismissed(false);
   }, []);
+  const { enabled } = useSyncExternalStore(subscribeOfflineCopyState, getOfflineCopyState, getInitialOfflineCopyState);
+  const isInstalling = enabled && offlineProgress !== null && !offlineProgress.ready;
+  // The totals name the install: they change when the person picks other databases.
+  const displayPercent = useCountingPercent(
+    isInstalling ? offlineInstallPercent(offlineProgress) : null,
+    `${offlineProgress?.totalBytes}:${offlineProgress?.totalFiles}`,
+  );
+  const shownProgress = useMemo(
+    () => offlineProgress && { ...offlineProgress, displayPercent },
+    [offlineProgress, displayPercent],
+  );
   const previewOfflineProgress =
-    previewRuntimeState === "installing" ? { cachedBytes: 40, ready: false, totalBytes: 100 } : offlineProgress;
+    previewRuntimeState === "installing" ? { cachedBytes: 40, ready: false, totalBytes: 100 } : shownProgress;
   const onWarmupProgress = useCallback((progress: OfflineWarmupDisplayProgress) => {
     const next = { ...progress, ready: getOfflineCopyState().enabled && progress.ready };
     setOfflineProgress(next);
