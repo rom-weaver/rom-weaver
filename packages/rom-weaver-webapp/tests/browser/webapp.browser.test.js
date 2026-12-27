@@ -796,6 +796,30 @@ test("mobile Docs docks one docs bar on the workflow dock and opens everything f
   await page.viewport(1280, 900);
 });
 
+test("the Menu search bar stays clear of the tiles and the dock above the keyboard", async () => {
+  await page.viewport(390, 844);
+  mountWebappRoot({ initialView: "home" });
+  const sheet = await openMenuSheet();
+  const { style } = document.documentElement;
+  const edges = (selector) => sheet.querySelector(selector).getBoundingClientRect();
+  const expectClear = () => {
+    expect(edges(".menu-sheet-body").bottom).toBeLessThanOrEqual(edges(".find-palette").top + 0.5);
+    expect(edges(".find-box").top).toBeGreaterThan(edges(".find-palette").top);
+  };
+  expectClear();
+  try {
+    // An iOS pan leaves an inset smaller than the dock.
+    style.setProperty("--keyboard-inset", "20px");
+    style.setProperty("--keyboard-view-height", "460px");
+    expect(sheet.getBoundingClientRect().bottom).toBeCloseTo(window.innerHeight - 20, 0);
+    expect(sheet.getBoundingClientRect().height).toBeLessThanOrEqual(460.5);
+    expectClear();
+  } finally {
+    style.removeProperty("--keyboard-inset");
+    style.removeProperty("--keyboard-view-height");
+  }
+});
+
 const dropOnPage = async (fileName) => {
   await waitForPageDrops();
   const transfer = new DataTransfer();

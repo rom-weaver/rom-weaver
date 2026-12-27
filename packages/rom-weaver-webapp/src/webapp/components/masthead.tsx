@@ -42,6 +42,9 @@ import {
   useHydratedServiceWorkerStatus,
 } from "./runtime-status.tsx";
 
+/* Browser toolbars take less than this from the visual viewport; keyboards take more. */
+const KEYBOARD_MIN_HEIGHT = 120;
+
 /** The extra name and dot a control labelled `name` carries while unread news waits. */
 const newsMark = (hasNews: boolean, localizer: Localizer, name: string) =>
   hasNews ? { mark: <NewsDot />, title: localizer.message("ui.update.newSinceLastVisit", { name }) } : undefined;
@@ -359,14 +362,26 @@ const Masthead = ({
 
   /* The on-screen keyboard covers the dock without resizing the layout
      viewport on iOS, so the sheet reads the visual viewport and sits on top of
-     the keyboard instead of behind it. */
+     the keyboard instead of behind it. iOS also pans the page, so
+     the inset can be smaller than the dock. */
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!(menuOpen && viewport)) return undefined;
     const root = document.documentElement;
+    const clear = () => {
+      root.style.removeProperty("--keyboard-inset");
+      root.style.removeProperty("--keyboard-view-height");
+    };
     const update = () => {
-      const covered = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      const layoutHeight = Math.max(window.innerHeight, root.clientHeight);
+      // Scale cancels pinch zoom, which shrinks the visual viewport as well.
+      if (layoutHeight - viewport.height * viewport.scale < KEYBOARD_MIN_HEIGHT) {
+        clear();
+        return;
+      }
+      const covered = Math.max(0, layoutHeight - viewport.height - viewport.offsetTop);
       root.style.setProperty("--keyboard-inset", `${Math.round(covered)}px`);
+      root.style.setProperty("--keyboard-view-height", `${Math.round(viewport.height)}px`);
     };
     update();
     viewport.addEventListener("resize", update);
@@ -374,7 +389,7 @@ const Masthead = ({
     return () => {
       viewport.removeEventListener("resize", update);
       viewport.removeEventListener("scroll", update);
-      root.style.removeProperty("--keyboard-inset");
+      clear();
     };
   }, [menuOpen]);
 

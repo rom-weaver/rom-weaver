@@ -211,24 +211,53 @@
   }
 }
 /* Find inside the phone's Menu sheet: the sheet supplies the frame and the
-   position, so the box is a plain strip at the sheet's foot. */
+   position. The filled, outlined box stands out from the tiles that scroll
+   behind its bar. */
 .rw-app .find-palette.is-embedded {
   position: static;
-  flex: 0 1 auto;
+  flex: none;
   flex-direction: column-reverse;
   inline-size: auto;
   block-size: auto;
   min-block-size: 0;
   max-block-size: none;
-  padding: 0 var(--sp-s);
-  background: transparent;
+  padding: var(--sp-s);
+  background: var(--plate);
   border: 0;
+  border-block-start: 1px solid var(--seam-strong);
   border-radius: 0;
   box-shadow: none;
   transform: none;
   animation: none;
 }
+/* Only a result list gives up height; the bare bar would slide over the tiles.
+   With a query, only the palette shows, so the sheet's top edge and corners
+   show. */
+.rw-app .find-palette.is-embedded[data-has-query] {
+  flex-shrink: 1;
+  background: transparent;
+  border-block-start: 0;
+}
+.rw-app .find-palette.is-embedded .find-box {
+  gap: 10px;
+  padding: 0 12px;
+  background: color-mix(in oklab, var(--thread) 8%, var(--plate));
+  border: 2px solid var(--thread);
+  border-radius: var(--r-s);
+}
+.rw-app .find-palette.is-embedded .find-box:focus-within {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--thread) 28%, transparent);
+}
+.rw-app .find-palette.is-embedded .find-box svg {
+  width: 20px;
+  height: 20px;
+  color: var(--thread-text);
+}
 /* The long hint ends in an ellipsis, not a mid-word cut. */
 .rw-app .find-palette.is-embedded .find-input {
   text-overflow: ellipsis;
+}
+.rw-app .find-palette.is-embedded .find-input::placeholder {
+  color: var(--ink-2);
+  opacity: 1;
 }
