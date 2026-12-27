@@ -36,6 +36,7 @@ import {
 } from "./emulator-session-store.ts";
 import { createEmulatorDocument, createEmulatorGameIdentity } from "./components/emulator-document.ts";
 import { createEmulatorGameUrl, revokeEmulatorGameUrl } from "./emulator-game-urls.ts";
+import { EmulatorPlayerBar } from "./emulator-player-bar.tsx";
 import {
   convertPlayerSave,
   hasSaveFile,
@@ -673,10 +674,6 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   loadedGameRef.current = currentGame && currentIdentity ? { game: currentGame, identity: currentIdentity } : undefined;
   // A ref, because a language change MUST NOT register the running player again.
   const localizerRef = useLatestRef(localizer);
-  const attachPlayerFrame = useCallback((frame: HTMLDivElement | null) => {
-    playerFrameRef.current = frame;
-    setPlayerFrame(frame);
-  }, []);
   const registerPlayerFrame = useCallback(
     (frame: HTMLIFrameElement | null) => {
       iframeRef.current = frame;
@@ -824,10 +821,14 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   } else if (saveLoadStatus === "failed") {
     saveLoadMessage = "EmulatorJS could not load the save bytes. Try a save made by this game.";
   }
+  // Bumped to mount a fresh player for a setting the core reads only as it starts.
+  const [playerRestarts, setPlayerRestarts] = useState(0);
+  const restartPlayer = useCallback(() => setPlayerRestarts((count) => count + 1), []);
   const [gameUrlState, setGameUrlState] = useState<{
     blob: Blob;
     msu1Files?: Record<string, string>;
     pack: typeof msu1Pack;
+    restarts: number;
     revision: number;
     url: string;
   } | null>(null);
@@ -844,16 +845,24 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     const url = createEmulatorGameUrl(currentBlob);
     const msu1Files =
       sidecars && Object.fromEntries(sidecars.map(({ name, source }) => [`/${name}`, createEmulatorGameUrl(source)]));
-    setGameUrlState({ blob: currentBlob, msu1Files, pack: msu1Pack, revision: savePreviewRevision, url });
+    setGameUrlState({
+      blob: currentBlob,
+      msu1Files,
+      pack: msu1Pack,
+      restarts: playerRestarts,
+      revision: savePreviewRevision,
+      url,
+    });
     return () => {
       revokeEmulatorGameUrl(url);
       for (const source of Object.values(msu1Files ?? {})) revokeEmulatorGameUrl(source);
     };
-  }, [currentBlob, msu1Pack, pendingMsu1Files, savePreviewRevision]);
+  }, [currentBlob, msu1Pack, pendingMsu1Files, playerRestarts, savePreviewRevision]);
   const gameUrl =
     !pendingMsu1Files &&
     gameUrlState?.blob === currentBlob &&
     gameUrlState.pack === msu1Pack &&
+    gameUrlState.restarts === playerRestarts &&
     gameUrlState.revision === savePreviewRevision
       ? gameUrlState.url
       : null;
@@ -1279,6 +1288,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
 
   const workflowEmpty = !(currentGame || busy);
   const showPlayer = Boolean(currentGame);
+  const playerKey = `${currentGame?.id}:${gameUrl}:${savePreviewRevision}`;
   const showSaveNotice = showPlayer && saveNotice !== undefined && saveNotice.saveId === saveId;
   const sampleTutorialReady = !sampleLoading && currentGame?.fileName === TEST_SAMPLE_ASSET;
 
@@ -1625,45 +1635,45 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
               {canPlay && currentGame && currentCore && gameUrl && currentIdentity ? (
                 <dialog className="emulator-fullscreen-dialog" ref={fullscreenDialogRef}>
                   <div
-                    className={[
-                      "emulator-player-frame",
-                      pseudoFullscreen ? "is-pseudo-fullscreen" : "",
-                      currentCore === PS2_CORE ? "has-two-sticks" : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
-                    ref={attachPlayerFrame}
-                    style={{ "--emulator-aspect": getEmulatorJsAspectRatio(currentCore) } as CSSProperties}
+                    className={join("emulator-player-shell", pseudoFullscreen && "is-pseudo-fullscreen")}
+                    ref={playerFrameRef}
                   >
-                    <iframe
-                      allow="autoplay; fullscreen; gamepad"
-                      allowFullScreen
-                      key={`${currentGame.id}:${gameUrl}:${currentGame.savePreviewRevision ?? 0}`}
-                      // The view can be hidden before the player exists to hear about it.
-                      onLoad={sendVisibility}
-                      ref={registerPlayerFrame}
-                      referrerPolicy="no-referrer"
-                      srcDoc={createEmulatorDocument(dataUrl, gameUrl, currentIdentity.gameName, currentCore, {
-                        gameId: currentIdentity.gameId,
-                        saveId: currentIdentity.saveId,
-                        gameLabel: currentGame.fileName,
-                        biosUrl: emulatorBiosUrl(currentCore, fdsStart === "fds-bios"),
-                        systemZipUrl: emulatorSystemZipUrl(currentCore),
-                        msu1Files: gameUrlState?.msu1Files,
-                        wii: isWiiPlatform(currentGame.platform),
-                      })}
-                      title={`EmulatorJS test for ${currentGame.fileName}`}
+                    <div
+                      className={join("emulator-player-frame", currentCore === PS2_CORE && "has-two-sticks")}
+                      ref={setPlayerFrame}
+                      style={{ "--emulator-aspect": getEmulatorJsAspectRatio(currentCore) } as CSSProperties}
+                    >
+                      <iframe
+                        allow="autoplay; fullscreen; gamepad"
+                        allowFullScreen
+                        key={playerKey}
+                        // The view can be hidden before the player exists to hear about it.
+                        onLoad={sendVisibility}
+                        ref={registerPlayerFrame}
+                        referrerPolicy="no-referrer"
+                        srcDoc={createEmulatorDocument(dataUrl, gameUrl, currentIdentity.gameName, currentCore, {
+                          gameId: currentIdentity.gameId,
+                          saveId: currentIdentity.saveId,
+                          gameLabel: currentGame.fileName,
+                          biosUrl: emulatorBiosUrl(currentCore, fdsStart === "fds-bios"),
+                          systemZipUrl: emulatorSystemZipUrl(currentCore),
+                          msu1Files: gameUrlState?.msu1Files,
+                          wii: isWiiPlatform(currentGame.platform),
+                        })}
+                        title={`EmulatorJS test for ${currentGame.fileName}`}
+                      />
+                    </div>
+                    <EmulatorPlayerBar
+                      fileName={currentGame.fileName}
+                      frameRef={iframeRef}
+                      fullscreen={fullscreen || pseudoFullscreen}
+                      key={playerKey}
+                      onBeforeRestartPlayer={() => prepareEmulatorAudioContext(currentIdentity.gameName)}
+                      onRestartPlayer={restartPlayer}
+                      onExitFullscreen={toggleFullscreen}
+                      saveId={currentIdentity.saveId}
+                      storageEnabled={settings.emulatorSaveStorageEnabled !== false}
                     />
-                    {pseudoFullscreen ? (
-                      <button
-                        aria-label="Exit fullscreen"
-                        className="btn ghost slim emulator-pseudo-exit"
-                        onClick={() => setPseudoFullscreen(false)}
-                        type="button"
-                      >
-                        <Minimize aria-hidden="true" />
-                      </button>
-                    ) : null}
                   </div>
                 </dialog>
               ) : (

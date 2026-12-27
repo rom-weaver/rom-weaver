@@ -1,5 +1,5 @@
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
-import { createEmulatorSaveExport, listEmulatorSaves } from "./emulator-saves.ts";
+import { createEmulatorSaveExport, listEmulatorSaves, loadEmulatorSaveSlots } from "./emulator-saves.ts";
 
 type EmulatorSaveExport = {
   blob: Blob;
@@ -35,10 +35,12 @@ const compressEmulatorSaveExport = async (source: EmulatorSaveExport): Promise<E
 const exportAllEmulatorSaves = async (): Promise<EmulatorSaveExport> => {
   const saves = await listEmulatorSaves();
   if (!saves.length) throw new Error("There are no emulator saves to export.");
-  const sources = saves.map((save) => ({
-    ...createEmulatorSaveExport(save, save.gameId),
-    fileName: `${save.gameId}.rw-emulator-save.json`,
-  }));
+  const sources = await Promise.all(
+    saves.map(async (save) => ({
+      ...createEmulatorSaveExport(await loadEmulatorSaveSlots(save), save.gameId),
+      fileName: `${save.gameId}.rw-emulator-save.json`,
+    })),
+  );
   return compressSaveExports(sources, "rom-weaver-all-saves.zip");
 };
 

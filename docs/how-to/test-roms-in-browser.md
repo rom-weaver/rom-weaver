@@ -42,7 +42,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 1. Open [ROM Emulator](https://rom-weaver.com/rom-emulator).
 2. Drop a ROM onto **Load a game**, or select that area to choose a file.
 3. If the player shows **START GAME**, select it. Touch devices can require this tap before playback starts.
-4. Use the controls inside the emulator player.
+4. Use the control bar under the game, or above it on a touch device. **Menu** pauses the game and opens its sections: **Game**, **Saves**, **Settings**, **Controls**, and **Cheats**. Select **Resume** to go back.
 
 You can also add a ZIP or 7z archive. rom-weaver shows the extraction progress, then opens a supported ROM from the archive.
 
@@ -60,7 +60,7 @@ PlayStation 2 games run on the bundled [OpenPS2BIOS](https://github.com/rom-weav
 
 Saturn games run on the bundled [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios) BIOS. Earlier versions of rom-weaver used the emulator's built-in BIOS emulation instead, so a save state made with one of them may not resume correctly.
 
-Saturn games start with the 4 MB RAM expansion cartridge inserted, because some games need it to boot. If a game misbehaves with it, open the emulator's settings, choose **Backend Core Options**, set **yabause addon cartridge** to `none`, then reload the page and start the game again. The emulator's **Restart** button keeps the cartridge. The browser remembers the choice for that game. In-game saves keep working, but loading a save state never restores the cartridge's memory, so a game that uses the cartridge can show broken graphics or freeze after you load one.
+Saturn games start with the 4 MB RAM expansion cartridge inserted, because some games need it to boot. If a game misbehaves with it, select **Menu**, then **Settings**, open **Core Options**, set **yabause addon cartridge** to `none`, then reload the page and start the game again. The **Restart** button keeps the cartridge. The browser remembers the choice for that game. In-game saves keep working, but loading a save state never restores the cartridge's memory, so a game that uses the cartridge can show broken graphics or freeze after you load one.
 
 [Browser emulator support](../reference/formats.md#browser-emulator-support) lists the platforms with bundled cores.
 
@@ -145,13 +145,17 @@ A paused game larger than 128 MiB, such as a disc image, closes when another act
 
 ## Use saves and fullscreen
 
-Use the emulator menu to create a save state or save the game's SRAM. rom-weaver stores the save bytes in this browser.
+Select **Saves** in the player bar, then **Save** on a slot, to store a save state. Select **Load** on the slot to return to it. Each game has nine slots. The emulator's state hotkeys use the same slots.
+
+rom-weaver stores the game's in-game save (SRAM) as you play. To store it at once, select **Menu**, then **Store in-game save now**. Save states and SRAM stay in this browser.
+
+To use rewind, select **Menu**, then **Turn rewind on**, and confirm the restart. A rewind button appears in the player bar. Hold it to go back.
 
 Each save uses the ROM's SHA-1 checksum as its identity. The record also stores the file name as a display name. Thus, the same ROM finds its save after you rename the file. A PlayStation, Saturn, or GameCube disc also finds its save after you compress or extract it, for example from BIN to CHD or from ISO to RVZ. See [Browser save IDs](../reference/formats.md#browser-save-ids) for the formats that share a save.
 
 The panel above EmulatorJS shows the current file name and complete SHA-1, or the save ID of a disc. **Saves & storage** shows the same value as a ROM fingerprint. You only need these values when you troubleshoot a save mismatch.
 
-Use the fullscreen button above the player to enter or leave fullscreen. On iPhone and iPad, the button uses a full-viewport player because Safari does not offer fullscreen for this type of content.
+Use the fullscreen button above the player to enter fullscreen. The player bar stays on screen, with a button to leave. On iPhone and iPad, the button uses a full-viewport player because Safari does not offer fullscreen for this type of content.
 
 ### Start a hack with the original game's save
 
@@ -197,7 +201,7 @@ If a save cannot be converted for the loaded game, the game starts without it an
 Export a save before you clear browser data or move to another browser.
 
 1. Load the ROM on the [ROM Emulator page](https://rom-weaver.com/rom-emulator).
-2. Create a save state or save the game's SRAM from the emulator menu.
+2. Create a save state from the player bar, or save inside the game.
 3. Open **Settings**, then select **Saves & storage**.
 4. Find the ROM under **Emulator saves**.
 5. Select **Export** and keep the downloaded ZIP file.
@@ -209,7 +213,7 @@ Restore the save in a browser that has the same ROM:
 3. Choose the exported rom-weaver ZIP file, then select **Import**.
 4. Confirm that the ROM name and SHA-1 appear under **Emulator saves**.
 5. Load the same ROM in the Emulator.
-6. In-game SRAM loads automatically; for a save state, select **Load State** from the emulator menu.
+6. In-game SRAM loads automatically; for a save state, select **Saves** in the player bar, then **Load** on its slot.
 
 **Saves & storage** also accepts the older uncompressed JSON export.
 
@@ -229,8 +233,8 @@ To import a raw SRAM or save-state file:
 
 1. Open **Settings**, then select **Saves & storage**.
 2. Select **Import save**.
-3. Choose the file exported by the emulator settings.
-4. Select **SRAM** or **Save state**.
+3. Choose the raw SRAM or save-state file.
+4. Select **SRAM** or **Save state**. For a save state, choose its slot.
 5. Enter the ROM's 40-character SHA-1, or the save ID that the Emulator shows for a disc.
 6. Select **Import**. A save whose extension names its system, such as `.dsv` or `.eep`, is converted first.
 

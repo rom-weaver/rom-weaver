@@ -1186,6 +1186,17 @@ describe("copies between versions of a game", () => {
     return copied as EmulatorSaveCopy;
   };
 
+  it("keeps the save-state slots that the game filled after a copy when it undoes the copy", async () => {
+    const slots = [{ key: "slot-2", savedAt: 6, size: 1, slot: 2 }];
+    for (const before of [[saveOf(hack, { sram: new Uint8Array([8, 9]) })], []]) {
+      const database = seed(saveOf(original), ...before);
+      const copied = await copyOver();
+      database.seed(hack, { ...(database.stored(hack) as EmulatorSaveRecord), slots });
+      await undoEmulatorSaveCopy(copied);
+      expect(database.stored(hack)).toMatchObject({ gameId: hack, slots });
+    }
+  });
+
   it("undoes a copy, with the save state that the game made since", async () => {
     const state = new Uint8Array([6]);
     const own = saveOf(hack, { sram: new Uint8Array([8, 9]) });

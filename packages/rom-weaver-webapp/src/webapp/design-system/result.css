@@ -277,6 +277,14 @@
 /**
  * The core aspect ratio determines player width at the bounded viewport-relative height.
  */
+/* The player and its control bar, which is also the element that goes fullscreen. */
+.rw-app .emulator-player-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  background: #000;
+}
 .rw-app .emulator-player-frame {
   position: relative;
   box-sizing: content-box;
@@ -309,14 +317,9 @@
     --emulator-controls-band: 300px;
   }
 }
-.rw-app .emulator-player-frame:fullscreen {
-  block-size: 100%;
-  aspect-ratio: auto;
-  padding-block-end: 0;
-}
 /**
  * The dialog provides a viewport-filling fallback when native element fullscreen is unavailable.
- * It includes an exit control because the normal header sits behind it.
+ * The player bar carries an exit control because the normal header sits behind it.
  */
 .rw-app .emulator-fullscreen-dialog {
   display: contents;
@@ -337,28 +340,36 @@
 .rw-app .emulator-fullscreen-dialog::backdrop {
   background: #000;
 }
-.rw-app .emulator-player-frame.is-pseudo-fullscreen {
+.rw-app .emulator-player-shell:fullscreen {
+  block-size: 100%;
+}
+.rw-app .emulator-player-shell.is-pseudo-fullscreen {
   box-sizing: border-box;
   width: 100%;
   height: 100%;
+}
+.rw-app .emulator-player-shell:fullscreen .emulator-player-frame,
+.rw-app .emulator-player-shell:fullscreen .emulator-player-frame.has-two-sticks {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  width: 100%;
+  block-size: auto;
   min-height: 0;
   max-height: none;
   aspect-ratio: auto;
   padding-block-end: 0;
 }
-/* Start side: the core parks its own menu button in the end corner. */
-.rw-app .emulator-pseudo-exit {
-  position: absolute;
-  inset-block-start: max(var(--sp-s), env(safe-area-inset-top));
-  inset-inline-start: max(var(--sp-s), env(safe-area-inset-left));
-  z-index: 1;
-  inline-size: 30px;
-  padding-inline: 0;
-  background: var(--plate);
-}
-.rw-app .emulator-pseudo-exit svg {
-  width: 15px;
-  height: 15px;
+/* A separate rule: a browser without `:fullscreen` would drop a selector list that names it.
+   The margins keep the on-screen gamepad out from under a sideways phone's notch. */
+.rw-app .emulator-player-shell.is-pseudo-fullscreen .emulator-player-frame {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  block-size: auto;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: auto;
+  padding-block-end: 0;
+  margin-inline: var(--safe-l) var(--safe-r);
 }
 /* Absolute so the frame's reserved band counts as emulator surface, not padding. */
 .rw-app .emulator-player-frame iframe {
@@ -368,6 +379,88 @@
   width: 100%;
   height: 100%;
   border: 0;
+}
+/* The player's controls: a strip of the card's own plate, on a seam against the picture. Its width, not the
+   window's, decides what fits, because the card shares the page with the sidebar. */
+.rw-app .emulator-bar {
+  display: flex;
+  gap: var(--sp-xs);
+  align-items: center;
+  min-inline-size: 0;
+  padding: var(--sp-xs) var(--sp-s);
+  container: emulator-bar / inline-size;
+  background: var(--plate-2);
+  border-block-start: 1px solid var(--seam);
+}
+/* On touch the bar sits above the picture, away from the thumbs on the virtual gamepad. */
+@media (pointer: coarse) {
+  .rw-app .emulator-bar {
+    order: -1;
+    border-block-start: 0;
+    border-block-end: 1px solid var(--seam);
+  }
+}
+/* A phone held sideways has little height, so the bar gives some of its own to the picture. */
+@media (max-height: 520px) {
+  .rw-app .emulator-bar {
+    --ctl: 44px;
+    padding-block: var(--sp-2xs);
+  }
+}
+.rw-app .emulator-player-shell:fullscreen .emulator-bar {
+  padding-block-start: max(var(--sp-xs), var(--safe-t));
+  padding-inline: max(var(--sp-s), var(--safe-l)) max(var(--sp-s), var(--safe-r));
+}
+.rw-app .emulator-player-shell.is-pseudo-fullscreen .emulator-bar {
+  padding-block-start: max(var(--sp-xs), var(--safe-t));
+  padding-inline: max(var(--sp-s), var(--safe-l)) max(var(--sp-s), var(--safe-r));
+}
+/* A press held on rewind must not select text or open the callout. */
+.rw-app .emulator-bar-btn {
+  flex: none;
+  min-inline-size: 44px;
+  padding-inline: var(--sp-s);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.rw-app .emulator-bar-btn svg {
+  width: 17px;
+  height: 17px;
+}
+.rw-app .emulator-bar-btn[aria-pressed="true"] {
+  color: var(--thread-text);
+  background: color-mix(in oklab, var(--thread) 16%, transparent);
+  border-color: color-mix(in oklab, var(--thread) 42%, var(--seam-strong));
+}
+.rw-app .emulator-bar-space {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.76rem;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.rw-app .emulator-bar-volume {
+  inline-size: 72px;
+}
+/* A narrow bar keeps play, speed, saves and the menu; the rest is in the menu. */
+@container emulator-bar (max-width: 36rem) {
+  .rw-app .emulator-bar > .is-wide {
+    display: none;
+  }
+}
+@container emulator-bar (max-width: 28rem) {
+  .rw-app .emulator-bar-btn:not(.emulator-bar-menu) .emulator-bar-text {
+    display: none;
+  }
+}
+@container emulator-bar (max-width: 21rem) {
+  .rw-app .emulator-bar-text {
+    display: none;
+  }
 }
 .rw-app .emulator-player-loading {
   min-height: 116px;
