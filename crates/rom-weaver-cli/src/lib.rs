@@ -2036,6 +2036,9 @@ mod identify_name_search;
 mod identify_title_search;
 pub use identify_title_search::{IdentifyTitleSearchMatch, IdentifyTitleSearchResult};
 
+#[cfg(not(target_arch = "wasm32"))]
+mod builtin_data;
+
 #[path = "identify_builtin.rs"]
 mod identify_builtin;
 

@@ -201,6 +201,14 @@ else
   echo "rom-weaver: CLI documentation asset unavailable; installed the binary only" >&2
 fi
 
+# The emulator runtime that `rom-weaver test` needs is large, so it is opt-in.
+if [ "${ROM_WEAVER_WITH_EMULATOR:-0}" = 1 ]; then
+  if ! "$install_dir/rom-weaver" emulator install; then
+    echo "rom-weaver: the emulator runtime was not installed" >&2
+    echo "rom-weaver: run \`rom-weaver emulator install\` to try again" >&2
+  fi
+fi
+
 case ":$PATH:" in
   *":$install_dir:"*) echo "Run: rom-weaver --help" ;;
   *)

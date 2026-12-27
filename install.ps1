@@ -223,6 +223,20 @@ try {
   Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+# The emulator runtime that `rom-weaver test` needs is large, so it is opt-in.
+if ($env:ROM_WEAVER_WITH_EMULATOR -eq '1') {
+  $emulatorInstalled = $false
+  try {
+    & $target emulator install
+    $emulatorInstalled = $LASTEXITCODE -eq 0
+  } catch {
+    Write-Warning $_.Exception.Message
+  }
+  if (-not $emulatorInstalled) {
+    Write-Warning "the emulator runtime was not installed; run 'rom-weaver emulator install' to try again"
+  }
+}
+
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 if (@($userPath -split ';') -contains $installDir) {
   Write-Host 'Run: rom-weaver --help'

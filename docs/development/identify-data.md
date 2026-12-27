@@ -104,7 +104,9 @@ An identify run that needs a pack outside the installed groups fetches that sing
 
 Release archives, npm platform packages, Homebrew, Scoop, and container images install the same static tree under `share/rom-weaver/identify/v1`. The CLI decompresses only the packs it reads.
 
-The default `bundled-identify-data` feature enables the packaged default data. Builds without it ignore packaged packs.
+Release binaries also compile a tree in. `build-identify-release-data.mjs` writes `target/identify-release/builtin/`, which holds every system, optional groups included, and `crates/rom-weaver-cli/build.rs` embeds the tree `ROM_WEAVER_BUILTIN_IDENTIFY_DIR` names. A build without that variable, such as `cargo install`, embeds nothing. The CLI reads a per-user `full-v1/` install first, then the built-in tree, then the tree beside the executable. A `full-v1/` install that another release wrote is read last.
+
+The default `bundled-identify-data` feature enables the built-in and packaged data. Builds without it ignore both.
 
 `database install-group` downloads or imports one optional group. It merges the group into the local database. It does not remove other installed groups.
 

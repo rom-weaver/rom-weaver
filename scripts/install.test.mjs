@@ -612,3 +612,29 @@ for (const strict of [false, true]) {
     });
   });
 }
+
+// A binary stand-in that logs its arguments, so a test can see what the
+// installer ran. `status` is what it exits with.
+const createRecordingBinaryArchive = (directory, status) => {
+  const source = join(directory, "recording-source");
+  mkdirSync(source, { recursive: true });
+  writeExecutable(join(source, "rom-weaver"), `#!/bin/sh\necho "$@" >> "$HOME/binary.log"\nexit ${status}\n`);
+  execFileSync("tar", ["-czf", join(directory, "binary-asset.tar.gz"), "-C", source, "rom-weaver"]);
+};
+
+for (const [name, environment, status, expected] of [
+  ["leaves the emulator runtime out unless asked", {}, 0, ""],
+  ["installs the emulator runtime when asked", { ROM_WEAVER_WITH_EMULATOR: "1" }, 0, "emulator install\n"],
+  ["keeps the install when the emulator runtime fails", { ROM_WEAVER_WITH_EMULATOR: "1" }, 1, "emulator install\n"],
+]) {
+  test(name, () => {
+    withInstall({}, (directory, bin) => {
+      createRecordingBinaryArchive(directory, status);
+      const output = runInstall(directory, bin, environment);
+      const log = join(directory, "binary.log");
+      assert.equal(existsSync(log) ? readFileSync(log, "utf8") : "", expected);
+      assert.equal(/emulator runtime was not installed/.test(output), status !== 0);
+      assert.match(output, /Installed rom-weaver to/);
+    });
+  });
+}

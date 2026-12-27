@@ -393,7 +393,7 @@ Installed packs live in one directory. The default is the per-user data director
 
 ### `setup`
 
-`rom-weaver setup` installs the identify packs and the cheat shards into the directory above, downloading them from this version's GitHub release. It is for installs that ship only the executable - `cargo install`, `cargo binstall`, and `mise`; Homebrew, scoop, npm, the install scripts, and the Docker image place that data beside the binary already. `setup` checks the user-installed `full-v1/` database; data beside the executable does not satisfy that check.
+`rom-weaver setup` installs the identify packs and the cheat shards into the directory above, downloading them from this version's GitHub release. It is for source builds such as `cargo install`. Release binaries have this data built in, so there `setup` downloads nothing unless you pass `--force` or `--from`. A per-user copy that another release installed is replaced, not reported as current. `setup` checks the user-installed `full-v1/` database; data beside the executable does not satisfy that check.
 
 - `--database-dir DIR` installs somewhere other than the per-user data directory.
 - `--from ARCHIVE` installs a local `rom-weaver-identify-data.tar.br` and makes no network request. Its packs are verified against the index it carries. This check does not establish that the archive came from the same release as the CLI.

@@ -174,10 +174,10 @@ pub(super) struct IdentifyPackProvider {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn read_catalog(path: Option<PathBuf>) -> Result<Option<IdentifyCatalog>> {
-    let Some(path) = path.filter(|path| path.is_file()) else {
+    let Some(path) = path.filter(|path| crate::builtin_data::is_file(path)) else {
         return Ok(None);
     };
-    let bytes = fs::read(&path).map_err(|error| {
+    let bytes = crate::builtin_data::read(&path).map_err(|error| {
         RomWeaverError::Validation(format!(
             "failed to read identify catalog `{}`: {error}",
             path.display()
@@ -1066,8 +1066,20 @@ impl CliApp {
         // An explicit `--from` states the intent to install that archive, so it
         // replaces an existing database the way `--force` does.
         let reinstall = force || from.is_some();
-        let (packs, label, installed_now) = match installed {
-            Some(packs) if !reinstall => (
+        let builtin = super::identify_builtin::builtin_packs().filter(|_| !reinstall);
+        // A copy that another release wrote is replaced, not reported as current.
+        let installed = installed
+            .filter(|_| !super::identify_builtin::user_database_is_outdated(&database_dir));
+        let (packs, label, installed_now) = match (builtin, installed) {
+            (Some(packs), _) => (
+                packs,
+                format!(
+                    "identify database is built in ({packs} pack(s), libretro-database data, \
+                     CC-BY-SA-4.0); nothing to download"
+                ),
+                false,
+            ),
+            (None, Some(packs)) if !reinstall => (
                 packs,
                 format!("identify database already installed ({packs} pack(s))"),
                 false,
@@ -1090,6 +1102,7 @@ impl CliApp {
             "database_dir": database_dir.to_string_lossy(),
             "packs": packs,
             "downloaded": installed_now && from.is_none(),
+            "built_in": builtin.is_some(),
             "version": env!("CARGO_PKG_VERSION"),
         }));
         Ok(report)

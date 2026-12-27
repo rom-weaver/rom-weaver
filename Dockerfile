@@ -58,7 +58,7 @@ COPY crates/rom-weaver-containers/libarchive/ crates/rom-weaver-containers/libar
 COPY crates/rom-weaver-containers/lzma-sdk/ crates/rom-weaver-containers/lzma-sdk/
 COPY crates/rom-weaver-containers/vendor-patches/ crates/rom-weaver-containers/vendor-patches/
 COPY crates/rom-weaver-patches/Cargo.toml crates/rom-weaver-patches/
-COPY crates/rom-weaver-cli/Cargo.toml crates/rom-weaver-cli/
+COPY crates/rom-weaver-cli/Cargo.toml crates/rom-weaver-cli/build.rs crates/rom-weaver-cli/
 
 RUN for file in \
         crates/rom-weaver-checksum/src/lib.rs \

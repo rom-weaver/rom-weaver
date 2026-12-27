@@ -30,18 +30,19 @@ Every method here installs a binary built for the release: macOS arm64 and x86-6
 
 The macOS builds need macOS 11 or later. The install script, Homebrew, and npm use the static musl builds on Linux, which need no particular C library. The x86-64 GNU archive on the [release page](https://github.com/rom-weaver/rom-weaver/releases) needs glibc 2.39 or later.
 
-Some install methods deliver only the executable, so two extra steps finish them: `rom-weaver man --install` for the manpages, and `rom-weaver setup` for the identify and cheat databases. `identify` and cheat baking read that data; other operations can also use it for title lookup and weave checks. Raw cheat codes supplied with `--code` do not need the database.
+Release binaries have the identify and cheat databases built in. Some install methods deliver only the executable, so `rom-weaver man --install` adds the manpages. A source build has no built-in data and needs `rom-weaver setup`. `identify` and cheat baking read that data; other operations can also use it for title lookup and weave checks. Raw cheat codes supplied with `--code` do not need the database.
 
 | Method | Manpages | Identify and cheat data |
 | --- | --- | --- |
 | Homebrew | included | included |
 | Scoop | included | included |
-| Install script (macOS, Linux) | included | included if `brotli` is on `PATH`, else `rom-weaver setup` |
-| Install script (Windows) | included | included if `brotli` is on `PATH`, else `rom-weaver setup` |
+| Install script (macOS, Linux) | included | included |
+| Install script (Windows) | included | included |
 | npm | included | included |
 | Docker | included | included |
-| cargo-binstall | `rom-weaver man --install` | `rom-weaver setup` |
-| mise | `rom-weaver man --install` | `rom-weaver setup` |
+| Release archive, by hand | `rom-weaver man --install` | included |
+| cargo-binstall | `rom-weaver man --install` | included |
+| mise | `rom-weaver man --install` | included |
 | `cargo install` (source) | `rom-weaver man --install` | `rom-weaver setup` |
 
 Cargo, cargo-binstall, and mise install the executable only; run `rom-weaver man --install` after any of them. [Man pages](../reference/cli.md#man-pages) lists where each install method puts the pages. See [Install shell completions](#install-shell-completions) for completion files.
@@ -65,7 +66,7 @@ Scoop stores the generated manpages under the app directory's `docs\man` folder.
 
 Downloads the latest release to `~/.local/bin` and checks its build provenance, refusing a binary that definitely fails the check. If the check cannot run, it warns and continues unless `ROM_WEAVER_REQUIRE_ATTESTATION=1` is set. Set `ROM_WEAVER_INSTALL_DIR` to choose another directory, or `ROM_WEAVER_VERSION` to install a specific release. See [Verify a download](verify-downloads.md) to run that check yourself or change how strict it is.
 
-The script also checks the identify-data and documentation archives before extracting them. If the identify data fails the check, the script skips it and carries on. If the documentation archive fails, the script stops there, with the binary already installed. It extracts the identify and cheat databases when `brotli` is on `PATH`; without `brotli`, it skips those databases and tells you to run `rom-weaver setup`. It also installs manpages under `~/.local/share/man/man1` and completions under the standard per-user shell directories. To change those places, set `ROM_WEAVER_MAN_DIR`, `ROM_WEAVER_BASH_COMPLETION_DIR`, `ROM_WEAVER_ZSH_COMPLETION_DIR`, `ROM_WEAVER_FISH_COMPLETION_DIR`, or `ROM_WEAVER_ELVISH_COMPLETION_DIR`.
+The script also checks the identify-data and documentation archives before extracting them. If the identify data fails the check, the script skips it and carries on. If the documentation archive fails, the script stops there, with the binary already installed. The binary has the identify and cheat databases built in; when `brotli` is on `PATH`, the script also extracts a copy beside it, and without `brotli` it says it skipped that copy. It also installs manpages under `~/.local/share/man/man1` and completions under the standard per-user shell directories. To change those places, set `ROM_WEAVER_MAN_DIR`, `ROM_WEAVER_BASH_COMPLETION_DIR`, `ROM_WEAVER_ZSH_COMPLETION_DIR`, `ROM_WEAVER_FISH_COMPLETION_DIR`, or `ROM_WEAVER_ELVISH_COMPLETION_DIR`.
 
 ```bash
 sh -c 'curl -fsSL \
@@ -74,9 +75,16 @@ sh -c 'curl -fsSL \
 
 The outer `sh -c` runs the command with POSIX shell syntax.
 
+To install the [emulator runtime](test-roms-cli.md) for `rom-weaver test` in the same run, set `ROM_WEAVER_WITH_EMULATOR=1`:
+
+```bash
+sh -c 'curl -fsSL \
+  https://rom-weaver.com/install.sh | ROM_WEAVER_WITH_EMULATOR=1 sh'
+```
+
 ## Install script (Windows)
 
-The PowerShell equivalent, installing to `%LOCALAPPDATA%\rom-weaver\bin`. It reads `ROM_WEAVER_VERSION`, `ROM_WEAVER_INSTALL_DIR`, `ROM_WEAVER_SKIP_ATTESTATION`, and `ROM_WEAVER_REQUIRE_ATTESTATION`, and runs the same checks. It extracts the identify and cheat databases when `brotli` is on `PATH`; without `brotli`, it skips them and tells you to run `rom-weaver setup`. Manpages go under `docs\man` (Windows has no standard manpath), and PowerShell completion goes under `completions`.
+The PowerShell equivalent, installing to `%LOCALAPPDATA%\rom-weaver\bin`. It reads `ROM_WEAVER_VERSION`, `ROM_WEAVER_INSTALL_DIR`, `ROM_WEAVER_SKIP_ATTESTATION`, and `ROM_WEAVER_REQUIRE_ATTESTATION`, and runs the same checks. The binary has the identify and cheat databases built in; when `brotli` is on `PATH`, the script also extracts a copy beside it. Set `$env:ROM_WEAVER_WITH_EMULATOR = '1'` to install the [emulator runtime](test-roms-cli.md) too. Manpages go under `docs\man` (Windows has no standard manpath), and PowerShell completion goes under `completions`.
 
 ```powershell
 irm https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/install.ps1 | iex
@@ -107,16 +115,13 @@ Fetches the released binary instead of compiling from source, which `cargo insta
 cargo binstall rom-weaver-cli
 ```
 
-`cargo-binstall` installs only the executable, so no manpages, identify database, or cheat shards sit beside it. Install them after:
+`cargo-binstall` installs only the executable. The identify database and cheat shards are built into it; install the manpages after:
 
 ```bash
 rom-weaver man --install
-rom-weaver setup
 ```
 
-`rom-weaver setup` downloads this version's identify packs and cheat shards into the per-user data directory. Running it again reports the installed copy; `--force` refreshes it.
-
-Homebrew, Scoop, npm, and Docker packages include that data and need no setup. The install scripts also extract it when `brotli` is on `PATH`. Running `setup` with those packages installs a separate per-user copy.
+With a release binary, `rom-weaver setup` reports the built-in data and downloads nothing; `--force` installs a separate per-user copy.
 
 ## mise
 
@@ -126,11 +131,10 @@ Manages the CLI per project in `mise.toml` and verifies the release's GitHub art
 mise use 'github:rom-weaver/rom-weaver[minimum_release_age=0s]'
 ```
 
-The generic GitHub backend installs only one release asset. Install the generated manpages and the identify and cheat databases after it finishes:
+The generic GitHub backend installs only one release asset. The identify and cheat databases are built into it; install the generated manpages after it finishes:
 
 ```bash
 rom-weaver man --install
-rom-weaver setup
 ```
 
 ## Source install

@@ -164,7 +164,7 @@ export const buildIdentifyReleaseData = (options) => {
       }
     }
   }
-  const buildArchive = (group, archivePath, treeRoot) => {
+  const buildArchive = (group, archivePath, treeRoot, onlyTree = treeOnly) => {
     const dataDir = join(treeRoot, dataRelativeDir);
     const packsDir = join(dataDir, "packs");
     mkdirSync(packsDir, { recursive: true });
@@ -209,7 +209,7 @@ export const buildIdentifyReleaseData = (options) => {
       : catalog;
     writeFileSync(join(dataDir, "catalog.json"), `${JSON.stringify(groupCatalog, null, 2)}\n`);
     writeFileSync(join(dataDir, "index.json"), `${JSON.stringify(groupIndex, null, 2)}\n`);
-    if (treeOnly) {
+    if (onlyTree) {
       return { archive: null, dataDir, group: group.id, sha256: null, systems: systems.length };
     }
     mkdirSync(dirname(archivePath), { recursive: true });
@@ -262,7 +262,15 @@ export const buildIdentifyReleaseData = (options) => {
         join(out, `optional-${group.id}`),
       ),
     );
-  return { ...primary, optional };
+  // Release binaries compile this tree in (crates/rom-weaver-cli/build.rs), so
+  // it holds every system, the optional groups included.
+  const builtin = buildArchive(
+    { ...defaultGroup, systems: allSystems.map(({ slug }) => slug) },
+    null,
+    join(out, "builtin"),
+    true,
+  );
+  return { ...primary, builtin: builtin.dataDir, optional };
 };
 
 export const main = (argv = process.argv.slice(2)) => {
