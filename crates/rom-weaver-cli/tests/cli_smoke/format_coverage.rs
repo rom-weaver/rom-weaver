@@ -207,17 +207,19 @@ fn xiso_compress_takes_the_format_from_the_output_name() {
     write_xiso_tree_fixture(&temp, game.path());
     for name in ["plain.xiso", "double.xiso.iso"] {
         let output = temp.child(name);
-        command_stdout(
-            &[
-                "compress",
-                "--input",
-                game.path().to_str().expect("path"),
-                "--output",
-                output.path().to_str().expect("path"),
-                "--json",
-            ],
-            0,
-        );
+        let args = [
+            "compress",
+            "--input",
+            game.path().to_str().expect("path"),
+            "--output",
+            output.path().to_str().expect("path"),
+            "--json",
+        ];
+        let mut dry_run = args.to_vec();
+        dry_run.push("--dry-run");
+        command_stdout(&dry_run, 0);
+        assert!(!output.path().exists(), "{name}: a dry run wrote");
+        command_stdout(&args, 0);
         assert_eq!(
             xdvdfs_tree(output.path()),
             xdvdfs_tree(game.path()),

@@ -7071,6 +7071,14 @@ mod tests {
                 None,
                 "unsupported rvz codec `deflate`",
             ),
+            ("xiso", &payload, None, None, "not an Xbox XDVDFS image"),
+            (
+                "xiso",
+                &payload,
+                Some("deflate"),
+                None,
+                "takes no codec or level",
+            ),
         ];
         for (format, input, codec, level, expected) in rejected {
             let error = validate(format, input, codec, level)
@@ -7129,7 +7137,10 @@ mod tests {
             .map(|handler| handler.descriptor().name)
             .collect();
         creatable.sort_unstable();
-        assert_eq!(creatable, ["7z", "chd", "cso", "rvz", "z3ds", "zip", "zso"]);
+        assert_eq!(
+            creatable,
+            ["7z", "chd", "cso", "rvz", "xiso", "z3ds", "zip", "zso"]
+        );
     }
 
     fn garbage_archive_bytes() -> Vec<u8> {
