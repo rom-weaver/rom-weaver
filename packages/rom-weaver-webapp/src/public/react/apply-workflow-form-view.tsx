@@ -1,37 +1,20 @@
 import type { useCombinedPatch } from "./use-combined-patch.tsx";
-import { SecondaryOutputJob } from "./apply-output-fields.tsx";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
-import { getLiteralFileNameExtension, getOutputExtensions } from "../../lib/output/output-name-validation.ts";
 import type { WeaveRomExpectation } from "../../lib/weave/weave-session-model.ts";
-import { validatePatchDependencies } from "../../lib/weave/weave-targets.ts";
 import type { BrowserApplyResult } from "../../platform/browser/browser-api.ts";
 import type { ParsedWeaveChecks } from "../../types/weave.ts";
-import { RelatedStrip } from "../../webapp/components/related-strip.tsx";
 import { getCheatHeaderStripConflict } from "../../lib/cheats/header-guard.ts";
-import { ApplyPatchListStep } from "./apply-patch-list-step.tsx";
-import {
-  findWrongRomPatchIndex,
-  getWrongRomAllowance,
-  hasDamagedPatch,
-  type WrongRomRecovery,
-} from "./apply-wrong-rom.ts";
-import { ReviewOutputShortcut } from "./apply-review-output-shortcut.tsx";
+import { findWrongRomPatchIndex, hasDamagedPatch, type WrongRomRecovery } from "./apply-wrong-rom.ts";
 import type { CheatStackRenderState } from "./components/cheat-database-section.tsx";
-import { getEmulatorJsCore } from "./components/emulatorjs.ts";
-import { buildOutputCompressionPanel } from "./components/ds/compress-panel.tsx";
 import { Notice } from "./components/ds/feedback.tsx";
-import { buildApplyOutputDetails, buildTotalTimeReadout } from "./apply-output-details.tsx";
 import {
   databaseOnlyChecks,
   ROM_LOOKUP_MESSAGES,
   romLookupSource,
-  RomExpectationCard,
-  RomSearch,
   type RomExpectation,
 } from "./components/ds/rom-expectation-card.tsx";
-import { GhostSteps } from "./components/ds/ghost-steps.tsx";
-import { InfoPopover, NeedsInput } from "./components/ds/layout.tsx";
+import { NeedsInput } from "./components/ds/layout.tsx";
 import {
   getViewTutorialStep,
   SampleTutorial,
@@ -39,19 +22,7 @@ import {
   useGuidedSampleStart,
 } from "./components/ds/sample-tutorial.tsx";
 import { skipSourceIdentification } from "../../lib/input/input-identification-policy.ts";
-import { UnifiedDropZone } from "./components/ds/unified-drop-zone.tsx";
-import { WorkflowOutputStep } from "./components/ds/workflow-output-step.tsx";
-import { StartOverButton } from "./components/ds/start-over.tsx";
-import { Msu1SecondaryJob, type Msu1Selection } from "./apply-msu1-pack-job.tsx";
-import { OutputCard, type OutputCardProps } from "./components/ds/output-card.tsx";
-import { WorkflowRomInputStep } from "./components/ds/workflow-rom-input-step.tsx";
-import {
-  ARCHIVE_FILE_EXTENSIONS,
-  PATCH_FILE_EXTENSIONS,
-  ROM_FILE_EXTENSIONS,
-  isArchiveFileName,
-  isRomFileName,
-} from "./file-classification.ts";
+import { type Msu1Selection } from "./apply-msu1-pack-job.tsx";
 import { getFileInputAcceptAttributes } from "./file-input-accept";
 import type {
   NoticeController,
@@ -69,13 +40,10 @@ import { useExpectedRomIdentification } from "./use-expected-rom-identification.
 import { useRomLookup, type RomLookupResultRequest } from "./use-rom-lookup.ts";
 import type { PendingDrop } from "./use-unified-apply-drop.ts";
 import {
-  parseChainInputExpectation,
-  buildPlanBaseExpectation,
   buildRomVerificationStates,
   type RomIdentificationState,
   buildRomIdentificationStates,
 } from "./apply-rom-expectations.ts";
-import { getWeaveVerificationError } from "./apply-declared-checksums.ts";
 import { canApplySelection } from "./apply-selection.ts";
 import {
   type WeaveToolsState,
@@ -83,18 +51,30 @@ import {
   OutputHeaderField,
   PostApplyBehaviorFields,
   ApplyOutputAction,
-  ApplySecondaryJob,
   buildRomActualsById,
-  getWeaveActionLabel,
-  WeaveOutputStep,
-  WeaveSecondaryJob,
 } from "./apply-output-fields.tsx";
-import { type RomRowDeps, groupRomInputs, renderRomInputRow, renderDiscGroup } from "./apply-rom-input-rows.tsx";
+import { type RomRowDeps } from "./apply-rom-input-rows.tsx";
 import { SectionNotice } from "./apply-section-notice.tsx";
-import { FIRST_WEAVE_ASSET, usePendingCardMorph, ApplyDropAfter, ApplySampleStart } from "./apply-drop-after.tsx";
-import type { MessageId } from "../../presentation/localization/catalog.ts";
-import { localizeGuides, WORKFLOW_GUIDES } from "./workflow-guides.ts";
+import { usePendingCardMorph } from "./apply-drop-after.tsx";
 import { clearGuidedSampleQuery } from "./guided-sample-start.ts";
+import { ApplyOutputSteps, buildApplyOutputProps, OutputNotice } from "./apply-form-output-steps.tsx";
+import { ApplyDropStep, ApplyGhostSteps, ApplyPatchStep, ApplyRomStep } from "./apply-form-sections.tsx";
+import {
+  type ApplyFormMode,
+  areInputsStaging,
+  describeApplyStatus,
+  describeBench,
+  describePatchRows,
+  describeWeaveJob,
+  findPatchListError,
+  getSampleAsset,
+  isOutputDisabled,
+  type PatchEnablement,
+  resolveEmulatorTarget,
+  resolveExpectedRom,
+  type SampleGuide,
+  withPracticeDrop,
+} from "./apply-form-state.ts";
 
 /** Whether the bench holds files of the reader's own, staged or still staging. */
 const benchHoldsFiles = (romCount: number, patchCount: number, dropCount: number, staging: boolean) =>
@@ -281,62 +261,9 @@ const getWeaveSampleTutorialSteps = (localizer: ReturnType<typeof useUiLocalizer
   },
 ];
 
-/**
- * Purely presentational apply-workflow view: renders the step layout from the
- * ui/patchStack/output/notice/dialog controllers ApplyPatchForm wires up.
- */
-
-/** Full registry support, listed in the step 1 info popover. */
-const getApplySupportedFiles = (localizer: ReturnType<typeof useUiLocalizer>) =>
-  [
-    { extensions: ROM_FILE_EXTENSIONS, label: localizer.message("ui.apply.fileTypes.roms") },
-    { extensions: PATCH_FILE_EXTENSIONS, label: localizer.message("ui.apply.fileTypes.patches") },
-    { extensions: ARCHIVE_FILE_EXTENSIONS, label: localizer.message("ui.apply.fileTypes.archives") },
-  ] as const;
-
-/** Patch On/Off plumbing from the form: stable-id toggle set + index toggle. */
-type PatchEnablement = {
-  disabledIds: ReadonlySet<string>;
-  getPatchIds: () => string[];
-  onToggle: (index: number) => void;
-};
-
 // The apply view is a singleton in the webapp; a stable per-workflow key keeps
 // its activity slot separate from the create/trim forms in the shared store.
 const APPLY_ACTIVITY_KEY = "react-apply-view";
-
-const renderApplyTimingMeta = (
-  applyDone: boolean,
-  localizer: ReturnType<typeof useUiLocalizer>,
-  applyTiming?: string,
-  compressTiming?: string,
-): ReactNode => {
-  if (applyDone) {
-    return (
-      <>
-        {applyTiming ? (
-          <span className="rb mono done-chip">
-            <span className="k">{localizer.message("ui.step.apply")}</span>
-            <span className="t">{applyTiming}</span>
-          </span>
-        ) : null}
-        {compressTiming ? (
-          <span className="rb mono done-chip" style={{ animationDelay: "0.19s" }}>
-            <span className="k">{localizer.message("ui.apply.compress")}</span>
-            <span className="t">{compressTiming}</span>
-          </span>
-        ) : null}
-      </>
-    );
-  }
-  if (!applyTiming) return undefined;
-  return (
-    <span className="rb mono">
-      <span className="k">{localizer.message("ui.step.apply")}</span>
-      <span className="t">{applyTiming}</span>
-    </span>
-  );
-};
 
 /**
  * The "ROM header" select only exists when the staged ROM has a strippable copier
@@ -359,6 +286,22 @@ const resolveOutputHeaderOptions = (romInputs: RomInputRowState[]) => {
     retained: transform?.retainOnOutput !== false,
     visible: !!variant,
   };
+};
+
+const fetchSample = async (url: string): Promise<Blob> => {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.blob();
+};
+
+const createSampleFile = (blob: Blob, guide: SampleGuide): File => {
+  const sample = new File([blob], getSampleAsset(guide), {
+    type: guide === "apply-cheats" ? "application/octet-stream" : "application/zip",
+  });
+  // The generated homebrew ROM is not in the public identify database. The
+  // tutorial MUST become ready without downloading and staging that data.
+  skipSourceIdentification(sample);
+  return sample;
 };
 
 /** Fetches the bundled sample and hands it to the drop path, for both guided tutorials. */
@@ -388,23 +331,14 @@ const useGuidedSampleLoader = (input: {
     },
     [],
   );
-  const loadFirstWeave = async (guide: "apply" | "apply-cheats" | "apply-sample" | "weave") => {
+  const loadFirstWeave = async (guide: SampleGuide) => {
     const generation = ++loadGenerationRef.current;
     setSampleLoading(true);
     setSampleError("");
     try {
-      const sampleAsset = guide === "apply-cheats" ? "hello-world.nes" : FIRST_WEAVE_ASSET;
-      const response = await fetch(resolveAssetUrl(input.assetBaseUrl, sampleAsset));
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const blob = await response.blob();
+      const blob = await fetchSample(resolveAssetUrl(input.assetBaseUrl, getSampleAsset(guide)));
       if (generation !== loadGenerationRef.current) return;
-      const sample = new File([blob], sampleAsset, {
-        type: guide === "apply-cheats" ? "application/octet-stream" : "application/zip",
-      });
-      // The generated homebrew ROM is not in the public identify database. The
-      // tutorial MUST become ready without downloading and staging that data.
-      skipSourceIdentification(sample);
-      input.onDrop([sample]);
+      input.onDrop([createSampleFile(blob, guide)]);
       input.onPracticeCheatSampleChange?.(true);
     } catch {
       if (generation !== loadGenerationRef.current) return;
@@ -527,6 +461,102 @@ const buildRomRowDeps = (input: {
   };
 };
 
+const getUnifiedInputId = (mode: ApplyFormMode) =>
+  mode === "apply" ? "rom-weaver-input-file-unified" : `rom-weaver-input-file-unified-${mode}`;
+
+const useErrorNotice = (noticeController: NoticeController | undefined) =>
+  useSyncExternalStore(
+    noticeController ? noticeController.subscribe : () => () => undefined,
+    noticeController ? noticeController.getState : () => null,
+    noticeController ? noticeController.getState : () => null,
+  );
+
+/**
+ * The search-by-checksum-or-name path only exists to fill the gap the
+ * derived checks leave: nothing here says which ROM the run needs. A weave
+ * or patch that already declares one answers the question, so the search
+ * stays out of the way and its own result is dropped.
+ */
+const useManualRomLookup = (canSearchRom: boolean, romLookupRequest: RomLookupResultRequest | undefined) => {
+  const localizer = useUiLocalizer();
+  const romLookup = useRomLookup(ROM_LOOKUP_MESSAGES(localizer));
+  const applyRomLookupRequestRef = useRef({ clear: romLookup.clear, selectResult: romLookup.selectResult });
+  applyRomLookupRequestRef.current = { clear: romLookup.clear, selectResult: romLookup.selectResult };
+  useEffect(() => {
+    if (!romLookupRequest) return;
+    if (romLookupRequest.result) applyRomLookupRequestRef.current.selectResult(romLookupRequest.result);
+    else applyRomLookupRequestRef.current.clear();
+  }, [romLookupRequest]);
+  const { clear: clearManualRomLookup } = romLookup;
+  const staleRomLookup = !canSearchRom && !!(romLookup.text || romLookup.result);
+  useEffect(() => {
+    if (staleRomLookup) clearManualRomLookup();
+  }, [clearManualRomLookup, staleRomLookup]);
+  return { clearManualRomLookup, manualRomLookup: canSearchRom ? romLookup.result : undefined, romLookup };
+};
+
+/** The ROM that the run needs while the bench has none: from the declared checks, else from the reader's search. */
+const resolveRomExpectation = ({
+  awaitsDeclaredRom,
+  expectedRomChecks,
+  manualRomLookup,
+  weaveRomExpectation,
+}: {
+  awaitsDeclaredRom: boolean;
+  expectedRomChecks: ParsedWeaveChecks | undefined;
+  manualRomLookup: ReturnType<typeof useManualRomLookup>["manualRomLookup"];
+  weaveRomExpectation: WeaveRomExpectation | undefined;
+}): RomExpectation | undefined => {
+  if (awaitsDeclaredRom) {
+    return {
+      ...(expectedRomChecks ? { checks: expectedRomChecks } : {}),
+      ...(weaveRomExpectation?.name ? { name: weaveRomExpectation.name } : {}),
+      source: weaveRomExpectation ? "weave" : "patch",
+    };
+  }
+  if (!manualRomLookup) return undefined;
+  return { checks: manualRomLookup.checks, source: romLookupSource(manualRomLookup.foundBy) };
+};
+
+/** The guided run over the form: its steps, and the practice file it links to. */
+const ApplySampleTutorial = ({
+  assetBaseUrl,
+  createPage,
+  inputs,
+  onClose,
+  sampleError,
+  tutorial,
+}: {
+  assetBaseUrl: string | undefined;
+  createPage: boolean;
+  inputs: ApplyTutorialInputs;
+  onClose: () => void;
+  sampleError: string;
+  tutorial: "apply" | "apply-cheats" | "weave";
+}) => {
+  const localizer = useUiLocalizer();
+  const guided = {
+    apply: () => getApplySampleTutorialSteps(localizer, inputs),
+    "apply-cheats": () => getCheatsTutorialSteps(localizer, createPage),
+    weave: () => getWeaveSampleTutorialSteps(localizer),
+  };
+  const sampleAsset = getSampleAsset(tutorial);
+  return (
+    <SampleTutorial
+      download={{ href: resolveAssetUrl(assetBaseUrl, sampleAsset), name: sampleAsset }}
+      error={tutorial === "apply" ? sampleError : ""}
+      loadingBody={localizer.message("ui.apply.tutorial.loading")}
+      onClose={onClose}
+      ready={tutorial === "apply" || inputs.ready}
+      steps={guided[tutorial]()}
+    />
+  );
+};
+
+/**
+ * Purely presentational apply-workflow view: renders the step layout from the
+ * ui/patchStack/output/notice/dialog controllers ApplyPatchForm wires up.
+ */
 function ApplyWorkflowFormView({
   combinedPatch,
   createModeControls,
@@ -611,7 +641,7 @@ function ApplyWorkflowFormView({
   onTrace?: (message: string, details?: Record<string, unknown>) => void;
   onUnifiedDrop?: (files: File[], onSettled?: () => void) => void;
   onPracticeCheatSampleChange?: (active: boolean) => void;
-  mode?: "apply" | "weave" | "create";
+  mode?: ApplyFormMode;
   cheatsPage?: boolean;
   patchEnablement?: PatchEnablement;
   patchInputBasis?: PatchInputBasis;
@@ -634,63 +664,29 @@ function ApplyWorkflowFormView({
     controllers.patchStack.getState,
   );
   const noticeController = controllers.notice;
-  const errorNotice = useSyncExternalStore(
-    noticeController ? noticeController.subscribe : () => () => undefined,
-    noticeController ? noticeController.getState : () => null,
-    noticeController ? noticeController.getState : () => null,
-  );
+  const errorNotice = useErrorNotice(noticeController);
 
   const fileInputAccept = getFileInputAcceptAttributes();
   const dismissSectionNotice = (key: PatcherSectionNoticeKey) => () => uiController.dismissNotice?.(key);
   const localizer = useUiLocalizer();
   const weavePage = mode === "weave";
   const createPage = mode === "create";
-  let guide: (typeof WORKFLOW_GUIDES)[keyof typeof WORKFLOW_GUIDES] = {
-    create: WORKFLOW_GUIDES.create,
-    weave: WORKFLOW_GUIDES.weave,
-    apply: WORKFLOW_GUIDES.apply,
-  }[mode];
-  const workflowLead: Record<typeof mode, { line1: MessageId; description: MessageId }> = {
-    create: { line1: "ui.hero.createThesis", description: "ui.hero.createDescription" },
-    weave: { line1: "ui.hero.weaveThesis", description: "ui.hero.weaveDescription" },
-    apply: { line1: "ui.hero.thesis", description: "ui.hero.applyDescription" },
-  };
-  let lead = workflowLead[mode];
-  // The cheat entry pages keep their workflow and swap in the cheat guide and copy.
-  if (cheatsPage && !weavePage) {
-    guide = WORKFLOW_GUIDES.cheats;
-    lead = createPage
-      ? { line1: "ui.hero.createCheatsThesis", description: "ui.hero.createCheatsDescription" }
-      : { line1: "ui.hero.applyCheatsThesis", description: "ui.hero.applyCheatsDescription" };
-  }
-  const unifiedInputId = `rom-weaver-input-file-unified${mode === "apply" ? "" : `-${mode}`}`;
+  const unifiedInputId = getUnifiedInputId(mode);
 
   const romInputs: RomInputRowState[] = uiState.romInputs;
   const patches = patchState.items;
-  // Per-index disabled flags for the loom On/Off switches.
-  const patchIds = patchEnablement ? patchEnablement.getPatchIds() : [];
-  const disabledPatchFlags = patches.map((_, index) => {
-    const id = patchIds[index];
-    return !!patchEnablement && id !== undefined && patchEnablement.disabledIds.has(id);
+  const { disabledPatchCount, disabledPatchFlags, enabledPatchCount, patchIds, weaveMeta } = describePatchRows(
+    patches,
+    patchEnablement,
+    weaveMetaById,
+  );
+  const weaveVerificationError = findPatchListError({
+    applyValidationError,
+    disabledPatchFlags,
+    localizer,
+    patches,
+    weaveMeta,
   });
-  // Card metadata is resolved by stable id so reorders keep the right annotations.
-  const weaveMeta = patches.map((_, index) => {
-    const id = patchIds[index];
-    const metadata = weaveMetaById && id !== undefined ? weaveMetaById.get(id) : undefined;
-    return id ? { id, ...metadata } : metadata;
-  });
-  const weaveVerificationError =
-    applyValidationError ||
-    getWeaveVerificationError(weaveMeta, patches, localizer) ||
-    validatePatchDependencies(
-      weaveMeta.map((meta, index) => ({
-        enabled: !disabledPatchFlags[index],
-        id: meta?.id || `patch-${index + 1}`,
-        input: meta?.input,
-        target: meta?.target,
-      })),
-    ) ||
-    null;
   // The per-patch header state in step 3 decides the cheat guard; neither the
   // cheat card nor the header select keeps a copy of it. The output header in
   // step 4 is applied after the cheats bake, so it never moves a write.
@@ -702,20 +698,17 @@ function ApplyWorkflowFormView({
       (item) => item.headerChoice ?? (item.headerAutoDecided ? item.headerAutoMode : undefined),
     ),
   });
-  const disabledPatchCount = disabledPatchFlags.filter(Boolean).length;
-  const enabledPatchCount = patches.length - disabledPatchCount;
   const settings = useRomWeaverSettings();
-  // Inputs/patches still resolving - surfaced only on the selvage status strip.
-  const inputsStaging =
-    romInputs.some((row) => !!row.progress) || patches.some((item) => !!item.progress) || uiState.patchInput.loading;
+  // Staging is surfaced only on the selvage status strip.
+  const inputsStaging = areInputsStaging(uiState, patches);
   // The selvage status strip mirrors the apply job's lifecycle.
   const applyProgress = outputState.applyButton.progress;
-  const applyStage = applyProgress ? String(applyProgress.label || applyProgress.message || "") : "";
-  const applyFailed = !!errorNotice?.visible && errorNotice.level !== "warning";
-  const applyDone = !!outputState.pendingDownloadFileName;
-  const applyTotalTime = outputState.totalTiming;
+  const { applyDone, applyFailed, applyStage, doneStage, running } = describeApplyStatus(
+    outputState,
+    errorNotice,
+    localizer,
+  );
   const stagingStage = localizer.message("ui.drop.staging");
-  const doneStage = applyTotalTime ? localizer.message("ui.status.doneMsg", { t: applyTotalTime }) : "";
   useEffect(() => {
     setWorkbenchActivity(
       APPLY_ACTIVITY_KEY,
@@ -730,7 +723,6 @@ function ApplyWorkflowFormView({
       }),
     );
   }, [applyProgress, applyStage, applyFailed, applyDone, doneStage, inputsStaging, stagingStage]);
-  const running = !!applyProgress;
   const wovenSteps = running || applyDone;
 
   const romVerificationStates = buildRomVerificationStates(patches, romInputs, disabledPatchFlags);
@@ -739,55 +731,22 @@ function ApplyWorkflowFormView({
   // Disc-track rows are targeted by FILE NAME (their row id is not what the
   // target select resolves), so those alias their actuals under the file name too.
   const romActualsById = buildRomActualsById(romInputs);
-  // The expected-ROM group describes THE base ROM, so it only renders for an
-  // unambiguous single-ROM bench. Plan base-basis verdicts feed it; without plan
-  // evidence the weave expectation, then the chain-input patch's checks, stand in.
-  const singleRom = romInputs.length === 1;
-  const planBaseExpectation = singleRom
-    ? buildPlanBaseExpectation(patches, disabledPatchFlags, weaveMeta, weaveExpectedRomChecks, romInputs[0]?.info)
-    : null;
-  const expectedRomChecks =
-    planBaseExpectation?.expected ?? weaveExpectedRomChecks ?? parseChainInputExpectation(patches, disabledPatchFlags);
-  const baseConflict = !!planBaseExpectation?.conflict;
-  // Any rom check with no ROM behind it yet raises the expectation card - the
-  // weave's own entry, the plan's base verdict, or the chain-input patch's
-  // declared source. The identify lookup is what turns the check into a title.
-  const hasExpectedChecks = !!(
-    Object.keys(expectedRomChecks?.checksums || {}).length || typeof expectedRomChecks?.size === "number"
-  );
-  const expectedRomIdentification = useExpectedRomIdentification(
-    hasExpectedChecks ? expectedRomChecks : undefined,
-    romInputs.length === 0,
-  );
-  // The search-by-checksum-or-name path only exists to fill the gap the
-  // derived checks leave: nothing here says which ROM the run needs. A weave
-  // or patch that already declares one answers the question, so the search
-  // stays out of the way and its own result is dropped.
-  const romLookup = useRomLookup(ROM_LOOKUP_MESSAGES(localizer));
-  const applyRomLookupRequestRef = useRef({ clear: romLookup.clear, selectResult: romLookup.selectResult });
-  applyRomLookupRequestRef.current = { clear: romLookup.clear, selectResult: romLookup.selectResult };
-  useEffect(() => {
-    if (!romLookupRequest) return;
-    if (romLookupRequest.result) applyRomLookupRequestRef.current.selectResult(romLookupRequest.result);
-    else applyRomLookupRequestRef.current.clear();
-  }, [romLookupRequest]);
-  const canSearchRom = romInputs.length === 0 && !hasExpectedChecks;
-  const { clear: clearManualRomLookup } = romLookup;
-  const staleRomLookup = !canSearchRom && !!(romLookup.text || romLookup.result);
-  useEffect(() => {
-    if (staleRomLookup) clearManualRomLookup();
-  }, [clearManualRomLookup, staleRomLookup]);
-  const manualRomLookup = canSearchRom ? romLookup.result : undefined;
-  const romExpectation: RomExpectation | undefined =
-    romInputs.length === 0 && hasExpectedChecks
-      ? {
-          ...(expectedRomChecks ? { checks: expectedRomChecks } : {}),
-          ...(weaveRomExpectation?.name ? { name: weaveRomExpectation.name } : {}),
-          source: weaveRomExpectation ? "weave" : "patch",
-        }
-      : manualRomLookup
-        ? { checks: manualRomLookup.checks, source: romLookupSource(manualRomLookup.foundBy) }
-        : undefined;
+  const { awaitsDeclaredRom, awaitsRom, baseConflict, canSearchRom, expectedRomChecks, identifiableChecks, singleRom } =
+    resolveExpectedRom({
+      disabledPatchFlags,
+      patches,
+      romInputs,
+      weaveExpectedRomChecks,
+      weaveMeta,
+    });
+  const expectedRomIdentification = useExpectedRomIdentification(identifiableChecks, awaitsRom);
+  const { clearManualRomLookup, manualRomLookup, romLookup } = useManualRomLookup(canSearchRom, romLookupRequest);
+  const romExpectation = resolveRomExpectation({
+    awaitsDeclaredRom,
+    expectedRomChecks,
+    manualRomLookup,
+    weaveRomExpectation,
+  });
   const romRowDeps = buildRomRowDeps({
     weaveRomExpectation,
     expectedDatabaseChecksums: databaseOnlyChecks(expectedRomChecks, expectedRomIdentification)?.checksums,
@@ -800,7 +759,7 @@ function ApplyWorkflowFormView({
     singleRom,
     uiController,
   });
-  const outputDisabled = outputState.disabled || weaveExport?.busy === true || combinedPatch?.busy === true;
+  const outputDisabled = isOutputDisabled(outputState, weaveExport, combinedPatch);
   const header = resolveOutputHeaderOptions(romInputs);
   const renderOutputHeaderField = (id?: string) => (
     <OutputHeaderField
@@ -815,15 +774,7 @@ function ApplyWorkflowFormView({
     />
   );
   const emulatorInput = romInputs[0];
-  const emulatorPlatform = emulatorInput?.info.romType?.platform?.trim() || undefined;
-  const emulatorFileName =
-    emulatorInput?.info.fileName || emulatorInput?.info.archiveName || outputState.pendingDownloadFileName || undefined;
-  const emulatorCore = getEmulatorJsCore(emulatorPlatform, emulatorFileName);
-  // "Share weave" until an export exists, then "Download ...".
-  const weaveCreateLabel = getWeaveActionLabel(weaveExport, localizer, false);
-  const weaveActionLabel = weaveExport?.downloadable
-    ? getWeaveActionLabel(weaveExport, localizer, true)
-    : weaveCreateLabel;
+  const { emulatorCore, emulatorFileName, emulatorPlatform } = resolveEmulatorTarget(emulatorInput, outputState);
   const outputExtraFields = (
     <>
       {renderOutputHeaderField()}
@@ -851,17 +802,7 @@ function ApplyWorkflowFormView({
     handleUnifiedDrop(files, () => setDropStarted(false));
   };
   const assetBaseUrl = useRomWeaverAssetBaseUrl();
-  const {
-    closeSampleTutorial,
-    loadApplyPractice,
-    sampleError,
-    sampleLoading,
-    sampleTutorial,
-    startApplyCheatsSample,
-    startApplySample,
-    startApplySampleNow,
-    startWeaveSample,
-  } = useGuidedSampleLoader({
+  const guidedSample = useGuidedSampleLoader({
     assetBaseUrl,
     mode,
     createCheatSampleRequestId,
@@ -870,33 +811,17 @@ function ApplyWorkflowFormView({
     onPracticeCheatSampleChange,
     onStartWeave: () => weaveTools?.setWeavePackage("patches"),
   });
-  // While the practice files download, the bench shows them as a pending card -
-  // the same loading state a real drop shows - instead of sitting empty.
-  const practiceName = sampleTutorial === "apply-cheats" ? "hello-world.nes" : FIRST_WEAVE_ASSET;
-  const pendingDrops: PendingDrop[] =
-    sampleLoading && !stagedDrops.length
-      ? [
-          {
-            downloading: true,
-            // Shaped like the card the file becomes next - an archive's pending
-            // card or a bare ROM's card - so no drawer appears and then vanishes.
-            extracting: isArchiveFileName(practiceName),
-            id: "practice-sample",
-            kind: isRomFileName(practiceName) ? "rom" : "patch",
-            name: practiceName,
-          },
-        ]
-      : stagedDrops;
+  const { closeSampleTutorial, sampleLoading, sampleTutorial } = guidedSample;
+  const pendingDrops = withPracticeDrop(stagedDrops, sampleLoading, sampleTutorial);
   const [dropStarted, setDropStarted] = useState(false);
-  const workflowHasContent = romInputs.length > 0 || patches.length > 0 || pendingDrops.length > 0 || inputsStaging;
-  const sampleTutorialReady =
-    romInputs.length > 0 &&
-    (sampleTutorial === "apply-cheats" || patches.length > 0) &&
-    pendingDrops.length === 0 &&
-    !inputsStaging &&
-    romInputs.every((input) => !input.progress) &&
-    patches.every((patch) => !patch.progress);
-  const formReady = pendingDrops.length === 0 && (romInputs.length > 0 || patches.length > 0 || inputsStaging);
+  const { formReady, readyToReview, sampleTutorialReady, workflowHasContent } = describeBench({
+    applyRunnable: !(running || applyDone || outputState.applyButton.disabled),
+    inputsStaging,
+    patches,
+    pendingDrops,
+    romInputs,
+    sampleTutorial,
+  });
   useEffect(() => {
     if (dropStarted && workflowHasContent) setDropStarted(false);
   }, [dropStarted, workflowHasContent]);
@@ -906,21 +831,6 @@ function ApplyWorkflowFormView({
   usePendingCardMorph(pendingDrops.length, romInputs.length + patches.length);
   // "Needs input" directives forward to the unified picker.
   const openUnifiedPicker = () => document.getElementById(unifiedInputId)?.click();
-  // Each section keeps its empty fixture whenever its own list is empty - not
-  // just when the whole workflow is - so loading only a ROM (or only patches)
-  // still shows the other section's prompt instead of a bare
-  // header.
-  /* Patches without a ROM leave step 2 empty and the hero gone, so the search
-     the hero carried follows the gap here as an island: the ROM can still be
-     named before it exists. It leaves once a match or a derived check answers. */
-  const romNeedsInput = (
-    <>
-      <NeedsInput onClick={openUnifiedPicker}>{localizer.message("ui.apply.needsRom")}</NeedsInput>
-      {canSearchRom && !manualRomLookup ? (
-        <RomSearch localizer={localizer} lookup={romLookup} sampleChecksum="46df91ad" variant="section" />
-      ) : null}
-    </>
-  );
   const wrongRomOnCard = findWrongRomPatchIndex(patches, disabledPatchFlags) >= 0;
   const wrongRomRecovery: WrongRomRecovery = {
     accepted: uiState.checksumOverride.checked,
@@ -932,12 +842,9 @@ function ApplyWorkflowFormView({
     onAlwaysPatchAnyway,
     onChooseRom: openUnifiedPicker,
   };
-  const patchesNeedsInput = (
-    <NeedsInput onClick={openUnifiedPicker}>{localizer.message("ui.apply.needsPatches")}</NeedsInput>
-  );
   const renderOutputAction = (
     <ApplyOutputAction
-      applyTotalTime={applyTotalTime}
+      applyTotalTime={outputState.totalTiming}
       selectionEnabled={canApplySelection({
         patchCount: patches.length,
         enabledPatchCount,
@@ -964,97 +871,47 @@ function ApplyWorkflowFormView({
       wrongRomOnCard={wrongRomOnCard}
     />
   );
-  // Keep the optional sharing job available after Apply once the bench has content.
-  const showWeaveJob = weaveExport && weaveTools && (romInputs.length > 0 || patches.length > 0 || applyDone);
-  const weaveSecondaryJob =
-    showWeaveJob && !weavePage ? (
-      <WeaveSecondaryJob
-        weaveActionLabel={weaveActionLabel}
-        weaveExport={weaveExport}
-        weaveTools={weaveTools}
-        disabled={outputDisabled || !weaveExport.ready || !romInputs.length}
-        combinedCheats={cheatsOn}
-      />
-    ) : null;
-
-  const msu1Job = msu1 && (
-    <Msu1SecondaryJob
-      {...msu1}
-      disabled={outputDisabled}
-      emulatorCore={emulatorCore}
-      outputFileName={outputState.pendingDownloadFileName || outputState.displayFileName}
-    />
-  );
-  const applyOutputProps: OutputCardProps = {
+  const applyOutputProps = buildApplyOutputProps({
     action: renderOutputAction,
-    compress: buildOutputCompressionPanel({
-      disabled: outputDisabled,
-      extraChildren: outputExtraFields,
-      // The format picker beside the file name already sets the compression type.
-      fields: outputState.compress?.fields,
-      note: outputState.compress?.note,
-      onFieldChange: (key, value, updates) => controllers.output.setOutputCompressOption?.(key, value, updates),
-      readouts: buildTotalTimeReadout(outputState.totalTiming, localizer),
-    }),
-    details: buildApplyOutputDetails(outputState),
+    controller: controllers.output,
     disabled: outputDisabled,
-    fileName: outputState.displayFileName,
-    fileNameId: "rom-weaver-input-output-file-name",
-    fileNamePlaceholder: localizer.message("ui.apply.outputFilename"),
-    format: outputState.compressionFormat,
-    // A header strip or restore swaps the ROM extension (smc/sfc), so either one is a real output name.
-    outputExtensions: getOutputExtensions(
-      [
-        ...romInputs.map((row) => getLiteralFileNameExtension(row.info.fileName)),
-        header.headeredExtension,
-        header.headerlessExtension,
-      ],
-      outputState.compressionFormat,
-      { inputFileName: romInputs[0]?.info.fileName },
+    extraFields: outputExtraFields,
+    header,
+    localizer,
+    outputState,
+    romInputs,
+  });
+  const outputJobs = {
+    applyDone,
+    applyFailed,
+    combinedPatch,
+    combinedPatchNeedsRom: romInputs.length > 1,
+    controller: controllers.output,
+    disabled: outputDisabled,
+    emulatorCore,
+    msu1,
+    notice: (
+      <OutputNotice
+        onDismiss={dismissSectionNotice("outputNotice")}
+        onRetry={() => controllers.output.runPrimaryAction()}
+        state={uiState.outputNotice}
+      />
     ),
-    formatPending: outputState.formatPending,
-    formatId: "rom-weaver-select-output-format",
-    formatOptions: outputState.options,
-    nameSource: outputState.identifiedName
-      ? {
-          identifiedName: outputState.identifiedName.name,
-          on: outputState.identifiedName.on,
-          onChange: (on) => controllers.output.setUseIdentifiedName(on),
-        }
-      : null,
-    onFileNameChange: (value) => controllers.output.setDisplayFileName(value),
-    onFormatChange: (value) => controllers.output.setOutputCompression(value),
+    outputProps: applyOutputProps,
+    outputState,
+    running,
+    weaveHeaderField: renderOutputHeaderField("rom-weaver-select-weave-output-header"),
+    weaveJob: describeWeaveJob({
+      applyDone,
+      combinedCheats: cheatsOn,
+      localizer,
+      outputDisabled,
+      patches,
+      romInputs,
+      weaveExport,
+      weaveTools,
+    }),
   };
-  const outputNotice = (
-    <SectionNotice
-      id={
-        uiState.outputNotice.level === "warning"
-          ? "rom-weaver-output-warning-message"
-          : "rom-weaver-output-notice-message"
-      }
-      onDismiss={dismissSectionNotice("outputNotice")}
-      onRetry={() => controllers.output.runPrimaryAction()}
-      state={uiState.outputNotice}
-    />
-  );
-  const applySecondaryJob =
-    weavePage || createPage ? (
-      <ApplySecondaryJob label={createPage ? localizer.message("ui.secondary.downloadRom") : undefined}>
-        <OutputCard {...applyOutputProps} className="apply-output" />
-        {outputNotice}
-      </ApplySecondaryJob>
-    ) : null;
-
-  const combinedSecondaryJob =
-    combinedPatch && !createPage ? (
-      <SecondaryOutputJob
-        id="rom-weaver-combined-patch-job"
-        label={localizer.message("ui.combinedPatch.downloadTitle")}
-      >
-        {romInputs.length > 1 ? <Notice level="warn">{localizer.message("ui.combinedPatch.needsRom")}</Notice> : null}
-        <OutputCard {...combinedPatch.outputProps} />
-      </SecondaryOutputJob>
-    ) : null;
 
   if (startup.status === "error") {
     return (
@@ -1066,310 +923,105 @@ function ApplyWorkflowFormView({
     );
   }
 
+  const renderPatchStep = (stack?: CheatStackRenderState) => (
+    <ApplyPatchStep
+      cheats={stack}
+      createPage={createPage}
+      disabledFlags={disabledPatchFlags}
+      emptyState={<NeedsInput onClick={openUnifiedPicker}>{localizer.message("ui.apply.needsPatches")}</NeedsInput>}
+      expectedRomChecks={expectedRomChecks}
+      fault={applyFailed}
+      notice={
+        <SectionNotice
+          id="rom-weaver-patch-notice-message"
+          onDismiss={dismissSectionNotice("patchNotice")}
+          state={uiState.patchNotice}
+        />
+      }
+      onDraftValidityChange={onDraftValidityChange}
+      onPatchInputBasisChange={onPatchInputBasisChange}
+      onTogglePatch={patchEnablement?.onToggle}
+      onWeaveMetaBulkChange={onWeaveMetaBulkChange}
+      onWeaveMetaChange={onWeaveMetaChange}
+      overrideAvailable={uiState.checksumOverride.visible}
+      patches={patches}
+      patchIds={patchIds}
+      patchInputBasis={patchInputBasis}
+      patchInputBasisDisabled={weaveExport?.busy}
+      patchStack={controllers.patchStack}
+      romActualsById={romActualsById}
+      singleRom={singleRom}
+      stripDisabled={!!cheatsOn}
+      weaveMeta={weaveMeta}
+      weaveRomName={weaveRomExpectation?.name}
+      weaveSessionMatches={weaveSessionMatches}
+      weaveTools={weaveTools}
+      woven={wovenSteps}
+      wrongRomRecovery={wrongRomRecovery}
+    />
+  );
+
   return (
     <section className={formReady ? "panel form-ready" : "panel"} id="rom-weaver-container">
-      <UnifiedDropZone
+      <ApplyDropStep
         accept={fileInputAccept.unifiedApply}
-        addLabel={localizer.message(romInputs.length ? "ui.apply.add.replaceOrPatches" : "ui.apply.add.romOrPatches")}
-        afterDropZone={
-          <>
-            <ApplyDropAfter pendingDrops={pendingDrops} />
-            {dropError ? <Notice level="error">{dropError}</Notice> : null}
-            {/* Apply keeps the search available without competing with the
-                primary file-drop action. The form moves to step 2 after a match. */}
-            {canSearchRom && workflowEmpty ? (
-              <RomSearch localizer={localizer} lookup={romLookup} sampleChecksum="46df91ad" />
-            ) : null}
-          </>
-        }
+        assetBaseUrl={assetBaseUrl}
         beforeDropZone={createModeControls}
-        big={workflowEmpty}
-        guide={localizeGuides([guide], localizer.locale)[0]}
-        heroLabel={localizer.message("ui.apply.drop.hero")}
-        heroLabelCoarse={localizer.message("ui.apply.drop.heroCoarse")}
-        id="rom-weaver-row-unified-drop"
-        info={
-          <ul className="info-list">
-            <li>{localizer.message("ui.apply.drop.info.nested")}</li>
-            <li>{localizer.message("ui.apply.drop.info.compressed")}</li>
-            <li>{localizer.message("ui.apply.drop.info.weave")}</li>
-            <li>{localizer.message("ui.apply.drop.info.retroArch")}</li>
-          </ul>
-        }
+        cheatsPage={cheatsPage}
+        dropError={dropError}
+        empty={workflowEmpty}
         inputId={unifiedInputId}
-        lead={lead}
-        onDropClaimed={() => setDropStarted(false)}
-        onDropStart={() => setDropStarted(true)}
+        mode={mode}
+        onDropStartedChange={setDropStarted}
         onFiles={handleUnifiedDropFiles}
-        onboarding={
-          pendingDrops.length || createPage ? null : (
-            <ApplySampleStart
-              cheatsPage={cheatsPage}
-              weavePage={weavePage}
-              downloadHref={resolveAssetUrl(assetBaseUrl, FIRST_WEAVE_ASSET)}
-              onLoadApplySample={startApplySample}
-              onLoadApplyCheatsSample={startApplyCheatsSample}
-              onLoadApplySampleNow={startApplySampleNow}
-              onLoadWeaveSample={startWeaveSample}
-              sampleError={sampleError}
-              sampleLoading={sampleLoading}
-            />
-          )
-        }
-        supported={getApplySupportedFiles(localizer)}
+        pendingDrops={pendingDrops}
+        romCount={romInputs.length}
+        romLookup={canSearchRom ? romLookup : undefined}
+        sample={guidedSample}
       />
       {workflowEmpty && !createPage ? (
-        <GhostSteps
-          steps={[
-            { num: "2", title: localizer.message("ui.step.rom") },
-            {
-              num: "3",
-              title: localizer.message(weavePage ? "ui.step.patches" : "ui.step.patchesCheats"),
-            },
-            ...(weavePage
-              ? [{ num: "4", title: localizer.message("ui.step.weave") }]
-              : [{ num: "4", title: localizer.message("ui.step.apply") }]),
-          ]}
-        />
+        <ApplyGhostSteps weavePage={weavePage} />
       ) : (
         <>
-          <WorkflowRomInputStep
-            beforeItems={
-              romExpectation ? (
-                <>
-                  <RomExpectationCard
-                    expectation={romExpectation}
-                    identification={manualRomLookup?.identification ?? expectedRomIdentification}
-                    {...(manualRomLookup
-                      ? { onRemove: clearManualRomLookup, removeLabel: localizer.message("ui.apply.clearExpectedRom") }
-                      : {})}
-                  />
-                  {/* A searched-for ROM is the user's guess, so the search stays
-                      one line away until a real ROM makes the expectation
-                      concrete. A weave's or patch's check is not up for
-                      revision, so those get no refine row. */}
-                  {manualRomLookup ? (
-                    <RomSearch localizer={localizer} lookup={romLookup} sampleChecksum="46df91ad" variant="compact" />
-                  ) : null}
-                </>
-              ) : null
-            }
-            emptyState={romNeedsInput}
+          <ApplyRomStep
+            baseConflict={baseConflict}
+            createPage={createPage}
+            expected={{
+              clearManualRomLookup,
+              expectation: romExpectation,
+              identification: expectedRomIdentification,
+              manualRomLookup,
+              romLookup,
+            }}
             fault={applyFailed}
-            id="rom-weaver-row-file-rom"
-            info={
-              <InfoPopover title={localizer.message("ui.apply.inputHandling.title")}>
-                <strong>{localizer.message("ui.apply.inputHandling.title")}</strong>
-                <ul>
-                  <li>{localizer.message("ui.apply.inputHandling.archives")}</li>
-                  <li>{localizer.message("ui.apply.inputHandling.compressed")}</li>
-                  <li>{localizer.message("ui.apply.inputHandling.nested")}</li>
-                  <li>{localizer.message("ui.apply.inputHandling.weaveIndex")}</li>
-                  <li>{localizer.message("ui.apply.inputHandling.patchEntries")}</li>
-                  <li>{localizer.message("ui.apply.inputHandling.weaveContents")}</li>
-                  <li>
-                    <a href="https://docs.libretro.com/guides/softpatching/" rel="noreferrer" target="_blank">
-                      RetroArch softpatch format
-                    </a>{" "}
-                    is supported.
-                  </li>
-                </ul>
-              </InfoPopover>
-            }
-            items={groupRomInputs(romInputs).map((group) =>
-              group.kind === "disc"
-                ? renderDiscGroup(group.rows, romRowDeps)
-                : renderRomInputRow(group.row, group.index, romRowDeps),
-            )}
-            listId="rom-weaver-list-input-stack"
-            notice={
-              <>
-                {baseConflict ? (
-                  <Notice id="rom-weaver-rom-expected-conflict" level="warn">
-                    {localizer.message("ui.rom.baseConflict")}
-                  </Notice>
-                ) : null}
-                <SectionNotice
-                  id="rom-weaver-input-notice-message"
-                  onDismiss={dismissSectionNotice("inputNotice")}
-                  state={uiState.inputNotice}
-                />
-              </>
-            }
-            num="2"
-            title={localizer.message(createPage ? "ui.step.original" : "ui.step.rom")}
+            inputNotice={uiState.inputNotice}
+            onChooseRom={openUnifiedPicker}
+            onDismissInputNotice={dismissSectionNotice("inputNotice")}
+            romInputs={romInputs}
+            romRowDeps={romRowDeps}
+            searchable={canSearchRom}
             woven={wovenSteps}
           />
-
-          {(() => {
-            const renderPatchStep = (stack?: CheatStackRenderState) => (
-              <ApplyPatchListStep
-                title={createPage ? localizer.message("ui.create.changes") : undefined}
-                cheats={stack}
-                weaveMeta={weaveMeta}
-                weaveOutputCheckHint={!!weaveTools?.hasOptionalEntries}
-                weaveSessionMatches={weaveSessionMatches}
-                disabledFlags={disabledPatchFlags}
-                emptyState={patchesNeedsInput}
-                expectedRomName={singleRom ? weaveRomExpectation?.name : undefined}
-                fault={applyFailed}
-                onDraftValidityChange={(index, error) => {
-                  const id = patchIds[index];
-                  if (id) onDraftValidityChange?.(id, error);
-                }}
-                onWeaveMetaChange={(index, updates) => {
-                  const id = patchIds[index];
-                  if (id) onWeaveMetaChange?.(id, updates);
-                }}
-                onWeaveMetaBulkChange={(updates) => onWeaveMetaBulkChange?.(patchIds, updates)}
-                onTogglePatch={patchEnablement?.onToggle}
-                overrideAvailable={uiState.checksumOverride.visible}
-                patches={patches}
-                patchKeys={patchIds}
-                patchStack={controllers.patchStack}
-                patchInputBasis={patchInputBasis}
-                patchInputBasisDisabled={weaveExport?.busy}
-                onPatchInputBasisChange={onPatchInputBasisChange}
-                romActualsById={romActualsById}
-                sharedRomChecks={singleRom ? expectedRomChecks : undefined}
-                stripDisabled={!!cheatsOn}
-                notice={
-                  <SectionNotice
-                    id="rom-weaver-patch-notice-message"
-                    onDismiss={dismissSectionNotice("patchNotice")}
-                    state={uiState.patchNotice}
-                  />
-                }
-                woven={wovenSteps}
-                wrongRomAllowance={getWrongRomAllowance(wrongRomRecovery)}
-                wrongRomRecovery={wrongRomRecovery}
-              />
-            );
-            return romInputs.length === 1 && cheats
-              ? cheats({ headerStripConflict: cheatHeaderStripConflict, renderStack: renderPatchStep })
-              : renderPatchStep();
-          })()}
-
-          {weaveExport && weaveTools && showWeaveJob && weavePage ? (
-            <WeaveOutputStep
-              weaveActionLabel={weaveActionLabel}
-              weaveExport={weaveExport}
-              weaveTools={weaveTools}
-              disabled={outputDisabled || !weaveExport.ready || !romInputs.length}
-              combinedCheats={cheatsOn}
-              fileName={outputState.displayFileName}
-              headerField={
-                header.visible ? renderOutputHeaderField("rom-weaver-select-weave-output-header") : undefined
-              }
-              onFileNameChange={(value) => controllers.output.setDisplayFileName(value)}
-              onFormatChange={(value) => {
-                weaveExport.setFormat(value);
-                controllers.output.setOutputCompression(value);
-              }}
-              secondary={
-                <>
-                  <StartOverButton disabled={outputDisabled} show={weaveExport.downloadable && !weaveExport.busy} />
-                  {applySecondaryJob}
-                  {combinedSecondaryJob}
-                  {msu1Job}
-                </>
-              }
-            />
-          ) : null}
-
-          {weavePage || createPage ? null : (
-            <WorkflowOutputStep
-              {...applyOutputProps}
-              className="apply-output"
-              fault={applyFailed}
-              id="rom-weaver-row-output-file-name"
-              info={
-                <InfoPopover title={localizer.message("ui.apply.outputOptions.title")}>
-                  <strong>{localizer.message("ui.apply.outputOptions.output")}</strong>
-                  <ul>
-                    <li>{localizer.message("ui.apply.outputOptions.filename")}</li>
-                    <li>{localizer.message("ui.apply.outputOptions.containers")}</li>
-                    <li>{localizer.message("ui.apply.outputOptions.compression")}</li>
-                  </ul>
-                </InfoPopover>
-              }
-              meta={renderApplyTimingMeta(applyDone, localizer, outputState.applyTiming, outputState.compressTiming)}
-              notice={outputNotice}
-              num="4"
-              secondary={
-                <>
-                  <StartOverButton disabled={outputDisabled} show={applyDone && !running} />
-                  {weaveSecondaryJob}
-                  {combinedSecondaryJob}
-                  {msu1Job}
-                </>
-              }
-              title={localizer.message("ui.step.apply")}
-              woven={applyDone || running}
-            />
-          )}
-          {createPage && combinedPatch ? (
-            <WorkflowOutputStep
-              {...combinedPatch.outputProps}
-              num="4"
-              title={localizer.message("ui.combinedPatch.title")}
-              id="rom-weaver-combined-patch-output"
-              notice={
-                romInputs.length > 1 ? (
-                  <Notice level="warn">{localizer.message("ui.combinedPatch.needsRom")}</Notice>
-                ) : undefined
-              }
-              secondary={
-                <>
-                  <StartOverButton disabled={outputDisabled} show={combinedPatch.done && !combinedPatch.busy} />
-                  {applySecondaryJob}
-                  {weaveSecondaryJob}
-                </>
-              }
-            />
-          ) : null}
-          {applyDone && onSelectTab ? <RelatedStrip entryKey="patcher" onSelectTab={onSelectTab} /> : null}
-          {weavePage || createPage ? null : (
-            <ReviewOutputShortcut
-              ready={
-                romInputs.length > 0 &&
-                pendingDrops.length === 0 &&
-                !inputsStaging &&
-                !running &&
-                !applyDone &&
-                !sampleTutorial &&
-                !outputState.applyButton.disabled
-              }
-            />
-          )}
+          {romInputs.length === 1 && cheats
+            ? cheats({ headerStripConflict: cheatHeaderStripConflict, renderStack: renderPatchStep })
+            : renderPatchStep()}
+          <ApplyOutputSteps jobs={outputJobs} mode={mode} onSelectTab={onSelectTab} reviewReady={readyToReview} />
         </>
       )}
 
       {sampleTutorial ? (
-        <SampleTutorial
-          download={{
-            href: resolveAssetUrl(
-              assetBaseUrl,
-              sampleTutorial === "apply-cheats" ? "hello-world.nes" : FIRST_WEAVE_ASSET,
-            ),
-            name: sampleTutorial === "apply-cheats" ? "hello-world.nes" : FIRST_WEAVE_ASSET,
+        <ApplySampleTutorial
+          assetBaseUrl={assetBaseUrl}
+          createPage={createPage}
+          inputs={{
+            loadPractice: guidedSample.loadApplyPractice,
+            loading: sampleLoading,
+            ready: sampleTutorialReady,
+            searchShown: canSearchRom,
           }}
-          error={sampleTutorial === "apply" ? sampleError : ""}
-          loadingBody={localizer.message("ui.apply.tutorial.loading")}
           onClose={closeSampleTutorial}
-          ready={sampleTutorial === "apply" || sampleTutorialReady}
-          steps={
-            sampleTutorial === "weave"
-              ? getWeaveSampleTutorialSteps(localizer)
-              : sampleTutorial === "apply-cheats"
-                ? getCheatsTutorialSteps(localizer, createPage)
-                : getApplySampleTutorialSteps(localizer, {
-                    loadPractice: loadApplyPractice,
-                    loading: sampleLoading,
-                    ready: sampleTutorialReady,
-                    searchShown: canSearchRom,
-                  })
-          }
+          sampleError={guidedSample.sampleError}
+          tutorial={sampleTutorial}
         />
       ) : null}
     </section>

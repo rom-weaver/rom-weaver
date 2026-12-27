@@ -590,6 +590,43 @@ const canReuseWorkerOutputPath = (output: PublicOutputWithApplySummary) =>
     output.vfs
   );
 
+/** What the progress label says is applied: the one patch's name, the patch count, or the cheat count. */
+const describeAppliedChanges = (
+  selectedPatches: ReturnType<typeof getSelectedPatchInputs>,
+  cheatRecords: PatchInput["cheatRecords"],
+): string => {
+  const patchNames = selectedPatches.map((entry) => entry.patchFileName).filter(Boolean);
+  if (!patchNames.length) return `${cheatRecords?.length || 0} ROM cheats`;
+  return patchNames.length === 1 ? patchNames[0] || "patch" : `${patchNames.length} patches`;
+};
+
+/** The per-patch declarations that are set. One that is not set leaves no key behind. */
+const createPatchDeclarations = ({
+  defaultPatchBasis,
+  patchBasis,
+  patchIds,
+  patchInputs,
+  patchTargets,
+  patchInputChecks,
+  patchOutputChecks,
+}: {
+  defaultPatchBasis: PatchInput["defaultPatchBasis"];
+  patchBasis: ReturnType<typeof getPatchBases>;
+  patchIds: ReturnType<typeof getPatchIds>;
+  patchInputs: ReturnType<typeof getPatchInputs>;
+  patchTargets: ReturnType<typeof getPatchTargets>;
+  patchInputChecks: ReturnType<typeof getPatchChecks>;
+  patchOutputChecks: ReturnType<typeof getPatchOutputChecks>;
+}) => ({
+  ...(defaultPatchBasis ? { defaultPatchBasis } : {}),
+  ...(patchBasis ? { patchBasis } : {}),
+  ...(patchIds ? { patchIds } : {}),
+  ...(patchInputs ? { patchInputs } : {}),
+  ...(patchTargets ? { patchTargets } : {}),
+  ...(patchInputChecks ? { patchInputChecks } : {}),
+  ...(patchOutputChecks ? { patchOutputChecks } : {}),
+});
+
 const applyPatchesToAsset = async ({
   applyPatchInRuntime,
   asset,
@@ -639,13 +676,7 @@ const applyPatchesToAsset = async ({
     });
   const patchOutputChecks = getPatchOutputChecks(patchIndices, patchOptions, finalCheckApplies);
   const selectedPatches = getSelectedPatchInputs(assetPatches, patches, patchFiles);
-  const patchNames = selectedPatches.map((entry) => entry.patchFileName).filter(Boolean);
-  const patchLabel = patchNames.length
-    ? patchNames.length === 1
-      ? patchNames[0] || "patch"
-      : `${patchNames.length} patches`
-    : `${cheatRecords?.length || 0} ROM cheats`;
-  const applyLabel = `Applying ${patchLabel} to ${asset.fileName || "ROM"}`;
+  const applyLabel = `Applying ${describeAppliedChanges(selectedPatches, cheatRecords)} to ${asset.fileName || "ROM"}`;
   const workerOutput = (await applyPatchInRuntime({
     input: toWorkerSourceRef(asset.file, asset.fileName || "input.bin"),
     logLevel: getApplyLogLevel(options),
@@ -663,13 +694,15 @@ const applyPatchesToAsset = async ({
       headerModes: getPatchHeaderModes(patchIndices, patchOptions),
       n64ByteOrders: getPatchN64ByteOrders(patchIndices, patchOptions),
       outputHeader: options.output?.header || ("auto" as const),
-      ...(defaultPatchBasis ? { defaultPatchBasis } : {}),
-      ...(patchBasis ? { patchBasis } : {}),
-      ...(patchIds ? { patchIds } : {}),
-      ...(patchInputs ? { patchInputs } : {}),
-      ...(patchTargets ? { patchTargets } : {}),
-      ...(patchInputChecks ? { patchInputChecks } : {}),
-      ...(patchOutputChecks ? { patchOutputChecks } : {}),
+      ...createPatchDeclarations({
+        defaultPatchBasis,
+        patchBasis,
+        patchIds,
+        patchInputs,
+        patchTargets,
+        patchInputChecks,
+        patchOutputChecks,
+      }),
     },
     patches: selectedPatches,
     signal: options.signal,
@@ -771,6 +804,62 @@ const applyDcpPatchToDisc = async ({
   };
 };
 
+const resolveRunPatchTargets = ({
+  bareMemberRule,
+  inputAssets,
+  options,
+  patchOptions,
+  patches,
+  patchTargets,
+}: {
+  bareMemberRule: BareMemberRule;
+  inputAssets: InputAsset[];
+  options: ApplyPatchOptions;
+  patchOptions: PatchInput["patchOptions"];
+  patches: ParsedPatchLike[];
+  patchTargets: Array<"auto" | string> | undefined;
+}) =>
+  traceWorkflowStageBlock(
+    options,
+    "patch.target.resolve",
+    "patch",
+    () =>
+      resolvePatchTargets(
+        inputAssets,
+        patches,
+        patchTargets,
+        patchOptions?.map((option) => option?.input),
+        patchOptions?.map((option) => option?.id),
+        patchOptions?.map((option) => option?.target),
+        bareMemberRule,
+      ),
+    () => ({
+      inputCount: inputAssets.length,
+      patchCount: patches.length,
+      strategy: patchTargets?.length ? "explicit" : "auto",
+    }),
+  );
+
+/** The assets that a patch or a ROM cheat changes, each with its own patches and cheats. */
+const selectChangedAssets = ({
+  assets,
+  cheatRecords,
+  cheatTarget,
+  patchesByTarget,
+}: {
+  assets: InputAsset[];
+  cheatRecords: PatchInput["cheatRecords"];
+  cheatTarget: InputAsset | null | undefined;
+  patchesByTarget: ReturnType<typeof groupPatchesByTarget>;
+}) =>
+  assets
+    .map((asset) => ({
+      asset,
+      assetPatches: patchesByTarget.get(asset.id) ?? [],
+      assetCheatRecords: asset.id === cheatTarget?.id ? cheatRecords : undefined,
+    }))
+    .filter(({ assetPatches, assetCheatRecords }) => assetPatches.length || assetCheatRecords?.length);
+
 const applyPreparedPatches = async ({
   assetCount,
   assets,
@@ -826,36 +915,19 @@ const applyPreparedPatches = async ({
   const bareMemberRule = createRunBareMemberRule(patchOptions, rootMember, bareFileChecksums);
   if (patches.length) {
     targets.push(
-      ...(await traceWorkflowStageBlock(
-        options,
-        "patch.target.resolve",
-        "patch",
-        () =>
-          resolvePatchTargets(
-            inputAssets,
-            patches,
-            patchTargets,
-            patchOptions?.map((option) => option?.input),
-            patchOptions?.map((option) => option?.id),
-            patchOptions?.map((option) => option?.target),
-            bareMemberRule,
-          ),
-        () => ({
-          inputCount: inputAssets.length,
-          patchCount: patches.length,
-          strategy: patchTargets?.length ? "explicit" : "auto",
-        }),
-      )),
+      ...(await resolveRunPatchTargets({ bareMemberRule, inputAssets, options, patchOptions, patches, patchTargets })),
     );
   }
   const patchesByTarget = groupPatchesByTarget(targets, patches);
   const cheatTarget = cheatRecords?.length ? getPrimaryInputAsset(inputAssets) : undefined;
   const applyPatchInRuntime = runtime.patch?.applyPatch;
   if (!applyPatchInRuntime) throw new Error("Patch worker support is required for apply workflows");
-  for (const asset of assets) {
-    const assetPatches = patchesByTarget.get(asset.id) ?? [];
-    const assetCheatRecords = asset.id === cheatTarget?.id ? cheatRecords : undefined;
-    if (!(assetPatches.length || assetCheatRecords?.length)) continue;
+  for (const { asset, assetPatches, assetCheatRecords } of selectChangedAssets({
+    assets,
+    cheatRecords,
+    cheatTarget,
+    patchesByTarget,
+  })) {
     const workerOutputName = resolveWorkerApplyOutputName(options, asset);
     const patched = await traceWorkflowStageBlock(
       options,
@@ -899,6 +971,32 @@ const applyPreparedPatches = async ({
   return { applyTimeMs, hasApplyTimeMs, patchedById, targets };
 };
 
+const reportRetentionFailure = (
+  options: ApplyPatchOptions,
+  { error, fileName, size }: { error: string; fileName: string; size: number },
+): void => {
+  try {
+    options.onLog?.({
+      details: { error, fileName, size },
+      level: "warn",
+      message: "Uncompressed emulator output retention failed; continuing.",
+      namespace: "workflow:apply",
+      timestamp: new Date().toISOString(),
+    });
+  } catch {
+    // Retention must remain non-fatal even when a host log sink fails.
+  }
+  try {
+    traceWorkflowStage(options, "stage.fail", "emulator.retention", "output", {
+      error,
+      fileName,
+      size,
+    });
+  } catch {
+    // Retention must remain non-fatal even when a trace sink fails.
+  }
+};
+
 const retainUncompressedWorkerOutputs = async ({
   inputAssets,
   options,
@@ -929,32 +1027,42 @@ const retainUncompressedWorkerOutputs = async ({
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      try {
-        options.onLog?.({
-          details: { error: message, fileName, size },
-          level: "warn",
-          message: "Uncompressed emulator output retention failed; continuing.",
-          namespace: "workflow:apply",
-          timestamp: new Date().toISOString(),
-        });
-      } catch {
-        // Retention must remain non-fatal even when a host log sink fails.
-      }
-      try {
-        traceWorkflowStage(options, "stage.fail", "emulator.retention", "output", {
-          error: message,
-          fileName,
-          size,
-        });
-      } catch {
-        // Retention must remain non-fatal even when a trace sink fails.
-      }
+      reportRetentionFailure(options, { error: message, fileName, size });
     }
   }
 };
 
 const releaseWorkerOutputs = async (outputs: Iterable<AppliedWorkerOutput>): Promise<void> => {
   await Promise.allSettled([...outputs].map(async (output) => output.dispose()));
+};
+
+const createApplySizeSummary = (
+  output: ApplyWorkflowResult["output"] | undefined,
+  sizes: {
+    /** Absent when no patch reported its apply time. */
+    applyTimeMs?: number;
+    compressionTimeMs: number | undefined;
+    inputCompressedSize: number;
+    patchCompressedSize: number;
+    patchSize: number;
+    preparedInputMetrics: ReturnType<typeof summarizePreparedInputMetrics>;
+    preparedInputSize: number;
+    rawOutputSize: number | undefined;
+  },
+): ApplyWorkflowResult["sizeSummary"] => {
+  if (!output) return undefined;
+  const { applyTimeMs, compressionTimeMs, patchSize, preparedInputMetrics, preparedInputSize } = sizes;
+  return {
+    inputCompressedSize: sizes.inputCompressedSize || preparedInputMetrics.inputSourceSize || preparedInputSize,
+    inputDecompressionTimeMs: preparedInputMetrics.inputDecompressionTimeMs,
+    inputSize: preparedInputSize,
+    ...(applyTimeMs === undefined ? {} : { applyTimeMs }),
+    ...(compressionTimeMs === undefined ? {} : { compressionTimeMs }),
+    outputSize: output.size || 0,
+    patchCompressedSize: sizes.patchCompressedSize || patchSize,
+    patchSize,
+    rawSize: sizes.rawOutputSize || output.size || 0,
+  };
 };
 
 const runApplyWorkflowSteps = async (
@@ -1052,19 +1160,16 @@ const runApplyWorkflowSteps = async (
       fileName: primaryInput.fileName,
       size: primaryInput.size,
     },
-    sizeSummary: outputs[0]
-      ? {
-          inputCompressedSize: inputCompressedSize || preparedInputMetrics.inputSourceSize || preparedInputSize,
-          inputDecompressionTimeMs: preparedInputMetrics.inputDecompressionTimeMs,
-          inputSize: preparedInputSize,
-          ...(hasApplyTimeMs ? { applyTimeMs } : {}),
-          ...(compressionTimeMs === undefined ? {} : { compressionTimeMs }),
-          outputSize: outputs[0]?.size || 0,
-          patchCompressedSize: patchCompressedSize || patchSize,
-          patchSize,
-          rawSize: rawOutputSize || outputs[0]?.size || 0,
-        }
-      : undefined,
+    sizeSummary: createApplySizeSummary(outputs[0], {
+      ...(hasApplyTimeMs ? { applyTimeMs } : {}),
+      compressionTimeMs,
+      inputCompressedSize,
+      patchCompressedSize,
+      patchSize,
+      preparedInputMetrics,
+      preparedInputSize,
+      rawOutputSize,
+    }),
   };
 };
 

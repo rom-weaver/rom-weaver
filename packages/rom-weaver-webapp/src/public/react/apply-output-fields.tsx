@@ -306,6 +306,32 @@ const ChecksumOverrideRow = ({
   );
 };
 
+/** The weave checks that this apply does not make, under the Apply button. */
+const WeaveCheckNotes = ({
+  hideUnverified,
+  localizer,
+  weaveTools,
+}: {
+  hideUnverified: boolean;
+  localizer: ReturnType<typeof useUiLocalizer>;
+  weaveTools?: WeaveToolsState;
+}) => (
+  <>
+    {weaveTools?.memberChecksSkipped ? (
+      <p aria-live="polite" className="patch-off-note" id="rom-weaver-weave-track-checks-skipped">
+        <TriangleAlert aria-hidden="true" />
+        <span>{localizer.message("ui.apply.weaveTrackChecksSkipped")}</span>
+      </p>
+    ) : null}
+    {weaveTools?.outputVerification && !hideUnverified ? (
+      <p aria-live="polite" className="patch-off-note" id="rom-weaver-weave-output-unverified">
+        <TriangleAlert aria-hidden="true" />
+        <span>{weaveTools.outputVerification.message}</span>
+      </p>
+    ) : null}
+  </>
+);
+
 export const ApplyOutputAction = ({
   applyTotalTime,
   selectionEnabled,
@@ -404,18 +430,11 @@ export const ApplyOutputAction = ({
         platform={emulatorPlatform}
       />
       {weaveVerificationError ? <Notice level="error">{weaveVerificationError}</Notice> : null}
-      {weaveTools?.memberChecksSkipped ? (
-        <p aria-live="polite" className="patch-off-note" id="rom-weaver-weave-track-checks-skipped">
-          <TriangleAlert aria-hidden="true" />
-          <span>{localizer.message("ui.apply.weaveTrackChecksSkipped")}</span>
-        </p>
-      ) : null}
-      {weaveTools?.outputVerification && !(wrongRomOnCard && !uiState.checksumOverride.checked) ? (
-        <p aria-live="polite" className="patch-off-note" id="rom-weaver-weave-output-unverified">
-          <TriangleAlert aria-hidden="true" />
-          <span>{weaveTools.outputVerification.message}</span>
-        </p>
-      ) : null}
+      <WeaveCheckNotes
+        localizer={localizer}
+        hideUnverified={!!wrongRomOnCard && !uiState.checksumOverride.checked}
+        weaveTools={weaveTools}
+      />
     </>
   );
 };
