@@ -40,6 +40,7 @@ import type {
   PageFileDrop,
 } from "../../public/react/public-types.ts";
 import { useApplySettings, useRomWeaverAssetBaseUrl, useUiLocalizer } from "../../public/react/settings-context.tsx";
+import { useStagedFiles } from "../../public/react/staged-files.ts";
 import { usePageDropForwarder, useWorkbenchActivity } from "../../public/react/workflow-form-effects.ts";
 import {
   createReactWorkflowId,
@@ -706,6 +707,7 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
   // Matches webapp-root's `currentView` so root routing targets this tab's dialog.
   useInputSelectionHandler("checksum", selectFile);
   const [sources, setSources] = useState<ChecksumSource[]>([]);
+  useStagedFiles(sources.length > 0);
   const [snapshots, setSnapshots] = useState<Record<number, ChecksumEntrySnapshot>>({});
   const [algorithms, setAlgorithms] = useState<string[]>(DEFAULT_ALGORITHMS);
   const [expectedText, setExpectedText] = useState("");

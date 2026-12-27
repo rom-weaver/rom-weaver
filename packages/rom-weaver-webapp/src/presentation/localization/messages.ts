@@ -231,6 +231,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.identifyDrawer.discNumber": msg({ id: "ui.identifyDrawer.discNumber", message: "Disc {n}" }),
   "ui.identifyDrawer.dumpStatus": msg({ id: "ui.identifyDrawer.dumpStatus", message: "Dump status" }),
   "ui.identify.hackLinks": msg({ id: "ui.identify.hackLinks", message: "ROM hack websites" }),
+  "ui.identify.hackSearch": msg({ id: "ui.identify.hackSearch", message: "Search for ROM hacks" }),
   "ui.identifyDrawer.evidence": msg({ id: "ui.identifyDrawer.evidence", message: "Evidence" }),
   "ui.identifyDrawer.identify": msg({ id: "ui.identifyDrawer.identify", message: "Identify" }),
   "ui.identifyDrawer.identifying": msg({ id: "ui.identifyDrawer.identifying", message: "Identifying…" }),
@@ -3761,6 +3762,14 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.loadFailed.copy",
     message: "rom-weaver may have been updated since you opened this tab. Reload to get the latest version.",
   }),
+  "ui.loadFailed.dialogTitle": msg({ id: "ui.loadFailed.dialogTitle", message: "This didn’t open" }),
+  "ui.loadFailed.guide": msg({ id: "ui.loadFailed.guide", message: "This guide didn’t load." }),
+  "ui.loadFailed.settings": msg({ id: "ui.loadFailed.settings", message: "Settings didn’t load." }),
+  "ui.loadFailed.retryCopy": msg({
+    id: "ui.loadFailed.retryCopy",
+    message:
+      "Check your connection and try again. If that doesn’t help, reload the page. Reloading removes the files you added.",
+  }),
   "ui.cheats.badge.rom": msg({ id: "ui.cheats.badge.rom", message: "ROM cheat" }),
   "ui.cheats.short.unsupported": msg({ id: "ui.cheats.short.unsupported", message: "N/A" }),
   "ui.cheats.delivery.rom": msg({ id: "ui.cheats.delivery.rom", message: "Written into the ROM" }),
@@ -3896,6 +3905,12 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "The system of this ROM was not identified. Identify its game or choose a system below.",
   }),
   "ui.cheats.choseByHand": msg({ id: "ui.cheats.choseByHand", message: "You chose {platform} by hand." }),
+  "ui.cheats.changeGameTitle": msg({ id: "ui.cheats.changeGameTitle", message: "Remove the added cheats?" }),
+  "ui.cheats.changeGameBody": msg({
+    id: "ui.cheats.changeGameBody",
+    message: "Choosing another game removes the cheats that you added from this one. Codes that you typed stay.",
+  }),
+  "ui.cheats.changeGameConfirm": msg({ id: "ui.cheats.changeGameConfirm", message: "Change game" }),
   "ui.cheats.changeSystem": msg({ id: "ui.cheats.changeSystem", message: "Change system" }),
   "ui.cheats.needRom": msg({
     id: "ui.cheats.needRom",
@@ -4233,6 +4248,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.editor.testInRom": msg({ id: "ui.saves.editor.testInRom", message: "Test save in ROM" }),
   "ui.saves.editor.chooseRomTest": msg({ id: "ui.saves.editor.chooseRomTest", message: "Choose ROM and test" }),
   "ui.saves.editor.resetAll": msg({ id: "ui.saves.editor.resetAll", message: "Reset all" }),
+  "ui.saves.editor.discardTitle": msg({ id: "ui.saves.editor.discardTitle", message: "Discard your edits?" }),
+  "ui.saves.editor.discardBody": msg({
+    id: "ui.saves.editor.discardBody",
+    message: "If you continue, the edits that you made to this save are removed from this page.",
+  }),
   "ui.saves.editor.undoReset": msg({ id: "ui.saves.editor.undoReset", message: "Undo reset" }),
   "ui.saves.editor.preview": msg({ id: "ui.saves.editor.preview", message: "Preview changes" }),
   "ui.saves.editor.replaceSram": msg({

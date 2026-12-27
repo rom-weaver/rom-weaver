@@ -75,7 +75,9 @@ fn validate_command(input: &Path, patches: Vec<PathBuf>) -> PatchValidateCommand
         default_patch_basis: None,
         patch_input_check: Vec::new(),
         patch_output_check: Vec::new(),
-        threads: ThreadBudget::Fixed(1),
+        threading: ThreadArgs {
+            threads: ThreadBudget::Fixed(1),
+        },
     }
 }
 

@@ -1905,6 +1905,11 @@ msgstr "Change a save's file format or size, and join or split Nintendo 64 saves
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.cheats.changeGameConfirm"
+msgstr "Change game"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.noteEditSave"
 msgstr "Change names, money, items, and more."
 
@@ -2037,6 +2042,11 @@ msgstr "Check the original ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.test.save.warnings"
 msgstr "Check the save in the game: {warnings}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.retryCopy"
+msgstr "Check your connection and try again. If that doesn’t help, reload the page. Reloading removes the files you added."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2417,6 +2427,11 @@ msgstr "Choose whether to include the ROM in a shared weave. The Compression typ
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsRom"
 msgstr "Choose your original ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.cheats.changeGameBody"
+msgstr "Choosing another game removes the cheats that you added from this one. Codes that you typed stay."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3392,6 +3407,11 @@ msgstr "Discard changes"
 #: src/presentation/localization/messages.ts
 msgid "ui.confirm.discardTitle"
 msgstr "Discard settings changes?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.discardTitle"
+msgstr "Discard your edits?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4682,6 +4702,11 @@ msgstr "Identifying…"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.zipDownloadHint"
 msgstr "If it did not download, select this button"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.discardBody"
+msgstr "If you continue, the edits that you made to this save are removed from this page."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7340,6 +7365,11 @@ msgstr "Remove save"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.cheats.changeGameTitle"
+msgstr "Remove the added cheats?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.selection"
 msgstr "Remove the affected input and add the required file again. For an archive, check its contents first; keep disc sheets and companion tracks together."
 
@@ -8145,6 +8175,11 @@ msgstr "Search cheats"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.hackSearch"
+msgstr "Search for ROM hacks"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.search"
 msgstr "Search games"
 
@@ -8277,6 +8312,11 @@ msgstr "Setting"
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.title"
 msgstr "Settings"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.settings"
+msgstr "Settings didn’t load."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9385,8 +9425,18 @@ msgstr "This CHD holds a CD with more than one track. Choose how to write the tr
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.dialogTitle"
+msgstr "This didn’t open"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "error.CHECKSUM_MISMATCH"
 msgstr "This file's checksum doesn't match the expected one. Check that you chose the right ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.guide"
+msgstr "This guide didn’t load."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

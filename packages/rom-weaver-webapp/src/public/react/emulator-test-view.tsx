@@ -63,12 +63,14 @@ import {
   getSaveFileCore,
   getSaveTargetCore,
   isPs2SaveName,
+  fdsStartOf,
+  hasFdsDiskSignature,
   hasWebgl2,
   isWiiPlatform,
   PS2_CORE,
 } from "./components/emulatorjs.ts";
 import { isSaveFileName } from "./drop-destination.ts";
-import { ROM_FILE_EXTENSIONS } from "./file-classification.ts";
+import { isArchiveFileName, isRomFileName, ROM_FILE_EXTENSIONS } from "./file-classification.ts";
 import { getFileInputAcceptAttributes } from "./file-input-accept.ts";
 import {
   disposeEmulatorAudioContext,
@@ -248,10 +250,10 @@ const clearLoadedSave = async (loaded: PendingTestSave | undefined, heldDrop: Pe
   await clearPendingTestSave(loaded.slot);
 };
 
+type CoreChoice = { core: string; refusal?: undefined } | { core?: undefined; refusal: EmulatorError };
+
 /** The core that plays a loaded ROM, or why the ROM cannot be played. */
-const coreForRom = (
-  loaded: LoadedEmulatorRom,
-): { core: string; refusal?: undefined } | { core?: undefined; refusal: EmulatorError } => {
+const coreForRom = (loaded: LoadedEmulatorRom): CoreChoice => {
   const summary = `Cannot play ${loaded.fileName}.`;
   if (loaded.blob.size === 0) {
     return { refusal: { detail: "The file is empty (0 bytes). Choose a ROM that has data.", summary } };
@@ -266,6 +268,33 @@ const coreForRom = (
       summary,
     },
   };
+};
+
+/** Makes room for a picked game. A file that cannot hold one MUST NOT close the disc that is being played. */
+const releaseLargeEntriesFor = (file: File) => {
+  if (file.size > 0 && (isRomFileName(file.name) || isArchiveFileName(file.name))) releaseLargeEntries();
+};
+
+/**
+ * Why a picked Famicom Disk System image cannot take the running game's place. With no game running, the image
+ * still loads and the page names what is wrong with it.
+ */
+const fdsRefusal = async (loaded: LoadedEmulatorRom, gameRunning: boolean): Promise<EmulatorError | undefined> => {
+  if (!gameRunning) return undefined;
+  const isFds = await hasFdsDiskSignature(loaded.blob).catch(() => false);
+  if (fdsStartOf(loaded, isFds) !== "refused") return undefined;
+  return {
+    detail: "The file does not contain a Famicom Disk System disk signature. Choose a valid FDS disk image.",
+    summary: `Cannot play ${loaded.fileName}.`,
+  };
+};
+
+/** The core for a picked ROM, or why the ROM is not loaded. */
+const checkPickedRom = async (loaded: LoadedEmulatorRom, gameRunning: boolean): Promise<CoreChoice> => {
+  const choice = coreForRom(loaded);
+  if (choice.refusal) return choice;
+  const refusal = await fdsRefusal(loaded, gameRunning);
+  return refusal ? { refusal } : choice;
 };
 
 const packLacksSnes = (msu1Files: File[] | undefined, core: string) => Boolean(msu1Files?.length && core !== "snes");
@@ -865,11 +894,6 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           summary: `Could not load ${file.name}.`,
         });
       };
-      const refuseRom = (refusal: EmulatorError) => {
-        // The new pick replaces the session even when it cannot play, so drop the previous game's player.
-        if (currentGameId) disposeEntry(currentGameId);
-        setError(refusal);
-      };
       const endLoad = () => {
         if (loadAbortControllerRef.current !== abortController) return;
         loadAbortControllerRef.current = null;
@@ -889,7 +913,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       // A loaded ROM can read from a stored file; whatever path skips the session entry frees it.
       let loadedRom: LoadedEmulatorRom | undefined;
       try {
-        releaseLargeEntries();
+        releaseLargeEntriesFor(file);
         const loaded = await loadEmulatorRom(file, file.name, {
           onProgress: (progress) => {
             if (cancelled()) return;
@@ -904,9 +928,11 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         });
         loadedRom = loaded;
         stopIfCancelled();
-        const { core, refusal } = coreForRom(loaded);
+        const { core, refusal } = await checkPickedRom(loaded, loadedGameRef.current !== undefined);
+        stopIfCancelled();
         if (refusal) {
-          refuseRom(refusal);
+          // The running game stays, because nothing replaces it.
+          setError(refusal);
           return false;
         }
         if (packLacksSnes(msu1Files, core)) setError(msu1SnesRequired(localizer));
@@ -963,7 +989,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         endLoad();
       }
     },
-    [currentGameId, localizer, setPreviewOnlyGameId, setSaveWarnings, stopLoading],
+    [loadedGameRef, localizer, setPreviewOnlyGameId, setSaveWarnings, stopLoading],
   );
   // A drop can carry a ROM and its battery save together; the save rides along with the ROM.
   // A save dropped alone waits for the next ROM, like a save the Save editor hands over. It survives a

@@ -34,6 +34,7 @@ import type {
 import type { PatcherSectionNoticeKey, RomInputRowState } from "./patcher-ui-state.ts";
 import { resolveAssetUrl } from "./asset-url.ts";
 import { useRomWeaverAssetBaseUrl, useRomWeaverSettings, useUiLocalizer } from "./settings-context.tsx";
+import { useStagedFiles } from "./staged-files.ts";
 import type { WeavePatchMeta } from "./use-weave-apply-session.ts";
 import type { PatchInputBasis } from "./patch-input-basis.ts";
 import { useExpectedRomIdentification } from "./use-expected-rom-identification.ts";
@@ -412,6 +413,9 @@ const useGuidedSampleLoader = (input: {
   };
 };
 
+const holdsApplyFiles = (staging: boolean, romInputs: readonly unknown[], patches: readonly unknown[]) =>
+  staging || romInputs.length > 0 || patches.length > 0;
+
 /** The selvage status strip mirrors the apply job's lifecycle, newest state first. */
 const resolveApplyActivity = (input: {
   applyDone: boolean;
@@ -708,6 +712,7 @@ function ApplyWorkflowFormView({
     errorNotice,
     localizer,
   );
+  useStagedFiles(holdsApplyFiles(inputsStaging, romInputs, patches));
   const stagingStage = localizer.message("ui.drop.staging");
   useEffect(() => {
     setWorkbenchActivity(

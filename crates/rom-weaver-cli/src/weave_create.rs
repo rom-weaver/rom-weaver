@@ -59,7 +59,7 @@ fn cheat_entry_summary(count: usize) -> String {
 
 impl CliApp {
     pub(super) fn run_weave_create(&self, mut args: WeaveCreateCommand) -> AppRunOutcome {
-        let context = self.context(args.threads);
+        let context = self.context(args.threading.threads);
         let thread_execution = context.single_thread_execution();
         // --from hydrates the command from a hand-authored spec before anything
         // else, so explicit flags still override and the rest of create is
@@ -85,7 +85,7 @@ impl CliApp {
             output = %args.output.display(),
             weave = ?args.bundle,
             checksum_algorithms = args.checksum.len(),
-            threads = %args.threads,
+            threads = %args.threading.threads,
             "starting weave create command"
         );
         let report = match self.weave_create_checked(&args, &context) {
@@ -1392,7 +1392,7 @@ fn weave_create_outputs_alias(left: &Path, right: &Path) -> bool {
     left == right || rom_weaver_core::native_file_identity_matches(left, right)
 }
 
-fn ensure_weave_create_sources_preserved(
+pub(super) fn ensure_weave_create_sources_preserved(
     args: &WeaveCreateCommand,
     specs: &[WeaveCreatePatchSpec],
 ) -> Result<()> {
@@ -1440,7 +1440,7 @@ fn ensure_weave_create_sources_preserved(
     Ok(())
 }
 
-fn weave_create_outputs_alias_after_parent_checks(left: &Path, right: &Path) -> bool {
+pub(super) fn weave_create_outputs_alias_after_parent_checks(left: &Path, right: &Path) -> bool {
     weave_create_outputs_alias(left, right)
         || matches!(
             (output_path_identity(left), output_path_identity(right)),

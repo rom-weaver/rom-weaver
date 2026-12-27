@@ -140,17 +140,8 @@ pub struct IngestCommand {
     #[serde(skip)]
     #[cfg_attr(feature = "typescript-types", ts(skip))]
     pub force: bool,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'j',
-            long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub threading: ThreadArgs,
 }

@@ -9,7 +9,9 @@ use std::{
 };
 
 use dialoguer::{Confirm, Input};
-use rom_weaver_app::{PatchApplyCommand, PatchBasisMode, WeaveCreateCommand, WeaveCreatePatchSpec};
+use rom_weaver_app::{
+    PatchApplyCommand, PatchBasisMode, ThreadArgs, WeaveCreateCommand, WeaveCreatePatchSpec,
+};
 
 /// The default weave file name written by the wizard.
 const DEFAULT_WEAVE_NAME: &str = "rom-weaver-weave.json";
@@ -176,7 +178,9 @@ pub fn run_weave_tui(apply: &PatchApplyCommand) -> Result<WeaveCreateCommand, St
         output_header: apply.output_header,
         output_check: apply.expect_out.clone(),
         default_patch_basis: apply.default_patch_basis,
-        threads: apply.threads,
+        threading: ThreadArgs {
+            threads: apply.threads,
+        },
         force: apply.force,
         patch_specs,
         ..WeaveCreateCommand::default()

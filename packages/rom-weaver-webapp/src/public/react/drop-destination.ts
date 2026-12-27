@@ -1,5 +1,4 @@
 import { createLogger } from "../../lib/logging.ts";
-import { listDroppedArchiveEntryNames } from "../../lib/input/input-preparation-archive.ts";
 import { MAX_SHEET_BYTES, parseCueFile } from "../../workers/protocol/cue-file-utils.ts";
 import {
   classifyArchiveBucket,
@@ -254,13 +253,19 @@ const isUsableDropFile = (view: string, name: string, archiveBucket?: DropEntry[
 
 type ListArchiveNames = (archive: File) => Promise<string[]>;
 
+/** The app shell routes drops, so the archive reader MUST stay out of its static imports. */
+const listArchiveNamesOnDemand: ListArchiveNames = async (archive) => {
+  const { listDroppedArchiveEntryNames } = await import("../../lib/input/input-preparation-archive.ts");
+  return listDroppedArchiveEntryNames(archive);
+};
+
 /**
  * Archive contents MUST take precedence over a patch-like outer filename so
  * a packaged weave still offers both workflows. Failed listings keep the name verdict.
  */
 const readDropEntries = (
   files: readonly File[],
-  listNames: ListArchiveNames = listDroppedArchiveEntryNames,
+  listNames: ListArchiveNames = listArchiveNamesOnDemand,
 ): Promise<DropEntry[]> =>
   Promise.all(
     files.map(async (file): Promise<DropEntry> => {

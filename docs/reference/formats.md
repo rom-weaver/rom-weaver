@@ -122,9 +122,9 @@ For everyday extract, convert, and compress steps, see [Extract, convert, and co
 | RVZ | none | `.rvz` | ✅ | ✅ | ✅ |
 | Z3DS | `3ds` | `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, `.z3dsx` | ✅ | ✅ | ✅ |
 | CIA | none | `.cia` | ❌ | ⚠️ ⁷ | ❌ |
-| XISO | none | `.xiso`, `.xiso.iso` | ❌ | ⚠️ ¹ | ❌ |
+| XISO | none | `.xiso`, `.xiso.iso` | ❌ | ⚠️ ¹ | ✅ ¹ |
 
-> ¹ XISO extraction rebuilds the detected XDVDFS filesystem as a normalized ISO. Detailed `probe` reports and `compress` to XISO are not supported; the CLI's [`convert`](cli.md#convert) and `trim` write one. `compress` to an XISO output from one XDVDFS image offers to run `trim` instead. `--yes` skips the prompt. Without a terminal or `--yes`, the run fails and names `trim`. `--dry-run` skips both. An XISO is not accepted as CHD input: `compress --format chd` and the browser Compress and Trim pages reject or omit CHD for it.
+> ¹ XISO extraction rebuilds the detected XDVDFS filesystem as a normalized ISO. Detailed `probe` reports are not supported. `compress` writes an XISO from one Xbox disc image, either a full dump with a video partition or an existing XISO. It rebuilds the files into a new XDVDFS filesystem, so the video partition and unused space are dropped. The run warns you to keep the original. It takes no codec or level. For a disc inside an archive or another container, use [`convert`](cli.md#convert). `trim` writes an XISO too, and `patch apply` with an `.xiso` output rebuilds the patched image the same way unless you pass `--no-compress`. An XISO is not accepted as CHD input: `compress --format chd` and the browser Compress and Trim pages reject or omit CHD for it. The browser pages do not offer XISO from Compress.
 >
 > ² The native CLI reads and writes differential CHDs with `--parent` on `probe`, `extract`, `convert`, `verify`, and `compress`; see [the CLI reference](cli.md#reaching-inside-archives). The browser does not offer them. `extract --split-bin` is for CD images; a DVD or GD-ROM CHD fails with it.
 >
@@ -296,7 +296,7 @@ GameCube and Wii discs are not trim inputs. They are detected by content in any 
 
 A single XISO trim reports `output_format` (`"xiso"`, or the container's name when it is packed into a `.zip` or `.7z`). Batches, in-place archive repacks, and the other trim kinds report neither field.
 
-`--in-place` rewrites the source file; `--output` or `--extension` write the trimmed copy elsewhere instead, and `-n`/`--dry-run` reports what would change without writing anything.
+`--in-place` rewrites the source file; `--output` or `--extension` write the trimmed copy elsewhere instead, and `-n`/`--dry-run` reports what would change without writing anything. For an archive, `--in-place` rebuilds the archive around the trimmed ROM and swaps it in only once it is complete; an archive whose ROM is already trimmed is left untouched.
 
 A `--output` or `--extension` name that ends in a container extension packs the trimmed file inside it: `.zip` and `.7z` for every input, `.z3ds` for 3DS (`.zcci` is accepted for a cartridge image (NCSD) and `.zcxi` for an NCCH image, while `.zcia`, `.z3dsx`, and a descriptor that does not match the file's payload are rejected), and `.xiso` and `.xiso.iso` for XISO (the rebuilt XISO itself). Any other container extension is rejected with nothing written. A `.chd` output for an XISO is rejected with nothing written, and so is `compress --format chd` on an XISO: CHD is never offered for Xbox images. See [choose the output format](../how-to/cli-trim.md#choose-the-output-format).
 

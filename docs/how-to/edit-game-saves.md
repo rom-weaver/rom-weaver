@@ -102,7 +102,7 @@ For another emulator, back up its current save, then import the downloaded copy 
 
 Choose the correct game when recognition is ambiguous. Do not force a different title to make an unsupported save appear editable.
 
-For a catalog profile, select **Choose game profile** and choose the matching game, region, and slot. Select **Open profile** to check it. Opening another profile clears pending edits. The original file stays unchanged.
+For a catalog profile, select **Choose game profile** and choose the matching game, region, and slot. Select **Open profile** to check it. If you have pending edits, the editor asks before it opens another profile, because that clears them. The original file stays unchanged.
 
 The [recognition reference](../reference/save-editor.md#recognition) describes paired layouts and the result values.
 

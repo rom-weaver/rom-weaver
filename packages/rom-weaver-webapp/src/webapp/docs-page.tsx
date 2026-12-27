@@ -5,11 +5,13 @@ import { DOC_PAGE_LOADERS, DOC_ROUTES } from "virtual:rom-weaver-docs";
 import { copyToClipboard } from "../lib/clipboard.ts";
 import { createLogger } from "../lib/logging.ts";
 import { CHANNEL_BADGE } from "./build-channel.ts";
+import { LoadRetryNotice } from "./components/load-retry-notice.tsx";
 import { RelatedStrip } from "./components/related-strip.tsx";
 import { DocsToolLinks } from "./components/docs-tool-links.tsx";
 import { DocsConvertPicker } from "./components/docs-convert-picker.tsx";
 import type { Localizer } from "../presentation/localization/index.ts";
 import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "../public/react/settings-context.tsx";
+import { useLatestRef } from "../public/react/use-latest-ref.ts";
 import {
   createDocsSeoMetadata,
   DOC_LANGUAGE_NAMES,
@@ -148,29 +150,63 @@ const warmDocsHtml = (slug: string) => {
   void preloadDocsHtml(slug).catch(() => undefined);
 };
 
-const useDocsHtml = (slug: string, active: boolean): string | undefined => {
+const reloadPage = () => window.location.reload();
+const holdsNothing = () => false;
+
+/** One guide's HTML, and whether its chunk failed to load. */
+const useDocsHtml = (slug: string, active: boolean, holdsWork: () => boolean) => {
   const cached = docsHtmlCache.get(slug);
   const [, forceRender] = useReducer((count: number) => count + 1, 0);
+  const [attempt, retry] = useReducer((count: number) => count + 1, 0);
+  const [failedSlug, setFailedSlug] = useState<string | null>(null);
+  const holdsWorkRef = useLatestRef(holdsWork);
   useEffect(() => {
     if (cached !== undefined) return;
     let live = true;
     preloadDocsHtml(slug).then(
       () => {
-        if (live) forceRender();
+        if (!live) return;
+        setFailedSlug(null);
+        forceRender();
       },
       () => {
+        if (!live) return;
+        const shown = active && readDocsSlugFromPathname(window.location.pathname, APP_BASE_PATH) === slug;
         // A visible guide can recover from a stale chunk manifest by asking
         // the server for its prerendered route, which carries current assets.
-        if (live && active && readDocsSlugFromPathname(window.location.pathname, APP_BASE_PATH) === slug) {
-          window.location.assign(window.location.href);
+        // That reload drops staged work, and offline it can lose the app too.
+        if (shown && navigator.onLine !== false && !holdsWorkRef.current()) {
+          logger.debug("Docs page reloads to recover from a failed load", { attempt, slug });
+          reloadPage();
+          return;
         }
+        setFailedSlug(slug);
       },
     );
     return () => {
       live = false;
     };
-  }, [active, cached, slug]);
-  return cached;
+  }, [active, attempt, cached, holdsWorkRef, slug]);
+  return { failed: cached === undefined && failedSlug === slug, html: cached, retry };
+};
+
+/** Stands in for an article whose HTML did not load, under the title of the guide the reader asked for. */
+const DocsLoadFailed = ({
+  onReload,
+  onRetry,
+  route,
+}: {
+  onReload: () => void;
+  onRetry: () => void;
+  route: DocRoute;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <article className="docs-article" lang={route.locale}>
+      <h1>{route.label}</h1>
+      <LoadRetryNotice message={localizer.message("ui.loadFailed.guide")} onReload={onReload} onRetry={onRetry} />
+    </article>
+  );
 };
 
 /**
@@ -532,26 +568,37 @@ const highlightDocsTerm = (article: HTMLElement, query: string, sectionId: strin
   return null;
 };
 
+const useShownRoute = (targetRoute: DocRoute, ready: boolean, failed: boolean): DocRoute => {
+  // The reader stays on the guide they can see: a navigation to a page whose
+  // HTML chunk is still downloading keeps the current article (and its rails,
+  // outline, and metadata) until the new one is ready to paint whole.
+  const lastReadyRoute = useRef(targetRoute);
+  if (ready) lastReadyRoute.current = targetRoute;
+  // Without its article a guide has no sections to outline or jump to.
+  const failedRoute = useMemo(() => (failed ? { ...targetRoute, sections: [] } : null), [failed, targetRoute]);
+  return failedRoute ?? (ready ? targetRoute : lastReadyRoute.current);
+};
+
 const DocsPage = ({
   active,
+  holdsWork = holdsNothing,
   onConvertFiles,
+  onReload = reloadPage,
   onSelectTab,
   slug,
 }: {
   active: boolean;
+  /** Whether a reload would drop files or unsaved changes in any tool. */
+  holdsWork?: () => boolean;
   onConvertFiles?: (files: File[]) => Promise<void>;
+  onReload?: () => void;
   onSelectTab?: (id: string) => void;
   slug: string;
 }) => {
   const localizer = useUiLocalizer();
   const targetRoute = findDocsRoute(slug);
-  const targetHtml = useDocsHtml(targetRoute.slug, active);
-  // The reader stays on the guide they can see: a navigation to a page whose
-  // HTML chunk is still downloading keeps the current article (and its rails,
-  // outline, and metadata) until the new one is ready to paint whole.
-  const lastReadyRoute = useRef(targetRoute);
-  if (targetHtml !== undefined) lastReadyRoute.current = targetRoute;
-  const route = targetHtml === undefined ? lastReadyRoute.current : targetRoute;
+  const { failed, html: targetHtml, retry } = useDocsHtml(targetRoute.slug, active, holdsWork);
+  const route = useShownRoute(targetRoute, targetHtml !== undefined, failed);
   const routeHtml = docsHtmlCache.get(route.slug) ?? "";
   const hub = route.slug === HUB_SLUG;
   // One subscription for the page: the desktop rail and the phone docs bar
@@ -674,28 +721,32 @@ const DocsPage = ({
             </nav>
           )}
           <DocsLanguageLinks slug={route.slug} />
-          {/* Keyed on the route so a guide switch remounts the article and
-              replays its entrance - that animation IS the page transition. */}
-          <article
-            className="docs-article"
-            key={route.slug}
-            lang={route.locale}
-            data-markdown-source={route.source}
-            data-page-turn={pageTurned ? "true" : undefined}
-          >
-            {/* The compiled Markdown renderer emits one h1. Keep its inline
+          {failed ? (
+            <DocsLoadFailed onReload={onReload} onRetry={retry} route={route} />
+          ) : (
+            /* Keyed on the route so a guide switch remounts the article and
+              replays its entrance - that animation IS the page transition. */
+            <article
+              className="docs-article"
+              key={route.slug}
+              lang={route.locale}
+              data-markdown-source={route.source}
+              data-page-turn={pageTurned ? "true" : undefined}
+            >
+              {/* The compiled Markdown renderer emits one h1. Keep its inline
                 markup while placing crawlable tool links directly below it. */}
-            {html.includes("</h1>") ? (
-              <>
-                <DocsMarkdown html={html.slice(0, html.indexOf("</h1>") + 5)} id={DOCS_PAGE_TITLE_ID} />
-                <DocsConvertPicker onFiles={onConvertFiles} slug={route.slug} />
-                <DocsToolLinks slug={route.englishSlug ?? route.slug} />
-                <DocsMarkdown html={html.slice(html.indexOf("</h1>") + 5)} />
-              </>
-            ) : (
-              <DocsMarkdown html={html} />
-            )}
-          </article>
+              {html.includes("</h1>") ? (
+                <>
+                  <DocsMarkdown html={html.slice(0, html.indexOf("</h1>") + 5)} id={DOCS_PAGE_TITLE_ID} />
+                  <DocsConvertPicker onFiles={onConvertFiles} slug={route.slug} />
+                  <DocsToolLinks slug={route.englishSlug ?? route.slug} />
+                  <DocsMarkdown html={html.slice(html.indexOf("</h1>") + 5)} />
+                </>
+              ) : (
+                <DocsMarkdown html={html} />
+              )}
+            </article>
+          )}
           {hub ? <DocsFaqPreview /> : null}
           {hub ? <DocsIndex currentSlug={route.slug} onShelfToggle={onShelfToggle} openShelves={openShelves} /> : null}
           <ArticleEnd onSelectTab={onSelectTab} slug={route.slug} />

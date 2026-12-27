@@ -31,7 +31,7 @@ An archive can produce several results. Each result names its member so you can 
 
 An unknown ROM shows one neutral **No match** notice above its card, with its checksums still listed. It means no matching checksum was found in the available data. It does not prove that your file is corrupt. Homebrew, modified ROMs, and unlisted releases can be unknown.
 
-A matched ROM also lists **ROM hack websites**. Links go to pages about that game, or to site searches when no page is known. The links open in a new tab.
+A matched ROM also lists **ROM hack websites**. The links go to pages about that game. When no page is known, the heading is **Search for ROM hacks** and the links open site searches. The links open in a new tab.
 
 If several records share the checksums, read every candidate. If identification data could not load, check your connection and select **Retry identification**. When only some ROMs in an archive could not be classified, the matched ones still show their results, and Retry identification runs the archive again.
 

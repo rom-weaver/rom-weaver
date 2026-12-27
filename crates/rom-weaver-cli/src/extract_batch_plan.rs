@@ -74,14 +74,14 @@ impl CliApp {
     pub(super) fn run_plan_extract_batch(&self, args: PlanExtractBatchCommand) -> AppRunOutcome {
         trace!(
             job_count = args.job_sizes.len(),
-            threads = %args.threads,
+            threads = %args.threading.threads,
             max_concurrency = ?args.max_concurrency,
             total_memory_bytes = ?args.total_memory_bytes,
             memory_ceiling_bytes = ?args.memory_ceiling_bytes,
             "starting plan-extract-batch command"
         );
-        let context = self.context(args.threads);
-        let thread_budget = args.threads.requested_threads().max(1);
+        let context = self.context(args.threading.threads);
+        let thread_budget = args.threading.threads.requested_threads().max(1);
         let max_concurrency = args.max_concurrency.unwrap_or(thread_budget);
         let plan = plan_extract_batch(
             &args.job_sizes,

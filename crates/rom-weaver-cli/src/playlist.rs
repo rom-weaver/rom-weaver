@@ -359,8 +359,11 @@ impl PlaylistCommand {
         Ok(Some(LplCommand {
             input: self.input.clone(),
             output: output.clone(),
+            force: self.force,
             lpl: self.lpl.clone(),
-            threads: self.threads,
+            threading: ThreadArgs {
+                threads: self.threads,
+            },
         }))
     }
 }
@@ -1376,7 +1379,7 @@ pub(super) fn plan_job(
                 .map_or(RenamedPlaylist::Named, RenamedPlaylist::At),
             flat: args.flat,
             mode,
-            force: None,
+            force: Some(args.force),
         });
     }
     let output = args.output.clone().unwrap_or_else(|| {
@@ -1387,7 +1390,7 @@ pub(super) fn plan_job(
             .join(format!("{game}.m3u"))
     });
     if kind != PlaylistOutput::Folder {
-        check_file_output_is_free(&args.input, &output)?;
+        check_file_output_is_free(&args.input, &output, args.force)?;
     }
     let (lines, entries) = if kind == PlaylistOutput::M3u {
         (m3u_lines(args, &discs, &output)?, Vec::new())
@@ -1415,7 +1418,8 @@ pub(super) fn plan_job(
         PlaylistOutput::Folder => entry_ops(&entries, Some(&output))?,
         PlaylistOutput::Zip => Vec::new(),
     };
-    relocate::check(&mut ops, mode, None)?;
+    relocate::check(&mut ops, mode, Some(args.force))?;
+    check_no_unlisted_track_is_replaced(&discs, &ops)?;
     debug!(
         ?kind,
         ?mode,
@@ -1747,8 +1751,12 @@ fn checked_output_kind(args: &PlaylistCommand) -> Result<PlaylistOutput> {
     Ok(kind)
 }
 
-/// Refuse a file output that is one of the inputs or already exists.
-pub(super) fn check_file_output_is_free(inputs: &[PathBuf], output: &Path) -> Result<()> {
+/// Refuse a file output that is one of the inputs, or that already exists without `--force`.
+pub(super) fn check_file_output_is_free(
+    inputs: &[PathBuf],
+    output: &Path,
+    force: bool,
+) -> Result<()> {
     if let Some(input) = inputs
         .iter()
         .find(|input| rom_weaver_core::paths_refer_to_same_file(input, output))
@@ -1758,14 +1766,7 @@ pub(super) fn check_file_output_is_free(inputs: &[PathBuf], output: &Path) -> Re
             input.display()
         )));
     }
-    match fs::symlink_metadata(output) {
-        Ok(_) => Err(RomWeaverError::Validation(format!(
-            "refusing to overwrite existing output `{}`; choose a different --output path",
-            output.display()
-        ))),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error.into()),
-    }
+    CliApp::check_tool_output_available(output, force)
 }
 
 /// The playlist lines of a lone `.m3u`: each disc's file name with `--flat`, else its path
@@ -1870,6 +1871,33 @@ impl Drop for DiscInput {
     }
 }
 
+/// Write a file output through `write`. With `force` a file already there stays as it was until
+/// the new one is complete. A cancelled run removes a new file; `write` removes one it could not
+/// finish.
+pub(super) fn write_file_output(
+    output: &Path,
+    force: bool,
+    write: impl FnOnce(&Path) -> Result<()>,
+) -> Result<()> {
+    let token = rom_weaver_core::process_cancellation_token();
+    if fs::symlink_metadata(output).is_ok() {
+        // Checked again, because the file can appear after the plan.
+        CliApp::check_tool_output_available(output, force)?;
+        let staged = StagedOutput::new(output)?;
+        debug!(output = %output.display(), staged = staged.is_staged(), "replacing playlist output");
+        write(staged.path())?;
+        token.check()?;
+        return staged.commit();
+    }
+    rom_weaver_core::register_in_progress_output(output);
+    write(output)?;
+    // A Ctrl-C after the last write ends the run here, and the registry removes the output, so a
+    // cancelled run never keeps it.
+    token.check()?;
+    rom_weaver_core::complete_in_progress_output(output);
+    Ok(())
+}
+
 pub(super) fn playlist_failure(error: RomWeaverError) -> OperationReport {
     OperationReport::failed_with_error(
         OperationFamily::Command,
@@ -1932,13 +1960,16 @@ impl CliApp {
         }
         let mut warnings = Vec::new();
         if job.kind == PlaylistOutput::Zip {
-            // `plan_job` refused an existing output, so a cancelled run may remove this one.
-            rom_weaver_core::register_in_progress_output(&job.output);
-            self.write_playlist_zip(&job, args.codec.clone(), args.threads)?;
-            // A Ctrl-C after the last write ends the run here, and the registry removes the
-            // output, so a cancelled run never keeps it.
-            rom_weaver_core::process_cancellation_token().check()?;
-            rom_weaver_core::complete_in_progress_output(&job.output);
+            write_file_output(&job.output, args.force, |output| {
+                let is_new = fs::symlink_metadata(output).is_err();
+                let written =
+                    self.write_playlist_zip(&job, output, args.codec.clone(), args.threads);
+                if written.is_err() && is_new {
+                    // Nothing was here before, so this is the run's partial ZIP.
+                    let _ = fs::remove_file(output);
+                }
+                written
+            })?;
         } else {
             let context = self.context(args.threads);
             let compress_disc = |index: usize, target: &Path| match &job.entries[index].source {
@@ -2113,6 +2144,7 @@ impl CliApp {
     fn write_playlist_zip(
         &self,
         job: &PlaylistJob,
+        output: &Path,
         codec: Option<String>,
         threads: ThreadBudget,
     ) -> Result<()> {
@@ -2152,7 +2184,7 @@ impl CliApp {
             let request = ContainerCreateRequest {
                 inputs,
                 archive_names: Some(job.entries.iter().map(|entry| entry.path.clone()).collect()),
-                output: job.output.clone(),
+                output: output.to_path_buf(),
                 format: handler.descriptor().name.to_string(),
                 codec,
                 level: None,
@@ -2163,10 +2195,6 @@ impl CliApp {
         })();
         for path in &staged {
             let _ = fs::remove_file(path);
-        }
-        if result.is_err() {
-            // `plan_job` refused an existing output, so a file here is this run's partial ZIP.
-            let _ = fs::remove_file(&job.output);
         }
         result
     }

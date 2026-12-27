@@ -187,7 +187,9 @@ fn identify_args(input: Option<PathBuf>, database: Vec<PathBuf>) -> IdentifyComm
         subcommand: None,
         selection: ArchiveSelectionArgs::default(),
         no_trim_fix: false,
-        threads: ThreadBudget::Fixed(1),
+        threading: ThreadArgs {
+            threads: ThreadBudget::Fixed(1),
+        },
     }
 }
 

@@ -420,7 +420,7 @@ fn weave_create_requires_at_least_one_patch() {
     let dir = scratch_dir("no-patch");
     let app = test_app();
     let args = base_args(&dir);
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let error = app
         .weave_create_inner(&args, &context)
         .expect_err("no patches");
@@ -443,7 +443,7 @@ fn weave_create_rejects_an_unknown_checksum_algorithm() {
         checksum: vec!["sha3".to_string()],
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let error = app
         .weave_create_inner(&args, &context)
         .expect_err("unknown algorithm");
@@ -464,7 +464,7 @@ fn weave_rom_without_an_input_rom_is_rejected() {
         bundle_rom: Some(dir.join("rom.nes")),
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let error = app
         .weave_create_inner(&args, &context)
         .expect_err("--weave-rom needs --input");
@@ -488,7 +488,7 @@ fn weave_rom_with_no_weave_rom_is_rejected() {
         no_bundle_rom: true,
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let error = app
         .weave_create_inner(&args, &context)
         .expect_err("--weave-rom conflicts with --no-weave-rom");
@@ -513,7 +513,7 @@ fn weave_create_warns_when_rom_only_flags_have_no_rom() {
         rom_name: Some("Game.nes".to_string()),
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let result = app.weave_create_inner(&args, &context).expect("create");
     assert_eq!(
         result.warnings,
@@ -538,7 +538,7 @@ fn weave_create_rejects_a_missing_rom_or_patch_path() {
         rom: Some(dir.join("absent.nes")),
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let error = app
         .weave_create_inner(&args, &context)
         .expect_err("absent rom");
@@ -572,7 +572,7 @@ fn weave_create_hashes_the_rom_and_records_a_path_entry() {
         rom: Some(rom),
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let result = app.weave_create_inner(&args, &context).expect("create");
 
     let bundle_rom = result.bundle.rom.as_ref().expect("rom entry");
@@ -604,7 +604,7 @@ fn no_weave_rom_keeps_checks_and_names_the_rom_the_user_must_supply() {
         no_bundle_rom: true,
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let result = app.weave_create_inner(&args, &context).expect("create");
 
     let bundle_rom = result.bundle.rom.as_ref().expect("rom entry");
@@ -632,7 +632,7 @@ fn assume_in_tokens_replace_the_rom_hash_and_size() {
         assume_in: vec!["crc32=deadbeef".to_string(), "size=999".to_string()],
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let result = app.weave_create_inner(&args, &context).expect("create");
 
     let rom_checks = referenced_checks(
@@ -663,7 +663,7 @@ fn a_url_only_rom_records_the_url_and_no_checks() {
         rom_name: Some("  Game.nes  ".to_string()),
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let result = app.weave_create_inner(&args, &context).expect("create");
 
     let bundle_rom = result.bundle.rom.as_ref().expect("rom entry");
@@ -694,7 +694,7 @@ fn an_empty_rom_name_suppresses_the_sourceless_default() {
         rom_name: Some("   ".to_string()),
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let result = app.weave_create_inner(&args, &context).expect("create");
     assert_eq!(
         result.bundle.rom.as_ref().and_then(|rom| rom.name.clone()),
@@ -715,7 +715,7 @@ fn a_weave_rom_override_must_exist() {
         bundle_rom: Some(dir.join("other.nes")),
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let error = app
         .weave_create_inner(&args, &context)
         .expect_err("absent weave rom");
@@ -740,7 +740,7 @@ fn duplicate_source_base_names_are_rejected() {
         patch: vec![patch_a, patch_b],
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let error = app
         .weave_create_inner(&args, &context)
         .expect_err("aliasing base names");
@@ -773,7 +773,7 @@ fn entry_checks_are_preserved_as_named_states() {
         output_name: Some("patched.nes".to_string()),
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let result = app.weave_create_inner(&args, &context).expect("create");
 
     let entry = &result.bundle.patches[0];
@@ -809,7 +809,7 @@ fn distinct_entry_checks_keep_distinct_named_states() {
         output_check: vec!["crc32=33333333".to_string()],
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let result = app.weave_create_inner(&args, &context).expect("create");
 
     let entry = &result.bundle.patches[0];
@@ -842,7 +842,7 @@ fn a_patch_with_a_source_url_carries_no_path_entry() {
         patch_label: vec!["beta".to_string()],
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let result = app.weave_create_inner(&args, &context).expect("create");
 
     let entry = &result.bundle.patches[0];
@@ -863,7 +863,7 @@ fn a_plain_json_weave_file_name_needs_no_auto_detection_warning() {
         output: dir.join("my-weave.json"),
         ..Default::default()
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let result = app.weave_create_inner(&args, &context).expect("create");
     assert!(result.warnings.is_empty(), "{:?}", result.warnings);
     fs::remove_dir_all(&dir).ok();
@@ -879,7 +879,7 @@ fn an_alternate_compressed_weave_name_explains_explicit_selection() {
         output: dir.join("my-weave.json.gz"),
         ..Default::default()
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let result = app.weave_create_inner(&args, &context).expect("create");
     assert!(
         result
@@ -902,7 +902,7 @@ fn weave_create_refuses_to_overwrite_an_existing_output() {
         ..base_args(&dir)
     };
     fs::write(&args.output, b"existing").expect("pre-existing output");
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let error = app
         .weave_create_inner(&args, &context)
         .expect_err("existing output");
@@ -930,7 +930,7 @@ fn weave_create_refuses_an_existing_archive_before_writing_the_definition() {
         bundle: Some(archive.clone()),
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
 
     let error = app
         .weave_create_inner(&args, &context)
@@ -957,7 +957,7 @@ fn weave_create_archive_member_names_replace_colons() {
         bundle: Some(dir.join("release.zip")),
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
 
     let result = app.weave_create_inner(&args, &context).expect("create");
 
@@ -978,7 +978,7 @@ fn weave_create_validates_the_archive_format_before_writing_the_definition() {
         bundle: Some(dir.join("release.unknown")),
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
 
     app.weave_create_inner(&args, &context)
         .expect_err("invalid archive format");
@@ -1001,7 +1001,7 @@ fn weave_create_force_allows_replacing_both_outputs() {
     };
     fs::write(&args.output, b"existing definition").expect("pre-existing definition");
     fs::write(&archive, b"existing archive").expect("pre-existing archive");
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
 
     app.weave_create_inner(&args, &context)
         .expect("--force replaces both outputs");
@@ -1024,7 +1024,7 @@ fn weave_create_rejects_aliasing_definition_and_archive_outputs() {
         bundle: Some(dir.join("rom-weaver-weave.json")),
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
 
     let error = app
         .weave_create_inner(&args, &context)
@@ -1053,7 +1053,7 @@ fn weave_create_rejects_nonexistent_outputs_with_equivalent_paths() {
         bundle: Some(dir.join("sub").join("..").join("release.zip")),
         ..Default::default()
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
 
     let error = app
         .weave_create_inner(&args, &context)
@@ -1086,7 +1086,7 @@ fn weave_create_resolves_symlink_parent_before_comparing_outputs() {
         bundle: Some(link.join("..").join("release.zip")),
         ..Default::default()
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
 
     let error = app
         .weave_create_inner(&args, &context)
@@ -1113,7 +1113,7 @@ fn weave_create_checks_the_archive_parent_before_writing_the_definition() {
         bundle: Some(blocked_parent.join("release.zip")),
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
 
     app.weave_create_inner(&args, &context)
         .expect_err("archive parent is not writable");
@@ -1132,7 +1132,7 @@ fn a_schema_ref_is_stamped_at_the_top_of_the_written_weave() {
         schema_ref: Some(WEAVE_JSON_SCHEMA_URL.to_string()),
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let result = app.weave_create_inner(&args, &context).expect("create");
     assert_eq!(result.bundle.schema.as_deref(), Some(WEAVE_JSON_SCHEMA_URL));
     let written = fs::read_to_string(&args.output).expect("read weave");
@@ -1158,7 +1158,7 @@ fn hash_progress_is_emitted_for_a_rom_larger_than_the_progress_interval() {
         checksum: vec!["crc32".to_string()],
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     app.weave_create_inner(&args, &context).expect("create");
 
     let checksum_events: Vec<_> = sink
@@ -1199,7 +1199,7 @@ fn bundling_packs_the_weave_rom_and_patches_into_one_archive() {
         bundle: Some(archive.clone()),
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let result = app.weave_create_inner(&args, &context).expect("create");
 
     assert!(archive.is_file(), "the archive is written");
@@ -1254,7 +1254,7 @@ fn archive_payload_names_cannot_replace_recipe_members() {
             output: dir.join("recipe.json"),
             ..Default::default()
         };
-        let context = app.context(args.threads);
+        let context = app.context(args.threading.threads);
         let result = app.weave_create_inner(&args, &context).expect("create");
         let payload = result.bundle.rom.as_ref().unwrap().path.as_ref().unwrap();
         assert_ne!(payload, name, "reserved payload name {name}");
@@ -1299,7 +1299,7 @@ fn a_weave_path_without_an_extension_is_rejected() {
         bundle: Some(dir.join("weave")),
         ..base_args(&dir)
     };
-    let context = app.context(args.threads);
+    let context = app.context(args.threading.threads);
     let error = app
         .weave_create_inner(&args, &context)
         .expect_err("no archive extension");

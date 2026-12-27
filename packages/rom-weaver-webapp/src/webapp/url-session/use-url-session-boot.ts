@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { WeaveApplySession } from "../../lib/weave/weave-session-model.ts";
 import { createLogger } from "../../lib/logging.ts";
 import type { RemoteFetchEntry, RemoteFetchErrorKind } from "../../lib/remote/remote-file-fetch.ts";
-import { fetchRemoteFiles, RemoteFetchError } from "../../lib/remote/remote-file-fetch.ts";
+import type { RemoteFetchError } from "../../lib/remote/remote-file-fetch.ts";
 import type { UrlSessionRequest } from "./url-session-request.ts";
 
 const logger = createLogger("url-session");
@@ -81,6 +81,13 @@ function useUrlSessionBoot(
     };
 
     setState({ ...IDLE_STATE, phase: "fetching" });
+    // Only an address that names files needs the fetcher, so it stays out of the app shell's static imports.
+    let remoteFetchError: typeof RemoteFetchError | undefined;
+    const loadRemoteFetch = () =>
+      import("../../lib/remote/remote-file-fetch.ts").then((module) => {
+        remoteFetchError = module.RemoteFetchError;
+        return module;
+      });
     let run: Promise<void>;
     if (request.kind === "direct") {
       const urls = [...(request.romUrl ? [request.romUrl] : []), ...request.patchUrls];
@@ -93,20 +100,23 @@ function useUrlSessionBoot(
         url,
       }));
       logger.info(`loading url session (${entries.length} file(s))`);
-      run = fetchRemoteFiles(entries, controller.signal).then(async (files) => {
-        cleanupSessionFiles = async () => {
-          await Promise.all(files.map((entry) => entry.cleanup()));
-        };
-        if (cancelled) {
-          await cleanupSessionFiles();
-          return;
-        }
-        releaseRomRef.current = request.romUrl ? files[0]?.cleanup : undefined;
-        // One delivery preserves patch order through the drop router.
-        deliverRef.current(files.map((entry) => entry.file));
-      });
+      run = loadRemoteFetch()
+        .then(({ fetchRemoteFiles }) => fetchRemoteFiles(entries, controller.signal))
+        .then(async (files) => {
+          cleanupSessionFiles = async () => {
+            await Promise.all(files.map((entry) => entry.cleanup()));
+          };
+          if (cancelled) {
+            await cleanupSessionFiles();
+            return;
+          }
+          releaseRomRef.current = request.romUrl ? files[0]?.cleanup : undefined;
+          // One delivery preserves patch order through the drop router.
+          deliverRef.current(files.map((entry) => entry.file));
+        });
     } else {
-      run = loadWeaveUrlSessionModule()
+      run = loadRemoteFetch()
+        .then(loadWeaveUrlSessionModule)
         .then(({ loadWeaveUrlSession }) =>
           loadWeaveUrlSession(request.weaveUrl, {
             onWeaveName: (name) => {
@@ -139,7 +149,7 @@ function useUrlSessionBoot(
       })
       .catch((error: unknown) => {
         if (cancelled) return;
-        const kind = error instanceof RemoteFetchError ? error.kind : null;
+        const kind = remoteFetchError && error instanceof remoteFetchError ? error.kind : null;
         if (kind === "aborted" || controller.signal.aborted) return;
         logger.error(`url session failed: ${String(error)}`);
         setState((previous) => ({

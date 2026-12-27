@@ -63,16 +63,17 @@ pub struct WeaveParseCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
-            short = 'j',
             long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
+            help = "Overwrite files already in the --output directory (without this, the command stops instead)"
         )
     )]
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
+    pub force: bool,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub threading: ThreadArgs,
 }
 
 filter_accessors!(WeaveParseCommand);

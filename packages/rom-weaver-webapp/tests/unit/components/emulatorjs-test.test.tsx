@@ -1214,21 +1214,42 @@ describe("EmulatorTestView", () => {
     expect(getEmulatorSessionState().entries).toHaveLength(0);
   });
 
-  it("unloads the previous game when the replacement file is unsupported", async () => {
+  it.each([
+    ["unsupported", new File(["disc"], "game.iso")],
+    ["empty", new File([], "empty.nes")],
+    ["a malformed disk image", new File(["not a disk"], "malformed.fds")],
+  ])("keeps the running game when the replacement file is %s", async (_reason, file) => {
     stubObjectUrls();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
-    loadRomMock.mockResolvedValue({ blob: new Blob(["disc"]), checksum: "b".repeat(40), fileName: "game.iso" });
+    loadRomMock.mockResolvedValue({ blob: file, checksum: "b".repeat(40), fileName: file.name });
     addEntry(entry());
 
     const { container } = render(withSettings(<EmulatorTestView />));
-    expect(getEmulatorSessionState().currentGameId).toBe("game");
+    const player = await screen.findByTitle("EmulatorJS test for game.nes");
     fireEvent.change(container.querySelector("input[type=file]") as HTMLInputElement, {
-      target: { files: [new File(["disc"], "game.iso")] },
+      target: { files: [file] },
     });
 
-    expect((await screen.findByRole("alert")).textContent).toContain("Cannot play game.iso.");
-    expect(getEmulatorSessionState().currentGameId).toBeNull();
-    expect(screen.queryByTitle("EmulatorJS test for game.nes")).toBeNull();
+    expect((await screen.findByRole("alert")).textContent).toContain(`Cannot play ${file.name}.`);
+    expect(getEmulatorSessionState().currentGameId).toBe("game");
+    expect(getEmulatorSessionState().entries).toHaveLength(1);
+    // The same frame, so the game goes on without a restart.
+    expect(screen.getByTitle("EmulatorJS test for game.nes")).toBe(player);
+  });
+
+  it("keeps a running disc when the picked file cannot hold a game", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    loadRomMock.mockRejectedValue(new Error("no ROM found"));
+    addEntry(entry({ sizeBytes: 464 * 1024 * 1024 }));
+
+    const { container } = render(withSettings(<EmulatorTestView />));
+    fireEvent.change(container.querySelector("input[type=file]") as HTMLInputElement, {
+      target: { files: [new File(["notes"], "notes.txt")] },
+    });
+
+    expect((await screen.findByRole("alert")).textContent).toContain("Could not load notes.txt.");
+    expect(getEmulatorSessionState().currentGameId).toBe("game");
   });
 
   it("uses the detected platform to load a PSP disc image", async () => {
@@ -1653,10 +1674,11 @@ describe("fallback fullscreen game validation", () => {
 
   it("restores scrolling when a malformed FDS replacement removes the fullscreen player", async () => {
     const previousOverflow = document.body.style.overflow;
-    const view = await openFullscreenGame();
+    await openFullscreenGame();
 
-    view.rerender(
-      withSettings(<EmulatorTestView pageDrop={{ id: 1, files: [new File(["not a disk"], "malformed.fds")] }} />),
+    // A picked image leaves the running game alone, but a session entry from another tool can still replace it.
+    act(() =>
+      addEntry(entry({ blob: new File(["not a disk"], "malformed.fds"), fileName: "malformed.fds", id: "fds" })),
     );
 
     expect(await screen.findByText("Cannot play malformed.fds.")).toBeTruthy();
