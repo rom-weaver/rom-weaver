@@ -424,8 +424,8 @@
 .rw-app .identify-hack-shortcuts a {
   position: relative;
   display: inline-flex;
-  justify-content: center;
   align-items: center;
+  justify-content: center;
   width: 32px;
   height: 32px;
   color: var(--thread-text);
