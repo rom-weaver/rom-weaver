@@ -713,7 +713,6 @@ output is written back in the order the input arrived in."
 filter_accessors!(PatchApplyCommand);
 
 #[cfg(not(target_arch = "wasm32"))]
-#[cfg(not(target_arch = "wasm32"))]
 impl PatchApplyCommand {
     /// Why a cheat flag of this run has no cheat to work on, if one does. `weave_cheats` says
     /// whether a weave brings cheats of its own, which `--cheat-system` and `--game` also serve.
@@ -738,6 +737,7 @@ impl PatchApplyCommand {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl PatchApplyCommand {
     /// A plain `patch apply` of `patches` to `input`, with every other option at its default.
     pub(crate) fn with_defaults(input: PathBuf, patches: Vec<PathBuf>) -> Self {
