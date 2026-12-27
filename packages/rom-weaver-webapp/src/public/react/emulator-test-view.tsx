@@ -1,6 +1,5 @@
 import { describeAgentSource, useAgentWorkflow } from "../../webapp/agent/workflow-registry.ts";
-import { ArrowLeft, Maximize, Minimize, Music, Save, X } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import {
   createProgressViewModel,
@@ -34,8 +33,9 @@ import {
   useEmulatorSession,
   type EmulatorSessionEntry,
 } from "./emulator-session-store.ts";
-import { createEmulatorDocument, createEmulatorGameIdentity } from "./components/emulator-document.ts";
-import { createEmulatorGameUrl, revokeEmulatorGameUrl } from "./emulator-game-urls.ts";
+import { createEmulatorGameIdentity } from "./components/emulator-document.ts";
+import { EmulatorPlayerArea, PlayerHeaderButtons } from "./emulator-player.tsx";
+import { readPlayerMessage } from "./emulator-player-message.ts";
 import {
   convertPlayerSave,
   hasSaveFile,
@@ -44,7 +44,6 @@ import {
   joinSaveParts,
   type PlayerSave,
 } from "./emulator-player-save.ts";
-import { join } from "./components/ds/cx.ts";
 import { prefersReducedMotion } from "./components/ds/flat-transition.ts";
 import { GhostSteps } from "./components/ds/ghost-steps.tsx";
 import { StepSection } from "./components/ds/layout.tsx";
@@ -58,18 +57,12 @@ import { UnifiedDropZone } from "./components/ds/unified-drop-zone.tsx";
 import { EmulatorSaveOffer } from "./components/emulator-save-offer.tsx";
 import { type LoadedEmulatorRom, loadEmulatorRom, releaseLoadedEmulatorRom } from "./components/emulator-load-rom.ts";
 import {
-  getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   getSaveFileCore,
   getSaveTargetCore,
   isPs2SaveName,
-  emulatorAssetUrl,
-  emulatorBiosUrl,
-  hasFdsDiskSignature,
   hasWebgl2,
-  fdsStartOf,
   isWiiPlatform,
-  emulatorSystemZipUrl,
   PS2_CORE,
 } from "./components/emulatorjs.ts";
 import { isSaveFileName } from "./drop-destination.ts";
@@ -85,25 +78,28 @@ import { startOpenRequest } from "./emulator-open-request.ts";
 import {
   type EmulatorError,
   GameChecksums,
-  Msu1RemoveButton,
-  Msu1Status,
+  KeepNotice,
+  Msu1Controls,
+  PendingSaveTray,
   PlayerLoadNotice,
-  PlayerPlaceholder,
   RomLoadProgress,
+  SaveLoadMessage,
   SaveWarningsNotice,
   TestNotices,
 } from "./emulator-test-view-parts.tsx";
 import { resolveGuidedSampleHref } from "./guided-sample-start.ts";
 import { useRomWeaverAssetBaseUrl, useRomWeaverSettings, useUiLocalizer } from "./settings-context.tsx";
-import { bytesEqual } from "../../lib/bytes-equal.ts";
 import { getErrorCode } from "../../presentation/errors.ts";
 import { keepTestRom } from "../../storage/browser/kept-roms.ts";
 import { KeptRomsPanel } from "./kept-roms-panel.tsx";
+import { useEmulatorGameUrl } from "./use-emulator-game-url.ts";
+import { type SaveWarnings, useEmulatorSaveReport } from "./use-emulator-save-report.ts";
+import { useFdsCheck } from "./use-fds-check.ts";
 import { useLatestRef } from "./use-latest-ref.ts";
-import { StorageFullRecovery } from "./storage-full-recovery.tsx";
+import { useFullscreenDialog, usePlayerFullscreen } from "./use-player-fullscreen.ts";
 import type { PageFileDrop } from "./public-types.ts";
 import { usePageDropForwarder } from "./workflow-form-effects.ts";
-import { WORKFLOW_GUIDES } from "./workflow-guides.ts";
+import { guideLink, WORKFLOW_GUIDES } from "./workflow-guides.ts";
 
 const WEBGL2_ERROR = "EmulatorJS testing requires a browser with WebGL 2.";
 const TEST_SAMPLE_ASSET = "hello-world.nes";
@@ -148,13 +144,6 @@ const isCoarsePointer = () =>
   window.matchMedia("(pointer: coarse)").matches;
 
 const hasActiveUserGesture = () => typeof navigator !== "undefined" && navigator.userActivation?.isActive === true;
-
-/** The FDS start of the shown game, once its bytes are checked. */
-const currentFdsStart = (
-  game: { fileName?: string; platform?: string } | null | undefined,
-  blob: Blob | null | undefined,
-  fdsBytes: { blob: Blob; isFds: boolean } | null,
-) => (blob && game && fdsBytes?.blob === blob ? fdsStartOf(game, fdsBytes.isFds) : undefined);
 
 /** A save that waits for its ROM, and what joining its parts could not check. */
 type HeldDrop = { held?: PendingTestSave; warnings: string[] };
@@ -253,13 +242,6 @@ const clearLoadedSave = async (loaded: PendingTestSave | undefined, heldDrop: Pe
   if (!loaded) return;
   if (heldDrop && heldDrop.slot === loaded.slot) return;
   await clearPendingTestSave(loaded.slot);
-};
-
-/** Clears a held GameCube save once the player has put it on the card, unless another save took its slot. */
-const clearPlacedCardSave = async (placed: PendingTestSave) => {
-  const held = (await readPendingTestSaves()).find((save) => save.slot === placed.slot);
-  if (held?.fileName !== placed.fileName || !bytesEqual(held.bytes, placed.bytes)) return;
-  await clearPendingTestSave(placed.slot);
 };
 
 /** The core that plays a loaded ROM, or why the ROM cannot be played. */
@@ -387,8 +369,6 @@ const heldSaveMismatch = (
 const previewOnlyGame = (outcome: "preview" | "stored" | undefined, gameId: string) =>
   outcome === "preview" ? gameId : undefined;
 
-type SaveWarnings = { gameId: string; list: readonly string[]; revision: number };
-
 /** Makes a loaded ROM the current game, and shows which save it plays, which one still waits, and what went wrong. */
 const showLoadedGame = (
   entry: EmulatorSessionEntry,
@@ -442,40 +422,10 @@ const gameForSave = (loaded: LoadedGame | undefined, first: File | undefined) =>
   return saveFitsCore(core, first.name) ? { core, game, identity: loaded.identity } : undefined;
 };
 
-type PlayerMessage = { gameId?: unknown; kind?: unknown; preview?: unknown; source?: unknown };
-
-/** What this view's player says about its own game. Any other message gives undefined. */
-const readPlayerMessage = (
-  event: MessageEvent<unknown>,
-  frame: HTMLIFrameElement | null,
-  saveId: string,
-): PlayerMessage | undefined => {
-  if (event.source !== frame?.contentWindow) return undefined;
-  const data = event.data as PlayerMessage | null;
-  return data?.source === "rom-weaver-emulator" && data.gameId === saveId ? data : undefined;
-};
-
-/** How the player's load of its save ended, when the message is about that. */
-const readSaveLoadStatus = (message: PlayerMessage | undefined): "failed" | "loaded" | undefined => {
-  if (message?.kind === "sram-loaded") return "loaded";
-  return message?.kind === "sram-load-failed" ? "failed" : undefined;
-};
-
 const coreOfGame = (game: EmulatorSessionEntry | null) => {
   if (!game) return null;
   return game.core || getEmulatorJsCore(game.platform, game.fileName);
 };
-
-const loadedSaveMessage = (
-  game: EmulatorSessionEntry | null,
-  isPreview: boolean,
-  localizer: ReturnType<typeof useUiLocalizer>,
-) => {
-  if (!isPreview) return "Save loaded and game restarted. Check the game's Continue menu.";
-  return localizer.message(game?.core === "dolphin" ? "ui.test.save.cardPreview" : "ui.test.save.preview");
-};
-
-const msu1PickLabel = (pack: EmulatorSessionEntry["msu1Pack"]) => (pack ? "ui.test.msu1.replace" : "ui.test.msu1.add");
 
 /** The practice ROM, or undefined once another load takes over. */
 const fetchSampleRom = async (url: string, signal: AbortSignal, superseded: () => boolean) => {
@@ -490,41 +440,6 @@ const loadActivityOf = (loading: boolean, pendingSave: PendingTestSave | undefin
   return pendingSave?.memoryOnly ? "ready" : "idle";
 };
 
-const PlayerHeaderButtons = ({
-  canPlay,
-  fullscreen,
-  onStop,
-  onToggleFullscreen,
-  source,
-}: {
-  canPlay: boolean;
-  fullscreen: boolean;
-  onStop: () => void;
-  onToggleFullscreen: () => void;
-  source: EmulatorSessionEntry["source"];
-}) => (
-  <div className="step-head-buttons">
-    {source === "apply" ? (
-      <a className="btn ghost slim" href="apply-patch">
-        <ArrowLeft aria-hidden="true" /> Back to Apply
-      </a>
-    ) : null}
-    <button aria-label="Stop and unload game" className="btn ghost slim" onClick={onStop} type="button">
-      Stop
-    </button>
-    {canPlay ? (
-      <button
-        aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-        className="btn ghost slim emulator-fullscreen-btn"
-        onClick={onToggleFullscreen}
-        type="button"
-      >
-        {fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}
-      </button>
-    ) : null}
-  </div>
-);
-
 type EmulatorTestViewProps = {
   /** False while another workflow tab is shown; the running game pauses until the view returns. */
   active?: boolean;
@@ -537,25 +452,94 @@ const SAVE_NOTICES = {
   unread: { detail: "ui.test.saveUnread.detail", summary: "ui.test.saveUnread.summary" },
 } as const;
 
-/** The save offer reports the restarts it makes, except when the player could not take the save. */
-const isReportedByOffer = (
-  isOfferRestart: boolean,
-  { isPreviewOnly, saveLoadStatus }: { isPreviewOnly: boolean; saveLoadStatus: "failed" | "loaded" | undefined },
-) => isOfferRestart && !isPreviewOnly && saveLoadStatus !== "failed";
+/** The notice that the shown game's player has about its stored save. */
+const saveNoticeFor = (
+  game: EmulatorSessionEntry | null,
+  saveId: string | undefined,
+  notice: { saveId: string; kind: keyof typeof SAVE_NOTICES } | undefined,
+) => (game && notice && notice.saveId === saveId ? SAVE_NOTICES[notice.kind] : undefined);
+
+const hasTestNotices = ({
+  closedGameName,
+  currentGame,
+  error,
+  ignoredSaves,
+  invalidFds,
+  shownSaveNotice,
+}: {
+  closedGameName: string | null;
+  currentGame: EmulatorSessionEntry | null;
+  error: EmulatorError | null;
+  ignoredSaves: object | undefined;
+  invalidFds: boolean;
+  shownSaveNotice: object | undefined;
+}) => Boolean(error || invalidFds || ignoredSaves || shownSaveNotice || (!currentGame && closedGameName));
+
+const PracticeStart = ({
+  assetBaseUrl,
+  error,
+  hidden,
+  loading,
+  onStart,
+}: {
+  assetBaseUrl: ReturnType<typeof useRomWeaverAssetBaseUrl>;
+  error: string;
+  hidden: boolean;
+  loading: boolean;
+  onStart: () => void;
+}) => {
+  const localizer = useUiLocalizer();
+  if (hidden) return null;
+  return (
+    <SampleTutorialStart
+      chipLabel={localizer.message("ui.tutorial.tryTest")}
+      documentation={{
+        href: resolveAssetUrl(assetBaseUrl, WORKFLOW_GUIDES.test.path),
+        label: guideLink(WORKFLOW_GUIDES.test.path, localizer.message(WORKFLOW_GUIDES.test.label), localizer).text,
+      }}
+      downloadHref={resolveAssetUrl(assetBaseUrl, TEST_SAMPLE_ASSET)}
+      downloadLabel="Download the sample ROM"
+      downloadName={TEST_SAMPLE_ASSET}
+      error={error}
+      guideHref={resolveGuidedSampleHref(assetBaseUrl, "test")}
+      label="Start a practice run"
+      loading={loading}
+      onStart={onStart}
+      startAction="play"
+    />
+  );
+};
+
+/** The session's current game, who it is, and both in a ref for work that outlasts a render. */
+const useCurrentGame = () => {
+  const { currentGameId, entries } = useEmulatorSession();
+  const currentGame = entries.find((entry) => entry.id === currentGameId) || null;
+  const currentIdentity = useMemo(
+    () =>
+      currentGame?.checksum
+        ? createEmulatorGameIdentity({
+            checksum: currentGame.checksum,
+            core: currentGame.core,
+            fileName: currentGame.fileName,
+          })
+        : null,
+    [currentGame],
+  );
+  const loadedGameRef = useRef<LoadedGame | undefined>(undefined);
+  loadedGameRef.current = currentGame && currentIdentity ? { game: currentGame, identity: currentIdentity } : undefined;
+  return { currentGame, currentGameId, currentIdentity, loadedGameRef };
+};
 
 const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) => {
-  const { currentGameId, entries } = useEmulatorSession();
+  const { currentGame, currentGameId, currentIdentity, loadedGameRef } = useCurrentGame();
   const closedGameName = useClosedGameName();
   const assetBaseUrl = useRomWeaverAssetBaseUrl();
   const localizer = useUiLocalizer();
   const settings = useRomWeaverSettings();
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const msu1InputRef = useRef<HTMLInputElement>(null);
   const loadAbortControllerRef = useRef<AbortController | null>(null);
   const lastPickedRomRef = useRef<File | undefined>(undefined);
   const sampleAbortControllerRef = useRef<AbortController | null>(null);
-  const playerFrameRef = useRef<HTMLDivElement>(null);
-  const fullscreenDialogRef = useRef<HTMLDialogElement>(null);
   const pendingReadRevisionRef = useRef(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<EmulatorError | null>(null);
@@ -571,39 +555,14 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   const [sampleLoading, setSampleLoading] = useState(false);
   const [sampleTutorialActive, setSampleTutorialActive] = useState(false);
   const [pendingSave, setPendingSave] = useState<PendingTestSave>();
-  // The game whose dropped save plays as a preview, so its in-game progress is not stored.
-  const [previewOnlyGameId, setPreviewOnlyGameId] = useState<string>();
-  // What converting the loaded save left out or could not check, in the engine's words.
-  const [saveWarnings, setSaveWarnings] = useState<SaveWarnings>();
   const heldWarningsRef = useRef<HeldWarnings>(undefined);
   // A held GameCube save that the player has not put on the card yet.
   const heldCardSaveRef = useRef<PendingTestSave>(undefined);
   const dropTurnRef = useRef(0);
   const [ignoredSaves, setIgnoredSaves] = useState<{ names: string[]; used: string }>();
-  const [saveLoadResult, setSaveLoadResult] = useState<{
-    gameName: string;
-    revision: number;
-    status: "loaded" | "failed";
-  }>();
-  const [dismissedSaveMessage, setDismissedSaveMessage] = useState<string>();
-  const [offerRestart, setOfferRestart] = useState<string>();
   const [playerFrame, setPlayerFrame] = useState<HTMLDivElement | null>(null);
   // What to tell the running game's player about the stored save it did not start with.
   const [saveNotice, setSaveNotice] = useState<{ saveId: string; kind: keyof typeof SAVE_NOTICES }>();
-  const [fullscreen, setFullscreen] = useState(false);
-  const [pseudoFullscreen, setPseudoFullscreen] = useState(false);
-  const currentGame = entries.find((entry) => entry.id === currentGameId) || null;
-  const currentIdentity = useMemo(
-    () =>
-      currentGame?.checksum
-        ? createEmulatorGameIdentity({
-            checksum: currentGame.checksum,
-            core: currentGame.core,
-            fileName: currentGame.fileName,
-          })
-        : null,
-    [currentGame],
-  );
   const saveId = currentIdentity?.saveId;
   const romSha1 = currentIdentity?.checksum;
   const currentGameName = currentIdentity?.gameName;
@@ -669,14 +628,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     window.addEventListener("message", coreError);
     return () => window.removeEventListener("message", coreError);
   }, [saveId]);
-  const loadedGameRef = useRef<LoadedGame | undefined>(undefined);
-  loadedGameRef.current = currentGame && currentIdentity ? { game: currentGame, identity: currentIdentity } : undefined;
   // A ref, because a language change MUST NOT register the running player again.
   const localizerRef = useLatestRef(localizer);
-  const attachPlayerFrame = useCallback((frame: HTMLDivElement | null) => {
-    playerFrameRef.current = frame;
-    setPlayerFrame(frame);
-  }, []);
   const registerPlayerFrame = useCallback(
     (frame: HTMLIFrameElement | null) => {
       iframeRef.current = frame;
@@ -703,7 +656,6 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     },
     [currentGameName, localizerRef, saveId],
   );
-  const dataUrl = emulatorAssetUrl("emulatorjs/data/");
 
   useEffect(() => {
     // The test view is about to pull EmulatorJS assets; move them to the front
@@ -778,85 +730,25 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     });
   }, [currentGame]);
 
-  // Each mount gets its own object URL: EmulatorJS revokes the game URL it is
-  // handed after reading it, so a URL stored on the entry would be dead by the
-  // second play.
   const currentBlob = currentGame?.blob || null;
   const savePreviewRevision = currentGame?.savePreviewRevision ?? 0;
-  useEffect(() => {
-    if (!currentIdentity) return undefined;
-    if (!savePreviewRevision) return undefined;
-    const handleSaveLoad = (event: MessageEvent<unknown>) => {
-      const message = readPlayerMessage(event, iframeRef.current, currentIdentity.saveId);
-      const status = readSaveLoadStatus(message);
-      if (!status) return;
-      // Only a GameCube player can tell whether its card already has the save.
-      if (message?.preview === true) setPreviewOnlyGameId(currentGameId ?? undefined);
-      const cardSave = heldCardSaveRef.current;
-      heldCardSaveRef.current = undefined;
-      if (cardSave && status === "loaded") void clearPlacedCardSave(cardSave).catch(() => undefined);
-      else if (cardSave) setPendingSave(cardSave);
-      setSaveLoadResult({ gameName: currentIdentity.gameName, revision: savePreviewRevision, status });
-    };
-    window.addEventListener("message", handleSaveLoad);
-    return () => window.removeEventListener("message", handleSaveLoad);
-  }, [currentGameId, currentIdentity, savePreviewRevision]);
-  const shownSaveWarnings =
-    savePreviewRevision && saveWarnings?.gameId === currentGame?.id && saveWarnings?.revision === savePreviewRevision
-      ? saveWarnings.list
-      : undefined;
-  const saveLoadStatus =
-    saveLoadResult?.gameName === currentIdentity?.gameName && saveLoadResult?.revision === savePreviewRevision
-      ? saveLoadResult.status
-      : undefined;
-  // The status is part of the key, so a failure still shows after the visitor dismisses the wait.
-  const saveMessageKey = `${currentGame?.id}:${savePreviewRevision}:${saveLoadStatus}`;
-  const showSaveMessage =
-    savePreviewRevision > 0 &&
-    dismissedSaveMessage !== saveMessageKey &&
-    !isReportedByOffer(offerRestart === `${currentGame?.id}:${savePreviewRevision}`, {
-      isPreviewOnly: previewOnlyGameId === currentGame?.id,
-      saveLoadStatus,
-    });
-  let saveLoadMessage = "Waiting for EmulatorJS to load the save bytes.";
-  if (saveLoadStatus === "loaded") {
-    saveLoadMessage = loadedSaveMessage(currentGame, previewOnlyGameId === currentGame?.id, localizer);
-  } else if (saveLoadStatus === "failed") {
-    saveLoadMessage = "EmulatorJS could not load the save bytes. Try a save made by this game.";
-  }
-  const [gameUrlState, setGameUrlState] = useState<{
-    blob: Blob;
-    msu1Files?: Record<string, string>;
-    pack: typeof msu1Pack;
-    revision: number;
-    url: string;
-  } | null>(null);
-  useEffect(() => {
-    if (pendingMsu1Files || !currentBlob || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
-      setGameUrlState(null);
-      return undefined;
-    }
-    const sidecars = msu1Pack?.plan.files.map(({ name }, index) => {
-      const source = msu1Pack.sources[index];
-      if (!source) throw new Error(`The planned MSU-1 file ${name} is missing its source.`);
-      return { name, source };
-    });
-    const url = createEmulatorGameUrl(currentBlob);
-    const msu1Files =
-      sidecars && Object.fromEntries(sidecars.map(({ name, source }) => [`/${name}`, createEmulatorGameUrl(source)]));
-    setGameUrlState({ blob: currentBlob, msu1Files, pack: msu1Pack, revision: savePreviewRevision, url });
-    return () => {
-      revokeEmulatorGameUrl(url);
-      for (const source of Object.values(msu1Files ?? {})) revokeEmulatorGameUrl(source);
-    };
-  }, [currentBlob, msu1Pack, pendingMsu1Files, savePreviewRevision]);
-  const gameUrl =
-    !pendingMsu1Files &&
-    gameUrlState?.blob === currentBlob &&
-    gameUrlState.pack === msu1Pack &&
-    gameUrlState.revision === savePreviewRevision
-      ? gameUrlState.url
-      : null;
+  const saveReport = useEmulatorSaveReport({
+    currentGame,
+    currentGameId,
+    currentIdentity,
+    heldCardSaveRef,
+    iframeRef,
+    localizer,
+    savePreviewRevision,
+    setPendingSave,
+  });
+  const { setPreviewOnlyGameId, setSaveWarnings } = saveReport;
+  const { gameUrl, msu1Files, restartPlayer } = useEmulatorGameUrl({
+    currentBlob,
+    msu1Pack,
+    pendingMsu1Files,
+    savePreviewRevision,
+  });
 
   // The frame is black until EmulatorJS has loaded, so the page says why when that fails or takes long.
   const [playerLoad, setPlayerLoad] = useState<"failed" | "slow">();
@@ -901,43 +793,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     };
   }, [currentGame]);
 
-  useEffect(() => {
-    if (typeof document === "undefined" || !pseudoFullscreen) return undefined;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, [pseudoFullscreen]);
-
-  // Leaving the game must not strand the page in the pseudo-fullscreen state.
-  useEffect(() => {
-    if (!currentGame) setPseudoFullscreen(false);
-  }, [currentGame]);
-
-  useEffect(() => {
-    if (typeof document === "undefined") return undefined;
-    const handleFullscreenChange = () => setFullscreen(document.fullscreenElement === playerFrameRef.current);
-    document.addEventListener("fullscreenchange", handleFullscreenChange);
-    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
-  }, []);
-
-  const toggleFullscreen = useCallback(() => {
-    if (typeof document === "undefined") return;
-    const frame = playerFrameRef.current;
-    // iOS WebKit exposes the Fullscreen API on <video> only, so requesting it on
-    // the player throws and the button does nothing. Fall back to filling the
-    // viewport ourselves there.
-    if (!frame || typeof frame.requestFullscreen !== "function") {
-      setPseudoFullscreen((active) => !active);
-      return;
-    }
-    if (document.fullscreenElement) {
-      void document.exitFullscreen().catch(() => undefined);
-      return;
-    }
-    void frame.requestFullscreen().catch(() => undefined);
-  }, []);
+  const { fullscreen, playerShellRef, pseudoFullscreen, setPseudoFullscreen, toggleFullscreen } =
+    usePlayerFullscreen(currentGame);
 
   const stopLoading = useCallback(() => {
     loadAbortControllerRef.current?.abort();
@@ -1083,7 +940,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         endLoad();
       }
     },
-    [currentGameId, localizer, stopLoading],
+    [currentGameId, localizer, setPreviewOnlyGameId, setSaveWarnings, stopLoading],
   );
   // A drop can carry a ROM and its battery save together; the save rides along with the ROM.
   // A save dropped alone waits for the next ROM, like a save the Save editor hands over. It survives a
@@ -1114,7 +971,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       restartCurrentGameWithSave(game.id);
       return true;
     },
-    [busy],
+    [busy, loadedGameRef, setPreviewOnlyGameId, setSaveWarnings],
   );
   const attachDroppedMsu1 = useCallback(
     (msu1Files: File[]) => {
@@ -1237,49 +1094,15 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   const currentCore = coreOfGame(currentGame);
   const webglBlocked = error?.blocksPlayer === true;
   // Every route into Test ends at currentGame, so this one check covers pickers, archives, URL sessions and Apply.
-  // Apply can hand over a headerless FDS image under any output name, so the bytes decide as well.
-  const [fdsBytes, setFdsBytes] = useState<{ blob: Blob; isFds: boolean } | null>(null);
-  useEffect(() => {
-    if (!currentBlob) {
-      setFdsBytes(null);
-      return undefined;
-    }
-    let cancelled = false;
-    void hasFdsDiskSignature(currentBlob)
-      .catch(() => false)
-      .then((isFds) => {
-        if (!cancelled) setFdsBytes({ blob: currentBlob, isFds });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [currentBlob]);
-  const fdsChecking = Boolean(currentBlob && fdsBytes?.blob !== currentBlob);
-  const fdsStart = currentFdsStart(currentGame, currentBlob, fdsBytes);
-  const invalidFds = fdsStart === "refused";
+  const { fdsChecking, fdsStart, invalidFds } = useFdsCheck(currentGame, currentBlob);
   const canPlay = Boolean(
     currentGame && currentCore && gameUrl && currentIdentity && !webglBlocked && !fdsChecking && !invalidFds,
   );
-  useEffect(() => {
-    if (!canPlay) {
-      if (invalidFds) setPseudoFullscreen(false);
-      return undefined;
-    }
-    const dialog = fullscreenDialogRef.current;
-    if (!dialog || typeof dialog.showModal !== "function") return undefined;
-    // The top layer is what escapes the panel's `overflow: clip`; a plain fixed
-    // player is clipped away by it. The dialog wraps the player at all times so
-    // opening it never reparents the iframe, which would reload the game.
-    if (pseudoFullscreen && !dialog.open) dialog.showModal();
-    if (!pseudoFullscreen && dialog.open) dialog.close();
-    const handleClose = () => setPseudoFullscreen(false);
-    dialog.addEventListener("close", handleClose);
-    return () => dialog.removeEventListener("close", handleClose);
-  }, [canPlay, invalidFds, pseudoFullscreen]);
+  const fullscreenDialogRef = useFullscreenDialog({ canPlay, invalidFds, pseudoFullscreen, setPseudoFullscreen });
 
   const workflowEmpty = !(currentGame || busy);
-  const showPlayer = Boolean(currentGame);
-  const showSaveNotice = showPlayer && saveNotice !== undefined && saveNotice.saveId === saveId;
+  const shownSaveNotice = saveNoticeFor(currentGame, saveId, saveNotice);
+  const hasNotices = hasTestNotices({ closedGameName, currentGame, error, ignoredSaves, invalidFds, shownSaveNotice });
   const sampleTutorialReady = !sampleLoading && currentGame?.fileName === TEST_SAMPLE_ASSET;
 
   const scrolledGameRef = useRef<string | null>(null);
@@ -1288,7 +1111,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     if (scrolledGameRef.current === currentGame.id) return undefined;
     scrolledGameRef.current = currentGame.id;
     const frame = requestAnimationFrame(() => {
-      const player = playerFrameRef.current;
+      const player = playerShellRef.current;
       if (typeof player?.scrollIntoView !== "function") return;
       player.scrollIntoView({
         behavior: prefersReducedMotion() ? "auto" : "smooth",
@@ -1296,7 +1119,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       });
     });
     return () => cancelAnimationFrame(frame);
-  }, [active, canPlay, currentGame]);
+  }, [active, canPlay, currentGame, playerShellRef]);
 
   useEffect(() => {
     if (!(active && error)) return undefined;
@@ -1372,7 +1195,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       canPlay,
       player: getAgentPlayerState(),
       pendingSave: pendingSave ? { present: true } : null,
-      saveLoadStatus,
+      saveLoadStatus: saveReport.saveLoadStatus,
     }),
     actions: {
       run: {
@@ -1413,39 +1236,12 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         addLabel="Choose another ROM"
         afterDropZone={
           <>
-            {pendingSave ? (
-              <div className="drop-tray emulator-pending-save">
-                <div className="drop-tray-row">
-                  <span className="drop-tray-label">
-                    <Save aria-hidden="true" /> Save to load
-                  </span>
-                  <div className="drop-tray-control">
-                    <span className="emulator-pending-file">
-                      <span className="mono">{pendingSave.fileName}</span>
-                      <button
-                        aria-label="Discard save"
-                        className="emulator-pending-discard"
-                        onClick={() => void discardPendingSave()}
-                        type="button"
-                      >
-                        <X aria-hidden="true" />
-                      </button>
-                    </span>
-                    <p className="save-status">Add the ROM of the game that made this save.</p>
-                    {pendingSave.memoryOnly ? (
-                      <p className="save-status is-failed">
-                        Save storage is off, so reloading or closing this page loses this save.
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-            ) : null}
+            <PendingSaveTray onDiscard={() => void discardPendingSave()} save={pendingSave} />
             <RomLoadProgress progress={loadProgress} />
           </>
         }
         beforeDropZone={
-          error || invalidFds || ignoredSaves || showSaveNotice || (!currentGame && closedGameName) ? (
+          hasNotices ? (
             <TestNotices
               closedGameName={closedGameName}
               currentGame={currentGame}
@@ -1462,7 +1258,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                 void handleFiles([file]);
               }}
               retryFile={lastPickedRomRef.current}
-              saveNotice={showSaveNotice ? SAVE_NOTICES[saveNotice.kind] : undefined}
+              saveNotice={shownSaveNotice}
             />
           ) : undefined
         }
@@ -1480,24 +1276,13 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         onDropStart={() => prepareEmulatorAudioContext()}
         onFiles={handleDroppedFiles}
         onboarding={
-          loadProgress ? null : (
-            <SampleTutorialStart
-              chipLabel={localizer.message("ui.tutorial.tryTest")}
-              documentation={{
-                href: resolveAssetUrl(assetBaseUrl, WORKFLOW_GUIDES.test.path),
-                label: localizer.message(WORKFLOW_GUIDES.test.label),
-              }}
-              downloadHref={resolveAssetUrl(assetBaseUrl, TEST_SAMPLE_ASSET)}
-              downloadLabel="Download the sample ROM"
-              downloadName={TEST_SAMPLE_ASSET}
-              error={sampleError}
-              guideHref={resolveGuidedSampleHref(assetBaseUrl, "test")}
-              label="Start a practice run"
-              loading={sampleLoading}
-              onStart={startTestSample}
-              startAction="play"
-            />
-          )
+          <PracticeStart
+            assetBaseUrl={assetBaseUrl}
+            error={sampleError}
+            hidden={loadProgress !== null}
+            loading={sampleLoading}
+            onStart={startTestSample}
+          />
         }
         supported={[
           { extensions: ROM_FILE_EXTENSIONS, label: "ROMs" },
@@ -1524,19 +1309,14 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           return handleFiles([file]);
         }}
       />
-      {keepNotice ? (
-        <p role="status">
-          {localizer.message("ui.keptRoms.keepFailed")}
-          <StorageFullRecovery message={keepNotice} />
-        </p>
-      ) : null}
+      <KeepNotice message={keepNotice} />
       {currentGame ? (
         <>
           <StepSection
             headerExtra={
               <PlayerHeaderButtons
                 canPlay={canPlay}
-                fullscreen={fullscreen || pseudoFullscreen}
+                fullscreen={fullscreen}
                 onStop={stopGame}
                 onToggleFullscreen={toggleFullscreen}
                 source={currentGame.source}
@@ -1549,37 +1329,14 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           >
             <div className="card emulator-player">
               <GameChecksums game={currentGame} />
-              {currentGame.core === "snes" ? (
-                <>
-                  <div className="step-head-buttons">
-                    <input
-                      accept=".msu,.pcm,.zip,.msu1"
-                      hidden
-                      multiple
-                      onChange={(event) => {
-                        const files = Array.from(event.currentTarget.files ?? []);
-                        event.currentTarget.value = "";
-                        if (!files.length) return;
-                        setError(null);
-                        setMsu1Files(currentGame.id, files);
-                      }}
-                      ref={msu1InputRef}
-                      type="file"
-                    />
-                    <button
-                      className="btn ghost slim"
-                      disabled={loadingGame}
-                      onClick={() => msu1InputRef.current?.click()}
-                      type="button"
-                    >
-                      <Music aria-hidden="true" />
-                      {localizer.message(msu1PickLabel(msu1Pack))}
-                    </button>
-                    <Msu1RemoveButton game={currentGame} />
-                  </div>
-                  <Msu1Status game={currentGame} />
-                </>
-              ) : null}
+              <Msu1Controls
+                disabled={loadingGame}
+                game={currentGame}
+                onFiles={(files) => {
+                  setError(null);
+                  setMsu1Files(currentGame.id, files);
+                }}
+              />
               <EmulatorSaveOffer
                 disabled={loadingGame}
                 game={currentGame}
@@ -1590,85 +1347,38 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                   setError({ ...errorFields(reason, summary), summary });
                 }}
                 onSaveChanged={(entryId) => {
-                  setPreviewOnlyGameId(undefined);
-                  setOfferRestart(`${entryId}:${savePreviewRevision + 1}`);
+                  saveReport.expectOfferRestart(entryId);
                   restartCurrentGameWithSave(entryId);
                 }}
                 playerFrame={playerFrame}
                 saveId={saveId}
               />
-              {showSaveMessage ? (
-                <div className="emulator-save-status">
-                  <p
-                    className={join(
-                      "save-status",
-                      saveLoadStatus === "loaded" && "is-ready",
-                      saveLoadStatus === "failed" && "is-failed",
-                    )}
-                    role="status"
-                  >
-                    {saveLoadMessage}
-                  </p>
-                  <button
-                    aria-label={localizer.message("ui.common.dismiss")}
-                    className="emulator-pending-discard"
-                    onClick={() => setDismissedSaveMessage(saveMessageKey)}
-                    title={localizer.message("ui.common.dismiss")}
-                    type="button"
-                  >
-                    <X aria-hidden="true" />
-                  </button>
-                </div>
-              ) : null}
-              <SaveWarningsNotice warnings={shownSaveWarnings} />
+              <SaveLoadMessage message={saveReport.saveMessage} />
+              <SaveWarningsNotice warnings={saveReport.shownSaveWarnings} />
               <PlayerLoadNotice status={playerLoad} />
-              {canPlay && currentGame && currentCore && gameUrl && currentIdentity ? (
-                <dialog className="emulator-fullscreen-dialog" ref={fullscreenDialogRef}>
-                  <div
-                    className={[
-                      "emulator-player-frame",
-                      pseudoFullscreen ? "is-pseudo-fullscreen" : "",
-                      currentCore === PS2_CORE ? "has-two-sticks" : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
-                    ref={attachPlayerFrame}
-                    style={{ "--emulator-aspect": getEmulatorJsAspectRatio(currentCore) } as CSSProperties}
-                  >
-                    <iframe
-                      allow="autoplay; fullscreen; gamepad"
-                      allowFullScreen
-                      key={`${currentGame.id}:${gameUrl}:${currentGame.savePreviewRevision ?? 0}`}
-                      // The view can be hidden before the player exists to hear about it.
-                      onLoad={sendVisibility}
-                      ref={registerPlayerFrame}
-                      referrerPolicy="no-referrer"
-                      srcDoc={createEmulatorDocument(dataUrl, gameUrl, currentIdentity.gameName, currentCore, {
-                        gameId: currentIdentity.gameId,
-                        saveId: currentIdentity.saveId,
-                        gameLabel: currentGame.fileName,
-                        biosUrl: emulatorBiosUrl(currentCore, fdsStart === "fds-bios"),
-                        systemZipUrl: emulatorSystemZipUrl(currentCore),
-                        msu1Files: gameUrlState?.msu1Files,
-                        wii: isWiiPlatform(currentGame.platform),
-                      })}
-                      title={`EmulatorJS test for ${currentGame.fileName}`}
-                    />
-                    {pseudoFullscreen ? (
-                      <button
-                        aria-label="Exit fullscreen"
-                        className="btn ghost slim emulator-pseudo-exit"
-                        onClick={() => setPseudoFullscreen(false)}
-                        type="button"
-                      >
-                        <Minimize aria-hidden="true" />
-                      </button>
-                    ) : null}
-                  </div>
-                </dialog>
-              ) : (
-                <PlayerPlaceholder blocked={webglBlocked} preparing={Boolean(currentCore && preparing)} />
-              )}
+              <EmulatorPlayerArea
+                blocked={webglBlocked}
+                canPlay={canPlay}
+                core={currentCore}
+                dialogRef={fullscreenDialogRef}
+                fdsBios={fdsStart === "fds-bios"}
+                fullscreen={fullscreen}
+                game={currentGame}
+                gameUrl={gameUrl}
+                identity={currentIdentity}
+                iframeRef={iframeRef}
+                msu1Files={msu1Files}
+                onFrameLoad={sendVisibility}
+                onRestartPlayer={restartPlayer}
+                onToggleFullscreen={toggleFullscreen}
+                playerFrameRef={setPlayerFrame}
+                preparing={preparing}
+                pseudoFullscreen={pseudoFullscreen}
+                registerFrame={registerPlayerFrame}
+                savePreviewRevision={savePreviewRevision}
+                shellRef={playerShellRef}
+                storageEnabled={settings.emulatorSaveStorageEnabled !== false}
+              />
             </div>
           </StepSection>
         </>

@@ -2,6 +2,28 @@
 # Download the Windows CLI and check for repository build provenance through
 # GitHub's API; see install.sh for the trust and failure rules.
 
+param([switch]$Help)
+
+$installCommand = 'irm https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/install.ps1 | iex'
+if ($Help -or $args -contains '--help') {
+  Write-Host @"
+Install the rom-weaver CLI, its identify data, man pages, and PowerShell completion.
+
+Usage:
+  $installCommand
+  `$env:ROM_WEAVER_VERSION = 'X.Y.Z'; $installCommand
+
+The script reads these environment variables:
+
+  ROM_WEAVER_VERSION                release to install [default: latest]
+  ROM_WEAVER_INSTALL_DIR            folder to install into [default: %LOCALAPPDATA%\rom-weaver\bin]
+  ROM_WEAVER_WITH_EMULATOR=1        also install the emulator runtime for 'rom-weaver test'
+  ROM_WEAVER_SKIP_ATTESTATION=1     install without the build provenance check
+  ROM_WEAVER_REQUIRE_ATTESTATION=1  stop when that check cannot run
+"@
+  return
+}
+
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
@@ -83,7 +105,7 @@ try {
   # past it.
   function Deny-Install([string]$message) {
     Write-Error $message -ErrorAction Continue
-    throw "refusing to install ${provenanceAsset}: to install it anyway, re-run with ROM_WEAVER_SKIP_ATTESTATION=1"
+    throw "refusing to install ${provenanceAsset}: to install it anyway, re-run with ROM_WEAVER_SKIP_ATTESTATION=1, as in: `$env:ROM_WEAVER_SKIP_ATTESTATION = '1'; $installCommand"
   }
 
   function Confirm-Provenance([string]$path, [string]$provenanceAsset) {
@@ -217,7 +239,9 @@ try {
     New-Item -ItemType Directory -Path $completionDir -Force | Out-Null
     Copy-Item (Join-Path $docsDir 'completions/rom-weaver.ps1') (Join-Path $completionDir 'rom-weaver.ps1') -Force
     Write-Host "Installed $($manPages.Count) man pages to $manDir"
-    Write-Host "Installed PowerShell completion to $(Join-Path $completionDir 'rom-weaver.ps1')"
+    $completionPath = Join-Path $completionDir 'rom-weaver.ps1'
+    Write-Host "Installed PowerShell completion to $completionPath"
+    Write-Host "To load it in every session, add this line to the file `$PROFILE names: . `"$completionPath`""
   }
 } finally {
   Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue

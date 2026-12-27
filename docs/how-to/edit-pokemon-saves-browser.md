@@ -37,13 +37,15 @@ The Mystery Dungeon games, Pokémon Trading Card Game, and Pokémon Snap have th
 
 ## Edit the save
 
+To open a save from the built-in Emulator, or to pick the game before you add the file, see [Other ways to open a save](edit-game-saves.md#other-ways-to-open-a-save).
+
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
 2. Add the save file.
 3. Choose the game if the editor asks. Red and Blue share one layout. So do Gold and Silver, Ruby and Sapphire, and FireRed and LeafGreen.
 4. Check the integrity result. If checks block editing, restore a known-good backup.
 5. Use **Find a property** to find a field, such as money or a badge.
 6. Change the fields, then select **Preview changes**.
-7. Select **Write edited copy**, then **Download edited copy**.
+7. Select **Write edited copy**. If the file did not save, select **Download edited copy**.
 
 The editor repairs the save's checksums. Your original file stays unchanged.
 

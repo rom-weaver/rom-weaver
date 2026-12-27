@@ -10,7 +10,7 @@ import { RomWeaverSettingsProvider } from "../../src/public/react/settings-conte
 import { DocsNavigation } from "../../src/webapp/docs-navigation.tsx";
 import { SITE_ORIGIN, ENGLISH_DOC_SOURCES } from "../../src/webapp/docs-routing.mjs";
 import { navigatorWith } from "./navigator-test-utils.ts";
-import { preloadCatalog } from "../../src/presentation/localization/index.ts";
+import { createLocalizer, preloadCatalog } from "../../src/presentation/localization/index.ts";
 
 const appBase = vi.hoisted(() => ({ path: "/" }));
 vi.mock("../../src/webapp/app-base.ts", () => ({
@@ -66,12 +66,15 @@ const routeFor = (slug: string) => {
 const ENGLISH_DOC_ROUTES = DOC_ROUTES.filter((route) => !route.locale);
 const shelfTitles = [...new Set(ENGLISH_DOC_ROUTES.map((route) => route.group))];
 const navShelfTitles = [
-  "Walkthroughs",
+  "Tutorials",
   "Patching & weaves",
+  "Patch by console",
   "ROM checks",
+  "Play & test",
   "Conversion & files",
   "Disc images & playlists",
-  "Saves",
+  "Edit saves",
+  "Create & convert saves",
   "Cheats",
   "Setup & offline",
   "Troubleshooting",
@@ -560,12 +563,12 @@ Fixture description.
     expect(shelves.every((shelf) => shelf.open)).toBe(true);
   });
 
-  it("switches every task shelf between browser and terminal guides", async () => {
+  it("switches every task shelf between browser and CLI guides", async () => {
     render(<DocsNavigation currentSlug="docs/cli-apply" />);
     const nav = document.querySelector(".guide-nav") as HTMLElement;
-    const terminal = screen.getByRole("button", { name: "Terminal" });
+    const terminal = screen.getByRole("button", { name: "CLI" });
     const browser = screen.getByRole("button", { name: "Browser" });
-    // Opening a terminal guide moves the switch to it, so the current page is always listed.
+    // Opening a CLI guide moves the switch to it, so the current page is always listed.
     await vi.waitFor(() => expect(terminal.getAttribute("aria-pressed")).toBe("true"));
     const hrefs = () =>
       [...nav.querySelectorAll(".guide-nav-list a")].map((link) => link.getAttribute("href") ?? "").sort();
@@ -593,11 +596,11 @@ Fixture description.
   it("remembers the audience choice between pages", async () => {
     const { unmount } = render(<DocsNavigation currentSlug="docs" />);
     expect(screen.getByRole("button", { name: "Browser" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "Terminal" }));
+    fireEvent.click(screen.getByRole("button", { name: "CLI" }));
     unmount();
     render(<DocsNavigation currentSlug="docs/faq" />);
     await vi.waitFor(() =>
-      expect(screen.getByRole("button", { name: "Terminal" }).getAttribute("aria-pressed")).toBe("true"),
+      expect(screen.getByRole("button", { name: "CLI" }).getAttribute("aria-pressed")).toBe("true"),
     );
     expect(document.querySelector('a[href="/docs/cli-apply"]')).toBeTruthy();
   });
@@ -867,16 +870,50 @@ Fixture description.
   });
 
   it("ends a guide with the steps either side of it, and the way back up", () => {
-    const index = ENGLISH_DOC_ROUTES.findIndex((route) => route.slug === "docs/apply-rom-patches");
     render(<DocsPage active slug="docs/apply-rom-patches" />);
 
     const onward = document.querySelector(".docs-onward");
     const steps = Array.from(onward?.querySelectorAll<HTMLAnchorElement>(".docs-step") ?? []);
+    // The guide before it in route order is a CLI tutorial, which the browser sidebar does not list.
     expect(steps.map((step) => step.getAttribute("href"))).toEqual([
-      `/${ENGLISH_DOC_ROUTES[index - 1]?.slug}`,
-      `/${ENGLISH_DOC_ROUTES[index + 1]?.slug}`,
+      "/docs/patch-compressed-disc",
+      "/docs/apply-bps-patch",
     ]);
     expect(onward?.querySelector(".docs-to-top")).toBeTruthy();
+  });
+
+  it.each([
+    ["docs/cli-get-started", ["/docs/faq", "/docs/cli-apply"]],
+    ["docs/create-game-saves-browser", ["/docs/ps1-save-editor", "/docs/convert-game-saves-browser"]],
+  ])("follows the sidebar's order for one audience from %s", (slug, hrefs) => {
+    render(<DocsPage active slug={slug} />);
+    const steps = [...document.querySelectorAll<HTMLAnchorElement>(".docs-onward .docs-step")];
+    expect(steps.map((step) => step.getAttribute("href"))).toEqual(hrefs);
+  });
+
+  it("names the page's heading for its region and labels the language links in view", () => {
+    render(<DocsPage active slug="docs/extract-chd" />);
+    expect(document.getElementById("docs-page-title")?.textContent).toBe(
+      document.querySelector(".docs-article h1")?.textContent,
+    );
+    expect(screen.getByRole("navigation", { name: "Languages" }).textContent).toMatch(/^Languages:/);
+  });
+
+  it("marks the English guide in the sidebar while a translation is open", () => {
+    render(<DocsNavigation currentSlug="docs/es/extract-chd" />);
+    const current = [...document.querySelectorAll(".guide-nav a[aria-current]")];
+    expect(current.map((link) => [link.getAttribute("href"), link.getAttribute("aria-current")])).toEqual([
+      ["/docs/extract-chd", "true"],
+    ]);
+  });
+
+  it("takes the docs furniture from the chosen language's catalog", () => {
+    render(docsShell("docs/es/extract-chd", "docs", "es"));
+    const spanish = createLocalizer("es");
+    expect(document.querySelector(".docs-to-top")?.textContent).toBe(spanish.message("ui.docs.backToTop"));
+    expect(document.querySelector(".docs-source-link")?.textContent).toBe(spanish.message("ui.docs.suggestChanges"));
+    expect(document.querySelector(".warp-rail a")?.textContent).toBe(spanish.message("ui.docs.introduction"));
+    expect(document.querySelector(".guide-shelf-title")?.textContent).toBe(spanish.message("ui.docs.shelf.tutorials"));
   });
 
   it("links an English guide to its Portuguese translation and back, marking the article language", () => {
@@ -1057,17 +1094,17 @@ Fixture description.
     ["docs/identify-roms-browser", "identify", "/identify-rom", "Identify ROMs"],
     ["docs/search-rom-checksums", "identify", "/identify-rom", "Identify ROMs"],
     ["docs/checksum-roms-browser", "checksum", "/file-checksum", "Calculate ROM checksums"],
-    ["docs/convert-to-chd", "compress", "/compress-files?output=chd", "Compress and convert ROMs"],
-    ["docs/convert-rvz-to-iso", "extract", "/extract-files", "Extract and convert ROMs"],
-    ["docs/id/convert-to-chd", "compress", "/compress-files?output=chd", "Compress and convert ROMs"],
-    ["docs/id/extract-chd", "extract", "/extract-files", "Extract and convert ROMs"],
-    ["docs/pt-br/convert-rvz-to-iso", "extract", "/extract-files", "Extract and convert ROMs"],
+    ["docs/convert-to-chd", "compress", "/compress-files?output=chd", "Compress files"],
+    ["docs/convert-rvz-to-iso", "extract", "/extract-files", "Extract files"],
+    ["docs/id/convert-to-chd", "compress", "/compress-files?output=chd", "Compress files"],
+    ["docs/id/extract-chd", "extract", "/extract-files", "Extract files"],
+    ["docs/pt-br/convert-rvz-to-iso", "extract", "/extract-files", "Extract files"],
     ["docs/convert-files-browser", "convert", "/convert-files", "Convert ROMs and disc images"],
     ["docs/convert-game-saves-browser", "convert", "/convert-save", "Convert a game save"],
     ["docs/convert-cia-to-cci", "convert", "/convert-files", "Convert ROMs and disc images"],
     ["docs/play-roms", "test", "/rom-emulator", "Play ROMs"],
     ["docs/trim-roms-browser", "trim", "/trim-rom", "Trim ROMs"],
-    ["docs/edit-gen3-saves", "save-editor", "/rom-save-editor", "Edit game saves"],
+    ["docs/edit-game-saves", "save-editor", "/rom-save-editor", "Edit game saves"],
     ["docs/undo-ppf-browser", "ppf-undo", "/ppf-undo", "Undo PPF patches"],
     ["docs/make-playlist-browser", "playlist", "/create-m3u-playlist", "Make disc playlists"],
     ["docs/get-started", "patcher", "/apply-rom-patches", "Apply ROM patches"],

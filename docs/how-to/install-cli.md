@@ -19,6 +19,7 @@ Each method installs the same `rom-weaver` CLI; pick the one that fits your mach
   - [Install the data without a network](#install-the-data-without-a-network)
 - [Run in Docker](#run-in-docker)
 - [Install shell completions](#install-shell-completions)
+- [Update or remove](#update-or-remove)
 - [Development checkout](#development-checkout)
 
 <!-- END doctoc -->
@@ -75,6 +76,16 @@ sh -c 'curl -fsSL \
 
 The outer `sh -c` runs the command with POSIX shell syntax.
 
+Put any variable directly before the second `sh`. Before `curl` it never reaches the script, which then installs the latest release without a message. To install one release into another folder:
+
+```bash
+sh -c 'curl -fsSL \
+  https://rom-weaver.com/install.sh |
+  ROM_WEAVER_VERSION=X.Y.Z ROM_WEAVER_INSTALL_DIR="$HOME/bin" sh'
+```
+
+A downloaded copy lists its variables with `sh install.sh --help`.
+
 To install the [emulator runtime](test-roms-cli.md) for `rom-weaver test` in the same run, set `ROM_WEAVER_WITH_EMULATOR=1`:
 
 ```bash
@@ -88,6 +99,14 @@ The PowerShell equivalent, installing to `%LOCALAPPDATA%\rom-weaver\bin`. It rea
 
 ```powershell
 irm https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/install.ps1 | iex
+```
+
+Set variables in the session before you run it. To install one release:
+
+```powershell
+$env:ROM_WEAVER_VERSION = 'X.Y.Z'
+irm https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/install.ps1 | iex
+Remove-Item Env:ROM_WEAVER_VERSION
 ```
 
 ## npm
@@ -205,21 +224,71 @@ Tags follow the release: `latest`, the exact version (`X.Y.Z`), and the minor se
 
 ## Install shell completions
 
-The Homebrew and script installers already place completion files. The `@rom-weaver/cli` npm package ships them under `docs/completions`. For the other install methods, print the script and save it where your shell looks for one, then start a new shell:
+The Homebrew and script installers already place completion files; on Windows and for zsh you also load them, as below. The `@rom-weaver/cli` npm package ships them under `docs/completions`. For the other install methods, print the script for your shell and save it where that shell looks for one, then start a new shell:
 
 ```bash
-rom-weaver completions bash > /etc/bash_completion.d/rom-weaver
-rom-weaver completions zsh  > ~/.zfunc/_rom-weaver
+# bash
+mkdir -p ~/.local/share/bash-completion/completions
+rom-weaver completions bash > ~/.local/share/bash-completion/completions/rom-weaver
+
+# zsh
+mkdir -p ~/.zfunc
+rom-weaver completions zsh > ~/.zfunc/_rom-weaver
+
+# fish
+mkdir -p ~/.config/fish/completions
 rom-weaver completions fish > ~/.config/fish/completions/rom-weaver.fish
 ```
 
 `bash`, `zsh`, `fish`, `powershell`, and `elvish` are supported.
 
-Zsh reads `~/.zfunc` only when it is on `fpath`. Add `fpath=(~/.zfunc $fpath)` to `~/.zshrc`, above the `compinit` line. This also applies to the completion file the install script writes there. For PowerShell, save the script, then add the line `. "$HOME\rom-weaver.ps1"` to the file `$PROFILE` names:
+Zsh reads `~/.zfunc` only when it is on `fpath`. Add `fpath=(~/.zfunc $fpath)` to `~/.zshrc`, above the `compinit` line. This also applies to the completion file the install script writes there.
+
+The Windows install script saves the PowerShell completion but does not load it. Add this line to the file `$PROFILE` names, with your own folder if you set `ROM_WEAVER_INSTALL_DIR`:
+
+```powershell
+. "$env:LOCALAPPDATA\rom-weaver\bin\completions\rom-weaver.ps1"
+```
+
+With another install method on PowerShell, save the script yourself, then add the line `. "$HOME\rom-weaver.ps1"` to the file `$PROFILE` names:
 
 ```powershell
 rom-weaver completions powershell > "$HOME\rom-weaver.ps1"
 ```
+
+## Update or remove
+
+Use the method you installed with:
+
+| Method | Update | Remove |
+| --- | --- | --- |
+| Homebrew | `brew upgrade rom-weaver` | `brew uninstall rom-weaver` |
+| Scoop | `scoop update rom-weaver` | `scoop uninstall rom-weaver` |
+| Install scripts | Run the script again | Delete the files listed below |
+| npm | `npm install --global rom-weaver@latest` | `npm uninstall --global rom-weaver` |
+| cargo-binstall | `cargo binstall rom-weaver-cli` | `cargo uninstall rom-weaver-cli` |
+| mise | `mise upgrade github:rom-weaver/rom-weaver` | `mise unuse github:rom-weaver/rom-weaver` |
+| `cargo install` (source) | `git pull`, then `cargo install` again | `cargo uninstall rom-weaver-cli` |
+| Docker | `docker pull ghcr.io/rom-weaver/rom-weaver-cli:latest` | `docker rmi ghcr.io/rom-weaver/rom-weaver-cli:latest` |
+
+After you update a method that ships only the executable, refresh the manpages and databases with `rom-weaver man --install` and `rom-weaver setup --force`.
+
+The macOS and Linux install script writes these files. If you set one of its `ROM_WEAVER_` folder variables, look in that folder instead:
+
+- `~/.local/bin/rom-weaver` and the databases in `~/.local/bin/share/rom-weaver`
+- `rom-weaver.1` and `rom-weaver-*.1` in `~/.local/share/man/man1`
+- `~/.local/share/bash-completion/completions/rom-weaver`
+- `~/.zfunc/_rom-weaver`
+- `~/.config/fish/completions/rom-weaver.fish`
+- `~/.config/elvish/lib/rom-weaver.elv`
+
+The Windows script keeps everything in `%LOCALAPPDATA%\rom-weaver\bin`. Delete that folder, then remove it from your user `Path` and remove the completion line from `$PROFILE`.
+
+`rom-weaver setup`, `database`, and `emulator install` also save per-user data that no package manager removes. Delete that folder as well:
+
+- Linux: `~/.local/share/rom-weaver`, or `$XDG_DATA_HOME/rom-weaver`
+- macOS: `~/Library/Application Support/rom-weaver`
+- Windows: `%APPDATA%\rom-weaver`
 
 ## Development checkout
 

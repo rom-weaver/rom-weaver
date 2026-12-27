@@ -63,7 +63,10 @@ pub(super) fn data_roots(database_dir: &Path) -> Vec<PathBuf> {
     ordered_roots(user, stale, builtin, data_dirs())
 }
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "bundled-identify-data"))]
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    any(feature = "bundled-identify-data", test)
+))]
 fn ordered_roots(
     user: PathBuf,
     stale: bool,
@@ -179,6 +182,25 @@ pub(super) fn pack_path(database_dir: &Path, slug: &str) -> Option<PathBuf> {
         .into_iter()
         .map(|root| root.join("packs").join(&file))
         .find(|path| crate::builtin_data::is_file(path))
+}
+
+/// The installed ROM hack link data, from `database_dir` or else the default user directory.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn hack_links_path(database_dir: Option<PathBuf>) -> Option<PathBuf> {
+    let database_dir =
+        database_dir.or_else(|| super::identify_database::default_database_dir().ok())?;
+    data_roots(&database_dir)
+        .into_iter()
+        .map(|root| root.join(HACK_LINKS_FILE))
+        .find(|path| path.is_file())
+}
+
+/// The browser passes the staged file explicitly.
+#[cfg(target_arch = "wasm32")]
+pub(super) fn hack_links_path(
+    _database_dir: Option<std::path::PathBuf>,
+) -> Option<std::path::PathBuf> {
+    None
 }
 
 #[cfg(any(target_arch = "wasm32", not(feature = "bundled-identify-data")))]
@@ -496,6 +518,9 @@ fn check_archive_entry_size(size: u64, extracted_bytes: &mut u64) -> Result<()> 
 const LIBRETRO_LICENSE_FILE: &str = "libretro-database-LICENSE";
 
 #[cfg(not(target_arch = "wasm32"))]
+const HACK_LINKS_FILE: &str = "rom-hack-links.json.br";
+
+#[cfg(not(target_arch = "wasm32"))]
 fn archive_directory_allowed(path: &Path) -> bool {
     [
         "share",
@@ -520,6 +545,7 @@ fn archive_relative_path(path: &Path) -> Result<PathBuf> {
     let allowed = relative == Path::new("index.json")
         || relative == Path::new("catalog.json")
         || relative == Path::new(LIBRETRO_LICENSE_FILE)
+        || relative == Path::new(HACK_LINKS_FILE)
         || (relative.parent() == Some(Path::new("packs"))
             && relative
                 .file_name()

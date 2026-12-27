@@ -406,9 +406,17 @@ alternate_names?: Array<string>,
  * partial check (a patch's source crc32, say) reads every other checksum
  * and the size from here.
  */
-expected_components?: Array<IdentifyComponent>, game_id?: string, region?: string, language?: string, disc_number?: number, revision?: string, parent?: string, };
+expected_components?: Array<IdentifyComponent>,
+/**
+ * ROM hack website pages for this title: direct pages, or searches when none is known.
+ */
+hack_links?: Array<IdentifyHackLink>, game_id?: string, region?: string, language?: string, disc_number?: number, revision?: string, parent?: string, };
 
 export type IdentifyProvenance = { source: string, source_name?: string, source_url?: string, source_commit?: string, license?: string, };
+
+export type IdentifyHackLink = { site: string, label: string, url: string, kind: IdentifyHackLinkKind, };
+
+export type IdentifyHackLinkKind = "direct" | "search";
 
 export type IdentifyLookupResult = { status: IdentifyStatus, matches: Array<IdentifyTitleMatch>, };
 
@@ -486,9 +494,17 @@ export type IdentifyDatabaseCommands = { "type": "list", "args": IdentifyDatabas
 
 export type IdentifySubcommands = { "type": "database", "args": IdentifyDatabaseCommands };
 
-export type IdentifyCommand = { input?: string, hash?: Array<string>, size?: bigint, database?: Array<string>, system?: string, name?: string, title_index?: string, limit?: number, offline?: boolean, database_dir?: string, exhaustive_database_search?: boolean, subcommand?: IdentifySubcommands, no_trim_fix?: boolean, threads?: ThreadBudget, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, };
+export type IdentifyCommand = { input?: string, hash?: Array<string>, size?: bigint, database?: Array<string>,
+/**
+ * ROM hack link data that the browser stages; the native CLI finds its installed copy.
+ */
+hack_links?: string, system?: string, name?: string, title_index?: string, limit?: number, offline?: boolean, database_dir?: string, exhaustive_database_search?: boolean, subcommand?: IdentifySubcommands, no_trim_fix?: boolean, threads?: ThreadBudget, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, };
 
-export type IngestCommand = { input: string, output: string, database?: Array<string>, select?: Array<string>,
+export type IngestCommand = { input: string, output: string, database?: Array<string>,
+/**
+ * ROM hack link data that the browser stages; the native CLI finds its installed copy.
+ */
+hack_links?: string, select?: Array<string>,
 /**
  * Optional loose patch names to match against `source` without ingesting it. This keeps the
  * browser's sibling-sidecar lookup on the ingest command surface while reusing Rust's matcher.

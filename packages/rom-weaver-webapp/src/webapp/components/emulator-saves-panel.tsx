@@ -16,10 +16,12 @@ import { convertPlayerSave, MEMORY_CARD_SAVE_ERROR, readRawSave } from "../../pu
 import {
   createEmulatorSaveExport,
   deleteEmulatorSave,
+  deleteEmulatorStateSlot,
   importEmulatorSave,
   importEmulatorSavePart,
   importPs2MemoryCard,
   listEmulatorSaves,
+  loadEmulatorSaveSlots,
   parseEmulatorSaveFile,
   PS2_MEMORY_CARD_ID,
   readEmulatorSave,
@@ -31,6 +33,7 @@ import {
   exportAllEmulatorSaves,
   extractEmulatorSaveExport,
 } from "../../storage/browser/emulator-save-export.ts";
+import { EMULATOR_STATE_SLOTS } from "../../storage/browser/emulator-state-slots.ts";
 
 const formatSaveSize = (value: Uint8Array | undefined, localizer: Localizer) =>
   value ? formatByteSize(value.byteLength) : localizer.message("ui.saves.emulator.none");
@@ -72,6 +75,15 @@ type EmulatorSaveImportRequest = {
 
 type ImportKind = "combined" | "ps2Card" | "sram" | "state";
 
+const STATE_SLOTS = Array.from({ length: EMULATOR_STATE_SLOTS }, (_, index) => index + 1);
+
+/** Slot 1 shows as the save's `state`, so only the later slots are listed. */
+const extraSlots = (save: EmulatorSaveRecord) => save.slots?.filter((meta) => meta.slot > 1) ?? [];
+
+/** Export needs the bytes of the later slots, which the list does not read. */
+const readForExport = async (save: EmulatorSaveRecord) =>
+  extraSlots(save).length ? loadEmulatorSaveSlots(save) : save;
+
 /** Raw SRAM and save states belong to one ROM, named by its SHA-1. */
 const needsRomSha1 = (kind: ImportKind) => kind === "sram" || kind === "state";
 
@@ -98,7 +110,7 @@ const readSaveBackup = async (file: File) => (isZipFile(file) ? extractEmulatorS
 const importSaveBackup = async (file: File) => importEmulatorSave(await readSaveBackup(file));
 
 /** Stores an import, and returns what its conversion could not check. */
-const importPending = async ({ file, kind }: PendingImport, sha1: string): Promise<string[]> => {
+const importPending = async ({ file, kind }: PendingImport, sha1: string, slot: number): Promise<string[]> => {
   if (kind === "combined") {
     await importSaveBackup(file);
     return [];
@@ -109,7 +121,12 @@ const importPending = async ({ file, kind }: PendingImport, sha1: string): Promi
     return card.warnings;
   }
   const save = kind === "sram" ? await readImportedSave(file) : { bytes: file, warnings: [] };
-  await importEmulatorSavePart({ data: save.bytes, part: kind, sha1 });
+  await importEmulatorSavePart({
+    data: save.bytes,
+    part: kind,
+    sha1,
+    ...(kind === "state" && slot > 1 ? { slot } : {}),
+  });
   return save.warnings;
 };
 
@@ -120,13 +137,80 @@ const ImportWarnings = ({ warnings }: { warnings: readonly string[] }) => {
 };
 
 /** The stored save an import would overwrite, so the form can say what is lost before it happens. */
-const findReplacedSave = async ({ file, kind }: PendingImport, sha1: string) => {
+const findReplacedSave = async ({ file, kind }: PendingImport, sha1: string, slot: number) => {
   if (kind === "combined") return readEmulatorSave((await parseEmulatorSaveFile(await readSaveBackup(file))).gameId);
   if (kind === "ps2Card") return readEmulatorSave(PS2_MEMORY_CARD_ID);
   const gameId = sha1.trim().toLowerCase();
   if (!isSha1(gameId)) return undefined;
   const existing = await readEmulatorSave(gameId);
+  if (kind === "state" && slot > 1) {
+    return existing && extraSlots(existing).some((meta) => meta.slot === slot) ? existing : undefined;
+  }
   return existing?.[kind] ? existing : undefined;
+};
+
+/** Which slot an imported state goes into. Other kinds have none. */
+const ImportSlotField = ({
+  kind,
+  slot,
+  disabled,
+  onChange,
+}: {
+  kind: ImportKind;
+  slot: number;
+  disabled: boolean;
+  onChange: (slot: number) => void;
+}) => {
+  const localizer = useUiLocalizer();
+  if (kind !== "state") return null;
+  return (
+    <>
+      <label htmlFor="emulator-save-import-slot">{localizer.message("ui.saves.emulator.slotLabel")}</label>
+      <DropdownSelect
+        className="select"
+        disabled={disabled}
+        id="emulator-save-import-slot"
+        onChange={(event) => onChange(Number(event.currentTarget.value))}
+        value={String(slot)}
+      >
+        {STATE_SLOTS.map((value) => (
+          <option key={value} value={value}>
+            {localizer.message("ui.player.slot", { slot: value })}
+          </option>
+        ))}
+      </DropdownSelect>
+    </>
+  );
+};
+
+/** The save states past the first, each with its own delete. */
+const ExtraSlotList = ({
+  save,
+  onDeleted,
+  onError,
+}: {
+  save: EmulatorSaveRecord;
+  onDeleted: () => Promise<void>;
+  onError: (reason: unknown) => void;
+}) => {
+  const localizer = useUiLocalizer();
+  return extraSlots(save).map((meta) => (
+    <span className="emulator-save-slot" key={meta.slot}>
+      {localizer.message("ui.saves.emulator.slot", {
+        date: new Date(meta.savedAt).toLocaleString(localizer.locale),
+        size: formatByteSize(meta.size),
+        slot: meta.slot,
+      })}
+      <button
+        aria-label={localizer.message("ui.saves.emulator.deleteSlot", { slot: meta.slot })}
+        className="btn slim ghost"
+        onClick={() => void deleteEmulatorStateSlot(save.gameId, meta.slot).then(onDeleted).catch(onError)}
+        type="button"
+      >
+        <Trash2 aria-hidden="true" />
+      </button>
+    </span>
+  ));
 };
 
 const EmulatorSavesPanel = ({
@@ -156,6 +240,7 @@ const EmulatorSavesPanel = ({
   const [pendingImports, setPendingImports] = useState<PendingImport[]>([]);
   const pendingImport = pendingImports[0];
   const [importSha1, setImportSha1] = useState("");
+  const [importSlot, setImportSlot] = useState(1);
   const [replacedSave, setReplacedSave] = useState<EmulatorSaveRecord>();
   const refresh = useCallback(async () => {
     setAllExport(null);
@@ -184,7 +269,7 @@ const EmulatorSavesPanel = ({
     if (!pendingImport) return;
     let current = true;
     // A file that cannot be read shows its error on Import, so the lookup stays quiet here.
-    void findReplacedSave(pendingImport, importSha1)
+    void findReplacedSave(pendingImport, importSha1, importSlot)
       .then((existing) => {
         if (current) setReplacedSave(existing);
       })
@@ -192,7 +277,7 @@ const EmulatorSavesPanel = ({
     return () => {
       current = false;
     };
-  }, [pendingImport, importSha1]);
+  }, [pendingImport, importSha1, importSlot]);
 
   const reportActionError = (reason: unknown) => {
     setError(reason instanceof Error ? reason.message : String(reason));
@@ -203,7 +288,8 @@ const EmulatorSavesPanel = ({
     setError("");
     const cached = readyExport?.gameId === save.gameId ? readyExport : undefined;
     try {
-      const exported = cached || (await compressEmulatorSaveExport(createEmulatorSaveExport(save)));
+      const exported =
+        cached || (await compressEmulatorSaveExport(createEmulatorSaveExport(await readForExport(save))));
       try {
         await triggerBrowserDownload(exported.blob, exported.fileName, { interactive: true });
         setReadyExport(null);
@@ -259,7 +345,7 @@ const EmulatorSavesPanel = ({
     setError("");
     setWarnings([]);
     try {
-      setWarnings(await importPending(pendingImport, importSha1));
+      setWarnings(await importPending(pendingImport, importSha1, importSlot));
       finishPendingImport(pendingImport);
       await refresh();
     } catch (reason) {
@@ -366,6 +452,7 @@ const EmulatorSavesPanel = ({
               />
             </>
           ) : null}
+          <ImportSlotField disabled={importing} kind={pendingImport.kind} onChange={setImportSlot} slot={importSlot} />
           {replacedSave ? (
             <p className="emulator-saves-error">{replacedSaveMessage(pendingImport, replacedSave, localizer)}</p>
           ) : null}
@@ -413,6 +500,7 @@ const EmulatorSavesPanel = ({
                     state: formatSaveSize(save.state, localizer),
                   })}
                 </span>
+                <ExtraSlotList onDeleted={refresh} onError={reportActionError} save={save} />
               </div>
               <div className="emulator-save-actions">
                 <button

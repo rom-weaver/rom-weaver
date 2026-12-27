@@ -557,6 +557,13 @@ html:has(.rw-modal) {
   .rw-app .info-btn {
     position: relative;
   }
+  /* The player's menu is mostly used on a phone, one long list at a time. */
+  .rw-app .emulator-menu .cks {
+    --drawer-head-h: 44px;
+  }
+  .rw-app .emulator-menu .setrow .sctl .select {
+    height: 44px;
+  }
   /* Expand the chrome's glyph targets vertically to avoid overlapping neighbors. */
   .rw-app .topbar-tools .tool,
   .rw-app .shell-head-tools .tool {

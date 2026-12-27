@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { brotliCompressSync } from "node:zlib";
 import {
   chmodSync,
@@ -181,6 +181,41 @@ const runInstall = (directory, bin, environment = {}) => {
   );
 };
 
+test("--help lists the variables and an unknown option stops, without installing", () => {
+  const directory = mkdtempSync(join(tmpdir(), "rom-weaver-install-args-"));
+  try {
+    const bin = setUpDarwinInstall(directory);
+    const run = (option) =>
+      spawnSync("/bin/sh", [resolve(process.env.INSTALL_SCRIPT || "install.sh"), option], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          CURL_LOG: join(directory, "curl.log"),
+          HOME: directory,
+          PATH: `${bin}:/usr/bin:/bin`,
+        },
+      });
+
+    const help = run("--help");
+    assert.equal(help.status, 0, help.stderr);
+    for (const name of [
+      "ROM_WEAVER_VERSION",
+      "ROM_WEAVER_INSTALL_DIR",
+      "ROM_WEAVER_SKIP_ATTESTATION",
+      "ROM_WEAVER_REQUIRE_ATTESTATION",
+    ]) {
+      assert.ok(help.stdout.includes(name), `${name} missing from --help`);
+    }
+
+    const unknown = run("--version");
+    assert.equal(unknown.status, 2);
+    assert.match(unknown.stderr, /unknown install option --version/);
+    assert.ok(!existsSync(join(directory, "curl.log")), "no download may start");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("installs the binary for the host platform", () => {
   const directory = mkdtempSync(join(tmpdir(), "rom-weaver-install-"));
   try {
@@ -344,6 +379,8 @@ const expectRefusal = (directory, run) => {
   assert.ok(output !== undefined, "expected install.sh to exit non-zero");
   assert.match(output, /refusing to install/);
   assert.match(output, /ROM_WEAVER_SKIP_ATTESTATION=1/);
+  // The variable belongs on `sh`: before `curl` it never reaches the script.
+  assert.match(output, /install\.sh \| ROM_WEAVER_SKIP_ATTESTATION=1 sh/);
   assert.ok(
     !existsSync(join(directory, "install", "rom-weaver")),
     "refused install must leave no binary",

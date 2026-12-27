@@ -306,11 +306,16 @@ enum CliCommand {
         long_about = "\
 Print a tab-completion script for your shell to stdout.
 
-Save it where your shell looks for completions, then start a new shell:
+Save it where your shell looks for completions, then start a new shell. Make
+the folder first if it does not exist:
 
-  rom-weaver completions bash > /etc/bash_completion.d/rom-weaver
+  mkdir -p ~/.local/share/bash-completion/completions ~/.zfunc ~/.config/fish/completions
+  rom-weaver completions bash > ~/.local/share/bash-completion/completions/rom-weaver
   rom-weaver completions zsh  > ~/.zfunc/_rom-weaver
-  rom-weaver completions fish > ~/.config/fish/completions/rom-weaver.fish"
+  rom-weaver completions fish > ~/.config/fish/completions/rom-weaver.fish
+
+zsh looks in ~/.zfunc only when `fpath=(~/.zfunc $fpath)` comes before
+`compinit` in ~/.zshrc."
     )]
     Completions {
         #[arg(value_name = "SHELL", help = "Shell to print completions for")]
@@ -819,6 +824,12 @@ fn print_native_command_result(
         native_output::print_event(mode, event, 0)
     } else {
         crate::stdout_output::write(format_args!("{}\n", crate::render::display_text(label)));
+        if dry_run && let Some(path) = details["input"].as_str() {
+            crate::stdout_output::write(format_args!(
+                "ROM: {}\n",
+                crate::render::display_text(path)
+            ));
+        }
         if let Some(path) = details["screenshot"].as_str() {
             crate::stdout_output::write(format_args!(
                 "Screenshot: {}\n",
@@ -1636,7 +1647,7 @@ fn run_apply_tui(
     reporter: Arc<dyn ProgressSink>,
     prompter: Arc<dyn SelectionPrompter>,
 ) -> ExitCode {
-    let Commands::Patch(PatchCommands::Apply(mut apply)) = command else {
+    let Commands::Patch(PatchCommands::Apply(apply)) = command else {
         unreachable!("run_apply_tui is only called for apply commands");
     };
     let weave_command = match crate::interactive::run_weave_tui(&apply) {
@@ -1650,7 +1661,6 @@ fn run_apply_tui(
         }
     };
     // Keep the native TUI flag so apply can guard its resolved output paths.
-    apply.emit_bundle = None;
     let apply_outcome = run_command_outcome(
         Commands::Patch(PatchCommands::Apply(apply)),
         options,
@@ -2032,7 +2042,7 @@ mod tests {
             .expect("patch apply command");
         let help = apply.render_long_help().to_string();
         assert!(
-            help.contains("Use --default-patch-basis to set one rule for every patch."),
+            help.contains("A patch without it keeps the shared --default-patch-basis rule."),
             "patch basis help must direct shared rules to the shared flag"
         );
         const EXPECTED_SECTIONS: &[(&str, &[&str])] = &[

@@ -43,7 +43,7 @@ const DOCS_SCREENSHOT_CASES = [
     target: "#identify-container",
   },
   {
-    docsRoute: "docs/edit-gen3-saves",
+    docsRoute: "docs/edit-game-saves",
     name: "save-editor",
     route: "/rom-save-editor",
     target: "#save-editor-container",

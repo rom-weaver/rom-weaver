@@ -16,6 +16,7 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY scripts /src/scripts
 COPY packages/rom-weaver-webapp/src/lib /src/packages/rom-weaver-webapp/src/lib
 COPY crates/rom-weaver-checksum/src/platform-names.json /src/crates/rom-weaver-checksum/src/platform-names.json
+COPY data/rom-hack-links.json /src/data/rom-hack-links.json
 
 FROM identify-data-inputs AS identify-data-verify
 RUN node --input-type=module -e "await import('./scripts/ensure-identify-data.mjs'); await import('./scripts/build-identify-release-data.mjs')"

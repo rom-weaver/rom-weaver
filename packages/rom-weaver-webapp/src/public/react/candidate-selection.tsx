@@ -98,7 +98,11 @@ function CandidateSelectionDialog({
   const items = displayItems.map((displayItem) => toSelectionItem(displayItem, isPatchRole));
   const keepSource =
     request.keepSourceLabel && onKeepSource
-      ? { label: request.keepSourceLabel, onSubmit: onKeepSource, submitLabel: "Add archive" }
+      ? {
+          label: request.keepSourceLabel,
+          onSubmit: onKeepSource,
+          submitLabel: localizer.message("ui.select.addArchive"),
+        }
       : undefined;
   // The keep-source switch lives in the checklist footer, so it forces the checklist for one entry too.
   const multiSelect = !!request.multiSelect && (selectableCount > 1 || !!keepSource);
@@ -124,10 +128,9 @@ function CandidateSelectionDialog({
           keepSource={keepSource}
           onCancel={onCancel}
           onSubmit={onSelectMany}
-          submitLabel={(count) => {
-            if (!isPatchRole) return count === 1 ? "Add 1 file" : `Add ${count} files`;
-            return count === 1 ? "Add 1 patch" : `Add ${count} patches`;
-          }}
+          submitLabel={(count) =>
+            localizer.messageCount(isPatchRole ? "ui.select.addPatches" : "ui.select.addFiles", count)
+          }
         />
       ) : (
         <SelectionTree items={items} onSelect={onSelect} />

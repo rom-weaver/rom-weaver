@@ -13,6 +13,7 @@ ROMWeaver builds deterministic RWFP1 packs from pinned Libretro and OpenGood dat
 - [Browser installation](#browser-installation)
 - [Native installation](#native-installation)
 - [Cheat shards](#cheat-shards)
+- [ROM hack links](#rom-hack-links)
 - [Determinism and provenance](#determinism-and-provenance)
 - [Pack integrity](#pack-integrity)
 
@@ -125,6 +126,18 @@ The webapp stages `assets/identify-cheats-<slug>.json` and its `.br` sidecar. Ea
 The CLI release tree stores shards under `cheats/<slug>.json.br`. The `database install-group` command installs them beside the packs. The `database remove` command deletes them with the packs.
 
 To add a platform, add a `CHEAT_PLATFORMS` entry whose key is an identify platform name and whose `cheatSystem` is a Rust `CheatSystem` identifier. Every cheat platform needs a Rust `CheatSystem` decoder.
+
+## ROM hack links
+
+`data/rom-hack-links.json` maps games to their Romhacking.net pages and to franchise sites. It is committed because its source, the Romhacking.net metadata dump, is not in the repository. `data/rom-hack-links-seed.json` holds the franchise sites. After you change the seed or get a newer dump, rebuild the file:
+
+```bash
+node scripts/import-rom-hack-links.mjs romhacking.sql.zip
+```
+
+The identify build copies the file beside the packs and compresses it. It records the file in `index.json` under `hackLinks`. The webapp downloads it with the default group. The CLI release tree stores `rom-hack-links.json.br` in the default archive only.
+
+Rust matches a title by CRC32 or SHA-1 first, then by platform and normalized title. A title with no match gets search links. So does every title when the file is missing. A hash that the dump lists for two games is dropped.
 
 ## Determinism and provenance
 

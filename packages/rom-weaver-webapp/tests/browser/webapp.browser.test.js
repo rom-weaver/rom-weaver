@@ -678,7 +678,7 @@ test("Docs topic headings keep their width and wrapping when expanded", async ()
   await page.viewport(1280, 1200);
   const nav = document.querySelector(".side-rail .guide-nav");
   expect(nav.querySelectorAll(":scope > .guide-nav-list a")).toHaveLength(2);
-  expect(nav.querySelector(".guide-shelf-title")?.textContent).toBe("Walkthroughs");
+  expect(nav.querySelector(".guide-shelf-title")?.textContent).toBe("Tutorials");
   // Shelf names read as sentence case, the same as the phone drawer rows.
   expect(getComputedStyle(nav.querySelector(".guide-shelf-title")).textTransform).toBe("none");
   expect(nav.querySelectorAll(".guide-branch")).toHaveLength(0);

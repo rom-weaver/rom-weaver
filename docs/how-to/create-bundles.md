@@ -37,16 +37,16 @@ Choose ZIP for broad compatibility, or 7z. This selects the recipe archive forma
 4. Open each patch's three-dot **Patch actions** menu → **Edit details**. Add a readable name and any description, version, and author users need.
 5. Open **Checks** → **Add** for a known input or output CRC32, MD5, SHA-1, or byte count. Input checks describe the expected bytes. Embedded output checks verify the standalone result, not a combined stack whose earlier patches changed the source. Never guess values.
 
-Set each patch's input selector to the state its checks describe:
+Set **Applies to** on each patch to the state its checks describe:
 
 1. Keep **Automatic** to let the checks select the state. It then shows the detected state, such as **Original ROM (detected)**.
 2. Choose **Original ROM** when the patch was made from the clean ROM.
 3. Choose **Previous patch's result** when the patch was made from the result above it.
 4. Choose **Output of** a named patch for a dependency. Keep that patch enabled and ordered before its dependent patch.
 
-For discs, select the required track. Keep accumulated execution to continue that track's chain. Test optional switches after reopening the exported weave.
+For a disc, choose the **Track** and leave **Applies to** on **Automatic**. Test optional switches after reopening the exported weave.
 
-Keep an explicit input and its target on the same track. Cross-track recipes require the [CLI](cli-apply.md); the browser rejects them before applying.
+When you set **Applies to** yourself, keep both the patch and the one it builds on in the same track. Cross-track recipes require the [CLI](cli-apply.md); the browser rejects them before applying.
 
 To include a disc ROM, add an archive containing the disc sheet and every track. A loose CUE or GDI sheet cannot package its track files.
 

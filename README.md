@@ -15,7 +15,7 @@ An open-source ROM, cheat, patch, and save toolkit for desktop browsers, support
 
 Drop in a compressed ROM and your patches, apply them in order, and recompress the result. One workflow, without unpacking each file by hand.
 
-Files stay on your device. No uploads, accounts, or telemetry. Works offline after keeping a browser offline copy (app and emulator cores, plus any selected databases), or setting up the CLI.
+Files stay on your device. No uploads, accounts, or telemetry. Works offline once the browser's offline copy finishes downloading (app and emulator cores, plus any selected databases), or after setting up the CLI.
 
 <p>
   <a href="https://rom-weaver.com/apply-rom-patches"><img alt="Open the webapp" src="https://img.shields.io/badge/Open_the_webapp-d9690f?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xNCAzaDd2N00yMSAzIDEwIDE0Ii8%2BPHBhdGggZD0iTTEwIDNINWEyIDIgMCAwIDAtMiAydjE0YTIgMiAwIDAgMCAyIDJoMTRhMiAyIDAgMCAwIDItMnYtNSIvPjwvc3ZnPg%3D%3D"></a>
@@ -68,7 +68,7 @@ Choose the [webapp](#webapp), [self-hosting](#self-hosting), or [CLI](#cli) path
 
 Open [rom-weaver.com/apply-rom-patches](https://rom-weaver.com/apply-rom-patches). Add your ROM and patches, then download the result. Files are processed on your device. No install or account is needed.
 
-For offline use, turn on the offline copy, which caches the app and every emulator core, and select any extra identify databases you need. Remote files still need a connection. See [offline behavior](docs/explanation/local-first.md#offline) and [privacy](docs/legal/privacy.md).
+For offline use, wait for the offline copy to finish. It is on by default and caches the app and every emulator core. Select any extra identify databases you need. Remote files still need a connection. See [offline behavior](docs/explanation/local-first.md#offline) and [privacy](docs/legal/privacy.md).
 
 Start with [your first patch](docs/tutorials/first-patch.md) to practise on supplied homebrew files. For your own files:
 
@@ -101,11 +101,11 @@ npm install --global rom-weaver
 ```
 
 
-The install script covers macOS and Linux: it downloads the latest release to `~/.local/bin` and checks its build provenance, refusing a definite verification failure. If the check cannot run, it warns and continues unless strict verification is enabled; see [Verify a download](docs/how-to/verify-downloads.md). Homebrew covers macOS arm64/Intel and Linux arm64/x86-64. npm is the only channel covering every supported target at once, and needs Node.js 22+.
+The install script covers macOS and Linux: it downloads the latest release to `~/.local/bin` and checks its build provenance, refusing a definite verification failure. If the check cannot run, it warns and continues unless strict verification is enabled; see [Verify a download](docs/how-to/verify-downloads.md). Put install variables before `sh`, not before `curl`: `curl -fsSL https://rom-weaver.com/install.sh | ROM_WEAVER_VERSION=X.Y.Z sh`. Homebrew covers macOS arm64/Intel and Linux arm64/x86-64. npm is the only channel covering every supported target at once, and needs Node.js 22+.
 
 <a name="build-from-source"></a>
 
-Windows, Scoop, PowerShell, cargo-binstall, mise, Docker, shell completions, and building from source are all in [Install the CLI](./docs/how-to/install-cli.md).
+Windows, Scoop, PowerShell, cargo-binstall, mise, Docker, shell completions, updating, removing, and building from source are all in [Install the CLI](./docs/how-to/install-cli.md).
 
 Release binaries have the identify and cheat databases built in, which `identify` and cheat baking read. A source build with `cargo install` needs `rom-weaver setup` afterwards to download that data.
 
@@ -129,7 +129,7 @@ The CLI and browser share one Rust engine. Browser workers and storage add costs
 
 - **Apply and create patches.** IPS, BPS, UPS, PPF, RUP, xdelta, and more. Chain compatible patches in order: a weave.
 - **Open archives directly.** Read ROMs and patches inside ZIP, 7z, RAR, and nested archives. Extract many formats through libarchive; create ZIP and 7z.
-- **Convert game images.** Extract and create RVZ, CHD, Z3DS, CSO, and ZSO. Read PBP, GCZ, WIA, and more. See [format limits](docs/reference/formats.md#container-and-compression-formats) and [benchmarks](#performance).
+- **Convert game images.** Extract RVZ, CHD, Z3DS, CSO, and ZSO. Create RVZ, CHD, and Z3DS; the CLI also creates CSO and ZSO. Read PBP, GCZ, WIA, and more. See [format limits](docs/reference/formats.md#container-and-compression-formats) and [benchmarks](#performance).
 - **Identify and verify ROMs.** Match checksums to known games, regions, and revisions. Compare fingerprints and check patch requirements.
 - **Handle dump differences.** Resolve supported copier headers and N64 byte orders. Optionally repair supported ROM compatibility fields.
 - **Bake in cheats.** Apply supported ROM-writing codes, or turn them into patches. Live-memory codes cannot be baked.
