@@ -6951,7 +6951,7 @@ mod tests {
         fs::write(&sectors, vec![7; 4096]).expect("sector image");
         let partial_sector = temp_dir.join("partial.iso");
         fs::write(&partial_sector, vec![7; 4097]).expect("partial sector image");
-        let rejected: [Rejected<'_>; 17] = [
+        let rejected: [Rejected<'_>; 19] = [
             (
                 "zip",
                 &payload,
