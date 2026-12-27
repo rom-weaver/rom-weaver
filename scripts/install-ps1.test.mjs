@@ -63,10 +63,11 @@ function brotli {
 
 // A runnable stand-in off Windows. On Windows the invalid executable fails to start, which the
 // installer treats as a binary without built-in data.
-const OLD_BINARY = "#!/bin/sh\necho old release\n";
-const BUILT_IN_BINARY = "#!/bin/sh\necho 'dry run: the identify database is built in; nothing to install'\n";
+const OLD_BINARY = "#!/bin/sh\necho old release";
+const BUILT_IN_BINARY = "#!/bin/sh\necho 'dry run: the identify database is built in; nothing to install'";
 const stageBinary = (content) => `Set-Content -Path (Join-Path $stage 'rom-weaver.exe') -Value @'
-${content}'@ -NoNewline
+${content}
+'@ -NoNewline
     if (-not $IsWindows) { & chmod +x (Join-Path $stage 'rom-weaver.exe') }`;
 
 // Invoke-WebRequest is stubbed by declaring a function of the same name in the
