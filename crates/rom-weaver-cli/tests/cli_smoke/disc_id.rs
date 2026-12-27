@@ -196,3 +196,20 @@ fn a_gamecube_disc_has_one_disc_id_as_an_iso_an_rvz_and_an_archive() {
         assert_eq!(ingest_checksums(zip.path(), "disc.iso")["disc-id"], id);
     }
 }
+
+#[test]
+fn an_archived_gamecube_disc_gets_no_disc_id_unless_it_is_requested() {
+    let temp = setup_temp_dir();
+    let iso = temp.child("disc.iso");
+    fs::write(iso.path(), build_test_gamecube_iso(3 * 1024 * 1024)).expect("iso");
+    let zip = temp.child("disc.zip");
+    compress(iso.path(), zip.path(), &[]);
+    let output = temp.child("out");
+    let args = ["ingest", "-i", path(zip.path()), "-o", path(output.path())];
+    let stdout = command_stdout(&[&args[..], &["--checksum", "sha1", "--jsonl"]].concat(), 0);
+    let json = parse_single_json_line(&stdout);
+    let asset = &json["details"]["ingest"]["assets"][0];
+    assert_eq!(asset["platform"], "Nintendo GameCube");
+    assert!(asset["checksums"]["sha1"].is_string(), "{asset}");
+    assert!(asset["checksums"]["disc-id"].is_null(), "{asset}");
+}

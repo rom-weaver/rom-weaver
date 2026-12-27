@@ -528,6 +528,18 @@ fn unpack(bytes: &[u8], destination: &Path) -> Result<()> {
     Ok(())
 }
 
+/// The digest in a release's `<digest>  <archive name>` checksum file.
+fn published_digest(checksum: &[u8], archive_name: &str) -> Result<String> {
+    let checksum =
+        std::str::from_utf8(checksum).map_err(|_| invalid("runtime checksum is not UTF-8"))?;
+    let mut fields = checksum.split_whitespace();
+    let digest = fields.next().unwrap_or_default();
+    if !hex_digest(digest, 64) || fields.next() != Some(archive_name) || fields.next().is_some() {
+        return Err(invalid("invalid runtime archive checksum file"));
+    }
+    Ok(digest.to_owned())
+}
+
 fn install(args: &InstallCommand, dry_run: bool) -> Result<Value> {
     supported_host()?;
     let directory = runtime_directory(args.runtime_dir.as_deref())?;
@@ -564,17 +576,8 @@ fn install(args: &InstallCommand, dry_run: bool) -> Result<Value> {
         )
     } else {
         let checksum = download(&format!("{url}.sha256"), 1024)?;
-        let checksum =
-            std::str::from_utf8(&checksum).map_err(|_| invalid("runtime checksum is not UTF-8"))?;
-        let mut fields = checksum.split_whitespace();
-        let digest = fields.next().unwrap_or_default();
-        if !hex_digest(digest, 64)
-            || fields.next() != Some(archive_name.as_str())
-            || fields.next().is_some()
-        {
-            return Err(invalid("invalid runtime archive checksum file"));
-        }
-        (download(&url, MAX_ARCHIVE_BYTES)?, digest.to_owned())
+        let digest = published_digest(&checksum, &archive_name)?;
+        (download(&url, MAX_ARCHIVE_BYTES)?, digest)
     };
     if !sha256_hex(&bytes).eq_ignore_ascii_case(&digest) {
         return Err(invalid(

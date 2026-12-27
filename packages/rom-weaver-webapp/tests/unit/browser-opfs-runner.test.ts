@@ -26,12 +26,21 @@ type FdBuildArgs = {
   writableRoots: string[];
 };
 
+type SpawnerArgs = {
+  envList: string[];
+  runtime: Record<string, unknown>;
+  threadWorkerPool: unknown;
+  threadWorkerUrl?: string | URL;
+  wasiArgs: string[];
+};
+
 const harness = vi.hoisted(() => {
   const state = {
     buildFdsCalls: [] as FdBuildArgs[],
     buildFdsError: null as Error | null,
     closeables: [] as { close(): void }[],
     fds: [] as wasiShim.Fd[],
+    mounts: [] as { finishRun(): void }[],
     onStart: null as (() => void) | null,
     proxyClient: null as OpfsProxyClient | null,
     guestStderr: "",
@@ -46,7 +55,7 @@ const harness = vi.hoisted(() => {
     proxyUnregistered: [] as string[],
     runScratchCleanups: [] as { runId: string; workGuestPath: string }[],
     runScratchError: null as Error | null,
-    spawnerArgs: [] as { envList: string[] }[],
+    spawnerArgs: [] as SpawnerArgs[],
     spawnerDrains: 0,
     spawnerReadyError: null as Error | null,
     spawnerWaitError: null as Error | null,
@@ -75,7 +84,7 @@ vi.mock("../../src/wasm/browser-opfs-mounts.ts", async (importOriginal) => {
       const stderrChunks: Uint8Array[] = [];
       return {
         fds: harness.fds,
-        mounts: [],
+        mounts: harness.mounts,
         stderrChunks,
         stderrCollector: {
           flush() {
@@ -138,7 +147,7 @@ vi.mock("../../src/wasm/browser-wasi-thread-pool.ts", async (importOriginal) => 
   const actual = await importOriginal<typeof import("../../src/wasm/browser-wasi-thread-pool.ts")>();
   return {
     ...actual,
-    createBrowserWasiThreadSpawner: vi.fn((args: { envList: string[] }) => {
+    createBrowserWasiThreadSpawner: vi.fn((args: SpawnerArgs) => {
       harness.spawnerArgs.push(args);
       return {
         hasRunningWorkers: () => harness.threadsRunning,
@@ -167,6 +176,8 @@ vi.mock("../../src/wasm/browser-wasi-thread-pool.ts", async (importOriginal) => 
 const { createRomWeaverBrowserOpfs } = await import("../../src/wasm/browser-opfs-runner.ts");
 const { buildBrowserOpfsWasiFds } = await import("../../src/wasm/browser-opfs-mounts.ts");
 const { startOpfsProxyRuntime } = await import("../../src/wasm/browser-opfs-proxy-runtime.ts");
+const { createBrowserWasiThreadWorkerPool } = await import("../../src/wasm/browser-wasi-thread-pool.ts");
+const { countThreadWorkerCreated } = await import("../../src/wasm/browser-wasi-thread-census.ts");
 
 /** The smallest byte sequence WebAssembly.compile accepts: the magic number plus version. */
 const EMPTY_WASM = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
@@ -206,6 +217,7 @@ function resetHarness() {
   harness.buildFdsError = null;
   harness.closeables = [];
   harness.fds = [];
+  harness.mounts = [];
   harness.onStart = null;
   harness.proxyClient = new OpfsProxyClient(createOpfsProxyChannel(1));
   vi.spyOn(harness.proxyClient, "handleStats").mockReturnValue({ live: 1, opened: 4, peak: 2 });
@@ -859,5 +871,345 @@ describe("createRomWeaverBrowserOpfs fd build inputs", () => {
     expect(buildBrowserOpfsWasiFds).toHaveBeenCalledTimes(1);
     expect(harness.buildFdsCalls[0]?.cwdMountPath).toBe("/data");
     expect(harness.buildFdsCalls[0]?.runtimeMounts).toEqual(["/data"]);
+  });
+});
+
+describe("createRomWeaverBrowserOpfs start-up", () => {
+  const MEMORY_IMPORT = THREADED_IMPORTS.slice(0, 1);
+  const SPAWN_IMPORT = THREADED_IMPORTS.slice(1);
+
+  it("tells the proxy and the threads where each mount sits under the storage root", async () => {
+    const work = makeRootHandle();
+    const cache = makeRootHandle();
+    const outside = makeRootHandle();
+    const root = {
+      ...makeRootHandle(),
+      resolve: async (handle: unknown) => (handle === work ? ["app", "work"] : handle === cache ? ["cache"] : null),
+    };
+    vi.stubGlobal("navigator", { hardwareConcurrency: 4, storage: { getDirectory: async () => root } });
+    const shutdownControl = new SharedArrayBuffer(4);
+    const runner = await createRunner({
+      __shutdownControl: shutdownControl,
+      mountHandles: { "/cache": cache, "/outside": outside },
+      opfsHandle: work,
+      opfsProxyWorkerUrl: "https://app.test/proxy.js",
+      runtimeMounts: ["/work", "/cache", "/outside", "/unmounted"],
+      syncAccessMode: "readwrite",
+      writableDirectories: ["/cache/out"],
+    });
+    const writableRoots = ["/cache/out", "/work"];
+
+    expect(startOpfsProxyRuntime).toHaveBeenCalledExactlyOnceWith({
+      mounts: [
+        { mountPath: "/work", rootRelativeParts: ["app", "work"], writableRoots },
+        { mountPath: "/cache", rootRelativeParts: ["cache"], writableRoots },
+        { mountPath: "/outside", rootRelativeParts: [], writableRoots },
+      ],
+      shutdownControl,
+      // Eight shells for four threads, plus four spare slots.
+      slotCount: 12,
+      syncAccessMode: "readwrite",
+      workerUrl: "https://app.test/proxy.js",
+    });
+
+    await runner.run(compressCommand());
+    expect(harness.spawnerArgs[0]?.runtime.mountRootRelativeParts).toEqual({
+      "/cache": ["cache"],
+      "/outside": [],
+      "/work": ["app", "work"],
+    });
+  });
+
+  it.each([
+    [{}, 8],
+    [{ defaultThreads: 2 }, 6],
+    [{ defaultThreads: "off" }, 8],
+  ])("sizes the thread pool and the proxy slots for %o", async (options, poolSize) => {
+    vi.stubGlobal("crossOriginIsolated", true);
+    vi.spyOn(WebAssembly.Module, "imports").mockReturnValue(THREADED_IMPORTS);
+    await createRunner({ ...options, threadWorkerUrl: "https://app.test/thread.js" });
+
+    expect(createBrowserWasiThreadWorkerPool).toHaveBeenCalledExactlyOnceWith({
+      initialSize: poolSize,
+      threadWorkerUrl: "https://app.test/thread.js",
+    });
+    expect(vi.mocked(startOpfsProxyRuntime).mock.calls[0]?.[0].slotCount).toBe(poolSize + 4);
+  });
+
+  it.each([
+    ["shared memory", MEMORY_IMPORT],
+    ["thread spawn", SPAWN_IMPORT],
+  ])("treats a module that imports only %s as threaded", async (_name, imports) => {
+    vi.spyOn(WebAssembly.Module, "imports").mockReturnValue(imports);
+    await expect(createRunner()).rejects.toThrow("selected WebAssembly.Module cannot run");
+    await expect(createRunner({ wasmUrl: "https://app.test/engine.wasm" })).rejects.toThrow(
+      "selected https://app.test/engine.wasm cannot run",
+    );
+    vi.stubGlobal("crossOriginIsolated", true);
+    expect((await createRunner()).threaded).toBe(true);
+  });
+
+  it("starts no thread pool for a module that cannot spawn threads", async () => {
+    vi.stubGlobal("crossOriginIsolated", true);
+    await createRunner();
+    vi.spyOn(WebAssembly.Module, "imports").mockReturnValue(MEMORY_IMPORT);
+    await createRunner();
+    expect(createBrowserWasiThreadWorkerPool).not.toHaveBeenCalled();
+  });
+
+  it("names the option when the work path is empty", async () => {
+    await expect(createRunner({ workGuestPath: " " })).rejects.toThrow("workGuestPath must be a non-empty string");
+  });
+});
+
+describe("createRomWeaverBrowserOpfs thread hand-off", () => {
+  beforeEach(() => {
+    vi.stubGlobal("crossOriginIsolated", true);
+    vi.spyOn(WebAssembly.Module, "imports").mockReturnValue(THREADED_IMPORTS);
+  });
+
+  it("hands every thread the settings the main run uses", async () => {
+    const runner = await createRunner({ debugWasi: true, knownInputPaths: ["/work/a.iso"] });
+    await runner.run(compressCommand(), {
+      env: { ROM_WEAVER_OPFS_RUN_ID: "run-7" },
+      invalidateMountCacheAfterRun: true,
+      virtualFiles: [{ path: "/work/v.iso", source: new Uint8Array([1]) }],
+    });
+
+    const args = harness.spawnerArgs[0];
+    expect(args?.wasiArgs).toEqual(["rom-weaver"]);
+    expect(args?.envList).toContain("ROM_WEAVER_OPFS_RUN_ID=run-7");
+    expect(harness.runScratchCleanups).toEqual([{ runId: "run-7", workGuestPath: "/work" }]);
+    expect(args?.runtime).toMatchObject({
+      cwdMountPath: "/work",
+      debugWasi: true,
+      invalidateMountCacheAfterRun: true,
+      invalidateMountCacheBeforeRun: false,
+      knownInputPaths: ["/work/a.iso"],
+      request: { command: { args: { input: "/work/game.iso", threads: 4 }, type: "compress" } },
+      runtimeMounts: ["/work"],
+      syncAccessMode: "readwrite-unsafe",
+      virtualFiles: [{ path: "/work/v.iso" }],
+      virtualOnlyMounts: false,
+      writableRoots: ["/work"],
+    });
+  });
+
+  it("defaults the debug and file settings, and lets a run override the runner", async () => {
+    const plain = await createRunner();
+    await plain.run(compressCommand());
+    expect(harness.spawnerArgs[0]?.runtime).toMatchObject({
+      debugWasi: false,
+      knownInputPaths: [],
+      virtualFiles: [],
+      virtualOnlyMounts: false,
+    });
+
+    const configured = await createRunner({ debugWasi: true, virtualOnlyMounts: true });
+    await configured.run(compressCommand(), { debugWasi: false, virtualOnlyMounts: false });
+    expect(harness.spawnerArgs[1]?.runtime).toMatchObject({ debugWasi: false, virtualOnlyMounts: false });
+  });
+
+  it("gives every run its own scratch id", async () => {
+    const runner = await createRunner();
+    await runner.run(compressCommand());
+    await runner.run(compressCommand());
+    const [first, second] = harness.runScratchCleanups;
+    expect(first?.runId).toBeTruthy();
+    expect(second?.runId).not.toBe(first?.runId);
+  });
+
+  it("uses the shared pool unless the run brings another thread worker script", async () => {
+    const runner = await createRunner({ threadWorkerUrl: "https://app.test/thread.js" });
+    const pool = vi.mocked(createBrowserWasiThreadWorkerPool).mock.results[0]?.value;
+    await runner.run(compressCommand());
+    await runner.run(compressCommand(), { threadWorkerUrl: "https://app.test/thread.js" });
+    await runner.run(compressCommand(), { threadWorkerUrl: "https://app.test/other.js" });
+
+    expect(harness.spawnerArgs.map((args) => args.threadWorkerPool)).toEqual([pool, pool, null]);
+    expect(harness.spawnerArgs.map((args) => args.threadWorkerUrl)).toEqual([
+      "https://app.test/thread.js",
+      "https://app.test/thread.js",
+      "https://app.test/other.js",
+    ]);
+  });
+
+  it.each([
+    [compressCommand(), { defaultThreads: "off" }, 4],
+    [compressCommand({ threads: 1 }), {}, 1],
+  ])("sets the rayon globals for %o with %o", async (command, options, threads) => {
+    const runner = await createRunner();
+    await runner.run(command, options as { defaultThreads?: "off" });
+    expect(harness.spawnerArgs[0]?.envList).toContain(`RAYON_NUM_THREADS=${threads}`);
+  });
+
+  it("keeps an explicit CPU count without adding a thread count", async () => {
+    const runner = await createRunner();
+    await runner.run(compressCommand(), { env: { RAYON_RS_NUM_CPUS: "2" } });
+    expect(harness.spawnerArgs[0]?.envList).toContain("RAYON_RS_NUM_CPUS=2");
+    expect(harness.spawnerArgs[0]?.envList.some((entry) => entry.startsWith("RAYON_NUM_THREADS="))).toBe(false);
+  });
+});
+
+describe("createRomWeaverBrowserOpfs teardown", () => {
+  it("fails the run when a mount cannot be closed", async () => {
+    const error = new Error("mount close failed");
+    harness.mounts = [
+      {
+        finishRun() {
+          throw error;
+        },
+      },
+    ];
+    const runner = await createRunner();
+    await expect(runner.run(compressCommand())).resolves.toMatchObject({ error, exitCode: 1, ok: false });
+  });
+
+  it("drops cached mounts after a failure or on request, and keeps them otherwise", async () => {
+    harness.mounts = [{ finishRun: () => undefined }];
+    const runner = await createRunner();
+    if (!harness.mountCache) throw new Error("fixture mount cache was not created");
+    const invalidate = vi.spyOn(harness.mountCache, "invalidateMounts");
+
+    await runner.run(compressCommand());
+    expect(invalidate).not.toHaveBeenCalled();
+
+    await runner.run(compressCommand(), { invalidateMountCacheAfterRun: true });
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith(harness.mounts);
+
+    harness.startError = new Error("wasm trap");
+    await runner.run(compressCommand());
+    expect(invalidate).toHaveBeenCalledTimes(2);
+  });
+
+  it("fails the run when its cached mounts cannot be dropped", async () => {
+    const runner = await createRunner();
+    if (!harness.mountCache) throw new Error("fixture mount cache was not created");
+    const error = new Error("cached mount close failed");
+    vi.spyOn(harness.mountCache, "invalidateMounts").mockRejectedValueOnce(error);
+    const result = await runner.run(compressCommand(), { invalidateMountCacheAfterRun: true });
+    expect(result).toMatchObject({ error, exitCode: 1, ok: false });
+  });
+
+  it("reports clean scratch after a normal run", async () => {
+    const runner = await createRunner();
+    expect(await runner.run(compressCommand())).toHaveProperty("scratchCleanupFailed", false);
+  });
+
+  it("keeps the engine's error when threads still run and nobody listens for a crash", async () => {
+    harness.startError = new Error("unreachable");
+    harness.threadsRunning = true;
+    const runner = await createRunner();
+    expect((await runner.run(compressCommand())).error).toBe(harness.startError);
+  });
+});
+
+describe("createRomWeaverBrowserOpfs measurements", () => {
+  const runTraced = async (runner: Awaited<ReturnType<typeof createRunner>>) => {
+    const lines: string[] = [];
+    await runner.run(compressCommand(), { onTraceNonJsonLine: (line) => lines.push(line) });
+    return lines;
+  };
+
+  it("splits a run's time into set-up, engine and teardown", async () => {
+    let now = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const buildFds = vi.mocked(buildBrowserOpfsWasiFds);
+    const build = buildFds.getMockImplementation();
+    if (!build) throw new Error("fixture fd build is missing");
+    buildFds.mockImplementationOnce(async (args) => {
+      now += 30;
+      return build(args);
+    });
+    harness.onStart = () => {
+      now += 200;
+    };
+    harness.closeables = [
+      {
+        close() {
+          now += 7;
+        },
+      },
+    ];
+
+    const lines = await runTraced(await createRunner());
+    expect(lines.find((line) => line.startsWith("[perf] command timings"))).toContain(
+      "stagingMs=n/a setupMs=30.0 computeMs=200.0 teardownMs=7.0 totalMs=237.0 succeeded=true",
+    );
+    expect(lines).toContain("[perf] wasi.start returned exitCode=0 computeMs=200.0");
+    expect(lines).toContain("[perf] wasi.start start setupMs=30.0");
+  });
+
+  it("sends the storage worker's messages to the current run", async () => {
+    const runner = await createRunner();
+    const proxy = await vi.mocked(startOpfsProxyRuntime).mock.results[0]?.value;
+    harness.onStart = () => proxy?.setTrace.mock.lastCall?.[0]("[opfs-proxy] opened game.iso");
+    expect(await runTraced(runner)).toContain("[opfs-proxy] opened game.iso");
+  });
+
+  it("counts the thread workers this run created apart from the earlier ones", async () => {
+    const { transfer } = createOpfsProxyChannel(1);
+    const startProxy = vi.mocked(startOpfsProxyRuntime);
+    const start = startProxy.getMockImplementation();
+    if (!start) throw new Error("fixture proxy runtime is missing");
+    startProxy.mockImplementationOnce(async (options) => ({ ...(await start(options)), transfer }));
+    const runner = await createRunner();
+    for (let created = 0; created < 3; created += 1) countThreadWorkerCreated();
+    harness.onStart = () => {
+      countThreadWorkerCreated();
+      countThreadWorkerCreated();
+    };
+    expect(await runTraced(runner)).toContain("[perf] thread workers created=2 total=5");
+  });
+});
+
+describe("createRomWeaverBrowserOpfs request options", () => {
+  it("ignores output options of the wrong type", async () => {
+    const runner = await createRunner();
+    await runner.run(compressCommand(), {
+      dep_trace: "yes",
+      interactiveSelectionEnabled: 1,
+      interactive_selection_enabled: null,
+      json: "true",
+      progress: 0,
+    } as never);
+    expect(JSON.parse(harness.buildFdsCalls[0]?.stdin ?? "{}").output).toEqual({});
+  });
+
+  it("passes the json option of a plain run", async () => {
+    const runner = await createRunner();
+    await runner.run(compressCommand(), { json: false });
+    expect(JSON.parse(harness.buildFdsCalls[0]?.stdin ?? "{}").output).toEqual({ json: false });
+  });
+
+  it("rejects a negative bigint that cannot round-trip through JSON", async () => {
+    const runner = await createRunner();
+    await expect(
+      runner.run({ args: { input: "/work/a.iso", size: -9_007_199_254_740_993n }, type: "probe" }),
+    ).rejects.toThrow("must fit in a JSON-safe number");
+  });
+
+  it("falls back past a null sync access mode", async () => {
+    const runner = await createRunner({ syncAccessMode: "readwrite" });
+    await runner.run(compressCommand(), { syncAccessMode: null } as never);
+    expect(harness.buildFdsCalls[0]?.syncAccessMode).toBe("readwrite");
+
+    vi.stubGlobal("crossOriginIsolated", true);
+    vi.spyOn(WebAssembly.Module, "imports").mockReturnValue(THREADED_IMPORTS);
+    const threaded = await createRunner({ syncAccessMode: null });
+    await threaded.run(compressCommand());
+    expect(harness.buildFdsCalls[1]?.syncAccessMode).toBe("readwrite-unsafe");
+  });
+
+  it("registers only Blobs that ask for the proxy", async () => {
+    vi.stubGlobal("FileReaderSync", class {});
+    const runner = await createRunner();
+    await runner.run(compressCommand(), {
+      virtualFiles: [
+        { path: "/work/plain.iso", source: new Blob(["a"]) },
+        { path: "/work/proxy.iso", source: new Blob(["b"]), useProxyHandle: true },
+      ],
+    });
+    expect(harness.proxyRegistered).toEqual(["/work/proxy.iso"]);
   });
 });

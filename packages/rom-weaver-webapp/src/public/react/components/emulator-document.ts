@@ -188,7 +188,7 @@ const createMigrateBareSettings = (gameId: number, saveId: string, gameName: str
         const named = ${toScriptString(gameName)};
         if (named === bare) return;
         const prefix = 'ejs-' + ${gameId} + '-';
-        const names = ${core === "psx" && gameName === `${saveId}.zip` ? "[bare + '.bin', bare]" : "[bare]"};
+        const names = ${(core === "psx" || core === "segaSaturn") && gameName === `${saveId}.zip` ? "[bare + '.bin', bare]" : "[bare]"};
         try {
           for (const name of names) {
             const oldTail = '-' + name + '-settings';
@@ -1019,6 +1019,9 @@ const createGameCubeCardScript = (saveId: string) => `
         });
       })();`;
 
+const playerControlsScript = (gameName: string, options: EmulatorDocumentOptions) =>
+  createPlayerControlsScript(toScriptString(options.saveId || gameName), toScriptString(options.gameLabel || gameName));
+
 const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDocumentOptions) => `
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
     <script>${PREPARE_EMULATORJS}</script>${
@@ -1058,7 +1061,7 @@ const playerBridgeScripts = (gameName: string, core: string, options: EmulatorDo
     <script>${createMigrateBareSettings(options.gameId ?? hashString(gameName), options.saveId || gameName, gameName, core)}</script>
     <script>${CLEAR_HIDDEN_SETTINGS}</script>
     <script>${createEmulatorBridgeScript(gameName, options.gameLabel || gameName, options.saveId || gameName)}</script>
-    <script>${createPlayerControlsScript(toScriptString(options.saveId || gameName), toScriptString(options.gameLabel || gameName))}</script>`
+    <script>${playerControlsScript(gameName, options)}</script>`
     }`;
 
 /**

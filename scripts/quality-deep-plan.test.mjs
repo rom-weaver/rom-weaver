@@ -117,7 +117,7 @@ test("CLI writes planned shards JSON to stdout and GITHUB_OUTPUT", (context) => 
   assert.equal(fs.readFileSync(outputPath, "utf8"), `shards=${expected}\n`);
 });
 
-test("eight scheduled weeks in a row run every rotating shard exactly once", () => {
+test("eleven scheduled weeks in a row run every rotating shard exactly once", () => {
   const friday = Date.UTC(2027, 0, 1, 8);
   for (const lane of ["wide", "webapp"]) {
     const specs = [];
@@ -144,9 +144,23 @@ test("a rotation runs the week it names, or the current one", () => {
     planRotation("wide", { now }),
   );
   assert.match(planRotation("webapp", { now, selection: "3" })[0].spec, /^3\//);
-  for (const selection of ["", "8", "-1", " 1", "all", "1.5"])
+  for (const selection of ["", "11", "-1", " 1", "all", "1.5"])
     assert.throws(() => planRotation("wide", { now, selection }), /Invalid rotation/);
   assert.throws(() => planRotation("other", { now }), /Unknown rotating mutation lane/);
+});
+
+test("a sample keeps a few shards of the week, spread over the whole lane", () => {
+  for (const lane of ["wide", "webapp"]) {
+    const week = planRotation(lane, { selection: "3" });
+    const sample = planRotation(lane, { sample: "3", selection: "3" });
+    assert.equal(new Set(sample.map(({ spec }) => spec)).size, 3);
+    const positions = sample.map(({ spec }) => week.findIndex((shard) => shard.spec === spec));
+    const third = Math.floor(week.length / 3);
+    assert.deepEqual(positions.map((position) => Math.min(2, Math.floor(position / third))), [0, 1, 2]);
+    assert.deepEqual(planRotation(lane, { sample: "999", selection: "3" }), week);
+  }
+  for (const sample of ["0", "-1", "1.5", "all", " 2"])
+    assert.throws(() => planRotation("wide", { sample }), /Invalid sample/);
 });
 
 test("the rotation command writes one output for each lane", (context) => {
@@ -163,6 +177,7 @@ test("the rotation command writes one output for each lane", (context) => {
       env: {
         ...process.env,
         MUTATION_ROTATION: "2",
+        MUTATION_SAMPLE: "2",
         GITHUB_OUTPUT: outputPath,
       },
     },
@@ -179,7 +194,7 @@ test("the rotation command writes one output for each lane", (context) => {
       }),
   );
   assert.deepEqual(outputs, {
-    wide_shards: planRotation("wide", { selection: "2" }),
-    webapp_shards: planRotation("webapp", { selection: "2" }),
+    wide_shards: planRotation("wide", { sample: "2", selection: "2" }),
+    webapp_shards: planRotation("webapp", { sample: "2", selection: "2" }),
   });
 });

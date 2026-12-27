@@ -1,17 +1,7 @@
 import { Download, Scissors, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { hasDiscImageEvidence, isXboxSource, XBOX_PLATFORM } from "../../lib/compression/disc-image-policy.ts";
-import OutputCompressionManager from "../../lib/compression/output-compression-manager.ts";
-import {
-  CREATE_ROM_SPECIFIC_COMPRESSION_FORMATS,
-  getCompressionOutputExtension,
-  isCompressionFormat,
-  resolveAutomaticCompressionFormat,
-} from "../../lib/compression/container-format-registry.ts";
-import { isZ3dsCompressedExtension } from "../../lib/compression/z3ds-subtypes.ts";
-import { removeKnownOutputExtension, withOutputExtension } from "../../lib/output/output-name-validation.ts";
-import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
-import { markTrimOutputStem, type TrimMode } from "../../lib/trim/trim-output-name.ts";
+import { isCompressionFormat } from "../../lib/compression/container-format-registry.ts";
+import type { TrimMode } from "../../lib/trim/trim-output-name.ts";
 import { throwIfAborted } from "../../lib/errors.ts";
 import { emitTraceLog } from "../../lib/logging.ts";
 import type {
@@ -39,9 +29,7 @@ import { createCompressionTypeOptions, createTrimOutputOptions } from "./output-
 import type { BinarySource } from "./patcher-form.ts";
 import type { CandidateSelectionPrompt, TrimPatchFormProps, TrimPatchFormSettings } from "./public-types.ts";
 import {
-  allowsDefaultCompressionSpecial,
   getCreateSettingsOutputName,
-  getDefaultCompressionArchive,
   getDefaultCompressionMode,
   toCreateWorkflowSettings,
   useCreateSettings,
@@ -51,8 +39,15 @@ import {
 } from "./settings-context.tsx";
 import { TrimPatchFormView, type TrimPatchFormViewModel } from "./trim-form-view.tsx";
 import { TrimModeToggle } from "./trim-mode-toggle.tsx";
+import {
+  getSourceExtension,
+  getTrimOutputExtension,
+  resolveTrimOutputNames,
+  resolveTrimOutputPlan,
+} from "./trim-output-plan.ts";
 import { describeTrimRun, getTrimRunKind } from "./trim-run-summary.ts";
 import { TRIM_PLATFORM_SUMMARY, TRIM_SUPPORTED_FILES } from "./trim-supported-files.ts";
+import { getTrimWarning } from "./trim-warning.ts";
 import {
   getRomDropNotice,
   getRomDropNoticeLevel,
@@ -89,8 +84,6 @@ import {
 } from "./workflow-run-hooks.ts";
 import { deriveWorkflowRunTiming, useWorkflowRunLifecycle } from "./workflow-run-lifecycle.ts";
 import { describeAgentSource, useAgentWorkflow } from "../../webapp/agent/workflow-registry.ts";
-
-const FILE_EXTENSION_REGEX = /\.[^./\\]+$/;
 
 type BrowserTrimWorkflow = InstanceType<typeof TrimWorkflow>;
 type CompletedTrimOutput = {
@@ -258,64 +251,35 @@ const TrimOutputAction = ({
   </OutputRunAction>
 );
 
-// Raw extension keeps the trimmed bytes uncompressed; zip/7z wrap the trimmed file in an archive.
-const getSourceExtension = (fileName: string) => {
-  const match = fileName.match(FILE_EXTENSION_REGEX);
-  return match ? match[0].slice(1).toLowerCase() : "raw";
-};
-
-const getFileNameStem = (fileName: string) => fileName.replace(FILE_EXTENSION_REGEX, "").trim();
-
-const getTrimOutputExtension = (
-  sourceFileName: string,
-  outputFormat: string,
-  settings?: TrimPatchFormSettings,
-  uploadedFileName?: string,
-) => {
-  if (isCompressionFormat(outputFormat))
-    return getCompressionOutputExtension(outputFormat, {
-      // A trimmed `.z3ds`/`.zcci` upload keeps its own extension rather than the one the
-      // extracted image's subtype maps to (a generic `.z3ds` extracts to `.cci`).
-      inputFileName:
-        outputFormat === "z3ds" && uploadedFileName && isZ3dsCompressedExtension(getSourceExtension(uploadedFileName))
-          ? uploadedFileName
-          : sourceFileName,
-      settings,
-    });
-  return outputFormat || getSourceExtension(sourceFileName);
-};
-
-// The filename field holds the stem only - the format selector owns the
-// extension, which resolveTrimExecutionOutputName appends at run time.
-const getDefaultTrimOutputName = (sourceFileName: string, mode: TrimMode, identifiedBase?: string | null) =>
-  markTrimOutputStem(identifiedBase || getFileNameStem(sourceFileName), getFileNameStem(sourceFileName), mode);
-
-const ensureTrimmedOutputName = (outputName: string, sourceFileName: string, mode: TrimMode) => {
-  const normalizedOutputName = outputName.trim();
-  if (!normalizedOutputName) return normalizedOutputName;
-  // The typed name is a stem, so only a known extension ends it: `Hack v1.2` keeps its `.2`.
-  const outputBaseName = removeKnownOutputExtension(normalizedOutputName).trim().toLowerCase();
-  const sourceBaseName = getFileNameStem(sourceFileName).toLowerCase();
-  if (outputBaseName && outputBaseName === sourceBaseName) {
-    return getDefaultTrimOutputName(sourceFileName, mode);
-  }
-  return normalizedOutputName;
-};
-
-const resolveTrimExecutionOutputName = (
-  outputName: string,
-  outputFormat: string,
-  sourceFileName: string,
-  settings?: TrimPatchFormSettings,
-  uploadedFileName?: string,
-) => {
-  const normalizedOutputName = sanitizeTypedOutputName(outputName);
-  if (!normalizedOutputName) return normalizedOutputName;
-  return withOutputExtension(
-    normalizedOutputName,
-    getTrimOutputExtension(sourceFileName, outputFormat, settings, uploadedFileName),
-  );
-};
+const TrimOutputInfo = ({ restoreAvailable }: { restoreAvailable: boolean }) => (
+  <InfoPopover title="Output options">
+    <strong>Output</strong>
+    <ul>
+      <li>Set the filename without an extension - the format selector controls it.</li>
+      {restoreAvailable ? (
+        <>
+          <li>Trim removes trailing padding. Restore padding pads a trimmed ROM back to its full size.</li>
+          <li>
+            Trim appends a 12-byte revert marker that records the removed padding, so Restore padding can bring back the
+            original byte for byte.
+          </li>
+          <li>
+            Restore padding is selected for ROMs that are already trimmed. Only a ROM trimmed with a revert marker comes
+            back byte for byte; other padding is rebuilt as 0xFF up to a power-of-two size.
+          </li>
+        </>
+      ) : (
+        <>
+          <li>
+            Trimming removes unused space from the image. An Xbox XISO can't be restored afterwards, so keep the
+            original.
+          </li>
+          <li>Choose the raw extension to keep the trimmed bytes, or zip/7z to compress them.</li>
+        </>
+      )}
+    </ul>
+  </InfoPopover>
+);
 
 const getFiniteSize = (size?: number | null) => (typeof size === "number" && Number.isFinite(size) ? size : undefined);
 
@@ -492,55 +456,6 @@ const createTrimSourceNotice = ({
   />
 );
 
-const resolveTrimAutomaticOutputFormat = ({
-  automaticCompressionFormat,
-  defaultArchiveFormat,
-  defaultCompressionMode,
-  extractedCompressionFormat,
-  rawOutputFormat,
-}: {
-  automaticCompressionFormat: string;
-  defaultArchiveFormat: string;
-  defaultCompressionMode: Parameters<typeof allowsDefaultCompressionSpecial>[0];
-  /** The format the extracted image alone resolves to, ignoring the archive it came from. */
-  extractedCompressionFormat: string;
-  rawOutputFormat: string;
-}) => {
-  // "auto" keeps the input's own container; otherwise a ROM inside a ZIP/7z gets the same
-  // ROM-specific default (a `.3ds` -> Z3DS) as the bare ROM would.
-  const automaticSpecialOutputFormat =
-    getTrimSpecialOutputFormat(automaticCompressionFormat, defaultCompressionMode) ||
-    (defaultCompressionMode === "auto"
-      ? ""
-      : getTrimSpecialOutputFormat(extractedCompressionFormat, defaultCompressionMode));
-  const automaticDefaultFormat = getTrimDefaultOutputFormat(
-    automaticCompressionFormat,
-    automaticSpecialOutputFormat,
-    defaultArchiveFormat,
-    defaultCompressionMode,
-  );
-  return automaticSpecialOutputFormat || (automaticDefaultFormat === "none" ? rawOutputFormat : automaticDefaultFormat);
-};
-
-const getTrimSpecialOutputFormat = (
-  automaticCompressionFormat: string,
-  defaultCompressionMode: Parameters<typeof allowsDefaultCompressionSpecial>[0],
-) => {
-  if (!allowsDefaultCompressionSpecial(defaultCompressionMode)) return "";
-  if (!["chd", "z3ds"].includes(automaticCompressionFormat)) return "";
-  return automaticCompressionFormat;
-};
-
-const getTrimDefaultOutputFormat = (
-  automaticCompressionFormat: string,
-  automaticSpecialOutputFormat: string,
-  defaultArchiveFormat: string,
-  defaultCompressionMode: Parameters<typeof allowsDefaultCompressionSpecial>[0],
-) => {
-  if (defaultCompressionMode === "auto") return automaticCompressionFormat;
-  return automaticSpecialOutputFormat || defaultArchiveFormat;
-};
-
 type InternalTrimPatchFormProps = TrimPatchFormProps & {
   trimWorkflow?: typeof TrimWorkflow;
 };
@@ -676,61 +591,13 @@ function TrimPatchForm(props: TrimPatchFormProps) {
     !!props.disabled || trimQueued || !(busy || completedOutput || source) || (trimUnsupported && !busy);
   const sourceFileName = getReactBinarySourceFileName(source, "ROM");
   const resolvedSourceFileName = sourceState?.fileName || sourceFileName;
-  const rawOutputFormat = getSourceExtension(resolvedSourceFileName);
-  // XISO is the only supported input the engine trims but cannot restore.
-  // The dry-run verdict covers a source whose ingest left no platform tag (an `.iso` staged as a container).
-  const xisoInput =
-    isXboxSource(sourceState?.romType?.platform, resolvedSourceFileName) ||
-    (sourceState?.trimSupported === true && sourceState.restoreSupported === false);
-  const sourcePlatform = xisoInput ? XBOX_PLATFORM : sourceState?.romType?.platform;
-  const defaultCompressionMode = getDefaultCompressionMode(settings);
-  const defaultArchiveFormat = getDefaultCompressionArchive(defaultCompressionMode);
-  // CHD, RVZ, and Z3DS only apply to matching inputs, so a cartridge ROM never offers them (as in Compress).
-  const formatSource = {
-    fileName: resolvedSourceFileName,
-    metadata: {
-      ...(sourceState?.chdMode ? { mode: sourceState.chdMode } : {}),
-      ...(sourceState?.romType?.discFormat ? { format: sourceState.romType.discFormat } : {}),
-      ...(sourceState?.romType?.recommendedFormat ? { recommendedFormat: sourceState.romType.recommendedFormat } : {}),
-      // CHD is never offered for an Xbox XISO (the engine rejects it).
-      ...(sourcePlatform ? { platform: sourcePlatform } : {}),
-    },
-    ...(typeof sourceState?.size === "number" ? { size: sourceState.size } : {}),
-  };
-  // An input trim cannot handle (a GameCube/Wii disc) is converted in Compress, so Trim offers no
-  // CHD, RVZ, or Z3DS output for it either.
-  const isOfferedOutputFormat = (format: string) =>
-    !(CREATE_ROM_SPECIFIC_COMPRESSION_FORMATS as readonly string[]).includes(format) ||
-    (!trimUnsupported && OutputCompressionManager.supportsOutputCompression(formatSource, format));
   const requestedConfiguredFormat = props.outputFormat ?? (outputFormatEdited ? internalOutputFormat : "");
-  const configuredOutputFormat = isOfferedOutputFormat(requestedConfiguredFormat) ? requestedConfiguredFormat : "";
-  const extractedFormatInput = {
-    fallback: defaultArchiveFormat,
+  const { isOfferedOutputFormat, rawOutputFormat, resolvedOutputFormat, xisoInput } = resolveTrimOutputPlan({
+    requestedFormat: requestedConfiguredFormat,
+    settings,
     sourceFileName: resolvedSourceFileName,
-    sourcePlatform,
-    sourceSize: sourceState?.size,
-    hasDiscEvidence: hasDiscImageEvidence(sourceState?.romType?.recommendedFormat, sourceState?.chdMode),
-  };
-  const automaticCompressionFormat = resolveAutomaticCompressionFormat({
-    ...extractedFormatInput,
-    parentCompressions: sourceState?.parentCompressions,
+    sourceState,
   });
-  const computedAutomaticOutputFormat = resolveTrimAutomaticOutputFormat({
-    automaticCompressionFormat,
-    defaultArchiveFormat,
-    defaultCompressionMode,
-    extractedCompressionFormat: resolveAutomaticCompressionFormat(extractedFormatInput),
-    rawOutputFormat,
-  });
-  const automaticOutputFormat =
-    trimUnsupported && !isOfferedOutputFormat(computedAutomaticOutputFormat)
-      ? rawOutputFormat
-      : computedAutomaticOutputFormat;
-  const requestedOutputFormat = configuredOutputFormat || automaticOutputFormat;
-  // A format outside the offered list (an XISO whose archive default is CHD) falls back to the default archive.
-  // An unsupported input keeps its own extension instead, since nothing is written for it.
-  const resolvedOutputFormat =
-    trimUnsupported || isOfferedOutputFormat(requestedOutputFormat) ? requestedOutputFormat : defaultArchiveFormat;
   const configuredOutputName = getCreateSettingsOutputName(props.settings || props.defaultSettings || providerSettings);
   // Once a run started the file keeps the name it was produced with; a late identification still
   // refreshes the card but must not rename the field away from the Download label.
@@ -739,28 +606,17 @@ function TrimPatchForm(props: TrimPatchFormProps) {
   if (!(busy || completedOutput)) frozenIdentifiedTitleRef.current = liveIdentifiedTitle;
   const identifiedOutputTitle = busy || completedOutput ? frozenIdentifiedTitleRef.current : liveIdentifiedTitle;
   const useIdentifiedOutputName = settings.output?.identifiedName !== false;
-  const generatedOutputName =
-    configuredOutputName ||
-    (source
-      ? getDefaultTrimOutputName(resolvedSourceFileName, mode, useIdentifiedOutputName ? identifiedOutputTitle : null)
-      : "");
-  const rawResolvedOutputName = outputName.trim() || generatedOutputName;
-  const resolvedOutputName = ensureTrimmedOutputName(rawResolvedOutputName, resolvedSourceFileName, mode);
-  const executionOutputName =
-    resolveTrimExecutionOutputName(
-      resolvedOutputName,
-      resolvedOutputFormat,
-      resolvedSourceFileName,
-      settings,
-      sourceFileName,
-    ) ||
-    resolveTrimExecutionOutputName(
-      generatedOutputName,
-      resolvedOutputFormat,
-      resolvedSourceFileName,
-      settings,
-      sourceFileName,
-    );
+  const { executionOutputName, resolvedOutputName } = resolveTrimOutputNames({
+    configuredOutputName,
+    identifiedTitle: useIdentifiedOutputName ? identifiedOutputTitle : null,
+    mode,
+    outputFormat: resolvedOutputFormat,
+    settings,
+    source,
+    sourceFileName: resolvedSourceFileName,
+    typedOutputName: outputName,
+    uploadedFileName: sourceFileName,
+  });
   const latestStagingSettingsKey = createSettingsDependencyKey({ input: settings.input });
   // Each run sends its own threads and log level, so they never restage the ROM. A change to a setting
   // that does waits until the active run ends, because restaging stops the run.
@@ -1387,35 +1243,7 @@ function TrimPatchForm(props: TrimPatchFormProps) {
     headerExtra: restoreAvailable ? (
       <TrimModeToggle disabled={outputDisabled} onChange={updateMode} value={mode} />
     ) : undefined,
-    info: (
-      <InfoPopover title="Output options">
-        <strong>Output</strong>
-        <ul>
-          <li>Set the filename without an extension - the format selector controls it.</li>
-          {restoreAvailable ? (
-            <>
-              <li>Trim removes trailing padding. Restore padding pads a trimmed ROM back to its full size.</li>
-              <li>
-                Trim appends a 12-byte revert marker that records the removed padding, so Restore padding can bring back
-                the original byte for byte.
-              </li>
-              <li>
-                Restore padding is selected for ROMs that are already trimmed. Only a ROM trimmed with a revert marker
-                comes back byte for byte; other padding is rebuilt as 0xFF up to a power-of-two size.
-              </li>
-            </>
-          ) : (
-            <>
-              <li>
-                Trimming removes unused space from the image. An Xbox XISO can't be restored afterwards, so keep the
-                original.
-              </li>
-              <li>Choose the raw extension to keep the trimmed bytes, or zip/7z to compress them.</li>
-            </>
-          )}
-        </ul>
-      </InfoPopover>
-    ),
+    info: <TrimOutputInfo restoreAvailable={restoreAvailable} />,
     meta: trimTimingText ? <span className="t">{trimTimingText}</span> : undefined,
     notice: (
       <>
@@ -1469,34 +1297,22 @@ function TrimPatchForm(props: TrimPatchFormProps) {
   };
   const trimRunKind = getTrimRunKind(trimRunInput);
   const trimRunSummary = source && !trimPreparationPending ? describeTrimRun(trimRunInput) : "";
-  let trimWarningBody = `The trimmed copy of ${sourceFileName} is saved as a new download - your original file is not changed. Keep the original: some patches and tools need the untrimmed ROM, and restored padding may not be byte-identical.`;
-  if (restoreAvailable) {
-    trimWarningBody = `The trimmed copy of ${sourceFileName} is saved as a new download - your original file is not changed. A 12-byte revert marker at its end records the removed padding so Restore padding can rebuild the original exactly. Keep the original: some patches and tools need the untrimmed ROM.`;
-  }
-  if (xisoInput && mode === "trim") {
-    trimWarningBody = `The trimmed copy of ${sourceFileName} is saved as a new download - your original file is not changed. A trimmed XISO is rebuilt without its unused space and cannot be restored to the original, so keep the original: some patches and tools need it.`;
-  }
-  if (mode === "restore") {
-    trimWarningBody = `A padded copy of ${sourceFileName} is saved as a new download - your original file is not changed. Only a ROM trimmed with a revert marker comes back byte for byte; other padding is rebuilt as 0xFF.`;
-  }
-  if (trimPreparationPending) {
-    trimWarningBody = `A new copy of ${sourceFileName} is saved as a download. Supported padding is removed. Your original file is not changed. Keep the original for patches and tools.`;
-  }
+  const trimWarning = getTrimWarning({
+    fileName: sourceFileName,
+    mode,
+    preparationPending: trimPreparationPending,
+    restoreAvailable,
+    xisoInput,
+  });
 
   const createModel = (): TrimPatchFormViewModel => ({
     done: !!completedOutput,
     onSelectTab: props.onSelectTab,
     warning: {
-      body: trimWarningBody,
+      ...trimWarning,
       dismissLabel: "Got it",
       onDismiss: () => setWarningOpen(false),
       open: warningOpen,
-      title:
-        mode === "restore"
-          ? "Restoring this ROM's padding"
-          : xisoInput
-            ? "XISO trims can't be restored"
-            : "Trimming this ROM",
     },
     dialog: candidateSelectionDialog,
     dropZone: {

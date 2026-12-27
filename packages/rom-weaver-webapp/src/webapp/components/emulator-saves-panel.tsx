@@ -140,6 +140,70 @@ const findReplacedSave = async ({ file, kind }: PendingImport, sha1: string, slo
   return existing?.[kind] ? existing : undefined;
 };
 
+/** Which slot an imported state goes into. Other kinds have none. */
+const ImportSlotField = ({
+  kind,
+  slot,
+  disabled,
+  onChange,
+}: {
+  kind: ImportKind;
+  slot: number;
+  disabled: boolean;
+  onChange: (slot: number) => void;
+}) => {
+  const localizer = useUiLocalizer();
+  if (kind !== "state") return null;
+  return (
+    <>
+      <label htmlFor="emulator-save-import-slot">{localizer.message("ui.saves.emulator.slotLabel")}</label>
+      <DropdownSelect
+        className="select"
+        disabled={disabled}
+        id="emulator-save-import-slot"
+        onChange={(event) => onChange(Number(event.currentTarget.value))}
+        value={String(slot)}
+      >
+        {STATE_SLOTS.map((value) => (
+          <option key={value} value={value}>
+            {localizer.message("ui.player.slot", { slot: value })}
+          </option>
+        ))}
+      </DropdownSelect>
+    </>
+  );
+};
+
+/** The save states past the first, each with its own delete. */
+const ExtraSlotList = ({
+  save,
+  onDeleted,
+  onError,
+}: {
+  save: EmulatorSaveRecord;
+  onDeleted: () => Promise<void>;
+  onError: (reason: unknown) => void;
+}) => {
+  const localizer = useUiLocalizer();
+  return extraSlots(save).map((meta) => (
+    <span className="emulator-save-slot" key={meta.slot}>
+      {localizer.message("ui.saves.emulator.slot", {
+        date: new Date(meta.savedAt).toLocaleString(localizer.locale),
+        size: formatByteSize(meta.size),
+        slot: meta.slot,
+      })}
+      <button
+        aria-label={localizer.message("ui.saves.emulator.deleteSlot", { slot: meta.slot })}
+        className="btn slim ghost"
+        onClick={() => void deleteEmulatorStateSlot(save.gameId, meta.slot).then(onDeleted).catch(onError)}
+        type="button"
+      >
+        <Trash2 aria-hidden="true" />
+      </button>
+    </span>
+  ));
+};
+
 const EmulatorSavesPanel = ({
   active = true,
   importRequest = null,
@@ -381,24 +445,7 @@ const EmulatorSavesPanel = ({
               />
             </>
           ) : null}
-          {pendingImport.kind === "state" ? (
-            <>
-              <label htmlFor="emulator-save-import-slot">{localizer.message("ui.saves.emulator.slotLabel")}</label>
-              <DropdownSelect
-                className="select"
-                disabled={importing}
-                id="emulator-save-import-slot"
-                onChange={(event) => setImportSlot(Number(event.currentTarget.value))}
-                value={String(importSlot)}
-              >
-                {STATE_SLOTS.map((slot) => (
-                  <option key={slot} value={slot}>
-                    {localizer.message("ui.player.slot", { slot })}
-                  </option>
-                ))}
-              </DropdownSelect>
-            </>
-          ) : null}
+          <ImportSlotField disabled={importing} kind={pendingImport.kind} onChange={setImportSlot} slot={importSlot} />
           {replacedSave ? (
             <p className="emulator-saves-error">
               {localizer.message(
@@ -454,25 +501,7 @@ const EmulatorSavesPanel = ({
                     state: formatSaveSize(save.state, localizer),
                   })}
                 </span>
-                {extraSlots(save).map((meta) => (
-                  <span className="emulator-save-slot" key={meta.slot}>
-                    {localizer.message("ui.saves.emulator.slot", {
-                      date: new Date(meta.savedAt).toLocaleString(localizer.locale),
-                      size: formatByteSize(meta.size),
-                      slot: meta.slot,
-                    })}
-                    <button
-                      aria-label={localizer.message("ui.saves.emulator.deleteSlot", { slot: meta.slot })}
-                      className="btn slim ghost"
-                      onClick={() =>
-                        void deleteEmulatorStateSlot(save.gameId, meta.slot).then(refresh).catch(reportActionError)
-                      }
-                      type="button"
-                    >
-                      <Trash2 aria-hidden="true" />
-                    </button>
-                  </span>
-                ))}
+                <ExtraSlotList onDeleted={refresh} onError={reportActionError} save={save} />
               </div>
               <div className="emulator-save-actions">
                 <button

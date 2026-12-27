@@ -9,6 +9,25 @@ import type { PlayerMenuData } from "./components/emulator-player-menu-script.ts
 import { EmulatorPlayerMenu, type PlayerMenuTab, type PlayerStatus } from "./emulator-player-menu.tsx";
 import { useUiLocalizer } from "./settings-context.tsx";
 
+/** What the frame posts to the bar. */
+type FrameMessage = {
+  source?: string;
+  kind: string;
+  gameId?: string;
+  state?: EmulatorPlayerState;
+  data?: Uint8Array;
+  format?: string;
+  menu?: PlayerMenuData;
+};
+
+const downloadScreenshot = ({ data, format = "png" }: FrameMessage, fileName: string) => {
+  if (!data) return undefined;
+  const stem = fileName.replace(/\.[^.]*$/, "");
+  return triggerBrowserDownload(new Blob([new Uint8Array(data)], { type: `image/${format}` }), `${stem}.${format}`, {
+    interactive: true,
+  });
+};
+
 type EmulatorPlayerBarProps = {
   /** Read when a message arrives or a command goes out, so it follows the mounted frame. */
   frameRef: RefObject<HTMLIFrameElement | null>;
@@ -124,33 +143,18 @@ const EmulatorPlayerBar = ({
   }, [fail, saveId]);
 
   useEffect(() => {
+    const handlers = new Map<string, (message: FrameMessage) => void>([
+      ["menu-data", ({ menu }) => menu && setMenuData(menu)],
+      ["player-state", ({ state }) => state && setPlayer(state)],
+      ["rewind-saved", () => onRestartPlayer()],
+      ["screenshot", (message) => void downloadScreenshot(message, fileName)?.catch(fail)],
+      ["state-failed", () => setStatus({ failed: true, text: localizer.message("ui.player.stateFailed") })],
+    ]);
     const receive = (event: MessageEvent) => {
       if (!frameRef.current || event.source !== frameRef.current.contentWindow) return;
-      const data = event.data as {
-        source?: string;
-        kind?: string;
-        gameId?: string;
-        state?: EmulatorPlayerState;
-        data?: Uint8Array;
-        format?: string;
-        menu?: PlayerMenuData;
-      } | null;
+      const data = event.data as FrameMessage | null;
       if (data?.source !== "rom-weaver-emulator" || data.gameId !== saveId) return;
-      if (data.kind === "player-state" && data.state) setPlayer(data.state);
-      if (data.kind === "menu-data" && data.menu) setMenuData(data.menu);
-      if (data.kind === "state-failed") setStatus({ failed: true, text: localizer.message("ui.player.stateFailed") });
-      if (data.kind === "rewind-saved") onRestartPlayer();
-      if (data.kind === "screenshot" && data.data) {
-        const format = data.format || "png";
-        const stem = fileName.replace(/\.[^.]*$/, "");
-        void triggerBrowserDownload(
-          new Blob([new Uint8Array(data.data)], { type: `image/${format}` }),
-          `${stem}.${format}`,
-          {
-            interactive: true,
-          },
-        ).catch(fail);
-      }
+      handlers.get(data.kind)?.(data);
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);

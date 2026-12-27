@@ -58,6 +58,22 @@ fn dot_prefixed_archive(entries: &[(String, Vec<u8>)]) -> Vec<u8> {
     builder.into_inner().unwrap().finish().unwrap()
 }
 
+/// Headers only, as a tar states an entry's size before its bytes.
+fn header_archive(entries: &[(&str, tar::EntryType, u64)]) -> Vec<u8> {
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::fast());
+    for (path, kind, size) in entries {
+        let mut header = tar::Header::new_gnu();
+        header.set_entry_type(*kind);
+        header.set_mode(0o755);
+        header.set_size(*size);
+        header.set_path(path).unwrap();
+        header.set_cksum();
+        encoder.write_all(header.as_bytes()).unwrap();
+    }
+    encoder.write_all(&[0; 1024]).unwrap();
+    encoder.finish().unwrap()
+}
+
 fn options(root: &Path, bytes: &[u8]) -> InstallCommand {
     let source = root.join("runtime.tar.gz");
     fs::write(&source, bytes).unwrap();
@@ -253,6 +269,11 @@ fn windows_ambiguous_paths_are_rejected_on_every_host() {
         "system/CON",
         "system/game:stream",
         "system/trailing. ",
+        "system/trailing ",
+        "system/trailing.",
+        "system//firmware.bin",
+        "system/./firmware.bin",
+        "system/../firmware.bin",
         "system\\outside",
     ] {
         assert!(!safe_runtime_path(path), "{path} must be unsafe");
@@ -296,4 +317,101 @@ fn unsafe_core_metadata_never_publishes_a_runtime() {
         assert!(install(&args, false).is_err(), "{key} must fail");
         assert!(!args.runtime_dir.as_ref().unwrap().exists());
     }
+}
+
+#[test]
+fn a_published_checksum_must_name_this_archive_and_nothing_else() {
+    let name = "rom-weaver-emulator.tar.gz";
+    let digest = "a1".repeat(32);
+    let parse = |text: &str| published_digest(text.as_bytes(), name);
+
+    assert_eq!(parse(&format!("{digest}  {name}\n")).unwrap(), digest);
+    for text in [
+        String::new(),
+        digest.clone(),
+        format!("{}  {name}", &digest[1..]),
+        format!("{}  {name}", "z".repeat(64)),
+        format!("{digest}  another.tar.gz"),
+        format!("{digest}  {name} {digest}"),
+    ] {
+        let error = parse(&text).expect_err(&text).to_string();
+        assert!(error.contains("invalid runtime archive checksum"), "{text}");
+    }
+    assert!(published_digest(&[0xff], name).is_err());
+}
+
+#[test]
+fn a_failed_download_names_the_url_and_the_offline_install() {
+    // Port 9 on this host has no server, so the connection is refused.
+    let url = "http://127.0.0.1:9/runtime.tar.gz";
+    let error = download(url, 1024).unwrap_err().to_string();
+    assert!(error.contains(url), "{error}");
+    assert!(error.contains("use --archive and --sha256"), "{error}");
+}
+
+#[test]
+fn unpacking_keeps_empty_directories_and_checks_them_for_duplicates() {
+    let temp = assert_fs::TempDir::new().unwrap();
+    let directory = tar::EntryType::Directory;
+    unpack(
+        &header_archive(&[("./", directory, 0), ("system/saves/", directory, 0)]),
+        temp.path(),
+    )
+    .unwrap();
+    assert!(temp.path().join("system/saves").is_dir());
+
+    let twice = header_archive(&[("system/", directory, 0), ("System/", directory, 0)]);
+    let error = unpack(&twice, temp.path()).unwrap_err().to_string();
+    assert!(error.contains("duplicate"), "{error}");
+}
+
+#[test]
+fn unpacking_accepts_8192_entries_and_no_more() {
+    let names: Vec<_> = (0..8193).map(|index| format!("d{index}/")).collect();
+    let entries: Vec<_> = names
+        .iter()
+        .map(|name| (name.as_str(), tar::EntryType::Directory, 0))
+        .collect();
+    let temp = assert_fs::TempDir::new().unwrap();
+    unpack(&header_archive(&entries[..8192]), &temp.path().join("fits")).unwrap();
+    let error = unpack(&header_archive(&entries), &temp.path().join("over"))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("excessive entries"), "{error}");
+}
+
+#[test]
+fn the_unpacked_size_limit_allows_its_exact_size() {
+    let unpack_file = |size| {
+        let temp = assert_fs::TempDir::new().unwrap();
+        let archive = header_archive(&[("core.bin", tar::EntryType::Regular, size)]);
+        // The archive ends before the stated size, so both sizes fail, for different reasons.
+        unpack(&archive, temp.path()).map_err(|error| error.to_string())
+    };
+    let limit = "exceeds the unpacked size limit";
+    assert!(!unpack_file(MAX_UNPACKED_BYTES).is_err_and(|error| error.contains(limit)));
+    assert!(unpack_file(MAX_UNPACKED_BYTES + 1).is_err_and(|error| error.contains(limit)));
+    assert!(unpack_file(MAX_UNPACKED_BYTES + 2).is_err_and(|error| error.contains(limit)));
+}
+
+#[test]
+fn the_info_command_reports_the_verified_runtime() {
+    let temp = assert_fs::TempDir::new().unwrap();
+    let args = options(temp.path(), &archive(&fixture()));
+    install(&args, false).unwrap();
+    let info = EmulatorCommand {
+        command: EmulatorSubcommand::Info {
+            runtime_dir: args.runtime_dir.clone(),
+        },
+    };
+    let report = run(&info, false).unwrap();
+    assert_eq!(report["platform"], PLATFORM);
+    assert_eq!(report["retroarch_revision"], "a".repeat(40));
+    assert_eq!(report["cores"][0]["id"], "fceumm");
+    assert!(
+        report["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("Verified the emulator runtime")
+    );
 }

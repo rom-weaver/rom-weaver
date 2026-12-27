@@ -15,8 +15,10 @@ impl CliApp {
             preserve_nested_formats,
             split_bin,
             algorithms,
+            force,
             context,
         } = request;
+        ensure_ingest_output_free(out_dir, force)?;
         // Stream the early identity/type manifest so the host can route the drop and render its card
         // immediately, exactly as `extract` does (best-effort, streaming-only).
         self.emit_probe_manifest(handler, source, false, !no_ignore, context);

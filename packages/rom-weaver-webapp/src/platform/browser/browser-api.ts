@@ -34,6 +34,7 @@ import { getDefaultBrowserThreadCount } from "../shared/compression-options.ts";
 import { createPublicSourcesValidator, createPublicSourceValidator } from "../shared/public-source-validation.ts";
 import { configureBrowserAssetBaseUrl } from "./browser-asset-base.ts";
 import { waitForIdentifyDownload } from "./bounded-identify-wait.ts";
+import { prepareDiscEmulatorBundle } from "./emulator-disc-bundle.ts";
 import { preparePbpEmulatorBundle } from "./emulator-pbp-bundle.ts";
 import { scheduleBrowserRuntimeWarmupExtraction } from "./browser-runtime-warmup.ts";
 import { readRuntimeOutputRange } from "../../storage/vfs/runtime-output.ts";
@@ -149,6 +150,19 @@ const prepareEmulatorPbp = async (
   if (!browserRuntime.workerIo) throw new Error("The rom-weaver file runtime is unavailable.");
   return preparePbpEmulatorBundle(browserRuntime.workerIo, source, fileName, discCount, options);
 };
+
+const prepareEmulatorDisc = (
+  cue: PublicOutput,
+  tracks: readonly PublicOutput[],
+  name: string,
+  options: Pick<BrowserIngestRomOptions, "onProgress" | "signal"> = {},
+) =>
+  prepareDiscEmulatorBundle(
+    cue.path,
+    tracks.map(({ path }) => path),
+    name,
+    options,
+  );
 
 type BrowserProbeRomOptions = Partial<
   Pick<NonNullable<CompressionProbeInput["options"]>, "discId" | "onProgress" | "signal">
@@ -704,6 +718,7 @@ export {
   identifyRom,
   ingestRom,
   preloadBrowserRuntime,
+  prepareEmulatorDisc,
   prepareEmulatorPbp,
   probeRom,
   readIngestOutputRange,

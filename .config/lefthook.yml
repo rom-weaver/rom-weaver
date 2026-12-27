@@ -61,6 +61,10 @@ pre-commit:
     react-jscpd:
       glob: "packages/rom-weaver-webapp/**"
       run: npm --prefix packages/rom-weaver-webapp run lint:jscpd
+    # Biome hides complexity warnings, so this compares them with a baseline.
+    react-complexity:
+      glob: "packages/rom-weaver-webapp/**"
+      run: npm --prefix packages/rom-weaver-webapp run lint:complexity
     react-browser-compat:
       glob: "packages/rom-weaver-webapp/**"
       run: npm --prefix packages/rom-weaver-webapp run lint:browser-compat

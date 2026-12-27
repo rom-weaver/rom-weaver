@@ -17,7 +17,16 @@ import {
   WandSparkles,
   X,
 } from "lucide-react";
-import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import {
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import type { EmulatorStateSlot } from "../../storage/browser/emulator-saves.ts";
 import { EMULATOR_STATE_SLOTS } from "../../storage/browser/emulator-state-slots.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
@@ -671,18 +680,8 @@ const nextTab = (key: string, tabs: readonly PlayerMenuTab[], tab: PlayerMenuTab
   return key === "End" ? tabs.at(-1) : undefined;
 };
 
-/**
- * The game's menu, built like the settings console: a sidebar beside the open section, and on a phone a full-screen
- * page with its sections in the dock at its foot. The game waits under it, so nothing sits over a running picture.
- */
-const EmulatorPlayerMenu = (props: EmulatorPlayerMenuProps) => {
-  const { tab, onTabChange, onClose, data, player, status, storageEnabled, restartNeeded, onRestartPlayer } = props;
-  const localizer = useUiLocalizer();
-  const id = useId();
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const frameRef = useRef<HTMLDivElement>(null);
-  useSwipeToClose(frameRef, onClose, true);
-
+/** Shows the dialog as a modal for as long as it is mounted, then hands the focus back. */
+const useModalDialog = (dialogRef: RefObject<HTMLDialogElement | null>) => {
   useEffect(() => {
     const dialog = dialogRef.current;
     const opener = document.activeElement;
@@ -693,11 +692,146 @@ const EmulatorPlayerMenu = (props: EmulatorPlayerMenuProps) => {
       dialog?.close();
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
-  }, []);
+  }, [dialogRef]);
+};
+
+const MenuTabs = ({
+  id,
+  tabs,
+  tab,
+  onTabChange,
+}: {
+  id: string;
+  tabs: readonly PlayerMenuTab[];
+  tab: PlayerMenuTab;
+  onTabChange: (tab: PlayerMenuTab) => void;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <div className="console-nav">
+      <div
+        aria-label={localizer.message("ui.player.menu")}
+        aria-orientation="vertical"
+        className="console-tabs"
+        onKeyDown={(event) => {
+          const next = nextTab(event.key, tabs, tab);
+          if (!next) return;
+          event.preventDefault();
+          onTabChange(next);
+          document.getElementById(`${id}-${next}`)?.focus();
+        }}
+        role="tablist"
+      >
+        {tabs.map((name) => {
+          const TabIcon = TAB_ICONS[name];
+          return (
+            <button
+              aria-controls={`${id}-panel`}
+              aria-selected={tab === name}
+              className="console-tab"
+              id={`${id}-${name}`}
+              key={name}
+              onClick={() => onTabChange(name)}
+              role="tab"
+              tabIndex={tab === name ? 0 : -1}
+              type="button"
+            >
+              <TabIcon aria-hidden="true" />
+              <span className="console-tab-label">{localizer.message(TAB_MESSAGES[name])}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+/** What the player has to know whichever section is open. */
+const MenuAlerts = ({
+  status,
+  restartNeeded,
+  onRestartPlayer,
+}: Pick<EmulatorPlayerMenuProps, "status" | "restartNeeded" | "onRestartPlayer">) => {
+  const localizer = useUiLocalizer();
+  if (!(status.failed || restartNeeded)) return null;
+  return (
+    <div className="dlg-subhead">
+      {status.failed ? <Notice level="error">{status.text}</Notice> : null}
+      {restartNeeded ? (
+        <Notice level="warn">
+          <span>{localizer.message("ui.player.restartNeeded")}</span>
+          <button className="btn slim" onClick={onRestartPlayer} type="button">
+            <RotateCcw aria-hidden="true" />
+            {localizer.message("ui.player.restartToApply")}
+          </button>
+        </Notice>
+      ) : null}
+    </div>
+  );
+};
+
+/** The open section. One that draws the frame's menus waits for the frame to answer. */
+const MenuSection = (props: EmulatorPlayerMenuProps) => {
+  const { tab, data, send, storageEnabled } = props;
+  const localizer = useUiLocalizer();
+  if (tab === "game") return <GameTab {...props} />;
+  if (tab === "states") {
+    if (storageEnabled) return <StatesTab {...props} />;
+    return <Notice level="info">{localizer.message("ui.player.storageOff")}</Notice>;
+  }
+  if (!data) return <EmptyNote>{localizer.message("ui.player.loading")}</EmptyNote>;
+  if (tab === "settings") return <SettingsTab {...props} data={data} />;
+  if (tab === "controls") return <ControlsTab data={data} send={send} />;
+  return <CheatsTab data={data} send={send} />;
+};
+
+const MenuDock = ({
+  tabs,
+  tab,
+  onTabChange,
+}: {
+  tabs: readonly PlayerMenuTab[];
+  tab: PlayerMenuTab;
+  onTabChange: (tab: PlayerMenuTab) => void;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <nav aria-label={localizer.message("ui.player.menu")} className="dock">
+      {tabs.map((name) => {
+        const TabIcon = TAB_ICONS[name];
+        return (
+          <button
+            aria-current={tab === name ? "page" : undefined}
+            className="dock-tab"
+            key={name}
+            onClick={() => onTabChange(name)}
+            type="button"
+          >
+            <TabIcon aria-hidden="true" />
+            <span>{localizer.message(TAB_MESSAGES[name])}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+};
+
+/**
+ * The game's menu, built like the settings console: a sidebar beside the open section, and on a phone a full-screen
+ * page with its sections in the dock at its foot. The game waits under it, so nothing sits over a running picture.
+ */
+const EmulatorPlayerMenu = (props: EmulatorPlayerMenuProps) => {
+  const { tab, onTabChange, onClose, player, status, storageEnabled, restartNeeded, onRestartPlayer } = props;
+  const localizer = useUiLocalizer();
+  const id = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  useSwipeToClose(frameRef, onClose, true);
+
+  useModalDialog(dialogRef);
 
   const tabs = PLAYER_MENU_TABS.filter((name) => name !== "states" || player?.canSaveState !== false);
   const menuLabel = localizer.message("ui.player.menu");
-  const loading = <EmptyNote>{localizer.message("ui.player.loading")}</EmptyNote>;
   // A success only takes over the line under the title, so the slots do not move.
   const saved = status.failed ? "" : status.text;
   const storageOff = tab === "states" && !storageEnabled;
@@ -724,41 +858,7 @@ const EmulatorPlayerMenu = (props: EmulatorPlayerMenuProps) => {
       tabIndex={-1}
     >
       <div className="dlg-frame console" ref={frameRef}>
-        <div className="console-nav">
-          <div
-            aria-label={menuLabel}
-            aria-orientation="vertical"
-            className="console-tabs"
-            onKeyDown={(event) => {
-              const next = nextTab(event.key, tabs, tab);
-              if (!next) return;
-              event.preventDefault();
-              onTabChange(next);
-              document.getElementById(`${id}-${next}`)?.focus();
-            }}
-            role="tablist"
-          >
-            {tabs.map((name) => {
-              const TabIcon = TAB_ICONS[name];
-              return (
-                <button
-                  aria-controls={`${id}-panel`}
-                  aria-selected={tab === name}
-                  className="console-tab"
-                  id={`${id}-${name}`}
-                  key={name}
-                  onClick={() => onTabChange(name)}
-                  role="tab"
-                  tabIndex={tab === name ? 0 : -1}
-                  type="button"
-                >
-                  <TabIcon aria-hidden="true" />
-                  <span className="console-tab-label">{localizer.message(TAB_MESSAGES[name])}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <MenuTabs id={id} onTabChange={onTabChange} tab={tab} tabs={tabs} />
         <section aria-labelledby={`${id}-title`} className="console-pane">
           <header className="dlg-head console-head">
             <div className="console-titles">
@@ -775,20 +875,7 @@ const EmulatorPlayerMenu = (props: EmulatorPlayerMenuProps) => {
               {localizer.message("ui.player.resume")}
             </button>
           </header>
-          {status.failed || restartNeeded ? (
-            <div className="dlg-subhead">
-              {status.failed ? <Notice level="error">{status.text}</Notice> : null}
-              {restartNeeded ? (
-                <Notice level="warn">
-                  <span>{localizer.message("ui.player.restartNeeded")}</span>
-                  <button className="btn slim" onClick={onRestartPlayer} type="button">
-                    <RotateCcw aria-hidden="true" />
-                    {localizer.message("ui.player.restartToApply")}
-                  </button>
-                </Notice>
-              ) : null}
-            </div>
-          ) : null}
+          <MenuAlerts onRestartPlayer={onRestartPlayer} restartNeeded={restartNeeded} status={status} />
           {/* The key starts each section at its top. */}
           <div
             aria-labelledby={`${id}-title`}
@@ -797,34 +884,13 @@ const EmulatorPlayerMenu = (props: EmulatorPlayerMenuProps) => {
             key={tab}
             role="tabpanel"
           >
-            {tab === "game" ? <GameTab {...props} /> : null}
-            {tab === "states" && !storageOff ? <StatesTab {...props} /> : null}
-            {storageOff ? <Notice level="info">{localizer.message("ui.player.storageOff")}</Notice> : null}
-            {tab === "settings" ? data ? <SettingsTab {...props} data={data} /> : loading : null}
-            {tab === "controls" ? data ? <ControlsTab data={data} send={props.send} /> : loading : null}
-            {tab === "cheats" ? data ? <CheatsTab data={data} send={props.send} /> : loading : null}
+            <MenuSection {...props} />
           </div>
         </section>
         {/* Phone only: a strip on the left edge that starts the swipe back. */}
         <div aria-hidden="true" className="console-edge" />
         {/* Phone only: the sections again, where the app's own dock sits (see dialogs.css). */}
-        <nav aria-label={menuLabel} className="dock">
-          {tabs.map((name) => {
-            const TabIcon = TAB_ICONS[name];
-            return (
-              <button
-                aria-current={tab === name ? "page" : undefined}
-                className="dock-tab"
-                key={name}
-                onClick={() => onTabChange(name)}
-                type="button"
-              >
-                <TabIcon aria-hidden="true" />
-                <span>{localizer.message(TAB_MESSAGES[name])}</span>
-              </button>
-            );
-          })}
-        </nav>
+        <MenuDock onTabChange={onTabChange} tab={tab} tabs={tabs} />
       </div>
     </dialog>
   );
