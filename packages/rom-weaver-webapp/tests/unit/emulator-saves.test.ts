@@ -979,7 +979,7 @@ describe("PS2 memory card", () => {
     expect(await firstByte()).toBe(1);
   });
 
-  it("plays a stored card it cannot use as an erased preview, so the game's saves never replace it", async () => {
+  it("keeps a stored card of the wrong size aside, and stores the game's saves on a new card", async () => {
     await writeEmulatorSave({
       ...record,
       gameId: "ps2-memory-card",
@@ -988,38 +988,17 @@ describe("PS2 memory card", () => {
     });
     const { firstByte, frame, post } = setup();
     registerEmulatorSaveBridge(frame, "ps2-memory-card");
-    try {
-      expect(await firstByte()).toBe(0xff);
-      post(card(2));
-      await drainMicrotasks();
-    } finally {
-      clearEmulatorSavePreview("ps2-memory-card");
-    }
-    expect((await listEmulatorSaves()).find((save) => save.gameId === "ps2-memory-card")?.sram?.byteLength).toBe(
-      CARD_BYTES - 1,
-    );
+    expect(await firstByte()).toBe(0xff);
+    post(card(2));
+    await drainMicrotasks();
+    const saves = await listEmulatorSaves();
+    const sizeAndFill = (gameId: string) => {
+      const sram = saves.find((save) => save.gameId === gameId)?.sram;
+      return [sram?.byteLength, sram?.[0]];
+    };
+    expect(sizeAndFill("ps2-memory-card-conflict")).toEqual([CARD_BYTES - 1, 1]);
+    expect(sizeAndFill("ps2-memory-card")).toEqual([CARD_BYTES, 2]);
     await expect(importPs2MemoryCard(new Blob([new Uint8Array(3)]))).rejects.toThrow("this file has 3.");
-  });
-
-  it("says so each time a game boots without a stored card it cannot use", async () => {
-    await writeEmulatorSave({
-      ...record,
-      gameId: "ps2-memory-card",
-      gameName: "ps2-memory-card",
-      sram: card(1).slice(1),
-    });
-    const onCardUnusable = vi.fn();
-    try {
-      for (const boots of [1, 2]) {
-        const { firstByte, frame } = setup();
-        const unregister = registerEmulatorSaveBridge(frame, "ps2-memory-card", { onCardUnusable });
-        expect(await firstByte()).toBe(0xff);
-        expect(onCardUnusable).toHaveBeenCalledTimes(boots);
-        unregister();
-      }
-    } finally {
-      clearEmulatorSavePreview("ps2-memory-card");
-    }
   });
 
   it("refuses a backup whose card has the wrong size", async () => {

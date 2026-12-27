@@ -1065,11 +1065,6 @@ msgstr "Any stored save is unchanged. If there is one, an in-game save you make 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.test.saveUnread.notStored"
-msgstr "The stored card is unchanged, and progress you make now will not be saved. To save again, delete that card in Saves & storage, then reload the page."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.test.saveNotStored.summary"
 msgstr "Your last save could not be stored."
 

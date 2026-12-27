@@ -1102,11 +1102,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "Any stored save is unchanged. If there is one, an in-game save you make now is kept beside it in Saves & storage. Load the game again to retry.",
   }),
-  "ui.test.saveUnread.notStored": msg({
-    id: "ui.test.saveUnread.notStored",
-    message:
-      "The stored card is unchanged, and progress you make now will not be saved. To save again, delete that card in Saves & storage, then reload the page.",
-  }),
   "ui.test.saveNotStored.summary": msg({
     id: "ui.test.saveNotStored.summary",
     message: "Your last save could not be stored.",

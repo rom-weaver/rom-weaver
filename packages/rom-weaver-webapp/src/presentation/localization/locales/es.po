@@ -1065,11 +1065,6 @@ msgstr "La partida guardada no cambia. Lo que guardes ahora en el juego se conse
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.test.saveUnread.notStored"
-msgstr "La tarjeta guardada no cambia, y lo que avances ahora no se guardará. Para volver a guardar, elimina esa tarjeta en Partidas y almacenamiento y recarga la página."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.test.saveNotStored.summary"
 msgstr "No se pudo guardar tu última partida."
 
