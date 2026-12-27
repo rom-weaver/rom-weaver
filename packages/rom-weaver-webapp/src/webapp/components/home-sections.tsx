@@ -1,10 +1,13 @@
 import { ArrowRight, Code, ShieldCheck, WifiOff } from "lucide-react";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
+import type { WorkflowGuide } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import {
   COMPRESS_FORMAT_GUIDES,
   CONVERT_FORMAT_GUIDES,
   EXTRACT_FORMAT_GUIDES,
+  guideLink,
+  localizeGuides,
 } from "../../public/react/workflow-guides.ts";
 import {
   ROM_WEAVER_CHECKSUM_ALGORITHMS,
@@ -44,7 +47,7 @@ const DISC_GUIDES = [
     return compress ? [extract, compress] : [extract];
   }),
   ...CONVERT_FORMAT_GUIDES,
-].map((guide) => ({ label: guide.label, slug: guide.path }));
+];
 
 type HomeTool = {
   beta?: boolean;
@@ -71,25 +74,23 @@ const HOME_TOOLS: readonly HomeTool[] = [
   { body: "ui.home.routePlaylistBody", slug: "create-m3u-playlist", swatch: "weft-3", title: "ui.home.routePlaylist" },
 ];
 
-type HomeGuide = { label: MessageId; slug: string };
-
 /** How-to pages for the tools above, grouped by task. */
-const HOME_GUIDE_GROUPS: readonly { guides: readonly HomeGuide[]; title: MessageId }[] = [
+const HOME_GUIDE_GROUPS: readonly { guides: readonly WorkflowGuide[]; title: MessageId }[] = [
   {
     guides: [
-      { label: "ui.home.guideBps", slug: "docs/apply-bps-patch" },
-      { label: "ui.home.guideIps", slug: "docs/apply-ips-patch" },
-      { label: "ui.home.guideUps", slug: "docs/apply-ups-patch" },
-      { label: "ui.home.guideXdelta", slug: "docs/apply-xdelta-patch" },
+      { label: "ui.home.guideBps", path: "docs/apply-bps-patch" },
+      { label: "ui.home.guideIps", path: "docs/apply-ips-patch" },
+      { label: "ui.home.guideUps", path: "docs/apply-ups-patch" },
+      { label: "ui.home.guideXdelta", path: "docs/apply-xdelta-patch" },
     ],
     title: "ui.home.guidesPatching",
   },
   { guides: DISC_GUIDES, title: "ui.home.guidesConverting" },
   {
     guides: [
-      { label: "ui.home.guideChecksum", slug: "docs/checksum-roms-browser" },
-      { label: "ui.home.guideSearchChecksum", slug: "docs/search-rom-checksums" },
-      { label: "ui.home.guideFixChecksum", slug: "docs/fix-checksum-errors" },
+      { label: "ui.home.guideChecksum", path: "docs/checksum-roms-browser" },
+      { label: "ui.home.guideSearchChecksum", path: "docs/search-rom-checksums" },
+      { label: "ui.home.guideFixChecksum", path: "docs/fix-checksum-errors" },
     ],
     title: "ui.home.guidesChecksums",
   },
@@ -142,11 +143,16 @@ const HomeRoutes = ({ featuresHref, route }: HomeRoutesProps): React.ReactElemen
           <div key={group.title}>
             <h3>{localizer.message(group.title)}</h3>
             <ul>
-              {group.guides.map((guide) => (
-                <li key={guide.slug}>
-                  <a href={route(guide.slug)}>{localizer.message(guide.label)}</a>
-                </li>
-              ))}
+              {localizeGuides(group.guides, localizer.locale).map((guide) => {
+                const { hrefLang, text } = guideLink(guide.path, localizer.message(guide.label), localizer);
+                return (
+                  <li key={guide.path}>
+                    <a href={route(guide.path)} hrefLang={hrefLang}>
+                      {text}
+                    </a>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ))}

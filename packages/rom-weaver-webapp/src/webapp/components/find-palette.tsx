@@ -5,6 +5,7 @@ import type { Localizer } from "../../presentation/localization/index.ts";
 import { RomSearchResultSummary } from "../../public/react/components/ds/rom-expectation-card.tsx";
 import type { FindAction, FindEntry, FindIndex, FindKind, FindResult, FindSources } from "../find-index.ts";
 import { createFindIndex, loadGuideRoutes, loadIdentifyFindEntries, searchFind } from "../find-index.ts";
+import { appPathHref } from "../app-routes.ts";
 import { findSearchToken } from "../docs-search.mjs";
 import { focusMainLanding } from "../focus-main.ts";
 
@@ -41,6 +42,9 @@ const MarkedText = ({ className, query, text }: { className: string; query: stri
 
 const isPlainActivation = (event: React.MouseEvent) =>
   event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+
+/** A guide or an entry page: its anchor rides the app's soft navigation instead of an action. */
+const followsLink = ({ action, kind }: FindEntry) => kind === "guide" || action.type === "link";
 
 const optionId = (listId: string, index: number) => `${listId}-${index}`;
 
@@ -117,9 +121,7 @@ const FindOption = ({
         href={entry.href}
         onClick={(event) => {
           if (!isPlainActivation(event)) return;
-          // Guides ride the app's own soft navigation on the anchor
-          // itself; everything else is dispatched as an action.
-          if (entry.kind !== "guide") event.preventDefault();
+          if (!followsLink(entry)) event.preventDefault();
           onActivate();
         }}
         rel={entry.action.type === "external" ? "noreferrer" : undefined}
@@ -253,12 +255,11 @@ const FindPalette = ({
     // A guide row is a real link and the document's soft navigation opens it;
     // dispatching a view switch as well would double-route (and on the 404
     // shell would drop the slug).
-    if (result.entry.kind !== "guide") onAction(result.entry.action, result.entry);
+    if (!followsLink(result.entry)) onAction(result.entry.action, result.entry);
     // The activated row is gone, so focus would fall to BODY. Dialog openers
     // restore focus themselves and external links leave the page.
     const { type } = result.entry.action;
-    if (type === "view" || type === "identify" || type === "changelog" || result.entry.kind === "guide")
-      focusMainLanding();
+    if (type === "view" || type === "identify" || type === "changelog" || followsLink(result.entry)) focusMainLanding();
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") {
@@ -281,7 +282,7 @@ const FindPalette = ({
   const label = localizer.message("ui.find.label");
   let status = "";
   if (showResults && results.length === 0) status = localizer.message("ui.find.empty");
-  else if (showResults) status = localizer.message("ui.find.resultCount", { count: String(results.length) });
+  else if (showResults) status = localizer.messageCount("ui.find.resultCount", results.length);
   // Inside the sheet the box is a search landmark; on its own it is the dialog.
   const frame = embedded
     ? ({ "aria-label": label, role: "search" } as const)
@@ -323,7 +324,14 @@ const FindPalette = ({
       <p aria-live="polite" className="sr-only" id={statusId} role="status">
         {status}
       </p>
-      {showResults && results.length === 0 ? <p className="find-empty">{localizer.message("ui.find.empty")}</p> : null}
+      {showResults && results.length === 0 ? (
+        <p className="find-empty">
+          {localizer.message("ui.find.empty")}.{" "}
+          <a href={appPathHref("docs", sources.baseHref || "/")} onClick={onClose}>
+            {localizer.message("ui.notFound.browseDocs")}
+          </a>
+        </p>
+      ) : null}
       {showResults && results.length > 0 ? (
         <div aria-label={label} className="find-results" id={listId} role="listbox">
           {results.map((result, resultIndex) => {

@@ -69,7 +69,7 @@ import {
   RuntimeGlyph,
 } from "./shell.tsx";
 import type { OfflineWarmupDisplayProgress, RuntimeState, WorkflowTab } from "./shell.tsx";
-import { PhoneDock } from "./shell-nav.tsx";
+import { localizeNavLabels, PhoneDock } from "./shell-nav.tsx";
 import type { Localizer } from "../../presentation/localization/index.ts";
 
 /**
@@ -2119,7 +2119,7 @@ const LogDialog = ({
             navLabel={localizer.message("ui.nav.primary")}
             onSelect={(id) => onSelectDockTab?.(id)}
             onToggleMenu={onClose}
-            tabs={dockTabs}
+            tabs={localizeNavLabels(dockTabs, localizer)}
           />
         ) : null}
       </div>

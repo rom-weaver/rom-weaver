@@ -292,6 +292,33 @@ describe("the workbench shell", () => {
     expect(container.querySelector(".workbench")?.className).toContain("is-not-found");
   });
 
+  it("links each place once on the not-found page", async () => {
+    const { container } = await renderRoot({ notFound: true });
+
+    const hrefs = [...container.querySelectorAll(".not-found-page a")].map((link) => link.getAttribute("href"));
+    expect(hrefs).toEqual(["/apply-rom-patches", "/docs", "/docs/faq"]);
+    expect(container.querySelector(".not-found-page .related-row-tool")?.textContent).toContain("Emulator");
+  });
+
+  it("leads with the docs and Find when a docs address is missing", async () => {
+    window.history.replaceState({}, "", "/docs/nope-page");
+    const { container } = await renderRoot({ notFound: true });
+
+    const actions = [...container.querySelectorAll(".not-found-actions > *")].map((action) => action.textContent);
+    expect(actions[0]).toBe("Browse docs");
+    expect(actions[1]).toBe("Search");
+    expect(container.querySelector(".not-found-copy")?.textContent).toContain("This guide may have moved");
+    fireEvent.click(container.querySelector(".not-found-search") as HTMLButtonElement);
+    expect(container.querySelector(".find-input")).not.toBeNull();
+  });
+
+  it("names the docs region by the page's own heading", async () => {
+    const { container } = await renderRoot({ currentView: "docs" });
+
+    expect(container.querySelector("#panel-docs")?.getAttribute("aria-labelledby")).toBe("docs-page-title");
+    await waitFor(() => expect(container.querySelector("#panel-docs #docs-page-title h1")).not.toBeNull());
+  });
+
   it("links the workflow tabs from a guide page by root-relative path", async () => {
     const { container } = await renderRoot({ currentView: "docs" });
 

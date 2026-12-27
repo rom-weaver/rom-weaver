@@ -256,6 +256,21 @@ describe("HomePage", () => {
     expect(container.querySelector("a[href='/create-rom-patch']")).toBeTruthy();
   });
 
+  it("opens a translated guide where one exists and names the English ones", () => {
+    const { container } = render(
+      <RomWeaverSettingsProvider settings={{ language: "es" }}>
+        <HomePage baseUrl="https://example.com/" />
+      </RomWeaverSettingsProvider>,
+    );
+    expect(container.querySelector('.home-guides a[href="/docs/es/extract-chd"]')?.hasAttribute("hreflang")).toBe(
+      false,
+    );
+    expect(container.querySelector('.home-guides a[href="/docs/extract-chd"]')).toBeNull();
+    expect(container.querySelector('.home-guides a[href="/docs/apply-bps-patch"]')?.getAttribute("hreflang")).toBe(
+      "en",
+    );
+  });
+
   it("updates homepage copy and workflow names when the language changes", () => {
     const { container, rerender } = render(
       <RomWeaverSettingsProvider settings={{ language: "de" }}>
