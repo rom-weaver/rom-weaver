@@ -1,20 +1,10 @@
-import type { ReactNode } from "react";
 import { Modal } from "./components/ds/modal.tsx";
-import { RemoteLibraryPanel, type ServerPicker } from "./remote-library-panel.tsx";
+import type { ServerFilesDialogProps } from "./components/ds/server-files-context.tsx";
+import { RemoteLibraryPanel } from "./remote-library-panel.tsx";
 import { useUiLocalizer } from "./settings-context.tsx";
 
 /** The Add files choice. A page that does more than take files passes its own server view as `children`. */
-const ServerFilesDialog = ({
-  chooseFromDevice,
-  children,
-  close,
-  picker,
-}: {
-  chooseFromDevice: () => void;
-  children?: ReactNode;
-  close: () => void;
-  picker: ServerPicker;
-}) => {
+const ServerFilesDialog = ({ chooseFromDevice, children, close, picker }: ServerFilesDialogProps) => {
   const localizer = useUiLocalizer();
   return (
     <Modal onClose={close} open title={localizer.message("ui.drop.addFiles")}>

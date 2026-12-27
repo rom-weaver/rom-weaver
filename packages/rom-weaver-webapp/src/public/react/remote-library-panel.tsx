@@ -13,6 +13,7 @@ import {
   type RemoteServer,
 } from "../../lib/remote/remote-server.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
+import type { ServerPicker } from "./components/ds/server-files-context.tsx";
 import { isArchiveFileName, isRomFileName } from "./file-classification.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 import { StorageFullRecovery } from "./storage-full-recovery.tsx";
@@ -28,14 +29,6 @@ const parentPath = (path: string) => path.replace(/[^/]+\/$/, "");
 
 type Listing = { path: string; entries: RemoteEntry[] };
 type Download = { path: string; name: string; loadedBytes: number; totalBytes: number | null };
-
-/** Hands files to a page, as the device file picker would. */
-type ServerPicker = {
-  /** The page's file input `accept`, which limits the files listed. */
-  accept?: string;
-  multiple: boolean;
-  onPick: (files: File[]) => void;
-};
 
 const matchesAccept = (name: string, accept = "") => {
   const extensions = accept
@@ -391,4 +384,4 @@ const RemoteLibraryPanel = (props: RemoteLibraryProps) => {
   return <RemoteLibrary key={revision} {...props} />;
 };
 
-export { RemoteLibraryPanel, type ServerPicker };
+export { RemoteLibraryPanel };

@@ -2,7 +2,9 @@
 import { cleanup, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { saveRemoteServer } from "../../../src/lib/remote/remote-server.ts";
+import { ServerFilesContext } from "../../../src/public/react/components/ds/server-files-context.tsx";
 import { UnifiedDropZone } from "../../../src/public/react/components/ds/unified-drop-zone.tsx";
+import { SERVER_FILES } from "../../../src/public/react/server-files.tsx";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 
 const listRemoteFolder = vi.hoisted(() => vi.fn());
@@ -27,14 +29,16 @@ const dispose = vi.fn(async () => undefined);
 const renderDropZone = (props: { accept?: string; multiple?: boolean } = {}) => {
   const view = render(
     <RomWeaverSettingsProvider settings={{}}>
-      <UnifiedDropZone
-        addLabel="Add"
-        heroLabel="Drop a file"
-        heroLabelCoarse="Tap to add a file"
-        inputId="rom-input"
-        onFiles={onFiles}
-        {...props}
-      />
+      <ServerFilesContext.Provider value={SERVER_FILES}>
+        <UnifiedDropZone
+          addLabel="Add"
+          heroLabel="Drop a file"
+          heroLabelCoarse="Tap to add a file"
+          inputId="rom-input"
+          onFiles={onFiles}
+          {...props}
+        />
+      </ServerFilesContext.Provider>
     </RomWeaverSettingsProvider>,
   );
   return view.container.querySelector("#rom-input") as HTMLInputElement;

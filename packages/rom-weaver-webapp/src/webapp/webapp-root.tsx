@@ -86,6 +86,8 @@ import { RelatedStrip } from "./components/related-strip.tsx";
 import { Masthead } from "./components/shell.tsx";
 import { type ClaimFiles, FileClaimContext } from "../public/react/components/ds/file-claim-context.tsx";
 import { HeroDetailsContext } from "../public/react/components/ds/hero-details-context.tsx";
+import { ServerFilesContext } from "../public/react/components/ds/server-files-context.tsx";
+import { SERVER_FILES } from "../public/react/server-files.tsx";
 import { WorkflowAbout } from "./components/workflow-about.tsx";
 import type { WorkflowTab } from "./components/shell.tsx";
 import type { WorkflowEntryLink } from "./components/shell-nav.tsx";
@@ -1421,7 +1423,9 @@ function WebappRoot({
                 }
               >
                 <StartOverProvider key={viewResetKeys[view] ?? 0} onStartOver={() => handleStartOverView(view)}>
-                  <FileClaimContext.Provider value={claimFiles}>{form}</FileClaimContext.Provider>
+                  <FileClaimContext.Provider value={claimFiles}>
+                    <ServerFilesContext.Provider value={SERVER_FILES}>{form}</ServerFilesContext.Provider>
+                  </FileClaimContext.Provider>
                 </StartOverProvider>
               </Suspense>
             </LoadErrorBoundary>

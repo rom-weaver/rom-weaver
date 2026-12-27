@@ -1,6 +1,5 @@
 import { BookOpen } from "lucide-react";
 import { type MouseEvent, type ReactNode, useRef, useContext } from "react";
-import { createLazySource, LazyDialog } from "../../../../webapp/components/lazy-part.tsx";
 import { createLogger } from "../../../../lib/logging.ts";
 import { markDropReceived } from "../../../../lib/perf/op-perf-marks.ts";
 import type { MessageId } from "../../../../presentation/localization/catalog.ts";
@@ -10,6 +9,7 @@ import { useServerAddFiles } from "../../use-server-add-files.ts";
 import { guideLink } from "../../workflow-guides.ts";
 import { FileClaimContext } from "./file-claim-context.tsx";
 import { HeroDetailsContext } from "./hero-details-context.tsx";
+import { ServerFilesContext } from "./server-files-context.tsx";
 import { DropZone, InfoPopover, StepSection } from "./layout.tsx";
 
 /**
@@ -21,9 +21,6 @@ import { DropZone, InfoPopover, StepSection } from "./layout.tsx";
  */
 
 const logger = createLogger("unified-drop-zone");
-
-/** Loaded when a visitor with a server first opens Add files. */
-const SERVER_FILES_DIALOG = createLazySource(() => import("../../remote-add-files.tsx"));
 
 type SupportedFileGroup = {
   label: string;
@@ -176,7 +173,8 @@ const UnifiedDropZone = ({
     }
     onFiles(files);
   };
-  const server = useServerAddFiles(inputRef);
+  const serverFiles = useContext(ServerFilesContext);
+  const server = useServerAddFiles(inputRef, serverFiles?.hasServer);
   const supportedFormats = supported?.length ? <SupportedFormats groups={supported} /> : null;
   const popover =
     info || supportedFormats ? (
@@ -229,30 +227,21 @@ const UnifiedDropZone = ({
         onFiles={emit}
       />
       {afterDropZone}
-      {server.open ? (
-        <LazyDialog
-          area="server-files"
-          onClose={server.close}
-          onReload={() => window.location.reload()}
-          source={SERVER_FILES_DIALOG}
+      {server.open && serverFiles ? (
+        <serverFiles.Dialog
+          chooseFromDevice={server.chooseFromDevice}
+          close={server.close}
+          picker={{
+            accept: dropZoneProps.accept,
+            multiple,
+            onPick: (files) => {
+              onDropStart?.();
+              emit(files);
+            },
+          }}
         >
-          {(ServerFilesDialog) => (
-            <ServerFilesDialog
-              chooseFromDevice={server.chooseFromDevice}
-              close={server.close}
-              picker={{
-                accept: dropZoneProps.accept,
-                multiple,
-                onPick: (files) => {
-                  onDropStart?.();
-                  emit(files);
-                },
-              }}
-            >
-              {renderServerFiles?.(server.close)}
-            </ServerFilesDialog>
-          )}
-        </LazyDialog>
+          {renderServerFiles?.(server.close)}
+        </serverFiles.Dialog>
       ) : null}
       {big ? (
         <>
