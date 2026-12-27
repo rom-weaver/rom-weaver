@@ -19,11 +19,29 @@ They differ in their inputs, emulator compatibility, and extraction requirements
 
 ## Which format should I choose?
 
+Start with what will play the game, then use a format it reads.
+
+| Playing on | Format to use | Good to know |
+| --- | --- | --- |
+| PPSSPP, the PSP emulator | CHD | Use [PPSSPP 1.18.1](https://www.ppsspp.org/blog/1-17-release-announcement) or later. CSO works too and is usually a little larger. |
+| A PSP with custom firmware | CSO, or the plain ISO | These are the ones to copy to the console. |
+| PCSX2, the PlayStation 2 emulator | CHD | It also reads CSO and ZSO, which are usually larger. |
+| A PlayStation 2 with Open PS2 Loader | ZSO, or the plain ISO | ZSO takes little work for the console to read. |
+| Dolphin, for GameCube and Wii | RVZ | Dolphin's own format. |
+| Azahar, for Nintendo 3DS | Z3DS | Needs Azahar 2123 or later. |
+| A PlayStation, Saturn, Sega CD, or Dreamcast emulator that reads CHD | CHD | One file holds the data and audio tracks. |
+| A cartridge system emulator | ZIP | Many load a ROM straight from it. |
+
+CSO and ZSO are made with the CLI only. rom-weaver creates the others in the browser too.
+
+The formats differ in what they accept:
+
 | Format | Intended input | Playback and extraction |
 | --- | --- | --- |
 | [CHD](../how-to/convert-to-chd-browser.md) | Supported CD/DVD disc images (`.cue`/`.gdi`/`.iso`/`.bin`) | Compatible emulators read CHD directly; others need an extracted image. |
 | [RVZ](../how-to/convert-to-rvz-browser.md) | GameCube and Wii disc images | Dolphin reads RVZ directly; tools requiring ISO need extraction. |
 | [Z3DS](../how-to/convert-to-z3ds-browser.md) | Supported Nintendo 3DS payloads | Azahar 2123 and later support Z3DS; other tools may require the extracted payload. |
+| [CSO and ZSO](../reference/formats.md#cso-and-zso-output) | One disc image with 2048-byte sectors, such as a PSP or PlayStation 2 `.iso` | PSP and PlayStation 2 players read them directly; neither holds audio tracks. |
 | ZIP | Any file, including cartridge ROMs | Some emulators load ROMs from ZIP; others need the member extracted first. |
 | 7z | Any file, including ROMs and disc images | Direct emulator support is less common than ZIP; extraction is often needed. |
 
