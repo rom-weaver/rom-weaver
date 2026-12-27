@@ -100,6 +100,7 @@ Examples:
   # Shrink a disc image; the .cue brings its tracks along
   rom-weaver compress --input game.cue --output game.chd
 
+Web app: https://rom-weaver.com
 Full guide: https://rom-weaver.com/docs/cli"
     };
 }
