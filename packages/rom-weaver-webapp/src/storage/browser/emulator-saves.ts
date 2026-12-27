@@ -592,12 +592,11 @@ const runStateTransaction = async (
   });
 };
 
-/** The ID that a record, its conflicting copies and its older `.chd` form share. */
-const sharedSaveId = (gameId: string) => gameId.replace(/(\.chd)?(-conflict(-\d+)?)?$/, "");
+const isConflictingCopy = (gameId: string) => /-conflict(-\d+)?$/.test(gameId);
 
 /**
- * Deletes the blobs of `gameId`'s record that no record names any more. A conflicting copy shares its blobs with the
- * record it copied, so only those records are read, never another game's.
+ * Deletes the blobs of `gameId`'s record that no record names any more. Only a conflicting copy shares its blobs, with
+ * the record it copied. That record can have moved to any other ID, so a copy's blobs are looked for in every record.
  */
 const deleteUnreferenced = (
   { games, blobs }: { games: IDBObjectStore; blobs: IDBObjectStore },
@@ -608,12 +607,11 @@ const deleteUnreferenced = (
   }: { gameId: string; keys: readonly string[]; keysOf?: (record: EmulatorSaveRecord | undefined) => string[] },
 ) => {
   if (!keys.length) return;
-  // A record moved to another ID keeps the keys it had, so their ID counts too.
-  const owners = new Set([gameId, ...keys.map((key) => key.split("/").slice(0, -2).join("/"))].map(sharedSaveId));
   const used = new Set<string>();
   const request = games.getAllKeys();
   request.onsuccess = () => {
-    const ids = request.result.filter((id) => typeof id === "string" && owners.has(sharedSaveId(id)));
+    const canName = (id: string) => isConflictingCopy(gameId) || id === gameId || isConflictingCopy(id);
+    const ids = request.result.filter((id) => typeof id === "string" && canName(id));
     let unread = ids.length;
     const deleteUnused = () => {
       for (const key of keys) if (!used.has(key)) blobs.delete(key);
@@ -2113,6 +2111,13 @@ const storePlayerState = async (message: EmulatorSaveMessage, data: Uint8Array, 
   }
 };
 
+/** Lists the save that a player just stored, in the record that took it. */
+const listPlayerSave = async ({ conflictId, gameId }: EmulatorSaveSession, data: Uint8Array): Promise<void> => {
+  await addEmulatorRecentSave(conflictId ?? gameId, { data, move: true, savedAt: Date.now() }, { onlyInUse: true });
+  // The views of this game listen for its own ID.
+  if (conflictId) announceSaves(gameId);
+};
+
 /** Resolves to false for a save that is not meant to be stored. */
 const storePlayerSave = async (message: EmulatorSaveMessage, session: EmulatorSaveSession): Promise<boolean> => {
   const data = copyBytes(message.data);
@@ -2128,13 +2133,11 @@ const storePlayerSave = async (message: EmulatorSaveMessage, session: EmulatorSa
   }
   if (isPreview) return false;
   if (message.kind === "settle-sram") {
-    const saveId = session.conflictId ?? gameId;
-    await addEmulatorRecentSave(saveId, { data, move: true, savedAt: Date.now() }, { onlyInUse: true });
+    await listPlayerSave(session, data);
     return false;
   }
   await storePlayerSram(message, data, session);
-  // A conflicting copy took the write, when there is one.
-  announceSaves(session.conflictId ?? gameId);
+  announceSaves(gameId);
   return true;
 };
 
@@ -2149,10 +2152,7 @@ const storeFinalSave = async (message: EmulatorSaveMessage, session: EmulatorSav
   if (!(sram && bytesEqual(sram, data))) {
     await storePlayerSram(message, data, session);
     // No later check comes for this player, so its last save is listed now.
-    if (message.history) {
-      const saveId = session.conflictId ?? session.gameId;
-      await addEmulatorRecentSave(saveId, { data, move: true, savedAt: Date.now() }, { onlyInUse: true });
-    }
+    if (message.history) await listPlayerSave(session, data);
   }
   return true;
 };
@@ -2186,6 +2186,12 @@ const takeFinalSave = (session: EmulatorSaveSession) => {
 
 /** The mounted players, so the page can take a player's save before it replaces the stored one. */
 const players = new Map<string, EmulatorSaveSession>();
+
+/** The record that holds what the running game saves: its conflicting copy, once it has one. */
+const getRunningSaveId = (gameId: string): string => {
+  const session = players.get(gameId);
+  return (session && isCurrentSession(session) && session.conflictId) || gameId;
+};
 
 /** Stores what the running player of this game holds, so a save made a moment ago is not lost to a restart. */
 const flushEmulatorPlayerSave = async (gameId: string): Promise<void> => {
@@ -2255,6 +2261,8 @@ const registerEmulatorSaveBridge = (
   players.set(gameId, session);
   return () => {
     if (players.get(gameId) === session) players.delete(gameId);
+    // The next player loads the game's own save again.
+    if (session.conflictId) announceSaves(gameId);
     takeFinalSave(session);
     session.active = false;
     host.removeEventListener("message", listener);
@@ -2279,6 +2287,7 @@ export {
   addEmulatorRecentSave,
   deleteEmulatorRecentSave,
   flushEmulatorPlayerSave,
+  getRunningSaveId,
   listEmulatorRecentSaves,
   readEmulatorRecentSaveTime,
   readEmulatorSavePreview,

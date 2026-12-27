@@ -369,7 +369,7 @@ const EmulatorSavesPanel = ({
         <div className="emulator-saves-actions">
           <button
             className="btn slim ghost"
-            disabled={!saves.length || exportingId !== null || importing}
+            disabled={!saves.some(hasExportableSave) || exportingId !== null || importing}
             onClick={() => void exportAll()}
             type="button"
           >

@@ -110,6 +110,7 @@ describe("EmulatorSavesPanel listing", () => {
 
     await screen.findByText("Sample Game");
     expect(container.querySelector(".emulator-save-sizes")?.textContent).toBe("Where you stopped");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Export all saves" }).disabled).toBe(true);
     expect(container.querySelector(".emulator-save-actions")?.textContent?.trim()).toBe("Delete");
   });
 

@@ -5,6 +5,7 @@ import {
   clearEmulatorSavePreview,
   deleteEmulatorRecentSave,
   flushEmulatorPlayerSave,
+  getRunningSaveId,
   listEmulatorRecentSaves,
   readEmulatorSave,
   readEmulatorSavePreview,
@@ -48,7 +49,8 @@ const usePlayerSaves = ({
   useEffect(() => {
     let current = true;
     const read = async () => {
-      const [recent, record] = await Promise.all([listEmulatorRecentSaves(saveId), readEmulatorSave(saveId)]);
+      const runningId = getRunningSaveId(saveId);
+      const [recent, record] = await Promise.all([listEmulatorRecentSaves(runningId), readEmulatorSave(runningId)]);
       if (current) setStored({ recent, sram: record?.sram });
     };
     const changed = (event: Event) => {
@@ -99,10 +101,11 @@ const usePlayerSaves = ({
 
   const remove = useCallback(
     async ({ key, data, savedAt, copied }: EmulatorRecentSave) => {
+      const runningId = getRunningSaveId(saveId);
       try {
-        await deleteEmulatorRecentSave(saveId, key);
+        await deleteEmulatorRecentSave(runningId, key);
         showToast(localizer.message("ui.player.deletedSave"), () => {
-          void addEmulatorRecentSave(saveId, { copied, data, savedAt }).catch(onFailed);
+          void addEmulatorRecentSave(runningId, { copied, data, savedAt }).catch(onFailed);
         });
       } catch (reason) {
         onFailed(reason);
@@ -124,7 +127,7 @@ const usePlayerSaves = ({
   /** Drops the oldest saves over the new limit at once, by listing the save in use again. */
   const keep = useCallback(() => {
     const inUse = stored.recent.find((save) => save.inUse);
-    if (inUse) void addEmulatorRecentSave(saveId, inUse, { onlyInUse: true }).catch(onFailed);
+    if (inUse) void addEmulatorRecentSave(getRunningSaveId(saveId), inUse, { onlyInUse: true }).catch(onFailed);
   }, [onFailed, saveId, stored.recent]);
 
   return { exportBytes, keep, pick, remove, ...stored };

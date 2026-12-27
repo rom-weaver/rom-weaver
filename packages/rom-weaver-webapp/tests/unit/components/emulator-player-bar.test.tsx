@@ -59,7 +59,11 @@ const BarHost = ({ game, ...props }: HostProps) => {
   );
 };
 
-const startBar = (props: Partial<HostProps> = {}, state: Partial<EmulatorPlayerState> = {}, core = "nes") => {
+const startBar = (
+  props: Partial<HostProps> = {},
+  state: Partial<EmulatorPlayerState> = {},
+  { core = "nes", heldPlace }: { core?: string; heldPlace?: { data: Uint8Array } } = {},
+) => {
   const frame = document.createElement("iframe");
   document.body.append(frame);
   const sent: { command: string; focus?: boolean; value?: unknown }[] = [];
@@ -78,7 +82,7 @@ const startBar = (props: Partial<HostProps> = {}, state: Partial<EmulatorPlayerS
     core,
     fileName: "game.sfc",
     frameRef,
-    heldPlace: undefined,
+    heldPlace,
     onCopySlot: vi.fn(),
     onImportSave: vi.fn(),
     onRestartWithSave: vi.fn(),
@@ -599,6 +603,16 @@ describe("player menu save states", () => {
     });
   });
 
+  it("offers the place from the last Stop, not an older one that is still stored", async () => {
+    saved.stopState.mockResolvedValue({ data: new Uint8Array([3]), savedAt: stored.savedAt });
+    const bar = startBar({ stopped: true, storageEnabled: true }, {}, { heldPlace: { data: new Uint8Array([4]) } });
+    press("button", "Load a save state");
+    await waitFor(() => expect(saved.stopState).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByText("Where you stopped")).toBeTruthy());
+    fireEvent.click(document.querySelector(".emulator-stop-row button") as HTMLElement);
+    await waitFor(() => expect(bar.game.resumeWith).toHaveBeenCalledWith(new Uint8Array([4])));
+  });
+
   it("downloads a state instead of storing it when the setting asks for a file", () => {
     const bar = startBar({}, { stateDownload: true });
     press("button", "Save state to slot 1");
@@ -659,7 +673,7 @@ describe("player menu in-game saves", () => {
 
   const openSaves = async (core = "nes") => {
     saved.list.mockResolvedValue([save("new", 1, true), save("old", 2)]);
-    const bar = startBar({}, {}, core);
+    const bar = startBar({}, {}, { core });
     openTab("In-game save");
     if (core === "nes") await waitFor(() => expect(screen.getByText("In use")).toBeTruthy());
     return bar;

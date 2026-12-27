@@ -116,8 +116,9 @@ const EmulatorPlayer = ({
     core,
     fileName: game.fileName,
     frameRef: iframeRef,
-    // With storage off, only the stopped view holds the place.
-    heldPlace: stopped?.resume && { data: stopped.resume, thumbnail: stopped.thumbnail },
+    // With storage off or full, only the stopped view holds the place.
+    heldPlace:
+      stopped?.resume && stopped.kind !== "saved" ? { data: stopped.resume, thumbnail: stopped.thumbnail } : undefined,
     onCopySlot,
     onImportSave,
     onRestartWithSave: () => {

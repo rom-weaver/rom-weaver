@@ -7494,6 +7494,11 @@ msgstr "Estados salvos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.savesOff"
+msgstr "O armazenamento de saves está desativado, então os saves do jogo não são guardados."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.storageOff"
 msgstr ""
 

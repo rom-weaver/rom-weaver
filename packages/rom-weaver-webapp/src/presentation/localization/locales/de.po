@@ -7590,6 +7590,11 @@ msgstr "Speicherstände"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.savesOff"
+msgstr "Das Speichern ist deaktiviert, daher werden Spielstände aus dem Spiel nicht gespeichert."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.storageOff"
 msgstr "Das Speichern ist deaktiviert, daher können Savestates weder gespeichert noch geladen werden."
 

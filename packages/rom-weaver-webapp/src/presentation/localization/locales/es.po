@@ -7590,6 +7590,11 @@ msgstr "Estados guardados"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.savesOff"
+msgstr "El almacenamiento de partidas está desactivado, así que no se guardan las partidas del juego."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.storageOff"
 msgstr "El almacenamiento de partidas está desactivado, así que no se pueden guardar ni cargar estados."
 

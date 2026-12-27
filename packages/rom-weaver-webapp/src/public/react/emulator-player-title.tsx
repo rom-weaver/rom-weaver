@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { readEmulatorRecentSaveTime } from "../../storage/browser/emulator-saves.ts";
+import { getRunningSaveId, readEmulatorRecentSaveTime } from "../../storage/browser/emulator-saves.ts";
 import { EMULATOR_SAVES_CHANGED_EVENT } from "../../storage/browser/emulator-state-slots.ts";
 import { formatAge } from "./emulator-save-age.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
@@ -10,7 +10,7 @@ const useStoredSaveTime = (saveId: string) => {
   useEffect(() => {
     let current = true;
     const read = () =>
-      void readEmulatorRecentSaveTime(saveId)
+      void readEmulatorRecentSaveTime(getRunningSaveId(saveId))
         .then((savedAt) => {
           if (current) setTime(savedAt === undefined ? undefined : { readAt: Date.now(), savedAt });
         })

@@ -34,6 +34,7 @@ export const createMemoryIndexedDb = ({ version = 0, storeNames = [] as string[]
               return [...values.values()].map((value) => structuredClone(value));
             }),
           getAllKeys: () => request(() => [...values.keys()]),
+          getKey: (key: string) => request(() => (values.has(key) ? key : undefined)),
           get: (key: string) =>
             request(() => {
               reads.push({ key, store: name });

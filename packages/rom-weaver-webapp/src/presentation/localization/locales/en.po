@@ -7590,6 +7590,11 @@ msgstr "Save states"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.savesOff"
+msgstr "Save storage is off, so in-game saves are not stored."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.storageOff"
 msgstr "Save storage is off, so save states cannot be stored or loaded."
 

@@ -150,7 +150,6 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
   const waiting = <p>{localizer.message(stopped ? "ui.player.startToSee" : "ui.player.loading")}</p>;
   const editor = (draw: (loaded: PlayerMenuData) => ReactNode) =>
     data ? <fieldset disabled={stopped}>{draw(data)}</fieldset> : waiting;
-  const storageOff = <p>{localizer.message("ui.player.storageOff")}</p>;
   const sections: Partial<Record<MenuTab, ReactNode>> = {
     cheats: editor((loaded) => <CheatsEditor data={loaded} send={send} />),
     controls: editor((loaded) => <ControlsEditor data={loaded} send={send} />),
@@ -180,7 +179,7 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
         size={preferences.slotSize}
       />
     ) : (
-      storageOff
+      <p>{localizer.message("ui.player.savesOff")}</p>
     ),
     states: storageEnabled ? (
       <MenuStates
@@ -197,7 +196,7 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
         thumbnails={props.thumbnails}
       />
     ) : (
-      storageOff
+      <p>{localizer.message("ui.player.storageOff")}</p>
     ),
   };
   const tabs = MENU_TABS.filter((name) => name !== "states" || player?.canSaveState !== false);

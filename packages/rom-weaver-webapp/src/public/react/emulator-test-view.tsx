@@ -660,7 +660,13 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           setError((current) => (current?.failedSave === STOP_FAILURE ? current : report));
         },
         // By kind, because hiding the game writes its in-game save, which does not make up for a lost save state.
-        onWriteStored: (kind) => setError((current) => (current?.failedSave === `${saveId} ${kind}` ? null : current)),
+        onWriteStored: (kind) =>
+          setError((current) => {
+            const isSolved = current?.failedSave === `${saveId} ${kind}`;
+            // Stop failed because of the in-game save, which is stored now.
+            const isStopSolved = kind === "save-sram" && current?.failedSave === STOP_FAILURE;
+            return isSolved || isStopSolved ? null : current;
+          }),
         takeResumeState: () => takeResumeStateRef.current?.(currentGameId ?? undefined),
       });
       return () => {

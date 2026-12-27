@@ -183,6 +183,17 @@ describe("player controls frame script", () => {
     expect(player.gameManager.toggleMainLoop.mock.calls).toEqual(loops);
   });
 
+  it("pauses the game again when the core never takes its picture", async () => {
+    vi.useFakeTimers();
+    const player = startControls({ settings: { screenshotSource: "retroarch" } });
+    Object.assign(player.emulator, { paused: true, takeScreenshot: () => new Promise(() => undefined) });
+    const taken = player.command("screenshot");
+    await vi.advanceTimersByTimeAsync(2000);
+    await taken;
+    expect(player.gameManager.toggleMainLoop.mock.calls).toEqual([[1], [0]]);
+    expect(player.posted.filter((message) => message.kind === "screenshot")).toEqual([]);
+  });
+
   it("uses a size that the visitor chose while the menu was open", async () => {
     const settings: Record<string, string> = {};
     const player = startControls({ canvas: { height: 300, width: 400 }, settings });

@@ -37,7 +37,8 @@ const useStopPlace = (stopKey: string | undefined, held: StopPlace | undefined) 
       current = false;
     };
   }, [stopKey]);
-  return stored ?? held;
+  // After a Stop that storage refused, the stored place is an older one.
+  return held ?? stored;
 };
 
 const StopRow = ({

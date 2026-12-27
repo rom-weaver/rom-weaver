@@ -2,11 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmulatorDocument } from "../../src/public/react/components/emulator-document.ts";
 import {
+  adoptEmulatorSave,
   deleteEmulatorSave,
   importEmulatorSavePart,
   importPs2MemoryCard,
   PS2_MEMORY_CARD_ID,
   readEmulatorSave,
+  readEmulatorStateSlotData,
 } from "../../src/storage/browser/emulator-saves.ts";
 import { attachPlayer, createMemoryIndexedDb } from "./emulator-player-fixture.ts";
 
@@ -130,7 +132,7 @@ describe("a stored save that changed while its game ran", () => {
     expect(await stored(COPY)).toBeUndefined();
   });
 
-  it("announces the copy, which is the save that changed", async () => {
+  it("tells the views of the game that its saves now go to a copy", async () => {
     await importSave([1, 2]);
     const played = await openTab();
     await importSave([5, 6]);
@@ -140,7 +142,31 @@ describe("a stored save that changed while its game ran", () => {
     played.saveInGame([3, 4]);
     await played.hide();
     window.removeEventListener("rom-weaver-emulator-saves-changed", listen);
-    expect(new Set(announced)).toEqual(new Set([COPY]));
+    expect(announced).toContain(SHA1);
+    expect(played.storage.getRunningSaveId(SHA1)).toBe(COPY);
+    await played.stop();
+    expect(played.storage.getRunningSaveId(SHA1)).toBe(SHA1);
+  });
+
+  it("keeps the save states of a save that moved to its shared ID when the copy is deleted", async () => {
+    const shared = "disc-shared";
+    await importSave([1, 2]);
+    const played = await openTab();
+    await played.storage.saveEmulatorStateSlot({
+      data: new Uint8Array([7]),
+      gameId: SHA1,
+      gameName: SHA1,
+      label: "game.sfc",
+      slot: 2,
+    });
+    await importSave([5, 6]);
+    played.saveInGame([3, 4]);
+    await played.stop();
+    expect(await stored(COPY)).toEqual([3, 4]);
+
+    expect(await adoptEmulatorSave(shared, [SHA1])).toBe(shared);
+    await deleteEmulatorSave(COPY);
+    expect(Array.from((await readEmulatorStateSlotData(shared, 2))?.data ?? [])).toEqual([7]);
   });
 
   it("stays when the running game saves too, and that save goes to one copy beside it", async () => {

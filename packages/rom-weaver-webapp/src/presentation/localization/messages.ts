@@ -1020,6 +1020,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.player.storageOff",
     message: "Save storage is off, so save states cannot be stored or loaded.",
   }),
+  "ui.player.savesOff": msg({
+    id: "ui.player.savesOff",
+    message: "Save storage is off, so in-game saves are not stored.",
+  }),
   "ui.player.stateFailed": msg({ id: "ui.player.stateFailed", message: "The save state could not be stored." }),
   "ui.saves.emulator.slotLabel": msg({ id: "ui.saves.emulator.slotLabel", message: "Slot" }),
   "ui.saves.emulator.slot": msg({ id: "ui.saves.emulator.slot", message: "Slot {slot}: {size}, {date}" }),

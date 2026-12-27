@@ -224,7 +224,9 @@ ${PLAYER_MENU_SCRIPT}
           const wasPaused = emulator.paused;
           if (wasPaused) emulator.gameManager.toggleMainLoop(1);
           try {
-            return await emulator.takeScreenshot();
+            const shot = await tryWithin(() => emulator.takeScreenshot());
+            if (!shot) throw new Error("The core did not take its picture");
+            return shot;
           } finally {
             // The game can have been resumed while the picture was taken.
             if (wasPaused && emulator.paused) emulator.gameManager.toggleMainLoop(0);

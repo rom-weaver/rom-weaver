@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addEntry,
@@ -7,6 +7,7 @@ import {
   getEmulatorSessionState,
   type EmulatorSessionEntry,
 } from "../../../src/public/react/emulator-session-store.ts";
+import { usePlayerSaves } from "../../../src/public/react/emulator-player-saves.ts";
 import { PlayerTitleRow } from "../../../src/public/react/emulator-player-title.tsx";
 import { EmulatorTestView } from "../../../src/public/react/emulator-test-view.tsx";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
@@ -259,6 +260,47 @@ describe("Stop", () => {
     await settle();
     expect(player.posted("save-sram").length).toBeGreaterThan(0);
     expect(screen.getByText("The game is still running.")).toBeTruthy();
+  });
+
+  it("removes the report that the game still runs once its save is stored after all", async () => {
+    openView();
+    const { player } = await play();
+    player.saveInGame([2, 3]);
+    storage.failOpens(1);
+    pressStop();
+    await screen.findByText("The game is still running.");
+    player.check();
+    await waitFor(() => expect(screen.queryByText("The game is still running.")).toBeNull());
+    expect(await storedSave()).toEqual([2, 3]);
+  });
+
+  it("lists the running game's saves after they moved to a conflicting copy", async () => {
+    openView();
+    const { player } = await play();
+    // A second copy of the storage module stands for another browser tab.
+    vi.resetModules();
+    const otherTab = await import("../../../src/storage/browser/emulator-saves.ts");
+    await otherTab.importEmulatorSavePart({ data: new Uint8Array([8, 9]), part: "sram", sha1: SHA1 });
+    player.saveInGame([2, 3]);
+    player.check();
+    await settle();
+    expect(await storedSave()).toEqual([8, 9]);
+    const context = {
+      core: "snes",
+      fileName: "game.sfc",
+      frameRef: { current: null },
+      onFailed: vi.fn(),
+      onRestartWithSave: vi.fn(),
+      resumeWith: vi.fn(),
+      saveId: SHA1,
+      showToast: vi.fn(),
+    };
+    const { result } = renderHook(() => usePlayerSaves(context), {
+      wrapper: ({ children }) => <RomWeaverSettingsProvider settings={{}}>{children}</RomWeaverSettingsProvider>,
+    });
+    await waitFor(() => expect(Array.from(result.current.sram ?? [])).toEqual([2, 3]));
+    player.check();
+    await waitFor(() => expect(result.current.recent.map((save) => Array.from(save.data))).toContainEqual([2, 3]));
   });
 
   it("removes the report that the game still runs once a Stop succeeds", async () => {
