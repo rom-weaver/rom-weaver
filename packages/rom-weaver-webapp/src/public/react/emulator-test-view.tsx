@@ -316,8 +316,11 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     status: "loaded" | "failed";
   }>();
   // The running game whose stored save could not be read.
-  // `notStored` when the game also runs on a save that nothing will keep.
-  const [unreadSave, setUnreadSave] = useState<{ saveId: string; notStored?: boolean }>();
+  // `detail` says whether the game's own saves are kept beside the stored one, or not at all.
+  const [unreadSave, setUnreadSave] = useState<{
+    saveId: string;
+    detail: "ui.test.saveUnread.detail" | "ui.test.saveUnread.notStored";
+  }>();
   const [fullscreen, setFullscreen] = useState(false);
   const [pseudoFullscreen, setPseudoFullscreen] = useState(false);
   const currentGame = entries.find((entry) => entry.id === currentGameId) || null;
@@ -409,8 +412,8 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       if (!(frame && saveId)) return undefined;
       setUnreadSave(undefined);
       const unregister = registerEmulatorSaveBridge(frame, saveId, {
-        onReadFailed: () => setUnreadSave({ saveId }),
-        onCardUnusable: () => setUnreadSave({ notStored: true, saveId }),
+        onReadFailed: () => setUnreadSave({ detail: "ui.test.saveUnread.detail", saveId }),
+        onCardUnusable: () => setUnreadSave({ detail: "ui.test.saveUnread.notStored", saveId }),
         onWriteFailed: (reason, kind) =>
           setError({
             ...errorFields(reason, localizerRef.current.message("ui.test.saveNotStored.detail")),
@@ -1258,10 +1261,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
               ) : null}
               {saveUnread ? (
                 <Notice id="emulator-test-save-unread" level="warn" onDismiss={() => setUnreadSave(undefined)}>
-                  <b>{localizer.message("ui.test.saveUnread.summary")}</b>{" "}
-                  {localizer.message(
-                    unreadSave?.notStored ? "ui.test.saveUnread.notStored" : "ui.test.saveUnread.detail",
-                  )}
+                  <b>{localizer.message("ui.test.saveUnread.summary")}</b> {localizer.message(unreadSave.detail)}
                 </Notice>
               ) : null}
               {invalidFds && currentGame ? (
