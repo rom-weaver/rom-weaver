@@ -56,7 +56,7 @@ impl CliApp {
         trace!(
             input = %args.input.display(),
             parent = ?args.parent.as_ref().map(|path| path.display().to_string()),
-            threads = %args.threads,
+            threads = %args.threading.threads,
             "starting chd verify"
         );
         for (label, path) in std::iter::once(("CHD", &args.input))
@@ -84,7 +84,7 @@ impl CliApp {
                 );
             }
         }
-        let context = self.context(args.threads);
+        let context = self.context(args.threading.threads);
         self.emit_running(
             OperationLabel {
                 command,
@@ -136,7 +136,7 @@ impl CliApp {
             }
         }
 
-        let context = self.context(args.threads);
+        let context = self.context(args.threading.threads);
         let mut temp_paths = Vec::new();
         let report = self
             .prepare_and_undo_ppf(&args, &context, &mut temp_paths)

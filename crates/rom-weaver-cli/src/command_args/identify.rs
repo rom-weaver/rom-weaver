@@ -159,19 +159,10 @@ pub struct IdentifyCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub no_trim_fix: bool,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'j',
-            long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub threading: ThreadArgs,
 }
 
 /// `identify` subcommands. Today only `database`; a plain `identify --input`
@@ -259,6 +250,9 @@ pub enum IdentifyDatabaseCommands {
     Update(Box<IdentifyDatabaseUpdateCommand>),
 }
 
+// Used whole by the subcommands that take only `--database-dir`, and flattened
+// into the others. Plain comment on purpose: a `///` doc would set clap about
+// text on the flattening command.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
@@ -285,17 +279,10 @@ pub struct IdentifyDatabaseSystemCommand {
         arg(value_name = "SYSTEM", help = "Canonical platform name or alias")
     )]
     pub system: String,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long = "database-dir",
-            value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub database_dir: Option<PathBuf>,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub directory: IdentifyDatabaseDirCommand,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -307,17 +294,10 @@ pub struct IdentifyDatabaseImportCommand {
         arg(value_name = "ZIP", help = "Local Redump DAT ZIP file to import")
     )]
     pub input: PathBuf,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long = "database-dir",
-            value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub database_dir: Option<PathBuf>,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub directory: IdentifyDatabaseDirCommand,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -357,17 +337,10 @@ pub struct IdentifyDatabaseInstallCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub from: Option<PathBuf>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long = "database-dir",
-            value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub database_dir: Option<PathBuf>,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub directory: IdentifyDatabaseDirCommand,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -390,17 +363,10 @@ pub struct IdentifyDatabaseGroupCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub from: Option<PathBuf>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long = "database-dir",
-            value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub database_dir: Option<PathBuf>,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub directory: IdentifyDatabaseDirCommand,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -428,15 +394,8 @@ pub struct IdentifyDatabaseUpdateCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub from: Option<PathBuf>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long = "database-dir",
-            value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub database_dir: Option<PathBuf>,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub directory: IdentifyDatabaseDirCommand,
 }

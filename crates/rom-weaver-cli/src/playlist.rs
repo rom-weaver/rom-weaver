@@ -360,7 +360,9 @@ impl PlaylistCommand {
             input: self.input.clone(),
             output: output.clone(),
             lpl: self.lpl.clone(),
-            threads: self.threads,
+            threading: ThreadArgs {
+                threads: self.threads,
+            },
         }))
     }
 }

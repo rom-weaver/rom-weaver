@@ -129,19 +129,10 @@ XISO trimming does not support this operation."
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub revert_marker: bool,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'j',
-            long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub threading: ThreadArgs,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
@@ -171,7 +162,7 @@ impl TrimCommand {
             no_extract: false,
             revert_marker: false,
             force: compress.force,
-            threads: compress.threads,
+            threading: compress.threading,
         }
     }
 

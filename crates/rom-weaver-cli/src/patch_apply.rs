@@ -667,7 +667,9 @@ impl CliApp {
             output: emit_path.to_path_buf(),
             output_name,
             output_check,
-            threads: inputs.threads,
+            threading: ThreadArgs {
+                threads: inputs.threads,
+            },
             patch_specs,
             cheats: inputs.cheats,
             output_is_emit_weave: true,

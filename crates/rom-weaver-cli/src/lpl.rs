@@ -388,7 +388,7 @@ impl CliApp {
             .load_database_packs()
             .map_err(|error| Box::new(lpl_failure(error)))?;
         let sources = self
-            .identify_lpl_inputs(&request.inputs, &packs, args.threads)
+            .identify_lpl_inputs(&request.inputs, &packs, args.threading.threads)
             .map_err(|error| Box::new(lpl_failure(error)))?;
         let (playlist, unidentified) =
             build_playlist(&sources, &request.db_name, args.lpl.allow_unidentified)

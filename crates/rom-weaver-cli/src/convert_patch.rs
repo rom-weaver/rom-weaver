@@ -16,7 +16,7 @@ impl CliApp {
         args: &ConvertCommand,
         original: &Path,
     ) -> AppRunOutcome {
-        let context = self.context(args.threads);
+        let context = self.context(args.threading.threads);
         let created_dirs = args
             .output
             .parent()
@@ -48,7 +48,7 @@ impl CliApp {
         args: &ConvertCommand,
         original: &Path,
     ) -> std::result::Result<ConvertPlan, Box<OperationReport>> {
-        let context = self.context(args.threads);
+        let context = self.context(args.threading.threads);
         self.plan_convert_patch_checks(args, original, &context)
             .map_err(|error| Box::new(Self::convert_patch_failure(args, error, &context)))
     }
@@ -124,7 +124,7 @@ impl CliApp {
     ) -> PatchCreateCommand {
         PatchCreateCommand {
             format: args.format.clone(),
-            threads: args.threads,
+            threading: args.threading,
             force: args.force,
             ..PatchCreateCommand::from_patch(original.to_path_buf(), patch, args.output.clone())
         }
