@@ -846,6 +846,42 @@ fn trim_output_help_keeps_the_single_input_note() {
     );
 }
 
+/// The stdin and stdout notes are added to each flag's own help and MUST NOT replace it.
+#[test]
+fn stream_notes_keep_the_flag_help_they_follow() {
+    for (args, expected) in [
+        (
+            &["compress", "--help"][..],
+            &[
+                "pass the .cue or .gdi alone and its tracks come along. - reads stdin",
+                "Where to write the archive. - writes the result to stdout",
+            ][..],
+        ),
+        (
+            &["convert", "--help"][..],
+            &["pass the .cue or .gdi alone and its tracks come along. - reads stdin"][..],
+        ),
+        (
+            &["patch", "apply", "--help"][..],
+            &["Optional when a weave already names the output. - writes one completed"][..],
+        ),
+        (
+            &["patch", "create", "--help"][..],
+            &["Required unless --plan is used. - writes one completed"][..],
+        ),
+        (
+            &["save", "set", "--help"][..],
+            &["Where to write the edited save. - writes one completed"][..],
+        ),
+    ] {
+        let help = String::from_utf8(command_stdout(args, 0)).expect("utf-8");
+        let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        for text in expected {
+            assert!(help.contains(text), "{args:?} lost {text:?}: {help}");
+        }
+    }
+}
+
 #[test]
 fn weave_create_per_patch_flags_all_carry_the_adjacency_note() {
     let help = String::from_utf8(command_stdout(&["weave", "create", "--help"], 0)).expect("utf-8");

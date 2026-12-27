@@ -22,26 +22,22 @@ use crate::{
 
 pub(crate) fn decorate(command: clap::Command) -> clap::Command {
     let command = [
-        ("extract", "Output directory; - writes the one extracted file to stdout"),
-        ("compress", "Output path; - writes the result to stdout (requires --format)"),
-        ("convert", "Output path; its extension sets the format. - writes the result to stdout (requires --format)"),
+        ("extract", "- writes the one extracted file to stdout"),
+        ("compress", "- writes the result to stdout (requires --format)"),
+        ("convert", "- writes the result to stdout (requires --format)"),
     ]
     .into_iter()
-    .fold(command, |command, (name, output_help)| {
+    .fold(command, |command, (name, output_note)| {
         command.mut_subcommand(name, |command| {
             command
                 .arg(clap::Arg::new("stdin_name").long("stdin-name").value_name("NAME")
-                    .help("Filename for input - (default: stdin.bin); one filename, no directories"))
-                .mut_arg("input", |arg| arg.help("Input path; - reads stdin using a temporary file"))
-                .mut_arg("output", |arg| arg.help(output_help))
+                    .help("Filename for input -; one filename, no directories [default: stdin.bin]"))
+                .mut_arg("input", |arg| append_help(arg, "- reads stdin using a temporary file"))
+                .mut_arg("output", |arg| append_help(arg, output_note))
         })
     });
     command
-        .mut_subcommand("trim", |command| {
-            command.mut_arg("output", |arg| {
-                arg.help("Output path; - writes one completed binary file to stdout. Only valid with a single trimmable input")
-            })
-        })
+        .mut_subcommand("trim", decorate_output)
         .mut_subcommand("legacy-weave-apply", decorate_output)
         .mut_subcommand("patch", |command| {
             command
@@ -83,8 +79,14 @@ pub(crate) fn decorate(command: clap::Command) -> clap::Command {
 
 fn decorate_output(command: clap::Command) -> clap::Command {
     command.mut_arg("output", |arg| {
-        arg.help("Output path; - writes one completed binary file to stdout")
+        append_help(arg, "- writes one completed binary file to stdout")
     })
+}
+
+/// Adds the stream note after the command's own help, which says what the path is for.
+fn append_help(arg: clap::Arg, note: &str) -> clap::Arg {
+    let help = arg.get_help().map(ToString::to_string).unwrap_or_default();
+    arg.help(format!("{help}. {note}"))
 }
 
 /// A memory card can hold several saves, so standard output might not take them all.
@@ -287,7 +289,7 @@ fn validate(command: &Commands, options: &RunCommandOptions, name: Option<&str>)
         Commands::Patch(PatchCommands::Undo(args)) => {
             if !args.no_compress && args.compress_format.is_none() {
                 return Err(invalid(
-                    "PPF undo output - requires --no-compress or --compress-format FORMAT",
+                    "patch undo output - requires --no-compress or --compress-format FORMAT",
                 ));
             }
         }

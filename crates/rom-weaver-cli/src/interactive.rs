@@ -9,7 +9,9 @@ use std::{
 };
 
 use dialoguer::{Confirm, Input};
-use rom_weaver_app::{PatchApplyCommand, WeaveCreateCommand, WeaveCreatePatchSpec};
+use rom_weaver_app::{
+    PatchApplyCommand, PatchBasisMode, ThreadArgs, WeaveCreateCommand, WeaveCreatePatchSpec,
+};
 
 /// The default weave file name written by the wizard.
 const DEFAULT_WEAVE_NAME: &str = "rom-weaver-weave.json";
@@ -33,6 +35,23 @@ pub fn run_weave_tui(apply: &PatchApplyCommand) -> Result<WeaveCreateCommand, St
         || !apply.cheat_records.is_empty()
     {
         return Err("--tui cannot record cheat settings; rerun without --tui".to_string());
+    }
+    if apply.emit_bundle.is_some() {
+        return Err(format!(
+            "--tui always writes `{DEFAULT_WEAVE_NAME}` in the current folder; drop --emit-weave, or rerun without --tui"
+        ));
+    }
+    // A weave has no per-patch `auto`: leaving the basis out means the shared rule.
+    if apply
+        .default_patch_basis
+        .is_some_and(|shared| shared != PatchBasisMode::Auto)
+        && (0..apply.patch_basis.len())
+            .any(|index| own_basis(apply, index) == Some(PatchBasisMode::Auto))
+    {
+        return Err(
+            "--tui cannot record --patch-basis auto beside --default-patch-basis; rerun without --tui"
+                .to_string(),
+        );
     }
     if apply.repair_checksum {
         return Err("--tui cannot record --repair-checksum; rerun without --tui".to_string());
@@ -73,6 +92,13 @@ pub fn run_weave_tui(apply: &PatchApplyCommand) -> Result<WeaveCreateCommand, St
         apply.patches.len(),
         crate::render::display_text(&apply.input.to_string_lossy())
     ));
+    let unrecorded = apply.unrecorded_weave_options();
+    if !unrecorded.is_empty() {
+        crate::render::write_stderr(format_args!(
+            "warning: the weave does not record {}; anyone who applies it must pass the same option(s) to get this result\n",
+            unrecorded.join(", ")
+        ));
+    }
 
     let total = apply.patches.len();
     let mut patch_specs = Vec::with_capacity(total);
@@ -120,16 +146,24 @@ pub fn run_weave_tui(apply: &PatchApplyCommand) -> Result<WeaveCreateCommand, St
             author: non_empty(author),
             optional: optional.then_some(true),
             header: apply.patch_header.get(index).copied(),
+            basis: own_basis(apply, index).and_then(PatchBasisMode::declared),
+            input_checks: apply
+                .patch_input_check
+                .get(index)
+                .cloned()
+                .into_iter()
+                .collect(),
+            output_checks: apply
+                .patch_output_check
+                .get(index)
+                .cloned()
+                .into_iter()
+                .collect(),
             ..WeaveCreatePatchSpec::default()
         });
     }
 
-    let default_output = apply
-        .input
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or_default()
-        .to_owned();
+    let default_output = default_output_name(apply);
     let output_name: String = Input::new()
         .with_prompt("\nOutput file name")
         .allow_empty(true)
@@ -142,11 +176,46 @@ pub fn run_weave_tui(apply: &PatchApplyCommand) -> Result<WeaveCreateCommand, St
         output: PathBuf::from(DEFAULT_WEAVE_NAME),
         output_name: non_empty(output_name),
         output_header: apply.output_header,
-        threads: apply.threads,
+        output_check: apply.expect_out.clone(),
+        default_patch_basis: apply.default_patch_basis,
+        threading: ThreadArgs {
+            threads: apply.threads,
+        },
         force: apply.force,
         patch_specs,
         ..WeaveCreateCommand::default()
     })
+}
+
+/// The `--patch-basis` given for the patch at `index`, if any.
+fn own_basis(apply: &PatchApplyCommand, index: usize) -> Option<PatchBasisMode> {
+    (!apply.unbound_patch_basis.contains(&index))
+        .then(|| apply.patch_basis.get(index).copied())
+        .flatten()
+}
+
+/// The suggested output name: the `--output` file name, else the `<stem>-patched.<ext>` that
+/// `patch apply` infers. Never the input's own name, which a replay beside the ROM would refuse.
+fn default_output_name(apply: &PatchApplyCommand) -> String {
+    let name_of = |path: &Path| {
+        path.file_name()
+            .and_then(|name| name.to_str())
+            .map(str::to_owned)
+    };
+    if let Some(output) = &apply.output {
+        return name_of(output).unwrap_or_default();
+    }
+    let Some(stem) = apply.input.file_stem().and_then(|stem| stem.to_str()) else {
+        return String::new();
+    };
+    match apply
+        .input
+        .extension()
+        .and_then(|extension| extension.to_str())
+    {
+        Some(extension) => format!("{stem}-patched.{extension}"),
+        None => format!("{stem}-patched"),
+    }
 }
 
 // Check physical paths after inferred names and compression extensions settle.

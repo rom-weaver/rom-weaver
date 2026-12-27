@@ -341,7 +341,7 @@ msgstr "{count} pending"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.find.resultCount"
-msgstr "{count} results"
+msgstr "{count, plural, one {# result} other {# results}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -836,7 +836,7 @@ msgstr "Add a ROM"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addFiles.tryIt"
-msgstr "Add a ROM and at least one patch. No files yet? Press Continue."
+msgstr "Add a ROM and at least one patch. No files yet? Press Continue twice to use the practice files."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1001,7 +1001,7 @@ msgstr "Adds Files, Identify, and disc-sheet drawers to every file card, plus ti
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsHelp"
-msgstr "Adds unfinished systems to the Emulator: PlayStation 2 and Nintendo 3DS. Some games may not run."
+msgstr "Adds unfinished systems to the Emulator: Wii, PlayStation 2, and Nintendo 3DS. Some games may not run."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2021,7 +2021,7 @@ msgstr "Choose another ROM"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.createBody2"
-msgstr "Choose BPS, IPS, IPS32, UPS, xdelta, VCDIFF, PPF, or another supported format. BPS records the checksums of the original and the patched ROM, so players can tell whether they have the right file."
+msgstr "Choose BPS, IPS, UPS, xdelta, PPF, or another supported format. BPS records the checksums of the original and the patched ROM, so players can tell whether they have the right file."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2336,7 +2336,7 @@ msgstr "Compress"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.toolCompress"
-msgstr "Compress and convert ROMs"
+msgstr "Compress files"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2841,7 +2841,7 @@ msgstr "Default: ROM-specific compression such as Z3DS, CHD, RVZ, etc. when avai
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.suggestion.logLevel"
-msgstr "Default: Trace in development; Warnings otherwise. Debug and Trace include detailed workflow progress."
+msgstr "Default: Trace in development; Info otherwise. Debug and Trace include detailed workflow progress."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3616,7 +3616,7 @@ msgstr "Extract also opens ZIP, 7z, and other archives, plus Nintendo 3DS Z3DS, 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.toolExtract"
-msgstr "Extract and convert ROMs"
+msgstr "Extract files"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5886,7 +5886,7 @@ msgstr "Pick from the cheat database"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.frontendsDescription"
-msgstr "Pick the one that fits the job. Output bytes are identical either way."
+msgstr "Pick the one that fits the job. Both use the same engine."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6792,6 +6792,16 @@ msgstr "ROM database: {name}"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.testThesis"
 msgstr "ROM emulator online: play and test your ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.hackLinks"
+msgstr "ROM hack websites"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.hackSearch"
+msgstr "Search for ROM hacks"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9272,3 +9282,423 @@ msgstr "ZIP downloads are not available in this browser."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z and weaves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.short.apply"
+msgstr "Apply"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.short.create"
+msgstr "Create"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.short.weave"
+msgstr "Weave"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.short.identify"
+msgstr "Identify"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.short.checksum"
+msgstr "Checksum"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.short.compress"
+msgstr "Compress"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.short.convert"
+msgstr "Convert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.short.extract"
+msgstr "Extract"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.short.trim"
+msgstr "Trim"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.short.playlist"
+msgstr "Playlist"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.short.emulator"
+msgstr "Emulator"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.tool.apply"
+msgstr "Apply Patches"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.tool.create"
+msgstr "Create Patch"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.tool.ppfUndo"
+msgstr "PPF undo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.tool.identify"
+msgstr "Identify ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.tool.checksum"
+msgstr "Checksum file"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.tool.compress"
+msgstr "Compress files"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.tool.convert"
+msgstr "Convert files"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.tool.extract"
+msgstr "Extract files"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.tool.trim"
+msgstr "Trim ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.tool.playlist"
+msgstr "Make playlist"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.tool.emulator"
+msgstr "ROM Emulator"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.tool.saveEditor"
+msgstr "Save Editor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.tool.applyCheats"
+msgstr "Apply cheats"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.tool.createCheatPatch"
+msgstr "Create cheat patch"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.tool.convertSave"
+msgstr "Convert save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.introduction"
+msgstr "Introduction"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.onThisPage"
+msgstr "On this page"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.partOf"
+msgstr "{current} of {total}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.languages"
+msgstr "Languages"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.inEnglish"
+msgstr "{label} (in English)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.guidePages"
+msgstr "Guide pages"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.previous"
+msgstr "Previous"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.next"
+msgstr "Next"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.backToTop"
+msgstr "Back to top"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.suggestChanges"
+msgstr "Suggest changes on GitHub"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.breadcrumb"
+msgstr "Breadcrumb"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.copyCode"
+msgstr "Copy code"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.copied"
+msgstr "Copied"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.copyFailed"
+msgstr "Copy failed"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.taskGuides"
+msgstr "Task guides"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.lookUp"
+msgstr "Look things up"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.aboutProject"
+msgstr "About the project"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.allDocs"
+msgstr "All docs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.youAreHere"
+msgstr "You are here"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.andMore"
+msgstr "{names}, and more"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.audienceBrowser"
+msgstr "Browser"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.audienceCli"
+msgstr "CLI"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.browserGuideCount"
+msgstr "{count, plural, one {# browser guide} other {# browser guides}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.cliGuideCount"
+msgstr "{count, plural, one {# CLI guide} other {# CLI guides}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.pageCount"
+msgstr "{count, plural, one {# page} other {# pages}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.showBrowser"
+msgstr "Show browser guides"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.showCli"
+msgstr "Show CLI guides"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.shelf.start"
+msgstr "Start here"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.shelf.tutorials"
+msgstr "Tutorials"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.shelf.patching"
+msgstr "Patching & weaves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.shelf.console"
+msgstr "Patch by console"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.shelf.checks"
+msgstr "ROM checks"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.shelf.play"
+msgstr "Play & test"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.shelf.conversion"
+msgstr "Conversion & files"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.shelf.discs"
+msgstr "Disc images & playlists"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.shelf.saves"
+msgstr "Edit saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.shelf.saveFiles"
+msgstr "Create & convert saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.shelf.cheats"
+msgstr "Cheats"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.shelf.setup"
+msgstr "Setup & offline"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.shelf.troubleshooting"
+msgstr "Troubleshooting"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.shelf.reference"
+msgstr "Reference"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.shelf.explanation"
+msgstr "Explanation"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.shelf.hosting"
+msgstr "Hosting"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.shelf.development"
+msgstr "Development"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.docs.shelf.legal"
+msgstr "Legal"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.notFound.docsCopy"
+msgstr "This guide may have moved. Browse the docs, or search for it by name."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.notFound.search"
+msgstr "Search"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.create.run"
+msgstr "Create & download patch"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.select.addArchive"
+msgstr "Add archive"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.select.addFiles"
+msgstr "{count, plural, one {Add # file} other {Add # files}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.select.addPatches"
+msgstr "{count, plural, one {Add # patch} other {Add # patches}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.compareLabel"
+msgstr "Compare with an expected checksum"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.comparePlaceholder"
+msgstr "Paste a CRC32, MD5, SHA-1, or other checksum"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.compareInvalid"
+msgstr "A checksum contains only the digits 0-9 and the letters a-f."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.autoExtract"
+msgstr "Auto extract"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.autoExtractTitle"
+msgstr "About Auto extract"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.autoExtractHelp"
+msgstr "Open archives and containers before calculating checksums. Turn off to checksum the original file."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.algorithms"
+msgstr "Checksums to calculate"

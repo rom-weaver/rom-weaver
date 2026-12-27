@@ -1,8 +1,9 @@
 import { BookOpen, ChevronUp, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createLogger } from "../lib/logging.ts";
+import { useUiLocalizer } from "../public/react/settings-context.tsx";
 import { appPathHref } from "./app-routes.ts";
-import { DocsDrawerNav, docShelfFor } from "./docs-navigation.tsx";
+import { DocsDrawerNav, docShelfFor, shelfTitle } from "./docs-navigation.tsx";
 import { useAppBaseUrl } from "./use-app-base-url.ts";
 
 const logger = createLogger("docs-bar");
@@ -65,6 +66,7 @@ const useReadingThread = (sections: DocsBarRoute["sections"]) => {
  * rise from the bar so every control stays in thumb reach.
  */
 const DocsBar = ({ activeIndex, route }: { activeIndex: number; route: DocsBarRoute }) => {
+  const localizer = useUiLocalizer();
   const [overlay, setOverlay] = useState<Overlay>(null);
   const appBaseUrl = useAppBaseUrl();
   const [openShelf, setOpenShelf] = useState<string | null>(null);
@@ -77,10 +79,13 @@ const DocsBar = ({ activeIndex, route }: { activeIndex: number; route: DocsBarRo
   const barRef = useRef<HTMLDivElement | null>(null);
   const [barHeight, setBarHeight] = useState<number | null>(null);
   const shelf = docShelfFor(route.slug);
+  const shelfLabel = shelfTitle(shelf, localizer);
   const { knots, read } = useReadingThread(route.sections);
   const hasParts = route.sections.length > 0;
   const partCount = route.sections.length + 1;
-  const sectionLabel = activeIndex < 0 ? "Introduction" : (route.sections[activeIndex]?.label ?? "Introduction");
+  const introduction = localizer.message("ui.docs.introduction");
+  const position = localizer.message("ui.docs.partOf", { current: activeIndex + 2, total: partCount });
+  const sectionLabel = route.sections[activeIndex]?.label ?? introduction;
 
   const close = useCallback(() => {
     if (overlay === "parts") partsButtonRef.current?.focus();
@@ -188,21 +193,27 @@ const DocsBar = ({ activeIndex, route }: { activeIndex: number; route: DocsBarRo
       className="docs-bar-layer"
       style={barHeight ? ({ "--docs-bar-h": `${barHeight}px` } as React.CSSProperties) : undefined}
     >
-      <button aria-label="Close" className="docs-bar-scrim" hidden={!overlay} onClick={close} type="button" />
+      <button
+        aria-label={localizer.message("ui.common.close")}
+        className="docs-bar-scrim"
+        hidden={!overlay}
+        onClick={close}
+        type="button"
+      />
       {hasParts ? (
         <section
-          aria-label="On this page"
+          aria-label={localizer.message("ui.docs.onThisPage")}
           className="docs-parts"
           hidden={overlay !== "parts"}
           id="docs-parts"
           ref={partsRef}
         >
           <p className="docs-parts-head">
-            <span>{shelf?.title}</span>
-            <span>{`${activeIndex + 2} of ${partCount}`}</span>
+            <span>{shelfLabel}</span>
+            <span>{position}</span>
           </p>
           <ol>
-            {[{ id: null, label: "Introduction" }, ...route.sections].map((part, index) => (
+            {[{ id: null, label: introduction }, ...route.sections].map((part, index) => (
               <li key={part.id ?? "introduction"}>
                 <a
                   aria-current={index - 1 === activeIndex ? "true" : undefined}
@@ -221,7 +232,7 @@ const DocsBar = ({ activeIndex, route }: { activeIndex: number; route: DocsBarRo
         </section>
       ) : null}
       <section
-        aria-label="Docs"
+        aria-label={localizer.message("ui.nav.docs")}
         className="docs-drawer"
         hidden={overlay !== "docs"}
         id="docs-drawer"
@@ -267,8 +278,8 @@ const DocsBar = ({ activeIndex, route }: { activeIndex: number; route: DocsBarRo
           type="button"
         >
           <small>
-            <span>{shelf?.title}</span>
-            <span>{hasParts ? `${activeIndex + 2} of ${partCount}` : null}</span>
+            <span>{shelfLabel}</span>
+            <span>{hasParts ? position : null}</span>
           </small>
           <span className="docs-bar-section" ref={sectionRef}>
             {hasParts ? sectionLabel : route.label}
@@ -284,7 +295,7 @@ const DocsBar = ({ activeIndex, route }: { activeIndex: number; route: DocsBarRo
           type="button"
         >
           {overlay === "docs" ? <X aria-hidden="true" /> : <BookOpen aria-hidden="true" />}
-          {overlay === "docs" ? "Close" : "Docs"}
+          {localizer.message(overlay === "docs" ? "ui.common.close" : "ui.nav.docs")}
         </button>
       </div>
     </div>

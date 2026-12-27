@@ -64,8 +64,10 @@ struct PatchApplyRun {
     #[cfg(not(target_arch = "wasm32"))]
     skipped_weave_cheats: Vec<SkippedWeaveCheat>,
     cheat_summary: Option<CheatApplySummary>,
+    hash_for_emit: bool,
     // Set by `publish_patch_apply_output` when the run succeeds.
     terminal_output: Option<PathBuf>,
+    emit_checks: Option<Result<EmitWeaveChecks>>,
 }
 
 impl PatchApplyRun {
@@ -178,6 +180,7 @@ impl CliApp {
             original_input,
             local_weave,
             final_output,
+            emit_checks,
             emit_steps,
             applied_cheats,
         } = inputs;
@@ -190,6 +193,7 @@ impl CliApp {
             Ok(run) => run,
             Err(report) => return *report,
         };
+        run.hash_for_emit = emit_checks.is_some();
         if let Err(report) = self
             .resolve_patch_apply_route(&mut run)
             .and_then(|()| self.resolve_patch_apply_target(&mut run))
@@ -201,6 +205,11 @@ impl CliApp {
             return *report;
         }
         let report = self.patch_apply_run_report(&mut run, emit_steps);
+        if let Some(target) = emit_checks
+            && let Some(checks) = run.emit_checks.take()
+        {
+            *target = checks;
+        }
         Self::finish_patch_apply_run(report, run, final_output)
     }
 
@@ -385,7 +394,9 @@ impl CliApp {
             #[cfg(not(target_arch = "wasm32"))]
             skipped_weave_cheats: Vec::new(),
             cheat_summary: None,
+            hash_for_emit: false,
             terminal_output: None,
+            emit_checks: None,
         })
     }
 
@@ -481,7 +492,7 @@ impl CliApp {
         if run.args.patches.is_empty() && !run.has_cheats {
             return Err(run.fail(
                     "validate",
-                    "patch apply requires at least one --patch file, --code, or RetroArch-style sidecar patch inside the input archive".to_string(),
+                    "patch apply requires at least one --patch file, --code, --cheat, or RetroArch-style sidecar patch inside the input archive".to_string(),
                 ));
         }
         // Input-check precedence is CLI > weave > file name; any conflict
@@ -1071,15 +1082,6 @@ impl CliApp {
                 temp_paths: &mut run.temp_paths,
             }) {
                 Ok((cheat_patch, summary)) => {
-                    // The code patch runs before the database cheats, so its entries come first.
-                    #[cfg(not(target_arch = "wasm32"))]
-                    applied_cheats.splice(
-                        0..0,
-                        crate::weave_cheats::device_code_entries(
-                            &run.args.codes,
-                            &run.args.code_kind,
-                        ),
-                    );
                     run.cheat_summary = Some(summary);
                     run.resolved_patches.push(ResolvedPatch {
                         source: cheat_patch.clone(),
@@ -1138,7 +1140,7 @@ impl CliApp {
                 OperationFamily::Patch,
                 None,
                 "validate",
-                "at least one --patch value or --code is required",
+                "at least one --patch, --code, or --cheat is required",
                 run.probe_threads.clone(),
             )
         } else {
@@ -1153,29 +1155,11 @@ impl CliApp {
         has_database_cheats: bool,
         emit_steps: Option<&mut Vec<PatchApplyStepMetadata>>,
     ) -> OperationReport {
-        let emits_weave = emit_steps.is_some();
         let mut chain = match self.plan_patch_apply_chain(run, has_database_cheats, emit_steps) {
             Ok(chain) => chain,
             Err(report) => return *report,
         };
         let is_disc = run.is_disc();
-        #[cfg(not(target_arch = "wasm32"))]
-        let check_code_input = |code_input: &Path| {
-            self.ensure_weave_replays_codes(crate::weave_cheats::CodeReplay {
-                original_rom: &run.resolved_input,
-                code_input,
-                codes: &run.args.codes,
-                code_system: run.args.code_system.as_deref(),
-                code_kind: &run.args.code_kind,
-                later_records: &run.args.cheat_records,
-                allow_conflicts: run.args.cheat_selection.allow_cheat_conflicts,
-            })
-        };
-        // `--emit-weave` is native-only.
-        #[cfg(target_arch = "wasm32")]
-        let check_code_input = |_: &Path| Ok(());
-        let check_code_input: Option<&dyn Fn(&Path) -> Result<()>> =
-            (emits_weave && run.has_manual_cheats).then_some(&check_code_input);
         let PatchApplyLoopOutcome {
             mut report,
             applied_formats,
@@ -1204,7 +1188,6 @@ impl CliApp {
             cheat_records: &run.args.cheat_records,
             cheat_positions: &run.args.cheat_positions,
             allow_cheat_conflicts: run.args.cheat_selection.allow_cheat_conflicts,
-            check_code_input,
         }) {
             Ok(outcome) => outcome,
             Err(report) => return *report,
@@ -1645,6 +1628,10 @@ impl CliApp {
             return *run.fail_error("publish", error);
         }
 
+        if report.status == OperationStatus::Succeeded && run.hash_for_emit {
+            run.emit_checks = Some(Self::emit_weave_checks(run, &raw_ready_output));
+        }
+
         if report.status == OperationStatus::Succeeded && run.compression_options.enabled {
             let plan = match self.resolve_guarded_patch_apply_compression_plan(
                 &run.output,
@@ -1725,6 +1712,29 @@ impl CliApp {
             report = crate::interactive::protect_recipe_paths(report, &protected_paths);
         }
         Self::attach_emitted_files_details(report, emitted_paths, kind_hint)
+    }
+
+    /// Hash the files that a replay of the emitted weave checks: the ROM an archive or
+    /// disc input resolved to, and the patched ROM before any compression.
+    fn emit_weave_checks(run: &PatchApplyRun, raw_output: &Path) -> Result<EmitWeaveChecks> {
+        let hash = |path: &Path| -> Result<Vec<String>> {
+            trace!(path = %path.display(), "hashing a file for the emitted weave");
+            let values = checksum_file_values(path, &["crc32", "md5", "sha1"], &run.context)?;
+            Ok(values
+                .into_iter()
+                .map(|(algorithm, hex)| format!("{algorithm}={hex}"))
+                .collect())
+        };
+        let mut checks = EmitWeaveChecks::default();
+        if !paths_refer_to_same_file(&run.args.input, &run.resolved_input) {
+            checks.rom = hash(&run.resolved_input)?;
+            let size = fs::metadata(&run.resolved_input)?.len();
+            checks.rom.push(format!("size={size}"));
+        }
+        if !run.is_disc() {
+            checks.output = hash(raw_output)?;
+        }
+        Ok(checks)
     }
 
     /// Add the run-wide warnings and cheat notes to the report, hand the

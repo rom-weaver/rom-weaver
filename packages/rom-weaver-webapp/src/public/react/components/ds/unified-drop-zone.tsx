@@ -5,6 +5,7 @@ import { markDropReceived } from "../../../../lib/perf/op-perf-marks.ts";
 import type { MessageId } from "../../../../presentation/localization/catalog.ts";
 import { resolveAssetUrl } from "../../asset-url.ts";
 import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "../../settings-context.tsx";
+import { guideLink } from "../../workflow-guides.ts";
 import { FileClaimContext } from "./file-claim-context.tsx";
 import { HeroDetailsContext } from "./hero-details-context.tsx";
 import { DropZone, InfoPopover, StepSection } from "./layout.tsx";
@@ -76,10 +77,11 @@ const HeroGuideLink = ({ guide }: { guide: WorkflowGuide }) => {
   const localizer = useUiLocalizer();
   const assetBaseUrl = useRomWeaverAssetBaseUrl();
   const href = resolveAssetUrl(assetBaseUrl, guide.path);
+  const { hrefLang, text } = guideLink(guide.path, localizer.message(guide.label), localizer);
   return (
-    <a className="hero-guide" href={href}>
+    <a className="hero-guide" href={href} hrefLang={hrefLang}>
       <BookOpen aria-hidden="true" />
-      {localizer.message(guide.label)}
+      {text}
     </a>
   );
 };

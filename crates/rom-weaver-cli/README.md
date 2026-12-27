@@ -36,7 +36,7 @@
 
 This crate ships the `rom-weaver` binary and the shared `rom_weaver_app` command library. The native CLI and the `wasm32-wasip1-threads` build used by the [webapp](https://rom-weaver.com/) share command orchestration.
 
-- **Apply and create patches.** Supported formats include IPS, BPS, UPS, xdelta/VCDIFF, PPF, RUP, BDF/BSDIFF40, APS, and DCP (Dreamcast), with ordered multi-patch chains, strict checksum validation, and cheat-code baking. Three of them (DCP, BSP, and HDiffPatch) can only be applied, not created.
+- **Apply and create patches.** Supported formats include IPS, BPS, UPS, xdelta/VCDIFF, PPF, RUP, BDF/BSDIFF40, APS, and DCP (Dreamcast), with ordered multi-patch chains, strict checksum validation, and cheat-code baking. Three formats (DCP, BSP, and HDiffPatch) can only be applied, not created.
 - **Inspect and extract archives, disc images, and compressed ROMs.** ZIP, 7z, RAR, tar, CHD, RVZ, Z3DS, CSO, ZSO, PBP, GCZ, WIA, WBFS, and more, including nested archives.
 - **Create compressed output.** ZIP, 7z, CHD, RVZ, Z3DS, CSO, and ZSO. CHD and RVZ output is validated against `chdman` and `dolphin-tool`, respectively.
 - **Checksum and verify.** CRC-32, CRC-32C, CRC-16, Adler-32, MD5, SHA-1, SHA-256, and BLAKE3, with copier-header detection and header-aware checksum variants. `verify` checks a CHD against its stored checksums.
@@ -58,7 +58,7 @@ rom-weaver man --install
 rom-weaver setup
 ```
 
-Cargo installs the executable and nothing else. `rom-weaver man --install` writes the generated manpages, and `rom-weaver setup` downloads this version's identify and cheat databases into the per-user data directory. `identify` and cheat baking need that data; the other commands do not.
+Cargo installs the executable and nothing else. `rom-weaver man --install` writes the generated manpages, and `rom-weaver setup` downloads this version's identify and cheat databases into the per-user data directory. `identify`, cheat baking, and `playlist` with a `.lpl` output need that data. Other commands work without it.
 
 A source build links native C libraries and needs **Rust 1.95+**, **CMake**, **Clang**, and a native compiler toolchain. The default `bundled-identify-data` feature lets the binary find identify and cheat data packaged beside it. The other Cargo features (`typescript-types`, `wasm-app`, `fuzzing`) serve this project's own type generation, WASM builds, and fuzz tests; they are not meant for external use.
 
@@ -101,7 +101,7 @@ rom-weaver probe --input game.chd --json
 
 A few commands and flags answer to more than one name: `rom-weaver weave --input ...` is a compatibility spelling of `patch apply` (`weave create`, `weave parse`, and `weave schema` manage weave recipes), `inspect` is an alias for `probe`, and `trim --untrim`/`--restore` for `trim --revert`. Format names have alternates too, so `--format 7zip` and `--format 7z` are the same. The [CLI guide](https://rom-weaver.com/docs/cli#alternate-names) lists them all.
 
-DCP patches rebuild a GD-ROM filesystem. DCP does not support `--expect-in`, `--expect-out`, `--patch-input-check`, or `--patch-output-check`. These guards fail before output is written, including for archive-wrapped patches. Matching a disc file's checksum still fails.
+DCP patches rebuild a GD-ROM filesystem. DCP does not support `--expect-in`, `--expect-out`, `--patch-input-check`, or `--patch-output-check`. These guards fail before output is written, including for archive-wrapped patches, and even when the disc file's checksum matches.
 
 The [CLI reference](https://rom-weaver.com/docs/cli) covers commands, shared flags, JSON output, and file permissions. [Supported formats](https://rom-weaver.com/docs/supported-formats) and [Install the CLI](https://rom-weaver.com/docs/install) cover capabilities and installation.
 

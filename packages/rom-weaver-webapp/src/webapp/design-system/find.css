@@ -64,6 +64,9 @@
   font-size: 0.8rem;
   color: var(--ink-3);
 }
+.rw-app .find-empty a {
+  color: var(--thread-text);
+}
 .rw-app .find-results {
   display: flex;
   flex-direction: column;

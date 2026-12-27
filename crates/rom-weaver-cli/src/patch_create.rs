@@ -377,11 +377,11 @@ impl CliApp {
             code_count = args.codes.len(),
             code_system = ?args.code_system,
             code_kind = %args.code_kind,
-            threads = %args.threads,
+            threads = %args.threading.threads,
             xdelta_secondary = %args.xdelta_secondary,
             "starting patch-create command"
         );
-        let base_context = self.context(args.threads);
+        let base_context = self.context(args.threading.threads);
         let probe_threads = base_context.single_thread_execution();
         if args.plan {
             return self.run_patch_create_plan(
@@ -1120,7 +1120,7 @@ impl CliApp {
         let modified_path = args.modified.clone().ok_or_else(|| {
             fail(
                 "validate",
-                "patch create requires --modified, --patch, or --code".to_string(),
+                "patch create requires --modified, --patch, --code, or --cheat".to_string(),
             )
         })?;
         Ok(PatchCreateModifiedSource {
@@ -1179,7 +1179,7 @@ impl CliApp {
             no_compress: true,
             output_header: Some(PatchApplyOutputHeaderMode::Keep),
             ignore_checksum_validation: args.ignore_checksum_validation,
-            threads: args.threads,
+            threads: args.threading.threads,
             ..PatchApplyCommand::with_defaults(args.original.clone(), args.patches.clone())
         };
         let mut report = self.run_plain_patch_apply(apply);

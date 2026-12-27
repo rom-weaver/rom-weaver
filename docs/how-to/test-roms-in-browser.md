@@ -69,13 +69,13 @@ Saturn games start with the 4 MB RAM expansion cartridge inserted, because some 
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/test-player-mobile-light.avif" width="1170" height="2314">
     <source type="image/avif" srcset="../screenshots/test-player-desktop-light.avif" width="1770" height="1489">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/test-player-mobile-light.webp" width="1170" height="2314">
-    <img src="../screenshots/test-player-desktop-light.webp" alt="Test player showing the HELLO WORLD homebrew ROM and its SHA-1 fingerprint in the light theme" width="1770" height="1489">
+    <img src="../screenshots/test-player-desktop-light.webp" alt="Emulator player showing the HELLO WORLD homebrew ROM and its SHA-1 fingerprint in the light theme" width="1770" height="1489">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/test-player-mobile-dark.avif" width="1170" height="2314">
     <source type="image/avif" srcset="../screenshots/test-player-desktop-dark.avif" width="1770" height="1489">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/test-player-mobile-dark.webp" width="1170" height="2314">
-    <img src="../screenshots/test-player-desktop-dark.webp" alt="Test player showing the HELLO WORLD homebrew ROM and its SHA-1 fingerprint in the dark theme" width="1770" height="1489">
+    <img src="../screenshots/test-player-desktop-dark.webp" alt="Emulator player showing the HELLO WORLD homebrew ROM and its SHA-1 fingerprint in the dark theme" width="1770" height="1489">
   </picture>
   <figcaption>The supplied homebrew ROM runs in the Emulator. The fingerprint identifies the file used for stored saves.</figcaption>
 </figure>
@@ -202,13 +202,13 @@ Export a save before you clear browser data or move to another browser.
 
 1. Load the ROM on the [ROM Emulator page](https://rom-weaver.com/rom-emulator).
 2. Create a save state from the player bar, or save inside the game.
-3. Open **Settings**, then select **Saves & storage**.
+3. Open **Settings**, then select **Saves & storage**. On a phone, open [**Menu** → **Storage**](browser-settings.md#open-a-section-on-a-phone).
 4. Find the ROM under **Emulator saves**.
 5. Select **Export** and keep the downloaded ZIP file.
 
 Restore the save in a browser that has the same ROM:
 
-1. Open **Settings**, then select **Saves & storage**.
+1. Open **Settings**, then select **Saves & storage**. On a phone, open [**Menu** → **Storage**](browser-settings.md#open-a-section-on-a-phone).
 2. Select **Import save**.
 3. Choose the exported rom-weaver ZIP file, then select **Import**.
 4. Confirm that the ROM name and SHA-1 appear under **Emulator saves**.
@@ -231,7 +231,7 @@ A stored PlayStation 2 card of the wrong size cannot be used. When a game starts
 
 To import a raw SRAM or save-state file:
 
-1. Open **Settings**, then select **Saves & storage**.
+1. Open **Settings**, then select **Saves & storage**. On a phone, open [**Menu** → **Storage**](browser-settings.md#open-a-section-on-a-phone).
 2. Select **Import save**.
 3. Choose the raw SRAM or save-state file.
 4. Select **SRAM** or **Save state**. For a save state, choose its slot.

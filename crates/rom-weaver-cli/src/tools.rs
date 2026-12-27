@@ -56,13 +56,13 @@ impl CliApp {
         trace!(
             input = %args.input.display(),
             parent = ?args.parent.as_ref().map(|path| path.display().to_string()),
-            threads = %args.threads,
+            threads = %args.threading.threads,
             "starting chd verify"
         );
         if let Some(report) = self.chd_verify_input_failure(&args) {
             return self.finish(command, report);
         }
-        let context = self.context(args.threads);
+        let context = self.context(args.threading.threads);
         self.emit_running(
             OperationLabel {
                 command,
@@ -139,14 +139,14 @@ impl CliApp {
                         OperationFamily::Patch,
                         Some("PPF".to_string()),
                         "validate",
-                        format!("PPF undo output and {label} resolve to the same file; choose a different --output path"),
+                        format!("patch undo output and {label} resolve to the same file; choose a different --output path"),
                         execution.clone(),
                     ),
                 );
             }
         }
 
-        let context = self.context(args.threads);
+        let context = self.context(args.threading.threads);
         let mut temp_paths = Vec::new();
         let report = self
             .prepare_and_undo_ppf(&args, &context, &mut temp_paths)
@@ -277,7 +277,7 @@ impl CliApp {
             for source in &sources {
                 if rom_weaver_core::paths_refer_to_same_file(source, destination) {
                     return Err(RomWeaverError::Validation(format!(
-                        "PPF undo output and source `{}` resolve to the same file; choose a different --output path",
+                        "patch undo output and source `{}` resolve to the same file; choose a different --output path",
                         source.display()
                     )));
                 }
@@ -352,6 +352,7 @@ impl CliApp {
                     ..compressed
                 });
             }
+            Self::append_report_warnings(&mut report, Self::report_warnings(&compressed));
             ready_output = staged_output;
             report.stage = "compress".to_string();
             report.label = format!(

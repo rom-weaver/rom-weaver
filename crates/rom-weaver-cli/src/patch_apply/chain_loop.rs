@@ -63,19 +63,6 @@ impl CliApp {
             self.apply_positioned_cheat_stage(&mut inputs, &mut state, index)?;
             let step = self.select_chain_step(&mut inputs, &mut state, index, apply_step)?;
             self.transition_chain_step_input(&mut inputs, &mut state, &step)?;
-            if index + 1 == steps.len()
-                && let Some(check) = inputs.check_code_input
-            {
-                check(&state.current_input).map_err(|error| {
-                    Box::new(OperationReport::failed_with_error(
-                        OperationFamily::Patch,
-                        None,
-                        "validate",
-                        error,
-                        inputs.context.single_thread_execution(),
-                    ))
-                })?;
-            }
             let is_last = state.stage_index + 1 == state.patch_count;
             let apply_output = Self::chain_step_apply_output(&mut inputs, &step, is_last)?;
             self.emit_running(

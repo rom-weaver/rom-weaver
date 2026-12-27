@@ -44,6 +44,7 @@ vi.mock("../../src/platform/browser/browser-runtime-warmup.ts", () => ({
 }));
 vi.mock("../../src/platform/browser/identify-packs.ts", () => ({
   IdentifyDataUnavailableError,
+  loadIdentifyHackLinks: async () => undefined,
   loadIdentifyPackSelection: mocks.loadIdentifyPackSelection,
 }));
 vi.mock("../../src/lib/runtime/wasm-command-runtime.ts", () => ({
@@ -80,6 +81,7 @@ describe("browser ingest and identify API", () => {
       checksumAlgorithms: ["md5"],
       identify: true,
       identifyAllRomEntries: true,
+      includeHackLinks: true,
       interactiveSelectionEnabled: false,
       preserveNestedFormats: ["pbp"],
       splitBin: false,
@@ -91,6 +93,7 @@ describe("browser ingest and identify API", () => {
       fileName: "game.gba",
       identify: true,
       identifyAllRomEntries: true,
+      includeHackLinks: true,
       interactiveSelectionEnabled: false,
       preserveNestedFormats: ["pbp"],
       splitBin: false,

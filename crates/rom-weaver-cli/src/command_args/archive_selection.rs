@@ -13,6 +13,7 @@ pub struct ArchiveSelectionArgs {
         arg(
             short = 's',
             long = "select",
+            value_name = "GLOB",
             help = SELECT_HELP
         )
     )]
