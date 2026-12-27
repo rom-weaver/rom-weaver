@@ -461,7 +461,7 @@ impl CliApp {
         // cancelled run keeps the original.
         let staged_output = match StagedOutput::new(&create_output) {
             Ok(staged_output) => staged_output,
-            Err(error) => return self.finish("patch-create", create_failed(error)),
+            Err(error) => return create_failed(error),
         };
         let mut format_options =
             solid_options.or(args.ppf_undo.then_some(PatchCreateFormatOptions::PpfUndo));

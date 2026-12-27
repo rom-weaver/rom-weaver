@@ -90,6 +90,31 @@ describe("the navigation both layouts share", () => {
     expect(onSelectTab).toHaveBeenCalledWith("creator");
   });
 
+  it("shows an entry page's row right after the tab it follows, and marks it", () => {
+    const convertSave = {
+      after: "test",
+      href: "/convert-save",
+      icon: <svg aria-hidden="true" />,
+      id: "convert-save",
+      label: "Convert save",
+    } satisfies WorkflowEntryLink;
+    const { container } = render(
+      withSettings(
+        <Masthead {...mastheadProps} currentEntry="convert-save" currentTab="test" entryLinks={[convertSave]} />,
+      ),
+    );
+    for (const nav of Object.values(navs(container))) {
+      const rows = [...nav.querySelectorAll<HTMLElement>(".nav-row")];
+      const row = rowNamed(nav, "Convert save");
+      expect(rows.indexOf(row)).toBe(rows.indexOf(rowNamed(nav, "Test")) + 1);
+      expect(row.closest("fieldset")).toBe(rowNamed(nav, "Test").closest("fieldset"));
+      expect(row.getAttribute("aria-current")).toBe("page");
+      expect(nav.querySelectorAll("[aria-current='page']")).toHaveLength(1);
+      // Nothing is left to file under Cheats.
+      expect([...nav.querySelectorAll("legend")].map((legend) => legend.textContent)).not.toContain("Cheats");
+    }
+  });
+
   it("closes the phone Menu when leaving a cheats page for the view it opens", () => {
     const { container, rerender } = render(withSettings(<Masthead {...mastheadProps} currentEntry="apply-cheats" />));
     const menu = container.querySelector(".dock-menu") as HTMLButtonElement;
