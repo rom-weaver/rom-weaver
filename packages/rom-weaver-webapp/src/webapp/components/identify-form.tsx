@@ -462,8 +462,9 @@ const ExpectedRomStep = ({
             identification={lookup.result?.identification}
             onRemove={lookup.clear}
             removeLabel="Clear the expected ROM"
-          />
-          <IdentifyHackLinks matches={lookup.result?.identification.matches ?? []} />
+          >
+            <IdentifyHackLinks matches={lookup.result?.identification.matches ?? []} />
+          </RomExpectationCard>
           {cheatIdentity ? <IdentifyCheatInspection identity={cheatIdentity} /> : null}
           <RomSearch key={searchKey} idPrefix={containerId} localizer={localizer} lookup={lookup} variant="compact" />
         </>

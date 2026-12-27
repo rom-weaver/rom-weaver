@@ -1,4 +1,13 @@
-import { Fragment, type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { identifyMatchCountLabel } from "../../../../presentation/identify-status.ts";
 import { uniqueIdentifyDisplayNames } from "../../../../presentation/identify-title.ts";
 import type { ParsedWeaveChecks } from "../../../../types/weave.ts";
@@ -290,12 +299,15 @@ const ExpectedChecks = ({ expectation, identification }: ExpectationIdentityProp
  * both header forms show one expected group for each form.
  */
 const RomExpectationCard = ({
+  children,
   expectation,
   id = "rom-weaver-weave-rom-expectation",
   identification,
   onRemove,
   removeLabel,
 }: ExpectationIdentityProps & {
+  /** Further card sections, under Checks. */
+  children?: ReactNode;
   /** Owner-scoped element id: the apply and identify panels stay mounted side by side. */
   id?: string;
   onRemove?: () => void;
@@ -332,6 +344,7 @@ const RomExpectationCard = ({
         >
           <ExpectedChecks expectation={expectation} identification={identification} />
         </ChecksumList>
+        {children}
       </FileCard>
     </div>
   );
