@@ -16,6 +16,7 @@ import {
   Repeat,
   RotateCcw,
   Save as SaveIcon,
+  SaveAll,
   ScanSearch,
   Scissors,
   Spool,
@@ -47,7 +48,7 @@ import { StartOverProvider } from "../public/react/components/ds/start-over.tsx"
 import { resetApplySessionOverrides } from "../public/react/use-apply-download-orchestration.ts";
 import { notifyGuidedSampleView } from "../public/react/guided-sample-start.ts";
 import { requestEmulatorStartFromUserAction } from "../public/react/emulator-audio-context.ts";
-import type { PageFileDrop } from "../public/react/public-types.ts";
+import type { LinkedRom, PageFileDrop } from "../public/react/public-types.ts";
 // Deliberately NOT the ../public/react/index.tsx barrel: that barrel re-exports
 // every workflow form, so a static import of it pulls all four route chunks
 // back into the entry and defeats the split below.
@@ -249,7 +250,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
   },
 ];
 
-const CHEAT_ENTRY_LINKS: WorkflowEntryLink[] = [
+const ENTRY_LINKS: WorkflowEntryLink[] = [
   { href: "apply-cheats", icon: <WandSparkles aria-hidden="true" />, id: "apply-cheats", label: "Apply cheats" },
   {
     href: "create-rom-cheat-patch",
@@ -257,9 +258,16 @@ const CHEAT_ENTRY_LINKS: WorkflowEntryLink[] = [
     id: "create-rom-cheat-patch",
     label: "Create cheat patch",
   },
+  {
+    after: "convert",
+    href: "convert-save",
+    icon: <SaveAll aria-hidden="true" />,
+    id: "convert-save",
+    label: "Convert save",
+  },
 ];
-const resolveCheatEntryLinks = (baseUrl: string) =>
-  CHEAT_ENTRY_LINKS.map((link) => ({ ...link, href: appPathHref(link.href, baseUrl) }));
+const resolveEntryLinks = (baseUrl: string) =>
+  ENTRY_LINKS.map((link) => ({ ...link, href: appPathHref(link.href, baseUrl) }));
 
 // Alpha tabs come from ALPHA_WORKFLOW_VIEWS, the set selectView gates on. Beta tabs are open to everyone and only show a chip.
 const WORKFLOW_TABS: WorkflowTab[] = WORKFLOW_TAB_ITEMS.map((tab) => ({
@@ -670,7 +678,7 @@ function WebappRoot({
     };
   }, [cancelFileRouting]);
   const enqueuePageDrop = useCallback(
-    (view: WebappView, files: File[], requestedFormat?: string) =>
+    (view: WebappView, files: File[], requestedFormat?: string, linkedRom?: LinkedRom) =>
       new Promise<void>((resolve) => {
         pageDropIdRef.current += 1;
         const id = pageDropIdRef.current;
@@ -680,7 +688,10 @@ function WebappRoot({
           setPageDrops((previous) => previous.filter((entry) => entry.drop.id !== id));
           resolve();
         };
-        setPageDrops((previous) => [...previous, { view, drop: { files, id, onConsumed, requestedFormat } }]);
+        setPageDrops((previous) => [
+          ...previous,
+          { view, drop: { files, id, linkedRom, onConsumed, requestedFormat } },
+        ]);
       }),
     [],
   );
@@ -793,7 +804,7 @@ function WebappRoot({
     [resolvedAssetBaseUrl],
   );
 
-  const mastheadEntryLinks = useMemo(() => resolveCheatEntryLinks(resolvedAssetBaseUrl), [resolvedAssetBaseUrl]);
+  const mastheadEntryLinks = useMemo(() => resolveEntryLinks(resolvedAssetBaseUrl), [resolvedAssetBaseUrl]);
 
   // The settings console draws its own copy of the phone dock: a modal makes the real one inert.
   const dockTabs = useMemo(() => mastheadTabs.filter((tab) => tab.dock && !tab.alpha), [mastheadTabs]);
@@ -849,6 +860,29 @@ function WebappRoot({
       void enqueuePageDrop(sessionView, files);
     },
     [actions, cancelFileRouting, enqueuePageDrop, urlSession?.request?.kind],
+  );
+  const leaveOutLinkedRomRef = useRef<() => void>(() => undefined);
+  // A `?rom=`/`?patch=` link can take minutes. Files the visitor dropped meanwhile go first, and their ROM stays.
+  const deliverLinkedFiles = useCallback(
+    async (files: File[]) => {
+      const request = urlSession?.request;
+      if (request?.kind !== "direct") {
+        deliverUrlSessionFiles(files);
+        return;
+      }
+      let earlier: Promise<void> | undefined;
+      while (earlier !== routingQueueRef.current) {
+        earlier = routingQueueRef.current;
+        await earlier.catch(() => undefined);
+      }
+      actions.onSelectView("patcher");
+      cancelFileRouting();
+      const [rom] = files;
+      const linkedRom =
+        request.romUrl && rom ? { file: rom, onLeftOut: () => leaveOutLinkedRomRef.current() } : undefined;
+      await enqueuePageDrop("patcher", files, undefined, linkedRom);
+    },
+    [actions, cancelFileRouting, deliverUrlSessionFiles, enqueuePageDrop, urlSession?.request],
   );
   // Hands a routed drop to its workflow exactly like a page-level drop on that tab.
   const deliverDrop = useCallback(
@@ -1021,9 +1055,10 @@ function WebappRoot({
   const [weaveSession, setWeaveSession] = useState<WeaveApplySession | null>(null);
   const urlSessionBoot = useUrlSessionBoot(
     notFound ? null : (urlSession?.request ?? null),
-    deliverUrlSessionFiles,
+    (files) => void deliverLinkedFiles(files),
     setWeaveSession,
   );
+  leaveOutLinkedRomRef.current = urlSessionBoot.leaveOutRom;
 
   useEffect(() => {
     setVisitedViews((previous) => (previous.includes(state.currentView) ? previous : [...previous, state.currentView]));
@@ -1304,7 +1339,11 @@ function WebappRoot({
                 open={updateReadyOpen}
               />
             ) : null}
-            <UrlSessionBanner onRetry={urlSessionBoot.retry} state={urlSessionBoot.state} />
+            <UrlSessionBanner
+              onDismiss={urlSessionBoot.dismissRomLeftOut}
+              onRetry={urlSessionBoot.retry}
+              state={urlSessionBoot.state}
+            />
             <PausedGameBanner active={state.currentView !== "test"} onOpenTest={() => handleSelectTab("test")} />
             <ActivityWakeLock pageHasPendingChanges={pageHasPendingChanges} />
             <SupportPrompt />
@@ -1413,6 +1452,7 @@ function WebappRoot({
                   {workflowPanel(
                     "convert",
                     <ConvertRouteForm
+                      entry={workflowEntry === "convert-save" ? "saves" : undefined}
                       onSessionChange={actions.onConvertSessionChange}
                       onUseFilesInCreate={(files) => deliverDrop("creator", files)}
                       pageDrop={pageDropFor("convert")}

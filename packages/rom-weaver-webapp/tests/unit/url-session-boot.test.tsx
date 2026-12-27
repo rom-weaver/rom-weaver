@@ -98,6 +98,18 @@ describe("useUrlSessionBoot", () => {
     expect(fetchRemoteFiles).toHaveBeenCalledTimes(2);
   });
 
+  it("deletes only the link's ROM when the visitor's ROM is kept, and says so until dismissed", async () => {
+    const [rom, patch] = [fetched("game.nes"), fetched("patch.ips")];
+    fetchRemoteFiles.mockResolvedValue([rom, patch]);
+    const { result } = renderHook(() => useUrlSessionBoot(requestDirect, () => result.current.leaveOutRom()));
+    await waitFor(() => expect(result.current.state).toMatchObject({ phase: "done", romLeftOut: true }));
+
+    expect(rom.cleanup).toHaveBeenCalledOnce();
+    expect(patch.cleanup).not.toHaveBeenCalled();
+    act(() => result.current.dismissRomLeftOut());
+    expect(result.current.state).toMatchObject({ phase: "done", romLeftOut: false });
+  });
+
   it("loads weaves, forwards names and progress, and suffixes session keys on retry", async () => {
     const files = [new File(["rom"], "game.nes"), new File(["patch"], "patch.ips")];
     const cleanup = vi.fn(async () => undefined);

@@ -5,6 +5,8 @@ type OfflineInstallCounts = {
   cachedBytes: number;
   cachedFiles?: number;
   fileTail?: OfflineInstallTail;
+  /** Files' worth of downloads not yet in `cachedFiles`, such as 0.5 for one file half downloaded. */
+  partialFiles?: number;
   totalBytes: number;
   totalFiles?: number;
 };
@@ -27,17 +29,18 @@ const FILE_PACED_TAIL_START = 0.9;
 /**
  * Whole percent of an incomplete install, capped at 99; null when no total is known.
  * Paced by `installFraction` until `fileTail` is set.
- * Then paced by files cached since the tail began, never ahead of `installFraction`.
+ * Then paced by files cached since the tail began, plus `partialFiles` so one large download still moves it,
+ * never ahead of `installFraction`.
  * Entry counts are the fallback without a byte total.
  */
 const offlineInstallPercent = (counts: OfflineInstallCounts) => {
-  const { cachedFiles = 0, fileTail, totalBytes, totalFiles = 0 } = counts;
+  const { cachedFiles = 0, fileTail, partialFiles = 0, totalBytes, totalFiles = 0 } = counts;
   const wholePercent = (fraction: number) => Math.min(99, Math.floor(fraction * 100));
   if (totalBytes <= 0) return totalFiles > 0 ? wholePercent(cachedFiles / totalFiles) : null;
   const weightFraction = installFraction(counts);
   const tailFiles = totalFiles - (fileTail?.cachedFiles ?? totalFiles);
   if (!fileTail || tailFiles <= 0) return wholePercent(weightFraction);
-  const tailFileFraction = Math.max(0, cachedFiles - fileTail.cachedFiles) / tailFiles;
+  const tailFileFraction = Math.max(0, cachedFiles + partialFiles - fileTail.cachedFiles) / tailFiles;
   return wholePercent(Math.min(weightFraction, fileTail.fraction + (1 - fileTail.fraction) * tailFileFraction));
 };
 

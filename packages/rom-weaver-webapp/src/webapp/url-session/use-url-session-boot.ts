@@ -19,6 +19,8 @@ type UrlSessionBootState = {
   weaveName: string;
   errorKind: RemoteFetchErrorKind | null;
   errorDetail: string;
+  /** The visitor added a ROM of their own meanwhile, so the link's ROM was not used. */
+  romLeftOut?: boolean;
 };
 
 const IDLE_STATE: UrlSessionBootState = {
@@ -41,13 +43,20 @@ function useUrlSessionBoot(
   request: UrlSessionRequest | null,
   deliverFiles: (files: File[]) => void,
   onWeaveSession?: (session: WeaveApplySession) => void,
-): { state: UrlSessionBootState; retry: () => void } {
+): {
+  state: UrlSessionBootState;
+  retry: () => void;
+  /** Call this when the form kept the visitor's ROM instead of the link's. */
+  leaveOutRom: () => void;
+  dismissRomLeftOut: () => void;
+} {
   const [state, setState] = useState<UrlSessionBootState>(IDLE_STATE);
   const [attempt, setAttempt] = useState(0);
   const deliverRef = useRef(deliverFiles);
   deliverRef.current = deliverFiles;
   const weaveSessionRef = useRef(onWeaveSession);
   weaveSessionRef.current = onWeaveSession;
+  const releaseRomRef = useRef<(() => Promise<void>) | undefined>(undefined);
 
   useEffect(() => {
     if (!request) return undefined;
@@ -92,6 +101,7 @@ function useUrlSessionBoot(
           await cleanupSessionFiles();
           return;
         }
+        releaseRomRef.current = request.romUrl ? files[0]?.cleanup : undefined;
         // One delivery preserves patch order through the drop router.
         deliverRef.current(files.map((entry) => entry.file));
       });
@@ -147,7 +157,14 @@ function useUrlSessionBoot(
   }, [attempt, request]);
 
   const retry = useCallback(() => setAttempt((previous) => previous + 1), []);
-  return { retry, state };
+  const leaveOutRom = useCallback(() => {
+    logger.info("the visitor added a ROM meanwhile, so the link's ROM is left out");
+    setState((previous) => ({ ...previous, romLeftOut: true }));
+    void releaseRomRef.current?.();
+    releaseRomRef.current = undefined;
+  }, []);
+  const dismissRomLeftOut = useCallback(() => setState((previous) => ({ ...previous, romLeftOut: false })), []);
+  return { dismissRomLeftOut, leaveOutRom, retry, state };
 }
 
 export type { UrlSessionBootState };

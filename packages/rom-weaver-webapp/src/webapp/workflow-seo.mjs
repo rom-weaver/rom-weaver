@@ -30,7 +30,7 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
   }),
   convert: Object.freeze({
     description:
-      "Convert ISO or BIN/CUE to CHD, ISO to RVZ, or CHD, RVZ, Z3DS, and archives back to raw files in one step, locally in your browser. No uploads.",
+      "Convert ISO or BIN/CUE to CHD, ISO to RVZ, or CHD, RVZ, Z3DS, and archives back to raw files, plus game saves, locally in your browser. No uploads.",
     slug: "convert-files",
     title: `Convert ROMs online: CHD, RVZ, ISO & Z3DS | ${SITE_NAME}`,
   }),
@@ -105,6 +105,13 @@ const WORKFLOW_ENTRY_ROUTES = Object.freeze({
     title: `Create ROM patches from cheat codes online | ${SITE_NAME}`,
     description:
       "Create a ROM patch from supported cheat codes locally in your browser. Choose a patch format and download the patch without uploading your ROM.",
+  }),
+  "convert-save": Object.freeze({
+    slug: "convert-save",
+    view: "convert",
+    title: `Convert game saves online: SAV, SRM, DSV | ${SITE_NAME}`,
+    description:
+      "Convert game saves between emulator and flashcart formats, such as DSV, SPS, SRM, and SAV, or change a save's size, locally in your browser. No uploads.",
   }),
 });
 

@@ -34,6 +34,7 @@ mod render;
 #[cfg(not(target_arch = "wasm32"))]
 mod rom_test;
 mod save_command;
+mod save_convert;
 #[cfg(not(target_arch = "wasm32"))]
 mod stdout_output;
 #[cfg(not(target_arch = "wasm32"))]
@@ -75,7 +76,7 @@ use rom_weaver_core::{
     OperationFamily, OperationReport, OperationStatus, PatchApplyRequest, PatchCheckScopes,
     PatchChecksumValidation, PatchCreateFormatOptions, PatchCreateRequest, PatchEndpointSelection,
     PatchValidateRequest, ProgressEvent, ProgressSink, PromptCandidate, Result, RomWeaverError,
-    Selection, SelectionList, SelectionMatcher, SelectionPrompter, SolidPatchMetadata,
+    SaveLayout, Selection, SelectionList, SelectionMatcher, SelectionPrompter, SolidPatchMetadata,
     StagedOutput, ThreadBudget, ThreadCapability, ThreadExecution, UnsupportedOp,
     ValidationCodeError, XdeltaSecondaryMode, check_output_available, detect_disc_sheet,
     discard_in_progress_output, emit_variant_plan, ensure_output_available,
@@ -365,9 +366,9 @@ for when you want to override that."
     #[cfg(not(target_arch = "wasm32"))]
     #[cfg_attr(feature = "typescript-types", ts(skip))]
     #[command(
-        about = "Turn a ROM, disc image, or archive into another format",
+        about = "Turn a ROM, disc image, archive, or patch into another format",
         long_about = "\
-Turn a ROM, disc image, or archive into another format in one step.
+Turn a ROM, disc image, archive, or patch into another format in one step.
 
 The format comes from the --output extension:
 
@@ -384,6 +385,10 @@ Formats that can be written: zip, 7z, chd, rvz, z3ds, and the uncompressed form
 of what is inside, such as .iso, .gcm, .cue, .gdi, .cci, .z64, or .xiso. A
 conversion that makes no sense, such as a cartridge ROM to .chd or .iso, stops
 with the formats that file can become.
+
+A patch converts to another patch format when you pass the ROM it was made for:
+
+  rom-weaver convert hack.ips --original game.sfc -o hack.bps
 
 --codec, --level, and --rvz-block-size work as they do for `compress`."
     )]
@@ -839,6 +844,24 @@ pub enum SaveCommands {
         command(about = "Print the generic field schema for a supported game save")
     )]
     ExportSchema(SaveExportSchemaCommand),
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        command(
+            about = "Convert a save between emulator and flashcart layouts",
+            long_about = "\
+Convert a save between emulator and flashcart layouts, without changing the
+game's data.
+
+  rom-weaver save convert game.dsv --format raw
+  rom-weaver save convert game.sav --format raw --size 512K
+  rom-weaver save convert game.eep game.mpk --format n64-srm
+  rom-weaver save convert game.srm --format n64-files --output saves
+
+The source layout is detected. Converting to a layout with a header writes a new
+header. Pass the original file as --template to get its exact bytes back."
+        )
+    )]
+    Convert(SaveConvertCommand),
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -2070,6 +2093,8 @@ mod compress_trim_batch;
 mod convert_command;
 #[cfg(not(target_arch = "wasm32"))]
 mod convert_iso;
+#[cfg(not(target_arch = "wasm32"))]
+mod convert_patch;
 
 // Pure planning (no threads/fs), so it compiles on wasm too - the browser calls `plan-extract-batch`
 // to schedule its multi-worker pool with the same Rust policy the native executor uses.
@@ -2180,9 +2205,9 @@ pub use command_args::{
     PATCH_APPLY_AFTER_HELP, PATCH_APPLY_AFTER_LONG_HELP, PATCH_APPLY_HELP_TEMPLATE,
     PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCreateCommand, PatchValidateCommand,
     PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand, RenameCommand,
-    SaveCreateCommand, SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand,
-    SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, SetupCommand, TransferMode,
-    TrimCommand, WeaveCreateCommand, WeaveCreatePatchSpec, WeaveParseCommand,
+    SaveConvertCommand, SaveCreateCommand, SaveExportSchemaCommand, SaveGetCommand,
+    SaveIdentifyCommand, SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, SetupCommand,
+    TransferMode, TrimCommand, WeaveCreateCommand, WeaveCreatePatchSpec, WeaveParseCommand,
 };
 
 mod expect_tokens;

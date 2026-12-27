@@ -585,6 +585,43 @@ describe("offline warm-up (service worker side)", () => {
     for (const progress of tailStates) expect(progress).toHaveProperty("fileTail");
   });
 
+  it("moves the percentage while a large file downloads past 90%", async () => {
+    // big.js is still arriving when the install crosses 90% of its weight, with both files left to cache.
+    const body = {
+      version: EMULATORJS_VERSION,
+      files: [
+        { path: "big.js", sizeBytes: 19 * MIB },
+        { path: "small.js", sizeBytes: MIB },
+      ],
+    };
+    const fetcher = vi.fn(async (input: Request | string) => {
+      const url = typeof input === "string" ? input : input.url;
+      if (url.endsWith("emulatorjs/manifest.json")) return Response.json(body);
+      let left = url.endsWith("big.js") ? 76 : 4;
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          async pull(controller) {
+            // Yield a task so each chunk gets its own progress report.
+            await new Promise((resolve) => setTimeout(resolve, 1));
+            controller.enqueue(new Uint8Array(MIB / 4));
+            left -= 1;
+            if (left === 0) controller.close();
+          },
+        }),
+      );
+    });
+    const warmup = await createWarmup(fetcher, { emulatorJsBatchSize: 1, identifyOptionalGroups: [] });
+    const sent: WarmupProgress[] = [];
+    while (!sent.at(-1)?.ready) sent.push(await warmup.runNextUnit((progress) => sent.push(progress)));
+    const percents = sent.map((progress) => offlineInstallPercent(progress) ?? -1);
+    expect(percents).toEqual([...percents].sort((left, right) => left - right));
+    const duringBigFile = sent
+      .filter((progress) => progress.unit === "emulatorjs:big.js" && progress.fileTail)
+      .filter((progress) => (progress.unitLoadedBytes ?? 0) < 19 * MIB)
+      .map((progress) => offlineInstallPercent(progress));
+    expect(new Set(duringBigFile).size).toBeGreaterThan(2);
+  });
+
   it("cannot finish offline preparation while app files remain missing", async () => {
     let appReady = false;
     const warmup = await createWarmup(createFetcher(), {

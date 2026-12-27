@@ -10,7 +10,7 @@ import type { WhatsNewPageProps } from "./whats-new-page.tsx";
 import type { WebappView } from "./webapp-state-types.ts";
 import type { ChecksumFormProps } from "./components/checksum-form.tsx";
 import type { CompressFormProps } from "./components/compress-form.tsx";
-import type { ConvertFormProps } from "./components/convert-form.tsx";
+import type { ConvertToolProps } from "./components/convert-tool.tsx";
 import type { ExtractFormProps } from "./components/extract-form.tsx";
 
 /**
@@ -25,7 +25,7 @@ type WorkflowRouteProps = {
   creator: CreatePatchFormProps;
   checksum: ChecksumFormProps;
   compress: CompressFormProps;
-  convert: ConvertFormProps;
+  convert: ConvertToolProps;
   docs: {
     active: boolean;
     onConvertFiles?: (files: File[]) => Promise<void>;
@@ -124,7 +124,7 @@ const CompressRoute = createWorkflowRoute("compress", () =>
   import("./components/compress-form.tsx").then((module) => ({ default: module.CompressForm })),
 );
 const ConvertRoute = createWorkflowRoute("convert", () =>
-  import("./components/convert-form.tsx").then((module) => ({ default: module.ConvertForm })),
+  import("./components/convert-tool.tsx").then((module) => ({ default: module.ConvertTool })),
 );
 const IdentifyRoute = createWorkflowRoute("identify", () =>
   import("./components/identify-form.tsx").then((module) => ({ default: module.IdentifyForm })),

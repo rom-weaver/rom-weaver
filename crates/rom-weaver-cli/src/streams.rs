@@ -10,7 +10,7 @@ use std::{
 };
 
 use rom_weaver_core::{
-    OperationStatus, ProgressEvent, ProgressSink, SelectionPrompter, copy_cancelable,
+    OperationStatus, ProgressEvent, ProgressSink, SaveLayout, SelectionPrompter, copy_cancelable,
     process_cancellation_token,
 };
 use tracing::trace;
@@ -56,7 +56,13 @@ pub(crate) fn decorate(command: clap::Command) -> clap::Command {
                 .mut_subcommand("repair", decorate_output)
         })
         .mut_subcommand("save", |command| {
-            command.mut_subcommand("set", decorate_output)
+            command
+                .mut_subcommand("set", decorate_output)
+                .mut_subcommand("convert", |command| {
+                    command.mut_arg("output", |arg| {
+                        arg.help("Where to write the converted save, or - for stdout; a folder for n64-files [default: beside the input]")
+                    })
+                })
         })
         .mut_subcommand("tools", |command| {
             command.mut_subcommand("ppf-undo", decorate_output)
@@ -95,6 +101,9 @@ fn stdout_requested(command: &Commands) -> bool {
         }
         Commands::Trim(args) => args.output.as_deref() == Some(Path::new("-")),
         Commands::Save(SaveCommands::Set(args)) => args.output.as_deref() == Some(Path::new("-")),
+        Commands::Save(SaveCommands::Convert(args)) => {
+            args.output.as_deref() == Some(Path::new("-"))
+        }
         Commands::Patch(PatchCommands::Undo(args)) => args.output == Path::new("-"),
         Commands::Header(HeaderCommands::Remove(args)) => args.output == Path::new("-"),
         Commands::Header(HeaderCommands::Add(args)) => args.output == Path::new("-"),
@@ -272,6 +281,11 @@ fn validate(command: &Commands, options: &RunCommandOptions, name: Option<&str>)
         Commands::Save(SaveCommands::Set(args)) if args.dry_run => {
             return Err(invalid("output - cannot be combined with --dry-run"));
         }
+        Commands::Save(SaveCommands::Convert(args)) if args.format == SaveLayout::N64Files => {
+            return Err(invalid(
+                "n64-files writes several files; output - takes one",
+            ));
+        }
         _ => {}
     }
     Ok(())
@@ -349,6 +363,10 @@ fn run_staged(
         Commands::Header(HeaderCommands::Repair(args)) => args.output = payload.clone(),
         Commands::Save(SaveCommands::Set(args)) => {
             unchanged_save = Some(args.input.clone());
+            args.output = Some(payload.clone());
+            fallback = Some(payload.clone());
+        }
+        Commands::Save(SaveCommands::Convert(args)) => {
             args.output = Some(payload.clone());
             fallback = Some(payload.clone());
         }
@@ -558,6 +576,7 @@ impl ProgressSink for BinaryProgressSink {
                     | "patch-create"
                     | "trim"
                     | "save-set"
+                    | "save-convert"
                     | "patch-undo"
                     | "header-remove"
                     | "header-add"

@@ -127,7 +127,7 @@ const TOOL_FIND_DETAILS: Record<string, { flags?: string; hint: MessageId; keywo
   },
   convert: {
     hint: "ui.hero.convertDescription",
-    keywords: "convert decompress extract raw disc image CHD RVZ Z3DS ISO BIN CUE",
+    keywords: "convert decompress extract raw disc image CHD RVZ Z3DS ISO BIN CUE save saves SAV SRM DSV flashcart",
   },
   creator: {
     hint: "ui.hero.createDescription",

@@ -90,6 +90,9 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/convert-files-browser": {
     tools: [{ labelId: "ui.docs.toolConvert", view: "convert" }],
   },
+  "docs/convert-game-saves-browser": {
+    tools: [{ entry: "convert-save", labelId: "ui.docs.toolConvertSave", view: "convert" }],
+  },
   "docs/convert-roms-browser": {
     tools: [{ labelId: "ui.docs.toolCompress", view: "compress" }],
   },
