@@ -252,8 +252,8 @@ beside the first disc, where the game is the disc name without its number.
 
 A .zip --output holds the playlist and its discs, with the files each .cue,
 .gdi, .ccd, or .mds needs, and a same-named LibCrypt .sbi. A folder --output
-(ending in `/`, or without an extension) holds the same files, and the discs
-move into it unless --compress, --mode copy, or --mode hardlink is given. --layout
+(ending in `/`, or without an extension) holds the same files. The discs are
+copied into it; --mode move moves them and --mode hardlink links them. --layout
 arranges both for a frontend, --rename names the discs `<game> (Disc N)` keeping
 each disc's number, and --compress compresses each disc, to RVZ for GameCube and Wii and to CHD for
 other discs:
@@ -335,7 +335,9 @@ List the cheat database's entries for a ROM.
 cheat-database directory, matches the game by checksum and then by title, and
 prints every cheat with whether it can be baked into the ROM.
 
-To use a cheat, bake it: `patch create --code`, then `patch apply`."
+To use a cheat, bake it: `patch create --code`, then `patch apply`.",
+            subcommand_required = true,
+            arg_required_else_help = true
         )
     )]
     // Boxed like the other large command structs so `CliCommand`'s flattened
@@ -2196,18 +2198,19 @@ mod command_args;
 #[cfg(not(target_arch = "wasm32"))]
 pub use command_args::ConvertCommand;
 pub use command_args::{
-    ArchiveSelectionArgs, ChdVerifyCommand, CheatAction, CheatCommand, CheatSelectionArgs,
-    ChecksumCommand, CompressCommand, ExtractCommand, HeaderAddCommand, HeaderRemoveCommand,
-    HeaderRepairCommand, IdentifyCommand, IdentifyDatabaseCommands, IdentifyDatabaseDirCommand,
-    IdentifyDatabaseGroupCommand, IdentifyDatabaseImportCommand, IdentifyDatabaseInstallCommand,
-    IdentifyDatabaseSystemCommand, IdentifyDatabaseUpdateCommand, IdentifySubcommands,
-    IngestCommand, LplCommand, LplOptions, Msu1Command, N64ByteOrderCommand, PATCH_APPLY_ABOUT,
-    PATCH_APPLY_AFTER_HELP, PATCH_APPLY_AFTER_LONG_HELP, PATCH_APPLY_HELP_TEMPLATE,
-    PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCreateCommand, PatchValidateCommand,
-    PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand, RenameCommand,
-    SaveConvertCommand, SaveCreateCommand, SaveExportSchemaCommand, SaveGetCommand,
-    SaveIdentifyCommand, SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, SetupCommand,
-    TransferMode, TrimCommand, WeaveCreateCommand, WeaveCreatePatchSpec, WeaveParseCommand,
+    ArchiveSelectionArgs, ChdVerifyCommand, CheatAction, CheatCommand, CheatListArgs,
+    CheatSelectionArgs, CheatSubcommand, ChecksumCommand, CompressCommand, ExtractCommand,
+    HeaderAddCommand, HeaderRemoveCommand, HeaderRepairCommand, IdentifyCommand,
+    IdentifyDatabaseCommands, IdentifyDatabaseDirCommand, IdentifyDatabaseGroupCommand,
+    IdentifyDatabaseImportCommand, IdentifyDatabaseInstallCommand, IdentifyDatabaseSystemCommand,
+    IdentifyDatabaseUpdateCommand, IdentifySubcommands, IngestCommand, LplCommand, LplOptions,
+    Msu1Command, N64ByteOrderCommand, PATCH_APPLY_ABOUT, PATCH_APPLY_AFTER_HELP,
+    PATCH_APPLY_AFTER_LONG_HELP, PATCH_APPLY_HELP_TEMPLATE, PATCH_APPLY_LONG_ABOUT,
+    PatchApplyCommand, PatchCreateCommand, PatchValidateCommand, PlanExtractBatchCommand,
+    PlaylistCommand, PpfUndoCommand, ProbeCommand, RenameCommand, SaveConvertCommand,
+    SaveCreateCommand, SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand,
+    SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, SetupCommand, TransferMode,
+    TrimCommand, WeaveCreateCommand, WeaveCreatePatchSpec, WeaveParseCommand,
 };
 
 mod expect_tokens;

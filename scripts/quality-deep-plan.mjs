@@ -11,7 +11,7 @@ const SCHEDULED_HALVES = { "0 8 * * 3": 0, "0 8 * * 4": 1 };
 
 // The rotating lanes are too large for one week on a 20-runner pool, so each
 // weekly run takes every ROTATION_WEEKS-th shard and the next week moves on.
-export const ROTATION_WEEKS = 8;
+export const ROTATION_WEEKS = 11;
 const ROTATING_SHARD_COUNTS = { wide: 240, webapp: 64 };
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -68,8 +68,11 @@ export function planDeepMutation({ eventName = "", mutationShard = "", schedule 
   return shards;
 }
 
-/** Shards of a rotating lane for `selection`: a week number from 0, or `current`. */
-export function planRotation(lane, { selection = "current", now = Date.now() } = {}) {
+/**
+ * Shards of a rotating lane for `selection`: a week number from 0, or `current`.
+ * `sample` keeps that many of them, spread out so a short run still reaches every crate.
+ */
+export function planRotation(lane, { selection = "current", sample = "", now = Date.now() } = {}) {
   const count = ROTATING_SHARD_COUNTS[lane];
   if (!count) throw new Error(`Unknown rotating mutation lane "${lane}"`);
   let week;
@@ -85,7 +88,11 @@ export function planRotation(lane, { selection = "current", now = Date.now() } =
   const shards = [];
   for (let index = week; index < count; index += ROTATION_WEEKS)
     shards.push(formatShard(index, count, count));
-  return shards;
+  if (sample === "") return shards;
+  if (!/^[1-9]\d*$/u.test(sample))
+    throw new Error(`Invalid sample "${sample}": use a whole number from 1, or leave it empty`);
+  const size = Math.min(Number(sample), shards.length);
+  return Array.from({ length: size }, (_, index) => shards[Math.floor((index * shards.length) / size)]);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -94,8 +101,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     // `rotation` plans the rotating lanes; the default stays the broad sweep's shard list.
     if (process.argv[2] === "rotation") {
       const selection = process.env.MUTATION_ROTATION || "current";
+      const sample = process.env.MUTATION_SAMPLE ?? "";
       for (const lane of Object.keys(ROTATING_SHARD_COUNTS)) {
-        const line = `${lane}_shards=${JSON.stringify(planRotation(lane, { selection }))}\n`;
+        const line = `${lane}_shards=${JSON.stringify(planRotation(lane, { selection, sample }))}\n`;
         if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, line);
         process.stdout.write(line);
       }

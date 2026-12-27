@@ -275,6 +275,8 @@ struct IngestRequest<'a> {
     preserve_nested_formats: &'a [String],
     split_bin: Option<bool>,
     algorithms: &'a [String],
+    /// Unpack into an output directory that already holds files.
+    force: bool,
     context: &'a OperationContext,
 }
 
@@ -290,6 +292,23 @@ struct IngestLeavesRequest<'a> {
     interactive: bool,
     source_label: &'static str,
     context: &'a OperationContext,
+}
+
+/// Refuses to unpack into a directory that holds files. Extraction runs in several passes over
+/// `out_dir`, so a per-file collision check cannot tell this run's files from older ones. The
+/// browser stages every ingest in a directory it owns, so only the native CLI asks for `--force`.
+pub(super) fn ensure_ingest_output_free(out_dir: &Path, force: bool) -> Result<()> {
+    if force || cfg!(target_arch = "wasm32") {
+        return Ok(());
+    }
+    let occupied = fs::read_dir(out_dir).is_ok_and(|mut entries| entries.next().is_some());
+    if occupied {
+        return Err(RomWeaverError::Validation(format!(
+            "output directory `{}` is not empty (pass --force to write into it)",
+            out_dir.display()
+        )));
+    }
+    Ok(())
 }
 
 const INGEST_DEFAULT_CHECKSUM_ALGORITHMS: [&str; 3] = ["crc32", "md5", "sha1"];
@@ -322,6 +341,7 @@ impl CliApp {
             preserve_nested_formats,
             split_bin,
             checksum,
+            force,
             threads,
         } = args;
         if let Some(invalid) = preserve_nested_formats.iter().find(|name| {
@@ -445,6 +465,7 @@ impl CliApp {
                 preserve_nested_formats: &preserve_nested_formats,
                 split_bin,
                 algorithms: &algorithms,
+                force,
                 context: &context,
             },
             input_name.as_deref(),
@@ -489,6 +510,7 @@ impl CliApp {
             preserve_nested_formats,
             split_bin,
             algorithms,
+            force,
             context,
         } = request;
         if !source.exists() {
@@ -531,6 +553,7 @@ impl CliApp {
                     preserve_nested_formats,
                     split_bin,
                     algorithms,
+                    force,
                     context,
                 },
             );

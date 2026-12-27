@@ -68,6 +68,7 @@ describe("DropRouteDialog", () => {
 
   it.each([
     ["Edit the save", "save-editor"],
+    ["Convert the save", "convert"],
     ["Play with it", "test"],
   ] as const)("asks about a save dropped alone and sends %s to %s", (label, view) => {
     const delivered = renderDialog("home", files("game.sav"));
@@ -139,7 +140,7 @@ describe("DropRouteDialog", () => {
 
   it("never offers the page that can't use the file as a job", () => {
     renderDialog("identify", files("moon.sav"), { wrongPage: true });
-    expect(choices()).toEqual(["Edit the save", "Play with it", "Stay on identify"]);
+    expect(choices()).toEqual(["Edit the save", "Convert the save", "Play with it", "Stay on identify"]);
   });
 
   it("asks before leaving a tool even when one other tool fits", () => {

@@ -4,11 +4,11 @@
 use super::*;
 
 /// What the automatic header decision weighs for the first patch.
-pub(super) struct AutoHeaderEvidence<'a> {
-    pub(super) expected_input_checksums: &'a BTreeMap<String, String>,
-    pub(super) cached_input_checksums: &'a BTreeMap<String, String>,
+pub(crate) struct AutoHeaderEvidence<'a> {
+    pub(crate) expected_input_checksums: &'a BTreeMap<String, String>,
+    pub(crate) cached_input_checksums: &'a BTreeMap<String, String>,
     /// The weave `rom.checks` matched only the header-stripped bytes.
-    pub(super) weave_rom_headerless: bool,
+    pub(crate) weave_rom_headerless: bool,
 }
 
 /// The ROM copier-header state threaded through the patch chain: whether the
@@ -82,7 +82,7 @@ impl CliApp {
     /// a weave whose `rom.checks` matched only the headerless bytes strips the
     /// header; otherwise the input stays as-is. Later chain steps decide per
     /// patch in [`Self::chain_header_transition`].
-    pub(super) fn auto_header_strip_decision(
+    pub(crate) fn auto_header_strip_decision(
         &self,
         resolved_input: &Path,
         first_resolved_patch: Option<&Path>,

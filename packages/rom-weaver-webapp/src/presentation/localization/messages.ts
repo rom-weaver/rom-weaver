@@ -2131,6 +2131,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.drop.romsMakePatchBody": msg({ id: "ui.drop.romsMakePatchBody", message: "You added ROMs and no patch." }),
   "ui.drop.romsMakePatchTitle": msg({ id: "ui.drop.romsMakePatchTitle", message: "Make a patch from these ROMs?" }),
   "ui.drop.choiceCreate": msg({ id: "ui.drop.choiceCreate", message: "Make a patch" }),
+  "ui.drop.choiceConvertSave": msg({ id: "ui.drop.choiceConvertSave", message: "Convert the save" }),
   "ui.drop.choiceEditSave": msg({ id: "ui.drop.choiceEditSave", message: "Edit the save" }),
   "ui.drop.choiceIdentify": msg({ id: "ui.drop.choiceIdentify", message: "Identify it" }),
   "ui.drop.choicePatch": msg({ id: "ui.drop.choicePatch", message: "Patch it" }),
@@ -2138,6 +2139,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.drop.choicePlaylist": msg({ id: "ui.drop.choicePlaylist", message: "Make a playlist" }),
   "ui.drop.choiceTrim": msg({ id: "ui.drop.choiceTrim", message: "Trim it" }),
   "ui.drop.choiceUnpack": msg({ id: "ui.drop.choiceUnpack", message: "Unpack it" }),
+  "ui.drop.noteConvertSave": msg({
+    id: "ui.drop.noteConvertSave",
+    message: "Make it load in another emulator or on a flashcart.",
+  }),
   "ui.drop.noteConvertShrink": msg({
     id: "ui.drop.noteConvertShrink",
     message: "Make a smaller copy in another format.",
@@ -2162,7 +2167,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.drop.routeDiscsTitle",
     message: "What do you want to do with these discs?",
   }),
-  "ui.drop.routeSaveBody": msg({ id: "ui.drop.routeSaveBody", message: "Edit it, or play it with its game." }),
+  "ui.drop.routeSaveBody": msg({
+    id: "ui.drop.routeSaveBody",
+    message: "Edit it, convert it, or play it with its game.",
+  }),
   "ui.drop.routeSaveTitle": msg({ id: "ui.drop.routeSaveTitle", message: "What do you want to do with this save?" }),
   "ui.drop.routeConvert": msg({ id: "ui.drop.routeConvert", message: "Convert" }),
   "ui.drop.routeCreate": msg({ id: "ui.drop.routeCreate", message: "Create Patch" }),

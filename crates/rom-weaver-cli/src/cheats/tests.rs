@@ -77,6 +77,13 @@ fn gameboy_gameshark_little_endian_address() {
     assert_eq!(decoded.address, 0x5634);
 }
 
+/// The type byte has no other reader, so only the digit check can catch a bad one.
+#[test]
+fn gameboy_gameshark_rejects_a_type_byte_that_is_not_hexadecimal() {
+    let result = decode("ZZ123456", CheatSystem::GameBoy, CheatKind::ProActionReplay);
+    assert_eq!(err_code(&result.unwrap_err()), "cheat_bad_code");
+}
+
 #[test]
 fn gba_xploder_ram_write_is_decoded_and_rejected_for_baking() {
     let decoded = decode(
@@ -788,6 +795,24 @@ fn sega8_action_replay_vector() {
     assert_eq!(decoded.address, 0x1234);
     assert_eq!(decoded.value, 0xFF);
     assert_eq!(decoded.width, 1);
+}
+
+#[test]
+fn sega8_action_replay_accepts_any_separator_but_rejects_other_shapes() {
+    let par = |code: &str| decode(code, CheatSystem::GameGear, CheatKind::ProActionReplay);
+
+    let decoded = par("0012:34FF").unwrap();
+    assert_eq!((decoded.address, decoded.value), (0x1234, 0xFF));
+
+    // `address:value` patches work RAM; the same digits without the colon are only too short.
+    assert_eq!(err_code(&par("C123:45").unwrap_err()), "cheat_ram_address");
+    for code in ["C12345", "0112-34FF", "0012-34FF-00"] {
+        assert_eq!(
+            err_code(&par(code).unwrap_err()),
+            "cheat_bad_code",
+            "{code}"
+        );
+    }
 }
 
 #[test]
