@@ -422,3 +422,79 @@ mod live_temp_lifecycle {
             .expect("child cleanup MUST NOT close parent registry");
     }
 }
+
+#[test]
+fn a_failed_output_is_discarded_only_when_the_run_created_it() {
+    let _registry = REGISTRY_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let temp = TempDir::new("discard-output");
+    let existing = temp.path().join("existing.bin");
+    let partial = temp.path().join("partial.bin");
+    fs::write(&existing, b"original").expect("write existing output");
+    crate::ensure_output_available(&existing, true).expect("a forced run may replace it");
+    crate::ensure_output_available(&partial, false).expect("an absent output is available");
+    fs::write(&partial, b"part").expect("write partial output");
+
+    discard_in_progress_output(&existing);
+    discard_in_progress_output(&partial);
+
+    assert_eq!(fs::read(&existing).expect("kept output"), b"original");
+    assert!(!partial.exists());
+    // The name is free again, so a later cleanup must not touch a file that appears there.
+    fs::write(&partial, b"other").expect("write unrelated file");
+    remove_in_progress_outputs();
+    assert!(partial.exists());
+}
+
+/// Sees on each log event whether another thread could take the registry lock.
+struct RegistryFreeOnEvent(std::sync::Arc<Mutex<Vec<bool>>>);
+
+impl tracing::Subscriber for RegistryFreeOnEvent {
+    fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+        true
+    }
+
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+
+    fn event(&self, _: &tracing::Event<'_>) {
+        // Other tests may hold the lock for a moment, so give it some time.
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let mut free = in_progress_outputs().try_lock().is_ok();
+        while !free && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+            free = in_progress_outputs().try_lock().is_ok();
+        }
+        self.0.lock().expect("record event").push(free);
+    }
+
+    fn enter(&self, _: &tracing::span::Id) {}
+
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
+/// A log write can block on a reader that stopped, and a second Ctrl-C needs the registry.
+#[test]
+fn discarding_an_output_logs_without_holding_the_registry() {
+    let _registry = REGISTRY_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let temp = TempDir::new("discard-log");
+    let partial = temp.path().join("partial.bin");
+    register_in_progress_output(&partial);
+    fs::write(&partial, b"part").expect("write partial output");
+    let events = std::sync::Arc::new(Mutex::new(Vec::new()));
+
+    tracing::subscriber::with_default(RegistryFreeOnEvent(events.clone()), || {
+        discard_in_progress_output(&partial);
+    });
+
+    assert!(!partial.exists());
+    assert_eq!(*events.lock().expect("events"), [true]);
+}

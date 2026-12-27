@@ -266,6 +266,14 @@ describe("the workbench shell", () => {
     expect(document.documentElement.lang).toBe(language);
   });
 
+  it("keeps a translated guide's language on the page and the interface language on the app", async () => {
+    document.documentElement.lang = "es";
+    const { container } = await renderRoot({ currentView: "docs", docsSlug: "docs/es/extract-chd", language: "en" });
+
+    expect(document.documentElement.lang).toBe("es");
+    expect(container.querySelector(".rw-app")?.getAttribute("lang")).toBe("en");
+  });
+
   it("names the Save Editor row and page title in full, not Saves", async () => {
     const { container } = await renderRoot({ currentView: "save-editor" });
 

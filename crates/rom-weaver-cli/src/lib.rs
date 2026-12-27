@@ -79,11 +79,11 @@ use rom_weaver_core::{
     SaveLayout, SaveSystem, Selection, SelectionList, SelectionMatcher, SelectionPrompter,
     SolidPatchMetadata, StagedOutput, ThreadBudget, ThreadCapability, ThreadExecution,
     UnsupportedOp, ValidationCodeError, XdeltaSecondaryMode, check_output_available,
-    detect_disc_sheet, emit_variant_plan, ensure_output_available, enumerate_disc_sheet_refs,
-    env_u64, is_container_filter_passthrough_candidate_name, is_dcp_patch_name,
-    is_patch_filter_candidate_name, is_rom_filter_candidate_name, normalize_archive_name,
-    operation_report_details, overwrite_refusal, process_cancellation_token,
-    should_ignore_common_container_file, sibling_gdi_path,
+    detect_disc_sheet, discard_in_progress_output, emit_variant_plan, ensure_output_available,
+    enumerate_disc_sheet_refs, env_u64, is_container_filter_passthrough_candidate_name,
+    is_dcp_patch_name, is_patch_filter_candidate_name, is_rom_filter_candidate_name,
+    normalize_archive_name, operation_report_details, overwrite_refusal,
+    process_cancellation_token, should_ignore_common_container_file, sibling_gdi_path,
 };
 // The selection-input parser moved to core; the app keeps a thin wrapper only so the existing unit
 // test in `tests.rs` can exercise it through `CliApp`.
@@ -2158,6 +2158,9 @@ pub fn parse_weave_for_fuzzing(bytes: &[u8]) -> Result<RomWeaverWeave> {
 mod weave_load;
 
 mod weave_apply;
+
+#[cfg(not(target_arch = "wasm32"))]
+mod download;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod weave_download;

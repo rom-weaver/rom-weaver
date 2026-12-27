@@ -1093,6 +1093,23 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "Another action started, or more than 1 GiB of files was added, while it was paused. Its in-game save is kept, so load it again to continue.",
   }),
+  "ui.test.saveUnread.summary": msg({
+    id: "ui.test.saveUnread.summary",
+    message: "The stored save could not be read, so the game started without it.",
+  }),
+  "ui.test.saveUnread.detail": msg({
+    id: "ui.test.saveUnread.detail",
+    message:
+      "Any stored save is unchanged. If there is one, an in-game save you make now is kept beside it in Saves & storage. Load the game again to retry.",
+  }),
+  "ui.test.saveNotStored.summary": msg({
+    id: "ui.test.saveNotStored.summary",
+    message: "Your last save could not be stored.",
+  }),
+  "ui.test.saveNotStored.detail": msg({
+    id: "ui.test.saveNotStored.detail",
+    message: "Free up storage space, then save again.",
+  }),
   "ui.test.tutorial.load.title": msg({ id: "ui.test.tutorial.load.title", message: "A game is loaded" }),
   "ui.test.tutorial.load.body": msg({
     id: "ui.test.tutorial.load.body",
@@ -2594,6 +2611,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.about.saveEditorBody3",
     message:
       "The Save Editor support page lists every supported game, editable field, and integrity rule. Nothing is uploaded.",
+  }),
+  "ui.playlist.waitToAdd": msg({
+    id: "ui.playlist.waitToAdd",
+    message: "Wait for this to finish, then add the files again.",
   }),
   "ui.playlist.openFolder": msg({ id: "ui.playlist.openFolder", message: "Open game folder" }),
   "ui.playlist.gameFolder": msg({ id: "ui.playlist.gameFolder", message: "Game folder" }),

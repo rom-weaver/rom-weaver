@@ -184,6 +184,19 @@ describe("validated archive patch cache", () => {
     ensureValidatedPatchArchiveEntryCleanup(archive);
     await expect(getPatchFileCleanup(archive)?.()).resolves.toBeUndefined();
   });
+
+  it("releases every leaf when one needs no cleanup, and releases again after the archive is reused", async () => {
+    const archive = {} as never;
+    const leaf = () => ({ _cleanup: vi.fn(), fileName: "fix.ips" });
+    for (const extracted of [leaf(), leaf()]) {
+      const cache = getValidatedPatchArchiveEntryCache(archive);
+      cache.set("plain.ips", { fileName: "plain.ips" } as never);
+      cache.set("fix.ips", extracted as never);
+      ensureValidatedPatchArchiveEntryCleanup(archive);
+      await getPatchFileCleanup(archive)?.();
+      expect(extracted._cleanup).toHaveBeenCalledTimes(1);
+    }
+  });
 });
 
 describe("browser source normalization", () => {

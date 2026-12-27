@@ -745,7 +745,8 @@ for (const route of DOC_ROUTES) {
       `hreflang="x-default" href="https://rom-weaver.com/${route.englishSlug}"`,
       `${route.slug} x-default`,
     );
-    assertIncludes(docsHtml, `lang="${route.locale}"`, `${route.slug} article language`);
+    assertIncludes(docsHtml, `lang="${route.locale}" data-shell-language="en"`, `${route.slug} page language`);
+    assertIncludes(docsHtml, `"inLanguage":"${route.locale}"`, `${route.slug} structured data language`);
   }
   assertIncludes(
     docsHtml,

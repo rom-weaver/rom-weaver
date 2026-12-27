@@ -79,7 +79,7 @@ import {
   useUiLocalizer,
 } from "./settings-context.tsx";
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
-import { addEntry } from "./emulator-session-store.ts";
+import { offerApplyEntry } from "./emulator-session-store.ts";
 import { shouldRetainEmulatorOutput } from "./emulator-retention-policy.ts";
 import { useCombinedPatch } from "./use-combined-patch.tsx";
 import { countDropEntries, readDropEntries } from "./drop-destination.ts";
@@ -301,6 +301,10 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   }, []);
   const workflowOutputOverridesKeyRef = useRef("");
   const prepareHandlersRef = useRef<ApplyWorkflowPrepareHandlers | null>(null);
+  /** The staging passes that have not started yet. */
+  const queuedStagePassesRef = useRef(new Set<ApplyWorkflowSessionInput>());
+  /** Set while a pass waits for its ROM: reads the patches of the passes queued behind it. */
+  const stageQueuedPatchesRef = useRef<(() => void) | null>(null);
   const { onSettingsChange } = props;
   const handleSettingsChange = useCallback(
     (nextSettings: Parameters<NonNullable<ApplyPatchFormProps["onSettingsChange"]>>[0]) => {
@@ -741,14 +745,12 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     await waitForBrowserOpfsBootCleanup().catch(() => undefined);
     const artifact = await request.retain();
     try {
-      addEntry({
+      offerApplyEntry({
         artifact,
         core,
         fileName: request.fileName,
-        id: `apply-${request.fileName}`,
         platform: request.platform,
         sizeBytes: artifact.size,
-        source: "apply",
       });
     } catch (error) {
       await artifact.dispose().catch(() => undefined);
@@ -1074,6 +1076,26 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         };
         const patchAdditions = buildPatchAdditions();
 
+        // A patch dropped while the ROM loads gets a pass of its own, which starts only after this one. Read
+        // it now, so an archive asks for its pick right away instead of when the ROM is done. A pass for other
+        // ROMs is left alone: it cancels this one, so it does not wait long.
+        if (inputPromise && handlers.selection?.promptPatchSelection !== false) {
+          stageQueuedPatchesRef.current = () => {
+            if (workflowHandle.peek() !== workflow) return;
+            const known = new Set(snapshotPatches);
+            const queued = [...queuedStagePassesRef.current]
+              .filter(
+                ({ inputs, options }) =>
+                  sameBinarySourceLists(inputs, snapshot.inputs) &&
+                  createWorkflowPreparationSettingsKey(createBaseApplyWorkflowSettings(options, props.threads)) ===
+                    preparationSettingsKey,
+              )
+              .flatMap(({ patches }) => toWorkflowPatches(patches));
+            workflow.stagePatchesAhead?.(queued.filter((patch) => !known.has(patch)));
+          };
+          stageQueuedPatchesRef.current();
+        }
+
         // Await the input first so its state is emitted before the patches', matching the previous order
         // of UI updates; the heavy extraction already overlapped above. On input failure, drain the
         // concurrently-fired patch promises before surfacing the error so none leak as unhandled.
@@ -1083,6 +1105,8 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
           } catch (inputError) {
             await Promise.allSettled(patchAdditions);
             throw inputError;
+          } finally {
+            stageQueuedPatchesRef.current = null;
           }
           handlers.onInputState?.(workflow.getInput());
           emitApplyWorkflowTrace(snapshot.options, "prepareWorkflow input state emitted", {
@@ -1278,13 +1302,22 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
       },
     };
     noteQueuedInputs(snapshot);
-    void queueMutation(() =>
-      prepareWorkflow(snapshot, mergedHandlers, async (prepared) => {
+    queuedStagePassesRef.current.add(snapshot);
+    void queueMutation(() => {
+      queuedStagePassesRef.current.delete(snapshot);
+      return prepareWorkflow(snapshot, mergedHandlers, async (prepared) => {
         for (const member of members) await member.run(prepared);
-      }),
-    ).catch((error) => {
-      for (const member of members) member.fail(error);
-    });
+      });
+    })
+      .catch((error) => {
+        for (const member of members) member.fail(error);
+      })
+      .finally(() => {
+        queuedStagePassesRef.current.delete(snapshot);
+        // A pass that failed early never added the patches that were read for it.
+        workflowHandle.peek()?.discardPatchesStagedAhead?.(snapshot.patches);
+      });
+    stageQueuedPatchesRef.current?.();
   }, [emitWorkflowProgress, noteQueuedInputs, prepareWorkflow, queueMutation, workflowHandle]);
 
   const enqueueStageBatch = useCallback(
@@ -1677,6 +1710,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   // The deep dry-run validation is deferred out of staging so the patch card can render its info +
   // cheap preflight verdict instantly; this pass runs it afterward (silently - no progress) and
   // resolves with the refreshed infos now carrying the dry-run verdict.
+  const validationPassRef = useRef(0);
   const validatePatches = useCallback(
     async (
       input: ApplyWorkflowSessionInput,
@@ -1685,6 +1719,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
       // verifying state the moment the ROM lands, not only the final verdict.
       onVerifying?: (infos: Array<ReturnType<typeof toPatchStageInfo>>) => void,
     ) => {
+      const pass = ++validationPassRef.current;
       const originalNames = input.patches.map((patch, index) =>
         getReactBinarySourceFileName(patch, `Patch ${index + 1}`),
       );
@@ -1712,6 +1747,9 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
               return buildInfo(patch, index, fileName);
             });
           };
+          // A newer pass is queued behind this one, such as after quick On/Off clicks. It checks the
+          // current list, and this one's verdicts would be dropped.
+          if (validationPassRef.current !== pass) return buildInfos();
           onVerifying?.(buildInfos());
           // Toggled-off patches are excluded from the run, so skip their deep dry-run too. Every
           // enablement change dispatches a fresh plan pass before the next manual Apply.

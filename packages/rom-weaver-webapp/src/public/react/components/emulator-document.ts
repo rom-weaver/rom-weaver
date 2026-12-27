@@ -255,8 +255,37 @@ const PREPARE_EMULATORJS = `
                   .join('');
               };
             }
+            // EmulatorJS asks for a tap until it sees a running OpenAL source, so its prompt can stay over a game that
+            // already plays, and its button does nothing. This one shows only while the audio context is suspended.
+            if (value && typeof value.checkStarted === 'function') value.checkStarted = askForAudioTap;
           },
         });
+        function askForAudioTap() {
+          const audio = () => {
+            const al = this.Module && this.Module.AL;
+            return al && al.currentCtx && al.currentCtx.audioCtx;
+          };
+          const suspended = () => {
+            const context = audio();
+            return !!context && context.state === 'suspended';
+          };
+          if (!suspended()) return;
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = (this.frontend || this).localization('Click to resume Emulator');
+          button.style.cssText = 'position:absolute;inset:0;margin:auto;width:70%;height:64px;z-index:10000;' +
+            'border:0;border-radius:8px;background:#1aafff;color:#000;font:600 18px sans-serif';
+          button.addEventListener('click', () => {
+            const context = audio();
+            if (context) context.resume().catch((error) => console.warn('Could not resume the emulator audio', error));
+          });
+          document.body.appendChild(button);
+          const timer = setInterval(() => {
+            if (suspended()) return;
+            clearInterval(timer);
+            button.remove();
+          }, 100);
+        }
       })();`;
 
 /** The game URL ends in a `#` part that carries the file name; the Blob is stored under the URL without it. */
@@ -634,15 +663,24 @@ const createEmulatorAudioContextBridgeScript = (gameName: string) => `
         const bridge = window.parent !== window ? window.parent.__romWeaverEmulatorAudio : null;
         const NativeAudioContext = window.AudioContext || window.webkitAudioContext;
         if (!bridge || !NativeAudioContext) return;
+${KEEP_LENT_CONTEXT_OPEN}
         function RomWeaverAudioContext(options) {
           const prepared = bridge.takePrepared(${toScriptString(gameName)}, options);
-          if (prepared) return prepared;
+          if (prepared) return keepOpen(prepared);
           return arguments.length ? new NativeAudioContext(options) : new NativeAudioContext();
         }
         RomWeaverAudioContext.prototype = NativeAudioContext.prototype;
         Object.setPrototypeOf(RomWeaverAudioContext, NativeAudioContext);
         window.AudioContext = RomWeaverAudioContext;
         window.webkitAudioContext = RomWeaverAudioContext;
+        // The core creates its audio only after it downloads, which can be long after the tap on the start button.
+        // The page creates the context during the tap, and the core takes it later.
+        document.addEventListener("click", (event) => {
+          const target = event.target;
+          if (target && typeof target.closest === "function" && target.closest(".ejs_start_button")) {
+            bridge.prepare(${toScriptString(gameName)});
+          }
+        }, true);
       })();`;
 
 const createEmulatorBridgeScript = (gameName: string, gameLabel: string, saveId: string) => `
@@ -789,6 +827,18 @@ const HEADLESS_CONFIG = `
       EJS_startOnLoaded = true;`;
 
 /**
+ * The page owns a context that it lends to a player. EmulatorJS makes a context only to read its sample rate and
+ * closes it, which MUST NOT close the context that a tap unlocked.
+ */
+const KEEP_LENT_CONTEXT_OPEN = `        const keepOpen = (context) => {
+          if (!context.romWeaverClose) {
+            context.romWeaverClose = context.close;
+            context.close = () => Promise.resolve();
+          }
+          return context;
+        };`;
+
+/**
  * Hand the boot check's player the AudioContext that its host frame element
  * carries. The core stops after a few frames while its context is suspended,
  * and WebKit resumes only a context that was created during a user action, so
@@ -799,12 +849,10 @@ const HEADLESS_AUDIO_CONTEXT_SCRIPT = `
         const host = window.frameElement;
         const NativeAudioContext = window.AudioContext || window.webkitAudioContext;
         if (!host || !NativeAudioContext) return;
+${KEEP_LENT_CONTEXT_OPEN}
         function RomWeaverBootCheckAudioContext(options) {
           const prepared = host.romWeaverAudioContext;
-          if (prepared && prepared.state !== 'closed') {
-            host.romWeaverAudioContext = null;
-            return prepared;
-          }
+          if (prepared && prepared.state !== 'closed') return keepOpen(prepared);
           return arguments.length ? new NativeAudioContext(options) : new NativeAudioContext();
         }
         RomWeaverBootCheckAudioContext.prototype = NativeAudioContext.prototype;

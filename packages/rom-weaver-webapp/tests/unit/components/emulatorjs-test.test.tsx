@@ -23,6 +23,7 @@ const emulatorAudioMocks = vi.hoisted(() => ({
   disposeEmulatorAudioContext: vi.fn(),
   prepareEmulatorAudioContext: vi.fn(() => true),
   registerEmulatorStartRequestHandler: vi.fn(() => () => undefined),
+  releaseEmulatorAudioContext: vi.fn(),
   requestEmulatorStartFromUserAction: vi.fn(() => true),
 }));
 
@@ -1836,6 +1837,36 @@ it("shows cleanup guidance for the worker's actual kept-ROM quota error", async 
   expect(await screen.findByRole("button", { name: "Open Saves & storage" })).toBeTruthy();
 });
 
+it("offers no ROM reload for a save that did not fit, because the game still runs", async () => {
+  stubObjectUrls();
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+  // happy-dom has no `window.origin`, which the save bridge checks on each message.
+  vi.stubGlobal("origin", window.location.origin);
+  vi.stubGlobal("indexedDB", {
+    open: () => {
+      throw new DOMException("The current transaction exceeded its quota limitations.", "QuotaExceededError");
+    },
+  });
+  keptRomMocks.listKeptRoms.mockResolvedValue([
+    { gameId: "a".repeat(40), fileName: "other.nes", size: 1000, status: "ready" },
+  ]);
+  render(withSettings(<EmulatorTestView />));
+  fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
+    target: { files: [new File(["ROM"], "game.nes")] },
+  });
+  await waitFor(() => expect(document.querySelector("iframe")).toBeTruthy());
+  const data = { data: new Uint8Array([9]), gameId: "b".repeat(40), kind: "save-state", source: "rom-weaver-emulator" };
+  const source = document.querySelector("iframe")?.contentWindow;
+  window.dispatchEvent(new MessageEvent("message", { data, origin: window.origin, source }));
+  const notice = (await screen.findByText("Your last save could not be stored.")).closest(".notice") as HTMLElement;
+  await within(notice).findByText(/Kept ROMs use/);
+  keptRomMocks.listKeptRoms.mockResolvedValue([]);
+  await act(async () => window.dispatchEvent(new Event("rom-weaver-kept-roms-changed")));
+  await within(notice).findByText(/Kept ROMs use 0/);
+  expect(within(notice).getByRole("button", { name: "Open Saves & storage" })).toBeTruthy();
+  expect(within(notice).queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
 it("shows storage recovery for a PBP storage-full failure whose message names no quota", async () => {
   stubObjectUrls();
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
@@ -1853,4 +1884,8 @@ it("shows storage recovery for a PBP storage-full failure whose message names no
     target: { files: [new File(["ROM"], "game.nes")] },
   });
   expect(await screen.findByRole("button", { name: "Open Saves & storage" })).toBeTruthy();
+  keptRomMocks.listKeptRoms.mockResolvedValue([]);
+  await act(async () => window.dispatchEvent(new Event("rom-weaver-kept-roms-changed")));
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(loadRomMock).toHaveBeenCalledTimes(2));
 });

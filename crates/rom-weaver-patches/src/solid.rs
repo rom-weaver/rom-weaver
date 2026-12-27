@@ -253,6 +253,11 @@ impl PatchHandler for SolidPatchHandler {
                     "solid patch create does not accept PPF undo data".into(),
                 ));
             }
+            Some(PatchCreateFormatOptions::DpsFinalPath(_)) => {
+                return Err(RomWeaverError::Validation(
+                    "solid patch create does not accept a DPS path".into(),
+                ));
+            }
             None => None,
         };
         let original_len = fs::metadata(&request.original)?.len();

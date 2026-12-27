@@ -192,6 +192,66 @@ describe("the in-game save of a player that is removed", () => {
   });
 });
 
+describe("a save that could not be stored", () => {
+  const notice = "Your last save could not be stored.";
+  /** A save state from the emulator's menu, as its bridge script sends it. */
+  const saveState = (frame: HTMLIFrameElement) => {
+    const data = { data: new Uint8Array([9]), gameId: SHA1, kind: "save-state", source: "rom-weaver-emulator" };
+    window.dispatchEvent(new MessageEvent("message", { data, origin: window.origin, source: frame.contentWindow }));
+  };
+
+  it.each(["a save state", "an in-game save", "the last save, on Stop"])("is reported: %s", async (kind) => {
+    await store([1, 1]);
+    addEntry(entry());
+    openView();
+    const { frame, player } = await play();
+    storage.failOpens(Number.POSITIVE_INFINITY);
+    player.saveInGame([2, 3]);
+    if (kind === "a save state") saveState(frame);
+    else if (kind === "an in-game save") player.gameManager.saveSaveFiles();
+    else stop();
+    expect(await screen.findByText(notice)).toBeTruthy();
+    expect(screen.getByText(/Connection to Indexed Database server lost/)).toBeTruthy();
+    storage.failOpens(0);
+    expect(await stored()).toEqual([1, 1]);
+  });
+
+  it.each([
+    { kind: "a save state", other: "an in-game save" },
+    { kind: "an in-game save", other: "a save state" },
+  ])("is reported until a later save is stored: $kind", async ({ kind, other }) => {
+    addEntry(entry());
+    openView();
+    const { frame, player } = await play();
+    const save = (what: string) => (what === "a save state" ? saveState(frame) : player.gameManager.saveSaveFiles());
+    player.saveInGame([2, 3]);
+    storage.failOpens(1);
+    save(kind);
+    expect(await screen.findByText(notice)).toBeTruthy();
+    // The other kind of save does not hold what was lost. Hiding the game stores its in-game save, for example.
+    save(other);
+    await settle();
+    expect(screen.queryByText(notice)).toBeTruthy();
+    save(kind);
+    await settle();
+    expect(screen.queryByText(notice)).toBeNull();
+    expect(await readEmulatorSave(SHA1)).toMatchObject({ sram: new Uint8Array([2, 3]), state: new Uint8Array([9]) });
+  });
+
+  it("is not reported while saves are stored", async () => {
+    addEntry(entry());
+    openView();
+    const { frame, player } = await play();
+    player.saveInGame([2, 3]);
+    player.gameManager.saveSaveFiles();
+    saveState(frame);
+    stop();
+    await settle();
+    expect(await readEmulatorSave(SHA1)).toMatchObject({ sram: new Uint8Array([2, 3]), state: new Uint8Array([9]) });
+    expect(screen.queryByText(notice)).toBeNull();
+  });
+});
+
 describe("a stored save when a player is removed", () => {
   const openGame = async (saveStorage = true) => {
     await store([7, 8]);
@@ -248,6 +308,48 @@ describe("a stored save when a player is removed", () => {
     stop();
     await settle();
     expect(await stored()).toEqual([7, 8]);
+  });
+
+  it("stays when save storage is turned on while a game that opened without it runs", async () => {
+    await openGame(false);
+    const { player } = await play();
+    expect(player.memory()).toEqual(new Uint8Array(BLANK));
+    configureEmulatorSaveStorage(true);
+    player.gameManager.saveSaveFiles();
+    await settle();
+    expect(await stored()).toEqual([7, 8]);
+    player.saveInGame([2, 3]);
+    player.gameManager.saveSaveFiles();
+    await settle();
+    player.saveInGame([3, 4]);
+    stop();
+    await settle();
+    expect([await stored(), await stored(`${SHA1}-conflict`)]).toEqual([
+      [7, 8],
+      [3, 4],
+    ]);
+  });
+
+  it("stays when it could not be read, and the visitor is told until the game opens again with it", async () => {
+    await openGame();
+    const player = attachPlayer(await findFrame(), BLANK);
+    storage.failOpens(Number.POSITIVE_INFINITY);
+    player.start();
+    const notice = "The stored save could not be read, so the game started without it.";
+    await screen.findByText(notice, undefined, { timeout: 5000 });
+    storage.failOpens(0);
+    await settle();
+    player.saveInGame([2, 3]);
+    stop();
+    await settle();
+    expect([await stored(), await stored(`${SHA1}-conflict`)]).toEqual([
+      [7, 8],
+      [2, 3],
+    ]);
+
+    act(() => addEntry(entry({ id: "again" })));
+    expect((await play()).player.memory()).toEqual(new Uint8Array([7, 8]));
+    expect(screen.queryByText(notice)).toBeNull();
   });
 
   it.each([true, false])("stays while save storage is off (on when the game opened: %s)", async (saveStorage) => {

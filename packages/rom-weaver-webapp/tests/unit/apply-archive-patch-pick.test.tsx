@@ -109,6 +109,18 @@ const renderForm = (props: Parameters<typeof ApplyPatchForm>[0] = {}) =>
     </RomWeaverSettingsProvider>,
   ).container;
 
+/** Keep the next ROM loading until the returned function is called. */
+const holdRom = async () => {
+  const assets = await mocks.prepareInputAssets();
+  let finish!: () => void;
+  mocks.prepareInputAssets.mockReturnValue(
+    new Promise((resolve) => {
+      finish = () => resolve(assets);
+    }),
+  );
+  return () => act(async () => finish());
+};
+
 /** Drop a ROM and `other.ips`, then pick `names` from `pack.zip`. */
 const stagePick = async (names: string[]) => {
   const container = renderForm();
@@ -187,26 +199,58 @@ describe.each([
 
 describe("one patch picked from an archive", () => {
   it("is not asked for again when a patch is added while the ROM still loads", async () => {
-    const assets = await mocks.prepareInputAssets();
-    let finishRom!: () => void;
-    mocks.prepareInputAssets.mockReturnValue(
-      new Promise((resolve) => {
-        finishRom = () => resolve(assets);
-      }),
-    );
+    const finishRom = await holdRom();
     const container = renderForm();
     // The ROM and the archive MUST load in the same pass, because a later pass waits for the ROM.
     await drop(container, "rom.sfc", "pack.zip");
     await pick(["one.ips"]);
     await drop(container, "last.ips");
     await pause(200);
-    await act(async () => finishRom());
+    await finishRom();
     await waitForPatches(container, ["one.ips", "last.ips"]);
     expect(archiveStagings()).toBe(1);
     await press(container, "patch-move-up-1");
     await waitForPatches(container, ["last.ips", "one.ips"]);
     await press(container, "button-apply");
     await vi.waitFor(() => expect(appliedPatchNames()).toEqual([["last.ips", "one.ips"]]));
+  });
+
+  it("is asked for while the ROM still loads, however late the archive is added", async () => {
+    const finishRom = await holdRom();
+    const container = renderForm();
+    await drop(container, "rom.sfc");
+    // The ROM's staging pass is running by now, so later patches cannot join it.
+    await pause(500);
+    await drop(container, "other.ips");
+    await pause(300);
+    await drop(container, "pack.zip");
+    await pick(["one.ips"]);
+    await drop(container, "last.ips");
+    await pause(300);
+    await finishRom();
+    await waitForPatches(container, ["other.ips", "one.ips", "last.ips"]);
+    await press(container, "button-apply");
+    await vi.waitFor(() => expect(appliedPatchNames()).toEqual([["other.ips", "one.ips", "last.ips"]]));
+    // Each file is read once, although it was read before its own pass started.
+    const read = mocks.prepareInputFile.mock.calls.map(([source]) => source.name);
+    expect(read).toEqual(["other.ips", "pack.zip", "last.ips"]);
+  });
+
+  it("is dropped when the archive is removed while the ROM still loads", async () => {
+    const finishRom = await holdRom();
+    const container = renderForm();
+    await drop(container, "rom.sfc");
+    await pause(500);
+    await drop(container, "pack.zip");
+    await pick(["one.ips"]);
+    await press(container, "patch-menu-remove-0");
+    await finishRom();
+    await waitForPatches(container, []);
+    await drop(container, "pack.zip");
+    await pick(["two.ips"]);
+    await waitForPatches(container, ["two.ips"]);
+    await press(container, "button-apply");
+    await vi.waitFor(() => expect(appliedPatchNames()).toEqual([["two.ips"]]));
   });
 
   it("is not asked for again when the run leaves out another patch", async () => {

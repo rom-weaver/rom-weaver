@@ -92,6 +92,7 @@ import { UpdateBanner } from "./components/update-banner.tsx";
 import { openSupportDialog, SupportDialogHost } from "./components/support-dialog-host.tsx";
 import { SupportPrompt } from "./components/support-prompt.tsx";
 import { useScreenWakeLock } from "./components/wake-lock-notice.tsx";
+import { docLocale } from "./docs-routing.mjs";
 import { resolveHostIngestFiles, subscribeHostIngest } from "./host-ingest.ts";
 import { runAppearanceTransition } from "./appearance-transition.ts";
 import { ABOUT_URL, GITHUB_URL, PRIVACY_URL, SUPPORT_URL } from "./project-links.ts";
@@ -716,11 +717,12 @@ function WebappRoot({
   useLayoutEffect(() => {
     document.documentElement.dataset.alphaToolsEnabled = state.settings.alphaToolsEnabled ? "true" : "false";
   }, [state.settings.alphaToolsEnabled]);
-  // Hydration reads the served lang as the language the prerender used, so the attribute only follows the
-  // active locale once the tree is mounted.
+  // Hydration reads the prerendered language from `data-shell-language`, or `lang` without it. `lang` MUST
+  // change only after mount. A translated guide keeps its own language.
+  const guideLocale = state.currentView === "docs" ? docLocale(docsSlug) : undefined;
   useLayoutEffect(() => {
-    document.documentElement.lang = state.settings.language;
-  }, [state.settings.language]);
+    document.documentElement.lang = guideLocale ?? state.settings.language;
+  }, [guideLocale, state.settings.language]);
   useLayoutEffect(() => {
     document.documentElement.dataset.onboardingEnabled = state.settings.onboardingEnabled ? "true" : "false";
   }, [state.settings.onboardingEnabled]);
@@ -1261,6 +1263,7 @@ function WebappRoot({
       <div
         className={`rw-app${pageDragging ? " rw-page-dragging" : ""}${dropRouting ? " rw-drop-routing" : ""}`}
         id="column"
+        lang={state.settings.language}
       >
         <div aria-hidden="true" className="status-bar-tint" />
         {/* The last resort for what the panels' own boundaries do not cover, such as the lazy dialogs. */}

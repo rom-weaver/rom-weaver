@@ -41,6 +41,7 @@ type StandardChecksumOptions = {
   progressId?: string;
   role: WorkflowProgressRole;
   runtime: WorkflowRuntime;
+  signal?: AbortSignal;
   state: StandardChecksumState;
   workflow: WorkflowKind;
 };
@@ -208,7 +209,6 @@ const calculateInputChecksumsForFile = async ({
   workflow,
 }: StandardChecksumOptions & {
   algorithms: readonly string[];
-  signal?: AbortSignal;
 }): Promise<{
   checksums: Record<string, string>;
   identification?: ParsedIdentifyResolution;

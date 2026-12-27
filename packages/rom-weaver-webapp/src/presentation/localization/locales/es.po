@@ -1055,6 +1055,26 @@ msgstr "Mientras estaba en pausa, se inició otra acción o se añadieron más d
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveUnread.summary"
+msgstr "No se pudo leer la partida guardada, así que el juego empezó sin ella."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveUnread.detail"
+msgstr "La partida guardada no cambia. Lo que guardes ahora en el juego se conserva junto a ella en Partidas y almacenamiento. Vuelve a cargar el juego para intentarlo de nuevo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.summary"
+msgstr "No se pudo guardar tu última partida."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.detail"
+msgstr "Libera espacio de almacenamiento y vuelve a guardar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.find.kindApp"
 msgstr "App"
 
@@ -8417,6 +8437,11 @@ msgstr "Tarjeta de Virtual Game Station (.mem)"
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.waitForDownload"
 msgstr "Espera a que termine la descarga y vuelve a añadir el archivo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.waitToAdd"
+msgstr "Espera a que termine y vuelve a añadir los archivos."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

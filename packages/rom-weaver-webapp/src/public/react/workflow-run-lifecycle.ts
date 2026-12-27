@@ -102,6 +102,8 @@ const useWorkflowRunLifecycle = ({
       try {
         await execute(abortController, registerCleanup);
       } catch (error) {
+        // The form let go of this run when its ROM was replaced, so the message and progress belong to the new ROM.
+        if (activeAbortControllerRef.current !== abortController) return;
         const normalizedError = error instanceof Error ? error : new Error(String(error));
         const code = getErrorCode(normalizedError);
         if (isUserRequestedCancellation(normalizedError, abortController.signal)) {

@@ -2,17 +2,12 @@
 //! never compiles this module - the browser prefetches URLs with JS `fetch`
 //! and hands the CLI core plain paths.
 
-use std::time::Duration;
-
 use rom_weaver_core::ValidationCodeError;
 
 use super::*;
 
-const DOWNLOAD_CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
-const DOWNLOAD_MAX_REDIRECTS: u32 = 5;
 /// Limit each download so a response cannot stream indefinitely.
 const DOWNLOAD_MAX_BYTES: u64 = 16 * 1024 * 1024 * 1024;
-const DOWNLOAD_READ_CHUNK: usize = 64 * 1024;
 /// Emit a progress event at most every this many downloaded bytes.
 const DOWNLOAD_PROGRESS_STRIDE: u64 = 4 * 1024 * 1024;
 
@@ -46,58 +41,44 @@ impl CliApp {
             "downloading weave url entry"
         );
 
-        let config = ureq::Agent::config_builder()
-            .timeout_connect(Some(DOWNLOAD_CONNECT_TIMEOUT))
-            .max_redirects(DOWNLOAD_MAX_REDIRECTS)
-            .build();
-        let agent = ureq::Agent::new_with_config(config);
-        // Non-2xx statuses surface as Err from call() (ureq's default).
-        let mut response = agent.get(url).call().map_err(|error| {
-            RomWeaverError::Validation(format!("weave download failed for `{url}`: {error}"))
-        })?;
-        let total_bytes = response.body().content_length();
-        let mut reader = response
-            .body_mut()
-            .with_config()
-            .limit(DOWNLOAD_MAX_BYTES)
-            .reader();
-
         let mut file = File::create(&target)?;
-        let mut buffer = vec![0u8; DOWNLOAD_READ_CHUNK];
         let mut downloaded: u64 = 0;
         let mut last_emitted: u64 = 0;
-        loop {
-            let read = reader.read(&mut buffer).map_err(|error| {
-                RomWeaverError::Validation(format!("weave download failed for `{url}`: {error}"))
-            })?;
-            if read == 0 {
-                break;
-            }
-            file.write_all(&buffer[..read])?;
-            downloaded += read as u64;
-            if downloaded - last_emitted >= DOWNLOAD_PROGRESS_STRIDE {
-                last_emitted = downloaded;
-                let percent = total_bytes
-                    .filter(|total| *total > 0)
-                    .map(|total| (((downloaded as f64 / total as f64) * 100.0).min(99.0)) as f32);
-                self.emit_running(
-                    OperationLabel {
-                        command: "patch-apply",
-                        family: OperationFamily::Patch,
-                        format: None,
-                    },
-                    "download",
-                    match total_bytes {
-                        Some(total) => {
-                            format!("downloading `{file_name}` ({downloaded} / {total} bytes)")
-                        }
-                        None => format!("downloading `{file_name}` ({downloaded} bytes)"),
-                    },
-                    percent,
-                    context.single_thread_execution(),
-                );
-            }
-        }
+        crate::download::download(
+            url,
+            DOWNLOAD_MAX_BYTES,
+            context.cancel(),
+            |reason| {
+                RomWeaverError::Validation(format!("weave download failed for `{url}`: {reason}"))
+            },
+            |data, total_bytes| {
+                file.write_all(data)?;
+                downloaded += data.len() as u64;
+                if downloaded - last_emitted >= DOWNLOAD_PROGRESS_STRIDE {
+                    last_emitted = downloaded;
+                    let percent = total_bytes.filter(|total| *total > 0).map(|total| {
+                        (((downloaded as f64 / total as f64) * 100.0).min(99.0)) as f32
+                    });
+                    self.emit_running(
+                        OperationLabel {
+                            command: "patch-apply",
+                            family: OperationFamily::Patch,
+                            format: None,
+                        },
+                        "download",
+                        match total_bytes {
+                            Some(total) => {
+                                format!("downloading `{file_name}` ({downloaded} / {total} bytes)")
+                            }
+                            None => format!("downloading `{file_name}` ({downloaded} bytes)"),
+                        },
+                        percent,
+                        context.single_thread_execution(),
+                    );
+                }
+                Ok(())
+            },
+        )?;
         file.flush()?;
         trace!(url, bytes = downloaded, "weave url entry downloaded");
         Ok(target)

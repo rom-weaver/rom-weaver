@@ -60,12 +60,13 @@ export const SaveConverter = ({ hidden, onHandOver, onSessionChange, pageDrop }:
 
   const addFiles = useCallback(
     (added: File[]) => {
-      if (!added.length || busy) return;
+      if (!added.length) return;
       if (!staged.length && onHandOver?.(added)) return;
+      // Stops a run, so the next one converts the new files too.
       clear();
       setStaged((current) => [...current, ...added.map((file) => ({ file, id: ++nextIdRef.current }))]);
     },
-    [busy, clear, onHandOver, staged.length],
+    [clear, onHandOver, staged.length],
   );
   useEffect(() => {
     if (!pageDrop || pageDrop.id === handledDropRef.current) return;

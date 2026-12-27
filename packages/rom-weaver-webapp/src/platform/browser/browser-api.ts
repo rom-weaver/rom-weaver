@@ -33,6 +33,7 @@ import type { PublicOutput, CompressionProbeInput } from "../../types/workflow-r
 import { getDefaultBrowserThreadCount } from "../shared/compression-options.ts";
 import { createPublicSourcesValidator, createPublicSourceValidator } from "../shared/public-source-validation.ts";
 import { configureBrowserAssetBaseUrl } from "./browser-asset-base.ts";
+import { waitForIdentifyDownload } from "./bounded-identify-wait.ts";
 import { preparePbpEmulatorBundle } from "./emulator-pbp-bundle.ts";
 import { scheduleBrowserRuntimeWarmupExtraction } from "./browser-runtime-warmup.ts";
 import { readRuntimeOutputRange } from "../../storage/vfs/runtime-output.ts";
@@ -304,9 +305,12 @@ const identifyChecks = async (
   if (!workerIo) throw new Error("The rom-weaver identify runtime is unavailable.");
   let selection: Awaited<ReturnType<typeof loadIdentifyPackSelection>>;
   try {
-    selection = await loadIdentifyPackSelection({ checksums: check.checksums }, (platforms) => {
-      options.onProgress?.({ message: `Loading identification data for ${platforms.length} systems…` });
-    });
+    selection = await waitForIdentifyDownload(
+      loadIdentifyPackSelection({ checksums: check.checksums }, (platforms) => {
+        options.onProgress?.({ message: `Loading identification data for ${platforms.length} systems…` });
+      }),
+      options.signal,
+    );
   } catch (error) {
     if (!(error instanceof IdentifyDataUnavailableError)) throw error;
     return unavailableChecksResult(normalized, error.message);
@@ -371,9 +375,12 @@ const identifyName = async (
   if (!workerIo) throw new Error("The rom-weaver identify runtime is unavailable.");
   let pack: Awaited<ReturnType<typeof loadIdentifyPackForPlatform>>;
   try {
-    pack = await loadIdentifyPackForPlatform(platform, (platforms) => {
-      options.onProgress?.({ message: `Loading identification data for ${platforms.join(", ")}…` });
-    });
+    pack = await waitForIdentifyDownload(
+      loadIdentifyPackForPlatform(platform, (platforms) => {
+        options.onProgress?.({ message: `Loading identification data for ${platforms.join(", ")}…` });
+      }),
+      options.signal,
+    );
   } catch (error) {
     if (!(error instanceof IdentifyDataUnavailableError)) throw error;
     return {
@@ -435,7 +442,7 @@ const identifyTitles = async (
   if (!workerIo) throw new Error("The rom-weaver identify runtime is unavailable.");
   let titleIndex: Awaited<ReturnType<typeof loadIdentifyTitleIndex>>;
   try {
-    titleIndex = await loadIdentifyTitleIndex(options.onProgress);
+    titleIndex = await waitForIdentifyDownload(loadIdentifyTitleIndex(options.onProgress), options.signal);
   } catch (error) {
     if (!(error instanceof IdentifyDataUnavailableError)) throw error;
     return { status: "unavailable", titles: [], unavailableReason: error.message };

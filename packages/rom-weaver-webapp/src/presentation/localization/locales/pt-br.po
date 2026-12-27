@@ -959,6 +959,26 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.saveUnread.summary"
+msgstr "Não foi possível ler o save armazenado, então o jogo começou sem ele."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveUnread.detail"
+msgstr "Um save armazenado não é alterado. O que você salvar agora dentro do jogo fica ao lado dele em Saves & storage. Carregue o jogo de novo para tentar outra vez."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.summary"
+msgstr "Não foi possível armazenar seu último save."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.saveNotStored.detail"
+msgstr "Libere espaço de armazenamento e salve de novo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.find.kindApp"
 msgstr ""
 
@@ -8321,6 +8341,11 @@ msgstr "Cartão do Virtual Game Station (.mem)"
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.waitForDownload"
 msgstr "Aguarde o download terminar e adicione o arquivo de novo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.playlist.waitToAdd"
+msgstr "Aguarde terminar e adicione os arquivos de novo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

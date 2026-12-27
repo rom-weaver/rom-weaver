@@ -1,4 +1,5 @@
 import { createLogger } from "../../lib/logging.ts";
+import { closeLentAudioContext } from "./lent-audio-context.ts";
 
 const logger = createLogger("boot-check-audio");
 
@@ -19,7 +20,7 @@ let pending: AudioContext | null = null;
 
 const closeQuietly = (context: AudioContext) => {
   if (context.state === "closed") return;
-  void context.close().catch((error) => {
+  void closeLentAudioContext(context).catch((error) => {
     logger.warn("Boot check audio context cleanup failed", {
       message: error instanceof Error ? error.message : String(error || ""),
     });
