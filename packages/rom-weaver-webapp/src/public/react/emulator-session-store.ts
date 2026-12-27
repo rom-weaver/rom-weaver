@@ -4,7 +4,6 @@ import type { BrowserMsu1Plan } from "../../platform/browser/browser-msu1-api.ts
 import type { RetainedRuntimeOutput } from "../../storage/vfs/types.ts";
 import { clearEmulatorSavePreview, PS2_MEMORY_CARD_ID } from "../../storage/browser/emulator-saves.ts";
 import { createStore } from "../../webapp/vanilla-store.ts";
-import { loadEmulatorRom, releaseLoadedEmulatorRom } from "./components/emulator-load-rom.ts";
 import { PS2_CORE } from "./components/emulatorjs.ts";
 
 type EmulatorSessionSource = "apply" | "local";
@@ -157,6 +156,8 @@ const prepareEntry = async (id: string): Promise<Blob | null> => {
   if (!entry.artifact) return null;
   // The retained output lives until the entry is disposed, so the player can read it from storage without a copy.
   const blob = entry.artifact.getFile ? await entry.artifact.getFile() : await entry.artifact.getBlob();
+  // The app shell reads this store, so the ROM loader MUST stay out of its static imports.
+  const { loadEmulatorRom, releaseLoadedEmulatorRom } = await import("./components/emulator-load-rom.ts");
   const loaded = await loadEmulatorRom(blob, entry.fileName);
   // A prepared disc bundle MUST replace its source so EmulatorJS can load the generated playlist.
   const usesLoaded = loaded.expandedSizeBytes !== undefined;

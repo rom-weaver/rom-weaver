@@ -1,10 +1,8 @@
-import { DOC_ROUTES } from "virtual:rom-weaver-docs";
 import { appPathHref } from "./app-routes.ts";
 import type { Localizer } from "../presentation/localization/index.ts";
 import type { MessageId } from "../presentation/localization/catalog.ts";
 import { getSettingsLabel } from "../presentation/settings.ts";
 import { createLogger } from "../lib/logging.ts";
-import { lookupExpectedRom, searchExpectedRomTitles } from "../lib/apply/expected-rom-lookup.ts";
 import type { WorkflowTab } from "./components/shell.tsx";
 import type { WorkflowEntryLink } from "./components/shell-nav.tsx";
 import { DOC_LANGUAGE_NAMES } from "./docs-routing.mjs";
@@ -98,6 +96,8 @@ const loadIdentifyFindEntries = async (
 ): Promise<FindEntry[]> => {
   const normalized = query.trim();
   if (normalized.length < MIN_IDENTIFY_QUERY_LENGTH) return [];
+  // Find is part of the app shell, so the ROM name index MUST stay out of its static imports.
+  const { lookupExpectedRom, searchExpectedRomTitles } = await import("../lib/apply/expected-rom-lookup.ts");
   const hex = normalized.toLowerCase();
   const algorithm = identifyHashAlgorithm(hex);
   if (/^[0-9a-f]+$/u.test(hex) && hex.length >= MIN_HASH_LENGTH) {
@@ -374,10 +374,11 @@ const toRoute = (entry: FindEntry): GuideRoute => ({
 
 let guidesPromise: Promise<readonly GuideRoute[]> | null = null;
 
-/** The prebuilt guide search text loads on the first search. */
+/** The guide routes and their prebuilt search text load on the first search. */
 const loadGuideRoutes = (): Promise<readonly GuideRoute[]> => {
-  guidesPromise ??= import("virtual:rom-weaver-docs-search").then(
-    ({ SEARCH_ENTRIES }) => DOC_ROUTES.map((route) => ({ ...route, searchEntries: SEARCH_ENTRIES[route.slug] ?? [] })),
+  guidesPromise ??= Promise.all([import("virtual:rom-weaver-docs"), import("virtual:rom-weaver-docs-search")]).then(
+    ([{ DOC_ROUTES }, { SEARCH_ENTRIES }]) =>
+      DOC_ROUTES.map((route) => ({ ...route, searchEntries: SEARCH_ENTRIES[route.slug] ?? [] })),
     (error) => {
       guidesPromise = null;
       logger.warn("Find guide index failed to load", {
