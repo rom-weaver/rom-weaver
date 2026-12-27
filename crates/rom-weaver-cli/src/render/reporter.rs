@@ -1,6 +1,7 @@
 //! Human progress uses stderr, independently of the stdout summary style.
 
 use std::collections::HashMap;
+use std::io::IsTerminal;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -169,8 +170,7 @@ impl HumanReporter {
     }
 
     fn render_succeeded(&self, event: &ProgressEvent) {
-        let installs_database = event.command == "setup" || event.stage == "install-all";
-        if !installs_database || !self.quiet || commands::is_dry_run(event) {
+        if !commands::changes_database(event) || !self.quiet || commands::is_dry_run(event) {
             commands::render_success(&self.surface, event, &self.selection);
         }
         if self.verbose {
@@ -181,6 +181,16 @@ impl HumanReporter {
                 diagnostics.line(&line);
             }
         }
+    }
+
+    /// Whether the lines a terminal shows for this success already say that the command finished,
+    /// so `COMMAND: complete` would only repeat them.
+    fn result_repeats_completion(&self, event: &ProgressEvent) -> bool {
+        self.progress_is_terminal
+            && (self.verbose
+                || commands::states_result_on_stderr(event)
+                || (event.command == "verify" && std::io::stdout().is_terminal())
+                || !self.output_confirmation_lines(event).is_empty())
     }
 
     /// Multi-line unsupported labels: only the first line carries the `unsupported:` prefix.
@@ -267,8 +277,12 @@ impl ProgressSink for HumanReporter {
                         .unwrap_or_else(|poisoned| poisoned.into_inner())
                         .is_empty();
                 self.finish_progress();
-                if had_progress && event.status == OperationStatus::Succeeded {
-                    write_stderr(format_args!("{}: complete\n", display_text(&event.command)));
+                if had_progress
+                    && event.status == OperationStatus::Succeeded
+                    && !self.result_repeats_completion(&event)
+                {
+                    let command = commands::command_spelling(&event.command);
+                    write_stderr(format_args!("{}: complete\n", display_text(&command)));
                 }
                 self.render_terminal(&event);
             }

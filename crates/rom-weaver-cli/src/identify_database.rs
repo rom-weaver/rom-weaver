@@ -1017,6 +1017,15 @@ fn import_report(
         "skipped_opengood": skipped_opengood,
         "skipped_over_caps": skipped_over_caps,
     }));
+    if skipped_over_caps > 0 {
+        debug!(skipped_over_caps, "redump import skipped oversized games");
+        CliApp::append_report_warnings(
+            &mut report,
+            [format!(
+                "skipped {skipped_over_caps} game(s) over the size limits of an identify pack; `identify` will not recognize them"
+            )],
+        );
+    }
     report
 }
 

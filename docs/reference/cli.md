@@ -157,6 +157,8 @@ Native human stdout contains only requested results. An explicit file output is 
 
 When rom-weaver infers an output name or writes additional files, it prints those names.
 
+On an interactive stderr, a line that already states the result, such as `patch apply: wrote PATH`, replaces the `COMMAND: complete` line. Each of these lines names the command as you type it.
+
 `--help` wraps to the terminal width, up to 100 columns. When stdout is not a terminal, help keeps its source line breaks.
 
 Progress, errors, and diagnostic logs use stderr. Elapsed time appears in verbose logs and JSON reports. Human output escapes terminal control characters in filenames and other values; JSON retains the original values through JSON escaping.
@@ -182,6 +184,8 @@ In human output, a dry run shows the plan and a no-write notice. JSON plans carr
 `--force` overwrites an output that already exists on commands that support it. Without it, a command that would overwrite stops before writing anything, except that `trim` of a folder keeps the existing outputs and writes the missing ones. On commands that write a file (`compress`, `convert`, `trim`, `patch apply`, `patch create`, `weave create`, `save`, `header`, and `patch undo`), an output path that is a directory is refused with and without `--force`, in the form ``output `PATH` is a directory; choose a different --output path``. `extract`, `weave parse`, `save convert --format n64-files`, and a `playlist` folder layout write into a directory by design. `ingest` stops when it would unpack into a directory that already holds files, unless `--force` is given. `-y`/`--yes` answers confirmations with yes; it does not choose between candidates.
 
 rom-weaver only asks interactive questions when stdin and stderr are both terminals and neither JSON mode is active. Otherwise, it decides on its own or fails.
+
+When `extract` asks which ROM of an archive to keep, the last choice is `all files`. It extracts what the same command extracts without a prompt. When the list shows files that the ignore rules skip, the choice says that it leaves them out.
 
 `rom-weaver formats` prints the [Supported formats](formats.md) tables for the build you are running, except DCP, which uses its own Dreamcast workflow. Add `--json` for a machine-readable copy. Its JSON stays a top-level catalog object for compatibility, rather than a result document.
 
@@ -427,6 +431,8 @@ Native builds only; the browser build reports them as unsupported. Every subcomm
 
 `status` includes raw packs in the database directory and compressed packs under `full-v1/packs/`. Size and SHA-256 describe the stored file bytes, including compression. When both copies exist for one slug, the raw pack takes precedence. `remove` deletes both copies and their cheat shards; it does not delete data packaged beside the executable.
 
+The subcommands that change the database (`install-all`, `install-group`, `import-redump`, `install`, `update`, and `remove`) print one line on stderr that says what they did. `-q` hides it. An import that leaves out games over the size limits of a pack also warns with their count, which JSON reports in `details.skipped_over_caps`.
+
 `<SYSTEM>` is a canonical platform name or alias. Platforms that OpenGood covers stay built in and do not install from Redump.
 
 `optional-computers` contains these families:
@@ -485,6 +491,8 @@ Native `checksum --digest --algo ALGO` prints only the primary checksum in lower
 | `-i`, `--input CHD` | Required. The CHD to check. A positional `CHD` works too. |
 | `--parent CHD` | The parent of a differential CHD. Required for a differential CHD, refused for any other. |
 | `-j`, `--threads auto\|N` | Threads for decoding. Default `auto`. |
+
+On success, `verify` prints the verdict, the size of the data inside the CHD, and each checksum once. When the header stores no SHA-1, it prints the computed data SHA-1.
 
 The command fails, with exit code 1, when a hunk cannot be read or decoded (the error names the hunk) or when a computed SHA-1 differs from the stored one (the error gives both). A CHD whose header stores no SHA-1 passes with a warning, because there is nothing to compare. `details.chd` holds `hunks`, `logical_bytes`, `computed_raw_sha1`, `raw_sha1`, `sha1`, `parent_sha1`, and `sha1_verified`.
 

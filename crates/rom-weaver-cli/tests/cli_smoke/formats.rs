@@ -822,6 +822,22 @@ fn json_missing_subcommand_error_hides_internal_commands() {
 }
 
 #[test]
+fn human_missing_subcommand_error_hides_internal_commands() {
+    let output = command_output_with_env(&["-v"], &[], 2);
+    let message = String::from_utf8(output.stderr).expect("UTF-8 error");
+    assert!(message.contains("requires a subcommand"), "{message}");
+    assert!(message.contains("compress"), "{message}");
+    for hidden in [
+        "ingest",
+        "tools",
+        "plan-extract-batch",
+        "legacy-weave-apply",
+    ] {
+        assert!(!message.contains(hidden), "{hidden} leaked: {message}");
+    }
+}
+
+#[test]
 fn trim_output_help_keeps_the_single_input_note() {
     let help = String::from_utf8(command_stdout(&["trim", "--help"], 0)).expect("utf-8");
     assert!(

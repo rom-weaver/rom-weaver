@@ -382,6 +382,7 @@ fn without_hidden_subcommands(mut error: clap::Error) -> clap::Error {
 
 pub(crate) fn print_argument_result(error: clap::Error, mode: OutputMode) -> ExitCode {
     let code = error.exit_code() as u8;
+    let error = without_hidden_subcommands(error);
     if !mode.is_json() {
         // Help and version go to stdout; usage errors go to stderr.
         let printed = if code == 0 {
@@ -397,7 +398,7 @@ pub(crate) fn print_argument_result(error: clap::Error, mode: OutputMode) -> Exi
         return ExitCode::from(code);
     }
     let kind = error.kind();
-    let message = without_hidden_subcommands(error).render().to_string();
+    let message = error.render().to_string();
     if code != 0 {
         return print_error(
             mode,

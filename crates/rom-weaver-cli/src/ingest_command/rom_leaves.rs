@@ -398,6 +398,7 @@ impl CliApp {
                     ignore_common_files: !no_ignore,
                     source_label,
                 },
+                false,
                 context,
             )?
         } else {

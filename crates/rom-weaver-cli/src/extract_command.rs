@@ -304,6 +304,8 @@ impl CliApp {
                 ignore_common_files: run.ignore_common_files,
                 source_label: "extract input",
             },
+            // The browser's selection dialog has no such choice.
+            cfg!(not(target_arch = "wasm32")),
             run.context,
         ) {
             Ok(selections) => selections,
@@ -425,19 +427,21 @@ impl CliApp {
     /// "keep one ROM" / multi-patch dialog). Returns the caller's selections verbatim when
     /// interactive selection is off or the caller already pinned entries. Shared by `extract` and
     /// `ingest` so the browser gets identical "just extract the right payload" behavior.
+    /// `offer_all_files` adds a last choice that extracts what a run without a prompt does.
     pub(super) fn resolved_extract_selections(
         &self,
         handler: &dyn ContainerHandler,
         source: &Path,
         raw_selections: Vec<String>,
         options: SelectionResolutionOptions<'_>,
+        offer_all_files: bool,
         context: &OperationContext,
     ) -> Result<Vec<String>> {
         if !(self.interactive_selection_enabled && raw_selections.is_empty()) {
             return Ok(raw_selections);
         }
-        let resolved =
-            self.resolve_extract_payload_selections(handler, source, options, context)?;
+        let entries = Self::list_selection_entries(handler, source, options.split_bin, context)?;
+        let resolved = self.choose_listed_payloads(&entries, source, options, offer_all_files)?;
         if resolved.is_empty() {
             Ok(raw_selections)
         } else {
