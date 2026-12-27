@@ -18,7 +18,7 @@ The install scripts run the first check automatically; use this page to verify a
 Hash the file and query GitHub for this repository's SLSA build provenance for those bytes. This uses `curl` and a SHA-256 tool. It checks for a provenance record through GitHub's API; it does not validate the signature or restrict the signer to a particular workflow:
 
 ```bash
-file=rom-weaver-linux-x64-gnu.tar.gz
+file=rom-weaver-linux-x64-musl.tar.gz
 
 # macOS ships shasum rather than sha256sum. Probe the command because a failed
 # command in this pipeline can still leave the pipeline with a zero status.
@@ -71,7 +71,7 @@ An asset from a release cut before provenance was added correctly reports NOT VE
 The queries above trust GitHub's API response over TLS. To validate the attestation signature and identity, use `gh` with the repository restriction. Sign in to `gh` before these network lookups:
 
 ```bash
-gh attestation verify rom-weaver-linux-x64-gnu.tar.gz --repo rom-weaver/rom-weaver
+gh attestation verify rom-weaver-linux-x64-musl.tar.gz --repo rom-weaver/rom-weaver
 gh attestation verify oci://ghcr.io/rom-weaver/rom-weaver-cli:latest \
   --repo rom-weaver/rom-weaver
 ```
