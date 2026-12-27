@@ -501,7 +501,11 @@ sidecar_names?: Array<string>, sidecar_only?: boolean,
  */
 input_name?: string, no_ignore?: boolean, no_nested_extract?: boolean, preserve_nested_formats?: Array<string>, split_bin?: boolean, checksum?: Array<string>, threads?: ThreadBudget, };
 
-export type CheatCommand = { input: string,
+export type CheatCommand = {
+/**
+ * The native CLI fills this from its subcommand.
+ */
+input: string,
 /**
  * Direct records for the JSON/WASM boundary. The native argv parser does
  * not expose this internal command.
@@ -555,7 +559,11 @@ cheat_records?: Array<CheatRecord>,
  */
 cheat_positions?: Array<number>, threads?: ThreadBudget, force?: boolean, dry_run?: boolean, } & { bundle?: string };
 
-export type PatchValidateCommand = { input: string, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, patches: Array<string>, patch_select?: Array<string>, assume_in?: Array<string>, expect_in?: Array<string>, strip_header?: boolean, n64_byte_order?: PatchN64ByteOrderMode, ignore_checksum_validation?: boolean, independent?: boolean, plan?: boolean, patch_basis?: Array<PatchBasisMode>, default_patch_basis?: PatchBasisMode, patch_input_check?: Array<string>, patch_output_check?: Array<string>, threads?: ThreadBudget, };
+export type PatchValidateCommand = { input: string, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, patches: Array<string>, patch_select?: Array<string>, assume_in?: Array<string>, expect_in?: Array<string>,
+/**
+ * The browser's form of `--patch-header strip`.
+ */
+strip_header?: boolean, n64_byte_order?: PatchN64ByteOrderMode, ignore_checksum_validation?: boolean, independent?: boolean, plan?: boolean, patch_basis?: Array<PatchBasisMode>, default_patch_basis?: PatchBasisMode, patch_input_check?: Array<string>, patch_output_check?: Array<string>, threads?: ThreadBudget, };
 
 export type PatchCreateCommand = { original: string, modified?: string, format?: string, output?: string, plan?: boolean, ignore_checksum_validation?: boolean, checksum_name?: boolean, assume_in?: Array<string>, codes?: Array<string>, code_system?: string, code_kind?: string, threads?: ThreadBudget, solid_system?: string, solid_game?: string, solid_hack?: string, solid_version?: string, solid_author?: string, solid_contact?: string, solid_comment?: string, solid_extended?: boolean, ppf_undo?: boolean, xdelta_secondary?: string, force?: boolean, };
 

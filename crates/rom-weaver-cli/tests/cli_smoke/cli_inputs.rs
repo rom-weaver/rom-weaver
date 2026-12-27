@@ -247,10 +247,10 @@ fn identify_non_file_queries_stay_valid() {
     let path = input.path().to_str().unwrap();
     let result = run_single_json_event(&["identify", path, "--json"], 0);
     assert_eq!(result["details"]["identify"]["input"], path);
-    command_stdout(&["identify", path, "--hash", "00000000"], 1);
+    command_stdout(&["identify", path, "--hash", "00000000"], 2);
     command_stdout(
         &["identify", path, "--name", "Mario", "--database", pack],
-        1,
+        2,
     );
 }
 
@@ -366,4 +366,50 @@ fn input_alias_appears_in_native_help() {
     }
     let output = command_stdout(&["completions", "zsh"], 0);
     assert!(String::from_utf8_lossy(&output).contains("File input"));
+}
+
+#[test]
+fn every_single_input_command_takes_a_bare_file() {
+    let temp = setup_temp_dir();
+    let first = temp.child("first.bin");
+    let second = temp.child("second.bin");
+    fs::write(first.path(), b"abcde").expect("first fixture");
+    fs::write(second.path(), b"vwxyz").expect("second fixture");
+    let first = first.path().to_str().expect("path");
+    let second = second.path().to_str().expect("path");
+
+    command_stdout(&["test", first, "--dry-run", "--json"], 0);
+    command_stdout(&["test", "--input", first, "--dry-run", "--json"], 0);
+    command_stdout(&["test", first, "--input", second, "--dry-run"], 2);
+
+    let both = command_stdout(
+        &[
+            "checksum", "-i", first, "-i", second, "--algo", "crc32", "--json",
+        ],
+        0,
+    );
+    let both = String::from_utf8(both).expect("utf-8");
+    assert!(both.contains("second.bin"), "{both}");
+}
+
+#[test]
+fn usage_mistakes_exit_with_code_two() {
+    let temp = setup_temp_dir();
+    let input = temp.child("game.bin");
+    fs::write(input.path(), b"abcde").expect("input fixture");
+    let input = input.path().to_str().expect("path");
+
+    command_stdout(&["patch", "create", "-i", input, "--modified", input], 2);
+    command_stdout(&["identify"], 2);
+    command_stdout(&["identify", "--name", "mario"], 2);
+    command_stdout(&["identify", "database", "install"], 2);
+    command_stdout(&["save", "create", "--game", "x"], 2);
+    command_stdout(&["cheat"], 2);
+}
+
+#[test]
+fn cheat_list_is_a_subcommand_with_its_own_help() {
+    let help = command_stdout(&["help", "cheat", "list"], 0);
+    let help = String::from_utf8(help).expect("help text");
+    assert!(help.contains("--input"), "{help}");
 }

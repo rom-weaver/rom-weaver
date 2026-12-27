@@ -70,6 +70,7 @@ and `bsdiff` as well as `bdf`. The CLI guide lists every alias."
             short = 'o',
             long,
             value_name = "PATH",
+            required_unless_present = "plan",
             help = "Where to write the patch. Required unless --plan is used"
         )
     )]

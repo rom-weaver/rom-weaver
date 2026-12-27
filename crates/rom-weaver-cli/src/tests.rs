@@ -624,6 +624,7 @@ fn ingest_mixed_archive_preserves_rom_selection_cancellation() {
                     preserve_nested_formats: Vec::new(),
                     split_bin: None,
                     checksum: Vec::new(),
+                    force: false,
                     threads: ThreadBudget::Fixed(1),
                 })
             };
@@ -1952,6 +1953,7 @@ fn check_ingest_interactive_sidecar_archive(
         preserve_nested_formats: Vec::new(),
         split_bin: None,
         checksum: vec!["crc32".to_string()],
+        force: false,
         threads: ThreadBudget::Fixed(1),
     }));
     let calls = prompt.calls.lock().unwrap();
@@ -2223,6 +2225,7 @@ fn check_ingest_interactive_nested_archive_body(extra: Option<&str>) {
         preserve_nested_formats: Vec::new(),
         split_bin: None,
         checksum: vec!["crc32".to_string()],
+        force: false,
         threads: ThreadBudget::Fixed(1),
     }));
     let calls = prompt.calls.lock().unwrap();
@@ -2319,6 +2322,7 @@ fn check_ingest_interactive_stream_wrapped_roms() {
         preserve_nested_formats: Vec::new(),
         split_bin: None,
         checksum: vec!["crc32".to_string()],
+        force: false,
         threads: ThreadBudget::Fixed(1),
     }));
     let events = events.0.lock().unwrap();

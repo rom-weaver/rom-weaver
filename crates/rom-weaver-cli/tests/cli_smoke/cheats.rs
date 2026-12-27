@@ -1755,9 +1755,9 @@ fn cheat_list_names_its_own_system_flag_when_the_rom_system_is_unknown() {
     let json = run_single_json_event(
         &[
             "cheat",
+            "list",
             "--input",
             rom.path().to_str().expect("path"),
-            "list",
             "--json",
         ],
         1,
