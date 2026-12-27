@@ -144,11 +144,11 @@ impl CliApp {
         }
 
         let (extract_split_bin, split_bin_warning) =
-            if split_bin && !handler.descriptor().matches_name("chd") {
+            if split_bin && !Self::honors_split_bin(handler.as_ref()) {
                 (
                     false,
                     Some(format!(
-                        "ignored --split-bin for non-CHD input; matched `{}`",
+                        "ignored --split-bin for non-disc input; matched `{}`",
                         handler.descriptor().name
                     )),
                 )
@@ -186,6 +186,13 @@ impl CliApp {
                 .attach_extract_probe_identity(report, handler.is_single_payload_codec_container());
         }
         self.finish("extract", report)
+    }
+
+    /// Whether `--split-bin` changes what `handler` writes.
+    pub(super) fn honors_split_bin(handler: &dyn ContainerHandler) -> bool {
+        ["chd", "cue", "gdi"]
+            .iter()
+            .any(|name| handler.descriptor().matches_name(name))
     }
 
     /// Checks the input and output paths, then finds the container handler for the input.
@@ -252,6 +259,10 @@ impl CliApp {
             )));
         }
 
+        // `.cue`/`.gdi` are not registered containers, so only `extract` reads them as one.
+        if let Some(handler) = rom_weaver_containers::disc_sheet_extract_handler(source) {
+            return Ok(handler);
+        }
         self.containers.probe_for_extract(source).ok_or_else(|| {
             Box::new(OperationReport::failed(
                 OperationFamily::Container,

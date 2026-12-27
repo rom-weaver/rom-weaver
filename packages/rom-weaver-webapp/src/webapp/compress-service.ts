@@ -638,6 +638,7 @@ export {
   disposeOpenedOutputs,
   getCompressFormats,
   getDefaultCompressFormat,
+  hasBinDiscEvidence,
   extractCompressEntries,
   isOpenableCompressInput,
   listCompressInput,

@@ -52,4 +52,11 @@ const selectConvertExtractSource = (files: File[]): ExtractSelection | null => {
 };
 
 export type { ConvertFormat };
-export { getConvertFormats, getDefaultConvertFormat, isCiaPackage, RAW_OUTPUT, selectConvertExtractSource };
+export {
+  getConvertFormats,
+  getDefaultConvertFormat,
+  isCiaPackage,
+  isCompressedSet,
+  RAW_OUTPUT,
+  selectConvertExtractSource,
+};

@@ -32,7 +32,7 @@ impl ChdContainerHandler {
         &self,
         context: &OperationContext,
         execution: &ThreadExecution,
-        command: &'static str,
+        (format, command): (&'static str, &'static str),
         stage: &'static str,
         total_bytes: u64,
         label: String,
@@ -56,7 +56,7 @@ impl ChdContainerHandler {
                 total_bytes,
                 ContainerByteProgress {
                     command,
-                    format: CHD.name,
+                    format,
                     stage,
                     label: label.as_str(),
                     thread_execution: Some(&execution),

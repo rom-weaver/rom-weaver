@@ -1,0 +1,31 @@
+import { useRef, useState } from "react";
+import type { useCompressRun } from "./use-compress-run.ts";
+
+type CompressRun = ReturnType<typeof useCompressRun>;
+type DiscRunFiles = { dispose: () => Promise<void>; files: File[] };
+type CompressRequest = Omit<Parameters<CompressRun["run"]>[0], "files" | "validated">;
+
+/** A compression whose disc files are first written in the chosen BIN layout. */
+const useDiscRun = (compressRun: CompressRun) => {
+  const [preparing, setPreparing] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const run = async (request: CompressRequest, prepare: (signal: AbortSignal) => Promise<DiscRunFiles>) => {
+    const abort = new AbortController();
+    abortRef.current = abort;
+    setPreparing(true);
+    try {
+      const prepared = await prepare(abort.signal);
+      if (abort.signal.aborted) await prepared.dispose();
+      else await compressRun.run({ ...request, files: prepared.files }).finally(prepared.dispose);
+    } catch (cause) {
+      if (!abort.signal.aborted) compressRun.setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setPreparing(false);
+    }
+  };
+
+  return { cancel: () => abortRef.current?.abort(), preparing, run };
+};
+
+export { useDiscRun };

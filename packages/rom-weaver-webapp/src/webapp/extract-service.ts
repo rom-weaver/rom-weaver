@@ -1,4 +1,5 @@
 import { getEngineError } from "../lib/errors.ts";
+import { isDiscSheetName } from "../lib/disc/disc-model.ts";
 import type { Localizer } from "../presentation/localization/index.ts";
 import type { ProgressEvent, PublicOutput } from "../types/workflow-runtime-types.ts";
 
@@ -30,7 +31,11 @@ const findWbfsHead = (files: File[], first: File): File | undefined => {
   );
 };
 
+const isDiscSheet = (file: File): boolean => isDiscSheetName(file.name);
+
 const findCompanions = (files: File[], file: File): File[] => {
+  // A sheet reads the track files beside it.
+  if (isDiscSheet(file)) return files.filter((entry) => entry !== file && !isDiscSheet(entry));
   if (isNfsPart(file)) return files.filter((entry) => entry !== file && (isNfsPart(entry) || isNfsKey(entry)));
   const stem = /\.wbfs$/i.test(file.name) ? wbfsStem(file) : undefined;
   return stem ? files.filter((entry) => isWbfsContinuation(entry, stem)) : [];
@@ -40,7 +45,7 @@ const findCompanions = (files: File[], file: File): File[] => {
 const selectExtractSource = (files: File[]): ExtractSelection | null => {
   const first = files[0];
   if (!first) return null;
-  const file = findNfsHead(files, first) || findWbfsHead(files, first) || first;
+  const file = files.find(isDiscSheet) || findNfsHead(files, first) || findWbfsHead(files, first) || first;
   const companions = findCompanions(files, file);
   const skipped = files.filter((extra) => extra !== file && !companions.includes(extra)).map((extra) => extra.name);
   return { companions, file, skipped };
@@ -96,8 +101,8 @@ export type { ExtractProgress, ExtractSelection };
 export {
   extractErrorMessage,
   isCdSheetWithTracks,
-  isChd,
   isCiaFile,
+  isDiscSheet,
   isNestedExtract,
   nextProgress,
   outputPath,

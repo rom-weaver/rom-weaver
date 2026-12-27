@@ -213,7 +213,7 @@ impl ContainerHandlerOperations for ChdContainerHandler {
         let extract_progress = self.progress_bytes_callback(
             context,
             &execution,
-            "extract",
+            (CHD.name, "extract"),
             "extract",
             chd.header().logical_bytes,
             format!("extracting `{}`", CHD.name),
@@ -455,7 +455,7 @@ impl ChdContainerHandler {
         let create_progress = self.progress_bytes_callback(
             context,
             &execution,
-            "compress",
+            (CHD.name, "compress"),
             "create",
             logical_bytes,
             format!("creating `{}`", CHD.name),

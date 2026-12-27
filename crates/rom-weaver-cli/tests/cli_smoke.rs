@@ -121,6 +121,9 @@ mod flag_consistency;
 #[path = "cli_smoke/playlist.rs"]
 mod playlist;
 
+#[path = "cli_smoke/disc_sheet.rs"]
+mod disc_sheet;
+
 #[path = "cli_smoke/save.rs"]
 mod save;
 

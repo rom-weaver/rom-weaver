@@ -255,6 +255,31 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.extract.splitBinNote"
+#~ msgstr "A separate BIN file for each track"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.extract.mergedBinNote"
+#~ msgstr "All tracks in a single BIN file"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.extract.mergedBin"
+#~ msgstr "One BIN file"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.extract.splitBin"
+#~ msgstr "One BIN file per track"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.extract.splitSubtitle"
+#~ msgstr "This CHD holds a CD with more than one track. Choose how to write the tracks."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", an output extension. The format selector adds the extension; remove it to avoid a doubled name."
 
@@ -320,6 +345,11 @@ msgstr "{count, plural, one {{names} is part of a split WBFS disc.} other {{name
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.disc.bins"
+msgstr "{count, plural, one {# BIN} other {# BINs}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.browserGuideCount"
 msgstr "{count, plural, one {# browser guide} other {# browser guides}}"
 
@@ -347,6 +377,11 @@ msgstr "{count, plural, one {# disc} other {# discs}}"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.previewChanges"
 msgstr "{count, plural, one {# field change} other {# field changes}}, integrity {integrity}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.missingCount"
+msgstr "{count, plural, one {# file is missing.} other {# files are missing.}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -425,8 +460,28 @@ msgstr "{count, plural, one {Add # patch} other {Add # patches}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.disc.title"
+msgstr "{count, plural, one {Disc · # track · {size}} other {Disc · # tracks · {size}}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.downloadFiles"
 msgstr "{count, plural, one {Download # file} other {Download # files as ZIP}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.dreamcastTitle"
+msgstr "{count, plural, one {Dreamcast disc · # track · {size}} other {Dreamcast disc · # tracks · {size}}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.fromCue"
+msgstr "{count, plural, one {From CUE + # BIN} other {From CUE + # BINs}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.fromGdi"
+msgstr "{count, plural, one {From GDI + # track file} other {From GDI + # track files}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -437,6 +492,11 @@ msgstr "{count, plural, one {List it under its file name} other {List them under
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.openFiles"
 msgstr "{count, plural, one {Open # file in {page}} other {Open # files in {page}}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.ps1Title"
+msgstr "{count, plural, one {PS1 disc · # track · {size}} other {PS1 disc · # tracks · {size}}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -517,6 +577,11 @@ msgstr "{fileName} was closed to free memory."
 #: src/presentation/localization/messages.ts
 msgid "ui.test.saveOffer.source"
 msgstr "{fileName}, {date}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.flow"
+msgstr "{input} in, {output} out."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -685,6 +750,11 @@ msgstr "a {size} ROM with CRC32 {crc32}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.disc.noSwitchChd"
+msgstr "A CHD has no BIN files, so there is no split switch."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.checksum.compareInvalid"
 msgstr "A checksum contains only the digits 0-9 and the letters a-f."
 
@@ -802,11 +872,6 @@ msgstr "A rom-weaver weave is a portable recipe for applying a patch chain to a 
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.inputHandling.weaveIndex"
 msgstr "A rom-weaver weave is a recipe for applying a patch chain to a ROM. Its rom-weaver-weave.json file is the required index."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.extract.splitBinNote"
-msgstr "A separate BIN file for each track"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -980,6 +1045,11 @@ msgstr "Add {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.disc.add"
+msgstr "Add {names}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.addCheck"
 msgstr "Add {side} check"
 
@@ -1125,6 +1195,11 @@ msgstr "Add the changed ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.disc.addCue"
+msgstr "Add the CUE that goes with this BIN."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.playlistBody2"
 msgstr "Add the discs of one game. They are ordered by the number in their names, such as Disc 1 or .disc02, and track files such as .bin are left out."
 
@@ -1212,11 +1287,6 @@ msgstr "All docs"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.allSystems"
 msgstr "All systems"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.extract.mergedBinNote"
-msgstr "All tracks in a single BIN file"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1495,6 +1565,11 @@ msgstr "Ask for support after a run"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.disc.audio"
+msgstr "Audio"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.setting.audioQuality"
 msgstr "Audio quality"
 
@@ -1642,6 +1717,16 @@ msgstr "Beta build"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64Order.big-endian"
 msgstr "Big endian (.z64)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.binChip"
+msgstr "BIN"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.binFile"
+msgstr "BIN file · {size}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2705,6 +2790,11 @@ msgstr "Compress to CHD or RVZ"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.disc.compressed"
+msgstr "compressed"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.compress.running"
 msgstr "Compressing files…"
 
@@ -3177,6 +3267,11 @@ msgstr "Cut data that doesn't fit"
 #: src/presentation/localization/messages.ts
 msgid "ui.theme.dark"
 msgstr "Dark"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.data"
+msgstr "Data"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3790,6 +3885,11 @@ msgstr "Each enabled cheat becomes a separate patch. Recipients can switch cheat
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.disc.noIndexDetail"
+msgstr "Each gap stays at the end of the track before it, so the split BINs may not match Redump checksums."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.editCheck"
 msgstr "Edit {check} check"
 
@@ -4390,6 +4490,26 @@ msgstr "Free, and it helps other people find rom-weaver."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.disc.fromPrefix"
+msgstr "From "
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.fromFile"
+msgstr "From {name}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.fromArchive"
+msgstr "From {name}: {source}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.fromPartial"
+msgstr "From CUE + {present} of {count} BINs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.otherVersions"
 msgstr "From other versions of this game"
 
@@ -4597,6 +4717,11 @@ msgstr "Hide checksums"
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.dismiss"
 msgstr "Hide practice-run links"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.holds"
+msgstr "holds CUE + {bins}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4927,6 +5052,11 @@ msgstr "It is usually the wrong region or revision, has a header, or is already 
 #: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.needs"
 msgstr "It needs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.cueSays"
+msgstr "It says where each track starts."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5500,6 +5630,11 @@ msgstr "Menu section"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.disc.chipMerged"
+msgstr "merged"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.quality.metadata_only"
 msgstr "Metadata only"
 
@@ -5507,6 +5642,11 @@ msgstr "Metadata only"
 #: src/presentation/localization/messages.ts
 msgid "ui.checks.mismatch"
 msgstr "mismatch"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.missing"
+msgstr "missing"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5665,6 +5805,16 @@ msgstr "Need to undo a PPF3 patch? Open"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.disc.needsTracks"
+msgstr "Needs every track first."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.needsCue"
+msgstr "Needs the CUE first."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.system.nes"
 msgstr "NES"
 
@@ -5762,6 +5912,11 @@ msgstr "No cheats match this search."
 #: src/presentation/localization/messages.ts
 msgid "ui.player.noCheats"
 msgstr "No cheats yet."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.noCue"
+msgstr "No CUE"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6027,16 +6182,6 @@ msgstr "On-device. Offline support. No telemetry."
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.touchPad"
 msgstr "On-screen gamepad"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.extract.mergedBin"
-msgstr "One BIN file"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.extract.splitBin"
-msgstr "One BIN file per track"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8510,6 +8655,11 @@ msgstr "Small"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.disc.dreamcastWarning"
+msgstr "Some Dreamcast emulators may only load a GDI with one file per track. Turn Split on for that."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.weaveTrackChecksSkipped"
 msgstr "Some weave track checks were skipped because the title database was not available. The weave's own checks still apply."
 
@@ -8542,6 +8692,16 @@ msgstr "Source"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.group.speed"
 msgstr "Speed"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.chipSplit"
+msgstr "split"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.split"
+msgstr "Split BIN by track"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9240,6 +9400,11 @@ msgstr "The patch file is damaged. Obtain a fresh copy and replace this patch. T
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.disc.patchNote"
+msgstr "The patch is applied to the layout it was made for. The switch only sets what you save."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightCompared"
 msgstr "The patch's source checksum was compared and passed."
 
@@ -9475,8 +9640,8 @@ msgstr "This CHD contains a CD. Its tracks are BIN files, and the CUE sheet desc
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.splitSubtitle"
-msgstr "This CHD holds a CD with more than one track. Choose how to write the tracks."
+msgid "ui.disc.noIndexWarning"
+msgstr "This CUE doesn’t mark where the audio gap starts."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9675,6 +9840,11 @@ msgstr "Track"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.disc.track"
+msgstr "Track {number}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.msu1.missingTracks"
 msgstr "Tracks with no file: {tracks}."
 
@@ -9832,6 +10002,11 @@ msgstr "Type codes"
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.unchanged"
 msgstr "Unchanged"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.unchanged"
+msgstr "Unchanged."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10447,6 +10622,11 @@ msgstr "You have unsaved settings changes. Close settings and discard them?"
 #: src/presentation/localization/messages.ts
 msgid "ui.confirm.reloadSettings"
 msgstr "You have unsaved settings changes. Reload and lose them?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.youllGet"
+msgstr "You’ll get"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -1,3 +1,5 @@
+import { isDiscSheetName, planDiscLayout, readDiscSets } from "../disc/disc-model.ts";
+import { layOutDiscFiles } from "../disc/disc-rewrite.ts";
 import {
   createCompressionProgressLabel,
   getProgressEventPercent,
@@ -636,6 +638,39 @@ const buildDiscGroupChdOutput = async ({
   };
 };
 
+/** An archive entry's bytes as a `File` the engine can read again. */
+const readArchiveEntryFile = async ({ entry }: ArchiveOutputEntry, runtime: WorkflowRuntime): Promise<File> => {
+  const name = getBaseFileName(entry.filename || "");
+  if (entry.data)
+    return new File([toBlobPart(entry.data instanceof Uint8Array ? entry.data : new Uint8Array(entry.data))], name);
+  if (entry.file) return new File([entry.file], name);
+  const stored = entry.filePath ? await runtime.vfs.getFile?.(entry.filePath) : undefined;
+  if (!stored) throw new Error(`Disc output is not available: ${name}`);
+  return new File([stored], name);
+};
+
+/**
+ * The entries of a disc group in the BIN layout `output.splitBin` asks for. Unset keeps the input's
+ * layout. Callers MUST `dispose` once the entries are written.
+ */
+const layOutDiscEntries = async (
+  entries: ArchiveOutputEntry[],
+  options: ApplyWorkflowOptions | undefined,
+  runtime: WorkflowRuntime | undefined,
+): Promise<{ dispose?: () => Promise<void>; entries: ArchiveOutputEntry[] }> => {
+  const split = options?.output?.splitBin;
+  if (split === undefined || !runtime) return { entries };
+  if (!entries.some(({ entry }) => isDiscSheetName(entry.filename || ""))) return { entries };
+  const files = await Promise.all(entries.map((entry) => readArchiveEntryFile(entry, runtime)));
+  const { discs } = await readDiscSets(files);
+  if (!discs.some((disc) => !disc.missing.length && planDiscLayout(disc, split).changed)) return { entries };
+  const laidOut = await layOutDiscFiles(files, split, runtime.compression, { signal: options?.signal });
+  return {
+    dispose: laidOut.dispose,
+    entries: laidOut.files.map((file) => ({ entry: { file, filename: file.name }, size: file.size })),
+  };
+};
+
 const buildSessionOutputFiles = async (
   assets: InputAsset[],
   patchedById: Map<string, PatchFileInstance>,
@@ -662,7 +697,12 @@ const buildSessionOutputFiles = async (
   }
 
   const baseName = requestedOutputName || getOutputBaseName(assets);
-  const entries = createArchiveEntriesFromOutputAssets(outputAssets, baseName);
+  const namedEntries = createArchiveEntriesFromOutputAssets(outputAssets, baseName);
+  // A CHD has no BIN files, so its disc is written as it was read.
+  const { dispose: disposeLayout, entries } =
+    compression === "chd"
+      ? { entries: namedEntries, dispose: undefined }
+      : await layOutDiscEntries(namedEntries, options, runtime);
   const rawOutputSize = entries.reduce((total, entry) => total + entry.size, 0);
 
   const archiveCompression = compression === "none" ? "zip" : compression;
@@ -680,7 +720,9 @@ const buildSessionOutputFiles = async (
     runtime,
   };
   if (isArchiveCompressionFormat(archiveCompression)) {
-    return buildDiscGroupArchiveOutput(archiveCompression, entries, archiveOverrides, discGroup);
+    return buildDiscGroupArchiveOutput(archiveCompression, entries, archiveOverrides, discGroup).finally(() =>
+      disposeLayout?.(),
+    );
   }
   if (archiveCompression === "chd") return buildDiscGroupChdOutput(discGroup);
   throw new Error(`Unsupported multi-file output compression: ${String(archiveCompression)}`);

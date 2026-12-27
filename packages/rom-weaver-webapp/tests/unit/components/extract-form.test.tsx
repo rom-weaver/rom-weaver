@@ -19,14 +19,15 @@ vi.mock("../../../src/platform/browser/workflow-runtime.ts", () => ({
   browserRuntime: { compression: runtime },
 }));
 
-const output = (relativePath: string, path = `/ops/1/${relativePath}`) => ({
+const output = (relativePath: string, path = `/ops/1/${relativePath}`, contents = "data") => ({
   dispose: vi.fn(async () => undefined),
   fileName: relativePath.split("/").at(-1),
   path,
   prepareDownload: vi.fn(async () => undefined),
   relativePath,
   saveAs: vi.fn(async () => undefined),
-  size: 4,
+  size: contents.length,
+  vfs: { getFile: vi.fn(async () => new Blob([contents])) },
 });
 
 const addFile = (file: File, label = "Drop an archive or disc image to extract it") =>
@@ -485,20 +486,35 @@ describe("ExtractForm", () => {
     expect((screen.getByRole("button", { name: "Download 2 files as ZIP" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("asks how to write a multi-track CD CHD before it extracts", async () => {
-    runtime.probe.mockImplementation(async ({ options }: { options: { chdSplitBin?: boolean } }) => ({
-      entries: options.chdSplitBin
-        ? [{ filename: "disc (Track 1).bin" }, { filename: "disc (Track 2).bin" }]
-        : [{ filename: "disc.bin" }],
-    }));
-    runtime.extract.mockResolvedValue({ outputs: [output("disc (Track 1).bin")] });
+  it("merges a multi-track CD CHD by default and splits it when the switch is turned on", async () => {
+    const cue = [
+      'FILE "disc.bin" BINARY',
+      "  TRACK 01 MODE1/2352",
+      "    INDEX 01 00:00:00",
+      "  TRACK 02 AUDIO",
+      "    INDEX 00 00:00:01",
+      "    INDEX 01 00:00:02",
+    ].join("\n");
+    runtime.extract
+      .mockResolvedValueOnce({
+        outputs: [output("disc.cue", undefined, cue), output("disc.bin", undefined, "x".repeat(4704))],
+      })
+      .mockResolvedValueOnce({
+        outputs: [output("disc.cue", "/ops/2/disc.cue"), output("disc (Track 1).bin"), output("disc (Track 2).bin")],
+      });
     render(<ExtractForm />);
 
     addFile(new File(["chd"], "disc.chd"));
+    expect(await screen.findByText("disc.bin")).toBeTruthy();
+    expect(runtime.extract).toHaveBeenCalledOnce();
+    expect(runtime.extract).toHaveBeenLastCalledWith(
+      expect.objectContaining({ options: expect.objectContaining({ chdSplitBin: false }) }),
+    );
 
-    fireEvent.click(await screen.findByRole("button", { name: /One BIN file per track/ }));
-    expect(await screen.findByText("disc (Track 1).bin")).toBeTruthy();
-    expect(runtime.extract).toHaveBeenCalledWith(
+    fireEvent.click(screen.getByRole("button", { name: /Options/ }));
+    fireEvent.click(screen.getByRole("switch", { name: "Split BIN by track" }));
+    expect(await screen.findByText("disc (Track 2).bin")).toBeTruthy();
+    expect(runtime.extract).toHaveBeenLastCalledWith(
       expect.objectContaining({ options: expect.objectContaining({ chdSplitBin: true }) }),
     );
   });

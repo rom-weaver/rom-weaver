@@ -167,4 +167,4 @@ fn push_finalized_extract_checksum_with_tracks(
 
 mod handler;
 
-pub use handler::ChdContainerHandler;
+pub use handler::{ChdContainerHandler, disc_sheet_extract_handler};

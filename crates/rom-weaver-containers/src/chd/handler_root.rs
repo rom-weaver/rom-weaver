@@ -599,6 +599,7 @@ mod core;
 mod create_pipeline;
 #[path = "disc_extract.rs"]
 mod disc_extract;
+pub use disc_extract::disc_sheet_extract_handler;
 #[path = "handler_trait.rs"]
 mod handler_trait;
 #[path = "header_metadata.rs"]

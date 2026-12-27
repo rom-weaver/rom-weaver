@@ -1,5 +1,7 @@
 import { createTiming, formatTiming } from "../../storage/shared/timing.ts";
 import type { ParsedWeaveChecks } from "../../types/weave.ts";
+import { readApplyDisc, readApplyDiscOrigin } from "./apply-disc-options.ts";
+import { DiscTracks } from "./components/ds/disc-card.tsx";
 import { StageStatus, stageBarValue, stagePercent, stageStatusLabel } from "./components/ds/staging-meta.tsx";
 import { IDENTIFY_STATUS_LABEL } from "../../presentation/identify-status.ts";
 import { identifyRecordChecks } from "../../lib/identify/identify-record-checks.ts";
@@ -57,7 +59,7 @@ export type RomRowDeps = {
  * row per .bin track) sharing a `groupId`. Collapse each such group into one
  * "disc" entry; rows without a groupId (and lone groups) render individually.
  */
-type RomInputGroup =
+export type RomInputGroup =
   | { kind: "single"; row: RomInputRowState; index: number }
   | { kind: "disc"; rows: Array<{ row: RomInputRowState; index: number }> };
 
@@ -103,6 +105,11 @@ const resolveRomStaging = (romInput: RomInputRowState) => {
       ? toWorkflowChecksumProgressProps(romInput.progress)
       : toWorkflowFileProgressProps(romInput.progress);
   return { percent: stagePercent(stagingProps), staging, stagingPhase };
+};
+
+const renderDiscTracks = (rows: RomInputRowState[]) => {
+  const disc = readApplyDisc(rows);
+  return disc ? <DiscTracks disc={disc} origin={readApplyDiscOrigin(rows)} /> : undefined;
 };
 
 /** A disc track lists its sheet alongside the track itself; other ROMs list nothing. */
@@ -222,6 +229,7 @@ export const renderRomInputRow = (
   const matchedTitle = !staging && identification?.status === "matched" ? identification : undefined;
   return {
     card: {
+      children: renderDiscTracks([romInput]),
       extract: {
         fileEntries,
         fileName: romInput.info.fileName,
@@ -431,6 +439,7 @@ export const renderDiscGroup = (
   const discIdentification = groupRows.find((row) => row.info.identification)?.info.identification;
   return {
     card: {
+      children: renderDiscTracks(groupRows),
       extract: {
         fileName: discName,
         fileEntries,

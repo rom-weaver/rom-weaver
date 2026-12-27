@@ -1142,7 +1142,7 @@ fn extract_split_bin_non_chd_is_ignored_with_warning() {
         json["label"]
             .as_str()
             .expect("label")
-            .contains("ignored --split-bin for non-CHD input")
+            .contains("ignored --split-bin for non-disc input")
     );
     assert_eq!(
         fs::read(out_dir.child("disc.iso").path()).expect("extract"),

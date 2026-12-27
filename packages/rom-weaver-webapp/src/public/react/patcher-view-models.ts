@@ -328,6 +328,7 @@ const buildOutputViewState = ({
     : null,
   options: outputOptions,
   outputHeader: activeSettings.output?.header || "auto",
+  outputSplitBin: !!activeSettings.output?.splitBin,
   pendingDownloadFileName,
   pendingDownloadSaved: hasPendingDownload && pendingDownloadSaved,
   resolvedOutputName: effectiveResolvedOutputName,

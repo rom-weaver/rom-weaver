@@ -23,6 +23,8 @@ import {
 } from "./components/ds/sample-tutorial.tsx";
 import { skipSourceIdentification } from "../../lib/input/input-identification-policy.ts";
 import { type Msu1Selection } from "./apply-msu1-pack-job.tsx";
+import { readApplyDiscOrigin, readApplyDiscs } from "./apply-disc-options.ts";
+import { buildDiscOptions } from "./components/ds/disc-card.tsx";
 import { getFileInputAcceptAttributes } from "./file-input-accept";
 import type {
   NoticeController,
@@ -54,7 +56,7 @@ import {
   ApplyOutputAction,
   buildRomActualsById,
 } from "./apply-output-fields.tsx";
-import { type RomRowDeps } from "./apply-rom-input-rows.tsx";
+import { type RomRowDeps, groupRomInputs } from "./apply-rom-input-rows.tsx";
 import { SectionNotice } from "./apply-section-notice.tsx";
 import { usePendingCardMorph } from "./apply-drop-after.tsx";
 import { clearGuidedSampleQuery } from "./guided-sample-start.ts";
@@ -780,8 +782,19 @@ function ApplyWorkflowFormView({
   );
   const emulatorInput = romInputs[0];
   const { emulatorCore, emulatorFileName, emulatorPlatform } = resolveEmulatorTarget(emulatorInput, outputState);
+  const discOptions = buildDiscOptions(localizer, {
+    disabled: outputDisabled,
+    discs: readApplyDiscs(groupRomInputs(romInputs)),
+    format: outputState.compressionFormat,
+    note: localizer.message("ui.disc.patchNote"),
+    onChange: (split) => controllers.output.setOutputSplitBin?.(split),
+    origin: readApplyDiscOrigin(romInputs),
+    outputName: outputState.displayFileName,
+    split: !!outputState.outputSplitBin,
+  });
   const outputExtraFields = (
     <>
+      {discOptions.field}
       {renderOutputHeaderField()}
       <PostApplyBehaviorFields
         bootCheckOwner={controllers.output.bootCheckOwner}
@@ -879,6 +892,7 @@ function ApplyWorkflowFormView({
   );
   const applyOutputProps = buildApplyOutputProps({
     action: renderOutputAction,
+    discOptions,
     controller: controllers.output,
     disabled: outputDisabled,
     extraFields: outputExtraFields,
