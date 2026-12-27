@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -32,15 +33,16 @@ const createDocsArchive = (directory) => {
   writeFileSync(join(source, "completions", "_rom-weaver"), "zsh completion\n");
   writeFileSync(join(source, "completions", "rom-weaver.fish"), "fish completion\n");
   writeFileSync(join(source, "completions", "rom-weaver.elv"), "elvish completion\n");
+  writeFileSync(join(source, "libretro-database-LICENSE"), "data license\n");
   const archive = join(directory, "cli-assets.tar.gz");
-  execFileSync("tar", ["-czf", archive, "-C", source, "man", "completions"]);
+  execFileSync("tar", ["-czf", archive, "-C", source, "man", "completions", "libretro-database-LICENSE"]);
   return archive;
 };
 
-const createBinaryArchive = (directory) => {
+const createBinaryArchive = (directory, content = "binary\n") => {
   const source = join(directory, "binary-source");
   mkdirSync(source, { recursive: true });
-  writeFileSync(join(source, "rom-weaver"), "binary\n");
+  writeExecutable(join(source, "rom-weaver"), content);
   const archive = join(directory, "binary-asset.tar.gz");
   execFileSync("tar", ["-czf", archive, "-C", source, "rom-weaver"]);
   return archive;
@@ -211,6 +213,23 @@ test("--help lists the variables and an unknown option stops, without installing
     assert.equal(unknown.status, 2);
     assert.match(unknown.stderr, /unknown install option --version/);
     assert.ok(!existsSync(join(directory, "curl.log")), "no download may start");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("skips the identify download when the binary has the data built in", () => {
+  const directory = mkdtempSync(join(tmpdir(), "rom-weaver-install-"));
+  try {
+    const bin = setUpDarwinInstall(directory);
+    createBinaryArchive(directory, "#!/bin/sh\necho 'dry run: the identify database is built in; nothing to install'\n");
+
+    const output = runInstall(directory, bin);
+
+    assert.match(output, /ROM identify data is built in/);
+    assert.doesNotMatch(readFileSync(join(directory, "curl.log"), "utf8"), /identify-data/);
+    const data = join(directory, "install", "share/rom-weaver/identify/v1");
+    assert.deepEqual(readdirSync(data), ["libretro-database-LICENSE"]);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -660,9 +679,9 @@ const createRecordingBinaryArchive = (directory, status) => {
 };
 
 for (const [name, environment, status, expected] of [
-  ["leaves the emulator runtime out unless asked", {}, 0, ""],
-  ["installs the emulator runtime when asked", { ROM_WEAVER_WITH_EMULATOR: "1" }, 0, "emulator install\n"],
-  ["keeps the install when the emulator runtime fails", { ROM_WEAVER_WITH_EMULATOR: "1" }, 1, "emulator install\n"],
+  ["leaves the emulator runtime out unless asked", {}, 0, "setup --dry-run --json\n"],
+  ["installs the emulator runtime when asked", { ROM_WEAVER_WITH_EMULATOR: "1" }, 0, "setup --dry-run --json\nemulator install\n"],
+  ["keeps the install when the emulator runtime fails", { ROM_WEAVER_WITH_EMULATOR: "1" }, 1, "setup --dry-run --json\nemulator install\n"],
 ]) {
   test(name, () => {
     withInstall({}, (directory, bin) => {

@@ -110,6 +110,8 @@ try {
     ROM_WEAVER_DATA_DIR: path.join(temp, "data"),
   });
   assert.equal(JSON.parse(setup.trim()).details.built_in, true, "identify data is built in");
+  // The install scripts skip the data download when a dry run says this.
+  assert.match(run(["setup", "--dry-run", "--json"]), /identify database is built in/u);
 
   for (const format of ["zip", "7z"]) {
     const archive = path.join(temp, `archive.${format}`);
