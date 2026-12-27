@@ -27,6 +27,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 - [Export and restore a save](#export-and-restore-a-save)
 - [Keep tested ROMs across visits](#keep-tested-roms-across-visits)
 - [Play ROMs from your own server](#play-roms-from-your-own-server)
+- [Keep saves on your own server](#keep-saves-on-your-own-server)
 - [Disable save storage](#disable-save-storage)
 - [Fix a game that does not start](#fix-a-game-that-does-not-start)
 
@@ -324,6 +325,18 @@ The server must allow requests from the rom-weaver site with [CORS](https://deve
 Nextcloud does not send these headers by default, so it needs server configuration first.
 
 In the Emulator, only ROM files and ZIP or 7z archives are listed, and a disc made of several files, such as a `.cue` with its `.bin` tracks, plays only from an archive. Other pages list the file types they accept. Saves are not synchronized with the server.
+
+## Keep saves on your own server
+
+With a WebDAV server set up, you can write an exported save straight to a folder on it, and load it back from there. A web folder listing and an S3 bucket can only be read, so exports download as usual.
+
+1. Set up a WebDAV server as described under [Play ROMs from your own server](#play-roms-from-your-own-server).
+2. Export a save or save state from the player's menu or **Saves & storage**, or write one in the Save editor.
+3. Under **Save to your server**, open the folder to use and select **Save here**. If a file of that name is there, the button reads **Replace**. **Download to this device** downloads the file instead.
+
+The next export opens in the same folder. To load a save, use **Import** in the player's menu, **Import save** in **Saves & storage**, or **Add files**, then pick the file from your server.
+
+Saving needs the server to allow the `PUT` method with CORS, in addition to the methods and headers above. Create the folder on the server first; rom-weaver does not make folders.
 
 ## Disable save storage
 

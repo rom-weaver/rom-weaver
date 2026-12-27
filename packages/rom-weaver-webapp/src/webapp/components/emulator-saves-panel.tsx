@@ -3,10 +3,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
-import { triggerBrowserDownload } from "../../platform/browser/browser-download.ts";
+import { saveExportedFile } from "../../lib/remote/save-export.ts";
 import { DropdownSelect } from "../../public/react/components/ds/dropdown-select.tsx";
 import { Notice } from "../../public/react/components/ds/feedback.tsx";
 import { ConfirmDialog } from "../../public/react/components/ds/modal.tsx";
+import { useServerAddFiles } from "../../public/react/use-server-add-files.tsx";
 import {
   areAlphaToolsEnabled,
   getSaveFileCore,
@@ -412,7 +413,7 @@ const EmulatorSavesPanel = ({
       const exported =
         cached || (await compressEmulatorSaveExport(createEmulatorSaveExport(await readForExport(save))));
       try {
-        await triggerBrowserDownload(exported.blob, exported.fileName, { interactive: true });
+        await saveExportedFile(exported.blob, exported.fileName);
         setReadyExport(null);
       } catch (reason) {
         setReadyExport({ ...exported, gameId: save.gameId });
@@ -435,7 +436,7 @@ const EmulatorSavesPanel = ({
     try {
       const exported = allExport || (await exportAllEmulatorSaves());
       setAllExport(exported);
-      await triggerBrowserDownload(exported.blob, exported.fileName, { interactive: true });
+      await saveExportedFile(exported.blob, exported.fileName);
       setAllExport(null);
     } catch (reason) {
       reportActionError(reason);
@@ -453,6 +454,14 @@ const EmulatorSavesPanel = ({
     setImportSha1("");
     setPendingImports([{ file, kind }]);
   };
+
+  // No `accept`: a raw save has any of many extensions, so the server view lists every file.
+  const server = useServerAddFiles(inputRef, {
+    multiple: false,
+    onPick: ([file]) => {
+      if (file) importSelectedFile(file);
+    },
+  });
 
   const finishPendingImport = (completed: PendingImport) => {
     setPendingImports((current) => (current[0] === completed ? current.slice(1) : current));
@@ -515,9 +524,11 @@ const EmulatorSavesPanel = ({
               event.currentTarget.value = "";
               if (file) importSelectedFile(file);
             }}
+            onClick={server.onClick}
             ref={inputRef}
             type="file"
           />
+          {server.dialog}
         </div>
       </div>
       <ImportResultNotices {...importResult} />

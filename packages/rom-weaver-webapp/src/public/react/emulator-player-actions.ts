@@ -9,7 +9,7 @@ import {
 } from "../../storage/browser/emulator-saves.ts";
 import { EMULATOR_STATE_SLOTS } from "../../storage/browser/emulator-state-slots.ts";
 import type { EmulatorPlayerCommand } from "./components/emulator-player-controls.ts";
-import { downloadBytes, getFileStem } from "./emulator-download.ts";
+import { exportSaveBytes, getFileStem } from "./emulator-download.ts";
 import { takePlayerState } from "./emulator-stopped-game.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 
@@ -77,7 +77,7 @@ const usePlayerStateActions = ({
 
   const baseName = getFileStem(fileName);
   const download = useCallback(
-    (data: Uint8Array, name: string) => void downloadBytes(data, name).catch(onFailed),
+    (data: Uint8Array, name: string) => void exportSaveBytes(data, name).catch(onFailed),
     [onFailed],
   );
 

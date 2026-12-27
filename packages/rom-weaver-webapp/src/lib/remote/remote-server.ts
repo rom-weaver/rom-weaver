@@ -1,5 +1,5 @@
 /**
- * The server a visitor set up in Settings for the remote library. The address and user
+ * The server a visitor set up in Settings for the remote library and saves. The address and user
  * name stay in local storage; the password stays in session storage, so it ends with the tab.
  */
 
@@ -9,6 +9,7 @@ import type { RemoteSourceKind } from "./remote-directory.ts";
 const logger = createLogger("remote-server");
 const SERVER_STORAGE_KEY = "rom-weaver-remote-server";
 const PASSWORD_STORAGE_KEY = "rom-weaver-remote-server-password";
+const SAVE_FOLDER_STORAGE_KEY = "rom-weaver-remote-save-folder";
 const REMOTE_SOURCE_KINDS: readonly RemoteSourceKind[] = ["webdav", "http-index", "s3"];
 
 type RemoteServer = { kind: RemoteSourceKind; rootUrl: string; username: string };
@@ -67,7 +68,10 @@ const readRemotePassword = (): string => {
 const saveRemoteServer = (server: RemoteServer | null, password = ""): void => {
   try {
     if (server) localStorage.setItem(SERVER_STORAGE_KEY, JSON.stringify(server));
-    else localStorage.removeItem(SERVER_STORAGE_KEY);
+    else {
+      localStorage.removeItem(SERVER_STORAGE_KEY);
+      localStorage.removeItem(SAVE_FOLDER_STORAGE_KEY);
+    }
     if (server && password) sessionStorage.setItem(PASSWORD_STORAGE_KEY, password);
     else sessionStorage.removeItem(PASSWORD_STORAGE_KEY);
   } catch (error) {
@@ -75,6 +79,30 @@ const saveRemoteServer = (server: RemoteServer | null, password = ""): void => {
   }
   revision += 1;
   for (const listener of listeners) listener();
+};
+
+/** Only WebDAV takes writes with the sign-in this app has. */
+const canSaveToRemoteServer = (server: RemoteServer | null): boolean => server?.kind === "webdav";
+
+/** The folder the last save went to on this server, or "" for the server's own folder. */
+const readRemoteSaveFolder = (server: RemoteServer): string => {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(SAVE_FOLDER_STORAGE_KEY) ?? "null");
+    if (!stored || typeof stored !== "object") return "";
+    const { rootUrl, path } = stored as Record<string, unknown>;
+    return rootUrl === server.rootUrl && typeof path === "string" ? path : "";
+  } catch (error) {
+    logger.debug("save folder could not be read", { error: String(error) });
+    return "";
+  }
+};
+
+const rememberRemoteSaveFolder = (server: RemoteServer, path: string): void => {
+  try {
+    localStorage.setItem(SAVE_FOLDER_STORAGE_KEY, JSON.stringify({ path, rootUrl: server.rootUrl }));
+  } catch (error) {
+    logger.debug("save folder could not be saved", { error: String(error) });
+  }
 };
 
 /** HTTP Basic, over UTF-8. An S3 bucket is read without signing, so it gets no header. */
@@ -86,13 +114,16 @@ const remoteAuthorization = (server: RemoteServer, password: string): string | u
 
 export type { RemoteServer };
 export {
+  canSaveToRemoteServer,
   isRemoteServerAddress,
   isRemoteSourceKind,
   OPEN_SETTINGS_EVENT,
   REMOTE_SERVER_FIELD_ID,
   readRemotePassword,
+  readRemoteSaveFolder,
   readRemoteServer,
   readRemoteServerRevision,
+  rememberRemoteSaveFolder,
   remoteAuthorization,
   saveRemoteServer,
   subscribeRemoteServer,

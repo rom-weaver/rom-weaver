@@ -2280,6 +2280,24 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.keptRoms.keepFailed",
     message: "The game started, but its ROM could not be kept. Free space in Saves & storage and try again.",
   }),
+  "ui.remoteSave.title": msg({ id: "ui.remoteSave.title", message: "Save to your server" }),
+  "ui.remoteSave.file": msg({ id: "ui.remoteSave.file", message: "File: {fileName}" }),
+  "ui.remoteSave.download": msg({ id: "ui.remoteSave.download", message: "Download to this device" }),
+  "ui.remoteSave.save": msg({ id: "ui.remoteSave.save", message: "Save here" }),
+  "ui.remoteSave.replace": msg({ id: "ui.remoteSave.replace", message: "Replace" }),
+  "ui.remoteSave.replaces": msg({ id: "ui.remoteSave.replaces", message: "{fileName} is already in this folder." }),
+  "ui.remoteSave.saved": msg({ id: "ui.remoteSave.saved", message: "Saved {fileName} to {folder} on your server." }),
+  "ui.remoteSave.done": msg({ id: "ui.remoteSave.done", message: "Done" }),
+  "ui.remoteSave.emptyFolder": msg({ id: "ui.remoteSave.emptyFolder", message: "This folder is empty." }),
+  "ui.remoteSave.error.blocked": msg({
+    id: "ui.remoteSave.error.blocked",
+    message: "Your server did not allow saving. It must allow PUT requests from this site with CORS.",
+  }),
+  "ui.remoteSave.error.readOnly": msg({
+    id: "ui.remoteSave.error.readOnly",
+    message: "Your server does not allow writing to this folder.",
+  }),
+  "ui.remoteSave.error.full": msg({ id: "ui.remoteSave.error.full", message: "Your server is out of space." }),
   "ui.remoteLibrary.title": msg({ id: "ui.remoteLibrary.title", message: "Your server" }),
   "ui.remoteLibrary.edit": msg({ id: "ui.remoteLibrary.edit", message: "Change server" }),
   "ui.remoteLibrary.forget": msg({ id: "ui.remoteLibrary.forget", message: "Forget server" }),
@@ -2293,7 +2311,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.remoteLibrary.settingsNote": msg({
     id: "ui.remoteLibrary.settingsNote",
     message:
-      "Add files lists this server on every page, and the Emulator plays ROMs from it. Changes here save as you type. The password is forgotten when you close the tab.",
+      "Add files lists this server on every page, and the Emulator plays ROMs from it. With WebDAV, exporting a save can write it there too. Changes here save as you type. The password is forgotten when you close the tab.",
   }),
   "ui.remoteLibrary.emptyFiles": msg({
     id: "ui.remoteLibrary.emptyFiles",
