@@ -193,6 +193,7 @@ vi.mock("../../src/workers/protocol/browser-opfs-worker-client.ts", () => ({
 vi.mock("../../src/platform/browser/identify-packs.ts", () => ({
   abandonStalledIdentifyDownloads: state.abandonStalledDownloads,
   identifyGroupIdsForHints: state.identifyGroups,
+  loadIdentifyHackLinks: async () => undefined,
   loadIdentifyPackSelection: state.identifySelection,
   selectIdentifySlugs: state.identifySlugs,
 }));

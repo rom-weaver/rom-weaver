@@ -4675,6 +4675,11 @@ msgstr "Make it load in another emulator or on a flashcart."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.noteConvertSave"
+msgstr "Make it load in another emulator or on a flashcart."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.activityStage"
 msgstr "Make playlist"
 
@@ -6795,6 +6800,11 @@ msgstr "ROM emulator online: play and test your ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.hackLinks"
+msgstr "ROM hack websites"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.headerLabel"
 msgstr "ROM header"
 
@@ -8037,6 +8047,11 @@ msgstr "The offline copy is off, so rom-weaver needs the network on each visit. 
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.activeDesc"
 msgstr "The offline copy is ready. While you're online, rom-weaver may still use the network."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.test.cardSetAside.detail"
+msgstr "The old card is kept in Saves & storage as “PlayStation 2 memory card (wrong size)”. The new card saves as usual."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -648,6 +648,24 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.rw-app .identify-hack-links {
+  display: grid;
+  gap: 6px;
+  margin-block: 10px;
+}
+
+.rw-app .identify-hack-links ul {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.rw-app .identify-hack-links a {
+  overflow-wrap: anywhere;
+}
+
 .rw-app .identify-candidate-lead {
   padding: 0 var(--sp-m) var(--sp-s);
   margin: 0;

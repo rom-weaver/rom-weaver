@@ -44,6 +44,7 @@ vi.mock("../../src/platform/browser/browser-runtime-warmup.ts", () => ({
 }));
 vi.mock("../../src/platform/browser/identify-packs.ts", () => ({
   IdentifyDataUnavailableError,
+  loadIdentifyHackLinks: async () => undefined,
   loadIdentifyPackSelection: mocks.loadIdentifyPackSelection,
 }));
 vi.mock("../../src/lib/runtime/wasm-command-runtime.ts", () => ({

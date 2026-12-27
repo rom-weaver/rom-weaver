@@ -5,6 +5,7 @@ const dispose = vi.fn();
 const stageSource = vi.fn();
 const stageSources = vi.fn();
 const loadIdentifyPackSelection = vi.fn();
+const loadIdentifyHackLinks = vi.fn(async (): Promise<unknown> => undefined);
 const loadIdentifyTitleIndex = vi.fn();
 const mapIdentifyTitleSearchMatches = vi.fn();
 const invokeRomWeaverIdentifyHashWorker = vi.fn();
@@ -21,6 +22,7 @@ class IdentifyDataUnavailableError extends Error {}
 
 vi.mock("../../src/platform/browser/identify-packs.ts", () => ({
   IdentifyDataUnavailableError,
+  loadIdentifyHackLinks,
   loadIdentifyPackSelection,
   loadIdentifyTitleIndex,
   mapIdentifyTitleSearchMatches,
@@ -259,6 +261,25 @@ describe("identifyRom", () => {
 });
 
 describe("identifyChecks", () => {
+  it("hands the staged hack links to the command apart from the database packs", async () => {
+    const cleanup = vi.fn().mockResolvedValue(undefined);
+    loadIdentifyPackSelection.mockResolvedValue({ packs: [{ blob: new Blob(["p"]), fileName: "1.pack" }] });
+    loadIdentifyHackLinks.mockResolvedValueOnce({ blob: new Blob(["{}"]), fileName: "rom-hack-links.json" });
+    stageSources
+      .mockResolvedValueOnce([{ cleanup, filePath: "/db/1.pack" }])
+      .mockResolvedValueOnce([{ cleanup, filePath: "/db/rom-hack-links.json" }]);
+    invokeRomWeaverIdentifyHashWorker.mockResolvedValue({ matches: [match("Known Game (USA)")], status: "matched" });
+
+    await identifyChecks({ checksums: { crc32: "deadbeef" } });
+
+    expect(invokeRomWeaverIdentifyHashWorker.mock.calls[0]?.[0]).toMatchObject({
+      databasePaths: ["/db/1.pack"],
+      hackLinksPath: "/db/rom-hack-links.json",
+      knownInputPaths: ["/db/1.pack", "/db/rom-hack-links.json"],
+    });
+    expect(cleanup).toHaveBeenCalledTimes(2);
+  });
+
   it("hands the checksums to the pack selection and stages only what it returns", async () => {
     loadIdentifyPackSelection.mockResolvedValue({
       packs: [{ blob: new Blob(["pack"]), fileName: "sony-playstation.pack", platform: "Sony PlayStation" }],

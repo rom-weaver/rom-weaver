@@ -71,6 +71,7 @@ const runRomWeaverIngestSidecarsWorker = async (
 type RomWeaverIngestWorkerInput = {
   checksumAlgorithms?: string[];
   databasePaths?: string[];
+  hackLinksPath?: string;
   // The source's original file name; staging rewrites characters such as `:` that patch names use
   // to declare checks (`[crc32:..]`).
   inputName?: string;
@@ -109,6 +110,7 @@ const createIngestCommand = (
     input: sourcePath,
     ...(input.inputName ? { input_name: input.inputName } : {}),
     ...(database.length ? { database } : {}),
+    ...(input.hackLinksPath ? { hack_links: input.hackLinksPath } : {}),
     ...(select.length ? { select } : {}),
     ...(input.noIgnore ? { no_ignore: true } : {}),
     ...(input.noNestedExtract ? { no_nested_extract: true } : {}),
@@ -179,6 +181,7 @@ const invokeRomWeaverIngestWorker = async (
 const invokeRomWeaverIdentifyHashWorker = async (
   input: {
     databasePaths?: string[];
+    hackLinksPath?: string;
     hash: string | string[];
     knownInputPaths?: string[];
     logLevel?: LogLevel | string;
@@ -199,6 +202,7 @@ const invokeRomWeaverIdentifyHashWorker = async (
     hash,
     ...(size === undefined ? {} : { size: BigInt(size) }),
     ...(database.length ? { database } : {}),
+    ...(input.hackLinksPath ? { hack_links: input.hackLinksPath } : {}),
   });
   emitRuntimeTrace({ logLevel: input.logLevel, onLog }, "runJson identify dispatch", {
     command,
@@ -238,6 +242,7 @@ const invokeRomWeaverIdentifyHashWorker = async (
 const invokeRomWeaverIdentifyNameWorker = async (
   input: {
     databasePaths?: string[];
+    hackLinksPath?: string;
     knownInputPaths?: string[];
     /** Most matches to return; the command defaults to 50. */
     limit?: number;
@@ -258,6 +263,7 @@ const invokeRomWeaverIdentifyNameWorker = async (
       : undefined;
   const command = createRomWeaverCommand("identify", {
     database,
+    ...(input.hackLinksPath ? { hack_links: input.hackLinksPath } : {}),
     ...(limit === undefined ? {} : { limit }),
     name,
   });

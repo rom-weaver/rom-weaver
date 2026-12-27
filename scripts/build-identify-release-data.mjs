@@ -133,6 +133,17 @@ export const buildIdentifyReleaseData = (options) => {
       verifyBrotliPair(inputShard, `${inputShard}.br`, entry.file);
       return { ...entry, brotliFile: `cheats/${entry.slug}.json.br` };
     });
+  const { hackLinks } = index;
+  if (hackLinks) {
+    if (basename(hackLinks.file) !== hackLinks.file) {
+      throw new Error(`unsafe identify hack link path: ${hackLinks.file}`);
+    }
+    const inputLinks = join(input, hackLinks.file);
+    if (sha256File(inputLinks) !== hackLinks.sha256) {
+      throw new Error(`${hackLinks.file} does not match index.json`);
+    }
+    verifyBrotliPair(inputLinks, `${inputLinks}.br`, hackLinks.file);
+  }
   // CC-BY-SA requires the license text to travel with the adapted data, so
   // every archive carries the copy the build placed in the data dir.
   const licenseFile = index.sources?.libretro?.licenseFile;
@@ -199,8 +210,24 @@ export const buildIdentifyReleaseData = (options) => {
     const archiveGroups = group.default ? groups : [group];
     // The checksum router and the title index are browser-only; a release
     // archive never carries either.
-    const { checksumRoutes: _checksumRoutes, titleIndex: _titleIndex, ...indexWithoutRouter } = index;
-    const groupIndex = { ...indexWithoutRouter, cheats, groups: archiveGroups, systems };
+    const {
+      checksumRoutes: _checksumRoutes,
+      hackLinks: _hackLinks,
+      titleIndex: _titleIndex,
+      ...indexWithoutRouter
+    } = index;
+    // The links cover every platform, so only the default archive carries them.
+    const carriesHackLinks = Boolean(hackLinks && group.default);
+    if (carriesHackLinks) {
+      copyFileSync(join(input, `${hackLinks.file}.br`), join(dataDir, `${hackLinks.file}.br`));
+    }
+    const groupIndex = {
+      ...indexWithoutRouter,
+      ...(carriesHackLinks ? { hackLinks } : {}),
+      cheats,
+      groups: archiveGroups,
+      systems,
+    };
     const groupCatalog = Array.isArray(catalog.platforms)
       ? {
           ...catalog,

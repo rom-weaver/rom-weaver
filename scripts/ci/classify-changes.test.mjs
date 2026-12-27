@@ -433,10 +433,14 @@ test("native package changes build every CLI platform", () => {
 });
 
 test("identify data build scripts select the stacks that run them", () => {
-  // Both scripts are cache-key inputs for the identify-data action, so editing
-  // either forces a cache miss and makes every job using that action rebuild
+  // These are cache-key inputs for the identify-data action, so editing
+  // one forces a cache miss and makes every job using that action rebuild
   // the packs from source.
-  for (const path of ["scripts/build-identify-index.mjs", "scripts/ensure-identify-data.mjs"]) {
+  for (const path of [
+    "data/rom-hack-links.json",
+    "scripts/build-identify-index.mjs",
+    "scripts/ensure-identify-data.mjs",
+  ]) {
     assert.deepEqual(
       classify(path),
       {

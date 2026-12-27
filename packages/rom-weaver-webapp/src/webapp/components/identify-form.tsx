@@ -22,6 +22,7 @@ import {
   RomSearch,
   type RomExpectation,
 } from "../../public/react/components/ds/rom-expectation-card.tsx";
+import { IdentifyHackLinks } from "./identify-hack-links.tsx";
 import { RelatedStrip } from "./related-strip.tsx";
 import {
   WorkflowRomInputStep,
@@ -144,6 +145,7 @@ const CandidateResult = ({
           expected,
         }}
       />
+      <IdentifyHackLinks matches={candidate.matches} />
       {candidate.sizeBytes === 0 ? null : (
         <IdentifyCheatInspection identity={candidateCheatIdentity(candidate)} label={candidate.path} />
       )}
@@ -455,6 +457,7 @@ const ExpectedRomStep = ({
             onRemove={lookup.clear}
             removeLabel="Clear the expected ROM"
           />
+          <IdentifyHackLinks matches={lookup.result?.identification.matches ?? []} />
           {cheatIdentity ? <IdentifyCheatInspection identity={cheatIdentity} /> : null}
           <RomSearch key={searchKey} idPrefix={containerId} localizer={localizer} lookup={lookup} variant="compact" />
         </>

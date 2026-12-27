@@ -152,6 +152,7 @@ test("identify Brotli cache is main-only and has a stable producer directory", (
     "scripts/ensure-identify-data.mjs",
     "scripts/build-identify-index.mjs",
     "scripts/import-libretro-cheats.mjs",
+    "data/rom-hack-links.json",
     "scripts/wasm/brotli-compress.mjs",
     "packages/rom-weaver-webapp/src/lib/identify/checksum-router.mjs",
     "packages/rom-weaver-webapp/src/lib/identify/title-index.mjs",

@@ -11,6 +11,7 @@ import type {
   ParsedIdentifyExpectedComponent,
   ParsedIdentifyLookupResult,
   ParsedIdentifyPlatformCandidate,
+  ParsedIdentifyHackLink,
   ParsedIdentifyProvenance,
   ParsedIdentifyTitleMatch,
 } from "../../types/identify.ts";
@@ -18,6 +19,7 @@ import type { ParsedIngestResult, ParsedIngestRomAsset, ParsedPatchDescriptor } 
 import type {
   IdentifyComponent,
   IdentifyLookupResult,
+  IdentifyHackLink,
   IdentifyProvenance,
   IdentifyTitleMatch,
   IngestRomAsset,
@@ -82,6 +84,15 @@ const parseIdentifyProvenance = (value: unknown): ParsedIdentifyProvenance | und
   });
 };
 
+const parseHackLink = (value: unknown): ParsedIdentifyHackLink | undefined => {
+  const link = asRecord(value) as WireRecord<IdentifyHackLink> | undefined;
+  const label = toStringValue(link?.label);
+  const site = toStringValue(link?.site);
+  const url = toStringValue(link?.url);
+  if (!(label && site && url?.startsWith("https://"))) return undefined;
+  return { kind: link?.kind === "direct" ? "direct" : "search", label, site, url };
+};
+
 const parseIdentifyMatch = (value: unknown): ParsedIdentifyTitleMatch | undefined => {
   const match = asRecord(value) as WireRecord<IdentifyTitleMatch> | undefined;
   if (!match) return undefined;
@@ -90,6 +101,7 @@ const parseIdentifyMatch = (value: unknown): ParsedIdentifyTitleMatch | undefine
   if (!(name && platform)) return undefined;
   const provenance = parseRecordList(match.provenance, parseIdentifyProvenance);
   const expectedComponents = parseRecordList(match.expected_components, parseExpectedComponent);
+  const hackLinks = parseRecordList(match.hack_links, parseHackLink);
   return omitUndefined<ParsedIdentifyTitleMatch>({
     algorithm: toStringValue(match.algorithm) || "",
     database: toStringValue(match.database) || "",
@@ -101,6 +113,7 @@ const parseIdentifyMatch = (value: unknown): ParsedIdentifyTitleMatch | undefine
     dumpTags: toStringList(match.dump_tags),
     alternateNames: toStringList(match.alternate_names),
     expectedComponents: expectedComponents.length ? expectedComponents : undefined,
+    hackLinks: hackLinks.length ? hackLinks : undefined,
     gameId: toStringValue(match.game_id),
     region: toStringValue(match.region),
     language: toStringValue(match.language),

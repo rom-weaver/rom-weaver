@@ -39,6 +39,7 @@ import { getDefaultBrowserThreadCount } from "../shared/compression-options.ts";
 import { createPublicSourcesValidator, createPublicSourceValidator } from "../shared/public-source-validation.ts";
 import { configureBrowserAssetBaseUrl } from "./browser-asset-base.ts";
 import { waitForIdentifyDownload } from "./bounded-identify-wait.ts";
+import { stageHackLinks } from "./stage-hack-links.ts";
 import { prepareDiscEmulatorBundle } from "./emulator-disc-bundle.ts";
 import { preparePbpEmulatorBundle } from "./emulator-pbp-bundle.ts";
 import { scheduleBrowserRuntimeWarmupExtraction } from "./browser-runtime-warmup.ts";
@@ -361,9 +362,13 @@ const identifyChecks = async (
     })),
   );
   try {
+    const databasePaths = staged.map((entry) => entry.filePath);
+    const hackLinks = await stageHackLinks(workerIo, options.signal);
+    staged.push(...hackLinks);
     const result = await invokeRomWeaverIdentifyHashWorker(
       {
-        databasePaths: staged.map((entry) => entry.filePath),
+        databasePaths,
+        hackLinksPath: hackLinks[0]?.filePath,
         hash: hashes,
         knownInputPaths: staged.map((entry) => entry.filePath),
         signal: options.signal,
@@ -434,9 +439,13 @@ const identifyName = async (
     },
   ]);
   try {
+    const databasePaths = staged.map((entry) => entry.filePath);
+    const hackLinks = await stageHackLinks(workerIo, options.signal);
+    staged.push(...hackLinks);
     const result = await invokeRomWeaverIdentifyNameWorker(
       {
-        databasePaths: staged.map((entry) => entry.filePath),
+        databasePaths,
+        hackLinksPath: hackLinks[0]?.filePath,
         knownInputPaths: staged.map((entry) => entry.filePath),
         name: normalized,
         signal: options.signal,
