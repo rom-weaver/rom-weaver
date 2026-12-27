@@ -57,6 +57,7 @@ import {
   releaseLargeEntries,
   setCurrentGame,
   type EmulatorSessionEntry,
+  setMsu1Files,
 } from "./emulator-session-store.ts";
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
 import { loadEmulatorRom, releaseLoadedEmulatorRom, renameRomToOutput } from "./components/emulator-load-rom.ts";
@@ -152,6 +153,7 @@ interface ApplyRunLifecycle {
   rememberActiveOutputCleanup: (cleanup: (() => Promise<void> | void) | null | undefined) => void;
   resetCompletedOutputState: () => void;
   setApplyQueued: Dispatch<SetStateAction<boolean>>;
+  playRequestRef?: MutableRefObject<PlayRequest | null>;
   /** Spends the override: it covers one run, and the next run needs a new choice. */
   markChecksumOverrideUsed: () => void;
   setPendingDownloadReadyFileName: (fileName: string) => void;
@@ -351,6 +353,12 @@ type EmulatorPlayableOutput = ApplyWorkflowResult["output"] & {
 type PostApplyActionsResult = {
   downloaded: boolean;
   tested: boolean;
+};
+
+/** A weave waiting to be played: its run opens the Emulator instead of starting a download. */
+type PlayRequest = {
+  msu1Files?: File[];
+  onPlayed: () => void;
 };
 
 const claimPostApplyRun = (
@@ -592,7 +600,7 @@ type ApplyBootCheckPreparation = {
 };
 
 const prepareApplyResources = (
-  { request, session }: ApplyDownloadOrchestrationContext,
+  { lifecycle, request, session }: ApplyDownloadOrchestrationContext,
   pendingDownloadResult: ApplyWorkflowResult | null,
   { enabledRef, owner }: ApplyBootCheckPreparation,
 ) => {
@@ -605,6 +613,8 @@ const prepareApplyResources = (
   // AudioContext created while the Apply click is still a user action.
   if (
     enabledRef.current &&
+    // A game about to be played needs no hidden boot check beside it.
+    !lifecycle.playRequestRef?.current &&
     !busy &&
     !(pendingDownloadResult && hasPendingDownload) &&
     !applyQueueBlocked &&
@@ -890,11 +900,12 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
               result,
               initialDownloadFileName,
             );
-            await runPostApplyActions({
+            const play = lifecycle.playRequestRef?.current;
+            const { tested } = await runPostApplyActions({
               addSessionEntry: addEntry,
               core,
               download: () => downloadOutput(result, initialDownloadFileName, { interactive: false }),
-              downloadBehavior: postApplyDownloadBehaviorRef.current,
+              downloadBehavior: play ? "show" : postApplyDownloadBehaviorRef.current,
               fileName,
               focusDownload: focusPendingDownload,
               isCurrent,
@@ -908,10 +919,14 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
               output: result,
               platform,
               retainedEntry,
-              setCurrentGame,
+              setCurrentGame: (id) => {
+                if (core === "snes" && play?.msu1Files?.length) setMsu1Files(id, play.msu1Files);
+                setCurrentGame(id);
+              },
               sourceSha1,
-              testBehavior: postApplyTestBehaviorRef.current,
+              testBehavior: play ? "auto-show" : postApplyTestBehaviorRef.current,
             });
+            if (tested) play?.onPlayed();
           }
           if (isCurrent()) onApplyComplete?.(result);
         } catch (error) {
@@ -925,9 +940,11 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
   );
 };
 
+export type { PlayRequest };
 export {
   claimPostApplyRun,
   deriveApplyCompletion,
+  mayHaveEmulatorCore,
   getPostApplyDownloadBehaviorOverride,
   getPostApplyTestBehaviorOverride,
   runPostApplyActions,

@@ -69,8 +69,8 @@ import {
   isWiiPlatform,
   PS2_CORE,
 } from "./components/emulatorjs.ts";
-import { isSaveFileName } from "./drop-destination.ts";
-import { isArchiveFileName, isRomFileName, ROM_FILE_EXTENSIONS } from "./file-classification.ts";
+import { countDropEntries, isSaveFileName, readDropEntries } from "./drop-destination.ts";
+import { isArchiveFileName, isRomFileName, isWeaveFileName, ROM_FILE_EXTENSIONS } from "./file-classification.ts";
 import { getFileInputAcceptAttributes } from "./file-input-accept.ts";
 import {
   disposeEmulatorAudioContext,
@@ -487,7 +487,14 @@ type EmulatorTestViewProps = {
   active?: boolean;
   /** Files dropped on the page or routed here from another tab. */
   pageDrop?: PageFileDrop | null;
+  /** Takes a weave, which Apply has to build before there is a game to play. */
+  onPlayWeave?: (files: File[]) => void;
 };
+
+/** Only these names can hold a weave, so any other pick loads without a listing. */
+const mayHoldWeave = (file: File) => isWeaveFileName(file.name) || isArchiveFileName(file.name);
+
+const holdsWeave = async (files: File[]) => countDropEntries(await readDropEntries(files)).weaves > 0;
 
 const SAVE_NOTICES = {
   cardSetAside: { detail: "ui.test.cardSetAside.detail", summary: "ui.test.cardSetAside.summary" },
@@ -572,7 +579,7 @@ const useCurrentGame = () => {
   return { currentGame, currentGameId, currentIdentity, loadedGameRef };
 };
 
-const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) => {
+const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTestViewProps) => {
   const { currentGame, currentGameId, currentIdentity, loadedGameRef } = useCurrentGame();
   const closedGameName = useClosedGameName();
   const assetBaseUrl = useRomWeaverAssetBaseUrl();
@@ -1066,7 +1073,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
     },
     [applySaveToCurrentGame, attachDroppedMsu1],
   );
-  const handleDroppedFiles = useCallback(
+  const loadDroppedFiles = useCallback(
     (files: File[]) => {
       const saves = files.filter((file) => isSaveFileName(file.name));
       // The save devices of one Nintendo 64 game can be separate files. Any other game has one save.
@@ -1092,6 +1099,16 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       void handleFiles(roms, true, used, false, msu1Files);
     },
     [attachDroppedMsu1, handleFiles, stageOrApplyDroppedSave],
+  );
+  const handleDroppedFiles = useCallback(
+    (files: File[]): void | Promise<void> => {
+      if (!(onPlayWeave && files.some(mayHoldWeave))) return loadDroppedFiles(files);
+      return holdsWeave(files).then((weave) => {
+        if (weave) onPlayWeave(files.filter((file) => !isSaveFileName(file.name)));
+        else loadDroppedFiles(files);
+      });
+    },
+    [loadDroppedFiles, onPlayWeave],
   );
   const handledPageDropIdRef = useRef<number | null>(null);
   usePageDropForwarder(pageDrop, handleDroppedFiles, handledPageDropIdRef);
@@ -1276,7 +1293,12 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
   const playRemote = ({ file, dispose }: { file: File; dispose: () => Promise<void> }) => {
     remoteFilesRef.current.add(file);
     playbackDisposersRef.current.set(file, dispose);
-    return handleFiles([file]);
+    if (!(onPlayWeave && mayHoldWeave(file))) return handleFiles([file]);
+    return holdsWeave([file]).then((weave) => {
+      if (!weave) return handleFiles([file]);
+      onPlayWeave([file]);
+      return true;
+    });
   };
 
   const getAgentStartButton = () => {
@@ -1341,7 +1363,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         />
       ) : null}
       <UnifiedDropZone
-        accept={`${getFileInputAcceptAttributes().unifiedRom},.msu,.pcm,.msu1`}
+        accept={`${getFileInputAcceptAttributes().unifiedRom},.msu,.pcm,.msu1,.json`}
         addLabel="Choose another ROM"
         afterDropZone={
           <>
@@ -1386,7 +1408,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         heroLabel="Drop or click to add a ROM or archive"
         heroLabelCoarse="Tap to add a ROM or archive"
         id="emulator-test-input"
-        info={<p>Choosing another ROM stops and replaces the current game.</p>}
+        info={<p>Choosing another ROM stops and replaces the current game. A weave is applied, then played.</p>}
         inputId="emulator-test-file-input"
         lead={{ line1: "ui.hero.testThesis", description: "ui.hero.testDescription" }}
         multiple={true}

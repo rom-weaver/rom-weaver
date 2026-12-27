@@ -10927,3 +10927,33 @@ msgstr "ZIP-Downloads sind in diesem Browser nicht verfügbar."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z und Weaves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.weavePlay.bench"
+msgstr "Apply hatte bereits Patches, daher wurde das Weave hinzugefügt. Beginne von vorn und öffne es erneut, um es zu spielen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.weavePlay.cheats"
+msgstr "Dieses Weave enthält Cheats. Wähle die gewünschten aus und wende es dann an, um zu spielen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.weavePlay.choose"
+msgstr "Dieses Weave hat optionale Patches. Wähle sie aus und wende es dann an, um zu spielen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.weavePlay.rom"
+msgstr "Füge die ROM hinzu, für die dieses Weave gedacht ist, um es zu spielen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.weavePlay.unsupported"
+msgstr "Der Emulator kann dieses System nicht abspielen. Wende das Weave an und lade dann das Ergebnis herunter."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.weavePlay.waiting"
+msgstr "Das Spiel startet, sobald das Weave angewendet wurde."

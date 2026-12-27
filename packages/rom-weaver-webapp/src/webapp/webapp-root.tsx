@@ -47,7 +47,7 @@ import { ConfirmDialog } from "../public/react/components/ds/index.ts";
 import { StartOverProvider } from "../public/react/components/ds/start-over.tsx";
 import { resetApplySessionOverrides } from "../public/react/apply-session-overrides.ts";
 import { notifyGuidedSampleView } from "../public/react/guided-sample-start.ts";
-import { requestEmulatorStartFromUserAction } from "../public/react/emulator-audio-context.ts";
+import { prepareEmulatorAudioContext, requestEmulatorStartFromUserAction } from "../public/react/emulator-audio-context.ts";
 import type { LinkedRom, PageFileDrop } from "../public/react/public-types.ts";
 // Deliberately NOT the ../public/react/index.tsx barrel: that barrel re-exports
 // every workflow form, so a static import of it pulls all four route chunks
@@ -783,6 +783,7 @@ function WebappRoot({
   const [applyRomLookupRequest, setApplyRomLookupRequest] = useState<RomLookupResultRequest>();
   const applyRomLookupIdRef = useRef(0);
   const currentViewRef = useRef(state.currentView);
+  const openedViewRef = useRef(state.currentView);
   currentViewRef.current = state.currentView;
   const [pageDrops, setPageDrops] = useState<WebappRootPageDrop[]>([]);
   const pageDrop = pageDrops[0];
@@ -829,7 +830,7 @@ function WebappRoot({
     };
   }, [cancelFileRouting]);
   const enqueuePageDrop = useCallback(
-    (view: WebappView, files: File[], requestedFormat?: string, linkedRom?: LinkedRom) =>
+    (view: WebappView, files: File[], requestedFormat?: string, linkedRom?: LinkedRom, playWeave?: boolean) =>
       new Promise<void>((resolve) => {
         pageDropIdRef.current += 1;
         const id = pageDropIdRef.current;
@@ -841,7 +842,7 @@ function WebappRoot({
         };
         setPageDrops((previous) => [
           ...previous,
-          { view, drop: { files, id, linkedRom, onConsumed, requestedFormat } },
+          { view, drop: { files, id, linkedRom, onConsumed, playWeave, requestedFormat } },
         ]);
       }),
     [],
@@ -1005,10 +1006,13 @@ function WebappRoot({
   // like a page-level drop (classification and routing stay Rust-driven).
   const deliverUrlSessionFiles = useCallback(
     (files: File[]) => {
-      const sessionView = urlSession?.request?.kind === "weave" ? "weave" : "patcher";
+      const isWeave = urlSession?.request?.kind === "weave";
+      // A weave link opened on the Emulator page asks to play it.
+      const play = isWeave && openedViewRef.current === "test";
+      const sessionView = isWeave && !play ? "weave" : "patcher";
       actions.onSelectView(sessionView);
       cancelFileRouting();
-      void enqueuePageDrop(sessionView, files);
+      void enqueuePageDrop(sessionView, files, undefined, undefined, play);
     },
     [actions, cancelFileRouting, enqueuePageDrop, urlSession?.request?.kind],
   );
@@ -1037,7 +1041,7 @@ function WebappRoot({
   );
   // Hands a routed drop to its workflow exactly like a page-level drop on that tab.
   const deliverDrop = useCallback(
-    async (view: WebappView, files: File[], requestedFormat?: string) => {
+    async (view: WebappView, files: File[], requestedFormat?: string, playWeave?: boolean) => {
       setDropRoute(null);
       if (!files.length) return;
       const finishChoice = routeChoiceRef.current;
@@ -1054,10 +1058,19 @@ function WebappRoot({
           if (generation === routingGenerationRef.current) actions.onSelectView(view);
         });
       }
-      await enqueuePageDrop(view, files, requestedFormat);
+      await enqueuePageDrop(view, files, requestedFormat, undefined, playWeave);
       finishChoice?.();
     },
     [actions, enqueuePageDrop, notFound],
+  );
+  // A weave is played by Apply, which builds it and then opens the Emulator.
+  const playWeave = useCallback(
+    (files: File[]) => {
+      // Called while the visitor's tap still counts, so WebKit lets the game start with sound.
+      prepareEmulatorAudioContext();
+      void deliverDrop("patcher", files, undefined, true);
+    },
+    [deliverDrop],
   );
   // Opens the drop's workflow, or asks the visitor where to send it when unclear.
   const routeDroppedFiles = useCallback(
@@ -1249,7 +1262,9 @@ function WebappRoot({
   );
   const runFileClaim = useCallback(
     (claim: "ask" | "backup" | "redirect", files: File[], from: WebappView) => {
-      if (claim === "ask") void routeFiles(files);
+      // The Emulator plays a dropped weave instead of asking for it to be applied first.
+      if (claim === "redirect" && from === "test" && countDropEntries(files).weaves > 0) playWeave(files);
+      else if (claim === "ask") void routeFiles(files);
       // Any workflow can receive a backup: it is imported, and the rest stays with this workflow.
       else if (claim === "backup") void routeFiles(files, from);
       else {
@@ -1257,7 +1272,7 @@ function WebappRoot({
         setDropRoute({ files, from, id: pageDropIdRef.current });
       }
     },
-    [routeFiles],
+    [playWeave, routeFiles],
   );
   // Files picked with a button, the only way in on a phone, get the same treatment as dropped ones.
   const claimFiles = useCallback<ClaimFiles>(
@@ -1520,6 +1535,10 @@ function WebappRoot({
                         onPatchesChange={actions.onPatcherPatchesChange}
                         onSelectTab={handleSelectTab}
                         onSelectView={() => handleSelectTab("test")}
+                        onReplaceWeaveToPlay={(files) => {
+                          handleStartOverView("patcher");
+                          playWeave(files);
+                        }}
                         onSettingsChange={actions.onPatcherSettingsChange}
                         pageDrop={pageDropFor("patcher")}
                         romLookupRequest={applyRomLookupRequest}
@@ -1616,7 +1635,11 @@ function WebappRoot({
                     {workflowPanel("checksum", <ChecksumRouteForm pageDrop={pageDropFor("checksum")} />)}
                     {workflowPanel(
                       "test",
-                      <EmulatorTestRoute active={state.currentView === "test"} pageDrop={pageDropFor("test")} />,
+                      <EmulatorTestRoute
+                        active={state.currentView === "test"}
+                        onPlayWeave={playWeave}
+                        pageDrop={pageDropFor("test")}
+                      />,
                     )}
                     {workflowPanel(
                       "trim",

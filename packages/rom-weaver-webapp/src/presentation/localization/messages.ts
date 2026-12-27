@@ -666,6 +666,30 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.apply.weaveTutorial.safeWeave.title",
     message: "Choose a safe weave",
   }),
+  "ui.apply.weavePlay.bench": msg({
+    id: "ui.apply.weavePlay.bench",
+    message: "Apply already had patches, so the weave was added to them. Start over and open it again to play it.",
+  }),
+  "ui.apply.weavePlay.cheats": msg({
+    id: "ui.apply.weavePlay.cheats",
+    message: "This weave records cheats. Pick the ones you want, then apply it to play.",
+  }),
+  "ui.apply.weavePlay.choose": msg({
+    id: "ui.apply.weavePlay.choose",
+    message: "This weave has optional patches. Choose them, then apply it to play.",
+  }),
+  "ui.apply.weavePlay.rom": msg({
+    id: "ui.apply.weavePlay.rom",
+    message: "Add the ROM this weave is for to play it.",
+  }),
+  "ui.apply.weavePlay.unsupported": msg({
+    id: "ui.apply.weavePlay.unsupported",
+    message: "The Emulator can't play this system. Apply the weave, then download the result.",
+  }),
+  "ui.apply.weavePlay.waiting": msg({
+    id: "ui.apply.weavePlay.waiting",
+    message: "The game starts once the weave is applied.",
+  }),
   "ui.apply.cancelWeaveExport": msg({ id: "ui.apply.cancelWeaveExport", message: "Cancel weave export" }),
   "ui.apply.clearExpectedRom": msg({ id: "ui.apply.clearExpectedRom", message: "Clear the expected ROM" }),
   "ui.apply.drop.hero": msg({
