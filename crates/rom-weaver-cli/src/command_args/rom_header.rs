@@ -1,30 +1,11 @@
 use super::*;
 
-/// Removes a copier or format header, giving the same bytes as `patch apply --output-header strip`.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+// The options that every ROM header command ends with. Plain comment on
+// purpose: a `///` doc would set clap about text on the flattening command.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
-pub struct HeaderRemoveCommand {
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'i',
-            long = "input",
-            value_name = "ROM",
-            help = "The headered ROM. May be an archive"
-        )
-    )]
-    pub input: PathBuf,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short,
-            long,
-            value_name = "PATH",
-            help = "Where to write the headerless ROM"
-        )
-    )]
-    pub output: PathBuf,
+pub struct HeaderCommonArgs {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
@@ -51,19 +32,10 @@ pub struct HeaderRemoveCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub no_ignore: bool,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'j',
-            long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub threading: ThreadArgs,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
@@ -74,6 +46,37 @@ pub struct HeaderRemoveCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub force: bool,
+}
+
+/// Removes a copier or format header, giving the same bytes as `patch apply --output-header strip`.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
+#[cfg_attr(feature = "typescript-types", derive(TS))]
+pub struct HeaderRemoveCommand {
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short = 'i',
+            long = "input",
+            value_name = "ROM",
+            help = "The headered ROM. May be an archive"
+        )
+    )]
+    pub input: PathBuf,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            short,
+            long,
+            value_name = "PATH",
+            help = "Where to write the headerless ROM"
+        )
+    )]
+    pub output: PathBuf,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub common: HeaderCommonArgs,
 }
 
 /// Puts a header back on a headerless ROM.
@@ -128,55 +131,10 @@ pub struct HeaderAddCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub blank: Option<BlankCopierHeader>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 's',
-            long,
-            value_name = "GLOB",
-            help = "Pick the ROM archive payload by name, folder, or glob (repeatable)"
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub select: Vec<String>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long,
-            help = "Treat the input as a raw file instead of extracting an archive"
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub no_extract: bool,
-    #[cfg_attr(not(target_arch = "wasm32"), arg(long, help = NO_IGNORE_HELP))]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub no_ignore: bool,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'j',
-            long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long = "force",
-            help = "Overwrite the output if it already exists (without this, the command stops instead)"
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub force: bool,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub common: HeaderCommonArgs,
 }
 
 /// Rewrites an N64 ROM in another byte order. Only the webapp sends it.
@@ -186,21 +144,9 @@ pub struct N64ByteOrderCommand {
     pub input: PathBuf,
     pub output: PathBuf,
     pub to: N64ByteOrderTarget,
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub select: Vec<String>,
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub no_extract: bool,
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub no_ignore: bool,
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub force: bool,
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub common: HeaderCommonArgs,
 }
 
 /// Recomputes a ROM's internal checksum, giving the same bytes as `patch apply --repair-checksum`.
@@ -228,53 +174,8 @@ pub struct HeaderRepairCommand {
         )
     )]
     pub output: PathBuf,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 's',
-            long,
-            value_name = "GLOB",
-            help = "Pick the ROM archive payload by name, folder, or glob (repeatable)"
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub select: Vec<String>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long,
-            help = "Treat the input as a raw file instead of extracting an archive"
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub no_extract: bool,
-    #[cfg_attr(not(target_arch = "wasm32"), arg(long, help = NO_IGNORE_HELP))]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub no_ignore: bool,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'j',
-            long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long = "force",
-            help = "Overwrite the output if it already exists (without this, the command stops instead)"
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub force: bool,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub common: HeaderCommonArgs,
 }

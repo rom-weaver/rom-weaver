@@ -701,7 +701,9 @@ impl CliApp {
             output_header: inputs.output_header,
             assume_in: checks.rom,
             output_check: checks.output,
-            threads: inputs.threads,
+            threading: ThreadArgs {
+                threads: inputs.threads,
+            },
             patch_specs,
             cheats: inputs.cheats,
             output_is_emit_weave: true,
