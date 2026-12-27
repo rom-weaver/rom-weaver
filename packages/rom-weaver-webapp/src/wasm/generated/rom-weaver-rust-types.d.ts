@@ -541,7 +541,7 @@ export type TrimCommand = { input: Array<string>, output?: string, extension?: s
  * `--filter` has no "off" value, so this stays the visible way to disable
  * the ROM filter entirely (and keeps older scripts working).
  */
-rom_filter?: boolean, no_extract?: boolean, revert_marker?: boolean, force?: boolean, threads?: ThreadBudget, };
+rom_filter?: boolean, no_extract?: boolean, select?: Array<string>, revert_marker?: boolean, force?: boolean, threads?: ThreadBudget, };
 
 export type PatchApplyCommand = { input: string, select?: Array<string>, target?: string, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, patches?: Array<string>, patch_select?: Array<string>, output?: string, weave?: string, with_patches?: Array<string>, without_patches?: Array<string>, without_cheats?: boolean, no_compress?: boolean, compress_format?: string, compress_codec?: Array<string>, compress_level?: CompressionLevelProfile, assume_in?: Array<string>, expect_in?: Array<string>, patch_header?: Array<PatchApplyHeaderMode>, patch_basis?: Array<PatchBasisMode>,
 /**

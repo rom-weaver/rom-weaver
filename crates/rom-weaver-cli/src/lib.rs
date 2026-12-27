@@ -1,4 +1,5 @@
 use std::{
+    cell::RefCell,
     collections::{BTreeMap, BTreeSet, HashSet, VecDeque},
     fs,
     fs::File,
@@ -1684,7 +1685,36 @@ struct TrimCollectOptions<'a> {
     rom_filter: bool,
     no_extract: bool,
     in_place: bool,
+    selection: &'a RefCell<TrimSelection>,
     context: &'a OperationContext,
+}
+
+/// The `--select` picks among the ROMs inside the archives trim opens, and what they reached.
+struct TrimSelection {
+    matcher: SelectionMatcher,
+    opened_archive: bool,
+    /// Trim-eligible members no pattern picked.
+    passed_over: usize,
+}
+
+impl TrimSelection {
+    fn new(select: &[String]) -> Self {
+        Self {
+            matcher: SelectionMatcher::new(select),
+            opened_archive: false,
+            passed_over: 0,
+        }
+    }
+
+    /// Whether the member `path`, extracted under `root`, is one to trim.
+    fn takes(&mut self, path: &Path, root: &Path) -> bool {
+        let member = path.strip_prefix(root).unwrap_or(path);
+        let taken = self.matcher.matches(&member.to_string_lossy());
+        if !taken {
+            self.passed_over += 1;
+        }
+        taken
+    }
 }
 
 /// Inputs trim collected but did not trim. `unsupported` counts every skipped item;
