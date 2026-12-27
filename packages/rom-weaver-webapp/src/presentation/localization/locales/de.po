@@ -1481,7 +1481,7 @@ msgstr "Anwenden ist durch den Dreamcast-DCP-Patch blockiert. Folge dem Hinweis 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeWeaveBody"
-msgstr "Patches anwenden oder das Rezept bearbeiten."
+msgstr "Spiele es, wende seine Patches an oder bearbeite das Rezept."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10957,3 +10957,8 @@ msgstr "Der Emulator kann dieses System nicht abspielen. Wende das Weave an und 
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.weavePlay.waiting"
 msgstr "Das Spiel startet, sobald das Weave angewendet wurde."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.notePlayWeave"
+msgstr "Anwenden und das Ergebnis spielen."

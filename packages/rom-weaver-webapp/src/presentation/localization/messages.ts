@@ -2581,6 +2581,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Combine the patches into one patch for the original ROM.",
   }),
   "ui.drop.noteCreateRoms": msg({ id: "ui.drop.noteCreateRoms", message: "Compare the ROMs to make a patch." }),
+  "ui.drop.notePlayWeave": msg({ id: "ui.drop.notePlayWeave", message: "Apply it and play the result." }),
   "ui.drop.noteStayApply": msg({ id: "ui.drop.noteStayApply", message: "Choose one ROM to patch." }),
   "ui.drop.noteStayRomOnly": msg({
     id: "ui.drop.noteStayRomOnly",
@@ -2648,7 +2649,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.drop.routeRomBody": msg({ id: "ui.drop.routeRomBody", message: "Your file stays as it is, whatever you pick." }),
   "ui.drop.routeRomTitle": msg({ id: "ui.drop.routeRomTitle", message: "What do you want to do with this ROM?" }),
   "ui.drop.routeTest": msg({ id: "ui.drop.routeTest", message: "Emulate" }),
-  "ui.drop.routeWeaveBody": msg({ id: "ui.drop.routeWeaveBody", message: "Apply its patches, or edit the recipe." }),
+  "ui.drop.routeWeaveBody": msg({
+    id: "ui.drop.routeWeaveBody",
+    message: "Play it, apply its patches, or edit the recipe.",
+  }),
   "ui.drop.routeWeaveTitle": msg({ id: "ui.drop.routeWeaveTitle", message: "What do you want to do with this weave?" }),
   "ui.drop.stayOn": msg({ id: "ui.drop.stayOn", message: "Stay on {page}" }),
   "ui.drop.noteStayAnyway": msg({ id: "ui.drop.noteStayAnyway", message: "Open it here anyway." }),

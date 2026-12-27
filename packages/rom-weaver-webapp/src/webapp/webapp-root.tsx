@@ -1766,7 +1766,12 @@ function WebappRoot({
                     return tab?.labelId ? localizer.message(tab.labelId) : (tab?.label ?? view);
                   }}
                   onCancel={cancelDropRoute}
-                  onDeliver={deliverDrop}
+                  onDeliver={(view, files) => {
+                    // Emulate on a weave builds it in Apply first.
+                    const weave = countDropEntries(dropRoute.entries ?? dropRoute.files).weaves > 0;
+                    if (view === "test" && weave) playWeave(files);
+                    else void deliverDrop(view, files);
+                  }}
                   request={dropRoute}
                 />
               )}

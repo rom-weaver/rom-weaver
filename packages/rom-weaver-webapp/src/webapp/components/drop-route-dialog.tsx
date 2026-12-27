@@ -93,6 +93,7 @@ const askDestination = (
   if (counts.weaves > 0) {
     return ask("ui.drop.routeWeaveTitle", message("ui.drop.routeWeaveBody"), [
       option("patcher", "ui.drop.noteApplyWeave"),
+      option("test", "ui.drop.notePlayWeave"),
       option("weave", "ui.drop.noteEditWeave"),
     ]);
   }
@@ -192,11 +193,13 @@ const DropRouteDialog = ({ iconFor, labelFor, onCancel, onDeliver, request }: Dr
   };
 
   const entries: DropEntry[] = request.entries ?? request.files.map((file) => ({ name: file.name }));
+  const counts = countDropEntries(entries);
   const usable = (view: WebappView, index: number) =>
     (request.wrongPage && view === request.from) ||
+    // Playing a weave sends all of its files through Apply first.
+    (view === "test" && counts.weaves > 0) ||
     isUsableDropFile(view, entries[index]?.name ?? "", entries[index]?.archiveBucket);
 
-  const counts = countDropEntries(entries);
   const asksDestination = request.chooseDestination || request.from === "home";
   const question = ((): RouteQuestion => {
     if (!asksDestination) return askRedirect(request.from, counts, build);
