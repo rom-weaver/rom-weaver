@@ -396,6 +396,54 @@
 .rw-app .identify-drawer > .cks-head .readouts > .rb {
   flex: 0 1 auto;
 }
+/* The ROM hack sites: one full-width row per link, seamed like check rows. */
+.rw-app .identify-hack-rows ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.rw-app .identify-hack-rows li {
+  margin-inline: calc(-1 * var(--cks-pad, 10px));
+  border-block-start: 1px solid var(--ck-seam);
+}
+.rw-app .identify-hack-rows a {
+  display: flex;
+  gap: var(--sp-s);
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 9px;
+  font-size: 0.8rem;
+  color: var(--thread-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.rw-app .identify-hack-rows a > span {
+  flex: 1;
+  min-width: 0;
+}
+.rw-app .identify-hack-rows a > :is(img, svg) {
+  flex: none;
+}
+.rw-app .identify-hack-rows .identify-hack-out {
+  width: 0.82rem;
+  height: 0.82rem;
+  color: var(--ink-4);
+}
+@media (hover: hover) {
+  .rw-app .identify-hack-rows a:hover {
+    background: color-mix(in oklab, var(--thread) 7%, var(--well));
+  }
+}
+.rw-app .identify-hack-rows a:active {
+  background: color-mix(in oklab, var(--thread) 7%, var(--well));
+}
+/* A link row opens another site, so touch gets a full-size target. */
+@media (pointer: coarse) {
+  .rw-app .identify-hack-rows a {
+    min-height: 44px;
+  }
+}
+
 /* A patch Checks header carries a long validation summary plus timing. Let the
    summary shrink while the timing stays readable. */
 .rw-app .patch-checks > .cks-head .readouts > .rb.muted {

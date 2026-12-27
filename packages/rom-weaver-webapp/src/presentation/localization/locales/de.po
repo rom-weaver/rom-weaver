@@ -6825,6 +6825,11 @@ msgstr "Online-ROM-Emulator: Spiele und teste deine ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.hackLinkCount"
+msgstr "{count, plural, one {# Link} other {# Links}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identify.hackLinks"
 msgstr "ROM-Hack-Websites"
 

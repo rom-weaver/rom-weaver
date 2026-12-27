@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import seed from "../../../../data/rom-hack-links-seed.json";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
@@ -13,15 +13,30 @@ const link = (site: string, label: string, kind: ParsedIdentifyHackLink["kind"] 
   url: `https://example.com/${encodeURIComponent(label)}`,
 });
 
-const renderLinks = (...hackLinks: ParsedIdentifyHackLink[]) =>
+const renderClosed = (...hackLinks: ParsedIdentifyHackLink[]) =>
   render(
     <RomWeaverSettingsProvider>
       <IdentifyHackLinks matches={[{ hackLinks, name: "Game", platform: "Platform" }]} />
     </RomWeaverSettingsProvider>,
   );
+const renderLinks = (...hackLinks: ParsedIdentifyHackLink[]) => {
+  const result = renderClosed(...hackLinks);
+  fireEvent.click(screen.getByRole("button"));
+  return result;
+};
 const linkNames = () => screen.getAllByRole("link").map((anchor) => anchor.textContent);
 
 describe("IdentifyHackLinks", () => {
+  it("starts closed, showing how many links it holds", () => {
+    renderClosed(link("Romhacking.net", "Game: hacks"), link("SMW Central", "Game hacks"));
+    const head = screen.getByRole("button", { name: /ROM hack websites\s*2 links/ });
+    expect(head.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    fireEvent.click(head);
+    expect(head.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getAllByRole("link")).toHaveLength(2);
+  });
+
   it("names each site once, without the game", () => {
     renderLinks(link("Romhacking.net", "Game: hacks"), link("SMW Central", "Game hacks"));
     expect(linkNames()).toEqual(["Romhacking.net", "SMW Central"]);
