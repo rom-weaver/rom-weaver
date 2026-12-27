@@ -61,16 +61,6 @@ runs:
         node-version: 24
         package-manager-cache: false
 
-    - name: Prepare ROM identify data
-      if: steps.ci-binary.outcome == 'success'
-      uses: ./.github/actions/identify-data
-
-    # The identify tree is not part of the artifact: every run builds it from the shared packs.
-    - name: Build identify release tree
-      if: steps.ci-binary.outcome == 'success'
-      shell: bash
-      run: node scripts/build-identify-release-data.mjs --tree-only
-
     - name: Verify and install the binary CI built
       id: reuse
       if: steps.ci-binary.outcome == 'success'

@@ -183,49 +183,66 @@ try {
     Move-Item -Path $downloadPath -Destination $target -Force
   }
   Write-Host "Installed rom-weaver to $target"
-  $identifyPath = Join-Path $tempDir $identifyAsset
-  try {
-    Invoke-WebRequest -Uri "$releaseUrl/$identifyAsset" -OutFile $identifyPath -UseBasicParsing
-    $installIdentify = $true
-    if (-not $skipAttestation) {
-      $identifyDigest = (Get-FileHash -Path $identifyPath -Algorithm SHA256).Hash.ToLower()
-      try {
-        $identifyResponse = Invoke-RestMethod -UseBasicParsing `
-          -Uri "https://api.github.com/repos/$repo/attestations/sha256:$($identifyDigest)?predicate_type=https://slsa.dev/provenance/v1"
-        $identifyAttestations = if ($null -ne $identifyResponse -and $identifyResponse.PSObject.Properties['attestations']) {
-          @($identifyResponse.attestations)
-        } else { @() }
-        if ($identifyAttestations.Count -eq 0) {
-          Write-Warning "no build provenance from $repo for $identifyAsset; installed the binary only"
-          Write-Warning "run 'rom-weaver setup' to install the identify database"
-          $installIdentify = $false
-        } else {
-          Write-Host "Verified build provenance for $identifyAsset"
-        }
-      } catch {
-        if ((Get-StatusCode $_.Exception) -eq 404 -or $requireAttestation) {
-          Write-Warning "could not verify $identifyAsset; installed the binary only"
-          Write-Warning "run 'rom-weaver setup' to install the identify database"
-          $installIdentify = $false
-        } else {
-          Write-Warning "could not check build provenance for $identifyAsset; continuing unverified"
+  # Release binaries have the identify data built in. Older releases, which
+  # ROM_WEAVER_VERSION can still install, need the separate download. A dry run
+  # reads and writes nothing.
+  $builtInData = $false
+  # A pre-archive release never has it, so its binary is not asked.
+  if ($asset.EndsWith('.tar.gz')) {
+    try {
+      $plan = & $target setup --dry-run --json 2>$null
+      $builtInData = "$plan" -match 'identify database is built in'
+    } catch {
+      $builtInData = $false
+    }
+  }
+  if ($builtInData) {
+    Write-Host 'ROM identify data is built in'
+  } else {
+    $identifyPath = Join-Path $tempDir $identifyAsset
+    try {
+      Invoke-WebRequest -Uri "$releaseUrl/$identifyAsset" -OutFile $identifyPath -UseBasicParsing
+      $installIdentify = $true
+      if (-not $skipAttestation) {
+        $identifyDigest = (Get-FileHash -Path $identifyPath -Algorithm SHA256).Hash.ToLower()
+        try {
+          $identifyResponse = Invoke-RestMethod -UseBasicParsing `
+            -Uri "https://api.github.com/repos/$repo/attestations/sha256:$($identifyDigest)?predicate_type=https://slsa.dev/provenance/v1"
+          $identifyAttestations = if ($null -ne $identifyResponse -and $identifyResponse.PSObject.Properties['attestations']) {
+            @($identifyResponse.attestations)
+          } else { @() }
+          if ($identifyAttestations.Count -eq 0) {
+            Write-Warning "no build provenance from $repo for $identifyAsset; installed the binary only"
+            Write-Warning "run 'rom-weaver setup' to install the identify database"
+            $installIdentify = $false
+          } else {
+            Write-Host "Verified build provenance for $identifyAsset"
+          }
+        } catch {
+          if ((Get-StatusCode $_.Exception) -eq 404 -or $requireAttestation) {
+            Write-Warning "could not verify $identifyAsset; installed the binary only"
+            Write-Warning "run 'rom-weaver setup' to install the identify database"
+            $installIdentify = $false
+          } else {
+            Write-Warning "could not check build provenance for $identifyAsset; continuing unverified"
+          }
         }
       }
-    }
-    if ($installIdentify) {
-      if (-not (Get-Command brotli -ErrorAction SilentlyContinue)) {
-        throw "brotli is required to extract $identifyAsset"
+      if ($installIdentify) {
+        if (-not (Get-Command brotli -ErrorAction SilentlyContinue)) {
+          throw "brotli is required to extract $identifyAsset"
+        }
+        $identifyTar = Join-Path $tempDir 'rom-weaver-identify-data.tar'
+        & brotli --decompress --force "--output=$identifyTar" $identifyPath
+        if ($LASTEXITCODE -ne 0) { throw "failed to decompress $identifyAsset" }
+        & $tarPath --extract --file $identifyTar --directory $installDir
+        if ($LASTEXITCODE -ne 0) { throw "tar cannot extract $identifyAsset" }
+        Write-Host "Installed ROM identify data to $(Join-Path $installDir 'share/rom-weaver/identify/v1')"
       }
-      $identifyTar = Join-Path $tempDir 'rom-weaver-identify-data.tar'
-      & brotli --decompress --force "--output=$identifyTar" $identifyPath
-      if ($LASTEXITCODE -ne 0) { throw "failed to decompress $identifyAsset" }
-      & $tarPath --extract --file $identifyTar --directory $installDir
-      if ($LASTEXITCODE -ne 0) { throw "tar cannot extract $identifyAsset" }
-      Write-Host "Installed ROM identify data to $(Join-Path $installDir 'share/rom-weaver/identify/v1')"
+    } catch {
+      Write-Warning "ROM identify data unavailable: $($_.Exception.Message); installed the binary only"
+      Write-Warning "run 'rom-weaver setup' to install the identify database"
     }
-  } catch {
-    Write-Warning "ROM identify data unavailable: $($_.Exception.Message); installed the binary only"
-    Write-Warning "run 'rom-weaver setup' to install the identify database"
   }
   if ($docsPath) {
     Confirm-Provenance "$docsPath" $docsAsset
@@ -239,6 +256,12 @@ try {
     New-Item -ItemType Directory -Path $completionDir -Force | Out-Null
     Copy-Item (Join-Path $docsDir 'completions/rom-weaver.ps1') (Join-Path $completionDir 'rom-weaver.ps1') -Force
     Write-Host "Installed $($manPages.Count) man pages to $manDir"
+    $dataLicense = Join-Path $docsDir 'libretro-database-LICENSE'
+    if ($builtInData -and (Test-Path $dataLicense)) {
+      $licenseDir = Join-Path $installDir 'share/rom-weaver/identify/v1'
+      New-Item -ItemType Directory -Path $licenseDir -Force | Out-Null
+      Copy-Item $dataLicense -Destination $licenseDir -Force
+    }
     $completionPath = Join-Path $completionDir 'rom-weaver.ps1'
     Write-Host "Installed PowerShell completion to $completionPath"
     Write-Host "To load it in every session, add this line to the file `$PROFILE names: . `"$completionPath`""

@@ -32,6 +32,13 @@ COPY target/identify-release/share /share
 # hadolint ignore=DL3006
 FROM identify-data-${IDENTIFY_DATA} AS identify-data
 
+# A source-built binary reads the data tree from disk. A prebuilt release binary
+# has it built in, so its image takes only the data's license.
+FROM identify-data AS runtime-data-source
+
+FROM debian:trixie-slim AS runtime-data-prebuilt
+COPY --from=identify-data /share/rom-weaver/identify/v1/libretro-database-LICENSE /share/rom-weaver/identify/v1/
+
 FROM rust:1.97.1-bookworm AS builder-deps
 ARG TARGETARCH
 WORKDIR /src
@@ -117,6 +124,9 @@ COPY prebuilt/${TARGETARCH}/rom-weaver /rom-weaver
 # hadolint ignore=DL3006
 FROM binary-${BINARY} AS binary
 
+# hadolint ignore=DL3006
+FROM runtime-data-${BINARY} AS runtime-data
+
 # Left to `WORKDIR`, /work is created 0755 owned by the image's own user, so an
 # overridden `--user` cannot write there when nothing is mounted over it.
 # Sticky-and-writable (the /tmp convention) keeps it usable for any uid without
@@ -149,7 +159,7 @@ FROM gcr.io/distroless/cc-debian13:nonroot AS runtime
 # executable bit, so the prebuilt half arrives 0644. Setting it here rather than
 # in a later `RUN chmod` keeps the 5 MB binary out of a second layer.
 COPY --from=binary --chmod=0755 /rom-weaver /usr/local/bin/rom-weaver
-COPY --from=identify-data /share /usr/local/share
+COPY --from=runtime-data /share /usr/local/share
 COPY --from=docs /share /usr/local/share
 COPY --from=workdir /rootfs /
 

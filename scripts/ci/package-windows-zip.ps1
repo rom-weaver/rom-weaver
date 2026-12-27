@@ -1,7 +1,7 @@
 #Requires -Version 7
 # Zip one prepared Windows platform package for winget. winget installs only
-# .zip archives and runs no install script. The zip keeps the package layout,
-# so the binary finds the identify data at bin\..\share.
+# .zip archives and runs no install script. The binary has the identify data
+# built in, so the zip carries no data tree.
 param(
   [Parameter(Mandatory)] [string] $Package,
   [Parameter(Mandatory)] [string] $Destination
@@ -15,7 +15,7 @@ $destinationPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPath
 
 Push-Location $packageRoot
 try {
-  Compress-Archive -LiteralPath bin, share, LICENSE, CLI_NOTICE, third_party -DestinationPath $destinationPath -Force
+  Compress-Archive -LiteralPath bin, LICENSE, CLI_NOTICE, third_party -DestinationPath $destinationPath -Force
 } finally {
   Pop-Location
 }
@@ -27,10 +27,8 @@ try {
 } finally {
   $zip.Dispose()
 }
-foreach ($required in 'bin/rom-weaver.exe', 'share/rom-weaver/identify/v1/catalog.json') {
-  if ($entries -notcontains $required) {
-    Remove-Item -LiteralPath $destinationPath
-    throw "$destinationPath is missing $required"
-  }
+if ($entries -notcontains 'bin/rom-weaver.exe') {
+  Remove-Item -LiteralPath $destinationPath
+  throw "$destinationPath is missing bin/rom-weaver.exe"
 }
 Write-Output "Packaged $destinationPath ($($entries.Count) entries)"
