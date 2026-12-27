@@ -210,6 +210,13 @@ const useStoppedGame = ({
   const stoppingRef = useRef(false);
   // The game whose last Stop could not store its in-game save; its next Stop goes through.
   const unstoredRef = useRef<string>(undefined);
+  // The stopped view that was left last. Its game can be stopped again before it is back at its place.
+  const leftRef = useRef<StoppedGame>(undefined);
+  const takeLeft = () => {
+    const left = leftRef.current;
+    leftRef.current = undefined;
+    return left?.entryId === entryId && left?.revision === revision ? left : undefined;
+  };
   const storeAndShow = async (frame: HTMLIFrameElement, game: { entryId: string; saveId: string; stopKey: string }) => {
     let outcome: StopOutcome;
     try {
@@ -224,7 +231,9 @@ const useStoppedGame = ({
     // Another game can have replaced this one while its place was stored.
     if (frameRef.current !== frame) return;
     setCheckedId(game.entryId);
-    setStopped({ ...outcome, entryId: game.entryId, revision });
+    const left = takeLeft();
+    // A player that is still on its way to its place has none to give.
+    setStopped(left && outcome.kind === "unsaved" ? left : { ...outcome, entryId: game.entryId, revision });
     onStopped();
   };
 
@@ -242,15 +251,20 @@ const useStoppedGame = ({
     return held.data;
   };
   const shown = stopped && stopped.entryId === entryId && stopped.revision === revision ? stopped : undefined;
+  /** Stop on a game that does not run: back to the stopped view it is leaving, else the game is unloaded. */
+  const stopIdle = () => {
+    resumeRef.current = undefined;
+    const left = takeLeft();
+    if (!left || busy || shown) return onUnload();
+    setStopped(left);
+    return onStopped();
+  };
   /** Stores a running game's place and save, then removes its player. Any other game is unloaded. */
   const stop = async () => {
     const frame = frameRef.current;
     const game = entryId && saveId && stopKey ? { entryId, saveId, stopKey } : undefined;
     const isRunning = !(busy || shown) && hasStartedGame(frame);
-    if (!(isRunning && frame && game)) {
-      resumeRef.current = undefined;
-      return onUnload();
-    }
+    if (!(isRunning && frame && game)) return stopIdle();
     if (stoppingRef.current) return undefined;
     stoppingRef.current = true;
     try {
@@ -263,6 +277,7 @@ const useStoppedGame = ({
   /** `restarts`: the caller restarts the player itself, with the save the state belongs to. */
   const leave = (resume: Uint8Array | undefined, { restarts = false } = {}) => {
     onLeave();
+    leftRef.current = shown;
     const next = revisionRef.current + (restarts ? 1 : 0);
     resumeRef.current = resume && entryId && stopKey ? { data: resume, entryId, revision: next, stopKey } : undefined;
     setStopped(undefined);

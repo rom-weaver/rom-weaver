@@ -10,6 +10,7 @@ export const createMemoryIndexedDb = ({ version = 0, storeNames = [] as string[]
   const delays: number[] = [];
   let failures = 0;
   let writes = 0;
+  let refused: string | undefined;
   const reads: { store: string; key: string }[] = [];
   const write = (operation: () => unknown) => {
     writes += 1;
@@ -40,7 +41,8 @@ export const createMemoryIndexedDb = ({ version = 0, storeNames = [] as string[]
               reads.push({ key, store: name });
               return structuredClone(values.get(key));
             }),
-          put: (value: unknown, key: string) => request(() => write(() => values.set(key, structuredClone(value)))),
+          put: (value: unknown, key: string) =>
+            request(() => (refused === name ? events.abort() : write(() => values.set(key, structuredClone(value))))),
         };
       },
       onabort: undefined as (() => void) | undefined,
@@ -97,6 +99,10 @@ export const createMemoryIndexedDb = ({ version = 0, storeNames = [] as string[]
     reads,
     /** How many records have been written or deleted. */
     writes: () => writes,
+    /** Makes every later write to this store fail, as a full disk does. */
+    refuseWrites: (store: string) => {
+      refused = store;
+    },
     /** Makes this many of the next requests to open the database fail. */
     failOpens: (count: number) => {
       failures = count;

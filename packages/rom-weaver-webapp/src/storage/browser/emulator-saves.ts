@@ -2180,7 +2180,8 @@ const storeFinalSave = async (message: EmulatorSaveMessage, session: EmulatorSav
   const { sram } = session.stored;
   if (!(sram && bytesEqual(sram, data))) await storePlayerSram(message, data, session);
   // No later check comes for this player, so a save it has not listed is listed now.
-  if (message.history && session.isUnlisted) await listPlayerSave(session, data);
+  // The save itself is stored, so a list that cannot be written MUST NOT count as a lost save.
+  if (message.history && session.isUnlisted) await listPlayerSave(session, data).catch(warnListing);
   return true;
 };
 

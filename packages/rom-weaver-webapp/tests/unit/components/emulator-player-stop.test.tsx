@@ -474,6 +474,36 @@ describe("Stop on a stopped game", () => {
 });
 
 describe("a pending Resume", () => {
+  it("goes back to the stopped view when Stop is pressed before the game is at its place again", async () => {
+    openView({ emulatorSaveStorageEnabled: false });
+    await play();
+    pressStop();
+    fireEvent.click(await findResume());
+    await findFrame();
+    pressStop();
+    fireEvent.click(await findResume());
+    // This time the player has started, but it has no place to give yet.
+    await play(() => null);
+    pressStop();
+    fireEvent.click(await findResume());
+    const next = attachPlayer(await findFrame(), [0xff, 0xff]);
+    next.start();
+    await settle();
+    expect(Array.from(next.memory())).toEqual([5, 6, 7]);
+  });
+
+  it("stores the place when only the list of recent saves cannot be written", async () => {
+    openView();
+    const { player } = await play();
+    player.saveInGame([2, 3]);
+    player.check();
+    await settle();
+    storage.refuseWrites("recent-saves");
+    pressStop();
+    expect(await screen.findByText("Your place is saved, and so is the in-game save.")).toBeTruthy();
+    expect(await storedSave()).toEqual([2, 3]);
+  });
+
   it("gives way to a save chosen before the game starts", async () => {
     await stopGame();
     fireEvent.click(await findResume());
