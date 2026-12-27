@@ -2,8 +2,9 @@ import { Download, Repeat } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { getFileNameWithoutExtension } from "../../lib/input/path-utils.ts";
-import { getLiteralFileNameExtension, getOutputExtensions } from "../../lib/output/output-name-validation.ts";
+import { getLiteralFileNameExtension } from "../../lib/output/output-name-validation.ts";
 import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
+import type { Localizer } from "../../presentation/localization/index.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { buildOutputCompressionPanel } from "../../public/react/components/ds/compress-panel.tsx";
 import { Notice } from "../../public/react/components/ds/feedback.tsx";
@@ -17,7 +18,6 @@ import { createOutputOptions } from "../../public/react/output-view-model.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import {
   allowsDefaultCompressionSpecial,
-  getDefaultCompressionArchive,
   getDefaultCompressionMode,
   useRomWeaverSettings,
   useUiLocalizer,
@@ -32,10 +32,16 @@ import {
   RAW_OUTPUT,
   selectConvertExtractSource,
 } from "../convert-service.ts";
-import { type ExtractSelection, percentText, skippedNotice } from "../extract-service.ts";
+import { type ExtractSelection, skippedNotice } from "../extract-service.ts";
 import { useCompressRun } from "../use-compress-run.ts";
 import { useExtractSession } from "../use-extract-session.ts";
 import { useValidatedInputs } from "../use-validated-inputs.ts";
+import {
+  getContainerOutputExtensions,
+  getFallbackArchiveFormat,
+  getFormActivityState,
+  toRunProgress,
+} from "./compress-form-state.ts";
 import { ConvertPatchNotice } from "./convert-patch-notice.tsx";
 import { ExtractSplitModal } from "./extract-split-modal.tsx";
 
@@ -60,6 +66,200 @@ const singleOutputName = (typedName: string, outputFileName: string): string => 
   if (!typedName) return outputFileName;
   const extension = getLiteralFileNameExtension(outputFileName);
   return extension ? `${typedName}.${extension}` : typedName;
+};
+
+/** The formats the staged files allow, with the chosen one or the default for them. */
+const resolveConvertFormat = (
+  current: ReturnType<typeof useValidatedInputs<ConvertFormat>> | null,
+  activeFormat: string,
+  mode: ReturnType<typeof getDefaultCompressionMode>,
+) => {
+  const formats = current?.formats ?? [];
+  const fallback = getFallbackArchiveFormat(mode);
+  const defaultFormat = current?.validated
+    ? getDefaultConvertFormat(current.validated, { allowSpecial: allowsDefaultCompressionSpecial(mode), fallback })
+    : fallback;
+  return {
+    format: formats.find((value) => value === activeFormat) || defaultFormat,
+    formats,
+    source: current?.source ?? null,
+  };
+};
+
+const getRawOutputLabel = (files: File[], localizer: Localizer) =>
+  isCiaPackage(files) ? "CCI" : localizer.message("ui.convert.raw");
+
+const resolveConvertNames = (files: File[], isRaw: boolean, outputName: string) => {
+  // A raw extract is named after its source file, not an earlier loose file.
+  const nameFile = (isRaw ? selectConvertExtractSource(files)?.file : undefined) ?? files[0];
+  const generatedName = getFileNameWithoutExtension(nameFile?.name || "converted");
+  const typedName = sanitizeTypedOutputName(outputName);
+  return {
+    fileName: outputName || generatedName,
+    name: typedName || sanitizeTypedOutputName(generatedName) || generatedName,
+    typedName,
+  };
+};
+
+type CompressRun = ReturnType<typeof useCompressRun>;
+type ExtractSession = ReturnType<typeof useExtractSession>;
+
+// While a compression runs or its output stands, the format it ran with stays selected.
+const getActiveFormat = (compressRun: CompressRun, runFormat: string, selectedFormat: string) =>
+  compressRun.busy || compressRun.output ? runFormat : selectedFormat;
+
+type DownloadMeta = { name: string; size: string };
+
+/** A lone extracted file downloads under its own name; several have none here and download as one ZIP. */
+const getSingleExtractName = (outputs: ExtractSession["outputs"], typedName: string) => {
+  const [single] = outputs;
+  return single && outputs.length === 1 ? singleOutputName(typedName, single.fileName) : undefined;
+};
+
+const describeRawDownload = (
+  outputs: ExtractSession["outputs"],
+  typedName: string,
+  zipFileName: string,
+): DownloadMeta | undefined => {
+  if (!outputs.length) return undefined;
+  const size = formatByteSize(outputs.reduce((sum, output) => sum + output.size, 0));
+  return { name: getSingleExtractName(outputs, typedName) ?? zipFileName, size };
+};
+
+/** The output and progress of the run that the format uses: a compression, or an extraction for raw files. */
+const describeCompressRun = ({ output, progress, saveStarted }: CompressRun) => ({
+  downloadMeta: output ? { name: output.fileName, size: formatByteSize(output.size) } : undefined,
+  hasOutput: !!output,
+  progress,
+  saveStarted,
+});
+
+const describeExtractRun = (session: ExtractSession, typedName: string, zipFileName: string) => ({
+  downloadMeta: describeRawDownload(session.outputs, typedName, zipFileName),
+  hasOutput: session.outputs.length > 0,
+  progress: session.progress || session.zipProgress,
+  saveStarted: !!session.savedName,
+});
+
+/** Step 2: the output's name, format and options, with the button that runs and then downloads. */
+const ConvertOutputStep = ({
+  busy,
+  disabled,
+  downloadMeta,
+  fileName,
+  files,
+  format,
+  formatOptions,
+  hasOutput,
+  onCancel,
+  onDownload,
+  onFieldChange,
+  onFileNameChange,
+  onFormatChange,
+  onRun,
+  panel,
+  progress,
+  saveStarted,
+  staging,
+}: {
+  busy: boolean;
+  disabled: boolean;
+  downloadMeta: DownloadMeta | undefined;
+  fileName: string;
+  files: File[];
+  format: ConvertFormat;
+  formatOptions: ReturnType<typeof createOutputOptions>;
+  hasOutput: boolean;
+  onCancel: () => void;
+  onDownload: () => void;
+  onFieldChange: (changes: Record<string, string>) => void;
+  onFileNameChange: (value: string) => void;
+  onFormatChange: (value: string) => void;
+  onRun: () => void;
+  panel: ReturnType<typeof buildCompressPanel> | null;
+  progress: Parameters<typeof toRunProgress>[0];
+  saveStarted: boolean;
+  staging: boolean;
+}) => {
+  const localizer = useUiLocalizer();
+  const totalSize = files.reduce((sum, file) => sum + file.size, 0);
+  return (
+    <WorkflowOutputStep
+      action={
+        <OutputRunAction
+          disabled={disabled || staging}
+          download={downloadMeta}
+          finished={downloadMeta ? { fileName: downloadMeta.name, saveStarted } : undefined}
+          icon={hasOutput ? <Download aria-hidden="true" /> : <Repeat aria-hidden="true" />}
+          id="convert-run"
+          onClick={hasOutput ? onDownload : onRun}
+          progress={
+            busy || progress ? toRunProgress(progress, localizer.message("ui.convert.running"), onCancel) : undefined
+          }
+        >
+          {localizer.message("ui.convert.run")}
+        </OutputRunAction>
+      }
+      compress={buildOutputCompressionPanel({
+        disabled,
+        fields: panel?.fields,
+        note: panel?.note,
+        onFieldChange: (key, value, updates) => onFieldChange(updates || { [key]: value }),
+      })}
+      disabled={disabled || staging}
+      fileName={fileName}
+      fileNameLabel={localizer.message("ui.apply.outputFilename")}
+      format={format}
+      formatOptions={formatOptions}
+      formatPending={staging}
+      meta={<span className="rb mono">{formatByteSize(totalSize)}</span>}
+      num="2"
+      onFileNameChange={onFileNameChange}
+      onFormatChange={onFormatChange}
+      outputExtensions={format === RAW_OUTPUT ? null : getContainerOutputExtensions(files, format)}
+      secondary={<StartOverButton disabled={disabled || staging} show={hasOutput} />}
+      title={localizer.message("ui.apply.outputOptions.output")}
+      woven={hasOutput}
+    />
+  );
+};
+
+const ConvertNotices = ({
+  error,
+  onDismissErrors,
+  onDismissSkipped,
+  onRetry,
+  selection,
+  warnings,
+}: {
+  error: string;
+  onDismissErrors: () => void;
+  onDismissSkipped: () => void;
+  onRetry: () => void;
+  /** The extraction whose skipped files are named; null once that notice is dismissed. */
+  selection: ExtractSelection | null;
+  warnings: string[];
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <>
+      {selection?.skipped.length ? (
+        <Notice level="warn" onDismiss={onDismissSkipped}>
+          {skippedNotice(localizer, selection.file, selection.skipped)}
+        </Notice>
+      ) : null}
+      {warnings.map((warning) => (
+        <Notice key={warning} level="warn">
+          {warning}
+        </Notice>
+      ))}
+      {error ? (
+        <Notice level="error" onDismiss={onDismissErrors} onRetry={onRetry}>
+          {error}
+        </Notice>
+      ) : null}
+    </>
+  );
 };
 
 /** Convert compresses raw files or extracts compressed files in one step. */
@@ -97,35 +297,20 @@ const ConvertForm = ({
   const staging = files.length > 0 && inputInfo?.files !== files;
   const current = inputInfo?.files === files ? inputInfo : null;
   const activeSettings = { ...settings, ...overrides };
-  const defaultCompressionMode = getDefaultCompressionMode(settings);
-  const fallbackFormat = getDefaultCompressionArchive(defaultCompressionMode) === "7z" ? "7z" : "zip";
-  const formats = current?.formats ?? [];
-  const defaultFormat = current?.validated
-    ? getDefaultConvertFormat(current.validated, {
-        allowSpecial: allowsDefaultCompressionSpecial(defaultCompressionMode),
-        fallback: fallbackFormat,
-      })
-    : fallbackFormat;
-  const activeFormat = compressRun.busy || compressRun.output ? runFormat : selectedFormat;
-  const format = formats.find((value) => value === activeFormat) || defaultFormat;
+  const activeFormat = getActiveFormat(compressRun, runFormat, selectedFormat);
+  const { format, formats, source } = resolveConvertFormat(current, activeFormat, getDefaultCompressionMode(settings));
   const isRaw = format === RAW_OUTPUT;
-  const source = current?.source ?? null;
   const formatOptions = createOutputOptions(formats, source, {
-    [RAW_OUTPUT]: isCiaPackage(files) ? "CCI" : localizer.message("ui.convert.raw"),
+    [RAW_OUTPUT]: getRawOutputLabel(files, localizer),
   });
   const panel = isRaw ? null : buildCompressPanel(format, activeSettings, source);
-  // A raw extract is named after its source file, not an earlier loose file.
-  const nameFile = (isRaw ? selectConvertExtractSource(files)?.file : undefined) ?? files[0];
-  const generatedName = getFileNameWithoutExtension(nameFile?.name || "converted");
-  const typedName = sanitizeTypedOutputName(outputName);
-  const name = typedName || sanitizeTypedOutputName(generatedName) || generatedName;
-  const totalSize = files.reduce((sum, file) => sum + file.size, 0);
+  const { fileName, name, typedName } = resolveConvertNames(files, isRaw, outputName);
   const extractOutputs = extractSession.outputs;
   const zipFileName = `${name}.zip`;
-  const singleExtractOutput = extractOutputs.length === 1 ? extractOutputs[0] : undefined;
-  const hasOutput = isRaw ? extractOutputs.length > 0 : !!compressRun.output;
+  const { downloadMeta, hasOutput, progress, saveStarted } = isRaw
+    ? describeExtractRun(extractSession, typedName, zipFileName)
+    : describeCompressRun(compressRun);
   const error = validationError || compressRun.error || extractSession.error;
-  const progress = isRaw ? extractSession.progress || extractSession.zipProgress : compressRun.progress;
 
   const { cancel: cancelCompress, clearOutput: clearCompressOutput, setError: setCompressError } = compressRun;
   const { reset: resetExtract, setError: setExtractError } = extractSession;
@@ -170,12 +355,13 @@ const ConvertForm = ({
   }, [files.length, hasOutput, onSessionChange]);
 
   useEffect(() => {
-    let state: "running" | "staging" | "failed" | "done" | "ready" | "idle" = "idle";
-    if (disabled) state = "running";
-    else if (staging) state = "staging";
-    else if (error) state = "failed";
-    else if (hasOutput) state = "done";
-    else if (files.length) state = "ready";
+    const state = getFormActivityState({
+      busy: disabled,
+      failed: !!error,
+      hasFiles: files.length > 0,
+      hasOutput,
+      staging,
+    });
     setWorkbenchActivity(ACTIVITY_KEY, { saving: downloadBusy && !busy, state });
   }, [busy, disabled, downloadBusy, error, files.length, hasOutput, staging]);
 
@@ -208,10 +394,9 @@ const ConvertForm = ({
       await extractSession.downloadZip(zipFileName);
       return;
     }
-    const single = singleExtractOutput ? singleOutputName(typedName, singleExtractOutput.fileName) : undefined;
     await extractSession.download(
       extractOutputs.map((output) => output.path),
-      { single, zip: zipFileName },
+      { single: getSingleExtractName(extractOutputs, typedName), zip: zipFileName },
       interactive,
     );
   };
@@ -228,18 +413,6 @@ const ConvertForm = ({
   }, [extractOutputs, extractSession.busy]);
 
   const download = () => (isRaw ? downloadRaw() : compressRun.download());
-
-  const downloadMeta = (() => {
-    if (!isRaw) {
-      const output = compressRun.output;
-      return output ? { name: output.fileName, size: formatByteSize(output.size) } : undefined;
-    }
-    if (!extractOutputs.length) return undefined;
-    const size = formatByteSize(extractOutputs.reduce((sum, output) => sum + output.size, 0));
-    return singleExtractOutput
-      ? { name: singleOutputName(typedName, singleExtractOutput.fileName), size }
-      : { name: zipFileName, size };
-  })();
 
   const cancel = () => {
     compressRun.cancel();
@@ -283,8 +456,6 @@ const ConvertForm = ({
     },
   });
 
-  const skipped = extractSelection && !skippedDismissed ? extractSelection.skipped : [];
-
   return (
     <>
       <div hidden={hidden} id="convert-container">
@@ -322,53 +493,21 @@ const ConvertForm = ({
           onFiles={stageFiles}
         />
         {files.length ? (
-          <WorkflowOutputStep
-            action={
-              <OutputRunAction
-                disabled={disabled || staging}
-                download={downloadMeta}
-                finished={
-                  downloadMeta
-                    ? {
-                        fileName: downloadMeta.name,
-                        saveStarted: isRaw ? !!extractSession.savedName : compressRun.saveStarted,
-                      }
-                    : undefined
-                }
-                icon={hasOutput ? <Download aria-hidden="true" /> : <Repeat aria-hidden="true" />}
-                id="convert-run"
-                onClick={() => void (hasOutput ? download() : run())}
-                progress={
-                  busy || progress
-                    ? {
-                        label: progress?.label || localizer.message("ui.convert.running"),
-                        percent: progress?.percent ?? null,
-                        value: percentText(progress?.percent ?? null),
-                        onCancel: cancel,
-                      }
-                    : undefined
-                }
-              >
-                {localizer.message("ui.convert.run")}
-              </OutputRunAction>
-            }
-            compress={buildOutputCompressionPanel({
-              disabled,
-              fields: panel?.fields,
-              note: panel?.note,
-              onFieldChange: (key, value, updates) => {
-                clearOutputs();
-                setOverrides((previous) => ({ ...previous, ...(updates || { [key]: value }) }));
-              },
-            })}
-            disabled={disabled || staging}
-            fileName={outputName || generatedName}
-            fileNameLabel={localizer.message("ui.apply.outputFilename")}
+          <ConvertOutputStep
+            busy={busy}
+            disabled={disabled}
+            downloadMeta={downloadMeta}
+            fileName={fileName}
+            files={files}
             format={format}
             formatOptions={formatOptions}
-            formatPending={staging}
-            meta={<span className="rb mono">{formatByteSize(totalSize)}</span>}
-            num="2"
+            hasOutput={hasOutput}
+            onCancel={cancel}
+            onDownload={() => void download()}
+            onFieldChange={(changes) => {
+              clearOutputs();
+              setOverrides((previous) => ({ ...previous, ...changes }));
+            }}
             onFileNameChange={(value) => {
               clearOutputs();
               setOutputName(value);
@@ -377,38 +516,24 @@ const ConvertForm = ({
               clearOutputs();
               setSelectedFormat(value);
             }}
-            // A compressed output saves the container itself, so its extension leads the warning.
-            outputExtensions={
-              isRaw
-                ? null
-                : [
-                    ...getOutputExtensions([], format, { inputFileName: files[0]?.name }),
-                    ...files.map((file) => getLiteralFileNameExtension(file.name)),
-                  ]
-            }
-            secondary={<StartOverButton disabled={disabled || staging} show={hasOutput} />}
-            title={localizer.message("ui.apply.outputOptions.output")}
-            woven={hasOutput}
+            onRun={() => void run()}
+            panel={panel}
+            progress={progress}
+            saveStarted={saveStarted}
+            staging={staging}
           />
         ) : (
           <GhostSteps steps={[{ num: "2", title: localizer.message("ui.apply.outputOptions.output") }]} />
         )}
         <ConvertPatchNotice files={files} onUseFilesInCreate={disabled ? undefined : onUseFilesInCreate} />
-        {extractSelection && skipped.length ? (
-          <Notice level="warn" onDismiss={() => setSkippedDismissed(true)}>
-            {skippedNotice(localizer, extractSelection.file, skipped)}
-          </Notice>
-        ) : null}
-        {extractSession.warnings.map((warning) => (
-          <Notice key={warning} level="warn">
-            {warning}
-          </Notice>
-        ))}
-        {error ? (
-          <Notice level="error" onDismiss={clearErrors} onRetry={() => void run()}>
-            {error}
-          </Notice>
-        ) : null}
+        <ConvertNotices
+          error={error}
+          onDismissErrors={clearErrors}
+          onDismissSkipped={() => setSkippedDismissed(true)}
+          onRetry={() => void run()}
+          selection={skippedDismissed ? null : extractSelection}
+          warnings={extractSession.warnings}
+        />
       </div>
       {/* A hidden parent would keep the dialog from showing. */}
       <ExtractSplitModal

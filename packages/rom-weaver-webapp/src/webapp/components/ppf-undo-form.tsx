@@ -93,7 +93,88 @@ const StagedInputStep = ({
   </StepSection>
 );
 
+type PreparedInput = ReturnType<ReturnType<typeof usePpfUndoInputs>["getPrepared"]>;
+
+const describeRestoredRom = (rom: File | null, prepared: PreparedInput) => {
+  const preparedName = prepared?.output?.fileName;
+  const restoredExtension = getLiteralFileNameExtension(preparedName || rom?.name) || "bin";
+  if (!rom) return { compressionSource: null, formatLabelSource: null, restoredExtension };
+  const compressionSource = { fileName: preparedName || rom.name, size: rom.size, metadata: prepared?.metadata };
+  return {
+    compressionSource,
+    // A disc's prepared output is its sheet, so the format label reads the track type from the staged track.
+    formatLabelSource: prepared?.metadata?.cuePath ? { ...compressionSource, fileName: rom.name } : compressionSource,
+    restoredExtension,
+  };
+};
+
+type RestoredSource = ReturnType<typeof describeRestoredRom>["compressionSource"];
+
+const isDiscSource = (source: RestoredSource) =>
+  !!source?.metadata?.cuePath ||
+  isLikelyDiscImageSource(
+    getFileNameExtension(source?.fileName || ""),
+    source?.size,
+    hasDiscImageEvidence(source?.metadata?.recommendedFormat, source?.metadata?.mode),
+  );
+
+const getRestoreFormats = (source: RestoredSource) => [
+  "none",
+  "zip",
+  "7z",
+  ...CREATE_ROM_SPECIFIC_COMPRESSION_FORMATS.filter(
+    (format) =>
+      OutputCompressionManager.supportsOutputCompression(source, format) && (format !== "chd" || isDiscSource(source)),
+  ),
+];
+
+const getCauseMessage = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
+
 const isPpfUndoLocked = (busy: boolean, opening: boolean) => busy || opening;
+
+const RestoreRunAction = ({
+  busy,
+  canRun,
+  onClick,
+  output,
+  saveStarted,
+}: {
+  busy: boolean;
+  canRun: boolean;
+  onClick: () => void;
+  output: PublicOutput | null;
+  saveStarted: boolean;
+}) => {
+  const ActionIcon = output ? Download : RotateCcw;
+  return (
+    <OutputRunAction
+      disabled={busy || !(output || canRun)}
+      download={output ? { format: "ROM", name: output.fileName, size: formatByteSize(output.size) } : undefined}
+      finished={output ? { fileName: output.fileName, saveStarted } : undefined}
+      icon={<ActionIcon aria-hidden="true" />}
+      onClick={onClick}
+    >
+      {busy ? "Restoring ROM…" : "Restore original ROM"}
+    </OutputRunAction>
+  );
+};
+
+const getPpfUndoActivity = ({
+  busy,
+  error,
+  hasInput,
+  output,
+}: {
+  busy: boolean;
+  error: string;
+  hasInput: boolean;
+  output: PublicOutput | null;
+}): Parameters<typeof setWorkbenchActivity>[1] => {
+  if (busy) return { stage: "Restore original ROM", state: "running" };
+  if (error) return { state: "failed" };
+  if (output) return { stage: "Original ROM restored", state: "done" };
+  return { state: hasInput ? "ready" : "idle" };
+};
 
 type PpfUndoFormProps = {
   onSessionChange: (active: boolean) => void;
@@ -135,11 +216,10 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
     onSessionChange(!!(rom || patch || output));
   }, [onSessionChange, output, patch, rom]);
   useEffect(() => {
-    if (busy) setWorkbenchActivity(PPF_UNDO_ACTIVITY_KEY, { stage: "Restore original ROM", state: "running" });
-    else if (error) setWorkbenchActivity(PPF_UNDO_ACTIVITY_KEY, { state: "failed" });
-    else if (output) setWorkbenchActivity(PPF_UNDO_ACTIVITY_KEY, { stage: "Original ROM restored", state: "done" });
-    else if (rom || patch) setWorkbenchActivity(PPF_UNDO_ACTIVITY_KEY, { state: "ready" });
-    else setWorkbenchActivity(PPF_UNDO_ACTIVITY_KEY, { state: "idle" });
+    setWorkbenchActivity(
+      PPF_UNDO_ACTIVITY_KEY,
+      getPpfUndoActivity({ busy, error, hasInput: !!(rom || patch), output }),
+    );
   }, [busy, error, output, patch, rom]);
 
   const afterRun = useCallback((task: () => void) => {
@@ -191,36 +271,9 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
     },
     [clearOutput, stage],
   );
-  const ActionIcon = output ? Download : RotateCcw;
   const prepared = getPrepared(rom);
-  const preparedRom = prepared?.output;
-  const restoredExtension = getLiteralFileNameExtension(preparedRom?.fileName || rom?.name) || "bin";
-  const compressionSource = rom
-    ? {
-        fileName: preparedRom?.fileName || rom.name,
-        size: rom.size,
-        metadata: prepared?.metadata,
-      }
-    : null;
-  // A disc's prepared output is its sheet, so the format label reads the track type from the staged track.
-  const formatLabelSource =
-    rom && compressionSource?.metadata?.cuePath ? { ...compressionSource, fileName: rom.name } : compressionSource;
-  const formats = [
-    "none",
-    "zip",
-    "7z",
-    ...CREATE_ROM_SPECIFIC_COMPRESSION_FORMATS.filter(
-      (format) =>
-        OutputCompressionManager.supportsOutputCompression(compressionSource, format) &&
-        (format !== "chd" ||
-          !!compressionSource?.metadata?.cuePath ||
-          isLikelyDiscImageSource(
-            getFileNameExtension(compressionSource?.fileName || ""),
-            compressionSource?.size,
-            hasDiscImageEvidence(compressionSource?.metadata?.recommendedFormat, compressionSource?.metadata?.mode),
-          )),
-    ),
-  ];
+  const { compressionSource, formatLabelSource, restoredExtension } = describeRestoredRom(rom, prepared);
+  const formats = getRestoreFormats(compressionSource);
   const compression = formats.includes(selectedCompression) ? selectedCompression : "none";
   const activeSettings = { ...settings, ...overrides };
   const panel = buildCompressPanel(compression, activeSettings, compressionSource);
@@ -232,7 +285,8 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
     pageDrop.onConsumed?.();
   }, [pageDrop, stageFiles]);
 
-  const canRun = !!(rom && patch && outputName.trim()) && !busy && !opening && !output;
+  const locked = isPpfUndoLocked(busy, opening);
+  const canRun = !!(rom && patch && outputName.trim()) && !locked && !output;
   const restore = async () => {
     if (!(canRun && rom && patch)) return;
     clearOutput();
@@ -260,7 +314,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
         rom,
         target: prepared?.target,
         companions: prepared?.companions,
-        preparedRom: preparedRom,
+        preparedRom: prepared?.output,
         preparedPatch: getPrepared(patch)?.output,
         signal: abort.signal,
       });
@@ -273,10 +327,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
       await restored.saveAs();
       if (outputRef.current === restored) setSaveStarted(true);
     } catch (cause) {
-      if (!abort.signal.aborted)
-        setError(
-          getLocalizedEngineErrorMessage(cause, localizer) ?? (cause instanceof Error ? cause.message : String(cause)),
-        );
+      if (!abort.signal.aborted) setError(getLocalizedEngineErrorMessage(cause, localizer) ?? getCauseMessage(cause));
     } finally {
       abortRef.current = null;
       runRef.current = null;
@@ -294,7 +345,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
       await output.saveAs({ fileName: output.fileName, interactive: true });
       if (outputRef.current === output) setSaveStarted(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(getCauseMessage(cause));
     }
   };
 
@@ -318,7 +369,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
       },
       download: {
         description: "Download the restored ROM again.",
-        enabled: !!output && !busy && !opening,
+        enabled: !!output && !locked,
         execute: () => void download(),
       },
       cancel: {
@@ -335,7 +386,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
       <UnifiedDropZone
         addLabel="Replace the patched ROM or PPF patch"
         big={workflowEmpty}
-        disabled={busy || opening}
+        disabled={locked}
         guide={WORKFLOW_GUIDES.ppfUndo}
         heroLabel="Drop a patched ROM and PPF patch"
         heroLabelCoarse="Tap to add a patched ROM and PPF patch"
@@ -406,9 +457,9 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
                 clearOutput();
                 setCompression(value);
               }}
-              disabled={busy || opening}
+              disabled={locked}
               compress={buildOutputCompressionPanel({
-                disabled: busy || opening,
+                disabled: locked,
                 fields: panel?.fields,
                 note: panel?.note,
                 onFieldChange: (key, value, updates) => {
@@ -417,17 +468,13 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
                 },
               })}
               action={
-                <OutputRunAction
-                  disabled={busy || !(output || canRun)}
-                  download={
-                    output ? { format: "ROM", name: output.fileName, size: formatByteSize(output.size) } : undefined
-                  }
-                  finished={output ? { fileName: output.fileName, saveStarted } : undefined}
-                  icon={<ActionIcon aria-hidden="true" />}
+                <RestoreRunAction
+                  busy={busy}
+                  canRun={canRun}
                   onClick={runOrDownload}
-                >
-                  {busy ? "Restoring ROM…" : "Restore original ROM"}
-                </OutputRunAction>
+                  output={output}
+                  saveStarted={saveStarted}
+                />
               }
             />
             {error ? (
@@ -435,7 +482,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
                 {error}
               </Notice>
             ) : null}
-            <StartOverButton disabled={isPpfUndoLocked(busy, opening)} show={!!output} />
+            <StartOverButton disabled={locked} show={!!output} />
           </StepSection>
         </>
       )}

@@ -1,5 +1,6 @@
 import { Search } from "lucide-react";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { getErrorMessage } from "../../lib/errors.ts";
 import { useLatestRef } from "../../public/react/use-latest-ref.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { canonicalPlatform, platformLabel } from "./save-platform.ts";
@@ -97,7 +98,7 @@ const useSaveGames = (onError: (message: string) => void) => {
       } catch (cause) {
         if (controller.signal.aborted) return;
         setFailed(true);
-        onError(cause instanceof Error ? cause.message : String(cause));
+        onError(getErrorMessage(cause));
       }
     })();
     return () => {

@@ -42,6 +42,99 @@ const MarkedText = ({ className, query, text }: { className: string; query: stri
 const isPlainActivation = (event: React.MouseEvent) =>
   event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
 
+const optionId = (listId: string, index: number) => `${listId}-${index}`;
+
+/** Where an arrow key moves the active option, wrapping at both ends; null for any other key. */
+const getMovedIndex = (key: string, activeIndex: number, count: number): number | null => {
+  if (key === "ArrowDown") return (activeIndex + 1) % count;
+  if (key === "ArrowUp") return activeIndex <= 0 ? count - 1 : activeIndex - 1;
+  return null;
+};
+
+const FindOptionContent = ({
+  localizer,
+  query,
+  result,
+}: {
+  localizer: Localizer;
+  query: string;
+  result: FindResult;
+}) => {
+  const { entry } = result;
+  if (entry.action.type === "identify")
+    return (
+      <span className="find-identify-result identify-search-result-btn">
+        {entry.action.selection.kind === "title" ? (
+          <RomSearchResultSummary kind="title" title={entry.action.selection.title} />
+        ) : (
+          <RomSearchResultSummary kind="version" match={entry.action.selection.match} />
+        )}
+      </span>
+    );
+  return (
+    <>
+      <span className={`find-kind is-${entry.kind}`}>{localizer.message(KIND_MESSAGE[entry.kind])}</span>
+      <MarkedText className="find-label" query={query} text={entry.label} />
+      {entry.hint ? <MarkedText className="find-hint" query={query} text={entry.hint} /> : null}
+      {result.exact ? <span className="find-exact">{localizer.message("ui.find.exactMatch")}</span> : null}
+      {entry.excerpt ? <MarkedText className="find-excerpt" query={query} text={entry.excerpt} /> : null}
+    </>
+  );
+};
+
+/** One result: a real link when its entry has an address, else a button. */
+const FindOption = ({
+  active,
+  id,
+  localizer,
+  onActivate,
+  onHighlight,
+  query,
+  result,
+}: {
+  active: boolean;
+  id: string;
+  localizer: Localizer;
+  onActivate: () => void;
+  onHighlight: () => void;
+  query: string;
+  result: FindResult;
+}) => {
+  const { entry } = result;
+  const shared = {
+    "aria-selected": active,
+    className: `find-option${entry.action.type === "identify" ? " is-identify" : ""}${active ? " is-active" : ""}`,
+    id,
+    onPointerEnter: onHighlight,
+    role: "option",
+    tabIndex: -1,
+  } as const;
+  const inner = <FindOptionContent localizer={localizer} query={query} result={result} />;
+  if (entry.href)
+    return (
+      <a
+        {...shared}
+        href={entry.href}
+        onClick={(event) => {
+          if (!isPlainActivation(event)) return;
+          // Guides ride the app's own soft navigation on the anchor
+          // itself; everything else is dispatched as an action.
+          if (entry.kind !== "guide") event.preventDefault();
+          onActivate();
+        }}
+        rel={entry.action.type === "external" ? "noreferrer" : undefined}
+        target={entry.action.type === "external" ? "_blank" : undefined}
+      >
+        {inner}
+      </a>
+    );
+  return (
+    <button {...shared} onClick={onActivate} type="button">
+      {inner}
+    </button>
+  );
+};
+
 /**
  * Find: one box that reaches every tool, setting, app surface and guide.
  * Desktop drops it under the masthead; the phone layout pins it above the
@@ -148,7 +241,7 @@ const FindPalette = ({
 
   useEffect(() => {
     if (!open) return;
-    document.getElementById(`${listId}-${activeIndex}`)?.scrollIntoView({ block: "nearest" });
+    document.getElementById(optionId(listId, activeIndex))?.scrollIntoView({ block: "nearest" });
   }, [activeIndex, listId, open]);
 
   const close = () => {
@@ -174,16 +267,13 @@ const FindPalette = ({
       return;
     }
     if (!results.length) return;
-    if (event.key === "ArrowDown") {
+    const movedIndex = getMovedIndex(event.key, activeIndex, results.length);
+    if (movedIndex !== null) {
       event.preventDefault();
-      setActiveEntryId(results[(activeIndex + 1) % results.length]?.entry.id ?? null);
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setActiveEntryId(results[activeIndex <= 0 ? results.length - 1 : activeIndex - 1]?.entry.id ?? null);
+      setActiveEntryId(results[movedIndex]?.entry.id ?? null);
     } else if (event.key === "Enter") {
       event.preventDefault();
-      const result = results[activeIndex];
-      if (result) document.getElementById(`${listId}-${activeIndex}`)?.click();
+      if (results[activeIndex]) document.getElementById(optionId(listId, activeIndex))?.click();
     }
   };
 
@@ -206,7 +296,7 @@ const FindPalette = ({
       <div className="find-box">
         <Search aria-hidden="true" />
         <input
-          aria-activedescendant={results.length ? `${listId}-${activeIndex}` : undefined}
+          aria-activedescendant={results.length ? optionId(listId, activeIndex) : undefined}
           aria-autocomplete="list"
           aria-controls={results.length ? listId : undefined}
           aria-describedby={statusId}
@@ -238,56 +328,17 @@ const FindPalette = ({
         <div aria-label={label} className="find-results" id={listId} role="listbox">
           {results.map((result, resultIndex) => {
             const { entry } = result;
-            const active = resultIndex === activeIndex;
-            const shared = {
-              "aria-selected": active,
-              className: `find-option${entry.action.type === "identify" ? " is-identify" : ""}${active ? " is-active" : ""}`,
-              id: `${listId}-${resultIndex}`,
-              onPointerEnter: () => setActiveEntryId(entry.id),
-              role: "option",
-              tabIndex: -1,
-            } as const;
-            const inner =
-              entry.action.type === "identify" ? (
-                <span className="find-identify-result identify-search-result-btn">
-                  {entry.action.selection.kind === "title" ? (
-                    <RomSearchResultSummary kind="title" title={entry.action.selection.title} />
-                  ) : (
-                    <RomSearchResultSummary kind="version" match={entry.action.selection.match} />
-                  )}
-                </span>
-              ) : (
-                <>
-                  <span className={`find-kind is-${entry.kind}`}>{localizer.message(KIND_MESSAGE[entry.kind])}</span>
-                  <MarkedText className="find-label" query={query} text={entry.label} />
-                  {entry.hint ? <MarkedText className="find-hint" query={query} text={entry.hint} /> : null}
-                  {result.exact ? <span className="find-exact">{localizer.message("ui.find.exactMatch")}</span> : null}
-                  {entry.excerpt ? <MarkedText className="find-excerpt" query={query} text={entry.excerpt} /> : null}
-                </>
-              );
-            if (entry.href)
-              return (
-                <a
-                  {...shared}
-                  href={entry.href}
-                  key={entry.id}
-                  onClick={(event) => {
-                    if (!isPlainActivation(event)) return;
-                    // Guides ride the app's own soft navigation on the anchor
-                    // itself; everything else is dispatched as an action.
-                    if (entry.kind !== "guide") event.preventDefault();
-                    activate(result);
-                  }}
-                  rel={entry.action.type === "external" ? "noreferrer" : undefined}
-                  target={entry.action.type === "external" ? "_blank" : undefined}
-                >
-                  {inner}
-                </a>
-              );
             return (
-              <button {...shared} key={entry.id} onClick={() => activate(result)} type="button">
-                {inner}
-              </button>
+              <FindOption
+                active={resultIndex === activeIndex}
+                id={optionId(listId, resultIndex)}
+                key={entry.id}
+                localizer={localizer}
+                onActivate={() => activate(result)}
+                onHighlight={() => setActiveEntryId(entry.id)}
+                query={query}
+                result={result}
+              />
             );
           })}
         </div>
