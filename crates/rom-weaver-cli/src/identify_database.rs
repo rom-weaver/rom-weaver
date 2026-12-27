@@ -1216,7 +1216,7 @@ fn identify_database_path(args: IdentifyDatabaseDirCommand) -> Result<OperationR
 
 #[cfg(not(target_arch = "wasm32"))]
 fn identify_database_remove(args: IdentifyDatabaseSystemCommand) -> Result<OperationReport> {
-    let provider = IdentifyPackProvider::new(args.database_dir)?;
+    let provider = IdentifyPackProvider::new(args.directory.database_dir)?;
     let entry = provider.resolve_entry(&args.system).ok_or_else(|| {
         RomWeaverError::Validation(format!(
             "unknown system `{}`; run `rom-weaver database list` for the catalog",
@@ -1272,7 +1272,7 @@ fn identify_database_remove(args: IdentifyDatabaseSystemCommand) -> Result<Opera
 
 #[cfg(not(target_arch = "wasm32"))]
 fn identify_database_import_redump(args: IdentifyDatabaseImportCommand) -> Result<OperationReport> {
-    let provider = IdentifyPackProvider::new(args.database_dir)?;
+    let provider = IdentifyPackProvider::new(args.directory.database_dir)?;
     let (imported, skipped, over_caps) =
         import_redump_dat(&args.input, provider.database_dir(), None)?;
     Ok(import_report(
@@ -1285,7 +1285,7 @@ fn identify_database_import_redump(args: IdentifyDatabaseImportCommand) -> Resul
 
 #[cfg(not(target_arch = "wasm32"))]
 fn identify_database_install_group(args: IdentifyDatabaseGroupCommand) -> Result<OperationReport> {
-    let provider = IdentifyPackProvider::new(args.database_dir)?;
+    let provider = IdentifyPackProvider::new(args.directory.database_dir)?;
     let count = super::identify_builtin::install_group(
         provider.database_dir(),
         &args.group,
@@ -1313,7 +1313,7 @@ fn identify_database_install_group(args: IdentifyDatabaseGroupCommand) -> Result
 
 #[cfg(not(target_arch = "wasm32"))]
 fn identify_database_install(args: IdentifyDatabaseInstallCommand) -> Result<OperationReport> {
-    let provider = IdentifyPackProvider::new(args.database_dir)?;
+    let provider = IdentifyPackProvider::new(args.directory.database_dir)?;
     if let Some(from) = args.from {
         let only_platform = if args.all {
             None
@@ -1357,7 +1357,7 @@ fn identify_database_install(args: IdentifyDatabaseInstallCommand) -> Result<Ope
 
 #[cfg(not(target_arch = "wasm32"))]
 fn identify_database_update(args: IdentifyDatabaseUpdateCommand) -> Result<OperationReport> {
-    let provider = IdentifyPackProvider::new(args.database_dir)?;
+    let provider = IdentifyPackProvider::new(args.directory.database_dir)?;
     if let Some(from) = args.from {
         let only_platform = args
             .system

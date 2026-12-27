@@ -112,19 +112,10 @@ pub struct LplCommand {
     #[serde(flatten)]
     #[cfg_attr(feature = "typescript-types", ts(flatten))]
     pub lpl: LplOptions,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'j',
-            long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub threading: ThreadArgs,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -291,7 +282,7 @@ impl From<LplCommand> for PlaylistCommand {
             output: Some(command.output),
             force: command.force,
             lpl: command.lpl,
-            threads: command.threads,
+            threads: command.threading.threads,
             from_tools_lpl: true,
             ..Self::default()
         }

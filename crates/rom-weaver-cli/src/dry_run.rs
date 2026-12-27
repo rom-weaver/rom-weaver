@@ -102,21 +102,21 @@ impl CliApp {
             Commands::Patch(PatchCommands::Undo(args)) => Some(self.plan_ppf_undo_dry_run(args)),
             Commands::Tools(ToolsCommands::Msu1(args)) => Some(self.plan_msu1_dry_run(args)),
             Commands::Header(HeaderCommands::Remove(args)) => {
-                let output = (args.output.as_path(), args.force);
+                let output = (args.output.as_path(), args.common.force);
                 Some(self.plan_header_tool_dry_run(command, &args.input, None, output))
             }
             Commands::Header(HeaderCommands::Add(args)) => Some(self.plan_header_tool_dry_run(
                 command,
                 &args.input,
                 args.from.as_deref(),
-                (args.output.as_path(), args.force),
+                (args.output.as_path(), args.common.force),
             )),
             Commands::Header(HeaderCommands::Repair(args)) => {
-                let output = (args.output.as_path(), args.force);
+                let output = (args.output.as_path(), args.common.force);
                 Some(self.plan_header_tool_dry_run(command, &args.input, None, output))
             }
             Commands::Header(HeaderCommands::N64ByteOrder(args)) => {
-                let output = (args.output.as_path(), args.force);
+                let output = (args.output.as_path(), args.common.force);
                 Some(self.plan_header_tool_dry_run(command, &args.input, None, output))
             }
             Commands::Setup(args) => Some(self.plan_full_database_dry_run("setup", args)),
@@ -339,7 +339,7 @@ impl CliApp {
         &self,
         args: &ExtractCommand,
     ) -> std::result::Result<(), Box<OperationReport>> {
-        let context = self.context(args.threads);
+        let context = self.context(args.threading.threads);
         let threads = context.single_thread_execution();
         if args.output.exists() && !args.output.is_dir() {
             return Err(Box::new(OperationReport::failed_with_error(
@@ -900,7 +900,8 @@ impl CliApp {
                 OperationFamily::Command,
                 "dry run: would remove the installed identify pack; nothing written",
                 vec![
-                    args.database_dir
+                    args.directory
+                        .database_dir
                         .as_ref()
                         .map(|path| path.display().to_string())
                         .unwrap_or_else(|| "default identify database directory".to_string()),
@@ -911,7 +912,7 @@ impl CliApp {
                 ],
             ),
             IdentifyDatabaseCommands::ImportRedump(args) => self.database_import_plan(
-                args.database_dir.as_ref(),
+                args.directory.database_dir.as_ref(),
                 "import local Redump data",
                 None,
             ),
@@ -919,19 +920,19 @@ impl CliApp {
                 self.plan_full_database_dry_run("database", args)
             }
             IdentifyDatabaseCommands::InstallGroup(args) => self.database_import_plan(
-                args.database_dir.as_ref(),
+                args.directory.database_dir.as_ref(),
                 "install the identify pack group",
                 args.from
                     .is_none()
                     .then(|| "identify pack group archive".to_string()),
             ),
             IdentifyDatabaseCommands::Install(args) => self.database_import_plan(
-                args.database_dir.as_ref(),
+                args.directory.database_dir.as_ref(),
                 "install Redump identify packs",
                 args.from.is_none().then(|| "Redump DAT files".to_string()),
             ),
             IdentifyDatabaseCommands::Update(args) => self.database_import_plan(
-                args.database_dir.as_ref(),
+                args.directory.database_dir.as_ref(),
                 "update Redump identify packs",
                 args.from.is_none().then(|| "Redump DAT files".to_string()),
             ),
@@ -972,15 +973,19 @@ impl CliApp {
         (output, force): (&Path, bool),
     ) -> AppRunOutcome {
         let (no_extract, select, empty_outcome): (bool, &[String], _) = match command {
-            Commands::Header(HeaderCommands::Remove(args)) => (args.no_extract, &args.select, None),
+            Commands::Header(HeaderCommands::Remove(args)) => {
+                (args.common.no_extract, &args.common.select, None)
+            }
             Commands::Header(HeaderCommands::Add(args)) => {
-                (args.no_extract, &args.select, Some("added"))
+                (args.common.no_extract, &args.common.select, Some("added"))
             }
-            Commands::Header(HeaderCommands::Repair(args)) => {
-                (args.no_extract, &args.select, Some("repaired"))
-            }
+            Commands::Header(HeaderCommands::Repair(args)) => (
+                args.common.no_extract,
+                &args.common.select,
+                Some("repaired"),
+            ),
             Commands::Header(HeaderCommands::N64ByteOrder(args)) => {
-                (args.no_extract, &args.select, None)
+                (args.common.no_extract, &args.common.select, None)
             }
             _ => (false, &[], None),
         };

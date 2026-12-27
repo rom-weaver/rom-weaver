@@ -116,10 +116,10 @@ impl CliApp {
             extract_dir = ?args.output,
             select = args.select.len(),
             no_extract = args.no_extract,
-            threads = %args.threads,
+            threads = %args.threading.threads,
             "starting weave parse command"
         );
-        let context = self.context(args.threads);
+        let context = self.context(args.threading.threads);
         let thread_execution = context.single_thread_execution();
         if let Some(report) = self.require_readable_file(
             OperationFamily::Command,

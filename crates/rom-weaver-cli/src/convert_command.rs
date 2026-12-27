@@ -159,14 +159,14 @@ impl CliApp {
             level = ?args.level,
             split_bin = args.split_bin,
             force = args.force,
-            threads = %args.threads,
+            threads = %args.threading.threads,
             original = ?args.original,
             "starting convert command"
         );
         if let Some(original) = &args.original {
             return self.run_convert_patch(&args, original);
         }
-        let context = self.context(args.threads);
+        let context = self.context(args.threading.threads);
         let run = match self.prepare_convert(&args, &context) {
             Ok(run) => run,
             Err(report) => return self.finish(COMMAND, *report),
@@ -212,7 +212,7 @@ impl CliApp {
         if let Some(original) = &args.original {
             return self.plan_convert_patch(args, original);
         }
-        let context = self.context(args.threads);
+        let context = self.context(args.threading.threads);
         let run = self.prepare_convert(args, &context)?;
         self.plan_convert_run(&run).map_err(|error| {
             debug!(source = %args.input.display(), target = run.target.name(), %error, "convert dry run rejected the request");
