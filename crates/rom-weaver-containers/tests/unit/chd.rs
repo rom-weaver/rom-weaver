@@ -408,7 +408,7 @@ fn flac_compression_levels_match_encoder_bounds() {
             assert_eq!(
                 error.to_string(),
                 format!(
-                    "validation failed: chd codec `{}` level `{level}` is out of range; expected 0..=8",
+                    "validation failed: chd codec `{}` level `{level}` is out of range; expected 0..=8 [cli.invalid_arguments]",
                     handler.codec_label(codec)
                 )
             );

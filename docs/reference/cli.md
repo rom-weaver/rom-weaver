@@ -49,6 +49,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 - [Supported formats](#supported-formats)
 - [JSON output](#json-output)
   - [Exit codes](#exit-codes)
+  - [Error object](#error-object)
 - [File permissions](#file-permissions)
 - [Man pages](#man-pages)
 
@@ -967,13 +968,13 @@ The full support matrix - every patch format, container and compressed ROM or di
 
 ## JSON output
 
-Pass `--json` to make an operation command write one complete JSON result document to stdout, on success or failure. `schema_version` is `1`. `exit_code` and the top-level terminal report describe the final exit status. `error` is `null` on success and an error object on failure. `warnings` collects unique warnings. Commands with more than one terminal report also include the complete `reports` array. Existing command-specific data stays under `details`. A trim of a folder or of several inputs with no eligible file succeeds with `details.processed`, `trimmed`, and `already_target` set to zero, and `skipped_unsupported` set to the number of unsupported inputs.
+Pass `--json` to make an operation command write one complete JSON result document to stdout, on success or failure. `schema_version` is `1`. `exit_code` and the top-level terminal report describe the final exit status. `error` is `null` on success and an [error object](#error-object) on failure. `warnings` collects unique warnings. Commands with more than one terminal report also include the complete `reports` array. Existing command-specific data stays under `details`. A trim of a folder or of several inputs with no eligible file succeeds with `details.processed`, `trimmed`, and `already_target` set to zero, and `skipped_unsupported` set to the number of unsupported inputs.
 
 Every `trim` report that reached the files, dry run or not, carries `details.trimmed`: how many files were trimmed or restored, or would be. `changed` (a real run) and `would_change` (a dry run) hold the same number and stay for older consumers. `kept_outputs` lists the existing outputs a folder run left alone, and `skipped_outputs` the files it did not use as input because they are outputs of other files in the run; each is present only when it has entries.
 
 When some files fail, `details.failures` has one entry per failed file: `path`, `message`, `error_kind`, and, for a ROM inside an archive, `member`. `details.failed` is their count, and `details.operation` is `trim` or `revert`. Human output prints one `error: PATH: reason` line per failed file (`error: ARCHIVE (MEMBER): reason` inside an archive), then, for more than one input file, a line that counts the failed, trimmed, and already trimmed files.
 
-Use `--jsonl` when a consumer needs the event stream. It writes progress and terminal events as JSON lines to stdout. Failed, unsupported, and cancelled terminal events include `details.error` with `code`, `message`, and `exit_code`. A final failure or cancellation event records a nonzero exit when earlier events do not reflect it.
+Use `--jsonl` when a consumer needs the event stream. It writes progress and terminal events as JSON lines to stdout. Failed, unsupported, and cancelled terminal events include `details.error` with the same [error object](#error-object). A final failure or cancellation event records a nonzero exit when earlier events do not reflect it.
 
 `--no-progress` and `--quiet` suppress running events. `--json --progress` instead keeps the single stdout document and writes JSON progress events to stderr. JSON diagnostics also use stderr as JSON lines.
 
@@ -987,7 +988,52 @@ rom-weaver --json probe --input game.sfc | jq
 
 ### Exit codes
 
-`rom-weaver` returns `0` on success, `1` when an operation fails, `2` for an unsupported operation or a command-line usage error, and `130` when a run is cancelled. A `trim` given a single file or archive with nothing trim can use is an operation failure (`1`) with the error code `trim.unsupported_input`, or `trim.unsupported_disc` for a GameCube or Wii disc, and writes nothing; a folder or multi-input run with nothing to trim still returns `0`.
+`rom-weaver` returns one of four codes:
+
+| Code | Meaning |
+| --- | --- |
+| `0` | The command succeeded. |
+| `1` | The operation failed: a missing or unreadable input, an existing output, a file of the wrong kind, a checksum mismatch, or damaged data. |
+| `2` | The command line is wrong whatever the files hold (an unknown value, options that exclude each other, a missing option), or it asks for something rom-weaver does not support, such as writing a format it can only read. |
+| `130` | The run was cancelled. |
+
+A file nothing recognizes gives a code that depends on the command:
+
+- `identify` returns `0`. "No match" is an answer, and `details` holds it.
+- `save identify`, `inspect`, `get`, `set`, and `export-schema` return `2` for a save no editor supports. A save that several games fit returns `1` until `--game` picks one.
+- `trim` returns `1` for a single file or archive with nothing it can trim, with the error code `trim.unsupported_input`, or `trim.unsupported_disc` for a GameCube or Wii disc, and writes nothing. A folder or multi-input run with nothing to trim returns `0`.
+- Other commands return `1`.
+
+### Error object
+
+A failure's `error` object holds:
+
+| Field | Value |
+| --- | --- |
+| `code` | A stable identifier. Scripts match this, not the message. |
+| `message` | What went wrong. |
+| `exit_code` | The process exit code. |
+| `hint` | What to do next. Present only for failures that have a hint. |
+
+An error found while reading the arguments also has `arguments` (the options or arguments at fault), `valid_values` (the accepted values or subcommands), `usage` (the usage line, or `null`), and `tips` (suggested corrections). Its `command` is the command that was named, or `cli` when none was recognized.
+
+These codes mean the same in every command:
+
+| Code | Exit | Meaning |
+| --- | --- | --- |
+| `cli.invalid_arguments` | `2` | The command line is wrong. |
+| `operation.unsupported` | `2` | rom-weaver does not support what was asked. |
+| `input.not_found` | `1` | An input path does not exist. |
+| `output.exists` | `1` | The output exists and `--force` was not given. |
+| `io.permission_denied` | `1` | The system refused access to a file or directory. |
+| `io.storage_full` | `1` | The disk is full. |
+| `patch.checksum_mismatch` | `1` | The ROM, or the patched result, does not have the expected checksum. |
+| `patch.size_mismatch` | `1` | The ROM does not have the size the patch expects. |
+| `operation.failed` | `1` | A failure with no code of its own. |
+
+Other codes name one specific failure, such as `disc.not_gamecube_wii` or `save_field_invalid`.
+
+Human output prints `error:` and the message on stderr, then a `hint:` line when there is one. `-v` adds a `code:` line.
 
 ## File permissions
 
@@ -996,13 +1042,13 @@ During normal execution, inputs are checked for readability before a command doe
 Denials name the path, the operation, and the identities involved:
 
 ```text
-error: i/o error: cannot open `/roms/game.iso`: Permission denied (os error 13)
+error: cannot open `/roms/game.iso`: Permission denied (os error 13)
 (`/roms/game.iso` is mode 0600 owned by 0:0; this process runs as 1000:1000)
 ```
 
-The message identifies what was refused, who owns it, and which identity made the request. Only a genuinely missing path is reported as `input path does not exist`. A directory given where an input file is expected is reported as ``input is a directory, not a file: `PATH` `` (`compress` and `trim` accept directories and walk them). Both preflight messages carry `error_kind` `validation` in JSON. A file that exists but cannot be reached, including one behind a directory without search permission, is reported as a denial. [Fix a permission error](../how-to/fix-permission-errors.md) gives the corrective steps.
+The message identifies what was refused, who owns it, and which identity made the request. Only a genuinely missing path is reported as `input path does not exist`. A directory given where an input file is expected is reported as ``input is a directory, not a file: `PATH` `` (`compress` and `trim` accept directories and walk them). Both preflight messages carry `error_kind` `validation` in JSON, and a missing path has the error code `input.not_found`. A file that exists but cannot be reached, including one behind a directory without search permission, is reported as a denial. [Fix a permission error](../how-to/fix-permission-errors.md) gives the corrective steps.
 
-Permission failures exit `1`. Under `--json`, the result document has `"status": "failed"` and `"exit_code": 1`, carrying `"stage": "validate"` when the preflight caught them. Under `--jsonl`, they arrive as a terminal event.
+Permission failures exit `1` with the error code `io.permission_denied`. Under `--json`, the result document has `"status": "failed"` and `"exit_code": 1`, carrying `"stage": "validate"` when the preflight caught them. Under `--jsonl`, they arrive as a terminal event.
 
 ## Man pages
 

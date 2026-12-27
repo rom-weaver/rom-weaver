@@ -447,8 +447,8 @@ impl NameQuery {
             .map(QueryToken::new)
             .collect();
         if tokens.is_empty() {
-            return Err(RomWeaverError::Validation(
-                "--name needs at least one letter or digit to search for".to_string(),
+            return Err(RomWeaverError::usage(
+                "--name needs at least one letter or digit to search for",
             ));
         }
         trace!(tokens = ?tokens, "parsed identify name query");

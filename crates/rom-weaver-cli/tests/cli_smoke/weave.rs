@@ -417,7 +417,7 @@ fn weave_create_indirect_output_aliases_are_rejected() {
                 .expect("create");
             assert_eq!(
                 result.status.code(),
-                Some(1),
+                Some(2),
                 "dangling output aliases must be rejected: {result:?}"
             );
             let events = parse_json_lines(&result.stdout);
@@ -1310,7 +1310,7 @@ fn patch_apply_rejects_weave_only_flags_without_a_weave() {
             flag,
         ];
         args.extend(value);
-        let events = run_json_events(&args, 1);
+        let events = run_json_events(&args, 2);
         let terminal = events.last().expect("terminal");
         assert_eq!(terminal["status"], "failed");
         assert!(
@@ -4250,7 +4250,7 @@ fn weave_input_checks_block_conflicting_embedded_base_inference() {
         terminal["label"]
             .as_str()
             .expect("label")
-            .contains("Input checksum invalid"),
+            .contains("input checksum mismatch for crc32; expected"),
         "unexpected failure: {terminal}"
     );
 

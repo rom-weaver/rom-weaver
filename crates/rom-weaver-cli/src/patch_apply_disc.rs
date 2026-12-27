@@ -810,10 +810,7 @@ impl CliApp {
             // occupied destinations too, even before the no-clobber install.
             match fs::symlink_metadata(destination) {
                 Ok(_) if !overwrite => {
-                    return Err(RomWeaverError::Validation(format!(
-                        "refusing to overwrite existing output `{}` (pass --force to overwrite it)",
-                        destination.display()
-                    )));
+                    return Err(overwrite_refusal(destination));
                 }
                 Ok(metadata) if metadata.is_dir() => {
                     return Err(RomWeaverError::Validation(format!(
@@ -844,7 +841,7 @@ impl CliApp {
         overwrite: bool,
     ) -> Result<String> {
         if detect_disc_sheet(output).is_none() {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "--no-compress disc output `{}` must be a .cue/.gdi path so the tracks can be written beside it",
                 output.display()
             )));

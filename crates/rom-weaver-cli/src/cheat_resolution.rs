@@ -197,8 +197,8 @@ impl CliApp {
             context,
         } = request;
         if has_other_source {
-            return Err(RomWeaverError::Validation(
-                "--cheat cannot be combined with --modified or --code".to_string(),
+            return Err(RomWeaverError::usage(
+                "--cheat cannot be combined with --modified or --code",
             ));
         }
         let resolved = self.resolve_cheat_selection(original, args, context)?;

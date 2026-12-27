@@ -2327,7 +2327,7 @@ fn chd_compress_rejects_level_for_huffman_codec() {
             "huffman:3",
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -2361,7 +2361,7 @@ fn chd_compress_rejects_other_formats_codec_names() {
                 codec,
                 "--jsonl",
             ],
-            1,
+            2,
         );
 
         let json = parse_single_json_line(&output);
@@ -2395,7 +2395,7 @@ fn chd_compress_rejects_level_for_avhuff_codec() {
             "avhu:3",
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -3168,7 +3168,7 @@ fn chd_compress_accepts_advertised_level_range_and_min_profile_for_every_codec()
                         codec_arg.as_str(),
                         "--quiet",
                     ],
-                    1,
+                    2,
                 );
                 assert!(!out.path().exists(), "{codec_arg} must be rejected");
             }

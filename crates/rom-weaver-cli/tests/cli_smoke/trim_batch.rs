@@ -744,7 +744,7 @@ fn compress_to_xiso_from_a_missing_or_non_xdvdfs_input_keeps_the_normal_error() 
     let temp = setup_temp_dir();
     let fake = temp.child("fake.xiso");
     fs::write(fake.path(), b"not an xdvdfs image").expect("fake xiso");
-    for source in [temp.child("missing.xiso"), fake] {
+    for (source, code) in [(temp.child("missing.xiso"), 1), (fake, 2)] {
         let output = temp.child("out.xiso");
         let stdout = command_stdout(
             &[
@@ -755,7 +755,7 @@ fn compress_to_xiso_from_a_missing_or_non_xdvdfs_input_keeps_the_normal_error() 
                 output.path().to_str().expect("path"),
                 "--json",
             ],
-            1,
+            code,
         );
         let text = parse_single_json_line(&stdout).to_string();
         assert!(!text.contains("already an XDVDFS image"), "{text}");
@@ -2585,7 +2585,7 @@ fn trim_rejects_patch_only_archive_filter() {
             "--filter",
             "patch",
         ],
-        1,
+        2,
     );
     assert!(!temp.child("game.trim.gba").path().exists());
     assert_eq!(fs::read(source.path()).unwrap(), data);
@@ -4037,11 +4037,11 @@ fn trim_hides_filter_from_help_but_still_accepts_it() {
     assert_eq!(report["details"]["trimmed"], 1);
     let refused = run_single_json_event(
         &["trim", path_str(rom.path()), "--filter", "patch", "--json"],
-        1,
+        2,
     );
     assert_eq!(
         refused["label"],
-        "validation failed: trim does not support a patch-only archive filter; omit --filter, or use --no-filter to consider every file"
+        "validation failed: trim does not support a patch-only archive filter; omit --filter, or use --no-filter to consider every file [cli.invalid_arguments]"
     );
 }
 

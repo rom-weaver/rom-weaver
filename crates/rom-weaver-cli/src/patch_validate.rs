@@ -56,7 +56,8 @@ impl CliApp {
                 "validate",
                 "patch validate does not read from stdin; pass a file path".to_string(),
                 None,
-            );
+            )
+            .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS);
             return self.finish("patch-validate", report);
         }
         if let Some(report) = Self::unseekable_rom_input_failure("patch validate", &args.input) {
@@ -170,6 +171,7 @@ impl CliApp {
                 "at least one --patch value is required".to_string(),
                 probe_threads.clone(),
             )
+            .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS)
         } else {
             self.validate_resolved_patches(
                 PatchValidateRun {
@@ -200,6 +202,7 @@ impl CliApp {
         };
 
         Self::cleanup_temp_paths(&temp_paths);
+        let report = Self::name_mismatched_files(report, &input, &patches);
         self.finish("patch-validate", report)
     }
 

@@ -363,7 +363,7 @@ fn ppf_undo_dry_run_rejects_invalid_compression_without_touching_output() {
             "--dry-run",
             "--json",
         ],
-        1,
+        2,
     );
     assert!(
         report["label"]

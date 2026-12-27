@@ -34,14 +34,14 @@ fn weave_of(path: &Path) -> Value {
 }
 
 /// Assert that the run and its dry run fail with `needle` and write no ROM.
-fn refused(rom: &Path, output: &Path, extra: &[&str], needle: &str) {
+fn refused(code: i32, rom: &Path, output: &Path, extra: &[&str], needle: &str) {
     for dry_run in [false, true] {
         let mut args = vec!["--output", text(output)];
         args.extend_from_slice(extra);
         if dry_run {
             args.push("--dry-run");
         }
-        let report = apply(rom, &args, 1);
+        let report = apply(rom, &args, code);
         let label = report["label"].as_str().expect("label");
         assert!(label.contains(needle), "dry_run={dry_run}: {label}");
         assert!(!output.exists(), "dry_run={dry_run}: patched anyway");
@@ -117,21 +117,32 @@ fn an_unusable_weave_path_is_refused_before_patching() {
     let folder = temp.child("folder");
     fs::write(weave.path(), b"old weave").expect("old weave");
     fs::create_dir(folder.path()).expect("folder");
-    let run = |emit: &Path, extra: &[&str], needle: &str| {
+    let run = |code: i32, emit: &Path, extra: &[&str], needle: &str| {
         let mut args = vec!["--patch", text(&patch), "--emit-weave", text(emit)];
         args.extend_from_slice(extra);
-        refused(&rom, output.path(), &args, needle);
+        refused(code, &rom, output.path(), &args, needle);
     };
-    run(weave.path(), &[], "refusing to overwrite existing output");
-    assert_eq!(fs::read(weave.path()).expect("kept"), b"old weave");
-    run(folder.path(), &["--force"], "is a directory");
     run(
+        1,
+        weave.path(),
+        &[],
+        "refusing to overwrite existing output",
+    );
+    assert_eq!(fs::read(weave.path()).expect("kept"), b"old weave");
+    run(1, folder.path(), &["--force"], "is a directory");
+    run(
+        2,
         output.path(),
         &["--force"],
         "--output and --emit-weave must name different files",
     );
     let original = fs::read(&rom).expect("rom");
-    run(&rom, &["--force"], "--emit-weave must not overwrite source");
+    run(
+        1,
+        &rom,
+        &["--force"],
+        "--emit-weave must not overwrite source",
+    );
     assert_eq!(fs::read(&rom).expect("rom"), original);
 }
 
@@ -154,6 +165,7 @@ fn the_weave_never_replaces_its_own_source_weave_or_an_inferred_output() {
     );
     let original = fs::read(weave.path()).expect("weave");
     refused(
+        1,
         &rom,
         output.path(),
         &[
@@ -206,6 +218,7 @@ fn flags_a_weave_cannot_record_are_refused() {
         let mut args = vec!["--patch", text(&patch), "--emit-weave", text(weave.path())];
         args.extend(flags);
         refused(
+            2,
             &rom,
             output.path(),
             &args,

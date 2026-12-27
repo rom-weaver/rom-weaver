@@ -359,7 +359,8 @@ impl CliApp {
                     "validate",
                     format!("unknown preserved nested format `{invalid}`"),
                     None,
-                ),
+                )
+                .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
             );
         }
         for pack in &database {
@@ -514,10 +515,10 @@ impl CliApp {
             context,
         } = request;
         if !source.exists() {
-            return Err(RomWeaverError::Validation(format!(
-                "input path does not exist: `{}`",
-                source.display()
-            )));
+            return Err(RomWeaverError::coded(
+                rom_weaver_core::ERROR_CODE_INPUT_NOT_FOUND,
+                format!("input path does not exist: `{}`", source.display()),
+            ));
         }
         self.emit_running(
             OperationLabel {

@@ -140,7 +140,7 @@ impl CliApp {
             .containers
             .find_by_name(compress_format)
             .ok_or_else(|| {
-                RomWeaverError::Validation(unregistered_output_format_message(compress_format))
+                RomWeaverError::usage(unregistered_output_format_message(compress_format))
             })?;
         if handler.descriptor().extensions.is_empty() {
             return Err(RomWeaverError::Validation(format!(

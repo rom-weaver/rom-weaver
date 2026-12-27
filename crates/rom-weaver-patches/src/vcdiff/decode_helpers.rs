@@ -49,10 +49,28 @@ pub(super) fn ensure_supported_secondary_compressor(secondary_id: Option<u8>) ->
     }
 }
 
+/// A decoded window that fails its Adler-32. xdelta stores no source checksum, so a wrong source
+/// shows up here.
+pub(super) fn window_checksum_mismatch(
+    window: &WindowIndex,
+    expected: u32,
+    actual: u32,
+) -> RomWeaverError {
+    rom_weaver_core::patch_checksum_mismatch(
+        "output",
+        format_args!("adler32 at offset {}", window.output_offset),
+        format_args!("{expected:08x}"),
+        format_args!("{actual:08x}"),
+    )
+}
+
 pub(super) fn native_decode_error(
     error: OxideltaDecodeError,
     window: &WindowIndex,
 ) -> RomWeaverError {
+    if let OxideltaDecodeError::ChecksumMismatch { expected, actual } = error {
+        return window_checksum_mismatch(window, expected, actual);
+    }
     RomWeaverError::Validation(format!(
         "native VCDIFF decoder failed at output offset {}: {error}",
         window.output_offset

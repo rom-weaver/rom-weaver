@@ -369,7 +369,8 @@ impl CliApp {
                     probe_source.display()
                 ),
                 context.single_thread_execution(),
-            );
+            )
+            .with_error_code(rom_weaver_core::ERROR_CODE_OPERATION_UNSUPPORTED);
             return self.with_recommended_label(report, probe_recommendation);
         }
 

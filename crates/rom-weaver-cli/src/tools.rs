@@ -255,7 +255,7 @@ impl CliApp {
             .map(|plan| plan.output_path.clone())
             .unwrap_or_else(|| args.output.clone());
         if disc.is_some() && !compression_options.enabled && detect_disc_sheet(&output).is_none() {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "--no-compress disc output `{}` must be a .cue/.gdi path so the tracks can be written beside it",
                 output.display()
             )));

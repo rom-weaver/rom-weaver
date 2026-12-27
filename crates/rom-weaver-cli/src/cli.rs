@@ -455,6 +455,29 @@ fn group_root_help(mut command: clap::Command) -> clap::Command {
     ))
 }
 
+/// clap prints a value parser's error as it is, so `--threads` words its own without the kind
+/// prefix that `RomWeaverError` displays.
+#[cfg(not(target_arch = "wasm32"))]
+fn with_plain_thread_errors(command: clap::Command) -> clap::Command {
+    let names: Vec<String> = command
+        .get_subcommands()
+        .map(|sub| sub.get_name().to_owned())
+        .collect();
+    let command = command.mut_args(|arg| {
+        if arg.get_id() != "threads" {
+            return arg;
+        }
+        arg.value_parser(|value: &str| {
+            value
+                .parse::<rom_weaver_core::ThreadBudget>()
+                .map_err(|error| crate::render::human_error_text(&error.to_string()))
+        })
+    });
+    names.into_iter().fold(command, |command, name| {
+        command.mut_subcommand(name, with_plain_thread_errors)
+    })
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 pub fn cli_command() -> clap::Command {
     let mut command = Cli::command().max_term_width(HELP_WIDTH);
@@ -474,6 +497,7 @@ pub fn cli_command() -> clap::Command {
             "legacy-weave-apply",
             crate::command_args::shorten_patch_apply_help,
         );
+    let command = with_plain_thread_errors(command);
     crate::streams::decorate(crate::cli_inputs::decorate(command.mut_subcommand(
         "checksum",
         |command| {
@@ -837,25 +861,18 @@ fn print_native_command_outcome(
     result: rom_weaver_core::Result<serde_json::Value>,
     mode: OutputMode,
     command: &str,
-    dry_run: bool,
+    cli: &Cli,
 ) -> ExitCode {
     match result {
-        Ok(details) => print_native_command_result(details, mode, command, dry_run),
-        Err(error) => {
-            let cancelled = matches!(error, rom_weaver_core::RomWeaverError::Cancelled);
-            native_output::print_error(
-                mode,
-                command,
-                "execute",
-                if cancelled {
-                    "operation.cancelled"
-                } else {
-                    "cli.emulator"
-                },
-                &error.to_string(),
-                if cancelled { 130 } else { 1 },
-            )
-        }
+        Ok(details) => print_native_command_result(details, mode, command, cli.dry_run),
+        Err(error) => native_output::print_typed_error(
+            mode,
+            command,
+            "execute",
+            "cli.emulator",
+            &error,
+            cli.verbose > 0 && !cli.quiet,
+        ),
     }
 }
 
@@ -936,7 +953,7 @@ fn run_native_command(cli: &Cli, mode: OutputMode, command: &str) -> ExitCode {
             CliCommand::Emulator(args) => crate::emulator_runtime::run(args, cli.dry_run),
             _ => unreachable!(),
         };
-        return print_native_command_outcome(result, mode, command, cli.dry_run);
+        return print_native_command_outcome(result, mode, command, cli);
     }
     // `completions` is a native-only concern: emit the script and exit before
     // any command runs. The completion tree excludes internal parser shims.
@@ -1002,6 +1019,34 @@ fn matched_subcommand_mut<'a>(
         current = sub_matches;
     }
     command
+}
+
+/// The command that rejected arguments name, as reports spell it (`patch-apply`), or `None`
+/// when they name none.
+#[cfg(not(target_arch = "wasm32"))]
+fn named_command(args: &[std::ffi::OsString]) -> Option<String> {
+    let matches = cli_command()
+        .ignore_errors(true)
+        .try_get_matches_from(args)
+        .ok()?;
+    let mut path = Vec::new();
+    let mut current = &matches;
+    while let Some((name, sub_matches)) = current.subcommand() {
+        path.push(name);
+        current = sub_matches;
+    }
+    let name = match path.as_slice() {
+        [] => return None,
+        ["legacy-weave-apply", ..] => "patch-apply".to_owned(),
+        ["identify", _, ..] => "database".to_owned(),
+        ["tools", "ppf-undo", ..] => "patch-undo".to_owned(),
+        ["tools", "chd-verify", ..] => "verify".to_owned(),
+        ["tools", "msu1", ..] => "rename".to_owned(),
+        ["tools", "lpl", ..] => "playlist".to_owned(),
+        ["patch" | "weave" | "save" | "header", command, ..] => format!("{}-{command}", path[0]),
+        [command, ..] => (*command).to_owned(),
+    };
+    Some(name)
 }
 
 /// Returns section headings where clap puts flag help on the next line at width 100.
@@ -1153,11 +1198,11 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
     let (mut parser, parsed) = parse_with_help_layout(&args);
     let matches = match parsed {
         Ok(matches) => matches,
-        Err(error) => return print_argument_result(error, mode),
+        Err(error) => return print_argument_result(error, mode, named_command(&args).as_deref()),
     };
     let mut cli = match Cli::from_arg_matches(&matches) {
         Ok(cli) => cli,
-        Err(error) => return print_argument_result(error, mode),
+        Err(error) => return print_argument_result(error, mode, named_command(&args).as_deref()),
     };
     if let CliCommand::App(command) = &mut cli.command
         && let Err(error) = crate::cli_inputs::resolve(command, &matches)
@@ -1165,6 +1210,7 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
         return print_argument_result(
             error.format(matched_subcommand_mut(&mut parser, &matches)),
             mode,
+            named_command(&args).as_deref(),
         );
     }
     let digest = matches
@@ -1180,6 +1226,7 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
             matched_subcommand_mut(&mut parser, &matches)
                 .error(clap::error::ErrorKind::ArgumentConflict, message),
             mode,
+            named_command(&args).as_deref(),
         );
     }
     if let Some(message) = missing_argument(&cli).or_else(|| match &cli.command {
@@ -1193,6 +1240,7 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
             matched_subcommand_mut(&mut parser, &matches)
                 .error(clap::error::ErrorKind::MissingRequiredArgument, message),
             mode,
+            named_command(&args).as_deref(),
         );
     }
     let native_command = match &cli.command {
