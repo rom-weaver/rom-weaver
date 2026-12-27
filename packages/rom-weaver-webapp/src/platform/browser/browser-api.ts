@@ -21,7 +21,12 @@ import { CreateWorkflowController } from "../../lib/workflow/create-workflow-con
 import { ChecksumWorkflowController } from "../../lib/workflow/checksum-workflow-controller.ts";
 import { TrimWorkflowController } from "../../lib/workflow/trim-workflow-controller.ts";
 import { aggregateIdentifyStatus, hasIdentifiedRom } from "../../types/identify.ts";
-import type { ParsedIdentifyCandidate, ParsedIdentifyResult } from "../../types/identify.ts";
+import type {
+  ParsedIdentifyCandidate,
+  ParsedIdentifyLookupResult,
+  ParsedIdentifyResult,
+} from "../../types/identify.ts";
+import type { ParsedIngestRomAsset } from "../../types/ingest.ts";
 import type { LogLevel } from "../../types/logging.ts";
 import type { BrowserSaveDestination } from "../../types/output.ts";
 import type { ApplySettings, CommonSettings, CreateSettings, WorkerSettings } from "../../types/settings.ts";
@@ -173,6 +178,40 @@ const isUnavailableAsset = (
   identifyUnavailable: string | undefined,
 ): boolean => Boolean(identifyUnavailable) && !hasIdentifiedRom(asset.identification);
 
+/** The optional lookup details, present only when the lookup reported them. */
+const identificationDetails = (
+  identification: ParsedIdentifyLookupResult | undefined,
+): Partial<ParsedIdentifyCandidate> => {
+  if (!identification) return {};
+  const { condition, database, evidence, hint, platformCandidates, quality } = identification;
+  return {
+    ...(quality ? { quality } : {}),
+    ...(platformCandidates ? { platformCandidates } : {}),
+    ...(evidence ? { evidence } : {}),
+    ...(database ? { database } : {}),
+    ...(condition ? { condition, ...(hint ? { hint } : {}) } : {}),
+  };
+};
+
+const toIdentifyCandidate = (
+  asset: ParsedIngestRomAsset,
+  fileName: string,
+  identifyUnavailable: string | undefined,
+): ParsedIdentifyCandidate => {
+  const isUnavailable = isUnavailableAsset(asset, identifyUnavailable);
+  const identification = isUnavailable ? undefined : asset.identification;
+  return {
+    checksumVariants: asset.checksumVariants || [],
+    checksums: asset.checksums || {},
+    ...(asset.platform ? { detectedPlatform: asset.platform } : {}),
+    matches: identification?.matches || [],
+    path: asset.memberPath || asset.fileName || fileName,
+    ...(Number.isFinite(asset.sizeBytes) ? { sizeBytes: asset.sizeBytes } : {}),
+    status: isUnavailable ? "unavailable" : identification?.status || "unknown",
+    ...identificationDetails(identification),
+  };
+};
+
 /**
  * Identify every ROM candidate in one input. An archive contributes one result
  * per selectable member rather than one arbitrary winner. A ROM whose identify
@@ -196,26 +235,7 @@ const identifyRom = async (
     // ingest result cannot calculate checksums for them, so showing one as a
     // candidate creates an empty Checks drawer before the real track rows.
     const romAssets = result.assets.filter((asset) => asset.kind !== "cue" && asset.kind !== "gdi");
-    const candidates: ParsedIdentifyCandidate[] = romAssets.map((asset) => {
-      const isUnavailable = isUnavailableAsset(asset, identifyUnavailable);
-      const identification = isUnavailable ? undefined : asset.identification;
-      return {
-        checksumVariants: asset.checksumVariants || [],
-        checksums: asset.checksums || {},
-        ...(asset.platform ? { detectedPlatform: asset.platform } : {}),
-        matches: identification?.matches || [],
-        path: asset.memberPath || asset.fileName || fileName,
-        ...(Number.isFinite(asset.sizeBytes) ? { sizeBytes: asset.sizeBytes } : {}),
-        status: isUnavailable ? "unavailable" : identification?.status || "unknown",
-        ...(identification?.quality ? { quality: identification.quality } : {}),
-        ...(identification?.platformCandidates ? { platformCandidates: identification.platformCandidates } : {}),
-        ...(identification?.evidence ? { evidence: identification.evidence } : {}),
-        ...(identification?.database ? { database: identification.database } : {}),
-        ...(identification?.condition
-          ? { condition: identification.condition, ...(identification.hint ? { hint: identification.hint } : {}) }
-          : {}),
-      };
-    });
+    const candidates = romAssets.map((asset) => toIdentifyCandidate(asset, fileName, identifyUnavailable));
     // An archive that yielded extracted leaves names itself so the UI can show
     // "Archive: x.zip / ROM: Games/y.gba" rather than implying the zip matched.
     const archiveName = romAssets.some((asset) => !asset.copiedInPlace) ? fileName : undefined;
@@ -550,6 +570,67 @@ const getCreatePatchFormatCandidates = async ({
   return candidates;
 };
 
+type PpfUndoResult = Awaited<ReturnType<typeof invokeRomWeaverPpfUndoWorker>>;
+type PpfUndoOutputOptions = Parameters<typeof createSingleFileRomSpecificOutput>[0]["options"] &
+  Parameters<typeof createArchiveOutput>[0]["options"];
+
+/** Pack every restored file into one archive. `none` stores several files in an uncompressed zip. */
+const createPpfUndoArchive = async ({
+  compression,
+  options,
+  outputName,
+  result,
+}: {
+  compression: string;
+  options: PpfUndoOutputOptions;
+  outputName: string;
+  result: PpfUndoResult;
+}) => {
+  const format = compression === "7z" ? "7z" : "zip";
+  try {
+    return await createArchiveOutput({
+      compression: format,
+      outputName: `${outputName.replace(/\.[^.]+$/, "")}.${format}`,
+      entries: result.files.map((file) => ({ filename: file.fileName, filePath: file.path })),
+      options,
+      ...(compression === "none" ? { overrides: { zipCodec: "store" as const } } : {}),
+      runtime: browserRuntime,
+    });
+  } finally {
+    await result.cleanup?.();
+  }
+};
+
+/** Compress the restored ROM into a ROM-specific container, then drop the uncompressed file. */
+const compressPpfUndoOutput = async ({
+  compression,
+  metadata,
+  options,
+  raw,
+  target,
+}: {
+  compression: string;
+  metadata: SourceMetadata | undefined;
+  options: PpfUndoOutputOptions;
+  raw: PublicOutput;
+  target: string | undefined;
+}) => {
+  try {
+    const patchFile = await createPatchFileFromRuntimeOutput(raw, raw.fileName);
+    patchFile.metadata = { ...patchFile.metadata, ...metadata, ...(target ? { cuePath: raw.path } : {}) };
+    const compressed = await createSingleFileRomSpecificOutput({
+      compression: compression as RomSpecificCompressionFormat,
+      outputFile: patchFile,
+      options,
+      runtime: browserRuntime,
+    });
+    if (!compressed) throw new Error(`Compression format ${compression} is unavailable for this ROM`);
+    return await toPublicOutput(compressed, browserRuntime);
+  } finally {
+    await raw.dispose();
+  }
+};
+
 const undoPpf = async ({
   compression = "none",
   metadata,
@@ -609,41 +690,15 @@ const undoPpf = async ({
         if (record.level === "warn") onWarning?.(record.message);
       },
     };
-    if (compression === "zip" || compression === "7z" || (compression === "none" && result.files.length > 1)) {
-      const format = compression === "7z" ? "7z" : "zip";
-      try {
-        return await createArchiveOutput({
-          compression: format,
-          outputName: `${outputName.replace(/\.[^.]+$/, "")}.${format}`,
-          entries: result.files.map((file) => ({ filename: file.fileName, filePath: file.path })),
-          options,
-          ...(compression === "none" ? { overrides: { zipCodec: "store" as const } } : {}),
-          runtime: browserRuntime,
-        });
-      } finally {
-        await result.cleanup?.();
-      }
-    }
+    if (compression === "zip" || compression === "7z" || (compression === "none" && result.files.length > 1))
+      return await createPpfUndoArchive({ compression, options, outputName, result });
     const raw = await browserRuntime.workerIo.createWorkerOutput(
       result,
       outputName,
       "PPF undo did not return a restored ROM",
     );
     if (compression === "none") return raw;
-    try {
-      const patchFile = await createPatchFileFromRuntimeOutput(raw, raw.fileName);
-      patchFile.metadata = { ...patchFile.metadata, ...metadata, ...(target ? { cuePath: raw.path } : {}) };
-      const compressed = await createSingleFileRomSpecificOutput({
-        compression: compression as RomSpecificCompressionFormat,
-        outputFile: patchFile,
-        options,
-        runtime: browserRuntime,
-      });
-      if (!compressed) throw new Error(`Compression format ${compression} is unavailable for this ROM`);
-      return await toPublicOutput(compressed, browserRuntime);
-    } finally {
-      await raw.dispose();
-    }
+    return await compressPpfUndoOutput({ compression, metadata, options, raw, target });
   } finally {
     await Promise.all(staged.map((source) => source.cleanup().catch(() => undefined)));
   }
