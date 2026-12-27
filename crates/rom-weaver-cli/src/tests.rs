@@ -576,11 +576,15 @@ fn extract_payload_selection_collapses_multi_track_disc_without_prompting() {
 
 /// Compress `inputs` into a `zip` container at `output`, asserting the fixture build succeeds.
 fn compress_zip_fixture(app: &CliApp, inputs: &[PathBuf], output: &Path) {
+    compress_fixture(app, inputs, output, "zip");
+}
+
+fn compress_fixture(app: &CliApp, inputs: &[PathBuf], output: &Path, format: &str) {
     let outcome = app.run(Commands::Compress(CompressCommand {
         rvz_block_size: None,
         input: inputs.to_vec(),
         entry_names: Vec::new(),
-        format: Some("zip".to_string()),
+        format: Some(format.to_string()),
         output: output.to_path_buf(),
         codec: Vec::new(),
         level: CompressionLevelProfile::Max,
@@ -591,7 +595,7 @@ fn compress_zip_fixture(app: &CliApp, inputs: &[PathBuf], output: &Path) {
     }));
     assert_eq!(
         outcome.exit_code, 0,
-        "zip fixture compression should succeed"
+        "{format} fixture compression should succeed"
     );
 }
 
@@ -2330,6 +2334,145 @@ fn check_ingest_interactive_stream_wrapped_roms() {
     );
     let ingest = &events.last().unwrap()["details"]["ingest"];
     assert_eq!(ingest["assets"].as_array().unwrap().len(), 1, "{ingest}");
+}
+
+/// Runs an interactive ingest of `input`. Returns the names each prompt offered, the asset names, and
+/// the output files. Every prompt takes the first entry.
+fn ingest_with_prompts(
+    input: &Path,
+    output: &Path,
+    no_ignore: bool,
+    prefix_reads: bool,
+) -> (Vec<Vec<String>>, Vec<String>, Vec<String>) {
+    struct LastEvent(Mutex<serde_json::Value>);
+    impl rom_weaver_core::ProgressSink for LastEvent {
+        fn emit(&self, event: rom_weaver_core::ProgressEvent) {
+            *self.0.lock().unwrap() = serde_json::to_value(event).unwrap();
+        }
+    }
+    struct Prompt(Mutex<Vec<Vec<String>>>);
+    impl SelectionPrompter for Prompt {
+        fn select(&self, _heading: &str, candidates: &[PromptCandidate]) -> Selection {
+            let names = candidates.iter().map(|entry| entry.value.clone());
+            self.0.lock().unwrap().push(names.collect());
+            Selection::Selected(0)
+        }
+        fn select_many(&self, _heading: &str, _candidates: &[PromptCandidate]) -> SelectionList {
+            panic!("ROM selection must be single-select");
+        }
+        fn confirm(&self, _heading: &str, _details: &[String]) -> bool {
+            false
+        }
+    }
+    let prompt = Arc::new(Prompt(Mutex::new(Vec::new())));
+    let last = Arc::new(LastEvent(Mutex::new(serde_json::Value::Null)));
+    let mut app = CliApp::new(last.clone(), prompt.clone(), true, true, false);
+    if !prefix_reads {
+        let zip = app.containers.find_by_name("zip").expect("zip handler");
+        app.containers = ContainerRegistry::from_handlers(vec![Arc::new(NoPrefixHandler(zip))]);
+    }
+    let outcome = app.run(Commands::Ingest(super::IngestCommand {
+        input: input.to_path_buf(),
+        output: output.to_path_buf(),
+        database: Vec::new(),
+        select: Vec::new(),
+        sidecar_names: Vec::new(),
+        sidecar_only: false,
+        input_name: None,
+        no_ignore,
+        no_nested_extract: false,
+        preserve_nested_formats: Vec::new(),
+        split_bin: None,
+        checksum: vec!["crc32".to_string()],
+        threads: ThreadBudget::Fixed(1),
+    }));
+    let event = last.0.lock().unwrap();
+    assert_eq!(outcome.exit_code, 0, "{event}");
+    let mut assets: Vec<_> = event["details"]["ingest"]["assets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|asset| asset["file_name"].as_str().unwrap().to_string())
+        .collect();
+    assets.sort_unstable();
+    let mut files = output_file_names(output);
+    files.sort_unstable();
+    (prompt.0.lock().unwrap().clone(), assets, files)
+}
+
+/// `README.md` has a Mega Drive ROM extension, so it is offered as a ROM only with `--no-ignore`, however the ROMs are classified:
+/// by name, from the start of an unnamed entry, or after extraction.
+#[test]
+fn ingest_interactive_offers_common_files_only_with_no_ignore() {
+    for (unnamed_patch, prefix_reads) in [(false, true), (true, true), (true, false)] {
+        let case = format!("unnamed patch: {unnamed_patch}, prefix reads: {prefix_reads}");
+        let temp = assert_fs::TempDir::new().unwrap();
+        let app = test_app_with_prompt(Vec::new());
+        let mut members = write_signature_sidecar_roms(&app, temp.path(), &["game.nes"]);
+        let readme = temp.path().join("README.md");
+        std::fs::write(&readme, b"how to play").unwrap();
+        members.push(readme);
+        if unnamed_patch {
+            let patch = temp.path().join("patch");
+            std::fs::write(&patch, b"PATCH\x00\x00\x00\x00\x01\x01EOF").unwrap();
+            members.push(patch);
+        }
+        let archive = temp.path().join("game.zip");
+        compress_zip_fixture(&app, &members, &archive);
+
+        let (prompts, assets, files) =
+            ingest_with_prompts(&archive, &temp.path().join("default"), false, prefix_reads);
+        assert!(prompts.is_empty(), "{case}: {prompts:?}");
+        assert_eq!(assets, ["game.nes"], "{case}");
+        assert!(
+            !files.contains(&"README.md".to_string()),
+            "{case}: {files:?}"
+        );
+
+        let (prompts, ..) =
+            ingest_with_prompts(&archive, &temp.path().join("all"), true, prefix_reads);
+        assert_eq!(prompts, [["game.nes", "README.md"]], "{case}");
+    }
+}
+
+/// Only a CD with several tracks has a choice between one `.bin` and one per track.
+#[test]
+fn ingest_asks_how_to_split_only_a_chd_with_several_tracks() {
+    let one = "  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n";
+    let two = "  TRACK 02 AUDIO\n    INDEX 00 00:00:04\n    INDEX 01 00:00:06\n";
+    for (name, tracks, prompts_expected) in [
+        ("single", one.to_string(), 0),
+        ("double", format!("{one}{two}"), 1),
+    ] {
+        let temp = assert_fs::TempDir::new().unwrap();
+        let bin: Vec<u8> = (0..8 * 2352).map(|index| (index % 173) as u8).collect();
+        std::fs::write(temp.path().join("disc.bin"), bin).unwrap();
+        let cue = temp.path().join("disc.cue");
+        std::fs::write(&cue, format!("FILE \"disc.bin\" BINARY\n{tracks}")).unwrap();
+        let chd = temp.path().join("disc.chd");
+        compress_fixture(&test_app_with_prompt(Vec::new()), &[cue], &chd, "chd");
+
+        let (prompts, ..) = ingest_with_prompts(&chd, &temp.path().join("out"), false, true);
+        assert_eq!(prompts.len(), prompts_expected, "{name}: {prompts:?}");
+        if prompts_expected == 1 {
+            assert_eq!(prompts[0], ["merged", "split"]);
+        }
+    }
+}
+
+#[test]
+fn unselected_leaf_cleanup_keeps_an_emptied_output_directory() {
+    let temp = assert_fs::TempDir::new().unwrap();
+    let out = temp.path().join("out");
+    std::fs::create_dir(&out).unwrap();
+    std::fs::write(out.join("drop.nes"), b"rom").unwrap();
+    let out = std::fs::canonicalize(&out).unwrap();
+    let path = rom_weaver_core::emitted_path_key(&out.join("drop.nes").to_string_lossy());
+
+    CliApp::remove_unselected_leaves(&out, &[json!({ "path": path })], &[]);
+
+    assert!(output_file_names(&out).is_empty());
+    assert!(out.is_dir());
 }
 
 #[test]

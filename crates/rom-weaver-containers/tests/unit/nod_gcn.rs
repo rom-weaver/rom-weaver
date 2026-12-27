@@ -120,6 +120,24 @@ fn open_disc(iso: &[u8], preloader_threads: usize) -> DiscReader {
         .expect("open fixture disc")
 }
 
+fn unthreaded_preloader(iso: &[u8]) -> Arc<Preloader> {
+    let disc_header =
+        DiscHeader::read_from_bytes(&iso[..size_of::<DiscHeader>()]).expect("parse disc header");
+    let block_reader =
+        crate::nod::io::block::new(Box::new(CloneableStream::new(Cursor::new(iso.to_vec()))))
+            .expect("open block reader");
+    let loader = SectorGroupLoader::new(
+        block_reader,
+        Arc::new(disc_header),
+        Arc::from(Vec::new().into_boxed_slice()),
+    );
+    Preloader::new(
+        loader,
+        #[cfg(feature = "threading")]
+        0,
+    )
+}
+
 fn open_partition(disc: &DiscReader) -> Box<dyn PartitionReader> {
     disc.open_partition_kind(PartitionKind::Data, &PartitionOptions::default())
         .expect("open data partition")
@@ -287,21 +305,7 @@ fn the_preloader_serves_the_same_bytes_with_worker_threads() {
 #[test]
 fn a_reader_sized_past_the_image_stops_at_the_last_readable_sector() {
     let iso = gamecube_iso();
-    let disc_header =
-        DiscHeader::read_from_bytes(&iso[..size_of::<DiscHeader>()]).expect("parse disc header");
-    let block_reader =
-        crate::nod::io::block::new(Box::new(CloneableStream::new(Cursor::new(iso.clone()))))
-            .expect("open block reader");
-    let loader = SectorGroupLoader::new(
-        block_reader,
-        Arc::new(disc_header),
-        Arc::from(Vec::new().into_boxed_slice()),
-    );
-    let preloader = Preloader::new(
-        loader,
-        #[cfg(feature = "threading")]
-        0,
-    );
+    let preloader = unthreaded_preloader(&iso);
 
     // Claim a disc twice the size of the backing image; the sectors past the
     // image are missing from the sector-group bitmap.
@@ -338,6 +342,24 @@ fn read_dol_and_read_fst_follow_the_boot_header_offsets() {
 
     let raw_apploader = read_apploader(partition.as_mut()).expect("read apploader");
     assert_eq!(raw_apploader.as_ref(), apploader_bytes().as_slice());
+}
+
+/// A partition that ends where its apploader ends, or one byte before that.
+#[test]
+fn read_apploader_accepts_an_apploader_that_ends_the_partition() {
+    let apploader = apploader_bytes();
+    let end = (BOOT_SIZE + BI2_SIZE + apploader.len()) as u64;
+    let read = |partition_size| {
+        let mut partition =
+            PartitionReaderGC::new(unthreaded_preloader(&gamecube_iso()), partition_size)
+                .expect("create partition reader");
+        read_apploader(partition.as_mut())
+    };
+
+    let whole = read(end).expect("apploader fills the partition");
+    assert_eq!(whole.as_ref(), apploader.as_slice());
+    let error = read(end - 1).expect_err("one byte short");
+    assert!(error.to_string().contains("exceeds partition"), "{error}");
 }
 
 #[test]

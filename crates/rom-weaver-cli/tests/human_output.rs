@@ -178,11 +178,18 @@ fn empty_or_relative_data_dir_variables_fall_back_to_the_home_directory() {
 
 #[cfg(all(unix, not(target_os = "macos")))]
 #[test]
-fn identify_database_path_ignores_empty_and_relative_data_dir_variables() {
+fn identify_database_path_uses_only_absolute_data_dir_variables() {
     let temp = TempDir::new().expect("temp dir");
     let home = temp.child("home");
     let expected = home.path().join(".local/share/rom-weaver/identify");
-    for (data_dir, xdg_data_home) in [("", ""), ("", "relative/data")] {
+    let xdg = temp.child("xdg");
+    let xdg = xdg.path().to_str().expect("path");
+    let in_xdg = std::path::Path::new(xdg).join("rom-weaver/identify");
+    for (data_dir, xdg_data_home, expected) in [
+        ("", "", &expected),
+        ("", "relative/data", &expected),
+        ("", xdg, &in_xdg),
+    ] {
         let output = command()
             .args(["identify", "database", "path"])
             .env("HOME", home.path())
