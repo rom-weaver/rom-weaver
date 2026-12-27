@@ -64,6 +64,7 @@ import {
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   getSaveFileCore,
+  getSaveTargetCore,
   isPs2SaveName,
   emulatorAssetUrl,
   emulatorBiosUrl,
@@ -748,7 +749,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
           if (currentGameId) disposeEntry(currentGameId);
           setError({
             detail: isWiiPlatform(loaded.platform)
-              ? "Wii discs are not supported. Only GameCube discs can be played."
+              ? "Wii discs are not supported unless alpha tools are on in Settings."
               : "No emulator core is available for this file. Choose a supported ROM.",
             summary: `Cannot play ${loaded.fileName}.`,
           });
@@ -785,22 +786,25 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
         };
         const held = await readPendingTestSaves();
         if (cancelled()) return false;
+        const saveCore = getSaveTargetCore(core, loaded.platform);
         pendingReadRevisionRef.current += 1;
         setPendingSave(held[0]);
         const saveIds = await readHeldSaveIds(held, loaded);
         if (cancelled()) return false;
-        const { failure: dropFailure, heldDrop: waiting, romSave } = await routeDroppedSave(core, saves);
+        const { failure: dropFailure, heldDrop: waiting, romSave } = await routeDroppedSave(saveCore, saves);
         const heldDrop = waiting?.held;
         // A save dropped with the ROM wins; a fitting held save then stays held for a later load.
         const fitting = romSave
           ? undefined
-          : held.find((candidate) => heldSaveFits(candidate, { acceptsUnnamed: !keepHeldSave, core, saveIds }));
+          : held.find((candidate) =>
+              heldSaveFits(candidate, { acceptsUnnamed: !keepHeldSave, core: saveCore, saveIds }),
+            );
         // The file is read before anything changes, so an unreadable save fails the load without losing the held save.
         const parts = fitting
           ? [new File([new Uint8Array(fitting.bytes)], fitting.fileName)]
           : await readSaveParts(romSave ?? []);
         const { failure, save }: SaveConversion = parts.length
-          ? await convertForGame(parts, { core, rom: loaded.blob })
+          ? await convertForGame(parts, { core: saveCore, rom: loaded.blob })
           : {};
         // A held save that did not convert stays held.
         const matched = save ? fitting : undefined;
@@ -874,10 +878,11 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
       const identity = loadedGameRef.current?.identity;
       const [first] = saves;
       if (!(game?.core && identity && first) || busy) return false;
-      if (!saveFitsCore(game.core, first.name)) return false;
+      const saveCore = getSaveTargetCore(game.core, game.platform);
+      if (!saveFitsCore(saveCore, first.name)) return false;
       dropTurnRef.current += 1;
       const turn = dropTurnRef.current;
-      const save = await convertPlayerSave(await readSaveParts(saves), { core: game.core, rom: game.blob });
+      const save = await convertPlayerSave(await readSaveParts(saves), { core: saveCore, rom: game.blob });
       // A game that changed meanwhile leaves the save for the next ROM, and a newer drop replaces it.
       if (loadedGameRef.current?.game.id !== game.id) return false;
       if (turn !== dropTurnRef.current) return true;
@@ -1519,6 +1524,7 @@ const EmulatorTestView = ({ active = true, pageDrop }: EmulatorTestViewProps) =>
                         biosUrl: emulatorBiosUrl(currentCore, fdsStart === "fds-bios"),
                         systemZipUrl: emulatorSystemZipUrl(currentCore),
                         msu1Files: gameUrlState?.msu1Files,
+                        wii: isWiiPlatform(currentGame.platform),
                       })}
                       title={`EmulatorJS test for ${currentGame.fileName}`}
                     />

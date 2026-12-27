@@ -62,9 +62,9 @@ vi.mock("../../../src/public/react/components/emulator-document.ts", () => ({
     _gameUrl: string,
     _gameName: string,
     _core: string,
-    options?: { biosUrl?: string; systemZipUrl?: string },
+    options?: { biosUrl?: string; systemZipUrl?: string; wii?: boolean },
   ) =>
-    `<!doctype html><html><body>${options?.biosUrl ? `EJS_biosUrl = ${JSON.stringify(options.biosUrl)}` : ""}${options?.systemZipUrl ? `EJS_systemZip = ${JSON.stringify(options.systemZipUrl)}` : ""}</body></html>`,
+    `<!doctype html><html><body>${options?.biosUrl ? `EJS_biosUrl = ${JSON.stringify(options.biosUrl)}` : ""}${options?.systemZipUrl ? `EJS_systemZip = ${JSON.stringify(options.systemZipUrl)}` : ""}${options?.wii ? "EJS_wii" : ""}</body></html>`,
   createEmulatorGameIdentity: ({ checksum, core }: { checksum: string; core?: string }) => ({
     checksum,
     gameId: 1,
@@ -1090,6 +1090,28 @@ describe("EmulatorTestView", () => {
 
     const frame = (await screen.findByTitle("EmulatorJS test for game.rvz")) as HTMLIFrameElement;
     expect(frame.srcdoc).toMatch(/EJS_systemZip = ".*\/emulatorjs\/data\/dolphin\/dolphin-sys\.zip"/);
+    expect(getEmulatorSessionState().entries[0]?.core).toBe("dolphin");
+  });
+
+  it("boots a Wii disc with Wii Remote controls while alpha tools are on", async () => {
+    enableAlphaTools();
+    stubObjectUrls();
+    vi.stubGlobal("crossOriginIsolated", true);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    loadRomMock.mockResolvedValue({
+      blob: new Blob(["disc"]),
+      checksum: "b".repeat(40),
+      fileName: "wii.rvz",
+      platform: "Nintendo Wii",
+    });
+
+    render(withSettings(<EmulatorTestView />));
+    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
+      target: { files: [new File(["disc"], "wii.rvz")] },
+    });
+
+    const frame = (await screen.findByTitle("EmulatorJS test for wii.rvz")) as HTMLIFrameElement;
+    expect(frame.srcdoc).toContain("EJS_wii");
     expect(getEmulatorSessionState().entries[0]?.core).toBe("dolphin");
   });
 
