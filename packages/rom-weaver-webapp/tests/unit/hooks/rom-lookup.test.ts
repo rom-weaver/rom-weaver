@@ -55,6 +55,16 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers());
 
+describe("hack links", () => {
+  it("asks for them with a title's releases when the page shows links", async () => {
+    mockedByName.mockResolvedValue(undefined);
+    const hook = renderHook(() => useRomLookup(MESSAGES, { includeHackLinks: true }));
+    const title = { name: "Game", platform: "Nintendo - NES", slug: "nes" };
+    await act(async () => hook.result.current.select({ kind: "title", query: "game", title }));
+    expect(mockedByName).toHaveBeenCalledWith("nes", "Game", expect.objectContaining({ includeHackLinks: true }));
+  });
+});
+
 describe("useRomLookup", () => {
   const search = async (text: string) => {
     const hook = renderHook(() => useRomLookup(MESSAGES));

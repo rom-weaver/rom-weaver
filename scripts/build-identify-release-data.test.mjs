@@ -42,6 +42,10 @@ const fixture = ({ grouped = false } = {}) => {
       ]
     : undefined;
   const cheatShard = Buffer.from('{"schemaVersion":1,"system":"nes","games":[]}\n');
+  const linkBytes = Buffer.from('{"fixture":"links"}\n');
+  writeFileSync(join(input, "rom-hack-links.json"), linkBytes);
+  writeFileSync(join(input, "rom-hack-links.json.br"), brotliCompressSync(linkBytes));
+  const hackLinks = { file: "rom-hack-links.json", sha256: sha256(linkBytes) };
   writeFileSync(join(input, "cheats-alpha.json"), cheatShard);
   writeFileSync(join(input, "cheats-alpha.json.br"), brotliCompressSync(cheatShard));
   const cheats = [
@@ -58,7 +62,7 @@ const fixture = ({ grouped = false } = {}) => {
   const sources = { libretro: { licenseFile: "libretro-database-LICENSE", revision: "fixture" } };
   writeFileSync(
     join(input, "index.json"),
-    `${JSON.stringify({ cheats, checksumRoutes: { file: "checksum-routes.bin" }, titleIndex: { file: "title-index.json" }, format: "fixture", groups, sources, systems })}\n`,
+    `${JSON.stringify({ cheats, checksumRoutes: { file: "checksum-routes.bin" }, titleIndex: { file: "title-index.json" }, hackLinks, format: "fixture", groups, sources, systems })}\n`,
   );
   writeFileSync(join(input, "checksum-routes.bin"), Buffer.from("RWCR1 fixture router"));
   writeFileSync(join(input, "checksum-routes.bin.br"), Buffer.from("RWCR1 fixture router br"));
@@ -209,6 +213,21 @@ test("release indexes drop the browser-only checksum router and title index", ()
   }
   assert.ok(!existsSync(join(built.dataDir, "checksum-routes.bin")));
   assert.ok(!existsSync(join(built.dataDir, "title-index.json")));
+});
+
+test("only the default release tree carries the ROM hack links", () => {
+  const { input, root } = fixture({ grouped: true });
+  const options = { archive: join(root, "default.tar.br"), input, out: join(root, "out") };
+  const built = buildIdentifyReleaseData(options);
+  const readIndex = (dataDir) => JSON.parse(readFileSync(join(dataDir, "index.json"), "utf8"));
+  assert.equal(readIndex(built.dataDir).hackLinks.file, "rom-hack-links.json");
+  assert.ok(existsSync(join(built.dataDir, "rom-hack-links.json.br")));
+  for (const optional of built.optional) {
+    assert.ok(!("hackLinks" in readIndex(optional.dataDir)), optional.group);
+    assert.ok(!existsSync(join(optional.dataDir, "rom-hack-links.json.br")), optional.group);
+  }
+  writeFileSync(join(input, "rom-hack-links.json"), "{}\n");
+  assert.throws(() => buildIdentifyReleaseData(options), /rom-hack-links\.json does not match index\.json/u);
 });
 
 test("cheat shards ride in the group that owns their platform pack", () => {

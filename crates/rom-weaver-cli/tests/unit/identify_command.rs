@@ -179,6 +179,7 @@ fn identify_args(input: Option<PathBuf>, database: Vec<PathBuf>) -> IdentifyComm
         system: None,
         name: None,
         title_index: None,
+        hack_links: None,
         limit: None,
         offline: false,
         database_dir: None,
@@ -237,6 +238,7 @@ fn title_match(name: &str, platform: &str, variant: &str) -> IdentifyTitleMatch 
         provenance: Vec::new(),
         legacy_variant: false,
         dump_tags: Vec::new(),
+        hack_links: Vec::new(),
         alternate_names: Vec::new(),
         expected_components: Vec::new(),
         game_id: None,
@@ -605,7 +607,7 @@ fn merged_matches_keeps_the_best_quality_and_merges_repeat_hits() {
 // ---------------------------------------------------------------------------
 
 fn load_error(paths: &[PathBuf]) -> String {
-    match IdentifyDatabaseSet::load(paths) {
+    match IdentifyDatabaseSet::load(paths, None) {
         Ok(_) => panic!("the pack list was expected to fail loading"),
         Err(error) => error.to_string(),
     }
@@ -636,7 +638,7 @@ fn database_set_resolves_variants_and_routes_a_sizeless_lookup() {
         ),
     )
     .expect("pack fixture");
-    let set = IdentifyDatabaseSet::load(&[path])
+    let set = IdentifyDatabaseSet::load(&[path], None)
         .expect("pack loads")
         .expect("an explicit pack list is never empty");
 
@@ -675,7 +677,7 @@ fn database_set_resolves_a_multi_component_fingerprint() {
         ),
     )
     .expect("pack fixture");
-    let set = IdentifyDatabaseSet::load(&[path])
+    let set = IdentifyDatabaseSet::load(&[path], None)
         .expect("pack loads")
         .expect("an explicit pack list is never empty");
     let fingerprint = ArtifactFingerprint::from_single_blob(16, Some("aabbccdd"), None, None);
@@ -699,7 +701,7 @@ fn database_set_resolve_source_uses_the_embedded_crc_and_filename_hashes() {
         ),
     )
     .expect("pack fixture");
-    let set = IdentifyDatabaseSet::load(&[path])
+    let set = IdentifyDatabaseSet::load(&[path], None)
         .expect("pack loads")
         .expect("an explicit pack list is never empty");
 
