@@ -4,10 +4,6 @@ Extract ROM archives, CHD and RVZ disc images, or Z3DS, ZCCI, ZCXI, ZCIA, and Z3
 
 To change the container instead, follow [How to compress ROMs to CHD, RVZ or Z3DS](convert-roms-browser.md). For terminal procedures, see the [CLI archive guide](work-with-archives.md).
 
-<a id="convert-chd-to-iso-or-bincue"></a>
-
-To decompress a CHD, follow [Convert CHD to ISO, BIN/CUE, or GDI](extract-chd-browser.md).
-
 To decompress a GameCube or Wii disc, follow [Convert RVZ to ISO](convert-rvz-to-iso-browser.md).
 
 To decompress Nintendo 3DS files, follow [Extract Z3DS, ZCCI, ZCXI, ZCIA, and Z3DSX](extract-z3ds-browser.md). A `.cia` package is not an archive. To turn it into a cartridge image, use Convert as described in [CIA to CCI](convert-cia-to-cci-browser.md).
@@ -17,6 +13,7 @@ To decompress Nintendo 3DS files, follow [Extract Z3DS, ZCCI, ZCXI, ZCIA, and Z3
 
 - [Extract an archive](#extract-an-archive)
 - [Download the files](#download-the-files)
+- [Convert CHD to ISO or BIN/CUE](#convert-chd-to-iso-or-bincue)
 
 <!-- END doctoc -->
 
@@ -47,3 +44,7 @@ To stop a long extraction, cancel it from the progress bar. Select **Extract aga
 The extracted files stay in this browser until you add another file or leave the page.
 
 The [container table](../reference/formats.md#container-and-compression-formats) lists the formats that can be read.
+
+## Convert CHD to ISO or BIN/CUE
+
+Follow [Convert CHD to ISO, BIN/CUE, or GDI](extract-chd-browser.md) for CHD decompression.
