@@ -808,17 +808,34 @@ fn json_missing_subcommand_error_hides_internal_commands() {
         let json = run_single_json_event(&args, 2);
         let message = json["error"]["message"].as_str().expect("message");
         assert!(message.contains("requires a subcommand"), "{message}");
+        let error = json["error"].to_string();
         for hidden in ["ingest", "plan-extract-batch", "legacy-weave-apply"] {
-            assert!(!message.contains(hidden), "{hidden} leaked: {message}");
+            assert!(!error.contains(hidden), "{hidden} leaked: {error}");
         }
     }
     let json = run_single_json_event(&["--json"], 2);
     assert!(
-        json["error"]["message"]
-            .as_str()
-            .expect("message")
-            .contains("compress")
+        json["error"]["valid_values"]
+            .as_array()
+            .expect("valid values")
+            .contains(&serde_json::json!("compress"))
     );
+}
+
+#[test]
+fn human_missing_subcommand_error_hides_internal_commands() {
+    let output = command_output_with_env(&["-v"], &[], 2);
+    let message = String::from_utf8(output.stderr).expect("UTF-8 error");
+    assert!(message.contains("requires a subcommand"), "{message}");
+    assert!(message.contains("compress"), "{message}");
+    for hidden in [
+        "ingest",
+        "tools",
+        "plan-extract-batch",
+        "legacy-weave-apply",
+    ] {
+        assert!(!message.contains(hidden), "{hidden} leaked: {message}");
+    }
 }
 
 #[test]

@@ -123,11 +123,13 @@ pub(super) fn render_success(
         "patch-validate" => label_line(surface, event),
         "weave-parse" => render_weave_parse(surface, event),
         "checksum" => render_checksum(surface, event, selection),
-        // `setup` under another name, so it says what it did the same way.
-        "database" if event.stage == "install-all" => label_line(&surface.diagnostics(), event),
+        "database" if changes_database(event) => {
+            surface.diagnostics().line(&database_change_line(event));
+        }
         "database" => render_database(surface, event),
         "identify" => render_identify(surface, event),
         "setup" => label_line(&surface.diagnostics(), event),
+        "verify" => render_verify(surface, event),
         "cheat" => render_cheat_list(surface, event),
         "save-identify" => render_save_identify(surface, event),
         "save-inspect" => render_save_inspect(surface, event),
@@ -144,6 +146,39 @@ pub(super) fn render_success(
         "save-export-schema" => render_save_schema(surface, event),
         _ => render_details_or_label(surface, event),
     }
+}
+
+/// The command as it is typed. Events join a command group and its subcommand with `-`.
+pub(super) fn command_spelling(command: &str) -> String {
+    for group in ["patch", "weave", "save", "header"] {
+        if let Some(subcommand) = command
+            .strip_prefix(group)
+            .and_then(|rest| rest.strip_prefix('-'))
+        {
+            return format!("{group} {subcommand}");
+        }
+    }
+    command.to_string()
+}
+
+/// `setup` and the `database` subcommands that install or remove packs. What they did is a
+/// diagnostic, not a requested result.
+pub(super) fn changes_database(event: &ProgressEvent) -> bool {
+    event.command == "setup"
+        || (event.command == "database"
+            && matches!(
+                event.stage.as_str(),
+                "install-all" | "install-group" | "import" | "remove"
+            ))
+}
+
+/// Whether `render_success` puts this event's result on stderr.
+pub(super) fn states_result_on_stderr(event: &ProgressEvent) -> bool {
+    changes_database(event)
+        || (matches!(event.command.as_str(), "trim" | "save-set" | "save-create")
+            && !has_emitted_files(event)
+            && !is_dry_run(event)
+            && !is_save_preview(event))
 }
 
 /// One `wrote PATH (size, codec)` diagnostic per emitted file accepted by `include`.
@@ -175,13 +210,14 @@ fn wrote_lines(event: &ProgressEvent, include: impl Fn(&Value) -> bool) -> Vec<S
         .and_then(Value::as_str)
         .or(output_format);
     let kind = codec.map(|codec| format!(", {codec}")).unwrap_or_default();
+    let command = command_spelling(&event.command);
     files
         .iter()
         .filter(|file| include(file))
         .map(|file| {
             let path = emitted_file_path(file);
             let size = size_field(file, "size_bytes");
-            format!("{}: wrote {path} ({size}{kind})", event.command)
+            format!("{command}: wrote {path} ({size}{kind})")
         })
         .collect()
 }
@@ -228,7 +264,7 @@ pub(super) fn render_verbose(surface: &Surface, event: &ProgressEvent) {
     if let Some(elapsed) = event.elapsed_ms {
         diagnostics.line(&format!(
             "{}: finished in {}",
-            event.command,
+            command_spelling(&event.command),
             format_elapsed_ms(elapsed)
         ));
     }
@@ -245,15 +281,17 @@ fn render_verbose_summary(diagnostics: &Surface, event: &ProgressEvent) {
             .and_then(|save| save.get("games"))
             .and_then(Value::as_array)
         {
-            diagnostics.line(&format!("save-list-games: {} game(s)", games.len()));
+            diagnostics.line(&format!("save list-games: {} game(s)", games.len()));
         }
     } else if !event.label.is_empty()
         && !matches!(
             event.command.as_str(),
-            "trim" | "save-set" | "save-create" | "setup"
+            "trim" | "save-set" | "save-create" | "verify"
         )
+        && !changes_database(event)
     {
-        diagnostics.line(&format!("{}: {}", event.command, event.label));
+        let command = command_spelling(&event.command);
+        diagnostics.line(&format!("{command}: {}", event.label));
     }
 }
 
@@ -281,6 +319,81 @@ fn render_verbose_details(diagnostics: &Surface, event: &ProgressEvent) {
             render_object(diagnostics, details);
         }
         _ => {}
+    }
+}
+
+/// What an install, import, update, or removal did. An import names its platform, or counts them.
+fn database_change_line(event: &ProgressEvent) -> String {
+    let details = event.details.as_ref();
+    let list = |key: &str| details.and_then(|details| details.get(key)?.as_array());
+    let Some(imported) = list("imported") else {
+        return event.label.clone();
+    };
+    let games: u64 = imported
+        .iter()
+        .filter_map(|system| system.get("games")?.as_u64())
+        .sum();
+    let mut line = match imported.as_slice() {
+        [system] => format!(
+            "installed the {} pack ({games} game(s))",
+            string_field(system, "platform")
+        ),
+        systems => format!("installed {} packs ({games} game(s))", systems.len()),
+    };
+    let built_in = list("skipped_opengood").map_or(0, Vec::len);
+    if built_in > 0 {
+        line.push_str(&format!(
+            "; left {built_in} platform(s) that rom-weaver already covers"
+        ));
+    }
+    line
+}
+
+/// The verdict, then the size and each SHA-1 once. The label repeats the hashes and the warning.
+fn render_verify(surface: &Surface, event: &ProgressEvent) {
+    let Some(chd) = event
+        .details
+        .as_ref()
+        .and_then(|details| details.get("chd"))
+    else {
+        return label_line(surface, event);
+    };
+    let verified = chd.get("sha1_verified").and_then(Value::as_bool) == Some(true);
+    surface.line(&verify_verdict(event, verified));
+    let mut pairs = vec![("Data size".to_string(), size_field(chd, "logical_bytes"))];
+    let hashes: &[(&str, &str)] = if verified {
+        &[("Data SHA-1", "raw_sha1"), ("Overall SHA-1", "sha1")]
+    } else {
+        &[("Computed data SHA-1", "computed_raw_sha1")]
+    };
+    for (name, key) in hashes.iter().chain(&[("Parent SHA-1", "parent_sha1")]) {
+        if let Some(hash) = nonempty_string_field(chd, key) {
+            pairs.push(((*name).to_string(), hash));
+        }
+    }
+    surface.key_values(&pairs);
+}
+
+/// The label without the warning, which has its own line, and without the hashes. Both cuts are
+/// at the end, because a path in the label can hold any text.
+fn verify_verdict(event: &ProgressEvent, verified: bool) -> String {
+    let mut verdict = event.label.as_str();
+    let warnings = event
+        .details
+        .as_ref()
+        .and_then(|details| details.get("warnings")?.as_array());
+    for warning in warnings.into_iter().flatten().filter_map(Value::as_str) {
+        verdict = verdict
+            .strip_suffix(warning)
+            .and_then(|rest| rest.strip_suffix("; warning: "))
+            .unwrap_or(verdict);
+    }
+    match verdict
+        .rsplit_once(" and matched the ")
+        .filter(|_| verified)
+    {
+        Some((head, _)) => format!("{head} and matched the checksums in its header"),
+        None => verdict.to_string(),
     }
 }
 
@@ -777,6 +890,7 @@ pub(super) fn trim_failure_lines(event: &ProgressEvent) -> Option<Vec<String>> {
 }
 
 fn render_no_write(surface: &Surface, event: &ProgressEvent) {
+    let command = command_spelling(&event.command);
     // The warning already names every output that was kept.
     let kept_outputs = event
         .details
@@ -785,11 +899,11 @@ fn render_no_write(surface: &Surface, event: &ProgressEvent) {
     if kept_outputs {
         return surface
             .diagnostics()
-            .line(&format!("{}: no files written", event.command));
+            .line(&format!("{command}: no files written"));
     }
     surface
         .diagnostics()
-        .line(&format!("{}: {}", event.command, event.label));
+        .line(&format!("{command}: {}", event.label));
 }
 
 fn has_emitted_files(event: &ProgressEvent) -> bool {

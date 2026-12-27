@@ -400,6 +400,19 @@ impl CliApp {
         source: &Path,
         options: SelectionResolutionOptions<'_>,
     ) -> Result<Vec<String>> {
+        self.choose_listed_payloads(entries, source, options, false)
+    }
+
+    /// Resolves the payloads to extract, prompting when there are several. `offer_all_files` adds
+    /// a last choice to the single-select prompt that returns no selection, so the caller extracts
+    /// everything, as it does without a prompt.
+    pub(super) fn choose_listed_payloads(
+        &self,
+        entries: &[ContainerListEntry],
+        source: &Path,
+        options: SelectionResolutionOptions<'_>,
+        offer_all_files: bool,
+    ) -> Result<Vec<String>> {
         // Collapse the container's entries into the LOGICAL ROMs it carries: a CD/GD-ROM disc
         // (its `.cue`/`.gdi` sheet plus every track) becomes one unit, while each loose ROM stays
         // its own unit. A disc must extract as a whole - sheet + all tracks together - so a chosen
@@ -426,7 +439,7 @@ impl CliApp {
             // unit must be extracted together, not just the cue.
             0 | 1 => Ok(Vec::new()),
             _ => {
-                let prompt_candidates = groups
+                let mut prompt_candidates = groups
                     .iter()
                     .map(|group| PromptCandidate {
                         value: group.label.clone(),
@@ -434,6 +447,9 @@ impl CliApp {
                         size: group.size,
                     })
                     .collect::<Vec<_>>();
+                if offer_all_files && !multi_select {
+                    prompt_candidates.push(Self::all_files_candidate(&groups, options));
+                }
                 let heading = format!(
                     "{source_label} payload selection for `{}` is ambiguous. {choose}:",
                     source.display(),
@@ -460,6 +476,10 @@ impl CliApp {
                         ),
                     ));
                 }
+                if selected_indexes == [groups.len()] {
+                    debug!(source = %source.display(), "user chose to extract all files");
+                    return Ok(Vec::new());
+                }
                 // Expand each chosen logical ROM back to its member files so a disc's sheet + tracks
                 // all extract together.
                 Ok(selected_indexes
@@ -467,6 +487,31 @@ impl CliApp {
                     .flat_map(|index| groups[index].members.clone())
                     .collect())
             }
+        }
+    }
+
+    /// The choice that extracts every file. Without a filter the prompt also lists the files that
+    /// extraction skips, so the label MUST say when this choice leaves some of them out.
+    fn all_files_candidate(
+        groups: &[DiscSelectionGroup],
+        options: SelectionResolutionOptions<'_>,
+    ) -> PromptCandidate {
+        let skips_listed_files = options.ignore_common_files
+            && groups.iter().any(|group| {
+                group
+                    .members
+                    .iter()
+                    .any(|name| should_ignore_common_container_file(name))
+            });
+        let label = if skips_listed_files {
+            "all files, except notes and other ignored files (--no-ignore keeps them)"
+        } else {
+            "all files"
+        };
+        PromptCandidate {
+            value: label.to_string(),
+            label: label.to_string(),
+            size: None,
         }
     }
 

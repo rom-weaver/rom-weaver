@@ -10,7 +10,11 @@ use thiserror::Error;
 #[cfg(feature = "typescript-types")]
 use ts_rs::TS;
 
-use crate::error_codes::{ERROR_CODE_IO_STORAGE_FULL, ERROR_CODE_RESOURCE_OUT_OF_MEMORY};
+use crate::error_codes::{
+    ERROR_CODE_INPUT_NOT_FOUND, ERROR_CODE_INVALID_ARGUMENTS, ERROR_CODE_IO_PERMISSION_DENIED,
+    ERROR_CODE_IO_STORAGE_FULL, ERROR_CODE_OPERATION_UNSUPPORTED,
+    ERROR_CODE_RESOURCE_OUT_OF_MEMORY,
+};
 
 /// Fields recovered from a rendered `(key=value, ...)` tag.
 type DisplayFields = Map<String, Value>;
@@ -376,6 +380,18 @@ pub fn io_error_code(source: &io::Error) -> Option<&'static str> {
     }
 }
 
+/// The stable code of an i/o failure about a path the user can fix. Unlike [`io_error_code`]
+/// it is not part of the message and does not outrank the code of a failure that wraps it.
+fn path_error_code(source: &io::Error, op: Option<IoOp>) -> Option<&'static str> {
+    match (source.kind(), op) {
+        (io::ErrorKind::PermissionDenied, _) => Some(ERROR_CODE_IO_PERMISSION_DENIED),
+        (io::ErrorKind::NotFound, Some(IoOp::Open | IoOp::ReadDir | IoOp::Inspect)) => {
+            Some(ERROR_CODE_INPUT_NOT_FOUND)
+        }
+        _ => None,
+    }
+}
+
 /// Tags a storage-full or out-of-memory failure with its code, so a report
 /// whose label wraps the error in context text still carries it (see
 /// [`ValidationCodeError::parse_display_tag`]).
@@ -464,6 +480,24 @@ impl RomWeaverError {
         Self::ValidationCode(ValidationCodeError::new(code).with_message(message))
     }
 
+    /// A command line that is wrong whatever the files hold; the process exits 2 for it.
+    pub fn usage(message: impl Into<Cow<'static, str>>) -> Self {
+        Self::coded(ERROR_CODE_INVALID_ARGUMENTS, message)
+    }
+
+    /// Something rom-weaver cannot do, in a caller's own words; the process exits 2 for it.
+    pub fn unsupported(message: impl Into<Cow<'static, str>>) -> Self {
+        Self::coded(ERROR_CODE_OPERATION_UNSUPPORTED, message)
+    }
+
+    /// The process exit code of a command that failed with this error.
+    pub fn exit_code(&self) -> u8 {
+        match self {
+            Self::Cancelled => 130,
+            _ => crate::failure_exit_code(Some(self.kind()), self.code()),
+        }
+    }
+
     /// No entry of `source` passed the `--filter` kind filter `filter`.
     /// `detail` is appended to the message (such as the candidate list).
     pub fn no_matching_extract_entries(source: &Path, filter: &str, detail: &str) -> Self {
@@ -482,7 +516,10 @@ impl RomWeaverError {
     pub fn code(&self) -> Option<&str> {
         match self {
             Self::ValidationCode(coded) => Some(coded.code()),
-            Self::Io(source) | Self::IoPath { source, .. } => io_error_code(source),
+            Self::Io(source) => io_error_code(source).or_else(|| path_error_code(source, None)),
+            Self::IoPath { source, op, .. } => {
+                io_error_code(source).or_else(|| path_error_code(source, Some(*op)))
+            }
             _ => None,
         }
     }
@@ -516,12 +553,18 @@ impl RomWeaverError {
                     Self::Io(source) | Self::IoPath { source, .. } => io_error_code(source),
                     _ => None,
                 };
+                let path_code = other.code().filter(|_| fallback_code.is_none());
+                let path_code = path_code.and_then(|code| {
+                    [ERROR_CODE_IO_PERMISSION_DENIED, ERROR_CODE_INPUT_NOT_FOUND]
+                        .into_iter()
+                        .find(|known| *known == code)
+                });
                 let text = other.to_string();
                 let text = io_code
                     .and_then(|code| text.strip_suffix(&format!(" [{code}]")))
                     .unwrap_or(&text);
                 let message = format!("{context}: {text}");
-                match io_code.or(fallback_code) {
+                match io_code.or(fallback_code).or(path_code) {
                     Some(code) => {
                         Self::ValidationCode(ValidationCodeError::new(code).with_message(message))
                     }

@@ -1,13 +1,15 @@
 //! Native human results go to stdout; optional progress and diagnostics go to stderr.
 
 mod commands;
+mod errors;
 mod prompt;
 mod reporter;
 
 pub(crate) use commands::format_elapsed_ms;
+pub(crate) use errors::{human_error_text, human_event_error, next_step};
 pub use prompt::StdinPrompter;
 pub use reporter::HumanReporter;
-pub(crate) use reporter::{clear_progress, human_error_text, with_progress_suspended};
+pub(crate) use reporter::{clear_progress, with_progress_suspended};
 
 use std::io::{IsTerminal, Write};
 

@@ -49,11 +49,17 @@ fn write_fixture(dir: &Path, name: &str, bytes: &[u8]) -> PathBuf {
     path
 }
 
-/// Run `patch apply` for a `.dcp` and return the terminal event's label.
-fn failure_label(app: &CliApp, sink: &RecordingProgressSink, args: PatchApplyCommand) -> String {
+/// Run `patch apply` for a `.dcp`, check its exit code, and return the terminal
+/// event's label. Flags that cannot apply to a `.dcp` exit 2, bad files exit 1.
+fn failure_label(
+    app: &CliApp,
+    sink: &RecordingProgressSink,
+    args: PatchApplyCommand,
+    exit_code: u8,
+) -> String {
     let report = app.run_dcp_apply(args, None, &[]);
     let outcome = app.finish("patch-apply", report);
-    assert_eq!(outcome.exit_code, 1, "a rejected .dcp apply exits non-zero");
+    assert_eq!(outcome.exit_code, exit_code);
     let terminal = sink
         .snapshot()
         .into_iter()
@@ -74,7 +80,7 @@ fn a_dcp_cannot_be_chained_with_another_patch() {
     let mut args = apply_args(&input, &dcp);
     args.patches.push(other);
 
-    let label = failure_label(&app, &sink, args);
+    let label = failure_label(&app, &sink, args, 2);
     assert!(
         label.contains("must be applied on its own (no patch chaining)"),
         "{label}"
@@ -98,7 +104,7 @@ fn a_dcp_rejects_every_byte_level_transform_flag() {
     for apply_variant in variants {
         let mut args = apply_args(&input, &dcp);
         apply_variant(&mut args);
-        let label = failure_label(&app, &sink, args);
+        let label = failure_label(&app, &sink, args, 2);
         assert!(
             label.contains(
                 "cannot be combined with --patch-header strip, --output-header, --repair-checksum, or --n64-byte-order"
@@ -118,12 +124,12 @@ fn a_dcp_rejects_cheat_codes_and_an_explicit_target() {
 
     let mut args = apply_args(&input, &dcp);
     args.codes = vec!["01234567 89AB".to_string()];
-    let label = failure_label(&app, &sink, args);
+    let label = failure_label(&app, &sink, args, 2);
     assert!(label.contains("cannot be combined with --code"), "{label}");
 
     let mut args = apply_args(&input, &dcp);
     args.target = Some("track02".to_string());
-    let label = failure_label(&app, &sink, args);
+    let label = failure_label(&app, &sink, args, 2);
     assert!(label.contains("a .dcp patch ignores --target"), "{label}");
     fs::remove_dir_all(&dir).ok();
 }
@@ -136,14 +142,14 @@ fn a_dcp_apply_reports_a_missing_input_or_patch_path() {
     let (app, sink) = app_with_sink();
 
     let args = apply_args(&dir.join("absent.cue"), &dcp);
-    let label = failure_label(&app, &sink, args);
+    let label = failure_label(&app, &sink, args, 1);
     assert!(
         label.contains("input path does not exist") && label.contains("absent.cue"),
         "{label}"
     );
 
     let args = apply_args(&input, &dir.join("absent.dcp"));
-    let label = failure_label(&app, &sink, args);
+    let label = failure_label(&app, &sink, args, 1);
     assert!(
         label.contains("input path does not exist") && label.contains("absent.dcp"),
         "{label}"
@@ -161,7 +167,7 @@ fn a_dcp_apply_reports_contradictory_compression_flags() {
     let mut args = apply_args(&input, &dcp);
     args.no_compress = true;
     args.compress_format = Some("chd".to_string());
-    let label = failure_label(&app, &sink, args);
+    let label = failure_label(&app, &sink, args, 2);
     assert!(
         label.contains("--no-compress cannot be combined with --compress-format"),
         "{label}"
@@ -179,7 +185,7 @@ fn a_dcp_apply_reports_an_unresolvable_compression_plan() {
     let mut args = apply_args(&input, &dcp);
     args.output = Some(dir.join("out.chd"));
     args.compress_format = Some("not-a-container-format".to_string());
-    let label = failure_label(&app, &sink, args);
+    let label = failure_label(&app, &sink, args, 2);
     assert!(
         label.contains("requested output format is not registered"),
         "{label}"
@@ -196,7 +202,7 @@ fn a_dcp_apply_requires_a_disc_sheet_input() {
 
     let mut args = apply_args(&input, &dcp);
     args.output = Some(dir.join("out.chd"));
-    let label = failure_label(&app, &sink, args);
+    let label = failure_label(&app, &sink, args, 1);
     assert!(
         label.contains("requires a disc-sheet (.cue/.gdi) input"),
         "{label}"
@@ -217,7 +223,7 @@ fn a_dcp_apply_reports_a_disc_sheet_that_cannot_be_resolved() {
 
     let mut args = apply_args(&input, &dcp);
     args.output = Some(dir.join("out.chd"));
-    let label = failure_label(&app, &sink, args);
+    let label = failure_label(&app, &sink, args, 1);
     assert!(
         label.contains("track01.bin"),
         "the missing track is named: {label}"

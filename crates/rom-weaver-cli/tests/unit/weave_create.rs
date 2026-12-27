@@ -1563,7 +1563,7 @@ fn run_weave_create_reports_a_create_failure() {
     let args = base_args(&dir);
 
     let outcome = app.run_weave_create(args);
-    assert_eq!(outcome.exit_code, 1);
+    assert_eq!(outcome.exit_code, 2);
 
     let terminal = sink
         .snapshot()

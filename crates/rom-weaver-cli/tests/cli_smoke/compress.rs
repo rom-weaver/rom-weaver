@@ -176,7 +176,7 @@ fn assert_compress_extract_only_rejection(format: &str, output_name: &str) {
             output_path.path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -542,7 +542,7 @@ fn compress_rejects_unregistered_output_format() {
             temp.child("out.bin").path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -574,7 +574,7 @@ fn compress_suggests_the_closest_output_format_for_a_typo() {
             temp.child("out.chd").path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -774,7 +774,7 @@ fn compress_without_format_rejects_extensionless_output() {
             output_path.path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -804,7 +804,7 @@ fn compress_without_format_rejects_extract_only_output_extension() {
             output_path.path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -841,7 +841,7 @@ fn compress_rejects_auto_format_keyword() {
             output_path.path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -871,7 +871,7 @@ fn compress_without_format_rejects_unsupported_output_extension() {
             temp.child("out.auto").path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -899,7 +899,7 @@ fn compress_rejects_wua_output_format() {
             temp.child("out.wua").path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -935,7 +935,7 @@ fn compress_rejects_invalid_codec_level_value() {
             "deflate:fast",
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -2032,7 +2032,7 @@ fn compress_rvz_block_size_rejects_invalid_or_wrong_format_before_output() {
                 })).expect("typed request");
                 assert_eq!(
                     rom_weaver_app::run_request(request, false),
-                    std::process::ExitCode::FAILURE,
+                    std::process::ExitCode::from(2),
                     "must reject {size} with {format}, dry_run={dry_run}"
                 );
                 assert!(
@@ -2052,7 +2052,7 @@ fn compress_rvz_block_size_rejects_invalid_or_wrong_format_before_output() {
     .expect("typed request");
     assert_eq!(
         rom_weaver_app::run_request(request, false),
-        std::process::ExitCode::FAILURE
+        std::process::ExitCode::from(2)
     );
     assert_eq!(
         fs::read(output.path()).expect("existing output"),
@@ -2193,7 +2193,7 @@ fn compress_rvz_block_size_dry_run_matches_created_size() {
 }
 
 /// `compress --dry-run` runs the codec, level, and input-medium checks the real run runs, so a
-/// request the real run rejects fails the same way (same label, exit 1) instead of reporting
+/// request the real run rejects fails the same way (same label and exit code) instead of reporting
 /// "would write".
 #[test]
 fn compress_dry_run_fails_exactly_where_the_real_run_fails() {
@@ -2210,22 +2210,22 @@ fn compress_dry_run_fails_exactly_where_the_real_run_fails() {
     three_ds[0x100..0x104].copy_from_slice(b"NCSD");
     fs::write(temp.child("game.3ds").path(), three_ds).expect("3ds fixture");
 
-    let cases: [(&str, &str, &[&str]); 13] = [
-        ("data.cue", "chd", &["--codec", "deflate"]),
-        ("gc.iso", "rvz", &["--codec", "zstd:-8"]),
-        ("data.bin", "zip", &["--codec", "bogus"]),
-        ("data.bin", "zip", &["--codec", "lzma2"]),
-        ("data.bin", "zip", &["--codec", "zstd:99"]),
-        ("data.bin", "7z", &["--codec", "bogus"]),
-        ("data.bin", "7z", &["--codec", "lzma2:99"]),
-        ("data.bin", "z3ds", &["--codec", "bogus"]),
-        ("data.bin", "z3ds", &["--codec", "zstd:99"]),
-        ("data.bin", "z3ds", &[]),
-        ("dvd.iso", "rvz", &[]),
-        ("data.bin", "rvz", &["--codec", "zstd"]),
-        ("data.bin", "rvz", &["--rvz-block-size", "1000"]),
+    let cases: [(&str, &str, &[&str], i32); 13] = [
+        ("data.cue", "chd", &["--codec", "deflate"], 2),
+        ("gc.iso", "rvz", &["--codec", "zstd:-8"], 2),
+        ("data.bin", "zip", &["--codec", "bogus"], 2),
+        ("data.bin", "zip", &["--codec", "lzma2"], 2),
+        ("data.bin", "zip", &["--codec", "zstd:99"], 2),
+        ("data.bin", "7z", &["--codec", "bogus"], 2),
+        ("data.bin", "7z", &["--codec", "lzma2:99"], 2),
+        ("data.bin", "z3ds", &["--codec", "bogus"], 2),
+        ("data.bin", "z3ds", &["--codec", "zstd:99"], 2),
+        ("data.bin", "z3ds", &[], 1),
+        ("dvd.iso", "rvz", &[], 1),
+        ("data.bin", "rvz", &["--codec", "zstd"], 1),
+        ("data.bin", "rvz", &["--rvz-block-size", "1000"], 2),
     ];
-    for (index, (input, extension, extra)) in cases.iter().enumerate() {
+    for (index, (input, extension, extra, code)) in cases.iter().enumerate() {
         let run = |dry_run: bool| {
             let output = temp.child(format!("out-{index}-{dry_run}.{extension}"));
             let input_path = temp.child(input).path().to_str().expect("path").to_owned();
@@ -2236,7 +2236,7 @@ fn compress_dry_run_fails_exactly_where_the_real_run_fails() {
                 args.push("--dry-run");
             }
             args.push("--json");
-            let terminal = parse_single_json_line(&command_stdout(&args, 1));
+            let terminal = parse_single_json_line(&command_stdout(&args, *code));
             assert!(
                 !output.path().exists(),
                 "{input} -> {extension} wrote output"

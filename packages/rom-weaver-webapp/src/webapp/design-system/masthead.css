@@ -1338,16 +1338,16 @@
   background: color-mix(in oklab, var(--chassis) 55%, transparent);
   border: 0;
 }
-/* --keyboard-inset is set while the sheet is open (masthead.tsx), so the sheet
-   and its Find box sit on the on-screen keyboard rather than behind it. */
+/* masthead.tsx sets both --keyboard-* values while the keyboard is up. They
+   place the sheet on top of the keyboard and over the dock. */
 .rw-app .menu-sheet {
-  --sheet-floor: max(var(--dock-h), var(--keyboard-inset, 0px));
+  --sheet-floor: var(--keyboard-inset, var(--dock-h));
   position: fixed;
   inset: auto 0 var(--sheet-floor);
   z-index: 1001;
   display: none;
   flex-direction: column;
-  max-block-size: calc(100dvh - var(--sheet-floor));
+  max-block-size: var(--keyboard-view-height, calc(100dvh - var(--sheet-floor)));
   background: var(--plate);
   border-block-start: 1px solid var(--seam-strong);
   border-start-start-radius: var(--r-l);

@@ -2074,6 +2074,9 @@ mod identify_hack_links;
 pub use identify_hack_links::{IdentifyHackLink, IdentifyHackLinkKind};
 pub use identify_title_search::{IdentifyTitleSearchMatch, IdentifyTitleSearchResult};
 
+#[cfg(not(target_arch = "wasm32"))]
+mod builtin_data;
+
 #[path = "identify_builtin.rs"]
 mod identify_builtin;
 

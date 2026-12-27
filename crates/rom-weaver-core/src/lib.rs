@@ -67,12 +67,15 @@ pub use error_codes::{
     ERROR_CODE_CIA_UNSUPPORTED_TITLE, ERROR_CODE_CONTAINER_NOT_3DS,
     ERROR_CODE_DISC_NOT_GAMECUBE_WII, ERROR_CODE_EXTRACT_ALL_ENTRIES_IGNORED,
     ERROR_CODE_EXTRACT_AMBIGUOUS_ENTRIES, ERROR_CODE_EXTRACT_MAX_DEPTH_EXCEEDED,
-    ERROR_CODE_EXTRACT_NO_MATCHING_ENTRIES, ERROR_CODE_IO_STORAGE_FULL, ERROR_CODE_NO_ROM_HEADER,
+    ERROR_CODE_EXTRACT_NO_MATCHING_ENTRIES, ERROR_CODE_INPUT_NOT_FOUND,
+    ERROR_CODE_INVALID_ARGUMENTS, ERROR_CODE_IO_PERMISSION_DENIED, ERROR_CODE_IO_STORAGE_FULL,
+    ERROR_CODE_NO_ROM_HEADER, ERROR_CODE_OPERATION_UNSUPPORTED, ERROR_CODE_OUTPUT_EXISTS,
     ERROR_CODE_PATCH_CHECKSUM_MISMATCH, ERROR_CODE_PATCH_FILE_CHECKSUM_INVALID,
-    ERROR_CODE_RESOURCE_OUT_OF_MEMORY, ERROR_CODE_SELECTION_CANCELLED,
-    ERROR_CODE_TRIM_UNSUPPORTED_DISC, ERROR_CODE_TRIM_UNSUPPORTED_INPUT, ERROR_CODE_WORKFLOW_CODES,
+    ERROR_CODE_PATCH_SIZE_MISMATCH, ERROR_CODE_RESOURCE_OUT_OF_MEMORY,
+    ERROR_CODE_SELECTION_CANCELLED, ERROR_CODE_TRIM_UNSUPPORTED_DISC,
+    ERROR_CODE_TRIM_UNSUPPORTED_INPUT, ERROR_CODE_WORKFLOW_CODES,
     VALIDATION_CODE_EXTRACT_NO_CONTAINER, VALIDATION_CODE_WBFS_SIZE_MISMATCH, WorkflowErrorCode,
-    workflow_error_code,
+    failure_exit_code, workflow_error_code,
 };
 pub use formatting::format_human_bytes;
 pub use io::{
@@ -97,7 +100,10 @@ pub use originals::{kept_originals_dirs, register_originals_dir, unregister_orig
 pub use parallel_heap::{
     PARALLEL_HEAP_RESERVE_MAX_BYTES, parallel_heap_reserve, reserve_parallel_heap,
 };
-pub use patch_support::{checksum_validation_suffix, require_single_patch_file};
+pub use patch_support::{
+    checksum_validation_suffix, patch_checksum_mismatch, patch_size_mismatch,
+    require_single_patch_file,
+};
 pub use progress::{
     ContainerByteProgress, NoopProgressSink, OperationFamily, OperationStatus, ProgressEvent,
     ProgressSink, RecordingProgressSink, emit_container_running_progress, emit_variant_plan,

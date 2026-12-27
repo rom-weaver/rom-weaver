@@ -2327,7 +2327,7 @@ fn chd_compress_rejects_level_for_huffman_codec() {
             "huffman:3",
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -2361,7 +2361,7 @@ fn chd_compress_rejects_other_formats_codec_names() {
                 codec,
                 "--jsonl",
             ],
-            1,
+            2,
         );
 
         let json = parse_single_json_line(&output);
@@ -2395,7 +2395,7 @@ fn chd_compress_rejects_level_for_avhuff_codec() {
             "avhu:3",
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -3168,7 +3168,7 @@ fn chd_compress_accepts_advertised_level_range_and_min_profile_for_every_codec()
                         codec_arg.as_str(),
                         "--quiet",
                     ],
-                    1,
+                    2,
                 );
                 assert!(!out.path().exists(), "{codec_arg} must be rejected");
             }
@@ -3813,6 +3813,61 @@ fn tools_chd_verify_passes_intact_chds_and_children_with_their_parent() {
     .pop()
     .expect("terminal event");
     assert_eq!(child_json["status"], "succeeded");
+}
+
+#[test]
+fn verify_prints_the_verdict_size_and_each_hash_once() {
+    let temp = setup_temp_dir();
+    let (_, parent, child) = write_parent_child_pair(&temp);
+    let details = |args: &[&str]| {
+        run_json_events(&[args, &["--jsonl"]].concat(), 0)
+            .pop()
+            .expect("terminal event")["details"]["chd"]
+            .clone()
+    };
+    let child_args = ["verify", path_str(&child), "--parent", path_str(&parent)];
+    let chd = details(&child_args);
+    let output = command_output_with_env(&[&child_args[..], &["-v"]].concat(), &[], 0);
+    let stdout = String::from_utf8(output.stdout).expect("UTF-8 output");
+    let lines = stdout.lines().collect::<Vec<_>>();
+    assert_eq!(lines.len(), 5, "{stdout}");
+    assert_eq!(
+        lines[0],
+        format!(
+            "`{}` is intact: decoded all {} hunks and matched the checksums in its header",
+            child.display(),
+            chd["hunks"]
+        )
+    );
+    assert!(lines[1].starts_with("Data size "), "{stdout}");
+    for (line, name, key) in [
+        (lines[2], "Data SHA-1", "raw_sha1"),
+        (lines[3], "Overall SHA-1", "sha1"),
+        (lines[4], "Parent SHA-1", "parent_sha1"),
+    ] {
+        let hash = chd[key].as_str().expect("hash");
+        assert!(line.starts_with(name) && line.ends_with(hash), "{stdout}");
+        assert_eq!(stdout.matches(hash).count(), 1, "{stdout}");
+    }
+    let stderr = String::from_utf8(output.stderr).expect("UTF-8 diagnostics");
+    assert!(!stderr.contains("is intact"), "{stderr}");
+}
+
+#[test]
+fn verify_of_a_chd_without_checksums_warns_once() {
+    let temp = setup_temp_dir();
+    let (_, parent, _) = write_parent_child_pair(&temp);
+    let mut bytes = fs::read(&parent).expect("chd bytes");
+    // The v5 header keeps the data sha1 at 64..84 and the overall sha1 at 84..104.
+    bytes[64..104].fill(0);
+    fs::write(&parent, &bytes).expect("chd without checksums");
+    let output = command_output_with_env(&["verify", path_str(&parent)], &[], 0);
+    let stdout = String::from_utf8(output.stdout).expect("UTF-8 output");
+    let stderr = String::from_utf8(output.stderr).expect("UTF-8 diagnostics");
+    assert!(!stdout.contains("warning"), "{stdout}");
+    assert!(stdout.contains("Computed data SHA-1  "), "{stdout}");
+    assert_eq!(stdout.lines().count(), 3, "{stdout}");
+    assert_eq!(stderr.matches("warning: ").count(), 1, "{stderr}");
 }
 
 #[test]

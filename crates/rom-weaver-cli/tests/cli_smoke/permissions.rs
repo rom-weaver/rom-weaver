@@ -57,6 +57,9 @@ fn unreadable_input_fails_validation_naming_the_path_and_identity() {
         !label.contains("does not exist"),
         "a denial must not be reported as a missing path: {label}"
     );
+    // A streamed event carries the code beside `error_kind`.
+    let terminal = events.last().expect("terminal");
+    assert_eq!(terminal["error_code"], "io.permission_denied");
 }
 
 #[cfg(unix)]

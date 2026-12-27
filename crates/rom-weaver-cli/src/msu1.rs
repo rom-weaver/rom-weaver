@@ -184,8 +184,8 @@ impl Msu1Target {
             (Some(name), _) => name.clone(),
             (None, Some(target)) => target.name.clone(),
             (None, None) => {
-                return Err(RomWeaverError::Validation(
-                    "pass --rom or --name to say which ROM the MSU-1 pack follows".to_string(),
+                return Err(RomWeaverError::usage(
+                    "pass --rom or --name to say which ROM the MSU-1 pack follows",
                 ));
             }
         };

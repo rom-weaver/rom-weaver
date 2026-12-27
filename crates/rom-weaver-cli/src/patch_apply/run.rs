@@ -174,6 +174,13 @@ impl CliApp {
         &self,
         inputs: RunPatchApplyResolvedInputs<'_>,
     ) -> OperationReport {
+        let rom = inputs.original_input.clone();
+        let patches = inputs.args.patches.clone();
+        let report = self.run_resolved_chain(inputs);
+        Self::name_mismatched_files(report, &rom, &patches)
+    }
+
+    fn run_resolved_chain(&self, inputs: RunPatchApplyResolvedInputs<'_>) -> OperationReport {
         let RunPatchApplyResolvedInputs {
             args,
             weave_resolution,

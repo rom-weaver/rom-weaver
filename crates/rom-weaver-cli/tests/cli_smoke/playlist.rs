@@ -186,7 +186,7 @@ fn playlist_zip_codec_picks_how_the_zip_is_compressed() {
             unknown.path().to_str().expect("p"),
             &["--codec", "nope"],
         ),
-        1,
+        2,
     );
     assert_eq!(json["status"], "failed", "{json}");
     assert!(!unknown.path().exists());
@@ -196,7 +196,7 @@ fn playlist_zip_codec_picks_how_the_zip_is_compressed() {
             unknown.path().to_str().expect("p"),
             &["--codec", "nope", "--dry-run"],
         ),
-        1,
+        2,
     );
     assert_eq!(
         json["status"], "failed",
@@ -230,7 +230,7 @@ fn playlist_refuses_existing_output_and_unknown_extensions() {
     let bad = temp.child("a.txt");
     let json = run_single_json_event(
         &playlist_args(&[disc_path], bad.path().to_str().expect("p"), &[]),
-        1,
+        2,
     );
     assert_eq!(json["status"], "failed");
     assert!(!bad.path().exists());
@@ -827,7 +827,7 @@ fn playlist_refuses_copy_options_for_a_lone_m3u() {
     ] {
         let json = run_single_json_event(
             &playlist_args(&[disc_path], out.path().to_str().expect("p"), extra),
-            1,
+            2,
         );
         assert_eq!(json["status"], "failed", "{extra:?}");
     }
@@ -838,7 +838,7 @@ fn playlist_refuses_copy_options_for_a_lone_m3u() {
             temp.child("roms/").path().to_str().expect("p"),
             &["--name", "a/b"],
         ),
-        1,
+        2,
     );
     assert!(json.to_string().contains("--name"), "{json}");
 }
@@ -1055,7 +1055,7 @@ fn playlist_refuses_stdout_output() {
         .current_dir(temp.path())
         .output()
         .expect("run playlist");
-    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
     assert!(
         String::from_utf8_lossy(&output.stdout).contains("playlist cannot write to stdout"),
         "{output:?}"

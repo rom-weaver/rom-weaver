@@ -383,12 +383,12 @@ fn patch_validate_names_the_failing_patch_and_its_position() {
                 stderr.contains(&expected),
                 "{command} {chain:?}: expected {expected:?} in {stderr}"
             );
-            assert!(stderr.contains("Input size invalid"), "{stderr}");
+            assert!(stderr.contains("input size mismatch; expected"), "{stderr}");
         }
     }
 
     // A single patch keeps the bare message, as `patch apply` does.
     let (_, stderr) = run(&["patch", "validate", "-i", &source, "--patch", &back], 1);
     assert!(!stderr.contains("patch 1/1"), "{stderr}");
-    assert!(stderr.contains("Input size invalid"), "{stderr}");
+    assert!(stderr.contains("input size mismatch; expected"), "{stderr}");
 }

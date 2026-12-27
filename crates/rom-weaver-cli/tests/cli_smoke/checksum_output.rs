@@ -672,6 +672,7 @@ fn checksum_expect_in_applies_to_every_file_in_a_multi_file_run() {
             "crc32",
             "--expect-in",
             "crc32=29142303",
+            "-v",
         ],
         &[],
         1,
@@ -687,7 +688,10 @@ fn checksum_expect_in_applies_to_every_file_in_a_multi_file_run() {
         stderr.contains("expected 29142303, actual 221d2d6c"),
         "{stderr}"
     );
-    assert!(stderr.contains("checksum.expect_in_mismatch"), "{stderr}");
+    assert!(
+        stderr.contains("code: checksum.expect_in_mismatch"),
+        "{stderr}"
+    );
 }
 
 #[test]

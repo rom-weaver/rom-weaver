@@ -517,7 +517,7 @@ fn identify_rejects_two_values_for_one_algorithm() {
             temp.child("test.pack").path().to_str().expect("pack path"),
             "--json",
         ],
-        1,
+        2,
     );
     let json = parse_single_json_line(&output);
 
@@ -544,7 +544,7 @@ fn identify_rejects_a_size_without_a_hash() {
             "5",
             "--json",
         ],
-        1,
+        2,
     );
     let json = parse_single_json_line(&output);
 
@@ -585,7 +585,7 @@ fn identify_reports_an_unknown_manual_hash() {
 
 #[test]
 fn identify_rejects_an_invalid_hash_length() {
-    let output = command_stdout(&["identify", "--hash", "12345", "--json"], 1);
+    let output = command_stdout(&["identify", "--hash", "12345", "--json"], 2);
     let json = parse_single_json_line(&output);
 
     assert_eq!(json["status"], "failed");
@@ -1186,7 +1186,7 @@ fn identify_hash_rejects_an_unknown_system() {
         &[
             "identify", "--hash", "aaaaaaaa", "--system", "bogus", "--json",
         ],
-        1,
+        2,
     );
     let json = parse_single_json_line(&output);
     assert_eq!(json["status"], "failed");

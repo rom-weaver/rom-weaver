@@ -16,7 +16,7 @@ use rom_weaver_core::{
     IoResultExt, OperationContext, OperationFamily, OperationReport, OperationStatus,
     PatchApplyRequest, PatchCapabilities, PatchCreateRequest, PatchHandler, PatchValidateRequest,
     ProbeConfidence, ProgressEvent, Result, RomWeaverError, SharedBlockCacheReader,
-    SharedThreadPool, ThreadCapability,
+    SharedThreadPool, ThreadCapability, patch_checksum_mismatch, patch_size_mismatch,
 };
 use suffix_array::SuffixArray;
 use tracing::{debug, trace};
@@ -430,7 +430,7 @@ fn parse_bps_metadata(path: &Path) -> Result<BpsMetadata> {
         return Err(RomWeaverError::coded(
             rom_weaver_core::ERROR_CODE_PATCH_FILE_CHECKSUM_INVALID,
             format!(
-                "Patch checksum invalid; expected: {patch_checksum:x}, Actual: {actual_patch_checksum:x}"
+                "Patch checksum invalid; expected: {patch_checksum:08x}, Actual: {actual_patch_checksum:08x}"
             ),
         ));
     }
@@ -573,7 +573,7 @@ fn parse_bps_file_with_checksum_validation(
             return Err(RomWeaverError::coded(
                 rom_weaver_core::ERROR_CODE_PATCH_FILE_CHECKSUM_INVALID,
                 format!(
-                    "Patch checksum invalid; expected: {patch_checksum:x}, Actual: {actual_patch_checksum:x}"
+                    "Patch checksum invalid; expected: {patch_checksum:08x}, Actual: {actual_patch_checksum:08x}"
                 ),
             ));
         }
@@ -678,7 +678,7 @@ fn parse_bps_bytes_with_checksum_validation(
             return Err(RomWeaverError::coded(
                 rom_weaver_core::ERROR_CODE_PATCH_FILE_CHECKSUM_INVALID,
                 format!(
-                    "Patch checksum invalid; expected: {patch_checksum:x}, Actual: {actual_patch_checksum:x}"
+                    "Patch checksum invalid; expected: {patch_checksum:08x}, Actual: {actual_patch_checksum:08x}"
                 ),
             ));
         }
@@ -2069,9 +2069,7 @@ fn validate_input_file(
 ) -> Result<()> {
     let actual_size = source.seek(SeekFrom::End(0))?;
     if actual_size != expected_size {
-        return Err(RomWeaverError::Validation(format!(
-            "Input size invalid; Expected: {expected_size}, Actual: {actual_size}"
-        )));
+        return Err(patch_size_mismatch("input", expected_size, actual_size));
     }
 
     if !validate_checksum {
@@ -2081,11 +2079,11 @@ fn validate_input_file(
 
     let actual_checksum = crc32_path_cached(source_path, context)?;
     if actual_checksum != expected_checksum {
-        return Err(RomWeaverError::coded(
-            rom_weaver_core::ERROR_CODE_PATCH_CHECKSUM_MISMATCH,
-            format!(
-                "Input checksum invalid; expected: {expected_checksum:x}, Actual: {actual_checksum:x}"
-            ),
+        return Err(patch_checksum_mismatch(
+            "input",
+            "crc32",
+            format_args!("{expected_checksum:08x}"),
+            format_args!("{actual_checksum:08x}"),
         ));
     }
 
@@ -2115,11 +2113,11 @@ fn validate_output_file(
 
     let actual_checksum = crc32_path_cached(output_path, context)?;
     if actual_checksum != expected_checksum {
-        return Err(RomWeaverError::coded(
-            rom_weaver_core::ERROR_CODE_PATCH_CHECKSUM_MISMATCH,
-            format!(
-                "Output checksum invalid; expected: {expected_checksum:x}, Actual: {actual_checksum:x}"
-            ),
+        return Err(patch_checksum_mismatch(
+            "output",
+            "crc32",
+            format_args!("{expected_checksum:08x}"),
+            format_args!("{actual_checksum:08x}"),
         ));
     }
 

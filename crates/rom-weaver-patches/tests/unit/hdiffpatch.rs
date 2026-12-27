@@ -92,7 +92,7 @@ fn apply_rejects_source_size_mismatch() {
         )
         .expect_err("mismatch");
 
-    assert!(error.to_string().contains("source size mismatch"));
+    assert!(error.to_string().contains("input size mismatch; expected"));
 }
 
 #[test]

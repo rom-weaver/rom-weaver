@@ -528,7 +528,8 @@ impl CliApp {
                 "validate",
                 "patch apply does not read from stdin; pass a file path".to_string(),
                 None,
-            );
+            )
+            .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS);
             return self.finish("patch-apply", report);
         }
         if let Some(report) = self.patch_apply_input_failure(&args) {
@@ -799,8 +800,8 @@ impl CliApp {
                 emit_path, output,
             )
         {
-            return Err(RomWeaverError::Validation(
-                "--output and --emit-weave must name different files".to_string(),
+            return Err(RomWeaverError::usage(
+                "--output and --emit-weave must name different files",
             ));
         }
         let patch_specs = sources
@@ -841,8 +842,8 @@ impl CliApp {
             )));
         }
         if inputs.patches.is_empty() && inputs.cheats.is_empty() {
-            return Err(RomWeaverError::Validation(
-                "--emit-weave needs at least one applied --patch or --cheat".to_string(),
+            return Err(RomWeaverError::usage(
+                "--emit-weave needs at least one applied --patch or --cheat",
             ));
         }
         let context = self.context(inputs.threads);
