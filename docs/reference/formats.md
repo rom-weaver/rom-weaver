@@ -20,6 +20,7 @@ The [feature map](features.md) explains the capabilities in plain words. [Cheat 
 - [Header detection and repair](#header-detection-and-repair)
 - [Browser emulator support](#browser-emulator-support)
   - [Browser save IDs](#browser-save-ids)
+  - [Versions of a game](#versions-of-a-game)
   - [Platforms without a browser core](#platforms-without-a-browser-core)
 
 <!-- END doctoc -->
@@ -336,6 +337,8 @@ The Emulator page supports these platforms:
 - Sony PlayStation 2 (alpha: only with **Enable alpha tools** on in Settings; runs with the bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) BIOS; no save states)
 - Sony PSP
 
+**Wii (alpha).** With **Enable alpha tools** on in Settings, a Wii disc in any of the GameCube disc formats below runs on the Dolphin core. The on-screen controls are an upright Wii Remote, with no pointer, Nunchuk, or Classic Controller. Saves cannot be loaded or imported. No Wii game has been tested yet.
+
 **GameCube.** The core is Dolphin built for EmulatorJS. It accepts these inputs:
 
 - `.iso` and `.gcm` discs. No file extension selects the core; rom-weaver's platform detection does.
@@ -405,11 +408,31 @@ These files keep an ID of their own, so another format does not find their save:
 
 A save from before formats shared an ID moves to the shared ID the next time you load the file it belongs to. When two formats of one disc already have different saves, neither is replaced: each file keeps its own save until you delete one of them.
 
+### Versions of a game
+
+Two ROMs with different save IDs can be versions of one game. The Emulator page [offers to copy a save](../how-to/test-roms-in-browser.md#start-a-hack-with-the-original-games-save) between them when their ROMs name the same game:
+
+| System | What names the game |
+| ------ | ------------------- |
+| Game Boy Advance, Nintendo DS, Nintendo 64 | The game code without its region letter, so regions match |
+| Game Boy, Game Boy Color | The header title and, when present, the maker's code without its region letter |
+| Super Nintendo | The header title |
+| Mega Drive or Genesis | The serial number without its revision |
+| Master System, Game Gear | The product code |
+| PlayStation | The program name in `SYSTEM.CNF`, such as `SLUS_005.94`. Regions have different ones. |
+| Saturn | The product number |
+
+- A ROM that you patched on Apply also matches the save of the ROM it was made from, on every system except PlayStation and Saturn, which use the table only.
+- A hack that changes the name in the table does not match. Neither does a PlayStation PBP, or a ROM that you load from a file for a system that the table leaves out, such as the NES.
+- A save from before rom-weaver recorded these names matches after you load its own ROM once.
+- PlayStation 2 games need no copy, because all of them share one memory card.
+- The offer does not cover GameCube, whose saves stay on the player's own memory card.
+
 ### Platforms without a browser core
 
 rom-weaver does not bundle EmulatorJS cores for these platforms:
 
-- Nintendo Wii (the Emulator page refuses a Wii disc in every form, including RVZ, with "Wii discs are not supported. Only GameCube discs can be played.")
+- Nintendo Wii while alpha tools are off (the Emulator page refuses a Wii disc in every form, including RVZ, with "Wii discs are not supported unless alpha tools are on in Settings.")
 - Sega CD
 - Sega Dreamcast
 - NEC PC Engine

@@ -954,6 +954,7 @@ function ApplyWorkflowFormView({
       emulatorFileName={emulatorFileName}
       emulatorPlatform={emulatorPlatform}
       emulatorOutput={emulatorOutput}
+      emulatorSourceSha1={emulatorInput?.info.sha1}
       errorNotice={errorNotice}
       localizer={localizer}
       noticeController={noticeController}

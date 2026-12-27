@@ -71,8 +71,12 @@ impl ContainerHandlerOperations for ChdContainerHandler {
         drop(chd);
         // Same platform detection as the nod/z3ds probes, so hosts can stage
         // the right identify database before hashing an opaque CHD.
-        self.probe_rom_identity(&request.source, parent, header, media_kind)
-            .write_into(&mut details);
+        let (identity, game_code) =
+            self.probe_rom_identity(&request.source, parent, header, media_kind);
+        identity.write_into(&mut details);
+        if let Some(game_code) = game_code {
+            details.insert("game_id".to_string(), json!(game_code));
+        }
         report.details = Some(Value::Object(details));
         Ok(report)
     }
