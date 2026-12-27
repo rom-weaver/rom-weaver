@@ -36,9 +36,6 @@
   "cpu": [
     "ia32"
   ],
-  "libc": [
-    "musl"
-  ],
   "publishConfig": {
     "access": "public",
     "provenance": true

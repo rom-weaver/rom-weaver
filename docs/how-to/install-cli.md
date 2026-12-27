@@ -28,7 +28,7 @@ Each method installs the same `rom-weaver` CLI; pick the one that fits your mach
 
 Every method here installs a binary built for the release: macOS arm64 and x86-64; Linux x86-64 GNU plus x86-64, arm64, and i686 musl; and Windows arm64, x86-64, and x86.
 
-The macOS builds need macOS 11 or later. The Linux x86-64 GNU build needs glibc 2.39 or later. The install script, Homebrew, and npm choose that build on any glibc system, so on an older one such as Debian 12 or Ubuntu 22.04 it does not start. There, download `rom-weaver-linux-x64-musl.tar.gz` from the [release page](https://github.com/rom-weaver/rom-weaver/releases), [verify it](verify-downloads.md), and put the `rom-weaver` file from it in a directory on your `PATH`. Then run `rom-weaver man --install` and `rom-weaver setup`. The [Docker image](#run-in-docker) also works on those systems.
+The macOS builds need macOS 11 or later. The install script, Homebrew, and npm use the static musl builds on Linux, which need no particular C library. The x86-64 GNU archive on the [release page](https://github.com/rom-weaver/rom-weaver/releases) needs glibc 2.39 or later.
 
 Some install methods deliver only the executable, so two extra steps finish them: `rom-weaver man --install` for the manpages, and `rom-weaver setup` for the identify and cheat databases. `identify` and cheat baking read that data; other operations can also use it for title lookup and weave checks. Raw cheat codes supplied with `--code` do not need the database.
 

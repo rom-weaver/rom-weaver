@@ -235,7 +235,7 @@ test("installs the binary for the host platform", () => {
   }
 });
 
-test("selects Linux musl assets by architecture", () => {
+test("selects the static Linux musl assets by architecture, even on glibc", () => {
   for (const [machine, platform] of [
     ["aarch64", "linux-arm64-musl"],
     ["i686", "linux-ia32-musl"],
@@ -259,8 +259,8 @@ case "$1" in
 esac
 `,
       );
-      writeExecutable(join(bin, "getconf"), "#!/bin/sh\nexit 1\n");
-      writeExecutable(join(bin, "ldd"), "#!/bin/sh\necho 'musl libc' >&2\n");
+      writeExecutable(join(bin, "getconf"), "#!/bin/sh\necho 'glibc 2.39'\n");
+      writeExecutable(join(bin, "ldd"), "#!/bin/sh\necho 'ldd (GNU libc) 2.39'\n");
       writeExecutable(
         join(bin, "curl"),
         `#!/bin/sh

@@ -8,7 +8,7 @@ if (!version || !checksumDirectory) {
   throw new Error("usage: generate-homebrew-formula.mjs <version> <checksum-directory> [output]");
 }
 
-const platforms = ["darwin-arm64", "darwin-x64", "linux-arm64-musl", "linux-x64-gnu"];
+const platforms = ["darwin-arm64", "darwin-x64", "linux-arm64-musl", "linux-x64-musl"];
 const checksums = Object.fromEntries(
   platforms.map((platform) => {
     const asset = `rom-weaver-${platform}.tar.gz`;
@@ -65,8 +65,8 @@ const source = `class RomWeaver < Formula
       sha256 "${checksums["linux-arm64-musl"]}"
     end
     on_intel do
-      url "${releaseUrl}/rom-weaver-linux-x64-gnu.tar.gz"
-      sha256 "${checksums["linux-x64-gnu"]}"
+      url "${releaseUrl}/rom-weaver-linux-x64-musl.tar.gz"
+      sha256 "${checksums["linux-x64-musl"]}"
     end
   end
 
