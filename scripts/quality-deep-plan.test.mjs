@@ -117,7 +117,7 @@ test("CLI writes planned shards JSON to stdout and GITHUB_OUTPUT", (context) => 
   assert.equal(fs.readFileSync(outputPath, "utf8"), `shards=${expected}\n`);
 });
 
-test("eight scheduled weeks in a row run every rotating shard exactly once", () => {
+test("eleven scheduled weeks in a row run every rotating shard exactly once", () => {
   const friday = Date.UTC(2027, 0, 1, 8);
   for (const lane of ["wide", "webapp"]) {
     const specs = [];
@@ -144,7 +144,7 @@ test("a rotation runs the week it names, or the current one", () => {
     planRotation("wide", { now }),
   );
   assert.match(planRotation("webapp", { now, selection: "3" })[0].spec, /^3\//);
-  for (const selection of ["", "8", "-1", " 1", "all", "1.5"])
+  for (const selection of ["", "11", "-1", " 1", "all", "1.5"])
     assert.throws(() => planRotation("wide", { now, selection }), /Invalid rotation/);
   assert.throws(() => planRotation("other", { now }), /Unknown rotating mutation lane/);
 });

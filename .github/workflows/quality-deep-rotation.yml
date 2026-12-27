@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       rotation:
-        description: Week of the rotation to run (0-7, or current)
+        description: Week of the rotation to run (0-10, or current)
         type: string
         default: current
       sample:
