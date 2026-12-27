@@ -17,22 +17,36 @@ const buildDataTrack = () => {
   return bytes;
 };
 
+const buildPlayStationTrack = () => {
+  const bytes = buildDataTrack();
+  bytes.fill(0, 16, 32);
+  for (let lba = 0; lba < SECTORS; lba += 1) bytes[lba * RAW_SECTOR_BYTES + 15] = 2;
+  const data = bytes.subarray(16 * RAW_SECTOR_BYTES + 24, 16 * RAW_SECTOR_BYTES + 24 + 2048);
+  data.set([1, ...new TextEncoder().encode("CD001"), 1]);
+  data.set(new TextEncoder().encode("PLAYSTATION"), 8);
+  new DataView(data.buffer, data.byteOffset).setUint32(80, SECTORS, true);
+  return bytes;
+};
+
 const buildAudioTrack = () =>
   Uint8Array.from({ length: SECTORS * RAW_SECTOR_BYTES }, (_, index) => (index * 29) & 0xff);
 
-const bins = () => [
-  new File([buildDataTrack()], "disc (Track 1).bin"),
+const bins = (buildData) => [
+  new File([buildData()], "disc (Track 1).bin"),
   new File([buildAudioTrack()], "disc (Track 2).bin"),
 ];
 
-const cueFile = () =>
+const cueFile = (mode) =>
   new File(
     [
-      'FILE "disc (Track 1).bin" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n' +
+      `FILE "disc (Track 1).bin" BINARY\n  TRACK 01 ${mode}\n    INDEX 01 00:00:00\n` +
         'FILE "disc (Track 2).bin" BINARY\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n',
     ],
     "disc.cue",
   );
+
+const saturn = { buildData: buildDataTrack, mode: "MODE1/2352" };
+const playStation = { buildData: buildPlayStationTrack, mode: "MODE2/2352" };
 
 const compress = async (request, name) => {
   const { output } = await browserRuntime.compression.create({ ...request, outputName: name });
@@ -44,18 +58,18 @@ const compress = async (request, name) => {
   }
 };
 
-const toChd = () =>
+const toChd = ({ buildData, mode }) =>
   compress(
     {
       format: "chd",
       romSpecific: {
         chd: {
-          imageFiles: bins().map((bin) => ({ fileName: bin.name, source: bin })),
+          imageFiles: bins(buildData).map((bin) => ({ fileName: bin.name, source: bin })),
           mode: "cd",
           sourceMode: "cd",
         },
       },
-      source: cueFile(),
+      source: cueFile(mode),
     },
     "disc.chd",
   );
@@ -81,18 +95,27 @@ const readStoredZip = async (blob) => {
   return entries;
 };
 
-const sources = {
-  "a CHD": async () => ({ file: await toChd(), binCount: 2 }),
-  "a ZIP of its cue sheet and BINs": async () => ({ file: await toZip([cueFile(), ...bins()]), binCount: 2 }),
-  "a CHD inside a ZIP": async () => ({ file: await toZip([await toChd()]), binCount: 1 }),
-};
+const fromCueAndBins = async ({ buildData, mode }) => ({
+  file: await toZip([cueFile(mode), ...bins(buildData)]),
+  binCount: 2,
+});
+const fromZippedChd = async (disc) => ({ file: await toZip([await toChd(disc)]), binCount: 1 });
 
-describe.each(Object.keys(sources))("a Saturn disc with an audio track, from %s", (source) => {
+// A PlayStation CHD on its own goes to the core as it is, so only Saturn bundles one.
+const cases = [
+  ["Sega Saturn", "a CHD", async () => ({ file: await toChd(saturn), binCount: 2 })],
+  ["Sega Saturn", "a ZIP of its cue sheet and BINs", () => fromCueAndBins(saturn)],
+  ["Sega Saturn", "a CHD inside a ZIP", () => fromZippedChd(saturn)],
+  ["Sony PlayStation", "a ZIP of its cue sheet and BINs", () => fromCueAndBins(playStation)],
+  ["Sony PlayStation", "a CHD inside a ZIP", () => fromZippedChd(playStation)],
+];
+
+describe.each(cases)("a %s disc with an audio track, from %s", (platform, _source, build) => {
   it("reaches the player as a ZIP of its cue sheet and every track", async () => {
-    const { file, binCount } = await sources[source]();
+    const { file, binCount } = await build();
     const loaded = await loadEmulatorRom(file, file.name);
     try {
-      expect(loaded.platform).toBe("Sega Saturn");
+      expect(loaded.platform).toBe(platform);
       expect(loaded.fileName).toBe("disc.zip");
 
       const entries = await readStoredZip(loaded.blob);

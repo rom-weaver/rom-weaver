@@ -199,18 +199,21 @@ const cookedBinIsoName = async (
   return chosen.fileName.replace(/\.bin$/i, ".iso");
 };
 
+/** Cores that play a disc's CD audio only when they get its cue sheet with the tracks. */
+const CUE_SHEET_CORES: ReadonlySet<string> = new Set(["psx", "segaSaturn"]);
+
 /**
- * The cue sheet and track files of the disc that holds `chosen`, when the Saturn core plays it and it has more than
- * one track. Returns `undefined` for another core, a single-track disc, or a sheet that names a file the extract did
- * not produce.
+ * The cue sheet and track files of the disc that holds `chosen`, when its core needs them and it has more than one
+ * track. Returns `undefined` for another core, a single-track disc, or a sheet that names a file the extract did not
+ * produce.
  */
-const multiTrackSaturnDisc = async (
+const multiTrackDisc = async (
   core: string | undefined,
   chosen: ArchiveOutput,
   outputs: readonly ArchiveOutput[],
   readOutput: ReadOutput,
 ) => {
-  if (core !== "segaSaturn") return undefined;
+  if (!(core && CUE_SHEET_CORES.has(core))) return undefined;
   for (const cue of outputs.filter((output) => /\.cue$/i.test(output.fileName))) {
     const { files, tracks } = await readCueSheet(cue, readOutput);
     if (tracks.length < 2) continue;
@@ -247,7 +250,7 @@ const playableExtract = async (
   options: NonNullable<Parameters<BrowserApi["prepareEmulatorDisc"]>[3]>,
 ) => {
   const { chosen, outputs, core, platform, chdPlatform, romFileName, sourceName, saveName } = extract;
-  const disc = await multiTrackSaturnDisc(core, chosen, outputs, api.getIngestOutputBlob);
+  const disc = await multiTrackDisc(core, chosen, outputs, api.getIngestOutputBlob);
   if (disc) {
     const bundle = await api.prepareEmulatorDisc(disc.cue, disc.tracks, saveName, options);
     return {
