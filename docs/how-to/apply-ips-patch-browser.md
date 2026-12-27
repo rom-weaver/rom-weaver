@@ -38,16 +38,16 @@ The download is named after the ROM and the patch, such as `game [hack].sfc`. Yo
 
 <figure class="docs-screenshot">
   <picture data-docs-screenshot-theme="light">
-    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-ips-mobile-light.avif" width="1170" height="1048">
-    <source type="image/avif" srcset="../screenshots/patch-ips-desktop-light.avif" width="1770" height="778">
-    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-ips-mobile-light.webp" width="1170" height="1048">
-    <img src="../screenshots/patch-ips-desktop-light.webp" alt="Apply patch card for an IPS patch with no checksum to compare in the light theme" width="1770" height="778">
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-ips-mobile-light.avif" width="1170" height="1036">
+    <source type="image/avif" srcset="../screenshots/patch-ips-desktop-light.avif" width="1770" height="839">
+    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-ips-mobile-light.webp" width="1170" height="1036">
+    <img src="../screenshots/patch-ips-desktop-light.webp" alt="Apply patch card for an IPS patch with no checksum to compare in the light theme" width="1770" height="839">
   </picture>
   <picture data-docs-screenshot-theme="dark">
-    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-ips-mobile-dark.avif" width="1170" height="872">
-    <source type="image/avif" srcset="../screenshots/patch-ips-desktop-dark.avif" width="1770" height="643">
-    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-ips-mobile-dark.webp" width="1170" height="872">
-    <img src="../screenshots/patch-ips-desktop-dark.webp" alt="Apply patch card for an IPS patch with no checksum to compare in the dark theme" width="1770" height="643">
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-ips-mobile-dark.avif" width="1170" height="1036">
+    <source type="image/avif" srcset="../screenshots/patch-ips-desktop-dark.avif" width="1770" height="704">
+    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-ips-mobile-dark.webp" width="1170" height="1036">
+    <img src="../screenshots/patch-ips-desktop-dark.webp" alt="Apply patch card for an IPS patch with no checksum to compare in the dark theme" width="1770" height="704">
   </picture>
   <figcaption>An IPS patch carries no checksum, so its card never confirms the ROM.</figcaption>
 </figure>
