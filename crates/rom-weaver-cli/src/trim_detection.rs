@@ -531,6 +531,7 @@ impl CliApp {
         }
 
         let discs_before = skips.gamecube_wii;
+        let passed_over_before = options.selection.borrow().passed_over;
         let extracted = if options.in_place {
             self.extract_trim_repack_payload(path, options, cleanup_paths, skips)?
         } else {
@@ -539,6 +540,9 @@ impl CliApp {
         let discs_in_archive = skips.gamecube_wii.saturating_sub(discs_before);
         if !extracted.is_empty() {
             files.extend(extracted);
+        } else if options.selection.borrow().passed_over > passed_over_before {
+            // `--select` picked none of this archive's ROMs; an unused pattern is reported later.
+            trace!(path = %path.display(), "trim selected nothing in this archive");
         } else if discs_in_archive > 0 {
             // The discs were already counted individually; the archive holds nothing else.
             debug!(
@@ -642,6 +646,7 @@ impl CliApp {
             if handler.descriptor().matches_name("xiso") || !handler.capabilities().extract {
                 continue;
             }
+            options.selection.borrow_mut().opened_archive = true;
             let scope = if options.rom_filter {
                 TrimMemberScope::Nested
             } else {
@@ -724,6 +729,13 @@ impl CliApp {
                     continue;
                 }
                 if let Some(kind) = self.trim_eligible_kind_for_path(&candidate.source) {
+                    if !options
+                        .selection
+                        .borrow_mut()
+                        .takes(&candidate.source, &out_dir)
+                    {
+                        continue;
+                    }
                     trace!(
                         archive = %archive.display(),
                         payload = %candidate.source.display(),
@@ -782,6 +794,7 @@ impl CliApp {
         {
             return Ok(Vec::new());
         }
+        options.selection.borrow_mut().opened_archive = true;
         if !handler.capabilities().create {
             return Err(RomWeaverError::Validation(format!(
                 "--in-place is not supported for `{}`: the `{}` format cannot be recreated; omit --in-place to write the trimmed ROM beside the archive",
@@ -847,7 +860,13 @@ impl CliApp {
                 continue;
             }
             if let Some(kind) = self.trim_eligible_kind_for_path(&candidate.source) {
-                roms.push((candidate.source, kind));
+                if options
+                    .selection
+                    .borrow_mut()
+                    .takes(&candidate.source, &out_dir)
+                {
+                    roms.push((candidate.source, kind));
+                }
             } else if self.is_gamecube_wii_disc(&candidate.source) {
                 debug!(
                     archive = %archive.display(),
@@ -860,7 +879,7 @@ impl CliApp {
 
         if roms.len() > 1 {
             return Err(RomWeaverError::Validation(format!(
-                "--in-place repack found {} trim-eligible ROMs in `{}`; in-place repacking supports a single ROM per archive",
+                "--in-place repack found {} trim-eligible ROMs in `{}`; in-place repacking supports a single ROM per archive; pick one with --select",
                 roms.len(),
                 archive.display()
             )));

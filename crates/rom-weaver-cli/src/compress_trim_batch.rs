@@ -652,6 +652,7 @@ impl CliApp {
             recursive = args.recursive,
             rom_filter = args.rom_filter_enabled(),
             no_extract = args.no_extract,
+            selections = args.select.len(),
             revert_marker = args.revert_marker,
             threads = %args.threading.threads,
             "starting trim command"
@@ -674,6 +675,7 @@ impl CliApp {
             filter: _,
             rom_filter: _,
             no_extract,
+            select,
             revert_marker,
             force,
             threading: ThreadArgs { threads },
@@ -719,13 +721,28 @@ impl CliApp {
             return self.finish("trim", report);
         }
 
+        if no_extract
+            && !select.is_empty()
+            && let Some(first) = source.first()
+        {
+            return self.finish(
+                "trim",
+                fail_error(
+                    "validate",
+                    source_resolution::select_without_archive("--select", first, true),
+                ),
+            );
+        }
+
         let mut skips = TrimSkips::default();
         let mut cleanup_paths: Vec<PathBuf> = Vec::new();
+        let selection = RefCell::new(TrimSelection::new(&select));
         let collect_options = TrimCollectOptions {
             recursive,
             rom_filter,
             no_extract,
             in_place,
+            selection: &selection,
             context: &context,
         };
         let trim_sources = match self.collect_trim_input_files(
@@ -740,6 +757,13 @@ impl CliApp {
                 return self.finish("trim", fail_error("validate", error));
             }
         };
+
+        if let Err(error) =
+            Self::require_select_reached(&select, &source, &trim_sources, selection.into_inner())
+        {
+            Self::cleanup_temp_paths(&cleanup_paths);
+            return self.finish("trim", fail_error("validate", error));
+        }
 
         let named = Self::named_trim_files(&source);
         let (trim_sources, skipped_outputs) = if in_place || output.is_some() {
@@ -810,6 +834,29 @@ impl CliApp {
             Self::trim_success_report(summary, state)
         };
         self.finish("trim", report)
+    }
+
+    /// Every `--select` pattern MUST pick a ROM inside an archive. A lone input that yields
+    /// nothing is refused here as it would be without the flag.
+    fn require_select_reached(
+        select: &[String],
+        inputs: &[PathBuf],
+        trim_sources: &[TrimSource],
+        selection: TrimSelection,
+    ) -> Result<()> {
+        let Some(first) = inputs.first().filter(|_| !select.is_empty()) else {
+            return Ok(());
+        };
+        if !selection.opened_archive {
+            return Err(source_resolution::select_without_archive(
+                "--select", first, false,
+            ));
+        }
+        selection.matcher.ensure_all_matched()?;
+        if trim_sources.is_empty() && inputs.len() == 1 && first.is_file() {
+            return Err(Self::unsupported_trim_input_error(first));
+        }
+        Ok(())
     }
 
     /// Unreadable named inputs must fail up front: collection would otherwise count

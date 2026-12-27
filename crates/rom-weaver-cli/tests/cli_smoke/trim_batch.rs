@@ -4177,3 +4177,104 @@ fn trim_in_place_repack_keeps_the_archive_mode_and_symlink() {
         ["game.gba", "game.zip", "link.zip", "out"]
     );
 }
+
+/// `two.zip` holding `a.gba` and `b.gba`, both padded to trim.
+fn two_rom_archive(temp: &TempDir) -> PathBuf {
+    let inputs = temp.child("inputs");
+    fs::create_dir(inputs.path()).expect("inputs folder");
+    let archive = temp.child("two.zip").path().to_path_buf();
+    for name in ["a.gba", "b.gba"] {
+        fs::write(
+            inputs.path().join(name),
+            build_test_padded_rom(0x3456, 0x4000, 0x00),
+        )
+        .expect("ROM fixture");
+    }
+    command_stdout(
+        &[
+            "compress",
+            path_str(&inputs.path().join("a.gba")),
+            path_str(&inputs.path().join("b.gba")),
+            "-o",
+            path_str(&archive),
+        ],
+        0,
+    );
+    archive
+}
+
+#[test]
+fn trim_select_picks_the_rom_inside_an_archive() {
+    let temp = setup_temp_dir();
+    let archive = two_rom_archive(&temp);
+
+    let report = run_single_json_event(
+        &["trim", path_str(&archive), "--select", "b.gba", "--json"],
+        0,
+    );
+
+    assert_eq!(report["details"]["trimmed"], 1, "{report}");
+    assert!(temp.child("b.trim.gba").path().exists());
+    assert!(!temp.child("a.trim.gba").path().exists());
+}
+
+#[test]
+fn trim_select_in_place_trims_one_rom_and_keeps_the_other() {
+    let temp = setup_temp_dir();
+    let archive = two_rom_archive(&temp);
+
+    run_single_json_event(
+        &[
+            "trim",
+            path_str(&archive),
+            "-s",
+            "b.gba",
+            "--in-place",
+            // The other ROM is rewritten too, which the repack asks about.
+            "--yes",
+            "--json",
+        ],
+        0,
+    );
+
+    let files = archive_files(&archive, temp.child("unpacked").path());
+    let sizes = files
+        .iter()
+        .map(|(name, bytes)| (name.display().to_string(), bytes.len()))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        sizes,
+        [("a.gba".to_string(), 0x4000), ("b.gba".to_string(), 0x3456)]
+    );
+}
+
+#[test]
+fn trim_select_that_picks_nothing_writes_nothing() {
+    let temp = setup_temp_dir();
+    let archive = two_rom_archive(&temp);
+    let loose = temp.child("loose.gba");
+    fs::write(loose.path(), build_test_padded_rom(0x3456, 0x4000, 0x00)).expect("ROM fixture");
+
+    for (args, message) in [
+        (
+            vec![path_str(&archive), "--select", "c.gba"],
+            "requested selections were not found: c.gba",
+        ),
+        (
+            vec![path_str(loose.path()), "--select", "*.gba"],
+            "is not one",
+        ),
+        (
+            vec![path_str(&archive), "--select", "b.gba", "--no-extract"],
+            "--no-extract opens none",
+        ),
+    ] {
+        let args = [vec!["trim"], args, vec!["--json"]].concat();
+        let report = run_single_json_event(&args, 1);
+        let label = report["label"].as_str().expect("label");
+        assert!(label.contains(message), "{args:?}: {label}");
+    }
+    for output in ["a.trim.gba", "b.trim.gba", "loose.trim.gba"] {
+        assert!(!temp.child(output).path().exists(), "{output}");
+    }
+}

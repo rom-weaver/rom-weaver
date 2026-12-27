@@ -123,6 +123,18 @@ XISO trimming does not support this operation."
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
+            short = 's',
+            long,
+            value_name = "GLOB",
+            help = SELECT_HELP
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub select: Vec<String>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
             long = "revert-marker",
             visible_alias = "reversible",
             conflicts_with = "revert",
