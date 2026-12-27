@@ -1556,6 +1556,28 @@ describe("SaveEditor", () => {
       expect(screen.getByRole("alert").textContent).toMatch(/save state/i);
     });
 
+    it("stops asking once the edited copy is downloaded, and asks again after another edit", async () => {
+      setSaveFields.mockResolvedValueOnce({
+        output: { dispose: vi.fn(), fileName: "edited.sav", path: "/work/edited.sav", saveAs: vi.fn(), size: 2 },
+      });
+      render(<SaveEditor onSessionChange={vi.fn()} />);
+      await chooseFile();
+      edit();
+      fireEvent.click(screen.getByRole("button", { name: "Write edited copy" }));
+      await screen.findByRole("button", { name: "Download edited copy" });
+      await waitFor(() => expect(nameBox()?.disabled).toBe(false));
+
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "BRO" } });
+      fireEvent.click(screen.getByRole("button", { name: "Remove save" }));
+      expect(question()).toBeTruthy();
+      fireEvent.click(within(question() as HTMLElement).getByRole("button", { name: "Keep editing" }));
+
+      edit();
+      pickFile("other.sav");
+      expect(question()).toBeNull();
+      expect(await screen.findByText("other.sav")).toBeTruthy();
+    });
+
     it("counts a value that is not valid yet as an edit", async () => {
       render(<SaveEditor onSessionChange={vi.fn()} />);
       await chooseFile();

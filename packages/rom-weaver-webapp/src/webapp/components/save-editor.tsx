@@ -48,7 +48,13 @@ import { type FieldErrors, groupFields, isReadOnly, SaveFieldsStep, validateSave
 import { resolveSaveNaming, SaveOutputStep } from "./save-editor-output.tsx";
 import { gameIdOf, SaveSourceCard, SaveSourcePicker } from "./save-editor-source.tsx";
 import { profileFitsSaveSize } from "./save-platform.ts";
-import { useDiscardGuard, useRequestedProfile, useResetSnapshot, undoResetAction } from "./save-editor-state.ts";
+import {
+  savedByDownload,
+  useDiscardGuard,
+  useRequestedProfile,
+  useResetSnapshot,
+  undoResetAction,
+} from "./save-editor-state.ts";
 import { useSaveDownload, type SaveCompression } from "../use-save-download.ts";
 import {
   isMissingChoice,
@@ -309,6 +315,8 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   const [replacementSram, setReplacementSram] = useState<Uint8Array | null>(null);
   const [pendingReplacement, setPendingReplacement] = useState(false);
   const [undoAvailable, setUndoAvailable] = useState(false);
+  /* The edits that were last saved. Leaving them behind loses nothing, so nothing asks about them. */
+  const [savedEdits, setSavedEdits] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [profiles, setProfiles] = useState<SaveGameDefinition[] | null>(null);
@@ -396,6 +404,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     setError("");
     setProfiles(null);
     setSelectedProfile("");
+    setSavedEdits("");
     forgetReset();
   }, [clearOutput, forgetReset]);
   useEffect(() => {
@@ -434,6 +443,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       setDocument(result.document);
       setValues(nextValues);
       setOriginalValues(nextValues);
+      setSavedEdits("");
       forgetReset();
       setPreview(null);
       setSelectedSlot(groupFields(result.document.fields)[0]?.id ?? "");
@@ -560,8 +570,10 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   };
   const isChanged = (field: SaveField) => isFieldChanged(field, values, originalValues);
   const pendingChanges = getPendingChanges(document, values, originalValues);
+  const assignments = pendingChanges.map(({ field, next }) => formatAssignment(field, saveValueToText(next)));
+  const edits = assignments.join("\n");
   const hasErrors = Object.values(errors).some(Boolean);
-  const discard = useDiscardGuard(pendingChanges.length > 0 || hasErrors);
+  const discard = useDiscardGuard(edits, savedEdits, hasErrors);
   /** Opens another file in place of the open save. A save state cannot be opened, so it leaves edits alone. */
   const replaceSource = (file: File) => {
     if (discard.hasEdits && EMULATOR_SAVE_STATE_EXTENSION.test(file.name)) {
@@ -577,7 +589,6 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     clearOutput();
     setPreview(null);
   });
-  const assignments = pendingChanges.map(({ field, next }) => formatAssignment(field, saveValueToText(next)));
   const { hasNothingToWrite, isTestBlocked, isWriteBlocked } = getActionBlocks({
     busy,
     document,
@@ -634,6 +645,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       setOutput(result.output);
       if (publishNow) {
         await publish(result.output);
+        setSavedEdits(savedByDownload(edits));
       }
       return result.output;
     } catch (cause) {
@@ -686,6 +698,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     setError("");
     try {
       await publish(output);
+      setSavedEdits(savedByDownload(edits));
     } catch (cause) {
       failRequest(request, cause);
     } finally {
@@ -698,6 +711,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     try {
       await download(output);
       setDownloaded(true);
+      setSavedEdits(savedByDownload(edits));
     } catch (cause) {
       setError(getErrorMessage(cause));
     } finally {
@@ -748,6 +762,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       setSaves((current) => current.map((record) => (record.gameId === replaced.gameId ? replaced : record)));
       setReplacementSram(bytes);
       setUndoAvailable(true);
+      setSavedEdits(edits);
       setPendingReplacement(false);
     } catch (cause) {
       setError(getErrorMessage(cause));
@@ -763,6 +778,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       setSaves((current) => current.map((record) => (record.gameId === restored.gameId ? restored : record)));
       setUndoAvailable(false);
       setReplacementSram(null);
+      setSavedEdits("");
     } catch (cause) {
       setError(getErrorMessage(cause));
     } finally {
