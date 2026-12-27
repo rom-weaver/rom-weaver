@@ -3693,6 +3693,12 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "The system of this ROM was not identified. Identify its game or choose a system below.",
   }),
   "ui.cheats.choseByHand": msg({ id: "ui.cheats.choseByHand", message: "You chose {platform} by hand." }),
+  "ui.cheats.changeGameTitle": msg({ id: "ui.cheats.changeGameTitle", message: "Remove the added cheats?" }),
+  "ui.cheats.changeGameBody": msg({
+    id: "ui.cheats.changeGameBody",
+    message: "Choosing another game removes the cheats that you added from this one. Codes that you typed stay.",
+  }),
+  "ui.cheats.changeGameConfirm": msg({ id: "ui.cheats.changeGameConfirm", message: "Change game" }),
   "ui.cheats.changeSystem": msg({ id: "ui.cheats.changeSystem", message: "Change system" }),
   "ui.cheats.needRom": msg({
     id: "ui.cheats.needRom",
@@ -4030,6 +4036,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.editor.testInRom": msg({ id: "ui.saves.editor.testInRom", message: "Test save in ROM" }),
   "ui.saves.editor.chooseRomTest": msg({ id: "ui.saves.editor.chooseRomTest", message: "Choose ROM and test" }),
   "ui.saves.editor.resetAll": msg({ id: "ui.saves.editor.resetAll", message: "Reset all" }),
+  "ui.saves.editor.discardTitle": msg({ id: "ui.saves.editor.discardTitle", message: "Discard your edits?" }),
+  "ui.saves.editor.discardBody": msg({
+    id: "ui.saves.editor.discardBody",
+    message: "If you continue, the edits that you made to this save are removed from this page.",
+  }),
   "ui.saves.editor.undoReset": msg({ id: "ui.saves.editor.undoReset", message: "Undo reset" }),
   "ui.saves.editor.preview": msg({ id: "ui.saves.editor.preview", message: "Preview changes" }),
   "ui.saves.editor.replaceSram": msg({

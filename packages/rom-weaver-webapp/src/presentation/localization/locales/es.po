@@ -1675,6 +1675,11 @@ msgstr "Cambia el formato o el tamaño de una partida, y une o divide partidas d
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.cheats.changeGameConfirm"
+msgstr "Cambiar de juego"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.noteEditSave"
 msgstr "Cambia nombres, dinero, objetos y más."
 
@@ -2152,6 +2157,11 @@ msgstr "Elige si se incluye la ROM en un weave compartido. El tipo de compresió
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsRom"
 msgstr "Elige tu ROM original"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.cheats.changeGameBody"
+msgstr "Si eliges otro juego, se quitan los trucos que añadiste de este. Los códigos que escribiste se conservan."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2977,6 +2987,11 @@ msgstr "Descartar cambios"
 #: src/presentation/localization/messages.ts
 msgid "ui.confirm.discardTitle"
 msgstr "¿Descartar los cambios de los ajustes?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.discardTitle"
+msgstr "¿Descartar tus cambios?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4152,6 +4167,11 @@ msgstr "Identificando…"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.zipDownloadHint"
 msgstr "Si no se descargó, selecciona este botón"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.discardBody"
+msgstr "Si continúas, los cambios que hiciste en esta partida se quitan de esta página."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6537,6 +6557,11 @@ msgstr "Eliminar entrada de ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.removeSave"
 msgstr "Quitar partida"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.cheats.changeGameTitle"
+msgstr "¿Quitar los trucos añadidos?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

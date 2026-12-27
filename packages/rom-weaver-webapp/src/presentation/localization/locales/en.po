@@ -1675,6 +1675,11 @@ msgstr "Change a save's file format or size, and join or split Nintendo 64 saves
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.cheats.changeGameConfirm"
+msgstr "Change game"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.noteEditSave"
 msgstr "Change names, money, items, and more."
 
@@ -2152,6 +2157,11 @@ msgstr "Choose whether to include the ROM in a shared weave. The Compression typ
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsRom"
 msgstr "Choose your original ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.cheats.changeGameBody"
+msgstr "Choosing another game removes the cheats that you added from this one. Codes that you typed stay."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2977,6 +2987,11 @@ msgstr "Discard changes"
 #: src/presentation/localization/messages.ts
 msgid "ui.confirm.discardTitle"
 msgstr "Discard settings changes?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.discardTitle"
+msgstr "Discard your edits?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4152,6 +4167,11 @@ msgstr "Identifying…"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.zipDownloadHint"
 msgstr "If it did not download, select this button"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.discardBody"
+msgstr "If you continue, the edits that you made to this save are removed from this page."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6537,6 +6557,11 @@ msgstr "Remove ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.removeSave"
 msgstr "Remove save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.cheats.changeGameTitle"
+msgstr "Remove the added cheats?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
