@@ -4,7 +4,8 @@
 use rom_weaver_core::ProgressEvent;
 use serde_json::{Map, Value};
 
-use super::{Surface, humanize_bytes};
+use super::{Surface, human_error_text, humanize_bytes};
+use crate::compress_trim_batch::{trim_failure_parts, trim_failure_summary};
 
 #[derive(Default)]
 pub(super) struct OutputSelection {
@@ -754,7 +755,36 @@ fn render_container(surface: &Surface, event: &ProgressEvent, container: &Value)
     surface.rows(&rows);
 }
 
+/// One `error: PATH: reason` line per file a trim run could not process, then a count for a batch.
+/// `None` when the run stopped before it reached the files.
+pub(super) fn trim_failure_lines(event: &ProgressEvent) -> Option<Vec<String>> {
+    if event.command != "trim" {
+        return None;
+    }
+    let details = event.details.as_ref()?;
+    let failures = details.get("failures")?.as_array()?;
+    let mut lines: Vec<String> = failures
+        .iter()
+        .map(|failure| {
+            let (subject, message) = trim_failure_parts(failure);
+            format!("error: {subject}: {}", human_error_text(message))
+        })
+        .collect();
+    lines.extend(trim_failure_summary(details));
+    Some(lines)
+}
+
 fn render_no_write(surface: &Surface, event: &ProgressEvent) {
+    // The warning already names every output that was kept.
+    let kept_outputs = event
+        .details
+        .as_ref()
+        .is_some_and(|details| details.get("kept_outputs").is_some());
+    if kept_outputs {
+        return surface
+            .diagnostics()
+            .line(&format!("{}: no files written", event.command));
+    }
     surface
         .diagnostics()
         .line(&format!("{}: {}", event.command, event.label));
