@@ -219,6 +219,7 @@ export const renderRomInputRow = (
   const fileEntries = buildDiscFileEntries(romInput, romBytes, hasDiscSheet);
   const pendingGroups = buildPendingChecksumGroups(romInput, romBytes, localizer);
   const expected = buildExpectedChecks(deps);
+  const matchedTitle = !staging && identification?.status === "matched" ? identification : undefined;
   return {
     card: {
       extract: {
@@ -228,8 +229,8 @@ export const renderRomInputRow = (
         parentCompressions: romInput.archivePathEntries,
         timing: TIMING_LABEL(romInput.decompressionTimeMs),
       },
-      displayName: !staging && identification?.status === "matched" ? identification.name : undefined,
-      identified: !staging && identification?.status === "matched",
+      displayName: matchedTitle?.name,
+      identified: !!matchedTitle,
       meta: renderRomCardMeta({
         identificationStatus: romInput.info.identificationStatus,
         localizer,

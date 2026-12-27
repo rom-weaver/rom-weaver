@@ -29,6 +29,54 @@ import { checkInputBasisLabel, IdentifiedCheckTitle } from "./apply-patch-chain-
 import { type RomCheckActuals, matchInputCheck, checkErrorMessage } from "./apply-patch-input-checks.ts";
 import { EditableCheckRow } from "./apply-patch-check-row.tsx";
 
+type VerificationRows = readonly { label: string; value: string }[];
+
+/** Short values on both sides (a CRC32 and a size at most) let the two groups sit in columns. */
+const fitsTwoColumns = (inputRows: VerificationRows, outputRows: VerificationRows) =>
+  inputRows.length > 0 &&
+  outputRows.length > 0 &&
+  [...inputRows, ...outputRows].every((row) => String(row.value).length < 16);
+
+const resolveDrawerVerdict = (item: PatchStackItemState, disabled: boolean | undefined, userMismatch: boolean) => ({
+  bad: !disabled && (item.validationState === "invalid" || userMismatch),
+  ok: !disabled && item.validationState === "valid" && !userMismatch,
+});
+
+const ChainChipReadout = ({ chip, index }: { chip: { text: string; warn?: boolean }; index: number }) => (
+  <span id={`rom-weaver-patch-chain-chip-${index}`}>
+    {chip.warn ? "⚠ " : ""}
+    {chip.text}
+  </span>
+);
+
+/** The checks another card already declares for this patch's input state, as read-only evidence. */
+const SharedInputChecks = ({
+  checks,
+  disabled,
+  index,
+  label,
+}: {
+  checks?: ParsedWeaveChecks;
+  disabled?: boolean;
+  index: number;
+  label: string;
+}) => {
+  const localizer = useUiLocalizer();
+  const rows = weaveCheckRows(checks);
+  if (!rows.length) return null;
+  return (
+    <div className="ck-group" id={`rom-weaver-patch-shared-input-checks-${index}`}>
+      <div className="ck-group-head">
+        <span>{localizer.message("ui.patchChecks.sharedInput", { input: label })}</span>
+      </div>
+      <IdentifiedCheckTitle checks={checks} enabled={!disabled} />
+      {rows.map((row) => (
+        <ChecksumRow key={`shared:${row.label}:${row.value}`} label={row.label} value={row.value} />
+      ))}
+    </div>
+  );
+};
+
 const PatchChecksDrawer = ({
   basisChoice,
   chainChip,
@@ -197,16 +245,9 @@ const PatchChecksDrawer = ({
   // the check describes).
   const userMismatch = sides.some((entry) => entry.editableFields.some((field) => entry.markFor(field) === "bad"));
   const verifying = !disabled && item.validationState === "verifying";
-  const bad = !disabled && (item.validationState === "invalid" || userMismatch);
-  const ok = !disabled && item.validationState === "valid" && !userMismatch;
-  const match = ok ? { label: null, ok: true } : bad ? { label: null, ok: false } : undefined;
+  const { bad, ok } = resolveDrawerVerdict(item, disabled, userMismatch);
   const hasBuiltIn = !!(inputRows.length || outputRows.length);
-  const sharedInputRows = weaveCheckRows(sharedInputChecks);
-  const compact =
-    !hasUserChecks &&
-    inputRows.length > 0 &&
-    outputRows.length > 0 &&
-    [...inputRows, ...outputRows].every((row) => String(row.value).length < 16);
+  const compact = !hasUserChecks && fitsTwoColumns(inputRows, outputRows);
   return (
     <ChecksumList
       action={ok ? <PreflightSuccess basis={preflightBasisFor(item)} /> : undefined}
@@ -215,16 +256,9 @@ const PatchChecksDrawer = ({
       defaultOpen={hasBuiltIn || hasUserChecks}
       integrated={integrated}
       label={localizer.message("ui.patch.checks")}
-      match={ok ? undefined : match}
+      match={bad ? { label: null, ok: false } : undefined}
       summary={patchType ? <DrawerReadout>{patchType}</DrawerReadout> : undefined}
-      sublabel={
-        !(disabled || verifying) && chainChip ? (
-          <span id={`rom-weaver-patch-chain-chip-${index}`}>
-            {chainChip.warn ? "⚠ " : ""}
-            {chainChip.text}
-          </span>
-        ) : undefined
-      }
+      sublabel={!(disabled || verifying) && chainChip ? <ChainChipReadout chip={chainChip} index={index} /> : undefined}
       timing={disabled ? undefined : CHECKSUM_TIMING_LABEL(item.checksumTiming, localizer.message("ui.patch.checks"))}
       verifying={verifying}
     >
@@ -318,16 +352,8 @@ const PatchChecksDrawer = ({
           </Fragment>
         );
       })}
-      {sharedInputRows.length && sharedInputLabel ? (
-        <div className="ck-group" id={`rom-weaver-patch-shared-input-checks-${index}`}>
-          <div className="ck-group-head">
-            <span>{localizer.message("ui.patchChecks.sharedInput", { input: sharedInputLabel })}</span>
-          </div>
-          <IdentifiedCheckTitle checks={sharedInputChecks} enabled={!disabled} />
-          {sharedInputRows.map((row) => (
-            <ChecksumRow key={`shared:${row.label}:${row.value}`} label={row.label} value={row.value} />
-          ))}
-        </div>
+      {sharedInputLabel ? (
+        <SharedInputChecks checks={sharedInputChecks} disabled={disabled} index={index} label={sharedInputLabel} />
       ) : null}
       {outputCheckHint ? (
         <p className="patch-off-note" id={`rom-weaver-patch-output-check-hint-${index}`}>

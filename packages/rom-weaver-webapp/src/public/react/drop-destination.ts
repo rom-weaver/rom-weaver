@@ -114,6 +114,13 @@ const classifyDropEntry = (entry: DropEntry): DropFileKind => {
   return isSaveFileName(entry.name) ? "save" : "unknown";
 };
 
+const NON_ROM_COUNT_FIELDS = {
+  backup: "backups",
+  patch: "patches",
+  save: "saves",
+  unknown: "unknown",
+} as const satisfies Record<Exclude<DropFileKind, "rom">, keyof DropCounts>;
+
 /**
  * Count a drop by kind. A disc dropped as a cue/gdi sheet with its track files
  * is one ROM, so `.bin`/`.raw` tracks stop counting once a sheet is present.
@@ -134,15 +141,15 @@ const countDropEntries = (entries: readonly DropEntry[]): DropCounts => {
   for (const entry of entries) {
     if (entry.weave || isWeaveFileName(entry.name)) counts.weaves += 1;
     const kind = classifyDropEntry(entry);
-    if (kind === "backup") counts.backups += 1;
-    else if (kind === "patch") counts.patches += 1;
-    else if (kind === "save") counts.saves += 1;
-    else if (kind === "unknown") counts.unknown += 1;
-    else if (!(hasSheet && TRACK_NAME.test(entry.name) && !isArchiveFileName(entry.name))) {
-      counts.roms += 1;
-      romNames.push(baseName(entry.name));
+    if (kind !== "rom") {
+      counts[NON_ROM_COUNT_FIELDS[kind]] += 1;
+      continue;
     }
-    if (kind === "rom" && !entry.archiveBucket && isArchiveFileName(entry.name)) counts.unlistedArchives += 1;
+    const isArchive = isArchiveFileName(entry.name);
+    if (isArchive && !entry.archiveBucket) counts.unlistedArchives += 1;
+    if (hasSheet && TRACK_NAME.test(entry.name) && !isArchive) continue;
+    counts.roms += 1;
+    romNames.push(baseName(entry.name));
   }
   counts.discSet = isDiscSet(romNames);
   logger.trace("counted dropped entries", { ...counts, names: entries.map((entry) => entry.name) });

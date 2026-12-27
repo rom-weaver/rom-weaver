@@ -6,6 +6,105 @@ import { join } from "./components/ds/cx.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 import { checkErrorMessage } from "./apply-patch-input-checks.ts";
 
+/** Whether the committed value matches the real ROM. */
+const CheckMark = ({ mark }: { mark?: "bad" | "ok" }) => {
+  const localizer = useUiLocalizer();
+  if (!mark) return null;
+  const text = localizer.message(mark === "ok" ? "ui.patch.matchesRom" : "ui.patch.doesNotMatchRom");
+  return (
+    <span className={`ck-mark ${mark}`} title={text}>
+      {mark === "ok" ? <Check aria-hidden="true" /> : <X aria-hidden="true" />}
+      <span className="sr-only">{text}</span>
+    </span>
+  );
+};
+
+/** The value at rest: plain text that opens the real field when pressed. */
+const CheckValueButton = ({
+  describedBy,
+  error,
+  id,
+  label,
+  onOpen,
+  value,
+}: {
+  describedBy?: string;
+  error?: string;
+  id: string;
+  label: string;
+  onOpen: () => void;
+  value: string;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <button
+      aria-describedby={describedBy}
+      // The name ends with the shown value so it holds the button's visible text.
+      aria-label={`${localizer.message("ui.patch.editCheck", { check: label })}${value ? `: ${value}` : ""}`}
+      className="ck-open mono"
+      /* Derived from the field's own id so either state of the row is addressable. */
+      id={`${id}-open`}
+      onClick={onOpen}
+      title={error ?? value}
+      type="button"
+    >
+      <span className={join("ck-v", value.length >= FIT_VALUE_MIN_CHARS && "ck-fit")}>{value}</span>
+    </button>
+  );
+};
+
+/** The row's message: a blocking error, or a note that leaves the value usable. */
+const CheckNote = ({
+  error,
+  errorId,
+  warnId,
+  warning,
+}: {
+  error?: string;
+  errorId: string;
+  warnId: string;
+  warning?: string;
+}) => {
+  if (error !== undefined) {
+    return (
+      <p className="ck-err" id={errorId}>
+        {error}
+      </p>
+    );
+  }
+  return warning ? (
+    <p className="ck-warn" id={warnId}>
+      {warning}
+    </p>
+  ) : null;
+};
+
+/** Moves focus into the field when it mounts for an "Add check" or because the user opened it. */
+const useFieldFocusHandoff = (focusOnMount: boolean | undefined) => {
+  /* The ref callback is a fresh identity every render, so React detaches and
+     reattaches it each time. Without this latch the handoff would re-focus on
+     every render, and two freshly added rows would then trade focus forever -
+     each steal blurs the other, and the blur commits, which renders again. */
+  const handedOff = useRef(false);
+  if (!focusOnMount) handedOff.current = false;
+  /* One-shot: the field mounted because the user just opened it, so it takes focus
+     once. Separate from the `focusOnMount` latch above so opening a row by hand
+     never re-arms the add-a-check handoff. */
+  const openedByUserRef = useRef(false);
+  const fieldRef = (element: HTMLInputElement | null) => {
+    if (!element) return;
+    if (openedByUserRef.current) {
+      openedByUserRef.current = false;
+      element.focus();
+      return;
+    }
+    if (!focusOnMount || handedOff.current) return;
+    handedOff.current = true;
+    element.focus();
+  };
+  return { fieldRef, openedByUserRef };
+};
+
 /** An editable expected-check field (user-specified, not built into the patch):
  * commits on blur, removable via the trailing X. A malformed value shows an
  * inline error; a well-formed value that was compared to the real ROM shows a
@@ -54,23 +153,16 @@ const EditableCheckRow = ({
   const localizer = useUiLocalizer();
   const errorId = `${id}-err`;
   const warnId = `${id}-warn`;
-  const describedBy = invalid ? errorId : warning ? warnId : undefined;
-  /* The ref callback is a fresh identity every render, so React detaches and
-     reattaches it each time. Without this latch the handoff would re-focus on
-     every render, and two freshly added rows would then trade focus forever -
-     each steal blurs the other, and the blur commits, which renders again. */
-  const handedOff = useRef(false);
-  if (!focusOnMount) handedOff.current = false;
-  /* One-shot: the field mounted because the user just opened it, so it takes focus
-     once. Separate from the `focusOnMount` latch above so opening a row by hand
-     never re-arms the add-a-check handoff. */
-  const openedByUser = useRef(false);
+  const warnedId = warning ? warnId : undefined;
+  const describedBy = invalid ? errorId : warnedId;
+  const { fieldRef, openedByUserRef } = useFieldFocusHandoff(focusOnMount);
   /* An empty row has no value to display, so it opens as a field either way. */
   const [editing, setEditing] = useState(!!focusOnMount || !value);
   /* A malformed value keeps its field no matter what: collapsing to text would hide
      both the `aria-invalid` state and the only means of correcting it. */
   const showField = editing || invalid;
   const label = CHECK_LABELS[field];
+  const error = invalid ? checkErrorMessage(field, localizer) : undefined;
   return (
     <div
       className={join(
@@ -111,52 +203,27 @@ const EditableCheckRow = ({
               event.currentTarget.blur();
             }
           }}
-          ref={(element) => {
-            if (!element) return;
-            if (openedByUser.current) {
-              openedByUser.current = false;
-              element.focus();
-              return;
-            }
-            if (!focusOnMount || handedOff.current) return;
-            handedOff.current = true;
-            element.focus();
-          }}
+          ref={fieldRef}
           spellCheck={false}
-          title={invalid ? checkErrorMessage(field, localizer) : value || undefined}
+          title={error ?? (value || undefined)}
           type="text"
         />
       ) : (
-        <button
-          aria-describedby={describedBy}
-          // The name ends with the shown value so it holds the button's visible text.
-          aria-label={`${localizer.message("ui.patch.editCheck", { check: label })}${value ? `: ${value}` : ""}`}
-          className="ck-open mono"
-          /* Derived from the field's own id so either state of the row is addressable. */
-          id={`${id}-open`}
-          onClick={() => {
-            openedByUser.current = true;
+        <CheckValueButton
+          describedBy={describedBy}
+          error={error}
+          id={id}
+          label={label}
+          onOpen={() => {
+            openedByUserRef.current = true;
             setEditing(true);
             onOpen?.();
           }}
-          title={invalid ? checkErrorMessage(field, localizer) : value}
-          type="button"
-        >
-          <span className={join("ck-v", value.length >= FIT_VALUE_MIN_CHARS && "ck-fit")}>{value}</span>
-        </button>
+          value={value}
+        />
       )}
       <span className="vrow-tail">
-        {mark && !invalid ? (
-          <span
-            className={`ck-mark ${mark}`}
-            title={localizer.message(mark === "ok" ? "ui.patch.matchesRom" : "ui.patch.doesNotMatchRom")}
-          >
-            {mark === "ok" ? <Check aria-hidden="true" /> : <X aria-hidden="true" />}
-            <span className="sr-only">
-              {localizer.message(mark === "ok" ? "ui.patch.matchesRom" : "ui.patch.doesNotMatchRom")}
-            </span>
-          </span>
-        ) : null}
+        {invalid ? null : <CheckMark mark={mark} />}
         <button
           aria-label={localizer.message("ui.patch.removeCheck", { check: CHECK_LABELS[field] })}
           className="ck-remove"
@@ -166,15 +233,7 @@ const EditableCheckRow = ({
           <X aria-hidden="true" />
         </button>
       </span>
-      {invalid ? (
-        <p className="ck-err" id={errorId}>
-          {checkErrorMessage(field, localizer)}
-        </p>
-      ) : warning ? (
-        <p className="ck-warn" id={warnId}>
-          {warning}
-        </p>
-      ) : null}
+      <CheckNote error={error} errorId={errorId} warnId={warnId} warning={warning} />
     </div>
   );
 };

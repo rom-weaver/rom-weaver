@@ -78,6 +78,23 @@ const KeptRomsPanel = ({
       if (mountedRef.current) setBusy(false);
     }
   };
+  const playRom = (rom: KeptRom, play: NonNullable<typeof onPlay>) =>
+    run(async () => {
+      const controller = new AbortController();
+      playbackAbortRef.current = controller;
+      const parentSignal = onPlayStart?.();
+      const signal = parentSignal ? AbortSignal.any([controller.signal, parentSignal]) : controller.signal;
+      let source: KeptRomPlayback | undefined;
+      let accepted = false;
+      try {
+        source = await readKeptRom(rom.gameId, signal);
+        if (signal.aborted) return;
+        accepted = (await play(source)) !== false;
+      } finally {
+        if (!accepted) await source?.dispose().catch(() => undefined);
+        if (playbackAbortRef.current === controller) playbackAbortRef.current = null;
+      }
+    });
   const titleId = onPlay ? "test-kept-roms-title" : "storage-kept-roms-title";
   return (
     <section aria-labelledby={titleId} aria-busy={busy} className="emulator-saves-panel">
@@ -128,26 +145,7 @@ const KeptRomsPanel = ({
                     className="btn slim ghost"
                     disabled={disabled || busy || rom.status !== "ready"}
                     type="button"
-                    onClick={() =>
-                      void run(async () => {
-                        const controller = new AbortController();
-                        playbackAbortRef.current = controller;
-                        const parentSignal = onPlayStart?.();
-                        const signal = parentSignal
-                          ? AbortSignal.any([controller.signal, parentSignal])
-                          : controller.signal;
-                        let source: KeptRomPlayback | undefined;
-                        let accepted = false;
-                        try {
-                          source = await readKeptRom(rom.gameId, signal);
-                          if (signal.aborted) return;
-                          accepted = (await onPlay(source)) !== false;
-                        } finally {
-                          if (!accepted) await source?.dispose().catch(() => undefined);
-                          if (playbackAbortRef.current === controller) playbackAbortRef.current = null;
-                        }
-                      })
-                    }
+                    onClick={() => void playRom(rom, onPlay)}
                   >
                     {localizer.message("ui.keptRoms.play")}
                   </button>
