@@ -302,10 +302,11 @@ describe("the workbench shell", () => {
 
   it("leads with the docs and Find when a docs address is missing", async () => {
     window.history.replaceState({}, "", "/docs/nope-page");
+    expect(window.location.pathname).toBe("/docs/nope-page");
     const { container } = await renderRoot({ notFound: true });
 
-    // The docs variant is chosen in an effect, after the first paint.
-    await waitFor(() => expect(container.querySelector(".not-found-search")).not.toBeNull());
+    expect(window.location.pathname).toBe("/docs/nope-page");
+    expect(container.querySelector(".not-found-copy")?.textContent).toContain("This guide may have moved");
     const actions = [...container.querySelectorAll(".not-found-actions > *")].map((action) => action.textContent);
     expect(actions[0]).toBe("Browse docs");
     expect(actions[1]).toBe("Search");
