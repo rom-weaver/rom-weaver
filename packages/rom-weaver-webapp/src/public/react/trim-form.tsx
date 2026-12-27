@@ -1,11 +1,9 @@
-import { Download, Scissors, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isCompressionFormat } from "../../lib/compression/container-format-registry.ts";
 import type { TrimMode } from "../../lib/trim/trim-output-name.ts";
 import { throwIfAborted } from "../../lib/errors.ts";
 import { emitTraceLog } from "../../lib/logging.ts";
 import type {
-  BrowserSaveDestination,
   BrowserTrimResult,
   CreateSettings,
   TrimWorkflow,
@@ -18,10 +16,9 @@ import { identifiedOutputBaseName, sameIdentification } from "../../presentation
 import type { TrimWorkflowSourceState } from "../../types/trim-workflow.ts";
 import { useCandidateSelection } from "./candidate-selection.tsx";
 import { buildOutputCompressionPanel } from "./components/ds/compress-panel.tsx";
-import { type FileProgressProps, Notice } from "./components/ds/feedback.tsx";
+import { Notice } from "./components/ds/feedback.tsx";
 import { InfoPopover } from "./components/ds/layout.tsx";
-import { StageStatus, stageBarValue, stagePercent, stageStatusLabel } from "./components/ds/staging-meta.tsx";
-import { OutputRunAction } from "./components/ds/workflow-output-step.tsx";
+import { StageStatus, stageBarValue } from "./components/ds/staging-meta.tsx";
 import { buildCompressPanel } from "./compress-options.ts";
 import { getFileInputAcceptAttributes } from "./file-input-accept";
 import { useInputSelectionHandler } from "./input-selection-handler.ts";
@@ -37,8 +34,17 @@ import {
   useRomWeaverAssetBaseUrl,
   useUiLocalizer,
 } from "./settings-context.tsx";
+import { createTrimAgentActions, describeTrimState } from "./trim-form-agent.ts";
+import {
+  createTrimCompressSource,
+  getRequestedOutputFormat,
+  getTrimReadiness,
+  getTrimSourceStaging,
+  resolveTrimMode,
+} from "./trim-form-state.ts";
 import { TrimPatchFormView, type TrimPatchFormViewModel } from "./trim-form-view.tsx";
 import { TrimModeToggle } from "./trim-mode-toggle.tsx";
+import { type CompletedTrimOutput, TrimOutputAction, TrimOutputInfo } from "./trim-output-action.tsx";
 import {
   getSourceExtension,
   getTrimOutputExtension,
@@ -83,18 +89,9 @@ import {
   useWorkflowProgressState,
 } from "./workflow-run-hooks.ts";
 import { deriveWorkflowRunTiming, useWorkflowRunLifecycle } from "./workflow-run-lifecycle.ts";
-import { describeAgentSource, useAgentWorkflow } from "../../webapp/agent/workflow-registry.ts";
+import { useAgentWorkflow } from "../../webapp/agent/workflow-registry.ts";
 
 type BrowserTrimWorkflow = InstanceType<typeof TrimWorkflow>;
-type CompletedTrimOutput = {
-  fileName: string;
-  inputSize?: number;
-  rawSize?: number;
-  /** A save has started, so the file is in the downloads where the browser allows it. */
-  saveStarted?: boolean;
-  saveAs: (destination?: BrowserSaveDestination) => Promise<void>;
-  size?: number;
-};
 type TrimMessagePlacement = "output" | "source";
 
 const TrimNotice = ({
@@ -115,6 +112,37 @@ const TrimNotice = ({
       {message}
     </Notice>
   ) : null;
+
+const TrimOutputNotice = ({
+  errorCode,
+  message,
+  onDismiss,
+  onRetry,
+  runKind,
+  runSummary,
+}: {
+  errorCode: string;
+  message: string;
+  onDismiss?: () => void;
+  onRetry: () => void;
+  runKind: ReturnType<typeof getTrimRunKind>;
+  runSummary: string;
+}) => (
+  <>
+    {runSummary ? (
+      <Notice id="trim-builder-run-summary" level={runKind === "unsupported" ? "warn" : "info"}>
+        {runSummary}
+      </Notice>
+    ) : null}
+    <TrimNotice
+      id="trim-builder-row-error-message"
+      level={errorCode === "AMBIGUOUS_SELECTION" ? "warn" : "error"}
+      message={message}
+      onRetry={onRetry}
+      onDismiss={onDismiss}
+    />
+  </>
+);
 
 const buildTrimSourceItems = ({
   checksumProps,
@@ -173,144 +201,6 @@ const buildTrimSourceItems = ({
       id: "trim-input-card",
     },
   ];
-};
-
-const TrimOutputAction = ({
-  busy,
-  completedOutput,
-  disabled,
-  mode,
-  onCancelProgress,
-  onDownload,
-  onRun,
-  progressProps,
-  progressStage,
-  queued,
-  sourceInputSize,
-  waitingProgressProps,
-}: {
-  busy: boolean;
-  completedOutput: CompletedTrimOutput | null;
-  disabled: boolean;
-  mode: TrimMode;
-  onCancelProgress: () => void;
-  onDownload: () => void;
-  onRun: () => void;
-  progressProps: FileProgressProps | null;
-  progressStage?: string;
-  queued: boolean;
-  sourceInputSize?: number;
-  waitingProgressProps: FileProgressProps | null;
-}) => (
-  <OutputRunAction
-    disabled={disabled}
-    download={
-      completedOutput
-        ? getCompletedDownloadMeta(
-            completedOutput.fileName,
-            completedOutput.size,
-            completedOutput.inputSize ?? sourceInputSize,
-            completedOutput.rawSize,
-            mode,
-          )
-        : undefined
-    }
-    finished={
-      completedOutput ? { fileName: completedOutput.fileName, saveStarted: completedOutput.saveStarted } : undefined
-    }
-    icon={
-      completedOutput ? (
-        <Download aria-hidden="true" />
-      ) : busy ? undefined : mode === "restore" ? (
-        <Undo2 aria-hidden="true" />
-      ) : (
-        <Scissors aria-hidden="true" />
-      )
-    }
-    id="trim-builder-button-run"
-    onClick={completedOutput ? onDownload : onRun}
-    progress={
-      queued
-        ? waitingProgressProps
-          ? {
-              ...waitingProgressProps,
-              cancelLabel: mode === "restore" ? "Cancel queued restore" : "Cancel queued trim",
-              onCancel: onCancelProgress,
-            }
-          : null
-        : busy && progressProps && progressStage !== "input"
-          ? {
-              ...progressProps,
-              cancelLabel: mode === "restore" ? "Cancel restore" : "Cancel trim",
-              onCancel: onCancelProgress,
-            }
-          : null
-    }
-  >
-    {mode === "restore" ? "Restore & download" : "Trim & download"}
-  </OutputRunAction>
-);
-
-const TrimOutputInfo = ({ restoreAvailable }: { restoreAvailable: boolean }) => (
-  <InfoPopover title="Output options">
-    <strong>Output</strong>
-    <ul>
-      <li>Set the filename without an extension - the format selector controls it.</li>
-      {restoreAvailable ? (
-        <>
-          <li>Trim removes trailing padding. Restore padding pads a trimmed ROM back to its full size.</li>
-          <li>
-            Trim appends a 12-byte revert marker that records the removed padding, so Restore padding can bring back the
-            original byte for byte.
-          </li>
-          <li>
-            Restore padding is selected for ROMs that are already trimmed. Only a ROM trimmed with a revert marker comes
-            back byte for byte; other padding is rebuilt as 0xFF up to a power-of-two size.
-          </li>
-        </>
-      ) : (
-        <>
-          <li>
-            Trimming removes unused space from the image. An Xbox XISO can't be restored afterwards, so keep the
-            original.
-          </li>
-          <li>Choose the raw extension to keep the trimmed bytes, or zip/7z to compress them.</li>
-        </>
-      )}
-    </ul>
-  </InfoPopover>
-);
-
-const getFiniteSize = (size?: number | null) => (typeof size === "number" && Number.isFinite(size) ? size : undefined);
-
-const getCompletedDownloadMeta = (
-  fileName: string,
-  size?: number | null,
-  inputSize?: number | null,
-  rawSize?: number | null,
-  mode: TrimMode = "trim",
-) => {
-  const outputSize = getFiniteSize(size);
-  const sourceSize = getFiniteSize(inputSize);
-  const trimmedSize = getFiniteSize(rawSize) ?? outputSize;
-  const rawSavedSize =
-    typeof sourceSize === "number" && typeof trimmedSize === "number" ? Math.max(0, sourceSize - trimmedSize) : 0;
-  const compressedSavedSize =
-    typeof outputSize === "number" && typeof trimmedSize === "number" ? Math.max(0, trimmedSize - outputSize) : 0;
-  const savedSize = [
-    rawSavedSize > 0 ? `${formatByteSize(rawSavedSize)} raw` : "",
-    compressedSavedSize > 0 ? `${formatByteSize(compressedSavedSize)} compressed` : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const unchanged = typeof sourceSize === "number" && sourceSize === trimmedSize && compressedSavedSize === 0;
-  let verb = unchanged ? "Already trimmed" : "Trimmed";
-  if (mode === "restore") verb = unchanged ? "Already padded" : "Restored";
-  return {
-    format: `${verb} .${getSourceExtension(fileName)}`,
-    savedSize: savedSize || undefined,
-    size: typeof outputSize === "number" ? formatByteSize(outputSize) : undefined,
-  };
 };
 
 const getProgressDetails = (event: WorkflowProgress): Record<string, unknown> =>
@@ -390,6 +280,20 @@ const downloadCompletedTrimOutput = async ({
   }
 };
 
+const assertTrimCandidateSelected = (trimWorkflow: BrowserTrimWorkflow) => {
+  if (trimWorkflow.getInput()?.status !== "ready" || !trimWorkflow.getInput()?.selectedCandidateId) {
+    throw new Error("Trim source requires candidate selection");
+  }
+};
+
+const toCompletedTrimOutput = (result: BrowserTrimResult): CompletedTrimOutput => ({
+  fileName: result.output.fileName,
+  inputSize: result.sizeSummary?.inputSize,
+  rawSize: result.sizeSummary?.rawSize,
+  saveAs: result.output.saveAs,
+  size: result.sizeSummary?.outputSize ?? result.output.size,
+});
+
 const setFallbackTrimInput = async ({
   source,
   sourceFileName,
@@ -456,11 +360,32 @@ const createTrimSourceNotice = ({
   />
 );
 
+/**
+ * Once a run started the file keeps the name it was produced with; a late identification still
+ * refreshes the card but must not rename the field away from the Download label.
+ */
+const useRunIdentifiedTitle = (liveTitle: string | null, isFrozen: boolean) => {
+  const frozenTitleRef = useRef<string | null>(null);
+  if (!isFrozen) frozenTitleRef.current = liveTitle;
+  return isFrozen ? frozenTitleRef.current : liveTitle;
+};
+
 type InternalTrimPatchFormProps = TrimPatchFormProps & {
   trimWorkflow?: typeof TrimWorkflow;
 };
 
 type PendingTrimDrop = ReturnType<typeof routeSingleRom>;
+
+const renderDropNotice = (routing: PendingTrimDrop | null, localizer: ReturnType<typeof useUiLocalizer>) => {
+  const message = routing ? getRomDropNotice(routing, localizer) : "";
+  return routing && message ? (
+    <Notice id="trim-builder-input-notice" level={getRomDropNoticeLevel(routing)}>
+      {message}
+    </Notice>
+  ) : null;
+};
+
+const formatRunTiming = (elapsedMs: number | null) => formatOptionalElapsedMs(elapsedMs ?? undefined);
 
 function TrimPatchForm(props: TrimPatchFormProps) {
   const internalProps = props as InternalTrimPatchFormProps;
@@ -523,8 +448,6 @@ function TrimPatchForm(props: TrimPatchFormProps) {
 
   const source = props.source === undefined ? internalSource : props.source;
   const settings = props.settings || internalSettings || providerSettings;
-  const dropNotice = dropNoticeRouting ? getRomDropNotice(dropNoticeRouting, localizer) : "";
-  const dropNoticeLevel = dropNoticeRouting ? getRomDropNoticeLevel(dropNoticeRouting) : "warn";
   const settingsLanguage = (settings as { language?: string }).language;
   const traceSettingsRef = useRef(settings);
   const onErrorRef = useRef(props.onError);
@@ -565,8 +488,7 @@ function TrimPatchForm(props: TrimPatchFormProps) {
     [setWorkflowMessage],
   );
   const restoreAvailable = sourceState?.restoreSupported === true;
-  const chosenMode = modeChoice && modeChoice.source === source ? modeChoice.mode : null;
-  const mode: TrimMode = restoreAvailable ? (chosenMode ?? (sourceState?.paddingTrimmed ? "restore" : "trim")) : "trim";
+  const mode = resolveTrimMode(sourceState, modeChoice, source);
   const createInitialProgress = useCallback(
     () =>
       createIndeterminateWorkflowProgress({
@@ -577,21 +499,27 @@ function TrimPatchForm(props: TrimPatchFormProps) {
     [mode],
   );
   const notifyError = useCallback((error: Error) => onErrorRef.current?.(error), []);
-  const uploadDisabled = !!props.disabled || busy;
-  const outputDisabled = !!props.disabled || busy;
-  const trimSourceReady = !!source && sourceState?.status === "ready";
-  const trimPreparationPending = sourceStaging || progress?.stage === "input" || (!!source && !sourceState);
-  const trimUnsupported = sourceState?.trimSupported === false;
-  // A click queued while the source stages is dropped once the support probe flags the input.
+  const formDisabled = !!props.disabled || busy;
   // Only a failure to load the ROM blocks a run. After a failed run, the next one is the retry.
   const sourceFailed = messagePlacement === "source" && !!message;
-  const trimQueueBlocked = sourceFailed || hasSourceQueueWarning(sourceState) || trimUnsupported;
-  const trimReady = trimSourceReady && !trimPreparationPending;
-  const actionDisabled =
-    !!props.disabled || trimQueued || !(busy || completedOutput || source) || (trimUnsupported && !busy);
+  const { actionDisabled, trimPreparationPending, trimQueueBlocked, trimReady, trimSourceEmpty } = getTrimReadiness({
+    busy,
+    disabled: !!props.disabled,
+    hasOutput: !!completedOutput,
+    progressStage: progress?.stage,
+    source,
+    sourceFailed,
+    sourceStaging,
+    sourceState,
+    trimQueued,
+  });
   const sourceFileName = getReactBinarySourceFileName(source, "ROM");
   const resolvedSourceFileName = sourceState?.fileName || sourceFileName;
-  const requestedConfiguredFormat = props.outputFormat ?? (outputFormatEdited ? internalOutputFormat : "");
+  const requestedConfiguredFormat = getRequestedOutputFormat({
+    configuredFormat: props.outputFormat,
+    isEdited: outputFormatEdited,
+    pickedFormat: internalOutputFormat,
+  });
   const { isOfferedOutputFormat, rawOutputFormat, resolvedOutputFormat, xisoInput } = resolveTrimOutputPlan({
     requestedFormat: requestedConfiguredFormat,
     settings,
@@ -599,12 +527,10 @@ function TrimPatchForm(props: TrimPatchFormProps) {
     sourceState,
   });
   const configuredOutputName = getCreateSettingsOutputName(props.settings || props.defaultSettings || providerSettings);
-  // Once a run started the file keeps the name it was produced with; a late identification still
-  // refreshes the card but must not rename the field away from the Download label.
-  const liveIdentifiedTitle = identifiedOutputBaseName(sourceState?.identification);
-  const frozenIdentifiedTitleRef = useRef<string | null>(null);
-  if (!(busy || completedOutput)) frozenIdentifiedTitleRef.current = liveIdentifiedTitle;
-  const identifiedOutputTitle = busy || completedOutput ? frozenIdentifiedTitleRef.current : liveIdentifiedTitle;
+  const identifiedOutputTitle = useRunIdentifiedTitle(
+    identifiedOutputBaseName(sourceState?.identification),
+    busy || !!completedOutput,
+  );
   const useIdentifiedOutputName = settings.output?.identifiedName !== false;
   const { executionOutputName, resolvedOutputName } = resolveTrimOutputNames({
     configuredOutputName,
@@ -908,7 +834,18 @@ function TrimPatchForm(props: TrimPatchFormProps) {
       return;
     if (!stagedSource) return;
     await runWorkflow(async (abortController, registerCleanup) => {
-      const outputCompression = isCompressionFormat(resolvedOutputFormat) ? resolvedOutputFormat : "none";
+      const createRunSettings = () =>
+        toCreateWorkflowSettings(
+          {
+            ...settings,
+            output: {
+              ...settings.output,
+              compression: isCompressionFormat(resolvedOutputFormat) ? resolvedOutputFormat : "none",
+            },
+          } as CreateSettings,
+          executionOutputName,
+          props.threads,
+        );
       await stagedTrimWorkflowReadyRef.current?.catch(() => undefined);
       const trimWorkflow =
         stagedTrimWorkflowRef.current ||
@@ -916,11 +853,7 @@ function TrimPatchForm(props: TrimPatchFormProps) {
           ...(resolvedAssetBaseUrl ? { assetBaseUrl: resolvedAssetBaseUrl } : {}),
           id: workflowIdRef.current,
           selectFile,
-          settings: toCreateWorkflowSettings(
-            { ...settings, output: { ...settings.output, compression: outputCompression } } as CreateSettings,
-            executionOutputName,
-            props.threads,
-          ),
+          settings: createRunSettings(),
           signal: abortController.signal,
         });
       const usingStagedWorkflow = stagedTrimWorkflowRef.current === trimWorkflow;
@@ -955,20 +888,12 @@ function TrimPatchForm(props: TrimPatchFormProps) {
         trimWorkflow,
         usingStagedWorkflow,
       });
-      await trimWorkflow.setSettings(
-        toCreateWorkflowSettings(
-          { ...settings, output: { ...settings.output, compression: outputCompression } } as CreateSettings,
-          executionOutputName,
-          props.threads,
-        ),
-      );
+      await trimWorkflow.setSettings(createRunSettings());
       await trimWorkflow.setOutputFormat(resolvedOutputFormat);
       await trimWorkflow.setMode(mode);
       await trimWorkflow.setOutputName(executionOutputName);
 
-      if (trimWorkflow.getInput()?.status !== "ready" || !trimWorkflow.getInput()?.selectedCandidateId) {
-        throw new Error("Trim source requires candidate selection");
-      }
+      assertTrimCandidateSelected(trimWorkflow);
 
       trimExecutionTimingRef.current = { compressionStartedAt: null, trimStartedAt: Date.now() };
       const result = (await trimWorkflow.run()) as BrowserTrimResult;
@@ -985,10 +910,11 @@ function TrimPatchForm(props: TrimPatchFormProps) {
         reportedCompressionTimeMs: result.sizeSummary?.compressionTimeMs,
         reportedOperationTimeMs: result.sizeSummary?.trimTimeMs,
       });
+      const completed = toCompletedTrimOutput(result);
       emitTrimFormTrace("run.finish", {
         compressionTimeMs,
         outputName: result.output.fileName,
-        outputSize: result.sizeSummary?.outputSize ?? result.output.size,
+        outputSize: completed.size,
         reusedStagedWorkflow: usingStagedWorkflow,
         trimTimeMs,
         workflowId: trimWorkflow.id,
@@ -997,13 +923,7 @@ function TrimPatchForm(props: TrimPatchFormProps) {
       // Warm the output's download snapshot so a later download tap reaches navigator.share
       // before its user activation expires (iOS PWA share path).
       void result.output.prepareDownload?.().catch(() => undefined);
-      setCompletedOutput({
-        fileName: result.output.fileName,
-        inputSize: result.sizeSummary?.inputSize,
-        rawSize: result.sizeSummary?.rawSize,
-        saveAs: result.output.saveAs,
-        size: result.sizeSummary?.outputSize ?? result.output.size,
-      });
+      setCompletedOutput(completed);
       setCompletedCompressionTimeMs(compressionTimeMs);
       setCompletedTrimTimeMs(trimTimeMs);
       setProgress(null);
@@ -1051,17 +971,6 @@ function TrimPatchForm(props: TrimPatchFormProps) {
   const progressProps = toWorkflowFileProgressProps(progress);
   const waitingProgressProps = toWorkflowFileProgressProps(createWaitingWorkflowProgress());
   const cancelTrimOutputProgress = () => cancelOutputProgress(busy);
-  const showInputProgress =
-    sourceStaging || (busy && progressProps && progress?.stage === "input" && progress.role === "input");
-  const inputProgress = progressProps || waitingProgressProps;
-  const inputProgressProps = showInputProgress
-    ? {
-        ...inputProgress,
-        cancelLabel: "Cancel ROM staging",
-        onCancel: cancelSourceStaging,
-      }
-    : null;
-
   const allFormatOptions = useMemo(
     () =>
       createTrimOutputOptions(rawOutputFormat, {
@@ -1071,106 +980,56 @@ function TrimPatchForm(props: TrimPatchFormProps) {
   );
   const formatOptions = allFormatOptions.filter((option) => isOfferedOutputFormat(option.value));
   const compressFormatOptions = createCompressionTypeOptions(formatOptions, rawOutputFormat);
-  const trimTimingText = formatOptionalElapsedMs(completedTrimTimeMs ?? undefined);
-  const compressTimingText = formatOptionalElapsedMs(completedCompressionTimeMs ?? undefined);
-  const checksumProgress = progress?.stage === "checksum" ? progress : null;
-  // Staging treatment shared with the apply form: the resolved card stays mounted
-  // and a slim determinate bar on its top edge + a status on the meta line carry
-  // progress, rather than swapping the whole card for a bordered progress panel.
-  const checksumProps = toWorkflowChecksumProgressProps(checksumProgress);
-  const staging = !!inputProgressProps || !!checksumProgress;
+  const trimTimingText = formatRunTiming(completedTrimTimeMs);
+  const compressTimingText = formatRunTiming(completedCompressionTimeMs);
+  const { checksumProps, stageBytes, stageLabel, stagePct, staging } = getTrimSourceStaging({
+    busy,
+    progress,
+    progressProps,
+    sourceStaging,
+    sourceState,
+    waitingProgressProps,
+  });
 
   useAgentWorkflow("trim", {
-    getState: () => ({
-      source: describeAgentSource(source),
-      sourceState: sourceState
-        ? {
-            checksums: sourceState.checksums,
-            fileName: sourceState.fileName,
-            identification: sourceState.identification,
-            parentCompressions: sourceState.parentCompressions,
-            romProbe: sourceState.romProbe,
-            size: sourceState.size,
-            status: sourceState.status,
-          }
-        : null,
+    getState: () =>
+      describeTrimState({
+        busy,
+        completedOutput,
+        errorCode,
+        message,
+        options: { mode, outputFormat: resolvedOutputFormat, outputName: executionOutputName, restoreAvailable },
+        progress,
+        source,
+        sourceState,
+        staging: sourceStaging,
+        queued: trimQueued,
+        warningOpen,
+      }),
+    actions: createTrimAgentActions({
+      actionDisabled,
       busy,
-      staging: sourceStaging,
+      cancelRun: cancelTrimOutputProgress,
+      cancelSourceStaging,
+      dismissWarning: () => setWarningOpen(false),
+      download: () => void runTrim(),
+      hasOutput: !!completedOutput,
+      mode,
       queued: trimQueued,
+      restoreAvailable,
+      run: onRunClick,
+      sourceStaging,
+      updateMode,
       warningOpen,
-      error: message || null,
-      errorCode: errorCode || null,
-      progress: progress
-        ? {
-            label: progress.label,
-            percent: progress.percent,
-            role: progress.role,
-            stage: progress.stage,
-            timingText: progress.timingText,
-            throughputText: progress.throughputText,
-          }
-        : null,
-      options: {
-        mode,
-        outputFormat: resolvedOutputFormat,
-        outputName: executionOutputName,
-        restoreAvailable,
-      },
-      output: completedOutput
-        ? {
-            fileName: completedOutput.fileName,
-            inputSize: completedOutput.inputSize,
-            rawSize: completedOutput.rawSize,
-            size: completedOutput.size,
-          }
-        : null,
     }),
-    actions: {
-      restoreMode: {
-        description: "Restore the staged ROM's removed padding instead of trimming it.",
-        enabled: restoreAvailable && !busy && mode !== "restore",
-        execute: () => updateMode("restore"),
-      },
-      trimMode: {
-        description: "Trim the staged ROM's padding instead of restoring it.",
-        enabled: restoreAvailable && !busy && mode !== "trim",
-        execute: () => updateMode("trim"),
-      },
-      run: {
-        description:
-          "Start the trim or restore run (queued while the ROM is staging) and show its warning dialog, which never affects the run, or cancel the active run.",
-        enabled: !(completedOutput || actionDisabled),
-        execute: onRunClick,
-      },
-      dismissWarning: {
-        description: "Close the trim or restore warning dialog. The run is unaffected.",
-        enabled: warningOpen,
-        execute: () => setWarningOpen(false),
-      },
-      download: {
-        description: "Download the completed trimmed or restored ROM.",
-        enabled: !!completedOutput && !busy,
-        execute: () => void runTrim(),
-      },
-      cancel: {
-        description: "Cancel ROM staging, a queued run, or the active run.",
-        enabled: sourceStaging || trimQueued || busy,
-        execute: sourceStaging ? cancelSourceStaging : cancelTrimOutputProgress,
-      },
-    },
   });
-  const stagingProgress = checksumProgress ? checksumProps : inputProgressProps;
-  const stagePct = stagePercent(stagingProgress);
-  const stageLabel = stageStatusLabel("Checksumming", !checksumProgress && !!inputProgressProps);
-  const stageBytes = sourceState?.size ?? sourceState?.sourceSize;
   const sourceNoticeMessage = getSourceNoticeMessage(sourceState);
-  const runtimeSourceNoticeVisible = !!message && messagePlacement === "source";
   const sourceNotice = createTrimSourceNotice({
     clearWorkflowMessage,
     errorCode,
     message,
     messageDismissible,
-    runtimeSourceNoticeVisible,
+    runtimeSourceNoticeVisible: sourceFailed,
     sourceNoticeMessage,
     sourceState,
   });
@@ -1188,16 +1047,9 @@ function TrimPatchForm(props: TrimPatchFormProps) {
   const trimCompressPanel = buildCompressPanel(
     resolvedOutputFormat,
     settings as Record<string, unknown>,
-    source
-      ? ({
-          ...(source as unknown as Record<string, unknown>),
-          ...(sourceState?.chdMode ? { metadata: { mode: sourceState.chdMode } } : {}),
-          fileName: resolvedSourceFileName,
-        } as Record<string, unknown>)
-      : null,
+    createTrimCompressSource(source, sourceState, resolvedSourceFileName),
   );
 
-  const trimSourceEmpty = !(source || trimPreparationPending);
   // The selvage status strip mirrors this workflow's job state.
   useWorkbenchActivity(workflowIdRef.current, { busy, completed: !!completedOutput, queued: trimQueued });
 
@@ -1219,7 +1071,7 @@ function TrimPatchForm(props: TrimPatchFormProps) {
       />
     ),
     compress: buildOutputCompressionPanel({
-      disabled: outputDisabled,
+      disabled: formDisabled,
       fields: trimCompressPanel?.fields,
       formatId: "trim-builder-select-output-compression",
       formatOptions: compressFormatOptions,
@@ -1229,7 +1081,7 @@ function TrimPatchForm(props: TrimPatchFormProps) {
       onFormatChange: updateOutputFormat,
       timing: compressTimingText,
     }),
-    disabled: outputDisabled,
+    disabled: formDisabled,
     fileName: resolvedOutputName,
     fileNameId: "trim-builder-output-file",
     fileNamePlaceholder: mode === "restore" ? "Restored filename (no extension)" : "Trimmed filename (no extension)",
@@ -1241,25 +1093,19 @@ function TrimPatchForm(props: TrimPatchFormProps) {
     formatId: "trim-builder-select-output-format",
     formatOptions,
     headerExtra: restoreAvailable ? (
-      <TrimModeToggle disabled={outputDisabled} onChange={updateMode} value={mode} />
+      <TrimModeToggle disabled={formDisabled} onChange={updateMode} value={mode} />
     ) : undefined,
     info: <TrimOutputInfo restoreAvailable={restoreAvailable} />,
     meta: trimTimingText ? <span className="t">{trimTimingText}</span> : undefined,
     notice: (
-      <>
-        {trimRunSummary ? (
-          <Notice id="trim-builder-run-summary" level={trimRunKind === "unsupported" ? "warn" : "info"}>
-            {trimRunSummary}
-          </Notice>
-        ) : null}
-        <TrimNotice
-          id="trim-builder-row-error-message"
-          level={errorCode === "AMBIGUOUS_SELECTION" ? "warn" : "error"}
-          message={messagePlacement === "output" ? message : ""}
-          onRetry={onRunClick}
-          onDismiss={messageDismissible ? clearWorkflowMessage : undefined}
-        />
-      </>
+      <TrimOutputNotice
+        errorCode={errorCode}
+        message={messagePlacement === "output" ? message : ""}
+        onDismiss={messageDismissible ? clearWorkflowMessage : undefined}
+        onRetry={onRunClick}
+        runKind={trimRunKind}
+        runSummary={trimRunSummary}
+      />
     ),
     num: "3",
     nameSource: identifiedOutputTitle
@@ -1288,6 +1134,7 @@ function TrimPatchForm(props: TrimPatchFormProps) {
     title: mode === "restore" ? "Restore" : "Trim",
   });
 
+  const isSourceSettled = !!source && !trimPreparationPending;
   const trimRunInput = {
     fileName: resolvedSourceFileName,
     mode,
@@ -1296,7 +1143,7 @@ function TrimPatchForm(props: TrimPatchFormProps) {
     xiso: xisoInput,
   };
   const trimRunKind = getTrimRunKind(trimRunInput);
-  const trimRunSummary = source && !trimPreparationPending ? describeTrimRun(trimRunInput) : "";
+  const trimRunSummary = isSourceSettled ? describeTrimRun(trimRunInput) : "";
   const trimWarning = getTrimWarning({
     fileName: sourceFileName,
     mode,
@@ -1318,13 +1165,9 @@ function TrimPatchForm(props: TrimPatchFormProps) {
     dropZone: {
       accept: getFileInputAcceptAttributes().unifiedRom,
       addLabel: "Replace the ROM",
-      afterDropZone: dropNotice ? (
-        <Notice id="trim-builder-input-notice" level={dropNoticeLevel}>
-          {dropNotice}
-        </Notice>
-      ) : null,
+      afterDropZone: renderDropNotice(dropNoticeRouting, localizer),
       big: trimSourceEmpty,
-      disabled: uploadDisabled,
+      disabled: formDisabled,
       heroLabel: "Drop or click to add a ROM to trim",
       heroLabelCoarse: "Tap to add a ROM to trim",
       id: "trim-builder-row-unified-drop",
