@@ -1,3 +1,7 @@
+# The release build compiles the identify data in (crates/rom-weaver-cli/build.rs).
+[build.env]
+passthrough = ["ROM_WEAVER_BUILTIN_IDENTIFY_DIR"]
+
 # The static x86-64 build is the default Linux download, so it gets the same
 # assembly LZMA decode loop as the glibc build. The project directory is not
 # mounted during pre-build, so this repeats scripts/install-jwasm.sh; keep the

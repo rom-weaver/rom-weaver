@@ -96,7 +96,7 @@ The install scripts run the digest query against the file they just downloaded. 
 
 The identify data and documentation archives get the same query, after the script installs the binary:
 
-- A definite negative for the identify data skips the data and keeps the install going. Run `rom-weaver setup` to add it.
+- A definite negative for the identify data skips that copy and keeps the install going. The binary still has its built-in data.
 - A definite negative for the documentation archive stops the script, with the binary already installed.
 
 [Why an unanswered check installs anyway](../explanation/release-provenance.md#why-an-unanswered-check-installs-anyway) covers the reasoning behind that last row. Every refusal prints the way past it:

@@ -1347,13 +1347,15 @@ impl CliApp {
                 return self.finish("identify", hash_failed_error(error));
             }
         };
-        // Nothing was searched, so "no title matched" would mislead.
-        let no_packs = databases.packs.is_empty();
+        // With no pack at all nothing was searched, which is not a miss.
+        let searched = !databases.packs.is_empty();
         let label = match lookup.status {
             IdentifyStatus::Matched => format!("identified {}", lookup.matches[0].name),
             IdentifyStatus::Ambiguous => format!("found {} possible titles", lookup.matches.len()),
-            IdentifyStatus::Unknown if no_packs => "no identify pack installed".to_string(),
-            IdentifyStatus::Unknown => "no title matched the supplied database".to_string(),
+            IdentifyStatus::Unknown if searched => {
+                "no title matched the supplied database".to_string()
+            }
+            IdentifyStatus::Unknown => NO_IDENTIFY_DATABASE_LABEL.to_string(),
         };
         // Without a file there are no input components; the record's own
         // components are what the caller came for, so an unambiguous match
@@ -1381,12 +1383,8 @@ impl CliApp {
             components,
             database: None,
             evidence: None,
-            condition: no_packs.then(|| "database_required".to_string()),
-            hint: no_packs.then(|| {
-                "no identify pack is installed to search; run `rom-weaver setup` to install \
-                 the database, or pass `--database-dir` with an existing one"
-                    .to_string()
-            }),
+            condition: (!searched).then(|| "database_required".to_string()),
+            hint: (!searched).then(|| NO_IDENTIFY_DATABASE_HINT.to_string()),
         };
         let mut report = OperationReport::succeeded(
             OperationFamily::Command,
@@ -1903,6 +1901,11 @@ struct IdentifyPackSelection {
     platform_candidates: Vec<PlatformCandidate>,
 }
 
+/// The label and hint when no identify pack is available, so nothing was searched.
+const NO_IDENTIFY_DATABASE_LABEL: &str = "no identify database is available";
+const NO_IDENTIFY_DATABASE_HINT: &str = "no identify database is available, so nothing was \
+     searched; run `rom-weaver setup` to install it, or pass `--database` with a pack file";
+
 /// The one hint for a platform whose identify pack is not installed, shared by
 /// the `--system` error and the `database_required` condition.
 fn missing_identify_pack_hint(platform: &str) -> String {
@@ -1923,6 +1926,14 @@ fn identify_unknown_condition(
         return (
             Some("database_required".to_string()),
             Some(missing_identify_pack_hint(platform)),
+        );
+    }
+    // A routed platform is either selected or listed as missing, so nothing to
+    // search here means there is no database at all.
+    if selected.is_empty() {
+        return (
+            Some("database_required".to_string()),
+            Some(NO_IDENTIFY_DATABASE_HINT.to_string()),
         );
     }
     // Without a detected or requested platform every pack is searched, so a CD
@@ -1997,10 +2008,10 @@ fn identify_input_report(
         IdentifyStatus::Matched => format!("identified {}", matches[0].name),
         IdentifyStatus::Ambiguous => format!("found {} possible titles", matches.len()),
         IdentifyStatus::Unknown => match condition.as_deref() {
-            Some("database_required") => format!(
-                "no identify pack installed for {}",
-                missing_platforms.first().map(String::as_str).unwrap_or("?")
-            ),
+            Some("database_required") => match missing_platforms.first() {
+                Some(platform) => format!("no identify pack installed for {platform}"),
+                None => NO_IDENTIFY_DATABASE_LABEL.to_string(),
+            },
             Some("unsupported_media_profile") => {
                 "this input's media profile is not supported yet".to_string()
             }

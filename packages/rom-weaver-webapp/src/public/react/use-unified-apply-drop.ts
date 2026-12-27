@@ -26,6 +26,7 @@ import {
   screenRomCandidates,
   separateIngestPatches,
   separateSplitWbfs,
+  separateUnrelatedFiles,
 } from "./apply-drop-screening.ts";
 
 /**
@@ -207,6 +208,7 @@ const deliverLooseFiles = async ({
   const screened = screenRomCandidates({
     archives: romBucketArchives,
     inputs,
+    romLoaded: controller.hasRomInput?.(),
     sheetReferenced: new Set(
       (await groupDirectDiscInputs(inputs)).filter((group) => group.files.length > 1).flatMap((group) => group.files),
     ),
@@ -450,6 +452,24 @@ const leaveOutSupersededRom = (files: File[], linkedRom: LinkedRom | undefined, 
   return files.filter((file) => file !== linkedRom.file);
 };
 
+/**
+ * Report the files that the form cannot use and return the rest. This runs before routing, so an unrelated
+ * file neither stops a drop in progress nor retires the finished output.
+ */
+const holdBackUnusableFiles = (
+  files: File[],
+  romLoaded: boolean,
+  onRejected: ((rejection: DropRejection) => void) | undefined,
+): File[] => {
+  let usable = files;
+  for (const separate of romLoaded ? [separateSplitWbfs, separateUnrelatedFiles] : [separateSplitWbfs]) {
+    const { rejection, remaining } = separate(usable);
+    if (rejection) onRejected?.(rejection);
+    usable = remaining;
+  }
+  return usable;
+};
+
 /** Abort the routes a new drop replaces. True when none is left, so the new route has no earlier one to wait for. */
 const supersedeActiveDrops = (activeDrops: Map<AbortController, ActiveDropKind>, dropKind: ActiveDropKind): boolean => {
   if (dropKind === "weave") {
@@ -576,10 +596,11 @@ const useUnifiedApplyDrop = (
       onSettled?: () => void,
       linkedRom?: LinkedRom,
     ) => {
-      const { rejection: splitWbfsRejection, remaining: files } = separateSplitWbfs(
+      const files = holdBackUnusableFiles(
         leaveOutSupersededRom(droppedFiles, linkedRom, controller),
+        !!controller.hasRomInput?.(),
+        onRejected,
       );
-      if (splitWbfsRejection) onRejected?.(splitWbfsRejection);
       if (!files.length) {
         onSettled?.();
         return;
@@ -639,6 +660,7 @@ const useUnifiedApplyDrop = (
         routeUnifiedDrop(
           files,
           {
+            hasRomInput: controller.hasRomInput,
             providePatchInputFiles: (patches) => controller.providePatchInputFiles?.(patches),
             provideRomInputFiles: (roms) => {
               providedRomsRef.current += 1;

@@ -162,10 +162,31 @@ it("Create: loads the ROMs again for a new language only after the run ends", as
   await vi.waitFor(() => expect(engine.stagedNames).toHaveLength(4));
 });
 
+/** A drop is refused while a run is on, so take the ROM out first. */
+const replaceTrimRom = async (view: ReturnType<typeof render>, name: string) => {
+  await act(async () => fireEvent.click(view.container.querySelector('[aria-label="Clear ROM"]') as HTMLElement));
+  view.rerender(trimForm(drop(2, name)));
+};
+
 describe("a ROM replaced or removed during a run", () => {
+  it("Trim: a dropped file does not stop the run, and says to add it again", async () => {
+    const waitToAdd = "wait for this to finish, then add the files again.";
+    const { text, view } = await startRun(FORMS.Trim);
+    view.rerender(trimForm(drop(2, "six.gba")));
+    await vi.waitFor(() => expect(text()).toContain(waitToAdd));
+    expect(engine.runs[0]?.signal?.aborted).toBe(false);
+    expect(text()).not.toContain("six.gba");
+    await act(async () => engine.runs[0]?.finish());
+    await vi.waitFor(() => expect(engine.saved).toHaveLength(1));
+    expect(engine.saved[0]).toContain("one");
+    await vi.waitFor(() => expect(text()).not.toContain(waitToAdd));
+    view.rerender(trimForm(drop(3, "six.gba")));
+    await vi.waitFor(() => expect(text()).toContain("six.gba"));
+  });
+
   it("Trim: a new ROM stops the old run without an error, and can be trimmed", async () => {
     const { pressRun, text, view } = await startRun(FORMS.Trim);
-    view.rerender(trimForm(drop(2, "six.gba")));
+    await replaceTrimRom(view, "six.gba");
     await vi.waitFor(() => expect(text()).toContain("six.gba"));
     expect(engine.runs[0]?.signal?.aborted).toBe(true);
     await vi.waitFor(() => expect(text()).toContain("bytes 3"));
@@ -180,7 +201,7 @@ describe("a ROM replaced or removed during a run", () => {
   it("Trim: the old run does not save its file when it finishes as the ROM changes", async () => {
     const { text, view } = await startRun(FORMS.Trim);
     engine.runs[0]?.finish();
-    view.rerender(trimForm(drop(2, "six.gba")));
+    await replaceTrimRom(view, "six.gba");
     await vi.waitFor(() => expect(text()).toContain("six.gba"));
     await vi.waitFor(() => expect(text()).toContain("bytes 3"));
     expect(engine.saved).toEqual([]);
@@ -192,7 +213,7 @@ describe("a ROM replaced or removed during a run", () => {
   ])("Trim: a new ROM that fails to load keeps its error when the old run %s late", async (_end, error) => {
     engine = createEngine({ slowStop: true });
     const { text, view } = await startRun(FORMS.Trim);
-    view.rerender(trimForm(drop(2, "bad.gba")));
+    await replaceTrimRom(view, "bad.gba");
     await vi.waitFor(() => expect(text()).toContain("the rom is damaged"));
     await act(async () => engine.runs[0]?.fail(error));
     await settle();
@@ -203,7 +224,7 @@ describe("a ROM replaced or removed during a run", () => {
   it("Trim: the old run's late progress does not show on the new ROM", async () => {
     engine = createEngine({ slowStop: true });
     const { pressRun, text, view } = await startRun(FORMS.Trim);
-    view.rerender(trimForm(drop(2, "six.gba")));
+    await replaceTrimRom(view, "six.gba");
     await vi.waitFor(() => expect(text()).toContain("bytes 3"));
     await act(async () => engine.runs[0]?.onProgress?.({ label: "Old run", percent: 40 }));
     expect(text()).not.toContain("old run");

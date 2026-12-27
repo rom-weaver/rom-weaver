@@ -241,7 +241,7 @@ fn identify_hash_without_packs_says_nothing_was_searched() {
         0,
     );
     let report: Value = serde_json::from_slice(&output).expect("json");
-    assert_eq!(report["label"], "no identify pack installed");
+    assert_eq!(report["label"], "no identify database is available");
     let identify = &report["details"]["identify"];
     assert_eq!(identify["condition"], "database_required");
     assert!(

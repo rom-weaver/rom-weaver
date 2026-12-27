@@ -851,6 +851,18 @@ impl CliApp {
             .as_ref()
             .map(|path| path.display().to_string())
             .unwrap_or_else(|| "default identify database directory".to_string());
+        #[cfg(not(target_arch = "wasm32"))]
+        if !args.force && args.from.is_none() && super::identify_builtin::builtin_packs().is_some()
+        {
+            return self.plan_succeeded_with_downloads(
+                command,
+                OperationFamily::Command,
+                "dry run: the identify database is built in; nothing to install",
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+            );
+        }
         let downloads = match &args.from {
             Some(_) => Vec::new(),
             None => vec!["identify database release assets".to_string()],

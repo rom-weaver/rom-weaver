@@ -286,6 +286,36 @@ describe("Masthead", () => {
     expect(sheet.hidden).toBe(true);
   });
 
+  it("places the Menu sheet by the visible area only while the keyboard is up", () => {
+    const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0, scale: 1 });
+    vi.stubGlobal("visualViewport", viewport);
+    vi.stubGlobal("innerHeight", 800);
+    const { style } = document.documentElement;
+    const resize = (next: Partial<typeof viewport>) => {
+      Object.assign(viewport, next);
+      viewport.dispatchEvent(new Event("resize"));
+    };
+    try {
+      const { container } = render(withSettings(<Masthead {...mastheadProps} />));
+      const menu = container.querySelector(".dock-menu") as HTMLButtonElement;
+      fireEvent.click(menu);
+      expect(style.getPropertyValue("--keyboard-inset")).toBe("");
+      // iOS pans the page, so only 20px of the layout viewport stays covered.
+      resize({ height: 460, offsetTop: 320 });
+      expect(style.getPropertyValue("--keyboard-inset")).toBe("20px");
+      expect(style.getPropertyValue("--keyboard-view-height")).toBe("460px");
+      // Pinch zoom shrinks the visual viewport without a keyboard.
+      resize({ height: 400, offsetTop: 0, scale: 2 });
+      expect(style.getPropertyValue("--keyboard-inset")).toBe("");
+      resize({ height: 460, offsetTop: 320, scale: 1 });
+      fireEvent.click(menu);
+      expect(style.getPropertyValue("--keyboard-inset")).toBe("");
+      expect(style.getPropertyValue("--keyboard-view-height")).toBe("");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("closes the Menu sheet when a row inside it routes", () => {
     const onSelectTab = vi.fn();
     const { container } = render(withSettings(<Masthead {...mastheadProps} onSelectTab={onSelectTab} />));

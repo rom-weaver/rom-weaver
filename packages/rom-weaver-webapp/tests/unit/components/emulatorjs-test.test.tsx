@@ -430,10 +430,10 @@ describe("EmulatorTestView", () => {
     });
     const copy = await screen.findByLabelText("Copy save from zelda.sfc");
     const firstPlayer = document.querySelector("iframe");
-    expect(copy.closest(".emulator-player-frame")).not.toBeNull();
+    expect(copy.closest(".emulator-player-stage")).not.toBeNull();
     fireEvent.click(copy);
     const undo = await screen.findByText("Undo");
-    expect(undo.closest(".emulator-player-frame")).not.toBeNull();
+    expect(undo.closest(".emulator-player-stage")).not.toBeNull();
     expect(document.querySelector("iframe")).not.toBe(firstPlayer);
     expect(screen.queryByText("Waiting for EmulatorJS to load the save bytes.")).toBeNull();
 
@@ -758,7 +758,7 @@ describe("EmulatorTestView", () => {
 
       await screen.findByTitle("EmulatorJS test for game.iso");
       expect(pendingSaveMocks.clearPendingTestSave).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole("button", { name: "Stop and unload game" }));
+      fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
       expect(await screen.findByText("game.gcs")).toBeTruthy();
 
       cleanup();
@@ -797,7 +797,7 @@ describe("EmulatorTestView", () => {
       convertSavesMock.mockImplementation(async () => new Promise((resolve) => (finish = resolve)));
       drop(save("game.srm"));
       await waitFor(() => expect(convertSavesMock).toHaveBeenCalledOnce());
-      fireEvent.click(screen.getByRole("button", { name: "Stop and unload game" }));
+      fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
       await act(async () => finish({ files: [save("game.srm")], warnings: [] }));
 
       await waitFor(() => expect(pendingSaveMocks.stagePendingTestSave).toHaveBeenCalledOnce());
@@ -1214,21 +1214,42 @@ describe("EmulatorTestView", () => {
     expect(getEmulatorSessionState().entries).toHaveLength(0);
   });
 
-  it("unloads the previous game when the replacement file is unsupported", async () => {
+  it.each([
+    ["unsupported", new File(["disc"], "game.iso")],
+    ["empty", new File([], "empty.nes")],
+    ["a malformed disk image", new File(["not a disk"], "malformed.fds")],
+  ])("keeps the running game when the replacement file is %s", async (_reason, file) => {
     stubObjectUrls();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
-    loadRomMock.mockResolvedValue({ blob: new Blob(["disc"]), checksum: "b".repeat(40), fileName: "game.iso" });
+    loadRomMock.mockResolvedValue({ blob: file, checksum: "b".repeat(40), fileName: file.name });
     addEntry(entry());
 
     const { container } = render(withSettings(<EmulatorTestView />));
-    expect(getEmulatorSessionState().currentGameId).toBe("game");
+    const player = await screen.findByTitle("EmulatorJS test for game.nes");
     fireEvent.change(container.querySelector("input[type=file]") as HTMLInputElement, {
-      target: { files: [new File(["disc"], "game.iso")] },
+      target: { files: [file] },
     });
 
-    expect((await screen.findByRole("alert")).textContent).toContain("Cannot play game.iso.");
-    expect(getEmulatorSessionState().currentGameId).toBeNull();
-    expect(screen.queryByTitle("EmulatorJS test for game.nes")).toBeNull();
+    expect((await screen.findByRole("alert")).textContent).toContain(`Cannot play ${file.name}.`);
+    expect(getEmulatorSessionState().currentGameId).toBe("game");
+    expect(getEmulatorSessionState().entries).toHaveLength(1);
+    // The same frame, so the game goes on without a restart.
+    expect(screen.getByTitle("EmulatorJS test for game.nes")).toBe(player);
+  });
+
+  it("keeps a running disc when the picked file cannot hold a game", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    loadRomMock.mockRejectedValue(new Error("no ROM found"));
+    addEntry(entry({ sizeBytes: 464 * 1024 * 1024 }));
+
+    const { container } = render(withSettings(<EmulatorTestView />));
+    fireEvent.change(container.querySelector("input[type=file]") as HTMLInputElement, {
+      target: { files: [new File(["notes"], "notes.txt")] },
+    });
+
+    expect((await screen.findByRole("alert")).textContent).toContain("Could not load notes.txt.");
+    expect(getEmulatorSessionState().currentGameId).toBe("game");
   });
 
   it("uses the detected platform to load a PSP disc image", async () => {
@@ -1266,7 +1287,7 @@ describe("EmulatorTestView", () => {
     expect(await screen.findByText("Cannot play malformed.fds.")).toBeTruthy();
     expect(screen.getByText(/does not contain a Famicom Disk System disk signature/)).toBeTruthy();
     expect(screen.queryByTitle("EmulatorJS test for malformed.fds")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Enter fullscreen" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Fullscreen" })).toBeNull();
 
     fireEvent.change(screen.getByLabelText(/Choose another ROM/), {
       target: { files: [new File(["game"], "next.nes")] },
@@ -1433,7 +1454,7 @@ describe("EmulatorTestView", () => {
       target: { files: [new File(["archive"], "replacement.zip")] },
     });
     await waitFor(() => expect(loadRomMock).toHaveBeenCalledOnce());
-    fireEvent.click(screen.getByRole("button", { name: "Stop and unload game" }));
+    fireEvent.click(await screen.findByRole("button", { hidden: true, name: "Stop" }));
     await act(async () =>
       finishLoad?.({ blob: new Blob(["replacement"]), checksum: "b".repeat(40), fileName: "replacement.nes" }),
     );
@@ -1464,7 +1485,7 @@ describe("EmulatorTestView", () => {
       ),
     );
     await waitFor(() => expect(loadRomMock).toHaveBeenCalledOnce());
-    fireEvent.click(screen.getByRole("button", { name: "Stop and unload game" }));
+    fireEvent.click(await screen.findByRole("button", { hidden: true, name: "Stop" }));
     await act(async () => finishLoad?.({ blob: new Blob(["new"]), checksum: "c".repeat(40), fileName: "new.nes" }));
 
     expect(pendingSaveMocks.loadDroppedSram).not.toHaveBeenCalled();
@@ -1607,7 +1628,7 @@ describe("EmulatorTestView", () => {
     addEntry(entry());
 
     render(withSettings(<EmulatorTestView />));
-    fireEvent.click(await screen.findByRole("button", { name: "Stop and unload game" }));
+    fireEvent.click(await screen.findByRole("button", { hidden: true, name: "Stop" }));
 
     expect(getEmulatorSessionState()).toEqual({ currentGameId: null, entries: [] });
     expect(
@@ -1645,7 +1666,7 @@ describe("fallback fullscreen game validation", () => {
     addEntry(entry());
     const view = render(withSettings(<EmulatorTestView />));
     await screen.findByTitle("EmulatorJS test for game.nes");
-    fireEvent.click(screen.getByRole("button", { name: "Enter fullscreen" }));
+    fireEvent.click(screen.getByRole("button", { hidden: true, name: "Fullscreen" }));
     expect(document.querySelector("dialog")?.open).toBe(true);
     expect(document.body.style.overflow).toBe("hidden");
     return view;
@@ -1653,10 +1674,11 @@ describe("fallback fullscreen game validation", () => {
 
   it("restores scrolling when a malformed FDS replacement removes the fullscreen player", async () => {
     const previousOverflow = document.body.style.overflow;
-    const view = await openFullscreenGame();
+    await openFullscreenGame();
 
-    view.rerender(
-      withSettings(<EmulatorTestView pageDrop={{ id: 1, files: [new File(["not a disk"], "malformed.fds")] }} />),
+    // A picked image leaves the running game alone, but a session entry from another tool can still replace it.
+    act(() =>
+      addEntry(entry({ blob: new File(["not a disk"], "malformed.fds"), fileName: "malformed.fds", id: "fds" })),
     );
 
     expect(await screen.findByText("Cannot play malformed.fds.")).toBeTruthy();
@@ -1677,7 +1699,7 @@ describe("fallback fullscreen game validation", () => {
     expect(replacement.closest("dialog")?.open).toBe(true);
     expect(replacement.closest(".is-pseudo-fullscreen")).toBeTruthy();
     expect(document.body.style.overflow).toBe("hidden");
-    fireEvent.click(screen.getByRole("button", { name: "Stop and unload game" }));
+    fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
     await waitFor(() => expect(document.querySelector("iframe")).toBeNull());
     expect(document.querySelector(".is-pseudo-fullscreen")).toBeNull();
     expect(document.body.style.overflow).toBe(previousOverflow);
@@ -1689,17 +1711,15 @@ describe("fallback fullscreen game validation", () => {
     view.rerender(withSettings(<EmulatorTestView pageDrop={{ id: 1, files: [new File(["second"], "second.nes")] }} />));
     await screen.findByTitle("EmulatorJS test for second.nes");
     await waitFor(() => expect(document.querySelector("dialog")?.open).toBe(true));
-    const exit = document.querySelector<HTMLButtonElement>(".emulator-pseudo-exit");
-    expect(exit).toBeTruthy();
-    fireEvent.click(exit as HTMLButtonElement);
+    fireEvent.click(screen.getByRole("button", { hidden: true, name: "Exit fullscreen" }));
     await waitFor(() => expect(document.querySelector("dialog")?.open).toBe(false));
     expect(document.body.style.overflow).toBe(previousOverflow);
-    fireEvent.click(screen.getByRole("button", { name: "Enter fullscreen" }));
+    fireEvent.click(screen.getByRole("button", { hidden: true, name: "Fullscreen" }));
     expect(document.querySelector("dialog")?.open).toBe(true);
     act(() => document.querySelector("dialog")?.close());
     await waitFor(() => expect(document.querySelector(".is-pseudo-fullscreen")).toBeNull());
     expect(document.body.style.overflow).toBe(previousOverflow);
-    fireEvent.click(screen.getByRole("button", { name: "Enter fullscreen" }));
+    fireEvent.click(screen.getByRole("button", { hidden: true, name: "Fullscreen" }));
     expect(document.body.style.overflow).toBe("hidden");
     view.unmount();
     expect(document.body.style.overflow).toBe(previousOverflow);
@@ -1901,7 +1921,7 @@ describe("kept replay cancellation", () => {
     const view = render(withSettings(<EmulatorTestView />));
     fireEvent.click(await screen.findByRole("button", { name: "Play" }));
     await waitFor(() => expect(keptRomMocks.readKeptRom).toHaveBeenCalledOnce());
-    if (cancel === "Stop") fireEvent.click(screen.getByRole("button", { name: "Stop and unload game" }));
+    if (cancel === "Stop") fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
     else view.unmount();
     const dispose = vi.fn(async () => undefined);
     if (!finish) throw new Error("The replay did not request its source");

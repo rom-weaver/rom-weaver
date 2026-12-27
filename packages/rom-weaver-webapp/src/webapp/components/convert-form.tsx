@@ -22,6 +22,7 @@ import {
   useRomWeaverSettings,
   useUiLocalizer,
 } from "../../public/react/settings-context.tsx";
+import { useBusyDropNotice } from "../../public/react/use-busy-drop-notice.tsx";
 import { CONVERT_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
 import {
@@ -294,6 +295,7 @@ const ConvertForm = ({
   const busy = compressRun.busy || extractSession.busy;
   const downloadBusy = compressRun.downloadBusy || extractSession.downloadBusy;
   const disabled = busy || downloadBusy;
+  const { busyDropNotice, refuseDrop } = useBusyDropNotice(busy);
   const staging = files.length > 0 && inputInfo?.files !== files;
   const current = inputInfo?.files === files ? inputInfo : null;
   const activeSettings = { ...settings, ...overrides };
@@ -312,8 +314,8 @@ const ConvertForm = ({
     : describeCompressRun(compressRun);
   const error = validationError || compressRun.error || extractSession.error;
 
-  const { cancel: cancelCompress, clearOutput: clearCompressOutput, setError: setCompressError } = compressRun;
-  const { reset: resetExtract, setError: setExtractError } = extractSession;
+  const { clearOutput: clearCompressOutput, isStopping: isCompressStopping, setError: setCompressError } = compressRun;
+  const { isStopping: isExtractStopping, reset: resetExtract, setError: setExtractError } = extractSession;
 
   const clearOutputs = useCallback(() => {
     clearCompressOutput();
@@ -334,13 +336,27 @@ const ConvertForm = ({
         setValidationError(localizer.message("ui.extract.waitForDownload"));
         return;
       }
+      if (busy && !(isCompressStopping() || isExtractStopping())) {
+        refuseDrop();
+        return;
+      }
       if (!files.length && onHandOver?.(added)) return;
-      cancelCompress();
       clearOutputs();
       clearErrors();
       setStagedFiles((previous) => [...previous, ...added.map((file) => ({ file, id: ++nextFileId.current }))]);
     },
-    [cancelCompress, clearErrors, clearOutputs, downloadBusy, files.length, localizer, onHandOver],
+    [
+      busy,
+      clearErrors,
+      clearOutputs,
+      downloadBusy,
+      files.length,
+      isCompressStopping,
+      isExtractStopping,
+      localizer,
+      onHandOver,
+      refuseDrop,
+    ],
   );
 
   useEffect(() => {
@@ -526,6 +542,7 @@ const ConvertForm = ({
           <GhostSteps steps={[{ num: "2", title: localizer.message("ui.apply.outputOptions.output") }]} />
         )}
         <ConvertPatchNotice files={files} onUseFilesInCreate={disabled ? undefined : onUseFilesInCreate} />
+        {busyDropNotice}
         <ConvertNotices
           error={error}
           onDismissErrors={clearErrors}

@@ -22,7 +22,9 @@ const usePlayerFullscreen = (currentGame: EmulatorSessionEntry | null) => {
 
   useEffect(() => {
     if (typeof document === "undefined") return undefined;
-    const handleFullscreenChange = () => setFullscreen(document.fullscreenElement === playerShellRef.current);
+    // A player that was removed leaves no element on either side, which is not fullscreen.
+    const handleFullscreenChange = () =>
+      setFullscreen(Boolean(document.fullscreenElement) && document.fullscreenElement === playerShellRef.current);
     document.addEventListener("fullscreenchange", handleFullscreenChange);
     return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
   }, []);
@@ -55,19 +57,19 @@ const usePlayerFullscreen = (currentGame: EmulatorSessionEntry | null) => {
 
 /** Opens and closes the dialog that shows the player in pseudo-fullscreen. */
 const useFullscreenDialog = ({
-  canPlay,
   invalidFds,
   pseudoFullscreen,
   setPseudoFullscreen,
+  showStage,
 }: {
-  canPlay: boolean;
   invalidFds: boolean;
   pseudoFullscreen: boolean;
   setPseudoFullscreen: (pseudoFullscreen: boolean) => void;
+  showStage: boolean;
 }) => {
   const fullscreenDialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (!canPlay) {
+    if (!showStage) {
       if (invalidFds) setPseudoFullscreen(false);
       return undefined;
     }
@@ -81,7 +83,7 @@ const useFullscreenDialog = ({
     const handleClose = () => setPseudoFullscreen(false);
     dialog.addEventListener("close", handleClose);
     return () => dialog.removeEventListener("close", handleClose);
-  }, [canPlay, invalidFds, pseudoFullscreen, setPseudoFullscreen]);
+  }, [showStage, invalidFds, pseudoFullscreen, setPseudoFullscreen]);
   return fullscreenDialogRef;
 };
 

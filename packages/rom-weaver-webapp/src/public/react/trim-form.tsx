@@ -60,6 +60,7 @@ import {
   routeSingleRom,
   selectRomDropCandidate,
 } from "./unified-drop-routing.ts";
+import { useBusyDropNotice } from "./use-busy-drop-notice.tsx";
 import { useRunIdentifiedTitle } from "./use-run-identified-title.ts";
 import { getReactBinarySourceFileName } from "./workflow-adapters.ts";
 import {
@@ -607,7 +608,13 @@ function TrimPatchForm(props: TrimPatchFormProps) {
   // Single-bucket unified routing: ask which ROM to use when several are dropped;
   // report patches when they have no bucket on Trim. See routeSingleRom.
   const handledPageDropIdRef = useRef<number | null>(null);
+  const { busyDropNotice, refuseDrop } = useBusyDropNotice(busy);
   const handleUnifiedDrop = (files: File[]) => {
+    // Clearing the ROM or cancelling already stopped the run, so a new ROM need not wait for it to end.
+    if (busy && source && !activeAbortControllerRef.current?.signal.aborted) {
+      refuseDrop();
+      return;
+    }
     const routed = routeSingleRom(files);
     if (routed.roms.length > 1) {
       setDropNoticeRouting(null);
@@ -1156,7 +1163,12 @@ function TrimPatchForm(props: TrimPatchFormProps) {
     dropZone: {
       accept: getFileInputAcceptAttributes().unifiedRom,
       addLabel: "Replace the ROM",
-      afterDropZone: renderDropNotice(dropNoticeRouting, localizer),
+      afterDropZone: (
+        <>
+          {busyDropNotice}
+          {renderDropNotice(dropNoticeRouting, localizer)}
+        </>
+      ),
       big: trimSourceEmpty,
       disabled: formDisabled,
       heroLabel: "Drop or click to add a ROM to trim",

@@ -175,11 +175,32 @@ describe("ExtractForm", () => {
     view.unmount();
   });
 
-  it("frees the page when a CIA package replaces a running extraction", async () => {
+  it.each(["game.cia", "other.zip"])("keeps a running extraction when %s is dropped", async (name) => {
+    let finish: (value: unknown) => void = () => undefined;
+    runtime.extract.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const view = render(<ExtractForm />);
+    addFile(new File(["zip"], "game.zip"));
+    await waitFor(() => expect(runtime.extract).toHaveBeenCalledOnce());
+
+    view.rerender(<ExtractForm pageDrop={{ files: [new File(["drop"], name)], id: 1 }} />);
+
+    expect(await screen.findByText("Wait for this to finish, then add the files again.")).toBeTruthy();
+    expect(runtime.extract).toHaveBeenCalledOnce();
+    expect(runtime.extract.mock.calls[0]?.[0].options.signal.aborted).toBe(false);
+    expect(getWorkbenchActivity("extract")?.state).toBe("running");
+    await act(async () => finish({ outputs: [output("game.sfc")] }));
+    expect(await screen.findByText("game.sfc")).toBeTruthy();
+    expect(screen.queryByText("Wait for this to finish, then add the files again.")).toBeNull();
+    view.unmount();
+  });
+
+  it("frees the page when a CIA package replaces a cancelled extraction", async () => {
+    // The engine takes its time to stop.
     runtime.extract.mockReturnValue(new Promise(() => undefined));
     const view = render(<ExtractForm />);
     addFile(new File(["zip"], "game.zip"));
     await waitFor(() => expect(getWorkbenchActivity("extract")?.state).toBe("running"));
+    fireEvent.click(await screen.findByRole("button", { name: /cancel/i }));
 
     view.rerender(<ExtractForm pageDrop={{ files: [new File(["cia"], "game.cia")], id: 1 }} />);
 

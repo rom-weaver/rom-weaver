@@ -8,8 +8,10 @@ import { FinishedNote } from "../../public/react/components/ds/finished-note.tsx
 import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
 import { SelectionCheckList, type SelectionItem } from "../../public/react/components/ds/selection.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
+import { useBusyDropNotice } from "../../public/react/use-busy-drop-notice.tsx";
 import { EXTRACT_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
+import { useStagedFiles } from "../../public/react/staged-files.ts";
 import { canTestOriginal, testOriginal } from "../../public/react/test-original.ts";
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
@@ -189,8 +191,20 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
   const cia = useCiaHandoff(onUseFilesInConvert);
   const { setFile: setCiaFile } = cia;
   const session = useExtractSession(localizer);
-  const { busy, downloadBusy, error, outputs, progress, reset, setError, splitPrompt, startExtract, writtenZip } =
-    session;
+  const {
+    busy,
+    downloadBusy,
+    error,
+    isStopping,
+    outputs,
+    progress,
+    reset,
+    setError,
+    splitPrompt,
+    startExtract,
+    writtenZip,
+  } = session;
+  const { busyDropNotice, refuseDrop } = useBusyDropNotice(busy);
   const handledDropRef = useRef(0);
 
   const stageFiles = useCallback(
@@ -199,6 +213,10 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
       if (!selection) return;
       if (downloadBusy) {
         setError(localizer.message("ui.extract.waitForDownload"));
+        return;
+      }
+      if (busy && !isStopping()) {
+        refuseDrop();
         return;
       }
       reset();
@@ -213,7 +231,7 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
       setCompanionFiles(selection.companions);
       void startExtract(selection.file, selection.companions);
     },
-    [downloadBusy, localizer, reset, setCiaFile, setError, startExtract],
+    [busy, downloadBusy, isStopping, localizer, refuseDrop, reset, setCiaFile, setError, startExtract],
   );
 
   useEffect(() => {
@@ -233,6 +251,7 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
   const downloadZip = () => (source ? session.downloadZip(zipName(source)) : undefined);
 
   const usedFile = source ?? cia.file;
+  useStagedFiles(!!usedFile);
   const totalBytes = outputs.reduce((sum, output) => sum + output.size, 0);
   useAgentWorkflow("extract", {
     getState: () => ({
@@ -308,6 +327,7 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
         <GhostSteps steps={[{ num: "2", title: localizer.message("ui.file.files") }]} />
       )}
       <CiaNotice handoff={cia} />
+      {busyDropNotice}
       {usedFile && skipped.length ? (
         <Notice level="warn" onDismiss={() => setSkipped([])}>
           {skippedNotice(localizer, usedFile, skipped)}

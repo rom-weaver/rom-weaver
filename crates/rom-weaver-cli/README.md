@@ -24,6 +24,7 @@
 
 - [What does this crate do?](#what-does-this-crate-do)
 - [Install](#install)
+  - [Build from source](#build-from-source)
 - [Usage](#usage)
 - [Related crates](#related-crates)
 - [Stability](#stability)
@@ -51,18 +52,16 @@ Everything runs locally. Nothing is uploaded.
 
 ## Install
 
+Install a release binary. It has the identify and cheat databases built in and needs no compiler:
+
 ```bash
-cargo install rom-weaver-cli --locked
-rom-weaver --help
+cargo binstall rom-weaver-cli
 rom-weaver man --install
-rom-weaver setup
 ```
 
-Cargo installs the executable and nothing else. `rom-weaver man --install` writes the generated manpages, and `rom-weaver setup` downloads this version's identify and cheat databases into the per-user data directory. `identify`, cheat baking, and `playlist` with a `.lpl` output need that data. Other commands work without it.
+`rom-weaver man --install` writes the generated manpages. [Install the CLI](https://github.com/rom-weaver/rom-weaver/blob/main/docs/how-to/install-cli.md) covers Homebrew, Scoop, npm, the install scripts, and every other method.
 
-A source build links native C libraries and needs **Rust 1.95+**, **CMake**, **Clang**, and a native compiler toolchain. The default `bundled-identify-data` feature lets the binary find identify and cheat data packaged beside it. The other Cargo features (`typescript-types`, `wasm-app`, `fuzzing`) serve this project's own type generation, WASM builds, and fuzz tests; they are not meant for external use.
-
-To skip the toolchain entirely, run the published Linux image:
+To run the published Linux image instead:
 
 ```bash
 docker run --rm --user "$(id -u):$(id -g)" --volume "$PWD:/work" \
@@ -71,7 +70,19 @@ docker run --rm --user "$(id -u):$(id -g)" --volume "$PWD:/work" \
 
 Mount your ROM directory at `/work` and pass paths under it. `--user` matters: bind-mounted files keep their host ownership, so without it the container may be unable to read private files and writes use the image's uid.
 
-Prebuilt binaries and a Homebrew tap are available. See the [project README](https://github.com/rom-weaver/rom-weaver#install) for the current install methods and platform coverage.
+### Build from source
+
+Build from source only when no release binary fits your system:
+
+```bash
+cargo install rom-weaver-cli --locked
+rom-weaver man --install
+rom-weaver setup
+```
+
+A source build has no built-in data. `rom-weaver setup` downloads this version's identify and cheat databases into the per-user data directory. `identify`, cheat baking, and `playlist` with a `.lpl` output need that data. Other commands work without it.
+
+A source build links native C libraries and needs **Rust 1.95+**, **CMake**, **Clang**, and a native compiler toolchain. The default `bundled-identify-data` feature lets the binary find identify and cheat data packaged beside it. The other Cargo features (`typescript-types`, `wasm-app`, `fuzzing`) serve this project's own type generation, WASM builds, and fuzz tests; they are not meant for external use.
 
 ## Usage
 

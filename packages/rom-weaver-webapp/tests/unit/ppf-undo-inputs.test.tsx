@@ -28,6 +28,16 @@ const patch = (leafPath: string, format = "ppf", isValidPatch = true) => ({
 describe("PPF Undo ingestion", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it("still clears the inputs and reports the error when the files cannot be read", async () => {
+    mocks.ingest.mockRejectedValueOnce(new Error("The archive is damaged"));
+    const onInputs = vi.fn();
+    const onError = vi.fn();
+    const { result } = renderHook(() => usePpfUndoInputs(onInputs, onError));
+    await act(async () => result.current.stage([new File(["archive"], "bad.zip")]));
+    expect(onInputs).toHaveBeenCalledWith(null, null);
+    expect(onError).toHaveBeenCalledWith("The archive is damaged");
+  });
+
   it("uses full output paths when archive members share a basename and disposes unpicked outputs", async () => {
     const first = output("/a/game.bin", "first");
     const second = output("/b/game.bin", "second");
@@ -138,15 +148,19 @@ describe("PPF Undo ingestion", () => {
       outputs: [first, second],
       patchOutputs: [],
     });
-    mocks.select.mockRejectedValue(new Error("Selection skipped"));
+    mocks.select.mockRejectedValue(
+      Object.assign(new Error("Selection skipped"), { code: "WORKFLOW_SELECTION_SKIPPED" }),
+    );
     const onInputs = vi.fn();
     const onError = vi.fn();
     const { result } = renderHook(() => usePpfUndoInputs(onInputs, onError));
     await act(async () => result.current.stage([new File(["archive"], "two.zip")]));
     expect(first.dispose).toHaveBeenCalledOnce();
     expect(second.dispose).toHaveBeenCalledOnce();
-    expect(onInputs).toHaveBeenCalledWith(null, null);
-    expect(onError).toHaveBeenCalledWith("Selection skipped");
+    // Closing the picker changes nothing: the loaded inputs stay, and there is no error or notice.
+    expect(onInputs).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+    expect(result.current.warnings).toEqual([]);
     mocks.ingest.mockResolvedValueOnce({
       result: { assets: [], patches: [patch("/replacement.ppf")] },
       outputs: [],

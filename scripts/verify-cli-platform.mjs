@@ -14,9 +14,10 @@ if (!process.argv[2] || !fs.statSync(cli, { throwIfNoEntry: false })?.isFile()) 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "rom-weaver-platform-"));
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sha256 = (bytes) => crypto.createHash("sha256").update(bytes).digest("hex");
-const run = (args) => {
+const run = (args, env = process.env) => {
   const result = childProcess.spawnSync(cli, ["--no-progress", ...args], {
     encoding: "utf8",
+    env,
     windowsHide: true,
   });
   if (result.error) throw result.error;
@@ -101,6 +102,14 @@ try {
   const checksumOutput = run(["checksum", "--input", input, "--algo", "sha256", "--json"]);
   const checksum = JSON.parse(checksumOutput.trim()).details.checksums.sha256;
   assert.equal(checksum, sha256(payload));
+
+  // A release binary carries the identify data. An empty data directory and no
+  // network call leave the compiled-in copy as the only possible source.
+  const setup = run(["setup", "--json"], {
+    ...process.env,
+    ROM_WEAVER_DATA_DIR: path.join(temp, "data"),
+  });
+  assert.equal(JSON.parse(setup.trim()).details.built_in, true, "identify data is built in");
 
   for (const format of ["zip", "7z"]) {
     const archive = path.join(temp, `archive.${format}`);

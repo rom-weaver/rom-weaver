@@ -17,6 +17,7 @@ The script reads these environment variables:
 
   ROM_WEAVER_VERSION                release to install [default: latest]
   ROM_WEAVER_INSTALL_DIR            folder to install into [default: %LOCALAPPDATA%\rom-weaver\bin]
+  ROM_WEAVER_WITH_EMULATOR=1        also install the emulator runtime for 'rom-weaver test'
   ROM_WEAVER_SKIP_ATTESTATION=1     install without the build provenance check
   ROM_WEAVER_REQUIRE_ATTESTATION=1  stop when that check cannot run
 "@
@@ -244,6 +245,20 @@ try {
   }
 } finally {
   Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+# The emulator runtime that `rom-weaver test` needs is large, so it is opt-in.
+if ($env:ROM_WEAVER_WITH_EMULATOR -eq '1') {
+  $emulatorInstalled = $false
+  try {
+    & $target emulator install
+    $emulatorInstalled = $LASTEXITCODE -eq 0
+  } catch {
+    Write-Warning $_.Exception.Message
+  }
+  if (-not $emulatorInstalled) {
+    Write-Warning "the emulator runtime was not installed; run 'rom-weaver emulator install' to try again"
+  }
 }
 
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')

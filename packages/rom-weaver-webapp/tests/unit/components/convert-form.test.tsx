@@ -126,21 +126,30 @@ describe("ConvertForm", () => {
   describe("files dropped on the page", () => {
     const drop = (id: number, name: string) => ({ files: [new File([name], name)], id, onConsumed: vi.fn() });
 
-    it("stops a run and adds the file to the next one", async () => {
-      const late = output("late.zip");
+    it("keeps the run going and says to add the file again", async () => {
+      const waitToAdd = "Wait for this to finish, then add the files again.";
       let finish: (value: unknown) => void = () => undefined;
       service.compressFiles.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
       const { rerender, unmount } = render(<ConvertForm pageDrop={drop(1, "one.sfc")} />);
       await ready();
       fireEvent.click(runButton());
       await waitFor(() => expect(service.compressFiles).toHaveBeenCalledOnce());
-      rerender(<ConvertForm pageDrop={drop(2, "two.sfc")} />);
-      expect(service.compressFiles.mock.calls[0]?.[1].signal.aborted).toBe(true);
-      expect(await screen.findByText("two.sfc")).toBeTruthy();
+      const refused = drop(2, "two.sfc");
+      rerender(<ConvertForm pageDrop={refused} />);
+      expect(await screen.findByText(waitToAdd)).toBeTruthy();
+      expect(refused.onConsumed).toHaveBeenCalledOnce();
+      expect(service.compressFiles.mock.calls[0]?.[1].signal.aborted).toBe(false);
+      expect(screen.queryByText("two.sfc")).toBeNull();
 
-      await act(async () => finish(late));
-      expect(late.saveAs).not.toHaveBeenCalled();
-      expect(late.dispose).toHaveBeenCalledOnce();
+      const finished = output("one.zip");
+      await act(async () => finish(finished));
+      expect(await screen.findByText("Done. one.zip is in your downloads.")).toBeTruthy();
+      expect(finished.saveAs).toHaveBeenCalledOnce();
+      expect(finished.dispose).not.toHaveBeenCalled();
+      expect(screen.queryByText(waitToAdd)).toBeNull();
+
+      rerender(<ConvertForm pageDrop={drop(3, "two.sfc")} />);
+      expect(await screen.findByText("two.sfc")).toBeTruthy();
       service.compressFiles.mockResolvedValueOnce(output("both.zip"));
       await ready();
       fireEvent.click(runButton());

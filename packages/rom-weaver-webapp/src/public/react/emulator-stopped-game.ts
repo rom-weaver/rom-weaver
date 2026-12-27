@@ -1,0 +1,300 @@
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { createLogger } from "../../lib/logging.ts";
+import {
+  flushEmulatorPlayerSave,
+  isEmptySram,
+  readEmulatorSave,
+  readEmulatorStopState,
+  saveEmulatorStopState,
+} from "../../storage/browser/emulator-saves.ts";
+import { PS2_CORE } from "./components/emulatorjs.ts";
+import { useLatestRef } from "./use-latest-ref.ts";
+
+const logger = createLogger("emulator-stopped-game");
+
+type TakenState = {
+  data: Uint8Array;
+  gameName: string;
+  gameLabel: string;
+  thumbnail: Promise<Uint8Array | undefined>;
+};
+
+/** What the page calls inside the player's frame. */
+type PlayerWindow = Window & {
+  __romWeaverGameStarted?: boolean;
+  __romWeaverTakeStopState?: () => TakenState | null;
+  EJS_emulator?: {
+    gameManager?: { supportsStates?: () => boolean };
+    pause?: () => void;
+    paused?: boolean;
+    play?: () => void;
+  };
+};
+
+/**
+ * `saved`: the place is stored. `page`: storage is off, so only this page holds it. `failed`: the place could not be
+ * taken or stored. `unstored`: the in-game save could not be stored. A place that was taken but not stored still comes
+ * with `resume`. Only this page holds it. The other kinds offer no Resume.
+ */
+type StopOutcome = {
+  kind: "saved" | "page" | "noStates" | "unsaved" | "failed" | "unstored";
+  /** Storage holds an in-game save that the game has written to. */
+  hasInGameSave?: boolean;
+  resume?: Uint8Array;
+  thumbnail?: Uint8Array;
+};
+
+type StoppedGame = StopOutcome & { entryId: string; revision: number };
+
+const playerWindow = (frame: HTMLIFrameElement | null) => (frame?.contentWindow ?? null) as PlayerWindow | null;
+
+const hasStartedGame = (frame: HTMLIFrameElement | null) => playerWindow(frame)?.__romWeaverGameStarted === true;
+
+/** The running game's state. It is null when the player can't give one now, undefined when taking it failed. */
+const takePlayerState = (frame: HTMLIFrameElement | null) => {
+  try {
+    return playerWindow(frame)?.__romWeaverTakeStopState?.() ?? null;
+  } catch (error) {
+    logger.warn("could not take a save state", { message: String(error) });
+    return undefined;
+  }
+};
+
+/** Whether storage holds an in-game save that the game has written to. */
+const readHasInGameSave = async (saveId: string): Promise<boolean> => {
+  try {
+    const sram = (await readEmulatorSave(saveId))?.sram;
+    return !!sram && !isEmptySram(sram);
+  } catch (error) {
+    // The stopped view then speaks only of the place.
+    logger.warn("could not read the in-game save", { message: String(error) });
+    return false;
+  }
+};
+
+/** Rejects when the in-game save could not be stored. The player then stays, so its game goes on. */
+const pauseAndStoreSave = async (emulator: PlayerWindow["EJS_emulator"], saveId: string): Promise<void> => {
+  const wasPaused = emulator?.paused === true;
+  emulator?.pause?.();
+  try {
+    await flushEmulatorPlayerSave(saveId);
+  } catch (error) {
+    if (!wasPaused) emulator?.play?.();
+    throw error;
+  }
+};
+
+/** Resolves to false when storage refuses the place. */
+const tryStorePlace = async (place: Parameters<typeof saveEmulatorStopState>[0]): Promise<boolean> => {
+  try {
+    await saveEmulatorStopState(place);
+    return true;
+  } catch (error) {
+    logger.warn("could not store the stop state", { message: String(error) });
+    return false;
+  }
+};
+
+/**
+ * Stores the running game's place and its in-game save while its player is still mounted. Rejects only when the
+ * in-game save could not be stored.
+ */
+const storeStop = async (
+  frame: HTMLIFrameElement,
+  {
+    saveId,
+    stopKey,
+    storageEnabled,
+    mustStop,
+  }: {
+    saveId: string;
+    stopKey: string;
+    storageEnabled: boolean;
+    /** Stops also when the in-game save cannot be stored. */
+    mustStop: boolean;
+  },
+): Promise<StopOutcome> => {
+  const player = playerWindow(frame);
+  const taken = takePlayerState(frame);
+  const takeFailed = taken === undefined;
+  const picture = await taken?.thumbnail.catch(() => undefined);
+  // Copies, because the originals belong to the frame that is about to go.
+  const thumbnail = picture ? new Uint8Array(picture) : undefined;
+  const resume = taken ? new Uint8Array(taken.data) : undefined;
+  try {
+    await pauseAndStoreSave(player?.EJS_emulator, saveId);
+  } catch (error) {
+    if (mustStop) return { kind: "unstored", resume, thumbnail };
+    throw error;
+  }
+  const hasInGameSave = storageEnabled && (await readHasInGameSave(saveId));
+  if (takeFailed) return { hasInGameSave, kind: "failed" };
+  if (!(taken && resume)) {
+    const hasStates = player?.EJS_emulator?.gameManager?.supportsStates?.() !== false;
+    return { hasInGameSave, kind: hasStates ? "unsaved" : "noStates" };
+  }
+  if (!storageEnabled) return { kind: "page", resume, thumbnail };
+  const { gameName, gameLabel: label } = taken;
+  const isStored = await tryStorePlace({ data: resume, gameId: stopKey, gameName, label, thumbnail });
+  return { hasInGameSave, kind: isStored ? "saved" : "failed", resume, thumbnail };
+};
+
+/**
+ * The stopped view of the loaded game. Stop sets it, and so does a stored stop state when its ROM is added. `checking`
+ * is true until that lookup ends. The player MUST NOT start before it does.
+ */
+const useStoppedGame = ({
+  frameRef,
+  entryId,
+  revision,
+  saveId,
+  checksum,
+  core,
+  storageEnabled,
+  busy,
+  onUnload,
+  onStopped,
+  onStopFailed,
+  onLeave,
+}: {
+  frameRef: RefObject<HTMLIFrameElement | null>;
+  entryId: string | undefined;
+  /** Above zero once a save was loaded into this game. The visitor wants to play that save. */
+  revision: number;
+  saveId: string | undefined;
+  checksum: string | undefined;
+  core: string | undefined;
+  storageEnabled: boolean;
+  /** A ROM is loading, which Stop cancels. */
+  busy: boolean;
+  onUnload: () => void;
+  /** The player MUST be replaced. It is stopped, and EmulatorJS revoked the game URL it read. */
+  onStopped: () => void;
+  /** The in-game save could not be stored, so the game still runs. */
+  onStopFailed: (reason: unknown) => void;
+  /** Runs on the press that leaves the stopped view. The browser still counts it as a user action then. */
+  onLeave: () => void;
+}) => {
+  // PS2 games share one save ID, so each keeps its place under its ROM's checksum.
+  const stopKey = core === PS2_CORE ? checksum : saveId;
+  const [stopped, setStopped] = useState<StoppedGame>();
+  const [checkedId, setCheckedId] = useState<string>();
+  const hasGame = Boolean(entryId && stopKey);
+  const isUnchecked = checkedId !== entryId;
+  const needsCheck = hasGame && storageEnabled && !revision && isUnchecked;
+  // A game whose player needs no lookup has started. A later change MUST NOT take that player away.
+  if (hasGame && !needsCheck && isUnchecked) setCheckedId(entryId);
+  useEffect(() => {
+    if (!(needsCheck && entryId && stopKey)) return undefined;
+    let current = true;
+    const lookUp = async () => {
+      const state = await readEmulatorStopState(stopKey);
+      if (!state) return;
+      const hasInGameSave = await readHasInGameSave(saveId ?? stopKey);
+      if (current) {
+        const { data: resume, thumbnail } = state;
+        setStopped({ entryId, hasInGameSave, kind: "saved", resume, revision, thumbnail });
+      }
+    };
+    void lookUp()
+      // Only the offer to resume is lost; the player reports storage it cannot read.
+      .catch((reason: unknown) => logger.warn("could not read the stop state", { message: String(reason) }))
+      .finally(() => {
+        if (current) setCheckedId(entryId);
+      });
+    return () => {
+      current = false;
+    };
+  }, [entryId, needsCheck, revision, saveId, stopKey]);
+
+  const stoppingRef = useRef(false);
+  // The game whose last Stop could not store its in-game save. Its next Stop goes through.
+  const unstoredRef = useRef<string>(undefined);
+  // The stopped view that was left last. Its game can be stopped again before it is back at its place.
+  const leftRef = useRef<StoppedGame>(undefined);
+  const takeLeft = () => {
+    const left = leftRef.current;
+    leftRef.current = undefined;
+    return left?.entryId === entryId && left?.revision === revision ? left : undefined;
+  };
+  const storeAndShow = async (frame: HTMLIFrameElement, game: { entryId: string; saveId: string; stopKey: string }) => {
+    let outcome: StopOutcome;
+    try {
+      const mustStop = unstoredRef.current === game.entryId;
+      outcome = await storeStop(frame, { mustStop, saveId: game.saveId, stopKey: game.stopKey, storageEnabled });
+    } catch (reason) {
+      unstoredRef.current = game.entryId;
+      onStopFailed(reason);
+      return;
+    }
+    unstoredRef.current = undefined;
+    // Another game can have replaced this one while its place was stored.
+    if (frameRef.current !== frame) return;
+    setCheckedId(game.entryId);
+    const left = takeLeft();
+    // A player that is still on its way to its place has none to give.
+    setStopped(left && outcome.kind === "unsaved" ? left : { ...outcome, entryId: game.entryId, revision });
+    onStopped();
+  };
+
+  // The state the next player of one game returns to, handed over once.
+  const resumeRef = useRef<{ data: Uint8Array; entryId: string; stopKey: string; revision: number }>(undefined);
+  // An Undo runs a callback from before the restarts in between.
+  const revisionRef = useLatestRef(revision);
+  /** `playerEntryId` is the game of the player that asks. */
+  const takeResumeState = (playerEntryId: string | undefined) => {
+    const held = resumeRef.current;
+    // A save chosen after the state was, restarts the player and takes its place.
+    const isForThisGame = held?.entryId === entryId && held?.stopKey === stopKey && held?.revision === revision;
+    if (!(held && isForThisGame && held.entryId === playerEntryId)) return undefined;
+    resumeRef.current = undefined;
+    return held.data;
+  };
+  const shown = stopped && stopped.entryId === entryId && stopped.revision === revision ? stopped : undefined;
+  /** Stop on a game that does not run. It goes back to the stopped view being left, else unloads the game. */
+  const stopIdle = () => {
+    resumeRef.current = undefined;
+    const left = takeLeft();
+    if (!left || busy || shown) return onUnload();
+    setStopped(left);
+    return onStopped();
+  };
+  /** Stores a running game's place and save, then removes its player. Any other game is unloaded. */
+  const stop = async () => {
+    const frame = frameRef.current;
+    const game = entryId && saveId && stopKey ? { entryId, saveId, stopKey } : undefined;
+    const isRunning = !(busy || shown) && hasStartedGame(frame);
+    if (!(isRunning && frame && game)) return stopIdle();
+    if (stoppingRef.current) return undefined;
+    stoppingRef.current = true;
+    try {
+      await storeAndShow(frame, game);
+    } finally {
+      stoppingRef.current = false;
+    }
+    return undefined;
+  };
+  /** `restarts`: the caller restarts the player itself, with the save the state belongs to. */
+  const leave = (resume: Uint8Array | undefined, { restarts = false } = {}) => {
+    onLeave();
+    leftRef.current = shown;
+    const next = revisionRef.current + (restarts ? 1 : 0);
+    resumeRef.current = resume && entryId && stopKey ? { data: resume, entryId, revision: next, stopKey } : undefined;
+    setStopped(undefined);
+  };
+  return {
+    checking: needsCheck,
+    resume: () => leave(shown?.resume),
+    /** The next player returns to this state. It also leaves the stopped view. */
+    resumeWith: leave,
+    startOver: () => leave(undefined),
+    stop,
+    /** Where this game's stop state is stored. */
+    stopKey,
+    stopped: shown,
+    takeResumeState,
+  };
+};
+
+export type { StoppedGame };
+export { takePlayerState, useStoppedGame };
