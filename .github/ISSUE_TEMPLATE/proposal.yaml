@@ -1,0 +1,49 @@
+name: Proposal
+description: Suggest a behavior, format, or interface change before you implement it
+title: "[Proposal]: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe what you want to do and what stops you today.
+    validations:
+      required: true
+
+  - type: textarea
+    id: change
+    attributes:
+      label: What should change?
+      description: Describe the new behavior. For a format, link its specification or reference tool.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where would it apply?
+      multiple: true
+      options:
+        - Webapp
+        - CLI
+        - Self-hosting
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and limits
+      description: List other options you considered, and anything the change should not do.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing open and closed issues for this proposal.
+          required: true
+        - label: I have not attached copyrighted, secret, or personal files.
+          required: true

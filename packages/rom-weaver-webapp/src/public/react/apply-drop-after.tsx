@@ -10,7 +10,7 @@ import { resolveGuidedSampleHref } from "./guided-sample-start.ts";
 import { StageStatus } from "./components/ds/staging-meta.tsx";
 import { useRomWeaverAssetBaseUrl, useRomWeaverSettings, useUiLocalizer } from "./settings-context.tsx";
 import type { PendingDrop } from "./use-unified-apply-drop.ts";
-import { WORKFLOW_GUIDES } from "./workflow-guides.ts";
+import { guideLink, localizeGuides, WORKFLOW_GUIDES } from "./workflow-guides.ts";
 
 // Bare name, resolved against the app's base at fetch time: a root-absolute
 // path breaks any deployment that is not served from the domain root.
@@ -175,10 +175,14 @@ export const ApplySampleStart = ({
   let guide: (typeof WORKFLOW_GUIDES)[keyof typeof WORKFLOW_GUIDES] = WORKFLOW_GUIDES.apply;
   if (cheatsPage) guide = WORKFLOW_GUIDES.cheats;
   if (weavePage) guide = WORKFLOW_GUIDES.weave;
+  const guidePath = localizeGuides([guide], localizer.locale)[0]?.path ?? guide.path;
   return (
     <SampleTutorialStart
       chipLabel={localizer.message(weavePage ? "ui.tutorial.tryWeave" : "ui.tutorial.tryApply")}
-      documentation={{ href: resolveAssetUrl(assetBaseUrl, guide.path), label: localizer.message(guide.label) }}
+      documentation={{
+        href: resolveAssetUrl(assetBaseUrl, guidePath),
+        label: guideLink(guidePath, localizer.message(guide.label), localizer).text,
+      }}
       downloadHref={downloadHref}
       downloadLabel={localizer.message("ui.apply.tutorial.downloadTestWeave")}
       downloadName={FIRST_WEAVE_ASSET}

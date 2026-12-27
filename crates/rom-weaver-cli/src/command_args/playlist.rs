@@ -14,7 +14,7 @@ pub struct LplOptions {
         arg(
             long,
             value_name = "NAME",
-            help = "The RetroArch database the games belong to, such as `Nintendo - Super Nintendo Entertainment System`. Defaults to the --output file name"
+            help = "The RetroArch database the games belong to, such as `Nintendo - Super Nintendo Entertainment System` [default: the --output file name]"
         )
     )]
     #[serde(default)]
@@ -25,7 +25,7 @@ pub struct LplOptions {
         arg(
             long,
             value_name = "DIR",
-            help = "The folder that holds the games on the device that runs RetroArch, such as `/storage/roms/snes`. Each entry is DIR and the file name. Defaults to each file's full path on this computer"
+            help = "The folder that holds the games on the device that runs RetroArch, such as `/storage/roms/snes`. Each entry is DIR and the file name [default: each file's full path on this computer]"
         )
     )]
     #[serde(default)]
@@ -153,7 +153,7 @@ pub struct PlaylistCommand {
             short,
             long,
             value_name = "PATH",
-            help = "Where to write: a .m3u playlist, a .zip holding the playlist and its discs, a folder to put them in (see --mode), or a .lpl RetroArch playlist of games. Defaults to `<game>.m3u` beside the first disc"
+            help = "Where to write: a .m3u playlist, a .zip holding the playlist and its discs, a folder to put them in (see --mode), or a .lpl RetroArch playlist of games [default: `<game>.m3u` beside the first disc]"
         )
     )]
     #[serde(default)]
@@ -164,7 +164,7 @@ pub struct PlaylistCommand {
         arg(
             long,
             value_name = "GAME",
-            help = "The game's name, for the playlist, its folder, and renamed discs. Defaults to the .zip name, else the first disc's name without its disc number"
+            help = "The game's name, for the playlist, its folder, and renamed discs [default: the .zip name, else the first disc's name without its disc number]"
         )
     )]
     #[serde(default)]
@@ -175,7 +175,7 @@ pub struct PlaylistCommand {
         arg(
             long,
             value_enum,
-            help = "How a .zip or folder output arranges the playlist and discs. Defaults to flat"
+            help = "How a .zip or folder output arranges the playlist and discs [default: flat]"
         )
     )]
     #[serde(default)]
@@ -217,7 +217,7 @@ pub struct PlaylistCommand {
         arg(
             long,
             value_name = "CODEC",
-            help = "Compression of a .zip output: store, deflate, or zstd. Defaults to deflate"
+            help = "Compression of a .zip output: store, deflate, or zstd [default: deflate]"
         )
     )]
     #[serde(default)]

@@ -270,7 +270,7 @@ pub struct IdentifyDatabaseDirCommand {
         arg(
             long = "database-dir",
             value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
+            help = "Identify database directory [default: the per-user data directory]"
         )
     )]
     #[serde(default)]
@@ -292,7 +292,7 @@ pub struct IdentifyDatabaseSystemCommand {
         arg(
             long = "database-dir",
             value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
+            help = "Identify database directory [default: the per-user data directory]"
         )
     )]
     #[serde(default)]
@@ -314,7 +314,7 @@ pub struct IdentifyDatabaseImportCommand {
         arg(
             long = "database-dir",
             value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
+            help = "Identify database directory [default: the per-user data directory]"
         )
     )]
     #[serde(default)]
@@ -364,7 +364,7 @@ pub struct IdentifyDatabaseInstallCommand {
         arg(
             long = "database-dir",
             value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
+            help = "Identify database directory [default: the per-user data directory]"
         )
     )]
     #[serde(default)]
@@ -397,7 +397,7 @@ pub struct IdentifyDatabaseGroupCommand {
         arg(
             long = "database-dir",
             value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
+            help = "Identify database directory [default: the per-user data directory]"
         )
     )]
     #[serde(default)]
@@ -435,7 +435,7 @@ pub struct IdentifyDatabaseUpdateCommand {
         arg(
             long = "database-dir",
             value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
+            help = "Identify database directory [default: the per-user data directory]"
         )
     )]
     #[serde(default)]

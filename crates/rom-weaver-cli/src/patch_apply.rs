@@ -355,9 +355,26 @@ struct EmitWeaveInputs {
     steps: Vec<PatchApplyStepMetadata>,
     default_basis: PatchBasisMode,
     output: Option<PathBuf>,
+    output_header: Option<PatchApplyOutputHeaderMode>,
+    /// Filled in after the apply.
+    checks: Result<EmitWeaveChecks>,
+    /// Flags of this run that a weave cannot hold.
+    unrecorded: Vec<&'static str>,
     threads: ThreadBudget,
     /// The cheat selection this run applied, filled in after the apply.
     cheats: Vec<WeaveCheatEntry>,
+}
+
+/// Checksums that `--emit-weave` records, taken from the files a replay compares
+/// them with.
+#[derive(Default)]
+struct EmitWeaveChecks {
+    /// `algo=hex` and `size=N` tokens of the ROM inside an archive or disc input. Empty
+    /// for a plain ROM, whose own file is hashed when the weave is written.
+    rom: Vec<String>,
+    /// `algo=hex` tokens of the patched ROM before compression. Empty for a disc, which
+    /// has no single result file to check.
+    output: Vec<String>,
 }
 
 impl CliApp {
@@ -429,6 +446,7 @@ impl CliApp {
             original_input,
             local_weave: None,
             final_output: &mut None,
+            emit_checks: None,
             emit_steps: None,
             applied_cheats: &mut Vec::new(),
         });
@@ -608,6 +626,13 @@ impl CliApp {
             Self::cleanup_temp_paths(&zipped_dcp_temp_paths);
             return outcome;
         }
+        // Positions without their own `--patch-basis` follow the shared rule, which a
+        // weave may supply.
+        let shared_patch_basis = weave_resolution
+            .as_ref()
+            .map(|resolution| resolution.patch_basis)
+            .unwrap_or(args.default_patch_basis.unwrap_or(PatchBasisMode::Auto));
+        args.inherit_shared_patch_basis(shared_patch_basis);
         let emit_bundle = args.emit_bundle.clone();
         let force = args.force;
         let mut emit_steps = weave_resolution
@@ -632,15 +657,16 @@ impl CliApp {
             input: args.input.clone(),
             patches: original_patches.clone(),
             steps: emit_steps,
-            default_basis: weave_resolution
-                .as_ref()
-                .map(|resolution| resolution.patch_basis)
-                .unwrap_or(args.default_patch_basis.unwrap_or(PatchBasisMode::Auto)),
+            default_basis: shared_patch_basis,
             output: args.output.clone(),
+            output_header: args.output_header,
+            checks: Ok(EmitWeaveChecks::default()),
+            unrecorded: args.unrecorded_weave_options(),
             threads: args.threads,
             cheats: Vec::new(),
         });
         let mut final_output = None;
+        let mut emit_checks = Ok(EmitWeaveChecks::default());
         let mut applied_cheats = Vec::new();
         let weave_warnings = weave_resolution
             .as_ref()
@@ -680,6 +706,7 @@ impl CliApp {
                 original_input,
                 local_weave,
                 final_output: &mut final_output,
+                emit_checks: emit_bundle.is_some().then_some(&mut emit_checks),
                 emit_steps: emit_inputs.as_mut().map(|inputs| &mut inputs.steps),
                 applied_cheats: &mut applied_cheats,
             })
@@ -694,10 +721,22 @@ impl CliApp {
             && report.status == OperationStatus::Succeeded
         {
             inputs.output = final_output.or(inputs.output);
+            inputs.checks = emit_checks;
             inputs.cheats = applied_cheats;
+            let unrecorded = std::mem::take(&mut inputs.unrecorded);
             match self.emit_apply_weave(&emit_path, inputs) {
                 Ok(result) => {
                     Self::append_report_warnings(&mut report, result.warnings);
+                    if !unrecorded.is_empty() {
+                        Self::append_report_warnings(
+                            &mut report,
+                            [format!(
+                                "the weave `{}` does not record {}; anyone who applies it must pass the same option(s) to get this result",
+                                emit_path.display(),
+                                unrecorded.join(", ")
+                            )],
+                        );
+                    }
                     let mut paths = Self::emitted_file_detail_paths(report.details.as_ref());
                     paths.push(emit_path);
                     report = Self::attach_emitted_files_details(report, paths, None);
@@ -749,18 +788,11 @@ impl CliApp {
                 ..WeaveCreatePatchSpec::default()
             })
             .collect();
-        let output = inputs.output.as_deref().filter(|path| path.is_file());
-        let output_check = match output {
-            Some(path) => {
-                let algorithms = ["crc32", "md5", "sha1"];
-                checksum_file_values(path, &algorithms, &context)?
-                    .into_iter()
-                    .map(|(algorithm, hex)| format!("{algorithm}={hex}"))
-                    .collect()
-            }
-            None => Vec::new(),
-        };
-        let output_name = output
+        let checks = inputs.checks?;
+        let output_name = inputs
+            .output
+            .as_deref()
+            .filter(|path| path.is_file())
             .and_then(|path| path.file_name())
             .and_then(|name| name.to_str())
             .map(str::to_owned);
@@ -769,7 +801,9 @@ impl CliApp {
             rom: Some(inputs.input),
             output: emit_path.to_path_buf(),
             output_name,
-            output_check,
+            output_header: inputs.output_header,
+            assume_in: checks.rom,
+            output_check: checks.output,
             threads: inputs.threads,
             patch_specs,
             cheats: inputs.cheats,
@@ -871,6 +905,7 @@ impl CliApp {
             original_input,
             local_weave: None,
             final_output: &mut None,
+            emit_checks: None,
             emit_steps: None,
             applied_cheats: &mut Vec::new(),
         })
@@ -883,6 +918,8 @@ struct RunPatchApplyResolvedInputs<'a> {
     original_input: PathBuf,
     local_weave: Option<PathBuf>,
     final_output: &'a mut Option<PathBuf>,
+    /// Filled with the checksums an emitted weave records. `None` skips the hashing.
+    emit_checks: Option<&'a mut Result<EmitWeaveChecks>>,
     emit_steps: Option<&'a mut Vec<PatchApplyStepMetadata>>,
     applied_cheats: &'a mut Vec<WeaveCheatEntry>,
 }

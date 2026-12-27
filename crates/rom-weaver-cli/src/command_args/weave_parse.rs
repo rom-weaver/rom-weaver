@@ -19,6 +19,7 @@ pub struct WeaveParseCommand {
         arg(
             short = 's',
             long = "select",
+            value_name = "GLOB",
             help = "Handle only the weave entries whose file name matches this exact name, folder, or glob (repeatable)"
         )
     )]

@@ -74,7 +74,7 @@ Open **ROM header** below the results to read a ROM's own header. To change one,
 2. Open **Make a RetroArch playlist** below the results.
 3. Enter the **Database name**: RetroArch's name for the system, such as `Nintendo - Super Nintendo Entertainment System`. The playlist file takes this name.
 4. Enter the **Folder on the device**: the folder these files are in on the device that runs RetroArch, such as `/storage/roms/snes`.
-5. Select **Download**, then copy the `.lpl` file into RetroArch's playlists folder.
+5. Select **Download `<database name>.lpl`**, then copy the `.lpl` file into RetroArch's playlists folder.
 
 Each game appears under the name Identify found. Identify cannot name a file with no match. It also cannot name one with differently named matches, or one without exactly one ROM. The drawer lists those files and keeps the download off. Select **Replace the ROMs** and add the files without them, or select **List them under their file names**.
 

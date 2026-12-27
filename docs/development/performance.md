@@ -211,7 +211,7 @@ The output size column counts bytes written by each tool. rom-weaver's default c
 
 For a pure decoder comparison, pass `--no-ignore` to rom-weaver's extract command in the harness. The portable decoder also optimizes repeated-byte matches; see the targeted measurements in [`vendor-code.md`](vendor-code.md).
 
-These numbers are arm64, where that loop needs no extra tooling. On x86-64 the loop is MASM assembly. The build only uses it when a MASM-compatible assembler is on `PATH`: the shipped Linux x86-64 (glibc) and Windows x86-64 builds have one, and `x86_64-apple-darwin` never does. A build without one keeps the C decoder, lands roughly where the old rows did, and says so in a `cargo:warning`. See [Which platforms get the assembly decode loop](vendor-code.md#which-platforms-get-the-assembly-decode-loop) for the full matrix.
+These numbers are arm64, where that loop needs no extra tooling. On x86-64 the loop is MASM assembly. The build only uses it when a MASM-compatible assembler is on `PATH`: the shipped Linux x86-64 (glibc and musl) and Windows x86-64 builds have one, and `x86_64-apple-darwin` never does. A build without one keeps the C decoder, lands roughly where the old rows did, and says so in a `cargo:warning`. See [Which platforms get the assembly decode loop](vendor-code.md#which-platforms-get-the-assembly-decode-loop) for the full matrix.
 
 ### zip vs Info-ZIP
 

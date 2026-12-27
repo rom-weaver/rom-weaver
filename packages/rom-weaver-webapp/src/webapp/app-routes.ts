@@ -103,6 +103,9 @@ const appPathHref = (href: string, appBaseUrl: string): string => {
   return `${url.pathname}${url.search}${url.hash}`;
 };
 
+/** Wraps a docs page's H1, which names the page's region. */
+const DOCS_PAGE_TITLE_ID = "docs-page-title";
+
 type CreatorMode = "cheats" | "rom";
 
 /** `?mode=rom` or `?mode=cheats` asks Create to switch how the modification is supplied. */
@@ -151,6 +154,7 @@ export {
   BETA_WORKFLOW_VIEWS,
   appPathHref,
   type CreatorMode,
+  DOCS_PAGE_TITLE_ID,
   matchAppRoute,
   readAppBaseUrl,
   readCreatorModeFromSearch,

@@ -112,6 +112,7 @@ pub struct PatchApplyCommand {
         arg(
             short = 's',
             long = "select",
+            value_name = "GLOB",
             help_heading = "Archive/weave",
             help = "Pick which file to use when the ROM or a patch is inside an archive, by exact name, folder, or glob (repeatable). --patch-select overrides it for the patch it follows"
         )
@@ -123,6 +124,7 @@ pub struct PatchApplyCommand {
         not(target_arch = "wasm32"),
         arg(
             long = "target",
+            value_name = "GLOB",
             help_heading = "Archive/weave",
             help = "For a .cue or .gdi input, which track gets the patch. Matched like --select and must hit exactly one track"
         )
@@ -165,6 +167,7 @@ pub struct PatchApplyCommand {
         not(target_arch = "wasm32"),
         arg(
             long = "patch",
+            value_name = "PATCH",
             help_heading = "Basic",
             help = "Patch to apply. Repeat once per patch; they run in the order given",
             long_help = "\
@@ -196,6 +199,7 @@ the ROM inside the input archive."
         arg(
             short = 'o',
             long,
+            value_name = "PATH",
             help_heading = "Basic",
             help = "Where to write the patched ROM. Optional when a weave already names the output"
         )
@@ -297,6 +301,7 @@ a plain ROM instead."
         not(target_arch = "wasm32"),
         arg(
             long = "compress-codec",
+            value_name = "CODEC",
             visible_alias = "codec",
             action = ArgAction::Append,
             value_delimiter = ',',
@@ -322,6 +327,7 @@ Without :level, a codec follows the --compress-level profile."
         not(target_arch = "wasm32"),
         arg(
             long = "compress-level",
+            value_name = "LEVEL",
             visible_alias = "level",
             value_enum,
             help_heading = "Basic",
@@ -413,12 +419,13 @@ copier size rules."
             value_enum,
             action = ArgAction::Append,
             help_heading = "Compatibility",
-            help = "Override the preceding --patch input rule: auto, base, or previous",
+            help = "Which ROM the preceding --patch was made from: auto, base, or previous. Overrides --default-patch-basis for that patch only",
             long_help = "\
 Which ROM the preceding --patch was built against, and so which one its
 checksums describe.
 
-  auto      Ignore the shared rule and infer the basis from checksums.
+  auto      Ignore the shared rule and infer the basis from checksums. (In
+            `weave create`, auto keeps the shared rule instead.)
   base      The original ROM. It is verified once up front, and the patch's own
             checks are skipped when it runs later in the chain.
   previous  The output of the patch before it.
@@ -427,12 +434,18 @@ Reach for this when several patches in a chain were each written against the
 unmodified ROM rather than against each other.
 
 This flag must follow the --patch it describes and applies only to that patch.
-Use --default-patch-basis to set one rule for every patch."
+A patch without it keeps the shared --default-patch-basis rule."
         )
     )]
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub patch_basis: Vec<PatchBasisMode>,
+    /// Positions in the aligned `patch_basis` that no `--patch-basis` named. They
+    /// follow the shared rule once a weave, if any, has supplied it.
+    #[cfg_attr(not(target_arch = "wasm32"), arg(skip))]
+    #[serde(skip)]
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    pub unbound_patch_basis: Vec<usize>,
     /// Stable patch output IDs for direct JSON/WASM apply runs.
     #[cfg_attr(not(target_arch = "wasm32"), arg(skip))]
     #[serde(default)]
@@ -590,6 +603,7 @@ output is written back in the order the input arrived in."
         not(target_arch = "wasm32"),
         arg(
             long = "code",
+            value_name = "CODE",
             action = ArgAction::Append,
             help_heading = "Diagnostics/authoring",
             help = "Game Genie or GameShark/Pro Action Replay code to bake into the ROM. Repeat for each code"
@@ -602,7 +616,7 @@ output is written back in the order the input arrived in."
         not(target_arch = "wasm32"),
         arg(
             long = "code-system",
-            value_name = "SYS",
+            value_name = "SYSTEM",
             value_parser = cheat_system_parser,
             help_heading = "Diagnostics/authoring",
             help = "Console the --code values are for (nes, snes, genesis, 32x, sms, gamegear, sg1000, gameboy, gameboy-color, gba, psx), when the ROM header does not say"
@@ -615,6 +629,7 @@ output is written back in the order the input arrived in."
         not(target_arch = "wasm32"),
         arg(
             long = "code-kind",
+            value_name = "KIND",
             default_value = "auto",
             help_heading = "Diagnostics/authoring",
             help = "Cheat scheme: auto, game-genie, gameshark/par, xploder, pro-action-rocky, gold-finger, game-shark-v1[-raw], or action-replay-v3[-raw]"
@@ -651,7 +666,16 @@ output is written back in the order the input arrived in."
             visible_alias = "emit-bundle",
             value_name = "PATH",
             help_heading = "Diagnostics/authoring",
-            help = "Also write a rom-weaver-weave.json recording this run, so someone else can repeat it"
+            help = "Also write a rom-weaver-weave.json recording this run, so someone else can repeat it",
+            long_help = "\
+Also write a rom-weaver-weave.json recording this run, so someone else can
+repeat it. It records the ROM, the patches in order, database cheats, the output
+name and header choice, and the checksums of the patched ROM before compression.
+
+A weave has no place for --repair-checksum, --n64-byte-order, --code,
+--ignore-checksum-validation, --msu1, --no-extract, --no-ignore, or the
+choices made with --filter, --select, --patch-select, and --target. When one of them was used, a warning names it, and
+the replay needs the same option."
         )
     )]
     #[serde(skip)]
@@ -674,7 +698,7 @@ output is written back in the order the input arrived in."
         arg(
             long = "tui",
             help_heading = "Diagnostics/authoring",
-            help = "Ask for each patch's name, version, and author, then apply and write a weave. Needs a terminal"
+            help = "Ask for each patch's name, version, and author, then apply and write rom-weaver-weave.json in the current folder. Needs a terminal"
         )
     )]
     #[serde(skip)]
@@ -698,6 +722,7 @@ output is written back in the order the input arrived in."
         not(target_arch = "wasm32"),
         arg(
             long = "force",
+            help_heading = "Basic",
             help = "Overwrite the output if it already exists (without this, the command stops instead)"
         )
     )]
@@ -711,6 +736,49 @@ output is written back in the order the input arrived in."
 }
 
 filter_accessors!(PatchApplyCommand);
+
+impl PatchApplyCommand {
+    /// Give every patch without its own `--patch-basis` the shared rule.
+    pub(crate) fn inherit_shared_patch_basis(&mut self, shared: PatchBasisMode) {
+        for index in std::mem::take(&mut self.unbound_patch_basis) {
+            if let Some(basis) = self.patch_basis.get_mut(index) {
+                *basis = shared;
+            }
+        }
+    }
+
+    /// The flags of this run that change the result but have no place in a weave, so
+    /// a replay needs them again.
+    pub(crate) fn unrecorded_weave_options(&self) -> Vec<&'static str> {
+        [
+            ("--repair-checksum", self.repair_checksum),
+            (
+                "--n64-byte-order",
+                self.n64_byte_order
+                    .iter()
+                    .any(|mode| *mode != PatchN64ByteOrderMode::Auto),
+            ),
+            ("--code", !self.codes.is_empty()),
+            (
+                "--ignore-checksum-validation",
+                self.ignore_checksum_validation,
+            ),
+            ("--target", self.target.is_some()),
+            ("--select", !self.select.is_empty()),
+            (
+                "--patch-select",
+                self.patch_select.iter().any(|pattern| !pattern.is_empty()),
+            ),
+            ("--msu1", !self.msu1.is_empty()),
+            ("--filter", !self.filter.is_empty()),
+            ("--no-extract", self.no_extract),
+            ("--no-ignore", self.no_ignore),
+        ]
+        .into_iter()
+        .filter_map(|(flag, used)| used.then_some(flag))
+        .collect()
+    }
+}
 
 #[cfg(not(target_arch = "wasm32"))]
 impl PatchApplyCommand {
@@ -763,6 +831,7 @@ impl PatchApplyCommand {
             expect_in: Vec::new(),
             patch_header: Vec::new(),
             patch_basis: Vec::new(),
+            unbound_patch_basis: Vec::new(),
             patch_id: Vec::new(),
             patch_input: Vec::new(),
             patch_target: Vec::new(),
@@ -870,13 +939,22 @@ impl PatchApplyCommand {
                 .indices_of("patch_basis")
                 .map(Iterator::collect)
                 .unwrap_or_default();
-            self.patch_basis = bind_per_patch(
-                values,
+            let aligned = bind_per_patch(
+                values.into_iter().map(Some).collect(),
                 indices,
                 patch_indices.len(),
-                PatchBasisMode::Auto,
+                None,
                 &patch_position,
             );
+            self.unbound_patch_basis = aligned
+                .iter()
+                .enumerate()
+                .filter_map(|(index, basis)| basis.is_none().then_some(index))
+                .collect();
+            self.patch_basis = aligned
+                .into_iter()
+                .map(|basis| basis.unwrap_or(PatchBasisMode::Auto))
+                .collect();
         }
         if !self.patch_select.is_empty() {
             let values = std::mem::take(&mut self.patch_select);
@@ -908,6 +986,7 @@ impl PatchApplyCommand {
         }
         trace!(
             basis = ?self.patch_basis,
+            unbound_basis = ?self.unbound_patch_basis,
             select = ?self.patch_select,
             "aligned positional per-patch occurrences"
         );

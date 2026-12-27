@@ -665,37 +665,38 @@ const ChecksumCompareField = ({
   matchedVerdict: string;
   missNotice: ReturnType<typeof compareMissNotice>;
   onExpectedChange: (value: string) => void;
-}) => (
-  <>
-    <label className="checksum-compare" htmlFor="checksum-compare-input">
-      <span>Compare with an expected checksum</span>
-      <input
-        aria-invalid={expectedInvalid || undefined}
-        autoComplete="off"
-        className="input mono"
-        id="checksum-compare-input"
-        onChange={(event) => onExpectedChange(event.currentTarget.value)}
-        placeholder="Paste a CRC32, MD5, SHA-1, or other checksum"
-        spellCheck={false}
-        type="text"
-        value={expectedText}
-      />
-    </label>
-    {expectedInvalid ? (
-      <Notice level="error">A checksum contains only the digits 0-9 and the letters a-f.</Notice>
-    ) : null}
-    {matchedVerdict ? (
-      <p className="pdesc checksum-verdict" id="checksum-compare-verdict">
-        {matchedVerdict}
-      </p>
-    ) : null}
-    {missNotice && hasFiles ? (
-      <Notice id="checksum-compare-verdict" level={missNotice.level}>
-        {missNotice.message}
-      </Notice>
-    ) : null}
-  </>
-);
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <>
+      <label className="checksum-compare" htmlFor="checksum-compare-input">
+        <span>{localizer.message("ui.checksum.compareLabel")}</span>
+        <input
+          aria-invalid={expectedInvalid || undefined}
+          autoComplete="off"
+          className="input mono"
+          id="checksum-compare-input"
+          onChange={(event) => onExpectedChange(event.currentTarget.value)}
+          placeholder={localizer.message("ui.checksum.comparePlaceholder")}
+          spellCheck={false}
+          type="text"
+          value={expectedText}
+        />
+      </label>
+      {expectedInvalid ? <Notice level="error">{localizer.message("ui.checksum.compareInvalid")}</Notice> : null}
+      {matchedVerdict ? (
+        <p className="pdesc checksum-verdict" id="checksum-compare-verdict">
+          {matchedVerdict}
+        </p>
+      ) : null}
+      {missNotice && hasFiles ? (
+        <Notice id="checksum-compare-verdict" level={missNotice.level}>
+          {missNotice.message}
+        </Notice>
+      ) : null}
+    </>
+  );
+};
 
 const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
   const localizer = useUiLocalizer();
@@ -880,10 +881,10 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
                 onChange={(event) => setAutoExtract(event.currentTarget.checked)}
                 type="checkbox"
               />
-              <span>Auto extract</span>
+              <span>{localizer.message("ui.checksum.autoExtract")}</span>
             </label>
-            <InfoPopover title="About Auto extract">
-              <p>Open archives and containers before calculating checksums. Turn off to checksum the original file.</p>
+            <InfoPopover title={localizer.message("ui.checksum.autoExtractTitle")}>
+              <p>{localizer.message("ui.checksum.autoExtractHelp")}</p>
             </InfoPopover>
           </div>
         }
@@ -892,7 +893,7 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
         title={localizer.message("ui.output.options")}
       >
         <fieldset className="checksum-algos" disabled={busy}>
-          <legend>Checksums to calculate</legend>
+          <legend>{localizer.message("ui.checksum.algorithms")}</legend>
           <div className="checksum-algo-grid">
             {CHECKSUM_ALGORITHMS.map((algorithm) => (
               <label className="checksum-algo" key={algorithm.id}>

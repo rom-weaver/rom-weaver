@@ -104,6 +104,10 @@ Before changing `docs/` or published doc routing (`DOC_SOURCES`, `llms.txt`,
 [the documentation rules](.agents/references/docs.md) (Diátaxis modes,
 published slugs).
 
+After changing an English UI string or a translated guide, update its
+translations or list them as pending in the PR
+(`docs/development/development.md#translations`).
+
 The pre-commit hook regenerates TOCs only for `docs/` and a fixed file list; in
 any other Markdown file with a doctoc block (such as crate READMEs), run
 `node scripts/update-markdown-toc.mjs <files>`.

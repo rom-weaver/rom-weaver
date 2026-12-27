@@ -337,7 +337,7 @@ const WORKFLOW_MARKDOWN_GUIDES = {
     sections: ["Restore the saved bytes", "Check the restored copy"],
   },
   "rom-save-editor": {
-    slug: "docs/edit-gen3-saves",
+    slug: "docs/edit-game-saves",
     sections: ["Check the input file", "Use the browser", "Test the edited copy"],
   },
   "trim-rom": {

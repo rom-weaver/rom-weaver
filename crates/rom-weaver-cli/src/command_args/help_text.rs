@@ -14,7 +14,7 @@ pub const SELECT_HELP: &str =
 pub const SELECT_ONE_HELP: &str =
     "Pick which file inside the archive to use, by exact name, folder, or glob";
 
-pub const FILTER_HELP: &str = "Consider only files that look like a rom or a patch, judged by extension (repeatable, comma-separable)";
+pub const FILTER_HELP: &str = "Consider only files that look like a ROM or a patch, judged by extension (repeatable, comma-separable)";
 
 pub const NO_IGNORE_HELP: &str = "Also consider files normally skipped inside archives: readmes, images, checksum sidecars, and OS clutter such as .DS_Store";
 
@@ -33,7 +33,8 @@ Pass it when the output name has no usable extension. If it disagrees with the
 extension, this flag wins and a warning is printed.
 
 Common alternate spellings are accepted, so `7zip` works as well as `7z` and
-`3ds` as well as `z3ds`. The CLI guide lists every alias.";
+`3ds` as well as `z3ds`. Run `rom-weaver formats` for every format, and
+`rom-weaver formats NAME` for its other spellings.";
 
 /// `convert` also writes uncompressed outputs, so its format names are wider than `compress`'s.
 pub const CONVERT_FORMAT_LONG_HELP: &str = "\
@@ -60,7 +61,7 @@ this is only for overriding that choice. CHD takes a list, tried in order:
 Without :level, a codec follows the --level profile.
 
 Only the codec names a format actually supports are accepted; there are no
-cross-format synonyms. The CLI guide lists them per format.";
+cross-format synonyms. Run `rom-weaver formats` for the list per format.";
 
 /// `--assume-in` means the same thing on apply, validate, and create: trust
 /// this checksum rather than reading the file to compute it.
@@ -77,4 +78,4 @@ checksum, use --expect-in.";
 pub(super) const IDENTIFY_DATABASE_HELP: &str =
     "RWFP1 identify pack, raw or Brotli, to search instead of the built-in data (repeatable)";
 pub(super) const IDENTIFY_SYSTEM_HELP: &str = "Search only this system's pack. Takes a canonical platform name or a common alias (e.g. `snes`, `psx`)";
-pub(super) const IDENTIFY_DATABASE_DIR_HELP: &str = "Directory of installed identify packs (*.pack plus optional catalog.json). Defaults to the per-user data directory";
+pub(super) const IDENTIFY_DATABASE_DIR_HELP: &str = "Directory of installed identify packs (*.pack plus optional catalog.json) [default: the per-user data directory]";

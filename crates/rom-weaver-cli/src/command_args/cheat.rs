@@ -125,7 +125,7 @@ pub struct CheatSelectionArgs {
             long = "cheat-database",
             value_name = "DIR",
             help_heading = "Cheats",
-            help = "Directory holding the cheat shards and optional manifest.json. Defaults to $ROM_WEAVER_CHEAT_DATABASE, then matching shards in per-user and packaged data trees"
+            help = "Directory holding the cheat shards and optional manifest.json [default: $ROM_WEAVER_CHEAT_DATABASE, then matching shards in per-user and packaged data trees]"
         )
     )]
     pub cheat_database: Option<PathBuf>,
@@ -133,10 +133,10 @@ pub struct CheatSelectionArgs {
         not(target_arch = "wasm32"),
         arg(
             long = "cheat-system",
-            value_name = "SYS",
+            value_name = "SYSTEM",
             value_parser = cheat_system_parser,
             help_heading = "Cheats",
-            help = "Console the cheats are for (nes, snes, genesis, 32x, sms, gamegear, sg1000, gameboy, gameboy-color, gba, psx), when the ROM header does not say"
+            help = "Console the cheats are for (nes, snes, genesis, 32x, sms, gamegear, sg1000, gameboy, gameboy-color, gba, psx), when the ROM header does not say. sg1000 and psx have codes but no cheat database"
         )
     )]
     pub cheat_system: Option<String>,

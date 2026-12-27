@@ -19,7 +19,7 @@ pub struct PpfUndoCommand {
         not(target_arch = "wasm32"),
         arg(
             long = "patch",
-            value_name = "PPF",
+            value_name = "PATCH",
             help = "The PPF3 patch that was applied. Must carry undo data; may be an archive"
         )
     )]
@@ -50,6 +50,7 @@ pub struct PpfUndoCommand {
         arg(
             short = 's',
             long,
+            value_name = "GLOB",
             help = "Pick the ROM archive payload by name, folder, or glob (repeatable)"
         )
     )]
@@ -60,6 +61,7 @@ pub struct PpfUndoCommand {
         not(target_arch = "wasm32"),
         arg(
             long,
+            value_name = "GLOB",
             help = "Pick the PPF archive payload by name, folder, or glob (repeatable)"
         )
     )]
@@ -85,7 +87,6 @@ pub struct PpfUndoCommand {
         arg(
             long,
             visible_alias = "raw",
-            help_heading = "Basic",
             help = "Write a plain ROM instead of compressing the result"
         )
     )]
@@ -97,10 +98,10 @@ pub struct PpfUndoCommand {
         arg(
             short = 'f',
             long = "compress-format",
+            value_name = "FORMAT",
             ignore_case = true,
             value_parser = CreateFormatValueParser,
             visible_alias = "format",
-            help_heading = "Basic",
             help = "Format to compress the restored ROM into [default: from the --output extension]",
             long_help = "\
 Format to compress the restored ROM into, such as zip, 7z, chd, rvz, z3ds,
@@ -118,12 +119,12 @@ a plain ROM instead."
         not(target_arch = "wasm32"),
         arg(
             long = "compress-codec",
+            value_name = "CODEC",
             visible_alias = "codec",
             action = ArgAction::Append,
             value_delimiter = ',',
             ignore_case = true,
             value_parser = CodecValueParser,
-            help_heading = "Basic",
             help = CODEC_HELP,
             long_help = "\
 Compression method for the restored ROM, written as codec or codec:level.
@@ -143,9 +144,9 @@ Without :level, a codec follows the --compress-level profile."
         not(target_arch = "wasm32"),
         arg(
             long = "compress-level",
+            value_name = "LEVEL",
             visible_alias = "level",
             value_enum,
-            help_heading = "Basic",
             help = "How hard to compress: min, very-low, low, medium, high, very-high, or max [default: max]"
         )
     )]
