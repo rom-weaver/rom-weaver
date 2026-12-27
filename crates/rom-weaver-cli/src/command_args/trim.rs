@@ -91,6 +91,8 @@ XISO trimming does not support this operation."
             value_enum,
             value_delimiter = ',',
             default_value = "rom",
+            // `rom` is the default and `patch` always fails, so this only serves older scripts.
+            hide = true,
             help = "Filter archive members by kind; patch-only filters are not supported"
         )
     )]

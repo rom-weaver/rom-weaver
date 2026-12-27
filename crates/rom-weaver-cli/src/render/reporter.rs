@@ -211,9 +211,12 @@ impl HumanReporter {
         }
         match event.status {
             OperationStatus::Succeeded => self.render_succeeded(event),
-            OperationStatus::Failed => self
-                .surface
-                .error(&format!("error: {}", human_error_text(&event.label))),
+            OperationStatus::Failed => match commands::trim_failure_lines(event) {
+                Some(lines) => lines.iter().for_each(|line| self.surface.error(line)),
+                None => self
+                    .surface
+                    .error(&format!("error: {}", human_error_text(&event.label))),
+            },
             OperationStatus::Unsupported if event.command == "save-identify" => {
                 self.warn_unsupported_lines(&event.label);
             }
