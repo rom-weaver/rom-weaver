@@ -1,9 +1,12 @@
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { planDiscLayout, readDiscSets } from "../../src/lib/disc/disc-model.ts";
 import { applyDiscLayout, layOutDiscFiles } from "../../src/lib/disc/disc-rewrite.ts";
 import { createPatchFile } from "../../src/lib/input/binary-service.ts";
 import type { InputAsset } from "../../src/lib/input/input-assets.ts";
 import { buildSessionOutputFiles } from "../../src/lib/output/output-build-service.ts";
+import { createLocalizer } from "../../src/presentation/localization/index.ts";
+import { buildDiscOptions } from "../../src/public/react/components/ds/disc-card.tsx";
 import type { WorkflowRuntime } from "../../src/types/workflow-runtime-adapter.ts";
 import type { PublicOutput } from "../../src/types/workflow-runtime-types.ts";
 import { readDiscRunFiles } from "../../src/webapp/components/convert-disc.ts";
@@ -61,20 +64,19 @@ describe("disc sets", () => {
     expect(shared.discs[0]?.tracks.map((track) => track.size)).toEqual([3 * SECTOR, 2 * SECTOR]);
   });
 
-  it("measures a file that another file's track interrupts", async () => {
-    const cue = [
-      'FILE "a.bin" BINARY',
-      "  TRACK 01 MODE1/2352",
-      "    INDEX 01 00:00:00",
-      'FILE "b.bin" BINARY',
-      "  TRACK 02 AUDIO",
-      "    INDEX 01 00:00:00",
-      'FILE "a.bin" BINARY',
-      "  TRACK 03 AUDIO",
-      "    INDEX 01 00:00:03",
-    ].join("\n");
-    const { discs } = await readDiscSets([file("g.cue", cue), file("a.bin", 5), file("b.bin", 2)]);
-    expect(discs[0]?.tracks.map((track) => track.size)).toEqual([3 * SECTOR, 2 * SECTOR, 2 * SECTOR]);
+  // Sizes are what the Rust writer writes: only neighbouring tracks share a file.
+  it.each([
+    { files: ["a", "b", "a"], sizes: [5, 2, 5] },
+    { files: ["b", "a", "a"], sizes: [2, 3, 0] },
+    { files: ["a", "a", "b"], sizes: [3, 5, 2] },
+  ])("measures tracks on the files $files", async ({ files, sizes }) => {
+    const cue = files.flatMap((name, index) => [
+      `FILE "${name}.bin" BINARY`,
+      `  TRACK 0${index + 1} AUDIO`,
+      `    INDEX 01 00:00:0${files[index - 1] === name ? 3 : 0}`,
+    ]);
+    const { discs } = await readDiscSets([file("g.cue", cue.join("\n")), file("a.bin", 5), file("b.bin", 2)]);
+    expect(discs[0]?.tracks.map((track) => track.size)).toEqual(sizes.map((sectors) => sectors * SECTOR));
   });
 
   it("keeps a sheet with no readable track as an ordinary file", async () => {
@@ -130,6 +132,47 @@ describe("disc rewrite", () => {
     const outputs = files.map(publicOutput);
     expect((await applyDiscLayout(outputs, false, compression)).outputs).toEqual(outputs);
     expect(extract).not.toHaveBeenCalled();
+  });
+
+  const gdi = '2\n1 0 4 2352 "g (Track 1).bin" 0\n2 45000 0 2352 "g (Track 2).bin" 0\n';
+
+  it("shows two sheets that share files as unchanged, each file once", async () => {
+    const { discs } = await readDiscSets([...splitSet(), file("g.gdi", gdi)]);
+    const options = buildDiscOptions(createLocalizer("en"), {
+      discs,
+      format: "raw",
+      onChange: () => undefined,
+      outputName: "g",
+      split: false,
+    });
+    expect(options.rows.map((row) => row.name).sort()).toEqual(
+      ["g (Track 1).bin", "g (Track 2).bin", "g.cue", "g.gdi"].sort(),
+    );
+    const markup = renderToStaticMarkup(options.field);
+    expect(markup).toContain("2 BINs in, 2 BINs out.");
+  });
+
+  it.each([
+    { case: "a BIN another sheet names", extra: [file("h.cue", oneFileCue), file("g.bin", 5)] },
+    { case: "a BIN that belongs to no sheet", extra: [file("G.BIN", 5)] },
+  ])("keeps a disc whose merged name would take $case", async ({ extra }) => {
+    const files = [...splitSet(), ...extra];
+    const laid = await layOutDiscFiles(files, false, compression);
+    expect(extract).not.toHaveBeenCalled();
+    expect(laid.files.map((entry) => entry.name).sort()).toEqual(files.map((entry) => entry.name).sort());
+  });
+
+  it("keeps a disc whose sheet the engine rejects, and says so", async () => {
+    extract.mockRejectedValue(Object.assign(new Error("unsupported directive `CDTEXTFILE`"), { kind: "validation" }));
+    const laid = await layOutDiscFiles(splitSet(), false, compression);
+    expect(laid.files.map((entry) => entry.name).sort()).toEqual(
+      splitSet()
+        .map((entry) => entry.name)
+        .sort(),
+    );
+    expect(laid.warnings).toEqual(["Kept g.cue as stored: unsupported directive `CDTEXTFILE`"]);
+    const outputs = splitSet().map(publicOutput);
+    expect((await applyDiscLayout(outputs, false, compression)).outputs).toEqual(outputs);
   });
 
   it("gives CHD output the container's disc as stored, and other outputs the chosen layout", async () => {

@@ -66,11 +66,11 @@ const readDiscRunFiles = async (request: {
   isContainer: boolean;
   signal?: AbortSignal;
   split: boolean;
-}): Promise<{ dispose: () => Promise<void>; files: File[] }> => {
+}): ReturnType<typeof layOutDiscFiles> => {
   const { extracted, files, format, isContainer, signal, split } = request;
   const unpacked = format === "chd" ? extracted.source : extracted.outputs;
   const staged = isContainer ? await readOutputFiles(unpacked) : files;
-  if (isContainer || format === "chd") return { dispose: async () => undefined, files: staged };
+  if (isContainer || format === "chd") return { dispose: async () => undefined, files: staged, warnings: [] };
   const { compression } = await loadBrowserRuntime();
   return layOutDiscFiles(staged, split, compression, { signal });
 };

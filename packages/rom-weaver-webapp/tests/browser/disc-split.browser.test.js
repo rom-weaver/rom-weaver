@@ -312,3 +312,47 @@ test("Apply saves one BIN with the switch off, with the patch applied", async ()
     root.unmount();
   }
 });
+
+test("Apply saves a disc whose CUE the engine rejects as stored, and says so", async () => {
+  const root = mount(createElement(ApplyPatchForm, { defaultSettings: { output: { compression: "none" } } }));
+  try {
+    const input = () => document.getElementById("rom-weaver-input-file-unified");
+    await expect.poll(input).not.toBeNull();
+    const sheet = new File([`CDTEXTFILE "Night.cdt"\n${await cue().text()}`], "Night.cue");
+    selectFileInputs(input(), [sheet, track(1, 3), track(2, 2)]);
+    const patch = new File(["PATCH", new Uint8Array([0, 0, 0, 0, 1, 9]), "EOF"], "fix.ips");
+    selectFileInputs(input(), [patch]);
+    const run = () => document.getElementById("rom-weaver-button-apply");
+    await expect.poll(() => run()?.disabled, { timeout: 30000 }).toBe(false);
+    run().click();
+    await expect.poll(() => run()?.textContent ?? "", { timeout: 60000 }).toContain("Download");
+    await expect.poll(() => document.body.textContent).toContain("Kept Night.cue as stored");
+    const saved = await commands.clickAndReadDownload("#rom-weaver-button-apply");
+    const entries = readStoredZipEntries(Uint8Array.from(atob(saved.contentBase64), (char) => char.charCodeAt(0)));
+    expect(entries.map((entry) => entry.fileName.split(".").pop()).sort((a, b) => a.localeCompare(b))).toEqual([
+      "bin",
+      "bin",
+      "cue",
+    ]);
+  } finally {
+    root.unmount();
+  }
+});
+
+test("Convert to .bin/.cue lists only the first of two loose discs, and names the rest as skipped", async () => {
+  const root = mount(createElement(ConvertForm, {}));
+  try {
+    const dayCue = new File(['FILE "Day.bin" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00'], "Day.cue");
+    const dayBin = new File([new Uint8Array(SECTOR)], "Day.bin");
+    await stage("#convert-input-picker", [cue(), track(1, 3), track(2, 2), dayCue, dayBin]);
+    await chooseFormat("#convert-container", "none");
+    const rows = () => document.querySelector(".youll-get")?.textContent ?? "";
+    await expect.poll(rows).toContain("Night.bin");
+    expect(rows()).not.toContain("Day.");
+    await expect.poll(() => document.querySelector("#convert-run")?.disabled).toBe(false);
+    document.querySelector("#convert-run").click();
+    await expect.poll(() => document.body.textContent, { timeout: 60000 }).toContain("Day.cue, Day.bin");
+  } finally {
+    root.unmount();
+  }
+});

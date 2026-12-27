@@ -7,7 +7,7 @@ import { useExtractSession } from "../../src/webapp/use-extract-session.ts";
 const rewrite = vi.hoisted(() => ({
   applyDiscLayout: vi.fn(async (outputs: unknown[], split: boolean) => {
     if (split) throw new Error("rewrite failed");
-    return { created: [], outputs };
+    return { created: [], outputs, warnings: [] };
   }),
   readOutputDiscs: vi.fn(async () => [{ name: "g" }]),
 }));

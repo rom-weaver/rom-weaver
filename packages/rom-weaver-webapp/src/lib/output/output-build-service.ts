@@ -512,7 +512,12 @@ const getPatchFilesRuntimeTimingMs = (files: PatchFileInstance[]): number | unde
 };
 
 type SessionOutputAsset = { asset: InputAsset; file: PatchFileInstance };
-type SessionOutputFiles = { compressionTimeMs?: number; files: PatchFileInstance[]; rawOutputSize: number };
+type SessionOutputFiles = {
+  compressionTimeMs?: number;
+  files: PatchFileInstance[];
+  rawOutputSize: number;
+  warnings?: string[];
+};
 
 /** A multi-file output (a disc sheet and its tracks) that is packed into one container. */
 type DiscGroupOutput = {
@@ -657,7 +662,7 @@ const layOutDiscEntries = async (
   entries: ArchiveOutputEntry[],
   options: ApplyWorkflowOptions | undefined,
   runtime: WorkflowRuntime | undefined,
-): Promise<{ dispose?: () => Promise<void>; entries: ArchiveOutputEntry[] }> => {
+): Promise<{ dispose?: () => Promise<void>; entries: ArchiveOutputEntry[]; warnings?: string[] }> => {
   const split = options?.output?.splitBin;
   if (split === undefined || !runtime) return { entries };
   if (!entries.some(({ entry }) => isDiscSheetName(entry.filename || ""))) return { entries };
@@ -668,6 +673,7 @@ const layOutDiscEntries = async (
   return {
     dispose: laidOut.dispose,
     entries: laidOut.files.map((file) => ({ entry: { file, filename: file.name }, size: file.size })),
+    warnings: laidOut.warnings,
   };
 };
 
@@ -699,10 +705,13 @@ const buildSessionOutputFiles = async (
   const baseName = requestedOutputName || getOutputBaseName(assets);
   const namedEntries = createArchiveEntriesFromOutputAssets(outputAssets, baseName);
   // A CHD has no BIN files, so its disc is written as it was read.
-  const { dispose: disposeLayout, entries } =
-    compression === "chd"
-      ? { entries: namedEntries, dispose: undefined }
-      : await layOutDiscEntries(namedEntries, options, runtime);
+  const {
+    dispose: disposeLayout,
+    entries,
+    warnings,
+  } = compression === "chd"
+    ? { entries: namedEntries, dispose: undefined, warnings: undefined }
+    : await layOutDiscEntries(namedEntries, options, runtime);
   const rawOutputSize = entries.reduce((total, entry) => total + entry.size, 0);
 
   const archiveCompression = compression === "none" ? "zip" : compression;
@@ -720,9 +729,10 @@ const buildSessionOutputFiles = async (
     runtime,
   };
   if (isArchiveCompressionFormat(archiveCompression)) {
-    return buildDiscGroupArchiveOutput(archiveCompression, entries, archiveOverrides, discGroup).finally(() =>
-      disposeLayout?.(),
+    const built = await buildDiscGroupArchiveOutput(archiveCompression, entries, archiveOverrides, discGroup).finally(
+      () => disposeLayout?.(),
     );
+    return { ...built, warnings };
   }
   if (archiveCompression === "chd") return buildDiscGroupChdOutput(discGroup);
   throw new Error(`Unsupported multi-file output compression: ${String(archiveCompression)}`);

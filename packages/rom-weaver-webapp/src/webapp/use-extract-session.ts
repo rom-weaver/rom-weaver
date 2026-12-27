@@ -66,9 +66,11 @@ type ExtractedSet = {
   outputs: PublicOutput[];
   /** The layout `outputs` were written in. */
   split: boolean;
+  /** Names the discs kept as stored. */
+  layoutWarnings: string[];
 };
 
-const EMPTY_SET: ExtractedSet = { base: [], created: [], discs: [], outputs: [], split: false };
+const EMPTY_SET: ExtractedSet = { base: [], created: [], discs: [], layoutWarnings: [], outputs: [], split: false };
 
 const layOutExtractedSet = async (
   base: PublicOutput[],
@@ -76,9 +78,9 @@ const layOutExtractedSet = async (
   options: { signal: AbortSignal; onProgress: RunProgressHandler },
 ): Promise<ExtractedSet> => {
   const discs = await readOutputDiscs(base);
-  if (!discs.length) return { base, created: [], discs, outputs: base, split };
+  if (!discs.length) return { ...EMPTY_SET, base, outputs: base, split };
   const layout = await applyDiscLayout(base, split, await loadCompressionRuntime(), options);
-  return { base, created: layout.created, discs, outputs: layout.outputs, split };
+  return { base, created: layout.created, discs, layoutWarnings: layout.warnings, outputs: layout.outputs, split };
 };
 
 type WrittenSet = { set: ExtractedSet; warnings: string[] };
@@ -391,7 +393,7 @@ const useExtractSession = (localizer: Localizer) => {
     /** The files as extracted, before any BIN layout rewrite. */
     sourceOutputs: extracted.base,
     split,
-    warnings,
+    warnings: [...warnings, ...extracted.layoutWarnings],
     writtenZip,
     zipProgress,
   };

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Disc, DiscOrigin, DiscPlan } from "../../../../lib/disc/disc-model.ts";
-import { discSize, hasSplitChoice, planDiscLayout } from "../../../../lib/disc/disc-model.ts";
+import { discSize, hasSplitChoice, isDiscSheetName, planDiscLayout } from "../../../../lib/disc/disc-model.ts";
 import type { Localizer } from "../../../../presentation/localization/index.ts";
 import { formatByteSize } from "../../../../presentation/workflow-presentation.ts";
 import { useUiLocalizer } from "../../settings-context.tsx";
@@ -116,10 +116,17 @@ const SplitBinReadout = ({ split }: { split: boolean }) => {
   );
 };
 
+/** What the run writes for all the discs, with a file that two of them keep listed once. */
+const listOutputs = (plans: DiscPlan[]): DiscPlan["outputs"] => [...new Set(plans.flatMap((plan) => plan.outputs))];
+
+const countOutputBins = (plans: DiscPlan[]): number =>
+  listOutputs(plans).filter((output) => !isDiscSheetName(output.name)).length;
+
 /** "3 BINs in, 1 BIN out." A CHD or PBP source is named by its format instead of a BIN count. */
 const describeFlow = (localizer: Localizer, plans: { disc: Disc; plan: DiscPlan }[], origin?: DiscOrigin): string => {
-  const outputBins = plans.reduce((total, { plan }) => total + plan.outputBins, 0);
-  const inputBins = plans.reduce((total, { disc }) => total + disc.referenced.length, 0);
+  const outputBins = countOutputBins(plans.map(({ plan }) => plan));
+  const supplied = new Set(plans.flatMap(({ disc }) => disc.files));
+  const inputBins = supplied.size + plans.reduce((total, { disc }) => total + disc.missing.length, 0);
   const sourceFormat = origin && origin.kind !== "archive" ? origin.kind.toUpperCase() : null;
   const flow = localizer.message("ui.disc.flow", {
     input: sourceFormat ?? binCountText(localizer, inputBins),
@@ -212,16 +219,14 @@ const listDiscResults = (
   if (format === "chd") return [{ detail: localizer.message("ui.disc.compressed"), name: `${outputName}.chd` }];
   const plans = discs.map((disc) => planDiscLayout(disc, split, alwaysWritten));
   if (format === "zip" || format === "7z") {
-    const bins = plans.reduce((total, plan) => total + plan.outputBins, 0);
-    const detail = localizer.message("ui.disc.holds", { bins: binCountText(localizer, bins) });
+    const bins = binCountText(localizer, countOutputBins(plans));
+    const detail = localizer.message("ui.disc.holds", { bins });
     return [{ detail, name: `${outputName}.${format}` }];
   }
-  return plans.flatMap((plan) =>
-    plan.outputs.map((output) => ({
-      detail: unknownSizes || output.size === null ? "" : formatByteSize(output.size),
-      name: output.name,
-    })),
-  );
+  return listOutputs(plans).map((output) => ({
+    detail: unknownSizes || output.size === null ? "" : formatByteSize(output.size),
+    name: output.name,
+  }));
 };
 
 type DiscOptionsRequest = {

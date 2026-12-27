@@ -19,8 +19,12 @@ type Disc<F extends DiscFile = DiscFile> = {
   name: string;
   /** Track files the sheet names, missing ones included. */
   referenced: string[];
+  /** Whether another sheet of the set names one of this disc's files, or has its name. */
+  sharesFiles: boolean;
   sheet: F;
   sheetKind: "cue" | "gdi";
+  /** Lowercased names of the set's other files, which a rewrite of this disc MUST NOT take. */
+  takenNames: Set<string>;
   tracks: DiscTrack[];
 };
 
@@ -30,7 +34,7 @@ type DiscWarning = "dreamcastMerge" | "noIndex00";
 type DiscPlan = {
   /** Whether the BIN files have to be rewritten. */
   changed: boolean;
-  outputBins: number;
+  /** Files kept as they are appear as the disc's own objects, so a file two discs name is one entry. */
   outputs: { name: string; size: number | null }[];
   warnings: DiscWarning[];
 };
@@ -100,17 +104,29 @@ const readGdiTracks = (text: string) => {
   return { dreamcast: true, hasIndex00: false, tracks };
 };
 
-/** A track runs to the next track on its file, else to the end of the file. Files may interleave. */
-const measureTracks = (tracks: SheetTrack[], files: Map<string, DiscFile>): DiscTrack[] => {
-  const ends = new Map<string, number>();
-  return tracks.map((track, index) => {
+/**
+ * The bytes the CUE and GDI writers give each track (`disc_extract.rs`). A GDI track runs from its offset to the
+ * end of its file. A CUE track runs to the next track when that one is on the same file. The disc's last track
+ * takes the rest of a file it shares with the track before it. Any other track is its whole file.
+ */
+const measureTracks = (tracks: SheetTrack[], files: Map<string, DiscFile>, sheetKind: Disc["sheetKind"]) => {
+  // Where the previous track ended, even in another file, as the writer counts it.
+  let previousEnd = 0;
+  return tracks.map((track, index): DiscTrack => {
     const file = files.get(baseName(track.file));
-    const start = ends.get(track.file) ?? 0;
-    const next = tracks.slice(index + 1).find((later) => later.file === track.file);
-    const framedSize = (length: number) =>
-      next ? (next.startFrames - track.startFrames) * track.sectorBytes : length - start;
-    const size = file ? framedSize(file.size) : null;
-    ends.set(track.file, start + (size ?? 0));
+    const next = tracks[index + 1];
+    const isLastOfSharedFile = index === tracks.length - 1 && tracks[index - 1]?.file === track.file;
+    let size: number | null = null;
+    let start = 0;
+    if (file && sheetKind === "gdi") size = file.size - track.startFrames * track.sectorBytes;
+    else if (file && next?.file === track.file) {
+      start = previousEnd;
+      size = (next.startFrames - track.startFrames) * track.sectorBytes;
+    } else if (file) {
+      start = isLastOfSharedFile ? previousEnd : 0;
+      size = file.size - start;
+    }
+    previousEnd = start + (size ?? 0);
     return { audio: track.audio, number: track.number, size };
   });
 };
@@ -127,10 +143,27 @@ const describeDisc = <F extends DiscFile>(sheet: F, text: string, supplied: F[])
     missing: referenced.filter((name) => !byName.has(baseName(name))),
     name: getFileNameWithoutExtension(sheet.name),
     referenced,
+    sharesFiles: false,
     sheet,
     sheetKind,
-    tracks: measureTracks(parsed.tracks, byName),
+    takenNames: new Set(),
+    tracks: measureTracks(parsed.tracks, byName, sheetKind),
   };
+};
+
+/** Tell each disc what the rest of its set holds: the other discs, and files that belong to none. */
+const relateDiscs = <F extends DiscFile>(discs: Disc<F>[], others: DiscFile[] = []): Disc<F>[] => {
+  const ownNames = (disc: Disc<F>) => [disc.sheet.name, ...disc.referenced].map(baseName);
+  const setNames = [...discs.flatMap(ownNames), ...others.map((file) => baseName(file.name))];
+  return discs.map((disc) => {
+    const own = new Set(ownNames(disc));
+    const sharesFiles = discs.some(
+      (other) =>
+        other !== disc &&
+        (other.name.toLowerCase() === disc.name.toLowerCase() || other.files.some((file) => disc.files.includes(file))),
+    );
+    return { ...disc, sharesFiles, takenNames: new Set(setNames.filter((name) => !own.has(name))) };
+  });
 };
 
 /** Group files into discs by the sheets among them. `others` belong to no sheet. */
@@ -141,7 +174,8 @@ const readDiscSets = async (files: File[]): Promise<{ discs: Disc<File>[]; other
   // A sheet with no readable track is an ordinary file.
   const discs = described.filter((disc) => disc.tracks.length);
   const used = new Set<File>(discs.flatMap((disc) => [disc.sheet, ...disc.files]));
-  return { discs, others: files.filter((file) => !used.has(file)) };
+  const others = files.filter((file) => !used.has(file));
+  return { discs: relateDiscs(discs, others), others };
 };
 
 const discSize = (disc: Disc): number => disc.tracks.reduce((total, track) => total + (track.size ?? 0), 0);
@@ -155,21 +189,39 @@ const planDiscWarnings = (disc: Disc, split: boolean): DiscWarning[] => {
   return disc.sheetKind === "cue" && splitsAFile && !disc.hasIndex00 ? ["noIndex00"] : [];
 };
 
-/** `alwaysWritten` is for a run that writes the files anew even when the layout stays the same. */
-const planDiscLayout = (disc: Disc, split: boolean, alwaysWritten = false): DiscPlan => {
-  const outputBins = split ? disc.tracks.length : 1;
-  const changed = disc.referenced.length !== outputBins;
-  const warnings = planDiscWarnings(disc, split);
-  if (!(changed || alwaysWritten)) {
-    const outputs = [disc.sheet, ...disc.files].map((file) => ({ name: file.name, size: file.size }));
-    return { changed, outputBins, outputs, warnings };
-  }
+/** The sheet and BINs a rewrite of the disc writes. */
+const nameRewrite = (disc: Disc, split: boolean): DiscPlan["outputs"] => {
   const sheetExtension = split && disc.sheetKind === "gdi" ? "gdi" : "cue";
   const bins = split
     ? disc.tracks.map((track) => ({ name: `${disc.name} (Track ${track.number}).bin`, size: track.size }))
     : [{ name: `${disc.name}.bin`, size: discSize(disc) }];
-  return { changed, outputBins, outputs: [{ name: `${disc.name}.${sheetExtension}`, size: null }, ...bins], warnings };
+  return [{ name: `${disc.name}.${sheetExtension}`, size: null }, ...bins];
+};
+
+/**
+ * What the run does with one disc. A rewrite that would write a shared file twice, or take another file's name,
+ * leaves the disc as it is. `alwaysWritten` is for a run that writes one disc anew, apart from the rest of the set.
+ */
+const planDiscLayout = (disc: Disc, split: boolean, alwaysWritten = false): DiscPlan => {
+  const differs = disc.referenced.length !== (split ? disc.tracks.length : 1);
+  const rewrite = nameRewrite(disc, split);
+  const isKept =
+    !alwaysWritten &&
+    differs &&
+    (disc.sharesFiles || rewrite.some((output) => disc.takenNames.has(output.name.toLowerCase())));
+  const changed = differs && !isKept;
+  const outputs = changed || alwaysWritten ? rewrite : [disc.sheet, ...disc.files];
+  return { changed, outputs, warnings: isKept ? [] : planDiscWarnings(disc, split) };
 };
 
 export type { Disc, DiscOrigin, DiscPlan };
-export { describeDisc, discSize, getDiscOrigin, hasSplitChoice, isDiscSheetName, planDiscLayout, readDiscSets };
+export {
+  describeDisc,
+  discSize,
+  getDiscOrigin,
+  hasSplitChoice,
+  isDiscSheetName,
+  planDiscLayout,
+  readDiscSets,
+  relateDiscs,
+};

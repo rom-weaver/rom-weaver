@@ -1,4 +1,4 @@
-import { type Disc, describeDisc, getDiscOrigin } from "../../lib/disc/disc-model.ts";
+import { type Disc, describeDisc, getDiscOrigin, relateDiscs } from "../../lib/disc/disc-model.ts";
 import type { RomInputGroup } from "./apply-rom-input-rows.tsx";
 import type { RomInputRowState } from "./patcher-ui-state.ts";
 
@@ -31,10 +31,12 @@ const nameAsSaved = (disc: Disc, outputName: string): Disc => {
 
 /** The discs among Apply's ROM cards, each card's rows given together, named as Apply saves them. */
 const readApplyDiscs = (groups: RomInputGroup[], outputName: string): Disc[] =>
-  groups.flatMap((group) => {
-    const disc = readApplyDisc(group.kind === "disc" ? group.rows.map((entry) => entry.row) : [group.row]);
-    return disc ? nameAsSaved(disc, outputName) : [];
-  });
+  relateDiscs(
+    groups.flatMap((group) => {
+      const disc = readApplyDisc(group.kind === "disc" ? group.rows.map((entry) => entry.row) : [group.row]);
+      return disc ? nameAsSaved(disc, outputName) : [];
+    }),
+  );
 
 /** The container the ROM was unpacked from, for the switch's "CHD in" wording. */
 const readApplyDiscOrigin = (romInputs: RomInputRowState[]) => {

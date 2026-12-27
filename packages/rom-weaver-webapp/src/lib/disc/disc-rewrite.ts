@@ -5,8 +5,14 @@ import { type Disc, isDiscSheetName, planDiscLayout, readDiscSets } from "./disc
 
 type RewriteOptions = Pick<CompressionWorkflowOptions, "onProgress" | "signal">;
 
-/** The outputs in the chosen layout. `created` are the new ones, which the caller MUST dispose with its own. */
-type DiscLayoutResult = { created: PublicOutput[]; outputs: PublicOutput[] };
+/**
+ * The outputs in the chosen layout. `created` are the new ones, which the caller MUST dispose with its own.
+ * `warnings` name the discs kept as stored.
+ */
+type DiscLayoutResult = { created: PublicOutput[]; outputs: PublicOutput[]; warnings: string[] };
+
+/** The disc rewritten, or why the engine does not read its sheet. */
+type DiscExtraction = { outputs: PublicOutput[]; warning?: string };
 
 const outputPath = (output: PublicOutput): string => output.relativePath || output.fileName;
 const folderOf = (output: PublicOutput): string =>
@@ -28,38 +34,32 @@ const readFolderDiscs = async (outputs: PublicOutput[]) => {
   return { byFile, discs };
 };
 
-/**
- * The discs to rewrite. Sheets that share a file, or a name, stay as they are: rewriting them would write one
- * file twice or take a file the other sheet names.
- */
-const discsToRewrite = (discs: Disc<File>[], split: boolean): Set<Disc<File>> => {
-  const collides = (disc: Disc<File>) =>
-    discs.some(
-      (other) =>
-        other !== disc &&
-        (other.name.toLowerCase() === disc.name.toLowerCase() || other.files.some((file) => disc.files.includes(file))),
-    );
-  return new Set(
-    discs.filter((disc) => !(disc.missing.length || collides(disc)) && planDiscLayout(disc, split).changed),
-  );
-};
+const discsToRewrite = (discs: Disc<File>[], split: boolean): Set<Disc<File>> =>
+  new Set(discs.filter((disc) => !disc.missing.length && planDiscLayout(disc, split).changed));
 
 const extractDisc = async (
   disc: Disc<File>,
   split: boolean,
   compression: WorkflowRuntime["compression"],
   options: RewriteOptions,
-): Promise<PublicOutput[]> => {
+): Promise<DiscExtraction> => {
   const extract = compression.extract;
   if (!extract) throw new Error("Extraction is not available in this browser.");
-  const result = await extract({
-    companionFiles: disc.files,
-    entries: [],
-    extractAll: true,
-    options: { ...options, chdSplitBin: split },
-    source: disc.sheet,
-  });
-  return result.outputs;
+  try {
+    const result = await extract({
+      companionFiles: disc.files,
+      entries: [],
+      extractAll: true,
+      options: { ...options, chdSplitBin: split },
+      source: disc.sheet,
+    });
+    return { outputs: result.outputs };
+  } catch (error) {
+    // The engine reads fewer sheet directives and track file types than a disc may use.
+    const isRejectedSheet = error instanceof Error && "kind" in error && error.kind === "validation";
+    if (!isRejectedSheet) throw error;
+    return { outputs: [], warning: `Kept ${disc.sheet.name} as stored: ${error.message}` };
+  }
 };
 
 /** The discs among `outputs`, one folder at a time. */
@@ -84,11 +84,16 @@ const applyDiscLayout = async (
   const created: PublicOutput[] = [];
   const replaced = new Set<PublicOutput>();
   const rewritten: PublicOutput[] = [];
+  const warnings: string[] = [];
   try {
     for (const folder of new Set(outputs.map(folderOf))) {
       const { discs, byFile } = await readFolderDiscs(outputs.filter((output) => folderOf(output) === folder));
       for (const disc of discsToRewrite(discs, split)) {
-        const extracted = await extractDisc(disc, split, compression, options);
+        const { outputs: extracted, warning } = await extractDisc(disc, split, compression, options);
+        if (warning) {
+          warnings.push(warning);
+          continue;
+        }
         created.push(...extracted);
         rewritten.push(...extracted.map((output) => ({ ...output, relativePath: `${folder}${output.fileName}` })));
         for (const file of [disc.sheet, ...disc.files]) {
@@ -101,36 +106,39 @@ const applyDiscLayout = async (
     await Promise.all(created.map((output) => output.dispose().catch(() => undefined)));
     throw error;
   }
-  return { created, outputs: [...outputs.filter((output) => !replaced.has(output)), ...rewritten] };
+  return { created, outputs: [...outputs.filter((output) => !replaced.has(output)), ...rewritten], warnings };
 };
 
 /** The files an extraction wrote, readable as inputs again. */
 const readOutputFiles = (outputs: PublicOutput[]): Promise<File[]> => Promise.all(outputs.map(readOutputFile));
 
 /**
- * The staged files with every complete disc rewritten to the chosen layout. Callers MUST `dispose` once
- * they are done with `files`.
+ * The staged files with every complete disc rewritten to the chosen layout. `warnings` name the discs kept
+ * as stored. Callers MUST `dispose` once they are done with `files`.
  */
 const layOutDiscFiles = async (
   files: File[],
   split: boolean,
   compression: WorkflowRuntime["compression"],
   options: RewriteOptions = {},
-): Promise<{ dispose: () => Promise<void>; files: File[] }> => {
+): Promise<{ dispose: () => Promise<void>; files: File[]; warnings: string[] }> => {
   const { discs, others } = await readDiscSets(files);
   const created: PublicOutput[] = [];
   const dispose = async () => {
     await Promise.all(created.map((output) => output.dispose()));
   };
   const laidOut = [...others];
+  const warnings: string[] = [];
   const rewrite = discsToRewrite(discs, split);
   try {
     for (const disc of discs) {
-      if (!rewrite.has(disc)) {
+      const extraction = rewrite.has(disc) ? await extractDisc(disc, split, compression, options) : undefined;
+      if (extraction?.warning) warnings.push(extraction.warning);
+      if (!extraction || extraction.warning) {
         laidOut.push(disc.sheet, ...disc.files);
         continue;
       }
-      const extracted = await extractDisc(disc, split, compression, options);
+      const extracted = extraction.outputs;
       created.push(...extracted);
       laidOut.push(...(await readOutputFiles(extracted)));
     }
@@ -139,7 +147,7 @@ const layOutDiscFiles = async (
     throw error;
   }
   // Two sheets that are kept can name one file.
-  return { dispose, files: [...new Set(laidOut)] };
+  return { dispose, files: [...new Set(laidOut)], warnings };
 };
 
 export { applyDiscLayout, layOutDiscFiles, readOutputDiscs, readOutputFiles };

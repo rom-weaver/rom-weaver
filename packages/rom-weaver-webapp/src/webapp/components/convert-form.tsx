@@ -121,15 +121,16 @@ const resolveConvertNames = (files: File[], isRaw: boolean, outputName: string) 
 };
 
 /**
- * What a raw output extracts: a loose disc's sheet with its tracks, else the compressed source. Null for a disc
+ * What a raw output extracts: the first loose disc's sheet with its tracks, else the compressed source. Null for a disc
  * in a container, which was extracted when it was staged.
  */
 const selectRawSource = ({ container, discs }: ReturnType<typeof useConvertDisc>, files: File[]) => {
   if (container) return null;
   const [looseDisc] = discs;
-  return looseDisc
-    ? { companions: looseDisc.files, file: looseDisc.sheet, skipped: [] }
-    : selectConvertExtractSource(files);
+  if (!looseDisc) return selectConvertExtractSource(files);
+  const { files: companions, sheet: file } = looseDisc;
+  const skipped = files.filter((other) => other !== file && !companions.includes(other)).map((other) => other.name);
+  return { companions, file, skipped };
 };
 
 const runConvertCompression = async (
@@ -201,16 +202,19 @@ const describeConvertRun = (request: {
 
 const buildConvertDiscOptions = (
   localizer: Localizer,
-  { binWithoutCue, container, discs }: ReturnType<typeof useConvertDisc>,
+  { binWithoutCue, container, discs, missingTracks }: ReturnType<typeof useConvertDisc>,
   output: Pick<Parameters<typeof buildDiscOptions>[1], "disabled" | "format" | "onChange" | "outputName" | "split">,
-) =>
-  buildDiscOptions(localizer, {
+) => {
+  const writesLooseDisc = output.format === RAW_OUTPUT && !container;
+  return buildDiscOptions(localizer, {
     ...output,
-    alwaysWritten: output.format === RAW_OUTPUT && !container,
+    alwaysWritten: writesLooseDisc,
     binWithoutCue,
-    discs,
+    // A raw output converts only the first loose disc. All of them stay while one still misses a track.
+    discs: writesLooseDisc && !missingTracks ? discs.slice(0, 1) : discs,
     origin: container ? getDiscOrigin(container.file.name) : undefined,
   });
+};
 type ExtractSession = ReturnType<typeof useExtractSession>;
 
 // While a compression runs or its output stands, the format it ran with stays selected.
@@ -759,7 +763,7 @@ const ConvertForm = ({
           onDismissSkipped={() => setSkippedDismissed(true)}
           onRetry={() => void run()}
           selection={skippedDismissed ? null : extractSelection}
-          warnings={extractSession.warnings}
+          warnings={[...extractSession.warnings, ...discRun.warnings]}
         />
       </div>
     </>

@@ -246,6 +246,7 @@ const CompressNotices = ({
   onRetry,
   staging,
   wantedFormat,
+  warnings,
 }: {
   error: string;
   needsSheet: boolean;
@@ -253,6 +254,7 @@ const CompressNotices = ({
   onRetry: () => void;
   staging: boolean;
   wantedFormat: string | null;
+  warnings: string[];
 }) => {
   const localizer = useUiLocalizer();
   return (
@@ -262,6 +264,11 @@ const CompressNotices = ({
           {localizer.message("ui.compress.addCueSheet", { format: wantedFormat.toUpperCase() })}
         </Notice>
       ) : null}
+      {warnings.map((warning) => (
+        <Notice key={warning} level="warn">
+          {warning}
+        </Notice>
+      ))}
       {error ? (
         <Notice level="error" onDismiss={onDismissError} onRetry={onRetry}>
           {error}
@@ -291,6 +298,8 @@ const runCompression = async (
 ) => {
   const { discs, files, inputInfo, split } = inputs;
   if (!discs.length || request.format === "chd") {
+    // No disc is rewritten, so an earlier run's warnings do not apply.
+    runs.discRun.cancel();
     await runs.compressRun.run({ ...request, files, validated: inputInfo?.validated ?? undefined });
     return;
   }
@@ -563,6 +572,7 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
         onRetry={() => void run()}
         staging={staging}
         wantedFormat={wantedFormat}
+        warnings={discRun.warnings}
       />
       {selectionDialog}
     </section>
