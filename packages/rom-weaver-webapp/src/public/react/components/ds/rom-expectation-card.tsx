@@ -12,7 +12,15 @@ import { identifyMatchCountLabel } from "../../../../presentation/identify-statu
 import { uniqueIdentifyDisplayNames } from "../../../../presentation/identify-title.ts";
 import type { ParsedWeaveChecks } from "../../../../types/weave.ts";
 import type { ExpectedRomTitle } from "../../../../lib/apply/expected-rom-lookup.ts";
+import {
+  discParts,
+  groupDiscReleases,
+  matchedDiscs,
+  type RomDisc,
+  withoutDiscMarker,
+} from "../../../../lib/identify/disc-set.ts";
 import { identifyRecordChecks } from "../../../../lib/identify/identify-record-checks.ts";
+import { displayTitle } from "../../../../lib/identify/title-index.mjs";
 import type {
   ParsedIdentifyExpectedComponent,
   ParsedIdentifyResolution,
@@ -133,6 +141,55 @@ const ExpectedComponentCheckGroups = ({
   );
 };
 
+/* One group for each disc of a multi-disc game, so the card shows the whole game. The disc that
+   the checksum or game ID named is marked. */
+const ExpectedDiscCheckGroups = ({
+  chosenName,
+  discs,
+  matched,
+  ownChecks,
+  ownSize,
+}: {
+  chosenName: string | undefined;
+  discs: RomDisc[];
+  matched: readonly string[] | undefined;
+  ownChecks: Record<string, string>;
+  ownSize?: number;
+}) => {
+  const localizer = useUiLocalizer();
+  const marked = matchedDiscs(discs, matched);
+  return (
+    <>
+      {discs.map(({ disc, match }) => {
+        const components = match.expectedComponents || [];
+        const several = components.length > 1;
+        const owns = !several && match.name === chosenName;
+        return (
+          <div className={`ck-group${marked.has(disc) ? " ck-group--matched" : ""}`} key={disc}>
+            <div className="ck-group-head">
+              {`${localizer.message("ui.apply.disc")} ${disc}`}
+              <span className="ck-head-note">
+                {marked.has(disc)
+                  ? localizer.message("ui.sourceInfo.discMatched")
+                  : match.database || localizer.message("ui.sourceInfo.identifyData")}
+              </span>
+            </div>
+            {components.map((component) => (
+              <Fragment key={`${component.ordinal}/${component.filename || component.role}`}>
+                {several ? <span className="ck-group-title">{expectedComponentName(component, localizer)}</span> : null}
+                <ExpectedCheckRows
+                  checksums={owns ? { ...componentChecksums(component), ...ownChecks } : componentChecksums(component)}
+                  size={owns ? (ownSize ?? component.size) : component.size}
+                />
+              </Fragment>
+            ))}
+          </div>
+        );
+      })}
+    </>
+  );
+};
+
 /* What the identify data adds beyond the check itself. The record is shared
    with the Checks drawer; this only subtracts what the check already asserts,
    so the card never repeats a value it is about to show as its own. */
@@ -187,6 +244,12 @@ const ROM_EXPECTATION_AUTHORITY: Record<
   patch: "ui.sourceInfo.expectationAuthorityPatch",
 };
 
+/** The card's disc props for a search result. */
+const discSetProps = (result: { discs?: RomDisc[]; matchedReleases?: string[] } | undefined) => ({
+  ...(result?.discs?.length ? { discs: result.discs } : {}),
+  ...(result?.matchedReleases ? { matchedReleases: result.matchedReleases } : {}),
+});
+
 /** The expectation source a search result asserts, by the route that found it. */
 const romLookupSource = (foundBy: "checksum" | "name"): RomExpectationSource =>
   foundBy === "name" ? "name" : "manual";
@@ -194,6 +257,8 @@ const romLookupSource = (foundBy: "checksum" | "name"): RomExpectationSource =>
 /** What the workflow expects the ROM to be, and where that expectation came from. */
 type RomExpectation = {
   checks?: ParsedWeaveChecks;
+  /** Other checks that satisfy the expectation: the other discs, when no one disc was named. */
+  alternates?: ParsedWeaveChecks[];
   /** Advisory file name; only a weave rom entry carries one. */
   name?: string;
   source: RomExpectationSource;
@@ -204,11 +269,10 @@ type RomExpectation = {
  * when nothing could be compared - an expectation nobody measured yet is not a
  * verdict.
  */
-const compareRomExpectation = (
-  expectation: RomExpectation | undefined,
+const compareChecks = (
+  expected: ParsedWeaveChecks | undefined,
   actual: { checksums?: Record<string, string>; size?: number } | undefined,
 ): "bad" | "ok" | undefined => {
-  const expected = expectation?.checks;
   if (!(expected && actual)) return undefined;
   let compared = 0;
   for (const [algorithm, value] of Object.entries(expected.checksums || {})) {
@@ -224,7 +288,26 @@ const compareRomExpectation = (
   return compared ? "ok" : undefined;
 };
 
-type ExpectationIdentityProps = { expectation: RomExpectation; identification?: ParsedIdentifyResolution };
+/** The expected checks a file is held against: those of the disc it is, else the named ones. */
+const expectedChecksFor = (
+  expectation: RomExpectation | undefined,
+  actual: { checksums?: Record<string, string>; size?: number } | undefined,
+): ParsedWeaveChecks | undefined =>
+  expectation?.alternates?.find((checks) => compareChecks(checks, actual) === "ok") ?? expectation?.checks;
+
+const compareRomExpectation = (
+  expectation: RomExpectation | undefined,
+  actual: { checksums?: Record<string, string>; size?: number } | undefined,
+): "bad" | "ok" | undefined => compareChecks(expectedChecksFor(expectation, actual), actual);
+
+type ExpectationIdentityProps = {
+  expectation: RomExpectation;
+  identification?: ParsedIdentifyResolution;
+  /** Every disc of the identified game, when it has more than one. */
+  discs?: RomDisc[];
+  /** The releases that the checksum or game ID named. */
+  matchedReleases?: string[];
+};
 
 const getExpectationTitle = (
   expectation: RomExpectation,
@@ -250,12 +333,23 @@ const getComponentGroups = (
 };
 
 /** The expected checksums and size, as one group for each component or one for the whole ROM. */
-const ExpectedChecks = ({ expectation, identification }: ExpectationIdentityProps) => {
+const ExpectedChecks = ({ discs, expectation, identification, matchedReleases }: ExpectationIdentityProps) => {
   const localizer = useUiLocalizer();
   const identified = identification?.status === "matched" ? identification.matches[0] : undefined;
   const own = expectation.checks?.checksums || {};
   const ownSize = expectation.checks?.size;
   if (!identified) return <ExpectedCheckRows checksums={own} size={ownSize} />;
+  if (discs?.length) {
+    return (
+      <ExpectedDiscCheckGroups
+        chosenName={identified.name}
+        discs={discs}
+        matched={matchedReleases}
+        ownChecks={own}
+        ownSize={ownSize}
+      />
+    );
+  }
   const databaseName = identified.database || localizer.message("ui.sourceInfo.identifyData");
   const componentGroups = getComponentGroups(identification);
   if (componentGroups.length > 1) {
@@ -300,9 +394,11 @@ const ExpectedChecks = ({ expectation, identification }: ExpectationIdentityProp
  */
 const RomExpectationCard = ({
   children,
+  discs,
   expectation,
   id = "rom-weaver-weave-rom-expectation",
   identification,
+  matchedReleases,
   onRemove,
   removeLabel,
 }: ExpectationIdentityProps & {
@@ -318,7 +414,9 @@ const RomExpectationCard = ({
   // Several titles share the checksum: the drawer that lists them is the answer,
   // so it opens on arrival instead of hiding behind an untitled card.
   const ambiguous = identification?.status === "ambiguous";
-  const title = getExpectationTitle(expectation, identification, localizer);
+  const named = getExpectationTitle(expectation, identification, localizer);
+  // A multi-disc game is titled as the game, not as one of its discs.
+  const title = discs?.length ? displayTitle(withoutDiscMarker(named)) : named;
   // An identified title is a display name over the placeholder file name, so
   // the card reads like the ROM card it becomes once the file lands.
   const extractName = identification
@@ -342,7 +440,12 @@ const RomExpectationCard = ({
           sublabel={localizer.message("ui.sourceInfo.expected")}
           summary={detailedViewEnabled ? undefined : <RomIdentificationReadouts identification={identification} />}
         >
-          <ExpectedChecks expectation={expectation} identification={identification} />
+          <ExpectedChecks
+            {...(discs ? { discs } : {})}
+            expectation={expectation}
+            identification={identification}
+            {...(matchedReleases ? { matchedReleases } : {})}
+          />
         </ChecksumList>
         {children}
       </FileCard>
@@ -426,18 +529,22 @@ const ReleaseChecksumDetails = ({ components }: { components: ParsedIdentifyExpe
 const RomVersionRow = ({
   buttonRef,
   id,
-  match,
   onChoose,
+  releases,
   selected,
   showChecksums,
 }: {
   buttonRef?: (button: HTMLButtonElement | null) => void;
   id?: string;
-  match: ParsedIdentifyTitleMatch;
+  /** One release, or the same release of each disc of a game. */
+  releases: ParsedIdentifyTitleMatch[];
   onChoose: () => void;
   selected?: boolean;
   showChecksums: boolean;
 }) => {
+  const localizer = useUiLocalizer();
+  const match = releases[0] as ParsedIdentifyTitleMatch;
+  const discs = releases.length > 1 ? releases.map((release) => discParts(release.name)?.disc ?? "") : undefined;
   return (
     <div aria-selected={Boolean(selected)} className="identify-search-result" id={id} role="option" tabIndex={-1}>
       <button
@@ -447,9 +554,18 @@ const RomVersionRow = ({
         ref={buttonRef}
         type="button"
       >
-        <RomSearchResultSummary kind="version" match={match} />
+        <RomSearchResultSummary kind="version" match={match} {...(discs ? { discs } : {})} />
       </button>
-      {showChecksums ? <ReleaseChecksumDetails components={match.expectedComponents} /> : null}
+      {showChecksums
+        ? releases.map((release, index) => (
+            <Fragment key={release.name}>
+              {discs ? (
+                <span className="identify-search-result-component-name">{`${localizer.message("ui.apply.disc")} ${discs[index]}`}</span>
+              ) : null}
+              <ReleaseChecksumDetails components={release.expectedComponents} />
+            </Fragment>
+          ))
+        : null}
     </div>
   );
 };
@@ -466,7 +582,7 @@ const getResultKind = (lookup: RomLookup): RomResultKind => {
 };
 
 const getResultCount = (lookup: RomLookup, kind: RomResultKind, visibleTitleCount: number): number => {
-  if (kind === "version") return lookup.versions.length;
+  if (kind === "version") return groupDiscReleases(lookup.versions).length;
   return kind === "title" ? Math.min(lookup.titles.length, visibleTitleCount) : 0;
 };
 
@@ -544,15 +660,15 @@ const RomVersionResults = ({
       id={listId}
       role="listbox"
     >
-      {lookup.versions.map((match, index) => (
+      {groupDiscReleases(lookup.versions).map((releases, index) => (
         <RomVersionRow
           buttonRef={(button) => {
             buttonsRef.current[index] = button;
           }}
           id={`${listId}-${index}`}
-          key={versionKey(match)}
-          match={match}
-          onChoose={() => lookup.choose(match)}
+          key={versionKey(releases[0] as ParsedIdentifyTitleMatch)}
+          onChoose={() => lookup.choose(releases[0] as ParsedIdentifyTitleMatch)}
+          releases={releases}
           selected={selectedIndex === index}
           showChecksums={showChecksums}
         />
@@ -712,7 +828,7 @@ const RomSearch = ({
   }, [boundedSelectedResult, resultsExpanded]);
   const chooseSelectedResult = () => {
     if (resultKind === "version") {
-      const match = lookup.versions[boundedSelectedResult];
+      const match = groupDiscReleases(lookup.versions)[boundedSelectedResult]?.[0];
       if (match) lookup.choose(match);
       return;
     }
@@ -841,6 +957,8 @@ const ROM_LOOKUP_MESSAGES = (localizer: ReturnType<typeof useUiLocalizer>): RomL
 
 export {
   compareRomExpectation,
+  discSetProps,
+  expectedChecksFor,
   databaseOnlyChecks,
   ROM_LOOKUP_MESSAGES,
   RomExpectationCard,

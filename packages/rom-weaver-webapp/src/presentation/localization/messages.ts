@@ -391,12 +391,13 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.sourceInfo.expectationMetaName": msg({
     id: "ui.sourceInfo.expectationMetaName",
-    message: "Found by game name - add the ROM to verify it",
+    message: "Found by game search - add the ROM to verify it",
   }),
   "ui.sourceInfo.expectationMetaPatch": msg({
     id: "ui.sourceInfo.expectationMetaPatch",
     message: "Expected by a patch - provide this ROM",
   }),
+  "ui.sourceInfo.discMatched": msg({ id: "ui.sourceInfo.discMatched", message: "Matched your search" }),
   "ui.sourceInfo.expected": msg({ id: "ui.sourceInfo.expected", message: "Expected" }),
   "ui.sourceInfo.expectedMatch": msg({
     id: "ui.sourceInfo.expectedMatch",
@@ -3351,7 +3352,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.identify.searchRefine": msg({ id: "ui.identify.searchRefine", message: "Not the ROM you meant?" }),
   "ui.identify.searchPlaceholder": msg({
     id: "ui.identify.searchPlaceholder",
-    message: "Game, system, or checksum",
+    message: "Game, ID, system, or checksum",
   }),
   "ui.identify.search": msg({ id: "ui.identify.search", message: "Search" }),
   "ui.identify.searchAgain": msg({ id: "ui.identify.searchAgain", message: "Search again" }),
@@ -3379,7 +3380,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.identify.nameNoMatch": msg({
     id: "ui.identify.nameNoMatch",
-    message: "No game in the identification data has that name.",
+    message: "No game in the identification data has that name or ID.",
   }),
   "ui.identify.nameUnavailable": msg({
     id: "ui.identify.nameUnavailable",

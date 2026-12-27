@@ -4466,7 +4466,7 @@ msgstr "Encontrada por suma de verificación; añade la ROM para verificarla"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationMetaName"
-msgstr "Encontrada por nombre del juego; añade la ROM para verificarla"
+msgstr "Encontrada al buscar el juego; añade la ROM para verificarla"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4581,7 +4581,7 @@ msgstr "Perfil de juego"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.searchPlaceholder"
-msgstr "Juego, sistema o suma de verificación"
+msgstr "Juego, ID, sistema o suma de verificación"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5570,6 +5570,11 @@ msgstr "Coincidencia por"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.sourceInfo.discMatched"
+msgstr "Coincide con tu búsqueda"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.checks.matches"
 msgstr "coincide"
 
@@ -5941,7 +5946,7 @@ msgstr "Ningún juego de la base de datos de trucos de {platform} coincide con e
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.nameNoMatch"
-msgstr "Ningún juego en los datos de identificación tiene ese nombre."
+msgstr "Ningún juego en los datos de identificación tiene ese nombre o ID."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

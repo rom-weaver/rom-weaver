@@ -45,6 +45,10 @@ You can also paste a hash into the **Find games (by name/checksum), tools, docs,
 2. Select the game, then its release.
 3. Read the expected checksums. In **Detailed** view, open **Identify** for region and revision where available.
 
+The same box finds a game by its ID, such as the disc serial `SLUS-00594` or the Game Boy Advance code `BPEE`. A match shows the ID beside the console and lists the releases that carry it. Not every release has a recorded ID, so search by name if an ID finds nothing.
+
+A multi-disc game is listed once for each release, with its disc numbers. The expected ROM card shows the checksums of every disc. When a checksum or game ID named one disc, that disc is marked. Discs that the database does not number stay separate.
+
 Press **Escape** to close the results and keep your search text. Press an arrow key or click the search box to reopen them.
 
 Select **Try a checksum lookup** in the empty search box, then choose the matching Tetris release.

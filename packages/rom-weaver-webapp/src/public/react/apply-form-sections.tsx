@@ -11,7 +11,12 @@ import { resolveAssetUrl } from "./asset-url.ts";
 import { Notice } from "./components/ds/feedback.tsx";
 import { GhostSteps } from "./components/ds/ghost-steps.tsx";
 import { InfoPopover, NeedsInput } from "./components/ds/layout.tsx";
-import { RomExpectationCard, RomSearch, type RomExpectation } from "./components/ds/rom-expectation-card.tsx";
+import {
+  discSetProps,
+  RomExpectationCard,
+  RomSearch,
+  type RomExpectation,
+} from "./components/ds/rom-expectation-card.tsx";
 import { UnifiedDropZone } from "./components/ds/unified-drop-zone.tsx";
 import { WorkflowRomInputStep } from "./components/ds/workflow-rom-input-step.tsx";
 import { ARCHIVE_FILE_EXTENSIONS, PATCH_FILE_EXTENSIONS, ROM_FILE_EXTENSIONS } from "./file-classification.ts";
@@ -185,6 +190,7 @@ const ExpectedRom = ({
   return (
     <>
       <RomExpectationCard
+        {...discSetProps(manualRomLookup)}
         expectation={expectation}
         identification={manualRomLookup?.identification ?? identification}
         {...(manualRomLookup

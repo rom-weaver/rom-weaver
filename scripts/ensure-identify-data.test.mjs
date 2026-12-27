@@ -53,6 +53,10 @@ import {
   encodeTitleIndex,
   TITLE_INDEX_FORMAT,
 } from "../packages/rom-weaver-webapp/src/lib/identify/title-index.mjs";
+import {
+  encodeSerialIndex,
+  SERIAL_INDEX_FORMAT,
+} from "../packages/rom-weaver-webapp/src/lib/identify/serial-index.mjs";
 
 function buildCurrentDataDir() {
   const work = mkdtempSync(join(os.tmpdir(), "rw-ensure-identify-"));
@@ -157,6 +161,14 @@ function buildCurrentDataDir() {
     sha256: createHash("sha256").update(titleBytes).digest("hex"),
     titles: systems.length,
   };
+  const serialBytes = Buffer.from(encodeSerialIndex([]), "utf8");
+  writeFileSync(join(dataDir, "serial-index.json"), serialBytes);
+  const serialIndex = {
+    file: "serial-index.json",
+    format: SERIAL_INDEX_FORMAT,
+    rawBytes: serialBytes.length,
+    sha256: createHash("sha256").update(serialBytes).digest("hex"),
+  };
   const linkBytes = readFileSync(HACK_LINKS_SOURCE);
   writeFileSync(join(dataDir, "rom-hack-links.json"), linkBytes);
   const hackLinks = {
@@ -171,6 +183,7 @@ function buildCurrentDataDir() {
       catalog: "catalog.json",
       checksumRoutes,
       titleIndex,
+      serialIndex,
       hackLinks,
       format: INDEX_FORMAT,
       cheats,
@@ -406,6 +419,19 @@ test("hasCurrentData rejects an index that never recorded the title index", asyn
     const indexPath = join(dataDir, "index.json");
     const index = JSON.parse(readFileSync(indexPath, "utf8"));
     delete index.titleIndex;
+    writeFileSync(indexPath, JSON.stringify(index, null, 2));
+    assert.equal(hasCurrentData(dataDir), false);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test("hasCurrentData rejects data built before the game ID index", async () => {
+  const { dataDir, work } = buildCurrentDataDir();
+  try {
+    const indexPath = join(dataDir, "index.json");
+    const index = JSON.parse(readFileSync(indexPath, "utf8"));
+    delete index.serialIndex;
     writeFileSync(indexPath, JSON.stringify(index, null, 2));
     assert.equal(hasCurrentData(dataDir), false);
   } finally {

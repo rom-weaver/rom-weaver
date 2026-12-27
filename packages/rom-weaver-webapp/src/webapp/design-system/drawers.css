@@ -682,6 +682,15 @@
   border-radius: 2px;
   opacity: 0.1;
 }
+/* The disc of a multi-disc game that the search named. */
+.rw-app .ck-group--matched {
+  background: color-mix(in srgb, var(--thread) 9%, transparent);
+  border-radius: 2px;
+  box-shadow: inset 3px 0 0 var(--thread);
+}
+.rw-app .ck-group--matched > .ck-group-head::before {
+  opacity: 0.3;
+}
 .rw-app .ck-group-title {
   display: block;
   padding-inline: 9px;

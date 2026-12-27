@@ -67,6 +67,10 @@ type ExpectedRomTitle = {
   name: string;
   platform: string;
   slug: string;
+  /** The game ID that found this title. */
+  serial?: string;
+  /** With `serial`, the releases of this title that carry it. */
+  releases?: string[];
 };
 
 /**
@@ -78,7 +82,7 @@ type ExpectedRomTitleSearch =
   | { status: "unavailable"; unavailableReason?: string };
 
 /**
- * Search game names across every platform through the browser API, so the
+ * Search game names and game IDs across every platform through the browser API, so the
  * user does not have to pick a platform first. The hits carry base titles;
  * {@link searchExpectedRomByName} lists one title's regional variants from the
  * chosen platform's pack.

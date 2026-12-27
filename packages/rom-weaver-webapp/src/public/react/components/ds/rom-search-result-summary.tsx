@@ -1,6 +1,7 @@
 // Find's results use this row, and Find is part of the app shell, so this file MUST NOT import the ROM card modules.
 import { identifyDumpTagLabel } from "../../../../presentation/identify-status.ts";
 import type { ExpectedRomTitle } from "../../../../lib/apply/expected-rom-lookup.ts";
+import { withoutDiscMarker } from "../../../../lib/identify/disc-set.ts";
 import { displayTitle } from "../../../../lib/identify/title-index.mjs";
 import type { ParsedIdentifyExpectedComponent, ParsedIdentifyTitleMatch } from "../../../../types/identify.ts";
 import { useUiLocalizer } from "../../settings-context.tsx";
@@ -50,28 +51,36 @@ const ReleaseChecksums = ({ components }: { components: ParsedIdentifyExpectedCo
 };
 
 const RomSearchResultSummary = (
-  props: { kind: "title"; title: ExpectedRomTitle } | { kind: "version"; match: ParsedIdentifyTitleMatch },
+  props:
+    | { kind: "title"; title: ExpectedRomTitle }
+    /** `discs` numbers the discs the row stands for, when it stands for more than one. */
+    | { kind: "version"; match: ParsedIdentifyTitleMatch; discs?: string[] },
 ) => {
+  const localizer = useUiLocalizer();
   if (props.kind === "title")
     return (
       <>
         <span className="identify-search-result-name">{props.title.name}</span>
         <span className="identify-search-result-meta">
           <PlatformName name={props.title.platform} />
+          {props.title.serial ? ` · ${props.title.serial}` : null}
         </span>
       </>
     );
-  const { match } = props;
+  const { discs, match } = props;
   const dumpKinds = (match.dumpTags || []).filter((tag) => tag.trim()).map(identifyDumpTagLabel);
-  const details = [match.region, match.revision, ...dumpKinds].filter(Boolean);
+  const discList = discs ? `${localizer.message("ui.apply.disc")} ${discs.join(", ")}` : undefined;
+  const details = [match.region, match.revision, ...dumpKinds, discList].filter(Boolean);
   return (
     <>
-      <span className="identify-search-result-name">{displayTitle(match.name)}</span>
+      <span className="identify-search-result-name">
+        {displayTitle(discs ? withoutDiscMarker(match.name) : match.name)}
+      </span>
       <span className="identify-search-result-meta">
         <PlatformName name={match.platform} />
         {details.length ? ` · ${details.join(" · ")}` : null}
       </span>
-      <ReleaseChecksums components={match.expectedComponents} />
+      {discs ? null : <ReleaseChecksums components={match.expectedComponents} />}
     </>
   );
 };

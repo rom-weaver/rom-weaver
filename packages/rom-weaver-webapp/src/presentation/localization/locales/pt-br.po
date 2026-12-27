@@ -4370,7 +4370,7 @@ msgstr "Encontrada pelo checksum - adicione a ROM para verificá-la"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationMetaName"
-msgstr "Encontrada pelo nome do jogo - adicione a ROM para verificá-la"
+msgstr "Encontrada pela busca do jogo - adicione a ROM para verificá-la"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4485,7 +4485,7 @@ msgstr "Perfil do jogo"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.searchPlaceholder"
-msgstr "Jogo, sistema ou checksum"
+msgstr "Jogo, ID, sistema ou checksum"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5474,6 +5474,11 @@ msgstr "Correspondência por"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.sourceInfo.discMatched"
+msgstr "Corresponde à sua busca"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.checks.matches"
 msgstr "corresponde"
 
@@ -5845,7 +5850,7 @@ msgstr "Nenhum jogo no banco de trapaças de {platform} corresponde a esta ROM. 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.nameNoMatch"
-msgstr "Nenhum jogo nos dados de identificação tem esse nome."
+msgstr "Nenhum jogo nos dados de identificação tem esse nome ou ID."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

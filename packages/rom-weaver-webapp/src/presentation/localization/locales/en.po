@@ -4466,7 +4466,7 @@ msgstr "Found by checksum - add the ROM to verify it"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationMetaName"
-msgstr "Found by game name - add the ROM to verify it"
+msgstr "Found by game search - add the ROM to verify it"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4581,7 +4581,7 @@ msgstr "Game profile"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.searchPlaceholder"
-msgstr "Game, system, or checksum"
+msgstr "Game, ID, system, or checksum"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5570,6 +5570,11 @@ msgstr "Matched by"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.sourceInfo.discMatched"
+msgstr "Matched your search"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.checks.matches"
 msgstr "matches"
 
@@ -5941,7 +5946,7 @@ msgstr "No game in the {platform} cheat database matches this ROM. Identify the 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.nameNoMatch"
-msgstr "No game in the identification data has that name."
+msgstr "No game in the identification data has that name or ID."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
