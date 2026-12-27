@@ -414,8 +414,8 @@
   padding: 4px 9px;
   font-size: 0.8rem;
   color: var(--thread-text);
-  text-decoration: none;
   overflow-wrap: anywhere;
+  text-decoration: none;
 }
 .rw-app .identify-hack-rows a > span {
   flex: 1;
