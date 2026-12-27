@@ -36,9 +36,9 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
   }),
   extract: Object.freeze({
     description:
-      "Convert RVZ to ISO and CHD to ISO, BIN/CUE, or GDI locally in your browser. Extract ZIP, 7z, RAR archives and Z3DS/ZCCI 3DS ROMs. No uploads.",
+      "Extract files from ZIP, 7z, and RAR archives, CHD and RVZ disc images, and Z3DS or ZCCI 3DS ROMs locally in your browser. No uploads.",
     slug: "extract-files",
-    title: `RVZ to ISO & CHD to ISO converter online | ${SITE_NAME}`,
+    title: `Extract files online: ZIP, 7z, RAR, CHD & RVZ | ${SITE_NAME}`,
   }),
   // The apex. An empty slug is deliberate: the canonical URL is the bare origin.
   home: Object.freeze({

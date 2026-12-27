@@ -94,7 +94,7 @@ Open [Save Editor](https://rom-weaver.com/rom-save-editor) from the app navigati
 
 ### Which page should I use?
 
-[Apply a ROM patch](how-to/apply-rom-patches.md), or [practise with supplied files](tutorials/first-patch.md).
+[How to patch a ROM](how-to/apply-rom-patches.md), or [practise with supplied files](tutorials/first-patch.md).
 
 ### How do I apply a BPS, IPS, UPS, or xdelta patch?
 
@@ -185,7 +185,7 @@ Your ROM is not the exact file the patch was made for. The usual causes are the 
 
 ### Can I compress or extract without a patch?
 
-[Extract files in the browser](how-to/extract-files-browser.md) or [compress a ROM in the browser](how-to/convert-roms-browser.md). For disc formats, see [RVZ to ISO](how-to/convert-rvz-to-iso-browser.md) and [ISO or BIN/CUE to CHD](how-to/convert-to-chd-browser.md). For terminal workflows, use [CLI archive commands](how-to/work-with-archives.md).
+[Extract files in the browser](how-to/extract-files-browser.md) or [compress a ROM in the browser](how-to/convert-roms-browser.md). For disc formats, see [RVZ to ISO](how-to/convert-rvz-to-iso-browser.md) and the [CHD converter](how-to/convert-to-chd-browser.md). For terminal workflows, use [CLI archive commands](how-to/work-with-archives.md).
 
 ### Can I decompress CHD to ISO?
 

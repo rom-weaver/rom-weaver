@@ -1,7 +1,7 @@
 import { trackSelectionDelivery } from "../../lib/input/selection-delivery.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { useAnyFileAccept } from "../../public/react/use-any-file-accept.ts";
-import { GUIDE_CONVERSIONS } from "../guide-conversion.ts";
+import { guideConversionFor } from "../guide-conversion.ts";
 
 type DocsConvertPickerProps = {
   /** Routes the picked files; resolves once they reach their tool. */
@@ -15,7 +15,7 @@ const DocsConvertPicker = ({ onFiles, slug }: DocsConvertPickerProps) => {
   // Mobile Safari ignores an extension-only `accept` list, so it offers every file instead, through
   // Files rather than the photo menu; routing still sends a file the guide does not take to the usual choice.
   const anyFileAccept = useAnyFileAccept();
-  const conversion = GUIDE_CONVERSIONS[slug];
+  const conversion = guideConversionFor(slug);
   if (!conversion) return null;
   return (
     <div className="docs-convert-pick">
