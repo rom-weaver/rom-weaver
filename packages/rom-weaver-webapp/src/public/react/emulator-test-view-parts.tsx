@@ -120,8 +120,8 @@ const TestNotices = ({
 };
 
 /**
- * The player's title row names the game, so this names it only where that row will not show. The check of the ROM
- * bytes is too short for the name to appear and leave again.
+ * The player title names the game. This row names it only where the title will not show.
+ * The ROM byte check is too short for the name to flash in and out.
  */
 const GameChecksums = ({
   checking,
