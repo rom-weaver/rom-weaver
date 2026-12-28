@@ -720,17 +720,7 @@ ${SAVE_CHECK_SCRIPT}
         EJS_onLoadState = () => request("request-load-state");
         EJS_onSaveSave = (payload) => send("save-sram", payload && payload.save);
         EJS_onLoadSave = () => request("request-load-sram");
-        const startupMark = (phase) => {
-          try {
-            const t0 = window.parent && window.parent.__romWeaverStartupT0;
-            const elapsed = typeof t0 === "number" ? Math.round(window.parent.performance.now() - t0) : null;
-            if (elapsed !== null) window.parent.console.info("[emulator-startup] core=" + ${toScriptString(core)} + " phase=" + phase + " elapsedMs=" + elapsed);
-          } catch {}
-        };
-        window.__romWeaverLogStartup = startupMark;
-        startupMark("iframe-init");
         EJS_ready = () => {
-          startupMark("ejs-ready");
           const bridge = window.parent !== window ? window.parent.__romWeaverEmulatorAudio : null;
           if (!bridge || !bridge.hasPrepared(${toScriptString(gameName)})) return;
           const button = document.querySelector('.ejs_start_button');
@@ -739,7 +729,6 @@ ${SAVE_CHECK_SCRIPT}
         window.__romWeaverGameStarted = false;
         EJS_onGameStart = () => {
           window.__romWeaverGameStarted = true;
-          window.__romWeaverLogStartup?.("game-start");
           request("game-started");
           const emulator = window.EJS_emulator;
           if (emulator && typeof emulator.on === "function") emulator.on("saveSaveFiles", (data) => onSram(data));
@@ -749,13 +738,6 @@ ${SAVE_CHECK_SCRIPT}
           if (emulator && emulator.menu && typeof emulator.menu.close === "function") emulator.menu.close();
           if (emulator && window.__romWeaverStartControls) window.__romWeaverStartControls(emulator);
           request("request-load-sram");
-          if (emulator && emulator.gameManager && typeof emulator.gameManager.getFrameNum === "function") {
-            const waitFrame = setInterval(() => {
-              if (emulator.gameManager.getFrameNum() <= 0) return;
-              clearInterval(waitFrame);
-              window.__romWeaverLogStartup?.("first-frame");
-            }, 50);
-          }
           if (window.__romWeaverViewHidden) pauseWhileHidden(emulator);
         };
         // Until the core holds the stored save, its memory is blank and MUST NOT replace that save.
