@@ -715,10 +715,17 @@ const createEmulatorAudioContextBridgeScript = (gameName: string) => `
         const NativeAudioContext = window.AudioContext || window.webkitAudioContext;
         if (!bridge || !NativeAudioContext) return;
 ${KEEP_LENT_CONTEXT_OPEN}
+        // The player suspends these while the game is hidden. Not every core exposes its context.
+        const contexts = new Set();
+        window.__romWeaverAudioContexts = contexts;
+        const remember = (context) => {
+          contexts.add(context);
+          return context;
+        };
         function RomWeaverAudioContext(options) {
           const prepared = bridge.takePrepared(${toScriptString(gameName)}, options);
-          if (prepared) return keepOpen(prepared);
-          return arguments.length ? new NativeAudioContext(options) : new NativeAudioContext();
+          if (prepared) return remember(keepOpen(prepared));
+          return remember(arguments.length ? new NativeAudioContext(options) : new NativeAudioContext());
         }
         RomWeaverAudioContext.prototype = NativeAudioContext.prototype;
         Object.setPrototypeOf(RomWeaverAudioContext, NativeAudioContext);
@@ -862,7 +869,28 @@ ${SAVE_CHECK_SCRIPT}
         window.__romWeaverVisibilityPaused = false;
         window.__romWeaverHiddenSaveWritten = false;
         window.__romWeaverViewHidden = false;
+        const warnAudio = (error) => console.warn("Could not change the emulator audio", error);
+        // Pausing stops only the core's main loop. Its audio MUST stop too, or the phone keeps it open.
+        const suspendAudio = () => {
+          for (const context of window.__romWeaverAudioContexts || []) {
+            if (context.state !== "closed" && context.state !== "suspended") context.suspend().catch(warnAudio);
+          }
+        };
+        const resumeAudio = () => {
+          if (window.__romWeaverViewHidden) return;
+          for (const context of window.__romWeaverAudioContexts || []) {
+            if (context.state === "closed" || context.state === "running") continue;
+            const resume = () => context.resume().catch(warnAudio);
+            // WebKit MUST suspend an interrupted context before it resumes it.
+            // https://bugs.webkit.org/show_bug.cgi?id=276016
+            if (context.state === "interrupted") context.suspend().catch(warnAudio).then(resume);
+            else resume();
+            // WebKit can refuse a resume that no tap asked for, so the next tap asks again.
+            window.addEventListener("pointerup", resumeAudio, { capture: true, once: true });
+          }
+        };
         const pauseWhileHidden = (emulator) => {
+          suspendAudio();
           if (emulator.paused || typeof emulator.pause !== "function") return;
           emulator.pause();
           window.__romWeaverVisibilityPaused = true;
@@ -892,6 +920,7 @@ ${SAVE_CHECK_SCRIPT}
           }
           if (event.data.kind === "visibility-resume") {
             window.__romWeaverHiddenSaveWritten = false;
+            resumeAudio();
             if (window.__romWeaverVisibilityPaused && typeof emulator.play === "function") emulator.play();
             window.__romWeaverVisibilityPaused = false;
             return;
@@ -1374,7 +1403,8 @@ const createEmulatorDocument = (
     <div id="game"></div>
     <script>
       try {
-        if (navigator.audioSession) navigator.audioSession.type = 'playback';
+        // "playback" would make the game a media session on the lock screen. See configureAmbientAudioSession.
+        if (navigator.audioSession) navigator.audioSession.type = 'ambient';
       } catch (error) {
         console.warn('Could not configure the EmulatorJS audio session', error);
       }

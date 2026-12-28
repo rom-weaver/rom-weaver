@@ -504,7 +504,7 @@ describe("createEmulatorDocument", () => {
     expect(document).toContain("EJS_cacheConfig = { enabled: false }");
     expect(document).toContain("EJS_onSaveState");
     expect(document).toContain("EJS_onSaveSave");
-    expect(document).toContain("navigator.audioSession.type = 'playback'");
+    expect(document).toContain("navigator.audioSession.type = 'ambient'");
     expect(document).toContain("bridge.takePrepared");
     expect(document).toContain("romWeaverHasPreparedAudio");
     expect(document).toContain("EJS_ready");
@@ -838,6 +838,62 @@ describe("createEmulatorDocument", () => {
     expect(emulator.paused).toBe(true);
     visibility("visibility-resume");
     expect(emulator.paused).toBe(false);
+  });
+
+  it("stops the game's audio while it is hidden, and restarts it when it returns", async () => {
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.gba", "gba");
+    const source = document.indexOf('const source = "rom-weaver-emulator"');
+    const script = document.slice(document.lastIndexOf("(() => {", source), document.indexOf("})();", source) + 5);
+    let onMessage: ((event: { source: unknown; data: unknown }) => void) | undefined;
+    let onTap: (() => void) | undefined;
+    const parent = { postMessage: () => undefined };
+    const createAudio = () => {
+      const audio = {
+        resume: vi.fn(async () => undefined),
+        state: "running",
+        suspend: vi.fn(async () => {
+          audio.state = "suspended";
+        }),
+      };
+      return audio;
+    };
+    const audio = createAudio();
+    const interrupted = createAudio();
+    interrupted.state = "interrupted";
+    const window = {
+      __romWeaverAudioContexts: new Set([audio, interrupted]),
+      __romWeaverViewHidden: false,
+      // A game the visitor paused makes no sound, but still holds the audio open.
+      EJS_emulator: { pause: vi.fn(), paused: true, play: vi.fn() },
+      addEventListener: (kind: string, listener: unknown) => {
+        if (kind === "message") onMessage = listener as typeof onMessage;
+        else onTap = listener as typeof onTap;
+      },
+      parent,
+    };
+    const visibility = (kind: string) =>
+      onMessage?.({ source: parent, data: { gameId: "game.gba", kind, source: "rom-weaver-emulator" } });
+
+    runInNewContext(script, { console, window });
+    visibility("visibility-pause");
+    expect([audio.state, interrupted.state]).toEqual(["suspended", "suspended"]);
+
+    visibility("visibility-resume");
+    expect(audio.resume).toHaveBeenCalledOnce();
+    expect(interrupted.resume).toHaveBeenCalledOnce();
+    expect(window.EJS_emulator.play).not.toHaveBeenCalled();
+
+    // Neither context reports running, so a tap asks again.
+    onTap?.();
+    expect(audio.resume).toHaveBeenCalledTimes(2);
+    visibility("visibility-pause");
+    onTap?.();
+    expect(audio.resume).toHaveBeenCalledTimes(2);
+
+    interrupted.state = "interrupted";
+    visibility("visibility-resume");
+    await vi.waitFor(() => expect(interrupted.resume).toHaveBeenCalledTimes(3));
+    expect(interrupted.suspend).toHaveBeenCalledTimes(2);
   });
 
   /** The first script to hook `window.EJS_emulator`, which fixes EmulatorJS behaviors for every core. */
