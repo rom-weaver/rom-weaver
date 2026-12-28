@@ -263,6 +263,12 @@ describe("CompressForm", () => {
       engineText: "not a 3DS image",
       message: "Z3DS only stores Nintendo 3DS files, and game.3ds is not one. Choose another output format.",
     },
+    {
+      format: "pbp" as const,
+      fileName: "game.sfc",
+      engineText: "not a PlayStation 1 disc",
+      message: "PBP only stores PlayStation 1 CD images, and game.sfc is not one. Choose another output format.",
+    },
   ])(
     "explains in plain words that $format cannot hold a rejected input",
     async ({ format, fileName, engineText, message }) => {
@@ -425,6 +431,74 @@ describe("CompressForm", () => {
     fireEvent.change(select, { target: { value: "zip" } });
     expect(select.value).toBe("zip");
     unmount();
+  });
+
+  describe("a PlayStation PBP", () => {
+    const cue = (name: string, tracks: Array<[string, string]>) =>
+      new File(
+        [
+          tracks
+            .map(
+              ([file, mode]) =>
+                `FILE "${file}" BINARY\n  TRACK 0${tracks.findIndex(([name]) => name === file) + 1} ${mode}\n    INDEX 01 00:00:00\n`,
+            )
+            .join(""),
+        ],
+        name,
+      );
+    it("selects PBP for multi-disc MODE2 discs, hides the split switch, and shows the deflate level", async () => {
+      const { unmount } = render(<CompressForm />);
+      addFiles([
+        cue("disc1.cue", [
+          ["disc1.bin", "MODE2/2352"],
+          ["disc1-audio.bin", "AUDIO"],
+        ]),
+        new File([new Uint8Array(2352)], "disc1.bin"),
+        new File([new Uint8Array(2352)], "disc1-audio.bin"),
+        cue("disc2.cue", [["disc2.bin", "MODE2/2352"]]),
+        new File([new Uint8Array(2352)], "disc2.bin"),
+      ]);
+      await ready();
+      const select = screen.getByRole("combobox", { name: "Output format" }) as HTMLSelectElement;
+      expect(Array.from(select.options, (option) => option.value)).toEqual(["zip", "7z", "pbp"]);
+      fireEvent.click(screen.getByRole("button", { name: /^Options / }));
+      expect(screen.getByRole("switch", { name: "Split BIN by track" })).toBeTruthy();
+      fireEvent.change(select, { target: { value: "pbp" } });
+      expect(select.value).toBe("pbp");
+      expect(screen.getByText("disc1.pbp")).toBeTruthy();
+      expect(screen.getByText("compressed")).toBeTruthy();
+      expect(screen.queryByRole("switch", { name: "Split BIN by track" })).toBeNull();
+      expect(screen.getByText("A PBP has no separate BIN files, so there is no split switch.")).toBeTruthy();
+      expect(screen.getByText("deflate:9")).toBeTruthy();
+      expect(screen.getByRole("combobox", { name: "Compression level" })).toBeTruthy();
+      unmount();
+    });
+
+    it("runs multi-disc PBP without laying out the discs first", async () => {
+      const output = makeOutput("disc1.pbp");
+      service.compressFiles.mockResolvedValue(output);
+      render(<CompressForm />);
+      addFiles([
+        cue("disc1.cue", [["disc1.bin", "MODE2/2352"]]),
+        new File([new Uint8Array(2352)], "disc1.bin"),
+        cue("disc2.cue", [["disc2.bin", "MODE2/2352"]]),
+        new File([new Uint8Array(2352)], "disc2.bin"),
+      ]);
+      await ready();
+      fireEvent.change(screen.getByRole("combobox", { name: "Output format" }), { target: { value: "pbp" } });
+      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+      await screen.findByText("Done. disc1.pbp is in your downloads.");
+      expect(discRewrite.layOutDiscFiles).not.toHaveBeenCalled();
+      expect(service.compressFiles).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({ name: "disc1.cue" }),
+          expect.objectContaining({ name: "disc2.cue" }),
+        ]),
+        expect.objectContaining({ output: expect.objectContaining({ compression: "pbp" }) }),
+        expect.anything(),
+        expect.objectContaining({ files: expect.arrayContaining([expect.objectContaining({ name: "disc2.cue" })]) }),
+      );
+    });
   });
 
   describe("opened archives", () => {

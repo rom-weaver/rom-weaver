@@ -13,7 +13,6 @@ use rom_weaver_containers::{
 use rom_weaver_core::{N64ByteOrder, copy_cancelable, paths_refer_to_same_file};
 
 use super::compress_trim_batch::{CompressPlan, ensure_compress_preserves_inputs, is_xdvdfs_image};
-use super::compression_planning::fixed_block_codec;
 use super::convert_iso::{IsoTrack, iso_track, write_iso};
 use super::extract_command::{missing_dirs_to_create, remove_created_empty_dirs};
 use super::playlist::disc_files;
@@ -557,9 +556,9 @@ impl CliApp {
                 playlist::file_name_of(input)
             )));
         }
-        // `compress` packs any file of whole sectors. PSP and PS2 software reads these formats, so
+        // `compress` packs any file of whole sectors. PSP and PS2 software reads CSO and ZSO, so
         // only a disc of that kind is useful in one.
-        if fixed_block_codec(&plan.resolved_format).is_some()
+        if Self::is_iso_block_image_format(&plan.resolved_format)
             && (!matches!(
                 ChdContainerHandler.infer_create_mode_label(input),
                 Some("cd" | "dvd")
@@ -602,16 +601,23 @@ impl CliApp {
                 .is_ok()
     }
 
+    fn is_iso_block_image_format(format_name: &str) -> bool {
+        matches!(
+            format_name.trim().to_ascii_lowercase().as_str(),
+            "cso" | "ciso" | "zso" | "ziso"
+        )
+    }
+
     /// The data track a CSO or ZSO takes as an `.iso`. Neither format holds raw CD sectors or a
     /// track list.
     fn track_for_block_image(plan: &CompressPlan, input: &Path) -> Result<Option<IsoTrack>> {
-        if fixed_block_codec(plan.handler.descriptor().name).is_none() {
+        if !Self::is_iso_block_image_format(plan.handler.descriptor().name) {
             return Ok(None);
         }
         iso_track(input)
     }
 
-    /// CHD, RVZ, Z3DS, CSO, and ZSO each hold one disc or ROM.
+    /// CHD, PBP, RVZ, Z3DS, CSO, and ZSO each hold one disc or ROM.
     fn convert_to_rom_container(&self, run: &ConvertRun<'_>) -> Result<OperationReport> {
         let plan = self.plan_convert_container(run)?;
         let source = &run.args.input;
@@ -965,6 +971,9 @@ impl CliApp {
             });
             if !gamecube_or_wii && (one_data_track || own.as_deref() == Some("iso")) {
                 add(&["cso", "zso"]);
+            }
+            if !gamecube_or_wii && detect_disc_sheet(path) == Some(DiscSheetKind::Cue) {
+                add(&["pbp"]);
             }
             if own.as_deref() == Some("iso") && Self::is_cd_iso(path).unwrap_or(false) {
                 add(&["cue"]);

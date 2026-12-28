@@ -404,16 +404,18 @@ fn an_empty_iso_needs_no_blocks_and_produces_no_extract_tasks() {
 }
 
 #[test]
-fn the_handler_describes_pbp_and_refuses_to_create_one() {
+fn the_handler_describes_pbp_and_validates_create_inputs() {
     let handler = PbpContainerHandler;
     assert_eq!(handler.descriptor().name, PBP.name);
 
     let temp = TempDir::new("create");
     let context = test_context(temp.path());
+    let input = temp.join("input.iso");
+    fs::write(&input, vec![0u8; 4096]).expect("write non-ps1 input");
     let request = ContainerCreateRequest {
         rvz_block_size: None,
         archive_names: None,
-        inputs: vec![temp.join("input.iso")],
+        inputs: vec![input],
         output: temp.join("output.pbp"),
         format: PBP.name.to_string(),
         codec: None,
@@ -422,9 +424,10 @@ fn the_handler_describes_pbp_and_refuses_to_create_one() {
     };
     let error = handler
         .create(&request, &context)
-        .expect_err("pbp create must be rejected");
-    assert!(
-        error.to_string().contains("extract-only"),
+        .expect_err("non-PS1 pbp create must be rejected");
+    assert_eq!(
+        error.code(),
+        Some(rom_weaver_core::ERROR_CODE_DISC_NOT_PS1),
         "unexpected error: {error}"
     );
 }

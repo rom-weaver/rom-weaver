@@ -283,6 +283,20 @@ const createRuntimeRomSpecificOutputFiles = async (
       },
       source,
     };
+  } else if (compression === "pbp") {
+    request = {
+      fileName: inputFileName,
+      format: "pbp",
+      options: runtimeOptions,
+      outputName: outputPlan.finalOutputFileName,
+      romSpecific: {
+        pbp: {
+          compressionProfile: getCompressionProfile(options),
+          sourceFileName: outputPlan.pbpSourceFileName,
+        },
+      },
+      source,
+    };
   } else if (compression === "rvz") {
     request = {
       fileName: inputFileName,
@@ -576,6 +590,78 @@ const buildDiscGroupArchiveOutput = async (
   };
 };
 
+const buildDiscGroupPbpOutput = async ({
+  baseName,
+  options,
+  outputAssetCleanups,
+  outputAssets,
+  rawOutputSize,
+  runtime,
+}: DiscGroupOutput): Promise<SessionOutputFiles> => {
+  const pbpFileName = appendFileNameExtension(removeKnownOutputExtension(baseName) || baseName, "pbp");
+  const cueOutputs = outputAssets.filter(({ asset }) => asset.kind === "cue");
+  if (cueOutputs.length < 1) throw new Error("PBP output requires one or more CUE disc groups");
+  if (!runtime?.compression.create) throw new Error("Runtime PBP compression capability is unavailable");
+
+  const discs = cueOutputs.map((cueOutput) => {
+    const groupId = cueOutput.asset.groupId;
+    const tracks = outputAssets.filter(
+      ({ asset }) => asset.kind === "track" && (groupId ? asset.groupId === groupId : true),
+    );
+    const cueFile = clonePatchFile(cueOutput.file, cueOutput.asset.fileName);
+    return {
+      fileName: cueOutput.asset.fileName,
+      imageFiles: tracks.map(({ asset, file }) => {
+        const imageFile = clonePatchFile(file, asset.fileName);
+        return {
+          fileName: asset.fileName,
+          source: createRuntimeSourceFromPatchFile(imageFile, asset.fileName),
+        };
+      }),
+      sheet: createRuntimeSourceFromPatchFile(cueFile, cueOutput.asset.fileName),
+    };
+  });
+  const firstDisc = discs[0];
+  if (!firstDisc) throw new Error("PBP output requires one or more CUE disc groups");
+  const result = await runtime.compression.create({
+    fileName: firstDisc.fileName,
+    format: "pbp",
+    options: {
+      logLevel: getLogLevel(options),
+      onLog: options?.onLog,
+      onProgress: (progress: SharedProgressEvent) =>
+        reportProgress(options, {
+          details: progress as RuntimeValue as JsonValue,
+          label: createCompressionProgressLabel({
+            formatLabel: "PBP",
+            label: `Compressing ${firstDisc.fileName} to PBP`,
+            threads: getProgressEventThreadCount(progress),
+          }),
+          percent: getProgressEventPercent(progress),
+          stage: "output",
+        }),
+      signal: options?.signal,
+      threads: getThreads(options),
+    },
+    outputName: pbpFileName,
+    romSpecific: {
+      pbp: {
+        compressionProfile: getCompressionProfile(options),
+        discs,
+      },
+    },
+    source: firstDisc.sheet,
+  });
+  const output = "output" in result ? result.output : result;
+  const file = await createPatchFileFromRuntimeOutput(output, pbpFileName);
+  await runPatchFileCleanups(outputAssetCleanups);
+  return {
+    compressionTimeMs: getPatchFileRuntimeTimingMs(file),
+    files: [file],
+    rawOutputSize,
+  };
+};
+
 const buildDiscGroupChdOutput = async ({
   baseName,
   options,
@@ -716,12 +802,12 @@ const buildSessionOutputFiles = async (
 
   const baseName = requestedOutputName || getOutputBaseName(assets);
   const namedEntries = createArchiveEntriesFromOutputAssets(outputAssets, baseName);
-  // A CHD has no BIN files, so its disc is written as it was read.
+  // CHD and PBP hold no separate BIN files, so discs are read as they are.
   const {
     dispose: disposeLayout,
     entries,
     warnings,
-  } = compression === "chd"
+  } = compression === "chd" || compression === "pbp"
     ? { entries: namedEntries, dispose: undefined, warnings: undefined }
     : await layOutDiscEntries({
         discName: toDiscOutputBaseName(baseName),
@@ -752,6 +838,7 @@ const buildSessionOutputFiles = async (
     return { ...built, warnings };
   }
   if (archiveCompression === "chd") return buildDiscGroupChdOutput(discGroup);
+  if (archiveCompression === "pbp") return buildDiscGroupPbpOutput(discGroup);
   throw new Error(`Unsupported multi-file output compression: ${String(archiveCompression)}`);
 };
 

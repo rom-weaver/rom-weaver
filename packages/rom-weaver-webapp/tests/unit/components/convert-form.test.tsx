@@ -200,6 +200,61 @@ describe("ConvertForm", () => {
     });
   });
 
+  it("converts a PlayStation 1 CUE disc to PBP without rewriting its tracks", async () => {
+    const compressed = output("game.pbp");
+    service.compressFiles.mockResolvedValue(compressed);
+    const { unmount } = render(<ConvertForm />);
+    const cue = new File(['FILE "track.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n'], "game.cue");
+    const track = new File([new Uint8Array(2352)], "track.bin");
+    addFiles([cue, track]);
+    await ready();
+    const format = screen.getByRole("combobox", { name: "Output format" }) as HTMLSelectElement;
+    await waitFor(() => expect(Array.from(format.options, (option) => option.value)).toContain("pbp"));
+    chooseFormat("pbp");
+    fireEvent.click(runButton());
+    await screen.findByRole("button", { name: "Download game.pbp again" });
+    expect(service.compressFiles).toHaveBeenCalledWith(
+      [expect.objectContaining({ name: "game.cue" }), expect.objectContaining({ name: "track.bin" })],
+      expect.objectContaining({ output: expect.objectContaining({ compression: "pbp", outputName: "game" }) }),
+      expect.anything(),
+      undefined,
+    );
+    expect(runtime.extract).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it("converts a PlayStation 1 disc in a container to PBP", async () => {
+    const compressed = output("game.pbp");
+    service.compressFiles.mockResolvedValue(compressed);
+    const cueText = 'FILE "game.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n';
+    const extracted = (fileName: string, contents: string | Uint8Array) => {
+      const stored = new File([contents], fileName);
+      return {
+        ...output(fileName),
+        vfs: { getFile: vi.fn(async () => stored) },
+      };
+    };
+    runtime.probe.mockImplementationOnce(async () => ({ entries: [{ filename: "game.cue" }] }) as never);
+    runtime.extract.mockResolvedValueOnce({
+      outputs: [extracted("game.cue", cueText), extracted("game.bin", new Uint8Array(2352))],
+    });
+    const { unmount } = render(<ConvertForm />);
+    addFiles([new File(["chd"], "game.chd")]);
+    await ready();
+    const format = screen.getByRole("combobox", { name: "Output format" }) as HTMLSelectElement;
+    await waitFor(() => expect(Array.from(format.options, (option) => option.value)).toContain("pbp"));
+    chooseFormat("pbp");
+    fireEvent.click(runButton());
+    await screen.findByRole("button", { name: "Download game.pbp again" });
+    expect(service.compressFiles).toHaveBeenCalledWith(
+      [expect.objectContaining({ name: "game.cue" }), expect.objectContaining({ name: "game.bin" })],
+      expect.objectContaining({ output: expect.objectContaining({ compression: "pbp", outputName: "game" }) }),
+      expect.anything(),
+      undefined,
+    );
+    unmount();
+  });
+
   it("offers Create for a staged patch, and still packs it", async () => {
     const onUseFilesInCreate = vi.fn();
     const { unmount } = render(<ConvertForm onUseFilesInCreate={onUseFilesInCreate} />);

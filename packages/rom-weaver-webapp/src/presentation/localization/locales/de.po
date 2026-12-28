@@ -725,6 +725,11 @@ msgstr "{stored}, sollte {expected} sein"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.betaNotice.summary"
+msgstr "Die Unterstützung für {system} ist in der Beta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.identified"
 msgstr "{title}: {platform}"
 
@@ -852,6 +857,11 @@ msgstr "Ein Patch funktioniert nur mit genau der ROM, für die er erstellt wurde
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyBody2"
 msgstr "Ein Patch funktioniert nur mit genau der ROM, die sein Autor verwendet hat. BPS-Patches speichern die Prüfsumme dieser ROM, daher zeigt Prüfungen vor dem Anwenden, ob sie übereinstimmt. Eine Abweichung bedeutet meist eine falsche Region oder Revision, einen Header oder eine bereits gepatchte Kopie."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.noSwitchPbp"
+msgstr "Eine PBP hat keine separaten BIN-Dateien, daher gibt es keinen Aufteilen-Schalter."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1300,6 +1310,11 @@ msgstr "Zeigt unter leeren Ablageflächen einen Link wie „Übungs-ROM patchen�
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.alphaToolsHelp"
+msgstr "Fügt eine unfertige Funktion hinzu: das Speichern auf einem WebDAV-Server. Sie funktioniert möglicherweise nicht."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.detailedSummary"
 msgstr "Ergänzt Schubladen für Dateien, Identifizieren und Disc-Sheets sowie Zeitangaben."
 
@@ -1307,11 +1322,6 @@ msgstr "Ergänzt Schubladen für Dateien, Identifizieren und Disc-Sheets sowie Z
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.suggestion.detailedView"
 msgstr "Fügt jeder Dateikarte die Bereiche Dateien, Identifizieren und Disc-Blatt sowie Zeitangaben hinzu. Entspricht dem Schalter Einfach/Detailliert."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "settings.alphaToolsHelp"
-msgstr "Fügt eine unfertige Funktion hinzu: das Speichern auf einem WebDAV-Server. Sie funktioniert möglicherweise nicht."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7085,6 +7095,11 @@ msgstr "Pause"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.pbpNeedsDisc"
+msgstr "PBP speichert nur CD-Images von PlayStation 1, und {name} ist keines. Wähle ein anderes Ausgabeformat."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.pdsUnsupported"
 msgstr "PDS-Patches und HDIFF19-Verzeichnis-Patches werden nicht unterstützt."
 
@@ -9050,6 +9065,11 @@ msgstr "Manche Dreamcast-Emulatoren laden möglicherweise nur ein GDI mit einer 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.betaNotice.detail"
+msgstr "Manche Spiele laufen möglicherweise langsam oder gar nicht."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.weaveTrackChecksSkipped"
 msgstr "Einige Track-Prüfungen des Weaves wurden übersprungen, weil die Titeldatenbank nicht verfügbar war. Die eigenen Prüfungen des Weaves gelten weiterhin."
 
@@ -9992,16 +10012,6 @@ msgstr "Diese Prüfungen gelten für"
 #: src/presentation/localization/messages.ts
 msgid "ui.output.notSaved"
 msgstr "Diese Auswahl wird nicht gespeichert. Ändere deine Vorgaben in Einstellungen."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.betaNotice.summary"
-msgstr "Die Unterstützung für {system} ist in der Beta"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.betaNotice.detail"
-msgstr "Manche Spiele laufen möglicherweise langsam oder gar nicht."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

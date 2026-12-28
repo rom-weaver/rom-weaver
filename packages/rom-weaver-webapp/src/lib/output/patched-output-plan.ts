@@ -33,6 +33,7 @@ type PatchedOutputPlan = {
   chdCuePath?: string | null;
   chdCreateMode?: string | null;
   chdCompressionCodecs?: ChdCompressionCodecs | null;
+  pbpSourceFileName?: string;
   rvzSourceFileName?: string;
   rvzMode?: string;
   rvzOptions?: Record<string, CompressionOptionValue>;
@@ -122,6 +123,12 @@ const createPatchedOutputPlan = ({
         romFile,
       }),
     );
+  }
+  if (compression === "pbp") {
+    return Object.assign({}, basePlan, {
+      inputFileName: getCompressionIntermediateFileName(patchedFileName, "pbp", romFile),
+      pbpSourceFileName: romFile?.metadata?.sourceFileName,
+    });
   }
   if (compression === "rvz") {
     return Object.assign({}, basePlan, {

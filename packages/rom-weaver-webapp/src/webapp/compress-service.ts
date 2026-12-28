@@ -9,6 +9,7 @@ import {
 import { toPublicOutput } from "../lib/apply/patch-apply-service.ts";
 import { createBlobBackedPatchFile, getPatchFileCleanup } from "../lib/input/binary-service.ts";
 import { parseCueFileReferences, parseGdiFileReferences } from "../lib/input/archive.ts";
+import { parseCueFile } from "../lib/input/rom-specific-file-utils.ts";
 import { rewriteSheetReferences } from "../lib/disc/sheet-references.ts";
 import type { InputAsset } from "../lib/input/input-assets.ts";
 import { buildSessionOutputFiles, createSingleFileRomSpecificOutput } from "../lib/output/output-build-service.ts";
@@ -43,10 +44,20 @@ type OpenedCompressEntry = { file: File; output: PublicOutput; path: string };
 /** An archive's entries; `extracted` is set only when listing fell back to extracting everything. */
 type CompressArchiveListing = { entries: ListedCompressEntry[]; extracted?: OpenedCompressEntry[] };
 
+type CompressDiscGroup = {
+  sheet: File;
+  sheetKind: "cue" | "gdi";
+  tracks: File[];
+  problem?: string;
+  pbpEligible: boolean;
+  sheetText: string;
+};
+
 type ValidatedCompressInput = {
-  sheet?: File;
+  discs: CompressDiscGroup[];
   files: File[];
   sheetProblem?: string;
+  pbpEligible: boolean;
   source: CompressSource;
   /** Engine probe of a single loose `.bin`/`.iso`, when a runtime was available. */
   probe?: CompressionProbeResult;
@@ -56,11 +67,12 @@ type LoadCompressRuntime = () => Promise<WorkflowRuntime>;
 
 const logger = createLogger("compress-service");
 const ARCHIVE_FORMATS = ["zip", "7z"] as const;
-const ROM_SPECIFIC_FORMATS = ["chd", "rvz", "z3ds"] as const;
+const ROM_SPECIFIC_FORMATS = ["chd", "pbp", "rvz", "z3ds"] as const;
 const getExtension = (fileName: string) => fileName.match(/\.([^./\\]+)$/)?.[1]?.toLowerCase() || "";
 
 /** A container that holds one kind of content, with the engine code and wording for refusing anything else. */
 const CONTENT_ONLY_CONTAINERS = {
+  pbp: { engineCode: "disc.not_ps1", holds: "PlayStation 1 disc images" },
   rvz: { engineCode: "disc.not_gamecube_wii", holds: "GameCube and Wii disc images" },
   z3ds: { engineCode: "container.not_3ds", holds: "Nintendo 3DS files" },
 } as const;
@@ -69,7 +81,7 @@ type ContentOnlyContainer = keyof typeof CONTENT_ONLY_CONTAINERS;
 const isContentOnlyContainer = (format: string): format is ContentOnlyContainer =>
   Object.hasOwn(CONTENT_ONLY_CONTAINERS, format);
 
-/** RVZ or Z3DS was requested for a file the engine does not recognise as the content that container holds. */
+/** A content-only container was requested for a file the engine does not recognise as the content it holds. */
 class ContainerInputRejectedError extends Error {
   readonly fileName: string;
   readonly format: ContentOnlyContainer;
@@ -86,6 +98,7 @@ class ContainerInputRejectedError extends Error {
 
 // The localized wording for an input the chosen container cannot hold.
 const CONTAINER_REJECTION_MESSAGES = {
+  pbp: "ui.compress.pbpNeedsDisc",
   rvz: "ui.compress.rvzNeedsDisc",
   z3ds: "ui.compress.z3dsNeeds3ds",
 } as const;
@@ -150,7 +163,9 @@ const validateLooseFiles = async (
       : undefined;
   const chdCreateMode = isLikelyDiscImageSize(first?.size) ? probe?.chdCreateMode : undefined;
   return {
+    discs: [],
     files,
+    pbpEligible: false,
     ...(probe ? { probe } : {}),
     source: {
       fileName: first?.name || "input.bin",
@@ -180,6 +195,150 @@ const findSheetProblem = (
   return undefined;
 };
 
+const CUE_HIGH_DENSITY_PATTERN = /^\s*REM\s+HIGH-DENSITY AREA\b/im;
+const PS1_PLATFORM = "Sony PlayStation";
+
+/** Whether a CUE describes a raw MODE2/2352 PlayStation 1 disc PBP can hold. */
+const isPbpCueText = (cueText: string): boolean => {
+  if (CUE_HIGH_DENSITY_PATTERN.test(cueText)) return false;
+  const { tracks } = parseCueFile(cueText);
+  const first = tracks[0];
+  if (!(first && first.number === 1 && first.mode === "MODE2/2352")) return false;
+  return tracks.every((track) => track.mode === "MODE2/2352" || track.mode === "AUDIO");
+};
+
+/** Whether a bare `.bin` is a raw CD image the probe identified as PlayStation 1. */
+const isPlayStationBin = (probe: CompressionProbeResult | undefined, source: CompressSource): boolean =>
+  probe?.platform === PS1_PLATFORM &&
+  getExtension(source.fileName) === "bin" &&
+  source.size > 0 &&
+  source.size % 2352 === 0;
+
+const sheetSourceMetadata = (sheet: File, sheetKind: "cue" | "gdi", sheetText: string) =>
+  sheetKind === "gdi"
+    ? { gdiPath: sheet.name, format: "GD-ROM", mode: "gd" }
+    : { cuePath: sheet.name, cueText: sheetText, format: "CD", mode: "cd" };
+
+type ParsedDiscSheet = {
+  sheet: File;
+  sheetKind: "cue" | "gdi";
+  sheetText: string;
+  references: string[];
+  resolvedReferences: Set<string>;
+  referenceBaseNames: Set<string>;
+};
+
+const normalizeDiscPath = (name: string): string =>
+  name
+    .replace(/\\/g, "/")
+    .replace(/^(\.\/|\/)+/, "")
+    .toLowerCase();
+
+const readDiscSheet = async (sheet: File): Promise<ParsedDiscSheet> => {
+  const sheetKind = getExtension(sheet.name) === "gdi" ? "gdi" : "cue";
+  const sheetText = await sheet.text();
+  const references =
+    sheetKind === "gdi"
+      ? parseGdiFileReferences(sheetText)
+      : parseCueFileReferences(sheetText).map((reference) => reference.fileName);
+  return {
+    referenceBaseNames: new Set(references.map((name) => getBaseFileName(name).toLowerCase())),
+    references,
+    resolvedReferences: new Set(references.map((name) => normalizeDiscPath(resolveSheetReference(sheet.name, name)))),
+    sheet,
+    sheetKind,
+    sheetText,
+  };
+};
+
+const discSheetLabel = (sheetKind: "cue" | "gdi") => (sheetKind === "gdi" ? "GDI" : "CUE");
+
+const buildDiscGroup = async (sheet: File, tracks: File[]): Promise<CompressDiscGroup> => {
+  const parsed = await readDiscSheet(sheet);
+  const problem = findSheetProblem(sheet, discSheetLabel(parsed.sheetKind), parsed.references, tracks);
+  return {
+    pbpEligible: parsed.sheetKind === "cue" && !problem && isPbpCueText(parsed.sheetText),
+    problem,
+    sheet,
+    sheetKind: parsed.sheetKind,
+    sheetText: parsed.sheetText,
+    tracks,
+  };
+};
+
+const validateSingleDiscInput = async (files: File[], sheet: File, tracks: File[]): Promise<ValidatedCompressInput> => {
+  const group = await buildDiscGroup(sheet, tracks);
+  return {
+    discs: [group],
+    files,
+    pbpEligible: group.pbpEligible,
+    source: {
+      fileName: sheet.name,
+      metadata: sheetSourceMetadata(sheet, group.sheetKind, group.sheetText),
+      size: sheet.size,
+    },
+    ...(group.problem ? { sheetProblem: group.problem } : {}),
+  };
+};
+
+const getDiscFileOwners = (sheets: ParsedDiscSheet[], trackFiles: File[]) =>
+  new Map(
+    trackFiles.map((file) => {
+      const path = normalizeDiscPath(file.name);
+      const baseName = getBaseFileName(file.name).toLowerCase();
+      const exactOwners = sheets.filter((sheet) => sheet.resolvedReferences.has(path));
+      const owners = exactOwners.length
+        ? exactOwners
+        : sheets.filter((sheet) => sheet.referenceBaseNames.has(baseName));
+      return [file, owners];
+    }),
+  );
+
+const validateMultiDiscInput = async (
+  files: File[],
+  sheets: File[],
+  trackFiles: File[],
+): Promise<ValidatedCompressInput> => {
+  const parsed = await Promise.all(sheets.map(readDiscSheet));
+  const owners = getDiscFileOwners(parsed, trackFiles);
+  const groups = await Promise.all(
+    parsed.map(async (sheet): Promise<CompressDiscGroup> => {
+      const tracks = trackFiles.filter((file) => owners.get(file)?.includes(sheet));
+      const problem = findSheetProblem(sheet.sheet, discSheetLabel(sheet.sheetKind), sheet.references, tracks);
+      return {
+        pbpEligible: sheet.sheetKind === "cue" && !problem && isPbpCueText(sheet.sheetText),
+        problem,
+        sheet: sheet.sheet,
+        sheetKind: sheet.sheetKind,
+        sheetText: sheet.sheetText,
+        tracks,
+      };
+    }),
+  );
+  const leftovers = trackFiles.filter((file) => !owners.get(file)?.length);
+  const allCue = groups.every((group) => group.sheetKind === "cue");
+  const problem =
+    groups.find((group) => group.problem)?.problem ??
+    (leftovers.length > 0 ? `CUE disc group contains an unreferenced file: ${leftovers[0]?.name ?? ""}` : undefined) ??
+    (groups.length > 5 ? "PBP holds at most five discs" : undefined) ??
+    (allCue ? undefined : "Compress accepts one disc sheet group at a time");
+  const pbpEligible = !problem && allCue && groups.every((group) => group.pbpEligible);
+  const first = groups[0];
+  if (!first) throw new Error("Disc sheet input is unavailable");
+  return {
+    discs: groups,
+    files,
+    pbpEligible,
+    source: {
+      fileName: first.sheet.name,
+      metadata: sheetSourceMetadata(first.sheet, first.sheetKind, first.sheetText),
+      size: first.sheet.size,
+    },
+    // CHD holds one disc, so a complete multi-disc CUE set still refuses it.
+    sheetProblem: problem ?? "CHD holds one disc at a time",
+  };
+};
+
 /**
  * Validates a file set and probes a loose disc image once. Callers keep the result and pass it on, so the
  * file is not probed again by the format list or the run.
@@ -191,33 +350,10 @@ const validateCompressInputs = async (
   assertFiles(files);
   const sheetFiles = files.filter((file) => ["cue", "gdi"].includes(getExtension(file.name)));
   if (sheetFiles.length === 0) return validateLooseFiles(files, loadRuntime);
-  if (sheetFiles.length !== 1) {
-    return {
-      files,
-      sheetProblem: "Compress accepts one disc sheet group at a time",
-      source: { fileName: files[0]?.name || "input.bin", size: files[0]?.size || 0 },
-    };
-  }
-  const sheet = sheetFiles[0];
-  if (!sheet) throw new Error("Disc sheet input is unavailable");
-  const isGdi = getExtension(sheet.name) === "gdi";
-  const sheetText = await sheet.text();
-  const references = isGdi
-    ? parseGdiFileReferences(sheetText)
-    : parseCueFileReferences(sheetText).map((reference) => reference.fileName);
-  const suppliedTracks = files.filter((file) => file !== sheet);
-  return {
-    sheet,
-    sheetProblem: findSheetProblem(sheet, isGdi ? "GDI" : "CUE", references, suppliedTracks),
-    files,
-    source: {
-      fileName: sheet.name,
-      size: sheet.size,
-      metadata: isGdi
-        ? { gdiPath: sheet.name, format: "GD-ROM", mode: "gd" }
-        : { cuePath: sheet.name, format: "CD", mode: "cd" },
-    },
-  };
+  const trackFiles = files.filter((file) => !sheetFiles.includes(file));
+  return sheetFiles.length === 1 && sheetFiles[0]
+    ? validateSingleDiscInput(files, sheetFiles[0], trackFiles)
+    : validateMultiDiscInput(files, sheetFiles, trackFiles);
 };
 
 /**
@@ -249,16 +385,22 @@ const buildCompressCompressionSource = (input: ValidatedCompressInput): Compress
  * only when the probe recognised a GameCube or Wii disc, never when there is no verdict.
  */
 const getCompressFormats = (input: ValidatedCompressInput): ConcreteCompressFormat[] => {
-  if (input.sheet) return input.sheetProblem ? [...ARCHIVE_FORMATS] : [...ARCHIVE_FORMATS, "chd"];
+  if (input.discs.length > 0) {
+    const formats: ConcreteCompressFormat[] = [...ARCHIVE_FORMATS];
+    if (input.discs.length === 1 && !input.discs[0]?.problem) formats.push("chd");
+    if (input.pbpEligible && input.discs.length >= 1 && input.discs.length <= 5) formats.push("pbp");
+    return formats;
+  }
   if (input.files.length !== 1) return [...ARCHIVE_FORMATS];
 
   const source = buildCompressCompressionSource(input);
   const extension = getExtension(source.fileName);
   if (extension === "gdi" || ROM_SPECIFIC_DECOMPRESSION_INPUT_EXTENSIONS.includes(extension))
     return [...ARCHIVE_FORMATS];
+  const playStationBin = isPlayStationBin(input.probe, source);
   const discEvidence =
     !isAmbiguousDiscImageExtension(extension) ||
-    (isLikelyDiscImageSize(source.size) && hasBinDiscEvidence(input.probe));
+    (isLikelyDiscImageSize(source.size) && (hasBinDiscEvidence(input.probe) || playStationBin));
   return [
     ...ARCHIVE_FORMATS,
     ...ROM_SPECIFIC_FORMATS.filter(
@@ -288,38 +430,67 @@ const getDefaultCompressFormat = (
         sourceFileName: source.fileName,
         sourceSize: source.size,
         sourcePlatform: input.probe?.platform,
-        hasDiscEvidence: hasBinDiscEvidence(input.probe) || !!input.sheet,
+        hasDiscEvidence:
+          hasBinDiscEvidence(input.probe) || isPlayStationBin(input.probe, source) || input.discs.length > 0,
       });
   return isRomSpecificCompressionFormat(candidate) && supported.includes(candidate) ? candidate : fallback;
 };
 
-const getAssetKind = (sheet: File | undefined, source: File): InputAsset["kind"] => {
-  if (!sheet) return "rom";
-  if (source !== sheet) return "track";
-  return getExtension(sheet.name) === "gdi" ? "gdi" : "cue";
+type CompressAssetPlan = {
+  source: File;
+  fileName: string;
+  kind: InputAsset["kind"];
+  groupId?: string;
+  metadata?: NonNullable<InputAsset["file"]["metadata"]>;
+  patchable: boolean;
 };
 
-const createAssets = async (input: ValidatedCompressInput): Promise<InputAsset[]> => {
-  const sheetText = input.sheet ? await input.sheet.text() : undefined;
-  const isGdi = input.sheet && getExtension(input.sheet.name) === "gdi";
-  return Promise.all(
-    input.files.map(async (source, index) => {
-      const file = await createBlobBackedPatchFile(source, source.name, undefined, null, { materialize: false });
-      const isSheet = source === input.sheet;
-      if (isSheet) file.metadata = { ...file.metadata, ...(isGdi ? { gdiText: sheetText } : { cueText: sheetText }) };
-      else if (!input.sheet) file.metadata = { ...file.metadata, ...input.source.metadata };
+const createCompressAssetPlans = (input: ValidatedCompressInput): CompressAssetPlan[] => {
+  if (input.discs.length === 0) {
+    return input.files.map((source) => ({
+      fileName: source.name,
+      kind: "rom",
+      metadata: input.source.metadata,
+      patchable: true,
+      source,
+    }));
+  }
+  const plans: CompressAssetPlan[] = [];
+  for (const [discIndex, disc] of input.discs.entries()) {
+    const groupId = input.discs.length === 1 ? "compress-disc-group" : `compress-disc-${discIndex + 1}`;
+    plans.push({
+      fileName: disc.sheet.name,
+      groupId,
+      kind: disc.sheetKind,
+      metadata: disc.sheetKind === "gdi" ? { gdiText: disc.sheetText } : { cueText: disc.sheetText },
+      patchable: false,
+      source: disc.sheet,
+    });
+    for (const track of disc.tracks) {
+      plans.push({ fileName: track.name, groupId, kind: "track", patchable: true, source: track });
+    }
+  }
+  return plans;
+};
+
+const createAssets = async (input: ValidatedCompressInput): Promise<InputAsset[]> =>
+  Promise.all(
+    createCompressAssetPlans(input).map(async (plan, index) => {
+      const file = await createBlobBackedPatchFile(plan.source, plan.fileName, undefined, null, {
+        materialize: false,
+      });
+      if (plan.metadata) file.metadata = { ...file.metadata, ...plan.metadata };
       return {
         file,
-        fileName: source.name,
-        groupId: input.sheet ? "compress-disc-group" : undefined,
+        fileName: plan.fileName,
+        groupId: plan.groupId,
         id: `compress-${index}`,
-        kind: getAssetKind(input.sheet, source),
-        patchable: !isSheet,
-        size: source.size,
+        kind: plan.kind,
+        patchable: plan.patchable,
+        size: plan.source.size,
       } satisfies InputAsset;
     }),
   );
-};
 
 const isOpenableCompressInput = (file: File): boolean => isArchiveFileName(file.name);
 
@@ -544,12 +715,12 @@ const createCompressOutputFile = async (
 const toCompressFailure = (error: unknown, compression: string, assets: InputAsset[], files: File[]): unknown => {
   if (
     isContentOnlyContainer(compression) &&
-    assets.length === 1 &&
     hasEngineErrorCode(error, CONTENT_ONLY_CONTAINERS[compression].engineCode)
-  )
-    return new ContainerInputRejectedError(compression, assets[0]?.fileName ?? files[0]?.name ?? "the input", {
-      cause: error,
-    });
+  ) {
+    const cued = assets.find((asset) => asset.kind === "cue" || asset.kind === "gdi");
+    const fileName = cued?.fileName ?? assets[0]?.fileName ?? files[0]?.name ?? "the input";
+    return new ContainerInputRejectedError(compression, fileName, { cause: error });
+  }
   return error;
 };
 

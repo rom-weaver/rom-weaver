@@ -127,6 +127,7 @@ const DEFAULT_HDIFF_FIXTURE_URLS = {
 };
 const PATCH_CREATE_FORMAT_ALIASES = ROM_WEAVER_CREATE_PATCH_FORMAT_POLICY.aliases as Readonly<Record<string, string>>;
 const CONTAINER_CREATE_SPECIAL_FAILURE_EXPECTATIONS = new Map<string, RegExp>([
+  ["pbp", /PlayStation 1 Mode 2\/2352 CD images/i],
   ["rvz", /not a GameCube or Wii disc image/i],
   ["xiso", /not an Xbox XDVDFS image/i],
 ]);

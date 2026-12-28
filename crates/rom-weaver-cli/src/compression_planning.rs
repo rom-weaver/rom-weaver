@@ -22,10 +22,11 @@ pub(crate) const CHD_CREATE_CODECS: &[&str] = &[
     "store", "zstd", "lzma", "zlib", "huff", "flac", "cdzs", "cdlz", "cdzl", "cdfl", "avhuff",
 ];
 
-/// The one codec of a CSO or ZSO image, which the user does not have to name.
+/// The one codec of a fixed-codec disc container (`cso`, `zso`, `pbp`), which the user does not
+/// have to name.
 pub(crate) fn fixed_block_codec(format_name: &str) -> Option<&'static str> {
     match format_name.trim().to_ascii_lowercase().as_str() {
-        "cso" | "ciso" => Some("deflate"),
+        "cso" | "ciso" | "pbp" => Some("deflate"),
         "zso" | "ziso" => Some("lz4"),
         _ => None,
     }
@@ -295,7 +296,7 @@ impl CliApp {
             return Some(ProfileCodecKind::Standard);
         }
         match normalized.as_str() {
-            "zip" | "7z" => Some(ProfileCodecKind::Standard),
+            "zip" | "7z" | "pbp" => Some(ProfileCodecKind::Standard),
             "zst" | "zstd" | "zstandard" => Some(ProfileCodecKind::Zstd),
             "rvz" | "z3ds" => Some(ProfileCodecKind::Zstd),
             _ => None,

@@ -725,6 +725,11 @@ msgstr "{stored}, should be {expected}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.betaNotice.summary"
+msgstr "{system} support is in beta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.identified"
 msgstr "{title}: {platform}"
 
@@ -852,6 +857,11 @@ msgstr "A patch only works on the exact ROM it was made for, so this card lists 
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyBody2"
 msgstr "A patch only works on the exact ROM its author used. BPS patches record that ROM's checksum, so Checks shows a match or a mismatch before you apply. A mismatch usually means the wrong region or revision, a header, or a copy that is already patched."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.disc.noSwitchPbp"
+msgstr "A PBP has no separate BIN files, so there is no split switch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1300,6 +1310,11 @@ msgstr "Adds a link such as “Patch a practice ROM” below empty drop zones. I
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.alphaToolsHelp"
+msgstr "Adds an unfinished feature: saving to a WebDAV server. It may not work."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.detailedSummary"
 msgstr "Adds Files, Identify and disc-sheet drawers, plus timings."
 
@@ -1307,11 +1322,6 @@ msgstr "Adds Files, Identify and disc-sheet drawers, plus timings."
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.suggestion.detailedView"
 msgstr "Adds Files, Identify, and disc-sheet drawers to every file card, plus timings. Same as the Simple/Detailed switch."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "settings.alphaToolsHelp"
-msgstr "Adds an unfinished feature: saving to a WebDAV server. It may not work."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7085,6 +7095,11 @@ msgstr "Pause"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.pbpNeedsDisc"
+msgstr "PBP only stores PlayStation 1 CD images, and {name} is not one. Choose another output format."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.pdsUnsupported"
 msgstr "PDS patches and HDIFF19 directory patches are not supported."
 
@@ -9050,6 +9065,11 @@ msgstr "Some Dreamcast emulators may only load a GDI with one file per track. Tu
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.betaNotice.detail"
+msgstr "Some games may run slowly or not work."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.weaveTrackChecksSkipped"
 msgstr "Some weave track checks were skipped because the title database was not available. The weave's own checks still apply."
 
@@ -9992,16 +10012,6 @@ msgstr "These checks are for"
 #: src/presentation/localization/messages.ts
 msgid "ui.output.notSaved"
 msgstr "These choices are not saved. Change your defaults in Settings."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.betaNotice.summary"
-msgstr "{system} support is in beta"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.betaNotice.detail"
-msgstr "Some games may run slowly or not work."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -142,6 +142,15 @@ const getZ3dsIntermediateFileName = (fileName: string, source: SourceFileLike | 
   return fileName;
 };
 
+const getPbpIntermediateFileName = (fileName: string, source: SourceFileLike | null | undefined): string => {
+  if (!source) return fileName;
+  const defaultExtension = getSourceExtension(source, "bin");
+  if (!hasKnownOutputExtension(fileName, defaultExtension)) return appendFileNameExtension(fileName, defaultExtension);
+  if (/\.pbp$/i.test(fileName))
+    return appendFileNameExtension(removeKnownOutputExtension(fileName), defaultExtension || "bin");
+  return fileName;
+};
+
 const getRawIntermediateFileName = (fileName: string, source: SourceFileLike | null | undefined): string => {
   return source ? withOutputExtension(fileName, getSourceExtension(source, "")) : fileName;
 };
@@ -153,6 +162,7 @@ const getCompressionIntermediateFileName = (
   options?: CompressionIntermediateOptions | null,
 ): string => {
   if (compression === "chd") return getChdIntermediateFileName(fileName, source || null, options?.chdOutputMode);
+  if (compression === "pbp") return getPbpIntermediateFileName(fileName, source || null);
   if (compression === "rvz") return getRvzIntermediateFileName(fileName, source || null);
   if (compression === "z3ds") return getZ3dsIntermediateFileName(fileName, source || null);
   if (compression === "7z" || compression === "zip") return getArchiveIntermediateFileName(fileName, source || null);

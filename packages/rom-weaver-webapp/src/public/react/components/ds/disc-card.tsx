@@ -220,6 +220,7 @@ const listDiscResults = (
 ): YoullGetRow[] => {
   const { discs, split, format, outputName, alwaysWritten, unknownSizes } = request;
   if (format === "chd") return [{ detail: localizer.message("ui.disc.compressed"), name: `${outputName}.chd` }];
+  if (format === "pbp") return [{ detail: localizer.message("ui.disc.compressed"), name: `${outputName}.pbp` }];
   const plans = discs.map((disc) => planDiscLayout(disc, split, alwaysWritten));
   if (format === "zip" || format === "7z") {
     const bins = binCountText(localizer, countOutputBins(plans));
@@ -264,6 +265,8 @@ const buildDiscOptions = (localizer: Localizer, request: DiscOptionsRequest): Di
   const rows = blocked || !discs.length ? [] : listDiscResults(localizer, request);
   if (format === "chd")
     return { field: <p className="disc-flow">{localizer.message("ui.disc.noSwitchChd")}</p>, readout: null, rows };
+  if (format === "pbp")
+    return { field: <p className="disc-flow">{localizer.message("ui.disc.noSwitchPbp")}</p>, readout: null, rows };
   if (!(binWithoutCue || hasSplitChoice(discs))) return { field: null, readout: null, rows };
   const shown = split && !blocked;
   return {

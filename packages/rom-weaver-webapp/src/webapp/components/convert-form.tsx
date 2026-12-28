@@ -1,7 +1,7 @@
 import { Download, Repeat } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
-import { getDiscOrigin } from "../../lib/disc/disc-model.ts";
+import { type Disc, getDiscOrigin } from "../../lib/disc/disc-model.ts";
 import { getFileNameWithoutExtension } from "../../lib/input/path-utils.ts";
 import { getLiteralFileNameExtension } from "../../lib/output/output-name-validation.ts";
 import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
@@ -78,11 +78,22 @@ const singleOutputName = (typedName: string, outputFileName: string): string => 
   return extension ? `${typedName}.${extension}` : typedName;
 };
 
+/** Whether a disc is a complete MODE2/2352 PlayStation 1 CUE image PBP can hold. */
+const isPbpDisc = (disc: Disc<File>): boolean =>
+  disc.sheetKind === "cue" &&
+  !disc.dreamcast &&
+  disc.missing.length === 0 &&
+  disc.tracks.length > 0 &&
+  disc.tracks[0]?.number === 1 &&
+  disc.tracks[0]?.mode === "MODE2/2352" &&
+  disc.tracks.every((track) => track.audio || track.mode === "MODE2/2352");
+
 /** The formats the staged files allow, with the chosen one or the default for them. */
 /** A disc can also be written as `.bin/.cue`, and repacked whatever container it came in. */
-const getDiscFormats = (formats: ConvertFormat[], source: string): ConvertFormat[] => {
+const getDiscFormats = (formats: ConvertFormat[], source: string, discs: Disc<File>[]): ConvertFormat[] => {
   const offered = new Set<ConvertFormat>([RAW_OUTPUT, "zip", "7z", ...formats]);
   if (!/\.chd$/i.test(source)) offered.add("chd");
+  if (!/\.pbp$/i.test(source) && discs.length >= 1 && discs.length <= 5 && discs.every(isPbpDisc)) offered.add("pbp");
   return [...offered];
 };
 
@@ -91,9 +102,10 @@ const resolveConvertFormat = (
   activeFormat: string,
   mode: ReturnType<typeof getDefaultCompressionMode>,
   hasDisc: boolean,
+  discs: Disc<File>[],
 ) => {
   const allowed = current?.formats ?? [];
-  const formats = hasDisc ? getDiscFormats(allowed, current?.source?.fileName ?? "") : allowed;
+  const formats = hasDisc ? getDiscFormats(allowed, current?.source?.fileName ?? "", discs) : allowed;
   const fallback = getFallbackArchiveFormat(mode);
   const defaultFormat = current?.validated
     ? getDefaultConvertFormat(current.validated, { allowSpecial: allowsDefaultCompressionSpecial(mode), fallback })
@@ -171,7 +183,7 @@ const describeConvertOutput = (
   const { activeFormat, activeSettings, current, disc, files, mode, outputName } = request;
   // A BIN that lacks its CUE is still a disc: `.bin/.cue` is offered, and waits for the sheet.
   const hasDisc = disc.discs.length > 0 || !!disc.binWithoutCue;
-  const { format, formats, source } = resolveConvertFormat(current, activeFormat, mode, hasDisc);
+  const { format, formats, source } = resolveConvertFormat(current, activeFormat, mode, hasDisc, disc.discs);
   const isRaw = format === RAW_OUTPUT;
   const formatOptions = createOutputOptions(formats, source, {
     [RAW_OUTPUT]: hasDisc ? ".bin/.cue" : getRawOutputLabel(files, localizer),

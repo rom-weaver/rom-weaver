@@ -63,6 +63,7 @@ import { createBrowserRuntimeVfsIo } from "./browser-runtime-vfs.ts";
 import { stageHackLinks } from "./stage-hack-links.ts";
 import { createBrowserArchiveRuntime, stageArchiveInputs } from "./workflow-runtime-archive.ts";
 import { createBrowserChdRuntime, stripPrimaryChdTrackSuffix } from "./workflow-runtime-chd.ts";
+import { createBrowserPbpRuntime } from "./workflow-runtime-pbp.ts";
 import { createBrowserDcpApply } from "./workflow-runtime-dcp.ts";
 import { createBrowserDiscFormatsRuntime } from "./workflow-runtime-disc-formats.ts";
 import { browserVfs } from "./workflow-runtime-vfs-cleanup.ts";
@@ -764,6 +765,7 @@ const createBrowserWeaveRuntime = (
 
 const createBrowserRomSpecificRuntime = (workerIo: RuntimeWorkerIo): RomSpecificRuntimeAdapter => ({
   ...createBrowserChdRuntime(workerIo),
+  ...createBrowserPbpRuntime(workerIo),
   ...createBrowserDiscFormatsRuntime(workerIo),
 });
 

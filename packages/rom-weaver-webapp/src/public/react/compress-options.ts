@@ -403,6 +403,13 @@ const buildCompressPanel = (format: string, settings: SettingsLike, source?: unk
       note: `${COMPRESSION_DEFAULTS.z3dsCodec}:${getProfileLevelForCodec(settings, z3dsMinLevel, z3dsMaxLevel)}`,
     };
   }
+  if (normalized === "pbp") {
+    // PBP has fixed deflate 0..=9 and no editable codec field, so the resolved codec is a note.
+    return {
+      fields: [levelField(settings)],
+      note: `deflate:${getProfileLevelForCodec(settings, 0, 9)}`,
+    };
+  }
   return null;
 };
 
