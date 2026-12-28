@@ -765,13 +765,12 @@ describe("createEmulatorDocument", () => {
     expect(calls).toEqual(["write", "load", "restart", "sram-loaded"]);
   });
 
-  it("injects pre-boot SRAM on saveDatabaseLoaded without restarting the game", () => {
+  it("requests SRAM early and applies it on EJS_onGameStart without overwriting saveDatabaseLoaded", () => {
     const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.gba", "gba");
     const source = document.indexOf('const source = "rom-weaver-emulator"');
     const script = document.slice(document.lastIndexOf("(() => {", source), document.indexOf("})();", source) + 5);
     const calls: string[] = [];
     let onMessage: ((event: { source: unknown; data: unknown }) => void) | undefined;
-    const listeners = new Map<string, (arg?: unknown) => void>();
     const parent = { postMessage: (message: { kind: string }) => calls.push(message.kind) };
     const fs = {
       analyzePath: (path: string) => ({ exists: path === "/data" || path === "/data/saves" }),
@@ -780,11 +779,11 @@ describe("createEmulatorDocument", () => {
       writeFile: () => calls.push("write"),
     };
     const emulator: {
-      gameManager?: { FS: typeof fs; getSaveFilePath: () => string; restart: () => void };
-      on: (event: string, listener: (arg?: unknown) => void) => void;
+      gameManager?: { FS: typeof fs; getSaveFilePath: () => string; loadSaveFiles: () => void; restart: () => void };
+      on: (event: string) => void;
     } = {
-      on: (event, listener) => {
-        listeners.set(event, listener);
+      on: (event) => {
+        if (event === "saveDatabaseLoaded") calls.push("overwrote-saveDatabaseLoaded");
       },
     };
     const window: {
@@ -797,8 +796,12 @@ describe("createEmulatorDocument", () => {
       },
       parent,
     };
+    const scope: { EJS_onGameStart?: () => void; setTimeout: () => void; window: typeof window } = {
+      setTimeout: () => undefined,
+      window,
+    };
 
-    runInNewContext(script, { setTimeout: () => undefined, window });
+    runInNewContext(script, scope);
     window.EJS_emulator = emulator;
     onMessage?.({
       source: parent,
@@ -812,11 +815,12 @@ describe("createEmulatorDocument", () => {
     emulator.gameManager = {
       FS: fs,
       getSaveFilePath: () => "/data/saves/game.srm",
+      loadSaveFiles: () => calls.push("load"),
       restart: () => calls.push("restart"),
     };
-    listeners.get("saveDatabaseLoaded")?.(fs);
+    scope.EJS_onGameStart?.();
 
-    expect(calls).toEqual(["request-load-sram", "write", "sram-loaded"]);
+    expect(calls).toEqual(["request-load-sram", "game-started", "write", "load", "restart", "sram-loaded"]);
   });
 
   it("writes the in-game save once each time the Test view hides a started game", () => {
