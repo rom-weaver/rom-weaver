@@ -991,10 +991,12 @@ describe("EmulatorTestView", () => {
     expect(fetchSample).toHaveBeenCalledWith("/hello-world.nes", { signal: expect.any(AbortSignal) });
     expect(getEmulatorSessionState().currentGameId).toBe(getEmulatorSessionState().entries[0]?.id);
     expect(emulatorAudioMocks.prepareEmulatorAudioContext).toHaveBeenCalledWith("b".repeat(40));
-    expect(screen.getByText("hello-world.nes", { selector: ".emulator-player-copy .ck-v" })).toBeTruthy();
     expect(screen.getByText("b".repeat(40))).toBeTruthy();
     await waitFor(() => expect(screen.getByRole("dialog", { name: "A game is loaded" })).toBeTruthy());
     expect(screen.getByTitle("EmulatorJS test for hello-world.nes")).toBeTruthy();
+    expect(
+      screen.getAllByText("hello-world.nes", { selector: ".emulator-test-view b, .emulator-test-view .ck-v" }),
+    ).toHaveLength(1);
   });
 
   it("leaves a held save for the visitor's own ROM when the guided sample loads", async () => {
@@ -1025,7 +1027,7 @@ describe("EmulatorTestView", () => {
     expect(screen.queryByText(/does not match/)).toBeNull();
   });
 
-  it("copies the game name and SHA-1 from the player header", async () => {
+  it("names the game once, in the player title, and copies the SHA-1 from the player header", async () => {
     stubObjectUrls();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -1035,12 +1037,18 @@ describe("EmulatorTestView", () => {
 
     render(withSettings(<EmulatorTestView />));
 
-    fireEvent.click(screen.getByRole("button", { name: "Copy NAME hello-world.nes" }));
+    await screen.findByTitle("EmulatorJS test for hello-world.nes");
+    expect(
+      screen.getAllByText("hello-world.nes", { selector: ".emulator-test-view b, .emulator-test-view .ck-v" }),
+    ).toHaveLength(1);
+    expect(screen.getByText("hello-world.nes", { selector: ".emulator-player-title b" }).getAttribute("title")).toBe(
+      "hello-world.nes",
+    );
+    expect(screen.queryByRole("button", { name: /^Copy NAME/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: `Copy SHA-1 ${"A".repeat(40)}` }));
 
-    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
-    expect(writeText).toHaveBeenNthCalledWith(1, "hello-world.nes");
-    expect(writeText).toHaveBeenNthCalledWith(2, "A".repeat(40));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText).toHaveBeenCalledWith("A".repeat(40));
   });
 
   it("creates a fresh ROM URL when the save editor restarts a game", async () => {
@@ -1580,6 +1588,9 @@ describe("EmulatorTestView", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("requires a browser with WebGL 2");
     expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
     expect(screen.queryByTitle("EmulatorJS test for game.nes")).toBeNull();
+    // With no player title, the game's name shows once in the player card.
+    expect(screen.getAllByText("game.nes", { selector: ".emulator-player-copy .ck-v" })).toHaveLength(1);
+    expect(document.querySelector(".emulator-player-title")).toBeNull();
   });
 
   it("centers a new game on coarse-pointer screens", async () => {
