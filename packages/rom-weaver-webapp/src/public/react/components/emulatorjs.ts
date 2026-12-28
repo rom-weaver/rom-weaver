@@ -314,6 +314,29 @@ const emulatorBiosUrl = (core: string, isFds: boolean): string | undefined => {
 const emulatorSystemZipUrl = (core: string): string | undefined =>
   core === "dolphin" ? emulatorAssetUrl(DOLPHIN_SYSTEM_ZIP_PATH) : undefined;
 
+const CORE_PREFETCH_PATHS: Readonly<Record<string, readonly string[]>> = {
+  [N3DS_CORE]: ["emulatorjs/data/cores/azahar-thread-wasm.data"],
+  [PS2_CORE]: [
+    "emulatorjs/data/cores/tabstationtoo-thread-wasm.data",
+    "emulatorjs/data/cores/tabstationtoo-system.data",
+  ],
+  atari7800: ["emulatorjs/data/cores/prosystem-thread-wasm.data"],
+  dolphin: ["emulatorjs/data/cores/dolphin-thread-wasm.data"],
+  gb: ["emulatorjs/data/cores/gambatte-thread-wasm.data"],
+  gba: ["emulatorjs/data/cores/mgba-thread-wasm.data"],
+  lynx: ["emulatorjs/data/cores/handy-thread-wasm.data"],
+  n64: ["emulatorjs/data/cores/mupen64plus_next-thread-wasm.data"],
+  nds: ["emulatorjs/data/cores/melonds-thread-wasm.data"],
+  nes: ["emulatorjs/data/cores/fceumm-thread-wasm.data"],
+  psp: ["emulatorjs/data/cores/ppsspp-thread-wasm.data", "emulatorjs/data/cores/ppsspp-assets.zip"],
+  psx: ["emulatorjs/data/cores/pcsx_rearmed-thread-wasm.data"],
+  segaGG: ["emulatorjs/data/cores/genesis_plus_gx-thread-wasm.data"],
+  segaMD: ["emulatorjs/data/cores/genesis_plus_gx-thread-wasm.data"],
+  segaMS: ["emulatorjs/data/cores/smsplus-thread-wasm.data"],
+  segaSaturn: ["emulatorjs/data/cores/yabause-wasm.data"],
+  snes: ["emulatorjs/data/cores/snes9x-thread-wasm.data"],
+};
+
 const prefetchedEmulatorAssets = new Set<string>();
 
 /** Warm the browser cache for EmulatorJS scripts and core assets while the ROM is prepared. */
@@ -321,6 +344,7 @@ const prefetchEmulatorAssets = (core?: string, options?: { fdsBios?: boolean }):
   if (typeof fetch !== "function" || typeof document === "undefined") return;
   const urls = [emulatorAssetUrl("emulatorjs/data/loader.js"), emulatorAssetUrl("emulatorjs/data/emulator.min.js")];
   if (core) {
+    for (const path of CORE_PREFETCH_PATHS[core] ?? []) urls.push(emulatorAssetUrl(path));
     const bios = emulatorBiosUrl(core, Boolean(options?.fdsBios));
     if (bios) urls.push(bios);
     const systemZip = emulatorSystemZipUrl(core);

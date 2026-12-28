@@ -336,12 +336,20 @@ const directDiscChecksum = async (blob: Blob, gameId: string): Promise<string> =
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 };
 
+/** Direct disc images that can be probed and checksummed without running full-file ingest. */
+const DIRECT_DISC_EXTRA_PATTERN = /\.(?:bin|img)$/i;
+const isDirectDiscName = (fileName: string) =>
+  isDolphinDirectDiscName(fileName) || DIRECT_DISC_EXTRA_PATTERN.test(fileName.trim());
+
+/** Disc cores that can play a raw or container disc image directly with a sampled checksum. */
+const DIRECT_DISC_CORES: ReadonlySet<string> = new Set(["dolphin", PS2_CORE, "psx", "segaSaturn", "psp"]);
+
 /**
- * A GameCube disc (ISO, GCM or a compressed container) goes to the dolphin core
- * as-is. Extracting a container would expand it to 1.4 GB, and a SHA-1 of the
- * whole disc would hold up boot, so the engine names the save from samples of
- * the decoded disc instead. A Wii disc also skips both. Returns `undefined` for other files,
- * such as a PlayStation ISO, which then take the usual path.
+ * A disc image (ISO, BIN, IMG, GCM, or a compressed Dolphin container) goes to
+ * its core as-is without extracting or hashing the entire disc. The engine
+ * names the save from `discId` when the core shares disc saves, falling back to
+ * a fast sampled checksum (`directDiscChecksum`). Returns `undefined` for other
+ * files (such as a cartridge `.bin` or unreadable image), which take `ingestRom`.
  */
 const loadEmulatorDirectDisc = async (
   blob: Blob,
@@ -353,19 +361,24 @@ const loadEmulatorDirectDisc = async (
   try {
     probe = await probeRom(blob, fileName, { discId: true, signal: options.signal });
   } catch (error) {
-    // Other systems' ISOs reach this probe too; one it cannot read still loads the usual way.
+    // Other systems' ISOs/BINs reach this probe too; one it cannot read still loads the usual way.
     if (options.signal?.aborted) throw error;
     return undefined;
   }
-  if (!(probe?.platform && probe.gameId)) return undefined;
-  const isDisc = getEmulatorJsCore(probe.platform) === "dolphin";
-  if (!isDisc) return undefined;
+  if (!probe?.platform) return undefined;
   const { gameId, platform } = probe;
-  const discId = normalizedSha1(probe.discId);
+  const core = getEmulatorJsCore(platform);
+  const isDolphinOrWii = core === "dolphin";
+  if (isDolphinOrWii && !gameId) return undefined;
+  if (!(isDolphinOrWii || (core && DIRECT_DISC_CORES.has(core)))) return undefined;
+  const discId = coreSharesDiscSaves(core) ? normalizedSha1(probe.discId) : undefined;
+  // Shared-save CD cores (psx, segaSaturn) need `discId` so a plain BIN/ISO shares saves with its CHD.
+  if (coreSharesDiscSaves(core) && core !== "dolphin" && !discId) return undefined;
+  const sampleKey = gameId ?? platform;
   const identity = discId
-    ? discSaveIdentity(discId, async () => [await directDiscChecksum(blob, gameId)])
-    : { checksum: await directDiscChecksum(blob, gameId) };
-  return { blob, ...identity, fileName, gameCode: gameId, platform };
+    ? discSaveIdentity(discId, async () => [await directDiscChecksum(blob, sampleKey)])
+    : { checksum: await directDiscChecksum(blob, sampleKey) };
+  return { blob, ...identity, fileName, ...(gameId ? { gameCode: gameId } : {}), platform };
 };
 
 type LoadedEmulatorRom = {
@@ -461,7 +474,7 @@ const loadWithoutIngest = async (
     const loaded = playableChd(chd, blob, fileName, options.archivedChd);
     if (loaded) return { loaded };
   }
-  if (isDolphinDirectDiscName(fileName)) {
+  if (isDirectDiscName(fileName)) {
     const loaded = await loadEmulatorDirectDisc(blob, fileName, api.probeRom, options);
     if (loaded) return { loaded };
   }
