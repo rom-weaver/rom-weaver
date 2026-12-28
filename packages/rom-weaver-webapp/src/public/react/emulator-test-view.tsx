@@ -961,6 +961,7 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
           setError(refusal);
           return false;
         }
+        prefetchEmulatorAssets(core, { fdsBios: isFdsGame(loaded) });
         if (packLacksSnes(msu1Files, core)) setError(msu1SnesRequired(localizer));
         const entry = {
           blob: loaded.blob,

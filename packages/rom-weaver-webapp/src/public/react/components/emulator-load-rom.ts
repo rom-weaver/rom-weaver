@@ -357,10 +357,20 @@ const loadEmulatorDirectDisc = async (
     if (options.signal?.aborted) throw error;
     return undefined;
   }
-  if (!(probe?.platform && probe.gameId)) return undefined;
-  const isDisc = getEmulatorJsCore(probe.platform) === "dolphin";
-  if (!isDisc) return undefined;
+  if (!probe?.platform) return undefined;
   const { gameId, platform } = probe;
+  if (getEmulatorJsCore(platform) === PS2_CORE) {
+    return {
+      blob,
+      checksum: await directDiscChecksum(blob, gameId ?? "ps2"),
+      fileName,
+      ...(gameId ? { gameCode: gameId } : {}),
+      platform,
+    };
+  }
+  if (!gameId) return undefined;
+  const isDisc = getEmulatorJsCore(platform) === "dolphin";
+  if (!isDisc) return undefined;
   const discId = normalizedSha1(probe.discId);
   const identity = discId
     ? discSaveIdentity(discId, async () => [await directDiscChecksum(blob, gameId)])

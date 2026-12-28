@@ -901,6 +901,19 @@ describe("GameCube and Wii discs", () => {
     expect(workflowMocks.ingestRom).toHaveBeenCalledOnce();
   });
 
+  it("skips full-disc ingest for a PlayStation 2 ISO when alpha tools are on", async () => {
+    vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: "true" } } });
+    onTestFinished(() => vi.unstubAllGlobals());
+    workflowMocks.probeRom.mockResolvedValue({ entries: [], gameId: "SLUS-20062", platform: "Sony PlayStation 2" });
+    await expect(loadEmulatorRom(new Blob(["ps2-disc"]), "ps2.iso")).resolves.toMatchObject({
+      checksum: expect.stringMatching(/^[a-f0-9]{40}$/),
+      fileName: "ps2.iso",
+      gameCode: "SLUS-20062",
+      platform: "Sony PlayStation 2",
+    });
+    expect(workflowMocks.ingestRom).not.toHaveBeenCalled();
+  });
+
   it("loads an ISO the usual way when the probe cannot read it", async () => {
     workflowMocks.probeRom.mockRejectedValue(new Error("unreadable"));
     await loadEmulatorRom(new Blob(["disc"]), "odd.iso");
