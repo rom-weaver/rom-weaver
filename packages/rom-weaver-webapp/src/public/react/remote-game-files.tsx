@@ -1,6 +1,6 @@
-/** The server files named after the game Identify found, each with a button that plays it. */
+/** The server ROMs and patches named after the game Identify found, each with a button that opens it. */
 
-import { Play, Server } from "lucide-react";
+import { Server } from "lucide-react";
 import { useId, useSyncExternalStore } from "react";
 import type { RemoteEntry } from "../../lib/remote/remote-directory.ts";
 import {
@@ -10,11 +10,11 @@ import {
   subscribeRemoteIndex,
   type RemoteIndex,
 } from "../../lib/remote/remote-index.ts";
+import { requestRemoteChoice } from "../../lib/remote/remote-play-request.ts";
 import { readRemoteServer, readRemoteServerRevision, subscribeRemoteServer } from "../../lib/remote/remote-server.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
-import { getEmulatorJsCore } from "./components/emulatorjs.ts";
 import { useDescribeRemoteError, useKeptRemoteFiles } from "./remote-download.tsx";
-import { discOf, folderOf, matchRemoteGame } from "./remote-search.ts";
+import { discOf, folderOf, matchRemoteGame, matchRemotePatches } from "./remote-search.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 import type { RomLookupResult } from "./use-rom-lookup.ts";
 
@@ -26,7 +26,7 @@ const gameOf = ({ discs, identification }: RomLookupResult) => {
   return { platform: match.platform, releases, title: match.name };
 };
 
-const FileRows = ({ files, onPlay }: { files: RemoteEntry[]; onPlay: (entry: RemoteEntry) => void }) => {
+const FileRows = ({ files }: { files: RemoteEntry[] }) => {
   const localizer = useUiLocalizer();
   const keptGameId = useKeptRemoteFiles();
   return (
@@ -46,13 +46,12 @@ const FileRows = ({ files, onPlay }: { files: RemoteEntry[]; onPlay: (entry: Rem
               ) : null}
             </span>
             <button
-              aria-label={localizer.message("ui.remoteLibrary.playNamed", { fileName: file.name })}
+              aria-label={localizer.message("ui.remoteLibrary.openNamed", { fileName: file.name })}
               className="btn primary slim"
               type="button"
-              onClick={() => onPlay(file)}
+              onClick={() => requestRemoteChoice(file)}
             >
-              <Play aria-hidden="true" />
-              {localizer.message("ui.identify.play")}
+              {localizer.message("ui.identify.open")}
             </button>
           </li>
         );
@@ -65,11 +64,11 @@ const FileRows = ({ files, onPlay }: { files: RemoteEntry[]; onPlay: (entry: Rem
 const GameFilesBody = ({
   files,
   index,
-  onPlay,
+  patches,
 }: {
   files: RemoteEntry[];
   index: RemoteIndex;
-  onPlay: (entry: RemoteEntry) => void;
+  patches: RemoteEntry[];
 }) => {
   const localizer = useUiLocalizer();
   const describeError = useDescribeRemoteError();
@@ -96,9 +95,15 @@ const GameFilesBody = ({
   }
   return (
     <>
-      {files.length ? (
+      {files.length || patches.length ? (
         <>
-          <FileRows files={files} onPlay={onPlay} />
+          {files.length ? <FileRows files={files} /> : null}
+          {patches.length ? (
+            <>
+              <h4 className="rfb-subhead">{localizer.message("ui.identify.serverPatches")}</h4>
+              <FileRows files={patches} />
+            </>
+          ) : null}
           <p className="rfb-note">{localizer.message("ui.identify.serverNote")}</p>
         </>
       ) : (
@@ -114,7 +119,7 @@ const GameFilesBody = ({
 };
 
 /** Shows nothing until a server is set up. */
-const RemoteGameFiles = ({ lookup, onPlay }: { lookup: RomLookupResult; onPlay: (entry: RemoteEntry) => void }) => {
+const RemoteGameFiles = ({ lookup }: { lookup: RomLookupResult }) => {
   const localizer = useUiLocalizer();
   useSyncExternalStore(subscribeRemoteServer, readRemoteServerRevision, readRemoteServerRevision);
   const index = useSyncExternalStore(subscribeRemoteIndex, readRemoteIndex, readRemoteIndex);
@@ -122,8 +127,7 @@ const RemoteGameFiles = ({ lookup, onPlay }: { lookup: RomLookupResult; onPlay: 
   const game = gameOf(lookup);
   if (!(game && readRemoteServer())) return null;
   const files = index.files ? matchRemoteGame(index.files, game) : [];
-  // A system the player has no core for is left out unless a file of its own name kind turns up.
-  if (!(files.length || getEmulatorJsCore(game.platform))) return null;
+  const patches = index.files ? matchRemotePatches(index.files, game) : [];
 
   return (
     <section aria-labelledby={headingId} className="rfb rfb-game">
@@ -135,7 +139,7 @@ const RemoteGameFiles = ({ lookup, onPlay }: { lookup: RomLookupResult; onPlay: 
           <h3 id={headingId}>{localizer.message("ui.identify.serverTitle")}</h3>
         </div>
       </div>
-      <GameFilesBody files={files} index={index} onPlay={onPlay} />
+      <GameFilesBody files={files} index={index} patches={patches} />
     </section>
   );
 };

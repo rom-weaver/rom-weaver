@@ -110,12 +110,6 @@
 .rw-app .find-kind.is-server {
   color: var(--thread-text);
 }
-.rw-app .find-play {
-  grid-column: 4;
-  width: 15px;
-  height: 15px;
-  color: var(--thread-text);
-}
 .rw-app .find-label {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -208,8 +202,7 @@
     gap: 2px var(--sp-xs);
     padding: 8px 6px;
   }
-  .rw-app .find-exact,
-  .rw-app .find-play {
+  .rw-app .find-exact {
     grid-row: 1;
     grid-column: 3;
   }

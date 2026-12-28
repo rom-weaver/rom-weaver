@@ -2,9 +2,12 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RemoteFetchError } from "../../../src/lib/remote/remote-file-fetch.ts";
+import { clearRemoteChoice, takeRemotePlay } from "../../../src/lib/remote/remote-play-request.ts";
 import { RemoteLibraryPanel } from "../../../src/public/react/remote-library-panel.tsx";
+import { RemotePlayRequest } from "../../../src/public/react/remote-play-request-view.tsx";
 import { RemoteServerSettings } from "../../../src/public/react/remote-server-settings.tsx";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
+import { RemoteChoiceHost } from "./remote-choice-host.tsx";
 
 const listRemoteFolder = vi.hoisted(() => vi.fn());
 const fetchRemoteFile = vi.hoisted(() => vi.fn());
@@ -27,7 +30,9 @@ const onPlay = vi.fn(async (_source: { file: File; dispose: () => Promise<void> 
 const renderPanel = () =>
   render(
     <RomWeaverSettingsProvider settings={{}}>
-      <RemoteLibraryPanel onPlay={onPlay} />
+      <RemoteLibraryPanel />
+      <RemoteChoiceHost />
+      <RemotePlayRequest onPlay={onPlay} onPlayStart={() => new AbortController().signal} />
       <RemoteServerSettings />
     </RomWeaverSettingsProvider>,
   );
@@ -40,6 +45,10 @@ const connect = () => {
   fireEvent.click(screen.getByRole("button", { name: "Browse" }));
 };
 const authorization = `Basic ${btoa("ash:pikachu")}`;
+const emulate = async (name: string) => {
+  fireEvent.click(await screen.findByRole("button", { name: `Open ${name}` }));
+  fireEvent.click(await screen.findByRole("button", { name: /Emulate/ }));
+};
 
 beforeEach(() => {
   listRemoteFolder.mockResolvedValue([entry("gba/", "folder"), entry("a.nes"), entry("notes.txt"), entry("disc.cue")]);
@@ -47,13 +56,15 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  clearRemoteChoice();
+  takeRemotePlay();
   localStorage.clear();
   sessionStorage.clear();
   vi.clearAllMocks();
 });
 
 describe("RemoteLibraryPanel", () => {
-  it("lists folders and playable files, and keeps the password out of local storage", async () => {
+  it("lists folders, ROMs, and patches, and keeps the password out of local storage", async () => {
     renderPanel();
     connect();
 
@@ -109,7 +120,7 @@ describe("RemoteLibraryPanel", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Open gba" }));
 
-    expect(await screen.findByText("Nothing to play here")).toBeTruthy();
+    expect(await screen.findByText("No ROMs or patches here")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Back to your server" }));
     await waitFor(() => expect(listRemoteFolder).toHaveBeenLastCalledWith(expect.anything(), "", expect.anything()));
   });
@@ -132,7 +143,7 @@ describe("RemoteLibraryPanel", () => {
     renderPanel();
     connect();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Play a.nes" }));
+    await emulate("a.nes");
 
     await waitFor(() => expect(onPlay).toHaveBeenCalledWith({ dispose, entry: entry("a.nes"), file, kept: false }));
     expect(fetchRemoteFile).toHaveBeenCalledWith(
@@ -149,7 +160,7 @@ describe("RemoteLibraryPanel", () => {
     renderPanel();
     connect();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Play a.nes" }));
+    await emulate("a.nes");
 
     await waitFor(() => expect(dispose).toHaveBeenCalledOnce());
   });

@@ -2,7 +2,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetRemoteIndex } from "../../../src/lib/remote/remote-index.ts";
-import { readRemotePlay, takeRemotePlay } from "../../../src/lib/remote/remote-play-request.ts";
+import {
+  clearRemoteChoice,
+  readRemoteChoice,
+  readRemotePlay,
+  takeRemotePlay,
+} from "../../../src/lib/remote/remote-play-request.ts";
 import { saveRemoteServer } from "../../../src/lib/remote/remote-server.ts";
 import { RemoteGameFiles } from "../../../src/public/react/remote-game-files.tsx";
 import { RemoteLibraryPanel } from "../../../src/public/react/remote-library-panel.tsx";
@@ -11,6 +16,7 @@ import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-co
 import type { RomLookupResult } from "../../../src/public/react/use-rom-lookup.ts";
 import { Masthead } from "../../../src/webapp/components/shell.tsx";
 import type { WorkflowTab } from "../../../src/webapp/components/shell.tsx";
+import { RemoteChoiceHost } from "./remote-choice-host.tsx";
 
 const directory = vi.hoisted(() => ({ listRemoteFiles: vi.fn(), listRemoteFolder: vi.fn() }));
 const fetchRemoteFile = vi.hoisted(() => vi.fn());
@@ -49,6 +55,7 @@ afterEach(() => {
   cleanup();
   resetRemoteIndex();
   takeRemotePlay();
+  clearRemoteChoice();
   localStorage.clear();
   sessionStorage.clear();
   vi.clearAllMocks();
@@ -62,15 +69,24 @@ describe("searching the server browser", () => {
     const file = new File(["ROM"], "Contra (USA).nes");
     fetchRemoteFile.mockResolvedValue({ cleanup: vi.fn(async () => undefined), file });
     const onPlay = vi.fn(async () => true);
-    render(withSettings(<RemoteLibraryPanel onPlay={onPlay} />));
+    render(
+      withSettings(
+        <>
+          <RemoteLibraryPanel />
+          <RemoteChoiceHost />
+          <RemotePlayRequest onPlay={onPlay} onPlayStart={() => new AbortController().signal} />
+        </>,
+      ),
+    );
     expect(directory.listRemoteFiles).not.toHaveBeenCalled();
 
     search("contra");
-    fireEvent.click(await screen.findByRole("button", { name: "Play Contra (USA).nes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open Contra (USA).nes" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Emulate/ }));
 
     await waitFor(() => expect(onPlay).toHaveBeenCalledWith(expect.objectContaining({ file, kept: false })));
     expect(screen.getByText("Matches in all folders: 1")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Play Metal Gear Solid (USA) (Disc 1).chd" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open Metal Gear Solid (USA) (Disc 1).chd" })).toBeNull();
     search("metal");
     expect(screen.getByText("Matches in all folders: 2")).toBeTruthy();
     expect(directory.listRemoteFiles).toHaveBeenCalledTimes(1);
@@ -111,14 +127,13 @@ describe("Identify's server files", () => {
   } as unknown as RomLookupResult;
 
   it("searches on request and offers each disc", async () => {
-    const onPlay = vi.fn();
-    render(withSettings(<RemoteGameFiles lookup={lookup} onPlay={onPlay} />));
+    render(withSettings(<RemoteGameFiles lookup={lookup} />));
     expect(directory.listRemoteFiles).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Search your server" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Play Metal Gear Solid (USA) (Disc 2).chd" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open Metal Gear Solid (USA) (Disc 2).chd" }));
 
-    expect(onPlay).toHaveBeenCalledWith(entry(DISC_2));
+    expect(readRemoteChoice()).toEqual(entry(DISC_2));
     expect(screen.getByText("Disc 1")).toBeTruthy();
     expect(screen.queryByText("Contra (USA).nes")).toBeNull();
   });
@@ -126,7 +141,7 @@ describe("Identify's server files", () => {
   it("shows nothing without a server", () => {
     saveRemoteServer(null);
 
-    const { container } = render(withSettings(<RemoteGameFiles lookup={lookup} onPlay={vi.fn()} />));
+    const { container } = render(withSettings(<RemoteGameFiles lookup={lookup} />));
 
     expect(container.querySelector("section")).toBeNull();
   });
@@ -177,6 +192,9 @@ describe("Find", () => {
       fireEvent.click(screen.getByRole("option", { name: /Search your server for/ }));
     });
     fireEvent.click(await screen.findByRole("option", { name: /Contra.*\.nes/ }));
+    expect(readRemoteChoice()).toEqual(entry("nes/Contra (USA).nes"));
+    render(withSettings(<RemoteChoiceHost from="patcher" onSelectTab={view.onSelectTab} />));
+    fireEvent.click(await screen.findByRole("button", { name: /Emulate/ }));
 
     expect(view.onSelectTab).toHaveBeenCalledWith("test");
     expect(readRemotePlay()).toEqual(entry("nes/Contra (USA).nes"));
@@ -203,5 +221,43 @@ describe("Find", () => {
 
     expect(await screen.findByRole("option", { name: /\(Disc 1\)\.chd/ })).toBeTruthy();
     expect(screen.queryByRole("option", { name: /\(Disc 2\)\.chd/ })).toBeNull();
+  });
+});
+
+describe("choosing what to do with a server file", () => {
+  const choose = async (path: string, onOpenFiles = vi.fn()) => {
+    const { requestRemoteChoice } = await import("../../../src/lib/remote/remote-play-request.ts");
+    requestRemoteChoice(entry(path));
+    render(withSettings(<RemoteChoiceHost from="test" onOpenFiles={onOpenFiles} />));
+    const names = () => screen.getAllByRole("button").map((button) => button.textContent ?? "");
+    return { names, onOpenFiles };
+  };
+
+  it("offers playing first for a ROM, and nothing is downloaded before the choice", async () => {
+    const { names } = await choose("nes/Contra (USA).nes");
+
+    const choices = names().filter((name) => /Emulate|Patch it|Identify it/.test(name));
+    expect(choices[0]).toContain("Emulate");
+    expect(choices).toHaveLength(3);
+    expect(fetchRemoteFile).not.toHaveBeenCalled();
+  });
+
+  it("does not offer playing for a file the player cannot open", async () => {
+    const { names } = await choose("nes/Contra (USA).rar");
+
+    expect(names().some((name) => name.includes("Patch it"))).toBe(true);
+    expect(names().some((name) => name.includes("Emulate"))).toBe(false);
+  });
+
+  it("downloads a patch and hands it to the page chosen for it", async () => {
+    const file = new File(["PATCH"], "Contra - undub.bps");
+    fetchRemoteFile.mockResolvedValue({ cleanup: vi.fn(async () => undefined), file });
+    const { onOpenFiles } = await choose("patches/Contra - undub.bps");
+
+    expect(screen.getByRole("button", { name: /weave/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Apply Patches/ }));
+
+    await waitFor(() => expect(onOpenFiles).toHaveBeenCalledWith("patcher", [file]));
+    expect(readRemoteChoice()).toBeNull();
   });
 });

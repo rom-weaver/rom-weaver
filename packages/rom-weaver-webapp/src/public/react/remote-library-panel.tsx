@@ -1,6 +1,7 @@
 import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { listRemoteFolder, type RemoteEntry } from "../../lib/remote/remote-directory.ts";
 import { scanRemoteIndex } from "../../lib/remote/remote-index.ts";
+import { requestRemoteChoice } from "../../lib/remote/remote-play-request.ts";
 import {
   OPEN_SETTINGS_EVENT,
   REMOTE_SERVER_FIELD_ID,
@@ -14,13 +15,7 @@ import {
 import type { ServerPicker } from "./components/ds/server-files-context.tsx";
 import { Breadcrumbs, CompactBar, Footer, RefreshButton, Sidebar } from "./remote-browser-chrome.tsx";
 import { RemoteDialogContext } from "./remote-dialog-context.ts";
-import {
-  type RemotePlayed,
-  type RemoteSourceFile,
-  RemoteStatus,
-  toPlayed,
-  useRemoteRequests,
-} from "./remote-download.tsx";
+import { type RemoteSourceFile, RemoteStatus, useRemoteRequests } from "./remote-download.tsx";
 import { type Listing, listedEntries, RemoteFolder } from "./remote-folder-view.tsx";
 import { RemoteSearchField, RemoteSearchResults } from "./remote-search-view.tsx";
 import { useUiLocalizer } from "./settings-context.tsx";
@@ -36,10 +31,9 @@ type RemoteLibraryProps = {
   disabled?: boolean;
   /** Fires before Settings opens, so a surrounding dialog can close first. */
   onOpenSettings?: () => void;
-  /** The Emulator starts one file at a time. */
-  onPlay?: (source: RemotePlayed) => Promise<unknown>;
-  onPlayStart?: () => AbortSignal;
-  /** The other pages take files instead of playing them. */
+  /** Fires before the visitor is asked what to do with a file, so a surrounding dialog can close first. */
+  onChosen?: () => void;
+  /** A page takes files. Without one, a file asks what to do with it. */
   picker?: ServerPicker;
 };
 
@@ -48,9 +42,8 @@ const RemoteLibrary = ({
   active = true,
   browseOnOpen = false,
   disabled = false,
+  onChosen,
   onOpenSettings,
-  onPlay,
-  onPlayStart,
   picker,
   server,
 }: RemoteLibraryProps & { server: RemoteServer }) => {
@@ -85,20 +78,8 @@ const RemoteLibrary = ({
     browseOnOpenRef.current?.();
   }, []);
 
-  /** Hands the files on, and says whether the page or the player kept them. */
-  const deliver = async (sources: RemoteSourceFile[]) => {
-    if (picker) {
-      // The page holds these files; the next start of the app removes the downloads.
-      picker.onPick(sources.map((source) => source.file));
-      return true;
-    }
-    const [source] = sources;
-    if (!(source && onPlay)) return false;
-    return (await onPlay(toPlayed(source))) !== false;
-  };
-
-  const use = (target: RemoteServer, entries: RemoteEntry[]) => {
-    const parentSignal = onPlayStart?.();
+  /** Downloads the files and hands them to the page, which holds them until the next start of the app. */
+  const add = (target: RemoteServer, pick: ServerPicker["onPick"], entries: RemoteEntry[]) =>
     void run(async (signal) => {
       const sources: RemoteSourceFile[] = [];
       let accepted = false;
@@ -108,11 +89,22 @@ const RemoteLibrary = ({
           if (signal.aborted) return;
         }
         clearDownload();
-        accepted = await deliver(sources);
+        pick(sources.map((source) => source.file));
+        accepted = true;
       } finally {
         if (!accepted) await Promise.all(sources.map((source) => source.cleanup().catch(() => undefined)));
       }
-    }, parentSignal);
+    });
+
+  const use = (target: RemoteServer, entries: RemoteEntry[]) => {
+    if (picker) {
+      add(target, picker.onPick, entries);
+      return;
+    }
+    const [entry] = entries;
+    if (!entry) return;
+    onChosen?.();
+    requestRemoteChoice(entry);
   };
 
   const toggle = (entry: RemoteEntry) =>

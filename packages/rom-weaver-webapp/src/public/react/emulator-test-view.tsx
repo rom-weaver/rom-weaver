@@ -1383,14 +1383,7 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
             <RomLoadProgress progress={loadProgress} />
             <RemotePlayRequest onPlay={playRemote} onPlayStart={beginLibraryPlayback} />
             {/* With a game up, the player takes this spot and Add files still reaches the server. */}
-            {currentGame ? null : (
-              <RemoteLibraryPanel
-                active={active}
-                disabled={loadingGame}
-                onPlay={playRemote}
-                onPlayStart={beginLibraryPlayback}
-              />
-            )}
+            {currentGame ? null : <RemoteLibraryPanel active={active} disabled={loadingGame} />}
           </>
         }
         beforeDropZone={
@@ -1438,16 +1431,7 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
           />
         }
         renderServerFiles={(close) => (
-          <RemoteLibraryPanel
-            browseOnOpen
-            disabled={loadingGame}
-            onOpenSettings={close}
-            onPlay={(source) => {
-              close();
-              return playRemote(source);
-            }}
-            onPlayStart={beginLibraryPlayback}
-          />
+          <RemoteLibraryPanel browseOnOpen disabled={loadingGame} onChosen={close} onOpenSettings={close} />
         )}
         supported={[
           { extensions: ROM_FILE_EXTENSIONS, label: "ROMs" },

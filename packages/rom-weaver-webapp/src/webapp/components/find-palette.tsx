@@ -1,4 +1,4 @@
-import { Play, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import type { KeyboardEvent, RefObject } from "react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { scanRemoteIndex } from "../../lib/remote/remote-index.ts";
@@ -84,7 +84,6 @@ const FindOptionContent = ({
       <MarkedText className="find-label" query={query} text={entry.label} />
       {entry.hint ? <MarkedText className="find-hint" query={query} text={entry.hint} /> : null}
       {result.exact ? <span className="find-exact">{localizer.message("ui.find.exactMatch")}</span> : null}
-      {entry.action.type === "server-play" ? <Play aria-hidden="true" className="find-play" /> : null}
       {entry.excerpt ? <MarkedText className="find-excerpt" query={query} text={entry.excerpt} /> : null}
     </>
   );
@@ -273,8 +272,10 @@ const FindPalette = ({
     // The activated row is gone, so focus would fall to BODY. Dialog openers
     // restore focus themselves and external links leave the page.
     const { type } = result.entry.action;
-    const changesPage = type === "view" || type === "identify" || type === "server-play" || type === "changelog";
+    const changesPage = type === "view" || type === "identify" || type === "changelog";
     if (changesPage || followsLink(result.entry)) focusMainLanding();
+    // The dialog about the file hands focus back where it found it.
+    else if (type === "server-file") triggerRef.current?.focus();
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") {

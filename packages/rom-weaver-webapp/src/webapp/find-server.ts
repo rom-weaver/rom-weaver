@@ -5,12 +5,21 @@ import { readRemoteIndex, type RemoteIndex, subscribeRemoteIndex } from "../lib/
 import { readRemoteServer } from "../lib/remote/remote-server.ts";
 import { formatByteSize } from "../presentation/workflow-presentation.ts";
 import type { Localizer } from "../presentation/localization/index.ts";
-import { folderOf, isPlayableFileName, matchRemoteGame, searchRemoteFiles } from "../public/react/remote-search.ts";
+import {
+  folderOf,
+  isPatchName,
+  isServerFileName,
+  matchRemoteGame,
+  matchRemotePatches,
+  searchRemoteFiles,
+} from "../public/react/remote-search.ts";
 import { identifyHashAlgorithm } from "../types/identify.ts";
 import type { FindEntry } from "./find-index.ts";
 
 const MIN_QUERY_LENGTH = 2;
-const RESULT_LIMIT = 4;
+const RESULT_LIMIT = 6;
+/** Rows kept for patches, so a long run of ROMs does not push every one of them out. */
+const PATCH_ROWS = 3;
 
 /** The game a Find row from the identification data stands for. */
 const gameOf = ({ action }: FindEntry) => {
@@ -70,9 +79,9 @@ const serverFindEntries = ({
   // Files named after a game that the query found come first: a game ID is in no file name.
   const byGame = identified.flatMap((entry) => {
     const game = gameOf(entry);
-    return game ? matchRemoteGame(files, game) : [];
+    return game ? [...matchRemoteGame(files, game), ...matchRemotePatches(files, game)] : [];
   });
-  const byName = searchRemoteFiles(files, text).filter((file) => isPlayableFileName(file.name));
+  const byName = searchRemoteFiles(files, text).filter((file) => isServerFileName(file.name));
   const matches = [...new Map([...byGame, ...byName].map((file) => [file.path, file])).values()];
   if (!matches.length) {
     return [
@@ -83,9 +92,13 @@ const serverFindEntries = ({
       ),
     ];
   }
-  return matches.slice(0, RESULT_LIMIT).map((file) => ({
-    action: { entry: file, type: "server-play" },
-    hint: localizer.message("ui.find.serverHint", {
+  const patches = matches.filter((file) => isPatchName(file.name));
+  const roms = matches.filter((file) => !isPatchName(file.name));
+  const patchRows = Math.min(patches.length, Math.max(RESULT_LIMIT - roms.length, PATCH_ROWS));
+  const rows = [...roms.slice(0, RESULT_LIMIT - patchRows), ...patches.slice(0, patchRows)];
+  return rows.map((file) => ({
+    action: { entry: file, type: "server-file" },
+    hint: localizer.message(isPatchName(file.name) ? "ui.find.serverPatchHint" : "ui.find.serverHint", {
       details: [folderOf(file), file.size === null ? "" : formatByteSize(file.size)].filter(Boolean).join(" · "),
     }),
     id: `server:file:${file.path}`,

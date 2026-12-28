@@ -9,7 +9,12 @@ import {
 } from "../../src/lib/remote/remote-index.ts";
 import { readRemoteKeptLookup, rememberRemoteKept } from "../../src/lib/remote/remote-kept.ts";
 import { saveRemoteServer } from "../../src/lib/remote/remote-server.ts";
-import { matchRemoteGame, searchRemoteFiles } from "../../src/public/react/remote-search.ts";
+import {
+  isServerFileName,
+  matchRemoteGame,
+  matchRemotePatches,
+  searchRemoteFiles,
+} from "../../src/public/react/remote-search.ts";
 
 const file = (path: string, details: Partial<RemoteEntry> = {}): RemoteEntry => ({
   etag: null,
@@ -179,5 +184,28 @@ describe("kept server files", () => {
     rememberRemoteKept(file("a.nes"), gameId);
 
     expect(localStorage.length).toBe(0);
+  });
+});
+
+describe("patches on a server", () => {
+  it("lists ROMs and patches, but no file that needs companions", () => {
+    const listed = ["a.nes", "a.bps", "a.bps.zip", "a.rar", "disc.cue", "notes.txt"].filter(isServerFileName);
+
+    expect(listed).toEqual(["a.nes", "a.bps", "a.bps.zip", "a.rar"]);
+  });
+
+  it("finds a game's patches by its title in the name or folder, and leaves out its sequels", () => {
+    const files = [
+      file("patches/Metal Gear Solid - undub.ppf"),
+      file("Metal Gear Solid/translation.bps"),
+      file("patches/Metal Gear Solid 2 - undub.ppf"),
+      file("psx/Metal Gear Solid (USA).chd"),
+      file("patches/Contra.ips"),
+    ];
+
+    expect(matchRemotePatches(files, { title: "Metal Gear Solid (USA)" }).map((match) => match.path)).toEqual([
+      "patches/Metal Gear Solid - undub.ppf",
+      "Metal Gear Solid/translation.bps",
+    ]);
   });
 });

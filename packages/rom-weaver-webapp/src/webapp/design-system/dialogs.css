@@ -1214,7 +1214,7 @@
   grid-row: 1 / span 2;
   grid-column: 3;
 }
-/* Identify: the files named after the game, each with its own Play button. */
+/* Identify: the files named after the game, each with its own Open button. */
 .rw-app .rfb-game {
   margin-block-start: var(--sp-m);
 }
@@ -1227,6 +1227,14 @@
 }
 .rw-app .rfb-game .rfb-folder {
   display: block;
+}
+.rw-app .rfb-subhead {
+  padding: var(--sp-s) var(--sp-m) var(--sp-xs);
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink-3);
+  border-block-start: 1px solid var(--seam-soft);
 }
 .rw-app .rfb-disc {
   flex: none;

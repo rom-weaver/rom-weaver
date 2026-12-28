@@ -20,7 +20,7 @@ type FindAction =
   | { type: "view"; view: string }
   | { type: "identify"; selection: RomLookupSelection }
   /** Plays a file from the visitor's server in the Emulator. */
-  | { type: "server-play"; entry: RemoteEntry }
+  | { type: "server-file"; entry: RemoteEntry }
   /** Reads the server's folders; Find stays open to show what matches. */
   | { type: "server-search" }
   | { type: "settings"; fieldId?: string }

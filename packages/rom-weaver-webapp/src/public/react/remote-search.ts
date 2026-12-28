@@ -4,6 +4,7 @@ import { discParts } from "../../lib/identify/disc-set.ts";
 import { baseTitle, normalizeTitle } from "../../lib/identify/title-index.mjs";
 import type { RemoteEntry } from "../../lib/remote/remote-directory.ts";
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
+import { classifyDropEntry } from "./drop-destination.ts";
 import { isArchiveFileName, isRomFileName } from "./file-classification.ts";
 
 /** These name other files, which a single download does not bring along. */
@@ -11,6 +12,13 @@ const NEEDS_COMPANION_FILES = /\.(cue|gdi|m3u)$/i;
 
 const isPlayableFileName = (name: string) =>
   !NEEDS_COMPANION_FILES.test(name) && (isRomFileName(name) || (isArchiveFileName(name) && !/\.rar$/i.test(name)));
+
+/** A patch or a weave by name, or an archive named after one. */
+const isPatchName = (name: string) => classifyDropEntry({ name }) === "patch";
+
+/** A ROM or a patch that one download brings whole. */
+const isServerFileName = (name: string) =>
+  !NEEDS_COMPANION_FILES.test(name) && (isRomFileName(name) || isArchiveFileName(name) || isPatchName(name));
 
 /** The path of the folder a file is in, ending with `/`, or "" at the root. */
 const folderOf = (entry: RemoteEntry) => entry.path.slice(0, entry.path.length - entry.name.length);
@@ -72,7 +80,34 @@ const matchRemoteGame = (files: readonly RemoteEntry[], { platform, releases, ti
   return files.filter((file) => fits(file) && normalizeTitle(fileStem(file.name)) === wantedTitle);
 };
 
+/** A number after a title names another game in the series. */
+const SEQUEL_NUMBER = /^(?:\d+|ii|iii|iv|vi|vii|viii|ix)$/;
+
+/**
+ * Patches whose name or folder holds the game's title. A patch is rarely named after a release, so the title
+ * anywhere in the path counts.
+ */
+const matchRemotePatches = (files: readonly RemoteEntry[], { title }: Pick<GameNames, "title">): RemoteEntry[] => {
+  const wanted = ` ${normalizeTitle(baseTitle(title))} `;
+  if (!wanted.trim()) return [];
+  return files.filter((file) => {
+    if (!isPatchName(file.name)) return false;
+    const path = ` ${normalizeTitle(file.path)} `;
+    const at = path.indexOf(wanted);
+    return at >= 0 && !SEQUEL_NUMBER.test(path.slice(at + wanted.length).split(" ")[0] ?? "");
+  });
+};
+
 /** The disc a file name says it holds. */
 const discOf = (file: RemoteEntry) => discParts(fileStem(file.name))?.disc;
 
-export { discOf, folderOf, isPlayableFileName, matchRemoteGame, searchRemoteFiles };
+export {
+  discOf,
+  folderOf,
+  isPatchName,
+  isPlayableFileName,
+  isServerFileName,
+  matchRemoteGame,
+  matchRemotePatches,
+  searchRemoteFiles,
+};

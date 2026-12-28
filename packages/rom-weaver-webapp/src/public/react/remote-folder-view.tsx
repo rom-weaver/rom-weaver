@@ -1,9 +1,9 @@
-import { Check, ChevronRight, File, Folder, FolderOpen, Inbox, Play, Plus } from "lucide-react";
+import { Check, ChevronRight, File, Folder, FolderOpen, Inbox, Plus } from "lucide-react";
 import { useId } from "react";
 import type { RemoteEntry } from "../../lib/remote/remote-directory.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import type { ServerPicker } from "./components/ds/server-files-context.tsx";
-import { isPlayableFileName } from "./remote-search.ts";
+import { isServerFileName } from "./remote-search.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 
 const matchesAccept = (name: string, accept = "") => {
@@ -16,11 +16,11 @@ const matchesAccept = (name: string, accept = "") => {
 
 type Listing = { path: string; entries: RemoteEntry[] };
 
-/** Whether this page can add or play a file. */
+/** Whether this page can add or open a file. */
 const fileListed = (picker?: ServerPicker) =>
-  picker ? (name: string) => matchesAccept(name, picker.accept) : isPlayableFileName;
+  picker ? (name: string) => matchesAccept(name, picker.accept) : isServerFileName;
 
-/** Every folder, and the files this page can add or play. */
+/** Every folder, and the files this page can add or open. */
 const listedEntries = (listing: Listing | null, picker?: ServerPicker) => {
   const listed = fileListed(picker);
   return listing?.entries.filter((entry) => entry.kind === "folder" || listed(entry.name)) ?? [];
@@ -79,17 +79,17 @@ const RowAction = ({ picker, ticked }: { picker?: ServerPicker; ticked: boolean 
       </span>
     );
   }
-  const Icon = picker ? Plus : Play;
+  const Icon = picker ? Plus : ChevronRight;
   return <Icon aria-hidden="true" />;
 };
 
 /** The label says what tapping a file does. */
 const fileActionLabel = (picker?: ServerPicker) => {
   if (picker?.multiple) return "ui.remoteLibrary.selectNamed";
-  return picker ? "ui.remoteLibrary.pickNamed" : "ui.remoteLibrary.playNamed";
+  return picker ? "ui.remoteLibrary.pickNamed" : "ui.remoteLibrary.openNamed";
 };
 
-/** The whole row ticks a file, or adds or plays it. */
+/** The whole row ticks a file, adds it, or asks what to do with it. */
 const FileRow = ({
   busy,
   disabled,
