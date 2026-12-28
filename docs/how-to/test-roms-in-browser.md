@@ -27,6 +27,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 - [Export and restore a save](#export-and-restore-a-save)
 - [Keep tested ROMs across visits](#keep-tested-roms-across-visits)
 - [Play ROMs from your own server](#play-roms-from-your-own-server)
+  - [Search your server](#search-your-server)
 - [Disable save storage](#disable-save-storage)
 - [Fix a game that does not start](#fix-a-game-that-does-not-start)
 
@@ -312,7 +313,24 @@ Once a server is set up, its folder shows under **Load a game** on the Emulator 
 
 To edit or remove the server, select **Change server**, then edit the fields or select **Forget server**. Without a server, no server list shows anywhere.
 
-Each ROM you play from the server is also saved under **Kept ROMs**, so you can play it again offline from there. Selecting it in the server list downloads it again. **Remove** under **Kept ROMs** deletes only the copy in your browser.
+Each ROM you play from the server is also saved under **Kept ROMs**, so you can play it again offline from there. **Delete** under **Kept ROMs** removes only the copy in your browser.
+
+A file marked **On this device** plays from that copy, without downloading again. The mark goes away when the server reports a different size, date, or version for the file. A web folder listing reports none of these, so its files download every time.
+
+### Search your server
+
+1. Type a name in **Search all folders**, above the server's file list.
+2. The first search reads every folder on the server. A large library takes a while; select **Cancel** to stop.
+3. Select a match to play it, or tick matches on a page that adds files.
+
+Later searches use the same list until you reload the page or change the server. Select **Refresh** to read the folders again. A search reads at most 5,000 folders and 100,000 files, and says when it left files out.
+
+The same list serves two more places:
+
+- **Find**, the search box at the top of every page, lists up to four matching server files, and selecting one plays it. Before the first search, Find offers a **Search your server** row instead.
+- [**Identify**](search-rom-checksums-browser.md#search-by-game-name) lists the server files named after the game you looked up, each with a **Play** button.
+
+Both match by file name. A game found by its ID, such as `SLUS-00594`, shows a file only when the file is named after the game, as No-Intro and Redump sets are.
 
 The server must allow requests from the rom-weaver site with [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS):
 

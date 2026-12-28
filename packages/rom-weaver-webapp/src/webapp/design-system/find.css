@@ -106,7 +106,14 @@
   font-weight: 650;
   color: var(--ink-3);
 }
-.rw-app .find-kind.is-tool {
+.rw-app .find-kind.is-tool,
+.rw-app .find-kind.is-server {
+  color: var(--thread-text);
+}
+.rw-app .find-play {
+  grid-column: 4;
+  width: 15px;
+  height: 15px;
   color: var(--thread-text);
 }
 .rw-app .find-label {
@@ -201,7 +208,8 @@
     gap: 2px var(--sp-xs);
     padding: 8px 6px;
   }
-  .rw-app .find-exact {
+  .rw-app .find-exact,
+  .rw-app .find-play {
     grid-row: 1;
     grid-column: 3;
   }

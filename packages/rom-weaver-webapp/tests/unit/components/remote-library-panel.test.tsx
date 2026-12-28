@@ -134,7 +134,7 @@ describe("RemoteLibraryPanel", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Play a.nes" }));
 
-    await waitFor(() => expect(onPlay).toHaveBeenCalledWith({ dispose, file }));
+    await waitFor(() => expect(onPlay).toHaveBeenCalledWith({ dispose, entry: entry("a.nes"), file, kept: false }));
     expect(fetchRemoteFile).toHaveBeenCalledWith(
       "https://host.example/roms/a.nes",
       expect.objectContaining({ authorization, fallbackFileName: "a.nes" }),

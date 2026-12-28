@@ -585,6 +585,11 @@ msgstr "{fileName}, {date}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.readingCount"
+msgstr "{folders} carpetas y {files} archivos hasta ahora"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.disc.flow"
 msgstr "Entra {input}, sale {output}."
 
@@ -2615,6 +2620,11 @@ msgstr "¿Borrar todo?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.searchClear"
+msgstr "Borrar la búsqueda"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.clearExpectedRom"
 msgstr "Borrar la ROM esperada"
 
@@ -3540,6 +3550,11 @@ msgstr "Disco"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.disc"
+msgstr "Disco {disc}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.bar.disc"
 msgstr "Disco {disc}"
 
@@ -4425,6 +4440,11 @@ msgstr "Los archivos se leen y se guardan en tu dispositivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.searched"
+msgstr "Archivos buscados en todas las carpetas: {count}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.log.filter"
 msgstr "Filtrar"
 
@@ -4495,6 +4515,11 @@ msgstr "Plano"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.columnFolder"
+msgstr "Carpeta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.address"
 msgstr "Dirección de la carpeta (https://…)"
 
@@ -4507,6 +4532,11 @@ msgstr "Carpeta en el dispositivo"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.layoutDiscFolders"
 msgstr "Carpeta por disco"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.skipped"
+msgstr "Carpetas que no se pudieron leer: {count}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5640,6 +5670,11 @@ msgstr "Coincidencia por"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.serverNote"
+msgstr "Coincidencia por nombre de archivo. Añade la ROM para comprobar que es este volcado exacto."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.discMatched"
 msgstr "Coincide con tu búsqueda"
 
@@ -5647,6 +5682,16 @@ msgstr "Coincide con tu búsqueda"
 #: src/presentation/localization/messages.ts
 msgid "ui.checks.matches"
 msgstr "coincide"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.matchCount"
+msgstr "Coincidencias en todas las carpetas: {count}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.matchesShown"
+msgstr "Coincidencias mostradas: {shown} de {count}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6015,6 +6060,16 @@ msgstr "Aún no hay partidas del emulador. Guarda un juego en el emulador para a
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.serverNone"
+msgstr "Ningún archivo de tu servidor lleva el nombre de este juego."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.noMatches"
+msgstr "Ningún archivo coincide con «{query}»"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.practicePrompt"
 msgstr "¿Aún no tienes archivos?"
 
@@ -6180,6 +6235,11 @@ msgstr "Nada coincide con «{query}». Prueba una palabra más corta."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.serverNone"
+msgstr "Nada en tu servidor coincide con «{query}»"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.addFiles.tryIt"
 msgstr "En esta práctica no hace falta añadir nada. Continúa."
 
@@ -6265,8 +6325,23 @@ msgstr "En esta tarjeta"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.onDevice"
+msgstr "En este dispositivo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.onThisPage"
 msgstr "En esta página"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.serverTitle"
+msgstr "En tu servidor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.serverHint"
+msgstr "En tu servidor · {details}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6975,6 +7050,11 @@ msgstr "Plataformas posibles"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.play"
+msgstr "Jugar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.play"
 msgstr "Reanudar"
 
@@ -7385,6 +7465,11 @@ msgstr "Lee la guía de Extraer"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.readAgain"
+msgstr "Volver a leer las carpetas"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.faqMore"
 msgstr "Leer las preguntas frecuentes completas"
 
@@ -7485,6 +7570,11 @@ msgstr "Leyendo weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.reading"
+msgstr "Leyendo tus carpetas"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.reads"
 msgstr "lee"
 
@@ -7492,6 +7582,11 @@ msgstr "lee"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.readsAndWrites"
 msgstr "lee y escribe"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.serverSearchHint"
+msgstr "Lee tus carpetas una vez y muestra aquí las coincidencias"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8455,6 +8550,11 @@ msgstr "Buscar de nuevo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.search"
+msgstr "Buscar en todas las carpetas"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.guideSearchChecksum"
 msgstr "Buscar por suma de verificación"
 
@@ -8492,6 +8592,21 @@ msgstr "Buscar ROM hacks"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.search"
 msgstr "Buscar juegos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.searchRead"
+msgstr "Buscar en tu servidor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.serverSearch"
+msgstr "Buscar en tu servidor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.serverSearch"
+msgstr "Buscar «{query}» en tu servidor"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8575,6 +8690,11 @@ msgstr "Elige la ROM que usarás"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.serverNoneHint"
+msgstr "Selecciona para volver a leer tus carpetas"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.selectTrack"
 msgstr "Elegir pista"
 
@@ -8602,6 +8722,11 @@ msgstr "Enviar el teclado directamente al juego"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.n64Files"
 msgstr "Archivos separados de Nintendo 64"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.kindServer"
+msgstr "Servidor"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9895,6 +10020,11 @@ msgstr "El nombre o las sumas de verificación de esta ROM no coinciden con los 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.truncated"
+msgstr "Este servidor tiene más de lo que una búsqueda lee, así que faltan archivos."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.restartNeeded"
 msgstr "Este ajuste se aplica al reiniciar el juego. El progreso sin guardar se pierde."
 
@@ -10892,6 +11022,11 @@ msgstr "por tu búsqueda"
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.title"
 msgstr "Tu servidor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.serverFailed"
+msgstr "No se pudo leer tu servidor. Selecciona para reintentarlo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

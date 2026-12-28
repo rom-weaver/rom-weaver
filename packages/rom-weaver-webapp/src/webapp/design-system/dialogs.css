@@ -1125,6 +1125,110 @@
   color: var(--ink-3);
 }
 
+/* Search over every folder: the box, the folder each match is in, and the mark on a file this device keeps. */
+.rw-app .rfb-search-row {
+  display: flex;
+  gap: var(--sp-s);
+  align-items: center;
+  padding: var(--sp-xs) var(--sp-s);
+  border-block-end: 1px solid var(--seam-soft);
+}
+.rw-app .rfb-search {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--sp-xs);
+  align-items: center;
+  min-width: 0;
+}
+.rw-app .rfb-search-box {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--sp-s);
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: var(--sp-m);
+  color: var(--ink-3);
+  background: var(--well);
+  border: 1px solid var(--seam);
+  border-radius: var(--r-s);
+}
+.rw-app .rfb-search-box:focus-within {
+  border-color: var(--thread-text);
+}
+.rw-app .rfb-search-box input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 42px;
+  font: inherit;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+}
+.rw-app .rfb-search-box input::-webkit-search-cancel-button {
+  display: none;
+}
+.rw-app .rfb-folder {
+  min-width: 0;
+  font-size: 0.72rem;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+.rw-app .rfb-kept {
+  display: inline-block;
+  padding: 0 6px;
+  margin-inline-start: var(--sp-s);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--offline-active);
+  border: 1px solid color-mix(in oklab, var(--offline-active) 45%, transparent);
+  border-radius: var(--r-s);
+}
+/* A narrow match reads as two lines: the name, then where the file is. */
+.rw-app .rfb:not(.rfb-wide) .rfb-row.is-found {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: var(--sp-s);
+}
+.rw-app .rfb:not(.rfb-wide) .rfb-row.is-found > svg,
+.rw-app .rfb:not(.rfb-wide) .rfb-row.is-found > .rfb-check {
+  grid-row: 1 / span 2;
+}
+.rw-app .rfb:not(.rfb-wide) .rfb-row.is-found > .rfb-name {
+  grid-column: 2;
+}
+.rw-app .rfb:not(.rfb-wide) .rfb-row.is-found > .rfb-details {
+  grid-row: 2;
+  grid-column: 2;
+}
+.rw-app .rfb:not(.rfb-wide) .rfb-row.is-found > :last-child:not(.rfb-details) {
+  grid-row: 1 / span 2;
+  grid-column: 3;
+}
+/* Identify: the files named after the game, each with its own Play button. */
+.rw-app .rfb-game {
+  margin-block-start: var(--sp-m);
+}
+.rw-app .rfb-game li + li {
+  border-block-start: 1px solid var(--seam-soft);
+}
+.rw-app .rfb-game .rfb-row.is-static {
+  cursor: default;
+  background: transparent;
+}
+.rw-app .rfb-game .rfb-folder {
+  display: block;
+}
+.rw-app .rfb-disc {
+  flex: none;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.rw-app .rfb-reread {
+  align-self: flex-start;
+  margin: var(--sp-s) var(--sp-m);
+}
+
 /* Archive candidate picker */
 .rw-app .picklist {
   display: flex;

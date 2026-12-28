@@ -5,6 +5,7 @@
 
 import { createLogger } from "../logging.ts";
 import type { RemoteSourceKind } from "./remote-directory.ts";
+import { forgetRemoteKept } from "./remote-kept.ts";
 
 const logger = createLogger("remote-server");
 const SERVER_STORAGE_KEY = "rom-weaver-remote-server";
@@ -73,6 +74,7 @@ const saveRemoteServer = (server: RemoteServer | null, password = ""): void => {
   } catch (error) {
     logger.debug("server could not be saved", { error: String(error) });
   }
+  if (!server) forgetRemoteKept();
   revision += 1;
   for (const listener of listeners) listener();
 };

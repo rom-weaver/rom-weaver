@@ -25,6 +25,8 @@ import { Github } from "./shell-common.tsx";
 import type { NavEntry, NavGroup, NavSectionData, WorkflowEntryLink, WorkflowTab } from "./shell-nav.tsx";
 import { localizeNavLabels, MenuSheet, NAV_GROUP_TITLES, PhoneDock, SideNav, fullNameFor } from "./shell-nav.tsx";
 import { AccentTile, ProjectTiles, SettingsTile, ThemeTile } from "./menu-tools.tsx";
+import { requestRemotePlay } from "../../lib/remote/remote-play-request.ts";
+import { prepareEmulatorAudioContext } from "../../public/react/emulator-audio-context.ts";
 import type { OfflineWarmupDisplayProgress, RuntimeState } from "./runtime-status.tsx";
 import {
   BuildTag,
@@ -293,6 +295,15 @@ const Masthead = ({
         break;
       case "identify":
         onIdentifyQuery?.(action.selection);
+        break;
+      case "server-play":
+        // The game starts after a download, so the audio is unlocked while this is still the visitor's click.
+        prepareEmulatorAudioContext();
+        requestRemotePlay(action.entry);
+        onSelectTab("test");
+        break;
+      case "server-search":
+        // Find runs this itself and stays open.
         break;
       case "settings":
         openSettingsAt(action.fieldId);

@@ -585,6 +585,11 @@ msgstr "{fileName}, {date}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.readingCount"
+msgstr "Bisher {folders} Ordner, {files} Dateien"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.disc.flow"
 msgstr "{input} rein, {output} raus."
 
@@ -2615,6 +2620,11 @@ msgstr "Alles leeren?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.searchClear"
+msgstr "Suche löschen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.clearExpectedRom"
 msgstr "Erwartete ROM löschen"
 
@@ -3540,6 +3550,11 @@ msgstr "Disc"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.disc"
+msgstr "Disc {disc}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.bar.disc"
 msgstr "Disc {disc}"
 
@@ -4425,6 +4440,11 @@ msgstr "Dateien werden auf deinem Gerät gelesen und gespeichert."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.searched"
+msgstr "In allen Ordnern durchsuchte Dateien: {count}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.log.filter"
 msgstr "Filtern"
 
@@ -4495,6 +4515,11 @@ msgstr "Flach"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.columnFolder"
+msgstr "Ordner"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.address"
 msgstr "Ordneradresse (https://…)"
 
@@ -4507,6 +4532,11 @@ msgstr "Ordner auf dem Gerät"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.layoutDiscFolders"
 msgstr "Ordner pro Disc"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.skipped"
+msgstr "Nicht lesbare Ordner: {count}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5640,6 +5670,11 @@ msgstr "Erkannt durch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.serverNote"
+msgstr "Nach Dateiname zugeordnet. Füge das ROM hinzu, um zu prüfen, ob es genau dieser Dump ist."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.discMatched"
 msgstr "Passt zu deiner Suche"
 
@@ -5647,6 +5682,16 @@ msgstr "Passt zu deiner Suche"
 #: src/presentation/localization/messages.ts
 msgid "ui.checks.matches"
 msgstr "stimmt überein"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.matchCount"
+msgstr "Treffer in allen Ordnern: {count}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.matchesShown"
+msgstr "Angezeigte Treffer: {shown} von {count}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6015,6 +6060,16 @@ msgstr "Noch keine Emulator-Spielstände. Speichere ein Spiel im Emulator, um de
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.serverNone"
+msgstr "Keine Datei auf deinem Server trägt den Namen dieses Spiels."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.noMatches"
+msgstr "Keine Datei passt zu „{query}“"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.practicePrompt"
 msgstr "Noch keine Dateien?"
 
@@ -6180,6 +6235,11 @@ msgstr "Nichts passt zu „{query}“. Versuche ein kürzeres Wort."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.serverNone"
+msgstr "Nichts auf deinem Server passt zu „{query}“"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.addFiles.tryIt"
 msgstr "Für diesen Durchlauf musst du nichts hinzufügen. Weiter."
 
@@ -6265,8 +6325,23 @@ msgstr "Auf dieser Karte"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.onDevice"
+msgstr "Auf diesem Gerät"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.onThisPage"
 msgstr "Auf dieser Seite"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.serverTitle"
+msgstr "Auf deinem Server"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.serverHint"
+msgstr "Auf deinem Server · {details}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6975,6 +7050,11 @@ msgstr "Mögliche Plattformen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.play"
+msgstr "Spielen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.play"
 msgstr "Fortsetzen"
 
@@ -7385,6 +7465,11 @@ msgstr "Anleitung zum Extrahieren lesen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.readAgain"
+msgstr "Ordner neu lesen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.faqMore"
 msgstr "Die ganze FAQ lesen"
 
@@ -7485,6 +7570,11 @@ msgstr "Weave wird gelesen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.reading"
+msgstr "Deine Ordner werden gelesen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.reads"
 msgstr "liest"
 
@@ -7492,6 +7582,11 @@ msgstr "liest"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.readsAndWrites"
 msgstr "liest und schreibt"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.serverSearchHint"
+msgstr "Liest deine Ordner einmal, dann stehen die Treffer hier"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8455,6 +8550,11 @@ msgstr "Erneut suchen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.search"
+msgstr "Alle Ordner durchsuchen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.guideSearchChecksum"
 msgstr "Nach Prüfsumme suchen"
 
@@ -8492,6 +8592,21 @@ msgstr "Nach ROM-Hacks suchen"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.search"
 msgstr "Spiele suchen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.searchRead"
+msgstr "Deinen Server durchsuchen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.serverSearch"
+msgstr "Deinen Server durchsuchen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.serverSearch"
+msgstr "Deinen Server nach „{query}“ durchsuchen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8575,6 +8690,11 @@ msgstr "Wähle die zu verwendende ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.serverNoneHint"
+msgstr "Auswählen, um die Ordner neu zu lesen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.selectTrack"
 msgstr "Track wählen"
 
@@ -8602,6 +8722,11 @@ msgstr "Tastatur direkt an das Spiel senden"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.n64Files"
 msgstr "Einzelne Nintendo-64-Dateien"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.kindServer"
+msgstr "Server"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9895,6 +10020,11 @@ msgstr "Name oder Prüfsummen dieser ROM stimmen nicht mit der erwarteten ROM ü
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.truncated"
+msgstr "Dieser Server enthält mehr, als eine Suche liest, daher fehlen einige Dateien."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.restartNeeded"
 msgstr "Diese Einstellung gilt nach einem Neustart des Spiels. Nicht gespeicherter Fortschritt geht verloren."
 
@@ -10892,6 +11022,11 @@ msgstr "deiner Suche"
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.title"
 msgstr "Dein Server"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.serverFailed"
+msgstr "Dein Server konnte nicht gelesen werden. Für einen neuen Versuch auswählen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

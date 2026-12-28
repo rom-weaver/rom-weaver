@@ -3,14 +3,8 @@ import { useId } from "react";
 import type { RemoteEntry } from "../../lib/remote/remote-directory.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import type { ServerPicker } from "./components/ds/server-files-context.tsx";
-import { isArchiveFileName, isRomFileName } from "./file-classification.ts";
+import { isPlayableFileName } from "./remote-search.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
-
-/** These name other files, which a single download does not bring along. */
-const NEEDS_COMPANION_FILES = /\.(cue|gdi|m3u)$/i;
-
-const isPlayableFileName = (name: string) =>
-  !NEEDS_COMPANION_FILES.test(name) && (isRomFileName(name) || (isArchiveFileName(name) && !/\.rar$/i.test(name)));
 
 const matchesAccept = (name: string, accept = "") => {
   const extensions = accept
@@ -22,9 +16,13 @@ const matchesAccept = (name: string, accept = "") => {
 
 type Listing = { path: string; entries: RemoteEntry[] };
 
+/** Whether this page can add or play a file. */
+const fileListed = (picker?: ServerPicker) =>
+  picker ? (name: string) => matchesAccept(name, picker.accept) : isPlayableFileName;
+
 /** Every folder, and the files this page can add or play. */
 const listedEntries = (listing: Listing | null, picker?: ServerPicker) => {
-  const listed = picker ? (name: string) => matchesAccept(name, picker.accept) : isPlayableFileName;
+  const listed = fileListed(picker);
   return listing?.entries.filter((entry) => entry.kind === "folder" || listed(entry.name)) ?? [];
 };
 
@@ -32,12 +30,14 @@ type FolderActions = {
   busy: boolean;
   disabled: boolean;
   picker?: ServerPicker;
-  /** Paths ticked to be added together. */
-  selected: ReadonlySet<string>;
+  /** The files ticked to be added together, by path. */
+  selected: ReadonlyMap<string, RemoteEntry>;
+  /** Whether a kept ROM already holds a file. */
+  isKept: (entry: RemoteEntry) => boolean;
   /** Adds the columns a wide screen has room for. */
   wide: boolean;
   onOpen: (path: string) => void;
-  onToggle: (path: string) => void;
+  onToggle: (entry: RemoteEntry) => void;
   onUse: (entries: RemoteEntry[]) => void;
 };
 
@@ -94,12 +94,18 @@ const FileRow = ({
   busy,
   disabled,
   entry,
+  folder,
+  isKept,
   onToggle,
   onUse,
   picker,
   selected,
   wide,
-}: FolderActions & { entry: RemoteEntry }) => {
+}: FolderActions & {
+  entry: RemoteEntry;
+  /** Shown in place of the date in search results, which come from every folder. */
+  folder?: string;
+}) => {
   const localizer = useUiLocalizer();
   const detailsId = useId();
   const multiple = !!picker?.multiple;
@@ -110,15 +116,24 @@ const FileRow = ({
       aria-describedby={detailsId}
       aria-label={localizer.message(fileActionLabel(picker), { fileName: entry.name })}
       aria-pressed={multiple ? ticked : undefined}
-      className="rfb-row"
+      className={folder === undefined ? "rfb-row" : "rfb-row is-found"}
       disabled={busy || (!multiple && disabled)}
       type="button"
-      onClick={() => (multiple ? onToggle(entry.path) : onUse([entry]))}
+      onClick={() => (multiple ? onToggle(entry) : onUse([entry]))}
     >
       {wide ? action : <File aria-hidden="true" />}
-      <span className="rfb-name">{entry.name}</span>
+      <span className="rfb-name">
+        {entry.name}
+        {isKept(entry) ? <span className="rfb-kept">{localizer.message("ui.remoteLibrary.onDevice")}</span> : null}
+      </span>
       <span className="rfb-details" id={detailsId}>
-        {wide ? <ModifiedDate modifiedAt={entry.modifiedAt} /> : null}
+        {folder === undefined ? (
+          wide ? (
+            <ModifiedDate modifiedAt={entry.modifiedAt} />
+          ) : null
+        ) : (
+          <span className="rfb-folder mono">{folder || "/"}</span>
+        )}
         <span className="rfb-size mono">{entry.size === null ? "" : formatByteSize(entry.size)}</span>
       </span>
       {wide ? null : action}
@@ -193,4 +208,4 @@ const RemoteFolder = ({
   );
 };
 
-export { type Listing, listedEntries, RemoteFolder };
+export { type FolderActions, type Listing, FileRow, fileListed, listedEntries, RemoteFolder };

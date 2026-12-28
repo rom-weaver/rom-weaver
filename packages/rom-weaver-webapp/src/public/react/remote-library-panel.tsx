@@ -1,7 +1,6 @@
-import { useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { setWorkbenchActivity } from "../../lib/activity-store.ts";
+import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { listRemoteFolder, type RemoteEntry } from "../../lib/remote/remote-directory.ts";
-import { fetchRemoteFile, RemoteFetchError, type RemoteFile } from "../../lib/remote/remote-file-fetch.ts";
+import { scanRemoteIndex } from "../../lib/remote/remote-index.ts";
 import {
   OPEN_SETTINGS_EVENT,
   REMOTE_SERVER_FIELD_ID,
@@ -12,16 +11,19 @@ import {
   subscribeRemoteServer,
   type RemoteServer,
 } from "../../lib/remote/remote-server.ts";
-import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import type { ServerPicker } from "./components/ds/server-files-context.tsx";
-import { Breadcrumbs, CompactBar, Footer, Sidebar } from "./remote-browser-chrome.tsx";
+import { Breadcrumbs, CompactBar, Footer, RefreshButton, Sidebar } from "./remote-browser-chrome.tsx";
 import { RemoteDialogContext } from "./remote-dialog-context.ts";
+import {
+  type RemotePlayed,
+  type RemoteSourceFile,
+  RemoteStatus,
+  toPlayed,
+  useRemoteRequests,
+} from "./remote-download.tsx";
 import { type Listing, listedEntries, RemoteFolder } from "./remote-folder-view.tsx";
+import { RemoteSearchField, RemoteSearchResults } from "./remote-search-view.tsx";
 import { useUiLocalizer } from "./settings-context.tsx";
-import { StorageFullRecovery } from "./storage-full-recovery.tsx";
-
-const ACTIVITY_KEY = "remote-library";
-type Download = { path: string; name: string; loadedBytes: number; totalBytes: number | null };
 
 const openServerSettings = () => {
   window.dispatchEvent(new CustomEvent(OPEN_SETTINGS_EVENT, { detail: REMOTE_SERVER_FIELD_ID }));
@@ -35,7 +37,7 @@ type RemoteLibraryProps = {
   /** Fires before Settings opens, so a surrounding dialog can close first. */
   onOpenSettings?: () => void;
   /** The Emulator starts one file at a time. */
-  onPlay?: (source: { file: File; dispose: () => Promise<void> }) => Promise<unknown>;
+  onPlay?: (source: RemotePlayed) => Promise<unknown>;
   onPlayStart?: () => AbortSignal;
   /** The other pages take files instead of playing them. */
   picker?: ServerPicker;
@@ -56,61 +58,15 @@ const RemoteLibrary = ({
   const dialog = useContext(RemoteDialogContext);
   const [password] = useState(readRemotePassword);
   const [listing, setListing] = useState<Listing | null>(null);
-  const [download, setDownload] = useState<Download | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const abortRef = useRef<AbortController | null>(null);
-  const mountedRef = useRef(true);
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<ReadonlyMap<string, RemoteEntry>>(new Map());
+  const { busy, cancel, clearDownload, download, error, fetchEntry, keptGameId, run } =
+    useRemoteRequests("remote-library");
   const headingId = useId();
 
   useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      abortRef.current?.abort();
-    };
-  }, []);
-  useEffect(() => {
-    if (!active) abortRef.current?.abort();
-  }, [active]);
-  // An app update reloads an idle hidden page, which would end a download.
-  const downloading = download !== null;
-  useEffect(() => {
-    setWorkbenchActivity(ACTIVITY_KEY, { state: downloading ? "staging" : "idle" });
-    return () => setWorkbenchActivity(ACTIVITY_KEY, { state: "idle" });
-  }, [downloading]);
-
-  const describeError = useCallback(
-    (reason: unknown) => {
-      if (!(reason instanceof RemoteFetchError)) return String(reason);
-      if (reason.kind === "blocked") return localizer.message("ui.remoteLibrary.error.blocked");
-      if (reason.status === 401 || reason.status === 403) return localizer.message("ui.remoteLibrary.error.denied");
-      return reason.message;
-    },
-    [localizer],
-  );
-
-  /** Runs one request at a time; a newer one replaces it. */
-  const run = async (action: (signal: AbortSignal) => Promise<void>, parentSignal?: AbortSignal) => {
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setBusy(true);
-    setError("");
-    try {
-      await action(parentSignal ? AbortSignal.any([controller.signal, parentSignal]) : controller.signal);
-    } catch (reason) {
-      const aborted = reason instanceof RemoteFetchError && reason.kind === "aborted";
-      if (mountedRef.current && !aborted) setError(describeError(reason));
-    } finally {
-      if (abortRef.current === controller && mountedRef.current) {
-        abortRef.current = null;
-        setBusy(false);
-        setDownload(null);
-      }
-    }
-  };
+    if (!active) cancel();
+  }, [active, cancel]);
 
   const open = (target: RemoteServer, path: string) =>
     run(async (signal) => {
@@ -121,7 +77,7 @@ const RemoteLibrary = ({
       );
       if (signal.aborted) return;
       setListing({ entries, path });
-      setSelected(new Set());
+      setSelected(new Map());
     });
 
   const browseOnOpenRef = useRef(browseOnOpen ? () => void open(server, "") : null);
@@ -129,20 +85,8 @@ const RemoteLibrary = ({
     browseOnOpenRef.current?.();
   }, []);
 
-  const fetchEntry = (target: RemoteServer, entry: RemoteEntry, signal: AbortSignal) => {
-    setDownload({ loadedBytes: 0, name: entry.name, path: entry.path, totalBytes: entry.size });
-    return fetchRemoteFile(entry.url, {
-      authorization: remoteAuthorization(target, password),
-      fallbackFileName: entry.name,
-      onProgress: ({ loadedBytes, totalBytes }) => {
-        if (!signal.aborted) setDownload({ loadedBytes, name: entry.name, path: entry.path, totalBytes });
-      },
-      signal,
-    });
-  };
-
-  /** Hands the downloaded files on, and says whether the page or the player kept them. */
-  const deliver = async (sources: RemoteFile[]) => {
+  /** Hands the files on, and says whether the page or the player kept them. */
+  const deliver = async (sources: RemoteSourceFile[]) => {
     if (picker) {
       // The page holds these files; the next start of the app removes the downloads.
       picker.onPick(sources.map((source) => source.file));
@@ -150,20 +94,20 @@ const RemoteLibrary = ({
     }
     const [source] = sources;
     if (!(source && onPlay)) return false;
-    return (await onPlay({ dispose: source.cleanup, file: source.file })) !== false;
+    return (await onPlay(toPlayed(source))) !== false;
   };
 
   const use = (target: RemoteServer, entries: RemoteEntry[]) => {
     const parentSignal = onPlayStart?.();
     void run(async (signal) => {
-      const sources: RemoteFile[] = [];
+      const sources: RemoteSourceFile[] = [];
       let accepted = false;
       try {
         for (const entry of entries) {
-          sources.push(await fetchEntry(target, entry, signal));
+          sources.push(await fetchEntry(target, password, entry, signal));
           if (signal.aborted) return;
         }
-        setDownload(null);
+        clearDownload();
         accepted = await deliver(sources);
       } finally {
         if (!accepted) await Promise.all(sources.map((source) => source.cleanup().catch(() => undefined)));
@@ -171,10 +115,10 @@ const RemoteLibrary = ({
     }, parentSignal);
   };
 
-  const toggle = (path: string) =>
+  const toggle = (entry: RemoteEntry) =>
     setSelected((current) => {
-      const next = new Set(current);
-      if (!next.delete(path)) next.add(path);
+      const next = new Map(current);
+      if (!next.delete(entry.path)) next.set(entry.path, entry);
       return next;
     });
 
@@ -184,46 +128,28 @@ const RemoteLibrary = ({
   };
 
   const openPath = (path: string) => void open(server, path);
-  const entries = listedEntries(listing, picker);
-  const ticked = entries.filter((entry) => selected.has(entry.path));
+  const searching = query.trim().length > 0;
+  const ticked = [...selected.values()];
   const bar = { busy, onOpen: openPath, path: listing?.path ?? null };
-  const status = (
-    <>
-      {error ? (
-        <p className="rfb-note is-error" role="status">
-          {error}
-          <StorageFullRecovery message={error} />
-        </p>
-      ) : null}
-      {download ? (
-        <div className="rfb-status" role="status">
-          <span>
-            {localizer.message("ui.remoteLibrary.downloading", {
-              fileName: download.name,
-              size: formatByteSize(download.loadedBytes),
-            })}
-          </span>
-          <button className="btn slim ghost" type="button" onClick={() => abortRef.current?.abort()}>
-            {localizer.message("ui.remoteLibrary.cancel")}
-          </button>
-        </div>
-      ) : null}
-    </>
+  const rescan = () => void scanRemoteIndex();
+  const status = <RemoteStatus download={download} error={error} onCancel={cancel} />;
+  const actions = {
+    busy,
+    disabled,
+    isKept: (entry: RemoteEntry) => keptGameId(entry) !== undefined,
+    onOpen: openPath,
+    onToggle: toggle,
+    onUse: (used: RemoteEntry[]) => use(server, used),
+    picker,
+    selected,
+    wide: !!dialog,
+  };
+  const files = searching ? (
+    <RemoteSearchResults {...actions} onClear={() => setQuery("")} query={query} />
+  ) : (
+    <RemoteFolder {...actions} entries={listedEntries(listing, picker)} listing={listing} />
   );
-  const folder = (
-    <RemoteFolder
-      busy={busy}
-      disabled={disabled}
-      entries={entries}
-      listing={listing}
-      onOpen={openPath}
-      onToggle={toggle}
-      onUse={(used) => use(server, used)}
-      picker={picker}
-      selected={selected}
-      wide={!!dialog}
-    />
-  );
+  const search = <RemoteSearchField onChange={setQuery} query={query} />;
 
   if (dialog) {
     return (
@@ -236,9 +162,13 @@ const RemoteLibrary = ({
             rootUrl={server.rootUrl}
           />
           <div className="rfb-main">
-            <Breadcrumbs {...bar} />
+            {searching ? null : <Breadcrumbs {...bar} />}
+            <div className="rfb-search-row">
+              {search}
+              {searching ? <RefreshButton busy={busy} onRefresh={rescan} /> : null}
+            </div>
             {status}
-            {folder}
+            {files}
           </div>
         </div>
         <Footer
@@ -253,9 +183,16 @@ const RemoteLibrary = ({
   }
   return (
     <section aria-busy={busy} aria-labelledby={headingId} className="rfb">
-      <CompactBar {...bar} headingId={headingId} onChangeServer={changeServer} rootUrl={server.rootUrl} />
+      <CompactBar
+        {...bar}
+        headingId={headingId}
+        onChangeServer={changeServer}
+        onRefresh={searching ? rescan : undefined}
+        rootUrl={server.rootUrl}
+      />
+      <div className="rfb-search-row">{search}</div>
       {status}
-      {folder}
+      {files}
       {ticked.length ? (
         <div className="rfb-foot">
           <button className="btn primary" disabled={busy} type="button" onClick={() => use(server, ticked)}>
@@ -269,7 +206,7 @@ const RemoteLibrary = ({
 
 /** Shows nothing until a server is set up. */
 const RemoteLibraryPanel = (props: RemoteLibraryProps) => {
-  const revision = useSyncExternalStore(subscribeRemoteServer, readRemoteServerRevision);
+  const revision = useSyncExternalStore(subscribeRemoteServer, readRemoteServerRevision, readRemoteServerRevision);
   const server = readRemoteServer();
   return server ? <RemoteLibrary key={revision} {...props} server={server} /> : null;
 };
