@@ -2819,19 +2819,17 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.footer.donate": msg({ id: "ui.footer.donate", message: "Support the project" }),
   "ui.footer.donateShort": msg({ id: "ui.footer.donateShort", message: "Support" }),
   "ui.support.promptLabel": msg({ id: "ui.support.promptLabel", message: "Support rom-weaver" }),
-  "ui.support.promptTitle": msg({ id: "ui.support.promptTitle", message: "Glad that worked." }),
+  "ui.support.promptTitle": msg({ id: "ui.support.promptTitle", message: "Did rom-weaver save you time?" }),
   "ui.support.promptDetail": msg({
     id: "ui.support.promptDetail",
-    message: "rom-weaver is free - a tip or star helps.",
+    message: "I build it in my spare time.",
   }),
   "ui.support.promptDetailShort": msg({
     id: "ui.support.promptDetailShort",
-    message: "A tip or a star helps keep it free.",
+    message: "A star helps others find it. A coffee supports my work.",
   }),
   "ui.support.star": msg({ id: "ui.support.star", message: "Star on GitHub" }),
   "ui.support.coffee": msg({ id: "ui.support.coffee", message: "Buy me a coffee" }),
-  "ui.support.coffeeShort": msg({ id: "ui.support.coffeeShort", message: "Coffee" }),
-  "ui.support.starShort": msg({ id: "ui.support.starShort", message: "Star" }),
   "ui.support.dialogSubtitle": msg({
     id: "ui.support.dialogSubtitle",
     message: "rom-weaver is free and maintained by one person. Each of these opens in a new tab.",

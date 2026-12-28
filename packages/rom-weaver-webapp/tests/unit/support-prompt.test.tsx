@@ -72,10 +72,13 @@ describe("SupportPrompt", () => {
     publish("running");
     publish("done");
     expect(prompt().hidden).toBe(false);
-    expect(screen.getByRole("link", { name: "Star" }).getAttribute("href")).toBe(
-      "https://github.com/rom-weaver/rom-weaver/",
-    );
-    expect(screen.getByRole("link", { name: "Coffee" }).getAttribute("href")).toBe("https://ko-fi.com/brandonocasey");
+    const star = screen.getByRole("link", { name: "Star on GitHub" });
+    const coffee = screen.getByRole("link", { name: "Buy me a coffee" });
+    expect(screen.getAllByRole("link")).toEqual([star, coffee]);
+    expect(star.classList.contains("primary")).toBe(true);
+    expect(coffee.classList.contains("primary")).toBe(false);
+    expect(star.getAttribute("href")).toBe("https://github.com/rom-weaver/rom-weaver/");
+    expect(coffee.getAttribute("href")).toBe("https://ko-fi.com/brandonocasey");
 
     publish("running");
     expect(prompt().hidden).toBe(true);
@@ -132,7 +135,7 @@ describe("SupportPrompt", () => {
 
   it.each([
     ["a window refocus keeps it", "Dismiss", true],
-    ["entering from the page body drops it", "Coffee", false],
+    ["entering from the page body drops it", "Buy me a coffee", false],
   ])("tracks where focus came from: %s", (_, reentry, returns) => {
     const origin = document.body.appendChild(document.createElement("button"));
     renderPrompt();
@@ -164,8 +167,8 @@ describe("SupportPrompt", () => {
 
   it.each([
     ["Don’t ask", () => screen.getByRole("button", { name: "Don’t ask" })],
-    ["following the Coffee link", () => screen.getByRole("link", { name: "Coffee" })],
-    ["following the Star link", () => screen.getByRole("link", { name: "Star" })],
+    ["following the coffee link", () => screen.getByRole("link", { name: "Buy me a coffee" })],
+    ["following the star link", () => screen.getByRole("link", { name: "Star on GitHub" })],
   ])("never returns after %s, including after a reload", async (_, control) => {
     renderPrompt();
     publish("running");

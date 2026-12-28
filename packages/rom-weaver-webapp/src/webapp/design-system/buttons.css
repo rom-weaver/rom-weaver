@@ -70,8 +70,12 @@
 /* The support prompt's phone tap targets, here for the same layer reason. */
 @media (max-width: 999px) {
   .rw-app .support-prompt-actions .btn.slim {
-    height: 44px;
+    height: auto;
+    min-height: 44px;
+    padding-inline: var(--sp-s);
     font-size: 0.86rem;
+    text-align: center;
+    white-space: normal;
   }
   .rw-app .support-prompt-actions .btn.slim.support-prompt-never {
     color: var(--ink-2);
