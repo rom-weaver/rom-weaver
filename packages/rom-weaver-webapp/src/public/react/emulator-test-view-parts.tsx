@@ -119,12 +119,26 @@ const TestNotices = ({
   );
 };
 
-const GameChecksums = ({ game }: { game: EmulatorSessionEntry }) => {
+/**
+ * The player's title row names the game, so this names it only where that row will not show. The check of the ROM
+ * bytes is too short for the name to appear and leave again.
+ */
+const GameChecksums = ({
+  checking,
+  game,
+  showStage,
+}: {
+  checking: boolean;
+  game: EmulatorSessionEntry;
+  showStage: boolean;
+}) => {
   const localizer = useUiLocalizer();
+  const showName = !(showStage || checking);
+  if (!(showName || game.checksum)) return null;
   return (
     <div className="cks emulator-player-copy">
       <div className="ckrows">
-        <ChecksumRow label="NAME" value={game.fileName} />
+        {showName ? <ChecksumRow label="NAME" value={game.fileName} /> : null}
         {game.checksum ? (
           <ChecksumRow label={game.saveIds ? localizer.message("ui.test.saveId") : "SHA-1"} value={game.checksum} />
         ) : null}

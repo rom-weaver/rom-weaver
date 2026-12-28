@@ -1475,7 +1475,7 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
             title="Play"
           >
             <div className="card emulator-player">
-              <GameChecksums game={currentGame} />
+              <GameChecksums checking={fdsChecking} game={currentGame} showStage={showStage} />
               <Msu1Controls
                 disabled={loadingGame}
                 game={currentGame}
