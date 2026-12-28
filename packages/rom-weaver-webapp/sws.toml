@@ -634,6 +634,31 @@ source = "/emulator.md"
 destination = "/rom-emulator.md"
 kind = 301
 
+[[advanced.redirects]]
+source = "/tools"
+destination = "/ppf-undo"
+kind = 301
+
+[[advanced.redirects]]
+source = "/tools/"
+destination = "/ppf-undo"
+kind = 301
+
+[[advanced.redirects]]
+source = "/tools.html"
+destination = "/ppf-undo"
+kind = 301
+
+[[advanced.redirects]]
+source = "/tools/index.html"
+destination = "/ppf-undo"
+kind = 301
+
+[[advanced.redirects]]
+source = "/tools.md"
+destination = "/ppf-undo.md"
+kind = 301
+
 # Cross-origin isolation - required for SharedArrayBuffer (wasm threads).
 # Applied to every response so it survives a TLS-terminating reverse proxy.
 [[advanced.headers]]

@@ -13,6 +13,7 @@ import {
 import { writeCloudflareHeaders } from "./headers.mjs";
 import { minifyDocumentInlineScripts } from "./minify-document-inline-scripts.mjs";
 import { rootDir } from "./paths.mjs";
+import { getChangelog } from "../version.mjs";
 import { injectPrecacheManifest } from "./precache.mjs";
 import { renderPrerenderedShells } from "./prerender-shell.mjs";
 import { writeChannelRootStaticAssets } from "./root-static-assets.mjs";
@@ -69,6 +70,8 @@ const stampServiceWorkerBuildInfo = async (swPath, buildInfo) => {
 export const stampChannel = async ({ buildInfo, channel, channelLabel, distDir, siteOrigin, templatesDir }) => {
   const readTemplate = (name) => fs.readFileSync(path.join(templatesDir, name), "utf8");
   const routePreloadLinks = new Map(Object.entries(JSON.parse(readTemplate(TEMPLATE.routePreloadLinks))));
+  const releaseVersion = releaseVersionForChannel(channel, buildInfo.version);
+  const changelog = getChangelog(50, releaseVersion);
   writeChannelRootStaticAssets(distDir, {
     channel,
     channelLabel,
@@ -78,12 +81,13 @@ export const stampChannel = async ({ buildInfo, channel, channelLabel, distDir, 
   writeChannelPages(distDir, {
     channel,
     channelLabel,
+    changelog,
     indexHtml: applyChannelIdentity(readTemplate(TEMPLATE.index), { channel, channelLabel }),
-    prerenderedShells: await renderPrerenderedShells({ buildInfo, channel, channelLabel }),
+    prerenderedShells: await renderPrerenderedShells({ buildInfo, channel, channelLabel, changelog }),
     routePreloadLinks,
     siteOrigin,
   });
-  writeChangelog(distDir, releaseVersionForChannel(channel, buildInfo.version));
+  writeChangelog(distDir, releaseVersion, changelog);
   minifyDocumentInlineScripts(distDir);
   writeCloudflareHeaders(distDir, channel);
   fs.writeFileSync(path.join(distDir, BUILD_INFO_SCRIPT_NAME), buildInfoScript({ buildInfo, channel, channelLabel }));

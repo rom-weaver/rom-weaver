@@ -33,7 +33,21 @@ const findGraphEntity = (html: string, type: string) =>
 describe("createDocsRouteHtml", () => {
   it("stamps the route's article and breadcrumb structured data into the shell", () => {
     const html = createDocsRouteHtml(SHELL, route(), "prod", "");
-    expect(findGraphEntity(html, "TechArticle")).toMatchObject({ "@type": "TechArticle", headline: "FAQ" });
+    expect(findGraphEntity(html, "TechArticle")).toMatchObject({
+      "@type": "TechArticle",
+      headline: "FAQ",
+      image: "https://rom-weaver.com/social/docs-faq.png",
+      mainEntityOfPage: { "@type": "WebPage", "@id": "https://rom-weaver.com/docs/faq" },
+      publisher: { "@id": "https://rom-weaver.com/#organization" },
+    });
+    expect(findGraphEntity(html, "Organization")).toEqual({
+      "@type": "Organization",
+      "@id": "https://rom-weaver.com/#organization",
+      logo: "https://rom-weaver.com/icon-512.png",
+      name: "rom-weaver",
+      sameAs: ["https://github.com/rom-weaver/rom-weaver", "https://www.npmjs.com/package/rom-weaver"],
+      url: "https://rom-weaver.com/",
+    });
     expect(findGraphEntity(html, "BreadcrumbList")).toEqual({
       "@type": "BreadcrumbList",
       itemListElement: [
@@ -43,7 +57,52 @@ describe("createDocsRouteHtml", () => {
       ],
     });
     const hubHtml = createDocsRouteHtml(SHELL, route({ slug: "docs", title: "Documentation" }), "prod", "");
+    expect(findGraphEntity(hubHtml, "CollectionPage")).toMatchObject({ "@type": "CollectionPage" });
     expect(findGraphEntity(hubHtml, "BreadcrumbList").itemListElement).toHaveLength(2);
+    const legalHtml = createDocsRouteHtml(SHELL, route({ slug: "docs/privacy", title: "Privacy" }), "prod", "");
+    expect(findGraphEntity(legalHtml, "WebPage")).toMatchObject({ "@type": "WebPage" });
+  });
+
+  it("uses the shared social preview image for Notices", () => {
+    const html = createDocsRouteHtml(SHELL, route({ slug: "docs/notices", title: "Notices" }), "prod", "");
+    expect(findGraphEntity(html, "WebPage").image).toBe("https://rom-weaver.com/social-preview.png");
+  });
+
+  it("emits Open Graph locale tags and localized breadcrumbs for translations", () => {
+    const english = createDocsRouteHtml(SHELL, route({ slug: "docs/extract-chd", title: "Extract CHD" }), "prod", "");
+    expect(english).toContain('<meta property="og:locale" content="en_US" />');
+    for (const locale of ["pt_BR", "es_ES", "id_ID"]) {
+      expect(english).toContain(`<meta property="og:locale:alternate" content="${locale}" />`);
+    }
+    expect(english).not.toContain('content="en_US" />\n  <meta property="og:locale:alternate"');
+
+    for (const [locale, ogLocale, breadcrumb] of [
+      ["es", "es_ES", "Documentación"],
+      ["pt-BR", "pt_BR", "Documentação"],
+      ["id", "id_ID", "Dokumentasi"],
+      ["de", "de_DE", "Dokumentation"],
+    ] as const) {
+      const html = createDocsRouteHtml(
+        SHELL,
+        route({ locale, slug: `docs/${locale}/extract-chd`, title: "Extract CHD" }),
+        "prod",
+        "",
+      );
+      expect(html).toContain(`<meta property="og:locale" content="${ogLocale}" />`);
+      const breadcrumbEntity = findGraphEntity(html, "BreadcrumbList");
+      expect(breadcrumbEntity.itemListElement[1]).toEqual({
+        "@type": "ListItem",
+        item: "https://rom-weaver.com/docs",
+        name: breadcrumb,
+        position: 2,
+      });
+    }
+  });
+
+  it("publishes the modification time in article metadata when known", () => {
+    const html = createDocsRouteHtml(SHELL, route(), "prod", "", "2026-10-01T12:00:00.000Z");
+    expect(html).toContain('<meta property="article:modified_time" content="2026-10-01T12:00:00.000Z" />');
+    expect(createDocsRouteHtml(SHELL, route(), "prod", "", null)).not.toContain("article:modified_time");
   });
 
   it("points the Markdown alternate at the app root through the page base", () => {

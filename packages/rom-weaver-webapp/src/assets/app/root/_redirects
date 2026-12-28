@@ -161,3 +161,8 @@
 /emulator.html /rom-emulator 301
 /emulator/index.html /rom-emulator 301
 /emulator.md /rom-emulator.md 301
+/tools /ppf-undo 301
+/tools/ /ppf-undo 301
+/tools.html /ppf-undo 301
+/tools/index.html /ppf-undo 301
+/tools.md /ppf-undo.md 301

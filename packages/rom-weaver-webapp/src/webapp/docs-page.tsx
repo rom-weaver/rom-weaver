@@ -749,6 +749,7 @@ const DocsPage = ({
               className="docs-article"
               key={route.slug}
               lang={route.locale}
+              translate="yes"
               data-markdown-source={route.source}
               data-page-turn={pageTurned ? "true" : undefined}
             >

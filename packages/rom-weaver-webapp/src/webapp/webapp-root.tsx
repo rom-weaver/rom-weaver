@@ -141,6 +141,7 @@ import {
 import {
   activeWorkflowEntry,
   createSocialImageMetadata,
+  WHATS_NEW_ROUTE,
   WORKFLOW_ENTRY_ROUTES,
   WORKFLOW_SEO_ROUTES,
   withChannelBadge,
@@ -347,12 +348,8 @@ const logger = createLogger("webapp-root");
 
 const syncWorkflowSeoMetadata = (view: WebappView, workflowEntry: WebappRootProps["workflowEntry"]) => {
   if (view === "docs") return;
-  if (view === "whats-new") {
-    document.title = withChannelBadge("What's new | rom-weaver", CHANNEL_BADGE);
-    return;
-  }
   let route: { title: string; description: string; slug: string } | undefined =
-    WORKFLOW_SEO_ROUTES[view as keyof typeof WORKFLOW_SEO_ROUTES];
+    view === "whats-new" ? WHATS_NEW_ROUTE : WORKFLOW_SEO_ROUTES[view as keyof typeof WORKFLOW_SEO_ROUTES];
   const entry = activeWorkflowEntry(view, workflowEntry);
   if (entry) route = WORKFLOW_ENTRY_ROUTES[entry];
   if (!route) {

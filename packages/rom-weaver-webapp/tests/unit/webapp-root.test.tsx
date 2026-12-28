@@ -2,7 +2,13 @@
 import http from "node:http";
 import { CHANNEL_BADGE } from "../../src/webapp/build-channel.ts";
 import { APP_VERSION } from "../../src/webapp/build-version.ts";
-import { WORKFLOW_ENTRY_ROUTES, WORKFLOW_SEO_ROUTES, withChannelBadge } from "../../src/webapp/workflow-seo.mjs";
+import {
+  createSocialImageMetadata,
+  WHATS_NEW_ROUTE,
+  WORKFLOW_ENTRY_ROUTES,
+  WORKFLOW_SEO_ROUTES,
+  withChannelBadge,
+} from "../../src/webapp/workflow-seo.mjs";
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { DOC_PAGE_LOADERS } from "virtual:rom-weaver-docs";
@@ -1277,6 +1283,49 @@ describe("page metadata per view", () => {
     } finally {
       canonical.remove();
       description.remove();
+    }
+  });
+
+  it("updates canonical and social metadata when soft-navigating to What's new", async () => {
+    const title = withChannelBadge(WHATS_NEW_ROUTE.title, CHANNEL_BADGE);
+    const canonical = document.createElement("link");
+    canonical.rel = "canonical";
+    const metaElements = new Map<string, HTMLMetaElement>();
+    const addMeta = (attribute: string, name: string) => {
+      const meta = document.createElement("meta");
+      meta.setAttribute(attribute, name);
+      document.head.append(meta);
+      metaElements.set(`${attribute}:${name}`, meta);
+      return meta;
+    };
+    for (const name of ["description", "twitter:title", "twitter:description"]) addMeta("name", name);
+    for (const name of ["og:title", "og:description", "og:type", "og:url"]) addMeta("property", name);
+    for (const [attribute, name] of createSocialImageMetadata(WHATS_NEW_ROUTE.slug, title)) addMeta(attribute, name);
+    document.head.append(canonical);
+    await preloadWorkflowRoute("whats-new");
+    try {
+      const root = await renderRoot({ currentView: "patcher" });
+      expect(canonical.href).toBe("https://rom-weaver.com/apply-rom-patches");
+      root.rerenderOnView("whats-new");
+      await waitFor(() => expect(document.title).toBe(title));
+
+      expect(canonical.href).toBe("https://rom-weaver.com/whats-new");
+      expect(metaElements.get("name:description")?.content).toBe(WHATS_NEW_ROUTE.description);
+      expect(metaElements.get("property:og:type")?.content).toBe("website");
+      expect(metaElements.get("property:og:url")?.content).toBe("https://rom-weaver.com/whats-new");
+      expect(metaElements.get("property:og:title")?.content).toBe(title);
+      expect(metaElements.get("property:og:description")?.content).toBe(WHATS_NEW_ROUTE.description);
+      expect(metaElements.get("name:twitter:title")?.content).toBe(title);
+      expect(metaElements.get("name:twitter:description")?.content).toBe(WHATS_NEW_ROUTE.description);
+      expect(metaElements.get("property:og:image")?.content).toBe("https://rom-weaver.com/social/whats-new.png");
+      expect(metaElements.get("property:og:image:width")?.content).toBe("1200");
+      expect(metaElements.get("property:og:image:height")?.content).toBe("630");
+      expect(metaElements.get("property:og:image:alt")?.content).toBe(title);
+      expect(metaElements.get("name:twitter:image")?.content).toBe("https://rom-weaver.com/social/whats-new.png");
+      expect(metaElements.get("name:twitter:image:alt")?.content).toBe(title);
+    } finally {
+      canonical.remove();
+      for (const meta of metaElements.values()) meta.remove();
     }
   });
 

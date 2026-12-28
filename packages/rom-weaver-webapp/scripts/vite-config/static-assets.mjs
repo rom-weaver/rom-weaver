@@ -31,11 +31,11 @@ import {
   createNotFoundHtml,
   createRobotsSource,
   createSitemapSource,
+  createWhatsNewRouteHtml,
   createWorkflowRouteHtml,
   createWorkflowMarkdown,
   injectLdJson,
   makeNoindexRoute,
-  createPageRouteHtml,
   readDocLastmods,
 } from "./seo-html.mjs";
 
@@ -96,7 +96,7 @@ export const writeWebappStaticAssets = () => {
 /** Writes one channel's route documents, Markdown exports, robots.txt, prod-only sitemap, API catalog and openapi.json. */
 export const writeChannelPages = (
   distDir,
-  { channel, channelLabel, indexHtml, prerenderedShells, routePreloadLinks, siteOrigin },
+  { channel, channelLabel, changelog, indexHtml, prerenderedShells, routePreloadLinks, siteOrigin },
 ) => {
   // `indexHtml` is the built index.html with the channel identity applied and an empty mount point.
   if (!indexHtml.includes(PRERENDER_MOUNT_POINT))
@@ -233,7 +233,7 @@ export const writeChannelPages = (
     WORKFLOW_SEO_ROUTES["save-editor"],
   );
   const whatsNewHtml = withRoutePreloadLinks(
-    createPageRouteHtml(withShell("whats-new"), WHATS_NEW_ROUTE, channel, channelLabel),
+    createWhatsNewRouteHtml(withShell("whats-new"), WHATS_NEW_ROUTE, channel, channelLabel, changelog),
     routePreloadLinks.get("whats-new"),
   );
   const docLastmods = readDocLastmods();
@@ -287,8 +287,6 @@ export const writeChannelPages = (
         channelLabel,
       ),
     ]),
-    // The old /tools/ URL stays reachable; it canonicalizes to /ppf-undo.
-    ["tools", makeNoindexRoute(ppfUndoHtml, { slug: "ppf-undo" })],
   ]) {
     const routeDir = path.join(distDir, slug);
     fs.mkdirSync(routeDir, { recursive: true });
