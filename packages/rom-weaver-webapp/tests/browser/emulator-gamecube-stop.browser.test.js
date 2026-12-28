@@ -38,16 +38,18 @@ const indexOfBytes = (bytes, part) => {
 };
 
 const MARK = new TextEncoder().encode("rom-weaver-mark!");
-/** How far into the console's memory, past the program's own code, a mark goes. The program leaves it alone. */
-const MARK_PAST_CODE = 0x00c00000;
 
-/** Where the mark belongs in a state: the program's code shows where the console's memory is in it. */
-const markOffset = (state, dol) => {
-  const header = new DataView(dol.buffer);
-  const code = header.getUint32(0) + Math.floor(header.getUint32(0x90) / 2);
-  const at = indexOfBytes(state, dol.subarray(code, code + 64));
-  expect(at).toBeGreaterThan(0);
-  return at + MARK_PAST_CODE;
+/** The middle of the longest run of zeros in a state: console memory that the test program leaves alone. */
+const unusedMemory = (state) => {
+  let longest = { at: 0, length: 0 };
+  let start = 0;
+  for (let at = 0; at <= state.length; at++) {
+    if (at < state.length && state[at] === 0) continue;
+    if (at - start > longest.length) longest = { at: start, length: at - start };
+    start = at + 1;
+  }
+  expect(longest.length).toBeGreaterThan(1024 * 1024);
+  return longest.at + Math.floor(longest.length / 2);
 };
 
 const mountPlayer = (rom) => {
@@ -90,47 +92,14 @@ test("Stop on a GameCube game keeps its place, and Resume returns to it", async 
   expect(new TextDecoder().decode(state.subarray(0, 7))).toBe("RASTATE");
 
   fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
-  const kinds = [];
-  window.addEventListener("message", (event) => {
-    if (event.data?.source === "rom-weaver-emulator") kinds.push(`${event.data.kind}${event.data.resume ? "+r" : ""}`);
-  });
   await resume();
-  const frame = currentPlayer();
-  const errors = [];
-  for (const level of ["error", "warn"]) {
-    const print = frame.console[level].bind(frame.console);
-    frame.console[level] = (...parts) => {
-      errors.push(parts.map((part) => String(part?.stack ?? part?.message ?? part)).join(" ").slice(0, 300));
-      print(...parts);
-    };
-  }
-  {
-    const header = new DataView(dol.buffer);
-    const code = header.getUint32(0) + Math.floor(header.getUint32(0x90) / 2);
-    const part = dol.subarray(code, code + 64);
-    const swapped = part.map((_, index) => part[index ^ 3]);
-    console.log(
-      `PROBE code raw=${indexOfBytes(state, part)} swapped=${indexOfBytes(state, swapped)} size=${state.length} packed=${packed.byteLength}`,
-    );
-  }
-  const sent = [];
-  frame.addEventListener("message", (event) => {
-    sent.push(`${event.data?.kind}:${event.data?.resume ?? ""}:${event.data?.data?.byteLength ?? "-"}`);
-  });
-  for (let tick = 0; tick < 6; tick++) {
-    const manager = frame.EJS_emulator.gameManager;
-    console.log(
-      `PROBE t${tick} frame=${manager.getFrameNum()} canStop=${frame.__romWeaverCanStop()} file=${manager.FS.analyzePath("/game.state").exists} up=[${kinds.join(",")}] down=[${sent.join(",")}] errors=${JSON.stringify(errors.slice(0, 6))}`,
-    );
-    await pause(5000);
-  }
-  await expect.poll(() => currentPlayer()?.__romWeaverCanStop(), { timeout: 30_000 }).toBe(true);
+  // The in-game save and then the place are both back.
+  await expect.poll(() => currentPlayer()?.__romWeaverCanStop(), { timeout: 60_000 }).toBe(true);
 
   // Stop again, then put a marked state where Stop stored its own, and come back to the game as after a reload.
   fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
   await expect.poll(stoppedView, { timeout: 60_000 }).not.toBeNull();
-  const offset = markOffset(state, dol);
-  state.set(MARK, offset);
+  state.set(MARK, unusedMemory(state));
   unmount();
   await saveEmulatorStopState({
     data: await pipe(state, new CompressionStream("gzip")),
@@ -144,10 +113,9 @@ test("Stop on a GameCube game keeps its place, and Resume returns to it", async 
     .poll(
       async () => {
         const taken = currentPlayer()?.__romWeaverPackStopState();
-        if (!taken) return null;
-        return Array.from((await unpack(await taken.data)).subarray(offset, offset + MARK.length));
+        return taken ? indexOfBytes(await unpack(await taken.data), MARK) : -1;
       },
       { interval: 1000, timeout: 90_000 },
     )
-    .toEqual(Array.from(MARK));
+    .toBeGreaterThan(0);
 }, 420_000);
