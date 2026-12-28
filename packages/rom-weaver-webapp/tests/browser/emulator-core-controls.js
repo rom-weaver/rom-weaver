@@ -10,6 +10,18 @@ import { deleteEmulatorSave } from "../../src/storage/browser/emulator-saves.ts"
 // Each bundled core runs a made-up program, then takes the app's frame rate switch and its Stop button. The cores
 // are spread over several test files, so no file holds up one CI shard.
 
+/** Without the app's CSS the player's dialog is hidden, which would leave the core a canvas with no size. */
+export const showPlayer = () => {
+  const style = document.createElement("style");
+  style.textContent =
+    "dialog.emulator-fullscreen-dialog{display:block!important;position:static!important}" +
+    ".emulator-player-frame{width:640px;height:480px}.emulator-player-frame iframe{width:100%;height:100%}";
+  document.head.append(style);
+  return () => style.remove();
+};
+
+beforeEach(showPlayer);
+
 beforeEach(() => {
   const { dataset } = document.documentElement;
   const before = dataset.alphaToolsEnabled;
@@ -31,26 +43,6 @@ afterEach(async () => {
 const currentPlayer = () => document.querySelector("#emulator-test-player iframe")?.contentWindow;
 const button = (name) => screen.getByRole("button", { hidden: true, name });
 
-/** The canvas as it is shown, to see whether the core drew its frame rate on it. */
-const readPicture = (player) =>
-  new Promise((resolve) => {
-    player.requestAnimationFrame(() => {
-      const { canvas } = player.EJS_emulator.frontend;
-      const copy = document.createElement("canvas");
-      copy.width = canvas.width;
-      copy.height = canvas.height;
-      const context = copy.getContext("2d");
-      context.drawImage(canvas, 0, 0);
-      resolve(context.getImageData(0, 0, copy.width, copy.height).data);
-    });
-  });
-
-const changedPixels = (before, after) => {
-  let changed = 0;
-  for (let index = 0; index < after.length; index += 4) if (after[index] !== before[index]) changed += 1;
-  return changed;
-};
-
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const testCoreControls = (cases, bootTimeoutMs) =>
@@ -71,7 +63,7 @@ export const testCoreControls = (cases, bootTimeoutMs) =>
       const emulator = player.EJS_emulator;
       await pause(3000);
       const hasStates = emulator.gameManager.supportsStates();
-      const without = core === PS2_CORE ? undefined : await readPicture(player);
+      expect(emulator.frontend.canvas.width).toBeGreaterThan(0);
 
       await expect.poll(() => button("Menu").disabled, { timeout: 10_000 }).toBe(false);
       fireEvent.click(button("Menu"));
@@ -89,16 +81,12 @@ export const testCoreControls = (cases, bootTimeoutMs) =>
         await expect
           .poll(() => player.document.getElementById("game").textContent, { timeout: 15_000 })
           .toMatch(/FPS: \d+\.\d/);
-      } else {
-        console.log(`[core-controls] ${core}: ${changedPixels(without, await readPicture(player))} pixels changed`);
       }
 
       fireEvent.click(button("Stop"));
       await expect.poll(() => document.querySelector(".emulator-stopped"), { timeout: 30_000 }).not.toBeNull();
-      const stoppedText = document.querySelector(".emulator-stopped").textContent;
-      console.log(`[core-controls] ${core}: states ${hasStates}, stopped view "${stoppedText}"`);
       expect(screen.queryByRole("button", { hidden: true, name: "Resume" }) !== null).toBe(hasStates);
       expect(currentPlayer()).toBeFalsy();
     },
-    bootTimeoutMs + 60_000,
+    bootTimeoutMs + 45_000,
   );
