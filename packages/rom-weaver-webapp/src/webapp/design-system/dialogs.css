@@ -1216,7 +1216,7 @@
 }
 /* Identify: the files named after the game, each with its own Open button. */
 .rw-app .rfb-game {
-  margin-block-start: var(--sp-m);
+  margin-block: var(--sp-m);
 }
 .rw-app .rfb-game li + li {
   border-block-start: 1px solid var(--seam-soft);
