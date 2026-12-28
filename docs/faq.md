@@ -191,7 +191,9 @@ Your ROM is not the exact file the patch was made for. The usual causes are the 
 
 ### Can I compress or extract without a patch?
 
-[Extract files in the browser](how-to/extract-files-browser.md) or [compress a ROM in the browser](how-to/convert-roms-browser.md). For disc formats, see [RVZ to ISO](how-to/convert-rvz-to-iso-browser.md), [CHD to ISO, BIN/CUE, or GDI](how-to/extract-chd-browser.md), [WBFS, GCZ, WIA, or CISO to ISO](how-to/convert-wbfs-to-iso-browser.md), [CSO or ZSO to ISO](how-to/convert-cso-to-iso-browser.md), [ECM to BIN](how-to/convert-ecm-to-bin-browser.md), and [extract a PS1 PBP](how-to/extract-pbp-browser.md). For terminal workflows, use [CLI archive commands](how-to/work-with-archives.md).
+[Extract files in the browser](how-to/extract-files-browser.md) or [compress a ROM in the browser](how-to/convert-roms-browser.md). For disc formats, see [RVZ to ISO](how-to/convert-rvz-to-iso-browser.md) and [CHD to ISO, BIN/CUE, or GDI](how-to/extract-chd-browser.md). See [WBFS, GCZ, WIA, or CISO to ISO](how-to/convert-wbfs-to-iso-browser.md) and [CSO or ZSO to ISO](how-to/convert-cso-to-iso-browser.md). See [ECM to BIN](how-to/convert-ecm-to-bin-browser.md) and [extract a PS1 PBP](how-to/extract-pbp-browser.md).
+
+For terminal workflows, use [CLI archive commands](how-to/work-with-archives.md).
 
 ### How do I merge or split BIN/CUE files?
 
