@@ -15,6 +15,7 @@ import {
   ROM_WEAVER_CREATE_CONTAINER_FORMATS,
 } from "../../wasm/generated/rom-weaver-format-metadata.ts";
 import { chdModeFromMetadata } from "../input/rom-specific-file-utils.ts";
+import { isPbpCueText } from "./pbp-input.ts";
 import { parseCompressionCodecEntry } from "./codec-parser.ts";
 import {
   COMPRESSION_DEFAULTS,
@@ -149,17 +150,6 @@ const OutputCompressionManager = (() => {
   // An Xbox XISO has no useful CHD form, so CHD is neither offered nor picked for it.
   const _isXboxSource = (source: CompressionSource | null | undefined) =>
     isXboxSource(source?.metadata?.platform, source ? _getFileName(source) : "");
-  const _isPbpCueText = (cueText: string): boolean => {
-    if (/^\s*REM\s+HIGH-DENSITY AREA\b/im.test(cueText)) return false;
-    const trackModes = [...cueText.matchAll(/^\s*TRACK\s+\d+\s+(\S+)/gim)].map((match) =>
-      String(match[1] || "").toUpperCase(),
-    );
-    return (
-      trackModes.length > 0 &&
-      trackModes[0] === "MODE2/2352" &&
-      trackModes.every((mode) => mode === "MODE2/2352" || mode === "AUDIO")
-    );
-  };
   const getPbpPlatform = (source: CompressionSource | null | undefined): string =>
     String(source?.metadata?.platform || "").trim();
   const isPbpPlatformAllowed = (platform: string): boolean => platform === "" || platform === "Sony PlayStation";
@@ -176,7 +166,7 @@ const OutputCompressionManager = (() => {
     if (source.metadata?.format?.toUpperCase() === "GD-ROM") return false;
     const extension = _getExtension(source);
     if (extension === "bin") return isPlayStationPbpBin(source, platform);
-    return extension === "cue" && _isPbpCueText(String(source.metadata?.cueText || ""));
+    return extension === "cue" && isPbpCueText(String(source.metadata?.cueText || ""));
   };
   // Engine-recommended rom-specific container (chd/rvz/z3ds) from the ingest identity pass.
   // Content-detected in Rust (works on a bare `.iso`), so it is authoritative and wins over the

@@ -11,9 +11,9 @@ use rom_weaver_checksum::{
     DETECT_PREFIX_BYTES, detect_disc_game_code, detect_rom_identity, platform_detection::platform,
 };
 use rom_weaver_core::{
-    DiscSheetKind, ERROR_CODE_DISC_NOT_PS1, IoOp, IoResultExt, detect_disc_sheet,
-    enumerate_disc_sheet_refs, parallel_heap_reserve, paths_refer_to_same_file,
-    reserve_parallel_heap,
+    CreateInputOverride, CreateInputSource, DiscSheetKind, ERROR_CODE_DISC_NOT_PS1, IoOp,
+    IoResultExt, detect_disc_sheet, enumerate_disc_sheet_refs, parallel_heap_reserve,
+    paths_refer_to_same_file, reserve_parallel_heap,
 };
 use tracing::{debug, trace};
 
@@ -83,13 +83,44 @@ struct PbpDiscPlan {
 }
 
 #[derive(Clone, Debug)]
+enum PbpTrackSource {
+    File(PathBuf),
+    Memory(Arc<[u8]>),
+}
+
+#[derive(Clone, Debug)]
 struct PbpTrackSpan {
-    file_path: PathBuf,
+    source: PbpTrackSource,
     file_offset_bytes: u64,
     frames: u32,
     pregap_zero_frames: u32,
     postgap_zero_frames: u32,
     swap_audio_for_pbp: bool,
+}
+
+fn read_source_bytes(source: &PbpTrackSource, offset: u64, len: usize) -> Result<Vec<u8>> {
+    match source {
+        PbpTrackSource::File(path) => {
+            let mut file = File::open(path).io_op(IoOp::Open, path)?;
+            file.seek(SeekFrom::Start(offset))?;
+            let mut bytes = vec![0u8; len];
+            file.read_exact(&mut bytes)?;
+            Ok(bytes)
+        }
+        PbpTrackSource::Memory(bytes) => {
+            let start = usize::try_from(offset).map_err(|_| {
+                RomWeaverError::Validation("pbp track source offset overflowed".into())
+            })?;
+            let end = start.checked_add(len).ok_or_else(|| {
+                RomWeaverError::Validation("pbp track source range overflowed".into())
+            })?;
+            bytes.get(start..end).map(<[u8]>::to_vec).ok_or_else(|| {
+                RomWeaverError::Validation(
+                    "pbp track override ended before its planned sector range".into(),
+                )
+            })
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -175,8 +206,8 @@ struct DiscSectorStream {
 #[derive(Clone, Debug)]
 enum SectorSegment {
     Zeros(usize),
-    File {
-        path: PathBuf,
+    Source {
+        source: PbpTrackSource,
         offset: u64,
         len: usize,
         swap_audio: bool,
@@ -193,8 +224,8 @@ impl DiscSectorStream {
                 ));
             }
             if track.frames > 0 {
-                segments.push(SectorSegment::File {
-                    path: track.file_path.clone(),
+                segments.push(SectorSegment::Source {
+                    source: track.source.clone(),
                     offset: track.file_offset_bytes,
                     len: track.frames as usize * SECTOR_BYTES,
                     swap_audio: track.swap_audio_for_pbp,
@@ -246,15 +277,14 @@ impl DiscSectorStream {
             SectorSegment::Zeros(_) => {
                 dst[..take].fill(0);
             }
-            SectorSegment::File {
-                path,
+            SectorSegment::Source {
+                source,
                 offset,
                 len,
                 swap_audio,
             } => {
                 let consumed = (len - self.segment_remaining) as u64;
-                let file = self.file_for(&path, offset + consumed)?;
-                file.read_exact(&mut dst[..take])?;
+                self.read_source_segment(&source, offset + consumed, &mut dst[..take])?;
                 if swap_audio {
                     swap_pcm_16bit(&mut dst[..take]);
                 }
@@ -262,6 +292,36 @@ impl DiscSectorStream {
         }
         self.segment_remaining -= take;
         Ok(take)
+    }
+
+    fn read_source_segment(
+        &mut self,
+        source: &PbpTrackSource,
+        offset: u64,
+        dst: &mut [u8],
+    ) -> Result<()> {
+        match source {
+            PbpTrackSource::File(path) => {
+                let file = self.file_for(path, offset)?;
+                file.read_exact(dst)?;
+                Ok(())
+            }
+            PbpTrackSource::Memory(bytes) => {
+                let start = usize::try_from(offset).map_err(|_| {
+                    RomWeaverError::Validation("pbp track source offset overflowed".into())
+                })?;
+                let end = start.checked_add(dst.len()).ok_or_else(|| {
+                    RomWeaverError::Validation("pbp track source range overflowed".into())
+                })?;
+                let slice = bytes.get(start..end).ok_or_else(|| {
+                    RomWeaverError::Validation(
+                        "pbp track override ended before its planned sector range".into(),
+                    )
+                })?;
+                dst.copy_from_slice(slice);
+                Ok(())
+            }
+        }
     }
 
     fn file_for(&mut self, path: &Path, offset: u64) -> Result<&mut File> {
@@ -289,7 +349,7 @@ impl DiscSectorStream {
 impl SectorSegment {
     fn len(&self) -> usize {
         match self {
-            Self::Zeros(len) | Self::File { len, .. } => *len,
+            Self::Zeros(len) | Self::Source { len, .. } => *len,
         }
     }
 }
@@ -574,10 +634,7 @@ fn validate_ps1_track_prefix(
             "is too small to hold an ISO 9660 volume descriptor at sector 16",
         ));
     }
-    let mut prefix = vec![0u8; read_len];
-    let mut file = File::open(&track1.file_path).io_op(IoOp::Open, &track1.file_path)?;
-    file.seek(SeekFrom::Start(track1.file_offset_bytes))?;
-    file.read_exact(&mut prefix)?;
+    let prefix = read_source_bytes(&track1.source, track1.file_offset_bytes, read_len)?;
 
     if prefix[..12] != RAW_SECTOR_SYNC || prefix[15] != MODE2_SECTOR_MODE {
         return Err(not_ps1_error(
@@ -612,13 +669,20 @@ fn validate_ps1_track_prefix(
         ));
     }
     let identity = detect_rom_identity(&prefix, track1_bytes, Some(".bin"));
-    if let Some(detected) = identity.platform
-        && detected != platform::PS1
-    {
-        return Err(not_ps1_error(
-            input,
-            &format!("is a {detected} disc, not a PlayStation 1 disc"),
-        ));
+    match identity.platform {
+        Some(platform::PS1) => {}
+        Some(detected) => {
+            return Err(not_ps1_error(
+                input,
+                &format!("is a {detected} disc, not a PlayStation 1 disc"),
+            ));
+        }
+        None => {
+            return Err(not_ps1_error(
+                input,
+                "is not identified as a PlayStation 1 disc",
+            ));
+        }
     }
     Ok(parse_disc_id_bytes(detect_disc_game_code(&prefix)))
 }
@@ -640,6 +704,72 @@ fn check_cue_missing_tracks(cue_path: &Path) -> Result<()> {
         )));
     }
     Ok(())
+}
+
+struct PlannedCueTrack {
+    span: PbpTrackSpan,
+    toc: PbpTocEntry,
+    next_frame: u32,
+}
+
+fn plan_cue_track(
+    cue_path: &Path,
+    track: &DiscTrack,
+    index: usize,
+    current_frame: u32,
+) -> Result<PlannedCueTrack> {
+    let track_type = match (index, track.mode) {
+        (0, DiscTrackMode::Mode2Raw) => TRACK_TYPE_MODE2_RAW,
+        (_, DiscTrackMode::Audio) if index > 0 => TRACK_TYPE_AUDIO,
+        _ => {
+            return Err(not_ps1_error(
+                cue_path,
+                &format!(
+                    "uses unsupported track {} mode {:?}; track 1 must be MODE2/2352 and later tracks AUDIO",
+                    track.number, track.mode
+                ),
+            ));
+        }
+    };
+    if index == 0 && track.pregap_frames > 0 {
+        return Err(RomWeaverError::Validation(format!(
+            "cue `{}` track 1 has a pregap; track 1 must start at sector 00:00:00",
+            cue_path.display()
+        )));
+    }
+    let pregap_zero_frames = if track.pregap_has_data {
+        0
+    } else {
+        track.pregap_frames
+    };
+    let index01_frames = current_frame
+        .checked_add(track.pregap_frames)
+        .ok_or_else(|| RomWeaverError::Validation("pbp track frame offset overflowed".into()))?;
+    let track_total_frames = pregap_zero_frames
+        .checked_add(track.frames)
+        .and_then(|value| value.checked_add(track.postgap_frames))
+        .ok_or_else(|| RomWeaverError::Validation("pbp disc sector count overflowed".into()))?;
+    let next_frame = current_frame
+        .checked_add(track_total_frames)
+        .ok_or_else(|| RomWeaverError::Validation("pbp disc sector count overflowed".into()))?;
+    Ok(PlannedCueTrack {
+        span: PbpTrackSpan {
+            source: PbpTrackSource::File(track.file_path.clone()),
+            file_offset_bytes: track.file_offset_bytes,
+            frames: track.frames,
+            pregap_zero_frames,
+            postgap_zero_frames: track.postgap_frames,
+            // CHD swaps little-endian BINARY/WAVE to big-endian; PBP keeps little-endian, so only
+            // big-endian MOTOROLA (`swap_audio_on_read == false`) needs byte swapping.
+            swap_audio_for_pbp: track.mode == DiscTrackMode::Audio && !track.swap_audio_on_read,
+        },
+        toc: PbpTocEntry {
+            track_type,
+            track_number: track.number as u8,
+            index01_frames,
+        },
+        next_frame,
+    })
 }
 
 fn convert_cue_tracks(
@@ -665,57 +795,10 @@ fn convert_cue_tracks(
                 track.number
             )));
         }
-        let track_type = match track.mode {
-            DiscTrackMode::Mode2Raw => TRACK_TYPE_MODE2_RAW,
-            DiscTrackMode::Audio if index > 0 => TRACK_TYPE_AUDIO,
-            _ => {
-                return Err(not_ps1_error(
-                    cue_path,
-                    &format!(
-                        "uses unsupported track {} mode {:?}",
-                        track.number, track.mode
-                    ),
-                ));
-            }
-        };
-        if index == 0 && track.pregap_frames > 0 {
-            return Err(RomWeaverError::Validation(format!(
-                "cue `{}` track 1 has a pregap; track 1 must start at sector 00:00:00",
-                cue_path.display()
-            )));
-        }
-        let pregap_zero_frames = if track.pregap_has_data {
-            0
-        } else {
-            track.pregap_frames
-        };
-        let index01_frames = current_frame
-            .checked_add(track.pregap_frames)
-            .ok_or_else(|| {
-                RomWeaverError::Validation("pbp track frame offset overflowed".into())
-            })?;
-        let track_total_frames = pregap_zero_frames
-            .checked_add(track.frames)
-            .and_then(|value| value.checked_add(track.postgap_frames))
-            .ok_or_else(|| RomWeaverError::Validation("pbp disc sector count overflowed".into()))?;
-        current_frame = current_frame
-            .checked_add(track_total_frames)
-            .ok_or_else(|| RomWeaverError::Validation("pbp disc sector count overflowed".into()))?;
-        spans.push(PbpTrackSpan {
-            file_path: track.file_path.clone(),
-            file_offset_bytes: track.file_offset_bytes,
-            frames: track.frames,
-            pregap_zero_frames,
-            postgap_zero_frames: track.postgap_frames,
-            // CHD swaps little-endian BINARY/WAVE to big-endian; PBP keeps little-endian, so only
-            // big-endian MOTOROLA (`swap_audio_on_read == false`) needs byte swapping.
-            swap_audio_for_pbp: track.mode == DiscTrackMode::Audio && !track.swap_audio_on_read,
-        });
-        toc.push(PbpTocEntry {
-            track_type,
-            track_number: track.number as u8,
-            index01_frames,
-        });
+        let planned = plan_cue_track(cue_path, track, index, current_frame)?;
+        spans.push(planned.span);
+        toc.push(planned.toc);
+        current_frame = planned.next_frame;
     }
     Ok((spans, toc, current_frame))
 }
@@ -776,7 +859,7 @@ fn plan_raw_bin_disc(input: &Path) -> Result<PbpDiscPlan> {
     })?;
     let block_count = validate_sector_bounds(input, total_sectors)?;
     let track = PbpTrackSpan {
-        file_path: input.to_path_buf(),
+        source: PbpTrackSource::File(input.to_path_buf()),
         file_offset_bytes: 0,
         frames: total_sectors,
         pregap_zero_frames: 0,
@@ -810,7 +893,12 @@ fn ensure_no_redundant_track_inputs(inputs: &[PathBuf], discs: &[PbpDiscPlan]) -
     let referenced: Vec<&Path> = discs
         .iter()
         .filter(|disc| detect_disc_sheet(&disc.source_path) == Some(DiscSheetKind::Cue))
-        .flat_map(|disc| disc.tracks.iter().map(|track| track.file_path.as_path()))
+        .flat_map(|disc| {
+            disc.tracks.iter().filter_map(|track| match &track.source {
+                PbpTrackSource::File(path) => Some(path.as_path()),
+                PbpTrackSource::Memory(_) => None,
+            })
+        })
         .collect();
     for input in inputs {
         if detect_disc_sheet(input).is_some() {
@@ -829,11 +917,27 @@ fn ensure_no_redundant_track_inputs(inputs: &[PathBuf], discs: &[PbpDiscPlan]) -
     Ok(())
 }
 
+fn unstaged_output_stem(stem: &str) -> Option<&str> {
+    if let Some(rest) = stem.strip_prefix(".rw-partial-") {
+        let stripped = rest
+            .split_once('-')
+            .and_then(|(index, name)| {
+                (!index.is_empty() && index.bytes().all(|byte| byte.is_ascii_digit()))
+                    .then_some(name)
+            })
+            .unwrap_or(rest);
+        return Some(stripped);
+    }
+    (!stem.starts_with("patch-apply-output-compressed-")).then_some(stem)
+}
+
 fn derive_pbp_title(output: &Path, first_disc: &Path) -> String {
     output
         .file_stem()
-        .or_else(|| first_disc.file_stem())
         .and_then(|stem| stem.to_str())
+        .and_then(unstaged_output_stem)
+        .filter(|stem| !stem.is_empty())
+        .or_else(|| first_disc.file_stem().and_then(|stem| stem.to_str()))
         .filter(|stem| !stem.is_empty())
         .unwrap_or("PlayStation")
         .to_string()
@@ -982,8 +1086,75 @@ struct PbpWriteRun<'a> {
     progress: PbpProgressTracker<'a>,
 }
 
+fn override_track_source(ovr: &CreateInputOverride) -> Result<PbpTrackSource> {
+    let original_len = fs::metadata(&ovr.original_path)
+        .io_op(IoOp::Inspect, &ovr.original_path)?
+        .len();
+    let replacement_len = match &ovr.source {
+        CreateInputSource::Path(path) => fs::metadata(path).io_op(IoOp::Inspect, path)?.len(),
+        CreateInputSource::Bytes(bytes) => bytes.len() as u64,
+    };
+    if replacement_len != original_len {
+        return Err(RomWeaverError::Validation(format!(
+            "disc create track override for `{}` is {replacement_len} bytes but the original track file is {original_len} bytes; stage the resized disc instead",
+            ovr.original_path.display()
+        )));
+    }
+    Ok(match &ovr.source {
+        CreateInputSource::Path(path) => PbpTrackSource::File(path.clone()),
+        CreateInputSource::Bytes(bytes) => PbpTrackSource::Memory(bytes.clone()),
+    })
+}
+
+fn replace_track_source(
+    disc: &mut PbpDiscPlan,
+    original_path: &Path,
+    replacement: &PbpTrackSource,
+) -> bool {
+    let mut matched = false;
+    for track in &mut disc.tracks {
+        if let PbpTrackSource::File(track_path) = &track.source
+            && paths_refer_to_same_file(track_path, original_path)
+        {
+            track.source = replacement.clone();
+            matched = true;
+        }
+    }
+    matched
+}
+
+fn apply_input_overrides(
+    plan: &mut PbpCreatePlan,
+    overrides: &[CreateInputOverride],
+) -> Result<()> {
+    for ovr in overrides {
+        let replacement = override_track_source(ovr)?;
+        let mut matched = false;
+        for disc in &mut plan.discs {
+            if replace_track_source(disc, &ovr.original_path, &replacement) {
+                matched = true;
+            }
+        }
+        if !matched {
+            return Err(RomWeaverError::Validation(format!(
+                "disc create track override for `{}` did not match a track of the pbp input",
+                ovr.original_path.display()
+            )));
+        }
+    }
+    Ok(())
+}
+
 impl PbpContainerHandler {
     pub(crate) fn plan_create(&self, request: &ContainerCreateRequest) -> Result<PbpCreatePlan> {
+        self.plan_create_with_overrides(request, &[])
+    }
+
+    pub(crate) fn plan_create_with_overrides(
+        &self,
+        request: &ContainerCreateRequest,
+        overrides: &[CreateInputOverride],
+    ) -> Result<PbpCreatePlan> {
         if request.inputs.is_empty() || request.inputs.len() > Self::MULTI_DISC_SLOT_COUNT {
             return Err(RomWeaverError::Validation(format!(
                 "pbp create requires 1 to {} disc inputs (received {})",
@@ -1012,13 +1183,15 @@ impl PbpContainerHandler {
             .iter()
             .map(|disc| disc.block_count.div_ceil(TASK_BLOCKS))
             .sum();
-        Ok(PbpCreatePlan {
+        let mut plan = PbpCreatePlan {
             discs,
             level,
             title,
             total_logical_bytes,
             total_tasks,
-        })
+        };
+        apply_input_overrides(&mut plan, overrides)?;
+        Ok(plan)
     }
 
     pub(crate) fn write_image(
@@ -1026,7 +1199,16 @@ impl PbpContainerHandler {
         request: &ContainerCreateRequest,
         context: &OperationContext,
     ) -> Result<OperationReport> {
-        let plan = self.plan_create(request)?;
+        self.write_image_with_overrides(request, &[], context)
+    }
+
+    pub(crate) fn write_image_with_overrides(
+        &self,
+        request: &ContainerCreateRequest,
+        overrides: &[CreateInputOverride],
+        context: &OperationContext,
+    ) -> Result<OperationReport> {
+        let plan = self.plan_create_with_overrides(request, overrides)?;
         let execution = context.plan_threads(ThreadCapability::parallel(Some(plan.total_tasks)));
         debug!(
             format = PBP.name,

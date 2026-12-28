@@ -1,43 +1,11 @@
 //! Unit coverage for PS1 PBP creation (`src/handlers/pbp_create.rs`).
 
 use std::collections::BTreeMap;
-use std::sync::atomic::AtomicUsize;
 
 use rom_weaver_core::{ArchiveEntryKindFilter, CancellationToken, NoopProgressSink, ThreadBudget};
 
 use super::*;
-
-struct TempDir(PathBuf);
-
-impl TempDir {
-    fn new(label: &str) -> Self {
-        static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let base = std::env::temp_dir();
-        for _ in 0..100 {
-            let sequence = NEXT.fetch_add(1, Ordering::Relaxed);
-            let path = base.join(format!(
-                "rom-weaver-pbp-create-{label}-{}-{sequence}",
-                std::process::id()
-            ));
-            match fs::create_dir(&path) {
-                Ok(()) => return Self(path),
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
-                Err(error) => panic!("create temp dir: {error}"),
-            }
-        }
-        panic!("find unique temp dir");
-    }
-
-    fn join(&self, name: impl AsRef<Path>) -> PathBuf {
-        self.0.join(name)
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
+use crate::test_support::TempDir;
 
 fn context(temp: &TempDir, threads: Option<usize>) -> OperationContext {
     let budget = match threads {
@@ -46,7 +14,7 @@ fn context(temp: &TempDir, threads: Option<usize>) -> OperationContext {
     };
     OperationContext::new(
         budget,
-        temp.0.clone(),
+        temp.path().to_path_buf(),
         Arc::new(NoopProgressSink),
         CancellationToken::new(),
     )
@@ -494,6 +462,105 @@ fn rejects_non_ps1_inputs_with_disc_not_ps1_code() {
         )
         .unwrap_err();
     assert_eq!(err.code(), Some(ERROR_CODE_DISC_NOT_PS1));
+
+    // 5. Mode 2/2352 ISO 9660 image with no PlayStation identification
+    let mut linux_disc = build_ps1_data_track(32, None, "BOOT", 0x10);
+    let pvd_start = 16 * SECTOR_BYTES + MODE2_FORM1_USER_DATA_OFFSET;
+    linux_disc[pvd_start + 8..pvd_start + 19].copy_from_slice(b"LINUX      ");
+    let linux_bin = temp.join("linux.bin");
+    fs::write(&linux_bin, linux_disc).unwrap();
+    let err = PbpContainerHandler
+        .validate_create(
+            &create_request(vec![linux_bin], temp.join("linux.pbp"), None),
+            &context(&temp, Some(1)),
+        )
+        .unwrap_err();
+    assert_eq!(err.code(), Some(ERROR_CODE_DISC_NOT_PS1));
+
+    // 6. CUE with a second MODE2/2352 data track
+    let two_data = build_ps1_data_track(32, None, "BOOT", 0x10);
+    let two_data_bin = temp.join("two-data.bin");
+    fs::write(&two_data_bin, two_data).unwrap();
+    let two_data_cue = temp.join("two-data.cue");
+    fs::write(
+        &two_data_cue,
+        "FILE \"two-data.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n\
+         FILE \"two-data.bin\" BINARY\n  TRACK 02 MODE2/2352\n    INDEX 01 00:00:32\n",
+    )
+    .unwrap();
+    let err = PbpContainerHandler
+        .validate_create(
+            &create_request(vec![two_data_cue], temp.join("two-data.pbp"), None),
+            &context(&temp, Some(1)),
+        )
+        .unwrap_err();
+    assert_eq!(err.code(), Some(ERROR_CODE_DISC_NOT_PS1));
+}
+
+#[test]
+fn create_with_input_overrides_writes_the_patched_track() {
+    let temp = TempDir::new("overrides");
+    let original = build_ps1_data_track(32, Some("SLUS_012.34"), "BOOT", 0x20);
+    let mut patched = original.clone();
+    let offset = 25 * SECTOR_BYTES + 100;
+    patched[offset..offset + 4].copy_from_slice(&[0xDE, 0xAD, 0xBE, 0xEF]);
+    let bin = temp.join("game.bin");
+    let cue = temp.join("game.cue");
+    fs::write(&bin, &original).unwrap();
+    fs::write(
+        &cue,
+        "FILE \"game.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n",
+    )
+    .unwrap();
+    let pbp = temp.join("patched.pbp");
+    let overrides = vec![CreateInputOverride {
+        original_path: bin,
+        source: CreateInputSource::Bytes(Arc::from(patched.clone())),
+    }];
+    PbpContainerHandler
+        .create_with_input_overrides(
+            &create_request(vec![cue], pbp.clone(), Some(9)),
+            &overrides,
+            &context(&temp, Some(1)),
+        )
+        .expect("create overridden pbp");
+
+    let out_dir = temp.join("out");
+    extract_pbp(&temp, &pbp, &out_dir, false);
+    assert_eq!(fs::read(out_dir.join("patched.bin")).unwrap(), patched);
+}
+
+#[test]
+fn staged_output_paths_do_not_leak_into_the_pbp_title() {
+    let temp = TempDir::new("titles");
+    let data = build_ps1_data_track(32, Some("SLUS_012.34"), "BOOT", 0x22);
+    let bin = temp.join("game.bin");
+    let cue = temp.join("game.cue");
+    fs::write(&bin, &data).unwrap();
+    fs::write(
+        &cue,
+        "FILE \"game.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n",
+    )
+    .unwrap();
+
+    for (output_name, expected_title) in [
+        (".rw-partial-My Game.pbp", b"My Game\0".as_slice()),
+        (".rw-partial-1-My Game.pbp", b"My Game\0".as_slice()),
+        ("patch-apply-output-compressed-0.pbp", b"game\0".as_slice()),
+    ] {
+        let pbp = temp.join(output_name);
+        PbpContainerHandler
+            .create(
+                &create_request(vec![cue.clone()], pbp.clone(), Some(1)),
+                &context(&temp, Some(1)),
+            )
+            .expect("create titled pbp");
+        let raw = fs::read(&pbp).unwrap();
+        let sfo_start = u32::from_le_bytes(raw[8..12].try_into().unwrap()) as usize;
+        let icon_start = u32::from_le_bytes(raw[12..16].try_into().unwrap()) as usize;
+        let sfo = parse_sfo(&raw[sfo_start..icon_start]);
+        assert_eq!(sfo["TITLE"], expected_title, "{output_name}");
+    }
 }
 
 #[test]
@@ -542,7 +609,7 @@ fn rejects_redundant_track_bad_codec_bad_level_and_cleans_up_on_cancel() {
     cancel.cancel();
     let cancelled_ctx = OperationContext::new(
         ThreadBudget::Fixed(1),
-        temp.0.clone(),
+        temp.path().to_path_buf(),
         Arc::new(NoopProgressSink),
         cancel,
     );

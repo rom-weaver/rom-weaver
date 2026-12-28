@@ -13,13 +13,21 @@ type PbpDiscInput = NonNullable<PbpCreateInput["discs"]>[number];
 type PbpTraceContext = Pick<PbpCreateInput, "logLevel" | "onLog">;
 type StagedSource = Awaited<ReturnType<RuntimeWorkerIo["stageSource"]>>;
 
-const stagePbpDisc = async (
-  workerIo: RuntimeWorkerIo,
-  disc: PbpDiscInput,
-  index: number,
-  isolatedRoot: string,
-  trace: PbpTraceContext,
-): Promise<{ cleanups: Array<() => Promise<void>>; cuePath: string; knownPaths: string[] }> => {
+type StagePbpDiscInput = {
+  workerIo: RuntimeWorkerIo;
+  disc: PbpDiscInput;
+  index: number;
+  isolatedRoot: string;
+  trace: PbpTraceContext;
+};
+
+const stagePbpDisc = async ({
+  workerIo,
+  disc,
+  index,
+  isolatedRoot,
+  trace,
+}: StagePbpDiscInput): Promise<{ cleanups: Array<() => Promise<void>>; cuePath: string; knownPaths: string[] }> => {
   const stagedSheet = await workerIo.stageSource({
     fallbackFileName: disc.fileName || `disc-${index + 1}.cue`,
     pathPrefix: `${PBP_ROM_SPECIFIC_FORMAT.pathPrefix.create}-${index + 1}`,
@@ -82,7 +90,7 @@ const stagePbpDiscInputs = async ({
   for (let index = 0; index < discInputs.length; index += 1) {
     const disc = discInputs[index];
     if (!disc) continue;
-    const staged = await stagePbpDisc(workerIo, disc, index, isolatedRoot, trace);
+    const staged = await stagePbpDisc({ workerIo, disc, index, isolatedRoot, trace });
     cleanups.push(...staged.cleanups);
     inputPaths.push(staged.cuePath);
     for (const path of staged.knownPaths) {

@@ -939,49 +939,58 @@ impl CliApp {
         ))
     }
 
+    fn add_three_ds_outputs(kind: &str, outputs: &mut Vec<String>) {
+        let names: &[&str] = match kind {
+            "cia" => &["cia", "cci", "3ds", "zcia", "zcci"],
+            "cci" => &["cci", "3ds", "zcci"],
+            "cxi" => &["cxi", "app", "zcxi"],
+            _ => &["3dsx", "z3dsx"],
+        };
+        outputs.extend(names.iter().map(|name| (*name).to_string()));
+    }
+
+    fn add_disc_outputs(path: &Path, own: Option<&str>, outputs: &mut Vec<String>) {
+        let one_data_track = matches!(iso_track(path), Ok(Some(_)));
+        if one_data_track {
+            outputs.push("iso".to_string());
+        }
+        let gamecube_or_wii = is_gamecube_or_wii(path);
+        let compressed: &[&str] = if gamecube_or_wii {
+            &["iso", "gcm", "rvz"]
+        } else {
+            &["chd"]
+        };
+        outputs.extend(compressed.iter().map(|name| (*name).to_string()));
+        if !gamecube_or_wii && (one_data_track || own == Some("iso")) {
+            outputs.extend(["cso", "zso"].map(String::from));
+        }
+        if !gamecube_or_wii && detect_disc_sheet(path) == Some(DiscSheetKind::Cue) {
+            outputs.push("pbp".to_string());
+        }
+        if own == Some("iso") && Self::is_cd_iso(path).unwrap_or(false) {
+            outputs.push("cue".to_string());
+        }
+    }
+
     /// Every output `convert` can write from `payload`, for a refusal.
     fn possible_outputs(payload: &Payload) -> Vec<String> {
         let path = &payload.path;
         let own = extension_of(path);
         let mut outputs: Vec<String> = Vec::new();
-        let mut add = |names: &[&str]| outputs.extend(names.iter().map(|name| name.to_string()));
         let n64 = matches!(Self::detect_n64_byte_order_path(path), Ok(Some(_)));
         let three_ds = three_ds_image_extension(path).ok().flatten();
         if n64 {
-            add(&["z64", "v64", "n64"]);
+            outputs.extend(["z64", "v64", "n64"].map(String::from));
         } else if is_xdvdfs_image(path) {
-            add(&["iso", "xiso"]);
+            outputs.extend(["iso", "xiso"].map(String::from));
         } else if let Some(kind) = three_ds {
-            match kind {
-                "cia" => add(&["cia", "cci", "3ds", "zcia", "zcci"]),
-                "cci" => add(&["cci", "3ds", "zcci"]),
-                "cxi" => add(&["cxi", "app", "zcxi"]),
-                _ => add(&["3dsx", "z3dsx"]),
-            }
+            Self::add_three_ds_outputs(kind, &mut outputs);
         } else if detect_disc_sheet(path).is_some() || own.as_deref() == Some("iso") {
-            let gamecube_or_wii = is_gamecube_or_wii(path);
-            let one_data_track = matches!(iso_track(path), Ok(Some(_)));
-            if one_data_track {
-                add(&["iso"]);
-            }
-            add(if gamecube_or_wii {
-                &["iso", "gcm", "rvz"]
-            } else {
-                &["chd"]
-            });
-            if !gamecube_or_wii && (one_data_track || own.as_deref() == Some("iso")) {
-                add(&["cso", "zso"]);
-            }
-            if !gamecube_or_wii && detect_disc_sheet(path) == Some(DiscSheetKind::Cue) {
-                add(&["pbp"]);
-            }
-            if own.as_deref() == Some("iso") && Self::is_cd_iso(path).unwrap_or(false) {
-                add(&["cue"]);
-            }
+            Self::add_disc_outputs(path, own.as_deref(), &mut outputs);
         }
         if let Some(own) = own {
             if payload.unpacked {
-                add(&[own.as_str()]);
+                outputs.push(own);
             } else {
                 outputs.retain(|output| *output != own);
             }

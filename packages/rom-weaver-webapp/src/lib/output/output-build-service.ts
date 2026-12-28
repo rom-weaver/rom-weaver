@@ -775,54 +775,91 @@ const layOutDiscEntries = async ({
   };
 };
 
-const buildSessionOutputFiles = async (
+const prepareSessionOutputAssets = (
   assets: InputAsset[],
   patchedById: Map<string, PatchFileInstance>,
-  options: ApplyWorkflowOptions | undefined,
-  runtime?: WorkflowRuntime,
-): Promise<SessionOutputFiles> => {
-  const outputAssets = assets.map((asset) => {
+): SessionOutputAsset[] =>
+  assets.map((asset) => {
     const patched = patchedById.get(asset.id);
     const file = patched ? patched : clonePatchFile(asset.file);
     if (!file.fileName) file.fileName = asset.fileName;
     return { asset, file };
   });
+
+const resolveSessionOutputCompression = (outputAssets: SessionOutputAsset[], options?: ApplyWorkflowOptions) => {
   const compressionSource =
     outputAssets.find(({ asset }) => asset.patchable)?.asset.file || outputAssets[0]?.asset.file;
-  const compression = OutputCompressionManager.resolveOutputCompression(compressionSource, {
+  return OutputCompressionManager.resolveOutputCompression(compressionSource, {
     compressionFormat: getOutputCompression(options, compressionSource),
   });
-  const requestedOutputName = getRequestedOutputName(options);
-  const outputAssetCleanups = collectPatchFileCleanups(outputAssets.map(({ file }) => file));
-  if (outputAssets.length === 1) {
-    const onlyOutput = outputAssets[0];
-    if (!onlyOutput) throw new Error("No output file was produced");
-    return buildSingleSessionOutput(onlyOutput, compression, options, runtime);
-  }
+};
 
+type SessionDiscGroupLayout = {
+  dispose?: () => Promise<void>;
+  entries: ArchiveOutputEntry[];
+  warnings?: string[];
+};
+
+const layoutDiscGroupEntries = async ({
+  baseName,
+  compression,
+  entries,
+  options,
+  runtime,
+}: {
+  baseName: string;
+  compression: string;
+  entries: ArchiveOutputEntry[];
+  options: ApplyWorkflowOptions | undefined;
+  runtime?: WorkflowRuntime;
+}): Promise<SessionDiscGroupLayout> => {
+  // CHD and PBP hold no separate BIN files, so discs are read as they are.
+  if (compression === "chd" || compression === "pbp") return { entries };
+  return layOutDiscEntries({
+    discName: toDiscOutputBaseName(baseName),
+    entries,
+    options,
+    runtime,
+  });
+};
+
+const buildMultiFileSessionOutput = async ({
+  assets,
+  compression,
+  options,
+  outputAssetCleanups,
+  outputAssets,
+  requestedOutputName,
+  runtime,
+}: {
+  assets: InputAsset[];
+  compression: string;
+  options: ApplyWorkflowOptions | undefined;
+  outputAssetCleanups: Array<() => Promise<void> | void>;
+  outputAssets: SessionOutputAsset[];
+  requestedOutputName: string | undefined;
+  runtime?: WorkflowRuntime;
+}): Promise<SessionOutputFiles> => {
   const baseName = requestedOutputName || getOutputBaseName(assets);
   const namedEntries = createArchiveEntriesFromOutputAssets(outputAssets, baseName);
-  // CHD and PBP hold no separate BIN files, so discs are read as they are.
   const {
     dispose: disposeLayout,
     entries,
     warnings,
-  } = compression === "chd" || compression === "pbp"
-    ? { entries: namedEntries, dispose: undefined, warnings: undefined }
-    : await layOutDiscEntries({
-        discName: toDiscOutputBaseName(baseName),
-        entries: namedEntries,
-        options,
-        runtime,
-      });
+  } = await layoutDiscGroupEntries({
+    baseName,
+    compression,
+    entries: namedEntries,
+    options,
+    runtime,
+  });
   const rawOutputSize = entries.reduce((total, entry) => total + entry.size, 0);
-
   const archiveCompression = compression === "none" ? "zip" : compression;
   const archiveOverrides: ArchiveCompressionOverrides | undefined =
     compression === "none" ? { zipCodec: "store" } : undefined;
-  if (archiveCompression === "rvz") throw new Error("RVZ output is not supported for CD disc groups");
-  if (archiveCompression === "z3ds") throw new Error("Z3DS output is not supported for CD disc groups");
-
+  if (archiveCompression === "rvz" || archiveCompression === "z3ds") {
+    throw new Error(`${archiveCompression.toUpperCase()} output is not supported for CD disc groups`);
+  }
   const discGroup: DiscGroupOutput = {
     baseName,
     options,
@@ -840,6 +877,30 @@ const buildSessionOutputFiles = async (
   if (archiveCompression === "chd") return buildDiscGroupChdOutput(discGroup);
   if (archiveCompression === "pbp") return buildDiscGroupPbpOutput(discGroup);
   throw new Error(`Unsupported multi-file output compression: ${String(archiveCompression)}`);
+};
+
+const buildSessionOutputFiles = async (
+  assets: InputAsset[],
+  patchedById: Map<string, PatchFileInstance>,
+  options: ApplyWorkflowOptions | undefined,
+  runtime?: WorkflowRuntime,
+): Promise<SessionOutputFiles> => {
+  const outputAssets = prepareSessionOutputAssets(assets, patchedById);
+  const compression = resolveSessionOutputCompression(outputAssets, options);
+  if (outputAssets.length === 1) {
+    const onlyOutput = outputAssets[0];
+    if (!onlyOutput) throw new Error("No output file was produced");
+    return buildSingleSessionOutput(onlyOutput, compression, options, runtime);
+  }
+  return buildMultiFileSessionOutput({
+    assets,
+    compression,
+    options,
+    outputAssetCleanups: collectPatchFileCleanups(outputAssets.map(({ file }) => file)),
+    outputAssets,
+    requestedOutputName: getRequestedOutputName(options),
+    runtime,
+  });
 };
 
 export { buildSessionOutputFiles, createSingleFileRomSpecificOutput };

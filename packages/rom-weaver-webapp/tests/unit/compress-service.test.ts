@@ -722,10 +722,31 @@ describe("PlayStation 1 PBP inputs", () => {
     expect(await formatsOf(build())).not.toContain("pbp");
   });
 
+  it("does not offer PBP for a second data track", async () => {
+    const files = [
+      file(
+        "disc1.cue",
+        'FILE "disc1.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n' +
+          'FILE "disc1-2.bin" BINARY\n  TRACK 02 MODE2/2352\n    INDEX 01 00:00:00\n',
+      ),
+      file("disc1.bin", new Uint8Array(2352)),
+      file("disc1-2.bin", new Uint8Array(2352)),
+    ];
+    expect(await formatsOf(files)).not.toContain("pbp");
+  });
+
   it("offers PBP beside CHD for a bare PlayStation 1 .bin of whole 2352-byte sectors", async () => {
-    const source = file("game.bin", new Uint8Array(2352 * 4));
+    const mode2Header = () => {
+      const sector = new Uint8Array(2352 * 4);
+      sector[0] = 0x00;
+      sector.fill(0xff, 1, 11);
+      sector[11] = 0x00;
+      sector[15] = 0x02;
+      return sector;
+    };
     const runtimeWith = (probe: Record<string, string>) => async () =>
       ({ compression: { probe: async () => ({ entries: [], ...probe }) } }) as unknown as WorkflowRuntime;
+    const source = file("game.bin", mode2Header());
     const validated = await validateCompressInputs([source], runtimeWith({ platform: "Sony PlayStation" }));
     expect(getCompressFormats(validated)).toEqual(["zip", "7z", "chd", "pbp"]);
     expect(getDefaultCompressFormat(validated, { allowSpecial: true, fallback: "zip" })).toBe("chd");
@@ -733,11 +754,14 @@ describe("PlayStation 1 PBP inputs", () => {
       await formatsOf([file("odd.bin", new Uint8Array(2353))], runtimeWith({ platform: "Sony PlayStation" })),
     ).toEqual(["zip", "7z"]);
     expect(
-      await formatsOf([file("game.bin", new Uint8Array(2352 * 4))], runtimeWith({ platform: "Sony PlayStation 2" })),
-    ).toEqual(["zip", "7z"]);
+      await formatsOf([file("game.bin", new Uint8Array(2352 * 4))], runtimeWith({ platform: "Sony PlayStation" })),
+    ).toEqual(["zip", "7z", "chd"]);
+    expect(await formatsOf([file("game.bin", mode2Header())], runtimeWith({ platform: "Sony PlayStation 2" }))).toEqual(
+      ["zip", "7z"],
+    );
   });
 
-  it("names the first CUE when the engine rejects a disc with disc.not_ps1", async () => {
+  it("names the CUE the engine rejects with disc.not_ps1", async () => {
     for (const files of [discFiles("disc1"), [...discFiles("disc1"), ...discFiles("disc2")]]) {
       const { create, runtime } = makeRuntime();
       create.mockRejectedValue(
@@ -751,6 +775,18 @@ describe("PlayStation 1 PBP inputs", () => {
       expect((failure as ContainerInputRejectedError).format).toBe("pbp");
       expect((failure as ContainerInputRejectedError).fileName).toBe("disc1.cue");
     }
+    const { create, runtime } = makeRuntime();
+    create.mockRejectedValue(
+      Object.assign(new Error("`disc2.cue` is not a PlayStation 1 disc [disc.not_ps1]"), {
+        code: "UNSUPPORTED_FORMAT",
+        details: { engineCode: "disc.not_ps1" },
+      }),
+    );
+    const failure = await compressFiles([...discFiles("disc1"), ...discFiles("disc2")], options("pbp"), runtime).catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(ContainerInputRejectedError);
+    expect((failure as ContainerInputRejectedError).fileName).toBe("disc2.cue");
   });
 
   it("groups folder-disambiguated discs and a shared track file into separate PBP disc assets", async () => {

@@ -208,7 +208,7 @@ For a multi-disc game, pass each disc's CUE sheet in disc order:
 rom-weaver compress --input disc1.cue --input disc2.cue --format pbp --output game.pbp
 ```
 
-The input discs must be raw MODE2/2352 PlayStation 1 discs (`.cue` with all tracks, or one raw `.bin`). PBP holds one to five discs.
+The input discs must be raw MODE2/2352 PlayStation 1 discs: a `.cue` with a MODE2/2352 track 1, AUDIO-only later tracks, and every referenced track file, or one raw `.bin` identified as PlayStation 1. PBP holds one to five discs.
 
 ### Check a CHD
 

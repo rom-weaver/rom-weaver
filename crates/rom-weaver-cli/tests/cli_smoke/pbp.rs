@@ -977,3 +977,99 @@ fn convert_ps1_chd_to_pbp_round_trips() {
         data
     );
 }
+
+#[test]
+fn top_level_help_lists_pbp_as_a_writable_format() {
+    for command in ["compress", "convert"] {
+        let help = String::from_utf8(command_stdout(&[command, "--help"], 0)).expect("utf-8");
+        assert!(
+            help.contains("chd, pbp, rvz"),
+            "{command} --help omits pbp: {help}"
+        );
+    }
+}
+
+#[test]
+fn patch_apply_disc_to_pbp_writes_the_patched_track() {
+    let temp = setup_temp_dir();
+    let original = build_ps1_mode2_track(32, Some("SLUS_012.34"), 0x11);
+    let patch_offset = 25 * 2352 + 100;
+    let mut patched = original.clone();
+    let replacement = vec![0xC3; 8];
+    patched[patch_offset..patch_offset + replacement.len()].copy_from_slice(&replacement);
+    fs::write(temp.child("disc.bin").path(), &original).expect("disc bin");
+    let cue = temp.child("disc.cue").path().to_path_buf();
+    fs::write(
+        &cue,
+        "FILE \"disc.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n",
+    )
+    .expect("cue");
+    let patch = build_ips_patch(
+        vec![TestIpsRecord::Literal {
+            offset: patch_offset as u32,
+            data: replacement,
+        }],
+        None,
+    );
+    let patch_path = temp.child("update.ips").path().to_path_buf();
+    fs::write(&patch_path, &patch).expect("ips");
+
+    let pbp = temp.child("patched.pbp").path().to_path_buf();
+    command_stdout(
+        &[
+            "patch",
+            "apply",
+            "--input",
+            path_str(&cue),
+            "--target",
+            "*disc.bin*",
+            "--patch",
+            path_str(&patch_path),
+            "--compress-format",
+            "pbp",
+            "--threads",
+            "1",
+            "--output",
+            path_str(&pbp),
+            "--json",
+        ],
+        0,
+    );
+    let out_dir = temp.child("patched-out").path().to_path_buf();
+    extract_all(&pbp, &out_dir);
+    assert_eq!(
+        fs::read(out_dir.join("patched.bin")).expect("extracted patched bin"),
+        patched
+    );
+}
+
+#[test]
+fn compress_pbp_rejects_a_second_data_track() {
+    let temp = setup_temp_dir();
+    let data = build_ps1_mode2_track(32, Some("SLUS_012.34"), 0x11);
+    fs::write(temp.child("two.bin").path(), &data).expect("bin");
+    let cue = temp.child("two.cue").path().to_path_buf();
+    fs::write(
+        &cue,
+        "FILE \"two.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n\
+         FILE \"two.bin\" BINARY\n  TRACK 02 MODE2/2352\n    INDEX 01 00:00:32\n",
+    )
+    .expect("cue");
+    let output = temp.child("two.pbp").path().to_path_buf();
+    let stdout = command_stdout(
+        &[
+            "compress",
+            "--input",
+            path_str(&cue),
+            "--format",
+            "pbp",
+            "--output",
+            path_str(&output),
+            "--jsonl",
+        ],
+        1,
+    );
+    let terminal = parse_json_lines(&stdout).pop().expect("terminal event");
+    assert_eq!(terminal["error_code"], "disc.not_ps1");
+    assert!(!output.exists());
+}

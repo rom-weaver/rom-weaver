@@ -9,7 +9,6 @@ import {
 import { toPublicOutput } from "../lib/apply/patch-apply-service.ts";
 import { createBlobBackedPatchFile, getPatchFileCleanup } from "../lib/input/binary-service.ts";
 import { parseCueFileReferences, parseGdiFileReferences } from "../lib/input/archive.ts";
-import { parseCueFile } from "../lib/input/rom-specific-file-utils.ts";
 import { rewriteSheetReferences } from "../lib/disc/sheet-references.ts";
 import type { InputAsset } from "../lib/input/input-assets.ts";
 import { buildSessionOutputFiles, createSingleFileRomSpecificOutput } from "../lib/output/output-build-service.ts";
@@ -17,6 +16,7 @@ import { createArchiveOutput } from "../lib/output/archive-output-service.ts";
 import { getBaseFileName, getFileNameWithoutExtension } from "../lib/input/path-utils.ts";
 import { sanitizeTypedOutputName } from "../lib/path-utils.ts";
 import { isAmbiguousDiscImageExtension, isLikelyDiscImageSize } from "../lib/compression/disc-image-policy.ts";
+import { hasMode2RawFirstSector, isPbpCueText, PBP_SECTOR_BYTES } from "../lib/compression/pbp-input.ts";
 import { ROM_SPECIFIC_DECOMPRESSION_INPUT_EXTENSIONS } from "../lib/compression/rom-specific-format-support.ts";
 import { createLogger } from "../lib/logging.ts";
 import { isArchiveFileName } from "../public/react/file-classification.ts";
@@ -58,6 +58,7 @@ type ValidatedCompressInput = {
   files: File[];
   sheetProblem?: string;
   pbpEligible: boolean;
+  pbpBin?: boolean;
   source: CompressSource;
   /** Engine probe of a single loose `.bin`/`.iso`, when a runtime was available. */
   probe?: CompressionProbeResult;
@@ -162,16 +163,19 @@ const validateLooseFiles = async (
       ? await probeLooseImage(first, loadRuntime)
       : undefined;
   const chdCreateMode = isLikelyDiscImageSize(first?.size) ? probe?.chdCreateMode : undefined;
+  const source: CompressSource = {
+    fileName: first?.name || "input.bin",
+    size: first?.size || 0,
+    ...(chdCreateMode ? { metadata: { chdCreateMode, mode: chdCreateMode } } : {}),
+  };
+  const pbpBin = first ? await isPlayStationPbpBin(probe, source, first) : false;
   return {
     discs: [],
     files,
     pbpEligible: false,
+    ...(pbpBin ? { pbpBin: true } : {}),
     ...(probe ? { probe } : {}),
-    source: {
-      fileName: first?.name || "input.bin",
-      size: first?.size || 0,
-      ...(chdCreateMode ? { metadata: { chdCreateMode, mode: chdCreateMode } } : {}),
-    },
+    source,
   };
 };
 
@@ -195,24 +199,20 @@ const findSheetProblem = (
   return undefined;
 };
 
-const CUE_HIGH_DENSITY_PATTERN = /^\s*REM\s+HIGH-DENSITY AREA\b/im;
 const PS1_PLATFORM = "Sony PlayStation";
-
-/** Whether a CUE describes a raw MODE2/2352 PlayStation 1 disc PBP can hold. */
-const isPbpCueText = (cueText: string): boolean => {
-  if (CUE_HIGH_DENSITY_PATTERN.test(cueText)) return false;
-  const { tracks } = parseCueFile(cueText);
-  const first = tracks[0];
-  if (!(first && first.number === 1 && first.mode === "MODE2/2352")) return false;
-  return tracks.every((track) => track.mode === "MODE2/2352" || track.mode === "AUDIO");
-};
 
 /** Whether a bare `.bin` is a raw CD image the probe identified as PlayStation 1. */
 const isPlayStationBin = (probe: CompressionProbeResult | undefined, source: CompressSource): boolean =>
   probe?.platform === PS1_PLATFORM &&
   getExtension(source.fileName) === "bin" &&
   source.size > 0 &&
-  source.size % 2352 === 0;
+  source.size % PBP_SECTOR_BYTES === 0;
+
+const isPlayStationPbpBin = async (
+  probe: CompressionProbeResult | undefined,
+  source: CompressSource,
+  file: File,
+): Promise<boolean> => isPlayStationBin(probe, source) && (await hasMode2RawFirstSector(file));
 
 const sheetSourceMetadata = (sheet: File, sheetKind: "cue" | "gdi", sheetText: string) =>
   sheetKind === "gdi"
@@ -406,6 +406,7 @@ const getCompressFormats = (input: ValidatedCompressInput): ConcreteCompressForm
     ...ROM_SPECIFIC_FORMATS.filter(
       (format) =>
         OutputCompressionManager.supportsOutputCompression(source, format) &&
+        (format !== "pbp" || input.pbpBin === true) &&
         (format !== "chd" || (source.size > 0 && isLikelyDiscImageSize(source.size) && discEvidence)),
     ),
   ];
@@ -711,6 +712,19 @@ const createCompressOutputFile = async (
   return result.files[0];
 };
 
+const rejectedFileName = (error: unknown, assets: InputAsset[], files: File[]): string | undefined => {
+  const message = error instanceof Error ? error.message : String(error);
+  const sheets = assets.filter((asset) => asset.kind === "cue" || asset.kind === "gdi");
+  const candidates = [...sheets, ...assets, ...files];
+  const match = candidates.find((candidate) => {
+    const name = "fileName" in candidate ? candidate.fileName : candidate.name;
+    const baseName = getBaseFileName(name || "");
+    return !!baseName && (message.includes(name) || message.includes(baseName));
+  });
+  if (!match) return undefined;
+  return "fileName" in match ? match.fileName : match.name;
+};
+
 /** Names the file a content-only container refused; any other failure is passed through unchanged. */
 const toCompressFailure = (error: unknown, compression: string, assets: InputAsset[], files: File[]): unknown => {
   if (
@@ -718,7 +732,8 @@ const toCompressFailure = (error: unknown, compression: string, assets: InputAss
     hasEngineErrorCode(error, CONTENT_ONLY_CONTAINERS[compression].engineCode)
   ) {
     const cued = assets.find((asset) => asset.kind === "cue" || asset.kind === "gdi");
-    const fileName = cued?.fileName ?? assets[0]?.fileName ?? files[0]?.name ?? "the input";
+    const fileName =
+      rejectedFileName(error, assets, files) ?? cued?.fileName ?? assets[0]?.fileName ?? files[0]?.name ?? "the input";
     return new ContainerInputRejectedError(compression, fileName, { cause: error });
   }
   return error;

@@ -5,12 +5,11 @@
 //! disc carries two ISO blocks because `read_iso_size_from_index` reads the
 //! sector count out of block 1.
 
-use std::sync::atomic::AtomicUsize;
-
 use flate2::{Compression as DeflateCompression, write::DeflateEncoder};
 use rom_weaver_core::{ArchiveEntryKindFilter, CancellationToken, NoopProgressSink, ThreadBudget};
 
 use super::*;
+use crate::test_support::TempDir;
 
 const SECTOR_BYTES: usize = 0x930;
 const BLOCK_BYTES: usize = SECTOR_BYTES * 16;
@@ -23,42 +22,6 @@ const MULTI_DISC_KEYS: [u32; 4] = [0x2CC9_C5BC, 0x33B5_A90F, 0x06F6_B4B3, 0xB259
 const MULTI_DISC_KEY_OFFSET: usize = 24;
 const MULTI_DISC_TABLE_OFFSET: usize = 0x200;
 const MULTI_DISC_FIRST_DISC_OFFSET: usize = 0x800;
-
-struct TempDir(PathBuf);
-
-impl TempDir {
-    fn new(label: &str) -> Self {
-        static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let base = std::env::temp_dir();
-        for _ in 0..100 {
-            let sequence = NEXT.fetch_add(1, Ordering::Relaxed);
-            let path = base.join(format!(
-                "rom-weaver-pbp-{label}-{}-{sequence}",
-                std::process::id()
-            ));
-            match fs::create_dir(&path) {
-                Ok(()) => return Self(path),
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
-                Err(error) => panic!("create temporary directory: {error}"),
-            }
-        }
-        panic!("find a unique temporary directory");
-    }
-
-    fn path(&self) -> &Path {
-        &self.0
-    }
-
-    fn join(&self, name: &str) -> PathBuf {
-        self.0.join(name)
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
 
 fn encode_bcd(value: u8) -> u8 {
     ((value / 10) << 4) | (value % 10)
@@ -1500,7 +1463,7 @@ fn extract_accepts_the_pcsx_pbp_index_end_marker_for_every_disc() {
             &format!("game{count}.pbp"),
             &wrap_psar_in_pbp(&container),
         );
-        let out_dir = temp.join(&format!("out{count}"));
+        let out_dir = temp.join(format!("out{count}"));
         PbpContainerHandler
             .extract(
                 &extract_request(&source, &out_dir),

@@ -1,5 +1,6 @@
 use super::*;
 use crate::chd::ChdContainerHandler;
+use rom_weaver_core::CreateInputOverride;
 use tracing::{debug, trace, warn};
 
 #[derive(Clone, Debug)]
@@ -1444,6 +1445,15 @@ impl ContainerHandlerOperations for PbpContainerHandler {
         context: &OperationContext,
     ) -> Result<OperationReport> {
         self.write_image(request, context)
+    }
+
+    fn create_with_input_overrides(
+        &self,
+        request: &ContainerCreateRequest,
+        overrides: &[CreateInputOverride],
+        context: &OperationContext,
+    ) -> Result<OperationReport> {
+        self.write_image_with_overrides(request, overrides, context)
     }
 }
 

@@ -117,7 +117,7 @@ Native `extract`, `compress`, and `convert` also accept input `-`. Their [binary
 
 `compress --rvz-block-size BYTES` sets the RVZ block size. Values must be powers of two, from 32768 to 1073741824 bytes. The default is 131072 bytes. Other output formats reject this option.
 
-`compress --format pbp` writes a PlayStation 1 PBP from one to five complete MODE2/2352 PlayStation 1 `.cue`/`.bin` disc sets, or one raw MODE2/2352 `.bin` identified as PlayStation 1. Pass each disc with its own `--input`, in disc order. Other inputs, including `.gdi` and Dreamcast high-density CUE sheets, fail with `disc.not_ps1`. `--level min` (level 0) stores every block without deflate.
+`compress --format pbp` writes a PlayStation 1 PBP from one to five complete MODE2/2352 PlayStation 1 `.cue`/`.bin` disc sets, or one raw MODE2/2352 `.bin` identified as PlayStation 1. Each CUE must have a MODE2/2352 track 1 followed only by AUDIO tracks. Pass each disc with its own `--input`, in disc order. Missing track files, redundant track inputs, and more than five discs fail validation; other disc formats, including MODE1/2352 CUEs, `.gdi` sets, and Dreamcast high-density CUE sheets, fail with `disc.not_ps1`. `--level min` (level 0) stores every block without deflate.
 
 `patch apply` and `patch validate` reject a pipe or other non-regular file as `--input` because patches seek within the ROM.
 
@@ -284,7 +284,7 @@ Joined archives extract normally, including complete archives with volume-like n
 | --- | --- |
 | `.zip`, `.7z` | Any file. An archive keeps every member, including nested archives and the files other commands ignore. A stream wrapper such as `.gz` is unwrapped first. Any other container, such as a CHD, is packed as the ROM or disc inside it. A CUE or GDI is packed with its tracks. |
 | `.chd` | A CUE or GDI sheet, a CD or DVD image, a hard disk image, or a container that holds one. Data that is none of these needs `--format chd-raw`. |
-| `.pbp` | A PlayStation 1 MODE2/2352 CUE or raw `.bin` image, or a container that holds one. Non-PlayStation 1 discs are rejected with `disc.not_ps1`. |
+| `.pbp` | A PlayStation 1 MODE2/2352 CUE or raw `.bin` image, or a container that holds one. Other disc formats fail with `disc.not_ps1`. |
 | `.rvz` | A GameCube or Wii disc in any [format rom-weaver reads](formats.md#container-and-compression-formats). |
 | `.cso`, `.zso` | A CD or DVD image that is not a GameCube, Wii, or Xbox disc; a CUE or BIN with one data track; or a container that holds one of these. |
 | `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, `.z3dsx` | A Nintendo 3DS image. Every extension except `.z3ds` accepts only its own kind of image. `.zcci` also accepts a CIA, converted to a CCI first. |
