@@ -5,66 +5,116 @@ import { server } from "vitest/browser";
 import { addEntry, disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
 import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
+import { deleteEmulatorSave, saveEmulatorStopState } from "../../src/storage/browser/emulator-saves.ts";
 import { showPlayer } from "./emulator-core-controls.js";
 
 beforeEach(showPlayer);
 
-afterEach(() => {
+const saveIds = [];
+
+const unmount = () => {
   cleanup();
   for (const { id } of getEmulatorSessionState().entries) disposeEntry(id);
+};
+
+afterEach(async () => {
+  unmount();
+  for (const id of saveIds.splice(0)) await deleteEmulatorSave(id);
 });
 
 const currentPlayer = () => document.querySelector("#emulator-test-player iframe")?.contentWindow;
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const stoppedView = () => document.querySelector(".emulator-stopped");
 
-/** The console's own main memory, as the core holds it. */
-const systemRam = (player) => {
-  const core = player.EJS_emulator.gameManager.Module;
-  const name = core.stringToNewUTF8("RETRO_MEMORY_SYSTEM_RAM");
-  const [size, address] = core.UTF8ToString(core._get_memory_data(name)).split("|").map(Number);
-  core._free(name);
-  return core.HEAPU8.subarray(address, address + size);
+const pipe = async (bytes, stream) =>
+  new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+const unpack = (bytes) => pipe(bytes, new DecompressionStream("gzip"));
+
+const indexOfBytes = (bytes, part) => {
+  for (let at = bytes.indexOf(part[0]); at >= 0; at = bytes.indexOf(part[0], at + 1)) {
+    if (part.every((byte, index) => bytes[at + index] === byte)) return at;
+  }
+  return -1;
 };
 
-// Far above what the test program uses, and below the picture buffers at the top.
-const MARK_AT = 0x00c00000;
 const MARK = new TextEncoder().encode("rom-weaver-mark!");
-const readMark = () => Array.from(systemRam(currentPlayer()).slice(MARK_AT, MARK_AT + MARK.length));
+/** How far into the console's memory, past the program's own code, a mark goes. The program leaves it alone. */
+const MARK_PAST_CODE = 0x00c00000;
 
-// A GameCube state is about 150 MB, so Stop keeps it compressed. A mark written into the console's memory shows that
-// Resume brings that memory back.
-test("Stop on a GameCube game keeps its place, and Resume returns to it", async () => {
-  const base64 = await server.commands.readFile("vendor/test-roms/gxtest.dol", "base64");
-  const rom = new File([Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))], "gxtest.dol");
-  const checksum = "d".repeat(40);
+/** Where the mark belongs in a state: the program's code shows where the console's memory is in it. */
+const markOffset = (state, dol) => {
+  const header = new DataView(dol.buffer);
+  const code = header.getUint32(0) + Math.floor(header.getUint32(0x90) / 2);
+  const at = indexOfBytes(state, dol.subarray(code, code + 64));
+  expect(at).toBeGreaterThan(0);
+  return at + MARK_PAST_CODE;
+};
+
+const mountPlayer = (rom) => {
   addEntry({
     id: "gc",
     blob: rom,
-    checksum,
+    checksum: "d".repeat(40),
     core: "dolphin",
     fileName: rom.name,
     sizeBytes: rom.size,
     source: "local",
   });
   render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
+};
+
+const resume = async () => {
+  await expect.poll(stoppedView, { timeout: 60_000 }).not.toBeNull();
+  fireEvent.click(within(stoppedView()).getByRole("button", { hidden: true, name: "Resume" }));
+  await expect.poll(() => currentPlayer()?.__romWeaverGameStarted, { timeout: 90_000 }).toBe(true);
+};
+
+// A GameCube state is about 150 MB, so Stop keeps it compressed. A mark written into the console's memory, in the
+// stored state, shows that Resume brings that memory back.
+test("Stop on a GameCube game keeps its place, and Resume returns to it", async () => {
+  const base64 = await server.commands.readFile("vendor/test-roms/gxtest.dol", "base64");
+  const dol = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+  const rom = new File([dol], "gxtest.dol");
+  mountPlayer(rom);
   await expect.poll(() => currentPlayer()?.__romWeaverGameStarted, { timeout: 90_000 }).toBe(true);
   await pause(5000);
   // Restart and Load take no state from this core: it takes too long to compress for their Undo.
   expect(currentPlayer().__romWeaverTakeStopState()).toBeNull();
-  systemRam(currentPlayer()).set(MARK, MARK_AT);
 
-  const started = performance.now();
-  const { data } = currentPlayer().__romWeaverPackStopState();
+  const { data, gameName, gameLabel } = currentPlayer().__romWeaverPackStopState();
+  saveIds.push(gameName);
   const packed = await data;
-  console.log(`GameCube state: ${packed.byteLength} bytes compressed in ${Math.round(performance.now() - started)} ms`);
   // Chromium refuses to store a value over 127 MB.
   expect(packed.byteLength).toBeLessThan(127 * 1024 * 1024);
+  const state = await unpack(packed);
+  expect(new TextDecoder().decode(state.subarray(0, 7))).toBe("RASTATE");
 
   fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
-  await expect.poll(() => document.querySelector(".emulator-stopped"), { timeout: 60_000 }).not.toBeNull();
-  expect(currentPlayer()).toBeFalsy();
-  const view = within(document.querySelector(".emulator-stopped"));
-  fireEvent.click(view.getByRole("button", { hidden: true, name: "Resume" }));
-  await expect.poll(() => currentPlayer()?.__romWeaverGameStarted, { timeout: 90_000 }).toBe(true);
-  await expect.poll(readMark, { interval: 500, timeout: 60_000 }).toEqual(Array.from(MARK));
-}, 300_000);
+  await resume();
+  await expect.poll(() => currentPlayer()?.__romWeaverCanStop(), { timeout: 60_000 }).toBe(true);
+
+  // Stop again, then put a marked state where Stop stored its own, and come back to the game as after a reload.
+  fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
+  await expect.poll(stoppedView, { timeout: 60_000 }).not.toBeNull();
+  const offset = markOffset(state, dol);
+  state.set(MARK, offset);
+  unmount();
+  await saveEmulatorStopState({
+    data: await pipe(state, new CompressionStream("gzip")),
+    gameId: gameName,
+    gameName,
+    label: gameLabel,
+  });
+  mountPlayer(rom);
+  await resume();
+  await expect
+    .poll(
+      async () => {
+        const taken = currentPlayer()?.__romWeaverPackStopState();
+        if (!taken) return null;
+        return Array.from((await unpack(await taken.data)).subarray(offset, offset + MARK.length));
+      },
+      { interval: 1000, timeout: 90_000 },
+    )
+    .toEqual(Array.from(MARK));
+}, 420_000);
