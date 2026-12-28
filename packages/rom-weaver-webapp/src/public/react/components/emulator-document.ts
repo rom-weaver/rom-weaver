@@ -743,15 +743,6 @@ ${SAVE_CHECK_SCRIPT}
           const button = document.querySelector('.ejs_start_button');
           if (button && typeof button.click === "function") button.click();
         };
-        // The dolphin core names its save file only once it has run a little. A save sent sooner could not be written.
-        const requestSave = (tries) => {
-          const manager = window.EJS_emulator && window.EJS_emulator.gameManager;
-          if (${core === "dolphin"} && tries > 0 && manager && !manager.getSaveFilePath()) {
-            setTimeout(() => requestSave(tries - 1), 100);
-            return;
-          }
-          request("request-load-sram");
-        };
         window.__romWeaverGameStarted = false;
         EJS_onGameStart = () => {
           window.__romWeaverGameStarted = true;
@@ -764,6 +755,15 @@ ${SAVE_CHECK_SCRIPT}
           // screen; the menu button still opens it on demand.
           if (emulator && emulator.menu && typeof emulator.menu.close === "function") emulator.menu.close();
           if (emulator && window.__romWeaverStartControls) window.__romWeaverStartControls(emulator);
+          // The dolphin core names its save file only once it has run a little. A save sent sooner cannot be written.
+          const requestSave = (tries) => {
+            const manager = emulator && emulator.gameManager;
+            if (${core === "dolphin"} && tries > 0 && manager && !manager.getSaveFilePath()) {
+              setTimeout(() => requestSave(tries - 1), 100);
+              return;
+            }
+            request("request-load-sram");
+          };
           requestSave(100);
           if (emulator && emulator.gameManager && typeof emulator.gameManager.getFrameNum === "function") {
             const waitFrame = setInterval(() => {
