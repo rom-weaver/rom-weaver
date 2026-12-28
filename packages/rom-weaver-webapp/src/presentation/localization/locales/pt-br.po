@@ -1390,7 +1390,7 @@ msgstr "A aplicação está bloqueada pelo patch DCP de Dreamcast. Siga a mensag
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeWeaveBody"
-msgstr "Aplique os patches dele ou edite a receita."
+msgstr "Jogue, aplique os patches ou edite a receita."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10896,3 +10896,38 @@ msgstr "O download de ZIP não está disponível neste navegador."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z e weaves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.weavePlay.bench"
+msgstr "O Apply já tinha patches, então o weave foi adicionado a eles. Recomece e abra-o novamente para jogar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.weavePlay.cheats"
+msgstr "Este weave registra cheats. Escolha os que quiser e aplique-o para jogar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.weavePlay.choose"
+msgstr "Este weave tem patches opcionais. Escolha-os e aplique-o para jogar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.weavePlay.rom"
+msgstr "Adicione a ROM para a qual este weave foi feito para jogar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.weavePlay.unsupported"
+msgstr "O Emulador não roda este sistema. Aplique o weave e baixe o resultado."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.weavePlay.waiting"
+msgstr "O jogo começa assim que o weave for aplicado."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.notePlayWeave"
+msgstr "Aplicar e jogar o resultado."

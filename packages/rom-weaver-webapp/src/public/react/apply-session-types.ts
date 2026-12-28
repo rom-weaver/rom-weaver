@@ -6,6 +6,8 @@ import type { ApplyWorkflowResult, ProgressEvent } from "../../types/workflow-ru
 import type { ApplyPatchFormProps, ApplyPatchFormSettings, BinarySource } from "./patcher-form.ts";
 import type { createOutputSizeSummary } from "./patcher-presentation.ts";
 import type { InputProgress, RomInputRowState } from "./patcher-ui-state.ts";
+import type { MutableRefObject } from "react";
+import type { PlayRequest } from "./use-apply-download-orchestration.ts";
 
 type ArchivePathEntry = {
   fileName: string;
@@ -195,6 +197,8 @@ type LocalApplyPatchFormSessionOptions = Pick<
   ) => void | Promise<void>;
   applyReady?: boolean;
   applyDisabled?: boolean;
+  /** Set while a weave waits to be played; see `useWeavePlay`. */
+  playRequestRef?: MutableRefObject<PlayRequest | null>;
   applyValidationError?: string;
   resolvedOutputCompression?: CompressionFormat;
   resolvedOutputName?: string;

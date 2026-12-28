@@ -96,6 +96,8 @@ import {
 } from "./use-weave-apply-session.ts";
 import { patchInputOverridesForRuntime, resolvePatchInputBases, type PatchInputBasis } from "./patch-input-basis.ts";
 import { useUnifiedApplyDrop } from "./use-unified-apply-drop.ts";
+import { useWeavePlay, useWeavePlayBench } from "./use-weave-play.ts";
+import { withWeavePlayNotice } from "./weave-play-notice.tsx";
 import { createWorkflowFormError, getReactBinarySourceFileName, toReactProgressEvent } from "./workflow-adapters.ts";
 import { usePageDropForwarder } from "./workflow-form-effects.ts";
 import { createReactWorkflowId } from "./workflow-form-utils.ts";
@@ -1901,6 +1903,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     restageOnRunRef.current,
   );
 
+  const weavePlay = useWeavePlay();
   const {
     localUiController,
     localStackController,
@@ -1915,6 +1918,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     applyReady: applyReady && !weaveDefaultsPending,
     applyDisabled: weaveDefaultsPending,
     applyValidationError,
+    playRequestRef: weavePlay.playRequestRef,
     defaultPatchBasis: patchInputBasis,
     disabledPatchIds,
     downloadOutput,
@@ -2065,6 +2069,20 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
       setDropError((current) => (current ? `${current} ${message}` : message));
     },
   );
+  const weaveBench = useWeavePlayBench(weavePlay, {
+    active,
+    busy: anyJobBusy,
+    chainStatus: weaveChainStatus,
+    defaultsPending: weaveDefaultsPending,
+    dropFailed: !!dropError,
+    msu1Files,
+    onReplace: props.onReplaceWeaveToPlay,
+    patchCount: currentPatchNames.length,
+    ready: canStartApply,
+    run: () => resolvedOutputController.runPrimaryAction(),
+    session: activeWeaveSession,
+    uiController: resolvedUiController,
+  });
   const handleUnifiedDrop: typeof rawUnifiedDrop = (...args) => {
     setDropError(null);
     rawUnifiedDrop(...args);
@@ -2108,7 +2126,8 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     (files) =>
       new Promise<void>((resolve) => {
         const linkedRom = props.pageDrop?.linkedRom;
-        if (linkedRom) handleUnifiedDrop(files, undefined, undefined, resolve, linkedRom);
+        if (!weaveBench.accept(files, props.pageDrop?.playWeave)) resolve();
+        else if (linkedRom) handleUnifiedDrop(files, undefined, undefined, resolve, linkedRom);
         else handleUnifiedDropFiles(files, resolve);
       }),
     handledPageDropIdRef,
@@ -2169,7 +2188,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         cheatsPage={props.cheatsPage}
         mode={mode}
         combinedPatch={combinedPatch}
-        createModeControls={props.createModeControls}
+        createModeControls={withWeavePlayNotice(weaveBench.status, props.createModeControls)}
         createCheatSampleRequestId={props.createCheatSampleRequestId}
         onPracticeDrop={(files) => handleUnifiedDrop(files)}
         cheats={({ headerStripConflict, renderStack }) => (

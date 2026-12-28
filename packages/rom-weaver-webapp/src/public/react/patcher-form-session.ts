@@ -331,6 +331,7 @@ const useLocalApplyPatchFormSession = ({
   validatePatches,
   setPatchTarget,
   setPatchOption,
+  playRequestRef,
 }: LocalApplyPatchFormSessionOptions) => {
   const [internalInputs, setInternalInputs] = useState(defaultInputs);
   const [internalPatches, setInternalPatches] = useState(defaultPatches);
@@ -1492,6 +1493,7 @@ const useLocalApplyPatchFormSession = ({
       rememberActiveOutputCleanup,
       resetCompletedOutputState,
       setApplyQueued,
+      playRequestRef,
       markChecksumOverrideUsed,
       setPendingDownloadReadyFileName,
       selectTestView: onSelectView ? () => onSelectView("test") : undefined,

@@ -57,6 +57,7 @@ import {
   releaseLargeEntries,
   setCurrentGame,
   type EmulatorSessionEntry,
+  setMsu1Files,
 } from "./emulator-session-store.ts";
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
 import { loadEmulatorRom, releaseLoadedEmulatorRom, renameRomToOutput } from "./components/emulator-load-rom.ts";
@@ -152,6 +153,7 @@ interface ApplyRunLifecycle {
   rememberActiveOutputCleanup: (cleanup: (() => Promise<void> | void) | null | undefined) => void;
   resetCompletedOutputState: () => void;
   setApplyQueued: Dispatch<SetStateAction<boolean>>;
+  playRequestRef?: MutableRefObject<PlayRequest | null>;
   /** Spends the override: it covers one run, and the next run needs a new choice. */
   markChecksumOverrideUsed: () => void;
   setPendingDownloadReadyFileName: (fileName: string) => void;
@@ -353,6 +355,14 @@ type PostApplyActionsResult = {
   tested: boolean;
 };
 
+/** A weave waiting to be played: its run opens the Emulator. */
+type PlayRequest = {
+  /** The visitor runs Apply themselves, so their download setting still counts. */
+  keepDownload: boolean;
+  msu1Files?: File[];
+  onPlayed: () => void;
+};
+
 const claimPostApplyRun = (
   handledResultRef: MutableRefObject<ApplyWorkflowResult | null>,
   result: ApplyWorkflowResult,
@@ -486,6 +496,22 @@ const runPostApplyActions = async ({
   return { downloaded, tested: true };
 };
 
+/** A weave waiting to be played opens the Emulator, and a run that starts by itself downloads nothing. */
+const runPostApplyFor = async (play: PlayRequest | null | undefined, options: PostApplyActionsOptions) => {
+  if (!play) return runPostApplyActions(options);
+  const result = await runPostApplyActions({
+    ...options,
+    downloadBehavior: play.keepDownload ? options.downloadBehavior : "show",
+    setCurrentGame: (id) => {
+      if (options.core === "snes" && play.msu1Files?.length) setMsu1Files(id, play.msu1Files);
+      options.setCurrentGame(id);
+    },
+    testBehavior: "auto-show",
+  });
+  if (result.tested) play.onPlayed();
+  return result;
+};
+
 /**
  * Whether the boot check can have a core for this ROM, judged at the Apply
  * click. The ROM's name and identified platform decide the core the same way
@@ -592,7 +618,7 @@ type ApplyBootCheckPreparation = {
 };
 
 const prepareApplyResources = (
-  { request, session }: ApplyDownloadOrchestrationContext,
+  { lifecycle, request, session }: ApplyDownloadOrchestrationContext,
   pendingDownloadResult: ApplyWorkflowResult | null,
   { enabledRef, owner }: ApplyBootCheckPreparation,
 ) => {
@@ -605,6 +631,8 @@ const prepareApplyResources = (
   // AudioContext created while the Apply click is still a user action.
   if (
     enabledRef.current &&
+    // A game about to be played needs no hidden boot check beside it.
+    !lifecycle.playRequestRef?.current &&
     !busy &&
     !(pendingDownloadResult && hasPendingDownload) &&
     !applyQueueBlocked &&
@@ -890,7 +918,7 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
               result,
               initialDownloadFileName,
             );
-            await runPostApplyActions({
+            await runPostApplyFor(lifecycle.playRequestRef?.current, {
               addSessionEntry: addEntry,
               core,
               download: () => downloadOutput(result, initialDownloadFileName, { interactive: false }),
@@ -925,9 +953,11 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
   );
 };
 
+export type { PlayRequest };
 export {
   claimPostApplyRun,
   deriveApplyCompletion,
+  mayHaveEmulatorCore,
   getPostApplyDownloadBehaviorOverride,
   getPostApplyTestBehaviorOverride,
   runPostApplyActions,

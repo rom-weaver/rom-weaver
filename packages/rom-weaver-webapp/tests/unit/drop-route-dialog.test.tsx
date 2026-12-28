@@ -37,13 +37,13 @@ const choices = () => [...document.querySelectorAll(".pick-name")].map((row) => 
 describe("DropRouteDialog", () => {
   it.each([
     ["Apply Patches", "patcher"],
+    ["Emulate", "test"],
     ["Weave Patches", "weave"],
   ])("delivers a packaged weave to %s", (label, view) => {
     const delivered = renderDialog("home", files("release.zip"), {
       entries: [{ name: "release.zip", archiveBucket: "patch", weave: true }],
     });
     expect(screen.getByText("What do you want to do with this weave?")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Emulate/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: new RegExp(label) }));
     expect(delivered).toEqual([{ files: ["release.zip"], view }]);
   });
