@@ -1257,7 +1257,7 @@ mod tests {
     }
 
     #[test]
-    fn only_6101_6102_use_the_streamed_algorithm() {
+    fn only_6101_6102_and_7102_use_the_streamed_algorithm() {
         assert!(N64Cic::Cic6101.uses_6102_algorithm());
         assert!(N64Cic::Cic6102.uses_6102_algorithm());
         assert!(N64Cic::Cic7102.uses_6102_algorithm());
