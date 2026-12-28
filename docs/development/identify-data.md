@@ -138,15 +138,27 @@ To add a platform, add a `CHEAT_PLATFORMS` entry whose key is an identify platfo
 
 ## ROM hack links
 
-`data/rom-hack-links.json` maps games to their Romhacking.net pages and to franchise sites. It is committed because its source, the Romhacking.net metadata dump, is not in the repository. `data/rom-hack-links-seed.json` holds the franchise sites. After you change the seed or get a newer dump, rebuild the file:
+`data/rom-hack-links.json` maps games to Romhacking.net, ROMhack Plaza, GameBanana, and franchise sites from `data/rom-hack-links-seed.json`. It is committed so offline and CI builds need no dump or network access.
+
+Rebuild from a Romhacking.net dump and live GameBanana `apiv11` data:
 
 ```bash
 node scripts/import-rom-hack-links.mjs romhacking.sql.zip
 ```
 
-The identify build copies the file beside the packs and compresses it. It records the file in `index.json` under `hackLinks`. The webapp downloads it with the default group. The CLI release tree stores `rom-hack-links.json.br` in the default archive only.
+Apply offline snapshots while keeping existing Romhacking.net entries:
 
-Rust matches a title by CRC32 or SHA-1 first, then by platform and normalized title. A title with no match gets search links. So does every title when the file is missing. A hash that the dump lists for two games is dropped.
+```bash
+node scripts/import-rom-hack-links.mjs --gamebanana gamebanana.json --romhackplaza romhackplaza.json --offline
+```
+
+GameBanana records carry no platform field. The importer resolves each platform from an explicit console tag in the title, a Romhacking.net match, or a single-console retail match in `--identify-dir`.
+
+ROMhack Plaza web pages sit behind Cloudflare, and its API needs a Bearer token (`--romhackplaza-token` or `ROMHACKPLAZA_API_TOKEN`). Pass a JSON or sitemap snapshot with `--romhackplaza` for offline runs. If a remote fetch fails, the importer warns and keeps existing entries unless `--strict-remote` is set.
+
+The identify build copies `data/rom-hack-links.json` beside the packs and compresses it. It records the file in `index.json` under `hackLinks`. The webapp downloads it with the default group. The CLI release tree stores `rom-hack-links.json.br` in the default archive only.
+
+Rust matches Romhacking.net entries by CRC32 or SHA-1 first. It then matches Romhacking.net, ROMhack Plaza, GameBanana, and hubs by platform and normalized title. Titles with no direct match get search links on Romhacking.net and ROMhack Plaza. Missing link data uses the same search links. A hash that two games share is dropped.
 
 ## Determinism and provenance
 
