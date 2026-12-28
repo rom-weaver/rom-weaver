@@ -83,6 +83,25 @@ export const testCoreControls = (cases, bootTimeoutMs) =>
           .toMatch(/FPS: \d+\.\d/);
       }
 
+      // Stop, Save and Restart all read a state this way, so a core that has them MUST give one each time.
+      // A dolphin state is too large to read three times over.
+      if (hasStates && core !== "dolphin") {
+        const reads = [1, 2, 3].map(() => {
+          try {
+            return `${emulator.gameManager.getState().byteLength} bytes`;
+          } catch (error) {
+            const raw = emulator.gameManager.Module.cwrap("save_state_info", "string", [])();
+            return `threw "${String(error.message).slice(0, 60)}", info "${raw.slice(0, 60)}"`;
+          }
+        });
+        expect
+          .soft(
+            reads.filter((read) => read.startsWith("threw")),
+            reads.join(" / "),
+          )
+          .toEqual([]);
+      }
+
       fireEvent.click(button("Stop"));
       await expect.poll(() => document.querySelector(".emulator-stopped"), { timeout: 30_000 }).not.toBeNull();
       // The bar has a Resume button of its own, so look in the stopped view. A GameCube place is too large to keep.
