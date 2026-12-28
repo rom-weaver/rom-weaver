@@ -102,6 +102,25 @@ export const testCoreControls = (cases, bootTimeoutMs) =>
           .toEqual([]);
       }
 
+      // Temporary: says whether a core that gives no state is running frames at all, and whether it gives one later.
+      if (hasStates && core !== "dolphin") {
+        const read = () => {
+          try {
+            return `${emulator.gameManager.getState().byteLength} bytes`;
+          } catch {
+            return "no state";
+          }
+        };
+        if (read() === "no state") {
+          const first = emulator.gameManager.getFrameNum();
+          await pause(2000);
+          const second = emulator.gameManager.getFrameNum();
+          await pause(12_000);
+          console.log(`PROBE ${core}: frames ${first} then ${second}, later ${read()}`);
+          expect.soft(false, `PROBE ${core}: frames ${first} then ${second}, later ${read()}`).toBe(true);
+        }
+      }
+
       fireEvent.click(button("Stop"));
       await expect.poll(() => document.querySelector(".emulator-stopped"), { timeout: 30_000 }).not.toBeNull();
       // The bar has a Resume button of its own, so look in the stopped view. A GameCube place is too large to keep.
