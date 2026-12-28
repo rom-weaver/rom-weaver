@@ -142,8 +142,17 @@ test("Stop on a GameCube game keeps its place, and Resume returns to it", async 
     clearInterval(hook);
     const taken = currentPlayer().__romWeaverPackStopState();
     const found = taken ? indexOfBytes(await unpack(await taken.data), MARK) : "none";
-    console.log(`PROBE round ${round} found=${found} ${JSON.stringify(notes.slice(0, 30))}`);
-    expect.soft(found, `PROBE round ${round} found=${found} ${JSON.stringify(notes.slice(0, 30))}`).toBeGreaterThan(0);
+    // A second load into the same running player, to say whether only the first one is lost.
+    let again = "not needed";
+    if (found === -1) {
+      const frame = currentPlayer();
+      frame.postMessage({ source: "rom-weaver-emulator", gameId: gameName, kind: "load-state", data: crafted }, "*");
+      await pause(10_000);
+      again = indexOfBytes(await unpack(await frame.__romWeaverPackStopState().data), MARK);
+    }
+    const said = notes.filter((entry) => / got |\[State\]|game\.state|serializ/i.test(entry)).slice(-20);
+    console.log(`PROBE round ${round} found=${found} again=${again} ${JSON.stringify(said)}`);
+    expect.soft(found, `round ${round}`).toBeGreaterThan(0);
     unmount();
   }
 }, 420_000);
