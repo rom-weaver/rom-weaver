@@ -95,9 +95,13 @@ import {
 import { resolveGuidedSampleHref } from "./guided-sample-start.ts";
 import { useRomWeaverAssetBaseUrl, useRomWeaverSettings, useUiLocalizer } from "./settings-context.tsx";
 import { getErrorCode } from "../../presentation/errors.ts";
+import type { RemoteEntry } from "../../lib/remote/remote-directory.ts";
+import { rememberRemoteKept } from "../../lib/remote/remote-kept.ts";
 import { keepTestRom } from "../../storage/browser/kept-roms.ts";
 import { KeptRomsPanel } from "./kept-roms-panel.tsx";
+import type { RemotePlayed } from "./remote-download.tsx";
 import { RemoteLibraryPanel } from "./remote-library-panel.tsx";
+import { RemotePlayRequest } from "./remote-play-request-view.tsx";
 import { useEmulatorGameUrl } from "./use-emulator-game-url.ts";
 import { type SaveWarnings, useEmulatorSaveReport } from "./use-emulator-save-report.ts";
 import { useFdsCheck } from "./use-fds-check.ts";
@@ -114,7 +118,7 @@ const TEST_ACTIVITY_KEY = "test";
 const STOP_FAILURE = "stop";
 const isMsu1Sidecar = (file: File) => /\.(msu|pcm|msu1)$/i.test(file.name);
 
-const shouldKeepRom = (keepingEnabled: boolean, alwaysKept: WeakSet<File>, file: File) =>
+const shouldKeepRom = (keepingEnabled: boolean, alwaysKept: Pick<WeakSet<File>, "has">, file: File) =>
   keepingEnabled || alwaysKept.has(file);
 
 const getTestSampleTutorialSteps = (localizer: ReturnType<typeof useUiLocalizer>): readonly SampleTutorialStep[] => [
@@ -599,7 +603,7 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
   const [keepNotice, setKeepNotice] = useState("");
   const keptFilesRef = useRef(new WeakSet<File>());
   // Games from the visitor's server are cached for offline play, whatever the setting says.
-  const remoteFilesRef = useRef(new WeakSet<File>());
+  const remoteFilesRef = useRef(new WeakMap<File, RemoteEntry>());
   const playbackDisposersRef = useRef(new WeakMap<File, () => Promise<void>>());
   const keepingEnabledRef = useRef(settings.keepTestedRomsEnabled === true);
   keepingEnabledRef.current = settings.keepTestedRomsEnabled === true;
@@ -653,7 +657,13 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
       keptFilesRef.current.add(file);
       // Two formats of a disc share a save but are two ROMs, so each is kept under the ID that only it has.
       void Promise.resolve(currentGame.saveIds?.())
-        .then((ids) => keepTestRom(ids?.[0] ?? romSha1, file))
+        .then(async (ids) => {
+          const gameId = ids?.[0] ?? romSha1;
+          await keepTestRom(gameId, file);
+          const entry = remoteFilesRef.current.get(file);
+          // The next play of this server file starts from the kept copy.
+          if (entry) rememberRemoteKept(entry, gameId);
+        })
         .then(() => {
           window.dispatchEvent(new Event("rom-weaver-kept-roms-changed"));
         })
@@ -1290,8 +1300,10 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
     return controller.signal;
   };
 
-  const playRemote = ({ file, dispose }: { file: File; dispose: () => Promise<void> }) => {
-    remoteFilesRef.current.add(file);
+  const playRemote = ({ file, dispose, entry, kept }: RemotePlayed) => {
+    // Playing the kept copy MUST NOT replace it.
+    if (kept) keptFilesRef.current.add(file);
+    else remoteFilesRef.current.set(file, entry);
     playbackDisposersRef.current.set(file, dispose);
     if (!(onPlayWeave && mayHoldWeave(file))) return handleFiles([file]);
     return holdsWeave([file]).then((weave) => {
@@ -1369,15 +1381,9 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
           <>
             <PendingSaveTray onDiscard={() => void discardPendingSave()} save={pendingSave} />
             <RomLoadProgress progress={loadProgress} />
+            <RemotePlayRequest onPlay={playRemote} onPlayStart={beginLibraryPlayback} />
             {/* With a game up, the player takes this spot and Add files still reaches the server. */}
-            {currentGame ? null : (
-              <RemoteLibraryPanel
-                active={active}
-                disabled={loadingGame}
-                onPlay={playRemote}
-                onPlayStart={beginLibraryPlayback}
-              />
-            )}
+            {currentGame ? null : <RemoteLibraryPanel active={active} disabled={loadingGame} />}
           </>
         }
         beforeDropZone={
@@ -1425,16 +1431,7 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
           />
         }
         renderServerFiles={(close) => (
-          <RemoteLibraryPanel
-            browseOnOpen
-            disabled={loadingGame}
-            onOpenSettings={close}
-            onPlay={(source) => {
-              close();
-              return playRemote(source);
-            }}
-            onPlayStart={beginLibraryPlayback}
-          />
+          <RemoteLibraryPanel browseOnOpen disabled={loadingGame} onChosen={close} onOpenSettings={close} />
         )}
         supported={[
           { extensions: ROM_FILE_EXTENSIONS, label: "ROMs" },

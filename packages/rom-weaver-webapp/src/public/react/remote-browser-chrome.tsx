@@ -16,28 +16,38 @@ type BarProps = {
   onOpen: (path: string) => void;
 };
 
-const RefreshButton = ({ busy, path, onOpen }: BarProps) => {
+const refreshFolder = ({ path, onOpen }: BarProps) => (path === null ? null : () => onOpen(path));
+
+/** Reads the open folder again, or every folder while a search shows. */
+const RefreshButton = ({ busy, onRefresh }: { busy: boolean; onRefresh: (() => void) | null }) => {
   const localizer = useUiLocalizer();
-  return path === null ? null : (
+  return onRefresh ? (
     <button
       aria-label={localizer.message("ui.remoteLibrary.refresh")}
       className="rfb-tool"
       disabled={busy}
       type="button"
-      onClick={() => onOpen(path)}
+      onClick={onRefresh}
     >
       <RefreshCw aria-hidden="true" />
     </button>
-  );
+  ) : null;
 };
 
 /** The narrow screen's bar: up, the folder's name and address, refresh and change server. */
 const CompactBar = ({
   headingId,
   onChangeServer,
+  onRefresh,
   rootUrl,
   ...bar
-}: BarProps & { headingId: string; onChangeServer: () => void; rootUrl: string }) => {
+}: BarProps & {
+  headingId: string;
+  onChangeServer: () => void;
+  /** Takes the place of reading the folder again. */
+  onRefresh?: () => void;
+  rootUrl: string;
+}) => {
   const localizer = useUiLocalizer();
   const { busy, onOpen, path } = bar;
   return (
@@ -61,7 +71,7 @@ const CompactBar = ({
         <h3 id={headingId}>{segmentsOf(path ?? "").at(-1) ?? localizer.message("ui.remoteLibrary.title")}</h3>
         <p className="mono">{location(rootUrl, path ?? "")}</p>
       </div>
-      <RefreshButton {...bar} />
+      <RefreshButton busy={busy} onRefresh={onRefresh ?? refreshFolder(bar)} />
       <button
         aria-label={localizer.message("ui.remoteLibrary.edit")}
         className="rfb-tool"
@@ -100,7 +110,7 @@ const Breadcrumbs = (bar: BarProps) => {
           );
         })}
       </div>
-      <RefreshButton {...bar} />
+      <RefreshButton busy={busy} onRefresh={refreshFolder(bar)} />
     </div>
   );
 };
@@ -176,4 +186,4 @@ const Footer = ({
   );
 };
 
-export { Breadcrumbs, CompactBar, Footer, Sidebar };
+export { Breadcrumbs, CompactBar, Footer, RefreshButton, Sidebar };

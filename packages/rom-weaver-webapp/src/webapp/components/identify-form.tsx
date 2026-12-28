@@ -14,6 +14,7 @@ import { StartOverButton } from "../../public/react/components/ds/start-over.tsx
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { guideLink, IDENTIFY_EXTRA_GUIDES, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import { RomInputPanels } from "../../public/react/components/ds/rom-input-panels.tsx";
+import { RemoteGameFiles } from "../../public/react/remote-game-files.tsx";
 import {
   compareRomExpectation,
   discSetProps,
@@ -484,6 +485,7 @@ const ExpectedRomStep = ({
           >
             <IdentifyHackLinks matches={lookup.result?.identification.matches ?? []} />
           </RomExpectationCard>
+          {lookup.result ? <RemoteGameFiles lookup={lookup.result} /> : null}
           {cheatIdentity ? <IdentifyCheatInspection identity={cheatIdentity} /> : null}
           <RomSearch key={searchKey} idPrefix={containerId} localizer={localizer} lookup={lookup} variant="compact" />
         </>

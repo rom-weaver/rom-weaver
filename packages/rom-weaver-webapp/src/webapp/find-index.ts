@@ -9,15 +9,20 @@ import { DOC_LANGUAGE_NAMES } from "./docs-routing.mjs";
 import { isFlagQuery, searchDocs } from "./docs-search.mjs";
 import { SETTINGS_FIELD_METADATA, SETTINGS_PANEL_SECTIONS } from "./settings/settings-metadata.ts";
 import { identifyHashAlgorithm } from "../types/identify.ts";
+import type { RemoteEntry } from "../lib/remote/remote-directory.ts";
 import type { RomLookupSelection } from "../public/react/use-rom-lookup.ts";
 
 const logger = createLogger("find-index");
 
-type FindKind = "tool" | "app" | "setting" | "guide";
+type FindKind = "tool" | "app" | "setting" | "guide" | "server";
 
 type FindAction =
   | { type: "view"; view: string }
   | { type: "identify"; selection: RomLookupSelection }
+  /** Plays a file from the visitor's server in the Emulator. */
+  | { type: "server-file"; entry: RemoteEntry }
+  /** Reads the server's folders; Find stays open to show what matches. */
+  | { type: "server-search" }
   | { type: "settings"; fieldId?: string }
   | { type: "status" }
   | { type: "storage" }
@@ -126,8 +131,8 @@ const loadIdentifyFindEntries = async (
   }));
 };
 
-const KIND_ORDER: Record<FindKind, number> = { tool: 0, app: 1, setting: 1, guide: 2 };
-const KIND_LIMIT: Record<FindKind, number> = { tool: 4, app: 4, setting: 4, guide: 5 };
+const KIND_ORDER: Record<FindKind, number> = { server: 0, tool: 0, app: 1, setting: 1, guide: 2 };
+const KIND_LIMIT: Record<FindKind, number> = { server: 4, tool: 4, app: 4, setting: 4, guide: 5 };
 // A guide can match once per language, so enough matches are read to fill the list after the others drop.
 const GUIDE_SEARCH_LIMIT = KIND_LIMIT.guide * Object.keys(DOC_LANGUAGE_NAMES).length;
 
@@ -470,7 +475,7 @@ const searchFind = (index: FindIndex, query: string): FindResult[] => {
   const guideMatches = oneLanguagePerGuide(searchDocs(index.guides, query, GUIDE_SEARCH_LIMIT), index.locale).map(
     (match) => guideResult(match, query, index),
   );
-  const counts: Record<FindKind, number> = { app: 0, guide: 0, setting: 0, tool: 0 };
+  const counts: Record<FindKind, number> = { app: 0, guide: 0, server: 0, setting: 0, tool: 0 };
   // A flag such as `--expect-in` is looked up to find where it is documented, so
   // a result that holds it as written goes above one that only shares its words.
   const exactRank = (result: FindResult) => (exactFirst && result.exact ? 0 : 1);

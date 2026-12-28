@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, createEvent, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readRemoteIndex, scanRemoteIndex } from "../../../src/lib/remote/remote-index.ts";
 import { readSaveExport, saveExportedFile } from "../../../src/lib/remote/save-export.ts";
 import { saveRemoteServer } from "../../../src/lib/remote/remote-server.ts";
 import { ServerFilesContext } from "../../../src/public/react/components/ds/server-files-context.tsx";
@@ -81,6 +82,20 @@ describe("Exporting a save", () => {
     await expect(exportSave()).resolves.toBe(true);
     expect(triggerBrowserDownload).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("drops the searched file list once a save adds to the server", async () => {
+    useWebDav();
+    serve();
+    await scanRemoteIndex();
+    expect(readRemoteIndex().status).toBe("ready");
+
+    const saved = exportSave();
+    fireEvent.click(await readyButton("Save here"));
+
+    await waitFor(() => expect(readRemoteIndex().status).toBe("idle"));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await saved;
   });
 
   it("writes into the chosen WebDAV folder and opens there next time", async () => {

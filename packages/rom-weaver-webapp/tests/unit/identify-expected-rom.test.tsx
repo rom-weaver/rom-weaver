@@ -2,6 +2,7 @@
 import { fireEvent, render, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { lookupExpectedRom } from "../../src/lib/apply/expected-rom-lookup.ts";
+import { saveRemoteServer } from "../../src/lib/remote/remote-server.ts";
 import { IdentifyForm } from "../../src/webapp/components/identify-form.tsx";
 
 // The checksum search and the file identify are the two seams the form runs on;
@@ -167,4 +168,15 @@ it.each(["matched", "unknown"])("carries uploaded %s ROM bytes to Apply", async 
   fireEvent.click(container.querySelector(".related-row-tool") as HTMLButtonElement);
   expect(onUseFilesInApply).toHaveBeenCalledWith([expect.objectContaining({ name: "game.gba", size: 4 })]);
   expect(onSelectTab).not.toHaveBeenCalled();
+});
+
+it("lists the visitor's server files beside a match, once a server is set up", async () => {
+  saveRemoteServer({ kind: "webdav", rootUrl: "https://host.example/roms/", username: "" });
+  const { container, unmount } = render(<IdentifyForm />);
+
+  await searchChecksum(container, "abcd1234");
+
+  expect(container.querySelector(".rfb-game")?.textContent).toContain("On your server");
+  unmount();
+  saveRemoteServer(null);
 });

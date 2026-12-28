@@ -61,6 +61,7 @@ import type { RomLookupResult, RomLookupResultRequest, RomLookupSelection } from
 import { useUiLocalizer } from "../public/react/settings-context.tsx";
 import {
   classifyDropEntry,
+  type DropEntry,
   type GuideDestination,
   type GuideFiles,
   countDropEntries,
@@ -69,6 +70,7 @@ import {
   planDropRedirect,
   planRoutedDrop,
 } from "../public/react/drop-destination.ts";
+import { clearRemoteChoice } from "../lib/remote/remote-play-request.ts";
 import { scheduleBrowserRuntimePreload } from "./browser-runtime-preload.ts";
 import { CHANNEL_BADGE } from "./build-channel.ts";
 import { observePanelHeadFit } from "./panel-head-fit.ts";
@@ -77,6 +79,7 @@ import { guideConversionFor, guideFilesFor } from "./guide-conversion.ts";
 import { useAppBaseUrl } from "./use-app-base-url.ts";
 import { releaseLargeEntriesOnLargeInput } from "./large-input-release.ts";
 import { APP_BUILD_VERSION, APP_VERSION, COMMITS_SINCE_VERSION, DIRTY_HASH } from "./build-version.ts";
+import { RemoteFileHost } from "./components/remote-file-host.tsx";
 import type { DropRouteRequest } from "./components/drop-route-dialog.tsx";
 import type { EmulatorSaveImportRequest } from "./components/emulator-saves-panel.tsx";
 import { getEmulatorSessionState, releaseLargeEntriesOnRunStart } from "../public/react/emulator-session-store.ts";
@@ -317,6 +320,13 @@ const WORKFLOW_TABS: WorkflowTab[] = WORKFLOW_TAB_ITEMS.map((tab) => ({
   alpha: ALPHA_WORKFLOW_VIEWS.has(tab.id as WebappView),
   beta: BETA_WORKFLOW_VIEWS.has(tab.id as WebappView),
 }));
+
+/** A workflow's navigation icon and label, for the dialogs that offer it. */
+const workflowIcon = (view: WebappView) => WORKFLOW_TABS.find((tab) => tab.id === view)?.icon;
+const workflowLabel = (view: WebappView, localizer: ReturnType<typeof useUiLocalizer>) => {
+  const tab = WORKFLOW_TABS.find((entry) => entry.id === view);
+  return tab?.labelId ? localizer.message(tab.labelId) : (tab?.label ?? view);
+};
 
 // Keep the trace inspector out of the initial weave, but share its loader so
 // the masthead and idle post-boot preload can fetch the same promise.
@@ -814,6 +824,7 @@ function WebappRoot({
     routeChoiceRef.current = null;
     setPageDrops([]);
     setDropRoute(null);
+    clearRemoteChoice();
   }, []);
   useEffect(() => {
     const handleSoftNavigation = (event: MouseEvent) => {
@@ -1075,6 +1086,15 @@ function WebappRoot({
       void deliverDrop("patcher", files, undefined, true);
     },
     [deliverDrop],
+  );
+  // Takes files to the page the visitor chose for them.
+  const openChosenFiles = useCallback(
+    (view: WebappView, files: File[], entries?: DropEntry[]) => {
+      // Emulate on a weave builds it in Apply first.
+      if (view === "test" && countDropEntries(entries ?? files).weaves > 0) playWeave(files);
+      else void deliverDrop(view, files);
+    },
+    [deliverDrop, playWeave],
   );
   // Opens the drop's workflow, or asks the visitor where to send it when unclear.
   const routeDroppedFiles = useCallback(
@@ -1766,23 +1786,23 @@ function WebappRoot({
               {(DropRouteDialog) => (
                 <DropRouteDialog
                   key={dropRoute.id}
-                  iconFor={(view) => WORKFLOW_TABS.find((tab) => tab.id === view)?.icon}
-                  labelFor={(view, localizer) => {
-                    const tab = WORKFLOW_TABS.find((entry) => entry.id === view);
-                    return tab?.labelId ? localizer.message(tab.labelId) : (tab?.label ?? view);
-                  }}
+                  iconFor={workflowIcon}
+                  labelFor={workflowLabel}
                   onCancel={cancelDropRoute}
-                  onDeliver={(view, files) => {
-                    // Emulate on a weave builds it in Apply first.
-                    const weave = countDropEntries(dropRoute.entries ?? dropRoute.files).weaves > 0;
-                    if (view === "test" && weave) playWeave(files);
-                    else void deliverDrop(view, files);
-                  }}
+                  onDeliver={(view, files) => openChosenFiles(view, files, dropRoute.entries)}
                   request={dropRoute}
                 />
               )}
             </LazyDialog>
           ) : null}
+          <RemoteFileHost
+            from={state.currentView}
+            iconFor={workflowIcon}
+            labelFor={workflowLabel}
+            onOpenFiles={openChosenFiles}
+            onReload={reloadAfterLoadFailure}
+            onSelectTab={handleSelectTab}
+          />
         </LoadErrorBoundary>
         {/* Outside the boundary: the notice's Reload asks here before it drops staged work. */}
         <ConfirmDialog
