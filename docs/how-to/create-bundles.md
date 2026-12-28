@@ -133,7 +133,7 @@ Share a link that preloads the public weave:
 https://rom-weaver.com/weave-rom-patches?weave=https%3A%2F%2Fexample.com%2Frelease.zip
 ```
 
-Weave links open **Weave**, including links that start on the Apply route. Recipients add their matching ROM, review the recipe, expand **Download this ROM**, and choose **Apply & download**. Opening the link does not apply patches automatically.
+Weave links open **Weave**, including links that start on the Apply route. A link on the Emulator page (`/rom-emulator?weave=…`) [plays the weave](test-roms-in-browser.md#play-a-weave) instead. Recipients add their matching ROM, review the recipe, expand **Download this ROM**, and choose **Apply & download**. Opening the link does not apply patches automatically.
 
 Use the [copyable Apply-button examples](../hosting/webapp-integration.md#add-an-apply-button) for HTML and Markdown release pages.
 

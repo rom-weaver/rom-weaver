@@ -26,6 +26,8 @@ type PageFileDrop = {
   linkedRom?: LinkedRom;
   /** The container the drop asks Compress to select once its files can make one. */
   requestedFormat?: string;
+  /** The drop holds a weave to apply and open in the Emulator. */
+  playWeave?: boolean;
 };
 type StartupState = {
   status: "loading" | "ready" | "error";
@@ -121,6 +123,8 @@ type ApplyPatchFormProps = {
   onInputsChange?: (inputs: BinarySource[]) => void;
   onPatchesChange?: (patches: BinarySource[]) => void;
   onSelectView?: (view: "test") => void;
+  /** A weave to play would land on top of another weave, so the shell starts Apply over and delivers it again. */
+  onReplaceWeaveToPlay?: (files: File[]) => void;
   /** The nav's own tab-switch handler, threaded down for the result's related-links strip. */
   onSelectTab?: (id: string) => void;
   onSettingsChange?: (settings: ApplyPatchFormSettings) => void;

@@ -133,6 +133,7 @@ const loadWeaveUrlSession = async (
       patchBasis: plan.patchBasis,
       ...(plan.romChecks ? { romChecks: plan.romChecks } : {}),
       ...(plan.romMember ? { romMember: plan.romMember } : {}),
+      ...(plan.recordsCheats ? { recordsCheats: true } : {}),
       ...(plan.name ? { name: plan.name } : {}),
       outputDefaults: plan.outputDefaults,
       ...(acquiredRomFile ? { romFileName: acquiredRomFile.name } : {}),
