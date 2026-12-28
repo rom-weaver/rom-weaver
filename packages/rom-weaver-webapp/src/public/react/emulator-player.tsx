@@ -114,6 +114,7 @@ const EmulatorPlayer = ({
   const mounted = !(stoppedGame.checking || stoppedGame.stopped);
   const menuState = usePlayerMenu(playerKey, identity.saveId);
   const [menuHost, setMenuHost] = useState<HTMLDivElement | null>(null);
+  const [padHost, setPadHost] = useState<HTMLDivElement | null>(null);
   const { stopped, stopKey } = stoppedGame;
   const closeConfirm = useCloseConfirm({
     // Closing from fullscreen leaves fullscreen.
@@ -140,6 +141,7 @@ const EmulatorPlayer = ({
     saveId: identity.saveId,
     showToast: playerToast.showToast,
     stopKey,
+    wii: isWiiPlatform(game.platform),
   };
   return (
     <dialog className="emulator-fullscreen-dialog" ref={dialogRef}>
@@ -160,11 +162,7 @@ const EmulatorPlayer = ({
         />
         <div className={join("emulator-player-stage", menuState.menu && "has-menu")}>
           <div
-            className={join(
-              "emulator-player-frame",
-              (core === PS2_CORE || core === N3DS_CORE) && "has-two-sticks",
-              core === N3DS_CORE && "is-full-width",
-            )}
+            className={join("emulator-player-frame", (core === PS2_CORE || core === N3DS_CORE) && "has-two-sticks")}
             style={{ "--emulator-aspect": getEmulatorJsAspectRatio(core) } as CSSProperties}
           >
             {mounted && gameUrl ? (
@@ -188,6 +186,7 @@ const EmulatorPlayer = ({
                 title={`EmulatorJS test for ${game.fileName}`}
               />
             ) : null}
+            <div className="emulator-pad-host" ref={setPadHost} />
           </div>
           {stopped ? (
             <StoppedView onResume={stoppedGame.resume} onStartOver={stoppedGame.startOver} stopped={stopped} />
@@ -207,6 +206,7 @@ const EmulatorPlayer = ({
           key={playerKey}
           menuHost={menuHost}
           menuState={menuState}
+          padHost={padHost}
           onBeforeRestartPlayer={() => prepareEmulatorAudioContext(identity.gameName)}
           onRestartPlayer={onRestartPlayer}
           onResume={stoppedGame.resume}

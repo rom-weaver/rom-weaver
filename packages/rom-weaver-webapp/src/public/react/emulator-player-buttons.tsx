@@ -5,6 +5,7 @@ import {
   FastForward,
   FolderOpen,
   Gamepad2,
+  Joystick,
   Maximize,
   Menu,
   Minimize,
@@ -38,6 +39,7 @@ type BarActions = {
   rewind: (held: boolean, fromPointer: boolean) => void;
   save: () => void;
   openMenu: (opener: MenuOpener) => void;
+  pad: () => void;
   disc: () => void;
   mute: (event: MouseEvent) => void;
   screenshot: () => void;
@@ -66,6 +68,8 @@ type BarState = {
   stopped: boolean;
   canResume: boolean;
   touch: boolean;
+  /** The on-screen pad is up. */
+  padVisible: boolean;
 };
 
 /** A touch screen keeps the few buttons a thumb needs. The rest are in the menu. */
@@ -165,7 +169,7 @@ const playButtons = (state: BarState, actions: BarActions, localizer: Localizer)
 };
 
 const toolButtons = (state: BarState, actions: BarActions, localizer: Localizer): BarButtonSpec[] => {
-  const { player, opener, fullscreen } = state;
+  const { player, opener, fullscreen, padVisible } = state;
   const muted = player?.muted === true;
   const disc = (player?.disc ?? 0) + 1;
   const count = player?.discCount ?? 1;
@@ -205,6 +209,15 @@ const toolButtons = (state: BarState, actions: BarActions, localizer: Localizer)
       onClick: actions.record,
       pressed: player?.recording === true,
       priority: 14,
+    },
+    {
+      caption: localizer.message("ui.player.bar.pad"),
+      icon: Joystick,
+      id: "pad",
+      label: localizer.message("ui.player.pad"),
+      onClick: actions.pad,
+      pressed: padVisible,
+      priority: 8.5,
     },
     {
       caption: localizer.message("ui.player.controls"),
