@@ -234,6 +234,14 @@ describe("player menu", () => {
     expect(screen.queryByRole("tab", { name: "Save states" })).toBeNull();
   });
 
+  it("leaves out the speed controls of a core that has none", () => {
+    startBar({}, { canChangeSpeed: false });
+    expect(screen.queryByRole("button", { name: "Fast forward" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Slow motion" })).toBeNull();
+    press("button", "Menu");
+    expect(screen.queryByRole("switch", { name: "Rewind" })).toBeNull();
+  });
+
   it("closes on Escape, and on a second press of its button", () => {
     const bar = startBar();
     press("button", "Menu");

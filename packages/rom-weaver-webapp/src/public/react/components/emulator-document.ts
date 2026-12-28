@@ -755,7 +755,16 @@ ${SAVE_CHECK_SCRIPT}
           // screen; the menu button still opens it on demand.
           if (emulator && emulator.menu && typeof emulator.menu.close === "function") emulator.menu.close();
           if (emulator && window.__romWeaverStartControls) window.__romWeaverStartControls(emulator);
-          request("request-load-sram");
+          // The dolphin core names its save file only once it has run a little. A save sent sooner cannot be written.
+          const requestSave = (tries) => {
+            const manager = emulator && emulator.gameManager;
+            if (${core === "dolphin"} && tries > 0 && manager && !manager.getSaveFilePath()) {
+              setTimeout(() => requestSave(tries - 1), 100);
+              return;
+            }
+            request("request-load-sram");
+          };
+          requestSave(100);
           if (emulator && emulator.gameManager && typeof emulator.gameManager.getFrameNum === "function") {
             const waitFrame = setInterval(() => {
               if (emulator.gameManager.getFrameNum() <= 0) return;
@@ -799,9 +808,53 @@ ${SAVE_CHECK_SCRIPT}
         let resuming = false;
         // A state taken now would hold a preview or a blank game. During a Resume, it would hold the wrong place.
         window.__romWeaverCanStop = () => saveLoaded && !resuming && !isPreview && !window.__romWeaverSavePreview;
+        // Stop keeps a GameCube or Wii state compressed with gzip, which ends with the unpacked length.
+        const isPacked = (bytes) =>
+          ${core === "dolphin"} && bytes.length > 4 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+        const unpack = async (bytes) => {
+          const length = new DataView(bytes.buffer, bytes.byteOffset + bytes.length - 4, 4).getUint32(0, true);
+          const data = new Uint8Array(length);
+          const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
+          let at = 0;
+          for (let part = await reader.read(); !part.done; part = await reader.read()) {
+            data.set(part.value, at);
+            at += part.value.length;
+          }
+          return data;
+        };
+        // The dolphin core refuses a load while it is still starting, and says nothing the page can hear. It gives a
+        // state from the moment it takes one, so ask until it does.
+        const coreTakesStates = async (core) => {
+          for (let tries = 0; tries < 600; tries++) {
+            const [size, address, made] = core.UTF8ToString(core._save_state_info()).split("|").map(Number);
+            if (made === 1 && size > 0) {
+              core._free(address);
+              return;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 100));
+          }
+          throw new Error("The core did not start");
+        };
+        const loadPackedState = async (bytes) => {
+          const data = await unpack(bytes);
+          const manager = window.EJS_emulator.gameManager;
+          await coreTakesStates(manager.Module);
+          const remove = () => {
+            if (manager.FS.analyzePath("/game.state").exists) manager.FS.unlink("/game.state");
+          };
+          // What gameManager.loadState does, but the file takes these bytes, not a second copy of 150 MB.
+          remove();
+          manager.FS.writeFile("/game.state", data, { canOwn: true });
+          manager.clearEJSResetTimer();
+          manager.functions.loadState("game.state", 0);
+          setTimeout(remove, 5000);
+          if (saveCheck) saveCheck.stateLoaded();
+        };
         const loadState = (bytes) => {
+          if (isPacked(bytes)) return loadPackedState(bytes);
           window.EJS_emulator.gameManager.loadState(bytes);
           if (saveCheck) saveCheck.stateLoaded();
+          return undefined;
         };
         // loadState reports no success. The page hears of a Resume once frames advance after it.
         const awaitResumedFrames = (manager) => {
@@ -823,14 +876,26 @@ ${SAVE_CHECK_SCRIPT}
             request("resume-failed");
             return;
           }
-          try {
-            loadState(bytes);
-          } catch (error) {
+          const failed = (error) => {
+            resuming = false;
             console.error("Could not resume the game", error);
             request("resume-failed");
+          };
+          const wait = () => awaitResumedFrames(window.EJS_emulator.gameManager);
+          let unpacking;
+          try {
+            unpacking = loadState(bytes);
+          } catch (error) {
+            failed(error);
             return;
           }
-          awaitResumedFrames(window.EJS_emulator.gameManager);
+          if (!unpacking) {
+            wait();
+            return;
+          }
+          // No Stop while the state is unpacked.
+          resuming = true;
+          unpacking.then(wait, failed);
         };
         window.__romWeaverVisibilityPaused = false;
         window.__romWeaverHiddenSaveWritten = false;
@@ -908,7 +973,7 @@ ${SAVE_CHECK_SCRIPT}
           if (!bytes || !emulator.gameManager) return;
           if (event.data.kind === "load-state") {
             if (event.data.resume) resume(bytes);
-            else loadState(bytes);
+            else loadState(bytes)?.catch((error) => console.error("Could not load the state", error));
           } else if (event.data.kind === "load-sram") {
             try {
               const path = emulator.gameManager.getSaveFilePath();
@@ -1165,6 +1230,7 @@ const playerControlsScript = (gameName: string, core: string, options: EmulatorD
     gameLabelLiteral: toScriptString(options.gameLabel || gameName),
     // Only the PS2 core depends on EmulatorJS's own save interval.
     showSaveInterval: core === PS2_CORE,
+    packsStopState: core === "dolphin",
   });
 
 /** A Wii disc keeps its saves in the console's own storage, so only a GameCube game gets the memory card. */

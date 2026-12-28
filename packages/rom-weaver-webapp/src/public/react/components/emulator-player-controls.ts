@@ -15,6 +15,8 @@ type EmulatorPlayerState = {
   slowMotion: boolean;
   slowMotionRatio: string;
   canSaveState: boolean;
+  /** The core has fast forward, slow motion and rewind. */
+  canChangeSpeed: boolean;
   disc: number;
   discCount: number;
   rewind: boolean;
@@ -112,10 +114,13 @@ const createPlayerControlsScript = ({
   gameIdLiteral,
   gameLabelLiteral,
   showSaveInterval,
+  packsStopState = false,
 }: {
   gameIdLiteral: string;
   gameLabelLiteral: string;
   showSaveInterval: boolean;
+  /** The state is too large to keep as it is, so only Stop takes one, compressed. */
+  packsStopState?: boolean;
 }) => `
       (() => {
         const channel = "rom-weaver-emulator";
@@ -159,6 +164,11 @@ ${PLAYER_MENU_SCRIPT}
             slowMotion: !!emulator.isSlowMotion,
             slowMotionRatio: String(emulator.getSettingValue("sm-ratio") || "3.0"),
             canSaveState: manager.supportsStates(),
+            // A core without these features hides EmulatorJS's settings for them. The list's own includes() names rows.
+            canChangeSpeed: !Array.prototype.includes.call(
+              (emulator.config && emulator.config.hideSettings) || [],
+              "fastForward",
+            ),
             disc: discCount > 1 ? manager.getCurrentDisk() : 0,
             discCount: discCount > 1 ? discCount : 1,
             rewind: !!emulator.rewindEnabled,
@@ -267,12 +277,41 @@ ${PLAYER_MENU_SCRIPT}
           const thumbnail = (menuSession && menuSession.picture) || (await tryWithin(takeGamePicture));
           post("save-state", { data, slot, thumbnail, gameName: gameId, gameLabel });
         };
-        // The page calls this as it removes the player. It MUST wait for the picture first.
-        window.__romWeaverTakeStopState = () => {
-          if (!emulator || !window.__romWeaverCanStop() || !emulator.gameManager.supportsStates()) return null;
-          const data = new Uint8Array(emulator.gameManager.getState());
+        const hasStopState = () => emulator && window.__romWeaverCanStop() && emulator.gameManager.supportsStates();
+        const stopPlace = (data) => {
           const thumbnail = Promise.resolve((menuSession && menuSession.picture) || tryWithin(takeGamePicture));
           return { data, gameName: gameId, gameLabel, thumbnail };
+        };
+        // The page calls this as it removes the player. It MUST wait for the picture first.
+        window.__romWeaverTakeStopState = () => {
+          if (${packsStopState} || !hasStopState()) return null;
+          return stopPlace(new Uint8Array(emulator.gameManager.getState()));
+        };
+        // A GameCube or Wii state is about 150 MB. Chromium refuses to store a value over 127 MB, and the copies made
+        // on the way can crash a phone's tab. This compresses it a part at a time, straight out of the core's memory.
+        const packState = async () => {
+          const core = emulator.gameManager.Module;
+          const [size, address, made] = core.UTF8ToString(core._save_state_info()).split("|").map(Number);
+          if (made !== 1) throw new Error("The core gave no state");
+          try {
+            const gzip = new CompressionStream("gzip");
+            const packed = new Response(gzip.readable).arrayBuffer();
+            const writer = gzip.writable.getWriter();
+            const part = 4 * 1024 * 1024;
+            // Each slice is a copy, because a stream takes no view of a threaded core's shared memory.
+            for (let at = address; at < address + size; at += part) {
+              await writer.write(core.HEAPU8.slice(at, Math.min(at + part, address + size)));
+            }
+            await writer.close();
+            return new Uint8Array(await packed);
+          } finally {
+            core._free(address);
+          }
+        };
+        // The same call for Stop on a core whose state is compressed. Its data is a promise.
+        window.__romWeaverPackStopState = () => {
+          if (!${packsStopState} || typeof CompressionStream !== "function" || !hasStopState()) return null;
+          return stopPlace(packState());
         };
         let activityPostedAt = -Infinity;
         // A mouse over the frame sends the app no events of its own. The app's fullscreen bar hides without them.

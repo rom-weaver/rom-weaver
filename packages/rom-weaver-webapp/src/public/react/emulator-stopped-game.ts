@@ -23,6 +23,8 @@ type TakenState = {
 type PlayerWindow = Window & {
   __romWeaverGameStarted?: boolean;
   __romWeaverTakeStopState?: () => TakenState | null;
+  /** For a state too large to keep as it is. Only Stop asks for one. */
+  __romWeaverPackStopState?: () => (Omit<TakenState, "data"> & { data: Promise<Uint8Array> }) | null;
   EJS_emulator?: {
     gameManager?: { supportsStates?: () => boolean };
     pause?: () => void;
@@ -60,6 +62,37 @@ const takePlayerState = (frame: HTMLIFrameElement | null) => {
   }
 };
 
+/** A player that goes away while it compresses would never answer. */
+const PACK_TIMEOUT_MS = 60_000;
+
+/** `takePlayerState`, or the compressed state of a game whose state is too large to keep as it is. */
+const takeStopPlace = async (frame: HTMLIFrameElement): Promise<TakenState | null | undefined> => {
+  const taken = takePlayerState(frame);
+  if (taken !== null) return taken;
+  const player = playerWindow(frame);
+  let timeout: number | undefined;
+  try {
+    const packing = player?.__romWeaverPackStopState?.();
+    if (!packing) return null;
+    const [data] = await Promise.race([
+      Promise.all([
+        packing.data,
+        // The game waits once its picture is taken, so its in-game save does not move on from the place.
+        packing.thumbnail.catch(() => undefined).then(() => player?.EJS_emulator?.pause?.()),
+      ]),
+      new Promise<never>((_, reject) => {
+        timeout = window.setTimeout(() => reject(new Error("The player did not answer.")), PACK_TIMEOUT_MS);
+      }),
+    ]);
+    return { ...packing, data };
+  } catch (error) {
+    logger.warn("could not take a save state", { message: String(error) });
+    return undefined;
+  } finally {
+    window.clearTimeout(timeout);
+  }
+};
+
 /** Whether storage holds an in-game save that the game has written to. */
 const readHasInGameSave = async (saveId: string): Promise<boolean> => {
   try {
@@ -73,8 +106,11 @@ const readHasInGameSave = async (saveId: string): Promise<boolean> => {
 };
 
 /** Rejects when the in-game save could not be stored. The player then stays, so its game goes on. */
-const pauseAndStoreSave = async (emulator: PlayerWindow["EJS_emulator"], saveId: string): Promise<void> => {
-  const wasPaused = emulator?.paused === true;
+const pauseAndStoreSave = async (
+  emulator: PlayerWindow["EJS_emulator"],
+  saveId: string,
+  wasPaused: boolean,
+): Promise<void> => {
   emulator?.pause?.();
   try {
     await flushEmulatorPlayerSave(saveId);
@@ -115,14 +151,16 @@ const storeStop = async (
   },
 ): Promise<StopOutcome> => {
   const player = playerWindow(frame);
-  const taken = takePlayerState(frame);
+  // Read before a state is taken, which pauses a game whose state takes a while.
+  const wasPaused = player?.EJS_emulator?.paused === true;
+  const taken = await takeStopPlace(frame);
   const takeFailed = taken === undefined;
   const picture = await taken?.thumbnail.catch(() => undefined);
   // Copies, because the originals belong to the frame that is about to go.
   const thumbnail = picture ? new Uint8Array(picture) : undefined;
   const resume = taken ? new Uint8Array(taken.data) : undefined;
   try {
-    await pauseAndStoreSave(player?.EJS_emulator, saveId);
+    await pauseAndStoreSave(player?.EJS_emulator, saveId, wasPaused);
   } catch (error) {
     if (mustStop) return { kind: "unstored", resume, thumbnail };
     throw error;

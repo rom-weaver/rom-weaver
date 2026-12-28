@@ -50,19 +50,33 @@ const PLAYER_DEFAULT_SETTINGS = `
 
 /**
  * EmulatorJS's rows carry no name. It asks `hideSettings` about each name just before it creates that row. Both calls
- * are wrapped to write the name on the row. The script MUST run before `loader.js`.
+ * are wrapped to write the name on the row. The PS2 core replaces the list of hidden names as it starts, so the list
+ * that replaces it is wrapped too. The script MUST run before `loader.js`.
  */
 const TAG_PLAYER_SETTINGS = `
       (() => {
         const tagRows = (player) => {
-          const hidden = player && player.config && player.config.hideSettings;
-          if (!Array.isArray(hidden) || typeof player.createElement !== "function") return;
+          const config = player && player.config;
+          if (!config || !Array.isArray(config.hideSettings) || typeof player.createElement !== "function") return;
           let name = null;
-          hidden.includes = (candidate) => {
-            const found = Array.prototype.includes.call(hidden, candidate);
-            name = found ? null : candidate;
-            return found;
+          const watch = (list) => {
+            if (!Array.isArray(list)) return list;
+            list.includes = (candidate) => {
+              const found = Array.prototype.includes.call(list, candidate);
+              name = found ? null : candidate;
+              return found;
+            };
+            return list;
           };
+          let hidden = watch(config.hideSettings);
+          Object.defineProperty(config, "hideSettings", {
+            configurable: true,
+            enumerable: true,
+            get: () => hidden,
+            set: (list) => {
+              hidden = watch(list);
+            },
+          });
           const createElement = player.createElement;
           player.createElement = function (type) {
             const element = createElement.apply(this, arguments);

@@ -9,6 +9,7 @@ type Message = Record<string, unknown>;
 /** Runs the frame script against a fake EmulatorJS with a running two-disc game. */
 const startControls = ({
   canStop = true,
+  packsStopState = false,
   canvas = { height: 480, width: 640 },
   settings = {} as Record<string, string>,
 } = {}) => {
@@ -65,10 +66,17 @@ const startControls = ({
     parent,
   };
   runInNewContext(
-    createPlayerControlsScript({ gameIdLiteral: '"game"', gameLabelLiteral: '"Game"', showSaveInterval: false }),
+    createPlayerControlsScript({
+      gameIdLiteral: '"game"',
+      gameLabelLiteral: '"Game"',
+      showSaveInterval: false,
+      packsStopState,
+    }),
     {
       clearTimeout,
+      CompressionStream,
       console,
+      Response,
       document: {
         createElement: () => ({
           getContext: () => ({ drawImage }),
@@ -102,10 +110,12 @@ const startControls = ({
     (
       window.__romWeaverTakeStopState as () => { data: Uint8Array; thumbnail: Promise<Uint8Array | undefined> } | null
     )();
+  const packStopState = () => (window.__romWeaverPackStopState as () => { data: Promise<Uint8Array> } | null)();
   const holdFrames = () => {
     drawsFrames = false;
   };
-  return { command, drawImage, emulator, gameManager, holdFrames, move, originalQuickLoad, posted, send, stopState };
+  const player = { command, drawImage, emulator, gameManager, holdFrames, move, originalQuickLoad, posted, send };
+  return { ...player, packStopState, stopState };
 };
 
 afterEach(() => vi.useRealTimers());
@@ -118,6 +128,14 @@ describe("player controls frame script", () => {
     expect(player.gameManager.setCurrentDisk).toHaveBeenCalledWith(1);
     expect(player.emulator.frontend.elements.parent.focus).toHaveBeenCalled();
     expect(player.posted.at(-1)).toMatchObject({ state: { disc: 1 } });
+  });
+
+  it("says that a core has no speed controls when it hides the fast forward setting", async () => {
+    const player = startControls();
+    expect(player.posted[0]).toMatchObject({ state: { canChangeSpeed: true } });
+    Object.assign(player.emulator, { config: { hideSettings: ["fastForward"] } });
+    await player.command("menu-data");
+    expect(player.posted.at(-1)).toMatchObject({ state: { canChangeSpeed: false } });
   });
 
   it("ignores commands that do not come from the app page", async () => {
@@ -233,6 +251,24 @@ describe("player controls frame script", () => {
     const player = startControls();
     player.gameManager.supportsStates = () => false;
     expect(player.stopState()).toBeNull();
+  });
+
+  it("compresses the stop state of a core whose state is too large to keep", async () => {
+    const player = startControls({ packsStopState: true });
+    const getState = vi.spyOn(player.gameManager, "getState");
+    // Nine megabytes, so it goes through in several parts.
+    const size = 9 * 1024 * 1024;
+    const memory = new Uint8Array(size + 16).map((_, index) => index % 251);
+    const _free = vi.fn();
+    Object.assign(player.gameManager, {
+      Module: { HEAPU8: memory, UTF8ToString: () => `${size}|8|1`, _free, _save_state_info: () => 1 },
+    });
+    expect(player.stopState()).toBeNull();
+    const packed = await player.packStopState()?.data;
+    const state = new Blob([packed as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream("gzip"));
+    expect(new Uint8Array(await new Response(state).arrayBuffer())).toEqual(memory.slice(8, 8 + size));
+    expect(_free).toHaveBeenCalledWith(8);
+    expect(getState).not.toHaveBeenCalled();
   });
 
   it("turns slow motion on and off, and reports it", async () => {
