@@ -524,7 +524,9 @@ const EmulatorSavesPanel = ({
               event.currentTarget.value = "";
               if (file) importSelectedFile(file);
             }}
-            onClick={server.onClick}
+            onClick={(event) => {
+              if (areAlphaToolsEnabled()) server.onClick(event);
+            }}
             ref={inputRef}
             type="file"
           />

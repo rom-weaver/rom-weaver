@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { areAlphaToolsEnabled } from "../../lib/alpha-tools.ts";
 import {
   isRemoteServerAddress,
   isRemoteSourceKind,
@@ -53,6 +54,9 @@ const RemoteServerSettings = () => {
     <div className="setgroup">
       <div className="gtitle">{localizer.message("ui.remoteLibrary.title")}</div>
       <p className="identify-pack-note">{localizer.message("ui.remoteLibrary.settingsNote")}</p>
+      {areAlphaToolsEnabled() && fields.kind === "webdav" ? (
+        <p className="identify-pack-note">{localizer.message("ui.remoteSave.settingsNote")}</p>
+      ) : null}
       <div className="setrow">
         <label className="slabel" htmlFor={REMOTE_SERVER_FIELD_ID}>
           {localizer.message("ui.remoteLibrary.kind")}

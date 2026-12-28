@@ -60,6 +60,17 @@ A GameCube game runs on the Dolphin core. Add its disc image or DOL file; [Brows
 
 Wii, Nintendo 3DS, and PlayStation 2 support are unfinished alpha features and are off by default. To try them, open **Settings** and turn on **Enable alpha tools**. With it off, Wii discs, 3DS games, PlayStation 2 discs, and PlayStation 2 saves do not load in the Emulator.
 
+On a touch screen, a Nintendo 3DS game has a circle pad above the D-pad, a C-stick under A, B, X, and Y, and L, ZL, R, ZR, **Select**, and **Start**. Tap or click the lower picture to use the 3DS touch screen. On a keyboard:
+
+| 3DS control | Keys |
+| --- | --- |
+| A, B, X, Y | Z, X, A, S |
+| L, R, ZL, ZR | Q, E, Tab, R |
+| Select, Start | V, Enter |
+| D-pad | Arrow keys |
+| Circle pad | T, F, G, H |
+| C-stick | I, J, K, L |
+
 PlayStation 2 games run on the bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) BIOS and share one memory card, as on the console. The card is kept with your other emulator saves. Save states are not available for PlayStation 2.
 
 Saturn games run on the bundled [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios) BIOS. Earlier versions of rom-weaver used the emulator's built-in BIOS emulation instead, so a save state made with one of them may not resume correctly.
@@ -328,7 +339,7 @@ In the Emulator, only ROM files and ZIP or 7z archives are listed, and a disc ma
 
 ## Keep saves on your own server
 
-With a WebDAV server set up, you can write an exported save straight to a folder on it, and load it back from there. A web folder listing and an S3 bucket can only be read, so exports download as usual.
+Saving to a server is an alpha feature and is off by default. To try it, open **Settings** and turn on **Enable alpha tools**. Then, with a WebDAV server set up, you can write an exported save straight to a folder on it, and load it back from there. A web folder listing and an S3 bucket can only be read, so exports download as usual.
 
 1. Set up a WebDAV server as described under [Play ROMs from your own server](#play-roms-from-your-own-server).
 2. Export a save or save state from the player's menu or **Saves & storage**, or write one in the Save editor.

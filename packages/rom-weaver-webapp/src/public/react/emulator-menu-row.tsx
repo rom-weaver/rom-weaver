@@ -1,4 +1,5 @@
 import { useId, useRef } from "react";
+import { areAlphaToolsEnabled } from "../../lib/alpha-tools.ts";
 import { DropdownSelect } from "./components/ds/dropdown-select.tsx";
 import { InfoPopover } from "./components/ds/layout.tsx";
 import { holdToPressProps } from "./emulator-hold-to-press.ts";
@@ -6,7 +7,7 @@ import type { MenuRow, MenuTab } from "./emulator-menu-features.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 import { useServerAddFiles } from "./use-server-add-files.tsx";
 
-/** Takes a save or a save state from this device, or from the server once one is set up. */
+/** Takes a save or a save state from this device. With alpha tools on, a server that is set up offers its files too. */
 const FileButton = ({ text, disabled, onFile }: { text: string; disabled: boolean; onFile: (file: File) => void }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const server = useServerAddFiles(inputRef, {
@@ -28,7 +29,9 @@ const FileButton = ({ text, disabled, onFile }: { text: string; disabled: boolea
             event.currentTarget.value = "";
             if (file) onFile(file);
           }}
-          onClick={server.onClick}
+          onClick={(event) => {
+            if (areAlphaToolsEnabled()) server.onClick(event);
+          }}
           ref={inputRef}
           type="file"
         />
