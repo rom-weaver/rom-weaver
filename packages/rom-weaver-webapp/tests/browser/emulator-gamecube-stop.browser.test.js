@@ -103,58 +103,21 @@ test("Stop on a GameCube game keeps its place, and Resume returns to it", async 
   // Stop again, then put a marked state where Stop stored its own, and come back to the game as after a reload.
   fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
   await expect.poll(stoppedView, { timeout: 60_000 }).not.toBeNull();
-  // Temporary: resumes from storage three times and says each time whether the mark came back, and what was printed.
   state.set(MARK, unusedMemory(state));
   unmount();
-  const crafted = await pipe(state, new CompressionStream("gzip"));
+  const marked = await pipe(state, new CompressionStream("gzip"));
+  // Three times, because a load that comes before the core has started is lost.
   for (let round = 0; round < 3; round++) {
-    await saveEmulatorStopState({ data: crafted, gameId: gameName, gameName, label: gameLabel });
+    await saveEmulatorStopState({ data: marked, gameId: gameName, gameName, label: gameLabel });
     mountPlayer(rom);
-    const notes = [];
-    const started = performance.now();
-    let hooked;
-    const hook = setInterval(() => {
-      const frame = currentPlayer();
-      const emulator = frame?.EJS_emulator;
-      if (!emulator || hooked === frame) return;
-      hooked = frame;
-      emulator.debug = true;
-      const note = (text) => {
-        if (!/dolphin-perf/.test(text) && /state|sram|save|reset|restart|fail|error|warn/i.test(text))
-          notes.push(`${Math.round(performance.now() - started)} ${text.slice(0, 160)}`);
-      };
-      for (const level of ["log", "warn", "error"]) {
-        const print = frame.console[level].bind(frame.console);
-        frame.console[level] = (...parts) => {
-          note(parts.map((part) => String(part?.message ?? part)).join(" "));
-          print(...parts);
-        };
-      }
-      frame.addEventListener("message", (event) => {
-        const manager = frame.EJS_emulator.gameManager;
-        notes.push(
-          `${Math.round(performance.now() - started)} got ${event.data?.kind} at frame ${manager?.getFrameNum()}`,
-        );
-      });
-    }, 20);
     await resume();
-    await pause(15_000);
-    clearInterval(hook);
-    const taken = currentPlayer().__romWeaverPackStopState();
-    const found = taken ? indexOfBytes(await unpack(await taken.data), MARK) : "none";
-    // A second load into the same running player, to say whether only the first one is lost.
-    let again = "not needed";
-    if (found === -1) {
-      const frame = currentPlayer();
-      frame.postMessage({ source: "rom-weaver-emulator", gameId: gameName, kind: "load-state", data: crafted }, "*");
-      await pause(10_000);
-      again = indexOfBytes(await unpack(await frame.__romWeaverPackStopState().data), MARK);
-    }
-    const said = notes
-      .filter((entry) => / got |\[State\]|savestate|game\.state|serializ|\[libretro ERROR|unserial/i.test(entry))
-      .slice(-24);
-    console.log(`PROBE round ${round} found=${found} again=${again} ${JSON.stringify(said)}`);
-    expect.soft(found, `round ${round}`).toBeGreaterThan(0);
+    await expect.poll(() => currentPlayer()?.__romWeaverCanStop(), { timeout: 60_000 }).toBe(true);
+    await expect
+      .poll(async () => indexOfBytes(await unpack(await currentPlayer().__romWeaverPackStopState().data), MARK), {
+        interval: 1000,
+        timeout: 30_000,
+      })
+      .toBeGreaterThan(0);
     unmount();
   }
 }, 420_000);
