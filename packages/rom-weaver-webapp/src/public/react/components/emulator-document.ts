@@ -163,6 +163,7 @@ const SHIPPED_CORES: readonly string[] = [
  * the EmulatorJS settings menu still wins over these defaults.
  */
 const CORE_DEFAULT_OPTIONS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  psx: { pcsx_rearmed_cd_turbo: "enabled" },
   segaSaturn: { yabause_addon_cartridge: "4M_ram" },
 };
 
