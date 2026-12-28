@@ -239,6 +239,48 @@ describe("reconcileLocalFolderSavesOnLaunch", () => {
     expect((await readLocalFolderSyncMeta(saveId))?.sram?.sha256).toBe(await sha256Hex(newDiskSave));
   });
 
+  it("reads browser saves after locking when another tab pulls a newer disk save", async () => {
+    const saveId = newSaveId();
+    const browserSave = text("old-browser");
+    const diskSave = text("newer-disk");
+    await saveEmulatorSram({ data: browserSave, gameId: saveId, gameName: saveId, label: "game.gb" });
+    saves.addFile("game.srm", diskSave);
+    await writeMeta(saveId, { sram: await cursorFor("game.srm", browserSave) });
+    const locks = globalThis.navigator.locks;
+    let injected = false;
+    vi.spyOn(locks, "request").mockImplementation(((
+      name: string,
+      optionsOrCallback: unknown,
+      maybeCallback?: (lock: unknown) => Promise<unknown>,
+    ) => {
+      const run = async () => {
+        if (!injected && name.endsWith("game.srm")) {
+          injected = true;
+          await saveEmulatorSram({ data: diskSave, gameId: saveId, gameName: saveId, label: "game.gb" });
+          const latest = await readLocalFolderSyncMeta(saveId);
+          if (latest) {
+            await writeLocalFolderSyncMeta({
+              ...latest,
+              sram: await cursorFor("game.srm", diskSave),
+              updatedAt: Date.now(),
+            });
+          }
+        }
+        return typeof optionsOrCallback === "function"
+          ? (optionsOrCallback as (lock: unknown) => Promise<unknown>)({})
+          : (maybeCallback as (lock: unknown) => Promise<unknown>)({});
+      };
+      return run();
+    }) as typeof locks.request);
+
+    const result = await launch(saveId);
+
+    expect(result).toMatchObject({ pulledSram: false, pulledSlots: [], status: "synced" });
+    expect(textOf(saves.readFile("game.srm"))).toBe("newer-disk");
+    expect(textOf((await readEmulatorSave(saveId))?.sram)).toBe("newer-disk");
+    expect((await readLocalFolderSyncMeta(saveId))?.sram?.sha256).toBe(await sha256Hex(diskSave));
+  });
+
   it("pushes a newer browser save when the disk save still matches the cursor", async () => {
     const saveId = newSaveId();
     const oldDiskSave = text("old-common");

@@ -593,14 +593,17 @@ const reconcileLockedPart = async ({
   });
 };
 
+const readBrowserSavePart = async (saveId: string, target: SavePartTarget): Promise<Uint8Array | undefined> => {
+  if (target.part === "state") return readEmulatorStateSlot(saveId, target.slot);
+  return (await readEmulatorSave(saveId))?.sram;
+};
+
 const reconcileOnePart = async ({
-  browserBytes,
   label,
   meta,
   savesHandle,
   target,
 }: {
-  browserBytes: Uint8Array | undefined;
   label: string;
   meta: LocalFolderSyncMeta;
   savesHandle: FileSystemDirectoryHandle;
@@ -611,6 +614,7 @@ const reconcileOnePart = async ({
   const fullRelativePath = folders.length ? `${folders.join("/")}/${fileName}` : fileName;
   return withSavePathLock(foldName(fullRelativePath), async () => {
     const freshMeta = (await readLocalFolderSyncMeta(meta.saveId)) ?? meta;
+    const browserBytes = await readBrowserSavePart(meta.saveId, target);
     const prevCursor = getCursor(freshMeta, target);
     const outcome = await reconcileLockedPart({
       browserBytes,
@@ -850,12 +854,10 @@ const ensureLocalFolderSaveSyncStarted = (): (() => void) => {
 const reconcileAllSlots = async ({
   initialMeta,
   label,
-  recordState,
   savesHandle,
 }: {
   initialMeta: LocalFolderSyncMeta;
   label: string;
-  recordState: Uint8Array | undefined;
   savesHandle: FileSystemDirectoryHandle;
 }): Promise<{ conflictFiles: string[]; pulledSlots: number[] }> => {
   const pulledSlots: number[] = [];
@@ -863,9 +865,7 @@ const reconcileAllSlots = async ({
   if (initialMeta.saveId === PS2_MEMORY_CARD_ID) return { conflictFiles, pulledSlots };
   let meta = initialMeta;
   for (let slot = 1; slot <= EMULATOR_STATE_SLOTS; slot += 1) {
-    const browserSlot = slot === 1 ? recordState : await readEmulatorStateSlot(meta.saveId, slot);
     const slotOutcome = await reconcileOnePart({
-      browserBytes: browserSlot,
       label,
       meta,
       savesHandle,
@@ -891,14 +891,12 @@ const runReconcileMetaWithDisk = async (
       syncSram: initialMeta.syncSram,
       updatedAt: Date.now(),
     }))) ?? initialMeta;
-  const record = await readEmulatorSave(baseMeta.saveId);
   let meta = baseMeta;
   let pulledSram = false;
   const conflictFiles: string[] = [];
 
   if (meta.syncSram) {
     const sramOutcome = await reconcileOnePart({
-      browserBytes: record?.sram,
       label,
       meta,
       savesHandle,
@@ -912,7 +910,6 @@ const runReconcileMetaWithDisk = async (
   const slotResult = await reconcileAllSlots({
     initialMeta: meta,
     label,
-    recordState: record?.state,
     savesHandle,
   });
   conflictFiles.push(...slotResult.conflictFiles);
