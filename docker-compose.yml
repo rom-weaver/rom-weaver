@@ -10,7 +10,8 @@
 # Put ROM_WEAVER_DEFAULT_* lines (for example ROM_WEAVER_DEFAULT_LANGUAGE=de) in rom-weaver.env
 # beside this file, or uncomment the settings.toml volume below, to seed the settings every visitor
 # starts from; see the self-hosting guide.
-# Put ROMs in ./rom-weaver-data/roms (or set DATA_DIR); the app plays them and saves to its saves folder.
+# Put ROMs in ./rom-weaver-data/roms (or set DATA_DIR); the app plays them. Saving to its saves folder is an
+# alpha tool: add ROM_WEAVER_DEFAULT_ALPHA_TOOLS_ENABLED=true to rom-weaver.env to turn it on.
 # Set PUID and PGID to the owner of those folders, and ROM_WEAVER_STORAGE_PASSWORD in rom-weaver.env to
 # require a password. ROM_WEAVER_SERVER_URL there presets a server of your own instead.
 services:

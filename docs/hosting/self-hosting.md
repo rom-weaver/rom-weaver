@@ -146,7 +146,7 @@ docker compose down
 
 ### Store ROMs and saves on the server
 
-Mount a folder at `/data` and the container serves it to the app over WebDAV, at `storage/` on the same address. Visitors find it set up under **Your server** in Settings. They play ROMs from it, and save exported saves to it.
+Mount a folder at `/data` and the container serves it to the app over WebDAV, at `storage/` on the same address. Visitors find it set up under **Your server** in Settings, and play ROMs from it. [Saving exported saves to it](../how-to/test-roms-in-browser.md#keep-saves-on-your-own-server) is an alpha feature: each visitor turns on **Enable alpha tools**, or set `ROM_WEAVER_DEFAULT_ALPHA_TOOLS_ENABLED=true` to start them with it on.
 
 | Folder | What the app can do |
 | --- | --- |
