@@ -30,10 +30,10 @@ const stubAlphaTools = (setting: string | undefined) => {
   });
 };
 
-describe("cores behind the alpha tools setting", () => {
+describe("cores and the alpha tools setting", () => {
   it.each([
-    [undefined, undefined],
-    ["false", undefined],
+    [undefined, "3ds"],
+    ["false", "3ds"],
     ["true", "3ds"],
   ])("alpha tools %s: the core for a 3DS game is %s", (setting, core) => {
     stubAlphaTools(setting);
@@ -45,8 +45,8 @@ describe("cores behind the alpha tools setting", () => {
   });
 
   it.each([
-    [undefined, undefined],
-    ["false", undefined],
+    [undefined, "tabstationtoo"],
+    ["false", "tabstationtoo"],
     ["true", "tabstationtoo"],
   ])("alpha tools %s: the core for a PS2 disc and memory card is %s", (setting, core) => {
     stubAlphaTools(setting);

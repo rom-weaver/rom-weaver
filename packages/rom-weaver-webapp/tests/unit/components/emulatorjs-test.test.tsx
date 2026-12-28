@@ -198,7 +198,7 @@ describe("EmulatorTestView", () => {
     expect(getEmulatorSessionState().entries).toEqual([]);
   });
 
-  it("does not play a PS2 disc while alpha tools are off", async () => {
+  it("plays a PS2 disc while alpha tools are off", async () => {
     stubObjectUrls();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
     loadRomMock.mockImplementation(async (blob: Blob, fileName: string) => ({
@@ -208,10 +208,12 @@ describe("EmulatorTestView", () => {
       platform: "Sony PlayStation 2",
     }));
 
+    Reflect.get(window, "happyDOM").settings.disableIframePageLoading = true;
+
     render(withSettings(<EmulatorTestView pageDrop={{ files: [new File(["disc"], "game.iso")], id: 1 }} />));
 
-    expect(await screen.findByText(/Cannot play game\.iso/)).toBeTruthy();
-    expect(getEmulatorSessionState().entries).toEqual([]);
+    expect(await screen.findByTitle("EmulatorJS test for game.iso")).toBeTruthy();
+    expect(await screen.findByText("PlayStation 2 support is in beta")).toBeTruthy();
   });
 
   it("boots a PS2 disc with a .ps2 card dropped with it or onto it, instead of holding the card for a later ROM", async () => {
