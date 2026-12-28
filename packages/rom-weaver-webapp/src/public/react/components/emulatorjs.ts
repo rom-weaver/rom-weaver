@@ -318,6 +318,27 @@ const emulatorBiosUrl = (core: string, isFds: boolean): string | undefined => {
 const emulatorSystemZipUrl = (core: string): string | undefined =>
   core === "dolphin" ? emulatorAssetUrl(DOLPHIN_SYSTEM_ZIP_PATH) : undefined;
 
+const prefetchedEmulatorAssets = new Set<string>();
+
+/** Warm the browser cache for EmulatorJS scripts and core assets while the ROM is prepared. */
+const prefetchEmulatorAssets = (core?: string, options?: { fdsBios?: boolean }): void => {
+  if (typeof fetch !== "function" || typeof document === "undefined") return;
+  const urls = [emulatorAssetUrl("emulatorjs/data/loader.js"), emulatorAssetUrl("emulatorjs/data/emulator.min.js")];
+  if (core) {
+    const bios = emulatorBiosUrl(core, Boolean(options?.fdsBios));
+    if (bios) urls.push(bios);
+    const systemZip = emulatorSystemZipUrl(core);
+    if (systemZip) urls.push(systemZip);
+  }
+  for (const url of urls) {
+    if (prefetchedEmulatorAssets.has(url)) continue;
+    prefetchedEmulatorAssets.add(url);
+    void fetch(url, { credentials: "same-origin" }).catch(() => {
+      prefetchedEmulatorAssets.delete(url);
+    });
+  }
+};
+
 export {
   N3DS_CORE,
   PS2_CORE,
@@ -342,4 +363,5 @@ export {
   isPs2SaveName,
   areAlphaToolsEnabled,
   isWiiPlatform,
+  prefetchEmulatorAssets,
 };

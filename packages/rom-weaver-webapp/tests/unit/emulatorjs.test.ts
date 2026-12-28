@@ -704,9 +704,7 @@ describe("createEmulatorDocument", () => {
     expect(gameStart).toContain('request("request-load-sram");');
     expect(document).toContain('request("sram-loaded");');
     expect(document).toContain('request("sram-load-failed");');
-    expect(document).toContain(
-      "if (emulator.gameManager.FS.analyzePath(path).exists) emulator.gameManager.FS.unlink(path);",
-    );
+    expect(document).toContain("if (fs.analyzePath(path).exists) fs.unlink(path);");
   });
 
   it("reports playback only after the emulator starts", () => {
@@ -765,6 +763,60 @@ describe("createEmulatorDocument", () => {
     });
 
     expect(calls).toEqual(["write", "load", "restart", "sram-loaded"]);
+  });
+
+  it("injects pre-boot SRAM on saveDatabaseLoaded without restarting the game", () => {
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.gba", "gba");
+    const source = document.indexOf('const source = "rom-weaver-emulator"');
+    const script = document.slice(document.lastIndexOf("(() => {", source), document.indexOf("})();", source) + 5);
+    const calls: string[] = [];
+    let onMessage: ((event: { source: unknown; data: unknown }) => void) | undefined;
+    const listeners = new Map<string, (arg?: unknown) => void>();
+    const parent = { postMessage: (message: { kind: string }) => calls.push(message.kind) };
+    const fs = {
+      analyzePath: (path: string) => ({ exists: path === "/data" || path === "/data/saves" }),
+      mkdir: () => calls.push("mkdir"),
+      unlink: () => calls.push("unlink"),
+      writeFile: () => calls.push("write"),
+    };
+    const emulator: {
+      gameManager?: { FS: typeof fs; getSaveFilePath: () => string; restart: () => void };
+      on: (event: string, listener: (arg?: unknown) => void) => void;
+    } = {
+      on: (event, listener) => {
+        listeners.set(event, listener);
+      },
+    };
+    const window: {
+      EJS_emulator?: typeof emulator;
+      addEventListener: (_kind: string, listener: typeof onMessage) => void;
+      parent: typeof parent;
+    } = {
+      addEventListener: (_kind, listener) => {
+        onMessage = listener;
+      },
+      parent,
+    };
+
+    runInNewContext(script, { setTimeout: () => undefined, window });
+    window.EJS_emulator = emulator;
+    onMessage?.({
+      source: parent,
+      data: {
+        data: new Uint8Array([1, 2, 3]),
+        gameId: "game.gba",
+        kind: "load-sram",
+        source: "rom-weaver-emulator",
+      },
+    });
+    emulator.gameManager = {
+      FS: fs,
+      getSaveFilePath: () => "/data/saves/game.srm",
+      restart: () => calls.push("restart"),
+    };
+    listeners.get("saveDatabaseLoaded")?.(fs);
+
+    expect(calls).toEqual(["request-load-sram", "write", "sram-loaded"]);
   });
 
   it("writes the in-game save once each time the Test view hides a started game", () => {
