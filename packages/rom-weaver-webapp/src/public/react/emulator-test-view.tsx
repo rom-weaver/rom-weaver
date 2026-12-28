@@ -63,10 +63,12 @@ import {
   getEmulatorJsCore,
   getSaveFileCore,
   getSaveTargetCore,
+  isFdsGame,
   isPs2SaveName,
   fdsStartOf,
   hasFdsDiskSignature,
   hasWebgl2,
+  prefetchEmulatorAssets,
   PS2_CORE,
 } from "./components/emulatorjs.ts";
 import { countDropEntries, isSaveFileName, readDropEntries } from "./drop-destination.ts";
@@ -935,6 +937,9 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
       let loadedRom: LoadedEmulatorRom | undefined;
       try {
         releaseLargeEntriesFor(file);
+        prefetchEmulatorAssets(getEmulatorJsCore(undefined, file.name), {
+          fdsBios: isFdsGame({ fileName: file.name }),
+        });
         const loaded = await loadEmulatorRom(file, file.name, {
           onProgress: (progress) => {
             if (cancelled()) return;

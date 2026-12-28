@@ -543,6 +543,37 @@ const loadExtractedRom = async (
   return { kept: playable.kept, loaded: { ...identity, ...(platform ? { platform } : {}), ...playable.rom } };
 };
 
+/** Maximum size for hashing a bare cartridge ROM in JS without streaming through the WASM worker. */
+const DIRECT_CARTRIDGE_MAX_BYTES = 64 * 1024 * 1024;
+
+const sha1Hex = async (buffer: ArrayBuffer): Promise<string> => {
+  const digest = await crypto.subtle.digest("SHA-1", buffer);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+};
+
+/**
+ * Hash an uncompressed cartridge ROM directly with Web Crypto so it does not
+ * have to boot the Rust WASM worker just for a SHA-1 checksum. Compressed Z3DS
+ * files, disc cores, and oversized images stay on the ingest path.
+ */
+const loadDirectCartridgeRom = async (
+  blob: Blob,
+  fileName: string,
+  options: LoadEmulatorRomOptions,
+): Promise<LoadedEmulatorRom | undefined> => {
+  if (isZ3dsCompressedExtension(extensionOf(fileName))) return undefined;
+  const core = getEmulatorJsCore(undefined, fileName);
+  if (!core || coreSharesDiscSaves(core)) return undefined;
+  if (blob.size > DIRECT_CARTRIDGE_MAX_BYTES) return undefined;
+  if (typeof crypto === "undefined" || typeof crypto.subtle?.digest !== "function") return undefined;
+  options.signal?.throwIfAborted();
+  await assertPlayable3ds(core, readBlobRange(blob));
+  options.signal?.throwIfAborted();
+  const checksum = await sha1Hex(await blob.arrayBuffer());
+  options.signal?.throwIfAborted();
+  return { blob, checksum, fileName };
+};
+
 const readEmulatorRom = async (
   blob: Blob,
   fileName: string,
@@ -612,6 +643,8 @@ const loadEmulatorRom = async (
   fileName: string,
   options: Omit<LoadEmulatorRomOptions, "archivedChd"> = {},
 ): Promise<LoadedEmulatorRom> => {
+  const directCartridge = await loadDirectCartridgeRom(blob, fileName, options);
+  if (directCartridge) return directCartridge;
   const loaded = await readEmulatorRom(blob, fileName, options);
   if (!loaded.saveIds) return loaded;
   return { ...loaded, checksum: await resolveEmulatorSaveId(loaded.checksum, loaded.saveIds) };
