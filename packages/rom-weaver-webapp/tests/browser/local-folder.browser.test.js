@@ -39,8 +39,8 @@ vi.mock("../../src/public/react/components/emulator-document.ts", async (importO
   const actual = await importOriginal();
   return {
     ...actual,
-    createEmulatorDocument: (_dataUrl, _gameUrl, _gameName, _core, options) => {
-      const saveId = JSON.stringify(options?.saveId);
+    createEmulatorDocument: (...args) => {
+      const saveId = JSON.stringify(args[4]?.saveId);
       return `<!doctype html><html><body><script>
         const report = () => parent.postMessage({ source: "rom-weaver-emulator", kind: "game-started", gameId: ${saveId} }, "*");
         window.addEventListener("message", (event) => {

@@ -7,6 +7,7 @@ import {
   clearEmulatorSavePreview,
   configureEmulatorSaveStorage,
   deleteEmulatorStateSlot,
+  importEmulatorSave,
   listEmulatorSaves,
   readEmulatorSave,
   readEmulatorStateSlot,
@@ -788,5 +789,115 @@ describe("disk write-back", () => {
     expect(textOf((await readEmulatorSave(second))?.sram)).toBe("second-save");
     expect(readLocalFolderSyncNotice()).toMatchObject({ kind: "synced" });
     expect(await listLocalFolderSyncMeta()).toHaveLength(2);
+  });
+
+  it("preserves a non-empty invalid PS2 memory card on disk as a conflict instead of overwriting it", async () => {
+    const validCard = ps2Card();
+    await saveEmulatorSram({
+      data: validCard,
+      gameId: PS2_MEMORY_CARD_ID,
+      gameName: PS2_MEMORY_CARD_ID,
+      label: "PS2",
+    });
+    const eccLessCard = new Uint8Array(8_388_608);
+    eccLessCard[0] = 0x55;
+    saves.addFile("ps2-memory-card.ps2", eccLessCard);
+
+    const result = await launch(PS2_MEMORY_CARD_ID, {
+      core: PS2_CORE,
+      fileName: "game.iso",
+      relativePath: "game.iso",
+    });
+
+    expect(result).toMatchObject({
+      conflictFiles: ["ps2-memory-card.ps2"],
+      pulledSram: false,
+      status: "conflict",
+    });
+    expect(saves.readFile("ps2-memory-card.ps2")?.byteLength).toBe(8_388_608);
+    expect(saves.readFile("ps2-memory-card.ps2")?.[0]).toBe(0x55);
+    expect((await readEmulatorSave(PS2_MEMORY_CARD_ID))?.sram?.byteLength).toBe(PS2_CARD_BYTES);
+  });
+
+  it("does not clobber a concurrent SRAM cursor update while Sync now reconciles save slots", async () => {
+    const saveId = newSaveId();
+    const sramV1 = text("sram-v1");
+    const sramV2 = text("sram-v2");
+    const sramV3 = text("sram-v3");
+    const slot1 = text("slot1-v1");
+    saves.addFile("game.srm", sramV1);
+    saves.addFile("game.slot1.state", slot1);
+    await saveEmulatorSram({ data: sramV1, gameId: saveId, gameName: saveId, label: "Game" });
+    await saveEmulatorStateSlot({ data: slot1, gameId: saveId, gameName: saveId, label: "Game", slot: 1 });
+    await writeMeta(saveId, {
+      slots: { 1: await cursorFor("game.slot1.state", slot1) },
+      sram: await cursorFor("game.srm", sramV1),
+    });
+
+    const originalGetFileHandle = saves.handle.getFileHandle.bind(saves.handle);
+    let injected = false;
+    vi.spyOn(saves.handle, "getFileHandle").mockImplementation(async (name, options) => {
+      if (name === "game.slot1.state" && !injected) {
+        injected = true;
+        saves.addFile("game.srm", sramV2);
+        const latest = await readLocalFolderSyncMeta(saveId);
+        if (latest) {
+          await writeLocalFolderSyncMeta({
+            ...latest,
+            sram: await cursorFor("game.srm", sramV2),
+            updatedAt: Date.now(),
+          });
+        }
+      }
+      return originalGetFileHandle(name, options);
+    });
+
+    await syncAllMappedLocalFolderSaves();
+    expect((await readLocalFolderSyncMeta(saveId))?.sram?.sha256).toBe(await sha256Hex(sramV2));
+
+    ensureLocalFolderSaveSyncStarted();
+    await saveEmulatorSram({ data: sramV3, gameId: saveId, gameName: saveId, label: "Game" });
+    await flushLocalFolderSyncQueue(saveId);
+    expect(textOf(saves.readFile("game.srm"))).toBe("sram-v3");
+    expect(saves.entryNames().filter((name) => name.includes(".conflict-"))).toEqual([]);
+  });
+
+  it("removes synced slot 1 disk file when a slotless SRAM-only backup replaces the game save", async () => {
+    const saveId = newSaveId();
+    ensureLocalFolderSaveSyncStarted();
+    await writeMeta(saveId);
+    await saveEmulatorStateSlot({
+      data: text("slot1-before-import"),
+      gameId: saveId,
+      gameName: saveId,
+      label: "Game",
+      slot: 1,
+    });
+    await flushLocalFolderSyncQueue(saveId);
+    expect(textOf(saves.readFile("game.slot1.state"))).toBe("slot1-before-import");
+
+    const backup = new Blob(
+      [
+        JSON.stringify({
+          format: "rom-weaver-emulator-save",
+          gameId: saveId,
+          gameName: saveId,
+          label: "Game",
+          sram: btoa("sram-only"),
+          version: 3,
+        }),
+      ],
+      { type: "application/json" },
+    );
+    await importEmulatorSave(backup);
+    await flushLocalFolderSyncQueue(saveId);
+
+    expect(saves.getFileNode("game.slot1.state")).toBeUndefined();
+    expect((await readLocalFolderSyncMeta(saveId))?.slots?.[1]).toBeUndefined();
+    expect(textOf(saves.readFile("game.srm"))).toBe("sram-only");
+
+    const relaunch = await launch(saveId);
+    expect(relaunch).toMatchObject({ pulledSlots: [], status: "synced" });
+    expect((await readEmulatorSave(saveId))?.state).toBeUndefined();
   });
 });

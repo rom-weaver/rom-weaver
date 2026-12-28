@@ -986,12 +986,17 @@ const keptParts = (previous: EmulatorSaveRecord | undefined): Partial<EmulatorSa
   ...(previous?.stop ? { stop: previous.stop } : {}),
 });
 
-const notifyCommittedPart = (
-  kind: EmulatorSavePart,
-  update: EmulatorSaveUpdate,
-  written: boolean,
-  suppressSync: boolean,
-) => {
+const notifyCommittedPart = ({
+  kind,
+  suppressSync,
+  update,
+  written,
+}: {
+  kind: EmulatorSavePart;
+  suppressSync: boolean;
+  update: EmulatorSaveUpdate;
+  written: boolean;
+}) => {
   if (!written || suppressSync) return;
   const data = copyBytes(update.data);
   if (!data) return;
@@ -1051,7 +1056,7 @@ const updatePartResult = async (
   // The listing changed the list after `next` was built.
   const record = (await readEmulatorSave(update.gameId)) ?? next;
   if (written && kind === "sram") announceSaves(update.gameId);
-  notifyCommittedPart(kind, update, written, suppressSync);
+  notifyCommittedPart({ kind, suppressSync, update, written });
   return { record: copyRecord(record), written };
 };
 
@@ -1475,12 +1480,17 @@ const occupiedSlotsOf = (record: EmulatorSaveRecord | undefined): number[] => {
   return [...slots];
 };
 
-const notifySlottedSave = (
-  gameId: string,
-  next: EmulatorSaveRecord,
-  slotData: readonly EmulatorStateSlotData[],
-  removedSlots: readonly number[],
-) => {
+const notifySlottedSave = ({
+  gameId,
+  next,
+  removedSlots,
+  slotData,
+}: {
+  gameId: string;
+  next: EmulatorSaveRecord;
+  removedSlots: readonly number[];
+  slotData: readonly EmulatorStateSlotData[];
+}) => {
   if (next.sram) notifySaveSync({ data: new Uint8Array(next.sram), gameId, kind: "sram" });
   if (next.state) notifySaveSync({ data: new Uint8Array(next.state), gameId, kind: "state", slot: 1 });
   for (const entry of slotData) {
@@ -1501,10 +1511,12 @@ const writeEmulatorSave = async (record: EmulatorSaveRecord): Promise<void> => {
   const normalized = normalizeRecord(record);
   if (!normalized) throw new Error("The EmulatorJS save record is incomplete.");
   const { gameId } = normalized;
+  let hadSlot1 = false;
   await runStateTransaction((stores) => {
     const request = stores.games.get(gameId);
     request.onsuccess = () => {
       const current = normalizeRecord(request.result);
+      hadSlot1 = occupiedSlotsOf(current).includes(1);
       const kept = current?.slots?.filter((meta) => meta.slot > 1) ?? [];
       const slots = [...(normalized.slots?.filter((meta) => meta.slot === 1) ?? []), ...kept];
       const next = {
@@ -1527,6 +1539,7 @@ const writeEmulatorSave = async (record: EmulatorSaveRecord): Promise<void> => {
   announceSaves(gameId);
   if (normalized.sram) notifySaveSync({ data: new Uint8Array(normalized.sram), gameId, kind: "sram" });
   if (normalized.state) notifySaveSync({ data: new Uint8Array(normalized.state), gameId, kind: "state", slot: 1 });
+  else if (hadSlot1) notifySaveSync({ gameId, kind: "state-deleted", slot: 1 });
 };
 
 const writeSlottedSave = async (record: EmulatorSaveRecord, slotData: EmulatorStateSlotData[]): Promise<void> => {
@@ -1577,7 +1590,7 @@ const writeSlottedSave = async (record: EmulatorSaveRecord, slotData: EmulatorSt
     };
   });
   announceSaves(gameId);
-  notifySlottedSave(gameId, next, slotData, removedSlots);
+  notifySlottedSave({ gameId, next, removedSlots, slotData });
 };
 
 const importEmulatorSave = async (file: Blob): Promise<EmulatorSaveRecord> => {
@@ -2156,12 +2169,17 @@ const notifySaveSync = (event: EmulatorSaveSyncEvent): void => {
   }
 };
 
-const notifyPlayerSramOutcome = (
-  outcome: "conflict" | "none" | "refused" | "save",
-  conflictId: string | undefined,
-  gameId: string,
-  data: Uint8Array,
-) => {
+const notifyPlayerSramOutcome = ({
+  conflictId,
+  data,
+  gameId,
+  outcome,
+}: {
+  conflictId: string | undefined;
+  data: Uint8Array;
+  gameId: string;
+  outcome: "conflict" | "none" | "refused" | "save";
+}) => {
   if (outcome === "save" && !conflictId) notifySaveSync({ data: new Uint8Array(data), gameId, kind: "sram" });
   else if (outcome === "conflict" || (outcome === "save" && conflictId)) {
     notifySaveSync({ gameId, kind: "sram-conflict" });
@@ -2223,7 +2241,7 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
     });
   }
   session.conflictId = nextConflictId;
-  notifyPlayerSramOutcome(outcome, conflictId, gameId, data);
+  notifyPlayerSramOutcome({ conflictId, data, gameId, outcome });
   if (isRefused) return;
   session.isUnlisted ||= !isSameSram(data, stored.sram);
   session.stored = { sram: data };

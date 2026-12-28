@@ -59,18 +59,23 @@ const playErrorMessage = (reason: unknown, localizer: Localizer): string => {
   return errorMessageOf(reason);
 };
 
+const sameMountedRecord = (previous: LocalFolderMountRecord, next: LocalFolderMountRecord): boolean => {
+  if (previous.updatedAt !== next.updatedAt) return false;
+  if (previous.romsFolderName !== next.romsFolderName || previous.savesFolderName !== next.savesFolderName) {
+    return false;
+  }
+  return (
+    previous.savesSyncEnabled === next.savesSyncEnabled && Boolean(previous.savesHandle) === Boolean(next.savesHandle)
+  );
+};
+
 const sameMountStatus = (previous: LocalFolderMountStatus | null, next: LocalFolderMountStatus): boolean => {
   if (!previous || previous.kind !== next.kind) return false;
   if (previous.kind !== "mounted" || next.kind !== "mounted") return true;
-  return (
-    previous.romsPermission === next.romsPermission &&
-    previous.savesPermission === next.savesPermission &&
-    previous.mount.updatedAt === next.mount.updatedAt &&
-    previous.mount.romsFolderName === next.mount.romsFolderName &&
-    previous.mount.savesFolderName === next.mount.savesFolderName &&
-    previous.mount.savesSyncEnabled === next.mount.savesSyncEnabled &&
-    Boolean(previous.mount.savesHandle) === Boolean(next.mount.savesHandle)
-  );
+  if (previous.romsPermission !== next.romsPermission || previous.savesPermission !== next.savesPermission) {
+    return false;
+  }
+  return sameMountedRecord(previous.mount, next.mount);
 };
 
 const FolderStatus = ({
@@ -271,6 +276,92 @@ const SyncNoticeBanner = ({
   );
 };
 
+const RomSearchBar = ({ onQueryChange, query }: { onQueryChange: (query: string) => void; query: string }) => {
+  const localizer = useUiLocalizer();
+  return (
+    <div className="rfb-search-row">
+      <div className="rfb-search">
+        <label className="rfb-search-box">
+          <Search aria-hidden="true" />
+          <input
+            aria-label={localizer.message("ui.localFolder.search")}
+            autoComplete="off"
+            enterKeyHint="search"
+            placeholder={localizer.message("ui.localFolder.search")}
+            type="search"
+            value={query}
+            onChange={(event) => onQueryChange(event.currentTarget.value)}
+          />
+        </label>
+        {query ? (
+          <button
+            aria-label={localizer.message("ui.localFolder.searchClear")}
+            className="rfb-tool"
+            type="button"
+            onClick={() => onQueryChange("")}
+          >
+            <X aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+};
+
+const RomListNotices = ({
+  hasMatches,
+  index,
+  indexing,
+  query,
+}: {
+  hasMatches: boolean;
+  index: LocalFolderIndexResult | null;
+  indexing: boolean;
+  query: string;
+}) => {
+  const localizer = useUiLocalizer();
+  const emptyKey = query.trim() ? "ui.localFolder.searchEmpty" : "ui.localFolder.empty";
+  return (
+    <>
+      {indexing && !index ? <p role="status">{localizer.message("ui.localFolder.indexing")}</p> : null}
+      {index?.truncatedByDepth ? (
+        <p role="status">{localizer.message("ui.localFolder.truncatedDepth", { depth: MAX_LOCAL_FOLDER_DEPTH })}</p>
+      ) : null}
+      {index?.truncatedByFiles ? (
+        <p role="status">{localizer.message("ui.localFolder.truncatedFiles", { count: MAX_LOCAL_FOLDER_FILES })}</p>
+      ) : null}
+      {index && !hasMatches ? <p role="status">{localizer.message(emptyKey)}</p> : null}
+    </>
+  );
+};
+
+const RomListRow = ({
+  entry,
+  onPlay,
+  playDisabled,
+}: {
+  entry: LocalFolderRomEntry;
+  onPlay?: (entry: LocalFolderRomEntry) => void;
+  playDisabled: boolean;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <li className="emulator-save-row">
+      <div className="emulator-save-info">
+        <strong>{entry.name}</strong>
+        {entry.folder ? <span className="emulator-save-sha">{entry.folder}</span> : null}
+      </div>
+      {onPlay ? (
+        <div className="emulator-save-actions">
+          <button className="btn slim ghost" disabled={playDisabled} type="button" onClick={() => onPlay(entry)}>
+            {localizer.message("ui.localFolder.play")}
+          </button>
+        </div>
+      ) : null}
+    </li>
+  );
+};
+
 const RomList = ({
   active,
   busy,
@@ -297,65 +388,15 @@ const RomList = ({
   const localizer = useUiLocalizer();
   const matches = useMemo(() => (index ? searchLocalFolderEntries(index.entries, query) : []), [index, query]);
   const shown = matches.slice(0, visibleCount);
+  const playDisabled = !active || disabled || busy;
   return (
     <div className="emulator-saves-list">
-      <div className="rfb-search-row">
-        <div className="rfb-search">
-          <label className="rfb-search-box">
-            <Search aria-hidden="true" />
-            <input
-              aria-label={localizer.message("ui.localFolder.search")}
-              autoComplete="off"
-              enterKeyHint="search"
-              placeholder={localizer.message("ui.localFolder.search")}
-              type="search"
-              value={query}
-              onChange={(event) => onQueryChange(event.currentTarget.value)}
-            />
-          </label>
-          {query ? (
-            <button
-              aria-label={localizer.message("ui.localFolder.searchClear")}
-              className="rfb-tool"
-              type="button"
-              onClick={() => onQueryChange("")}
-            >
-              <X aria-hidden="true" />
-            </button>
-          ) : null}
-        </div>
-      </div>
-      {indexing && !index ? <p role="status">{localizer.message("ui.localFolder.indexing")}</p> : null}
-      {index?.truncatedByDepth ? (
-        <p role="status">{localizer.message("ui.localFolder.truncatedDepth", { depth: MAX_LOCAL_FOLDER_DEPTH })}</p>
-      ) : null}
-      {index?.truncatedByFiles ? (
-        <p role="status">{localizer.message("ui.localFolder.truncatedFiles", { count: MAX_LOCAL_FOLDER_FILES })}</p>
-      ) : null}
-      {index && !matches.length ? (
-        <p role="status">{localizer.message(query.trim() ? "ui.localFolder.searchEmpty" : "ui.localFolder.empty")}</p>
-      ) : null}
+      <RomSearchBar onQueryChange={onQueryChange} query={query} />
+      <RomListNotices hasMatches={matches.length > 0} index={index} indexing={indexing} query={query} />
       {shown.length ? (
         <ul className="rfb-list emulator-saves-list">
           {shown.map((entry) => (
-            <li className="emulator-save-row" key={entry.relativePath}>
-              <div className="emulator-save-info">
-                <strong>{entry.name}</strong>
-                {entry.folder ? <span className="emulator-save-sha">{entry.folder}</span> : null}
-              </div>
-              {onPlay ? (
-                <div className="emulator-save-actions">
-                  <button
-                    className="btn slim ghost"
-                    disabled={!active || disabled || busy}
-                    type="button"
-                    onClick={() => onPlay(entry)}
-                  >
-                    {localizer.message("ui.localFolder.play")}
-                  </button>
-                </div>
-              ) : null}
-            </li>
+            <RomListRow entry={entry} key={entry.relativePath} onPlay={onPlay} playDisabled={playDisabled} />
           ))}
         </ul>
       ) : null}
@@ -370,33 +411,181 @@ const RomList = ({
   );
 };
 
-const LocalFolderPanelInner = ({
-  active = true,
-  compact = false,
-  disabled = false,
+const clearPermissionNotice = () => {
+  if (readLocalFolderSyncNotice()?.kind === "permission-needed") clearLocalFolderSyncNotice();
+};
+
+const PanelErrorNotice = ({ error }: { error: string }) => {
+  if (!error) return null;
+  return (
+    <p className="emulator-saves-error" role="status">
+      {error}
+    </p>
+  );
+};
+
+const SavesSection = ({
+  busy,
+  disabled,
+  mount,
+  savesPermission,
+  onChoose,
+  onChange,
+  onDisconnect,
+  onReconnect,
+  onSyncNow,
+  onToggleSync,
+}: {
+  busy: boolean;
+  disabled: boolean;
+  mount: LocalFolderMountRecord | null;
+  savesPermission: LocalFolderPermissionState | null;
+  onChoose: () => void;
+  onChange: () => void;
+  onDisconnect: () => void;
+  onReconnect: () => void;
+  onSyncNow: () => void;
+  onToggleSync: (enabled: boolean) => void;
+}) => {
+  if (!mount) return null;
+  return (
+    <SavesControls
+      busy={busy}
+      disabled={disabled}
+      mount={mount}
+      savesPermission={savesPermission}
+      onChoose={onChoose}
+      onChange={onChange}
+      onDisconnect={onDisconnect}
+      onReconnect={onReconnect}
+      onSyncNow={onSyncNow}
+      onToggleSync={onToggleSync}
+    />
+  );
+};
+
+const RomListSection = ({
+  active,
+  busy,
+  disabled,
+  index,
+  indexing,
   onPlay,
-  onPlayStart,
-}: LocalFolderPanelProps) => {
-  const localizer = useUiLocalizer();
-  const titleId = useId();
-  const [status, setStatus] = useState<LocalFolderMountStatus | null>(null);
-  const [index, setIndex] = useState<LocalFolderIndexResult | null>(null);
+  onQueryChange,
+  onShowMore,
+  query,
+  showList,
+  visibleCount,
+}: {
+  active: boolean;
+  busy: boolean;
+  disabled: boolean;
+  index: LocalFolderIndexResult | null;
+  indexing: boolean;
+  onPlay?: (entry: LocalFolderRomEntry) => void;
+  onQueryChange: (query: string) => void;
+  onShowMore: () => void;
+  query: string;
+  showList: boolean;
+  visibleCount: number;
+}) => {
+  if (!showList) return null;
+  return (
+    <RomList
+      active={active}
+      busy={busy}
+      disabled={disabled}
+      index={index}
+      indexing={indexing}
+      onPlay={onPlay}
+      onQueryChange={onQueryChange}
+      onShowMore={onShowMore}
+      query={query}
+      visibleCount={visibleCount}
+    />
+  );
+};
+
+const mountedRecordOf = (status: LocalFolderMountStatus | null): LocalFolderMountRecord | null =>
+  status && status.kind === "mounted" ? status.mount : null;
+
+const romsHandleOf = (status: LocalFolderMountStatus | null): FileSystemDirectoryHandle | null => {
+  if (!status || status.kind !== "mounted" || status.romsPermission !== "granted") return null;
+  return status.mount.romsHandle;
+};
+
+const savesHandleOf = (mount: LocalFolderMountRecord | null): FileSystemDirectoryHandle | null => {
+  if (!mount) return null;
+  return mount.savesHandle ?? null;
+};
+
+const savesPermissionOf = (status: LocalFolderMountStatus | null): LocalFolderPermissionState | null => {
+  if (!status || status.kind !== "mounted") return null;
+  return status.savesPermission;
+};
+
+const useLocalFolderIndexScan = ({
+  active,
+  compact,
+  mountedRef,
+  onError,
+  onIndexReady,
+  romsHandle,
+  savesHandle,
+}: {
+  active: boolean;
+  compact: boolean;
+  mountedRef: { current: boolean };
+  onError: (message: string) => void;
+  onIndexReady: (result: LocalFolderIndexResult | null) => void;
+  romsHandle: FileSystemDirectoryHandle | null;
+  savesHandle: FileSystemDirectoryHandle | null;
+}) => {
   const [indexing, setIndexing] = useState(false);
-  const [error, setError] = useState("");
-  const [query, setQuery] = useState("");
-  const [visibleCount, setVisibleCount] = useState(MAX_VISIBLE_ROWS);
-  const [busy, setBusy] = useState(false);
-  const mountedRef = useRef(true);
-  const actionRef = useRef(false);
-  const statusRevisionRef = useRef(0);
   const scanRevisionRef = useRef(0);
   const scanAbortRef = useRef<AbortController | null>(null);
-  const playbackAbortRef = useRef<AbortController | null>(null);
-  const notice = useSyncExternalStore(
-    subscribeLocalFolderSyncNotice,
-    readLocalFolderSyncNotice,
-    readLocalFolderSyncNotice,
-  );
+
+  const startIndexScan = useCallback(() => {
+    scanAbortRef.current?.abort();
+    const controller = new AbortController();
+    scanAbortRef.current = controller;
+    const revision = ++scanRevisionRef.current;
+    if (!(active && !compact && romsHandle)) {
+      onIndexReady(null);
+      setIndexing(false);
+      return;
+    }
+    setIndexing(true);
+    void indexLocalFolderRoms(romsHandle, { savesHandle, signal: controller.signal })
+      .then((result) => {
+        if (mountedRef.current && revision === scanRevisionRef.current) onIndexReady(result);
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted || isAbortError(reason)) return;
+        if (mountedRef.current && revision === scanRevisionRef.current) onError(errorMessageOf(reason));
+      })
+      .finally(() => {
+        if (revision === scanRevisionRef.current) setIndexing(false);
+      });
+  }, [active, compact, mountedRef, onError, onIndexReady, romsHandle, savesHandle]);
+
+  useEffect(() => {
+    startIndexScan();
+    return () => scanAbortRef.current?.abort();
+  }, [startIndexScan]);
+
+  return { indexing, startIndexScan };
+};
+
+const useLocalFolderStatus = ({
+  mountedRef,
+  onError,
+}: {
+  mountedRef: { current: boolean };
+  onError: (message: string) => void;
+}) => {
+  const [status, setStatus] = useState<LocalFolderMountStatus | null>(null);
+  const statusRevisionRef = useRef(0);
 
   const loadStatus = useCallback(async () => {
     const revision = ++statusRevisionRef.current;
@@ -405,9 +594,9 @@ const LocalFolderPanelInner = ({
       if (!mountedRef.current || revision !== statusRevisionRef.current) return;
       setStatus((previous) => (sameMountStatus(previous, next) ? previous : next));
     } catch (reason) {
-      if (mountedRef.current && revision === statusRevisionRef.current) setError(errorMessageOf(reason));
+      if (mountedRef.current && revision === statusRevisionRef.current) onError(errorMessageOf(reason));
     }
-  }, []);
+  }, [mountedRef, onError]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -417,51 +606,25 @@ const LocalFolderPanelInner = ({
     window.addEventListener("focus", changed);
     return () => {
       mountedRef.current = false;
-      playbackAbortRef.current?.abort();
       window.removeEventListener(LOCAL_FOLDER_CHANGED_EVENT, changed);
       window.removeEventListener("focus", changed);
     };
-  }, [loadStatus]);
+  }, [loadStatus, mountedRef]);
 
-  useEffect(() => {
-    if (!active) playbackAbortRef.current?.abort();
-  }, [active]);
+  return { loadStatus, status };
+};
 
-  const mount = status?.kind === "mounted" ? status.mount : null;
-  const romsHandle =
-    mount && status?.kind === "mounted" && status.romsPermission === "granted" ? mount.romsHandle : null;
-  const savesHandle = mount?.savesHandle ?? null;
-
-  const startIndexScan = useCallback(() => {
-    scanAbortRef.current?.abort();
-    const controller = new AbortController();
-    scanAbortRef.current = controller;
-    const revision = ++scanRevisionRef.current;
-    if (!(active && !compact && romsHandle)) {
-      setIndex(null);
-      setIndexing(false);
-      return;
-    }
-    setIndexing(true);
-    void indexLocalFolderRoms(romsHandle, { savesHandle, signal: controller.signal })
-      .then((result) => {
-        if (!mountedRef.current || revision !== scanRevisionRef.current) return;
-        setIndex(result);
-        setVisibleCount(MAX_VISIBLE_ROWS);
-      })
-      .catch((reason: unknown) => {
-        if (controller.signal.aborted || isAbortError(reason)) return;
-        if (mountedRef.current && revision === scanRevisionRef.current) setError(errorMessageOf(reason));
-      })
-      .finally(() => {
-        if (revision === scanRevisionRef.current) setIndexing(false);
-      });
-  }, [active, compact, romsHandle, savesHandle]);
-
-  useEffect(() => {
-    startIndexScan();
-    return () => scanAbortRef.current?.abort();
-  }, [startIndexScan]);
+const useActionRunner = ({
+  loadStatus,
+  mountedRef,
+  onError,
+}: {
+  loadStatus: () => Promise<void>;
+  mountedRef: { current: boolean };
+  onError: (message: string) => void;
+}) => {
+  const [busy, setBusy] = useState(false);
+  const actionRef = useRef(false);
 
   const run = async (
     action: () => Promise<void>,
@@ -470,11 +633,11 @@ const LocalFolderPanelInner = ({
     if (actionRef.current) return;
     actionRef.current = true;
     setBusy(true);
-    setError("");
+    onError("");
     try {
       await action();
     } catch (reason) {
-      if (mountedRef.current && !isAbortError(reason)) setError(describe(reason));
+      if (mountedRef.current && !isAbortError(reason)) onError(describe(reason));
     } finally {
       actionRef.current = false;
       if (mountedRef.current) {
@@ -484,80 +647,162 @@ const LocalFolderPanelInner = ({
     }
   };
 
+  return { busy, run };
+};
+
+const playLocalFolderEntry = async ({
+  entry,
+  onPlay,
+  onPlayStart,
+  playbackAbortRef,
+}: {
+  entry: LocalFolderRomEntry;
+  onPlay?: (source: LocalFolderPlaySource) => Promise<unknown>;
+  onPlayStart?: () => AbortSignal;
+  playbackAbortRef: { current: AbortController | null };
+}): Promise<void> => {
+  const controller = new AbortController();
+  playbackAbortRef.current = controller;
+  const parentSignal = onPlayStart?.();
+  const signal = parentSignal ? AbortSignal.any([controller.signal, parentSignal]) : controller.signal;
+  try {
+    signal.throwIfAborted();
+    const file = await entry.handle.getFile();
+    signal.throwIfAborted();
+    await onPlay?.({ entry, file });
+  } finally {
+    if (playbackAbortRef.current === controller) playbackAbortRef.current = null;
+  }
+};
+
+const useLocalFolderHandlers = ({
+  localizer,
+  mount,
+  onError,
+  onResetQuery,
+  run,
+}: {
+  localizer: Localizer;
+  mount: LocalFolderMountRecord | null;
+  onError: (message: string) => void;
+  onResetQuery: () => void;
+  run: (action: () => Promise<void>, describe?: (reason: unknown) => string) => Promise<void>;
+}) => ({
+  chooseRoms: () =>
+    void run(async () => {
+      if (!(await pickLocalRomsDirectory())) return;
+      onResetQuery();
+      clearLocalFolderSyncNotice();
+    }),
+  chooseSaves: () =>
+    void run(async () => {
+      if (mount && (await pickLocalSavesDirectory(mount.romsHandle))) clearLocalFolderSyncNotice();
+    }),
+  disconnectSaves: () =>
+    void run(async () => {
+      await clearLocalFolderSavesHandle();
+      clearLocalFolderSyncNotice();
+    }),
+  forgetFolder: () =>
+    void run(async () => {
+      await forgetLocalFolderMount();
+      onResetQuery();
+      clearLocalFolderSyncNotice();
+    }),
+  reconnectRoms: () =>
+    void run(async () => {
+      const result = await reconnectLocalFolder({ includeSaves: true });
+      if (result.savesPermission === "granted") clearPermissionNotice();
+      if (result.romsPermission !== "granted") onError(localizer.message("ui.localFolder.permissionDenied"));
+    }),
+  reconnectSaves: () =>
+    void run(async () => {
+      const permission = await reconnectLocalSavesFolder();
+      if (permission === "granted") clearPermissionNotice();
+      else onError(localizer.message("ui.localFolder.permissionDenied"));
+    }),
+  syncNow: () =>
+    void run(async () => {
+      const result = await syncAllMappedLocalFolderSaves();
+      if (result.status === "permission-needed") onError(localizer.message("ui.localFolder.savesPermissionNeeded"));
+      else if (result.status === "skipped") onError(localizer.message("ui.localFolder.syncStorageOff"));
+    }),
+  toggleSync: (enabled: boolean) =>
+    void run(async () => {
+      await setLocalFolderSavesSyncEnabled(enabled);
+    }),
+});
+
+const LocalFolderPanelInner = ({
+  active = true,
+  compact = false,
+  disabled = false,
+  onPlay,
+  onPlayStart,
+}: LocalFolderPanelProps) => {
+  const localizer = useUiLocalizer();
+  const titleId = useId();
+  const [index, setIndex] = useState<LocalFolderIndexResult | null>(null);
+  const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [visibleCount, setVisibleCount] = useState(MAX_VISIBLE_ROWS);
+  const mountedRef = useRef(true);
+  const playbackAbortRef = useRef<AbortController | null>(null);
+  const notice = useSyncExternalStore(
+    subscribeLocalFolderSyncNotice,
+    readLocalFolderSyncNotice,
+    readLocalFolderSyncNotice,
+  );
+  const { loadStatus, status } = useLocalFolderStatus({ mountedRef, onError: setError });
+  const { busy, run } = useActionRunner({ loadStatus, mountedRef, onError: setError });
+
+  useEffect(() => {
+    if (!active) playbackAbortRef.current?.abort();
+  }, [active]);
+
+  useEffect(
+    () => () => {
+      playbackAbortRef.current?.abort();
+    },
+    [],
+  );
+
+  const mount = mountedRecordOf(status);
+  const romsHandle = romsHandleOf(status);
+  const savesHandle = savesHandleOf(mount);
+  const savesPermission = savesPermissionOf(status);
+  const handleIndexReady = useCallback((result: LocalFolderIndexResult | null) => {
+    setIndex(result);
+    setVisibleCount(MAX_VISIBLE_ROWS);
+  }, []);
+  const { indexing, startIndexScan } = useLocalFolderIndexScan({
+    active,
+    compact,
+    mountedRef,
+    onError: setError,
+    onIndexReady: handleIndexReady,
+    romsHandle,
+    savesHandle,
+  });
+
   const updateQuery = (value: string) => {
     setQuery(value);
     setVisibleCount(MAX_VISIBLE_ROWS);
   };
 
-  const chooseRoms = () =>
-    void run(async () => {
-      const picked = await pickLocalRomsDirectory();
-      if (picked) {
-        updateQuery("");
-        clearLocalFolderSyncNotice();
-      }
+  const { chooseRoms, chooseSaves, disconnectSaves, forgetFolder, reconnectRoms, reconnectSaves, syncNow, toggleSync } =
+    useLocalFolderHandlers({
+      localizer,
+      mount,
+      onError: setError,
+      onResetQuery: () => updateQuery(""),
+      run,
     });
-
-  const forgetFolder = () =>
-    void run(async () => {
-      await forgetLocalFolderMount();
-      updateQuery("");
-      clearLocalFolderSyncNotice();
-    });
-
-  const reconnectRoms = () =>
-    void run(async () => {
-      const result = await reconnectLocalFolder({ includeSaves: true });
-      if (result.romsPermission !== "granted") setError(localizer.message("ui.localFolder.permissionDenied"));
-    });
-
-  const chooseSaves = () =>
-    void run(async () => {
-      if (mount) await pickLocalSavesDirectory(mount.romsHandle);
-    });
-
   const changeSaves = chooseSaves;
-
-  const disconnectSaves = () =>
-    void run(async () => {
-      await clearLocalFolderSavesHandle();
-      clearLocalFolderSyncNotice();
-    });
-
-  const reconnectSaves = () =>
-    void run(async () => {
-      const permission = await reconnectLocalSavesFolder();
-      if (permission !== "granted") setError(localizer.message("ui.localFolder.permissionDenied"));
-    });
-
-  const toggleSync = (enabled: boolean) =>
-    void run(async () => {
-      await setLocalFolderSavesSyncEnabled(enabled);
-    });
-
-  const syncNow = () =>
-    void run(async () => {
-      const result = await syncAllMappedLocalFolderSaves();
-      if (result.status === "permission-needed") setError(localizer.message("ui.localFolder.savesPermissionNeeded"));
-      else if (result.status === "skipped") setError(localizer.message("ui.localFolder.syncStorageOff"));
-    });
 
   const playEntry = (entry: LocalFolderRomEntry) =>
     void run(
-      async () => {
-        const controller = new AbortController();
-        playbackAbortRef.current = controller;
-        const parentSignal = onPlayStart?.();
-        const signal = parentSignal ? AbortSignal.any([controller.signal, parentSignal]) : controller.signal;
-        try {
-          signal.throwIfAborted();
-          const file = await entry.handle.getFile();
-          signal.throwIfAborted();
-          await onPlay?.({ entry, file });
-        } finally {
-          if (playbackAbortRef.current === controller) playbackAbortRef.current = null;
-        }
-      },
+      () => playLocalFolderEntry({ entry, onPlay, onPlayStart, playbackAbortRef }),
       (reason) => playErrorMessage(reason, localizer),
     );
 
@@ -582,11 +827,7 @@ const LocalFolderPanelInner = ({
           onRefresh={startIndexScan}
         />
       </div>
-      {error ? (
-        <p className="emulator-saves-error" role="status">
-          {error}
-        </p>
-      ) : null}
+      <PanelErrorNotice error={error} />
       <SyncNoticeBanner
         locked={locked}
         notice={notice}
@@ -598,34 +839,31 @@ const LocalFolderPanelInner = ({
         status={status ?? { kind: "none" }}
         onReconnect={reconnectRoms}
       />
-      {mount ? (
-        <SavesControls
-          busy={busy}
-          disabled={disabled}
-          mount={mount}
-          savesPermission={status?.kind === "mounted" ? status.savesPermission : null}
-          onChoose={chooseSaves}
-          onChange={changeSaves}
-          onDisconnect={disconnectSaves}
-          onReconnect={reconnectSaves}
-          onSyncNow={syncNow}
-          onToggleSync={toggleSync}
-        />
-      ) : null}
-      {showList ? (
-        <RomList
-          active={active}
-          busy={busy}
-          disabled={disabled}
-          index={index}
-          indexing={indexing}
-          onPlay={playEntry}
-          onQueryChange={updateQuery}
-          onShowMore={() => setVisibleCount((count) => count + ROW_INCREMENT)}
-          query={query}
-          visibleCount={visibleCount}
-        />
-      ) : null}
+      <SavesSection
+        busy={busy}
+        disabled={disabled}
+        mount={mount}
+        savesPermission={savesPermission}
+        onChoose={chooseSaves}
+        onChange={changeSaves}
+        onDisconnect={disconnectSaves}
+        onReconnect={reconnectSaves}
+        onSyncNow={syncNow}
+        onToggleSync={toggleSync}
+      />
+      <RomListSection
+        active={active}
+        busy={busy}
+        disabled={disabled}
+        index={index}
+        indexing={indexing}
+        onPlay={playEntry}
+        onQueryChange={updateQuery}
+        onShowMore={() => setVisibleCount((count) => count + ROW_INCREMENT)}
+        query={query}
+        showList={showList}
+        visibleCount={visibleCount}
+      />
     </section>
   );
 };

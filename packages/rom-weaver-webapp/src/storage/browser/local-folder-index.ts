@@ -65,18 +65,20 @@ const shouldSkipDirectory = async (
 
 const walkDirectory = async (
   folder: FileSystemDirectoryHandle,
-  prefix: string,
-  depth: number,
   state: WalkState,
+  location: { depth: number; prefix: string },
 ): Promise<void> => {
   state.signal?.throwIfAborted();
   for await (const entry of (folder as LocalFolderDirectoryHandle).values()) {
     state.signal?.throwIfAborted();
     if (isHiddenEntryName(entry.name)) continue;
     if (entry.kind === "directory") {
-      if (await shouldSkipDirectory(entry as FileSystemDirectoryHandle, depth, state)) continue;
-      await walkDirectory(entry as FileSystemDirectoryHandle, `${prefix}${entry.name}/`, depth + 1, state);
-    } else if (!recordPlayableFile(entry, prefix, state)) return;
+      if (await shouldSkipDirectory(entry as FileSystemDirectoryHandle, location.depth, state)) continue;
+      await walkDirectory(entry as FileSystemDirectoryHandle, state, {
+        depth: location.depth + 1,
+        prefix: `${location.prefix}${entry.name}/`,
+      });
+    } else if (!recordPlayableFile(entry, location.prefix, state)) return;
     if (state.truncatedByFiles) return;
   }
 };
@@ -116,7 +118,7 @@ const indexLocalFolderRoms = async (
     truncatedByDepth: false,
     truncatedByFiles: false,
   };
-  await walkDirectory(romsHandle, "", 0, state);
+  await walkDirectory(romsHandle, state, { depth: 0, prefix: "" });
   state.entries.sort(compareEntries);
   return {
     entries: markStemCollisions(state.entries),

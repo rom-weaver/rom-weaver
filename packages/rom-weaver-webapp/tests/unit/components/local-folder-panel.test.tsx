@@ -426,6 +426,7 @@ describe("LocalFolderPanel", () => {
 
     const notice = screen.getByText("Reconnect your saves folder to resume syncing saves to disk.").closest(".notice");
     expect(notice).toBeTruthy();
+    storeMock.reconnectLocalSavesFolder.mockResolvedValueOnce("denied");
     fireEvent.click(within(notice as HTMLElement).getByRole("button", { name: "Reconnect saves folder" }));
     await waitFor(() => expect(storeMock.reconnectLocalSavesFolder).toHaveBeenCalledOnce());
 
@@ -433,6 +434,39 @@ describe("LocalFolderPanel", () => {
     await waitFor(() =>
       expect(screen.queryByText("Reconnect your saves folder to resume syncing saves to disk.")).toBeNull(),
     );
+  });
+
+  it("clears a permission-needed notice once saves permission is re-granted while preserving conflict notices", async () => {
+    const mount = mountRecord({
+      savesFolderName: "Saves",
+      savesHandle: fakeHandle("saves"),
+      savesSyncEnabled: true,
+    });
+    currentStatus = { kind: "mounted", mount, romsPermission: "granted", savesPermission: "prompt" };
+    noticeState.set({
+      at: 1,
+      kind: "permission-needed",
+      message: "Reconnect your saves folder to resume syncing saves to disk.",
+    });
+    render(<LocalFolderPanel compact />);
+
+    const notice = (await screen.findByText("Reconnect your saves folder to resume syncing saves to disk.")).closest(
+      ".notice",
+    );
+    fireEvent.click(within(notice as HTMLElement).getByRole("button", { name: "Reconnect saves folder" }));
+    await waitFor(() =>
+      expect(screen.queryByText("Reconnect your saves folder to resume syncing saves to disk.")).toBeNull(),
+    );
+
+    noticeState.set({
+      at: 2,
+      kind: "conflict",
+      message: "Your browser and saves folder both have different saves.",
+    });
+    expect(await screen.findByText("Your browser and saves folder both have different saves.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Reconnect saves folder" }));
+    await waitFor(() => expect(storeMock.reconnectLocalSavesFolder).toHaveBeenCalledTimes(2));
+    expect(screen.getByText("Your browser and saves folder both have different saves.")).toBeTruthy();
   });
 
   it("shows unreadable records with a Forget action", async () => {

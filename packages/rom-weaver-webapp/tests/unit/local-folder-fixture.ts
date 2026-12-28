@@ -192,10 +192,10 @@ const createFakeIndexedDb = () => {
     factory: factory as unknown as IDBFactory,
     records: (databaseName: string, storeName: string): StoredValues | undefined =>
       databases.get(databaseName)?.stores.get(storeName),
-    seed(databaseName: string, storeName: string, key: string, value: unknown, version = 1) {
+    seed(databaseName: string, storeName: string, entry: { key: string; value: unknown; version?: number }) {
       let state = databases.get(databaseName);
       if (!state) {
-        state = { version, stores: new Map() };
+        state = { version: entry.version ?? 1, stores: new Map() };
         databases.set(databaseName, state);
       }
       let values = state.stores.get(storeName);
@@ -203,7 +203,7 @@ const createFakeIndexedDb = () => {
         values = new Map();
         state.stores.set(storeName, values);
       }
-      values.set(key, value);
+      values.set(entry.key, entry.value);
     },
   };
 };

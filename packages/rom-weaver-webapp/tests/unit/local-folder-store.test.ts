@@ -102,7 +102,7 @@ describe("local folder store", () => {
 
   it("refuses future record versions without overwriting them", async () => {
     const future = { version: 2, romsHandle: roms.handle, romsFolderName: "roms" };
-    globals.indexedDb.seed("rom-weaver-local-folder", "mount", "default", future);
+    globals.indexedDb.seed("rom-weaver-local-folder", "mount", { key: "default", value: future });
     await expect(readLocalFolderMount()).rejects.toThrow("can't be read by this app version");
     expect(await readLocalFolderMountStatus()).toEqual({ kind: "unreadable" });
     await expect(saveRomsDirectoryHandle(roms.handle)).rejects.toThrow("can't be read by this app version");

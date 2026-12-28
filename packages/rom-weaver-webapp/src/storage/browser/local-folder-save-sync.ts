@@ -1,3 +1,4 @@
+import { sha256Hex } from "../../lib/identify/sha256-hex.ts";
 import { createLogger } from "../../lib/logging.ts";
 import { PS2_CORE } from "../../public/react/components/emulatorjs.ts";
 import { getFileStem } from "../../public/react/emulator-download.ts";
@@ -23,7 +24,7 @@ import {
   queryHandlePermission,
   readLocalFolderMount,
   readLocalFolderSyncMeta,
-  writeLocalFolderSyncMeta,
+  updateLocalFolderSyncMeta,
   type LocalFolderFileCursor,
   type LocalFolderSyncMeta,
 } from "./local-folder-store.ts";
@@ -101,10 +102,7 @@ const isPermissionFailure = (error: unknown): boolean =>
 /** Whether `core` stores a single-file SRAM or shared memory card that `emulator-saves.ts` manages. */
 const coreSyncsSram = (core: string): boolean => core === PS2_CORE || (hasSaveFile(core) && core !== "dolphin");
 
-const sha256Hex = async (bytes: Uint8Array): Promise<string> => {
-  const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-};
+const hashBytes = (bytes: Uint8Array): Promise<string> => sha256Hex(new Uint8Array(bytes));
 
 const formatConflictStamp = (date = new Date()): string => {
   const pad = (value: number) => String(value).padStart(2, "0");
@@ -225,7 +223,7 @@ const readDiskFile = async (directory: FileSystemDirectoryHandle, fileName: stri
   const file = await handle.getFile();
   if (file.size > MAX_DISK_SAVE_BYTES) return { kind: "too-large", size: file.size };
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const sha256 = await sha256Hex(bytes);
+  const sha256 = await hashBytes(bytes);
   return { bytes, kind: "present", lastModified: file.lastModified, sha256, size: file.size };
 };
 
@@ -308,12 +306,17 @@ const canOverwriteCanonical = (
   return false;
 };
 
-const chooseConflictFileName = async (
-  directory: FileSystemDirectoryHandle,
-  baseName: string,
-  target: SavePartTarget,
-  cursor: LocalFolderFileCursor | undefined,
-): Promise<string> => {
+const chooseConflictFileName = async ({
+  baseName,
+  cursor,
+  directory,
+  target,
+}: {
+  baseName: string;
+  cursor: LocalFolderFileCursor | undefined;
+  directory: FileSystemDirectoryHandle;
+  target: SavePartTarget;
+}): Promise<string> => {
   const latched = cursor?.conflictFileName;
   if (latched) {
     const existing = await readDiskFile(directory, latched);
@@ -339,7 +342,7 @@ const writeCanonicalOrConflict = async ({
   fileName: string;
   target: SavePartTarget;
 }): Promise<SyncedWriteOutcome> => {
-  const dataSha256 = await sha256Hex(bytes);
+  const dataSha256 = await hashBytes(bytes);
   const disk = await readDiskFile(directory, fileName);
   if (disk.kind === "present" && disk.sha256 === dataSha256) {
     return {
@@ -366,7 +369,7 @@ const writeCanonicalOrConflict = async ({
       status: "written",
     };
   }
-  const conflictFileName = await chooseConflictFileName(directory, baseName, target, cursor);
+  const conflictFileName = await chooseConflictFileName({ baseName, cursor, directory, target });
   await writeDiskFilePromptFree(directory, conflictFileName, bytes);
   const preservedCursor: LocalFolderFileCursor = cursor
     ? { ...cursor, conflictFileName, conflictSha256: dataSha256 }
@@ -455,7 +458,7 @@ const pushPartToDisk = async ({
   const targetDir = existingDir ?? (await resolveSubdirectory(savesHandle, folders, true));
   if (!targetDir) return { meta, pulled: false };
   const written = await writeDiskFilePromptFree(targetDir, fileName, bytes);
-  const digest = sha256 ?? (await sha256Hex(bytes));
+  const digest = sha256 ?? (await hashBytes(bytes));
   return {
     meta: withCursor(meta, target, makeCursor(fileName, digest, written.size, written.lastModified)),
     pulled: false,
@@ -507,7 +510,7 @@ const reconcilePresentPair = async ({
   savesHandle: FileSystemDirectoryHandle;
   target: SavePartTarget;
 }): Promise<{ conflictFile?: string; meta: LocalFolderSyncMeta; pulled: boolean }> => {
-  const browserSha256 = await sha256Hex(browserBytes);
+  const browserSha256 = await hashBytes(browserBytes);
   if (browserSha256 === disk.sha256) {
     return {
       meta: withCursor(meta, target, makeCursor(fileName, disk.sha256, disk.size, disk.lastModified)),
@@ -541,6 +544,10 @@ const isValidPartBytes = (
   return target.part === "state" || isValidDiskSram(saveId, bytes);
 };
 
+const hasNonBlankDiskData = (disk: DiskReadResult, target: SavePartTarget): boolean =>
+  disk.kind === "too-large" ||
+  (disk.kind === "present" && disk.bytes.byteLength > 0 && !(target.part === "sram" && isEmptySram(disk.bytes)));
+
 const reconcileLockedPart = async ({
   browserBytes,
   fileName,
@@ -567,7 +574,7 @@ const reconcileLockedPart = async ({
   if (!(validBrowser || validDisk)) return { meta, pulled: false };
   if (validDisk && !validBrowser) return pullPartFromDisk({ disk: validDisk, fileName, label, meta, target });
   if (validBrowser && !validDisk) {
-    if (disk.kind === "too-large") return { conflictFile: fullRelativePath, meta, pulled: false };
+    if (hasNonBlankDiskData(disk, target)) return { conflictFile: fullRelativePath, meta, pulled: false };
     return pushPartToDisk({ bytes: validBrowser, existingDir, fileName, folders, meta, savesHandle, target });
   }
   if (!(validBrowser && validDisk)) return { meta, pulled: false };
@@ -602,9 +609,28 @@ const reconcileOnePart = async ({
   const { baseName, folders } = splitSaveBasePath(meta.saveBasePath);
   const fileName = formatSaveFileName(baseName, target);
   const fullRelativePath = folders.length ? `${folders.join("/")}/${fileName}` : fileName;
-  return withSavePathLock(foldName(fullRelativePath), () =>
-    reconcileLockedPart({ browserBytes, fileName, folders, fullRelativePath, label, meta, savesHandle, target }),
-  );
+  return withSavePathLock(foldName(fullRelativePath), async () => {
+    const freshMeta = (await readLocalFolderSyncMeta(meta.saveId)) ?? meta;
+    const prevCursor = getCursor(freshMeta, target);
+    const outcome = await reconcileLockedPart({
+      browserBytes,
+      fileName,
+      folders,
+      fullRelativePath,
+      label,
+      meta: freshMeta,
+      savesHandle,
+      target,
+    });
+    const nextCursor = getCursor(outcome.meta, target);
+    if (nextCursor !== prevCursor) {
+      const updated = await updateLocalFolderSyncMeta(meta.saveId, (latest) =>
+        withCursor(latest ?? freshMeta, target, nextCursor),
+      );
+      if (updated) return { ...outcome, meta: updated };
+    }
+    return outcome;
+  });
 };
 
 type SaveIdQueue = {
@@ -623,6 +649,17 @@ const enqueueForSaveId = (saveId: string, task: () => Promise<void>): Promise<vo
   queues.set(saveId, entry);
   return next;
 };
+
+const enqueueReturnForSaveId = <T>(saveId: string, task: () => Promise<T>): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    void enqueueForSaveId(saveId, async () => {
+      try {
+        resolve(await task());
+      } catch (error) {
+        reject(error);
+      }
+    });
+  });
 
 const flushLocalFolderSyncQueue = async (saveId?: string): Promise<void> => {
   if (saveId) {
@@ -678,10 +715,14 @@ const performDiskWrite = async (saveId: string, target: SavePartTarget, bytes: U
         target,
       });
       if (outcome.status === "written") {
-        await writeLocalFolderSyncMeta(withCursor(freshMeta, target, outcome.cursor));
+        await updateLocalFolderSyncMeta(saveId, (latest) =>
+          latest ? withCursor(latest, target, outcome.cursor) : null,
+        );
         if (currentNotice?.saveId === saveId && currentNotice.kind !== "synced") publishNotice(null);
       } else if (outcome.status === "conflict") {
-        await writeLocalFolderSyncMeta(withCursor(freshMeta, target, outcome.cursor));
+        await updateLocalFolderSyncMeta(saveId, (latest) =>
+          latest ? withCursor(latest, target, outcome.cursor) : null,
+        );
         publishNotice({
           at: Date.now(),
           fileName: outcome.conflictFileName,
@@ -737,7 +778,7 @@ const performDiskSlotDelete = async (saveId: string, slot: number): Promise<void
           });
         }
       }
-      await writeLocalFolderSyncMeta(withCursor(freshMeta, target, undefined));
+      await updateLocalFolderSyncMeta(saveId, (latest) => (latest ? withCursor(latest, target, undefined) : null));
     });
   } catch (error) {
     logger.warn("failed to remove synced save state from local folder", { error: String(error), fullRelativePath });
@@ -806,15 +847,53 @@ const ensureLocalFolderSaveSyncStarted = (): (() => void) => {
   };
 };
 
-const reconcileMetaWithDisk = async (
+const reconcileAllSlots = async ({
+  initialMeta,
+  label,
+  recordState,
+  savesHandle,
+}: {
+  initialMeta: LocalFolderSyncMeta;
+  label: string;
+  recordState: Uint8Array | undefined;
+  savesHandle: FileSystemDirectoryHandle;
+}): Promise<{ conflictFiles: string[]; pulledSlots: number[] }> => {
+  const pulledSlots: number[] = [];
+  const conflictFiles: string[] = [];
+  if (initialMeta.saveId === PS2_MEMORY_CARD_ID) return { conflictFiles, pulledSlots };
+  let meta = initialMeta;
+  for (let slot = 1; slot <= EMULATOR_STATE_SLOTS; slot += 1) {
+    const browserSlot = slot === 1 ? recordState : await readEmulatorStateSlot(meta.saveId, slot);
+    const slotOutcome = await reconcileOnePart({
+      browserBytes: browserSlot,
+      label,
+      meta,
+      savesHandle,
+      target: { part: "state", slot },
+    });
+    meta = slotOutcome.meta;
+    if (slotOutcome.pulled) pulledSlots.push(slot);
+    if (slotOutcome.conflictFile) conflictFiles.push(slotOutcome.conflictFile);
+  }
+  return { conflictFiles, pulledSlots };
+};
+
+const runReconcileMetaWithDisk = async (
   initialMeta: LocalFolderSyncMeta,
   savesHandle: FileSystemDirectoryHandle,
   label: string,
 ): Promise<{ conflictFiles: string[]; pulledSlots: number[]; pulledSram: boolean }> => {
-  const record = await readEmulatorSave(initialMeta.saveId);
-  let meta = initialMeta;
+  const baseMeta =
+    (await updateLocalFolderSyncMeta(initialMeta.saveId, (latest) => ({
+      ...(latest ?? initialMeta),
+      romRelativePath: initialMeta.romRelativePath,
+      saveBasePath: initialMeta.saveBasePath,
+      syncSram: initialMeta.syncSram,
+      updatedAt: Date.now(),
+    }))) ?? initialMeta;
+  const record = await readEmulatorSave(baseMeta.saveId);
+  let meta = baseMeta;
   let pulledSram = false;
-  const pulledSlots: number[] = [];
   const conflictFiles: string[] = [];
 
   if (meta.syncSram) {
@@ -830,25 +909,22 @@ const reconcileMetaWithDisk = async (
     if (sramOutcome.conflictFile) conflictFiles.push(sramOutcome.conflictFile);
   }
 
-  if (meta.saveId !== PS2_MEMORY_CARD_ID) {
-    for (let slot = 1; slot <= EMULATOR_STATE_SLOTS; slot += 1) {
-      const browserSlot = slot === 1 ? record?.state : await readEmulatorStateSlot(meta.saveId, slot);
-      const slotOutcome = await reconcileOnePart({
-        browserBytes: browserSlot,
-        label,
-        meta,
-        savesHandle,
-        target: { part: "state", slot },
-      });
-      meta = slotOutcome.meta;
-      if (slotOutcome.pulled) pulledSlots.push(slot);
-      if (slotOutcome.conflictFile) conflictFiles.push(slotOutcome.conflictFile);
-    }
-  }
-
-  await writeLocalFolderSyncMeta(meta);
-  return { conflictFiles, pulledSlots, pulledSram };
+  const slotResult = await reconcileAllSlots({
+    initialMeta: meta,
+    label,
+    recordState: record?.state,
+    savesHandle,
+  });
+  conflictFiles.push(...slotResult.conflictFiles);
+  return { conflictFiles, pulledSlots: slotResult.pulledSlots, pulledSram };
 };
+
+const reconcileMetaWithDisk = async (
+  initialMeta: LocalFolderSyncMeta,
+  savesHandle: FileSystemDirectoryHandle,
+  label: string,
+): Promise<{ conflictFiles: string[]; pulledSlots: number[]; pulledSram: boolean }> =>
+  enqueueReturnForSaveId(initialMeta.saveId, () => runReconcileMetaWithDisk(initialMeta, savesHandle, label));
 
 /**
  * Reconciles browser IDB saves and disk saves before mounting the emulator iframe for a local-folder ROM.

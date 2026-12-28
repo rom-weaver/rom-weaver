@@ -65,24 +65,22 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isDirectoryHandle = (value: unknown): value is FileSystemDirectoryHandle =>
   isRecord(value) && value.kind === "directory" && typeof value.name === "string";
 
-const isReadableMountRecord = (value: unknown): value is LocalFolderMountRecord =>
-  isRecord(value) &&
-  value.version === 1 &&
-  isDirectoryHandle(value.romsHandle) &&
-  typeof value.romsFolderName === "string" &&
-  value.romsFolderName.length > 0 &&
-  typeof value.savesSyncEnabled === "boolean" &&
-  typeof value.updatedAt === "number" &&
-  (value.savesHandle === undefined || isDirectoryHandle(value.savesHandle)) &&
-  (value.savesFolderName === undefined || typeof value.savesFolderName === "string");
+const isOptionalDirectoryHandle = (value: unknown): boolean => value === undefined || isDirectoryHandle(value);
+const isOptionalString = (value: unknown): boolean => value === undefined || typeof value === "string";
 
-const isFileCursor = (value: unknown): value is LocalFolderFileCursor =>
-  isRecord(value) &&
-  typeof value.fileName === "string" &&
-  typeof value.sha256 === "string" &&
-  typeof value.size === "number" &&
-  typeof value.lastModified === "number" &&
-  typeof value.syncedAt === "number";
+const isReadableMountRecord = (value: unknown): value is LocalFolderMountRecord => {
+  if (!isRecord(value) || value.version !== 1) return false;
+  if (!isDirectoryHandle(value.romsHandle)) return false;
+  if (typeof value.romsFolderName !== "string" || value.romsFolderName.length === 0) return false;
+  if (typeof value.savesSyncEnabled !== "boolean" || typeof value.updatedAt !== "number") return false;
+  return isOptionalDirectoryHandle(value.savesHandle) && isOptionalString(value.savesFolderName);
+};
+
+const isFileCursor = (value: unknown): value is LocalFolderFileCursor => {
+  if (!isRecord(value)) return false;
+  if (typeof value.fileName !== "string" || typeof value.sha256 !== "string") return false;
+  return typeof value.size === "number" && typeof value.lastModified === "number" && typeof value.syncedAt === "number";
+};
 
 const normalizeSlotCursors = (value: unknown): Partial<Record<number, LocalFolderFileCursor>> | undefined => {
   if (!isRecord(value)) return undefined;
@@ -98,17 +96,14 @@ const normalizeSlotCursors = (value: unknown): Partial<Record<number, LocalFolde
   return hasSlot ? slots : undefined;
 };
 
-const isReadableSyncMeta = (value: unknown): value is LocalFolderSyncMeta =>
-  isRecord(value) &&
-  value.version === 1 &&
-  typeof value.saveId === "string" &&
-  value.saveId.length > 0 &&
-  typeof value.romRelativePath === "string" &&
-  typeof value.saveBasePath === "string" &&
-  value.saveBasePath.length > 0 &&
-  typeof value.syncSram === "boolean" &&
-  typeof value.updatedAt === "number" &&
-  (value.sram === undefined || isFileCursor(value.sram));
+const isReadableSyncMeta = (value: unknown): value is LocalFolderSyncMeta => {
+  if (!isRecord(value) || value.version !== 1) return false;
+  if (typeof value.saveId !== "string" || value.saveId.length === 0) return false;
+  if (typeof value.romRelativePath !== "string") return false;
+  if (typeof value.saveBasePath !== "string" || value.saveBasePath.length === 0) return false;
+  if (typeof value.syncSram !== "boolean" || typeof value.updatedAt !== "number") return false;
+  return value.sram === undefined || isFileCursor(value.sram);
+};
 
 const copySyncMeta = (meta: LocalFolderSyncMeta): LocalFolderSyncMeta => ({
   version: 1,
@@ -477,6 +472,25 @@ const writeLocalFolderSyncMeta = async (meta: LocalFolderSyncMeta): Promise<void
   });
 };
 
+/** Atomically reads, transforms, and persists one `sync-meta` record under the metadata lock. */
+const updateLocalFolderSyncMeta = async (
+  saveId: string,
+  updater: (current: LocalFolderSyncMeta | null) => LocalFolderSyncMeta | null,
+): Promise<LocalFolderSyncMeta | null> =>
+  withLocalFolderLock(async () => {
+    const raw = await runStores([SYNC_META_STORE_NAME], "readonly", (tx) =>
+      tx.objectStore(SYNC_META_STORE_NAME).get(saveId),
+    );
+    const current = isReadableSyncMeta(raw) ? copySyncMeta(raw) : null;
+    const next = updater(current);
+    if (!next) return current;
+    const record = copySyncMeta(next);
+    await runStores([SYNC_META_STORE_NAME], "readwrite", (tx) => {
+      tx.objectStore(SYNC_META_STORE_NAME).put(record, record.saveId);
+    });
+    return record;
+  });
+
 /** Moves sync metadata when a disc's save adopts its shared save ID. */
 const migrateLocalFolderSyncMeta = async (fromSaveId: string, toSaveId: string): Promise<void> => {
   if (!isLocalFolderSupported() || fromSaveId === toSaveId) return;
@@ -517,5 +531,6 @@ export {
   saveRomsDirectoryHandle,
   saveSavesDirectoryHandle,
   setLocalFolderSavesSyncEnabled,
+  updateLocalFolderSyncMeta,
   writeLocalFolderSyncMeta,
 };
