@@ -4432,9 +4432,28 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.convert.system.psx": msg({ id: "ui.saves.convert.system.psx", message: "PlayStation" }),
   "ui.saves.convert.system.ps2": msg({ id: "ui.saves.convert.system.ps2", message: "PlayStation 2" }),
   "ui.saves.convert.system.sms": msg({ id: "ui.saves.convert.system.sms", message: "Master System and Game Gear" }),
-  "ui.saves.convert.system.genesis": msg({ id: "ui.saves.convert.system.genesis", message: "Genesis and Mega Drive" }),
+  "ui.saves.convert.system.genesis": msg({
+    id: "ui.saves.convert.system.genesis",
+    message: "Genesis, Mega Drive, and 32X",
+  }),
   "ui.saves.convert.system.saturn": msg({ id: "ui.saves.convert.system.saturn", message: "Sega Saturn" }),
-  "ui.saves.convert.genesisRom": msg({ id: "ui.saves.convert.genesisRom", message: "Genesis ROM (optional)" }),
+  "ui.saves.convert.system.pce": msg({
+    id: "ui.saves.convert.system.pce",
+    message: "PC Engine and TurboGrafx-16",
+  }),
+  "ui.saves.convert.system.vb": msg({ id: "ui.saves.convert.system.vb", message: "Virtual Boy" }),
+  "ui.saves.convert.system.ngp": msg({
+    id: "ui.saves.convert.system.ngp",
+    message: "Neo Geo Pocket and Color",
+  }),
+  "ui.saves.convert.system.ws": msg({
+    id: "ui.saves.convert.system.ws",
+    message: "WonderSwan and WonderSwan Color",
+  }),
+  "ui.saves.convert.genesisRom": msg({
+    id: "ui.saves.convert.genesisRom",
+    message: "Genesis, Mega Drive, or 32X ROM (optional)",
+  }),
   "ui.saves.convert.size": msg({ id: "ui.saves.convert.size", message: "Save size" }),
   "ui.saves.convert.keepSize": msg({ id: "ui.saves.convert.keepSize", message: "Keep the current size" }),
   "ui.saves.convert.truncate": msg({ id: "ui.saves.convert.truncate", message: "Cut data that doesn't fit" }),

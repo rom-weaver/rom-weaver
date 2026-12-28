@@ -9,6 +9,7 @@ import {
   SHIPPED_CORES,
 } from "../../src/public/react/components/emulator-document.ts";
 import { padSpec, padSystem } from "../../src/public/react/emulator-pad-layouts.ts";
+import { NGP_FLASH_SCRIPT } from "../../src/public/react/components/emulator-ngp-flash.ts";
 import { createEmulatorGameUrl, revokeEmulatorGameUrl } from "../../src/public/react/emulator-game-urls.ts";
 import {
   coreReadsChd,
@@ -122,13 +123,72 @@ describe("getEmulatorJsCore", () => {
   it("returns undefined for unknown files", () => {
     expect(getEmulatorJsCore(undefined, "patched.bin")).toBeUndefined();
   });
+
+  it("maps Neo Geo Pocket flash saves to the ngp core", () => {
+    expect(getSaveFileCore("game.ngf")).toBe("ngp");
+    expect(getSaveFileCore("game.flash")).toBe("ngp");
+  });
+
+  it.each([
+    ["atari-2600", "atari2600"],
+    ["atari2600", "atari2600"],
+    ["Atari 2600", "atari2600"],
+    ["neo-geo-pocket", "ngp"],
+    ["neo-geo-pocket-color", "ngp"],
+    ["ngp", "ngp"],
+    ["Neo Geo Pocket", "ngp"],
+    ["SNK - Neo Geo Pocket Color", "ngp"],
+    ["pc-engine", "pce"],
+    ["pce", "pce"],
+    ["NEC - PC Engine - TurboGrafx 16", "pce"],
+    ["NEC - PC Engine SuperGrafx", "pce"],
+    ["sega-32x", "sega32x"],
+    ["sega32x", "sega32x"],
+    ["Sega 32X", "sega32x"],
+    ["vb", "vb"],
+    ["virtual-boy", "vb"],
+    ["Nintendo Virtual Boy", "vb"],
+    ["wonderswan", "ws"],
+    ["wonderswan-color", "ws"],
+    ["Bandai - WonderSwan Color", "ws"],
+    ["ws", "ws"],
+  ])("maps the %s platform to %s", (platform, core) => {
+    expect(getEmulatorJsCore(platform)).toBe(core);
+  });
+
+  it.each([
+    ["a26", "atari2600"],
+    ["sgx", "pce"],
+    ["pce", "pce"],
+    ["tg16", "pce"],
+    ["ngp", "ngp"],
+    ["ngc", "ngp"],
+    ["ngpc", "ngp"],
+    ["npc", "ngp"],
+    ["vb", "vb"],
+    ["vboy", "vb"],
+    ["ws", "ws"],
+    ["wsc", "ws"],
+    ["pc2", "ws"],
+    ["32x", "sega32x"],
+  ])("maps the .%s extension to %s", (extension, core) => {
+    expect(getEmulatorJsCore(undefined, `game.${extension}`)).toBe(core);
+  });
+
+  it("sends a .32x ROM classified as Mega Drive to the 32X core", () => {
+    expect(getEmulatorJsCore("Sega Mega Drive _ Genesis", "game.32x")).toBe("sega32x");
+    expect(getEmulatorJsCore("Sega Mega Drive _ Genesis", "game.md")).toBe("segaMD");
+  });
 });
 
 describe("getEmulatorJsAspectRatio", () => {
   it("gives handhelds their own shape", () => {
     expect(getEmulatorJsAspectRatio("gba")).toBe("3 / 2");
     expect(getEmulatorJsAspectRatio("gb")).toBe("10 / 9");
+    expect(getEmulatorJsAspectRatio("ngp")).toBe("20 / 19");
     expect(getEmulatorJsAspectRatio("psp")).toBe("30 / 17");
+    expect(getEmulatorJsAspectRatio("vb")).toBe("12 / 7");
+    expect(getEmulatorJsAspectRatio("ws")).toBe("14 / 9");
   });
 
   it("keeps the stacked DS screens portrait", () => {
@@ -140,12 +200,32 @@ describe("getEmulatorJsAspectRatio", () => {
   });
 
   it("falls back to 4:3 for consoles and unknown cores", () => {
+    expect(getEmulatorJsAspectRatio("atari2600")).toBe("4 / 3");
     expect(getEmulatorJsAspectRatio("nes")).toBe("4 / 3");
+    expect(getEmulatorJsAspectRatio("pce")).toBe("4 / 3");
+    expect(getEmulatorJsAspectRatio("sega32x")).toBe("4 / 3");
     expect(getEmulatorJsAspectRatio(undefined)).toBe("4 / 3");
   });
 
   it("covers every core the app can select", () => {
-    const cores = ["3ds", "atari7800", "gb", "gba", "lynx", "n64", "nds", "nes", "psp", "psx"];
+    const cores = [
+      "3ds",
+      "atari2600",
+      "atari7800",
+      "gb",
+      "gba",
+      "lynx",
+      "n64",
+      "nds",
+      "nes",
+      "ngp",
+      "pce",
+      "psp",
+      "psx",
+      "sega32x",
+      "vb",
+      "ws",
+    ];
     for (const core of cores) expect(getEmulatorJsAspectRatio(core)).toMatch(/^\d+ \/ \d+$/);
   });
 });
@@ -153,6 +233,7 @@ describe("getEmulatorJsAspectRatio", () => {
 /** The libretro core EmulatorJS 4.2.3 picks first for each system the app can select. */
 const EMULATORJS_SYSTEM_CORES: Readonly<Record<string, string>> = {
   "3ds": "azahar",
+  atari2600: "stella2014",
   atari7800: "prosystem",
   dolphin: "dolphin",
   gb: "gambatte",
@@ -161,13 +242,18 @@ const EMULATORJS_SYSTEM_CORES: Readonly<Record<string, string>> = {
   n64: "mupen64plus_next",
   nds: "melonds",
   nes: "fceumm",
+  ngp: "mednafen_ngp",
+  pce: "mednafen_pce",
   psp: "ppsspp",
   psx: "pcsx_rearmed",
+  sega32x: "picodrive",
   segaGG: "genesis_plus_gx",
   segaMD: "genesis_plus_gx",
   segaMS: "smsplus",
   segaSaturn: "yabause",
   snes: "snes9x",
+  vb: "beetle_vb",
+  ws: "mednafen_wswan",
 };
 
 const vendoredEmulatorFiles = Object.keys(
@@ -238,8 +324,11 @@ describe("EmulatorJS core choice", () => {
       nds: ["melonds", "desmume", "desmume2015"],
       nes: ["fceumm", "nestopia"],
       psx: ["pcsx_rearmed", "mednafen_psx_hw"],
+      sega32x: ["picodrive", "mednafen_vb"],
       segaMD: ["genesis_plus_gx", "picodrive"],
       segaMS: ["smsplus", "genesis_plus_gx", "picodrive"],
+      vb: ["beetle_vb", "mednafen_vb"],
+      ws: ["mednafen_wswan", "beetle_wswan"],
     });
 
     expect(player.getCores()).toEqual({
@@ -247,8 +336,11 @@ describe("EmulatorJS core choice", () => {
       nds: ["melonds"],
       nes: ["fceumm"],
       psx: ["pcsx_rearmed"],
-      segaMD: ["genesis_plus_gx"],
-      segaMS: ["smsplus", "genesis_plus_gx"],
+      sega32x: ["picodrive"],
+      segaMD: ["genesis_plus_gx", "picodrive"],
+      segaMS: ["smsplus", "genesis_plus_gx", "picodrive"],
+      vb: ["beetle_vb"],
+      ws: ["mednafen_wswan"],
     });
   });
 
@@ -657,8 +749,8 @@ describe("createEmulatorDocument", () => {
     const page = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.sms", "segaMS");
     const script = pageScripts(page).find((body) => body.includes("const hidden = ["));
     const saved = new Map([
-      ["ejs-1-segaMS-a-settings", JSON.stringify({ settings: { fps: "show", retroarch_core: "picodrive" } })],
-      ["ejs-2-segaMS-b-settings", JSON.stringify({ settings: { retroarch_core: "genesis_plus_gx" } })],
+      ["ejs-1-segaMS-a-settings", JSON.stringify({ settings: { fps: "show", retroarch_core: "nestopia" } })],
+      ["ejs-2-segaMS-b-settings", JSON.stringify({ settings: { retroarch_core: "picodrive" } })],
     ]);
     const localStorage = {
       getItem: (key: string) => saved.get(key) ?? null,
@@ -672,7 +764,7 @@ describe("createEmulatorDocument", () => {
 
     expect([...saved.values()].map((value) => JSON.parse(value).settings)).toEqual([
       { fps: "show" },
-      { retroarch_core: "genesis_plus_gx" },
+      { retroarch_core: "picodrive" },
     ]);
   });
 
@@ -712,7 +804,7 @@ describe("createEmulatorDocument", () => {
   it("reports playback only after the emulator starts", () => {
     const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes");
     const script = document.slice(
-      document.indexOf("window.__romWeaverGameStarted = false"),
+      document.indexOf("let preBootSave = null;"),
       document.indexOf("window.__romWeaverVisibilityPaused"),
     );
     const window: { __romWeaverGameStarted?: boolean } = {};
@@ -1301,10 +1393,464 @@ describe("emulator game identity", () => {
     expect(createEmulatorGameIdentity({ checksum, fileName: "game" }).gameName).toBe(checksum);
   });
 
+  it.each([
+    ["Game.SGX", "pce", ".sgx"],
+    ["Game.32X", "sega32x", ".32x"],
+  ])("keeps the extension of %s for its core", (fileName, core, extension) => {
+    const checksum = "a9993e364706816aba3e25717850c26c9cd0d89d";
+    expect(createEmulatorGameIdentity({ checksum, core, fileName }).gameName).toBe(`${checksum}${extension}`);
+  });
+
   it("rejects a non-SHA-1 identity", () => {
     expect(() => createEmulatorGameIdentity({ checksum: "12345678" })).toThrow(
       "The emulator game identity requires a SHA-1 checksum.",
     );
+  });
+});
+
+const textBytes = (value: string) => Uint8Array.from(value, (character) => character.charCodeAt(0));
+
+/** A NeoPop `.flash`/`.ngf` save: 8-byte header, then 8-byte block headers and each block's data. */
+const ngpFlash = (blocks: readonly (readonly number[])[]) => {
+  const total = 8 + blocks.reduce((sum, block) => sum + 8 + block.length, 0);
+  const bytes = new Uint8Array(total);
+  const view = new DataView(bytes.buffer);
+  view.setUint16(0, 0x0053, true);
+  view.setUint16(2, blocks.length, true);
+  view.setUint32(4, total, true);
+  let cursor = 8;
+  blocks.forEach((block, index) => {
+    view.setUint32(cursor, 0x1f0000 + index * 0x100, true);
+    view.setUint16(cursor + 4, block.length, true);
+    bytes.set(block, cursor + 8);
+    cursor += 8 + block.length;
+  });
+  return bytes;
+};
+
+/** A Mednafen state: a 32-byte header, then chunks of named fields with literal lengths. */
+const mednafenState = (chunks: readonly { name: string; fields: readonly (readonly [string, Uint8Array])[] }[]) => {
+  const header = new Uint8Array(32);
+  header.set(textBytes("MDFNSVST"));
+  const parts: Uint8Array[] = [header];
+  for (const { name, fields } of chunks) {
+    const entries = fields.map(([field, value]) => {
+      const fieldName = textBytes(field);
+      const entry = new Uint8Array(1 + fieldName.length + 4 + value.length);
+      entry[0] = fieldName.length;
+      entry.set(fieldName, 1);
+      new DataView(entry.buffer).setUint32(1 + fieldName.length, value.length, true);
+      entry.set(value, 1 + fieldName.length + 4);
+      return entry;
+    });
+    const bodyLength = entries.reduce((sum, entry) => sum + entry.length, 0);
+    const chunk = new Uint8Array(36 + bodyLength);
+    chunk.set(textBytes(name), 0);
+    new DataView(chunk.buffer).setUint32(32, bodyLength, true);
+    let cursor = 36;
+    for (const entry of entries) {
+      chunk.set(entry, cursor);
+      cursor += entry.length;
+    }
+    parts.push(chunk);
+  }
+  const state = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let cursor = 0;
+  for (const part of parts) {
+    state.set(part, cursor);
+    cursor += part.length;
+  }
+  return state;
+};
+
+describe("Neo Geo Pocket flash saves", () => {
+  const ngpFlashApi = () => {
+    const [isNgpFlashSave, extractNgpFlash] = runInNewContext(
+      `${NGP_FLASH_SCRIPT}; [isNgpFlashSave, extractNgpFlash];`,
+      {
+        DataView,
+        String,
+        Uint8Array,
+      },
+    ) as [(bytes: Uint8Array | null) => boolean, (state: Uint8Array | null) => Uint8Array | null];
+    return { extractNgpFlash, isNgpFlashSave };
+  };
+
+  it("accepts valid saves of one or more blocks", () => {
+    const { isNgpFlashSave } = ngpFlashApi();
+    expect(isNgpFlashSave(ngpFlash([[1, 2, 3, 4]]))).toBe(true);
+    expect(isNgpFlashSave(ngpFlash([[1], [2, 3], [4, 5, 6]]))).toBe(true);
+  });
+
+  it.each([
+    ["empty", new Uint8Array(0)],
+    ["short", new Uint8Array([0x53, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00])],
+    [
+      "wrong magic",
+      (() => {
+        const bytes = ngpFlash([[1]]);
+        bytes[0] = 0;
+        return bytes;
+      })(),
+    ],
+    [
+      "too many blocks",
+      (() => {
+        const bytes = ngpFlash([[1]]);
+        new DataView(bytes.buffer).setUint16(2, 257, true);
+        return bytes;
+      })(),
+    ],
+    [
+      "wrong total length",
+      (() => {
+        const bytes = ngpFlash([[1]]);
+        new DataView(bytes.buffer).setUint32(4, bytes.length + 1, true);
+        return bytes;
+      })(),
+    ],
+    ["trailing bytes", Uint8Array.from([...ngpFlash([[1]]), 0])],
+    ["truncated block data", ngpFlash([[1, 2, 3]]).slice(0, -1)],
+    ["missing block header", new Uint8Array([0x53, 0x00, 0x01, 0x00, 0x0c, 0x00, 0x00, 0x00, 0, 0, 0, 0])],
+    ["null", null],
+  ] as const)("rejects %s", (_label, bytes) => {
+    const { isNgpFlashSave } = ngpFlashApi();
+    expect(isNgpFlashSave(bytes as Uint8Array | null)).toBe(false);
+  });
+
+  it("reads the exact flash bytes out of a Mednafen state", () => {
+    const { extractNgpFlash } = ngpFlashApi();
+    const flash = ngpFlash([
+      [1, 2, 3, 4],
+      [5, 6],
+    ]);
+    const state = mednafenState([
+      { name: "CPU", fields: [["z80", new Uint8Array([9])]] },
+      {
+        name: "FLSH",
+        fields: [
+          ["flashdata", flash],
+          ["extra", new Uint8Array([7])],
+        ],
+      },
+    ]);
+    expect(extractNgpFlash(state)).toEqual(flash);
+  });
+
+  it("reads the flash out of EmulatorJS's RASTATE wrapper", () => {
+    const { extractNgpFlash } = ngpFlashApi();
+    const flash = ngpFlash([[1, 2, 3, 4]]);
+    const memory = mednafenState([{ name: "FLSH", fields: [["flashdata", flash]] }]);
+    const padding = (4 - (memory.length % 4)) % 4;
+    const wrapped = new Uint8Array(8 + 8 + memory.length + padding + 8);
+    const view = new DataView(wrapped.buffer);
+    wrapped.set(textBytes("RASTATE"), 0);
+    wrapped[7] = 1;
+    wrapped.set(textBytes("MEM "), 8);
+    view.setUint32(12, memory.length, true);
+    wrapped.set(memory, 16);
+    const end = 16 + memory.length + padding;
+    wrapped.set(textBytes("END "), end);
+    view.setUint32(end + 4, 0, true);
+    expect(extractNgpFlash(wrapped)).toEqual(flash);
+  });
+
+  it.each([
+    [
+      "a state of another core",
+      mednafenState([{ name: "FLSH", fields: [["flashdata", ngpFlash([[1]])]] }]).fill(0, 0, 8),
+    ],
+    ["a state with no flash chunk", mednafenState([{ name: "CPU", fields: [["z80", new Uint8Array([1])]] }])],
+    ["a flash chunk with no flash data", mednafenState([{ name: "FLSH", fields: [["other", new Uint8Array([1])]] }])],
+    [
+      "a flash chunk with an invalid save",
+      mednafenState([{ name: "FLSH", fields: [["flashdata", new Uint8Array([1, 2, 3])]] }]),
+    ],
+    ["a truncated state", mednafenState([{ name: "FLSH", fields: [["flashdata", ngpFlash([[1]])]] }]).slice(0, -1)],
+    ["null", null],
+  ] as const)("returns no flash for %s", (_label, state) => {
+    const { extractNgpFlash } = ngpFlashApi();
+    expect(extractNgpFlash(state as Uint8Array | null)).toBeNull();
+  });
+});
+
+describe("pre-boot save staging", () => {
+  const bridgeScript = (core: string, gameName: string) => {
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", gameName, core, { saveId: gameName });
+    const source = document.indexOf('const source = "rom-weaver-emulator"');
+    return document.slice(document.lastIndexOf("(() => {", source), document.indexOf("})();", source) + 5);
+  };
+
+  const runBridge = (
+    core: string,
+    {
+      existingFiles = [],
+      fileName,
+      gameName = "abc",
+      selectedCore,
+      writeError,
+    }: {
+      existingFiles?: string[];
+      fileName?: string;
+      gameName?: string;
+      selectedCore?: string;
+      writeError?: Error;
+    } = {},
+  ) => {
+    const messages: Record<string, unknown>[] = [];
+    const files = new Map<string, Uint8Array>(existingFiles.map((path) => [path, new Uint8Array([9])]));
+    const dirs = new Set(["/data", "/data/saves"]);
+    const calls: string[] = [];
+    let onMessage: ((event: { source: unknown; data: unknown }) => void) | undefined;
+    const FS = {
+      analyzePath: (path: string) => ({ exists: dirs.has(path) || files.has(path) }),
+      filesystems: { IDBFS: { queuePersist: () => undefined } },
+      mkdir: (path: string) => {
+        dirs.add(path);
+        calls.push(`mkdir:${path}`);
+      },
+      unlink: (path: string) => {
+        files.delete(path);
+        calls.push(`unlink:${path}`);
+      },
+      writeFile: (path: string, data: Uint8Array) => {
+        if (writeError) throw writeError;
+        files.set(path, new Uint8Array(data));
+        calls.push(`write:${path}`);
+      },
+    };
+    const parent = { postMessage: (message: Record<string, unknown>) => messages.push(message) };
+    const timers: (() => void)[] = [];
+    let state: Uint8Array | null = null;
+    const emulator = {
+      fileName,
+      gameManager: {
+        FS,
+        functions: { saveSaveFiles: () => undefined },
+        getFrameNum: () => 1,
+        getSaveFile: () => null,
+        getState: () => state,
+      },
+      getCore: () => selectedCore ?? EMULATORJS_SYSTEM_CORES[core] ?? core,
+      menu: { close: () => undefined },
+      started: false,
+      startGameCalls: 0,
+      startGame() {
+        this.startGameCalls += 1;
+        calls.push("startGame");
+      },
+    };
+    const window: Record<string, unknown> = {
+      parent,
+      addEventListener: (_kind: string, listener: typeof onMessage) => {
+        onMessage = listener;
+      },
+      performance: { now: () => 0 },
+    };
+    const context: Record<string, unknown> = {
+      ArrayBuffer,
+      DataView,
+      clearInterval: () => undefined,
+      console,
+      performance: { now: () => 0 },
+      setInterval: () => 0,
+      setTimeout: (callback: () => void) => {
+        timers.push(callback);
+        return timers.length;
+      },
+      String,
+      Uint8Array,
+      window,
+    };
+    runInNewContext(bridgeScript(core, gameName), context);
+    window.EJS_emulator = emulator;
+    const kinds = () => messages.map((message) => message.kind);
+    const send = (kind: string, data?: Uint8Array, extra: Record<string, unknown> = {}) =>
+      onMessage?.({
+        source: parent,
+        data: { gameId: gameName, kind, source: "rom-weaver-emulator", ...(data ? { data } : {}), ...extra },
+      });
+    const startGame = () => emulator.startGame();
+    const gameStart = () => {
+      emulator.started = true;
+      (context.EJS_onGameStart as () => void)();
+    };
+    const takeSave = () => (window.__romWeaverTakeSave as () => Record<string, unknown> | null)();
+    const runNextTimer = () => {
+      const callback = timers.shift();
+      if (!callback) throw new Error("No timer is due");
+      callback();
+    };
+    return {
+      calls,
+      emulator,
+      files,
+      gameStart,
+      kinds,
+      messages,
+      runNextTimer,
+      send,
+      setState: (next: Uint8Array | null) => {
+        state = next;
+      },
+      startGame,
+      takeSave,
+    };
+  };
+
+  it("stages a 32X .srm before startGame and replaces a stale one", () => {
+    const path = "/data/saves/PicoDrive/240pSuite_32X_1.0.srm";
+    const { calls, emulator, files, gameStart, kinds, send, startGame } = runBridge("sega32x", {
+      existingFiles: [path],
+      fileName: "240pSuite_32X_1.0.32x",
+    });
+    startGame();
+    expect(calls).toEqual([]);
+    expect(kinds()).toEqual(["request-load-sram"]);
+    send("load-sram", new Uint8Array([1, 2, 3]));
+    expect(calls).toEqual([`mkdir:/data/saves/PicoDrive`, `unlink:${path}`, `write:${path}`, "startGame"]);
+    expect(emulator.startGameCalls).toBe(1);
+    expect(Array.from(files.get(path) ?? [])).toEqual([1, 2, 3]);
+    gameStart();
+    expect(kinds()).toEqual(["request-load-sram", "game-started", "sram-loaded"]);
+  });
+
+  it.each(["segaMD", "segaMS"] as const)("stages a %s save before boot when PicoDrive is selected", (core) => {
+    const path = "/data/saves/PicoDrive/game.srm";
+    const { calls, emulator, files, gameStart, kinds, send, startGame } = runBridge(core, {
+      fileName: "game.md",
+      selectedCore: "picodrive",
+    });
+    startGame();
+    expect(calls).toEqual([]);
+    expect(kinds()).toEqual(["request-load-sram"]);
+    send("load-sram", new Uint8Array([1, 2, 3]));
+    expect(calls).toEqual([`mkdir:/data/saves/PicoDrive`, `write:${path}`, "startGame"]);
+    expect(emulator.startGameCalls).toBe(1);
+    expect(Array.from(files.get(path) ?? [])).toEqual([1, 2, 3]);
+    gameStart();
+    expect(kinds()).toEqual(["request-load-sram", "game-started", "sram-loaded"]);
+  });
+
+  it("leaves a Mega Drive game on Genesis Plus GX on the ordinary post-start save path", () => {
+    const { calls, gameStart, kinds, startGame } = runBridge("segaMD", {
+      fileName: "game.md",
+      selectedCore: "genesis_plus_gx",
+    });
+    startGame();
+    expect(calls).toEqual(["startGame"]);
+    expect(kinds()).toEqual([]);
+    gameStart();
+    expect(kinds()).toEqual(["game-started", "request-load-sram"]);
+  });
+
+  it("removes a stale staged save when the game has none", () => {
+    const path = "/data/saves/PicoDrive/240pSuite_32X_1.0.srm";
+    const { calls, emulator, files, gameStart, kinds, send, startGame } = runBridge("sega32x", {
+      existingFiles: [path],
+      fileName: "240pSuite_32X_1.0.32x",
+    });
+    startGame();
+    send("load-sram");
+    expect(calls).toEqual([`mkdir:/data/saves/PicoDrive`, `unlink:${path}`, "startGame"]);
+    expect(emulator.startGameCalls).toBe(1);
+    expect(files.has(path)).toBe(false);
+    gameStart();
+    expect(kinds()).toEqual(["request-load-sram", "game-started"]);
+  });
+
+  it("stages a Neo Geo Pocket .flash save and reads changes live from getState", () => {
+    const path = "/data/saves/Beetle NeoPop/asteroids.flash";
+    const saved = ngpFlash([[1, 2, 3, 4]]);
+    const changed = ngpFlash([
+      [5, 6],
+      [7, 8, 9],
+    ]);
+    const state = (flash: Uint8Array) => mednafenState([{ name: "FLSH", fields: [["flashdata", flash]] }]);
+    const { emulator, files, gameStart, kinds, send, setState, startGame, takeSave } = runBridge("ngp", {
+      fileName: "asteroids.ngp",
+    });
+    startGame();
+    expect(kinds()).toEqual(["request-load-sram"]);
+    expect(emulator.startGameCalls).toBe(0);
+    send("load-sram", saved);
+    expect(emulator.startGameCalls).toBe(1);
+    expect(Array.from(files.get(path) ?? [])).toEqual([...saved]);
+    gameStart();
+    expect(kinds()).toEqual(["request-load-sram", "game-started", "sram-loaded"]);
+    setState(state(changed));
+    const message = takeSave();
+    expect(message).toMatchObject({ kind: "save-sram" });
+    expect(Array.from(message?.data as Uint8Array)).toEqual([...changed]);
+  });
+
+  it("posts live Neo Geo Pocket flash changes from the save check", () => {
+    const saved = ngpFlash([[1]]);
+    const changed = ngpFlash([[2, 3]]);
+    const { gameStart, messages, runNextTimer, send, setState, startGame } = runBridge("ngp", {
+      fileName: "asteroids.ngp",
+    });
+    startGame();
+    send("load-sram", saved);
+    gameStart();
+    setState(mednafenState([{ name: "FLSH", fields: [["flashdata", changed]] }]));
+    runNextTimer();
+    const saves = messages.filter((message) => message.kind === "save-sram");
+    expect(saves).toHaveLength(1);
+    expect(Array.from(saves[0]?.data as Uint8Array)).toEqual([...changed]);
+  });
+
+  it("stages the .flash under the game name when EmulatorJS has no file name", () => {
+    const { files, gameStart, kinds, send, startGame } = runBridge("ngp", { gameName: "abc" });
+    startGame();
+    send("load-sram", ngpFlash([[1]]));
+    expect(files.has("/data/saves/Beetle NeoPop/abc.flash")).toBe(true);
+    gameStart();
+    expect(kinds()).toEqual(["request-load-sram", "game-started", "sram-loaded"]);
+  });
+
+  it("rejects an invalid Neo Geo Pocket flash before start and reports sram-load-failed", () => {
+    const path = "/data/saves/Beetle NeoPop/asteroids.flash";
+    const { calls, emulator, files, gameStart, kinds, send, startGame } = runBridge("ngp", {
+      existingFiles: [path],
+      fileName: "asteroids.ngp",
+    });
+    startGame();
+    send("load-sram", new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0]));
+    expect(calls).toEqual([`mkdir:/data/saves/Beetle NeoPop`, `unlink:${path}`, "startGame"]);
+    expect(emulator.startGameCalls).toBe(1);
+    expect(files.has(path)).toBe(false);
+    gameStart();
+    expect(kinds()).toEqual(["request-load-sram", "game-started", "sram-load-failed"]);
+  });
+
+  it("reports a pre-boot save that cannot be staged as failed and does not mark it loaded", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    onTestFinished(() => error.mockRestore());
+    const { calls, emulator, gameStart, kinds, send, startGame } = runBridge("sega32x", {
+      fileName: "240pSuite_32X_1.0.32x",
+      writeError: new Error("disk full"),
+    });
+    startGame();
+    send("load-sram", new Uint8Array([1, 2, 3]));
+    expect(calls).toEqual(["mkdir:/data/saves/PicoDrive", "startGame"]);
+    expect(emulator.startGameCalls).toBe(1);
+    gameStart();
+    expect(kinds()).toEqual(["request-load-sram", "game-started", "sram-load-failed"]);
+  });
+
+  it("posts live Neo Geo Pocket flash changes when the view hides", () => {
+    const saved = ngpFlash([[1]]);
+    const changed = ngpFlash([[2, 3]]);
+    const { gameStart, messages, send, setState, startGame } = runBridge("ngp", { fileName: "asteroids.ngp" });
+    startGame();
+    send("load-sram", saved);
+    gameStart();
+    setState(mednafenState([{ name: "FLSH", fields: [["flashdata", changed]] }]));
+    send("visibility-pause");
+    const saves = messages.filter((message) => message.kind === "save-sram");
+    expect(saves).toHaveLength(1);
+    expect(Array.from(saves[0]?.data as Uint8Array)).toEqual([...changed]);
   });
 });
 

@@ -133,6 +133,9 @@ describe("SaveConverter", () => {
     pick("System", "genesis");
     expect(screen.queryByLabelText("Swap byte order between flashcart and emulator")).toBeNull();
     expect(document.querySelector("#save-converter-template")).toBeNull();
+    const button = screen.getByRole("button", { name: "Genesis, Mega Drive, or 32X ROM (optional)" });
+    expect(button).toBeTruthy();
+    expect((document.querySelector("#save-converter-system-rom") as HTMLInputElement).accept).toContain(".32x");
     const rom = save("sonic.md");
     fireEvent.change(document.querySelector("#save-converter-system-rom") as HTMLInputElement, {
       target: { files: [rom] },

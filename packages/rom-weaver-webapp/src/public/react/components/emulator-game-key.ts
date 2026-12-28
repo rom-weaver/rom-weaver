@@ -150,6 +150,7 @@ const CODE_READERS: Readonly<Record<string, (rom: Blob) => Promise<string | unde
   n64: readN64Code,
   nds: readNdsCode,
   psx: readPlayStationCode,
+  sega32x: readMegaDriveSerial,
   segaGG: readSegaCartridgeCode,
   segaMD: readMegaDriveSerial,
   segaMS: readSegaCartridgeCode,

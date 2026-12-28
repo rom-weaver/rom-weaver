@@ -23,16 +23,21 @@ const CORE_SAVE_SYSTEMS: Readonly<Record<string, SaveSystem>> = {
   n64: "n64",
   nds: "nds",
   nes: "nes",
+  ngp: "ngp",
+  pce: "pce",
   psx: "psx",
+  sega32x: "genesis",
   segaGG: "sms",
   segaMD: "genesis",
   segaMS: "sms",
   segaSaturn: "saturn",
   snes: "snes",
+  vb: "vb",
+  ws: "ws",
 };
 
 /** These cores give RetroArch no save memory, so nothing would read a save file. */
-const NO_SAVE_CORES = ["atari7800", "lynx"];
+const NO_SAVE_CORES = ["atari2600", "atari7800", "lynx"];
 
 /** The Genesis header's save chip entry ends before this. */
 const GENESIS_HEADER_BYTES = 0x200;

@@ -2,7 +2,15 @@
 
 Emulate, play, and test local ROMs and patched games before downloading them. Open [ROM Emulator](https://rom-weaver.com/rom-emulator) to play local games through EmulatorJS.
 
-Play games for Nintendo (NES, Famicom Disk System, SNES, Game Boy, Game Boy Color, GBA, Nintendo 64, DS, and GameCube), Sega (Master System, Game Gear, Mega Drive, and Saturn), Atari (7800 and Lynx), and Sony (PlayStation and PSP) systems.
+Play games for these systems:
+
+- Nintendo: NES, Famicom Disk System, SNES, Game Boy, Game Boy Color, GBA, Virtual Boy, Nintendo 64, DS, 3DS, GameCube, Wii
+- Sega: Master System, Game Gear, Mega Drive, 32X, Saturn
+- Atari: 2600, 7800, Lynx
+- NEC: PC Engine, TurboGrafx-16, SuperGrafx
+- SNK: Neo Geo Pocket and Color
+- Bandai: WonderSwan and WonderSwan Color
+- Sony: PlayStation, PlayStation 2, PSP
 
 Your ROM stays on your device; no upload or account is required.
 
@@ -271,7 +279,7 @@ If a save cannot be converted for the loaded game, the game starts without it an
 - **GameCube:** the save goes onto the player's own memory card. If that card already has a save with the same name, the dropped one plays as a preview.
 - **PlayStation 2:** a `.psu`, `.max`, or `.cbs` export is added to a copy of the shared memory card. A whole `.ps2` card replaces it for the session. Import either one in **Saves & storage** to keep it.
 - **PSP and Nintendo 3DS:** saves cannot be loaded, because these systems keep each save as a folder of files.
-- **Atari Lynx and Atari 7800:** saves cannot be loaded, because their cores read no save file.
+- **Atari 2600, Atari 7800, and Atari Lynx:** saves cannot be loaded, because their cores read no save file.
 - **Wii:** saves cannot be loaded, because the console keeps each save as a folder of files.
 - **Dreamcast:** the player has no core for this system.
 

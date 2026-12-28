@@ -28,6 +28,7 @@
   "dropped-files.browser.test.js": 1.3,
   "emulator-3ds.browser.test.js": 54,
   "emulator-7z.browser.test.js": 27.2,
+  "emulator-additional-systems.browser.test.js": 35,
   "emulator-boot-buffer.browser.test.js": 9.6,
   "emulator-cd-audio.browser.test.js": 11.3,
   "emulator-dolphin.browser.test.js": 32,

@@ -7,6 +7,7 @@ import {
   pickEmulatorRomOutput,
   renameRomToOutput,
 } from "../../src/public/react/components/emulator-load-rom.ts";
+import { getEmulatorJsCore } from "../../src/public/react/components/emulatorjs.ts";
 
 const workflowMocks = vi.hoisted(() => ({
   getIngestOutputBlob: vi.fn(async (_output: { fileName: string }) => new Blob(["game"])),
@@ -133,6 +134,48 @@ it("hashes a plain cartridge ROM directly without calling ingestRom", async () =
     fileName: "game.nes",
   });
   expect(workflowMocks.ingestRom).not.toHaveBeenCalled();
+});
+
+describe("Sega 32X cartridge detection", () => {
+  const consoleHeader = (name: string) => {
+    const bytes = new Uint8Array(0x200);
+    bytes.set(new TextEncoder().encode(name), 0x100);
+    return bytes;
+  };
+
+  it.each(["game.md", "game.gen"])("routes a 32X ROM named %s to the 32X core", async (fileName) => {
+    const loaded = await loadEmulatorRom(new Blob([consoleHeader("SEGA 32X")]), fileName);
+
+    expect(loaded.platform).toBe("Sega 32X");
+    expect(getEmulatorJsCore(loaded.platform, loaded.fileName)).toBe("sega32x");
+  });
+
+  it("routes an ingested 32X ROM named .bin to the 32X core", async () => {
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [],
+      result: {
+        assets: [
+          {
+            checksums: { sha1: "b".repeat(40) },
+            copiedInPlace: true,
+            platform: "Sega Mega Drive _ Genesis",
+          },
+        ],
+      },
+    });
+
+    const loaded = await loadEmulatorRom(new Blob([consoleHeader("SEGA 32X")]), "game.bin");
+
+    expect(loaded.platform).toBe("Sega 32X");
+    expect(getEmulatorJsCore(loaded.platform, loaded.fileName)).toBe("sega32x");
+  });
+
+  it("keeps a Mega Drive ROM named .md on the Mega Drive core", async () => {
+    const loaded = await loadEmulatorRom(new Blob([consoleHeader("SEGA GENESIS")]), "game.md");
+
+    expect(loaded.platform).toBeUndefined();
+    expect(getEmulatorJsCore(loaded.platform, loaded.fileName)).toBe("segaMD");
+  });
 });
 
 it("keeps the detected platform for a bare disc image", async () => {

@@ -838,6 +838,8 @@ export const ROM_WEAVER_FILE_FILTERS = {
     ".gb",
     ".gbc",
     ".pce",
+    ".sgx",
+    ".a26",
     ".a78",
     ".lnx",
     ".msx",
@@ -848,6 +850,11 @@ export const ROM_WEAVER_FILE_FILTERS = {
     ".vboy",
     ".ngp",
     ".ngc",
+    ".ngpc",
+    ".npc",
+    ".ws",
+    ".wsc",
+    ".pc2",
     ".mx1",
     ".mx2",
     ".j64",
@@ -2811,7 +2818,9 @@ export const ROM_WEAVER_SAVE_FILE_EXTENSIONS = {
     "vms",
     "raw",
     "gcp",
-    "brm"
+    "brm",
+    "ngf",
+    "flash"
   ]
 } as const;
 

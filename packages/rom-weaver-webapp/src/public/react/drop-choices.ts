@@ -19,7 +19,7 @@ const CIA = /\.cia$/i;
 /** Padded dumps Trim can shorten. An ISO is left out: Trim takes only Xbox discs, and most are not. */
 const TRIMMABLE = /\.(?:nds|dsi|srl|gba|3ds|cci|cxi|zcci|zcxi|xiso)$/i;
 /** Names that belong to a system no bundled core plays. */
-const NO_CORE = /\.(?:cia|zcia|wbfs|nfs|pce|tg16|msx|mx1|mx2|vb|vboy|ngp|ngc|j64|jag|col|cv|sv|int)$/i;
+const NO_CORE = /\.(?:cia|zcia|wbfs|nfs|msx|mx1|mx2|j64|jag|col|cv|sv|int)$/i;
 /** Cartridge dumps, whose cheat codes Apply can write into the ROM. */
 const TAKES_CHEATS = /\.(?:gba?|gbc|nes|sfc|smc|gen|md|gg|sms)$/i;
 

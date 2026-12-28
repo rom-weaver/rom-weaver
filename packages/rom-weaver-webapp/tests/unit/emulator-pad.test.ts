@@ -13,6 +13,7 @@ import {
 
 const SYSTEMS: PadSystem[] = [
   "3ds",
+  "atari2600",
   "atari7800",
   "gb",
   "gba",
@@ -22,15 +23,20 @@ const SYSTEMS: PadSystem[] = [
   "n64",
   "nds",
   "nes",
+  "ngp",
+  "pce",
   "ps2",
   "psp",
   "psx",
   "segaGG",
   "segaMD",
   "segaMS",
+  "sega32x",
   "segaSaturn",
   "snes",
+  "vb",
   "wii",
+  "ws",
 ];
 
 /** A phone held upright, and the three shapes that put the pad beside the picture. */
@@ -126,6 +132,33 @@ describe("pad layouts", () => {
     expect(padSystem("dolphin")).toBe("gc");
     expect(padSystem("dolphin", true)).toBe("wii");
     expect(padSystem("unknown")).toBe("generic");
+    expect(padSystem("atari2600")).toBe("atari2600");
+    expect(padSystem("ngp")).toBe("ngp");
+    expect(padSystem("pce")).toBe("pce");
+    expect(padSystem("sega32x")).toBe("sega32x");
+    expect(padSystem("vb")).toBe("vb");
+    expect(padSystem("ws")).toBe("ws");
+  });
+
+  it("gives each added system its own face buttons and second D-pad", () => {
+    const labels = (system: PadSystem) => {
+      const { left, right, shoulders, middle } = padSpec(system);
+      return [...shoulders.left, ...shoulders.right, ...middle, ...left.controls, ...right.controls].flatMap((item) =>
+        "text" in item ? [item.text] : [],
+      );
+    };
+    expect(labels("atari2600")).toEqual(expect.arrayContaining(["Fire", "Select", "Reset"]));
+    expect(labels("ngp")).toEqual(expect.arrayContaining(["A", "B", "Option"]));
+    expect(labels("pce")).toEqual(expect.arrayContaining(["I", "II", "Select", "Run"]));
+    expect(labels("sega32x")).toEqual(expect.arrayContaining(["X", "Y", "Z", "A", "B", "C", "Mode", "Start"]));
+    expect(labels("vb")).toEqual(expect.arrayContaining(["A", "B", "L", "R", "Select", "Start"]));
+    expect(labels("ws")).toEqual(expect.arrayContaining(["A", "B", "Rotate", "Start"]));
+    const dpadInputs = (system: PadSystem) =>
+      padSpec(system)
+        .right.controls.filter((control) => control.kind === "dpad")
+        .map((control) => control.inputs);
+    expect(dpadInputs("vb")).toEqual([[12, 14, 13, 15]]);
+    expect(dpadInputs("ws")).toEqual([[13, 12, 10, 11]]);
   });
 });
 
@@ -223,5 +256,30 @@ describe("pad input", () => {
     const { input, send } = startInput();
     input.down(1, 300, 30, 0);
     expect(send).toHaveBeenLastCalledWith(23, 32767);
+  });
+
+  it.each([
+    ["vb", [12, 14, 13, 15]],
+    ["ws", [13, 12, 10, 11]],
+  ] as const)("presses the %s second D-pad's own inputs", (system, inputs) => {
+    const control = padSpec(system).right.controls.find((item) => item.kind === "dpad");
+    expect(control?.kind).toBe("dpad");
+    if (!control || control.kind !== "dpad") throw new Error("missing second D-pad");
+    const send = vi.fn();
+    const input = createPadInput([control], { send });
+    const halfway = control.size / 2 - 2;
+    const points = [
+      [control.x, control.y - halfway],
+      [control.x, control.y + halfway],
+      [control.x - halfway, control.y],
+      [control.x + halfway, control.y],
+    ] as const;
+    for (const [index, [x, y]] of points.entries()) {
+      const id = index + 1;
+      expect(input.down(id, x, y, 0)).toBe(true);
+      expect(send).toHaveBeenLastCalledWith(inputs[index], 1);
+      input.up(id, 10);
+      expect(send).toHaveBeenLastCalledWith(inputs[index], 0);
+    }
   });
 });

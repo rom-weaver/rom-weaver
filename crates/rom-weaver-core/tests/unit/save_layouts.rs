@@ -1073,6 +1073,9 @@ fn each_core_gets_its_own_file_from_any_wrapper() {
         SaveSystem::Gb,
         SaveSystem::Gba,
         SaveSystem::Sms,
+        SaveSystem::Pce,
+        SaveSystem::Vb,
+        SaveSystem::Ws,
     ] {
         let converted = convert("a.srm", &compressed, &for_core(system)).unwrap();
         assert_eq!(suffixes(&converted), [".srm"], "{}", system.id());
@@ -1080,6 +1083,22 @@ fn each_core_gets_its_own_file_from_any_wrapper() {
     }
     let ds = convert("a.srm", &compressed, &for_core(SaveSystem::Nds)).unwrap();
     assert_eq!(suffixes(&ds), [".sav"]);
+
+    let mut ngp_flash = Vec::new();
+    ngp_flash.extend_from_slice(&0x0053u16.to_le_bytes());
+    ngp_flash.extend_from_slice(&1u16.to_le_bytes());
+    ngp_flash.extend_from_slice(&20u32.to_le_bytes());
+    ngp_flash.extend_from_slice(&0x1f0000u32.to_le_bytes());
+    ngp_flash.extend_from_slice(&4u16.to_le_bytes());
+    ngp_flash.extend_from_slice(&[0, 0]);
+    ngp_flash.extend_from_slice(&[1, 2, 3, 4]);
+    let ngp = convert("a.ngf", &ngp_flash, &for_core(SaveSystem::Ngp)).unwrap();
+    assert_eq!(suffixes(&ngp), [".flash"]);
+    assert_eq!(ngp.outputs[0].bytes, ngp_flash);
+    assert_eq!(
+        error_code(convert("a.ngf", &[0; 16], &for_core(SaveSystem::Ngp))),
+        "save_convert_not_ngp_flash"
+    );
 
     let mcs = [ps1_frame(1), ps1_save(1, 83)].concat();
     let card = convert("a.mcs", &mcs, &for_core(SaveSystem::Psx)).unwrap();

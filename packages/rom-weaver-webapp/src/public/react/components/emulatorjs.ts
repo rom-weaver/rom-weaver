@@ -13,6 +13,8 @@ const BETA_CORE_SYSTEMS: Readonly<Record<string, string>> = {
 /** Both the save catalog's platform ids and the ROM database's names. */
 const PLATFORM_CORES: Readonly<Record<string, string>> = {
   "3ds": N3DS_CORE,
+  "atari-2600": "atari2600",
+  atari2600: "atari2600",
   "game-boy": "gb",
   "game-boy-advance": "gba",
   "game-boy-color": "gb",
@@ -22,16 +24,37 @@ const PLATFORM_CORES: Readonly<Record<string, string>> = {
   "master-system": "segaMS",
   n64: "n64",
   nds: "nds",
+  "neo-geo-pocket": "ngp",
+  "neo-geo-pocket-color": "ngp",
   nes: "nes",
+  ngp: "ngp",
   "nintendo-64": "n64",
   "nintendo-ds": "nds",
+  "pc-engine": "pce",
+  pce: "pce",
   playstation: "psx",
   "playstation-2": PS2_CORE,
   psx: "psx",
   saturn: "segaSaturn",
+  "sega-32x": "sega32x",
+  sega32x: "sega32x",
   snes: "snes",
+  vb: "vb",
+  "virtual-boy": "vb",
+  wonderswan: "ws",
+  "wonderswan-color": "ws",
+  ws: "ws",
+  "Atari - 2600": "atari2600",
+  "Atari 2600": "atari2600",
   "Atari 7800": "atari7800",
   "Atari Lynx": "lynx",
+  "Bandai - WonderSwan": "ws",
+  "Bandai - WonderSwan Color": "ws",
+  "NEC - PC Engine - TurboGrafx 16": "pce",
+  "NEC - PC Engine SuperGrafx": "pce",
+  "Neo Geo Pocket": "ngp",
+  "Neo Geo Pocket Color": "ngp",
+  "Nintendo - Virtual Boy": "vb",
   "Nintendo 3DS": N3DS_CORE,
   "Nintendo 64": "n64",
   "Nintendo DS": "nds",
@@ -41,18 +64,30 @@ const PLATFORM_CORES: Readonly<Record<string, string>> = {
   "Nintendo Game Boy Advance": "gba",
   "Nintendo GameCube": "dolphin",
   "Nintendo Super Nintendo Entertainment System": "snes",
+  "Nintendo Virtual Boy": "vb",
   "Nintendo Wii": "dolphin",
+  "PC Engine - TurboGrafx 16": "pce",
+  "SNK - Neo Geo Pocket": "ngp",
+  "SNK - Neo Geo Pocket Color": "ngp",
+  "Sega - 32X": "sega32x",
+  "Sega 32X": "sega32x",
   "Sega Master System": "segaMS",
   "Sega Mega Drive _ Genesis": "segaMD",
   "Sega Saturn": "segaSaturn",
   "Sony PlayStation": "psx",
   "Sony PlayStation 2": PS2_CORE,
   "Sony Playstation Portable": "psp",
+  "TurboGrafx-16_PC Engine": "pce",
+  "Virtual Boy": "vb",
+  WonderSwan: "ws",
+  "WonderSwan Color": "ws",
 };
 
 const EXTENSION_CORES: Readonly<Record<string, string>> = {
+  ".32x": "sega32x",
   ".3ds": N3DS_CORE,
   ".3dsx": N3DS_CORE,
+  ".a26": "atari2600",
   ".a78": "atari7800",
   ".cci": N3DS_CORE,
   ".cxi": N3DS_CORE,
@@ -68,10 +103,22 @@ const EXTENSION_CORES: Readonly<Record<string, string>> = {
   ".n64": "n64",
   ".nds": "nds",
   ".nes": "nes",
+  ".ngc": "ngp",
+  ".ngp": "ngp",
+  ".ngpc": "ngp",
+  ".npc": "ngp",
+  ".pc2": "ws",
+  ".pce": "pce",
   ".sfc": "snes",
+  ".sgx": "pce",
   ".smd": "segaMD",
   ".smc": "snes",
   ".sms": "segaMS",
+  ".tg16": "pce",
+  ".vb": "vb",
+  ".vboy": "vb",
+  ".ws": "ws",
+  ".wsc": "ws",
   ".z3dsx": N3DS_CORE,
   ".z64": "n64",
   ".zcci": N3DS_CORE,
@@ -95,8 +142,11 @@ const CORE_ASPECT_RATIOS: Readonly<Record<string, string>> = {
   gba: "3 / 2",
   lynx: "80 / 51",
   nds: "2 / 3",
+  ngp: "20 / 19",
   psp: "30 / 17",
   segaGG: "10 / 9",
+  vb: "12 / 7",
+  ws: "14 / 9",
 };
 
 const DEFAULT_ASPECT_RATIO = "4 / 3";
@@ -178,7 +228,12 @@ const getEmulatorJsCore = (platform?: string, fileName?: string): string | undef
     .match(/\.[^./]+$/)?.[0];
   if (extension && UNBOOTABLE_EXTENSIONS.has(extension)) return undefined;
   const normalizedPlatform = platform?.trim();
-  if (normalizedPlatform) return PLATFORM_CORES[normalizedPlatform];
+  if (normalizedPlatform) {
+    const core = PLATFORM_CORES[normalizedPlatform];
+    // 32X ROMs carry a Mega Drive `SEGA` header at 0x100; genesis_plus_gx cannot boot `.32x`.
+    if (core === "segaMD" && extension === ".32x") return "sega32x";
+    return core;
+  }
   return extension ? EXTENSION_CORES[extension] : undefined;
 };
 
@@ -193,6 +248,7 @@ const SAVE_EXTENSION_CORES: Readonly<Record<string, string>> = {
   ".duc": "nds",
   ".eep": "n64",
   ".fla": "n64",
+  ".flash": "ngp",
   ".gci": "dolphin",
   ".gcp": "dolphin",
   ".gcs": "dolphin",
@@ -204,6 +260,7 @@ const SAVE_EXTENSION_CORES: Readonly<Record<string, string>> = {
   ".mcs": "psx",
   ".mem": "psx",
   ".mpk": "n64",
+  ".ngf": "ngp",
   ".ps1": "psx",
   ".ps2": PS2_CORE,
   ".psu": PS2_CORE,
@@ -320,6 +377,7 @@ const CORE_PREFETCH_PATHS: Readonly<Record<string, readonly string[]>> = {
     "emulatorjs/data/cores/tabstationtoo-thread-wasm.data",
     "emulatorjs/data/cores/tabstationtoo-system.data",
   ],
+  atari2600: ["emulatorjs/data/cores/stella2014-thread-wasm.data"],
   atari7800: ["emulatorjs/data/cores/prosystem-thread-wasm.data"],
   dolphin: ["emulatorjs/data/cores/dolphin-thread-wasm.data"],
   gb: ["emulatorjs/data/cores/gambatte-thread-wasm.data"],
@@ -328,13 +386,18 @@ const CORE_PREFETCH_PATHS: Readonly<Record<string, readonly string[]>> = {
   n64: ["emulatorjs/data/cores/mupen64plus_next-thread-wasm.data"],
   nds: ["emulatorjs/data/cores/melonds-thread-wasm.data"],
   nes: ["emulatorjs/data/cores/fceumm-thread-wasm.data"],
+  ngp: ["emulatorjs/data/cores/mednafen_ngp-thread-wasm.data"],
+  pce: ["emulatorjs/data/cores/mednafen_pce-thread-wasm.data"],
   psp: ["emulatorjs/data/cores/ppsspp-thread-wasm.data", "emulatorjs/data/cores/ppsspp-assets.zip"],
   psx: ["emulatorjs/data/cores/pcsx_rearmed-thread-wasm.data"],
+  sega32x: ["emulatorjs/data/cores/picodrive-thread-wasm.data"],
   segaGG: ["emulatorjs/data/cores/genesis_plus_gx-thread-wasm.data"],
   segaMD: ["emulatorjs/data/cores/genesis_plus_gx-thread-wasm.data"],
   segaMS: ["emulatorjs/data/cores/smsplus-thread-wasm.data"],
   segaSaturn: ["emulatorjs/data/cores/yabause-wasm.data"],
   snes: ["emulatorjs/data/cores/snes9x-thread-wasm.data"],
+  vb: ["emulatorjs/data/cores/beetle_vb-thread-wasm.data"],
+  ws: ["emulatorjs/data/cores/mednafen_wswan-thread-wasm.data"],
 };
 
 const prefetchedEmulatorAssets = new Set<string>();

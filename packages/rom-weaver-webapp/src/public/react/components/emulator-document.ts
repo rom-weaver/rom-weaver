@@ -1,6 +1,7 @@
 import { EMULATOR_7Z_WORKER_SOURCE } from "../../../wasm/generated/emulator-7z-worker.ts";
 import { PS2_MEMORY_CARD_ID } from "../../../storage/browser/emulator-saves.ts";
 import { N3DS_BUTTON_NAMES, N3DS_INPUT, N3DS_PICTURE_STYLE } from "./emulator-3ds-controls.ts";
+import { NGP_FLASH_SCRIPT } from "./emulator-ngp-flash.ts";
 import { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, createPlayerControlsScript } from "./emulator-player-controls.ts";
 import { PLAYER_DEFAULT_SETTINGS, TAG_PLAYER_SETTINGS } from "./emulator-player-menu-script.ts";
 import { SAVE_CHECK_SCRIPT } from "./emulator-save-check.ts";
@@ -96,14 +97,29 @@ const AZAHAR_EXTENSIONS: ReadonlySet<string> = new Set([
 /** Dolphin picks DOL and compressed-disc loading from the file name. Keep these extensions on that core. */
 const DOLPHIN_EXTENSIONS: ReadonlySet<string> = new Set(["ciso", "dol", "gcm", "gcz", "iso", "rvz", "wia"]);
 
+/** Cores whose loader reads its format from one of these extensions. No other extension is kept. */
+const CORE_DIRECT_EXTENSIONS: Readonly<Record<string, ReadonlySet<string>>> = {
+  "3ds": AZAHAR_EXTENSIONS,
+  dolphin: DOLPHIN_EXTENSIONS,
+};
+
+/** Cartridge extensions to keep for the matching core. Other names go through the disc check. */
+const CARTRIDGE_EXTENSION_CORES: Readonly<Record<string, string>> = {
+  // mednafen_pce switches to SuperGrafx mode for `.sgx`, and picodrive uses `.32x` for headerless 32X ROMs.
+  "32x": "sega32x",
+  sgx: "pce",
+};
+
 const discImageSuffix = (fileName: string | undefined, core: string | undefined): string => {
   const extension = (fileName || "")
     .trim()
     .match(/\.([a-z0-9]+)$/i)?.[1]
     ?.toLowerCase();
   if (!extension) return "";
-  if (core === "3ds") return AZAHAR_EXTENSIONS.has(extension) ? `.${extension}` : "";
-  if (core === "dolphin") return DOLPHIN_EXTENSIONS.has(extension) ? `.${extension}` : "";
+  const direct = core ? CORE_DIRECT_EXTENSIONS[core] : undefined;
+  if (direct) return direct.has(extension) ? `.${extension}` : "";
+  const cartridgeCore = CARTRIDGE_EXTENSION_CORES[extension];
+  if (cartridgeCore && cartridgeCore === core) return `.${extension}`;
   if (extension === "bin") return core && BIN_DISC_CORES.has(core) ? ".bin" : "";
   return DISC_IMAGE_EXTENSIONS.has(extension) ? `.${extension}` : "";
 };
@@ -139,19 +155,25 @@ const SINGLE_THREADED_CORES: ReadonlySet<string> = new Set(["segaSaturn"]);
 /** The cores that `vendor/emulatorjs.lock.json` pins. */
 const SHIPPED_CORES: readonly string[] = [
   "azahar",
+  "beetle_vb",
   "dolphin",
   "fceumm",
   "gambatte",
   "genesis_plus_gx",
   "handy",
+  "mednafen_ngp",
+  "mednafen_pce",
+  "mednafen_wswan",
   "melonds",
   "mgba",
   "mupen64plus_next",
   "pcsx_rearmed",
+  "picodrive",
   "ppsspp",
   "prosystem",
   "smsplus",
   "snes9x",
+  "stella2014",
   "tabstationtoo",
   "yabause",
 ];
@@ -694,7 +716,83 @@ const RESUMED_FRAME_ADVANCES = 2;
 
 type BridgeScriptOptions = { core: string; gameLabel: string; saveId: string };
 
-const createEmulatorBridgeScript = (gameName: string, { core, gameLabel, saveId }: BridgeScriptOptions) => `
+/** EmulatorJS cores that need their save in the save folder before `retro_load_game`, by core id. */
+const PRE_BOOT_SAVES: Readonly<Record<string, { folder: string; extension: string }>> = {
+  mednafen_ngp: { extension: ".flash", folder: "Beetle NeoPop" },
+  picodrive: { extension: ".srm", folder: "PicoDrive" },
+};
+
+/** Systems whose EmulatorJS core list can select a core in `PRE_BOOT_SAVES`. */
+const PRE_BOOT_SAVE_SYSTEMS: ReadonlySet<string> = new Set(["ngp", "sega32x", "segaMD", "segaMS"]);
+
+const createPreBootSaveScript = (gameName: string, isNgp: boolean) => `
+        const stagePreBootSave = (FS, self, bytes, preBoot) => {
+          try {
+            const fileBase = String(self.fileName || ${toScriptString(gameName)}).split("/").pop().replace(/\\.[^.]+$/, "");
+            const preBootPath = "/data/saves/" + preBoot.folder + "/" + fileBase + preBoot.extension;
+            const parts = preBootPath.split("/");
+            let directory = "";
+            for (let index = 0; index < parts.length - 1; index += 1) {
+              if (!parts[index]) continue;
+              directory += "/" + parts[index];
+              if (!FS.analyzePath(directory).exists) FS.mkdir(directory);
+            }
+            if (FS.analyzePath(preBootPath).exists) FS.unlink(preBootPath);
+            if (bytes) FS.writeFile(preBootPath, bytes);
+            return true;
+          } catch (error) {
+            console.error("Could not stage the save before starting", error);
+            return false;
+          }
+        };
+        if (window.parent !== window) {
+          let hookedEmulator;
+          const previousDescriptor = Object.getOwnPropertyDescriptor(window, "EJS_emulator");
+          Object.defineProperty(window, "EJS_emulator", {
+            configurable: true,
+            get: () => hookedEmulator,
+            set: (value) => {
+              hookedEmulator = value;
+              if (previousDescriptor && previousDescriptor.set) previousDescriptor.set(value);
+              if (!value || typeof value.startGame !== "function") return;
+              const startGame = value.startGame;
+              value.startGame = function () {
+                const self = this;
+                const args = arguments;
+                const selectedCore = self && typeof self.getCore === "function" ? self.getCore() : null;
+                const preBoot = preBootSaves[selectedCore];
+                if (!preBoot) {
+                  startGame.apply(self, args);
+                  return;
+                }
+                let started = false;
+                const launch = (bytes, preview, failed) => {
+                  if (started) return;
+                  started = true;
+                  const FS = self.gameManager && self.gameManager.FS;
+                  const staged = FS ? stagePreBootSave(FS, self, bytes, preBoot) : !bytes;
+                  preBootSave = {
+                    bytes: staged ? bytes : null,
+                    failed: failed || (Boolean(bytes) && !staged),
+                    preview,
+                  };
+                  startGame.apply(self, args);
+                };
+                onPreBootSram = (bytes, preview) => {
+                  onPreBootSram = null;
+                  const valid = bytes && (${isNgp ? "isNgpFlashSave(bytes)" : "true"});
+                  launch(valid ? bytes : null, preview, Boolean(bytes && !valid));
+                };
+                request("request-load-sram");
+              };
+            },
+          });
+        }`;
+
+const createEmulatorBridgeScript = (gameName: string, { core, gameLabel, saveId }: BridgeScriptOptions) => {
+  const isNgp = core === "ngp";
+  const preBootScript = PRE_BOOT_SAVE_SYSTEMS.has(core) ? createPreBootSaveScript(gameName, isNgp) : "";
+  return `
       (() => {
         const source = "rom-weaver-emulator";
         const gameId = ${toScriptString(saveId)};
@@ -718,11 +816,19 @@ const createEmulatorBridgeScript = (gameName: string, { core, gameLabel, saveId 
         const request = (kind) => {
           const extra = kind === "request-load-sram" ? historyField : {};
           window.parent.postMessage({ source, kind, gameId, gameName, ...extra }, "*");
-        };
+        };${isNgp ? NGP_FLASH_SCRIPT : ""}
+        const readLiveFlash = ${isNgp ? `(manager) => { try { return extractNgpFlash(manager.getState()); } catch { return null; } }` : "null"};
 ${SAVE_CHECK_SCRIPT}
         const saveCheck = keepsSaveList
-          ? createSaveCheck(() => window.EJS_emulator.gameManager, (bytes) => send("settle-sram", bytes))
+          ? createSaveCheck(
+              () => window.EJS_emulator.gameManager,
+              (bytes) => send("settle-sram", bytes),
+              readLiveFlash ? { read: readLiveFlash, post: (bytes) => onSram(bytes) } : null,
+            )
           : null;
+        const preBootSaves = ${JSON.stringify(PRE_BOOT_SAVES)};
+        let preBootSave = null;
+        let onPreBootSram = null;${preBootScript}
         EJS_onSaveState = (payload) => send("save-state", payload && payload.state);
         EJS_onLoadState = () => request("request-load-state");
         EJS_onSaveSave = (payload) => send("save-sram", payload && payload.save);
@@ -764,7 +870,15 @@ ${SAVE_CHECK_SCRIPT}
             }
             request("request-load-sram");
           };
-          requestSave(100);
+          if (preBootSave) {
+            saveLoaded = true;
+            isPreview = preBootSave.preview;
+            if (saveCheck) saveCheck.loaded(preBootSave.bytes);
+            if (preBootSave.failed) request("sram-load-failed");
+            else if (preBootSave.bytes) request("sram-loaded");
+          } else {
+            requestSave(100);
+          }
           if (emulator && emulator.gameManager && typeof emulator.gameManager.getFrameNum === "function") {
             const waitFrame = setInterval(() => {
               if (emulator.gameManager.getFrameNum() <= 0) return;
@@ -790,6 +904,14 @@ ${SAVE_CHECK_SCRIPT}
           const extra = message && (saveCheck ? saveCheck.acceptFinal(message.data) : {});
           return extra ? { ...message, ...historyField, ...extra } : null;
         };
+        const flushSram = (manager) => {
+          if (readLiveFlash) {
+            const flash = readLiveFlash(manager);
+            if (flash) onSram(flash);
+            return;
+          }
+          manager.saveSaveFiles();
+        };
         // The page calls this as it removes the player, because a message sent then would never arrive.
         window.__romWeaverTakeSave = () => {
           if (!saveLoaded) return null;
@@ -798,7 +920,7 @@ ${SAVE_CHECK_SCRIPT}
             message = finalMessage(data);
           };
           try {
-            window.EJS_emulator.gameManager.saveSaveFiles();
+            flushSram(window.EJS_emulator.gameManager);
           } finally {
             onSram = postSram;
           }
@@ -929,6 +1051,10 @@ ${SAVE_CHECK_SCRIPT}
         };
         window.addEventListener("message", (event) => {
           if (event.source !== window.parent || !event.data || event.data.source !== source || event.data.gameId !== gameId) return;
+          if (event.data.kind === "load-sram" && onPreBootSram) {
+            onPreBootSram(toBytes(event.data.data), !!event.data.preview);
+            return;
+          }
           if (event.data.kind === "visibility-pause") {
             window.__romWeaverViewHidden = true;
             // Before the emulator exists too, because a game can be hidden while it loads.
@@ -945,10 +1071,10 @@ ${SAVE_CHECK_SCRIPT}
             // save only every few minutes, so write it now. Only once per hide: every browser-tab switch while
             // the view stays hidden repeats the pause, and a later write would overwrite a save changed meanwhile.
             const manager = emulator.gameManager;
-            if (!window.__romWeaverHiddenSaveWritten && emulator.started && manager && typeof manager.saveSaveFiles === "function") {
+            if (!window.__romWeaverHiddenSaveWritten && emulator.started && manager && (readLiveFlash || typeof manager.saveSaveFiles === "function")) {
               writingAlways = true;
               try {
-                manager.saveSaveFiles();
+                flushSram(manager);
               } finally {
                 writingAlways = false;
               }
@@ -1000,6 +1126,7 @@ ${SAVE_CHECK_SCRIPT}
           }
         });
       })();`;
+};
 
 /** The EmulatorJS globals that differ between the Test player and a boot check. */
 const playerConfigScript = (gameName: string) => `

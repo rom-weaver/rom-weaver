@@ -6,6 +6,7 @@
 /** The systems that have their own pad. `generic` covers a core with none. */
 type PadSystem =
   | "3ds"
+  | "atari2600"
   | "atari7800"
   | "gb"
   | "gba"
@@ -15,15 +16,20 @@ type PadSystem =
   | "n64"
   | "nds"
   | "nes"
+  | "ngp"
+  | "pce"
   | "ps2"
   | "psp"
   | "psx"
+  | "sega32x"
   | "segaGG"
   | "segaMD"
   | "segaMS"
   | "segaSaturn"
   | "snes"
-  | "wii";
+  | "vb"
+  | "wii"
+  | "ws";
 
 /** What moves the game: the D-pad, or a stick where the D-pad would be. */
 type PadDirection = "dpad" | "stick";
@@ -47,7 +53,14 @@ type PadButton = {
   analog?: boolean;
 };
 
-type PadDpad = { kind: "dpad"; x: number; y: number; size: number };
+type PadDpad = {
+  kind: "dpad";
+  x: number;
+  y: number;
+  size: number;
+  /** Up, down, left, right. Defaults to the main D-pad (`DPAD_INPUTS`). */
+  inputs?: readonly [number, number, number, number];
+};
 
 type PadStick = {
   kind: "stick";
@@ -164,6 +177,8 @@ const NO_SHOULDERS = () => ({ left: [], right: [] });
 /** The controls of one system, before the player's choice of direction control. */
 type SystemPad = {
   face: PadControl[];
+  /** A second D-pad under the face buttons (Virtual Boy Right D-Pad, WonderSwan Y-pad). */
+  faceDpad?: PadDpad;
   /** A second stick under the face buttons. */
   faceStick?: PadStick;
   /** The system's left stick. */
@@ -201,6 +216,24 @@ const twoButtons = (middle: PadKey[], first: [number, string], second: [number, 
   shoulders: NO_SHOULDERS(),
 });
 
+const sixButtonSega = (): SystemPad => ({
+  face: six([10, 9, 11, 1, 0, 8]),
+  middle: [key(2, "Mode"), key(3, "Start")],
+  shoulders: NO_SHOULDERS(),
+});
+
+/** B and A over a second D-pad, for handhelds with two directional pads. */
+const twoButtonsAndDpad = (
+  middle: PadKey[],
+  inputs: readonly [number, number, number, number],
+  shoulders: PadSpec["shoulders"] = NO_SHOULDERS(),
+): SystemPad => ({
+  face: [button(0, "B", 54, 78, { size: 58 }), button(8, "A", 136, 42, { size: 58 })],
+  faceDpad: { inputs, kind: "dpad", size: 104, x: 90, y: 192 },
+  middle,
+  shoulders,
+});
+
 const PADS: Record<PadSystem, (analog: boolean) => SystemPad> = {
   "3ds": () => ({
     face: NINTENDO_FACE(),
@@ -209,6 +242,11 @@ const PADS: Record<PadSystem, (analog: boolean) => SystemPad> = {
     shoulders: { left: [key(12, "ZL"), key(10, "L")], right: [key(11, "R"), key(13, "ZR")] },
     stick: { text: "Circle Pad" },
     stickFirst: true,
+  }),
+  atari2600: () => ({
+    face: [button(0, "Fire", 90, 80, { size: 76 })],
+    middle: [key(2, "Select"), key(3, "Reset")],
+    shoulders: NO_SHOULDERS(),
   }),
   atari7800: () => twoButtons([key(2, "Select"), key(3, "Pause"), key(9, "Reset")], [0, "1"], [8, "2"]),
   gb: () => twoButtons(SELECT_START(), [0, "B"], [8, "A"]),
@@ -245,6 +283,8 @@ const PADS: Record<PadSystem, (analog: boolean) => SystemPad> = {
   }),
   nds: () => ({ face: NINTENDO_FACE(), middle: SELECT_START(), shoulders: L_R() }),
   nes: () => twoButtons(SELECT_START(), [0, "B"], [8, "A"]),
+  ngp: () => twoButtons([key(3, "Option")], [0, "A"], [8, "B"]),
+  pce: () => twoButtons([key(2, "Select"), key(3, "Run")], [0, "II"], [8, "I"]),
   ps2: () => playStation(true),
   psp: () => ({
     face: PLAYSTATION_FACE(),
@@ -253,12 +293,9 @@ const PADS: Record<PadSystem, (analog: boolean) => SystemPad> = {
     stick: { text: "Analog" },
   }),
   psx: playStation,
+  sega32x: sixButtonSega,
   segaGG: () => twoButtons([key(3, "Start")], [0, "1"], [8, "2"]),
-  segaMD: () => ({
-    face: six([10, 9, 11, 1, 0, 8]),
-    middle: [key(2, "Mode"), key(3, "Start")],
-    shoulders: NO_SHOULDERS(),
-  }),
+  segaMD: sixButtonSega,
   segaMS: () => twoButtons([key(2, "Pause")], [0, "1"], [8, "2"]),
   segaSaturn: () => ({
     face: six([9, 10, 11, 1, 0, 8]),
@@ -266,6 +303,8 @@ const PADS: Record<PadSystem, (analog: boolean) => SystemPad> = {
     shoulders: { left: [key(12, "L")], right: [key(13, "R")] },
   }),
   snes: () => ({ face: NINTENDO_FACE(), middle: SELECT_START(), shoulders: L_R() }),
+  // beetle_vb maps Right D-Pad Up/Down/Left/Right to L2/L3/R2/R3 (12/14/13/15).
+  vb: () => twoButtonsAndDpad(SELECT_START(), [12, 14, 13, 15], L_R()),
   wii: () => ({
     face: [
       button(8, "A", 112, 48, { size: 64 }),
@@ -277,10 +316,13 @@ const PADS: Record<PadSystem, (analog: boolean) => SystemPad> = {
     shoulders: { left: [], right: [key(13, "Shake")] },
     stick: { text: "Tilt" },
   }),
+  // mednafen_wswan maps Y Cursor Up/Down/Left/Right to R2/L2/L/R (13/12/10/11) and Rotate to Select (2).
+  ws: () => twoButtonsAndDpad([key(2, "Rotate", "Rotate screen"), key(3, "Start")], [13, 12, 10, 11]),
 };
 
 const CORE_SYSTEMS: Readonly<Record<string, PadSystem>> = {
   "3ds": "3ds",
+  atari2600: "atari2600",
   atari7800: "atari7800",
   gb: "gb",
   gba: "gba",
@@ -288,14 +330,19 @@ const CORE_SYSTEMS: Readonly<Record<string, PadSystem>> = {
   n64: "n64",
   nds: "nds",
   nes: "nes",
+  ngp: "ngp",
+  pce: "pce",
   psp: "psp",
   psx: "psx",
+  sega32x: "sega32x",
   segaGG: "segaGG",
   segaMD: "segaMD",
   segaMS: "segaMS",
   segaSaturn: "segaSaturn",
   snes: "snes",
   tabstationtoo: "ps2",
+  vb: "vb",
+  ws: "ws",
 };
 
 /** The pad a core plays with. The dolphin core plays two consoles. */
@@ -340,7 +387,8 @@ const leftCluster = ({ stick }: SystemPad, direction: PadDirection) => {
   return { controls, height: TWO_ROW_HEIGHT };
 };
 
-const rightCluster = ({ face, faceStick }: SystemPad) => {
+const rightCluster = ({ face, faceDpad, faceStick }: SystemPad) => {
+  if (faceDpad) return { controls: [...face, faceDpad], height: TWO_ROW_HEIGHT };
   if (!faceStick) return { controls: face, height: ONE_ROW_HEIGHT };
   const controls: PadControl[] = [...face, faceStick];
   if (faceStick.click !== undefined) controls.push(button(faceStick.click, "R3", 156, 230, { size: 40 }));

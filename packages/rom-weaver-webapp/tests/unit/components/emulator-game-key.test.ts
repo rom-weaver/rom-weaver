@@ -83,6 +83,12 @@ it("reads a Mega Drive serial without its revision", async () => {
   await expect(key("segaMD", serial("GM 00000000-00"))).resolves.toBeUndefined();
 });
 
+it("reads a Sega 32X serial like a Mega Drive serial", async () => {
+  const bytes = rom(0x200, { 0x100: "SEGA 32X        ", 0x180: "GM 00001234-00" });
+  await expect(key("sega32x", bytes)).resolves.toBe("sega32x:GM00001234");
+  await expect(key("sega32x", rom(8, {}))).resolves.toBeUndefined();
+});
+
 it("reads a Master System or Game Gear product code", async () => {
   const cartridge = (code: number[]) => rom(0x8000, { 0x7ff0: "TMR SEGA", 0x7ffc: code });
   await expect(key("segaMS", cartridge([0x26, 0x70, 0x21]))).resolves.toBe("segaMS:027026");

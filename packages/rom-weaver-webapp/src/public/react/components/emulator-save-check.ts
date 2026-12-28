@@ -11,7 +11,7 @@ const SAVE_CHECK_SCRIPT = `
         const CHECK_INTERVAL_MS = 1000;
         const CHECK_INTERVALS_PER_COST = 200;
         const MAX_CHANGING_INTERVAL_MS = 30000;
-        const createSaveCheck = (getManager, settle) => {
+        const createSaveCheck = (getManager, settle, liveSave) => {
           let posted = null;
           let holdsSave = false;
           let unsettled = false;
@@ -25,6 +25,7 @@ const SAVE_CHECK_SCRIPT = `
           // Reads the save without an event or a write to the browser's storage.
           const peek = () => {
             const manager = getManager();
+            if (liveSave) return liveSave.read(manager);
             const idbfs = manager.FS.filesystems.IDBFS;
             const queuePersist = idbfs.queuePersist;
             idbfs.queuePersist = () => {};
@@ -40,7 +41,8 @@ const SAVE_CHECK_SCRIPT = `
             // Loading an old state brings back the blank memory of its time. That MUST NOT replace a save.
             if (!bytes || isBlank(bytes)) return false;
             if (!isPosted(bytes)) {
-              getManager().saveSaveFiles();
+              if (liveSave) liveSave.post(bytes);
+              else getManager().saveSaveFiles();
               return true;
             }
             if (unsettled) {
