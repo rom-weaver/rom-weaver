@@ -87,6 +87,7 @@ import { Masthead } from "./components/shell.tsx";
 import { type ClaimFiles, FileClaimContext } from "../public/react/components/ds/file-claim-context.tsx";
 import { HeroDetailsContext } from "../public/react/components/ds/hero-details-context.tsx";
 import { ServerFilesContext } from "../public/react/components/ds/server-files-context.tsx";
+import { SaveToServerHost } from "../public/react/save-to-server-host.tsx";
 import { SERVER_FILES } from "../public/react/server-files.tsx";
 import { WorkflowAbout } from "./components/workflow-about.tsx";
 import type { WorkflowTab } from "./components/shell.tsx";
@@ -1662,66 +1663,71 @@ function WebappRoot({
             <div aria-hidden="true" className="dock-pad" />
           </div>
           <ActivityFinishMarker />
+          <SaveToServerHost />
           {logOpen ? (
-            <LazyDialog area="console" onClose={closeDialog} onReload={reloadAfterLoadFailure} source={LOG_DIALOG}>
-              {(LogDialog) => (
-                <LogDialog
-                  dockTabs={dockTabs}
-                  initialTab={logTab}
-                  licensesHref={`${resolvedAssetBaseUrl}docs/notices`}
-                  onOpenWhatsNew={() => {
-                    closeDialogForNavigation();
-                    openWhatsNew();
-                  }}
-                  level={state.settings.logLevel}
-                  onClose={closeDialog}
-                  onLevelChange={actions.onLogLevelChange}
-                  onSelectDockTab={(id) => {
-                    // Like About's What's new: the console's entries stay, so Back returns to it.
-                    closeDialogForNavigation();
-                    handleSelectTab(id);
-                  }}
-                  onRestoreDefaults={actions.onRestoreDefaults}
-                  onSaveSettings={saveSettings}
-                  onTabChange={handleDialogTabChange}
-                  open={logOpen}
-                  serviceWorkerStatus={serviceWorkerCache.serviceWorkerStatus}
-                  offlineProgress={previewOfflineProgress}
-                  previewRuntimeState={previewRuntimeState}
-                  onPreviewRuntimeStateChange={changePreviewRuntimeState}
-                  onReloadUpdate={actions.onReloadUpdate}
-                  offlineCopyEnabled={state.settings.offlineCopyEnabled}
-                  onOfflineCopyEnabledChange={actions.onOfflineCopyEnabledChange}
-                  settingsFocusHint={settingsFocusHint}
-                  emulatorSaveImport={saveImport}
-                  onEmulatorSaveImportStarted={clearSaveImport}
-                  settingsPanel={
-                    <LazyPart
-                      area="settings"
-                      renderFailure={(retry) => (
-                        <SettingsLoadFailed onReload={reloadAfterLoadFailure} onRetry={retry} />
-                      )}
-                      source={SETTINGS_PANEL}
-                    >
-                      {(SettingsPanel) => (
-                        <SettingsPanel
-                          draftSettings={state.draftSettings as Parameters<typeof getSettingsUiState>[0]}
-                          onDraftChange={(field, value) =>
-                            // The accent previews and persists at once, like the theme; the rest wait for Save.
-                            field === "accent" && typeof value === "string"
-                              ? runAppearanceTransition(() => actions.onAccentChange(value), "accent")
-                              : actions.onDraftChange(field, value)
-                          }
-                          uiState={getSettingsUiState(state.draftSettings as Parameters<typeof getSettingsUiState>[0])}
-                          validation={state.validation}
-                        />
-                      )}
-                    </LazyPart>
-                  }
-                  updateReady={pageUpdate.ready}
-                />
-              )}
-            </LazyDialog>
+            <ServerFilesContext.Provider value={SERVER_FILES}>
+              <LazyDialog area="console" onClose={closeDialog} onReload={reloadAfterLoadFailure} source={LOG_DIALOG}>
+                {(LogDialog) => (
+                  <LogDialog
+                    dockTabs={dockTabs}
+                    initialTab={logTab}
+                    licensesHref={`${resolvedAssetBaseUrl}docs/notices`}
+                    onOpenWhatsNew={() => {
+                      closeDialogForNavigation();
+                      openWhatsNew();
+                    }}
+                    level={state.settings.logLevel}
+                    onClose={closeDialog}
+                    onLevelChange={actions.onLogLevelChange}
+                    onSelectDockTab={(id) => {
+                      // Like About's What's new: the console's entries stay, so Back returns to it.
+                      closeDialogForNavigation();
+                      handleSelectTab(id);
+                    }}
+                    onRestoreDefaults={actions.onRestoreDefaults}
+                    onSaveSettings={saveSettings}
+                    onTabChange={handleDialogTabChange}
+                    open={logOpen}
+                    serviceWorkerStatus={serviceWorkerCache.serviceWorkerStatus}
+                    offlineProgress={previewOfflineProgress}
+                    previewRuntimeState={previewRuntimeState}
+                    onPreviewRuntimeStateChange={changePreviewRuntimeState}
+                    onReloadUpdate={actions.onReloadUpdate}
+                    offlineCopyEnabled={state.settings.offlineCopyEnabled}
+                    onOfflineCopyEnabledChange={actions.onOfflineCopyEnabledChange}
+                    settingsFocusHint={settingsFocusHint}
+                    emulatorSaveImport={saveImport}
+                    onEmulatorSaveImportStarted={clearSaveImport}
+                    settingsPanel={
+                      <LazyPart
+                        area="settings"
+                        renderFailure={(retry) => (
+                          <SettingsLoadFailed onReload={reloadAfterLoadFailure} onRetry={retry} />
+                        )}
+                        source={SETTINGS_PANEL}
+                      >
+                        {(SettingsPanel) => (
+                          <SettingsPanel
+                            draftSettings={state.draftSettings as Parameters<typeof getSettingsUiState>[0]}
+                            onDraftChange={(field, value) =>
+                              // The accent previews and persists at once, like the theme; the rest wait for Save.
+                              field === "accent" && typeof value === "string"
+                                ? runAppearanceTransition(() => actions.onAccentChange(value), "accent")
+                                : actions.onDraftChange(field, value)
+                            }
+                            uiState={getSettingsUiState(
+                              state.draftSettings as Parameters<typeof getSettingsUiState>[0],
+                            )}
+                            validation={state.validation}
+                          />
+                        )}
+                      </LazyPart>
+                    }
+                    updateReady={pageUpdate.ready}
+                  />
+                )}
+              </LazyDialog>
+            </ServerFilesContext.Provider>
           ) : null}
           <SupportDialogHost onReload={reloadAfterLoadFailure} />
           {dropRoute ? (

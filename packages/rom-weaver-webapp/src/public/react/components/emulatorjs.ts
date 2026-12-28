@@ -1,3 +1,5 @@
+import { areAlphaToolsEnabled } from "../../../lib/alpha-tools.ts";
+
 /** TabStationToo: PCSX2 in WebAssembly, packed as an EmulatorJS core by rom-weaver/TabStationToo. */
 const PS2_CORE = "tabstationtoo";
 
@@ -7,13 +9,7 @@ const N3DS_CORE = "3ds";
 /** Cores that are alpha features: they play only while alpha tools are on in Settings. */
 const ALPHA_CORES: ReadonlySet<string> = new Set([N3DS_CORE, PS2_CORE]);
 
-/**
- * The page keeps the alpha tools setting on its root element from boot. With it off, a 3DS game, a PS2 disc or a PS2
- * memory card is handled like any file no core plays.
- */
-const areAlphaToolsEnabled = (): boolean =>
-  typeof document !== "undefined" && document.documentElement.dataset.alphaToolsEnabled === "true";
-
+/** With alpha tools off, a 3DS game, a PS2 disc or a PS2 memory card is handled like any file no core plays. */
 const enabledCore = (core: string | undefined): string | undefined =>
   core && ALPHA_CORES.has(core) && !areAlphaToolsEnabled() ? undefined : core;
 
