@@ -258,56 +258,11 @@ ${PLAYER_MENU_SCRIPT}
             Promise.resolve().then(take),
             new Promise((resolve) => setTimeout(resolve, 2000)),
           ]).catch(() => undefined);
-        // The N64, PlayStation and PSP cores of the EmulatorJS 2026-07-25 build tell where a state is from a dead
-        // stack buffer, so their getState throws. The state is still written, as a RASTATE block in their memory.
-        const statesAt = (heap) => {
-          const words = new Uint32Array(heap.buffer, 0, heap.length >>> 2);
-          const found = [];
-          // "RAST", then "ATE" and a version byte. Allocations start on multiples of eight bytes.
-          for (let word = 0; word < words.length; word += 2) {
-            if (words[word] === 0x54534152 && (words[word + 1] & 0xffffff) === 0x455441) found.push(word * 4);
-          }
-          return found;
-        };
-        const readWrittenState = (core) => {
-          const before = new Set(statesAt(core.HEAPU8));
-          // Reading the string also brings a threaded core's view of its memory up to date.
-          core.UTF8ToString(core._save_state_info());
-          const heap = core.HEAPU8;
-          const at = statesAt(heap).find((address) => !before.has(address));
-          if (at === undefined) throw new Error("The core wrote no state");
-          const view = new DataView(heap.buffer);
-          // Blocks of a four letter name, a length and that many bytes padded to eight, up to "END ".
-          let end = at + 8;
-          let name = 0;
-          while (name !== 0x20444e45 && end + 8 <= heap.length) {
-            name = view.getUint32(end, true);
-            end += 8 + Math.ceil(view.getUint32(end + 4, true) / 8) * 8;
-          }
-          if (name !== 0x20444e45 || end > heap.length) throw new Error("The core's state has no end");
-          const data = heap.slice(at, end);
-          core._free(at);
-          return data;
-        };
-        let readsWrittenState = false;
-        const takeState = () => {
-          const manager = emulator.gameManager;
-          if (!readsWrittenState) {
-            try {
-              // A copy, because the core may reuse the memory.
-              return new Uint8Array(manager.getState());
-            } catch (error) {
-              if (!manager.Module || !manager.Module._save_state_info) throw error;
-              console.warn("Reading the state from the core's memory", error);
-              readsWrittenState = true;
-            }
-          }
-          return readWrittenState(manager.Module);
-        };
         const saveState = async (slot) => {
           let data;
           try {
-            data = takeState();
+            // A copy, because the core may reuse the memory while the screenshot is taken.
+            data = new Uint8Array(emulator.gameManager.getState());
           } catch (error) {
             console.warn("Could not save the state", error);
             post("state-failed", { slot });
@@ -321,7 +276,7 @@ ${PLAYER_MENU_SCRIPT}
         window.__romWeaverTakeStopState = () => {
           if (!${takesStopState} || !emulator || !window.__romWeaverCanStop() || !emulator.gameManager.supportsStates())
             return null;
-          const data = takeState();
+          const data = new Uint8Array(emulator.gameManager.getState());
           const thumbnail = Promise.resolve((menuSession && menuSession.picture) || tryWithin(takeGamePicture));
           return { data, gameName: gameId, gameLabel, thumbnail };
         };
@@ -368,7 +323,8 @@ ${PLAYER_MENU_SCRIPT}
           },
           shader: (value) => emulator.frontend.changeSettingOption("shader", value),
           "save-state": (slot) => saveState(slot),
-          "download-state": () => post("state-download", { data: takeState() }),
+          // A copy, because the message outlives the core's memory.
+          "download-state": () => post("state-download", { data: new Uint8Array(emulator.gameManager.getState()) }),
           "load-state": (slot) => post("request-load-state", { slot }),
           screenshot: async () => {
             const shot = await takeScreenshot(menuSession && menuSession.game);
