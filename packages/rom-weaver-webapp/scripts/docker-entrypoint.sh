@@ -1,8 +1,48 @@
 #!/bin/sh
 set -eu
 
-generated_cert=/tmp/rom-weaver-tls/cert.pem
-generated_key=/tmp/rom-weaver-tls/key.pem
+# Older docker-compose.yml files pass the previous server's `--config-file /etc/sws.toml`; drop that pair.
+# Every other argument goes to nginx.
+argument_count=$#
+while [ "$argument_count" -gt 0 ]; do
+  argument=$1
+  shift
+  argument_count=$((argument_count - 1))
+  if [ "$argument" = --config-file ] && [ "$argument_count" -gt 0 ]; then
+    shift
+    argument_count=$((argument_count - 1))
+  else
+    set -- "$@" "$argument"
+  fi
+done
+
+# The server's writable state. /dev/shm stands in on a --read-only root without a /tmp tmpfs.
+runtime_dir=${ROM_WEAVER_TEST_RUNTIME_DIR:-/tmp/rom-weaver}
+if ! mkdir -p "$runtime_dir" 2>/dev/null; then
+  runtime_dir=/dev/shm/rom-weaver
+  mkdir -p "$runtime_dir"
+fi
+template_dir=${ROM_WEAVER_TEST_TEMPLATE_DIR:-/etc/rom-weaver}
+data_dir=${ROM_WEAVER_TEST_DATA_DIR:-/data}
+
+# Storage is on when something is mounted at or under /data, so a copy that mounts nothing never
+# accepts uploads. ROM_WEAVER_STORAGE=on or off overrides that.
+case ${ROM_WEAVER_STORAGE:-auto} in
+  on) storage=1 ;;
+  off) storage= ;;
+  auto)
+    if awk -v dir="$data_dir" '$5 == dir || index($5, dir "/") == 1 { found = 1 } END { exit !found }' \
+      "${ROM_WEAVER_TEST_MOUNTINFO:-/proc/self/mountinfo}" 2>/dev/null; then
+      storage=1
+    else
+      storage=
+    fi
+    ;;
+  *)
+    echo "ROM_WEAVER_STORAGE must be auto, on or off" >&2
+    exit 64
+    ;;
+esac
 
 require_tls_files() {
   if [ ! -s "$1" ] || [ ! -r "$1" ] || [ ! -s "$2" ] || [ ! -r "$2" ]; then
@@ -11,10 +51,74 @@ require_tls_files() {
   fi
 }
 
+# Sets cert_path and key_path to the mounted certificate pair, or empties both when there is none.
+find_certificate() {
+  cert_path=${HTTPS_CERT:-}
+  key_path=${HTTPS_KEY:-}
+  if [ -n "$cert_path$key_path" ]; then
+    if [ -z "$cert_path" ] || [ -z "$key_path" ]; then
+      echo "Set both HTTPS_CERT and HTTPS_KEY, or set neither to generate a test certificate" >&2
+      exit 64
+    fi
+    require_tls_files "$cert_path" "$key_path"
+  elif [ -s /certs/fullchain.pem ] || [ -s /certs/privkey.pem ]; then
+    cert_path=/certs/fullchain.pem
+    key_path=/certs/privkey.pem
+    require_tls_files "$cert_path" "$key_path"
+  fi
+}
+
+# Started as root, the container hands the server to PUID:PGID, as Linux server images do. It first does
+# what only root can: read a root-only certificate key and give new storage folders to that user.
+# `docker run --user` skips all of this.
+if [ "$(id -u)" = 0 ] && [ -z "${ROM_WEAVER_TEST_HOST_CONFIG_DIR:-}" ]; then
+  puid=${PUID:-1000}
+  pgid=${PGID:-1000}
+  case $puid$pgid in
+    *[!0-9]*)
+      echo "PUID and PGID must be numbers" >&2
+      exit 64
+      ;;
+  esac
+  if [ "$puid" -ne 0 ]; then
+    chown "$puid:$pgid" "$runtime_dir"
+    if [ -n "${HTTPS_PORT:-}" ]; then
+      find_certificate
+      if [ -n "$cert_path" ]; then
+        mkdir -p "$runtime_dir/mounted-tls"
+        rm -f "$runtime_dir/mounted-tls/cert.pem" "$runtime_dir/mounted-tls/key.pem"
+        (
+          umask 077
+          cat "$cert_path" >"$runtime_dir/mounted-tls/cert.pem"
+          cat "$key_path" >"$runtime_dir/mounted-tls/key.pem"
+        )
+        chown -R "$puid:$pgid" "$runtime_dir/mounted-tls"
+        export HTTPS_CERT="$runtime_dir/mounted-tls/cert.pem" HTTPS_KEY="$runtime_dir/mounted-tls/key.pem"
+      fi
+    fi
+    if [ -n "$storage" ]; then
+      # Docker creates a missing bind-mount folder as root. Only an empty one, or the saves folder, which
+      # the server writes, changes owner; nothing below them does.
+      own_if_empty() {
+        if [ -d "$1" ] && [ "$(stat -c %u "$1")" = 0 ] && [ -z "$(ls -A "$1")" ]; then
+          chown "$puid:$pgid" "$1" 2>/dev/null || true
+        fi
+      }
+      own_if_empty "$data_dir"
+      mkdir -p "$data_dir/roms" "$data_dir/saves" 2>/dev/null || true
+      own_if_empty "$data_dir/roms"
+      if [ -d "$data_dir/saves" ] && [ "$(stat -c %u "$data_dir/saves")" = 0 ]; then
+        chown "$puid:$pgid" "$data_dir/saves" 2>/dev/null || true
+      fi
+    fi
+    exec setpriv --reuid="$puid" --regid="$pgid" --clear-groups -- "$0" "$@"
+  fi
+fi
+
 # The build stamps 404.html with `<base href="/">` and root-relative links, so under a
 # reverse-proxy sub-path (which the proxy strips before this server sees it) the page's
 # assets and links would leave the prefix. BASE_PATH names that prefix; a copy of the page
-# re-rooted on it goes to a writable directory and replaces sws's default 404 page, because
+# re-rooted on it goes to a writable directory and replaces the built one, because
 # the image runs as non-root and /srv stays read-only.
 base_path=${BASE_PATH:-/}
 rerooted_404_dir=/tmp/rom-weaver-404
@@ -47,7 +151,6 @@ if [ "$base_path" != "/" ]; then
     echo "BASE_PATH could not be applied: /srv/404.html has no <base href=\"/\" /> to re-root" >&2
     exit 70
   fi
-  set -- "$@" --page404 "$rerooted_404_dir/404.html"
   echo "BASE_PATH=$base_path: the 404 page keeps its links inside $base_path; the proxy must strip that prefix" >&2
 fi
 
@@ -66,8 +169,8 @@ alphaToolsEnabled? emulatorSaveStorageEnabled? keepTestedRomsEnabled? offlineCop
 onboardingEnabled? supportPromptEnabled? fixChecksum? identifiedOutputName? requireInputChecksumMatch?
 weavePackage postApplyDownloadBehavior postApplyTestBehavior verifyBootAfterApply? compressionProfile
 chdCreateCdCodecs chdCreateDvdCodecs rvzCodec rvzBlockSize sevenZipCodec zipCodec threads'
-# /srv is read-only to the server user except this directory. sws refuses symlinks that leave /srv,
-# so the file cannot live in /tmp like the re-rooted 404 page.
+# /srv is read-only to the server user except this directory. The file stays in the web root
+# so the server sends it like the rest of the app.
 host_config_dir=${ROM_WEAVER_TEST_HOST_CONFIG_DIR:-/srv/host-config}
 
 host_settings_file=${ROM_WEAVER_SETTINGS_FILE:-/etc/rom-weaver/settings.toml}
@@ -99,7 +202,7 @@ function env_name(key,   name, i, c) {
   return prefix name
 }
 function json_string(value) {
-  gsub(/\\/, "\\\\", value)
+  gsub(/\\/, "&&", value)
   gsub(/"/, "\\\"", value)
   return "\"" value "\""
 }
@@ -231,20 +334,104 @@ BEGIN {
   print "{" json "}"
 }')
 
+# Built-in storage: /data over WebDAV at storage/, with only saves/ writable. A password is optional.
+storage_user=${ROM_WEAVER_STORAGE_USERNAME:-}
+rm -f "$runtime_dir/htpasswd"
+if [ -n "${ROM_WEAVER_STORAGE_PASSWORD:-}" ]; then
+  storage_user=${storage_user:-rom-weaver}
+  if ! awk 'BEGIN {
+    exit ENVIRON["ROM_WEAVER_STORAGE_USERNAME"] ~ /[[:cntrl:]:]/ || ENVIRON["ROM_WEAVER_STORAGE_PASSWORD"] ~ /[[:cntrl:]]/
+  }'; then
+    echo "ROM_WEAVER_STORAGE_USERNAME and ROM_WEAVER_STORAGE_PASSWORD must not contain line breaks or control characters, and the user name no colon" >&2
+    exit 64
+  fi
+  if [ -n "$storage" ]; then
+    password_hash=$(printf '%s\n' "$ROM_WEAVER_STORAGE_PASSWORD" | openssl passwd -6 -stdin)
+    (
+      umask 077
+      printf '%s:%s\n' "$storage_user" "$password_hash" >"$runtime_dir/htpasswd"
+    )
+  fi
+elif [ -n "$storage_user" ]; then
+  echo "ROM_WEAVER_STORAGE_USERNAME needs ROM_WEAVER_STORAGE_PASSWORD" >&2
+  exit 64
+fi
+storage_root=
+if [ -n "$storage" ]; then
+  storage_root=${base_path}storage/
+  if probe=$(mktemp "$data_dir/saves/.write-test.XXXXXX" 2>/dev/null); then
+    rm -f "$probe"
+  else
+    echo "Saves cannot be written: $data_dir/saves is not writable by uid $(id -u). Set PUID and PGID to its owner" >&2
+  fi
+  if [ -s "$runtime_dir/htpasswd" ]; then
+    echo "Storage: $data_dir is served at $storage_root and needs the password" >&2
+  else
+    echo "Storage: $data_dir is served at $storage_root. Anyone who reaches this server can read it and overwrite saves; set ROM_WEAVER_STORAGE_PASSWORD to require a password" >&2
+  fi
+elif [ -n "${ROM_WEAVER_STORAGE_PASSWORD:-}" ]; then
+  echo "Storage is off, so ROM_WEAVER_STORAGE_PASSWORD is unused: mount a folder under $data_dir or set ROM_WEAVER_STORAGE=on" >&2
+fi
+unset ROM_WEAVER_STORAGE_PASSWORD
+
+# The server every visitor starts with in Settings -> Your server. The app reads it from the same
+# script, so it is public: a password is never preset.
+if [ -n "${ROM_WEAVER_SERVER_PASSWORD:-}" ]; then
+  echo "ROM_WEAVER_SERVER_PASSWORD is not supported: every visitor would receive it. Visitors type the password in Settings" >&2
+  exit 64
+fi
+host_server_json=$(storage_root=$storage_root storage_user=$storage_user awk '
+function fail(message) {
+  print message > "/dev/stderr"
+  exit 64
+}
+function json_string(value) {
+  gsub(/\\/, "&&", value)
+  gsub(/"/, "\\\"", value)
+  return "\"" value "\""
+}
+BEGIN {
+  url = ENVIRON["ROM_WEAVER_SERVER_URL"]
+  kind = ENVIRON["ROM_WEAVER_SERVER_KIND"]
+  user = ENVIRON["ROM_WEAVER_SERVER_USERNAME"]
+  if (url == "") {
+    if (kind != "" || user != "") fail("ROM_WEAVER_SERVER_KIND and ROM_WEAVER_SERVER_USERNAME need ROM_WEAVER_SERVER_URL")
+    # Without a server of its own, the container presets its built-in storage, a path on the app address.
+    if (ENVIRON["storage_root"] != "")
+      print "{\"kind\":\"webdav\",\"rootUrl\":" json_string(ENVIRON["storage_root"]) ",\"username\":" \
+        json_string(ENVIRON["storage_user"]) ",\"saveFolder\":\"saves/\"}"
+    exit 0
+  }
+  if (kind == "") kind = "webdav"
+  if (kind != "webdav" && kind != "http-index" && kind != "s3")
+    fail("ROM_WEAVER_SERVER_KIND must be webdav, http-index or s3")
+  # The value is not echoed: it may hold a password by mistake.
+  if (url ~ /[[:cntrl:][:space:]]/ || tolower(url) !~ /^https?:\/\/[^\/?#@]+([\/?#].*)?$/)
+    fail("ROM_WEAVER_SERVER_URL must be a whole http:// or https:// address without a user name or password in it")
+  if (user ~ /[[:cntrl:]]/) fail("ROM_WEAVER_SERVER_USERNAME must not contain control characters or line breaks")
+  if (kind == "s3") user = ""
+  print "{\"kind\":" json_string(kind) ",\"rootUrl\":" json_string(url) ",\"username\":" json_string(user) "}"
+}')
+
 # Try the write rather than test -w: busybox test only checks permission bits, so it calls a
 # directory on a --read-only root writable.
 if host_settings_tmp=$(mktemp "$host_config_dir/.settings.js.XXXXXX" 2>/dev/null) &&
-  printf '%s\n' \
-    "// Written by the container at startup from settings.toml and ROM_WEAVER_DEFAULT_* variables." \
-    "globalThis.ROM_WEAVER_HOST_SETTINGS = $host_settings_json;" >"$host_settings_tmp" &&
+  {
+    printf '%s\n' \
+      "// Written by the container at startup from settings.toml and ROM_WEAVER_* variables." \
+      "globalThis.ROM_WEAVER_HOST_SETTINGS = $host_settings_json;"
+    if [ -n "$host_server_json" ]; then
+      printf '%s\n' "globalThis.ROM_WEAVER_HOST_SERVER = $host_server_json;"
+    fi
+  } >"$host_settings_tmp" &&
   chmod 0644 "$host_settings_tmp" &&
   mv -f "$host_settings_tmp" "$host_config_dir/settings.js"; then
   :
 else
   if [ -n "${host_settings_tmp:-}" ]; then rm -f "$host_settings_tmp"; fi
-  if [ "$host_settings_json" != "{}" ]; then
+  if [ "$host_settings_json" != "{}" ] || [ -n "$host_server_json" ]; then
     # Docker mounts a tmpfs root-owned and 0755 unless told otherwise, and the server user is not root.
-    echo "Seeded settings need a writable $host_config_dir; with --read-only, add --tmpfs $host_config_dir:mode=1777" >&2
+    echo "Seeded settings and a preset server need a writable $host_config_dir; with --read-only, add --tmpfs $host_config_dir:mode=1777" >&2
     exit 73
   fi
 fi
@@ -252,40 +439,83 @@ if [ "$host_settings_json" != "{}" ]; then
   printf 'Seeded settings%s: visitors without a saved choice start from %s\n' \
     "${host_settings_file:+ from $host_settings_file and ROM_WEAVER_DEFAULT_*}" "$host_settings_json" >&2
 fi
-
-if [ -n "${HTTPS_PORT:-}" ]; then
-  cert_path=${HTTPS_CERT:-}
-  key_path=${HTTPS_KEY:-}
-
-  if [ -n "$cert_path$key_path" ]; then
-    if [ -z "$cert_path" ] || [ -z "$key_path" ]; then
-      echo "Set both HTTPS_CERT and HTTPS_KEY, or set neither to generate a test certificate" >&2
-      exit 64
-    fi
-    require_tls_files "$cert_path" "$key_path"
-  elif [ -s /certs/fullchain.pem ] || [ -s /certs/privkey.pem ]; then
-    cert_path=/certs/fullchain.pem
-    key_path=/certs/privkey.pem
-    require_tls_files "$cert_path" "$key_path"
-  else
-    umask 077
-    mkdir -p /tmp/rom-weaver-tls
-    if [ ! -s "$generated_cert" ] || [ ! -s "$generated_key" ]; then
-      openssl req -x509 -newkey rsa:2048 -nodes -days 7 \
-        -keyout "$generated_key" \
-        -out "$generated_cert" \
-        -subj "/CN=localhost" \
-        -addext "subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1"
-    fi
-    cert_path=$generated_cert
-    key_path=$generated_key
-  fi
-
-  exec static-web-server "$@" \
-    --port 8080 \
-    --http2=true \
-    --http2-tls-cert "$cert_path" \
-    --http2-tls-key "$key_path"
+if [ -n "$host_server_json" ]; then
+  printf 'Preset server: visitors without their own start with %s\n' "$host_server_json" >&2
 fi
 
-exec static-web-server "$@"
+if [ -n "${HTTPS_PORT:-}" ]; then
+  find_certificate
+  if [ -z "$cert_path" ]; then
+    cert_path=$runtime_dir/tls/cert.pem
+    key_path=$runtime_dir/tls/key.pem
+    if [ ! -s "$cert_path" ] || [ ! -s "$key_path" ]; then
+      (
+        umask 077
+        mkdir -p "$runtime_dir/tls"
+        openssl req -x509 -newkey rsa:2048 -nodes -days 7 \
+          -keyout "$key_path" \
+          -out "$cert_path" \
+          -subj "/CN=localhost" \
+          -addext "subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1"
+      )
+    fi
+  fi
+  case $cert_path$key_path in
+    *[\"\\\$]*)
+      echo "HTTPS_CERT and HTTPS_KEY paths must not contain quotes, backslashes or dollar signs" >&2
+      exit 64
+      ;;
+  esac
+  printf '%s\n' \
+    'listen 8080 ssl http2;' \
+    "ssl_certificate \"$cert_path\";" \
+    "ssl_certificate_key \"$key_path\";" \
+    'ssl_protocols TLSv1.2 TLSv1.3;' >"$runtime_dir/listen.conf"
+else
+  echo 'listen 8080;' >"$runtime_dir/listen.conf"
+fi
+
+# One WebDAV location; $1 is the URL prefix, $2 its folder, and the other lines are added to it.
+storage_location() {
+  printf '%s\n' \
+    "location $1 {" \
+    "  alias $2;" \
+    '  brotli_static off;' \
+    '  gzip off;' \
+    '  dav_ext_methods PROPFIND OPTIONS;'
+  if [ -s "$runtime_dir/htpasswd" ]; then
+    printf '%s\n' \
+      '  auth_basic "rom-weaver storage";' \
+      "  auth_basic_user_file $runtime_dir/htpasswd;"
+  fi
+  # A proxy strips BASE_PATH before this server sees it, so listings get it back.
+  if [ "$base_path" != "/" ]; then
+    printf '%s\n' \
+      '  sub_filter_types text/xml;' \
+      '  sub_filter_once off;' \
+      "  sub_filter '<D:href>/storage/' '<D:href>${base_path}storage/';"
+  fi
+  shift 2
+  if [ "$#" -gt 0 ]; then printf '  %s\n' "$@"; fi
+  echo '}'
+}
+
+{
+  if [ "$base_path" != "/" ]; then
+    printf '%s\n' "location = /404.html {" "  alias $rerooted_404_dir/404.html;" '}'
+  fi
+  if [ -n "$storage" ]; then
+    printf '%s\n' 'location = /storage {' '  return 301 /storage/;' '}'
+    storage_location /storage/ "$data_dir/"
+    storage_location /storage/saves/ "$data_dir/saves/" \
+      'dav_methods PUT;' \
+      'dav_access user:rw group:rw all:r;' \
+      'client_max_body_size 128m;'
+  fi
+} >"$runtime_dir/site.conf"
+
+# Still root (PUID=0): without this, nginx would run its workers as www-data.
+nginx_user=
+if [ "$(id -u)" = 0 ]; then nginx_user='user root;'; fi
+sed -e "s#@RUNTIME@#$runtime_dir#g" -e "s#@USER@#$nginx_user#" "$template_dir/rom-weaver.conf.template" >"$runtime_dir/nginx.conf"
+exec nginx -e stderr -c "$runtime_dir/nginx.conf" -g 'daemon off;' "$@"

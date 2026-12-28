@@ -56,3 +56,6 @@
 
 # Disposable agent task resources MUST stay out of mutation sandboxes.
 /.agent/
+
+# The Compose template's storage folder, when it is run from a checkout.
+/rom-weaver-data/

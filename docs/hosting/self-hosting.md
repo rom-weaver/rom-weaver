@@ -13,7 +13,9 @@ Do not mount rom-weaver at the root of an origin that also serves other apps. At
   - [Run the published image](#run-the-published-image)
     - [Make certificates readable](#make-certificates-readable)
   - [Run with Compose](#run-with-compose)
+  - [Store ROMs and saves on the server](#store-roms-and-saves-on-the-server)
   - [Seed default settings](#seed-default-settings)
+  - [Preset your server](#preset-your-server)
 - [Static files](#static-files)
   - [Download a release ZIP](#download-a-release-zip)
   - [Build static files from source](#build-static-files-from-source)
@@ -27,13 +29,16 @@ Do not mount rom-weaver at the root of an origin that also serves other apps. At
 
 ### Run the published image
 
-Run the published image behind an HTTPS reverse proxy, or locally on port 8080:
+The image is nginx on Ubuntu with the built app in it. Run it behind an HTTPS reverse proxy, or locally on port 8080:
 
 ```bash
 docker run --detach --name rom-weaver-webapp \
   --publish 8080:8080 \
+  --volume "$PWD/data:/data" \
   ghcr.io/rom-weaver/rom-weaver-webapp:latest
 ```
+
+The `/data` folder is optional. It turns on [storage for ROMs and saves](#store-roms-and-saves-on-the-server).
 
 Check it with `curl http://localhost:8080/health`. Stop and remove it with:
 
@@ -55,16 +60,17 @@ Place `fullchain.pem` and `privkey.pem` in `./certs`, make them [readable by the
 
 #### Make certificates readable
 
-The server does not run as root, and ACME tools usually write `privkey.pem` for root only. If the server user cannot read both files, the container stops with `HTTPS_CERT and HTTPS_KEY must point to readable certificate files`. Give that user its own copy instead of making the key readable by everyone:
+The container starts as root, copies the certificate and key for the server, and then runs the server as `PUID`:`PGID` (1000:1000 by default). A `privkey.pem` that only root can read therefore works as it is. After each renewal, restart the container.
+
+With `docker run --user`, or rootless Docker and user namespace remapping, the container cannot do that. Give the user it runs as its own copy instead of making the key readable by everyone:
 
 ```bash
-server_uid="$(docker run --rm --entrypoint id ghcr.io/rom-weaver/rom-weaver-webapp:latest -u)"
-sudo install -d -m 0700 -o "$server_uid" certs
-sudo install -m 0400 -o "$server_uid" \
+sudo install -d -m 0700 -o 1000 certs
+sudo install -m 0400 -o 1000 \
   /path/to/fullchain.pem /path/to/privkey.pem certs/
 ```
 
-With rootless Docker or user namespace remapping, use the host user ID that the container's user maps to. After each renewal, copy the files again and restart the container.
+If that user cannot read both files, the container stops with `HTTPS_CERT and HTTPS_KEY must point to readable certificate files`.
 
 ### Run with Compose
 
@@ -101,6 +107,7 @@ location = /rom-weaver {
 }
 
 location /rom-weaver/ {
+    client_max_body_size 128m; # Saves uploaded to the server's storage.
     proxy_pass http://127.0.0.1:8080/;
     proxy_redirect default;
     proxy_redirect / /rom-weaver/;
@@ -109,7 +116,7 @@ location /rom-weaver/ {
 
 Keep both trailing slashes: they remove `/rom-weaver/` from forwarded requests. The `proxy_redirect` rules preserve that prefix on redirects, including legacy URLs. The container supplies COOP/COEP headers and precompressed Brotli files. It answers a path with no file, such as a missing `/assets/` chunk or an unknown route, with a real 404 status, because the build prerenders every route to a file.
 
-The proxy strips the prefix, so the container cannot see it. `BASE_PATH` tells the container: it serves the 404 page with its asset and link URLs re-rooted on that prefix, so the page loads styled, runs, and keeps its links inside `/rom-weaver/`. The leading and trailing `/` are optional, so `rom-weaver`, `/rom-weaver`, and `/rom-weaver/` all mean the same. Use only letters, digits, `.`, `_`, `~`, `-`, and single `/` separators; the container refuses to start on anything else, and logs the effective prefix when it starts. With `--read-only`, add `--tmpfs /tmp`, where the re-rooted page is written. Unset or `/` serves the page for a root deployment. Without `BASE_PATH` behind a subpath, the 404 page keeps its status and text but loads unstyled and its links leave the prefix. `BASE_PATH` changes only the 404 page. Every other page is written for the origin root, and the app re-roots its links on its own base once it loads, so a link clicked before the app loads goes to the origin root.
+The proxy strips the prefix, so the container cannot see it. `BASE_PATH` tells the container: it serves the 404 page with its asset and link URLs re-rooted on that prefix, so the page loads styled, runs, and keeps its links inside `/rom-weaver/`. The leading and trailing `/` are optional, so `rom-weaver`, `/rom-weaver`, and `/rom-weaver/` all mean the same. Use only letters, digits, `.`, `_`, `~`, `-`, and single `/` separators; the container refuses to start on anything else, and logs the effective prefix when it starts. With `--read-only`, add `--tmpfs /tmp`, where the re-rooted page is written. Unset or `/` serves the page for a root deployment. Without `BASE_PATH` behind a subpath, the 404 page keeps its status and text but loads unstyled and its links leave the prefix. Besides the 404 page, `BASE_PATH` sets the address of the built-in [storage](#store-roms-and-saves-on-the-server). Every other page is written for the origin root, and the app re-roots its links on its own base once it loads, so a link clicked before the app loads goes to the origin root.
 
 For a dedicated subdomain, route its `/` location to the same container.
 
@@ -121,7 +128,7 @@ HTTPS_PORT=8443 docker compose up --detach
 
 Open `https://localhost:8443/`. Bypassing the browser warning may still block service-worker registration. Install/trust the certificate for local testing; use a trusted certificate elsewhere.
 
-Mount a trusted `fullchain.pem` and `privkey.pem` pair using `HTTPS_CERT_DIR`. The server user must be able to [read both files](#make-certificates-readable), or the container stops and Compose keeps restarting it:
+Mount a trusted `fullchain.pem` and `privkey.pem` pair using `HTTPS_CERT_DIR`. The container must be able to [read both files](#make-certificates-readable), or it stops and Compose keeps restarting it:
 
 ```bash
 HTTPS_PORT=8443 HTTPS_CERT_DIR=/path/to/certs \
@@ -136,6 +143,33 @@ Useful lifecycle commands:
 docker compose logs --follow webapp
 docker compose down
 ```
+
+### Store ROMs and saves on the server
+
+Mount a folder at `/data` and the container serves it to the app over WebDAV, at `storage/` on the same address. Visitors find it set up under **Your server** in Settings. They play ROMs from it, and save exported saves to it.
+
+| Folder | What the app can do |
+| --- | --- |
+| `/data/roms` | Read. Put your ROMs here. |
+| `/data/saves` | Read, add, and replace files. |
+
+The app cannot delete, rename, or make folders there. Make any folders you want inside `saves` yourself. An upload is limited to 128 MB.
+
+The Compose template mounts `./rom-weaver-data`; set `DATA_DIR` to use another folder. With `docker run`, mount one folder or each part:
+
+```bash
+docker run --detach --name rom-weaver-webapp \
+  --publish 8080:8080 \
+  --volume /srv/games/roms:/data/roms:ro \
+  --volume /srv/games/saves:/data/saves \
+  ghcr.io/rom-weaver/rom-weaver-webapp:latest
+```
+
+**Set who owns the files.** The server runs as `PUID`:`PGID`, 1000:1000 by default. Set both to the user that owns your folders (`id -u` and `id -g`) so it can read the ROMs and write the saves. A folder that Docker creates for you is given to that user. With Compose, set these in the shell or a `.env` file, as for `PORT`. A container that drops all capabilities cannot switch users, so give it `--user` instead. `TZ` sets the time zone of the container's logs.
+
+**Add a password.** Without one, anyone who can reach the server can read `/data` and overwrite or add saves. Set `ROM_WEAVER_STORAGE_PASSWORD`, in `rom-weaver.env` with Compose, to require it. The user name is `rom-weaver` unless you set `ROM_WEAVER_STORAGE_USERNAME`. Visitors type the password in Settings; the browser forgets it when the tab closes. The app itself stays open to everyone. Use HTTPS, or the password travels in the clear.
+
+Storage is on only when something is mounted at or under `/data`. Set `ROM_WEAVER_STORAGE=off` to keep it off, or `on` to serve `/data` without a mount.
 
 ### Seed default settings
 
@@ -184,6 +218,26 @@ The defaults apply to every preference a visitor has not changed. A visitor's sa
 
 The container writes the defaults to `/srv/host-config/settings.js`. With `--read-only`, add `--tmpfs /srv/host-config:mode=1777` so it can; without `mode=1777`, Docker makes the mount writable only by root, and the server does not run as root. A static host can edit that file in its copy of the build instead; keep its `globalThis.ROM_WEAVER_HOST_SETTINGS = {...};` form and use the setting names from the app, such as `{"byteUnits":"binary","onboardingEnabled":false}`.
 
+### Preset your server
+
+Visitors can browse and play ROMs from a server you name, set up in **Settings** under **Your server**. To fill that in for them with a server other than the built-in [storage](#store-roms-and-saves-on-the-server), set `ROM_WEAVER_SERVER_URL` to its address:
+
+```bash
+docker run --detach --name rom-weaver-webapp \
+  --publish 8080:8080 \
+  --env ROM_WEAVER_SERVER_URL=https://files.example.com/dav/roms/ \
+  --env ROM_WEAVER_SERVER_USERNAME=player \
+  ghcr.io/rom-weaver/rom-weaver-webapp:latest
+```
+
+With Compose, put the same lines in `rom-weaver.env`. `ROM_WEAVER_SERVER_KIND` is `webdav` (the default), `http-index` for a web server folder listing, or `s3` for a public S3 bucket.
+
+The visitor's browser connects to that address itself, not through the container. The address must be reachable from their device, use HTTPS when the app does, and allow this site with CORS. See [Play ROMs from your own server](../how-to/test-roms-in-browser.md#play-roms-from-your-own-server) for what the server has to allow.
+
+Everyone who opens the app can read the address and user name, so the container does not accept a password: each visitor types it. A visitor who enters their own server, or presses **Forget server**, keeps that choice in their browser.
+
+The container writes this to the same `/srv/host-config/settings.js` as the defaults, so `--read-only` needs the same `--tmpfs`. On a static host, add `globalThis.ROM_WEAVER_HOST_SERVER = {"kind":"webdav","rootUrl":"https://files.example.com/dav/roms/","username":""};` to that file.
+
 ## Static files
 
 ### Download a release ZIP
@@ -230,7 +284,7 @@ The build includes raw identify packs and cheat shards beside their `.br` files.
 
 The build includes directory-index pages for its workflow and documentation routes, so ordinary static servers can resolve direct visits and refreshes without rewrite configuration. A server that disables directory indexes must instead map each known route to its `<route>/index.html` and answer every other path with `404.html` and a 404 status. Do not use a catch-all fallback to `index.html`: it turns every broken link into a 200 page, and it would store HTML under a missing hashed `/assets/` URL. In Nginx, use `try_files $uri $uri.html $uri/index.html =404;` with `error_page 404 /404.html;`. Add the isolation headers there with `add_header ... always`: without `always`, Nginx drops them from the 404 response. Redirect `/rom-weaver` to `/rom-weaver/` when using a subpath so relative assets, History API routes, and the service-worker scope resolve consistently. Explicit directory-document URLs such as `/apply-rom-patches/index.html` are normalized in the browser to the clean `/apply-rom-patches` route without another request.
 
-Docker and Cloudflare Pages permanently redirect legacy workflow URLs while preserving query strings. Examples include `/weave`, `/bundle`, and `/bundle-patches` to `/weave-rom-patches`, plus older `/apply`, `/create`, `/identify`, and `/test` paths. Mirror the full list from `packages/rom-weaver-webapp/sws.toml` or `packages/rom-weaver-webapp/src/assets/app/root/_redirects` on other static hosts.
+Docker and Cloudflare Pages permanently redirect legacy workflow URLs while preserving query strings. Examples include `/weave`, `/bundle`, and `/bundle-patches` to `/weave-rom-patches`, plus older `/apply`, `/create`, `/identify`, and `/test` paths. Mirror the full list from `packages/rom-weaver-webapp/nginx/redirects.conf` or `packages/rom-weaver-webapp/src/assets/app/root/_redirects` on other static hosts.
 
 The Docker image and a plain static host do not run the Cloudflare Pages Functions in `packages/rom-weaver-webapp/functions`. Without them there is no `/mcp` endpoint for [MCP clients](../how-to/use-mcp.md), and HTML routes ignore `Accept: text/markdown` requests; the `.md` URLs remain static files.
 
@@ -243,7 +297,7 @@ Cloudflare-compatible hosts read the generated `_headers` file. On other hosts, 
 
 Earlier releases served the service worker as `cache-service-worker.js`. If your host config still names that path, change it to `rom-weaver-service-worker.js`.
 
-The Docker image gives `/assets/*` scripts and styles a one-year `max-age` without `immutable`, and revalidates WASM, JSON, and `.bin` files there. Other types, such as the identify packs, keep static-web-server's default of one day. The image does not use a header rule for the long lifetime because static-web-server tags a missing file with a rule's headers as well as a hit, so a long-lived rule on `/assets/*` would let a browser or CDN keep a 404 for a hashed URL that a newer deploy adds. The image needs static-web-server 2.44.1 or later, whose built-in policy skips missing files. Only `/assets/*` uses long caching, because those URLs are content-addressed: build output, including the two identify manifests, carries a hash in the filename, and the identify packs, cheat shards, checksum router, and title index are requested with a `?sha256=` query that changes whenever their bytes do. Do not apply the immutable policy to HTML, the manifest, `robots.txt`, `sitemap.xml`, or other stable filenames.
+The Docker image gives `/assets/*` scripts and styles a one-year `max-age` without `immutable`, and revalidates WASM, JSON, and `.bin` files there. Other types, such as the identify packs, get one day. A missing file is never cached long, so a browser or CDN cannot keep a 404 for a hashed URL that a newer deploy adds. Only `/assets/*` uses long caching, because those URLs are content-addressed: build output, including the two identify manifests, carries a hash in the filename, and the identify packs, cheat shards, checksum router, and title index are requested with a `?sha256=` query that changes whenever their bytes do. Do not apply the immutable policy to HTML, the manifest, `robots.txt`, `sitemap.xml`, or other stable filenames.
 
 ## Cross-origin isolation
 

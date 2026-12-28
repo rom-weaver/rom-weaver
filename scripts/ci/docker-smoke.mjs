@@ -747,7 +747,9 @@ async function checkWebapp() {
   const barePage = await fetch(`${bare.origin}/no-such-route/`);
   assert.equal(barePage.status, 404);
   assert.ok((await barePage.text()).includes('<base href="/rom-weaver/" />'), "BASE_PATH=rom-weaver is normalized");
-  assert.notEqual(docker("exec", web.container, "id", "-u"), "0");
+  // The entrypoint starts as root and hands the server to PUID, so read the server process itself
+  // rather than the user `docker exec` runs as.
+  assert.match(docker("exec", web.container, "cat", "/proc/1/status"), /^Uid:\t1000\t1000\t/mu);
   // sws ignores unknown sws.toml keys with only this warning, so a misspelled
   // option silently falls back to its default.
   for (const container of [web.container, sub.container, bare.container, tls.container]) {
