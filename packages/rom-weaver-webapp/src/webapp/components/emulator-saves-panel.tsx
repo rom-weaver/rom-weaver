@@ -9,11 +9,7 @@ import { Notice } from "../../public/react/components/ds/feedback.tsx";
 import { areAlphaToolsEnabled } from "../../lib/alpha-tools.ts";
 import { ConfirmDialog } from "../../public/react/components/ds/modal.tsx";
 import { useServerAddFiles } from "../../public/react/use-server-add-files.tsx";
-import {
-  getSaveFileCore,
-  isPs2CardName,
-  PS2_CORE,
-} from "../../public/react/components/emulatorjs.ts";
+import { getSaveFileCore, isPs2CardName, PS2_CORE } from "../../public/react/components/emulatorjs.ts";
 import { convertPlayerSave, MEMORY_CARD_SAVE_ERROR, readRawSave } from "../../public/react/emulator-player-save.ts";
 import {
   createEmulatorSaveExport,
