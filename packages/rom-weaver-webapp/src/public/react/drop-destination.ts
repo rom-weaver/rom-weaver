@@ -87,7 +87,8 @@ const SAVE_NAME =
  * The backups Saves & storage exports; `getCompressedFileName` turns the JSON name into the ZIP one. Browsers
  * download a repeat export as `name (1).zip`, so a counter MAY follow the marker.
  */
-const EMULATOR_SAVE_EXPORT_NAME = /\.rw-emulator-save(?: ?\(\d+\))?\.(?:json|zip)$/i;
+const EMULATOR_SAVE_EXPORT_NAME =
+  /(?:\.rw-emulator-save(?: ?\(\d+\))?\.(?:json|zip)|\.rw-emulator-settings(?: ?\(\d+\))?\.json|(?:^|[\\/])rom-weaver-all-saves(?: ?\(\d+\))?\.zip)$/i;
 const SHEET_NAME = /\.(?:cue|gdi)$/i;
 const TRACK_NAME = /\.(?:bin|raw)$/i;
 
@@ -269,6 +270,7 @@ const readDropEntries = (
   Promise.all(
     files.map(async (file): Promise<DropEntry> => {
       const entry = { name: file.name };
+      if (isEmulatorSaveExportName(file.name)) return entry;
       if (!isArchiveFileName(file.name) || isWeaveFileName(file.name)) return entry;
       const names = await listNames(file).catch((error: unknown) => {
         logger.debug("dropped archive listing failed", { error, name: file.name });

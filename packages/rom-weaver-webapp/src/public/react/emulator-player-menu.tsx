@@ -8,7 +8,14 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { DropdownSelect } from "./components/ds/dropdown-select.tsx";
-import { MENU_TABS, type MenuRow, type MenuTab, searchMenuRows, TAB_MESSAGES } from "./emulator-menu-features.ts";
+import {
+  MENU_TABS,
+  type MenuRow,
+  type MenuScope,
+  type MenuTab,
+  searchMenuRows,
+  TAB_MESSAGES,
+} from "./emulator-menu-features.ts";
 import { MenuRows } from "./emulator-menu-row.tsx";
 import { useUiLocalizer } from "./settings-context.tsx";
 
@@ -27,6 +34,11 @@ type EmulatorPlayerMenuProps = {
   /** A changed setting waits for the core to start again. */
   restartNeeded: boolean;
   onRestartPlayer: () => void;
+  scope?: {
+    systemLabel: string;
+    value: MenuScope;
+    onChange: (value: MenuScope) => void;
+  };
 };
 
 /** Moves the selection the way the settings console's tabs do; undefined for a key that moves nothing. */
@@ -163,6 +175,7 @@ const EmulatorPlayerMenu = ({
   stopped,
   restartNeeded,
   onRestartPlayer,
+  scope,
 }: EmulatorPlayerMenuProps) => {
   const localizer = useUiLocalizer();
   const id = useId();
@@ -175,6 +188,11 @@ const EmulatorPlayerMenu = ({
     setQuery("");
     onTabChange(next);
   };
+  const scopeChoices: { label: string; value: MenuScope }[] = [
+    { label: localizer.message("ui.player.scope.global"), value: "global" },
+    { label: localizer.message("ui.player.scope.system", { system: scope?.systemLabel ?? "" }), value: "system" },
+    { label: localizer.message("ui.player.scope.game"), value: "game" },
+  ];
   const own = rows.filter((row) => row.tab === tab && !row.searchOnly);
   return (
     <section
@@ -213,6 +231,26 @@ const EmulatorPlayerMenu = ({
           {localizer.message(stopped ? "ui.common.close" : "ui.player.resume")}
         </button>
       </div>
+      {scope ? (
+        <div className="emulator-menu-scope" title={localizer.message("ui.player.scope.hint")}>
+          <span className="emulator-menu-scope-label">{localizer.message("ui.player.scope.label")}</span>
+          <fieldset className="seg">
+            <legend className="sr-only">{localizer.message("ui.player.scope.label")}</legend>
+            {scopeChoices.map((choice) => (
+              <button
+                aria-pressed={scope.value === choice.value}
+                className="seg-btn"
+                key={choice.value}
+                onClick={() => scope.onChange(choice.value)}
+                type="button"
+              >
+                {choice.label}
+              </button>
+            ))}
+          </fieldset>
+          <p className="emulator-menu-scope-hint">{localizer.message("ui.player.scope.hint")}</p>
+        </div>
+      ) : null}
       <MenuTabs id={id} onTabChange={openTab} selected={searching ? undefined : tab} tabs={tabs} />
       {/* The key starts each section at its top. */}
       <div

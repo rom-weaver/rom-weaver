@@ -381,6 +381,11 @@
   margin-inline: auto;
   background: #000;
 }
+/* Stretch fills the windowed container; the base block-size keeps portrait touch frames tall. */
+.rw-app .emulator-player-frame.is-stretch {
+  width: 100%;
+  aspect-ratio: auto;
+}
 /*
  * On touch the core overlays a virtual gamepad. Reserving a band under the
  * picture keeps the d-pad and face buttons off the game; the aspect ratio above

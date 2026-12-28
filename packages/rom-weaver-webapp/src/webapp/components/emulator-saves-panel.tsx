@@ -29,10 +29,18 @@ import {
 import {
   compressEmulatorSaveExport,
   exportAllEmulatorSaves,
+  exportEmulatorSettingsFile,
   extractEmulatorSaveExports,
   importEmulatorSaveBackups,
+  isEmulatorSettingsBackup,
   type EmulatorSaveBackup,
 } from "../../storage/browser/emulator-save-export.ts";
+import { hasCustomEmulatorSettings } from "../../storage/browser/emulator-settings-schema.ts";
+import {
+  importEmulatorSettings,
+  parseEmulatorSettingsBlob,
+  useEmulatorSettings,
+} from "../../storage/browser/emulator-settings.ts";
 import { EMULATOR_STATE_SLOTS } from "../../storage/browser/emulator-state-slots.ts";
 
 const formatSaveSize = (value: Uint8Array | undefined, localizer: Localizer) =>
@@ -73,7 +81,7 @@ type EmulatorSaveImportRequest = {
   id: number;
 };
 
-type ImportKind = "combined" | "ps2Card" | "sram" | "state";
+type ImportKind = "combined" | "ps2Card" | "settings" | "sram" | "state";
 
 const STATE_SLOTS = Array.from({ length: EMULATOR_STATE_SLOTS }, (_, index) => index + 1);
 
@@ -96,6 +104,14 @@ type PendingImport = {
 
 const isZipFile = (file: File) => /\.zip$/i.test(file.name) || file.type === "application/zip";
 
+const initialImportKind = (file: File): ImportKind => {
+  if (/\.rw-emulator-settings(?: ?\(\d+\))?\.json$/i.test(file.name)) return "settings";
+  if (isZipFile(file) || /\.json$/i.test(file.name)) return "combined";
+  if (getSaveFileCore(file.name) === PS2_CORE) return "ps2Card";
+  if (/\.(state|ss\d*|savestate)$/i.test(file.name)) return "state";
+  return "sram";
+};
+
 /** Says what an import does to the stored save: an exported PS2 save is added to the card, any other replaces it. */
 const replacedSaveMessage = (
   { file, kind }: PendingImport,
@@ -115,13 +131,17 @@ const readSaveBackups = async (file: File): Promise<EmulatorSaveBackup[]> =>
   isZipFile(file) ? extractEmulatorSaveExports(file) : [{ blob: file, name: file.name }];
 
 /** `imported` counts the saves of a rom-weaver export, and `failed` names the files in it that could not be stored. */
-type ImportResult = { failed?: string[]; imported?: number; warnings: string[] };
+type ImportResult = { failed?: string[]; imported?: number; importedSettings?: boolean; warnings: string[] };
 
 const NO_IMPORT_RESULT: ImportResult = { warnings: [] };
 
 /** Stores an import, and returns what came of it. */
 const importPending = async ({ file, kind }: PendingImport, sha1: string, slot: number): Promise<ImportResult> => {
   if (kind === "combined") return { ...(await importEmulatorSaveBackups(await readSaveBackups(file))), warnings: [] };
+  if (kind === "settings") {
+    importEmulatorSettings(await parseEmulatorSettingsBlob(file));
+    return { importedSettings: true, warnings: [] };
+  }
   if (kind === "ps2Card") {
     const card = await readImportedCard(file);
     await importPs2MemoryCard(card.bytes);
@@ -137,13 +157,20 @@ const importPending = async ({ file, kind }: PendingImport, sha1: string, slot: 
   return { warnings: save.warnings };
 };
 
-const ImportResultNotices = ({ failed = [], imported, warnings }: ImportResult) => {
+const ImportResultNotices = ({ failed = [], imported = 0, importedSettings = false, warnings }: ImportResult) => {
   const localizer = useUiLocalizer();
+  let importedNotice: string | undefined;
+  if (imported) {
+    importedNotice = localizer.message(
+      importedSettings ? "ui.saves.emulator.importedSavesAndSettings" : "ui.saves.emulator.imported",
+      { count: imported },
+    );
+  } else if (importedSettings) {
+    importedNotice = localizer.message("ui.saves.emulator.importedSettings");
+  }
   return (
     <>
-      {imported ? (
-        <Notice level="info">{localizer.message("ui.saves.emulator.imported", { count: imported })}</Notice>
-      ) : null}
+      {importedNotice ? <Notice level="info">{importedNotice}</Notice> : null}
       {failed.length ? (
         <Notice level="warn">
           {localizer.message("ui.saves.emulator.importFailed", { count: failed.length, names: failed.join(", ") })}
@@ -156,13 +183,25 @@ const ImportResultNotices = ({ failed = [], imported, warnings }: ImportResult) 
   );
 };
 
-/** The stored saves that the backups in a file belong to. One that cannot be read is reported on Import. */
-const findBackedUpSaves = async (file: File): Promise<EmulatorSaveRecord[]> => {
+type SaveImportPreview = { includesSettings: boolean; replacedSaves: EmulatorSaveRecord[] };
+
+type BackedUpEntryLookup = { includesSettings: boolean; save?: EmulatorSaveRecord };
+
+const lookupBackedUpEntry = async (backup: EmulatorSaveBackup): Promise<BackedUpEntryLookup> => {
+  if (await isEmulatorSettingsBackup(backup)) return { includesSettings: true };
+  const record = await parseEmulatorSaveFile(backup.blob);
+  return { includesSettings: false, save: await readEmulatorSave(record.gameId) };
+};
+
+/** The stored saves that the backups in a file belong to, and whether the file also carries settings. One that cannot be read is reported on Import. */
+const findBackedUpSaves = async (file: File): Promise<SaveImportPreview> => {
   const backups = await readSaveBackups(file);
-  const found = await Promise.allSettled(
-    backups.map(async ({ blob }) => readEmulatorSave((await parseEmulatorSaveFile(blob)).gameId)),
-  );
-  return found.flatMap((result) => (result.status === "fulfilled" && result.value ? [result.value] : []));
+  const found = await Promise.allSettled(backups.map(lookupBackedUpEntry));
+  const entries = found.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+  return {
+    includesSettings: entries.some((entry) => entry.includesSettings),
+    replacedSaves: entries.flatMap((entry) => (entry.save ? [entry.save] : [])),
+  };
 };
 
 /** The stored save a raw part or a memory card would overwrite. */
@@ -178,10 +217,11 @@ const findReplacedPart = async ({ kind }: PendingImport, sha1: string, slot: num
 };
 
 /** The stored saves an import would overwrite, so the form can say what is lost before it happens. */
-const findReplacedSaves = async (pending: PendingImport, sha1: string, slot: number): Promise<EmulatorSaveRecord[]> => {
+const findReplacedSaves = async (pending: PendingImport, sha1: string, slot: number): Promise<SaveImportPreview> => {
+  if (pending.kind === "settings") return { includesSettings: true, replacedSaves: [] };
   if (pending.kind === "combined") return findBackedUpSaves(pending.file);
   const replaced = await findReplacedPart(pending, sha1, slot);
-  return replaced ? [replaced] : [];
+  return { includesSettings: false, replacedSaves: replaced ? [replaced] : [] };
 };
 
 /** Which slot an imported state goes into. Other kinds have none. */
@@ -320,6 +360,86 @@ const DeleteSaveDialog = ({
   );
 };
 
+const EmulatorSavesActions = ({
+  exportingId,
+  hasExportableSaves,
+  hasSettings,
+  importing,
+  loading,
+  onExportAll,
+  onExportSettings,
+  onImportFile,
+  onRefresh,
+}: {
+  exportingId: string | null;
+  hasExportableSaves: boolean;
+  hasSettings: boolean;
+  importing: boolean;
+  loading: boolean;
+  onExportAll: () => void;
+  onExportSettings: () => void;
+  onImportFile: (file: File) => void;
+  onRefresh: () => void;
+}) => {
+  const localizer = useUiLocalizer();
+  const inputRef = useRef<HTMLInputElement>(null);
+  // No `accept`: a raw save has any of many extensions, so the server view lists every file.
+  const server = useServerAddFiles(inputRef, {
+    multiple: false,
+    onPick: ([file]) => {
+      if (file) onImportFile(file);
+    },
+  });
+  return (
+    <div className="emulator-saves-actions">
+      <button
+        className="btn slim ghost"
+        disabled={!(hasExportableSaves || hasSettings) || exportingId !== null || importing}
+        onClick={onExportAll}
+        type="button"
+      >
+        <Download aria-hidden="true" />{" "}
+        {localizer.message(hasSettings ? "ui.saves.emulator.exportAllWithSettings" : "ui.saves.emulator.exportAll")}
+      </button>
+      <button
+        className="btn slim ghost"
+        disabled={!hasSettings || exportingId !== null || importing}
+        onClick={onExportSettings}
+        type="button"
+      >
+        <Download aria-hidden="true" /> {localizer.message("ui.saves.emulator.exportSettings")}
+      </button>
+      <button
+        aria-label={localizer.message("ui.saves.emulator.refresh")}
+        className="btn slim ghost emulator-saves-refresh"
+        onClick={onRefresh}
+        type="button"
+      >
+        <RefreshCw aria-hidden="true" className={loading ? "spin" : undefined} />
+      </button>
+      <button className="btn slim ghost" disabled={importing} onClick={() => inputRef.current?.click()} type="button">
+        <Upload aria-hidden="true" /> {localizer.message("ui.saves.emulator.importSave")}
+      </button>
+      <input
+        accept="application/json,application/zip,.json,.zip,*/*"
+        hidden
+        disabled={importing}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (file) onImportFile(file);
+        }}
+        onClick={(event) => {
+          if (areAlphaToolsEnabled()) server.onClick(event);
+        }}
+        ref={inputRef}
+        type="file"
+      />
+      {server.dialog}
+    </div>
+  );
+};
+
 const EmulatorSavesPanel = ({
   active = true,
   importRequest = null,
@@ -331,7 +451,8 @@ const EmulatorSavesPanel = ({
   onImportStarted?: () => void;
 }) => {
   const localizer = useUiLocalizer();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const emulatorSettings = useEmulatorSettings();
+  const hasSettings = hasCustomEmulatorSettings(emulatorSettings);
   const handledImportIdRef = useRef<number | null>(null);
   const importingRef = useRef(false);
   const [importing, setImporting] = useState(false);
@@ -349,6 +470,13 @@ const EmulatorSavesPanel = ({
   const [importSha1, setImportSha1] = useState("");
   const [importSlot, setImportSlot] = useState(1);
   const [replacedSaves, setReplacedSaves] = useState<EmulatorSaveRecord[]>([]);
+  const [includesSettings, setIncludesSettings] = useState(false);
+  const previousSettingsRef = useRef(emulatorSettings);
+  useEffect(() => {
+    if (previousSettingsRef.current === emulatorSettings) return;
+    previousSettingsRef.current = emulatorSettings;
+    setAllExport(null);
+  }, [emulatorSettings]);
   const refresh = useCallback(async () => {
     setAllExport(null);
     setLoading(true);
@@ -368,17 +496,23 @@ const EmulatorSavesPanel = ({
     if (!importRequest || handledImportIdRef.current === importRequest.id) return;
     handledImportIdRef.current = importRequest.id;
     onImportStarted?.();
-    const dropped = importRequest.files.map((file): PendingImport => ({ file, kind: "combined" }));
+    const dropped = importRequest.files.map((file): PendingImport => ({
+      file,
+      kind: initialImportKind(file),
+    }));
     setPendingImports((current) => [...current, ...dropped]);
   }, [importRequest, onImportStarted]);
   useEffect(() => {
     setReplacedSaves([]);
+    setIncludesSettings(pendingImport?.kind === "settings");
     if (!pendingImport) return;
     let current = true;
     // A file that cannot be read shows its error on Import, so the lookup stays quiet here.
     void findReplacedSaves(pendingImport, importSha1, importSlot)
-      .then((existing) => {
-        if (current) setReplacedSaves(existing);
+      .then((preview) => {
+        if (!current) return;
+        setReplacedSaves(preview.replacedSaves);
+        setIncludesSettings(preview.includesSettings);
       })
       .catch(() => undefined);
     return () => {
@@ -422,10 +556,6 @@ const EmulatorSavesPanel = ({
     }
   };
 
-  const beginImport = () => {
-    inputRef.current?.click();
-  };
-
   const exportAll = async () => {
     setExportingId("all");
     setError("");
@@ -441,23 +571,24 @@ const EmulatorSavesPanel = ({
     }
   };
 
-  const importSelectedFile = (file: File) => {
-    if (importingRef.current) return;
-    let kind: ImportKind = "sram";
-    if (/\.(json|zip)$/i.test(file.name) || file.type === "application/zip") kind = "combined";
-    else if (getSaveFileCore(file.name) === PS2_CORE) kind = "ps2Card";
-    else if (/\.(state|ss\d*|savestate)$/i.test(file.name)) kind = "state";
-    setImportSha1("");
-    setPendingImports([{ file, kind }]);
+  const exportSettings = async () => {
+    setExportingId("settings");
+    setError("");
+    try {
+      const exported = exportEmulatorSettingsFile();
+      await saveExportedFile(exported.blob, exported.fileName);
+    } catch (reason) {
+      reportActionError(reason);
+    } finally {
+      setExportingId(null);
+    }
   };
 
-  // No `accept`: a raw save has any of many extensions, so the server view lists every file.
-  const server = useServerAddFiles(inputRef, {
-    multiple: false,
-    onPick: ([file]) => {
-      if (file) importSelectedFile(file);
-    },
-  });
+  const importSelectedFile = (file: File) => {
+    if (importingRef.current) return;
+    setImportSha1("");
+    setPendingImports([{ file, kind: initialImportKind(file) }]);
+  };
 
   const finishPendingImport = (completed: PendingImport) => {
     setPendingImports((current) => (current[0] === completed ? current.slice(1) : current));
@@ -491,43 +622,17 @@ const EmulatorSavesPanel = ({
           </h3>
           <p>{localizer.message("ui.saves.emulator.description")}</p>
         </div>
-        <div className="emulator-saves-actions">
-          <button
-            className="btn slim ghost"
-            disabled={!saves.some(hasExportableSave) || exportingId !== null || importing}
-            onClick={() => void exportAll()}
-            type="button"
-          >
-            <Download aria-hidden="true" /> {localizer.message("ui.saves.emulator.exportAll")}
-          </button>
-          <button
-            aria-label={localizer.message("ui.saves.emulator.refresh")}
-            className="btn slim ghost emulator-saves-refresh"
-            onClick={() => void refresh()}
-            type="button"
-          >
-            <RefreshCw aria-hidden="true" className={loading ? "spin" : undefined} />
-          </button>
-          <button className="btn slim ghost" disabled={importing} onClick={beginImport} type="button">
-            <Upload aria-hidden="true" /> {localizer.message("ui.saves.emulator.importSave")}
-          </button>
-          <input
-            accept="application/json,application/zip,.json,.zip,*/*"
-            hidden
-            disabled={importing}
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = "";
-              if (file) importSelectedFile(file);
-            }}
-            onClick={(event) => {
-              if (areAlphaToolsEnabled()) server.onClick(event);
-            }}
-            ref={inputRef}
-            type="file"
-          />
-          {server.dialog}
-        </div>
+        <EmulatorSavesActions
+          exportingId={exportingId}
+          hasExportableSaves={saves.some(hasExportableSave)}
+          hasSettings={hasSettings}
+          importing={importing}
+          loading={loading}
+          onExportAll={() => void exportAll()}
+          onExportSettings={() => void exportSettings()}
+          onImportFile={importSelectedFile}
+          onRefresh={() => void refresh()}
+        />
       </div>
       <ImportResultNotices {...importResult} />
       {error ? (
@@ -562,6 +667,7 @@ const EmulatorSavesPanel = ({
             value={pendingImport.kind}
           >
             <option value="combined">{localizer.message("ui.saves.emulator.kindCombined")}</option>
+            <option value="settings">{localizer.message("ui.saves.emulator.kindSettings")}</option>
             <option value="sram">SRAM</option>
             <option value="ps2Card">{localizer.message("ui.saves.emulator.kindPs2Card")}</option>
             <option value="state">{localizer.message("ui.saves.emulator.kindState")}</option>
@@ -581,6 +687,9 @@ const EmulatorSavesPanel = ({
             </>
           ) : null}
           <ImportSlotField disabled={importing} kind={pendingImport.kind} onChange={setImportSlot} slot={importSlot} />
+          {includesSettings ? (
+            <Notice level="info">{localizer.message("ui.saves.emulator.importIncludesSettings")}</Notice>
+          ) : null}
           {replacedSaves.length ? (
             <p className="emulator-saves-error">{replacedSaveMessage(pendingImport, replacedSaves, localizer)}</p>
           ) : null}

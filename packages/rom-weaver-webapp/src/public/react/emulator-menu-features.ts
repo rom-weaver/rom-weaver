@@ -4,6 +4,7 @@
  */
 import { padRows, type PadMenu } from "./emulator-pad-menu.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
+import { EMULATOR_ASPECT_RATIOS, type EmulatorAspectRatio } from "../../storage/browser/emulator-settings-schema.ts";
 import { EMULATOR_RECENT_SAVE_COUNTS } from "../../storage/browser/emulator-state-slots.ts";
 import type { EmulatorPlayerCommand, EmulatorPlayerState } from "./components/emulator-player-controls.ts";
 import type { PlayerMenuData, PlayerSetting } from "./components/emulator-player-menu-script.ts";
@@ -12,7 +13,16 @@ import { SLOT_SIZES, type SlotSize } from "../../storage/browser/emulator-state-
 const MENU_TABS = ["play", "states", "save", "picture", "capture", "controls", "cheats", "core"] as const;
 
 type MenuTab = (typeof MENU_TABS)[number];
+type MenuScope = "global" | "system" | "game";
 type MessageId = Parameters<Localizer["message"]>[0];
+
+const ASPECT_MESSAGES: Readonly<Record<EmulatorAspectRatio, MessageId>> = {
+  "1:1": "ui.player.aspect.1x1",
+  "16:9": "ui.player.aspect.16x9",
+  "4:3": "ui.player.aspect.4x3",
+  auto: "ui.player.aspect.auto",
+  stretch: "ui.player.aspect.stretch",
+};
 
 const TAB_MESSAGES = {
   capture: "ui.player.tab.capture",
@@ -69,6 +79,8 @@ type MenuContext = {
   toggleFullscreen: () => void;
   slotSize: SlotSize;
   setSlotSize: (size: SlotSize) => void;
+  aspectRatio: EmulatorAspectRatio;
+  setAspectRatio: (aspectRatio: EmulatorAspectRatio) => void;
   /** Undefined while save storage is off, when stored saves stay as they are. */
   savesKept: number | undefined;
   setSavesKept: (count: number) => void;
@@ -357,8 +369,21 @@ const saveRows = (context: MenuContext, settings: SettingPicker): MenuRow[] => {
 };
 
 const pictureRows = (context: MenuContext, settings: SettingPicker): MenuRow[] => {
-  const at = (label: MessageId): Placement => ({ label: context.localizer.message(label), tab: "picture" });
+  const text = context.localizer.message.bind(context.localizer);
+  const at = (label: MessageId): Placement => ({ label: text(label), tab: "picture" });
   return [
+    {
+      control: {
+        kind: "select",
+        onChange: (value) => context.setAspectRatio(value as EmulatorAspectRatio),
+        options: EMULATOR_ASPECT_RATIOS.map((ratio) => ({ label: text(ASPECT_MESSAGES[ratio]), value: ratio })),
+        value: context.aspectRatio,
+      },
+      ejsName: "Aspect ratio",
+      key: "aspectRatio",
+      label: text("ui.player.setting.aspectRatio"),
+      tab: "picture",
+    },
     ...settings.pick("shader", at("ui.player.setting.shader")),
     ...settings.pick("videoRotation", at("ui.player.setting.rotation")),
     ...settings.pick("fps", at("ui.player.setting.fps")),
@@ -457,5 +482,5 @@ const searchMenuRows = (rows: readonly MenuRow[], query: string) => {
   return rows.filter((row) => `${row.label} ${row.ejsName}`.toLocaleLowerCase().includes(wanted));
 };
 
-export type { MenuContext, MenuRow, MenuTab };
+export type { MenuContext, MenuRow, MenuScope, MenuTab };
 export { MENU_TABS, menuRows, searchMenuRows, TAB_MESSAGES };

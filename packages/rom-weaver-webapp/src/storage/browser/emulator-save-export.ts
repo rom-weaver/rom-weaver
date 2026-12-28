@@ -1,5 +1,20 @@
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import {
+  EMULATOR_SETTINGS_EXPORT_FILE_NAME,
+  EMULATOR_SETTINGS_EXPORT_FORMAT,
+  EMULATOR_SETTINGS_STANDALONE_FILE_NAME,
+  hasCustomEmulatorSettings,
+  isRecord,
+  MAX_EMULATOR_SETTINGS_IMPORT_BYTES,
+  serializeEmulatorSettingsExport,
+} from "./emulator-settings-schema.ts";
+import {
+  createEmulatorSettingsExport,
+  importEmulatorSettings,
+  parseEmulatorSettingsBlob,
+  readEmulatorSettings,
+} from "./emulator-settings.ts";
+import {
   createEmulatorSaveExport,
   hasExportableSave,
   importEmulatorSave,
@@ -40,15 +55,28 @@ const compressEmulatorSaveExport = async (source: EmulatorSaveExport): Promise<E
 
 const exportAllEmulatorSaves = async (): Promise<EmulatorSaveExport> => {
   const saves = (await listEmulatorSaves()).filter(hasExportableSave);
-  if (!saves.length) throw new Error("There are no emulator saves to export.");
+  const settingsStore = readEmulatorSettings();
+  const includeSettings = hasCustomEmulatorSettings(settingsStore);
+  if (!(saves.length || includeSettings)) throw new Error("There are no emulator saves or settings to export.");
   const sources = await Promise.all(
     saves.map(async (save) => ({
       ...createEmulatorSaveExport(await loadEmulatorSaveSlots(save), save.gameId),
       fileName: `${save.gameId}.rw-emulator-save.json`,
     })),
   );
+  if (includeSettings) {
+    sources.push({
+      blob: new Blob([serializeEmulatorSettingsExport(settingsStore)], { type: "application/json" }),
+      fileName: EMULATOR_SETTINGS_EXPORT_FILE_NAME,
+    });
+  }
   return compressSaveExports(sources, "rom-weaver-all-saves.zip");
 };
+
+const exportEmulatorSettingsFile = (): EmulatorSaveExport => ({
+  blob: new Blob([createEmulatorSettingsExport()], { type: "application/json" }),
+  fileName: EMULATOR_SETTINGS_STANDALONE_FILE_NAME,
+});
 
 const compressSaveExports = async (sources: EmulatorSaveExport[], outputName: string): Promise<EmulatorSaveExport> => {
   const { browserRuntime } = await import("../../platform/browser/workflow-runtime.ts");
@@ -76,10 +104,40 @@ const compressSaveExports = async (sources: EmulatorSaveExport[], outputName: st
 
 type EmulatorSaveBackup = { blob: Blob; name: string };
 
-/** A ZIP made on macOS holds a `._` twin of each file, which is not a save. */
-const isSaveJsonName = (name: string) => /\.json$/i.test(name) && !/(^|\/)\._[^/]*$/.test(name);
+const SETTINGS_BACKUP_NAME = /(?:^|[\\/])rom-weaver-emulator-settings\.json$/i;
+const SETTINGS_STANDALONE_NAME = /\.rw-emulator-settings(?: ?\(\d+\))?\.json$/i;
 
-/** Every save export in a ZIP: one for a single save, or one per game for Export all saves. */
+const isEmulatorSettingsFileName = (name: string): boolean => {
+  const trimmed = name.trim();
+  return SETTINGS_BACKUP_NAME.test(trimmed) || SETTINGS_STANDALONE_NAME.test(trimmed);
+};
+
+const readBackupFormat = async (blob: Blob): Promise<unknown> => {
+  try {
+    const parsed: unknown = JSON.parse(await blob.text());
+    return isRecord(parsed) ? parsed.format : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/** Whether a JSON backup is an emulator settings export, judged by its `format` field. */
+const isEmulatorSettingsBackupBlob = async (blob: Blob): Promise<boolean> => {
+  if ((await readBackupFormat(blob)) !== EMULATOR_SETTINGS_EXPORT_FORMAT) return false;
+  if (blob.size > MAX_EMULATOR_SETTINGS_IMPORT_BYTES) {
+    throw new Error("The emulator settings file is too large.");
+  }
+  return true;
+};
+
+/** Whether a backup holds emulator settings, by its file name or its JSON `format` field. */
+const isEmulatorSettingsBackup = async ({ blob, name }: EmulatorSaveBackup): Promise<boolean> =>
+  isEmulatorSettingsFileName(name) || isEmulatorSettingsBackupBlob(blob);
+
+/** A ZIP made on macOS holds a `._` twin of each file, which is not a backup. */
+const isBackupJsonName = (name: string) => /\.json$/i.test(name) && !/(^|\/)\._[^/]*$/.test(name);
+
+/** Every save or settings export in a ZIP: one for a single save, or one per game for Export all saves. */
 const extractEmulatorSaveExports = async (source: Blob): Promise<EmulatorSaveBackup[]> => {
   const { browserRuntime } = await import("../../platform/browser/workflow-runtime.ts");
   const probe = browserRuntime.compression.probe;
@@ -91,8 +149,8 @@ const extractEmulatorSaveExports = async (source: Blob): Promise<EmulatorSaveBac
     options: { interactiveSelectionEnabled: false },
     source,
   });
-  const names = probed.entries.map(getEntryName).filter(isSaveJsonName);
-  if (!names.length) throw new Error("The compressed file contains no save export JSON.");
+  const names = probed.entries.map(getEntryName).filter(isBackupJsonName);
+  if (!names.length) throw new Error("The compressed file contains no save or settings export JSON.");
 
   const backups: EmulatorSaveBackup[] = [];
   // A direct extract takes one entry at a time.
@@ -110,29 +168,40 @@ const extractEmulatorSaveExports = async (source: Blob): Promise<EmulatorSaveBac
   return backups;
 };
 
+type EmulatorSaveImportResult = { failed: string[]; imported: number; importedSettings: boolean };
+
 /** Stores each backup. One that cannot be stored does not stop the rest, but it is an error when none can. */
-const importEmulatorSaveBackups = async (
-  backups: readonly EmulatorSaveBackup[],
-): Promise<{ failed: string[]; imported: number }> => {
+const importEmulatorSaveBackups = async (backups: readonly EmulatorSaveBackup[]): Promise<EmulatorSaveImportResult> => {
   const failed: string[] = [];
+  let imported = 0;
+  let importedSettings = false;
   let firstError: unknown;
-  for (const { blob, name } of backups) {
+  for (const backup of backups) {
     try {
-      await importEmulatorSave(blob);
+      if (await isEmulatorSettingsBackup(backup)) {
+        const settings = await parseEmulatorSettingsBlob(backup.blob);
+        importEmulatorSettings(settings);
+        importedSettings = true;
+      } else {
+        await importEmulatorSave(backup.blob);
+        imported += 1;
+      }
     } catch (error) {
       firstError ??= error;
-      failed.push(name);
+      failed.push(backup.name);
     }
   }
   if (failed.length && failed.length === backups.length) throw firstError;
-  return { failed, imported: backups.length - failed.length };
+  return { failed, imported, importedSettings };
 };
 
 export {
   compressEmulatorSaveExport,
   exportAllEmulatorSaves,
+  exportEmulatorSettingsFile,
   extractEmulatorSaveExports,
   getCompressedFileName,
   importEmulatorSaveBackups,
+  isEmulatorSettingsBackup,
   type EmulatorSaveBackup,
 };

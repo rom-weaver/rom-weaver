@@ -15,6 +15,7 @@ import {
   coreReadsChd,
   emulatorBiosUrl,
   emulatorSystemZipUrl,
+  getEmulatorAspectRatioIndex,
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   getSaveFileCore,
@@ -23,7 +24,10 @@ import {
   isDolphinDirectDiscName,
   isFdsGame,
   isWiiPlatform,
+  mapLocaleToEmulatorJsLanguage,
+  resolveEmulatorAspectCss,
 } from "../../src/public/react/components/emulatorjs.ts";
+import { EMULATOR_DEFAULT_CONTROLS } from "../../src/storage/browser/emulator-settings-schema.ts";
 
 const stubAlphaTools = (setting: string | undefined) => {
   vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: setting } } });
@@ -283,6 +287,11 @@ const pageScripts = (page: string): string[] =>
 /** Runs the page's player wrapper against a stand-in player module, as the loader imports it. */
 const loadWrappedPlayer = async (cores: Record<string, string[]> = {}) => {
   const player = `export default class {
+    constructor() { this.initControlVars(); }
+    initControlVars() {
+      this.defaultControllers = { 0: { 0: { value: "x", value2: "BUTTON_2" } } };
+      return "init";
+    }
     getCores() { return ${JSON.stringify(cores)}; }
     preGetSetting(name) { return { fps: "show" }[name]; }
   }`;
@@ -306,7 +315,10 @@ const loadWrappedPlayer = async (cores: Record<string, string[]> = {}) => {
   const wrapper = (await blobs[0]?.text()) ?? "";
   const { default: Player } = await import(/* @vite-ignore */ `data:text/javascript,${encodeURIComponent(wrapper)}`);
   return new Player() as {
+    __romWeaverBuiltinControls?: Record<string, unknown>;
+    defaultControllers: Record<string, Record<string, unknown>>;
     getCores: () => Record<string, string[]>;
+    initControlVars: () => string;
     preGetSetting: (name: string) => string | undefined;
   };
 };
@@ -351,6 +363,40 @@ describe("EmulatorJS core choice", () => {
 
     expect(player.preGetSetting("webgl2Enabled")).toBe("enabled");
     expect(player.preGetSetting("fps")).toBe("show");
+  });
+
+  it("snapshots the untouched built-in controllers before user defaults merge", async () => {
+    const player = await loadWrappedPlayer();
+    player.defaultControllers = { 0: { 0: { value: "changed", value2: "BUTTON_1" } } };
+
+    expect(player.__romWeaverBuiltinControls).toEqual({ 0: { 0: { value: "x", value2: "BUTTON_2" } } });
+    const playerControls = player.defaultControllers[0];
+    if (!playerControls) throw new Error("Expected player 0 default controls");
+    playerControls[0] = { value: "mutated", value2: "BUTTON_3" };
+    expect(player.__romWeaverBuiltinControls).toEqual({ 0: { 0: { value: "x", value2: "BUTTON_2" } } });
+  });
+});
+
+describe("emulator runtime helpers", () => {
+  it("maps only the shipped locales to EmulatorJS's localization files", () => {
+    expect(mapLocaleToEmulatorJsLanguage("pt-br")).toBe("pt");
+    expect(mapLocaleToEmulatorJsLanguage("de")).toBe("de");
+    expect(mapLocaleToEmulatorJsLanguage("es")).toBe("es");
+    expect(mapLocaleToEmulatorJsLanguage("en")).toBe("en");
+    expect(mapLocaleToEmulatorJsLanguage("fr")).toBe("en");
+  });
+
+  it("resolves windowed aspect ratios and RetroArch indices", () => {
+    expect(resolveEmulatorAspectCss("nes", "auto")).toEqual({ aspectRatio: "4 / 3", stretch: false });
+    expect(resolveEmulatorAspectCss("nds", "1:1")).toEqual({ aspectRatio: "2 / 3", stretch: false });
+    expect(resolveEmulatorAspectCss("nes", "4:3")).toEqual({ aspectRatio: "4 / 3", stretch: false });
+    expect(resolveEmulatorAspectCss("nes", "16:9")).toEqual({ aspectRatio: "16 / 9", stretch: false });
+    expect(resolveEmulatorAspectCss("nes", "stretch")).toEqual({ aspectRatio: "auto", stretch: true });
+    expect(getEmulatorAspectRatioIndex("auto")).toBeUndefined();
+    expect(getEmulatorAspectRatioIndex("4:3")).toBe(0);
+    expect(getEmulatorAspectRatioIndex("16:9")).toBe(1);
+    expect(getEmulatorAspectRatioIndex("1:1")).toBe(21);
+    expect(getEmulatorAspectRatioIndex("stretch")).toBe(24);
   });
 });
 
@@ -518,62 +564,128 @@ describe("createEmulatorDocument", () => {
     expect(document).toContain(`EJS_gameID = ${identity.gameId}`);
   });
 
-  it("copies settings saved under the bare checksum to the extension-bearing key", () => {
-    const checksum = "b".repeat(40);
-    const identity = createEmulatorGameIdentity({ checksum, fileName: "Game.iso" });
-    const document = createEmulatorDocument("/data/", "blob:game", identity.gameName, "segaSaturn", {
-      gameId: identity.gameId,
-      saveId: identity.saveId,
-    });
-    const script = document.split("<script>").find((part) => part.includes("const bare ="));
-    const store = new Map([[`ejs-${identity.gameId}-saturn-${checksum}-settings`, "saved"]]);
-    const localStorage = {
-      get length() {
-        return store.size;
-      },
-      key: (index: number) => [...store.keys()][index] ?? null,
-      getItem: (key: string) => store.get(key) ?? null,
-      setItem: (key: string, value: string) => void store.set(key, value),
-    };
-    runInNewContext(script?.split("</script>")[0] ?? "", { console, localStorage });
-    expect(store.get(`ejs-${identity.gameId}-saturn-${checksum}.iso-settings`)).toBe("saved");
-    expect(store.get(`ejs-${identity.gameId}-saturn-${checksum}-settings`)).toBe("saved");
+  it("leaves legacy localStorage migration to the app's settings store", () => {
+    const document = createEmulatorDocument("/data/", "blob:game", "game.iso", "segaSaturn");
+
+    expect(document).toContain("EJS_disableLocalStorage = true");
+    expect(document).not.toContain("const bare =");
+    expect(document).not.toContain("const hidden = [");
   });
 
-  it.each([
-    ["copies legacy BIN settings without bare settings", "psx", "legacy", null, null, "legacy"],
-    ["prefers legacy BIN settings", "psx", "legacy", "bare", null, "legacy"],
-    ["falls back to bare settings", "psx", null, "bare", null, "bare"],
-    ["keeps existing ZIP settings", "psx", "legacy", "bare", "current", "current"],
-    ["copies BIN settings for a Saturn disc that now loads as a ZIP", "segaSaturn", "legacy", null, null, "legacy"],
-    ["does not copy BIN settings for another core", "segaMD", "legacy", null, null, undefined],
-    ["retains bare migration for another core", "segaMD", "legacy", "bare", null, "bare"],
-  ] as const)("%s", (_label, core, legacy, bare, current, expected) => {
-    const checksum = "c".repeat(40);
-    const identity = createEmulatorGameIdentity({ checksum, fileName: "Game.zip" });
-    const document = createEmulatorDocument("/data/", "blob:game", identity.gameName, core, {
-      gameId: identity.gameId,
-      saveId: identity.saveId,
-    });
-    const prefix = `ejs-${identity.gameId}-${core}-${checksum}`;
-    const store = new Map<string, string>();
-    if (bare !== null) store.set(`${prefix}-settings`, bare);
-    if (legacy !== null) store.set(`${prefix}.bin-settings`, legacy);
-    if (current !== null) store.set(`${prefix}.zip-settings`, current);
-    const original = new Map(store);
-    const localStorage = {
-      get length() {
-        return store.size;
+  it("passes resolved options, controls, theme, locale and aspect ratio into the player", () => {
+    const document = createEmulatorDocument("/data/", "blob:game", "game.nes", "nes", {
+      aspectRatio: "16:9",
+      backgroundColor: "#ece9e1",
+      backgroundInk: "#1a1d22",
+      cheats: [{ checked: true, code: "AAAA", desc: "Lives" }],
+      color: "#747bfa",
+      colorInk: "#0b1030",
+      controlScheme: "nes",
+      defaultControls: { 0: { 0: { gamepad: "BUTTON_1", keyCode: 65 } } },
+      defaultOptions: {
+        "ff-ratio": "2.0",
+        ejs_threads: "disabled",
+        fps: "show",
+        webgl2Enabled: "disabled",
+        yabause_addon_cartridge: "none",
       },
-      key: (index: number) => [...store.keys()][index] ?? null,
-      getItem: (key: string) => store.get(key) ?? null,
-      setItem: (key: string, value: string) => void store.set(key, value),
-    };
-    const script = document.split("<script>").find((part) => part.includes("const bare ="));
+      language: "pt-br",
+      muted: true,
+      volume: 0.25,
+    });
+
+    expect(document).toContain('<html lang="pt">');
+    expect(document).toContain('EJS_language = "pt"');
+    expect(document).toContain('EJS_color = "#747bfa"');
+    expect(document).toContain('EJS_backgroundColor = "#ece9e1"');
+    expect(document).toContain('EJS_controlScheme = "nes"');
+    expect(document).toContain("EJS_volume = 0.25");
+    expect(document).toContain("EJS_retroarchOpts = { aspect_ratio_index: 1 }");
+    expect(document).toContain('EJS_defaultControls = {"0":{"0":{"value":65,"value2":"BUTTON_1"}}}');
+    expect(document).toContain(
+      '"save-state-location":"browser","ff-ratio":"2.0","fps":"show","yabause_addon_cartridge":"none"',
+    );
+    expect(document).toContain('"webgl2Enabled":"enabled","ejs_threads":"enabled"');
+    expect(document).toContain("#game .ejs_start_button{color:#0b1030!important}");
+    expect(document).toContain("#game,#game .ejs_loading_text{color:#1a1d22}");
+    expect(document).toContain("rgba(var(--ejs-primary-color), 1)");
+    expect(document).not.toContain("EJS_disableAutoLang");
+  });
+
+  it("omits RetroArch aspect options for PS2 and automatic aspect ratios", () => {
+    expect(
+      createEmulatorDocument("/data/", "blob:game", "game.iso", "tabstationtoo", { aspectRatio: "16:9" }),
+    ).not.toContain("EJS_retroarchOpts");
+    expect(createEmulatorDocument("/data/", "blob:game", "game.nes", "nes", { aspectRatio: "auto" })).not.toContain(
+      "EJS_retroarchOpts",
+    );
+  });
+
+  it("keeps the headless boot check isolated from every user setting", () => {
+    const document = createEmulatorDocument("/data/", "blob:game", "game.nes", "nes", {
+      aspectRatio: "16:9",
+      backgroundColor: "#ece9e1",
+      backgroundInk: "#1a1d22",
+      cheats: [{ checked: true, code: "AAAA", desc: "Lives" }],
+      color: "#747bfa",
+      colorInk: "#0b1030",
+      controlScheme: "nes",
+      defaultControls: EMULATOR_DEFAULT_CONTROLS,
+      defaultOptions: { fps: "show", yabause_addon_cartridge: "none" },
+      headless: true,
+      language: "de",
+      muted: true,
+      volume: 0.25,
+    });
+
+    expect(document).toContain("EJS_disableLocalStorage = true");
+    expect(document).toContain("EJS_volume = 0");
+    expect(document).toContain("EJS_noAutoFocus = true");
+    expect(document).toContain("EJS_startOnLoaded = true");
+    expect(document).not.toContain("EJS_defaultControls");
+    expect(document).not.toContain("EJS_controlScheme");
+    expect(document).not.toContain("EJS_color");
+    expect(document).not.toContain("EJS_backgroundColor");
+    expect(document).not.toContain("EJS_language");
+    expect(document).not.toContain("EJS_retroarchOpts");
+    expect(document).not.toContain("__romWeaverSettingsHooked");
+    expect(document).not.toContain("color:#0b1030");
+    expect(document).not.toContain('"fps":"show"');
+  });
+
+  it("restores cheats and mute in the interactive loadSettings hook", () => {
+    const document = createEmulatorDocument("/data/", "blob:game", "game.nes", "nes", {
+      cheats: [{ checked: true, code: "BBBB", desc: "Lives" }],
+      muted: true,
+    });
+    const script = pageScripts(document).find((part) => part.includes("savedCheats"));
     expect(script).toBeDefined();
-    runInNewContext(script?.split("</script>")[0] ?? "", { console, localStorage });
-    expect(store.get(`${prefix}.zip-settings`)).toBe(expected);
-    for (const [key, value] of original) expect(store.get(key)).toBe(value);
+    const cheatChanged = vi.fn();
+    const setVolume = vi.fn();
+    const emulator = {
+      cheatChanged,
+      cheats: [{ checked: false, code: "AAAA", desc: "Built in", is_permanent: true }] as Record<string, unknown>[],
+      loadSettings: vi.fn(),
+      muted: false,
+      setVolume,
+    };
+    const window: {
+      EJS_emulator?: typeof emulator;
+      addEventListener: () => void;
+      parent: Record<string, never>;
+    } = { addEventListener: () => undefined, parent: {} };
+    runInNewContext(script ?? "", { console, window });
+    window.EJS_emulator = emulator;
+
+    emulator.loadSettings();
+
+    expect(emulator).toMatchObject({ muted: true, settingsLoaded: true });
+    expect(setVolume).toHaveBeenCalledWith(0);
+    expect(emulator.cheats).toEqual([
+      { checked: false, code: "AAAA", desc: "Built in", is_permanent: true },
+      { checked: true, code: "BBBB", desc: "Lives" },
+    ]);
+    expect(cheatChanged).toHaveBeenCalledWith(true, "BBBB", 1);
   });
 
   it.each([
@@ -599,10 +711,10 @@ describe("createEmulatorDocument", () => {
 
     expect(document).toContain("EJS_DEBUG_XX = false");
     expect(document).toContain("EJS_threads = true");
-    expect(document).toContain("webgl2Enabled: 'enabled'");
-    expect(document).toContain("ejs_threads: 'enabled'");
+    expect(document).toContain('"webgl2Enabled":"enabled"');
+    expect(document).toContain('"ejs_threads":"enabled"');
     expect(document).toContain("EJS_hideSettings = ['ejs_threads', 'webgl2Enabled']");
-    expect(document).toContain("EJS_disableLocalStorage = false");
+    expect(document).toContain("EJS_disableLocalStorage = true");
     expect(document).toContain("EJS_cacheConfig = { enabled: false }");
     expect(document).toContain("EJS_onSaveState");
     expect(document).toContain("EJS_onSaveSave");
@@ -737,37 +849,6 @@ describe("createEmulatorDocument", () => {
     expect(document).not.toContain("__romWeaverEmulatorAudio");
     expect(document).not.toContain("const hidden = [");
     expect(document.indexOf("host.romWeaverAudioContext")).toBeLessThan(document.indexOf("loader.js"));
-  });
-
-  it("clears both hidden settings before the loader runs", () => {
-    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes");
-
-    expect(document).toContain("const hidden = ['ejs_threads', 'webgl2Enabled'];");
-    expect(document).toContain("for (const name of stale) delete stored.settings[name];");
-    expect(document.indexOf("const hidden = [")).toBeLessThan(document.indexOf("loader.js"));
-  });
-
-  it("drops only a saved core that is not shipped", () => {
-    const page = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.sms", "segaMS");
-    const script = pageScripts(page).find((body) => body.includes("const hidden = ["));
-    const saved = new Map([
-      ["ejs-1-segaMS-a-settings", JSON.stringify({ settings: { fps: "show", retroarch_core: "nestopia" } })],
-      ["ejs-2-segaMS-b-settings", JSON.stringify({ settings: { retroarch_core: "picodrive" } })],
-    ]);
-    const localStorage = {
-      getItem: (key: string) => saved.get(key) ?? null,
-      key: (index: number) => [...saved.keys()][index] ?? null,
-      get length() {
-        return saved.size;
-      },
-      setItem: (key: string, value: string) => saved.set(key, value),
-    };
-    runInNewContext(script ?? "", { console, localStorage });
-
-    expect([...saved.values()].map((value) => JSON.parse(value).settings)).toEqual([
-      { fps: "show" },
-      { retroarch_core: "picodrive" },
-    ]);
   });
 
   it("names every EmulatorJS bar button from its own text", () => {
@@ -1101,11 +1182,20 @@ describe("createEmulatorDocument", () => {
     ]);
   });
 
-  it("writes the default core options on a game's first launch", () => {
+  it("writes only genuine core options on a game's first launch", () => {
     const script = readPrepareScript("game.iso", "segaSaturn");
     let saved = "";
     class FakeEmulatorJS {
-      config = { defaultOptions: { ejs_threads: "disabled", yabause_addon_cartridge: "4M_ram" } };
+      config = {
+        defaultOptions: {
+          ejs_threads: "disabled",
+          fps: "show",
+          shader: "crt-beam",
+          webgl2Enabled: "enabled",
+          yabause_addon_cartridge: "4M_ram",
+          yabause_empty: "",
+        },
+      };
       getCoreSettings() {
         return saved;
       }
@@ -1115,9 +1205,9 @@ describe("createEmulatorDocument", () => {
     const emulator = new FakeEmulatorJS();
     window.EJS_emulator = emulator;
 
-    expect(emulator.getCoreSettings()).toBe('ejs_threads = "disabled"\nyabause_addon_cartridge = "4M_ram"\n');
-    saved = 'yabause_addon_cartridge = "none"\n';
-    expect(emulator.getCoreSettings()).toBe(saved);
+    expect(emulator.getCoreSettings()).toBe('yabause_addon_cartridge = "4M_ram"\n');
+    saved = 'yabause_addon_cartridge = "none"\ncontroller-port-device-p1 = "1"\n';
+    expect(emulator.getCoreSettings()).toBe('yabause_addon_cartridge = "none"\n');
   });
 
   const readGameFileScript = (gameUrl: string, gameName: string, core: string) => {

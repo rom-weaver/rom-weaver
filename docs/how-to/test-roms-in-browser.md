@@ -27,6 +27,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 - [Load a ROM](#load-a-rom)
 - [Play a weave](#play-a-weave)
 - [Use the on-screen pad](#use-the-on-screen-pad)
+- [Change emulator settings](#change-emulator-settings)
 - [Test an Apply result](#test-an-apply-result)
 - [Check that an Apply result boots](#check-that-an-apply-result-boots)
 - [Play with an MSU-1 audio pack](#play-with-an-msu-1-audio-pack)
@@ -133,6 +134,14 @@ The same section of the menu has these choices:
 - **Button size**, **Opacity**, **Show keys on the pad**, and **Left-handed layout**.
 
 A PlayStation game starts with a digital pad, so the pad has no sticks. To get them, choose an analog controller for port 1 under **Controller Port Devices** in the same section.
+
+## Change emulator settings
+
+The player uses your rom-weaver **Theme**, **Accent**, **Language**, and **Emulator** settings automatically. To edit every scope without starting a game, open **Settings**, then **Emulator**, as described in [Change preferences](browser-settings.md#change-preferences).
+
+In a game, open **Menu** to change settings. **Save changes for** chooses the scope: **All games**, the current system, or **This game**. General settings, such as **Screen filter**, **Aspect ratio**, **Rewind**, fast-forward, and controls, default to **All games**. **Core options** and **Cheats** default to **This game**, keyed by the ROM's SHA-1; **Volume** and **Mute** apply to all games.
+
+Under **Picture**, set **Aspect ratio** to **Automatic (core default)**, **4:3**, **16:9**, **1:1 (square pixels)**, or **Stretch to fill**. A new aspect ratio takes effect after you select **Restart to apply** in the notice that appears. The same notice appears when you change **Rewind** under **Play**.
 
 ## Test an Apply result
 
@@ -304,7 +313,9 @@ Restore the save in a browser that has the same ROM:
 
 **Saves & storage** also accepts the older uncompressed JSON export.
 
-To back up every game, select **Export all saves** in **Saves & storage**. Keep the downloaded ZIP separately from browser data. It contains one JSON backup per game. Import the ZIP to restore every save in it; the page says how many were imported.
+To back up every game, select **Export saves & settings** (or **Export all saves** when there are no custom emulator settings) in **Saves & storage**. Keep the downloaded ZIP separately from browser data. It contains one JSON backup per game, and includes your custom emulator settings, controls, per-system and per-game overrides, and cheats. Import the ZIP to restore every save and setting in it; the page says how many were imported.
+
+**Export settings** becomes available once you have changed an emulator setting and exports your emulator settings on their own as a `.rw-emulator-settings.json` file. You can import it with **Import save**, or drop it onto any page.
 
 A game that holds only the place from **Stop** shows as **Where you stopped**. It has no backup.
 

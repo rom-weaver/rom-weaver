@@ -3,7 +3,24 @@
  * `player-state`, so EmulatorJS's own hotkeys, gamepads and menus keep the app's bar correct.
  */
 
+import type { EmulatorCheatEntry, EmulatorControlsMap } from "../../../storage/browser/emulator-settings-schema.ts";
 import { PLAYER_MENU_SCRIPT } from "./emulator-player-menu-script.ts";
+
+type EmulatorSettingsOptionChange = { kind: "option"; name: string; value: string };
+type EmulatorSettingsAudioChange = { kind: "audio"; volume: number; muted: boolean };
+type EmulatorSettingsControlsChange = { kind: "controls"; controls: EmulatorControlsMap; reset?: boolean };
+type EmulatorSettingsCheatsChange = { kind: "cheats"; cheats: EmulatorCheatEntry[] };
+type EmulatorSettingsChange =
+  | EmulatorSettingsOptionChange
+  | EmulatorSettingsAudioChange
+  | EmulatorSettingsControlsChange
+  | EmulatorSettingsCheatsChange;
+type EmulatorSettingsSync = {
+  options?: Record<string, string>;
+  volume?: number;
+  muted?: boolean;
+  controls?: EmulatorControlsMap;
+};
 
 /** What the frame reports about its running game. */
 type EmulatorPlayerState = {
@@ -57,6 +74,7 @@ type EmulatorPlayerCommand =
   | "bind-cancel"
   | "bind-clear"
   | "bind-reset"
+  | "bind-reset-to"
   | "bind-clear-all"
   | "autofire"
   | "gamepad"
@@ -64,7 +82,8 @@ type EmulatorPlayerCommand =
   | "cheat-toggle"
   | "cheat-remove"
   | "pad-input"
-  | "pad-watch";
+  | "pad-watch"
+  | "sync-settings";
 
 /**
  * The app draws every menu and the on-screen pad, so EmulatorJS's own are hidden. The class is set only once a game
@@ -133,6 +152,11 @@ const createPlayerControlsScript = ({
         const post = (kind, extra) => window.parent.postMessage({ source: channel, kind, gameId, ...extra }, "*");
         let emulator = null;
         let lastState = "";
+        let lastMenu = "";
+        let lastControls = "";
+        let lastAudio = "";
+        let suppressSettings = false;
+        const lastOptions = {};
         let quickLoadFromMemory = null;
         let recorder = null;
         // Whether the app's pad wants to hear what the keyboard and a gamepad press, and what they hold.
@@ -142,9 +166,86 @@ const createPlayerControlsScript = ({
         let simulate = null;
         // Set while the app's menu is open: whether the game was running, and the picture it showed.
         let menuSession = null;
-        let lastMenu = "";
+        const serializeControls = () => {
+          const controls = {};
+          const source = (emulator && emulator.controls) || {};
+          for (const player of Object.keys(source)) {
+            const buttons = source[player] || {};
+            const nextPlayer = {};
+            for (const id of Object.keys(buttons)) {
+              const binding = buttons[id] || {};
+              let keyCode = typeof binding.value === "number" ? binding.value : Number(binding.value);
+              if (!Number.isFinite(keyCode) && typeof binding.value === "string" && emulator &&
+                  typeof emulator.keyLookup === "function") {
+                keyCode = Number(emulator.keyLookup(binding.value));
+              }
+              if (!Number.isFinite(keyCode)) keyCode = 0;
+              const next = { keyCode };
+              if (binding.value2 !== undefined && binding.value2 !== null && binding.value2 !== "") {
+                next.gamepad = String(binding.value2);
+              }
+              if (binding.autofire === true) next.autofire = true;
+              nextPlayer[id] = next;
+            }
+            if (Object.keys(nextPlayer).length) controls[player] = nextPlayer;
+          }
+          return controls;
+        };
+        const serializeCheats = () => {
+          const cheats = [];
+          const source = (emulator && emulator.cheats) || [];
+          for (const cheat of source) {
+            if (!cheat || cheat.is_permanent) continue;
+            cheats.push({ desc: String(cheat.desc), code: String(cheat.code), checked: cheat.checked === true });
+          }
+          return cheats;
+        };
+        const postSettings = (change) => {
+          if (!emulator || emulator.started !== true) return;
+          post("settings-changed", { change });
+        };
+        const postOption = (name, value) => {
+          if (lastOptions[name] === value) return;
+          lastOptions[name] = value;
+          postSettings({ kind: "option", name, value });
+        };
+        const postAudio = () => {
+          if (!emulator || emulator.started !== true) return;
+          const change = {
+            kind: "audio",
+            muted: !!emulator.muted,
+            volume: typeof emulator.volume === "number" ? emulator.volume : 0,
+          };
+          const serialized = JSON.stringify(change);
+          if (serialized === lastAudio) return;
+          lastAudio = serialized;
+          postSettings(change);
+        };
+        const postControls = (reset) => {
+          if (!emulator || emulator.started !== true) return;
+          const controls = serializeControls();
+          const serialized = JSON.stringify(controls);
+          if (!reset && serialized === lastControls) return;
+          lastControls = serialized;
+          postSettings(reset ? { kind: "controls", controls, reset: true } : { kind: "controls", controls });
+        };
+        const postCheats = () => postSettings({ kind: "cheats", cheats: serializeCheats() });
+        const keepMuted = () => {
+          if (!emulator || !emulator.muted) return;
+          const al = emulator.Module && emulator.Module.AL;
+          const sources = al && al.currentCtx && al.currentCtx.sources;
+          if (!sources) return;
+          for (const key in sources) {
+            const source = sources[key];
+            if (source && source.gain && source.gain.gain) source.gain.gain.value = 0;
+          }
+        };
 ${PLAYER_MENU_SCRIPT}
-        const menu = createPlayerMenu(() => emulator, { showSaveInterval: ${showSaveInterval} });
+        const menu = createPlayerMenu(() => emulator, {
+          showSaveInterval: ${showSaveInterval},
+          onControlsChanged: (reset) => postControls(!!reset),
+          onCheatsChanged: () => postCheats(),
+        });
         const reportMenu = (force) => {
           try {
             const data = menu.read();
@@ -405,6 +506,29 @@ ${PLAYER_MENU_SCRIPT}
             watchPad = !!value;
             lit.clear();
           },
+          "sync-settings": (patch) => {
+            if (!patch || typeof patch !== "object") return;
+            if (patch.options) {
+              for (const name of Object.keys(patch.options)) {
+                const value = patch.options[name];
+                if (typeof value === "string" && emulator.frontend &&
+                    typeof emulator.frontend.changeSettingOption === "function") {
+                  emulator.frontend.changeSettingOption(name, value, true);
+                }
+              }
+            }
+            if (typeof patch.volume === "number" || typeof patch.muted === "boolean") {
+              if (typeof patch.volume === "number") emulator.volume = patch.volume;
+              const muted = typeof patch.muted === "boolean" ? patch.muted : !!emulator.muted;
+              emulator.muted = muted;
+              if (typeof emulator.setVolume === "function") emulator.setVolume(muted ? 0 : emulator.volume);
+              window.__romWeaverMuted = !!emulator.muted;
+            }
+            if (patch.controls && menu.commands["bind-reset-to"]) {
+              menu.commands["bind-reset-to"](patch.controls);
+              lastControls = JSON.stringify(serializeControls());
+            }
+          },
           ...menu.commands,
         };
         window.addEventListener("message", async (event) => {
@@ -419,7 +543,14 @@ ${PLAYER_MENU_SCRIPT}
               return;
             }
             if (message.kind !== "player-command" || !Object.hasOwn(commands, message.command)) return;
-            await commands[message.command](message.value);
+            const silent = message.command === "sync-settings" || message.command === "bind-reset-to";
+            if (silent) suppressSettings = true;
+            try {
+              await commands[message.command](message.value);
+            } finally {
+              if (silent) suppressSettings = false;
+            }
+            if (message.command === "bind-reset-to") lastControls = JSON.stringify(serializeControls());
             // A moving stick sends many of these, and they change nothing that is reported.
             if (message.command === "pad-input") return;
             // EmulatorJS hears keys only on its own element, so a press on the app's bar hands focus back.
@@ -434,6 +565,34 @@ ${PLAYER_MENU_SCRIPT}
           const manager = player && player.gameManager;
           if (!manager || typeof manager.getDiskCount !== "function") return;
           emulator = player;
+          lastControls = JSON.stringify(serializeControls());
+          const frontend = player.frontend;
+          if (frontend && typeof frontend.changeSettingOption === "function") {
+            const changeSettingOption = frontend.changeSettingOption;
+            frontend.changeSettingOption = function (name, value, isDefault) {
+              const result = changeSettingOption.apply(this, arguments);
+              if (isDefault !== true && !suppressSettings) postOption(name, String(value));
+              return result;
+            };
+          }
+          if (frontend && typeof frontend.clearRemapTarget === "function") {
+            const clearRemapTarget = frontend.clearRemapTarget;
+            frontend.clearRemapTarget = function () {
+              const wasRemapping = typeof frontend.isRemapping === "function" && frontend.isRemapping();
+              const result = clearRemapTarget.apply(this, arguments);
+              if (wasRemapping && !suppressSettings) postControls(false);
+              return result;
+            };
+          }
+          if (typeof player.setVolume === "function") {
+            const setVolume = player.setVolume;
+            player.setVolume = function () {
+              const result = setVolume.apply(this, arguments);
+              window.__romWeaverMuted = !!player.muted;
+              if (!suppressSettings) postAudio();
+              return result;
+            };
+          }
           document.documentElement.classList.add("rw-native-controls");
           window.addEventListener("pointermove", reportActivity, true);
           // EmulatorJS has no option that turns its right-click menu off, so the press stops before it gets there.
@@ -475,13 +634,15 @@ ${PLAYER_MENU_SCRIPT}
             };
           }
           setInterval(() => {
+            keepMuted();
             report();
             // A gamepad press ends a binding in the frame, with no command from the app.
             if (menuSession) reportMenu();
           }, 500);
+          keepMuted();
           report(true);
         };
       })();`;
 
-export type { EmulatorPlayerCommand, EmulatorPlayerState };
+export type { EmulatorPlayerCommand, EmulatorPlayerState, EmulatorSettingsChange, EmulatorSettingsSync };
 export { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, createPlayerControlsScript };

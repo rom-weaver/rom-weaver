@@ -1,3 +1,5 @@
+import type { EmulatorAspectRatio } from "../../../storage/browser/emulator-settings-schema.ts";
+
 /** TabStationToo: PCSX2 in WebAssembly, packed as an EmulatorJS core by rom-weaver/TabStationToo. */
 const PS2_CORE = "tabstationtoo";
 
@@ -153,6 +155,45 @@ const DEFAULT_ASPECT_RATIO = "4 / 3";
 
 const getEmulatorJsAspectRatio = (core?: string): string =>
   (core ? CORE_ASPECT_RATIOS[core] : undefined) ?? DEFAULT_ASPECT_RATIO;
+
+const ASPECT_RATIO_CSS: Readonly<Record<"4:3" | "16:9", string>> = {
+  "16:9": "16 / 9",
+  "4:3": "4 / 3",
+};
+
+const ASPECT_RATIO_INDEX: Readonly<Record<Exclude<EmulatorAspectRatio, "auto">, number>> = {
+  "1:1": 21,
+  "16:9": 1,
+  "4:3": 0,
+  stretch: 24,
+};
+
+/**
+ * The windowed frame's CSS aspect ratio and whether it stretches. Square-pixel 1:1
+ * uses the core's display ratio, matching RetroArch's 1:1 PAR handling.
+ */
+const resolveEmulatorAspectCss = (
+  core: string | undefined,
+  aspectRatio: EmulatorAspectRatio,
+): { aspectRatio: string; stretch: boolean } => {
+  if (aspectRatio === "stretch") return { aspectRatio: "auto", stretch: true };
+  if (aspectRatio === "auto" || aspectRatio === "1:1") {
+    return { aspectRatio: getEmulatorJsAspectRatio(core), stretch: false };
+  }
+  return { aspectRatio: ASPECT_RATIO_CSS[aspectRatio], stretch: false };
+};
+
+/** RetroArch's `aspect_ratio_index` for a resolved setting, unset for the core's own ratio. */
+const getEmulatorAspectRatioIndex = (aspectRatio: EmulatorAspectRatio): number | undefined =>
+  aspectRatio === "auto" ? undefined : ASPECT_RATIO_INDEX[aspectRatio];
+
+/** EmulatorJS loads its own two-letter localizations; map only the shipped rom-weaver locales. */
+const mapLocaleToEmulatorJsLanguage = (locale: string): string => {
+  const normalized = locale.trim().toLowerCase();
+  if (normalized === "pt-br" || normalized === "pt") return "pt";
+  if (normalized === "en" || normalized === "de" || normalized === "es") return normalized;
+  return "en";
+};
 
 /**
  * The vendored cores that read a CHD themselves, taken from each core's
@@ -434,6 +475,7 @@ export {
   emulatorSystemZipUrl,
   fdsStartOf,
   getBetaSystem,
+  getEmulatorAspectRatioIndex,
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   getSaveFileCore,
@@ -446,5 +488,7 @@ export {
   isPs2CardName,
   isPs2SaveName,
   isWiiPlatform,
+  mapLocaleToEmulatorJsLanguage,
   prefetchEmulatorAssets,
+  resolveEmulatorAspectCss,
 };

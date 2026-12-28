@@ -1,15 +1,22 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { EmulatorStateSlot } from "../../storage/browser/emulator-saves.ts";
+import {
+  EMULATOR_SYSTEMS,
+  type EmulatorAspectRatio,
+  type EmulatorSettingsScope,
+  type ResolvedEmulatorSettings,
+} from "../../storage/browser/emulator-settings-schema.ts";
+import { setEmulatorAspectRatio } from "../../storage/browser/emulator-settings.ts";
 import type { EmulatorPlayerCommand, EmulatorPlayerState } from "./components/emulator-player-controls.ts";
 import type { PlayerMenuData } from "./components/emulator-player-menu-script.ts";
 import { coreKeepsSaveList } from "./components/emulatorjs.ts";
 import { CheatsEditor, ControlsEditor } from "./emulator-menu-controls.tsx";
-import { type MenuContext, MENU_TABS, menuRows, type MenuTab } from "./emulator-menu-features.ts";
+import { type MenuContext, MENU_TABS, menuRows, type MenuScope, type MenuTab } from "./emulator-menu-features.ts";
 import { MenuSaves } from "./emulator-menu-saves.tsx";
 import { MenuStates, type StopPlace } from "./emulator-menu-states.tsx";
 import type { PlayerStateActions } from "./emulator-player-actions.ts";
 import { EmulatorPlayerMenu } from "./emulator-player-menu.tsx";
-import { padSystem } from "./emulator-pad-layouts.ts";
+import { padSystem, type PadSystem } from "./emulator-pad-layouts.ts";
 import { changePadPreferences, usePadPreferences } from "./emulator-pad-preferences.ts";
 import { usePlayerPreferences } from "./emulator-player-preferences.ts";
 import { usePlayerSaves } from "./emulator-player-saves.ts";
@@ -18,8 +25,12 @@ import { useUiLocalizer } from "./settings-context.tsx";
 /** What the menu needs of the loaded game, beyond what its player reports. */
 type MenuGame = {
   saveId: string;
+  /** The ROM's SHA-1, which keys per-game settings even when the save ID is shared. */
+  checksum: string;
   fileName: string;
   core: string;
+  /** The aspect ratio the running player launched with; changing it needs a restart. */
+  launchedAspectRatio: EmulatorAspectRatio;
   /** A Wii disc, which plays on the same core as a GameCube disc. */
   wii?: boolean;
   /** Where this game's stop state is stored. */
@@ -58,6 +69,15 @@ type PlayerMenuPanelProps = {
   /** Held by the bar, so it outlives a closed menu. */
   pending: ReturnType<typeof usePendingRestart>;
   onFailed: (reason: unknown) => void;
+  emulatorSettings: ResolvedEmulatorSettings;
+  menuScope: MenuScope;
+  onMenuScopeChange: (scope: MenuScope, explicit?: boolean) => void;
+};
+
+const scopeToSettingsScope = (scope: MenuScope, system: PadSystem, checksum: string): EmulatorSettingsScope => {
+  if (scope === "global") return { kind: "global" };
+  if (scope === "system") return { kind: "system", system };
+  return { kind: "game", sha1: checksum };
 };
 
 /**
@@ -69,7 +89,10 @@ const usePendingRestart = ({
   send,
   onBeforeRestartPlayer,
   onRestartPlayer,
-}: Pick<PlayerMenuPanelProps, "player" | "send" | "onBeforeRestartPlayer" | "onRestartPlayer">) => {
+  settingsRestartNeeded = false,
+}: Pick<PlayerMenuPanelProps, "player" | "send" | "onBeforeRestartPlayer" | "onRestartPlayer"> & {
+  settingsRestartNeeded?: boolean;
+}) => {
   const [wantedRewind, setWantedRewind] = useState<boolean>();
   const [changed, setChanged] = useState(false);
   const holdingRef = useRef(false);
@@ -91,7 +114,7 @@ const usePendingRestart = ({
       onBeforeRestartPlayer();
       onRestartPlayer();
     },
-    restartNeeded: changed || rewind !== (player?.rewind === true),
+    restartNeeded: changed || rewind !== (player?.rewind === true) || settingsRestartNeeded,
     rewind,
     setRewind: (on: boolean) => {
       setWantedRewind(on);
@@ -103,14 +126,22 @@ const usePendingRestart = ({
 const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
   const { game, tab, onClose, data, player, send, actions, stopped, storageEnabled, pending } = props;
   const { isRunning } = props;
+  const { emulatorSettings, menuScope, onMenuScopeChange } = props;
   const localizer = useUiLocalizer();
   const { preferences, change } = usePlayerPreferences();
   const padPreferences = usePadPreferences();
   const saves = usePlayerSaves({ ...game, onFailed: props.onFailed });
   const hasList = coreKeepsSaveList(game.core);
   const { sram } = saves;
+  const system = padSystem(game.core, game.wii);
+  const meta = { core: game.core, label: game.fileName, system };
+  const systemLabel = EMULATOR_SYSTEMS.find((entry) => entry.system === system)?.label ?? game.core.toUpperCase();
+  useEffect(() => {
+    onMenuScopeChange(tab === "core" || tab === "cheats" ? "game" : "global", false);
+  }, [onMenuScopeChange, tab]);
 
   const context: MenuContext = {
+    aspectRatio: emulatorSettings.aspectRatio,
     changeSetting: pending.changeSetting,
     data,
     exportSave: sram && (() => saves.exportBytes(sram)),
@@ -138,6 +169,9 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
     rewind: pending.rewind,
     savesKept: storageEnabled ? preferences.savesKept : undefined,
     send,
+    setAspectRatio: (aspectRatio) => {
+      setEmulatorAspectRatio(scopeToSettingsScope(menuScope, system, game.checksum), aspectRatio, meta);
+    },
     setRewind: pending.setRewind,
     setSavesKept: (savesKept) => {
       change({ savesKept });
@@ -224,6 +258,11 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
       onTabChange={props.onTabChange}
       restartNeeded={pending.restartNeeded}
       rows={menuRows(context)}
+      scope={{
+        onChange: (value) => onMenuScopeChange(value, true),
+        systemLabel,
+        value: menuScope,
+      }}
       sections={sections}
       stopped={stopped}
       tab={tab}

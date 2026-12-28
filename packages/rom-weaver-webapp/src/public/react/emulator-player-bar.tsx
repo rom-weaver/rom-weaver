@@ -2,14 +2,38 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, typ
 import { createPortal } from "react-dom";
 import { listEmulatorStateSlots, type EmulatorStateSlot } from "../../storage/browser/emulator-saves.ts";
 import { EMULATOR_STATES_CHANGED_EVENT } from "../../storage/browser/emulator-state-slots.ts";
-import type { EmulatorPlayerCommand, EmulatorPlayerState } from "./components/emulator-player-controls.ts";
+import {
+  isEmulatorUiOptionKey,
+  resolveEmulatorSettings,
+  resolveInheritedControls,
+  type CachedCoreOption,
+  type EmulatorSettingsScope,
+  type EmulatorSettingsStore,
+  type ResolvedEmulatorSettings,
+} from "../../storage/browser/emulator-settings-schema.ts";
+import {
+  readEmulatorSettings,
+  replaceEmulatorControls,
+  saveCoreOptionsCatalog,
+  setEmulatorAudio,
+  setEmulatorGameCheats,
+  setEmulatorOption,
+  useEmulatorSettings,
+} from "../../storage/browser/emulator-settings.ts";
+import type {
+  EmulatorPlayerCommand,
+  EmulatorPlayerState,
+  EmulatorSettingsChange,
+  EmulatorSettingsSync,
+} from "./components/emulator-player-controls.ts";
 import type { PlayerMenuData } from "./components/emulator-player-menu-script.ts";
 import { useBarFit } from "./emulator-bar-fit.ts";
 import { useFullscreenIdle } from "./emulator-fullscreen-idle.ts";
 import { downloadBytes, getFileStem } from "./emulator-download.ts";
+import type { MenuScope } from "./emulator-menu-features.ts";
 import { nextStateSlot, usePlayerStateActions } from "./emulator-player-actions.ts";
 import { EmulatorPad } from "./emulator-pad.tsx";
-import { padSystem, VB_RIGHT_DPAD_REMAP } from "./emulator-pad-layouts.ts";
+import { padSystem, VB_RIGHT_DPAD_REMAP, type PadSystem } from "./emulator-pad-layouts.ts";
 import { changePadPreferences, padShown, usePadPreferences } from "./emulator-pad-preferences.ts";
 import { BarButton, barButtons, type BarActions, type MenuOpener } from "./emulator-player-buttons.tsx";
 import { type MenuGame, PlayerMenuPanel, usePendingRestart } from "./emulator-player-menu-panel.tsx";
@@ -25,8 +49,60 @@ type FrameMessage = {
   data?: Uint8Array;
   format?: string;
   menu?: PlayerMenuData;
+  change?: EmulatorSettingsChange;
   /** Inputs that the keyboard or a gamepad holds. */
   inputs?: number[];
+};
+
+type ScopePreference = { explicit: boolean; value: MenuScope };
+
+const LIVE_OPTION_DEFAULTS: Readonly<Record<string, string>> = {
+  "ff-ratio": "3.0",
+  fps: "hide",
+  shader: "disabled",
+  "sm-ratio": "3.0",
+  videoRotation: "0",
+  vsync: "enabled",
+};
+const LIVE_OPTION_NAMES = Object.keys(LIVE_OPTION_DEFAULTS);
+
+const settingsScopeFor = (scope: MenuScope, system: PadSystem, checksum: string): EmulatorSettingsScope => {
+  if (scope === "global") return { kind: "global" };
+  if (scope === "system") return { kind: "system", system };
+  return { kind: "game", sha1: checksum };
+};
+
+const resolveScope = (preference: ScopePreference, fallback: MenuScope): MenuScope =>
+  preference.explicit ? preference.value : fallback;
+
+const inheritedControlsFor = (store: EmulatorSettingsStore, scope: EmulatorSettingsScope, system: PadSystem) => {
+  if (scope.kind !== "game") return resolveInheritedControls(store, scope);
+  const sha1 = scope.sha1.toLowerCase();
+  const game = store.games[sha1];
+  if (game?.system) return resolveInheritedControls(store, scope);
+  const withSystem = { ...store, games: { ...store.games, [sha1]: { ...(game ?? { updatedAt: 0 }), system } } };
+  return resolveInheritedControls(withSystem, scope);
+};
+
+const buildSyncPatch = (
+  previous: ResolvedEmulatorSettings,
+  next: ResolvedEmulatorSettings,
+): EmulatorSettingsSync | undefined => {
+  const patch: EmulatorSettingsSync = {};
+  const options: Record<string, string> = {};
+  for (const name of LIVE_OPTION_NAMES) {
+    const fallback = LIVE_OPTION_DEFAULTS[name] ?? "";
+    const before = previous.options[name] ?? fallback;
+    const after = next.options[name] ?? fallback;
+    if (before !== after) options[name] = after;
+  }
+  if (Object.keys(options).length) patch.options = options;
+  if (previous.volume !== next.volume || previous.muted !== next.muted) {
+    patch.muted = next.muted;
+    patch.volume = next.volume;
+  }
+  if (JSON.stringify(previous.controls) !== JSON.stringify(next.controls)) patch.controls = next.controls;
+  return Object.keys(patch).length ? patch : undefined;
 };
 
 const NO_INPUTS: ReadonlySet<number> = new Set();
@@ -113,7 +189,24 @@ const EmulatorPlayerBar = ({
   onRestartPlayer,
 }: EmulatorPlayerBarProps) => {
   const localizer = useUiLocalizer();
-  const { saveId, fileName, showToast } = game;
+  const { checksum, core, fileName, saveId, showToast } = game;
+  const system = padSystem(core, game.wii);
+  const target = useMemo(() => ({ core, sha1: checksum, system }), [checksum, core, system]);
+  const meta = useMemo(() => ({ core, label: fileName, system }), [core, fileName, system]);
+  const settingsStore = useEmulatorSettings();
+  const resolved = useMemo(() => resolveEmulatorSettings(settingsStore, target), [settingsStore, target]);
+  const launchedRef = useRef(resolved);
+  const syncedRef = useRef(resolved);
+  const [scopeState, setScopeState] = useState<ScopePreference>({ explicit: false, value: "global" });
+  const scopeRef = useRef(scopeState);
+  const changeScope = useCallback((value: MenuScope, explicit = true) => {
+    const next = { explicit, value };
+    scopeRef.current = next;
+    setScopeState(next);
+  }, []);
+  const rememberResolved = useCallback(() => {
+    syncedRef.current = resolveEmulatorSettings(readEmulatorSettings(), target);
+  }, [target]);
   const [player, setPlayer] = useState<EmulatorPlayerState>();
   const [slots, setSlots] = useState<EmulatorStateSlot[]>([]);
   // A player reports only once its game has started. Each new player has a bar of its own.
@@ -146,6 +239,56 @@ const EmulatorPlayerBar = ({
   const fail = useCallback(
     (reason: unknown) => showToast(reason instanceof Error ? reason.message : String(reason)),
     [showToast],
+  );
+  const applyChange = useCallback(
+    (change: EmulatorSettingsChange) => {
+      if (change.kind === "audio") {
+        setEmulatorAudio({ muted: change.muted, volume: change.volume });
+        rememberResolved();
+        return;
+      }
+      if (change.kind === "cheats") {
+        setEmulatorGameCheats(checksum, change.cheats, meta);
+        rememberResolved();
+        return;
+      }
+      if (change.kind === "option") {
+        const fallback = isEmulatorUiOptionKey(change.name) ? "global" : "game";
+        const scope = settingsScopeFor(resolveScope(scopeRef.current, fallback), system, checksum);
+        setEmulatorOption(scope, change.name, change.value, meta);
+        rememberResolved();
+        return;
+      }
+      const scope = settingsScopeFor(resolveScope(scopeRef.current, "global"), system, checksum);
+      if (change.reset) {
+        const inherited = inheritedControlsFor(readEmulatorSettings(), scope, system);
+        replaceEmulatorControls(scope, undefined, meta);
+        send("bind-reset-to", inherited);
+      } else {
+        replaceEmulatorControls(scope, change.controls, meta);
+      }
+      rememberResolved();
+    },
+    [checksum, meta, rememberResolved, send, system],
+  );
+  const cacheCoreOptions = useCallback(
+    (data: PlayerMenuData) => {
+      const options: CachedCoreOption[] = [];
+      for (const section of data.sections) {
+        for (const setting of section.settings) {
+          if (!setting.name || isEmulatorUiOptionKey(setting.name)) continue;
+          options.push({
+            choices: setting.choices.map((choice) => ({ label: choice.label, value: choice.value })),
+            defaultValue: setting.defaultValue ?? setting.choices[0]?.value ?? "",
+            key: setting.name,
+            label: setting.label || setting.name,
+            restart: setting.restart === true,
+          });
+        }
+      }
+      if (options.length) saveCoreOptionsCatalog(core, localizer.locale, options);
+    },
+    [core, localizer.locale],
   );
 
   const refreshSlots = useCallback(async () => {
@@ -187,7 +330,15 @@ const EmulatorPlayerBar = ({
 
   useEffect(() => {
     const handlers = new Map<string, (message: FrameMessage) => void>([
-      ["menu-data", ({ menu: data }) => data && setMenuData(data)],
+      [
+        "menu-data",
+        ({ menu: data }) => {
+          if (!data) return;
+          setMenuData(data);
+          cacheCoreOptions(data);
+        },
+      ],
+      ["settings-changed", ({ change }) => change && applyChange(change)],
       // A right click on the game.
       ["menu-request", () => showMenu("menu")],
       ["pad-lights", ({ inputs }) => setLit(new Set(inputs))],
@@ -219,7 +370,20 @@ const EmulatorPlayerBar = ({
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
-  }, [downloadTaken, fail, fileName, frameRef, localizer, saveFailed, saveId, setMenuData, showMenu, showToast]);
+  }, [
+    applyChange,
+    cacheCoreOptions,
+    downloadTaken,
+    fail,
+    fileName,
+    frameRef,
+    localizer,
+    saveFailed,
+    saveId,
+    setMenuData,
+    showMenu,
+    showToast,
+  ]);
 
   useEffect(() => {
     const changed = (event: Event) => {
@@ -242,11 +406,21 @@ const EmulatorPlayerBar = ({
   // Asked for once. A search and a stopped game can need the settings before the menu was opened.
   const askedMenuRef = useRef(false);
   const reported = player !== undefined;
+  const settingsRestartNeeded =
+    resolved.aspectRatio !== game.launchedAspectRatio ||
+    (resolved.options.rewindEnabled === "enabled") !== (launchedRef.current.options.rewindEnabled === "enabled");
   useEffect(() => {
     if (!reported || askedMenuRef.current) return;
     askedMenuRef.current = true;
     send("menu-data");
   }, [reported, send]);
+  useEffect(() => {
+    if (!reported) return;
+    const patch = buildSyncPatch(syncedRef.current, resolved);
+    if (!patch) return;
+    send("sync-settings", patch);
+    syncedRef.current = resolved;
+  }, [reported, resolved, send]);
 
   // The game waits while its menu is up. The closing menu has let go of the page by the time this hands focus on.
   useEffect(() => {
@@ -293,7 +467,13 @@ const EmulatorPlayerBar = ({
   );
   const discCount = player?.discCount ?? 1;
   const nextDisc = () => send("disc", ((player?.disc ?? 0) + 1) % discCount);
-  const pending = usePendingRestart({ onBeforeRestartPlayer, onRestartPlayer, player, send });
+  const pending = usePendingRestart({
+    onBeforeRestartPlayer,
+    onRestartPlayer,
+    player,
+    send,
+    settingsRestartNeeded,
+  });
   const barActions: BarActions = {
     disc: nextDisc,
     fastForward: (event) => press(event, "fast-forward", !player?.fastForward),
@@ -322,11 +502,14 @@ const EmulatorPlayerBar = ({
     <PlayerMenuPanel
       actions={actions}
       data={menuData}
+      emulatorSettings={resolved}
       fullscreen={fullscreen}
       game={game}
       isRunning={isRunning}
+      menuScope={scopeState.value}
       nextSlot={nextSlot}
       onBeforeRestartPlayer={onBeforeRestartPlayer}
+      onMenuScopeChange={changeScope}
       pending={pending}
       onChooseSlot={setChosenSlot}
       onClose={closeMenu}

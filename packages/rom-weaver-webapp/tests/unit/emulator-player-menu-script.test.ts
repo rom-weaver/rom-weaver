@@ -19,7 +19,13 @@ const option = (value: string, label: string, selected = false) =>
   `<button class="ejs_option_row${selected ? " ejs_option_row_selected" : ""}" ejs_value="${value}">${label}</button>`;
 
 /** The parts of EmulatorJS's menus the script reads, shaped as EmulatorJS builds them. */
-const startMenu = ({ showSaveInterval = false, settingName = "" } = {}) => {
+const startMenu = ({
+  showSaveInterval = false,
+  settingName = "",
+  onControlsChanged = undefined as ((reset?: boolean) => void) | undefined,
+  onCheatsChanged = undefined as (() => void) | undefined,
+  window = {} as Record<string, unknown>,
+} = {}) => {
   const settingsMenu = document.createElement("div");
   settingsMenu.innerHTML = `<div class="ejs_settings_transition"><div class="ejs_setting_menu">${row("Virtual Gamepad")}</div>${page(
     "Virtual Gamepad",
@@ -56,14 +62,21 @@ const startMenu = ({ showSaveInterval = false, settingName = "" } = {}) => {
     saveSettings: vi.fn(),
   };
   const menu = runInNewContext(
-    `${PLAYER_MENU_SCRIPT}; createPlayerMenu(() => emulator, { showSaveInterval: ${showSaveInterval} });`,
+    `${PLAYER_MENU_SCRIPT}; createPlayerMenu(() => emulator, {
+      showSaveInterval: ${showSaveInterval},
+      onControlsChanged: onControlsChanged,
+      onCheatsChanged: onCheatsChanged,
+    });`,
     {
       emulator,
       Event,
       MouseEvent,
+      onCheatsChanged,
+      onControlsChanged,
+      window,
     },
   ) as { read: () => PlayerMenuData; commands: Commands };
-  return { emulator, menu, settingsMenu };
+  return { emulator, menu, settingsMenu, window };
 };
 
 afterEach(() => vi.restoreAllMocks());
@@ -160,5 +173,48 @@ describe("player menu frame script", () => {
     menu.commands["cheat-remove"]?.(1);
     expect(menu.read().cheats.map((cheat) => cheat.name)).toEqual(["Built in"]);
     expect(emulator.cheatChanged).toHaveBeenCalledWith(false, "BBBB", 1);
+  });
+
+  it("reads core option defaults for the settings catalog", () => {
+    const callbacks = startMenu({ settingName: "fps" });
+    callbacks.emulator.gameManager = {
+      getCoreOptionsJSON: () => ({ options: [{ default: "hide", key: "fps" }] }),
+    };
+    expect(callbacks.menu.read().sections[0]?.settings[0]?.defaultValue).toBe("hide");
+  });
+
+  it("reports control and cheat edits, and applies explicit reset targets silently", () => {
+    const onControlsChanged = vi.fn();
+    const onCheatsChanged = vi.fn();
+    const { emulator, menu } = startMenu({ onCheatsChanged, onControlsChanged });
+    menu.commands["bind-start"]?.({ id: 8, player: 0 });
+    menu.commands["bind-key"]?.(65);
+    expect(onControlsChanged).toHaveBeenLastCalledWith(false);
+    menu.commands["bind-clear"]?.({ id: 8, player: 0 });
+    expect(onControlsChanged).toHaveBeenCalledTimes(2);
+    menu.commands["bind-clear-all"]?.();
+    expect(onControlsChanged).toHaveBeenLastCalledWith(false);
+    menu.commands["cheat-add"]?.({ code: "BBBB", name: "Lives" });
+    expect(onCheatsChanged).toHaveBeenCalledOnce();
+
+    onControlsChanged.mockClear();
+    menu.commands["bind-reset-to"]?.({ 0: { 8: { gamepad: "BUTTON_2", keyCode: 65 } } });
+    expect(emulator.controls).toMatchObject({ 0: { 8: { value: 65, value2: "BUTTON_2" } } });
+    expect(onControlsChanged).not.toHaveBeenCalled();
+  });
+
+  it("resets controls from inherited or built-in defaults and marks the reset", () => {
+    const onControlsChanged = vi.fn();
+    const window = {
+      __romWeaverBuiltinControls: { 0: { 8: { value: 90, value2: "BUTTON_1" } } },
+      __romWeaverInheritedControls: { 0: { 8: { value: 65, value2: "BUTTON_2" } } },
+    };
+    const { emulator, menu } = startMenu({ onControlsChanged, window });
+    menu.commands["bind-reset"]?.();
+    expect(emulator.controls).toMatchObject({ 0: { 8: { value: 65, value2: "BUTTON_2" } } });
+    expect(onControlsChanged).toHaveBeenLastCalledWith(true);
+    delete window.__romWeaverInheritedControls;
+    menu.commands["bind-reset"]?.();
+    expect(emulator.controls).toMatchObject({ 0: { 8: { value: 90, value2: "BUTTON_1" } } });
   });
 });

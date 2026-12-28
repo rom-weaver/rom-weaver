@@ -1,27 +1,142 @@
 import { ArrowLeft } from "lucide-react";
-import { type CSSProperties, type Ref, type RefCallback, type RefObject, useState } from "react";
+import { type CSSProperties, type Ref, type RefCallback, type RefObject, useRef, useState } from "react";
+import {
+  EMULATOR_SYSTEMS,
+  resolveEmulatorSettings,
+  resolveInheritedControls,
+  type EmulatorAspectRatio,
+  type EmulatorSettingsStore,
+  type ResolvedEmulatorSettings,
+} from "../../storage/browser/emulator-settings-schema.ts";
+import { useEmulatorSettings } from "../../storage/browser/emulator-settings.ts";
+import { ACCENTS, DEFAULT_ACCENT } from "../../webapp/accent-palette.mjs";
 import { join } from "./components/ds/cx.ts";
 import { createEmulatorDocument, type createEmulatorGameIdentity } from "./components/emulator-document.ts";
 import {
   emulatorAssetUrl,
   emulatorBiosUrl,
   emulatorSystemZipUrl,
-  getEmulatorJsAspectRatio,
   isWiiPlatform,
+  mapLocaleToEmulatorJsLanguage,
   N3DS_CORE,
   PS2_CORE,
   coreKeepsSaveList,
+  resolveEmulatorAspectCss,
 } from "./components/emulatorjs.ts";
 import { prepareEmulatorAudioContext } from "./emulator-audio-context.ts";
 import { useCloseConfirm } from "./emulator-close-confirm.tsx";
 import { EmulatorPlayerBar } from "./emulator-player-bar.tsx";
+import { padSystem, type PadSystem } from "./emulator-pad-layouts.ts";
 import { PlayerToastView, type usePlayerToast } from "./emulator-player-toast.tsx";
 import { PlayerTitleRow } from "./emulator-player-title.tsx";
 import type { EmulatorSessionEntry } from "./emulator-session-store.ts";
 import type { useStoppedGame } from "./emulator-stopped-game.ts";
 import { StoppedView } from "./emulator-stopped-view.tsx";
+import { useRomWeaverSettings } from "./settings-context.tsx";
 import { PlayerPlaceholder } from "./emulator-test-view-parts.tsx";
 import { usePlayerMenu } from "./use-player-menu.ts";
+
+const THEME_COLORS = {
+  dark: { backgroundColor: "#13120f", backgroundInk: "#edf0f5" },
+  light: { backgroundColor: "#ece9e1", backgroundInk: "#1a1d22" },
+} as const;
+
+const readThemeColors = () => {
+  const theme = typeof document === "undefined" ? "dark" : document.documentElement.getAttribute("data-theme");
+  return theme === "light" ? THEME_COLORS.light : THEME_COLORS.dark;
+};
+
+const readAccentColors = () => {
+  const accent = typeof document === "undefined" ? null : document.documentElement.getAttribute("data-accent");
+  return (
+    ACCENTS.find((entry) => entry.value === accent) ??
+    ACCENTS.find((entry) => entry.value === DEFAULT_ACCENT) ?? { swatch: "#e87208", threadInk: "#1c1206" }
+  );
+};
+
+const controlSchemeFor = (core: string, wii: boolean): string | undefined => {
+  const system = padSystem(core, wii);
+  return EMULATOR_SYSTEMS.find((entry) => entry.system === system)?.controlScheme;
+};
+
+const inheritedControlsFor = (store: EmulatorSettingsStore, checksum: string, system: PadSystem) => {
+  const sha1 = checksum.toLowerCase();
+  const game = store.games[sha1];
+  const withSystem =
+    game?.system || system === "generic"
+      ? store
+      : {
+          ...store,
+          games: { ...store.games, [sha1]: { ...(game ?? { updatedAt: 0 }), system } },
+        };
+  return resolveInheritedControls(withSystem, { kind: "game", sha1 });
+};
+
+type LaunchSnapshot = {
+  playerKey: string;
+  srcDoc?: string;
+  aspectRatio: EmulatorAspectRatio;
+  aspect: { aspectRatio: string; stretch: boolean };
+};
+
+type LaunchInput = {
+  playerKey: string;
+  gameUrl: string | null;
+  core: string;
+  gameName: string;
+  gameId: number;
+  saveId: string;
+  fileName: string;
+  fdsBios: boolean;
+  msu1Files?: Record<string, string>;
+  wii: boolean;
+  checksum: string;
+  language: string;
+  settingsStore: EmulatorSettingsStore;
+  resolved: ResolvedEmulatorSettings;
+};
+
+const createLaunchSnapshot = (input: LaunchInput): LaunchSnapshot => {
+  const { core, gameName, resolved, settingsStore, wii } = input;
+  const system = padSystem(core, wii);
+  const theme = readThemeColors();
+  const accent = readAccentColors();
+  return {
+    aspect: resolveEmulatorAspectCss(core, resolved.aspectRatio),
+    aspectRatio: resolved.aspectRatio,
+    playerKey: input.playerKey,
+    srcDoc: input.gameUrl
+      ? createEmulatorDocument(emulatorAssetUrl("emulatorjs/data/"), input.gameUrl, gameName, core, {
+          aspectRatio: resolved.aspectRatio,
+          backgroundColor: theme.backgroundColor,
+          backgroundInk: theme.backgroundInk,
+          biosUrl: emulatorBiosUrl(core, input.fdsBios),
+          cheats: resolved.cheats,
+          color: accent.swatch,
+          colorInk: accent.threadInk,
+          controlScheme: controlSchemeFor(core, wii),
+          defaultControls: resolved.controls,
+          defaultOptions: resolved.options,
+          gameId: input.gameId,
+          gameLabel: input.fileName,
+          inheritedControls: inheritedControlsFor(settingsStore, input.checksum, system),
+          language: input.language,
+          msu1Files: input.msu1Files,
+          muted: resolved.muted,
+          saveId: input.saveId,
+          systemZipUrl: emulatorSystemZipUrl(core),
+          volume: resolved.volume,
+          wii,
+        })
+      : undefined,
+  };
+};
+
+const useLaunchSnapshot = (input: LaunchInput) => {
+  const ref = useRef<LaunchSnapshot | null>(null);
+  if (ref.current?.playerKey !== input.playerKey) ref.current = createLaunchSnapshot(input);
+  return ref.current;
+};
 
 const PlayerHeaderButtons = ({
   hasBar,
@@ -110,6 +225,33 @@ const EmulatorPlayer = ({
   touch,
 }: EmulatorPlayerProps) => {
   const playerKey = `${game.id}:${gameUrl}:${savePreviewRevision}`;
+  const uiSettings = useRomWeaverSettings();
+  const emulatorSettings = useEmulatorSettings();
+  const wii = isWiiPlatform(game.platform);
+  const checksum = identity.checksum || game.checksum || "";
+  const resolvedSettings = resolveEmulatorSettings(emulatorSettings, {
+    core,
+    sha1: checksum,
+    system: padSystem(core, wii),
+  });
+  const languageSetting = (uiSettings as { language?: unknown }).language;
+  const language = mapLocaleToEmulatorJsLanguage(typeof languageSetting === "string" ? languageSetting : "en");
+  const launch = useLaunchSnapshot({
+    checksum,
+    core,
+    fdsBios,
+    fileName: game.fileName,
+    gameId: identity.gameId,
+    gameName: identity.gameName,
+    gameUrl,
+    language,
+    msu1Files,
+    playerKey,
+    resolved: resolvedSettings,
+    saveId: identity.saveId,
+    settingsStore: emulatorSettings,
+    wii,
+  });
   // No player while the game is stopped, or while its stop state is looked up.
   const mounted = !(stoppedGame.checking || stoppedGame.stopped);
   const menuState = usePlayerMenu(playerKey, identity.saveId);
@@ -125,12 +267,14 @@ const EmulatorPlayer = ({
     storageEnabled,
   });
   const menuGame = {
+    checksum,
     core,
     fileName: game.fileName,
     frameRef: iframeRef,
     // With storage off or full, only the stopped view holds the place.
     heldPlace:
       stopped?.resume && stopped.kind !== "saved" ? { data: stopped.resume, thumbnail: stopped.thumbnail } : undefined,
+    launchedAspectRatio: launch.aspectRatio,
     onCopySlot,
     onImportSave,
     onRestartWithSave: () => {
@@ -141,7 +285,7 @@ const EmulatorPlayer = ({
     saveId: identity.saveId,
     showToast: playerToast.showToast,
     stopKey,
-    wii: isWiiPlatform(game.platform),
+    wii,
   };
   return (
     <dialog className="emulator-fullscreen-dialog" ref={dialogRef}>
@@ -162,8 +306,12 @@ const EmulatorPlayer = ({
         />
         <div className={join("emulator-player-stage", menuState.menu && "has-menu")}>
           <div
-            className={join("emulator-player-frame", (core === PS2_CORE || core === N3DS_CORE) && "has-two-sticks")}
-            style={{ "--emulator-aspect": getEmulatorJsAspectRatio(core) } as CSSProperties}
+            className={join(
+              "emulator-player-frame",
+              (core === PS2_CORE || core === N3DS_CORE) && "has-two-sticks",
+              launch.aspect.stretch && "is-stretch",
+            )}
+            style={{ "--emulator-aspect": launch.aspect.aspectRatio } as CSSProperties}
           >
             {mounted && gameUrl ? (
               <iframe
@@ -174,15 +322,7 @@ const EmulatorPlayer = ({
                 onLoad={onFrameLoad}
                 ref={registerFrame}
                 referrerPolicy="no-referrer"
-                srcDoc={createEmulatorDocument(emulatorAssetUrl("emulatorjs/data/"), gameUrl, identity.gameName, core, {
-                  gameId: identity.gameId,
-                  saveId: identity.saveId,
-                  gameLabel: game.fileName,
-                  biosUrl: emulatorBiosUrl(core, fdsBios),
-                  systemZipUrl: emulatorSystemZipUrl(core),
-                  msu1Files,
-                  wii: isWiiPlatform(game.platform),
-                })}
+                srcDoc={launch.srcDoc}
                 title={`EmulatorJS test for ${game.fileName}`}
               />
             ) : null}
