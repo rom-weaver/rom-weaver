@@ -29,7 +29,7 @@ const logger = createLogger("changelog-panel");
 type FetchState =
   | { status: "loading" }
   | { status: "error" }
-  // `incoming` is true when the data was requested while an update was waiting, so it describes that update.
+  // `incoming` marks data requested during a pending update, so it describes that update.
   | { status: "loaded"; entries: ChangelogEntry[]; incoming: boolean; release?: ReleaseChangelog };
 
 const parseEmbeddedChangelog = (raw: unknown): FetchState => {
@@ -129,7 +129,7 @@ const ChangelogPanel = ({
   // cannot overwrite a fast retry.
   const requestRef = useRef(0);
 
-  // A refresh keeps the release notes already shown instead of flashing a loader or an error.
+  // A refresh keeps the shown release notes instead of flashing a loader or an error.
   const load = useCallback(() => {
     requestRef.current += 1;
     const request = requestRef.current;
