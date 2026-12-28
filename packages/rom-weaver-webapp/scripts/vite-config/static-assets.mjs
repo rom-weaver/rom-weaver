@@ -233,7 +233,13 @@ export const writeChannelPages = (
     WORKFLOW_SEO_ROUTES["save-editor"],
   );
   const whatsNewHtml = withRoutePreloadLinks(
-    createWhatsNewRouteHtml(withShell("whats-new"), WHATS_NEW_ROUTE, channel, channelLabel, changelog),
+    createWhatsNewRouteHtml({
+      channel,
+      channelLabel,
+      changelog,
+      html: withShell("whats-new"),
+      route: WHATS_NEW_ROUTE,
+    }),
     routePreloadLinks.get("whats-new"),
   );
   const docLastmods = readDocLastmods();

@@ -10,7 +10,13 @@ import {
   SITE_ORIGIN,
 } from "./docs-routing.mjs";
 import { escapeHtml, replaceBetween, replaceMetaContent } from "./escape-html.mjs";
-import { createOrganizationNode, ORGANIZATION_ID, routeSocialImageUrl, SITE_NAME } from "./workflow-seo.mjs";
+import {
+  CHANGELOG_DATA_SCRIPT_ID,
+  createOrganizationNode,
+  ORGANIZATION_ID,
+  routeSocialImageUrl,
+  SITE_NAME,
+} from "./workflow-seo.mjs";
 
 const docsDirectory = path.resolve(import.meta.dirname, "../../../../docs");
 const generatedDocsDirectory = path.resolve(import.meta.dirname, "../wasm");
@@ -51,7 +57,7 @@ const DOC_BREADCRUMB_LABELS = Object.freeze({
 });
 
 /** @param {string | undefined} locale */
-const ogLocaleFor = (locale) => DOC_OG_LOCALES[locale ?? "en"] ?? "en_US";
+const docsOgLocale = (locale) => DOC_OG_LOCALES[locale ?? "en"] ?? "en_US";
 
 /** @param {string | undefined} locale */
 const docsBreadcrumbLabel = (locale) => (locale ? DOC_BREADCRUMB_LABELS[locale] : undefined) ?? "Documentation";
@@ -63,7 +69,22 @@ const docsBreadcrumbLabel = (locale) => (locale ? DOC_BREADCRUMB_LABELS[locale] 
 const alternateOgLocales = (slug, locale) =>
   docLanguageAlternates(slug)
     .filter(({ hreflang }) => hreflang !== (locale ?? "en"))
-    .map(({ hreflang }) => ogLocaleFor(hreflang));
+    .map(({ hreflang }) => docsOgLocale(hreflang));
+
+/** @param {string} slug */
+const docsPageType = (slug) => {
+  if (slug === "docs") return "CollectionPage";
+  if (isLegalDocRoute(slug)) return "WebPage";
+  return "TechArticle";
+};
+
+/** @param {string} html @param {unknown} changelog */
+const injectChangelogData = (html, changelog) =>
+  html.replace(
+    "</head>",
+    () =>
+      `  <script id="${CHANGELOG_DATA_SCRIPT_ID}" type="application/json">${serializeInlineJson(changelog)}</script>\n  </head>`,
+  );
 
 /**
  * Replaces a route meta tag when the shell carries it and adds it otherwise.
@@ -75,7 +96,7 @@ const alternateOgLocales = (slug, locale) =>
 const setMetaContent = (html, attribute, name, content) => {
   const tagPattern = new RegExp(`<meta\\s+${attribute}="${name}"[^>]*>`);
   if (!tagPattern.test(html)) {
-    return html.replace("</head>", `  <meta ${attribute}="${name}" content="${escapeHtml(content)}" />\n</head>`);
+    return html.replace("</head>", () => `  <meta ${attribute}="${name}" content="${escapeHtml(content)}" />\n</head>`);
   }
   return replaceMetaContent(html, attribute, name, content);
 };
@@ -135,8 +156,7 @@ const createLanguageAlternateLinks = (slug) => {
  */
 const createDocsRouteHtml = (html, route, channel, channelLabel, dateModified) => {
   const { canonicalUrl, metadata, title } = createDocsSeoMetadata(route, channel === "prod" ? "" : channelLabel);
-  const legalPage = isLegalDocRoute(route.slug);
-  const pageType = route.slug === "docs" ? "CollectionPage" : legalPage ? "WebPage" : "TechArticle";
+  const pageType = docsPageType(route.slug);
   const breadcrumbItems = [
     { "@type": "ListItem", item: `${SITE_ORIGIN}/`, name: SITE_NAME, position: 1 },
     { "@type": "ListItem", item: `${SITE_ORIGIN}/docs`, name: docsBreadcrumbLabel(route.locale), position: 2 },
@@ -176,7 +196,7 @@ const createDocsRouteHtml = (html, route, channel, channelLabel, dateModified) =
   for (const [attribute, name, content] of metadata) {
     routeHtml = replaceMetaContent(routeHtml, attribute, name, content);
   }
-  routeHtml = setMetaContent(routeHtml, "property", "og:locale", ogLocaleFor(route.locale));
+  routeHtml = setMetaContent(routeHtml, "property", "og:locale", docsOgLocale(route.locale));
   const localeMetaTags = alternateOgLocales(route.slug, route.locale)
     .map((locale) => `  <meta property="og:locale:alternate" content="${escapeHtml(locale)}" />\n`)
     .join("");
@@ -185,16 +205,22 @@ const createDocsRouteHtml = (html, route, channel, channelLabel, dateModified) =
     : "";
   return routeHtml.replace(
     "</head>",
-    `${createLanguageAlternateLinks(route.slug)}${localeMetaTags}${modifiedMetaTag}  <link rel="alternate" type="text/markdown" href="${escapeHtml(route.slug)}.md" />\n  <script type="application/ld+json">${serializeInlineJson(structuredData)}</script>\n  </head>`,
+    () =>
+      `${createLanguageAlternateLinks(route.slug)}${localeMetaTags}${modifiedMetaTag}  <link rel="alternate" type="text/markdown" href="${escapeHtml(route.slug)}.md" />\n  <script type="application/ld+json">${serializeInlineJson(structuredData)}</script>\n  </head>`,
   );
 };
 
 export {
+  alternateOgLocales,
   createDocsRouteHtml,
   DOC_ROUTES,
+  docsBreadcrumbLabel,
   docsDirectory,
+  docsOgLocale,
+  docsPageType,
   docSourcePath,
   generatedDocsDirectory,
+  injectChangelogData,
   readDocRoutes,
   serializeInlineJson,
   withDocsBase,

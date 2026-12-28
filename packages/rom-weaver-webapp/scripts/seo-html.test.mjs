@@ -168,7 +168,12 @@ test("What's new embeds its data and structured data in the page", () => {
         changelogUrl: "https://github.com/rom-weaver/rom-weaver/blob/main/CHANGELOG.md",
         notes: [
           {
-            groups: [{ entries: [{ summary: "A release note </script><script>alert(1)</script>" }], title: "Fixes" }],
+            groups: [
+              {
+                entries: [{ summary: "A release note </script><script>alert(1)</script> $& $' $` $$" }],
+                title: "Fixes",
+              },
+            ],
             version: "9.9.9",
           },
         ],
@@ -179,7 +184,13 @@ test("What's new embeds its data and structured data in the page", () => {
       subject: "release",
     },
   ];
-  const html = createWhatsNewRouteHtml(routeShell, WHATS_NEW_ROUTE, "prod", "", changelog);
+  const html = createWhatsNewRouteHtml({
+    channel: "prod",
+    channelLabel: "",
+    changelog,
+    html: routeShell,
+    route: WHATS_NEW_ROUTE,
+  });
   assert.ok(!html.includes("<script>alert(1)</script>"));
   const dataScript = new RegExp(
     `<script id="${CHANGELOG_DATA_SCRIPT_ID}" type="application/json">([\\s\\S]*?)</script>`,

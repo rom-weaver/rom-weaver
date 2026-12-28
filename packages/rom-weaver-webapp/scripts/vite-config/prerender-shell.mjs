@@ -1,5 +1,5 @@
 import { getChangelog } from "../version.mjs";
-import { DOC_ROUTES } from "../../src/webapp/docs-pages.mjs";
+import { DOC_ROUTES, injectChangelogData } from "../../src/webapp/docs-pages.mjs";
 import { readDocsSlugFromPathname } from "../../src/webapp/docs-routing.mjs";
 import { LEGACY_WORKFLOW_ROUTES, WORKFLOW_ENTRY_ROUTES, WORKFLOW_SEO_ROUTES } from "../../src/webapp/workflow-seo.mjs";
 import { releaseVersionForChannel } from "./channel.mjs";
@@ -138,9 +138,10 @@ export const prerenderWebappShell = ({ buildInfo, channel, channelLabel }) => ({
       // production locally.
       if (ctx.server) {
         const prerender = await import("../prerender.mjs");
+        const changelog = prerenderChangelog(channel, buildInfo);
         globalThis.ROM_WEAVER_PRERENDER_CHANNEL = { channel, label: channelLabel };
         globalThis.__ROM_WEAVER_BUILD_INFO__ = buildInfo;
-        globalThis.__ROM_WEAVER_CHANGELOG__ = prerenderChangelog(channel, buildInfo);
+        globalThis.__ROM_WEAVER_CHANGELOG__ = changelog;
         const route = devPrerenderRoute(ctx.originalUrl ?? ctx.path);
         const shell = await prerender.renderLandingShellWithServer(
           ctx.server,
@@ -149,7 +150,9 @@ export const prerenderWebappShell = ({ buildInfo, channel, channelLabel }) => ({
           route.docsSlug,
           route.workflowEntry,
         );
-        const routeHtml = route.view === "docs" ? html.replace("<head>", '<head>\n    <base href="/" />') : html;
+        let routeHtml = html;
+        if (route.view === "docs") routeHtml = html.replace("<head>", '<head>\n    <base href="/" />');
+        else if (route.view === "whats-new") routeHtml = injectChangelogData(html, changelog);
         // Production ships the bundled CSS as a render-blocking <link>, so its
         // prerendered shell paints styled. Dev serves CSS as HMR'd JS modules
         // that only apply after the bundle runs, which would flash the shell

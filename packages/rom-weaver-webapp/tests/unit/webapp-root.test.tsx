@@ -1287,6 +1287,13 @@ describe("page metadata per view", () => {
   });
 
   it("updates canonical and social metadata when soft-navigating to What's new", async () => {
+    for (const selector of [
+      'meta[property="og:locale"]',
+      'meta[property="og:locale:alternate"]',
+      'meta[property="article:modified_time"]',
+    ]) {
+      for (const element of document.querySelectorAll(selector)) element.remove();
+    }
     const title = withChannelBadge(WHATS_NEW_ROUTE.title, CHANNEL_BADGE);
     const canonical = document.createElement("link");
     canonical.rel = "canonical";
@@ -1300,16 +1307,26 @@ describe("page metadata per view", () => {
     };
     for (const name of ["description", "twitter:title", "twitter:description"]) addMeta("name", name);
     for (const name of ["og:title", "og:description", "og:type", "og:url"]) addMeta("property", name);
+    const localeMeta = addMeta("property", "og:locale");
+    localeMeta.content = "es_ES";
+    const alternate = addMeta("property", "og:locale:alternate");
+    alternate.content = "pt_BR";
+    const modified = addMeta("property", "article:modified_time");
+    modified.content = "2026-01-01";
     for (const [attribute, name] of createSocialImageMetadata(WHATS_NEW_ROUTE.slug, title)) addMeta(attribute, name);
     document.head.append(canonical);
     await preloadWorkflowRoute("whats-new");
     try {
       const root = await renderRoot({ currentView: "patcher" });
       expect(canonical.href).toBe("https://rom-weaver.com/apply-rom-patches");
+      expect(metaElements.get("property:og:locale")?.content).toBe("en_US");
+      expect(document.querySelector('meta[property="og:locale:alternate"]')).toBeNull();
+      expect(document.querySelector('meta[property="article:modified_time"]')).toBeNull();
       root.rerenderOnView("whats-new");
       await waitFor(() => expect(document.title).toBe(title));
 
       expect(canonical.href).toBe("https://rom-weaver.com/whats-new");
+      expect(metaElements.get("property:og:locale")?.content).toBe("en_US");
       expect(metaElements.get("name:description")?.content).toBe(WHATS_NEW_ROUTE.description);
       expect(metaElements.get("property:og:type")?.content).toBe("website");
       expect(metaElements.get("property:og:url")?.content).toBe("https://rom-weaver.com/whats-new");

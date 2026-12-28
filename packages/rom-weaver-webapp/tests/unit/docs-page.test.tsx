@@ -949,6 +949,37 @@ Fixture description.
     expect(view.queryByRole("navigation", { name: "Languages" })).toBeNull();
   });
 
+  it("updates locale tags and drops stale guide metadata when soft-navigating", async () => {
+    document.head.insertAdjacentHTML(
+      "beforeend",
+      '<meta property="og:locale" content="en_US" /><meta property="og:locale:alternate" content="pt_BR" /><meta property="og:locale:alternate" content="es_ES" /><meta property="og:locale:alternate" content="id_ID" /><meta property="article:modified_time" content="2026-01-01" />',
+    );
+    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonical) throw new Error("test head has no canonical link");
+    canonical.href = "https://rom-weaver.com/docs/extract-chd";
+    const { rerender } = render(<DocsPage active slug="docs/extract-chd" />);
+    await vi.waitFor(() =>
+      expect(document.querySelector<HTMLMetaElement>('meta[property="og:locale"]')?.content).toBe("en_US"),
+    );
+    expect(
+      [...document.querySelectorAll<HTMLMetaElement>('meta[property="og:locale:alternate"]')].map(
+        (element) => element.content,
+      ),
+    ).toEqual(["pt_BR", "es_ES", "id_ID"]);
+    expect(document.querySelector('meta[property="article:modified_time"]')).not.toBeNull();
+
+    rerender(<DocsPage active slug="docs/es/extract-chd" />);
+    await vi.waitFor(() =>
+      expect(document.querySelector<HTMLMetaElement>('meta[property="og:locale"]')?.content).toBe("es_ES"),
+    );
+    expect(
+      [...document.querySelectorAll<HTMLMetaElement>('meta[property="og:locale:alternate"]')].map(
+        (element) => element.content,
+      ),
+    ).toEqual(["en_US", "pt_BR", "id_ID"]);
+    expect(document.querySelector('meta[property="article:modified_time"]')).toBeNull();
+  });
+
   it("moves focus to the main landmark when a pager link is followed", async () => {
     const main = document.createElement("main");
     main.id = "main-content";

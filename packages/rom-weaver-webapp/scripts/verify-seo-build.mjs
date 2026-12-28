@@ -5,14 +5,14 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { MARKDOWN_ROUTES } from "../functions/markdown-routes.js";
-import { DOC_ROUTES } from "../src/webapp/docs-pages.mjs";
+import { DOC_ROUTES, docsBreadcrumbLabel, docsOgLocale, docsPageType } from "../src/webapp/docs-pages.mjs";
 import {
   API_CATALOG_CONTENT_TYPE,
   API_CATALOG_PATH,
   OPENAPI_PATH,
   WEBAPP_URL_SESSION_DOC_PATH,
 } from "../src/webapp/api-catalog.mjs";
-import { DOC_SOURCES, docLanguageAlternates, isLegalDocRoute, SITE_ORIGIN } from "../src/webapp/docs-routing.mjs";
+import { DOC_SOURCES, docLanguageAlternates, SITE_ORIGIN } from "../src/webapp/docs-routing.mjs";
 import { escapeHtml } from "../src/webapp/escape-html.mjs";
 import {
   BUILD_INFO_GLOBAL,
@@ -807,7 +807,7 @@ for (const route of DOC_ROUTES) {
   assertIncludes(docsHtml, 'translate="yes"', `${route.slug} browser translation`);
   assertIncludes(docsHtml, "<html ", `${route.slug} html`);
   assertIncludes(docsHtml, 'translate="no"', `${route.slug} shell translation guard`);
-  const pageType = route.slug === "docs" ? "CollectionPage" : isLegalDocRoute(route.slug) ? "WebPage" : "TechArticle";
+  const pageType = docsPageType(route.slug);
   assertIncludes(docsHtml, `"@type":"${pageType}"`, `${route.slug} structured data`);
   assertIncludes(docsHtml, `"@id":${JSON.stringify(ORGANIZATION_ID)}`, `${route.slug} Organization reference`);
   assertIncludes(
@@ -824,13 +824,7 @@ for (const route of DOC_ROUTES) {
     `"mainEntityOfPage":{"@type":"WebPage","@id":"https://rom-weaver.com/${route.slug}"}`,
     `${route.slug} mainEntityOfPage`,
   );
-  assertIncludes(
-    docsHtml,
-    `property="og:locale" content="${
-      route.locale ? { de: "de_DE", es: "es_ES", id: "id_ID", "pt-BR": "pt_BR" }[route.locale] : "en_US"
-    }"`,
-    `${route.slug} og:locale`,
-  );
+  assertIncludes(docsHtml, `property="og:locale" content="${docsOgLocale(route.locale)}"`, `${route.slug} og:locale`);
   const dateModified = docsHtml.match(/"dateModified":"([^"]+)"/)?.[1];
   if (dateModified) {
     assertIncludes(
@@ -841,15 +835,9 @@ for (const route of DOC_ROUTES) {
   }
   assertIncludes(docsHtml, '"@type":"BreadcrumbList"', `${route.slug} breadcrumb structured data`);
   if (route.locale) {
-    const docsLabel = {
-      de: "Dokumentation",
-      es: "Documentación",
-      id: "Dokumentasi",
-      "pt-BR": "Documentação",
-    }[route.locale];
     assertIncludes(
       docsHtml,
-      `"item":"https://rom-weaver.com/docs","name":"${docsLabel}"`,
+      `"item":"https://rom-weaver.com/docs","name":"${docsBreadcrumbLabel(route.locale)}"`,
       `${route.slug} localized breadcrumb`,
     );
   }

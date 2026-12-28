@@ -4,12 +4,11 @@ import { Lexer } from "marked";
 import { createDocsMarkdown, readFileLastmods } from "../docs-discovery.mjs";
 import { readNoticesLastmod } from "../notices-lastmod.mjs";
 import { readLatestReleaseDate } from "../version.mjs";
-import { docSourcePath, serializeInlineJson } from "../../src/webapp/docs-pages.mjs";
+import { docSourcePath, injectChangelogData, serializeInlineJson } from "../../src/webapp/docs-pages.mjs";
 import { replaceBetween, replaceMetaContent } from "../../src/webapp/escape-html.mjs";
 import { ROOT_BASE_TAG } from "../../src/webapp/pwa/document-base.mjs";
 import { DOC_SOURCES, docLanguageAlternates } from "../../src/webapp/docs-routing.mjs";
 import {
-  CHANGELOG_DATA_SCRIPT_ID,
   createOrganizationNode,
   createSocialImageMetadata,
   ORGANIZATION_ID,
@@ -132,10 +131,13 @@ const createWhatsNewStructuredDataLdJson = (route) => {
   return `<script type="application/ld+json">${serializeInlineJson(data)}</script>`;
 };
 
-export const createWhatsNewRouteHtml = (html, route, channel, channelLabel, changelog) =>
-  createPageRouteHtml(html, route, channel, channelLabel).replace(
-    "</head>",
-    `  ${createWhatsNewStructuredDataLdJson(route)}\n  <script id="${CHANGELOG_DATA_SCRIPT_ID}" type="application/json">${serializeInlineJson(changelog)}</script>\n  </head>`,
+export const createWhatsNewRouteHtml = ({ html, route, channel, channelLabel, changelog }) =>
+  injectChangelogData(
+    createPageRouteHtml(html, route, channel, channelLabel).replace(
+      "</head>",
+      () => `  ${createWhatsNewStructuredDataLdJson(route)}\n  </head>`,
+    ),
+    changelog,
   );
 
 // Alpha views and legacy aliases are prerendered but must not be indexed.

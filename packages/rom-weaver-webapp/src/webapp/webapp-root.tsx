@@ -348,6 +348,12 @@ const logger = createLogger("webapp-root");
 
 const syncWorkflowSeoMetadata = (view: WebappView, workflowEntry: WebappRootProps["workflowEntry"]) => {
   if (view === "docs") return;
+  for (const element of document.querySelectorAll(
+    'meta[property="og:locale:alternate"], meta[property="article:modified_time"]',
+  )) {
+    element.remove();
+  }
+  document.querySelector<HTMLMetaElement>('meta[property="og:locale"]')?.setAttribute("content", "en_US");
   let route: { title: string; description: string; slug: string } | undefined =
     view === "whats-new" ? WHATS_NEW_ROUTE : WORKFLOW_SEO_ROUTES[view as keyof typeof WORKFLOW_SEO_ROUTES];
   const entry = activeWorkflowEntry(view, workflowEntry);
