@@ -1176,7 +1176,7 @@ msgstr "Dateien hinzufügen"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.settingsNote"
-msgstr "„Dateien hinzufügen“ listet diesen Server auf jeder Seite auf, und der Emulator spielt ROMs davon ab. Mit WebDAV kannst du einen exportierten Spielstand auch dort speichern. Änderungen hier werden beim Tippen gespeichert. Das Passwort wird vergessen, wenn du den Tab schließt."
+msgstr "„Dateien hinzufügen“ listet diesen Server auf jeder Seite auf, und der Emulator spielt ROMs davon ab. Änderungen hier werden beim Tippen gespeichert. Das Passwort wird vergessen, wenn du den Tab schließt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1286,7 +1286,7 @@ msgstr "Fügt jeder Dateikarte die Bereiche Dateien, Identifizieren und Disc-Bla
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsHelp"
-msgstr "Fügt dem Emulator unfertige Systeme hinzu: Wii, PlayStation 2 und Nintendo 3DS. Manche Spiele laufen möglicherweise nicht."
+msgstr "Fügt unfertige Funktionen hinzu: Wii, PlayStation 2 und Nintendo 3DS im Emulator und das Speichern auf einem WebDAV-Server. Manches funktioniert möglicherweise nicht."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3630,17 +3630,17 @@ msgstr "Nicht fragen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.remoteSave.done"
-msgstr "Fertig"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.patch.done"
 msgstr "Fertig"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.done"
+msgstr "Fertig"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteSave.done"
 msgstr "Fertig"
 
 #. js-lingui-explicit-id
@@ -7775,12 +7775,12 @@ msgstr "Header-Prüfsumme reparieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.remoteSave.replace"
+msgid "ui.player.replace"
 msgstr "Ersetzen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.replace"
+msgid "ui.remoteSave.replace"
 msgstr "Ersetzen"
 
 #. js-lingui-explicit-id
@@ -8240,12 +8240,12 @@ msgstr "Spielstandformat"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.remoteSave.save"
+msgid "ui.player.saveHere"
 msgstr "Hier speichern"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.saveHere"
+msgid "ui.remoteSave.save"
 msgstr "Hier speichern"
 
 #. js-lingui-explicit-id
@@ -10707,6 +10707,11 @@ msgstr "mit Erkennung und Reparatur von Kopier-Headern"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.infoInFolder"
 msgstr "Ist der Spielordner in Chrome oder Edge geöffnet, benennt „im Ordner“ die Discs dort um, statt sie zu kopieren."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteSave.settingsNote"
+msgstr "Mit WebDAV kannst du einen exportierten Spielstand auch dort speichern."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

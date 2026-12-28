@@ -52,6 +52,8 @@ const readyButton = async (name: string) => {
 };
 
 beforeEach(() => {
+  // Saving to a server is an alpha feature.
+  document.documentElement.dataset.alphaToolsEnabled = "true";
   renderHost();
 });
 
@@ -62,11 +64,20 @@ afterEach(() => {
   sessionStorage.clear();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
+  delete document.documentElement.dataset.alphaToolsEnabled;
 });
 
 describe("Exporting a save", () => {
   it.each(["s3", "http-index"] as const)("downloads when the %s server cannot be written to", async (kind) => {
     saveRemoteServer({ kind, rootUrl: ROOT, username: "" });
+    await expect(exportSave()).resolves.toBe(true);
+    expect(triggerBrowserDownload).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("downloads from a WebDAV server while alpha tools are off", async () => {
+    delete document.documentElement.dataset.alphaToolsEnabled;
+    useWebDav();
     await expect(exportSave()).resolves.toBe(true);
     expect(triggerBrowserDownload).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -213,6 +224,12 @@ describe("Importing a save from the player menu", () => {
   };
 
   it("opens the file picker without a server", () => {
+    expect(opensPicker()).toBe(true);
+  });
+
+  it("opens the file picker while alpha tools are off", () => {
+    delete document.documentElement.dataset.alphaToolsEnabled;
+    useWebDav();
     expect(opensPicker()).toBe(true);
   });
 

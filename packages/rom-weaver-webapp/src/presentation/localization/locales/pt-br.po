@@ -1080,7 +1080,7 @@ msgstr "Adicionar arquivos"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.settingsNote"
-msgstr "“Adicionar arquivos” lista este servidor em todas as páginas, e o Emulador executa ROMs dele. Com WebDAV, ao exportar um save você também pode gravá-lo lá. As alterações são salvas enquanto você digita. A senha é esquecida quando você fecha a aba."
+msgstr "“Adicionar arquivos” lista este servidor em todas as páginas, e o Emulador executa ROMs dele. As alterações são salvas enquanto você digita. A senha é esquecida quando você fecha a aba."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1190,7 +1190,7 @@ msgstr "Adiciona a cada cartão de arquivo os painéis Arquivos, Identificar e f
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsHelp"
-msgstr "Adiciona sistemas inacabados ao Emulador: Wii, PlayStation 2 e Nintendo 3DS. Alguns jogos podem não funcionar."
+msgstr "Adiciona recursos inacabados: Wii, PlayStation 2 e Nintendo 3DS no Emulador, e salvar em um servidor WebDAV. Alguns podem não funcionar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3534,17 +3534,17 @@ msgstr "Não perguntar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.remoteSave.done"
-msgstr "Concluir"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.patch.done"
 msgstr "Concluir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.done"
+msgstr "Concluir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteSave.done"
 msgstr "Concluir"
 
 #. js-lingui-explicit-id
@@ -7679,12 +7679,12 @@ msgstr "Corrigir o checksum do cabeçalho"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.remoteSave.replace"
+msgid "ui.player.replace"
 msgstr "Substituir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.replace"
+msgid "ui.remoteSave.replace"
 msgstr "Substituir"
 
 #. js-lingui-explicit-id
@@ -8144,12 +8144,12 @@ msgstr "Formato do save"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.remoteSave.save"
+msgid "ui.player.saveHere"
 msgstr "Salvar aqui"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.saveHere"
+msgid "ui.remoteSave.save"
 msgstr "Salvar aqui"
 
 #. js-lingui-explicit-id
@@ -10611,6 +10611,11 @@ msgstr "com detecção e correção do cabeçalho de copiador"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.infoInFolder"
 msgstr "Com a pasta do jogo aberta no Chrome ou no Edge, “na pasta” renomeia os discos onde eles estão em vez de copiá-los."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteSave.settingsNote"
+msgstr "Com WebDAV, ao exportar um save você também pode gravá-lo lá."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -2280,6 +2280,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.keptRoms.keepFailed",
     message: "The game started, but its ROM could not be kept. Free space in Saves & storage and try again.",
   }),
+  "ui.remoteSave.settingsNote": msg({
+    id: "ui.remoteSave.settingsNote",
+    message: "With WebDAV, exporting a save can write it there too.",
+  }),
   "ui.remoteSave.title": msg({ id: "ui.remoteSave.title", message: "Save to your server" }),
   "ui.remoteSave.file": msg({ id: "ui.remoteSave.file", message: "File: {fileName}" }),
   "ui.remoteSave.download": msg({ id: "ui.remoteSave.download", message: "Download to this device" }),
@@ -2311,7 +2315,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.remoteLibrary.settingsNote": msg({
     id: "ui.remoteLibrary.settingsNote",
     message:
-      "Add files lists this server on every page, and the Emulator plays ROMs from it. With WebDAV, exporting a save can write it there too. Changes here save as you type. The password is forgotten when you close the tab.",
+      "Add files lists this server on every page, and the Emulator plays ROMs from it. Changes here save as you type. The password is forgotten when you close the tab.",
   }),
   "ui.remoteLibrary.emptyFiles": msg({
     id: "ui.remoteLibrary.emptyFiles",
@@ -2385,7 +2389,8 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "settings.alphaToolsHelp": msg({
     id: "settings.alphaToolsHelp",
-    message: "Adds unfinished systems to the Emulator: Wii, PlayStation 2, and Nintendo 3DS. Some games may not run.",
+    message:
+      "Adds unfinished features: Wii, PlayStation 2, and Nintendo 3DS in the Emulator, and saving to a WebDAV server. Some may not work.",
   }),
   "settings.keepTestedRomsHelp": msg({
     id: "settings.keepTestedRomsHelp",

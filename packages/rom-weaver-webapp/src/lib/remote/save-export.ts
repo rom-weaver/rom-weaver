@@ -1,9 +1,10 @@
 /**
- * Where an exported save goes. With a WebDAV server set up, the visitor chooses a folder on it, or
- * this device. Without one, the save downloads as before.
+ * Where an exported save goes. With alpha tools on and a WebDAV server set up, the visitor chooses a
+ * folder on it, or this device. Otherwise the save downloads as before.
  */
 
 import { triggerBrowserDownload } from "../../platform/browser/browser-download.ts";
+import { areAlphaToolsEnabled } from "../alpha-tools.ts";
 import { canSaveToRemoteServer, readRemoteServer } from "./remote-server.ts";
 
 type SaveExport = {
@@ -31,7 +32,7 @@ const show = (next: SaveExport | null) => {
   for (const listener of listeners) listener();
 };
 
-const savesToServer = () => canSaveToRemoteServer(readRemoteServer());
+const savesToServer = () => areAlphaToolsEnabled() && canSaveToRemoteServer(readRemoteServer());
 
 /**
  * Resolves to whether the save reached the server or the device. A download that no server stands

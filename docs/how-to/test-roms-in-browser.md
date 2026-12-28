@@ -328,7 +328,7 @@ In the Emulator, only ROM files and ZIP or 7z archives are listed, and a disc ma
 
 ## Keep saves on your own server
 
-With a WebDAV server set up, you can write an exported save straight to a folder on it, and load it back from there. A web folder listing and an S3 bucket can only be read, so exports download as usual.
+Saving to a server is an alpha feature and is off by default. To try it, open **Settings** and turn on **Enable alpha tools**. Then, with a WebDAV server set up, you can write an exported save straight to a folder on it, and load it back from there. A web folder listing and an S3 bucket can only be read, so exports download as usual.
 
 1. Set up a WebDAV server as described under [Play ROMs from your own server](#play-roms-from-your-own-server).
 2. Export a save or save state from the player's menu or **Saves & storage**, or write one in the Save editor.
