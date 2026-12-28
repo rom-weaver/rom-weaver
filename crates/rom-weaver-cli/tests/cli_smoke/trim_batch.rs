@@ -306,7 +306,7 @@ fn trim_on_a_directory_names_the_file_it_chose() {
     let quiet = command_output_with_env(&["trim", "--input", root_s], &[], 0);
     assert_eq!(
         String::from_utf8_lossy(&quiet.stdout).trim_end(),
-        rom.path().with_extension("trim.nds").display().to_string()
+        expected_event_path(&rom.path().with_extension("trim.nds")).as_str()
     );
     assert!(rom.path().with_extension("trim.nds").exists());
 

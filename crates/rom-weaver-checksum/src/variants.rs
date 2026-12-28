@@ -1235,13 +1235,32 @@ mod tests {
             N64Cic::from_bootcode_crc(0xACC8_580A),
             Some(N64Cic::Cic6106)
         );
+        assert_eq!(
+            N64Cic::from_bootcode_crc(0x009E_9EA3),
+            Some(N64Cic::Cic7102)
+        );
         assert_eq!(N64Cic::from_bootcode_crc(0xDEAD_BEEF), None);
+    }
+
+    #[test]
+    fn n64_cic_labels_name_each_chip() {
+        for (cic, label) in [
+            (N64Cic::Cic6101, "6101"),
+            (N64Cic::Cic6102, "6102"),
+            (N64Cic::Cic6103, "6103"),
+            (N64Cic::Cic6105, "6105"),
+            (N64Cic::Cic6106, "6106"),
+            (N64Cic::Cic7102, "7102"),
+        ] {
+            assert_eq!(cic.label(), label);
+        }
     }
 
     #[test]
     fn only_6101_6102_use_the_streamed_algorithm() {
         assert!(N64Cic::Cic6101.uses_6102_algorithm());
         assert!(N64Cic::Cic6102.uses_6102_algorithm());
+        assert!(N64Cic::Cic7102.uses_6102_algorithm());
         assert!(!N64Cic::Cic6103.uses_6102_algorithm());
         assert!(!N64Cic::Cic6105.uses_6102_algorithm());
         assert!(!N64Cic::Cic6106.uses_6102_algorithm());

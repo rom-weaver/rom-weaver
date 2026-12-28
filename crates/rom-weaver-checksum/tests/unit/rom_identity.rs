@@ -15,6 +15,44 @@ fn pbp_header(len: usize, psar_offset: u32) -> Vec<u8> {
     header
 }
 
+fn iso_prefix_with_system_cnf(config: &[u8]) -> Vec<u8> {
+    const SECTOR: usize = 2048;
+    let mut image = vec![0u8; 24 * SECTOR];
+
+    let pvd = 16 * SECTOR;
+    image[pvd] = 1;
+    image[pvd + 1..pvd + 6].copy_from_slice(b"CD001");
+    let root = pvd + 156;
+    let root_record_len = 34;
+    image[root] = root_record_len;
+    image[root + 2..root + 6].copy_from_slice(&18u32.to_le_bytes());
+    image[root + 10..root + 14].copy_from_slice(&(SECTOR as u32).to_le_bytes());
+    image[root + 32] = 1;
+
+    let entry = 18 * SECTOR;
+    let name = b"SYSTEM.CNF;1";
+    let record_len = 33 + name.len() + ((33 + name.len()) % 2);
+    image[entry] = record_len as u8;
+    image[entry + 2..entry + 6].copy_from_slice(&20u32.to_le_bytes());
+    image[entry + 10..entry + 14].copy_from_slice(&(config.len() as u32).to_le_bytes());
+    image[entry + 32] = name.len() as u8;
+    image[entry + 33..entry + 33 + name.len()].copy_from_slice(name);
+
+    let content = 20 * SECTOR;
+    image[content..content + config.len()].copy_from_slice(config);
+    image
+}
+
+#[test]
+fn disc_game_code_is_read_through_prefix_framing() {
+    let prefix = iso_prefix_with_system_cnf(b"BOOT = cdrom:\\SLUS_005.94;1\r\n");
+    assert_eq!(
+        detect_disc_game_code(&prefix),
+        Some("SLUS-00594".to_string())
+    );
+    assert_eq!(detect_disc_game_code(&prefix[..16]), None);
+}
+
 #[test]
 fn pbp_header_of_exact_minimum_length_is_read() {
     let header = pbp_header(PBP_HEADER_LEN, 0x28);
