@@ -700,7 +700,7 @@ msgstr "O nome de um jogo não pode terminar com ponto."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.testBody3"
-msgstr "Um jogo que inicia não prova que ele é a ROM exata de que um patch precisa; para isso, use o Checksum ou o Identificar. Jogos de Wii, Nintendo 3DS, Dreamcast e PlayStation 2 precisam de um emulador da plataforma."
+msgstr "Um jogo que inicia não prova que ele é a ROM exata de que um patch precisa; para isso, use o Checksum ou o Identificar. Jogos de Dreamcast precisam de um emulador da plataforma."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
