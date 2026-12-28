@@ -150,7 +150,9 @@ test("Stop on a GameCube game keeps its place, and Resume returns to it", async 
       await pause(10_000);
       again = indexOfBytes(await unpack(await frame.__romWeaverPackStopState().data), MARK);
     }
-    const said = notes.filter((entry) => / got |\[State\]|game\.state|serializ/i.test(entry)).slice(-20);
+    const said = notes
+      .filter((entry) => / got |\[State\]|savestate|game\.state|serializ|\[libretro ERROR|unserial/i.test(entry))
+      .slice(-24);
     console.log(`PROBE round ${round} found=${found} again=${again} ${JSON.stringify(said)}`);
     expect.soft(found, `round ${round}`).toBeGreaterThan(0);
     unmount();
