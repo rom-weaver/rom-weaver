@@ -8,7 +8,8 @@ import {
   emulatorSystemZipUrl,
   getEmulatorJsAspectRatio,
   isWiiPlatform,
-  N3DS_CORE, PS2_CORE,
+  N3DS_CORE,
+  PS2_CORE,
   coreKeepsSaveList,
 } from "./components/emulatorjs.ts";
 import { prepareEmulatorAudioContext } from "./emulator-audio-context.ts";
