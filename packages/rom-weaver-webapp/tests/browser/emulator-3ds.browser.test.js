@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { createElement } from "react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test } from "vitest";
 import { browserRuntime } from "../../src/platform/browser/workflow-runtime.ts";
 import { disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
 import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
@@ -138,6 +138,29 @@ test.each(["3ds", "zcci"])("Test ROM does not play a .%s game while alpha tools 
   await screen.findByText(/No emulator core is available for this file/, {}, { timeout: BOOT_TIMEOUT_MS });
   expect(getEmulatorSessionState().entries).toHaveLength(0);
 });
+
+test(
+  "the player repeats the 3DS core's speed line on the page's console",
+  async () => {
+    // The app log records this page's console, not the player frame's.
+    const perfLines = [];
+    const nativeInfo = console.info;
+    console.info = (...args) => {
+      if (typeof args[0] === "string" && args[0].startsWith("[azahar-perf]")) perfLines.push(args[0]);
+      nativeInfo.apply(console, args);
+    };
+    onTestFinished(() => {
+      console.info = nativeInfo;
+    });
+    render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
+    selectFileInputs(document.getElementById("emulator-test-file-input"), [fixtures["3dsx"]()]);
+    await expect.poll(() => perfLines.length, { timeout: BOOT_TIMEOUT_MS }).toBeGreaterThan(0);
+    expect(perfLines[0]).toMatch(
+      /^\[azahar-perf\] speed \d+% \(\d+\.\d fps\), busy ms\/frame CPU \d+\.\d GPU \d+\.\d audio \d+\.\d, .*, cores \d+$/,
+    );
+  },
+  BOOT_TIMEOUT_MS + 30_000,
+);
 
 test("Test ROM stops an encrypted 3DS game with a message instead of a black screen", async () => {
   const bytes = build3dsCciTestProgram();

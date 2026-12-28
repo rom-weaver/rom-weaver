@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { listRemoteFolder } from "../../src/lib/remote/remote-directory.ts";
+import { listRemoteFolder, writeRemoteFile } from "../../src/lib/remote/remote-directory.ts";
 
 const respond = (...bodies: string[]) => {
   const fetchMock = vi.fn<typeof fetch>();
@@ -74,5 +74,28 @@ describe("listRemoteFolder", () => {
     await expect(listRemoteFolder({ kind: "webdav", rootUrl: "https://host.example/" })).rejects.toMatchObject({
       kind: "blocked",
     });
+  });
+});
+
+describe("writeRemoteFile", () => {
+  const source = { authorization: "Basic dXNlcjpwYXNz", kind: "webdav" as const, rootUrl: "https://host.example/dav" };
+
+  it("puts the file inside the folder, whatever its name holds", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response(null, { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await writeRemoteFile(source, "saves/", "../A #1.srm", new Blob(["x"]));
+
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("https://host.example/dav/saves/..-A%20%231.srm");
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe("PUT");
+  });
+
+  it("refuses a server it cannot write to and a folder outside the root", async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(writeRemoteFile({ ...source, kind: "s3" }, "", "a.srm", new Blob())).rejects.toThrow("WebDAV");
+    await expect(writeRemoteFile(source, "../", "a.srm", new Blob())).rejects.toThrow("Invalid folder path.");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

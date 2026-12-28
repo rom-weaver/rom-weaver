@@ -1,6 +1,6 @@
 /**
- * Folder listing for a remote ROM library. The browser talks to the user's server
- * directly, so the host must allow CORS. Entries stay under the configured root,
+ * Folder listing for a remote ROM library, and writing a save to it over WebDAV. The browser
+ * talks to the user's server directly, so the host must allow CORS. Entries stay under the configured root,
  * so a listing cannot point later authorized requests at another host or folder.
  */
 
@@ -122,7 +122,13 @@ const readDate = (value: string | null | undefined): number | null => {
   return Number.isNaN(parsed) ? null : parsed;
 };
 
-const request = async (source: RemoteSource, url: URL, init: RequestInit, signal?: AbortSignal) => {
+const request = async (
+  source: RemoteSource,
+  url: URL,
+  init: RequestInit,
+  signal?: AbortSignal,
+  action: "listing" | "upload" = "listing",
+) => {
   const headers = new Headers(init.headers);
   if (source.authorization) headers.set("Authorization", source.authorization);
   try {
@@ -135,16 +141,16 @@ const request = async (source: RemoteSource, url: URL, init: RequestInit, signal
       signal,
     });
     if (!response.ok) {
-      throw new RemoteFetchError("http", url.href, `listing failed with HTTP ${response.status}`, response.status);
+      throw new RemoteFetchError("http", url.href, `${action} failed with HTTP ${response.status}`, response.status);
     }
     return { status: response.status, text: await response.text(), url: response.url || url.href };
   } catch (error) {
     if (error instanceof RemoteFetchError) throw error;
-    if (signal?.aborted) throw new RemoteFetchError("aborted", url.href, "listing aborted");
+    if (signal?.aborted) throw new RemoteFetchError("aborted", url.href, `${action} aborted`);
     throw new RemoteFetchError(
       "blocked",
       url.href,
-      `the host did not allow the listing (CORS or network failure): ${String(error)}`,
+      `the host did not allow the ${action} (CORS or network failure): ${String(error)}`,
     );
   }
 };
@@ -260,13 +266,45 @@ const listS3 = async (source: RemoteSource, root: URL, prefix: string, signal?: 
   throw new RemoteFetchError("http", root.href, "the folder listing did not end");
 };
 
-/** List one folder, folders first. `path` is "" for the root, or a folder entry's `path`. */
-const listRemoteFolder = async (source: RemoteSource, path = "", signal?: AbortSignal): Promise<RemoteEntry[]> => {
-  const root = parseRootUrl(source.rootUrl);
+/** The URL of a folder below the root. `path` is "" for the root, or a folder entry's `path`. */
+const folderLocation = (rootUrl: string, path: string) => {
+  const root = parseRootUrl(rootUrl);
   const segments = path.split("/").filter(Boolean);
   if (segments.some((segment) => segment === "." || segment === "..")) throw new Error("Invalid folder path.");
   const prefix = segments.length ? `${segments.join("/")}/` : "";
-  const folder = new URL(entryUrl(root, prefix));
+  return { folder: new URL(entryUrl(root, prefix)), prefix, root };
+};
+
+/** A name the server stores as one file in the folder, so it can never climb out of it. */
+const toRemoteFileName = (name: string): string => {
+  const cleaned = name.replace(/[/\\]/g, "-").trim();
+  return cleaned === "" || cleaned === "." || cleaned === ".." ? "save.bin" : cleaned;
+};
+
+/** Writes one file into a WebDAV folder, replacing a file of the same name. */
+const writeRemoteFile = async (
+  source: RemoteSource,
+  path: string,
+  name: string,
+  data: Blob,
+  signal?: AbortSignal,
+): Promise<void> => {
+  if (source.kind !== "webdav") throw new Error("Only a WebDAV server can be written to.");
+  const { folder } = folderLocation(source.rootUrl, path);
+  const url = new URL(encodeURIComponent(toRemoteFileName(name)), folder);
+  logger.debug("writing remote file", { bytes: data.size, path });
+  await request(
+    source,
+    url,
+    { body: data, headers: { "Content-Type": "application/octet-stream" }, method: "PUT" },
+    signal,
+    "upload",
+  );
+};
+
+/** List one folder, folders first. `path` is "" for the root, or a folder entry's `path`. */
+const listRemoteFolder = async (source: RemoteSource, path = "", signal?: AbortSignal): Promise<RemoteEntry[]> => {
+  const { folder, prefix, root } = folderLocation(source.rootUrl, path);
   logger.debug("listing remote folder", { kind: source.kind, path: prefix });
   const found =
     source.kind === "s3"
@@ -384,4 +422,4 @@ const listRemoteFiles = async (source: RemoteSource, options: RemoteTreeOptions 
 };
 
 export type { RemoteEntry, RemoteSourceKind };
-export { listRemoteFiles, listRemoteFolder };
+export { listRemoteFiles, listRemoteFolder, toRemoteFileName, writeRemoteFile };

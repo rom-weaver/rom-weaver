@@ -474,6 +474,11 @@ msgstr "{file} não corresponde a este save. Em seguida, você escolhe outra ROM
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteSave.replaces"
+msgstr "{fileName} já está nesta pasta."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.pausedGame.title"
 msgstr "{fileName} está pausado no Emulador."
 
@@ -1190,7 +1195,7 @@ msgstr "Adiciona a cada cartão de arquivo os painéis Arquivos, Identificar e f
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsHelp"
-msgstr "Adiciona sistemas inacabados ao Emulador: Wii, PlayStation 2 e Nintendo 3DS. Alguns jogos podem não funcionar."
+msgstr "Adiciona recursos inacabados: Wii, PlayStation 2 e Nintendo 3DS no Emulador, e salvar em um servidor WebDAV. Alguns podem não funcionar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3554,6 +3559,11 @@ msgstr "Concluir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteSave.done"
+msgstr "Concluir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.doneEditing"
 msgstr "Concluir a edição dos detalhes do patch"
 
@@ -3716,6 +3726,11 @@ msgstr "Baixar o weave"
 #: src/presentation/localization/messages.ts
 msgid "ui.secondary.downloadThisRom"
 msgstr "Baixar esta ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteSave.download"
+msgstr "Baixar neste dispositivo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4321,6 +4336,11 @@ msgstr "Unidades de tamanho de arquivo"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.fileType"
 msgstr "Tipo de arquivo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteSave.file"
+msgstr "Arquivo: {fileName}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7759,6 +7779,11 @@ msgstr "Substituir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteSave.replace"
+msgstr "Substituir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.msu1.replace"
 msgstr "Substituir pacote MSU-1"
 
@@ -8219,6 +8244,11 @@ msgstr "Salvar aqui"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteSave.save"
+msgstr "Salvar aqui"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.saveHereNext"
 msgstr "Salvar aqui depois"
 
@@ -8324,6 +8354,11 @@ msgstr "Salvar no slot {slot}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteSave.title"
+msgstr "Salvar no seu servidor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.romHeader.saveType"
 msgstr "Tipo de save"
 
@@ -8336,6 +8371,11 @@ msgstr "Salvo {age}"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.doneSaved"
 msgstr "{fileName} foi salvo em {folder}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteSave.saved"
+msgstr "{fileName} foi salvo em {folder} no seu servidor."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9844,6 +9884,11 @@ msgstr "Esta pasta não tem ROMs que você possa jogar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteSave.emptyFolder"
+msgstr "Esta pasta está vazia."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.guide"
 msgstr "Este guia não carregou."
 
@@ -10699,6 +10744,11 @@ msgstr "Com a pasta do jogo aberta no Chrome ou no Edge, “na pasta” renomeia
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteSave.settingsNote"
+msgstr "Com WebDAV, ao exportar um save você também pode gravá-lo lá."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.nav.primary"
 msgstr "Fluxo de trabalho"
 
@@ -10931,6 +10981,21 @@ msgstr "Seu servidor"
 #: src/presentation/localization/messages.ts
 msgid "ui.find.serverFailed"
 msgstr "Não foi possível ler seu servidor. Selecione para tentar novamente."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteSave.error.blocked"
+msgstr "Seu servidor não permitiu salvar. Ele precisa permitir solicitações PUT deste site com CORS."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteSave.error.readOnly"
+msgstr "Seu servidor não permite gravar nesta pasta."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteSave.error.full"
+msgstr "Seu servidor está sem espaço."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

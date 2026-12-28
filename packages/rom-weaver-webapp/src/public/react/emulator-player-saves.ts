@@ -14,7 +14,7 @@ import {
 } from "../../storage/browser/emulator-saves.ts";
 import { EMULATOR_SAVES_CHANGED_EVENT } from "../../storage/browser/emulator-state-slots.ts";
 import { PS2_CORE } from "./components/emulatorjs.ts";
-import { downloadBytes, getFileStem } from "./emulator-download.ts";
+import { exportSaveBytes, getFileStem } from "./emulator-download.ts";
 import { takePlayerState } from "./emulator-stopped-game.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 
@@ -117,7 +117,7 @@ const usePlayerSaves = ({
   const exportBytes = useCallback(
     (data: Uint8Array) => {
       const extension = core === PS2_CORE ? "ps2" : "srm";
-      void downloadBytes(data, `${getFileStem(fileName)}.${extension}`).catch(onFailed);
+      void exportSaveBytes(data, `${getFileStem(fileName)}.${extension}`).catch(onFailed);
     },
     [core, fileName, onFailed],
   );

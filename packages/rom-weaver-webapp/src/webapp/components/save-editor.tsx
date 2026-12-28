@@ -643,10 +643,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       }
       outputRef.current = result.output;
       setOutput(result.output);
-      if (publishNow) {
-        await publish(result.output);
-        setSavedEdits(savedByDownload(edits));
-      }
+      if (publishNow && (await publish(result.output))) setSavedEdits(savedByDownload(edits));
       return result.output;
     } catch (cause) {
       failRequest(request, cause);
@@ -697,8 +694,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     setBusy(true);
     setError("");
     try {
-      await publish(output);
-      setSavedEdits(savedByDownload(edits));
+      if (await publish(output)) setSavedEdits(savedByDownload(edits));
     } catch (cause) {
       failRequest(request, cause);
     } finally {
@@ -709,9 +705,10 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     if (!output) return;
     setBusy(true);
     try {
-      await download(output);
-      setDownloaded(true);
-      setSavedEdits(savedByDownload(edits));
+      if (await download(output)) {
+        setDownloaded(true);
+        setSavedEdits(savedByDownload(edits));
+      }
     } catch (cause) {
       setError(getErrorMessage(cause));
     } finally {

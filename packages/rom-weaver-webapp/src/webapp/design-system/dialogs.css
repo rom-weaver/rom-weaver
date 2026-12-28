@@ -926,6 +926,15 @@
   height: 13px;
   color: var(--thread-text);
 }
+/* A file already in the folder a save goes to: shown, not pressed. */
+.rw-app .rfb-row.is-existing {
+  color: var(--ink-3);
+  cursor: default;
+  background: none;
+}
+.rw-app .rfb-foot > .rfb-count {
+  margin-inline-end: auto;
+}
 .rw-app .rfb-note,
 .rw-app .rfb-setup p {
   margin: 0;
