@@ -1190,7 +1190,7 @@ msgstr "Adiciona a cada cartão de arquivo os painéis Arquivos, Identificar e f
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsHelp"
-msgstr "Adiciona recursos inacabados: Wii no Emulador e salvar em um servidor WebDAV. Alguns podem não funcionar."
+msgstr "Adiciona um recurso inacabado: salvar em um servidor WebDAV. Ele pode não funcionar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -67,7 +67,6 @@ import {
   fdsStartOf,
   hasFdsDiskSignature,
   hasWebgl2,
-  isWiiPlatform,
   PS2_CORE,
 } from "./components/emulatorjs.ts";
 import { countDropEntries, isSaveFileName, readDropEntries } from "./drop-destination.ts";
@@ -266,9 +265,7 @@ const coreForRom = (loaded: LoadedEmulatorRom): CoreChoice => {
   if (core) return { core };
   return {
     refusal: {
-      detail: isWiiPlatform(loaded.platform)
-        ? "Wii discs are not supported unless alpha tools are on in Settings."
-        : "No emulator core is available for this file. Choose a supported ROM.",
+      detail: "No emulator core is available for this file. Choose a supported ROM.",
       summary,
     },
   };
@@ -1479,7 +1476,12 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
                   setMsu1Files(currentGame.id, files);
                 }}
               />
-              <EmulatorBetaNotice core={currentCore} entryId={currentGame.id} frame={offerSlot} />
+              <EmulatorBetaNotice
+                core={currentCore}
+                entryId={currentGame.id}
+                frame={offerSlot}
+                platform={currentGame.platform}
+              />
               <EmulatorSaveOffer
                 disabled={loadingGame}
                 game={currentGame}

@@ -1286,7 +1286,7 @@ msgstr "Fügt jeder Dateikarte die Bereiche Dateien, Identifizieren und Disc-Bla
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsHelp"
-msgstr "Fügt unfertige Funktionen hinzu: Wii im Emulator und das Speichern auf einem WebDAV-Server. Manches funktioniert möglicherweise nicht."
+msgstr "Fügt eine unfertige Funktion hinzu: das Speichern auf einem WebDAV-Server. Sie funktioniert möglicherweise nicht."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

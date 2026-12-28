@@ -1286,7 +1286,7 @@ msgstr "Adds Files, Identify, and disc-sheet drawers to every file card, plus ti
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsHelp"
-msgstr "Adds unfinished features: Wii in the Emulator, and saving to a WebDAV server. Some may not work."
+msgstr "Adds an unfinished feature: saving to a WebDAV server. It may not work."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

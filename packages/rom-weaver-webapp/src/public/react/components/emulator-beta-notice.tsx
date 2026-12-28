@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useUiLocalizer } from "../settings-context.tsx";
 import { Notice } from "./ds/feedback.tsx";
-import { isBetaCore, PS2_CORE } from "./emulatorjs.ts";
+import { getBetaSystem } from "./emulatorjs.ts";
 
 /**
  * A row over the picture of a beta system's game, like the save offer's. It returns for each game that loads, and a
@@ -12,16 +12,18 @@ const EmulatorBetaNotice = ({
   core,
   entryId,
   frame,
+  platform,
 }: {
   core: string | null | undefined;
   entryId: string;
   /** The element over the picture. It can go away while this component stays. */
   frame: Element | null;
+  platform?: string;
 }) => {
   const localizer = useUiLocalizer();
   const [dismissedId, setDismissedId] = useState<string>();
-  if (!(frame && isBetaCore(core)) || dismissedId === entryId) return null;
-  const system = core === PS2_CORE ? "PlayStation 2" : "Nintendo 3DS";
+  const system = getBetaSystem(core, platform);
+  if (!(frame && system) || dismissedId === entryId) return null;
   return createPortal(
     <Notice
       className="emulator-save-offer"

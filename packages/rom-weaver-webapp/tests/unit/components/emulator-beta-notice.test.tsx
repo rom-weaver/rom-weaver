@@ -13,9 +13,9 @@ afterEach(() => {
   frame.remove();
 });
 
-const notice = (core: string | undefined, entryId = "game-1") => (
+const notice = (core: string | undefined, entryId = "game-1", platform?: string) => (
   <RomWeaverSettingsProvider settings={{}}>
-    <EmulatorBetaNotice core={core} entryId={entryId} frame={frame} />
+    <EmulatorBetaNotice core={core} entryId={entryId} frame={frame} platform={platform} />
   </RomWeaverSettingsProvider>
 );
 
@@ -26,6 +26,11 @@ describe("the beta notice over the player", () => {
   ])("says that %s is in beta, over the picture", (core, summary) => {
     render(notice(core));
     expect(frame.contains(screen.getByText(summary))).toBe(true);
+  });
+
+  it("says that Wii is in beta, though it runs on the GameCube core", () => {
+    render(notice("dolphin", "game-1", "Nintendo Wii"));
+    expect(screen.getByText("Wii support is in beta")).toBeTruthy();
   });
 
   it.each(["psx", "dolphin", undefined])("says nothing for the core %s", (core) => {

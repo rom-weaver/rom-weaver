@@ -1,15 +1,14 @@
-import { areAlphaToolsEnabled } from "../../../lib/alpha-tools.ts";
-
 /** TabStationToo: PCSX2 in WebAssembly, packed as an EmulatorJS core by rom-weaver/TabStationToo. */
 const PS2_CORE = "tabstationtoo";
 
 /** Azahar, by the system name EmulatorJS gives it. */
 const N3DS_CORE = "3ds";
 
-/** Cores in beta: anyone can play them, and the player says that they are unfinished. */
-const BETA_CORES: ReadonlySet<string> = new Set([N3DS_CORE, PS2_CORE]);
-
-const isBetaCore = (core: string | null | undefined): boolean => !!core && BETA_CORES.has(core);
+/** Systems in beta, by core: anyone can play them, and the player says that they are unfinished. */
+const BETA_CORE_SYSTEMS: Readonly<Record<string, string>> = {
+  [N3DS_CORE]: "Nintendo 3DS",
+  [PS2_CORE]: "PlayStation 2",
+};
 
 /** Both the save catalog's platform ids and the ROM database's names. */
 const PLATFORM_CORES: Readonly<Record<string, string>> = {
@@ -42,6 +41,7 @@ const PLATFORM_CORES: Readonly<Record<string, string>> = {
   "Nintendo Game Boy Advance": "gba",
   "Nintendo GameCube": "dolphin",
   "Nintendo Super Nintendo Entertainment System": "snes",
+  "Nintendo Wii": "dolphin",
   "Sega Master System": "segaMS",
   "Sega Mega Drive _ Genesis": "segaMD",
   "Sega Saturn": "segaSaturn",
@@ -130,12 +130,12 @@ const coreReadsChd = (core?: string): boolean => !!core && CHD_CAPABLE_CORES.has
 
 const WII_PLATFORM = "Nintendo Wii";
 
-/** A Wii disc plays on the dolphin core while alpha tools are on. */
 const isWiiPlatform = (platform?: string): boolean => platform?.trim() === WII_PLATFORM;
 
-const coreForPlatform = (platform: string): string | undefined => {
-  if (isWiiPlatform(platform)) return areAlphaToolsEnabled() ? "dolphin" : undefined;
-  return PLATFORM_CORES[platform];
+/** The system to name as beta for a game. Wii shares the dolphin core with GameCube, so its platform tells it apart. */
+const getBetaSystem = (core: string | null | undefined, platform?: string): string | undefined => {
+  if (isWiiPlatform(platform)) return "Wii";
+  return core ? BETA_CORE_SYSTEMS[core] : undefined;
 };
 
 /**
@@ -178,7 +178,7 @@ const getEmulatorJsCore = (platform?: string, fileName?: string): string | undef
     .match(/\.[^./]+$/)?.[0];
   if (extension && UNBOOTABLE_EXTENSIONS.has(extension)) return undefined;
   const normalizedPlatform = platform?.trim();
-  if (normalizedPlatform) return coreForPlatform(normalizedPlatform);
+  if (normalizedPlatform) return PLATFORM_CORES[normalizedPlatform];
   return extension ? EXTENSION_CORES[extension] : undefined;
 };
 
@@ -325,18 +325,17 @@ export {
   emulatorBiosUrl,
   emulatorSystemZipUrl,
   fdsStartOf,
+  getBetaSystem,
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   getSaveFileCore,
   getSaveTargetCore,
   hasFdsDiskSignature,
   hasWebgl2,
-  isBetaCore,
   isDolphinDirectDiscName,
   isFdsGame,
   isGameCubeCardName,
   isPs2CardName,
   isPs2SaveName,
-  areAlphaToolsEnabled,
   isWiiPlatform,
 };

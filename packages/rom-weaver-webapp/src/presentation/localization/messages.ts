@@ -2421,8 +2421,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "settings.alphaToolsHelp": msg({
     id: "settings.alphaToolsHelp",
-    message:
-      "Adds unfinished features: Wii in the Emulator, and saving to a WebDAV server. Some may not work.",
+    message: "Adds an unfinished feature: saving to a WebDAV server. It may not work.",
   }),
   "settings.keepTestedRomsHelp": msg({
     id: "settings.keepTestedRomsHelp",

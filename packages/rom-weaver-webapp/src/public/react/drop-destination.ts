@@ -96,8 +96,7 @@ const baseName = (name: string) => name.split(/[\\/]/).pop() || name;
 /** `translation.bps.zip` → true: the archive's own name says what it carries. */
 const isPatchArchiveName = (name: string) => isPatchFileName(baseName(name).replace(/\.[^.]+$/, ""));
 
-const isSaveFileName = (name: string) =>
-  SAVE_NAME.test(name) || isGameCubeCardName(name) || isPs2SaveName(name);
+const isSaveFileName = (name: string) => SAVE_NAME.test(name) || isGameCubeCardName(name) || isPs2SaveName(name);
 
 const isEmulatorSaveExportName = (name: string) => EMULATOR_SAVE_EXPORT_NAME.test(name);
 

@@ -1286,7 +1286,7 @@ msgstr "Añade los paneles Archivos, Identificar y hoja de disco a cada tarjeta 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsHelp"
-msgstr "Añade funciones sin terminar: Wii en el Emulador y guardar en un servidor WebDAV. Puede que algunas no funcionen."
+msgstr "Añade una función sin terminar: guardar en un servidor WebDAV. Puede que no funcione."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -37,7 +37,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 ## Check platform support
 
 1. Check [browser emulator support](../reference/formats.md#browser-emulator-support) for your game's platform and the bundled core limitations.
-2. For Dreamcast or Sega CD games, use an emulator for that platform. Wii games need [**Enable alpha tools**](#load-a-rom). Converting, patching, or identifying a ROM in rom-weaver does not mean the browser player supports it.
+2. For Dreamcast or Sega CD games, use an emulator for that platform. Converting, patching, or identifying a ROM in rom-weaver does not mean the browser player supports it.
 3. Keep the original ROM and use a copy when testing a patch.
 
 ## Load a ROM
@@ -59,9 +59,7 @@ A PlayStation or Saturn disc with more than one track reaches the player as a ZI
 
 A GameCube game runs on the Dolphin core. Add its disc image or DOL file; [Browser emulator support](../reference/formats.md#browser-emulator-support) lists the accepted formats and limits.
 
-Nintendo 3DS and PlayStation 2 support are in beta, and some games may run slowly or not work. The player says so over the picture each time one of their games loads.
-
-Wii support is an unfinished alpha feature and is off by default. To try it, open **Settings** and turn on **Enable alpha tools**. With it off, Wii discs do not load in the Emulator.
+Wii, Nintendo 3DS, and PlayStation 2 support are in beta, and some games may run slowly or not work. The player says so over the picture each time one of their games loads. No Wii game has been tested yet, and Wii saves cannot be loaded or imported.
 
 On a touch screen, a Nintendo 3DS game has a circle pad above the D-pad, a C-stick under A, B, X, and Y, and L, ZL, R, ZR, **Select**, and **Start**. Tap or click the lower picture to use the 3DS touch screen. On a keyboard:
 

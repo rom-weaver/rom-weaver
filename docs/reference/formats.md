@@ -337,7 +337,7 @@ The Emulator page supports these platforms:
 - Sony PlayStation 2 (beta; runs with the bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) BIOS; no save states)
 - Sony PSP
 
-**Wii (alpha).** With **Enable alpha tools** on in Settings, a Wii disc in any of the GameCube disc formats below runs on the Dolphin core. The on-screen controls are an upright Wii Remote, with no pointer, Nunchuk, or Classic Controller. Saves cannot be loaded or imported. No Wii game has been tested yet.
+**Wii (beta).** A Wii disc in any of the GameCube disc formats below runs on the Dolphin core. The on-screen controls are an upright Wii Remote, with no pointer, Nunchuk, or Classic Controller. Saves cannot be loaded or imported. No Wii game has been tested yet.
 
 **GameCube.** The core is Dolphin built for EmulatorJS. It accepts these inputs:
 
@@ -432,7 +432,6 @@ Two ROMs with different save IDs can be versions of one game. The Emulator page 
 
 rom-weaver does not bundle EmulatorJS cores for these platforms:
 
-- Nintendo Wii while alpha tools are off (the Emulator page refuses a Wii disc in every form, including RVZ, with "Wii discs are not supported unless alpha tools are on in Settings.")
 - Sega CD
 - Sega Dreamcast
 - NEC PC Engine
