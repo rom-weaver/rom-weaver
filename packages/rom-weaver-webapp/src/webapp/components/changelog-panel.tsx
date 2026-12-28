@@ -29,12 +29,13 @@ const logger = createLogger("changelog-panel");
 type FetchState =
   | { status: "loading" }
   | { status: "error" }
-  | { status: "loaded"; entries: ChangelogEntry[]; release?: ReleaseChangelog };
+  // `incoming` marks data requested during a pending update, so it describes that update.
+  | { status: "loaded"; entries: ChangelogEntry[]; incoming: boolean; release?: ReleaseChangelog };
 
 const parseEmbeddedChangelog = (raw: unknown): FetchState => {
   try {
     const data = typeof raw === "string" ? JSON.parse(raw) : raw;
-    return { ...parseChangelogData(data), status: "loaded" };
+    return { ...parseChangelogData(data), incoming: false, status: "loaded" };
   } catch (error) {
     logger.warn("Embedded changelog data is unreadable", { message: String(error) });
     return { status: "loading" };
@@ -127,37 +128,28 @@ const ChangelogPanel = ({
   // The newest request is the only one allowed to land - a slow first fetch
   // cannot overwrite a fast retry.
   const requestRef = useRef(0);
-  const hasDataRef = useRef(state.status === "loaded");
 
-  const requestChangelog = useCallback(() => {
+  // A refresh keeps the shown release notes instead of flashing a loader or an error.
+  const load = useCallback(() => {
     requestRef.current += 1;
     const request = requestRef.current;
+    setState((current) => (current.status === "loaded" ? current : { status: "loading" }));
     fetchChangelog()
       .then(({ entries, release }) => {
         if (request !== requestRef.current) return;
-        hasDataRef.current = true;
         logger.trace("changelog tab loaded", { entries: entries.length, releases: release?.notes.length ?? 0 });
-        setState({ entries, release, status: "loaded" });
+        setState({ entries, incoming: updateReady, release, status: "loaded" });
       })
       .catch((error) => {
         if (request !== requestRef.current) return;
         logger.warn("Changelog tab load failed", { message: String(error) });
-        // A background refresh keeps the content already shown instead of flashing an error.
-        if (!hasDataRef.current) setState({ status: "error" });
+        setState((current) => (current.status === "loaded" ? current : { status: "error" }));
       });
-  }, []);
-
-  const load = useCallback(() => {
-    setState({ status: "loading" });
-    requestChangelog();
-  }, [requestChangelog]);
+  }, [updateReady]);
 
   useEffect(() => {
-    if (!active) return;
-    // Re-open and background refresh leave the shown release notes in place.
-    if (hasDataRef.current) requestChangelog();
-    else load();
-  }, [active, load, requestChangelog]);
+    if (active) load();
+  }, [active, load]);
 
   if (state.status === "loading") return <div className="changelog-note">…</div>;
   if (state.status === "error") {
@@ -182,7 +174,7 @@ const ChangelogPanel = ({
 
   return (
     <div className="changelog-list">
-      {updateReady ? (
+      {updateReady && state.incoming ? (
         <ChangelogUpdate entries={state.entries} localizer={localizer} onReload={onReload} release={state.release} />
       ) : null}
       {unreleased.length ? (
