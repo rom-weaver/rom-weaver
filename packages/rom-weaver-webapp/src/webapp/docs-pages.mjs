@@ -10,13 +10,7 @@ import {
   SITE_ORIGIN,
 } from "./docs-routing.mjs";
 import { escapeHtml, replaceBetween, replaceMetaContent } from "./escape-html.mjs";
-import {
-  CHANGELOG_DATA_SCRIPT_ID,
-  createOrganizationNode,
-  ORGANIZATION_ID,
-  routeSocialImageUrl,
-  SITE_NAME,
-} from "./workflow-seo.mjs";
+import { createOrganizationNode, ORGANIZATION_ID, routeSocialImageUrl, SITE_NAME } from "./workflow-seo.mjs";
 
 const docsDirectory = path.resolve(import.meta.dirname, "../../../../docs");
 const generatedDocsDirectory = path.resolve(import.meta.dirname, "../wasm");
@@ -77,14 +71,6 @@ const docsPageType = (slug) => {
   if (isLegalDocRoute(slug)) return "WebPage";
   return "TechArticle";
 };
-
-/** @param {string} html @param {unknown} changelog */
-const injectChangelogData = (html, changelog) =>
-  html.replace(
-    "</head>",
-    () =>
-      `  <script id="${CHANGELOG_DATA_SCRIPT_ID}" type="application/json">${serializeInlineJson(changelog)}</script>\n  </head>`,
-  );
 
 /**
  * Replaces a route meta tag when the shell carries it and adds it otherwise.
@@ -220,7 +206,6 @@ export {
   docsPageType,
   docSourcePath,
   generatedDocsDirectory,
-  injectChangelogData,
   readDocRoutes,
   serializeInlineJson,
   withDocsBase,

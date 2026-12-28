@@ -4,7 +4,7 @@ import { Lexer } from "marked";
 import { createDocsMarkdown, readFileLastmods } from "../docs-discovery.mjs";
 import { readNoticesLastmod } from "../notices-lastmod.mjs";
 import { readLatestReleaseDate } from "../version.mjs";
-import { docSourcePath, injectChangelogData, serializeInlineJson } from "../../src/webapp/docs-pages.mjs";
+import { docSourcePath, serializeInlineJson } from "../../src/webapp/docs-pages.mjs";
 import { replaceBetween, replaceMetaContent } from "../../src/webapp/escape-html.mjs";
 import { ROOT_BASE_TAG } from "../../src/webapp/pwa/document-base.mjs";
 import { DOC_SOURCES, docLanguageAlternates } from "../../src/webapp/docs-routing.mjs";
@@ -20,6 +20,7 @@ import {
   WORKFLOW_ENTRY_ROUTES,
   withChannelBadge,
 } from "../../src/webapp/workflow-seo.mjs";
+import { injectChangelogData } from "./changelog.mjs";
 import { repoRoot, rootDir } from "./paths.mjs";
 
 export const createRobotsSource = (channel) =>
@@ -55,11 +56,21 @@ export const createWorkflowRouteHtml = (html, route, channel, channelLabel) =>
     `  <link rel="alternate" type="text/markdown" href="/${route.slug || "index"}.md" />\n</head>`,
   );
 
+const routePageName = (route) => route.title.replace(` | ${SITE_NAME}`, "");
+
+const createBreadcrumbNode = (canonicalUrl, pageName) => ({
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", item: "https://rom-weaver.com/", name: SITE_NAME, position: 1 },
+    { "@type": "ListItem", item: canonicalUrl, name: pageName, position: 2 },
+  ],
+});
+
 // Describe both the site name and free browser tool in one graph.
 // Only the home entities carry alternateName, which keeps legacy spellings discoverable.
 const createStructuredDataLdJson = (route, includeWebsite) => {
   const canonicalUrl = `https://rom-weaver.com/${route.slug}`;
-  const applicationName = route.slug ? route.title.replace(` | ${SITE_NAME}`, "") : SITE_NAME;
+  const applicationName = route.slug ? routePageName(route) : SITE_NAME;
   const graph = [createOrganizationNode()];
   if (includeWebsite) {
     graph.push({
@@ -86,13 +97,7 @@ const createStructuredDataLdJson = (route, includeWebsite) => {
     url: canonicalUrl,
   });
   if (route.slug) {
-    graph.push({
-      "@type": "BreadcrumbList",
-      itemListElement: [
-        { "@type": "ListItem", item: "https://rom-weaver.com/", name: SITE_NAME, position: 1 },
-        { "@type": "ListItem", item: canonicalUrl, name: applicationName, position: 2 },
-      ],
-    });
+    graph.push(createBreadcrumbNode(canonicalUrl, applicationName));
   }
   const data = {
     "@context": "https://schema.org",
@@ -106,7 +111,7 @@ export const injectLdJson = (html, route, includeWebsite = false) =>
 
 const createWhatsNewStructuredDataLdJson = (route) => {
   const canonicalUrl = `https://rom-weaver.com/${route.slug}`;
-  const pageName = route.title.replace(` | ${SITE_NAME}`, "");
+  const pageName = routePageName(route);
   const data = {
     "@context": "https://schema.org",
     "@graph": [
@@ -119,13 +124,7 @@ const createWhatsNewStructuredDataLdJson = (route) => {
         publisher: { "@id": ORGANIZATION_ID },
         url: canonicalUrl,
       },
-      {
-        "@type": "BreadcrumbList",
-        itemListElement: [
-          { "@type": "ListItem", item: "https://rom-weaver.com/", name: SITE_NAME, position: 1 },
-          { "@type": "ListItem", item: canonicalUrl, name: pageName, position: 2 },
-        ],
-      },
+      createBreadcrumbNode(canonicalUrl, pageName),
     ],
   };
   return `<script type="application/ld+json">${serializeInlineJson(data)}</script>`;

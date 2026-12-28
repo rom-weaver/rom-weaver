@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { getChangelog } from "../version.mjs";
+import { serializeInlineJson } from "../../src/webapp/docs-pages.mjs";
+import { CHANGELOG_DATA_SCRIPT_ID } from "../../src/webapp/workflow-seo.mjs";
 
 // The "What's new" changelog, emitted at the dist root so it stays OUT of the SW
 // precache globs (assets/** + named files only). The client fetches it with
@@ -30,6 +32,14 @@ export const serveChangelogAsset = (releaseVersion) => {
     name: "rom-weaver-changelog-serve",
   };
 };
+
+/** @param {string} html @param {unknown} changelog */
+export const injectChangelogData = (html, changelog) =>
+  html.replace(
+    "</head>",
+    () =>
+      `  <script id="${CHANGELOG_DATA_SCRIPT_ID}" type="application/json">${serializeInlineJson(changelog)}</script>\n  </head>`,
+  );
 
 export const writeChangelog = (distDir, releaseVersion, changelog = getChangelog(50, releaseVersion)) => {
   fs.writeFileSync(path.join(distDir, "changelog.json"), JSON.stringify(changelog));
