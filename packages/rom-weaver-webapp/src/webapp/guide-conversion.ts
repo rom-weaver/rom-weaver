@@ -36,10 +36,10 @@ const escapeExtension = (extension: string) => extension.replace(/[.*+?^${}()|[\
 /** A conversion guide: the picker and the drop take only the extensions its format converts. */
 const byExtension = (
   extensions: readonly string[],
-  guide: Pick<GuideConversion, "destination" | "labelId">,
+  guide: Pick<GuideConversion, "destination" | "labelId"> & { multiple?: boolean },
 ): GuideConversion => ({
   accept: extensions.map((extension) => `.${extension}`).join(","),
-  multiple: false,
+  multiple: guide.multiple ?? false,
   names: new RegExp(`\\.(?:${extensions.map(escapeExtension).join("|")})$`, "i"),
   destination: guide.destination,
   labelId: guide.labelId,
@@ -66,7 +66,7 @@ const GUIDE_CONVERSIONS: Record<string, GuideConversion> = {
     destination: "convert",
     labelId: "ui.docs.chooseCiaFile",
   }),
-  "docs/convert-cso-to-iso": byExtension(["cso", "zso"], {
+  "docs/convert-cso-to-iso": byExtension(["cso", "ciso", "zso"], {
     destination: "extract",
     labelId: "ui.docs.chooseArchive",
   }),
@@ -113,13 +113,11 @@ const GUIDE_CONVERSIONS: Record<string, GuideConversion> = {
     labelId: "ui.docs.chooseRoms",
     multiple: true,
   }),
-  "docs/merge-bin-cue": {
-    accept: ".cue,.bin",
-    multiple: true,
-    names: /\.(?:cue|bin)$/i,
+  "docs/merge-bin-cue": byExtension(["cue", "bin"], {
     destination: "convert",
     labelId: "ui.docs.chooseDiscImage",
-  },
+    multiple: true,
+  }),
   "docs/retroachievements-hash": anyFile({
     destination: "checksum",
     labelId: "ui.docs.chooseChecksumFiles",

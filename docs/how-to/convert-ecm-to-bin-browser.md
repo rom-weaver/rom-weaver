@@ -39,7 +39,7 @@ Convert removes only the `.ecm` suffix here too.
 
 After decoding, follow [Convert BIN/CUE to CHD](convert-to-chd-browser.md#convert-a-bincue-disc-to-chd) if your emulator reads CHD. Add the `.bin` and its matching `.cue`, if you have one, to **Compress** and choose `.chd`.
 
-With a complete `.cue`, `.chd` is offered once every track the sheet names is added. For a lone `.bin`, `.chd` is offered only when the file is a whole number of 2048- or 2352-byte sectors and passes the browser's CD content check. Otherwise **Output** offers only `.zip` and `.7z`. The [CHD converter guide](convert-to-chd-browser.md#add-the-disc) explains the rules.
+With a complete `.cue`, `.chd` is offered once every track the sheet names is added. For a lone `.bin`, `.chd` is offered only when the file is a whole number of 2048- or 2352-byte sectors and passes the browser's CD content check. Otherwise **Output** offers `.zip` and `.7z`; a whole-sector `.bin` that rom-weaver identifies as a GameCube, Wii, or Nintendo 3DS image also offers `.rvz` or `.z3ds`. The [CHD converter guide](convert-to-chd-browser.md#add-the-disc) explains the rules.
 
 ## If the conversion fails
 

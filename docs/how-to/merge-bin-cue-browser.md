@@ -50,7 +50,7 @@ Extract also merges or splits a loose `.cue` or `.gdi` set and a PS1 `.pbp`; see
 | What you see | What to do |
 | --- | --- |
 | **No CUE** and **Add the CUE that goes with this BIN.** | Add the `.cue` sheet with the BIN track. Convert checks the sheet and every file it names. |
-| **Needs every track first.** or **Needs the CUE first.** | Add the missing track files or CUE sheet. The switch and the run stay disabled until the disc is complete. |
+| **Needs every track first.** or **Needs the CUE first.** | Add the missing track files or CUE sheet. The switch stays disabled until the disc is complete, and a `.bin/.cue` conversion waits for it too. |
 | The switch is missing | A one-track disc has one BIN either way. A `.chd` output has no BIN files, so it has no split switch. |
 | Some Dreamcast emulators may only load a GDI with one file per track | Turn on **Split BIN by track** with a GDI input; the GDI stays a GDI with one file per track. A merged GDI becomes a CUE. |
 | A warning that the CUE does not mark where the audio gap starts | Keep the merged layout or use a CUE with `INDEX 00` lines. Without them each gap stays at the end of the track before it, so split BINs may not match Redump checksums. |

@@ -22,7 +22,7 @@ describe("DocsConvertPicker", () => {
     ["docs/convert-cia-to-cci", ".cia", "Choose a CIA file"],
     ["docs/convert-wbfs-to-iso", ".wbfs,.gcz,.wia,.ciso", "Choose an archive or disc image"],
     ["docs/convert-ecm-to-bin", ".ecm", "Choose an archive or disc image"],
-    ["docs/convert-cso-to-iso", ".cso,.zso", "Choose an archive or disc image"],
+    ["docs/convert-cso-to-iso", ".cso,.ciso,.zso", "Choose an archive or disc image"],
     ["docs/extract-pbp", ".pbp", "Choose an archive or disc image"],
     ["docs/merge-bin-cue", ".cue,.bin", "Choose an ISO or CUE/BIN disc"],
     ["docs/es/convert-to-chd", ".iso,.cue,.bin", "Choose an ISO or CUE/BIN disc"],

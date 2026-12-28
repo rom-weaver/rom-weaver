@@ -31,7 +31,7 @@ Each added file gets its own result card, and a new drop replaces the earlier fi
 
 1. Copy the RetroAchievements hash from the game's page on [RetroAchievements](https://retroachievements.org).
 2. Paste it into **Compare with an expected checksum** on Checksum file.
-3. Read the result under the field. A match reads `Match: the RA of this file.`
+3. Read the result under the field. A match names the matching algorithm, for example `Match: the RA of this file.`; if the RA hash also equals a selected MD5, the verdict names MD5.
 
 The field accepts hexadecimal characters and removes an optional `0x` prefix. A 32-character value could be an MD5 or an RA hash, so select **RA** and calculate it first. If RA is not selected or computed, a 32-character value can instead match an MD5 variant, such as **Header removed** on an NES ROM, or the notice under the field tells you to calculate RA. Neither result calls the value wrong.
 
@@ -60,7 +60,7 @@ The [checksum support reference](../reference/formats.md#checksum-support) lists
 
 | What you see | What to do |
 | --- | --- |
-| `ra was not computed: no RetroAchievements platform was detected for this input` | The file is not a detected console ROM or disc image, or that platform has no rule. Check that you added the game ROM itself, not a patch, save, text file, or archive with **Auto extract** cleared. |
+| `ra was not computed: no RetroAchievements platform was detected for this input` | The file is not a detected console ROM or disc image. Check that you added the game ROM itself, not a patch, save, text file, or archive with **Auto extract** cleared. |
 | `ra was not computed: a streamed disc image cannot be hashed because disc hashing needs a seekable file` | Extract the disc image from the stream or archive first, then add the extracted `.iso` or disc image to Checksum file. |
 | `ra was not computed: <platform> has no disc hash rule`, or `ra was not computed: <platform> has no cartridge hash rule and the file was not read as a disc image` | That platform has no RetroAchievements rule in rom-weaver. A Wii disc, for example, has no disc hash rule. |
 | `ra was not computed: the <platform> image did not match its RetroAchievements hash rule` | The file is not a valid image for its detected platform or is damaged. Get a clean dump. |
