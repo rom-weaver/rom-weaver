@@ -36,7 +36,9 @@ Find rom-weaver guides for ROM patching, checksum errors, supported files, priva
 - [Identify, prepare, and save](#identify-prepare-and-save)
   - [Why is my ROM unknown?](#why-is-my-rom-unknown)
   - [Can I find a ROM from its checksum without a file?](#can-i-find-a-rom-from-its-checksum-without-a-file)
+  - [How do I calculate a RetroAchievements hash?](#how-do-i-calculate-a-retroachievements-hash)
   - [Can I compress or extract without a patch?](#can-i-compress-or-extract-without-a-patch)
+  - [How do I merge or split BIN/CUE files?](#how-do-i-merge-or-split-bincue-files)
   - [Can I decompress CHD to ISO?](#can-i-decompress-chd-to-iso)
   - [Can I make a trimmed ROM larger again?](#can-i-make-a-trimmed-rom-larger-again)
   - [Can I undo a patch?](#can-i-undo-a-patch)
@@ -183,9 +185,17 @@ Your ROM is not the exact file the patch was made for. The usual causes are the 
 
 [Search ROM checksums by CRC32, MD5, or SHA-1](how-to/search-rom-checksums-browser.md).
 
+### How do I calculate a RetroAchievements hash?
+
+[Calculate and compare a RetroAchievements hash](how-to/retroachievements-hash-browser.md).
+
 ### Can I compress or extract without a patch?
 
-[Extract files in the browser](how-to/extract-files-browser.md) or [compress a ROM in the browser](how-to/convert-roms-browser.md). For disc formats, see [RVZ to ISO](how-to/convert-rvz-to-iso-browser.md) and the [CHD converter](how-to/convert-to-chd-browser.md). For terminal workflows, use [CLI archive commands](how-to/work-with-archives.md).
+[Extract files in the browser](how-to/extract-files-browser.md) or [compress a ROM in the browser](how-to/convert-roms-browser.md). For disc formats, see [RVZ to ISO](how-to/convert-rvz-to-iso-browser.md), [CHD to ISO, BIN/CUE, or GDI](how-to/extract-chd-browser.md), [WBFS, GCZ, WIA, or CISO to ISO](how-to/convert-wbfs-to-iso-browser.md), [CSO or ZSO to ISO](how-to/convert-cso-to-iso-browser.md), [ECM to BIN](how-to/convert-ecm-to-bin-browser.md), and [extract a PS1 PBP](how-to/extract-pbp-browser.md). For terminal workflows, use [CLI archive commands](how-to/work-with-archives.md).
+
+### How do I merge or split BIN/CUE files?
+
+[Merge or split BIN/CUE disc images](how-to/merge-bin-cue-browser.md).
 
 ### Can I decompress CHD to ISO?
 

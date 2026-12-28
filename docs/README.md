@@ -61,11 +61,17 @@ Guided runs in the app: [Apply](https://rom-weaver.com/apply-rom-patches?guide=a
 | Remove, add, or fix a ROM header | [Add or remove a ROM header](how-to/edit-rom-headers-browser.md) |
 | Find a ROM from an existing CRC32, MD5, or SHA-1 hash | [Search ROM checksums](how-to/search-rom-checksums-browser.md) |
 | Check a file against an expected checksum | [Checksum a file](how-to/checksum-roms-browser.md) |
+| Calculate a RetroAchievements hash | [Calculate an RA hash](how-to/retroachievements-hash-browser.md) |
 | Take files out of an archive | [Extract files](how-to/extract-files-browser.md) |
 | Package files or compress a disc image | [Compress files](how-to/convert-roms-browser.md) |
 | Convert a ROM or disc image in one step | [Convert files](how-to/convert-files-browser.md) |
 | Make a game's file smaller | [Compress files](how-to/convert-roms-browser.md), or [trim padding](how-to/trim-roms-browser.md) |
 | Decompress RVZ to ISO | [Extract an ISO from RVZ](how-to/convert-rvz-to-iso-browser.md) |
+| Decompress WBFS, GCZ, WIA, or CISO to ISO | [Extract a GameCube or Wii disc](how-to/convert-wbfs-to-iso-browser.md) |
+| Decode an ECM CD image to BIN | [Decode ECM to BIN](how-to/convert-ecm-to-bin-browser.md) |
+| Decompress CSO or ZSO to ISO | [Decompress CSO or ZSO](how-to/convert-cso-to-iso-browser.md) |
+| Extract a PlayStation 1 EBOOT.PBP | [Extract a PS1 PBP](how-to/extract-pbp-browser.md) |
+| Merge or split BIN/CUE disc tracks | [Merge or split BIN/CUE](how-to/merge-bin-cue-browser.md) |
 | Compress ISO or BIN/CUE to CHD | [Create a CHD](how-to/convert-to-chd-browser.md) |
 | Decompress CHD to ISO, BIN/CUE, or GDI | [Extract a disc from CHD](how-to/extract-chd-browser.md) |
 | Let an emulator change discs of a multi-disc game | [Make an M3U playlist](how-to/make-playlist-browser.md) |
@@ -122,6 +128,7 @@ Procedures for specific tasks.
 - [Identify a ROM by checksum](how-to/identify-roms-browser.md)
 - [Search ROM checksums](how-to/search-rom-checksums-browser.md)
 - [Checksum a file](how-to/checksum-roms-browser.md)
+- [Calculate a RetroAchievements hash](how-to/retroachievements-hash-browser.md)
 - [Add or remove a ROM header](how-to/edit-rom-headers-browser.md)
 
 #### Convert, compress, and extract
@@ -133,6 +140,11 @@ Procedures for specific tasks.
 - [Decompress CHD to ISO, BIN/CUE, or GDI](how-to/extract-chd-browser.md)
 - [Compress GameCube or Wii ISO to RVZ](how-to/convert-to-rvz-browser.md)
 - [Decompress RVZ to ISO](how-to/convert-rvz-to-iso-browser.md)
+- [Convert WBFS, GCZ, WIA, or CISO to ISO](how-to/convert-wbfs-to-iso-browser.md)
+- [Decode ECM CD images to BIN](how-to/convert-ecm-to-bin-browser.md)
+- [Decompress CSO or ZSO to ISO](how-to/convert-cso-to-iso-browser.md)
+- [Extract PS1 EBOOT.PBP to BIN and CUE](how-to/extract-pbp-browser.md)
+- [Merge or split BIN/CUE disc images](how-to/merge-bin-cue-browser.md)
 - [Compress 3DS ROMs to Z3DS or ZCCI](how-to/convert-to-z3ds-browser.md)
 - [Decompress Z3DS or ZCCI to CCI](how-to/extract-z3ds-browser.md)
 - [Convert CIA to CCI](how-to/convert-cia-to-cci-browser.md)

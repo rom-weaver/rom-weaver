@@ -87,7 +87,19 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/checksum-roms-browser": {
     tools: [{ labelId: "ui.docs.toolChecksum", view: "checksum" }],
   },
+  "docs/retroachievements-hash": {
+    tools: [{ labelId: "ui.docs.toolChecksum", view: "checksum" }],
+  },
+  "docs/convert-cso-to-iso": {
+    tools: [{ labelId: "ui.docs.toolExtract", view: "extract" }],
+  },
+  "docs/convert-ecm-to-bin": {
+    tools: [{ labelId: "ui.docs.toolExtract", view: "extract" }],
+  },
   "docs/convert-files-browser": {
+    tools: [{ labelId: "ui.docs.toolConvert", view: "convert" }],
+  },
+  "docs/merge-bin-cue": {
     tools: [{ labelId: "ui.docs.toolConvert", view: "convert" }],
   },
   "docs/convert-game-saves-browser": {
@@ -100,6 +112,9 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
     tools: [{ labelId: "ui.docs.toolConvert", view: "convert" }],
   },
   "docs/convert-rvz-to-iso": {
+    tools: [{ labelId: "ui.docs.toolExtract", view: "extract" }],
+  },
+  "docs/convert-wbfs-to-iso": {
     tools: [{ labelId: "ui.docs.toolExtract", view: "extract" }],
   },
   "docs/convert-to-chd": {
@@ -133,6 +148,9 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
     tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
   },
   "docs/extract-chd": {
+    tools: [{ labelId: "ui.docs.toolExtract", view: "extract" }],
+  },
+  "docs/extract-pbp": {
     tools: [{ labelId: "ui.docs.toolExtract", view: "extract" }],
   },
   "docs/extract-files-browser": {

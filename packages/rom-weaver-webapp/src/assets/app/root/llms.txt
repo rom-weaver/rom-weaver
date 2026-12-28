@@ -34,10 +34,16 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Add or remove a ROM header online](https://rom-weaver.com/docs/edit-rom-headers): Remove or add a copier header, fix a header checksum, or convert N64 byte order.
 - [Search ROM checksums](https://rom-weaver.com/docs/search-rom-checksums): Look up a CRC32, MD5, or SHA-1 hash without adding a ROM file, or search releases by game name.
 - [Checksum files in the browser](https://rom-weaver.com/docs/checksum-roms-browser): Calculate and compare any file's checksums locally.
+- [Calculate a RetroAchievements hash](https://rom-weaver.com/docs/retroachievements-hash): Calculate and compare a ROM's RetroAchievements (RA) hash locally on the file-checksum page, and see why it differs from MD5.
 - [Extract files in the browser](https://rom-weaver.com/docs/extract-files-browser): Take files out of an archive or disc image and download them singly or as one ZIP.
 - [Convert ROMs and disc images in the browser](https://rom-weaver.com/docs/convert-files-browser): Convert a ROM or disc image in one step on the Convert page. Compress a raw file or extract a compressed one, without uploads.
 - [How to compress ROMs to CHD, RVZ or Z3DS](https://rom-weaver.com/docs/convert-roms-browser): Package files or compress compatible disc images without applying a patch.
 - [Extract and decompress RVZ to ISO](https://rom-weaver.com/docs/convert-rvz-to-iso): Convert a GameCube or Wii RVZ disc image to ISO on your device.
+- [Convert WBFS, GCZ, WIA, or CISO to ISO](https://rom-weaver.com/docs/convert-wbfs-to-iso): Decompress Wii and GameCube WBFS, GCZ, WIA, and CISO disc images to ISO, then compress the ISO to RVZ in the browser.
+- [Decode ECM to BIN](https://rom-weaver.com/docs/convert-ecm-to-bin): Decode `.bin.ecm` and `.ecm` CD images to `.bin` in the browser, matching unecm output.
+- [Decompress CSO or ZSO to ISO](https://rom-weaver.com/docs/convert-cso-to-iso): Decompress PSP and PS2 CSO v1, CSO v2, and ZSO disc images to ISO locally in the browser.
+- [Extract PlayStation 1 PBP to BIN and CUE](https://rom-weaver.com/docs/extract-pbp): Extract single-disc and multi-disc PS1 `EBOOT.PBP` files to BIN and CUE in the browser, and play supported PBPs in ROM Emulator.
+- [Merge or split BIN/CUE disc images](https://rom-weaver.com/docs/merge-bin-cue): Merge multi-track BIN/CUE discs into one BIN and CUE, or split out one BIN per track, in Convert, Compress, and Extract.
 - [CHD converter: ISO or BIN/CUE to CHD](https://rom-weaver.com/docs/convert-to-chd): Create a CHD from a supported disc image without applying a patch.
 - [CHD to ISO converter](https://rom-weaver.com/docs/extract-chd): Convert DVD CHDs to ISO, CD CHDs to BIN/CUE, and Dreamcast GD-ROM CHDs to GDI and tracks.
 - [Compress ISO to RVZ](https://rom-weaver.com/docs/convert-to-rvz): Create an RVZ from a GameCube or Wii disc image with the Compress tool.

@@ -50,9 +50,10 @@ The [container table](../reference/formats.md#container-and-compression-formats)
 
 1. Open [Extract](https://rom-weaver.com/extract-files).
 2. Add a `.cue` or `.gdi` file together with every file it names, or add one CD `.chd` or PS1 `.pbp` file.
-3. Wait for the disc card, which lists the tracks, and for **Files** to fill. With the switch off, the disc comes out as one BIN and a CUE.
-4. For one BIN per track, open **Options** in **Files** and turn on **Split BIN by track**. Extract writes the files again.
-5. [Download the files](#download-the-files), and keep the sheet with its BIN files.
+3. If Extract asks **What do you want to do with this disc?** and says this page can't use these files, choose **Stay on Extract files** (**Open it here anyway.**) to merge or split them here.
+4. Wait for the disc card, which lists the tracks, and for **Files** to fill. With the switch off, the disc comes out as one BIN and a CUE.
+5. For one BIN per track, open **Options** in **Files** and turn on **Split BIN by track**. Extract writes the files again.
+6. [Download the files](#download-the-files), and keep the sheet with its BIN files.
 
 A disc with one track has no switch. If the card marks a file as missing, add the sheet again with that file.
 
