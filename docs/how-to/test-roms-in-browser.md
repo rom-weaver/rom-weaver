@@ -37,7 +37,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 ## Check platform support
 
 1. Check [browser emulator support](../reference/formats.md#browser-emulator-support) for your game's platform and the bundled core limitations.
-2. For Dreamcast or Sega CD games, use an emulator for that platform. Wii, PlayStation 2, and Nintendo 3DS games need [**Enable alpha tools**](#load-a-rom). Converting, patching, or identifying a ROM in rom-weaver does not mean the browser player supports it.
+2. For Dreamcast or Sega CD games, use an emulator for that platform. Wii games need [**Enable alpha tools**](#load-a-rom). Converting, patching, or identifying a ROM in rom-weaver does not mean the browser player supports it.
 3. Keep the original ROM and use a copy when testing a patch.
 
 ## Load a ROM
@@ -51,15 +51,17 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 
 You can also add a ZIP or 7z archive. rom-weaver shows the extraction progress, then opens a supported ROM from the archive.
 
-A Sony PlayStation, Sega Mega Drive, or Genesis CHD opens without extraction. So does a PlayStation 2 CHD while alpha tools are on. A CHD identified as Sega CD or Mega-CD has no bundled core and does not play. The emulator core reads the CHD directly, so a multi-track CD plays as one file.
+A Sony PlayStation, Sega Mega Drive, or Genesis CHD opens without extraction. So does a PlayStation 2 CHD. A CHD identified as Sega CD or Mega-CD has no bundled core and does not play. The emulator core reads the CHD directly, so a multi-track CD plays as one file.
 
-A CHD for any other platform, including Saturn, is extracted first. A `.chd` inside a ZIP or 7z archive works too. It is extracted into one track file, except a PlayStation 2 CHD while alpha tools are on.
+A CHD for any other platform, including Saturn, is extracted first. A `.chd` inside a ZIP or 7z archive works too. It is extracted into one track file, except a PlayStation 2 CHD.
 
 A PlayStation or Saturn disc with more than one track reaches the player as a ZIP of its cue sheet and tracks when it has to be extracted, such as from an archive. The core needs the cue sheet to find the CD audio. The player unpacks the ZIP into memory, so such a disc needs more memory than a single-track one.
 
 A GameCube game runs on the Dolphin core. Add its disc image or DOL file; [Browser emulator support](../reference/formats.md#browser-emulator-support) lists the accepted formats and limits.
 
-Wii, Nintendo 3DS, and PlayStation 2 support are unfinished alpha features and are off by default. To try them, open **Settings** and turn on **Enable alpha tools**. With it off, Wii discs, 3DS games, PlayStation 2 discs, and PlayStation 2 saves do not load in the Emulator.
+Nintendo 3DS and PlayStation 2 support are in beta, and some games may run slowly or not work. The player says so over the picture each time one of their games loads.
+
+Wii support is an unfinished alpha feature and is off by default. To try it, open **Settings** and turn on **Enable alpha tools**. With it off, Wii discs do not load in the Emulator.
 
 On a touch screen, a Nintendo 3DS game has a circle pad above the D-pad, a C-stick under A, B, X, and Y, and L, ZL, R, ZR, **Select**, and **Start**. Tap or click the lower picture to use the 3DS touch screen. On a keyboard:
 
@@ -251,7 +253,7 @@ A save waiting for a ROM does not replace one the Save Editor sent to the Emulat
 If a save cannot be converted for the loaded game, the game starts without it and the Emulator shows the reason.
 
 - **GameCube:** the save goes onto the player's own memory card. If that card already has a save with the same name, the dropped one plays as a preview.
-- **PlayStation 2:** while alpha tools are on, a `.psu`, `.max`, or `.cbs` export is added to a copy of the shared memory card. A whole `.ps2` card replaces it for the session. Import either one in **Saves & storage** to keep it.
+- **PlayStation 2:** a `.psu`, `.max`, or `.cbs` export is added to a copy of the shared memory card. A whole `.ps2` card replaces it for the session. Import either one in **Saves & storage** to keep it.
 - **PSP and Nintendo 3DS:** saves cannot be loaded, because these systems keep each save as a folder of files.
 - **Atari Lynx and Atari 7800:** saves cannot be loaded, because their cores read no save file.
 - **Wii:** saves cannot be loaded, because the console keeps each save as a folder of files.

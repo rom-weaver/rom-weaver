@@ -44,7 +44,7 @@ The ones most likely to change a result:
 - **Name outputs after the identified title** (on by default) uses the identified game name. Turn it off to name outputs after the input file.
 - **Verify boot after Apply** (off by default) boots the result in a hidden emulator, for systems the Emulator can play.
 - **Keep tested ROMs on this device** (off by default) keeps a copy of each ROM you play in the Emulator.
-- **Enable alpha tools** (off by default) adds Wii, PlayStation 2, and Nintendo 3DS to the Emulator, and [saving exported saves to a WebDAV server](test-roms-in-browser.md#keep-saves-on-your-own-server).
+- **Enable alpha tools** (off by default) adds Wii to the Emulator, and [saving exported saves to a WebDAV server](test-roms-in-browser.md#keep-saves-on-your-own-server).
 
 **Show practice-run links** adds links such as **Patch a practice ROM** below empty drop zones for [practice runs](../reference/guided-runs.md). **Ask for support after a run** shows a small card under the download after a successful run, with links to buy a coffee or star the project; turning it off, or choosing **Don’t ask** on the card, stops it. **Advanced** shows **Threads**, the codecs, and the RVZ block size. Keep automatic thread selection unless limiting resources.
 

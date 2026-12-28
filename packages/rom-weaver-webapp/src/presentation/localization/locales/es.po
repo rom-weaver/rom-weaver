@@ -1286,7 +1286,7 @@ msgstr "Añade los paneles Archivos, Identificar y hoja de disco a cada tarjeta 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsHelp"
-msgstr "Añade funciones sin terminar: Wii, PlayStation 2 y Nintendo 3DS en el Emulador, y guardar en un servidor WebDAV. Puede que algunas no funcionen."
+msgstr "Añade funciones sin terminar: Wii en el Emulador y guardar en un servidor WebDAV. Puede que algunas no funcionen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11027,3 +11027,13 @@ msgstr "El juego empieza cuando se haya aplicado el weave."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.notePlayWeave"
 msgstr "Aplicarlo y jugar el resultado."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.betaNotice.summary"
+msgstr "La compatibilidad con {system} está en beta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.betaNotice.detail"
+msgstr "Puede que algunos juegos vayan lentos o no funcionen."

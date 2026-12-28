@@ -1286,7 +1286,7 @@ msgstr "Fügt jeder Dateikarte die Bereiche Dateien, Identifizieren und Disc-Bla
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsHelp"
-msgstr "Fügt unfertige Funktionen hinzu: Wii, PlayStation 2 und Nintendo 3DS im Emulator und das Speichern auf einem WebDAV-Server. Manches funktioniert möglicherweise nicht."
+msgstr "Fügt unfertige Funktionen hinzu: Wii im Emulator und das Speichern auf einem WebDAV-Server. Manches funktioniert möglicherweise nicht."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11027,3 +11027,13 @@ msgstr "Das Spiel startet, sobald das Weave angewendet wurde."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.notePlayWeave"
 msgstr "Anwenden und das Ergebnis spielen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.betaNotice.summary"
+msgstr "Die Unterstützung für {system} ist in der Beta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.betaNotice.detail"
+msgstr "Manche Spiele laufen möglicherweise langsam oder gar nicht."

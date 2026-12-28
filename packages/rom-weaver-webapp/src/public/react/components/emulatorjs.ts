@@ -6,12 +6,10 @@ const PS2_CORE = "tabstationtoo";
 /** Azahar, by the system name EmulatorJS gives it. */
 const N3DS_CORE = "3ds";
 
-/** Cores that are alpha features: they play only while alpha tools are on in Settings. */
-const ALPHA_CORES: ReadonlySet<string> = new Set([N3DS_CORE, PS2_CORE]);
+/** Cores in beta: anyone can play them, and the player says that they are unfinished. */
+const BETA_CORES: ReadonlySet<string> = new Set([N3DS_CORE, PS2_CORE]);
 
-/** With alpha tools off, a 3DS game, a PS2 disc or a PS2 memory card is handled like any file no core plays. */
-const enabledCore = (core: string | undefined): string | undefined =>
-  core && ALPHA_CORES.has(core) && !areAlphaToolsEnabled() ? undefined : core;
+const isBetaCore = (core: string | null | undefined): boolean => !!core && BETA_CORES.has(core);
 
 /** Both the save catalog's platform ids and the ROM database's names. */
 const PLATFORM_CORES: Readonly<Record<string, string>> = {
@@ -137,7 +135,7 @@ const isWiiPlatform = (platform?: string): boolean => platform?.trim() === WII_P
 
 const coreForPlatform = (platform: string): string | undefined => {
   if (isWiiPlatform(platform)) return areAlphaToolsEnabled() ? "dolphin" : undefined;
-  return enabledCore(PLATFORM_CORES[platform]);
+  return PLATFORM_CORES[platform];
 };
 
 /**
@@ -181,7 +179,7 @@ const getEmulatorJsCore = (platform?: string, fileName?: string): string | undef
   if (extension && UNBOOTABLE_EXTENSIONS.has(extension)) return undefined;
   const normalizedPlatform = platform?.trim();
   if (normalizedPlatform) return coreForPlatform(normalizedPlatform);
-  return extension ? enabledCore(EXTENSION_CORES[extension]) : undefined;
+  return extension ? EXTENSION_CORES[extension] : undefined;
 };
 
 /**
@@ -219,7 +217,7 @@ const SAVE_EXTENSION_CORES: Readonly<Record<string, string>> = {
 const isGameCubeCardName = (fileName: string): boolean =>
   /(?:^|[\\/])MemoryCard[AB][^\\/]*\.raw$/i.test(fileName.trim());
 
-const namedSaveCore = (fileName: string): string | undefined => {
+const getSaveFileCore = (fileName: string): string | undefined => {
   if (isGameCubeCardName(fileName)) return "dolphin";
   const match = fileName
     .trim()
@@ -231,10 +229,8 @@ const namedSaveCore = (fileName: string): string | undefined => {
 /** PCSX2's memory card file. */
 const isPs2CardName = (fileName: string): boolean => /\.ps2$/i.test(fileName.trim());
 
-/** A PS2 memory card or an export of one save. Its name counts even while alpha tools are off, unlike `getSaveFileCore`. */
-const isPs2SaveName = (fileName: string): boolean => namedSaveCore(fileName) === PS2_CORE;
-
-const getSaveFileCore = (fileName: string): string | undefined => enabledCore(namedSaveCore(fileName));
+/** A PS2 memory card or an export of one save. */
+const isPs2SaveName = (fileName: string): boolean => getSaveFileCore(fileName) === PS2_CORE;
 
 /**
  * Famicom Disk System images run on the nes core (fceumm), which needs the FDS
@@ -335,6 +331,7 @@ export {
   getSaveTargetCore,
   hasFdsDiskSignature,
   hasWebgl2,
+  isBetaCore,
   isDolphinDirectDiscName,
   isFdsGame,
   isGameCubeCardName,

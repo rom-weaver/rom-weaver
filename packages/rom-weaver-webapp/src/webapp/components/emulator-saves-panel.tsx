@@ -567,9 +567,7 @@ const EmulatorSavesPanel = ({
           >
             <option value="combined">{localizer.message("ui.saves.emulator.kindCombined")}</option>
             <option value="sram">SRAM</option>
-            {areAlphaToolsEnabled() ? (
-              <option value="ps2Card">{localizer.message("ui.saves.emulator.kindPs2Card")}</option>
-            ) : null}
+            <option value="ps2Card">{localizer.message("ui.saves.emulator.kindPs2Card")}</option>
             <option value="state">{localizer.message("ui.saves.emulator.kindState")}</option>
           </DropdownSelect>
           {needsRomSha1(pendingImport.kind) ? (

@@ -955,6 +955,14 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.player.play": msg({ id: "ui.player.play", message: "Play" }),
   "ui.player.pause": msg({ id: "ui.player.pause", message: "Pause" }),
   "ui.player.copied": msg({ id: "ui.player.copied", message: "Copied" }),
+  "ui.player.betaNotice.summary": msg({
+    id: "ui.player.betaNotice.summary",
+    message: "{system} support is in beta",
+  }),
+  "ui.player.betaNotice.detail": msg({
+    id: "ui.player.betaNotice.detail",
+    message: "Some games may run slowly or not work.",
+  }),
   "ui.player.copyFromMenu": msg({
     id: "ui.player.copyFromMenu",
     message: "You can still copy it from the menu, under In-game save",
@@ -2414,7 +2422,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "settings.alphaToolsHelp": msg({
     id: "settings.alphaToolsHelp",
     message:
-      "Adds unfinished features: Wii, PlayStation 2, and Nintendo 3DS in the Emulator, and saving to a WebDAV server. Some may not work.",
+      "Adds unfinished features: Wii in the Emulator, and saving to a WebDAV server. Some may not work.",
   }),
   "settings.keepTestedRomsHelp": msg({
     id: "settings.keepTestedRomsHelp",

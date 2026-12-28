@@ -1286,7 +1286,7 @@ msgstr "Adds Files, Identify, and disc-sheet drawers to every file card, plus ti
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsHelp"
-msgstr "Adds unfinished features: Wii, PlayStation 2, and Nintendo 3DS in the Emulator, and saving to a WebDAV server. Some may not work."
+msgstr "Adds unfinished features: Wii in the Emulator, and saving to a WebDAV server. Some may not work."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11027,3 +11027,13 @@ msgstr "The game starts once the weave is applied."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.notePlayWeave"
 msgstr "Apply it and play the result."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.betaNotice.summary"
+msgstr "{system} support is in beta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.betaNotice.detail"
+msgstr "Some games may run slowly or not work."

@@ -56,6 +56,7 @@ import {
   useGuidedSampleStart,
 } from "./components/ds/sample-tutorial.tsx";
 import { UnifiedDropZone } from "./components/ds/unified-drop-zone.tsx";
+import { EmulatorBetaNotice } from "./components/emulator-beta-notice.tsx";
 import { EmulatorSaveOffer } from "./components/emulator-save-offer.tsx";
 import { type LoadedEmulatorRom, loadEmulatorRom, releaseLoadedEmulatorRom } from "./components/emulator-load-rom.ts";
 import {
@@ -174,7 +175,7 @@ const saveFailure = (parts: readonly File[], reason: unknown): EmulatorError => 
 
 /** A PS2 save fits only the PS2 core, and a save whose name belongs to another system fits only that one's. */
 const saveFitsCore = (core: string, fileName: string): boolean => {
-  const saveCore = isPs2SaveName(fileName) ? PS2_CORE : getSaveFileCore(fileName);
+  const saveCore = getSaveFileCore(fileName);
   return saveCore ? saveCore === core : fitsUnnamedSave(core, fileName);
 };
 
@@ -202,12 +203,10 @@ const fitsUnnamedSave = (core: string, fileName: string): boolean =>
   core !== PS2_CORE || /\.(?:psv|sps|xps)$/i.test(fileName.trim());
 
 /**
- * The system a held save names, by platform (Save editor) or, for a dropped save, by its name or size. A PS2 save is
- * known by name, because turning alpha tools off MUST NOT turn it into a save for any system.
+ * The system a held save names, by platform (Save editor) or, for a dropped save, by its name or size.
  */
 const heldSaveCore = (held: PendingTestSave): string | undefined => {
   if (held.platform) return getEmulatorJsCore(held.platform);
-  if (isPs2SaveName(held.fileName)) return PS2_CORE;
   return getSaveFileCore(held.fileName) ?? (isN64CombinedSave(held.bytes) ? "n64" : undefined);
 };
 
@@ -1480,6 +1479,7 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
                   setMsu1Files(currentGame.id, files);
                 }}
               />
+              <EmulatorBetaNotice core={currentCore} entryId={currentGame.id} frame={offerSlot} />
               <EmulatorSaveOffer
                 disabled={loadingGame}
                 game={currentGame}

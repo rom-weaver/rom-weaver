@@ -11,9 +11,9 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 /** Dolphin translates game code as it first runs, so a disc can stay black for seconds before its first picture. */
 const DOLPHIN_TIMEOUT_MS = 45_000;
 /** These cores are the largest, run the console's own start-up first, and also translate code as they go. */
-const ALPHA_CORE_TIMEOUT_MS = 90_000;
+const SLOW_CORE_TIMEOUT_MS = 90_000;
 const bootCheckTimeoutMs = (core: string | undefined): number => {
-  if (core === PS2_CORE || core === N3DS_CORE) return ALPHA_CORE_TIMEOUT_MS;
+  if (core === PS2_CORE || core === N3DS_CORE) return SLOW_CORE_TIMEOUT_MS;
   return core === "dolphin" ? DOLPHIN_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
 };
 const DEFAULT_MIN_FRAMES = 60;
