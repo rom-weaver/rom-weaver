@@ -725,58 +725,6 @@ ${SAVE_CHECK_SCRIPT}
           const button = document.querySelector('.ejs_start_button');
           if (button && typeof button.click === "function") button.click();
         };
-        const requestSramOnce = () => {
-          if (window.__romWeaverSramRequested) return;
-          window.__romWeaverSramRequested = true;
-          request("request-load-sram");
-        };
-        const writeSramToFs = (fs, path, bytes) => {
-          const parts = path.split("/");
-          let current = "";
-          for (let index = 0; index < parts.length - 1; index += 1) {
-            if (!parts[index]) continue;
-            current += "/" + parts[index];
-            if (!fs.analyzePath(current).exists) fs.mkdir(current);
-          }
-          if (fs.analyzePath(path).exists) fs.unlink(path);
-          fs.writeFile(path, bytes);
-        };
-        const applyLoadedSram = (emulator, bytes, preview) => {
-          saveLoaded = !bytes;
-          isPreview = preview;
-          if (!bytes) {
-            if (saveCheck && emulator.gameManager) saveCheck.loaded(null);
-            return;
-          }
-          if (!emulator.gameManager) return;
-          try {
-            const path = emulator.gameManager.getSaveFilePath();
-            if (!path) throw new Error("EmulatorJS did not provide a save file path.");
-            writeSramToFs(emulator.gameManager.FS, path, bytes);
-            emulator.gameManager.loadSaveFiles();
-            // EmulatorJS starts the core before it asks us for SRAM. The game MUST reset so its boot menu reads the imported save.
-            emulator.gameManager.restart();
-            saveLoaded = true;
-            if (saveCheck) saveCheck.loaded(bytes);
-            request("sram-loaded");
-          } catch (error) {
-            console.error("Could not load SRAM into EmulatorJS", error);
-            request("sram-load-failed");
-          }
-        };
-        let bridgeEmulator = window.EJS_emulator;
-        const previousBridgeEmulator = Object.getOwnPropertyDescriptor(window, "EJS_emulator");
-        Object.defineProperty(window, "EJS_emulator", {
-          configurable: true,
-          get: () => bridgeEmulator,
-          set: (value) => {
-            bridgeEmulator = value;
-            if (previousBridgeEmulator && previousBridgeEmulator.set) previousBridgeEmulator.set(value);
-            if (!value) return;
-            // Request SRAM as soon as the player exists so IndexedDB finishes while the core loads.
-            requestSramOnce();
-          },
-        });
         window.__romWeaverGameStarted = false;
         EJS_onGameStart = () => {
           window.__romWeaverGameStarted = true;
@@ -788,14 +736,7 @@ ${SAVE_CHECK_SCRIPT}
           // screen; the menu button still opens it on demand.
           if (emulator && emulator.menu && typeof emulator.menu.close === "function") emulator.menu.close();
           if (emulator && window.__romWeaverStartControls) window.__romWeaverStartControls(emulator);
-          if (window.__romWeaverPendingSram) {
-            const entry = window.__romWeaverPendingSram;
-            window.__romWeaverPendingSram = null;
-            applyLoadedSram(emulator, entry.bytes, entry.preview);
-          } else if (!window.__romWeaverSramRequested) {
-            window.__romWeaverSramRequested = true;
-            request("request-load-sram");
-          }
+          request("request-load-sram");
           if (window.__romWeaverViewHidden) pauseWhileHidden(emulator);
         };
         // Until the core holds the stored save, its memory is blank and MUST NOT replace that save.
@@ -905,17 +846,37 @@ ${SAVE_CHECK_SCRIPT}
           if (event.data.kind === "save-failed" && saveCheck) saveCheck.failed();
           const bytes = toBytes(event.data.data);
           if (event.data.kind === "load-sram") {
-            if (!window.__romWeaverGameStarted && !emulator.gameManager) {
-              window.__romWeaverPendingSram = { bytes, preview: !!event.data.preview };
-              return;
-            }
-            applyLoadedSram(emulator, bytes, !!event.data.preview);
-            return;
+            saveLoaded = !bytes;
+            isPreview = !!event.data.preview;
+            if (!bytes && saveCheck && emulator.gameManager) saveCheck.loaded(null);
           }
           if (!bytes || !emulator.gameManager) return;
           if (event.data.kind === "load-state") {
             if (event.data.resume) resume(bytes);
             else loadState(bytes);
+          } else if (event.data.kind === "load-sram") {
+            try {
+              const path = emulator.gameManager.getSaveFilePath();
+              if (!path) throw new Error("EmulatorJS did not provide a save file path.");
+              const parts = path.split("/");
+              let current = "";
+              for (let index = 0; index < parts.length - 1; index += 1) {
+                if (!parts[index]) continue;
+                current += "/" + parts[index];
+                if (!emulator.gameManager.FS.analyzePath(current).exists) emulator.gameManager.FS.mkdir(current);
+              }
+              if (emulator.gameManager.FS.analyzePath(path).exists) emulator.gameManager.FS.unlink(path);
+              emulator.gameManager.FS.writeFile(path, bytes);
+              emulator.gameManager.loadSaveFiles();
+              // EmulatorJS starts the core before it asks us for SRAM. The game MUST reset so its boot menu reads the imported save.
+              emulator.gameManager.restart();
+              saveLoaded = true;
+              if (saveCheck) saveCheck.loaded(bytes);
+              request("sram-loaded");
+            } catch (error) {
+              console.error("Could not load SRAM into EmulatorJS", error);
+              request("sram-load-failed");
+            }
           }
         });
       })();`;
