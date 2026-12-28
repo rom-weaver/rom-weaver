@@ -936,6 +936,8 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
       // A loaded ROM can read from a stored file; whatever path skips the session entry frees it.
       let loadedRom: LoadedEmulatorRom | undefined;
       try {
+        const startupT0 = performance.now();
+        (window as Window & { __romWeaverStartupT0?: number }).__romWeaverStartupT0 = startupT0;
         releaseLargeEntriesFor(file);
         prefetchEmulatorAssets(getEmulatorJsCore(undefined, file.name), {
           fdsBios: isFdsGame({ fileName: file.name }),
@@ -952,15 +954,19 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
           },
           signal: abortController.signal,
         });
+        const romLoadMs = Math.round(performance.now() - startupT0);
         loadedRom = loaded;
         stopIfCancelled();
         const { core, refusal } = await checkPickedRom(loaded, loadedGameRef.current !== undefined);
+        const checkMs = Math.round(performance.now() - startupT0 - romLoadMs);
         stopIfCancelled();
         if (refusal) {
           // The running game stays, because nothing replaces it.
           setError(refusal);
           return false;
         }
+        console.debug(`[emulator-startup] file=${file.name} core=${core} romLoadMs=${romLoadMs} checkMs=${checkMs}`);
+        prefetchEmulatorAssets(core, { fdsBios: isFdsGame(loaded) });
         if (packLacksSnes(msu1Files, core)) setError(msu1SnesRequired(localizer));
         const entry = {
           blob: loaded.blob,
@@ -1469,7 +1475,7 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
             title="Play"
           >
             <div className="card emulator-player">
-              <GameChecksums game={currentGame} />
+              <GameChecksums checking={fdsChecking} game={currentGame} showStage={showStage} />
               <Msu1Controls
                 disabled={loadingGame}
                 game={currentGame}

@@ -77,10 +77,14 @@
     text-align: center;
     white-space: normal;
   }
-  .rw-app .support-prompt-actions .btn.slim.support-prompt-never {
-    color: var(--ink-2);
-    border-color: var(--seam);
-  }
+}
+/* "Don't ask" reads as a text link, so the two actions stand out. */
+.rw-app .support-prompt-actions .btn.slim.support-prompt-never {
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: transparent;
+  border-color: transparent;
 }
 .rw-app .btn.danger {
   color: var(--fault);

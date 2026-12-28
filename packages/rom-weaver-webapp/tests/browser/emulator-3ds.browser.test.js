@@ -124,13 +124,13 @@ test(
   async () => {
     // The app log records this page's console, not the player frame's.
     const perfLines = [];
-    const nativeInfo = console.info;
-    console.info = (...args) => {
+    const nativeDebug = console.debug;
+    console.debug = (...args) => {
       if (typeof args[0] === "string" && args[0].startsWith("[azahar-perf]")) perfLines.push(args[0]);
-      nativeInfo.apply(console, args);
+      nativeDebug.apply(console, args);
     };
     onTestFinished(() => {
-      console.info = nativeInfo;
+      console.debug = nativeDebug;
     });
     render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
     selectFileInputs(document.getElementById("emulator-test-file-input"), [fixtures["3dsx"]()]);

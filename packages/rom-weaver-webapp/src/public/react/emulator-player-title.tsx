@@ -53,7 +53,8 @@ const PlayerTitleRow = ({
   const justNow = time !== undefined && time.readAt - time.savedAt < 1000;
   return (
     <div className="emulator-player-title">
-      <b>{title}</b>
+      {/* A long name is cut short to fit, so the full name is on hover. */}
+      <b title={title}>{title}</b>
       <span>{system}</span>
       {age ? (
         <button className="emulator-save-age" onClick={onOpenSaves} type="button">

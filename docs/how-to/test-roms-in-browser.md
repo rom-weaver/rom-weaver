@@ -52,6 +52,8 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 
    The menu has these sections: **Play**, **Save states**, **In-game save**, **Picture**, **Capture**, **Controls**, **Cheats**, and **Core options**. A narrow player picks the section from a list. **Find a setting** searches all of them.
 
+The game pauses, with its sound, when you switch to another app or tab or lock the screen, and continues when you return. On iPhone and iPad, the game keeps its sound in silent mode.
+
 You can also add a ZIP or 7z archive. rom-weaver shows the extraction progress, then opens a supported ROM from the archive.
 
 A Sony PlayStation, Sega Mega Drive, or Genesis CHD opens without extraction. So does a PlayStation 2 CHD. A CHD identified as Sega CD or Mega-CD has no bundled core and does not play. The emulator core reads the CHD directly, so a multi-track CD plays as one file.

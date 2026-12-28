@@ -163,6 +163,7 @@ const SHIPPED_CORES: readonly string[] = [
  * the EmulatorJS settings menu still wins over these defaults.
  */
 const CORE_DEFAULT_OPTIONS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  psx: { pcsx_rearmed_cd_turbo: "enabled" },
   segaSaturn: { yabause_addon_cartridge: "4M_ram" },
 };
 
@@ -483,7 +484,7 @@ const createReportCoreErrors = (gameId: string) => `
           if (noise.test(line)) return;
           if (line.startsWith('[azahar-perf]')) {
             try {
-              window.parent.console.info(line);
+              window.parent.console.debug(line);
             } catch {}
           }
           const found = !window.__romWeaverCoreError && line.match(failure);
@@ -646,7 +647,7 @@ const createPs2DiscScript = (waitForCard: boolean) => `
           log.apply(console, args);
           if (typeof args[0] !== "string" || !args[0].startsWith("[tabstationtoo-perf]")) return;
           try {
-            window.parent.console.info(args[0]);
+            window.parent.console.debug(args[0]);
           } catch {}
         };
         const disc = ${FIND_GAME_BLOB};
@@ -662,10 +663,17 @@ const createEmulatorAudioContextBridgeScript = (gameName: string) => `
         const NativeAudioContext = window.AudioContext || window.webkitAudioContext;
         if (!bridge || !NativeAudioContext) return;
 ${KEEP_LENT_CONTEXT_OPEN}
+        // The player suspends these while the game is hidden. Not every core exposes its context.
+        const contexts = new Set();
+        window.__romWeaverAudioContexts = contexts;
+        const remember = (context) => {
+          contexts.add(context);
+          return context;
+        };
         function RomWeaverAudioContext(options) {
           const prepared = bridge.takePrepared(${toScriptString(gameName)}, options);
-          if (prepared) return keepOpen(prepared);
-          return arguments.length ? new NativeAudioContext(options) : new NativeAudioContext();
+          if (prepared) return remember(keepOpen(prepared));
+          return remember(arguments.length ? new NativeAudioContext(options) : new NativeAudioContext());
         }
         RomWeaverAudioContext.prototype = NativeAudioContext.prototype;
         Object.setPrototypeOf(RomWeaverAudioContext, NativeAudioContext);
@@ -719,7 +727,17 @@ ${SAVE_CHECK_SCRIPT}
         EJS_onLoadState = () => request("request-load-state");
         EJS_onSaveSave = (payload) => send("save-sram", payload && payload.save);
         EJS_onLoadSave = () => request("request-load-sram");
+        const startupMark = (phase) => {
+          try {
+            const t0 = window.parent && window.parent.__romWeaverStartupT0;
+            const elapsed = typeof t0 === "number" ? Math.round(window.parent.performance.now() - t0) : null;
+            if (elapsed !== null) window.parent.console.debug("[emulator-startup] core=" + ${toScriptString(core)} + " phase=" + phase + " elapsedMs=" + elapsed);
+          } catch {}
+        };
+        window.__romWeaverLogStartup = startupMark;
+        startupMark("iframe-init");
         EJS_ready = () => {
+          startupMark("ejs-ready");
           const bridge = window.parent !== window ? window.parent.__romWeaverEmulatorAudio : null;
           if (!bridge || !bridge.hasPrepared(${toScriptString(gameName)})) return;
           const button = document.querySelector('.ejs_start_button');
@@ -737,6 +755,7 @@ ${SAVE_CHECK_SCRIPT}
         window.__romWeaverGameStarted = false;
         EJS_onGameStart = () => {
           window.__romWeaverGameStarted = true;
+          window.__romWeaverLogStartup?.("game-start");
           request("game-started");
           const emulator = window.EJS_emulator;
           if (emulator && typeof emulator.on === "function") emulator.on("saveSaveFiles", (data) => onSram(data));
@@ -746,6 +765,13 @@ ${SAVE_CHECK_SCRIPT}
           if (emulator && emulator.menu && typeof emulator.menu.close === "function") emulator.menu.close();
           if (emulator && window.__romWeaverStartControls) window.__romWeaverStartControls(emulator);
           requestSave(100);
+          if (emulator && emulator.gameManager && typeof emulator.gameManager.getFrameNum === "function") {
+            const waitFrame = setInterval(() => {
+              if (emulator.gameManager.getFrameNum() <= 0) return;
+              clearInterval(waitFrame);
+              window.__romWeaverLogStartup?.("first-frame");
+            }, 50);
+          }
           if (window.__romWeaverViewHidden) pauseWhileHidden(emulator);
         };
         // Until the core holds the stored save, its memory is blank and MUST NOT replace that save.
@@ -860,15 +886,44 @@ ${SAVE_CHECK_SCRIPT}
         window.__romWeaverVisibilityPaused = false;
         window.__romWeaverHiddenSaveWritten = false;
         window.__romWeaverViewHidden = false;
+        const warnAudio = (error) => console.warn("Could not change the emulator audio", error);
+        // Pausing stops only the core's main loop. Its audio MUST stop too: the "playback" session that keeps sound on
+        // in silent mode also makes running audio a media session, which WebKit drops once a script suspends it.
+        const suspendAudio = () => {
+          for (const context of window.__romWeaverAudioContexts || []) {
+            if (context.state !== "closed" && context.state !== "suspended") context.suspend().catch(warnAudio);
+          }
+        };
+        const resumeAudio = () => {
+          if (window.__romWeaverViewHidden) return;
+          for (const context of window.__romWeaverAudioContexts || []) {
+            if (context.state === "closed" || context.state === "running") continue;
+            const resume = () => context.resume().catch(warnAudio);
+            // WebKit MUST suspend an interrupted context before it resumes it.
+            // https://bugs.webkit.org/show_bug.cgi?id=276016
+            if (context.state === "interrupted") context.suspend().catch(warnAudio).then(resume);
+            else resume();
+            // WebKit can refuse a resume that no tap asked for, so the next tap asks again.
+            window.addEventListener("pointerup", resumeAudio, { capture: true, once: true });
+          }
+        };
         const pauseWhileHidden = (emulator) => {
+          suspendAudio();
           if (emulator.paused || typeof emulator.pause !== "function") return;
           emulator.pause();
           window.__romWeaverVisibilityPaused = true;
         };
         window.addEventListener("message", (event) => {
           if (event.source !== window.parent || !event.data || event.data.source !== source || event.data.gameId !== gameId) return;
-          if (event.data.kind === "visibility-pause") window.__romWeaverViewHidden = true;
-          if (event.data.kind === "visibility-resume") window.__romWeaverViewHidden = false;
+          if (event.data.kind === "visibility-pause") {
+            window.__romWeaverViewHidden = true;
+            // Before the emulator exists too, because a game can be hidden while it loads.
+            suspendAudio();
+          }
+          if (event.data.kind === "visibility-resume") {
+            window.__romWeaverViewHidden = false;
+            resumeAudio();
+          }
           const emulator = window.EJS_emulator;
           if (!emulator) return;
           if (event.data.kind === "visibility-pause") {
@@ -1006,7 +1061,7 @@ const FORWARD_DOLPHIN_PERF_LINES = `
         };
         new BroadcastChannel(channelName).onmessage = (event) => {
           try {
-            window.parent.console.info(event.data);
+            window.parent.console.debug(event.data);
           } catch {}
         };
         function RomWeaverWorker(url, options) {
