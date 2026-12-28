@@ -1041,7 +1041,9 @@ describe("EmulatorTestView", () => {
     expect(
       screen.getAllByText("hello-world.nes", { selector: ".emulator-test-view b, .emulator-test-view .ck-v" }),
     ).toHaveLength(1);
-    expect(screen.getByText("hello-world.nes", { selector: ".emulator-player-title b" })).toBeTruthy();
+    expect(screen.getByText("hello-world.nes", { selector: ".emulator-player-title b" }).getAttribute("title")).toBe(
+      "hello-world.nes",
+    );
     expect(screen.queryByRole("button", { name: /^Copy NAME/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: `Copy SHA-1 ${"A".repeat(40)}` }));
 
