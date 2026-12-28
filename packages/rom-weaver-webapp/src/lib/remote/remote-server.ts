@@ -5,6 +5,7 @@
 
 import { createLogger } from "../logging.ts";
 import type { RemoteSourceKind } from "./remote-directory.ts";
+import { forgetRemoteKept } from "./remote-kept.ts";
 
 const logger = createLogger("remote-server");
 const SERVER_STORAGE_KEY = "rom-weaver-remote-server";
@@ -43,16 +44,40 @@ const isRemoteServerAddress = (value: string): boolean => {
 const isRemoteSourceKind = (value: unknown): value is RemoteSourceKind =>
   REMOTE_SOURCE_KINDS.some((kind) => kind === value);
 
+const parseRemoteServer = (value: unknown): RemoteServer | null => {
+  if (!value || typeof value !== "object") return null;
+  const { kind, rootUrl, username } = value as Record<string, unknown>;
+  if (!(isRemoteSourceKind(kind) && typeof rootUrl === "string" && typeof username === "string")) return null;
+  return { kind, rootUrl, username };
+};
+
+/**
+ * The server a self-hosted copy presets for its visitors, set by host-config/settings.js. A path such
+ * as `/storage/` is on the app's own host: the storage built into the container.
+ */
+const readHostServer = (): RemoteServer | null => {
+  const server = parseRemoteServer(globalThis.ROM_WEAVER_HOST_SERVER);
+  if (!server) return null;
+  const onThisHost = /^\/(?![/\\])/.test(server.rootUrl);
+  const rootUrl = onThisHost ? new URL(server.rootUrl, window.location.origin).href : server.rootUrl;
+  return isRemoteServerAddress(rootUrl) ? { ...server, rootUrl } : null;
+};
+
+/** The folder of the preset server that takes saves, until the visitor saves somewhere else. */
+const readHostSaveFolder = (server: RemoteServer): string => {
+  if (readHostServer()?.rootUrl !== server.rootUrl) return "";
+  const { saveFolder } = globalThis.ROM_WEAVER_HOST_SERVER as { saveFolder?: unknown };
+  return typeof saveFolder === "string" ? saveFolder : "";
+};
+
+/** The visitor's own choice wins, including forgetting the preset server. */
 const readRemoteServer = (): RemoteServer | null => {
   try {
-    const stored: unknown = JSON.parse(localStorage.getItem(SERVER_STORAGE_KEY) ?? "null");
-    if (!stored || typeof stored !== "object") return null;
-    const { kind, rootUrl, username } = stored as Record<string, unknown>;
-    if (!(isRemoteSourceKind(kind) && typeof rootUrl === "string" && typeof username === "string")) return null;
-    return { kind, rootUrl, username };
+    const stored = localStorage.getItem(SERVER_STORAGE_KEY);
+    return stored === null ? readHostServer() : parseRemoteServer(JSON.parse(stored));
   } catch (error) {
     logger.debug("saved server could not be read", { error: String(error) });
-    return null;
+    return readHostServer();
   }
 };
 
@@ -66,17 +91,20 @@ const readRemotePassword = (): string => {
 
 /** Storage can be blocked, which costs only the remembering. */
 const saveRemoteServer = (server: RemoteServer | null, password = ""): void => {
+  const preset = readHostServer();
+  const isPreset =
+    server?.kind === preset?.kind && server?.rootUrl === preset?.rootUrl && server?.username === preset?.username;
   try {
-    if (server) localStorage.setItem(SERVER_STORAGE_KEY, JSON.stringify(server));
-    else {
-      localStorage.removeItem(SERVER_STORAGE_KEY);
-      localStorage.removeItem(SAVE_FOLDER_STORAGE_KEY);
-    }
+    // Nothing stored means "follow the preset", so a forgotten preset is stored as `null`.
+    if (isPreset) localStorage.removeItem(SERVER_STORAGE_KEY);
+    else localStorage.setItem(SERVER_STORAGE_KEY, JSON.stringify(server));
+    if (!server) localStorage.removeItem(SAVE_FOLDER_STORAGE_KEY);
     if (server && password) sessionStorage.setItem(PASSWORD_STORAGE_KEY, password);
     else sessionStorage.removeItem(PASSWORD_STORAGE_KEY);
   } catch (error) {
     logger.debug("server could not be saved", { error: String(error) });
   }
+  if (!server) forgetRemoteKept();
   revision += 1;
   for (const listener of listeners) listener();
 };
@@ -84,17 +112,18 @@ const saveRemoteServer = (server: RemoteServer | null, password = ""): void => {
 /** Only WebDAV takes writes with the sign-in this app has. */
 const canSaveToRemoteServer = (server: RemoteServer | null): boolean => server?.kind === "webdav";
 
-/** The folder the last save went to on this server, or "" for the server's own folder. */
+/** The folder the last save went to on this server, or else the one the host takes saves in, or "". */
 const readRemoteSaveFolder = (server: RemoteServer): string => {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(SAVE_FOLDER_STORAGE_KEY) ?? "null");
-    if (!stored || typeof stored !== "object") return "";
-    const { rootUrl, path } = stored as Record<string, unknown>;
-    return rootUrl === server.rootUrl && typeof path === "string" ? path : "";
+    if (stored && typeof stored === "object") {
+      const { rootUrl, path } = stored as Record<string, unknown>;
+      if (rootUrl === server.rootUrl && typeof path === "string") return path;
+    }
   } catch (error) {
     logger.debug("save folder could not be read", { error: String(error) });
-    return "";
   }
+  return readHostSaveFolder(server);
 };
 
 const rememberRemoteSaveFolder = (server: RemoteServer, path: string): void => {

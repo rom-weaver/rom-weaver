@@ -13,6 +13,7 @@ import {
   planDropRedirect,
 } from "../../public/react/drop-destination.ts";
 import { planRomChoices } from "../../public/react/drop-choices.ts";
+import { isPlayableFileName } from "../../public/react/remote-search.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import type { WebappView } from "../webapp-state-types.ts";
 
@@ -36,6 +37,8 @@ type DropRouteRequest = {
   from: WebappView;
   /** Distinguishes requests so each one opens on its first step. */
   id: number;
+  /** `files` stands for one file still on the visitor's server, so only its name is known. */
+  serverFile?: boolean;
   /** `from` can use none of the files, so its page is the last choice rather than one of the jobs. */
   wrongPage?: boolean;
 };
@@ -172,6 +175,28 @@ const askFromWrongPage = (
   };
 };
 
+/**
+ * The question for a server file, which names it: a lone patch can also start a weave, and a file the player can
+ * start offers that first.
+ */
+const askAboutServerFile = (
+  question: RouteQuestion,
+  { patches, weaves }: DropCounts,
+  name: string,
+  build: QuestionBuilders,
+): RouteQuestion => {
+  if (patches && !weaves) {
+    return build.ask("ui.drop.routePatchTitle", name, [
+      build.option("patcher", "ui.drop.notePatchApply"),
+      build.option("weave", "ui.drop.notePatchWeave"),
+    ]);
+  }
+  const plays = weaves > 0 || isPlayableFileName(name);
+  const play = question.options.filter((choice) => choice.view === "test" && plays);
+  const rest = question.options.filter((choice) => choice.view !== "test");
+  return { ...question, options: [...play, ...rest], subtitle: name };
+};
+
 const DropRouteDialog = ({ iconFor, labelFor, onCancel, onDeliver, request }: DropRouteDialogProps) => {
   const localizer = useUiLocalizer();
   const page = (view: WebappView) => {
@@ -209,6 +234,7 @@ const DropRouteDialog = ({ iconFor, labelFor, onCancel, onDeliver, request }: Dr
       request.conversion,
       build,
     );
+    if (request.serverFile) return askAboutServerFile(question, counts, entries[0]?.name ?? "", build);
     if (!request.wrongPage) return question;
     const subtitle = localizer.messageCount("ui.drop.wrongPageBody", entries.length);
     return askFromWrongPage(question, request.from, subtitle, build);

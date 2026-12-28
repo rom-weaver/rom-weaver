@@ -49,6 +49,15 @@ The browser OPFS runner likewise has no constructor-level `program`, `argv0`, or
 | `HTTPS_CERT_DIR` | `docker-compose.yml` | `./certs` | Host directory mounted read-only at `/certs`. |
 | `HTTPS_CERT`, `HTTPS_KEY` | the container | `/certs/fullchain.pem`, `/certs/privkey.pem` | Certificate and key paths inside the container. Set both or neither. |
 | `BASE_PATH` | the container | `/` | Path prefix that a reverse proxy strips. It changes only the 404 page. |
+| `PUID`, `PGID` | the container | `1000` | User and group the server runs as. Ignored with `docker run --user`. |
+| `TZ` | the container | UTC | Time zone of the container's logs. |
+| `DATA_DIR` | `docker-compose.yml` | `./rom-weaver-data` | Host folder mounted at `/data`. |
+| `ROM_WEAVER_STORAGE` | the container | `auto` | `auto` serves `/data` over WebDAV when something is mounted there; `on` or `off` overrides it. [Storage](self-hosting.md#store-roms-and-saves-on-the-server) covers it. |
+| `ROM_WEAVER_STORAGE_PASSWORD` | the container | unset | Password for that storage. Unset leaves it open. |
+| `ROM_WEAVER_STORAGE_USERNAME` | the container | `rom-weaver` | User name for that password. Needs `ROM_WEAVER_STORAGE_PASSWORD`. |
+| `ROM_WEAVER_SERVER_URL` | the container | unset | Address of the server visitors start with. [Preset your server](self-hosting.md#preset-your-server) covers it. |
+| `ROM_WEAVER_SERVER_KIND` | the container | `webdav` | `webdav`, `http-index`, or `s3`. Needs `ROM_WEAVER_SERVER_URL`. |
+| `ROM_WEAVER_SERVER_USERNAME` | the container | unset | User name filled in with that server. Public to every visitor. Needs `ROM_WEAVER_SERVER_URL`. |
 | `ROM_WEAVER_SITE_ORIGIN` | `vite.config.mjs`, at build time | `https://rom-weaver.com` | Origin written into generated files such as `llms.txt`. [Build static files from source](self-hosting.md#build-static-files-from-source) lists them. |
 
 ## Webapp container defaults
