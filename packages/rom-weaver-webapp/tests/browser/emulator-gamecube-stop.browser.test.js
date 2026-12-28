@@ -96,6 +96,23 @@ test("Stop on a GameCube game keeps its place, and Resume returns to it", async 
   });
   await resume();
   const frame = currentPlayer();
+  const errors = [];
+  for (const level of ["error", "warn"]) {
+    const print = frame.console[level].bind(frame.console);
+    frame.console[level] = (...parts) => {
+      errors.push(parts.map((part) => String(part?.stack ?? part?.message ?? part)).join(" ").slice(0, 300));
+      print(...parts);
+    };
+  }
+  {
+    const header = new DataView(dol.buffer);
+    const code = header.getUint32(0) + Math.floor(header.getUint32(0x90) / 2);
+    const part = dol.subarray(code, code + 64);
+    const swapped = part.map((_, index) => part[index ^ 3]);
+    console.log(
+      `PROBE code raw=${indexOfBytes(state, part)} swapped=${indexOfBytes(state, swapped)} size=${state.length} packed=${packed.byteLength}`,
+    );
+  }
   const sent = [];
   frame.addEventListener("message", (event) => {
     sent.push(`${event.data?.kind}:${event.data?.resume ?? ""}:${event.data?.data?.byteLength ?? "-"}`);
@@ -103,7 +120,7 @@ test("Stop on a GameCube game keeps its place, and Resume returns to it", async 
   for (let tick = 0; tick < 6; tick++) {
     const manager = frame.EJS_emulator.gameManager;
     console.log(
-      `PROBE t${tick} frame=${manager.getFrameNum()} canStop=${frame.__romWeaverCanStop()} file=${manager.FS.analyzePath("/game.state").exists} up=[${kinds.join(",")}] down=[${sent.join(",")}]`,
+      `PROBE t${tick} frame=${manager.getFrameNum()} canStop=${frame.__romWeaverCanStop()} file=${manager.FS.analyzePath("/game.state").exists} up=[${kinds.join(",")}] down=[${sent.join(",")}] errors=${JSON.stringify(errors.slice(0, 6))}`,
     );
     await pause(5000);
   }
