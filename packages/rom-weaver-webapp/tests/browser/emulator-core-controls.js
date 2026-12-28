@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { PS2_CORE } from "../../src/public/react/components/emulatorjs.ts";
@@ -85,7 +85,10 @@ export const testCoreControls = (cases, bootTimeoutMs) =>
 
       fireEvent.click(button("Stop"));
       await expect.poll(() => document.querySelector(".emulator-stopped"), { timeout: 30_000 }).not.toBeNull();
-      expect(screen.queryByRole("button", { hidden: true, name: "Resume" }) !== null).toBe(hasStates);
+      // The bar has a Resume button of its own, so look in the stopped view. A GameCube place is too large to keep.
+      const view = document.querySelector(".emulator-stopped");
+      const offersResume = within(view).queryByRole("button", { hidden: true, name: "Resume" }) !== null;
+      expect(offersResume, view.textContent).toBe(hasStates && core !== "dolphin");
       expect(currentPlayer()).toBeFalsy();
     },
     bootTimeoutMs + 45_000,

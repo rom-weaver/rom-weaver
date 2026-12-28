@@ -1191,6 +1191,9 @@ const playerControlsScript = (gameName: string, core: string, options: EmulatorD
     gameLabelLiteral: toScriptString(options.gameLabel || gameName),
     // Only the PS2 core depends on EmulatorJS's own save interval.
     showSaveInterval: core === PS2_CORE,
+    // A GameCube or Wii state is about 150 MB. Chromium refuses to store a value over 127 MB, and the copies it
+    // takes to try can crash a phone's tab.
+    takesStopState: core !== "dolphin",
   });
 
 /** A Wii disc keeps its saves in the console's own storage, so only a GameCube game gets the memory card. */

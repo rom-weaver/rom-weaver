@@ -8,6 +8,7 @@ type Message = Record<string, unknown>;
 /** Runs the frame script against a fake EmulatorJS with a running two-disc game. */
 const startControls = ({
   canStop = true,
+  takesStopState = true,
   canvas = { height: 480, width: 640 },
   settings = {} as Record<string, string>,
 } = {}) => {
@@ -64,7 +65,12 @@ const startControls = ({
     parent,
   };
   runInNewContext(
-    createPlayerControlsScript({ gameIdLiteral: '"game"', gameLabelLiteral: '"Game"', showSaveInterval: false }),
+    createPlayerControlsScript({
+      gameIdLiteral: '"game"',
+      gameLabelLiteral: '"Game"',
+      showSaveInterval: false,
+      takesStopState,
+    }),
     {
       clearTimeout,
       console,
@@ -240,6 +246,13 @@ describe("player controls frame script", () => {
     const player = startControls();
     player.gameManager.supportsStates = () => false;
     expect(player.stopState()).toBeNull();
+  });
+
+  it("takes no stop state from a core whose state is too large to keep", () => {
+    const player = startControls({ takesStopState: false });
+    const getState = vi.spyOn(player.gameManager, "getState");
+    expect(player.stopState()).toBeNull();
+    expect(getState).not.toHaveBeenCalled();
   });
 
   it("turns slow motion on and off, and reports it", async () => {

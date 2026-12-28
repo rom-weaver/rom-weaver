@@ -17,7 +17,8 @@ afterEach(() => {
 const currentPlayer = () => document.querySelector("#emulator-test-player iframe")?.contentWindow;
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-test("Stop on a GameCube game leaves the page running", async () => {
+// A GameCube state is about 150 MB: too large to store, and large enough to crash a phone while it is copied.
+test("Stop on a GameCube game takes no save state and leaves the page running", async () => {
   const base64 = await server.commands.readFile("vendor/test-roms/gxtest.dol", "base64");
   const rom = new File([Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))], "gxtest.dol");
   const checksum = "d".repeat(40);
@@ -33,30 +34,9 @@ test("Stop on a GameCube game leaves the page running", async () => {
   render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
   await expect.poll(() => currentPlayer()?.__romWeaverGameStarted, { timeout: 90_000 }).toBe(true);
   await pause(5000);
-  const player = currentPlayer();
-  const emulator = player.EJS_emulator;
-  const report = [`canvas ${emulator.frontend.canvas.width}x${emulator.frontend.canvas.height}`];
-  const note = (event) => report.push(`error: ${event.message || event.reason}`);
-  player.addEventListener("error", note);
-  player.addEventListener("unhandledrejection", note);
-  const logError = player.console.error.bind(player.console);
-  player.console.error = (...args) => {
-    report.push(`console: ${args.map(String).join(" ").slice(0, 300)}`);
-    logError(...args);
-  };
-  const started = performance.now();
-  try {
-    report.push(`state ${emulator.gameManager.getState().byteLength} bytes`);
-  } catch (error) {
-    report.push(`state failed: ${error}`);
-  }
-  report.push(`read in ${Math.round(performance.now() - started)} ms`);
-  report.push(`heap ${emulator.gameManager.Module.HEAPU8.byteLength}`);
-  const pressed = performance.now();
+  expect(currentPlayer().__romWeaverTakeStopState()).toBeNull();
   fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
   await expect.poll(() => document.querySelector(".emulator-stopped"), { timeout: 30_000 }).not.toBeNull();
-  report.push(`stopped in ${Math.round(performance.now() - pressed)} ms`);
-  report.push(document.querySelector(".emulator-stopped").textContent);
-  // TEMPORARY: fail so the runner prints what was measured.
-  expect.fail(report.join("\n"));
+  expect(document.querySelector(".emulator-stopped").textContent).toContain("Your place was not saved.");
+  expect(currentPlayer()).toBeFalsy();
 }, 150_000);

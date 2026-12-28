@@ -115,10 +115,13 @@ const createPlayerControlsScript = ({
   gameIdLiteral,
   gameLabelLiteral,
   showSaveInterval,
+  takesStopState = true,
 }: {
   gameIdLiteral: string;
   gameLabelLiteral: string;
   showSaveInterval: boolean;
+  /** Stop, Restart and Load keep the place they leave, unless the core's state is too large for that. */
+  takesStopState?: boolean;
 }) => `
       (() => {
         const channel = "rom-weaver-emulator";
@@ -271,7 +274,8 @@ ${PLAYER_MENU_SCRIPT}
         };
         // The page calls this as it removes the player. It MUST wait for the picture first.
         window.__romWeaverTakeStopState = () => {
-          if (!emulator || !window.__romWeaverCanStop() || !emulator.gameManager.supportsStates()) return null;
+          if (!${takesStopState} || !emulator || !window.__romWeaverCanStop() || !emulator.gameManager.supportsStates())
+            return null;
           const data = new Uint8Array(emulator.gameManager.getState());
           const thumbnail = Promise.resolve((menuSession && menuSession.picture) || tryWithin(takeGamePicture));
           return { data, gameName: gameId, gameLabel, thumbnail };
