@@ -18,6 +18,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 - [Check platform support](#check-platform-support)
 - [Load a ROM](#load-a-rom)
 - [Play a weave](#play-a-weave)
+- [Use the on-screen pad](#use-the-on-screen-pad)
 - [Test an Apply result](#test-an-apply-result)
 - [Check that an Apply result boots](#check-that-an-apply-result-boots)
 - [Play with an MSU-1 audio pack](#play-with-an-msu-1-audio-pack)
@@ -28,6 +29,8 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 - [Export and restore a save](#export-and-restore-a-save)
 - [Keep tested ROMs across visits](#keep-tested-roms-across-visits)
 - [Play ROMs from your own server](#play-roms-from-your-own-server)
+  - [Search your server](#search-your-server)
+  - [Choose what to do with a file](#choose-what-to-do-with-a-file)
 - [Keep saves on your own server](#keep-saves-on-your-own-server)
 - [Disable save storage](#disable-save-storage)
 - [Fix a game that does not start](#fix-a-game-that-does-not-start)
@@ -37,7 +40,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 ## Check platform support
 
 1. Check [browser emulator support](../reference/formats.md#browser-emulator-support) for your game's platform and the bundled core limitations.
-2. For Dreamcast or Sega CD games, use an emulator for that platform. Wii, PlayStation 2, and Nintendo 3DS games need [**Enable alpha tools**](#load-a-rom). Converting, patching, or identifying a ROM in rom-weaver does not mean the browser player supports it.
+2. For Dreamcast or Sega CD games, use an emulator for that platform. Converting, patching, or identifying a ROM in rom-weaver does not mean the browser player supports it.
 3. Keep the original ROM and use a copy when testing a patch.
 
 ## Load a ROM
@@ -51,15 +54,15 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 
 You can also add a ZIP or 7z archive. rom-weaver shows the extraction progress, then opens a supported ROM from the archive.
 
-A Sony PlayStation, Sega Mega Drive, or Genesis CHD opens without extraction. So does a PlayStation 2 CHD while alpha tools are on. A CHD identified as Sega CD or Mega-CD has no bundled core and does not play. The emulator core reads the CHD directly, so a multi-track CD plays as one file.
+A Sony PlayStation, Sega Mega Drive, or Genesis CHD opens without extraction. So does a PlayStation 2 CHD. A CHD identified as Sega CD or Mega-CD has no bundled core and does not play. The emulator core reads the CHD directly, so a multi-track CD plays as one file.
 
-A CHD for any other platform, including Saturn, is extracted first. A `.chd` inside a ZIP or 7z archive works too. It is extracted into one track file, except a PlayStation 2 CHD while alpha tools are on.
+A CHD for any other platform, including Saturn, is extracted first. A `.chd` inside a ZIP or 7z archive works too. It is extracted into one track file, except a PlayStation 2 CHD.
 
 A PlayStation or Saturn disc with more than one track reaches the player as a ZIP of its cue sheet and tracks when it has to be extracted, such as from an archive. The core needs the cue sheet to find the CD audio. The player unpacks the ZIP into memory, so such a disc needs more memory than a single-track one.
 
 A GameCube game runs on the Dolphin core. Add its disc image or DOL file; [Browser emulator support](../reference/formats.md#browser-emulator-support) lists the accepted formats and limits.
 
-Wii, Nintendo 3DS, and PlayStation 2 support are unfinished alpha features and are off by default. To try them, open **Settings** and turn on **Enable alpha tools**. With it off, Wii discs, 3DS games, PlayStation 2 discs, and PlayStation 2 saves do not load in the Emulator.
+Wii, Nintendo 3DS, and PlayStation 2 support are in beta, and some games may run slowly or not work. The player says so over the picture each time one of their games loads. No Wii game has been tested yet, and Wii saves cannot be loaded or imported.
 
 On a touch screen, a Nintendo 3DS game has a circle pad above the D-pad, a C-stick under A, B, X, and Y, and L, ZL, R, ZR, **Select**, and **Start**. Tap or click the lower picture to use the 3DS touch screen. On a keyboard:
 
@@ -107,6 +110,18 @@ If a game misbehaves with the cartridge, select **Menu**, then open **Core optio
 A weave with optional patches or recorded cheats stops on Apply first. Make your choices, then apply it to play. That run follows your download setting. A weave without its ROM waits there until you add it.
 
 To link straight to a game, open a hosted weave on the Emulator page: `https://rom-weaver.com/rom-emulator?weave=<weave URL>`.
+
+## Use the on-screen pad
+
+The pad has each system's own buttons. It appears by itself on a touch screen. It hides while a gamepad is connected. With a mouse, select **Pad** on the control bar, or set **Show the pad** to **On** in **Menu**, under **Controls**. There, each button shows the keyboard key bound to it.
+
+The same section of the menu has these choices:
+
+- **Direction control:** D-pad or stick, remembered for each system. A system without a stick of its own gets a stick that presses the D-pad. A system with both swaps their places.
+- **Double-tap a stick to press it in:** for PlayStation and PlayStation 2. Tap a stick twice and hold to press L3 or R3 while you steer. The **L3** and **R3** buttons do the same.
+- **Button size**, **Opacity**, **Show keys on the pad**, and **Left-handed layout**.
+
+A PlayStation game starts with a digital pad, so the pad has no sticks. To get them, choose an analog controller for port 1 under **Controller Port Devices** in the same section.
 
 ## Test an Apply result
 
@@ -251,7 +266,7 @@ A save waiting for a ROM does not replace one the Save Editor sent to the Emulat
 If a save cannot be converted for the loaded game, the game starts without it and the Emulator shows the reason.
 
 - **GameCube:** the save goes onto the player's own memory card. If that card already has a save with the same name, the dropped one plays as a preview.
-- **PlayStation 2:** while alpha tools are on, a `.psu`, `.max`, or `.cbs` export is added to a copy of the shared memory card. A whole `.ps2` card replaces it for the session. Import either one in **Saves & storage** to keep it.
+- **PlayStation 2:** a `.psu`, `.max`, or `.cbs` export is added to a copy of the shared memory card. A whole `.ps2` card replaces it for the session. Import either one in **Saves & storage** to keep it.
 - **PSP and Nintendo 3DS:** saves cannot be loaded, because these systems keep each save as a folder of files.
 - **Atari Lynx and Atari 7800:** saves cannot be loaded, because their cores read no save file.
 - **Wii:** saves cannot be loaded, because the console keeps each save as a folder of files.
@@ -323,7 +338,7 @@ Use **Protect saves and ROMs from automatic removal** in **Saves & storage** to 
 
 ## Play ROMs from your own server
 
-The Emulator can list a folder on a WebDAV server, a web server that lists its folders, or a public S3 bucket, and play ROMs from it. Your browser connects to the server directly.
+The Emulator can list a folder on a WebDAV server, a web server that lists its folders, or a public S3 bucket, and play ROMs from it or open its patches. Your browser connects to the server directly.
 
 1. Open **Settings** and find **Your server**.
 2. Choose the server type and enter the folder's address. For S3, enter the bucket's address.
@@ -331,11 +346,37 @@ The Emulator can list a folder on a WebDAV server, a web server that lists its f
 4. Close **Settings**. The fields save as you type.
 5. On the Emulator page, under **Load a game**, select **Browse**, then open a folder or select a ROM to play it.
 
-Once a server is set up, its folder shows under **Load a game** on the Emulator page. **Add files** on every page lists it too, as do the Home page, the guide pages, and the buttons that replace a patch or add MSU-1 files. To open a local file instead, select **Choose from this device** (on a wide screen, **This device**). Outside the Emulator, tick the files you want and select **Add**, or tap a file on a page that takes one. These downloads stay in browser storage until you next open the app.
+Once a server is set up, its folder shows under **Load a game** on the Emulator page. **Add files** on every page lists it too, as do the Home page, the guide pages, and the buttons that replace a patch or add MSU-1 files. To open a local file instead, select **Choose from this device** (on a wide screen, **This device**). On the Emulator page, selecting a file asks what to do with it, as below. On other pages, tick the files you want and select **Add**, or tap a file on a page that takes one. These downloads stay in browser storage until you next open the app.
 
 To edit or remove the server, select **Change server**, then edit the fields or select **Forget server**. Without a server, no server list shows anywhere.
 
-Each ROM you play from the server is also saved under **Kept ROMs**, so you can play it again offline from there. Selecting it in the server list downloads it again. **Remove** under **Kept ROMs** deletes only the copy in your browser.
+Each ROM you play from the server is also saved under **Kept ROMs**, so you can play it again offline from there. **Delete** under **Kept ROMs** removes only the copy in your browser.
+
+A file marked **On this device** plays from that copy, without downloading again. The mark goes away when the server reports a different size, date, or version for the file. A web folder listing reports none of these, so its files download every time.
+
+### Search your server
+
+1. Type a name in **Search all folders**, above the server's file list.
+2. The first search reads every folder on the server. A large library takes a while; select **Cancel** to stop.
+3. Select a match to choose what to do with it, or tick matches on a page that adds files.
+
+Later searches use the same list until you reload the page or change the server. Select **Refresh** to read the folders again. A search reads at most 5,000 folders and 100,000 files, and says when it left files out.
+
+The same list serves two more places:
+
+- **Find**, the search box at the top of every page, lists up to six matching server ROMs and patches. Before the first search, Find offers a **Search your server** row instead.
+- [**Identify**](search-rom-checksums-browser.md#search-by-game-name) lists the ROMs named after the game you looked up, and the patches that hold its title in their name or folder. Each has an **Open** button.
+
+Both match by file name. A game found by its ID, such as `SLUS-00594`, shows a ROM only when the file is named after the game, as No-Intro and Redump sets are.
+
+### Choose what to do with a file
+
+Selecting a server file in the Emulator, Find, or Identify asks what to do with it. The file downloads after you choose.
+
+- A ROM or archive offers the same jobs as a file you drop on the Home page, such as **Emulate**, **Patch it**, and **Identify it**.
+- A patch offers **Apply Patches** and **Weave Patches**.
+
+The choices go by the file's name, so a `.zip` that holds a patch counts as a patch only when its name says so, as `hack.bps.zip` does.
 
 The server must allow requests from the rom-weaver site with [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS):
 
@@ -346,7 +387,7 @@ The server must allow requests from the rom-weaver site with [CORS](https://deve
 
 Nextcloud does not send these headers by default, so it needs server configuration first.
 
-In the Emulator, only ROM files and ZIP or 7z archives are listed, and a disc made of several files, such as a `.cue` with its `.bin` tracks, plays only from an archive. Other pages list the file types they accept. Saves are not synchronized with the server.
+In the Emulator, ROM files, patches, and archives are listed. A disc made of several files, such as a `.cue` with its `.bin` tracks, plays only from an archive. Other pages list the file types they accept. Saves are not synchronized with the server.
 
 ## Keep saves on your own server
 

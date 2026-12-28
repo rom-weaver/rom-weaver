@@ -7,7 +7,7 @@ import {
   isRomFileName,
   isWeaveFileName,
 } from "./file-classification.ts";
-import { areAlphaToolsEnabled, isGameCubeCardName, isPs2SaveName } from "./components/emulatorjs.ts";
+import { isGameCubeCardName, isPs2SaveName } from "./components/emulatorjs.ts";
 import { canPlay, isDiscSet } from "./drop-choices.ts";
 
 /**
@@ -80,7 +80,7 @@ const PPF_NAME = /\.ppf$/i;
 /** ROM extensions that a save file also uses: a Dreamcast VMU image and a Nintendo 64 DexDrive file. */
 const MAY_BE_SAVE_NAME = /\.(?:bin|n64)$/i;
 
-/** Raw saves, and the emulator and cheat device files that the player converts. PS2 names are an alpha feature. */
+/** Raw saves, and the emulator and cheat device files that the player converts. */
 const SAVE_NAME =
   /\.(?:brm|dss|dsv|duc|eep|fla|gci|gcp|gcs|gme|gsv|mcd|mcr|mcs|mem|mpk|ps1|psv|psx|sav|sps|sra|srm|ssm|vgs|vmp|xps)$/i;
 /**
@@ -96,8 +96,7 @@ const baseName = (name: string) => name.split(/[\\/]/).pop() || name;
 /** `translation.bps.zip` → true: the archive's own name says what it carries. */
 const isPatchArchiveName = (name: string) => isPatchFileName(baseName(name).replace(/\.[^.]+$/, ""));
 
-const isSaveFileName = (name: string) =>
-  SAVE_NAME.test(name) || isGameCubeCardName(name) || (areAlphaToolsEnabled() && isPs2SaveName(name));
+const isSaveFileName = (name: string) => SAVE_NAME.test(name) || isGameCubeCardName(name) || isPs2SaveName(name);
 
 const isEmulatorSaveExportName = (name: string) => EMULATOR_SAVE_EXPORT_NAME.test(name);
 

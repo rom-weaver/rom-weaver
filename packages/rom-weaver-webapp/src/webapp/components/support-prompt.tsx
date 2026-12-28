@@ -6,8 +6,7 @@ import { join } from "../../public/react/components/ds/cx.ts";
 import { prefersReducedMotion } from "../../public/react/components/ds/flat-transition.ts";
 import { useRomWeaverSettings, useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { BannerDismissButton, useReturnFocus } from "./shell.tsx";
-import type { MessageId } from "../../presentation/localization/catalog.ts";
-import { SUPPORT_OPTIONS, type SupportOptionId } from "./support-options.ts";
+import { PROMPT_OPTIONS, type SupportOptionId } from "./support-options.ts";
 
 const logger = createLogger("support-prompt");
 
@@ -59,17 +58,6 @@ const writeSupportPromptDone = (reason: SupportPromptDoneReason) => {
     });
   }
 };
-
-// The card keeps two short-label links, so they fit one row on most phones.
-// Monthly sponsoring is in the Support dialog.
-const PROMPT_LABELS: Partial<Record<SupportOptionId, MessageId>> = {
-  kofi: "ui.support.coffeeShort",
-  star: "ui.support.starShort",
-};
-const PROMPT_OPTIONS = SUPPORT_OPTIONS.flatMap((option) => {
-  const label = PROMPT_LABELS[option.id];
-  return label ? [{ ...option, label }] : [];
-});
 
 /**
  * The slot under the download the finished run offers (output-card.tsx), so the prompt lands
@@ -146,28 +134,30 @@ const SupportPrompt = () => {
       inert={!open}
       ref={ref}
     >
-      <p className="support-prompt-text">
-        <span aria-hidden="true">🎉</span>{" "}
-        <span className="support-prompt-detail-wide">{localizer.message("ui.support.promptDetail")}</span>
-        <span className="support-prompt-detail-narrow">{localizer.message("ui.support.promptDetailShort")}</span>
-      </p>
-      <div className="support-prompt-actions">
-        {PROMPT_OPTIONS.map((option, index) => (
-          <a
-            className={`btn slim support-prompt-${option.id}${index === 0 ? " primary" : ""}`}
-            href={option.href}
-            key={option.id}
-            onClick={() => finish(option.id)}
-            rel="noreferrer"
-            target="_blank"
-          >
-            <option.icon aria-hidden="true" />
-            {localizer.message(option.label)}
-          </a>
-        ))}
-        <button className="btn slim ghost support-prompt-never" onClick={() => finish("never")} type="button">
-          {localizer.message("ui.support.never")}
-        </button>
+      <div className="support-prompt-body">
+        <p className="support-prompt-text">
+          <span aria-hidden="true">🎉</span> <b>{localizer.message("ui.support.promptTitle")}</b>{" "}
+          <span className="support-prompt-detail-wide">{localizer.message("ui.support.promptDetail")} </span>
+          {localizer.message("ui.support.promptDetailShort")}
+        </p>
+        <div className="support-prompt-actions">
+          {PROMPT_OPTIONS.map((option, index) => (
+            <a
+              className={`btn slim support-prompt-${option.id}${index === 0 ? " primary" : ""}`}
+              href={option.href}
+              key={option.id}
+              onClick={() => finish(option.id)}
+              rel="noreferrer"
+              target="_blank"
+            >
+              <option.icon aria-hidden="true" />
+              {localizer.message(option.label)}
+            </a>
+          ))}
+          <button className="btn slim ghost support-prompt-never" onClick={() => finish("never")} type="button">
+            {localizer.message("ui.support.never")}
+          </button>
+        </div>
       </div>
       <BannerDismissButton label={localizer.message("ui.common.dismiss")} onDismiss={close} />
     </aside>

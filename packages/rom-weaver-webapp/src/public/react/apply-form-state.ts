@@ -6,6 +6,7 @@ import { getWeaveVerificationError } from "./apply-declared-checksums.ts";
 import { getWeaveActionLabel, type WeaveExportState, type WeaveToolsState } from "./apply-output-fields.tsx";
 import { FIRST_WEAVE_ASSET } from "./apply-drop-after.tsx";
 import { buildPlanBaseExpectation, parseChainInputExpectation } from "./apply-rom-expectations.ts";
+import { canPlay } from "./drop-choices.ts";
 import { isArchiveFileName, isRomFileName } from "./file-classification.ts";
 import type { PatcherOutputController, PatcherStackController } from "./patcher-form.ts";
 import type { NoticeState, PatcherUiState, RomInputRowState } from "./patcher-ui-state.ts";
@@ -169,7 +170,10 @@ export const resolveEmulatorTarget = (romInput: RomInputRowState | undefined, ou
   const emulatorPlatform = romInput?.info.romType?.platform?.trim() || undefined;
   const emulatorFileName =
     romInput?.info.fileName || romInput?.info.archiveName || outputState.pendingDownloadFileName || undefined;
-  return { emulatorCore: getEmulatorJsCore(emulatorPlatform, emulatorFileName), emulatorFileName, emulatorPlatform };
+  const outputFileName = outputState.pendingDownloadFileName;
+  const emulatorCore =
+    outputFileName && !canPlay(outputFileName) ? undefined : getEmulatorJsCore(emulatorPlatform, emulatorFileName);
+  return { emulatorCore, emulatorFileName, emulatorPlatform };
 };
 
 /** The practice file that a guide loads. */

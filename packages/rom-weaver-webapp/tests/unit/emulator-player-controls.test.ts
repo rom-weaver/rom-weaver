@@ -2,6 +2,7 @@ import { runInNewContext } from "node:vm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEmulatorDocument } from "../../src/public/react/components/emulator-document.ts";
 import { createPlayerControlsScript } from "../../src/public/react/components/emulator-player-controls.ts";
+import { padShown } from "../../src/public/react/emulator-pad-preferences.ts";
 
 type Message = Record<string, unknown>;
 
@@ -288,16 +289,14 @@ describe("player controls frame script", () => {
     expect(headless).not.toContain("rw-native-controls");
   });
 
-  it("turns the on-screen gamepad on for a touch screen, whatever its user agent says", () => {
+  it("shows the on-screen pad on a touch screen with no gamepad, whatever its user agent says", () => {
+    expect(padShown("auto", { gamepad: false, touch: true })).toBe(true);
+    expect(padShown("auto", { gamepad: false, touch: false })).toBe(false);
+    expect(padShown("auto", { gamepad: true, touch: true })).toBe(false);
+    expect(padShown("on", { gamepad: true, touch: false })).toBe(true);
+    expect(padShown("off", { gamepad: false, touch: true })).toBe(false);
+    // EmulatorJS's own pad stays hidden, so there is never a second one.
     const player = createEmulatorDocument("/data/", "blob:game", "game.nes", "nes");
-    const line = player.split("\n").find((candidate) => candidate.includes('"virtual-gamepad": "enabled"')) ?? "";
-    for (const [coarse, expected] of [
-      [true, { "ff-ratio": "3.0", "virtual-gamepad": "enabled" }],
-      [false, { "ff-ratio": "3.0" }],
-    ] as const) {
-      const context = { EJS_defaultOptions: { "ff-ratio": "3.0" }, matchMedia: () => ({ matches: coarse }) };
-      runInNewContext(line, context);
-      expect(context.EJS_defaultOptions).toEqual(expected);
-    }
+    expect(player).toContain(".ejs_virtualGamepad_parent{display:none!important}");
   });
 });

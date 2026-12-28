@@ -1,17 +1,14 @@
-import { areAlphaToolsEnabled } from "../../../lib/alpha-tools.ts";
-
 /** TabStationToo: PCSX2 in WebAssembly, packed as an EmulatorJS core by rom-weaver/TabStationToo. */
 const PS2_CORE = "tabstationtoo";
 
 /** Azahar, by the system name EmulatorJS gives it. */
 const N3DS_CORE = "3ds";
 
-/** Cores that are alpha features: they play only while alpha tools are on in Settings. */
-const ALPHA_CORES: ReadonlySet<string> = new Set([N3DS_CORE, PS2_CORE]);
-
-/** With alpha tools off, a 3DS game, a PS2 disc or a PS2 memory card is handled like any file no core plays. */
-const enabledCore = (core: string | undefined): string | undefined =>
-  core && ALPHA_CORES.has(core) && !areAlphaToolsEnabled() ? undefined : core;
+/** Systems in beta, by core: anyone can play them, and the player says that they are unfinished. */
+const BETA_CORE_SYSTEMS: Readonly<Record<string, string>> = {
+  [N3DS_CORE]: "Nintendo 3DS",
+  [PS2_CORE]: "PlayStation 2",
+};
 
 /** Both the save catalog's platform ids and the ROM database's names. */
 const PLATFORM_CORES: Readonly<Record<string, string>> = {
@@ -44,6 +41,7 @@ const PLATFORM_CORES: Readonly<Record<string, string>> = {
   "Nintendo Game Boy Advance": "gba",
   "Nintendo GameCube": "dolphin",
   "Nintendo Super Nintendo Entertainment System": "snes",
+  "Nintendo Wii": "dolphin",
   "Sega Master System": "segaMS",
   "Sega Mega Drive _ Genesis": "segaMD",
   "Sega Saturn": "segaSaturn",
@@ -132,12 +130,12 @@ const coreReadsChd = (core?: string): boolean => !!core && CHD_CAPABLE_CORES.has
 
 const WII_PLATFORM = "Nintendo Wii";
 
-/** A Wii disc plays on the dolphin core while alpha tools are on. */
 const isWiiPlatform = (platform?: string): boolean => platform?.trim() === WII_PLATFORM;
 
-const coreForPlatform = (platform: string): string | undefined => {
-  if (isWiiPlatform(platform)) return areAlphaToolsEnabled() ? "dolphin" : undefined;
-  return enabledCore(PLATFORM_CORES[platform]);
+/** The system to name as beta for a game. Wii shares the dolphin core with GameCube, so its platform tells it apart. */
+const getBetaSystem = (core: string | null | undefined, platform?: string): string | undefined => {
+  if (isWiiPlatform(platform)) return "Wii";
+  return core ? BETA_CORE_SYSTEMS[core] : undefined;
 };
 
 /**
@@ -180,8 +178,8 @@ const getEmulatorJsCore = (platform?: string, fileName?: string): string | undef
     .match(/\.[^./]+$/)?.[0];
   if (extension && UNBOOTABLE_EXTENSIONS.has(extension)) return undefined;
   const normalizedPlatform = platform?.trim();
-  if (normalizedPlatform) return coreForPlatform(normalizedPlatform);
-  return extension ? enabledCore(EXTENSION_CORES[extension]) : undefined;
+  if (normalizedPlatform) return PLATFORM_CORES[normalizedPlatform];
+  return extension ? EXTENSION_CORES[extension] : undefined;
 };
 
 /**
@@ -219,7 +217,7 @@ const SAVE_EXTENSION_CORES: Readonly<Record<string, string>> = {
 const isGameCubeCardName = (fileName: string): boolean =>
   /(?:^|[\\/])MemoryCard[AB][^\\/]*\.raw$/i.test(fileName.trim());
 
-const namedSaveCore = (fileName: string): string | undefined => {
+const getSaveFileCore = (fileName: string): string | undefined => {
   if (isGameCubeCardName(fileName)) return "dolphin";
   const match = fileName
     .trim()
@@ -231,10 +229,8 @@ const namedSaveCore = (fileName: string): string | undefined => {
 /** PCSX2's memory card file. */
 const isPs2CardName = (fileName: string): boolean => /\.ps2$/i.test(fileName.trim());
 
-/** A PS2 memory card or an export of one save. Its name counts even while alpha tools are off, unlike `getSaveFileCore`. */
-const isPs2SaveName = (fileName: string): boolean => namedSaveCore(fileName) === PS2_CORE;
-
-const getSaveFileCore = (fileName: string): string | undefined => enabledCore(namedSaveCore(fileName));
+/** A PS2 memory card or an export of one save. */
+const isPs2SaveName = (fileName: string): boolean => getSaveFileCore(fileName) === PS2_CORE;
 
 /**
  * Famicom Disk System images run on the nes core (fceumm), which needs the FDS
@@ -318,6 +314,27 @@ const emulatorBiosUrl = (core: string, isFds: boolean): string | undefined => {
 const emulatorSystemZipUrl = (core: string): string | undefined =>
   core === "dolphin" ? emulatorAssetUrl(DOLPHIN_SYSTEM_ZIP_PATH) : undefined;
 
+const prefetchedEmulatorAssets = new Set<string>();
+
+/** Warm the browser cache for EmulatorJS scripts and core assets while the ROM is prepared. */
+const prefetchEmulatorAssets = (core?: string, options?: { fdsBios?: boolean }): void => {
+  if (typeof fetch !== "function" || typeof document === "undefined") return;
+  const urls = [emulatorAssetUrl("emulatorjs/data/loader.js"), emulatorAssetUrl("emulatorjs/data/emulator.min.js")];
+  if (core) {
+    const bios = emulatorBiosUrl(core, Boolean(options?.fdsBios));
+    if (bios) urls.push(bios);
+    const systemZip = emulatorSystemZipUrl(core);
+    if (systemZip) urls.push(systemZip);
+  }
+  for (const url of urls) {
+    if (prefetchedEmulatorAssets.has(url)) continue;
+    prefetchedEmulatorAssets.add(url);
+    void fetch(url, { credentials: "same-origin" }).catch(() => {
+      prefetchedEmulatorAssets.delete(url);
+    });
+  }
+};
+
 export {
   N3DS_CORE,
   PS2_CORE,
@@ -329,6 +346,7 @@ export {
   emulatorBiosUrl,
   emulatorSystemZipUrl,
   fdsStartOf,
+  getBetaSystem,
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   getSaveFileCore,
@@ -340,6 +358,6 @@ export {
   isGameCubeCardName,
   isPs2CardName,
   isPs2SaveName,
-  areAlphaToolsEnabled,
   isWiiPlatform,
+  prefetchEmulatorAssets,
 };

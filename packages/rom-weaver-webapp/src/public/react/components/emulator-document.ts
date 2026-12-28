@@ -1,18 +1,7 @@
 import { EMULATOR_7Z_WORKER_SOURCE } from "../../../wasm/generated/emulator-7z-worker.ts";
 import { PS2_MEMORY_CARD_ID } from "../../../storage/browser/emulator-saves.ts";
-import {
-  N3DS_BUTTON_NAMES,
-  N3DS_CONTROLS_STYLE,
-  N3DS_GAMEPAD,
-  N3DS_INPUT,
-  N3DS_PICTURE_STYLE,
-} from "./emulator-3ds-controls.ts";
-import {
-  HIDE_PLAYER_BUTTONS,
-  PLAYER_CONTROLS_STYLE,
-  SHOW_TOUCH_GAMEPAD,
-  createPlayerControlsScript,
-} from "./emulator-player-controls.ts";
+import { N3DS_BUTTON_NAMES, N3DS_INPUT, N3DS_PICTURE_STYLE } from "./emulator-3ds-controls.ts";
+import { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, createPlayerControlsScript } from "./emulator-player-controls.ts";
 import { PLAYER_DEFAULT_SETTINGS, TAG_PLAYER_SETTINGS } from "./emulator-player-menu-script.ts";
 import { SAVE_CHECK_SCRIPT } from "./emulator-save-check.ts";
 import { coreKeepsSaveList, PS2_CORE } from "./emulatorjs.ts";
@@ -636,51 +625,9 @@ const HOOK_PLAYER = `        // The core is built for EmulatorJS 4.2.3, which re
           },
         });`;
 
-const ps2ButtonIcon = (shape: string) =>
-  `url("data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#bcbcbc" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>`,
-  )}")`;
-
-/**
- * Keeps the PlayStation touch controls within 300px of the player's bottom edge, which `--emulator-controls-band`
- * leaves free below the picture. Select and Start move to the bottom edge where that row is over the picture or too
- * narrow. The face buttons get drawn shapes, since fonts draw these characters at uneven sizes.
- */
-const PS2_CONTROLS_STYLE = `
-      #game .ejs_virtualGamepad_parent{bottom:0}
-      #game .ejs_virtualGamepad_left,#game .ejs_virtualGamepad_right{bottom:135px}
-      #game .ejs_virtualGamepad_top{bottom:300px}
-      #game .ejs_virtualGamepad_bottom{bottom:270px}
-      @media (orientation:landscape),(max-width:290px){#game .ejs_virtualGamepad_bottom{bottom:4px}}
-      #game .b_l1,#game .b_l2,#game .b_r1,#game .b_r2{width:38px}
-      #game .b_select,#game .b_start{width:54px}
-      #game .b_triangle,#game .b_square,#game .b_circle,#game .b_cross{font-size:0!important;background-position:center;background-repeat:no-repeat;background-size:28px}
-      #game .b_triangle{background-image:${ps2ButtonIcon('<path d="M12 4 21 19.5H3Z"/>')}}
-      #game .b_square{background-image:${ps2ButtonIcon('<path d="M4.5 4.5h15v15h-15Z"/>')}}
-      #game .b_circle{background-image:${ps2ButtonIcon('<circle cx="12" cy="12" r="8.5"/>')}}
-      #game .b_cross{background-image:${ps2ButtonIcon('<path d="m5 5 14 14M19 5 5 19"/>')}}`;
-
-/**
- * EmulatorJS has no PlayStation 2 control scheme. This sets a PlayStation touch layout with both sticks and gives the
- * controls menu the names of the buttons the core reads each row as.
- */
+/** Gives the controls menu the names of the buttons the PlayStation 2 core reads each row as. */
 const PS2_CONTROLS = `
       (() => {
-        window.EJS_VirtualGamepadSettings = [
-          { type: "button", text: "\u25b3", id: "triangle", location: "right", left: 40, top: 0, bold: true, input_value: 9 },
-          { type: "button", text: "\u25a1", id: "square", location: "right", left: 0, top: 40, bold: true, input_value: 1 },
-          { type: "button", text: "\u25cb", id: "circle", location: "right", left: 81, top: 40, bold: true, input_value: 8 },
-          { type: "button", text: "\u2715", id: "cross", location: "right", left: 40, top: 80, bold: true, input_value: 0 },
-          { type: "zone", id: "left_stick", location: "left", left: "68%", top: "148%", joystickInput: true, inputValues: [16, 17, 18, 19] },
-          { type: "dpad", id: "dpad", location: "left", left: "50%", top: "50%", joystickInput: false, inputValues: [4, 5, 6, 7] },
-          { type: "zone", id: "right_stick", location: "right", left: "35%", top: "146%", joystickInput: true, inputValues: [20, 21, 22, 23] },
-          { type: "button", text: "Select", id: "select", location: "center", left: 6, top: 0, fontSize: 15, block: true, input_value: 2 },
-          { type: "button", text: "Start", id: "start", location: "center", left: 64, top: 0, fontSize: 15, block: true, input_value: 3 },
-          { type: "button", text: "L2", id: "l2", location: "top", left: 10, fontSize: 20, bold: true, block: true, input_value: 12 },
-          { type: "button", text: "L1", id: "l1", location: "top", left: 51, fontSize: 20, bold: true, block: true, input_value: 10 },
-          { type: "button", text: "R2", id: "r2", location: "top", right: 10, fontSize: 20, bold: true, block: true, input_value: 13 },
-          { type: "button", text: "R1", id: "r1", location: "top", right: 51, fontSize: 20, bold: true, block: true, input_value: 11 },
-        ];
         // Keyed by RetroArch button number, since the row labels may be translated.
         const buttonNames = { 0: "CROSS", 1: "SQUARE", 8: "CIRCLE", 9: "TRIANGLE", 10: "L1", 11: "R1" };
 ${HOOK_PLAYER}
@@ -941,7 +888,7 @@ const playerConfigScript = (gameName: string) => `
       // EmulatorJS creates its own context after the activation has expired.
       const romWeaverAudioBridge = window.parent !== window ? window.parent.__romWeaverEmulatorAudio : null;
       const romWeaverHasPreparedAudio = !!romWeaverAudioBridge && romWeaverAudioBridge.hasPrepared(${toScriptString(gameName)});
-      EJS_startOnLoaded = !(navigator.maxTouchPoints > 0) || romWeaverHasPreparedAudio;${HIDE_PLAYER_BUTTONS}${PLAYER_DEFAULT_SETTINGS}${SHOW_TOUCH_GAMEPAD}`;
+      EJS_startOnLoaded = !(navigator.maxTouchPoints > 0) || romWeaverHasPreparedAudio;${HIDE_PLAYER_BUTTONS}${PLAYER_DEFAULT_SETTINGS}`;
 
 const HEADLESS_CONFIG = `
       // A boot check MUST NOT touch the saved EmulatorJS settings, take focus
@@ -1023,16 +970,13 @@ const FORWARD_DOLPHIN_PERF_LINES = `
       })();`;
 
 /**
- * EmulatorJS has no GameCube, Wii or 3DS control scheme, so those games would get its generic touch gamepad and
- * generic names in the controls menu. This sets a touch layout and gives the menu's rows the names of the buttons the
- * core reads them as. EmulatorJS builds that menu in its constructor, so the rows are renamed when the loader puts
- * the finished player on `window.EJS_emulator`. It also lets the core save states.
+ * EmulatorJS has no GameCube, Wii or 3DS control scheme, so its controls menu would give those games generic names.
+ * This gives the menu's rows the names of the buttons the core reads them as. EmulatorJS builds that menu in its
+ * constructor, so the rows are renamed when the loader puts the finished player on `window.EJS_emulator`. It also lets
+ * the core save states.
  */
-const createTouchPlayer = (gamepad: string, buttonNames: string) => `
+const createNamedPlayer = (buttonNames: string) => `
       (() => {
-        window.EJS_VirtualGamepadSettings = [
-${gamepad}
-        ];
         // Keyed by RetroArch button number, since the row labels may be translated.
         const buttonNames = {
 ${buttonNames}
@@ -1040,41 +984,16 @@ ${buttonNames}
 ${HOOK_PLAYER}
       })();`;
 
-const GAMECUBE_PLAYER = createTouchPlayer(
-  `          { type: "button", text: "A", id: "a", location: "right", left: 20, top: 60, bold: true, input_value: 8 },
-          { type: "button", text: "B", id: "b", location: "right", left: -35, top: 95, bold: true, input_value: 0 },
-          { type: "button", text: "X", id: "x", location: "right", left: 78, top: 42, bold: true, input_value: 9 },
-          { type: "button", text: "Y", id: "y", location: "right", left: 8, top: 0, bold: true, input_value: 1 },
-          { type: "zone", id: "stick", location: "left", left: "65%", top: "-42%", joystickInput: true, inputValues: [16, 17, 18, 19] },
-          { type: "dpad", id: "dpad", location: "left", left: "50%", top: "50%", joystickInput: false, inputValues: [4, 5, 6, 7] },
-          { type: "zone", id: "cstick", location: "right", left: "-95%", top: "85%", joystickInput: true, inputValues: [20, 21, 22, 23] },
-          { type: "button", text: "Start", id: "start", location: "center", left: 30, top: -10, fontSize: 15, block: true, input_value: 3 },
-          { type: "button", text: "L", id: "l", location: "top", left: 10, top: -40, bold: true, block: true, input_value: 12 },
-          { type: "button", text: "R", id: "r", location: "top", right: 10, top: -40, bold: true, block: true, input_value: 13 },
-          { type: "button", text: "Z", id: "z", location: "top", right: 10, bold: true, block: true, input_value: 11 },
-          { type: "button", text: "Fast", id: "speed_fast", location: "center", left: -35, top: 50, fontSize: 15, block: true, input_value: 27 },
-          { type: "button", text: "Slow", id: "speed_slow", location: "center", left: 95, top: 50, fontSize: 15, block: true, input_value: 29 },`,
+const GAMECUBE_PLAYER = createNamedPlayer(
   `          2: "TRIFORCE COIN", 10: "TRIFORCE TEST", 11: "Z", 12: "L", 13: "R", 14: "L ANALOG", 15: "R ANALOG",
           16: "STICK RIGHT", 17: "STICK LEFT", 18: "STICK DOWN", 19: "STICK UP",
           20: "C-STICK RIGHT", 21: "C-STICK LEFT", 22: "C-STICK DOWN", 23: "C-STICK UP",`,
 );
 
-const N3DS_PLAYER = createTouchPlayer(N3DS_GAMEPAD, N3DS_BUTTON_NAMES);
+const N3DS_PLAYER = createNamedPlayer(N3DS_BUTTON_NAMES);
 
 /** An upright Wii Remote, which is how the core reads a RetroPad on a Wii disc. */
-const WII_PLAYER = createTouchPlayer(
-  `          { type: "button", text: "A", id: "a", location: "right", left: 20, top: 60, bold: true, input_value: 8 },
-          { type: "button", text: "B", id: "b", location: "right", left: -35, top: 95, bold: true, input_value: 0 },
-          { type: "button", text: "1", id: "one", location: "right", left: 78, top: 42, bold: true, input_value: 9 },
-          { type: "button", text: "2", id: "two", location: "right", left: 8, top: 0, bold: true, input_value: 1 },
-          { type: "zone", id: "tilt", location: "left", left: "65%", top: "-42%", joystickInput: true, inputValues: [16, 17, 18, 19] },
-          { type: "dpad", id: "dpad", location: "left", left: "50%", top: "50%", joystickInput: false, inputValues: [4, 5, 6, 7] },
-          { type: "button", text: "-", id: "minus", location: "center", left: -35, top: -10, fontSize: 15, block: true, input_value: 2 },
-          { type: "button", text: "Home", id: "home", location: "center", left: 30, top: -10, fontSize: 15, block: true, input_value: 15 },
-          { type: "button", text: "+", id: "plus", location: "center", left: 95, top: -10, fontSize: 15, block: true, input_value: 3 },
-          { type: "button", text: "Shake", id: "shake", location: "top", right: 10, bold: true, block: true, input_value: 13 },
-          { type: "button", text: "Fast", id: "speed_fast", location: "center", left: -35, top: 50, fontSize: 15, block: true, input_value: 27 },
-          { type: "button", text: "Slow", id: "speed_slow", location: "center", left: 95, top: 50, fontSize: 15, block: true, input_value: 29 },`,
+const WII_PLAYER = createNamedPlayer(
   `          0: "B", 1: "2", 2: "-", 3: "+", 8: "A", 9: "1", 13: "SHAKE", 15: "HOME",
           16: "TILT RIGHT", 17: "TILT LEFT", 18: "TILT DOWN", 19: "TILT UP",`,
 );
@@ -1212,12 +1131,6 @@ const n3dsPlayerScripts = ({ headless }: EmulatorDocumentOptions) =>
     : `
     <script>${N3DS_PLAYER}</script>
     <script>${N3DS_INPUT}</script>`;
-
-/** The page style one system adds to the player's own. */
-const systemStyle = (core: string, headless: boolean | undefined) => {
-  if (core === PS2_CORE) return PS2_CONTROLS_STYLE;
-  return core === "3ds" && !headless ? `${N3DS_CONTROLS_STYLE}${N3DS_PICTURE_STYLE}` : "";
-};
 
 const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, options: EmulatorDocumentOptions) => `
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
@@ -1371,7 +1284,7 @@ const createEmulatorDocument = (
 <html lang="en">
   <head>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <style>html,body,#game{width:100%;height:100%;margin:0;background:#000;overflow:hidden}#game{display:block;overflow:clip}${systemStyle(core, options.headless)}${options.headless ? "" : PLAYER_CONTROLS_STYLE}</style>
+    <style>html,body,#game{width:100%;height:100%;margin:0;background:#000;overflow:hidden}#game{display:block;overflow:clip}${core === "3ds" && !options.headless ? N3DS_PICTURE_STYLE : ""}${options.headless ? "" : PLAYER_CONTROLS_STYLE}</style>
   </head>
   <body>
     <div id="game"></div>

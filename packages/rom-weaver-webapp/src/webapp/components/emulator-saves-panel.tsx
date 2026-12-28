@@ -6,14 +6,10 @@ import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { saveExportedFile } from "../../lib/remote/save-export.ts";
 import { DropdownSelect } from "../../public/react/components/ds/dropdown-select.tsx";
 import { Notice } from "../../public/react/components/ds/feedback.tsx";
+import { areAlphaToolsEnabled } from "../../lib/alpha-tools.ts";
 import { ConfirmDialog } from "../../public/react/components/ds/modal.tsx";
 import { useServerAddFiles } from "../../public/react/use-server-add-files.tsx";
-import {
-  areAlphaToolsEnabled,
-  getSaveFileCore,
-  isPs2CardName,
-  PS2_CORE,
-} from "../../public/react/components/emulatorjs.ts";
+import { getSaveFileCore, isPs2CardName, PS2_CORE } from "../../public/react/components/emulatorjs.ts";
 import { convertPlayerSave, MEMORY_CARD_SAVE_ERROR, readRawSave } from "../../public/react/emulator-player-save.ts";
 import {
   createEmulatorSaveExport,
@@ -567,9 +563,7 @@ const EmulatorSavesPanel = ({
           >
             <option value="combined">{localizer.message("ui.saves.emulator.kindCombined")}</option>
             <option value="sram">SRAM</option>
-            {areAlphaToolsEnabled() ? (
-              <option value="ps2Card">{localizer.message("ui.saves.emulator.kindPs2Card")}</option>
-            ) : null}
+            <option value="ps2Card">{localizer.message("ui.saves.emulator.kindPs2Card")}</option>
             <option value="state">{localizer.message("ui.saves.emulator.kindState")}</option>
           </DropdownSelect>
           {needsRomSha1(pendingImport.kind) ? (

@@ -319,7 +319,7 @@ html:has(.docs-workbench) {
   font-weight: 500;
 }
 /* the standfirst: the paragraph that answers "is this the right page?" */
-.rw-app .docs-markdown ~ .docs-markdown > p:first-child {
+.rw-app .docs-markdown[data-docs-standfirst] > p:first-child {
   padding-bottom: var(--sp-xl);
   margin: 0;
   font-size: 1.06rem;

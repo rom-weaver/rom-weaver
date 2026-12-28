@@ -398,16 +398,10 @@
     padding-block-end: var(--emulator-controls-band, 240px);
   }
 }
-/* PlayStation 2 and Nintendo 3DS touch controls have two sticks, so they need a taller band. */
+/* PlayStation 2 and Nintendo 3DS touch controls have two sticks, so they need a taller band before the game starts. */
 @media (pointer: coarse) and (orientation: portrait) {
   .rw-app .emulator-player-frame.has-two-sticks {
     --emulator-controls-band: 300px;
-  }
-}
-/* A 3DS picture is narrow. The player takes the full width, so its touch controls are not squeezed to the picture. */
-@media (pointer: coarse) {
-  .rw-app .emulator-player-frame.is-full-width {
-    width: 100%;
   }
 }
 /**
@@ -656,6 +650,10 @@
     border: 1px solid var(--seam);
     border-radius: var(--r-l);
     transition: opacity 0.3s;
+  }
+  /* Only the first row has to clear the title. */
+  .rw-app .emulator-player-shell.is-fullscreen .emulator-save-offer ~ .emulator-save-offer {
+    margin-block-start: var(--sp-xs);
   }
   /* Fullscreen floats the title over the picture's top and the bar over its foot. */
   .rw-app .emulator-player-shell.is-fullscreen .emulator-player-notes {

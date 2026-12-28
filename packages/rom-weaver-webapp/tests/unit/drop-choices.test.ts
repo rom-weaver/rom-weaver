@@ -1,33 +1,30 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { isDiscSet, planRomChoices } from "../../src/public/react/drop-choices.ts";
 
 const views = (names: string[], convertsAsDisc?: boolean) =>
   planRomChoices(names, convertsAsDisc).map((choice) => choice.view);
 
 describe("planRomChoices", () => {
-  afterEach(() => {
-    delete document.documentElement.dataset.alphaToolsEnabled;
-  });
-
   it.each([
     ["moon.gba", ["patcher", "test", "identify", "trim"]],
     ["moon.sfc", ["patcher", "test", "identify"]],
-    ["moon.zcci", ["convert", "patcher", "identify", "trim"]],
-    ["moon.cci", ["convert", "patcher", "identify", "trim"]],
+    ["moon.zcci", ["convert", "patcher", "test", "identify", "trim"]],
+    ["moon.cci", ["convert", "patcher", "test", "identify", "trim"]],
     ["moon.cia", ["convert", "patcher", "identify"]],
     ["moon.iso", ["convert", "patcher", "test", "identify"]],
     ["moon.rvz", ["convert", "patcher", "test", "identify"]],
     ["moon.wbfs", ["convert", "patcher", "identify"]],
     ["moon.zip", ["patcher", "test", "extract", "identify"]],
+    ["moon.rar", ["patcher", "extract", "identify"]],
     ["moon.tar.gz", ["patcher", "test", "extract", "identify"]],
     ["moon.pce", ["patcher", "identify"]],
+    ["notes.txt", ["patcher", "identify"]],
   ])("offers the jobs that work for %s, likeliest first", (name, expected) => {
     expect(views([name])).toEqual(expected);
   });
 
-  it("offers Emulate for 3DS games only while alpha tools are on, and never for a CIA", () => {
-    document.documentElement.dataset.alphaToolsEnabled = "true";
+  it("offers Emulate for 3DS games, and never for a CIA", () => {
     expect(views(["moon.zcci"])).toContain("test");
     expect(views(["moon.cia"])).not.toContain("test");
   });

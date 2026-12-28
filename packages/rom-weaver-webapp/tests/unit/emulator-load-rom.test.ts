@@ -122,18 +122,17 @@ it("releases the stored member when the load fails after extraction", async () =
   expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
 });
 
-it("uses ingest to checksum a bare playable ROM in place", async () => {
-  workflowMocks.ingestRom.mockResolvedValueOnce({
-    outputs: [],
-    result: { assets: [{ checksums: { sha1: "b".repeat(40) }, copiedInPlace: true }] },
-  });
+it("hashes a plain cartridge ROM directly without calling ingestRom", async () => {
   const blob = new Blob(["game"]);
+  const digest = await crypto.subtle.digest("SHA-1", await blob.arrayBuffer());
+  const expected = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
   await expect(loadEmulatorRom(blob, "game.nes")).resolves.toEqual({
     blob,
-    checksum: "b".repeat(40),
+    checksum: expected,
     fileName: "game.nes",
   });
+  expect(workflowMocks.ingestRom).not.toHaveBeenCalled();
 });
 
 it("keeps the detected platform for a bare disc image", async () => {
@@ -725,14 +724,6 @@ it("leaves archive ROM selection interactive and uses the first returned ROM", a
 });
 
 describe("Z3DS 3DS files", () => {
-  // 3DS games play only while alpha tools are on.
-  beforeEach(() => {
-    vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: "true" } } });
-    return () => {
-      vi.unstubAllGlobals();
-    };
-  });
-
   const ingestPayload = (fileName: string) =>
     workflowMocks.ingestRom.mockResolvedValueOnce({
       outputs: [
@@ -784,14 +775,6 @@ describe("Z3DS 3DS files", () => {
 });
 
 describe("encrypted 3DS games", () => {
-  // 3DS games play only while alpha tools are on.
-  beforeEach(() => {
-    vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: "true" } } });
-    return () => {
-      vi.unstubAllGlobals();
-    };
-  });
-
   /** A cartridge image whose one partition's NCCH header carries the no-crypto flag only when decrypted. */
   const cartridge = (encrypted: boolean) => {
     const bytes = new Uint8Array(0x4200);
@@ -906,7 +889,7 @@ describe("GameCube and Wii discs", () => {
     });
   });
 
-  it("does not extract a Wii RVZ either, so Test can refuse it by platform", async () => {
+  it("does not extract a Wii RVZ either, so Test picks its core by platform", async () => {
     workflowMocks.probeRom.mockResolvedValue(discProbe("Nintendo Wii"));
     await expect(loadEmulatorRom(new Blob(["disc"]), "wii.rvz")).resolves.toMatchObject({ platform: "Nintendo Wii" });
     expect(workflowMocks.ingestRom).not.toHaveBeenCalled();
@@ -967,7 +950,7 @@ describe("one save for every format of a disc", () => {
     expect(workflowMocks.probeRom.mock.calls[0]?.[2]).toMatchObject({ discId: true });
   });
 
-  it.each(["game.nes", "game.z3ds", "game.zcci"])("hashes %s as before, because it cannot hold a CD", async (name) => {
+  it.each(["game.z3ds", "game.zcci"])("hashes %s as before, because it cannot hold a CD", async (name) => {
     await loadEmulatorRom(new Blob(["game"]), name);
     expect(workflowMocks.ingestRom.mock.calls[0]?.[2]).toMatchObject({ checksumAlgorithms: ["sha1"] });
   });

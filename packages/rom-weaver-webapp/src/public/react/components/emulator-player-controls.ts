@@ -23,6 +23,10 @@ type EmulatorPlayerState = {
   /** The "Save State Location" setting asks Save for a file instead of a slot. */
   stateDownload: boolean;
   recording: boolean;
+  /** A gamepad is connected. */
+  gamepad: boolean;
+  /** Port 1 holds a controller with sticks, which a PlayStation game starts without. */
+  analogPad: boolean;
 };
 
 type EmulatorPlayerCommand =
@@ -58,16 +62,18 @@ type EmulatorPlayerCommand =
   | "gamepad"
   | "cheat-add"
   | "cheat-toggle"
-  | "cheat-remove";
+  | "cheat-remove"
+  | "pad-input"
+  | "pad-watch";
 
 /**
- * The app draws every menu, so EmulatorJS's own are hidden. The class is set only once a game runs, so a failed start
- * keeps EmulatorJS's recovery menu. On a sideways touch screen the picture stays clear of the on-screen buttons.
+ * The app draws every menu and the on-screen pad, so EmulatorJS's own are hidden. The class is set only once a game
+ * runs, so a failed start keeps EmulatorJS's recovery menu.
  */
 const PLAYER_CONTROLS_STYLE = `
       html.rw-native-controls #game .ejs_menu_bar,html.rw-native-controls #game .ejs_context_menu{display:none!important}
       html.rw-native-controls #game .ejs_virtualGamepad_open{display:none!important}
-      @media (orientation:landscape) and (pointer:coarse){html.rw-touch-pad #game .ejs_canvas{left:min(160px,20%);width:calc(100% - 2 * min(160px,20%))}}`;
+      #game .ejs_virtualGamepad_parent{display:none!important}`;
 
 /** The EmulatorJS buttons the app's bar and menu replace or have no use for. */
 const HIDDEN_PLAYER_BUTTONS = [
@@ -97,13 +103,6 @@ const HIDDEN_PLAYER_BUTTONS = [
 const HIDE_PLAYER_BUTTONS = `
       EJS_Buttons = { ...(typeof EJS_Buttons === "object" ? EJS_Buttons : {}), ${HIDDEN_PLAYER_BUTTONS.map((name) => `${name}: false`).join(", ")} };`;
 
-/**
- * EmulatorJS turns its on-screen gamepad on only for a phone's user agent, and an iPad sends a computer's. A touch
- * screen gets it by default here. A choice made in the settings still wins.
- */
-const SHOW_TOUCH_GAMEPAD = `
-      if (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) EJS_defaultOptions = { ...(typeof EJS_defaultOptions === "object" ? EJS_defaultOptions : {}), "virtual-gamepad": "enabled" };`;
-
 /** At most four activity messages a second. */
 const ACTIVITY_INTERVAL_MS = 250;
 
@@ -132,6 +131,11 @@ const createPlayerControlsScript = ({
         let lastState = "";
         let quickLoadFromMemory = null;
         let recorder = null;
+        // Whether the app's pad wants to hear what the keyboard and a gamepad press, and what they hold.
+        let watchPad = false;
+        const lit = new Set();
+        // The core's own input function, which the pad's presses use so they are not reported back.
+        let simulate = null;
         // Set while the app's menu is open: whether the game was running, and the picture it showed.
         let menuSession = null;
         let lastMenu = "";
@@ -170,13 +174,14 @@ ${PLAYER_MENU_SCRIPT}
             rewind: !!emulator.rewindEnabled,
             stateDownload: emulator.getSettingValue("save-state-location") === "download",
             recording: !!recorder,
+            gamepad: ((emulator.gamepad && emulator.gamepad.gamepads) || []).filter(Boolean).length > 0,
+            // libretro's analog device type is 5, in the low byte of each controller's number.
+            analogPad: (parseInt(emulator.getSettingValue("controller-port-device-p1") || 1, 10) & 255) === 5,
           };
         };
         const report = (force) => {
           try {
             const state = readState();
-            const touchPad = !!(emulator.touch || emulator.hasTouchScreen) && emulator.getSettingValue("virtual-gamepad") !== "disabled";
-            document.documentElement.classList.toggle("rw-touch-pad", touchPad);
             const next = JSON.stringify(state);
             if (!force && next === lastState) return;
             lastState = next;
@@ -357,6 +362,17 @@ ${PLAYER_MENU_SCRIPT}
             menuSession = null;
           },
           "menu-data": () => reportMenu(true),
+          "pad-input": ([index, value]) => {
+            if (!simulate) return;
+            const autofire = index < 16 && emulator.isAutofireEnabled && emulator.isAutofireEnabled(0, index);
+            if (!value && emulator.stopAutofire) emulator.stopAutofire(0, index);
+            simulate(0, index, value);
+            if (value && autofire) emulator.startAutofire(0, index, value);
+          },
+          "pad-watch": (value) => {
+            watchPad = !!value;
+            lit.clear();
+          },
           ...menu.commands,
         };
         window.addEventListener("message", async (event) => {
@@ -372,6 +388,8 @@ ${PLAYER_MENU_SCRIPT}
             }
             if (message.kind !== "player-command" || !Object.hasOwn(commands, message.command)) return;
             await commands[message.command](message.value);
+            // A moving stick sends many of these, and they change nothing that is reported.
+            if (message.command === "pad-input") return;
             // EmulatorJS hears keys only on its own element, so a press on the app's bar hands focus back.
             if (message.focus) emulator.frontend.elements.parent.focus({ preventScroll: true });
           } catch (error) {
@@ -409,14 +427,19 @@ ${PLAYER_MENU_SCRIPT}
             };
             manager.quickLoad = (slot) => post("request-load-state", { slot: Number(slot) || 1 });
           }
-          // EmulatorJS hides the gamepad on a timer after a resize, which can land after the gamepad was shown.
-          setTimeout(() => {
-            const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-            const frontend = player.frontend;
-            if (touch && frontend.toggleVirtualGamepad && player.getSettingValue("virtual-gamepad") !== "disabled") {
-              frontend.toggleVirtualGamepad(true);
-            }
-          }, 400);
+          const simulateInput = manager.simulateInput;
+          if (simulateInput) {
+            simulate = simulateInput.bind(manager);
+            manager.simulateInput = function (port, index, value) {
+              // Inputs from 24 up are EmulatorJS's own, such as rewind.
+              if (watchPad && port === 0 && index < 24 && lit.has(index) !== !!value) {
+                if (value) lit.add(index);
+                else lit.delete(index);
+                post("pad-lights", { inputs: [...lit] });
+              }
+              return simulateInput.apply(this, arguments);
+            };
+          }
           setInterval(() => {
             report();
             // A gamepad press ends a binding in the frame, with no command from the app.
@@ -427,4 +450,4 @@ ${PLAYER_MENU_SCRIPT}
       })();`;
 
 export type { EmulatorPlayerCommand, EmulatorPlayerState };
-export { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, SHOW_TOUCH_GAMEPAD, createPlayerControlsScript };
+export { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, createPlayerControlsScript };

@@ -1,6 +1,6 @@
 # Ubah Z3DS atau ZCCI ke CCI online
 
-Ekstrak ROM Nintendo 3DS berformat `.z3ds` atau `.zcci` di browser tanpa mengunggah berkas. Dump kartrid `.3ds` sudah berupa `.cci`, jadi cukup ganti ekstensinya.
+Untuk dump kartrid, ganti `.3ds` ke `.cci` atau sebaliknya. [Ubah `.cia` yang sudah didekripsi ke `.cci`](../../how-to/convert-cia-to-cci-browser.md) (bahasa Inggris). Ekstrak `.z3ds` atau `.zcci` tanpa unggahan.
 
 Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
 

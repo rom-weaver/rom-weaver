@@ -56,17 +56,19 @@ import {
   useGuidedSampleStart,
 } from "./components/ds/sample-tutorial.tsx";
 import { UnifiedDropZone } from "./components/ds/unified-drop-zone.tsx";
+import { EmulatorBetaNotice } from "./components/emulator-beta-notice.tsx";
 import { EmulatorSaveOffer } from "./components/emulator-save-offer.tsx";
 import { type LoadedEmulatorRom, loadEmulatorRom, releaseLoadedEmulatorRom } from "./components/emulator-load-rom.ts";
 import {
   getEmulatorJsCore,
   getSaveFileCore,
   getSaveTargetCore,
+  isFdsGame,
   isPs2SaveName,
   fdsStartOf,
   hasFdsDiskSignature,
   hasWebgl2,
-  isWiiPlatform,
+  prefetchEmulatorAssets,
   PS2_CORE,
 } from "./components/emulatorjs.ts";
 import { countDropEntries, isSaveFileName, readDropEntries } from "./drop-destination.ts";
@@ -95,9 +97,13 @@ import {
 import { resolveGuidedSampleHref } from "./guided-sample-start.ts";
 import { useRomWeaverAssetBaseUrl, useRomWeaverSettings, useUiLocalizer } from "./settings-context.tsx";
 import { getErrorCode } from "../../presentation/errors.ts";
+import type { RemoteEntry } from "../../lib/remote/remote-directory.ts";
+import { rememberRemoteKept } from "../../lib/remote/remote-kept.ts";
 import { keepTestRom } from "../../storage/browser/kept-roms.ts";
 import { KeptRomsPanel } from "./kept-roms-panel.tsx";
+import type { RemotePlayed } from "./remote-download.tsx";
 import { RemoteLibraryPanel } from "./remote-library-panel.tsx";
+import { RemotePlayRequest } from "./remote-play-request-view.tsx";
 import { useEmulatorGameUrl } from "./use-emulator-game-url.ts";
 import { type SaveWarnings, useEmulatorSaveReport } from "./use-emulator-save-report.ts";
 import { useFdsCheck } from "./use-fds-check.ts";
@@ -114,7 +120,7 @@ const TEST_ACTIVITY_KEY = "test";
 const STOP_FAILURE = "stop";
 const isMsu1Sidecar = (file: File) => /\.(msu|pcm|msu1)$/i.test(file.name);
 
-const shouldKeepRom = (keepingEnabled: boolean, alwaysKept: WeakSet<File>, file: File) =>
+const shouldKeepRom = (keepingEnabled: boolean, alwaysKept: Pick<WeakSet<File>, "has">, file: File) =>
   keepingEnabled || alwaysKept.has(file);
 
 const getTestSampleTutorialSteps = (localizer: ReturnType<typeof useUiLocalizer>): readonly SampleTutorialStep[] => [
@@ -174,7 +180,7 @@ const saveFailure = (parts: readonly File[], reason: unknown): EmulatorError => 
 
 /** A PS2 save fits only the PS2 core, and a save whose name belongs to another system fits only that one's. */
 const saveFitsCore = (core: string, fileName: string): boolean => {
-  const saveCore = isPs2SaveName(fileName) ? PS2_CORE : getSaveFileCore(fileName);
+  const saveCore = getSaveFileCore(fileName);
   return saveCore ? saveCore === core : fitsUnnamedSave(core, fileName);
 };
 
@@ -202,12 +208,10 @@ const fitsUnnamedSave = (core: string, fileName: string): boolean =>
   core !== PS2_CORE || /\.(?:psv|sps|xps)$/i.test(fileName.trim());
 
 /**
- * The system a held save names, by platform (Save editor) or, for a dropped save, by its name or size. A PS2 save is
- * known by name, because turning alpha tools off MUST NOT turn it into a save for any system.
+ * The system a held save names, by platform (Save editor) or, for a dropped save, by its name or size.
  */
 const heldSaveCore = (held: PendingTestSave): string | undefined => {
   if (held.platform) return getEmulatorJsCore(held.platform);
-  if (isPs2SaveName(held.fileName)) return PS2_CORE;
   return getSaveFileCore(held.fileName) ?? (isN64CombinedSave(held.bytes) ? "n64" : undefined);
 };
 
@@ -267,9 +271,7 @@ const coreForRom = (loaded: LoadedEmulatorRom): CoreChoice => {
   if (core) return { core };
   return {
     refusal: {
-      detail: isWiiPlatform(loaded.platform)
-        ? "Wii discs are not supported unless alpha tools are on in Settings."
-        : "No emulator core is available for this file. Choose a supported ROM.",
+      detail: "No emulator core is available for this file. Choose a supported ROM.",
       summary,
     },
   };
@@ -599,7 +601,7 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
   const [keepNotice, setKeepNotice] = useState("");
   const keptFilesRef = useRef(new WeakSet<File>());
   // Games from the visitor's server are cached for offline play, whatever the setting says.
-  const remoteFilesRef = useRef(new WeakSet<File>());
+  const remoteFilesRef = useRef(new WeakMap<File, RemoteEntry>());
   const playbackDisposersRef = useRef(new WeakMap<File, () => Promise<void>>());
   const keepingEnabledRef = useRef(settings.keepTestedRomsEnabled === true);
   keepingEnabledRef.current = settings.keepTestedRomsEnabled === true;
@@ -653,7 +655,13 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
       keptFilesRef.current.add(file);
       // Two formats of a disc share a save but are two ROMs, so each is kept under the ID that only it has.
       void Promise.resolve(currentGame.saveIds?.())
-        .then((ids) => keepTestRom(ids?.[0] ?? romSha1, file))
+        .then(async (ids) => {
+          const gameId = ids?.[0] ?? romSha1;
+          await keepTestRom(gameId, file);
+          const entry = remoteFilesRef.current.get(file);
+          // The next play of this server file starts from the kept copy.
+          if (entry) rememberRemoteKept(entry, gameId);
+        })
         .then(() => {
           window.dispatchEvent(new Event("rom-weaver-kept-roms-changed"));
         })
@@ -929,6 +937,9 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
       let loadedRom: LoadedEmulatorRom | undefined;
       try {
         releaseLargeEntriesFor(file);
+        prefetchEmulatorAssets(getEmulatorJsCore(undefined, file.name), {
+          fdsBios: isFdsGame({ fileName: file.name }),
+        });
         const loaded = await loadEmulatorRom(file, file.name, {
           onProgress: (progress) => {
             if (cancelled()) return;
@@ -1290,8 +1301,10 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
     return controller.signal;
   };
 
-  const playRemote = ({ file, dispose }: { file: File; dispose: () => Promise<void> }) => {
-    remoteFilesRef.current.add(file);
+  const playRemote = ({ file, dispose, entry, kept }: RemotePlayed) => {
+    // Playing the kept copy MUST NOT replace it.
+    if (kept) keptFilesRef.current.add(file);
+    else remoteFilesRef.current.set(file, entry);
     playbackDisposersRef.current.set(file, dispose);
     if (!(onPlayWeave && mayHoldWeave(file))) return handleFiles([file]);
     return holdsWeave([file]).then((weave) => {
@@ -1369,15 +1382,9 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
           <>
             <PendingSaveTray onDiscard={() => void discardPendingSave()} save={pendingSave} />
             <RomLoadProgress progress={loadProgress} />
+            <RemotePlayRequest onPlay={playRemote} onPlayStart={beginLibraryPlayback} />
             {/* With a game up, the player takes this spot and Add files still reaches the server. */}
-            {currentGame ? null : (
-              <RemoteLibraryPanel
-                active={active}
-                disabled={loadingGame}
-                onPlay={playRemote}
-                onPlayStart={beginLibraryPlayback}
-              />
-            )}
+            {currentGame ? null : <RemoteLibraryPanel active={active} disabled={loadingGame} />}
           </>
         }
         beforeDropZone={
@@ -1425,16 +1432,7 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
           />
         }
         renderServerFiles={(close) => (
-          <RemoteLibraryPanel
-            browseOnOpen
-            disabled={loadingGame}
-            onOpenSettings={close}
-            onPlay={(source) => {
-              close();
-              return playRemote(source);
-            }}
-            onPlayStart={beginLibraryPlayback}
-          />
+          <RemoteLibraryPanel browseOnOpen disabled={loadingGame} onChosen={close} onOpenSettings={close} />
         )}
         supported={[
           { extensions: ROM_FILE_EXTENSIONS, label: "ROMs" },
@@ -1479,6 +1477,12 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
                   setError(null);
                   setMsu1Files(currentGame.id, files);
                 }}
+              />
+              <EmulatorBetaNotice
+                core={currentCore}
+                entryId={currentGame.id}
+                frame={offerSlot}
+                platform={currentGame.platform}
               />
               <EmulatorSaveOffer
                 disabled={loadingGame}

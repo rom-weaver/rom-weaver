@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { afterEach, expect, onTestFinished, test } from "vitest";
 import { server } from "vitest/browser";
 import { runEmulatorBootCheck } from "../../src/public/react/components/emulator-boot-check.ts";
+import { PAD_PREFERENCES_KEY } from "../../src/public/react/emulator-pad-preferences.ts";
 import { disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
 import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
@@ -53,6 +54,9 @@ test(
     onTestFinished(() => {
       console.info = nativeInfo;
     });
+    // The pad shows by itself only on a touch screen.
+    localStorage.setItem(PAD_PREFERENCES_KEY, JSON.stringify({ mode: "on" }));
+    onTestFinished(() => localStorage.removeItem(PAD_PREFERENCES_KEY));
     mountTestView();
     selectFileInputs(document.getElementById("emulator-test-file-input"), [new File([await readDol()], "gxtest.dol")]);
 
@@ -75,12 +79,11 @@ test(
     controlMenu.querySelector('[data-id="12"]').dispatchEvent(new player.MouseEvent("mousedown", { bubbles: true }));
     expect(controlPopup.textContent).toContain("[ L ]");
     controlPopup.parentElement.parentElement.setAttribute("hidden", "");
-    const touchButtons = [
-      ...player.EJS_emulator.frontend.virtualGamepad.querySelectorAll(".ejs_virtualGamepad_button"),
-    ].map((button) => button.textContent);
-    expect(touchButtons).toEqual(expect.arrayContaining(["A", "B", "X", "Y", "L", "R", "Z", "Start"]));
+    const padButtons = () =>
+      [...document.querySelectorAll(".emulator-pad-host button")].map((button) => button.getAttribute("aria-label"));
+    await expect.poll(padButtons).toEqual(expect.arrayContaining(["A", "B", "X", "Y", "L", "R", "Z", "Start"]));
     // EmulatorJS parks its hidden menu bar below the player; the player must not scroll to it, or the
-    // top touch buttons move off screen. This page has none of the app styles that show the player's
+    // top of the picture moves off screen. This page has none of the app styles that show the player's
     // dialog inline and size its frame, so the test does both.
     player.frameElement.closest("dialog").style.display = "block";
     player.frameElement.style.cssText = "display:block;width:640px;height:360px";

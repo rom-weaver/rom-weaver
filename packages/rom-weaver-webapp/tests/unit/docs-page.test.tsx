@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { DOC_PAGE_LOADERS, DOC_ROUTES } from "virtual:rom-weaver-docs";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDocRoute } from "../../src/webapp/docs-content.mjs";
-import { DocsPage, preloadDocsHtml } from "../../src/webapp/docs-page.tsx";
+import { DocsArticleContent, DocsPage, preloadDocsHtml } from "../../src/webapp/docs-page.tsx";
 import { Masthead } from "../../src/webapp/components/shell.tsx";
 import { preloadWorkflowRoute } from "../../src/webapp/workflow-routes.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
@@ -1128,6 +1128,49 @@ Fixture description.
       fireEvent.click(footerTool);
       expect(onSelectTab).toHaveBeenCalledWith(view);
     }
+  });
+
+  it.each(["docs/extract-z3ds", "docs/es/extract-z3ds", "docs/pt-br/extract-z3ds", "docs/id/extract-z3ds"])(
+    "explains which 3DS files need conversion before the picker on %s",
+    (slug) => {
+      render(<DocsPage active slug={slug} />);
+      const article = screen.getByRole("article");
+      const intro = article.querySelector("p");
+      if (!intro) throw new Error(`Missing introduction on ${slug}`);
+      const picker = within(article).getByLabelText("Choose a Z3DS file");
+      const fragments = article.querySelectorAll("[data-docs-markdown]");
+      expect(fragments[1]?.hasAttribute("data-docs-standfirst")).toBe(true);
+      expect(fragments[2]?.hasAttribute("data-docs-standfirst")).toBe(false);
+      expect(intro.querySelector('a[href="/docs/convert-cia-to-cci"]')).toBeTruthy();
+      expect(intro.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    },
+  );
+
+  it.each([
+    ["has no introduction paragraph", '<h1>Z3DS guide</h1>\n<ul aria-label="Steps">\n<li>Step one</li>\n</ul>'],
+    [
+      "introduces the list before its paragraph",
+      '<h1>Z3DS guide</h1>\n<ul aria-label="Steps">\n<li>Step one</li>\n</ul>\n<p>Later paragraph</p>',
+    ],
+  ])("keeps the 3DS picker below the heading when the guide %s", (_label, html) => {
+    const { container } = render(<DocsArticleContent html={html} slug="docs/extract-z3ds" />);
+    const heading = screen.getByRole("heading", { level: 1, name: "Z3DS guide" });
+    const picker = screen.getByLabelText("Choose a Z3DS file");
+    const list = screen.getByRole("list", { name: "Steps" });
+    expect(heading.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(picker.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.textContent?.match(/Z3DS guide/g)).toHaveLength(1);
+    const fragments = container.querySelectorAll("[data-docs-markdown]");
+    expect(fragments[0]?.hasAttribute("data-docs-standfirst")).toBe(false);
+    expect(fragments[1]?.hasAttribute("data-docs-standfirst")).toBe(true);
+  });
+
+  it("keeps the standfirst on the content fragment of a normal guide", () => {
+    const { container } = render(<DocsArticleContent html="<h1>Title</h1><p>Introduction</p>" slug="docs/other" />);
+    const fragments = container.querySelectorAll("[data-docs-markdown]");
+    expect(fragments).toHaveLength(2);
+    expect(fragments[0]?.hasAttribute("data-docs-standfirst")).toBe(false);
+    expect(fragments[1]?.hasAttribute("data-docs-standfirst")).toBe(true);
   });
 
   it("offers the sample files link right after the Apply link on the patching guide only", () => {

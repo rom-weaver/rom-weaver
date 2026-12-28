@@ -79,6 +79,27 @@ const violationsIn = async (context) => {
   });
 };
 
+describe("docs article fragments", () => {
+  test("only the introduction paragraph gets standfirst styling", async () => {
+    document.documentElement.dataset.theme = "light";
+    const app = document.createElement("div");
+    app.className = "rw-app";
+    app.innerHTML = [
+      '<article class="docs-article">',
+      '<div class="docs-markdown"><h1>Title</h1></div>',
+      '<div class="docs-markdown" data-docs-standfirst=""><p id="intro">Introduction</p></div>',
+      '<div class="docs-markdown"><p id="anchor"><a id="section"></a></p><h2>Section</h2></div>',
+      '<div class="docs-markdown"><p id="note">Note after the tools</p><h2>Next section</h2></div>',
+      "</article>",
+    ].join("");
+    document.body.replaceChildren(app);
+    await settle();
+    expect(getComputedStyle(app.querySelector("#intro")).borderBottomStyle).toBe("solid");
+    expect(getComputedStyle(app.querySelector("#anchor")).borderBottomStyle).toBe("none");
+    expect(getComputedStyle(app.querySelector("#note")).borderBottomStyle).toBe("none");
+  });
+});
+
 describe("docs accessibility fixture", () => {
   for (const theme of THEMES) {
     for (const viewport of VIEWPORTS) {

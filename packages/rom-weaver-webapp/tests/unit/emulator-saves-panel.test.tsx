@@ -503,15 +503,15 @@ describe("EmulatorSavesPanel import", () => {
     expect(mocks.importEmulatorSavePart).not.toHaveBeenCalled();
   });
 
-  it("offers no PS2 memory card import while alpha tools are off", async () => {
+  it("offers a PS2 memory card import while alpha tools are off", async () => {
     render(<EmulatorSavesPanel />);
     await screen.findByText("Sample Game");
 
     selectFile(new File(["card"], "Memory Card 1.ps2"));
 
     const kinds = (await screen.findByLabelText("File type")) as HTMLSelectElement;
-    expect(kinds.value).toBe("sram");
-    expect([...kinds.options].map((option) => option.value)).not.toContain("ps2Card");
+    expect(kinds.value).toBe("ps2Card");
+    expect([...kinds.options].map((option) => option.value)).toContain("ps2Card");
   });
 
   it("converts a save whose name says its system, and sends a GameCube save to the Test page", async () => {

@@ -46,8 +46,7 @@ describe("classifyDropEntry", () => {
       expect(classifyDropEntry({ name }), name).toBe("save");
     }
     expect(classifyDropEntry({ name: "a.n64" })).toBe("rom");
-    // PS2 is an alpha feature, so its saves are no saves while alpha tools are off.
-    expect(classifyDropEntry({ name: "a.psu" })).toBe("unknown");
+    expect(classifyDropEntry({ name: "a.psu" })).toBe("save");
   });
 
   it("reads Dolphin's own card image as a save, and any other .raw as a disc track", () => {

@@ -1,0 +1,364 @@
+/**
+ * The on-screen pad of each system. Numbers are the RetroPad inputs that the system's core reads each control from.
+ * Positions are design units inside a cluster 180 wide, one for each thumb. `emulator-pad-geometry.ts` places them.
+ */
+
+/** The systems that have their own pad. `generic` covers a core with none. */
+type PadSystem =
+  | "3ds"
+  | "atari7800"
+  | "gb"
+  | "gba"
+  | "gc"
+  | "generic"
+  | "lynx"
+  | "n64"
+  | "nds"
+  | "nes"
+  | "ps2"
+  | "psp"
+  | "psx"
+  | "segaGG"
+  | "segaMD"
+  | "segaMS"
+  | "segaSaturn"
+  | "snes"
+  | "wii";
+
+/** What moves the game: the D-pad, or a stick where the D-pad would be. */
+type PadDirection = "dpad" | "stick";
+
+type PadShape = "circle" | "square" | "triangle" | "cross";
+
+type PadButton = {
+  kind: "button";
+  input: number;
+  /** The words on the button. A button with a `shape` draws that in their place. */
+  text: string;
+  /** What a screen reader calls it. */
+  name: string;
+  shape?: PadShape;
+  /** The centre. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** The input takes an amount, not a press. */
+  analog?: boolean;
+};
+
+type PadDpad = { kind: "dpad"; x: number; y: number; size: number };
+
+type PadStick = {
+  kind: "stick";
+  x: number;
+  y: number;
+  radius: number;
+  /** Right, left, down, up. */
+  inputs: readonly [number, number, number, number];
+  /** Sends the four D-pad inputs as presses, for a system without a stick of its own. */
+  digital: boolean;
+  text: string;
+  /** The input of pressing this stick in, on a controller that has it. */
+  click?: number;
+};
+
+type PadControl = PadButton | PadDpad | PadStick;
+
+/** A button that the geometry places: a shoulder button, or a middle one such as Start. */
+type PadKey = { input: number; text: string; name: string; width?: number };
+
+type PadSpec = {
+  left: { controls: PadControl[]; height: number };
+  right: { controls: PadControl[]; height: number };
+  shoulders: { left: PadKey[]; right: PadKey[] };
+  middle: PadKey[];
+};
+
+const CLUSTER_WIDTH = 180;
+const ONE_ROW_HEIGHT = 160;
+const TWO_ROW_HEIGHT = 252;
+
+/** The D-pad inputs: up, down, left, right. */
+const DPAD_INPUTS = [4, 5, 6, 7] as const;
+/** A digital stick's inputs in the order of an analog stick's: right, left, down, up. */
+const DPAD_AS_STICK = [7, 6, 5, 4] as const;
+const LEFT_STICK = [16, 17, 18, 19] as const;
+const RIGHT_STICK = [20, 21, 22, 23] as const;
+const L3 = 14;
+const R3 = 15;
+
+const key = (input: number, text: string, name = text, width?: number): PadKey => ({
+  input,
+  name,
+  text,
+  ...(width === undefined ? {} : { width }),
+});
+
+const button = (
+  input: number,
+  text: string,
+  x: number,
+  y: number,
+  { name = text, size = 56, width = size, height = size, shape, analog }: Partial<PadButton> & { size?: number } = {},
+): PadButton => ({
+  height,
+  input,
+  kind: "button",
+  name,
+  text,
+  width,
+  x,
+  y,
+  ...(shape ? { shape } : {}),
+  ...(analog ? { analog } : {}),
+});
+
+/** Four buttons around one middle: top, left, right and bottom. */
+const diamond = (buttons: readonly [number, string, PadShape?][]): PadButton[] => {
+  const places = [
+    [100, 30],
+    [50, 80],
+    [150, 80],
+    [100, 130],
+  ] as const;
+  return buttons.map(([input, text, shape], index) => {
+    const [x, y] = places[index] ?? places[0];
+    return button(input, text, x, y, shape ? { shape } : {});
+  });
+};
+
+/** A over and right of B, as a thumb sweeps. */
+const pair = (first: [number, string], second: [number, string]): PadButton[] => [
+  button(first[0], first[1], 54, 108, { size: 64 }),
+  button(second[0], second[1], 136, 64, { size: 64 }),
+];
+
+/** Two slanted rows of three. */
+const six = (inputs: readonly number[]): PadButton[] =>
+  ["X", "Y", "Z", "A", "B", "C"].map((text, index) =>
+    button(inputs[index] ?? 0, text, 34 + (index % 3) * 58, (index < 3 ? 58 : 118) - (index % 3) * 12, { size: 52 }),
+  );
+
+const PLAYSTATION_FACE = () =>
+  diamond([
+    [9, "Triangle", "triangle"],
+    [1, "Square", "square"],
+    [8, "Circle", "circle"],
+    [0, "Cross", "cross"],
+  ]);
+
+/** Nintendo's four: X on top, Y left, A right, B at the bottom. */
+const NINTENDO_FACE = () =>
+  diamond([
+    [9, "X"],
+    [1, "Y"],
+    [8, "A"],
+    [0, "B"],
+  ]);
+
+const SELECT_START = () => [key(2, "Select"), key(3, "Start")];
+const L_R = () => ({ left: [key(10, "L")], right: [key(11, "R")] });
+const NO_SHOULDERS = () => ({ left: [], right: [] });
+
+/** The controls of one system, before the player's choice of direction control. */
+type SystemPad = {
+  face: PadControl[];
+  /** A second stick under the face buttons. */
+  faceStick?: PadStick;
+  /** The system's left stick. */
+  stick?: { text: string; click?: number };
+  /** The D-pad is on top unless the system's own controller puts the stick there. */
+  stickFirst?: boolean;
+  shoulders: PadSpec["shoulders"];
+  middle: PadKey[];
+};
+
+const rightStick = (text: string, radius: number, click?: number): PadStick => ({
+  digital: false,
+  inputs: RIGHT_STICK,
+  kind: "stick",
+  radius,
+  text,
+  x: 76,
+  y: 206,
+  ...(click === undefined ? {} : { click }),
+});
+
+const playStation = (sticks: boolean): SystemPad => ({
+  face: PLAYSTATION_FACE(),
+  middle: SELECT_START(),
+  shoulders: {
+    left: [key(12, "L2"), key(10, "L1")],
+    right: [key(11, "R1"), key(13, "R2")],
+  },
+  ...(sticks ? { faceStick: rightStick("R stick", 42, R3), stick: { click: L3, text: "L stick" } } : {}),
+});
+
+const twoButtons = (middle: PadKey[], first: [number, string], second: [number, string]): SystemPad => ({
+  face: pair(first, second),
+  middle,
+  shoulders: NO_SHOULDERS(),
+});
+
+const PADS: Record<PadSystem, (analog: boolean) => SystemPad> = {
+  "3ds": () => ({
+    face: NINTENDO_FACE(),
+    faceStick: rightStick("C", 32),
+    middle: SELECT_START(),
+    shoulders: { left: [key(12, "ZL"), key(10, "L")], right: [key(11, "R"), key(13, "ZR")] },
+    stick: { text: "Circle Pad" },
+    stickFirst: true,
+  }),
+  atari7800: () => twoButtons([key(2, "Select"), key(3, "Pause"), key(9, "Reset")], [0, "1"], [8, "2"]),
+  gb: () => twoButtons(SELECT_START(), [0, "B"], [8, "A"]),
+  gba: () => ({ ...twoButtons(SELECT_START(), [0, "B"], [8, "A"]), shoulders: L_R() }),
+  gc: () => ({
+    face: [
+      button(8, "A", 100, 88, { size: 68 }),
+      button(0, "B", 44, 118, { size: 48 }),
+      button(9, "X", 156, 72, { height: 60, width: 40 }),
+      button(1, "Y", 88, 26, { height: 38, width: 60 }),
+    ],
+    faceStick: rightStick("C", 38),
+    middle: [key(3, "Start")],
+    shoulders: { left: [key(12, "L")], right: [key(11, "Z", "Z", 60), key(13, "R")] },
+    stick: { text: "Stick" },
+    stickFirst: true,
+  }),
+  generic: () => ({ face: NINTENDO_FACE(), middle: SELECT_START(), shoulders: L_R() }),
+  lynx: () =>
+    twoButtons([key(10, "Opt 1", "Option 1"), key(11, "Opt 2", "Option 2"), key(3, "Start")], [0, "B"], [8, "A"]),
+  n64: () => ({
+    face: [
+      button(23, "C▲", 118, 20, { analog: true, name: "C up", size: 36 }),
+      button(21, "C◀", 88, 50, { analog: true, name: "C left", size: 36 }),
+      button(20, "C▶", 148, 50, { analog: true, name: "C right", size: 36 }),
+      button(22, "C▼", 118, 80, { analog: true, name: "C down", size: 36 }),
+      button(0, "A", 120, 134, { size: 60 }),
+      button(1, "B", 56, 108, { size: 54 }),
+    ],
+    middle: [key(3, "Start")],
+    shoulders: { left: [key(12, "Z"), key(10, "L")], right: [key(11, "R")] },
+    stick: { text: "Stick" },
+    stickFirst: true,
+  }),
+  nds: () => ({ face: NINTENDO_FACE(), middle: SELECT_START(), shoulders: L_R() }),
+  nes: () => twoButtons(SELECT_START(), [0, "B"], [8, "A"]),
+  ps2: () => playStation(true),
+  psp: () => ({
+    face: PLAYSTATION_FACE(),
+    middle: SELECT_START(),
+    shoulders: L_R(),
+    stick: { text: "Analog" },
+  }),
+  psx: playStation,
+  segaGG: () => twoButtons([key(3, "Start")], [0, "1"], [8, "2"]),
+  segaMD: () => ({
+    face: six([10, 9, 11, 1, 0, 8]),
+    middle: [key(2, "Mode"), key(3, "Start")],
+    shoulders: NO_SHOULDERS(),
+  }),
+  segaMS: () => twoButtons([key(2, "Pause")], [0, "1"], [8, "2"]),
+  segaSaturn: () => ({
+    face: six([9, 10, 11, 1, 0, 8]),
+    middle: [key(3, "Start")],
+    shoulders: { left: [key(12, "L")], right: [key(13, "R")] },
+  }),
+  snes: () => ({ face: NINTENDO_FACE(), middle: SELECT_START(), shoulders: L_R() }),
+  wii: () => ({
+    face: [
+      button(8, "A", 112, 48, { size: 64 }),
+      button(0, "B", 52, 84, { size: 56 }),
+      button(9, "1", 96, 134, { size: 48 }),
+      button(1, "2", 152, 110, { size: 48 }),
+    ],
+    middle: [key(2, "−", "Minus"), key(15, "Home"), key(3, "+", "Plus")],
+    shoulders: { left: [], right: [key(13, "Shake")] },
+    stick: { text: "Tilt" },
+  }),
+};
+
+const CORE_SYSTEMS: Readonly<Record<string, PadSystem>> = {
+  "3ds": "3ds",
+  atari7800: "atari7800",
+  gb: "gb",
+  gba: "gba",
+  lynx: "lynx",
+  n64: "n64",
+  nds: "nds",
+  nes: "nes",
+  psp: "psp",
+  psx: "psx",
+  segaGG: "segaGG",
+  segaMD: "segaMD",
+  segaMS: "segaMS",
+  segaSaturn: "segaSaturn",
+  snes: "snes",
+  tabstationtoo: "ps2",
+};
+
+/** The pad a core plays with. The dolphin core plays two consoles. */
+const padSystem = (core: string, wii = false): PadSystem => {
+  if (core === "dolphin") return wii ? "wii" : "gc";
+  return CORE_SYSTEMS[core] ?? "generic";
+};
+
+/** The direction control that a system's own controller puts under the thumb. */
+const defaultDirection = (system: PadSystem): PadDirection => (PADS[system](true).stickFirst ? "stick" : "dpad");
+
+/** Whether the system's pad can press both sticks in. `analog` is off for a PlayStation game on a digital pad. */
+const hasStickClicks = (system: PadSystem, analog: boolean) => PADS[system](analog).stick?.click !== undefined;
+
+/** The left cluster: the chosen control on top and, on a system with a stick, the other under it. */
+const leftCluster = ({ stick }: SystemPad, direction: PadDirection) => {
+  if (!stick) {
+    const control: PadControl =
+      direction === "stick"
+        ? { digital: true, inputs: DPAD_AS_STICK, kind: "stick", radius: 58, text: "Move", x: 80, y: 80 }
+        : { kind: "dpad", size: 140, x: 80, y: 80 };
+    return { controls: [control], height: ONE_ROW_HEIGHT };
+  }
+  const stickAt = (x: number, y: number, radius: number): PadStick => ({
+    digital: false,
+    inputs: LEFT_STICK,
+    kind: "stick",
+    radius,
+    text: stick.text,
+    x,
+    y,
+    ...(stick.click === undefined ? {} : { click: stick.click }),
+  });
+  const controls: PadControl[] =
+    direction === "stick"
+      ? [stickAt(80, 80, 54), { kind: "dpad", size: 92, x: 104, y: 204 }]
+      : [{ kind: "dpad", size: 140, x: 80, y: 80 }, stickAt(104, 206, 42)];
+  // The stick-click button sits in the outer corner beside its stick.
+  if (stick.click !== undefined) {
+    controls.push(button(stick.click, "L3", 22, direction === "stick" ? 158 : 230, { size: 40 }));
+  }
+  return { controls, height: TWO_ROW_HEIGHT };
+};
+
+const rightCluster = ({ face, faceStick }: SystemPad) => {
+  if (!faceStick) return { controls: face, height: ONE_ROW_HEIGHT };
+  const controls: PadControl[] = [...face, faceStick];
+  if (faceStick.click !== undefined) controls.push(button(faceStick.click, "R3", 156, 230, { size: 40 }));
+  return { controls, height: TWO_ROW_HEIGHT };
+};
+
+const padSpec = (
+  system: PadSystem,
+  { direction = defaultDirection(system), analog = true }: { direction?: PadDirection; analog?: boolean } = {},
+): PadSpec => {
+  const pad = PADS[system](analog);
+  return {
+    left: leftCluster(pad, direction),
+    middle: pad.middle,
+    right: rightCluster(pad),
+    shoulders: pad.shoulders,
+  };
+};
+
+export type { PadButton, PadControl, PadDirection, PadDpad, PadKey, PadShape, PadSpec, PadStick, PadSystem };
+export { CLUSTER_WIDTH, defaultDirection, DPAD_INPUTS, hasStickClicks, L3, padSpec, padSystem, R3 };
