@@ -105,10 +105,11 @@ const adoptPrerenderedDocsHtml = () => {
 
 adoptPrerenderedDocsHtml();
 
-const DocsMarkdown = ({ html, id }: { html: string; id?: string }) => (
+const DocsMarkdown = ({ html, id, standfirst }: { html: string; id?: string; standfirst?: boolean }) => (
   <div
     className="docs-markdown"
     data-docs-markdown=""
+    data-docs-standfirst={standfirst ? "" : undefined}
     id={id}
     // Committed repository Markdown, rendered to HTML at build time by
     // the same parser that feeds the prerendered page.
@@ -122,14 +123,15 @@ const DocsArticleContent = ({ html, onFiles, slug }: ComponentProps<typeof DocsC
   if (heading === -1) return <DocsMarkdown html={html} />;
   const titleEnd = heading + "</h1>".length;
   // The 3DS guide explains which files need decompression before offering the picker.
-  const toolsStart = slug === "docs/extract-z3ds" ? html.indexOf("</p>", titleEnd) + "</p>".length : titleEnd;
+  const intro = slug === "docs/extract-z3ds" ? /^\s*<p\b[^>]*>[\s\S]*?<\/p>/.exec(html.slice(titleEnd)) : null;
+  const toolsStart = intro ? titleEnd + intro[0].length : titleEnd;
   return (
     <>
       <DocsMarkdown html={html.slice(0, titleEnd)} id={DOCS_PAGE_TITLE_ID} />
-      {toolsStart > titleEnd ? <DocsMarkdown html={html.slice(titleEnd, toolsStart)} /> : null}
+      {intro ? <DocsMarkdown html={intro[0]} standfirst /> : null}
       <DocsConvertPicker onFiles={onFiles} slug={slug} />
       <DocsToolLinks slug={slug} />
-      <DocsMarkdown html={html.slice(toolsStart)} />
+      <DocsMarkdown html={html.slice(toolsStart)} standfirst={!intro} />
     </>
   );
 };
@@ -762,4 +764,4 @@ const DocsPage = ({
   );
 };
 
-export { DocsPage, preloadDocsHtml };
+export { DocsArticleContent, DocsPage, preloadDocsHtml };
