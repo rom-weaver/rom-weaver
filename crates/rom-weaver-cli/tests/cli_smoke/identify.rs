@@ -1471,7 +1471,9 @@ fn identify_prints_the_hack_links_that_its_json_reports() {
     fs::write(
         links.path(),
         r#"{"format":"rom-weaver-hack-links-v1","hubs":[],"games":[
-            {"id":77,"platforms":["test-system"],"titles":["Fixture Quest"],"hasHacks":true}]}"#,
+            {"id":77,"platforms":["test-system"],"titles":["Fixture Quest"],"hasHacks":true}],
+            "romhackPlaza":[{"url":"https://romhackplaza.org/database?platforms%5B0%5D=34&games%5B0%5D=84","platforms":["test-system"],"titles":["Fixture Quest"],"hasHacks":true}],
+            "gamebanana":[{"id":6449,"platforms":["test-system"],"titles":["Fixture Quest"]}]}"#,
     )
     .expect("links");
     let pack_path = pack.path().to_str().expect("pack path");
@@ -1494,9 +1496,25 @@ fn identify_prints_the_hack_links_that_its_json_reports() {
         text.contains("https://www.romhacking.net/games/77/"),
         "{text}"
     );
+    assert!(
+        text.contains("https://romhackplaza.org/database?platforms%5B0%5D=34&games%5B0%5D=84"),
+        "{text}"
+    );
+    assert!(text.contains("https://gamebanana.com/games/6449"), "{text}");
     let json = run(&["--json"]);
     assert!(
         json.contains(r#""url":"https://www.romhacking.net/games/77/""#),
         "{json}"
     );
+    assert!(
+        json.contains(
+            r#""url":"https://romhackplaza.org/database?platforms%5B0%5D=34&games%5B0%5D=84""#
+        ),
+        "{json}"
+    );
+    assert!(
+        json.contains(r#""url":"https://gamebanana.com/games/6449""#),
+        "{json}"
+    );
+    assert!(!json.contains(r#""kind":"search""#), "{json}");
 }

@@ -77,11 +77,35 @@ describe("IdentifyHackLinks", () => {
     expect(screen.getByRole("list", { name: "ROM hack websites" })).toBeTruthy();
   });
 
-  // The Rust lookup adds the first two sites. The rest come from the seed.
-  it("has an icon for every known site except Metroid Construction", () => {
-    const sites = new Set(["Romhacking.net", "ROMhack Plaza", ...seed.hubs.map(({ site }) => site)]);
+  it("renders direct ROMhack Plaza and GameBanana links without search badges", () => {
+    const { container } = renderLinks(
+      {
+        kind: "direct",
+        label: "Star Fox: hacks",
+        site: "ROMhack Plaza",
+        url: "https://romhackplaza.org/database?platforms%5B0%5D=34&games%5B0%5D=84",
+      },
+      {
+        kind: "direct",
+        label: "Pokemon Emerald: mods",
+        site: "GameBanana",
+        url: "https://gamebanana.com/games/14425",
+      },
+    );
+    expect(screen.getByRole("list", { name: "ROM hack websites" })).toBeTruthy();
+    expect(linkNames()).toEqual(["ROMhack Plaza", "GameBanana"]);
+    expect(container.querySelectorAll(".identify-hack-badge")).toHaveLength(0);
+    expect(rowLinks().map((anchor) => anchor.getAttribute("href"))).toEqual([
+      "https://romhackplaza.org/database?platforms%5B0%5D=34&games%5B0%5D=84",
+      "https://gamebanana.com/games/14425",
+    ]);
+  });
+
+  // The Rust lookup adds the first three sites. The rest come from the seed.
+  it("has an icon for every known site except GameBanana and Metroid Construction", () => {
+    const sites = new Set(["Romhacking.net", "ROMhack Plaza", "GameBanana", ...seed.hubs.map(({ site }) => site)]);
     renderLinks(...[...sites].map((site) => link(site, site)));
     const withoutIcon = rowLinks().filter((anchor) => !anchor.querySelector("img"));
-    expect(withoutIcon.map((anchor) => anchor.textContent)).toEqual(["Metroid Construction"]);
+    expect(withoutIcon.map((anchor) => anchor.textContent)).toEqual(["GameBanana", "Metroid Construction"]);
   });
 });
