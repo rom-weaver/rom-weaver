@@ -60,14 +60,23 @@ export const buildAtari7800Rom = () => {
 export const buildLynxRom = () =>
   bytesAt(64 + 0x10000, [0, ascii("LYNX")], [4, [0x00, 0x01]], [8, [0x01, 0x00]], [10, ascii("LOOP")]);
 
-export const buildN64Rom = () =>
-  bytesAt(
+/** Boot code that sets up the picture, so that the console draws frames, then loops in place. */
+export const buildN64Rom = () => {
+  // Each pair is a video register's offset and its value: control, width, interrupt line, lines and line time.
+  const video = [0x00, 0x3202, 0x08, 320, 0x0c, 2, 0x18, 525, 0x1c, 3093];
+  const boot = [0x3c08a440]; // `lui t0, 0xa440`
+  for (let index = 0; index < video.length; index += 2) {
+    // `ori t1, zero, value`, then `sw t1, offset(t0)`
+    boot.push((0x34090000 | video[index + 1]) >>> 0, (0xad090000 | video[index]) >>> 0);
+  }
+  boot.push(0x1000ffff, 0); // `b .`, then `nop`
+  return bytesAt(
     0x101000,
     [0, words([0x80371240, 0x0000000f, 0x80000400], false)],
     [0x20, ascii("LOOP")],
-    // `b .`, then `nop`
-    [0x1000, words([0x1000ffff, 0], false)],
+    [0x40, words(boot, false)],
   );
+};
 
 export const buildNdsRom = () =>
   bytesAt(

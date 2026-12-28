@@ -116,8 +116,10 @@ export const testCoreControls = (cases, bootTimeoutMs) =>
           await pause(2000);
           const second = emulator.gameManager.getFrameNum();
           await pause(12_000);
-          console.log(`PROBE ${core}: frames ${first} then ${second}, later ${read()}`);
-          expect.soft(false, `PROBE ${core}: frames ${first} then ${second}, later ${read()}`).toBe(true);
+          const module = emulator.gameManager.Module;
+          const ram = module.UTF8ToString(module._get_memory_data(module.stringToNewUTF8("RETRO_MEMORY_SYSTEM_RAM")));
+          const report = `PROBE ${core}: frames ${first} then ${second}, ram "${ram.slice(0, 40)}", later ${read()}`;
+          expect.soft(false, report).toBe(true);
         }
       }
 
