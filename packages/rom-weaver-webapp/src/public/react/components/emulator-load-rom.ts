@@ -372,6 +372,8 @@ const loadEmulatorDirectDisc = async (
   if (isDolphinOrWii && !gameId) return undefined;
   if (!(isDolphinOrWii || (core && DIRECT_DISC_CORES.has(core)))) return undefined;
   const discId = coreSharesDiscSaves(core) ? normalizedSha1(probe.discId) : undefined;
+  // Shared-save CD cores (psx, segaSaturn) need `discId` so a plain BIN/ISO shares saves with its CHD.
+  if (coreSharesDiscSaves(core) && core !== "dolphin" && !discId) return undefined;
   const sampleKey = gameId ?? platform;
   const identity = discId
     ? discSaveIdentity(discId, async () => [await directDiscChecksum(blob, sampleKey)])
