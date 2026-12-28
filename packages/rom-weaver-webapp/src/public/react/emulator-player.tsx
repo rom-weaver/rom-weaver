@@ -8,6 +8,7 @@ import {
   emulatorSystemZipUrl,
   getEmulatorJsAspectRatio,
   isWiiPlatform,
+  N3DS_CORE,
   PS2_CORE,
   coreKeepsSaveList,
 } from "./components/emulatorjs.ts";
@@ -159,7 +160,11 @@ const EmulatorPlayer = ({
         />
         <div className={join("emulator-player-stage", menuState.menu && "has-menu")}>
           <div
-            className={join("emulator-player-frame", core === PS2_CORE && "has-two-sticks")}
+            className={join(
+              "emulator-player-frame",
+              (core === PS2_CORE || core === N3DS_CORE) && "has-two-sticks",
+              core === N3DS_CORE && "is-full-width",
+            )}
             style={{ "--emulator-aspect": getEmulatorJsAspectRatio(core) } as CSSProperties}
           >
             {mounted && gameUrl ? (

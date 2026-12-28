@@ -1,6 +1,13 @@
 import { EMULATOR_7Z_WORKER_SOURCE } from "../../../wasm/generated/emulator-7z-worker.ts";
 import { PS2_MEMORY_CARD_ID } from "../../../storage/browser/emulator-saves.ts";
 import {
+  N3DS_BUTTON_NAMES,
+  N3DS_CONTROLS_STYLE,
+  N3DS_GAMEPAD,
+  N3DS_INPUT,
+  N3DS_PICTURE_STYLE,
+} from "./emulator-3ds-controls.ts";
+import {
   HIDE_PLAYER_BUTTONS,
   PLAYER_CONTROLS_STYLE,
   SHOW_TOUCH_GAMEPAD,
@@ -1016,12 +1023,12 @@ const FORWARD_DOLPHIN_PERF_LINES = `
       })();`;
 
 /**
- * EmulatorJS has no GameCube or Wii control scheme, so the dolphin core would get its generic touch gamepad and
+ * EmulatorJS has no GameCube, Wii or 3DS control scheme, so those games would get its generic touch gamepad and
  * generic names in the controls menu. This sets a touch layout and gives the menu's rows the names of the buttons the
  * core reads them as. EmulatorJS builds that menu in its constructor, so the rows are renamed when the loader puts
  * the finished player on `window.EJS_emulator`. It also lets the core save states.
  */
-const createDolphinPlayer = (gamepad: string, buttonNames: string) => `
+const createTouchPlayer = (gamepad: string, buttonNames: string) => `
       (() => {
         window.EJS_VirtualGamepadSettings = [
 ${gamepad}
@@ -1033,7 +1040,7 @@ ${buttonNames}
 ${HOOK_PLAYER}
       })();`;
 
-const GAMECUBE_PLAYER = createDolphinPlayer(
+const GAMECUBE_PLAYER = createTouchPlayer(
   `          { type: "button", text: "A", id: "a", location: "right", left: 20, top: 60, bold: true, input_value: 8 },
           { type: "button", text: "B", id: "b", location: "right", left: -35, top: 95, bold: true, input_value: 0 },
           { type: "button", text: "X", id: "x", location: "right", left: 78, top: 42, bold: true, input_value: 9 },
@@ -1052,8 +1059,10 @@ const GAMECUBE_PLAYER = createDolphinPlayer(
           20: "C-STICK RIGHT", 21: "C-STICK LEFT", 22: "C-STICK DOWN", 23: "C-STICK UP",`,
 );
 
+const N3DS_PLAYER = createTouchPlayer(N3DS_GAMEPAD, N3DS_BUTTON_NAMES);
+
 /** An upright Wii Remote, which is how the core reads a RetroPad on a Wii disc. */
-const WII_PLAYER = createDolphinPlayer(
+const WII_PLAYER = createTouchPlayer(
   `          { type: "button", text: "A", id: "a", location: "right", left: 20, top: 60, bold: true, input_value: 8 },
           { type: "button", text: "B", id: "b", location: "right", left: -35, top: 95, bold: true, input_value: 0 },
           { type: "button", text: "1", id: "one", location: "right", left: 78, top: 42, bold: true, input_value: 9 },
@@ -1194,6 +1203,19 @@ const dolphinPlayerScripts = (gameName: string, { headless, saveId, wii }: Emula
     <script>${createGameCubeCardScript(saveId || gameName)}</script>`
     }`;
 
+const n3dsPlayerScripts = ({ headless }: EmulatorDocumentOptions) =>
+  headless
+    ? ""
+    : `
+    <script>${N3DS_PLAYER}</script>
+    <script>${N3DS_INPUT}</script>`;
+
+/** The page style one system adds to the player's own. */
+const systemStyle = (core: string, headless: boolean | undefined) => {
+  if (core === PS2_CORE) return PS2_CONTROLS_STYLE;
+  return core === "3ds" && !headless ? `${N3DS_CONTROLS_STYLE}${N3DS_PICTURE_STYLE}` : "";
+};
+
 const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, options: EmulatorDocumentOptions) => `
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
     <script>${PREPARE_EMULATORJS}</script>
@@ -1212,6 +1234,8 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
     <script>${LABEL_MENU_BUTTONS}</script>`
     }
     <script>${TOLERATE_WAKE_LOCK_DENIAL}</script>${core === "dolphin" ? dolphinPlayerScripts(gameName, options) : ""}${
+      core === "3ds" ? n3dsPlayerScripts(options) : ""
+    }${
       options.headless
         ? ""
         : `
@@ -1344,7 +1368,7 @@ const createEmulatorDocument = (
 <html lang="en">
   <head>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <style>html,body,#game{width:100%;height:100%;margin:0;background:#000;overflow:hidden}#game{display:block;overflow:clip}${core === PS2_CORE ? PS2_CONTROLS_STYLE : ""}${options.headless ? "" : PLAYER_CONTROLS_STYLE}</style>
+    <style>html,body,#game{width:100%;height:100%;margin:0;background:#000;overflow:hidden}#game{display:block;overflow:clip}${systemStyle(core, options.headless)}${options.headless ? "" : PLAYER_CONTROLS_STYLE}</style>
   </head>
   <body>
     <div id="game"></div>
