@@ -84,6 +84,7 @@ const identifyHtml = read("identify-rom.html");
 const testHtml = read("rom-emulator.html");
 const headers = read("_headers");
 const swsConfig = fs.readFileSync(path.join(packageDir, "sws.toml"), "utf8");
+const nginxRedirects = fs.readFileSync(path.join(packageDir, "nginx", "redirects.conf"), "utf8");
 const installScript = read("install.sh");
 const redirects = read("_redirects");
 const llmsTxt = read("llms.txt");
@@ -920,15 +921,16 @@ for (const [legacy, canonical] of Object.entries({
     assertIncludes(read(file), 'name="robots" content="noindex,follow"', `${file} noindex`);
     assertIncludes(read(file), `rel="canonical" href="https://rom-weaver.com/${canonical}"`, `${file} canonical`);
   }
-  // Pages (_redirects) and the Docker image (sws.toml) must send every legacy
+  // Pages (_redirects), the Docker image (nginx/redirects.conf) and sws.toml must send every legacy
   // spelling to the same workflow.
   for (const source of [`/${legacy}`, `/${legacy}/`, `/${legacy}.html`, `/${legacy}/index.html`]) {
     assertIncludes(redirects, `${source} /${canonical} 301`, `${source} Pages redirect`);
     assertIncludes(
       swsConfig,
       `source = "${source}"\ndestination = "/${canonical}"\nkind = 301`,
-      `${source} Docker redirect`,
+      `${source} static-web-server redirect`,
     );
+    assertIncludes(nginxRedirects, `  ${source} /${canonical};`, `${source} Docker redirect`);
   }
 }
 // The short /weave/ alias hydrates the canonical weave workflow.

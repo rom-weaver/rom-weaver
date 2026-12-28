@@ -77,3 +77,5 @@ docs/*
 !docs/completions
 !docs/completions/**
 packages/rom-weaver-webapp/tests
+# The Compose template's storage folder: never part of a build.
+rom-weaver-data
