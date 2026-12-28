@@ -1,0 +1,988 @@
+import { createLogger } from "../../lib/logging.ts";
+import { PS2_CORE } from "../../public/react/components/emulatorjs.ts";
+import { getFileStem } from "../../public/react/emulator-download.ts";
+import { hasSaveFile } from "../../public/react/emulator-player-save.ts";
+import {
+  importPs2MemoryCard,
+  isEmulatorSaveStorageEnabled,
+  isEmptySram,
+  isPs2MemoryCard,
+  PS2_MEMORY_CARD_ID,
+  readEmulatorSave,
+  readEmulatorStateSlot,
+  registerEmulatorSaveSyncObserver,
+  saveEmulatorSram,
+  saveEmulatorStateSlot,
+  waitForPendingEmulatorSave,
+  type EmulatorSaveSyncEvent,
+} from "./emulator-saves.ts";
+import { EMULATOR_STATE_SLOTS } from "./emulator-state-slots.ts";
+import {
+  listLocalFolderSyncMeta,
+  migrateLocalFolderSyncMeta,
+  queryHandlePermission,
+  readLocalFolderMount,
+  readLocalFolderSyncMeta,
+  writeLocalFolderSyncMeta,
+  type LocalFolderFileCursor,
+  type LocalFolderSyncMeta,
+} from "./local-folder-store.ts";
+import { isLocalFolderSupported } from "./local-folder-support.ts";
+import { foldName } from "./playlist-folder-write.ts";
+
+const logger = createLogger("local-folder-save-sync");
+const MAX_DISK_SAVE_BYTES = 128 * 1024 * 1024;
+const MAX_FILE_NAME_BYTES = 255;
+const PS2_MEMORY_CARD_BYTES = 8_650_752;
+const PATH_LOCK_PREFIX = "rom-weaver-local-folder-file:";
+const textEncoder = new TextEncoder();
+
+type LocalFolderSyncNotice = {
+  kind: "conflict" | "error" | "permission-needed" | "synced";
+  message: string;
+  fileName?: string;
+  saveId?: string;
+  at: number;
+};
+
+type LocalFolderLaunchSyncInput = {
+  saveId: string;
+  core: string;
+  fileName: string;
+  relativePath: string;
+  stemCollision: boolean;
+};
+
+type LocalFolderLaunchSyncResult = {
+  status: "conflict" | "error" | "permission-needed" | "skipped" | "synced";
+  pulledSram?: boolean;
+  pulledSlots?: number[];
+  conflictFiles?: string[];
+};
+
+type SavePartTarget = { part: "sram" } | { part: "state"; slot: number };
+
+type DiskReadResult =
+  | { kind: "missing" }
+  | { kind: "too-large"; size: number }
+  | { kind: "present"; bytes: Uint8Array; sha256: string; size: number; lastModified: number };
+
+type SyncedWriteOutcome =
+  | { status: "conflict"; conflictFileName: string; cursor: LocalFolderFileCursor }
+  | { status: "error"; message: string }
+  | { status: "permission-needed" }
+  | { status: "written"; cursor: LocalFolderFileCursor };
+
+const noticeListeners = new Set<() => void>();
+let currentNotice: LocalFolderSyncNotice | null = null;
+
+const publishNotice = (notice: LocalFolderSyncNotice | null) => {
+  currentNotice = notice;
+  for (const listener of noticeListeners) listener();
+};
+
+const subscribeLocalFolderSyncNotice = (listener: () => void): (() => void) => {
+  noticeListeners.add(listener);
+  return () => {
+    noticeListeners.delete(listener);
+  };
+};
+
+const readLocalFolderSyncNotice = (): LocalFolderSyncNotice | null => currentNotice;
+
+const clearLocalFolderSyncNotice = (): void => publishNotice(null);
+
+const isNotFound = (error: unknown): boolean => error instanceof DOMException && error.name === "NotFoundError";
+
+const isPermissionFailure = (error: unknown): boolean =>
+  error instanceof DOMException &&
+  (error.name === "NotAllowedError" || error.name === "SecurityError" || error.name === "NoModificationAllowedError");
+
+/** Whether `core` stores a single-file SRAM or shared memory card that `emulator-saves.ts` manages. */
+const coreSyncsSram = (core: string): boolean => core === PS2_CORE || (hasSaveFile(core) && core !== "dolphin");
+
+const sha256Hex = async (bytes: Uint8Array): Promise<string> => {
+  const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+};
+
+const formatConflictStamp = (date = new Date()): string => {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+};
+
+/** Truncates `stem` by whole code points so `stem + suffix` stays within 255 UTF-8 bytes. */
+const truncateStemForSuffix = (stem: string, suffix: string): string => {
+  const budget = MAX_FILE_NAME_BYTES - textEncoder.encode(suffix).byteLength;
+  if (budget <= 0) return suffix.slice(0, MAX_FILE_NAME_BYTES);
+  if (textEncoder.encode(stem).byteLength <= budget) return stem;
+  let result = "";
+  let used = 0;
+  for (const char of Array.from(stem)) {
+    const bytes = textEncoder.encode(char).byteLength;
+    if (used + bytes > budget) break;
+    result += char;
+    used += bytes;
+  }
+  return result || "save";
+};
+
+const sanitizeSegment = (segment: string): string | null => {
+  const trimmed = segment.trim();
+  if (!trimmed || trimmed === "." || trimmed === "..") return null;
+  if (/[\\/]/.test(trimmed)) return null;
+  for (let index = 0; index < trimmed.length; index += 1) {
+    const code = trimmed.charCodeAt(index);
+    if (code < 0x20 || code === 0x7f) return null;
+  }
+  return trimmed;
+};
+
+const splitSaveBasePath = (saveBasePath: string): { folders: string[]; baseName: string } => {
+  const parts = saveBasePath.split("/").filter(Boolean);
+  const baseName = parts.pop() || "save";
+  return { baseName, folders: parts };
+};
+
+const formatSaveFileName = (baseName: string, target: SavePartTarget): string => {
+  if (target.part === "sram" && baseName === PS2_MEMORY_CARD_ID) return `${PS2_MEMORY_CARD_ID}.ps2`;
+  const suffix = target.part === "sram" ? ".srm" : `.slot${target.slot}.state`;
+  return `${truncateStemForSuffix(baseName, suffix)}${suffix}`;
+};
+
+const formatConflictFileName = (baseName: string, target: SavePartTarget, stamp: string, copy = 1): string => {
+  const copySuffix = copy > 1 ? `-${copy}` : "";
+  if (target.part === "sram" && baseName === PS2_MEMORY_CARD_ID) {
+    return `${PS2_MEMORY_CARD_ID}.conflict-${stamp}${copySuffix}.ps2`;
+  }
+  const suffix =
+    target.part === "sram"
+      ? `.conflict-${stamp}${copySuffix}.srm`
+      : `.slot${target.slot}.conflict-${stamp}${copySuffix}.state`;
+  return `${truncateStemForSuffix(baseName, suffix)}${suffix}`;
+};
+
+const resolveSaveBasePath = ({
+  existingMetas,
+  romRelativePath,
+  saveId,
+  stemCollision,
+}: {
+  existingMetas: readonly LocalFolderSyncMeta[];
+  romRelativePath: string;
+  saveId: string;
+  stemCollision: boolean;
+}): string => {
+  if (saveId === PS2_MEMORY_CARD_ID) return PS2_MEMORY_CARD_ID;
+  const rawParts = romRelativePath.split("/").filter(Boolean);
+  const rawName = rawParts.pop() || saveId;
+  const safeFolders = rawParts.map(sanitizeSegment).filter((part): part is string => part !== null);
+  const safeFile = sanitizeSegment(rawName) || saveId;
+  const folderPrefix = safeFolders.length ? `${safeFolders.join("/")}/` : "";
+  const takenByOther = new Set(
+    existingMetas
+      .filter((meta) => meta.saveId !== saveId && meta.romRelativePath !== romRelativePath)
+      .map((meta) => foldName(meta.saveBasePath)),
+  );
+  const stem = stemCollision ? safeFile : getFileStem(safeFile) || safeFile;
+  const primary = `${folderPrefix}${stem}`;
+  if (!takenByOther.has(foldName(primary))) return primary;
+  const withExt = `${folderPrefix}${safeFile}`;
+  if (!takenByOther.has(foldName(withExt))) return withExt;
+  return `${folderPrefix}${safeFile}-${saveId.slice(0, 8)}`;
+};
+
+const withSavePathLock = <T>(foldedRelativePath: string, action: () => Promise<T>): Promise<T> => {
+  if (!globalThis.navigator?.locks) return action();
+  return navigator.locks.request(`${PATH_LOCK_PREFIX}${foldedRelativePath}`, action);
+};
+
+const resolveSubdirectory = async (
+  root: FileSystemDirectoryHandle,
+  folders: readonly string[],
+  create: boolean,
+): Promise<FileSystemDirectoryHandle | null> => {
+  let current = root;
+  for (const segment of folders) {
+    try {
+      current = await current.getDirectoryHandle(segment, { create });
+    } catch (error) {
+      if (!create && isNotFound(error)) return null;
+      throw error;
+    }
+  }
+  return current;
+};
+
+const readDiskFile = async (directory: FileSystemDirectoryHandle, fileName: string): Promise<DiskReadResult> => {
+  let handle: FileSystemFileHandle;
+  try {
+    handle = await directory.getFileHandle(fileName);
+  } catch (error) {
+    if (isNotFound(error)) return { kind: "missing" };
+    throw error;
+  }
+  const file = await handle.getFile();
+  if (file.size > MAX_DISK_SAVE_BYTES) return { kind: "too-large", size: file.size };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const sha256 = await sha256Hex(bytes);
+  return { bytes, kind: "present", lastModified: file.lastModified, sha256, size: file.size };
+};
+
+const fileExists = async (directory: FileSystemDirectoryHandle, fileName: string): Promise<boolean> => {
+  try {
+    await directory.getFileHandle(fileName);
+    return true;
+  } catch (error) {
+    if (isNotFound(error)) return false;
+    throw error;
+  }
+};
+
+/**
+ * Writes `bytes` atomically without invoking `requestPermission`.
+ * Removes the file on failure only if it did not exist before this write.
+ */
+const writeDiskFilePromptFree = async (
+  directory: FileSystemDirectoryHandle,
+  fileName: string,
+  bytes: Uint8Array,
+): Promise<{ size: number; lastModified: number }> => {
+  const existed = await fileExists(directory, fileName);
+  const handle = await directory.getFileHandle(fileName, { create: true });
+  const writable = await handle.createWritable();
+  try {
+    await writable.write(new Uint8Array(bytes));
+    await writable.close();
+  } catch (error) {
+    await writable.abort?.(error).catch(() => undefined);
+    if (!existed) await directory.removeEntry(fileName).catch(() => undefined);
+    throw error;
+  }
+  const written = await handle.getFile();
+  return { lastModified: written.lastModified, size: written.size };
+};
+
+const findFreeConflictFileName = async (
+  directory: FileSystemDirectoryHandle,
+  baseName: string,
+  target: SavePartTarget,
+): Promise<string> => {
+  const stamp = formatConflictStamp();
+  for (let copy = 1; copy <= 100; copy += 1) {
+    const candidate = formatConflictFileName(baseName, target, stamp, copy);
+    if (!(await fileExists(directory, candidate))) return candidate;
+  }
+  return formatConflictFileName(baseName, target, `${stamp}-${crypto.randomUUID().slice(0, 6)}`);
+};
+
+const getCursor = (meta: LocalFolderSyncMeta, target: SavePartTarget): LocalFolderFileCursor | undefined =>
+  target.part === "sram" ? meta.sram : meta.slots?.[target.slot];
+
+const withCursor = (
+  meta: LocalFolderSyncMeta,
+  target: SavePartTarget,
+  cursor: LocalFolderFileCursor | undefined,
+): LocalFolderSyncMeta => {
+  if (target.part === "sram") {
+    const next: LocalFolderSyncMeta = { ...meta, updatedAt: Date.now() };
+    if (cursor) next.sram = cursor;
+    else delete next.sram;
+    return next;
+  }
+  const slots = { ...meta.slots };
+  if (cursor) slots[target.slot] = cursor;
+  else delete slots[target.slot];
+  return { ...meta, slots, updatedAt: Date.now() };
+};
+
+const canOverwriteCanonical = (
+  disk: DiskReadResult,
+  cursor: LocalFolderFileCursor | undefined,
+  target: SavePartTarget,
+): boolean => {
+  if (disk.kind === "missing") return true;
+  if (disk.kind === "too-large") return false;
+  if (cursor && disk.sha256 === cursor.sha256) return true;
+  if (!cursor && target.part === "sram" && isEmptySram(disk.bytes)) return true;
+  return false;
+};
+
+const chooseConflictFileName = async (
+  directory: FileSystemDirectoryHandle,
+  baseName: string,
+  target: SavePartTarget,
+  cursor: LocalFolderFileCursor | undefined,
+): Promise<string> => {
+  const latched = cursor?.conflictFileName;
+  if (latched) {
+    const existing = await readDiskFile(directory, latched);
+    if (existing.kind === "missing" || (existing.kind === "present" && existing.sha256 === cursor.conflictSha256)) {
+      return latched;
+    }
+  }
+  return findFreeConflictFileName(directory, baseName, target);
+};
+
+const writeCanonicalOrConflict = async ({
+  baseName,
+  bytes,
+  cursor,
+  directory,
+  fileName,
+  target,
+}: {
+  baseName: string;
+  bytes: Uint8Array;
+  cursor: LocalFolderFileCursor | undefined;
+  directory: FileSystemDirectoryHandle;
+  fileName: string;
+  target: SavePartTarget;
+}): Promise<SyncedWriteOutcome> => {
+  const dataSha256 = await sha256Hex(bytes);
+  const disk = await readDiskFile(directory, fileName);
+  if (disk.kind === "present" && disk.sha256 === dataSha256) {
+    return {
+      cursor: {
+        fileName,
+        lastModified: disk.lastModified,
+        sha256: dataSha256,
+        size: disk.size,
+        syncedAt: Date.now(),
+      },
+      status: "written",
+    };
+  }
+  if (canOverwriteCanonical(disk, cursor, target)) {
+    const written = await writeDiskFilePromptFree(directory, fileName, bytes);
+    return {
+      cursor: {
+        fileName,
+        lastModified: written.lastModified,
+        sha256: dataSha256,
+        size: written.size,
+        syncedAt: Date.now(),
+      },
+      status: "written",
+    };
+  }
+  const conflictFileName = await chooseConflictFileName(directory, baseName, target, cursor);
+  await writeDiskFilePromptFree(directory, conflictFileName, bytes);
+  const preservedCursor: LocalFolderFileCursor = cursor
+    ? { ...cursor, conflictFileName, conflictSha256: dataSha256 }
+    : {
+        conflictFileName,
+        conflictSha256: dataSha256,
+        fileName,
+        lastModified: 0,
+        sha256: "",
+        size: 0,
+        syncedAt: Date.now(),
+      };
+  return { conflictFileName, cursor: preservedCursor, status: "conflict" };
+};
+
+const pullingCounts = new Map<string, number>();
+
+const isPullingGame = (saveId: string): boolean => (pullingCounts.get(saveId) ?? 0) > 0;
+
+const withPullSuppression = async <T>(saveId: string, action: () => Promise<T>): Promise<T> => {
+  pullingCounts.set(saveId, (pullingCounts.get(saveId) ?? 0) + 1);
+  try {
+    return await action();
+  } finally {
+    const remaining = (pullingCounts.get(saveId) ?? 1) - 1;
+    if (remaining <= 0) pullingCounts.delete(saveId);
+    else pullingCounts.set(saveId, remaining);
+  }
+};
+
+const isValidDiskSram = (saveId: string, bytes: Uint8Array): boolean => {
+  if (bytes.byteLength === 0 || isEmptySram(bytes)) return false;
+  if (saveId === PS2_MEMORY_CARD_ID) {
+    return bytes.byteLength === PS2_MEMORY_CARD_BYTES && isPs2MemoryCard(bytes);
+  }
+  return true;
+};
+
+const pullDiskPartIntoIdb = async ({
+  bytes,
+  label,
+  saveId,
+  target,
+}: {
+  bytes: Uint8Array;
+  label: string;
+  saveId: string;
+  target: SavePartTarget;
+}): Promise<void> =>
+  withPullSuppression(saveId, async () => {
+    if (target.part === "sram") {
+      if (saveId === PS2_MEMORY_CARD_ID) await importPs2MemoryCard(bytes);
+      else await saveEmulatorSram({ data: bytes, gameId: saveId, gameName: saveId, label });
+      return;
+    }
+    await saveEmulatorStateSlot({ data: bytes, gameId: saveId, gameName: saveId, label, slot: target.slot });
+  });
+
+const makeCursor = (fileName: string, sha256: string, size: number, lastModified: number): LocalFolderFileCursor => ({
+  fileName,
+  lastModified,
+  sha256,
+  size,
+  syncedAt: Date.now(),
+});
+
+const pushPartToDisk = async ({
+  bytes,
+  existingDir,
+  fileName,
+  folders,
+  meta,
+  savesHandle,
+  sha256,
+  target,
+}: {
+  bytes: Uint8Array;
+  existingDir: FileSystemDirectoryHandle | null;
+  fileName: string;
+  folders: readonly string[];
+  meta: LocalFolderSyncMeta;
+  savesHandle: FileSystemDirectoryHandle;
+  sha256?: string;
+  target: SavePartTarget;
+}): Promise<{ meta: LocalFolderSyncMeta; pulled: boolean }> => {
+  const targetDir = existingDir ?? (await resolveSubdirectory(savesHandle, folders, true));
+  if (!targetDir) return { meta, pulled: false };
+  const written = await writeDiskFilePromptFree(targetDir, fileName, bytes);
+  const digest = sha256 ?? (await sha256Hex(bytes));
+  return {
+    meta: withCursor(meta, target, makeCursor(fileName, digest, written.size, written.lastModified)),
+    pulled: false,
+  };
+};
+
+const pullPartFromDisk = async ({
+  disk,
+  fileName,
+  label,
+  meta,
+  target,
+}: {
+  disk: Extract<DiskReadResult, { kind: "present" }>;
+  fileName: string;
+  label: string;
+  meta: LocalFolderSyncMeta;
+  target: SavePartTarget;
+}): Promise<{ meta: LocalFolderSyncMeta; pulled: boolean }> => {
+  await pullDiskPartIntoIdb({ bytes: disk.bytes, label, saveId: meta.saveId, target });
+  return {
+    meta: withCursor(meta, target, makeCursor(fileName, disk.sha256, disk.size, disk.lastModified)),
+    pulled: true,
+  };
+};
+
+const reconcilePresentPair = async ({
+  browserBytes,
+  cursor,
+  disk,
+  existingDir,
+  fileName,
+  folders,
+  fullRelativePath,
+  label,
+  meta,
+  savesHandle,
+  target,
+}: {
+  browserBytes: Uint8Array;
+  cursor: LocalFolderFileCursor | undefined;
+  disk: Extract<DiskReadResult, { kind: "present" }>;
+  existingDir: FileSystemDirectoryHandle | null;
+  fileName: string;
+  folders: readonly string[];
+  fullRelativePath: string;
+  label: string;
+  meta: LocalFolderSyncMeta;
+  savesHandle: FileSystemDirectoryHandle;
+  target: SavePartTarget;
+}): Promise<{ conflictFile?: string; meta: LocalFolderSyncMeta; pulled: boolean }> => {
+  const browserSha256 = await sha256Hex(browserBytes);
+  if (browserSha256 === disk.sha256) {
+    return {
+      meta: withCursor(meta, target, makeCursor(fileName, disk.sha256, disk.size, disk.lastModified)),
+      pulled: false,
+    };
+  }
+  if (cursor && disk.sha256 === cursor.sha256) {
+    return pushPartToDisk({
+      bytes: browserBytes,
+      existingDir,
+      fileName,
+      folders,
+      meta,
+      savesHandle,
+      sha256: browserSha256,
+      target,
+    });
+  }
+  if (cursor && browserSha256 === cursor.sha256) {
+    return pullPartFromDisk({ disk, fileName, label, meta, target });
+  }
+  return { conflictFile: fullRelativePath, meta, pulled: false };
+};
+
+const isValidPartBytes = (
+  saveId: string,
+  bytes: Uint8Array | undefined,
+  target: SavePartTarget,
+): bytes is Uint8Array => {
+  if (!bytes || bytes.byteLength === 0) return false;
+  return target.part === "state" || isValidDiskSram(saveId, bytes);
+};
+
+const reconcileLockedPart = async ({
+  browserBytes,
+  fileName,
+  folders,
+  fullRelativePath,
+  label,
+  meta,
+  savesHandle,
+  target,
+}: {
+  browserBytes: Uint8Array | undefined;
+  fileName: string;
+  folders: readonly string[];
+  fullRelativePath: string;
+  label: string;
+  meta: LocalFolderSyncMeta;
+  savesHandle: FileSystemDirectoryHandle;
+  target: SavePartTarget;
+}): Promise<{ conflictFile?: string; meta: LocalFolderSyncMeta; pulled: boolean }> => {
+  const existingDir = await resolveSubdirectory(savesHandle, folders, false);
+  const disk = existingDir ? await readDiskFile(existingDir, fileName) : ({ kind: "missing" } as const);
+  const validBrowser = isValidPartBytes(meta.saveId, browserBytes, target) ? browserBytes : undefined;
+  const validDisk = disk.kind === "present" && isValidPartBytes(meta.saveId, disk.bytes, target) ? disk : undefined;
+  if (!(validBrowser || validDisk)) return { meta, pulled: false };
+  if (validDisk && !validBrowser) return pullPartFromDisk({ disk: validDisk, fileName, label, meta, target });
+  if (validBrowser && !validDisk) {
+    if (disk.kind === "too-large") return { conflictFile: fullRelativePath, meta, pulled: false };
+    return pushPartToDisk({ bytes: validBrowser, existingDir, fileName, folders, meta, savesHandle, target });
+  }
+  if (!(validBrowser && validDisk)) return { meta, pulled: false };
+  return reconcilePresentPair({
+    browserBytes: validBrowser,
+    cursor: getCursor(meta, target),
+    disk: validDisk,
+    existingDir,
+    fileName,
+    folders,
+    fullRelativePath,
+    label,
+    meta,
+    savesHandle,
+    target,
+  });
+};
+
+const reconcileOnePart = async ({
+  browserBytes,
+  label,
+  meta,
+  savesHandle,
+  target,
+}: {
+  browserBytes: Uint8Array | undefined;
+  label: string;
+  meta: LocalFolderSyncMeta;
+  savesHandle: FileSystemDirectoryHandle;
+  target: SavePartTarget;
+}): Promise<{ conflictFile?: string; meta: LocalFolderSyncMeta; pulled: boolean }> => {
+  const { baseName, folders } = splitSaveBasePath(meta.saveBasePath);
+  const fileName = formatSaveFileName(baseName, target);
+  const fullRelativePath = folders.length ? `${folders.join("/")}/${fileName}` : fileName;
+  return withSavePathLock(foldName(fullRelativePath), () =>
+    reconcileLockedPart({ browserBytes, fileName, folders, fullRelativePath, label, meta, savesHandle, target }),
+  );
+};
+
+type SaveIdQueue = {
+  chain: Promise<void>;
+  pendingSram?: Uint8Array;
+};
+
+const queues = new Map<string, SaveIdQueue>();
+
+const enqueueForSaveId = (saveId: string, task: () => Promise<void>): Promise<void> => {
+  const entry = queues.get(saveId) ?? { chain: Promise.resolve() };
+  const next = entry.chain.then(task, task).finally(() => {
+    if (queues.get(saveId)?.chain === next && !entry.pendingSram) queues.delete(saveId);
+  });
+  entry.chain = next;
+  queues.set(saveId, entry);
+  return next;
+};
+
+const flushLocalFolderSyncQueue = async (saveId?: string): Promise<void> => {
+  if (saveId) {
+    while (queues.has(saveId)) await queues.get(saveId)?.chain;
+    return;
+  }
+  while (queues.size > 0) {
+    await Promise.allSettled([...queues.values()].map((entry) => entry.chain));
+  }
+};
+
+const readWritableSavesHandle = async (): Promise<
+  { status: "ok"; handle: FileSystemDirectoryHandle } | { status: "permission-needed" } | { status: "skipped" }
+> => {
+  if (!(isLocalFolderSupported() && isEmulatorSaveStorageEnabled())) return { status: "skipped" };
+  const mount = await readLocalFolderMount();
+  if (!(mount?.savesSyncEnabled && mount.savesHandle)) return { status: "skipped" };
+  const permission = await queryHandlePermission(mount.savesHandle, "readwrite");
+  if (permission !== "granted") return { status: "permission-needed" };
+  return { handle: mount.savesHandle, status: "ok" };
+};
+
+const performDiskWrite = async (saveId: string, target: SavePartTarget, bytes: Uint8Array): Promise<void> => {
+  const saves = await readWritableSavesHandle();
+  if (saves.status === "skipped") return;
+  if (saves.status === "permission-needed") {
+    publishNotice({
+      at: Date.now(),
+      kind: "permission-needed",
+      message: "Reconnect your saves folder to resume syncing saves to disk.",
+      saveId,
+    });
+    return;
+  }
+  const meta = await readLocalFolderSyncMeta(saveId);
+  if (!meta) return;
+  if (target.part === "sram" && !(meta.syncSram && isValidDiskSram(saveId, bytes))) return;
+  if (target.part === "state" && saveId === PS2_MEMORY_CARD_ID) return;
+  const { baseName, folders } = splitSaveBasePath(meta.saveBasePath);
+  const fileName = formatSaveFileName(baseName, target);
+  const fullRelativePath = folders.length ? `${folders.join("/")}/${fileName}` : fileName;
+  try {
+    await withSavePathLock(foldName(fullRelativePath), async () => {
+      const freshMeta = (await readLocalFolderSyncMeta(saveId)) ?? meta;
+      const directory = await resolveSubdirectory(saves.handle, folders, true);
+      if (!directory) return;
+      const outcome = await writeCanonicalOrConflict({
+        baseName,
+        bytes,
+        cursor: getCursor(freshMeta, target),
+        directory,
+        fileName,
+        target,
+      });
+      if (outcome.status === "written") {
+        await writeLocalFolderSyncMeta(withCursor(freshMeta, target, outcome.cursor));
+        if (currentNotice?.saveId === saveId && currentNotice.kind !== "synced") publishNotice(null);
+      } else if (outcome.status === "conflict") {
+        await writeLocalFolderSyncMeta(withCursor(freshMeta, target, outcome.cursor));
+        publishNotice({
+          at: Date.now(),
+          fileName: outcome.conflictFileName,
+          kind: "conflict",
+          message: `Existing disk save ${fileName} changed outside rom-weaver; saved your copy as ${outcome.conflictFileName}.`,
+          saveId,
+        });
+      }
+    });
+  } catch (error) {
+    if (isPermissionFailure(error)) {
+      publishNotice({
+        at: Date.now(),
+        kind: "permission-needed",
+        message: "Permission to write to the saves folder was revoked. Reconnect it to sync saves.",
+        saveId,
+      });
+      return;
+    }
+    logger.warn("failed to sync save to local folder", { error: String(error), fullRelativePath, saveId });
+    publishNotice({
+      at: Date.now(),
+      fileName: fullRelativePath,
+      kind: "error",
+      message: `Could not sync ${fileName} to your saves folder.`,
+      saveId,
+    });
+  }
+};
+
+const performDiskSlotDelete = async (saveId: string, slot: number): Promise<void> => {
+  if (saveId === PS2_MEMORY_CARD_ID) return;
+  const saves = await readWritableSavesHandle();
+  if (saves.status !== "ok") return;
+  const meta = await readLocalFolderSyncMeta(saveId);
+  const target: SavePartTarget = { part: "state", slot };
+  if (!(meta && getCursor(meta, target))) return;
+  const { baseName, folders } = splitSaveBasePath(meta.saveBasePath);
+  const fileName = formatSaveFileName(baseName, target);
+  const fullRelativePath = folders.length ? `${folders.join("/")}/${fileName}` : fileName;
+  try {
+    await withSavePathLock(foldName(fullRelativePath), async () => {
+      const freshMeta = await readLocalFolderSyncMeta(saveId);
+      const cursor = freshMeta ? getCursor(freshMeta, target) : undefined;
+      if (!(freshMeta && cursor)) return;
+      const directory = await resolveSubdirectory(saves.handle, folders, false);
+      if (directory) {
+        const disk = await readDiskFile(directory, fileName);
+        // Remove the disk file only if its exact bytes match what rom-weaver last wrote.
+        if (disk.kind === "present" && disk.sha256 === cursor.sha256) {
+          await directory.removeEntry(fileName).catch((error) => {
+            if (!isNotFound(error)) throw error;
+          });
+        }
+      }
+      await writeLocalFolderSyncMeta(withCursor(freshMeta, target, undefined));
+    });
+  } catch (error) {
+    logger.warn("failed to remove synced save state from local folder", { error: String(error), fullRelativePath });
+  }
+};
+
+const scheduleSramSync = (saveId: string, bytes: Uint8Array) => {
+  const existing = queues.get(saveId);
+  if (existing) {
+    const hadPending = existing.pendingSram !== undefined;
+    existing.pendingSram = bytes;
+    if (hadPending) return;
+  }
+  const entry = queues.get(saveId) ?? { chain: Promise.resolve() };
+  entry.pendingSram = bytes;
+  queues.set(saveId, entry);
+  void enqueueForSaveId(saveId, async () => {
+    const current = queues.get(saveId);
+    const snapshot = current?.pendingSram;
+    if (!(snapshot && current)) return;
+    current.pendingSram = undefined;
+    await performDiskWrite(saveId, { part: "sram" }, snapshot);
+  });
+};
+
+const handleSaveSyncEvent = (event: EmulatorSaveSyncEvent) => {
+  if (!isLocalFolderSupported()) return;
+  if (event.kind === "adopted") {
+    void enqueueForSaveId(event.toGameId, () => migrateLocalFolderSyncMeta(event.fromGameId, event.toGameId));
+    return;
+  }
+  if (isPullingGame(event.gameId)) return;
+  if (event.kind === "sram-conflict") {
+    publishNotice({
+      at: Date.now(),
+      kind: "conflict",
+      message: "Another tab or import changed this game's save; this session's copy was kept in browser storage.",
+      saveId: event.gameId,
+    });
+    return;
+  }
+  if (event.kind === "sram") {
+    scheduleSramSync(event.gameId, event.data);
+    return;
+  }
+  if (event.kind === "state") {
+    void enqueueForSaveId(event.gameId, () =>
+      performDiskWrite(event.gameId, { part: "state", slot: event.slot }, event.data),
+    );
+    return;
+  }
+  if (event.kind === "state-deleted") {
+    void enqueueForSaveId(event.gameId, () => performDiskSlotDelete(event.gameId, event.slot));
+  }
+};
+
+let stopObserver: (() => void) | null = null;
+
+/** Registers the app-level save-sync observer once on supported browsers. */
+const ensureLocalFolderSaveSyncStarted = (): (() => void) => {
+  if (!isLocalFolderSupported()) return () => undefined;
+  stopObserver ??= registerEmulatorSaveSyncObserver(handleSaveSyncEvent);
+  return () => {
+    stopObserver?.();
+    stopObserver = null;
+  };
+};
+
+const reconcileMetaWithDisk = async (
+  initialMeta: LocalFolderSyncMeta,
+  savesHandle: FileSystemDirectoryHandle,
+  label: string,
+): Promise<{ conflictFiles: string[]; pulledSlots: number[]; pulledSram: boolean }> => {
+  const record = await readEmulatorSave(initialMeta.saveId);
+  let meta = initialMeta;
+  let pulledSram = false;
+  const pulledSlots: number[] = [];
+  const conflictFiles: string[] = [];
+
+  if (meta.syncSram) {
+    const sramOutcome = await reconcileOnePart({
+      browserBytes: record?.sram,
+      label,
+      meta,
+      savesHandle,
+      target: { part: "sram" },
+    });
+    meta = sramOutcome.meta;
+    pulledSram = sramOutcome.pulled;
+    if (sramOutcome.conflictFile) conflictFiles.push(sramOutcome.conflictFile);
+  }
+
+  if (meta.saveId !== PS2_MEMORY_CARD_ID) {
+    for (let slot = 1; slot <= EMULATOR_STATE_SLOTS; slot += 1) {
+      const browserSlot = slot === 1 ? record?.state : await readEmulatorStateSlot(meta.saveId, slot);
+      const slotOutcome = await reconcileOnePart({
+        browserBytes: browserSlot,
+        label,
+        meta,
+        savesHandle,
+        target: { part: "state", slot },
+      });
+      meta = slotOutcome.meta;
+      if (slotOutcome.pulled) pulledSlots.push(slot);
+      if (slotOutcome.conflictFile) conflictFiles.push(slotOutcome.conflictFile);
+    }
+  }
+
+  await writeLocalFolderSyncMeta(meta);
+  return { conflictFiles, pulledSlots, pulledSram };
+};
+
+/**
+ * Reconciles browser IDB saves and disk saves before mounting the emulator iframe for a local-folder ROM.
+ * Never prompts for permission and never overwrites an untracked or diverged disk file.
+ */
+const reconcileLocalFolderSavesOnLaunch = async (
+  input: LocalFolderLaunchSyncInput,
+): Promise<LocalFolderLaunchSyncResult> => {
+  await waitForPendingEmulatorSave();
+  await flushLocalFolderSyncQueue(input.saveId);
+  const saves = await readWritableSavesHandle();
+  if (saves.status === "skipped") return { status: "skipped" };
+  if (saves.status === "permission-needed") {
+    publishNotice({
+      at: Date.now(),
+      kind: "permission-needed",
+      message: "Reconnect your saves folder to sync SRAM and save states with disk.",
+      saveId: input.saveId,
+    });
+    return { status: "permission-needed" };
+  }
+  try {
+    const existingMetas = await listLocalFolderSyncMeta();
+    const previous = existingMetas.find((item) => item.saveId === input.saveId);
+    const saveBasePath =
+      previous?.saveBasePath ??
+      resolveSaveBasePath({
+        existingMetas,
+        romRelativePath: input.relativePath,
+        saveId: input.saveId,
+        stemCollision: input.stemCollision,
+      });
+    const meta: LocalFolderSyncMeta = {
+      ...(previous ?? { version: 1 as const }),
+      romRelativePath: input.saveId === PS2_MEMORY_CARD_ID ? "" : input.relativePath,
+      saveBasePath,
+      saveId: input.saveId,
+      syncSram: coreSyncsSram(input.core),
+      updatedAt: Date.now(),
+    };
+    const { conflictFiles, pulledSlots, pulledSram } = await reconcileMetaWithDisk(meta, saves.handle, input.fileName);
+    if (conflictFiles.length) {
+      publishNotice({
+        at: Date.now(),
+        fileName: conflictFiles[0],
+        kind: "conflict",
+        message: `Your browser and saves folder both have different saves for ${conflictFiles.join(", ")}. Loaded browser save without overwriting disk.`,
+        saveId: input.saveId,
+      });
+      return { conflictFiles, pulledSlots, pulledSram, status: "conflict" };
+    }
+    if (currentNotice?.saveId === input.saveId) publishNotice(null);
+    return { pulledSlots, pulledSram, status: "synced" };
+  } catch (error) {
+    if (isPermissionFailure(error)) {
+      publishNotice({
+        at: Date.now(),
+        kind: "permission-needed",
+        message: "Permission to access your saves folder was denied. Reconnect it to sync saves.",
+        saveId: input.saveId,
+      });
+      return { status: "permission-needed" };
+    }
+    logger.warn("launch save reconciliation failed", { error: String(error), saveId: input.saveId });
+    publishNotice({
+      at: Date.now(),
+      kind: "error",
+      message: "Could not read your saves folder. Playing with browser saves.",
+      saveId: input.saveId,
+    });
+    return { status: "error" };
+  }
+};
+
+/** Reconciles every mapped game in `sync-meta` against the connected saves folder (e.g. after reconnect). */
+const syncAllMappedLocalFolderSaves = async (): Promise<{
+  status: "conflict" | "error" | "permission-needed" | "skipped" | "synced";
+  syncedCount: number;
+  conflictFiles: string[];
+}> => {
+  await waitForPendingEmulatorSave();
+  await flushLocalFolderSyncQueue();
+  const saves = await readWritableSavesHandle();
+  if (saves.status === "skipped") return { conflictFiles: [], status: "skipped", syncedCount: 0 };
+  if (saves.status === "permission-needed") return { conflictFiles: [], status: "permission-needed", syncedCount: 0 };
+  const metas = await listLocalFolderSyncMeta();
+  const conflictFiles: string[] = [];
+  let syncedCount = 0;
+  try {
+    for (const meta of metas) {
+      const label = meta.romRelativePath.split("/").pop() || meta.saveBasePath;
+      const result = await reconcileMetaWithDisk(meta, saves.handle, label);
+      conflictFiles.push(...result.conflictFiles);
+      syncedCount += 1;
+    }
+  } catch (error) {
+    logger.warn("manual local folder sync failed", { error: String(error) });
+    publishNotice({
+      at: Date.now(),
+      kind: "error",
+      message: "Could not finish syncing your saves folder.",
+    });
+    return { conflictFiles, status: "error", syncedCount };
+  }
+  if (conflictFiles.length) {
+    publishNotice({
+      at: Date.now(),
+      fileName: conflictFiles[0],
+      kind: "conflict",
+      message: `Skipped overwriting diverged disk saves: ${conflictFiles.join(", ")}.`,
+    });
+    return { conflictFiles, status: "conflict", syncedCount };
+  }
+  publishNotice({
+    at: Date.now(),
+    kind: "synced",
+    message: syncedCount
+      ? `Synced saves for ${syncedCount} ${syncedCount === 1 ? "game" : "games"}.`
+      : "Saves folder is connected and ready.",
+  });
+  return { conflictFiles: [], status: "synced", syncedCount };
+};
+
+export {
+  clearLocalFolderSyncNotice,
+  coreSyncsSram,
+  ensureLocalFolderSaveSyncStarted,
+  flushLocalFolderSyncQueue,
+  formatConflictFileName,
+  formatSaveFileName,
+  readLocalFolderSyncNotice,
+  reconcileLocalFolderSavesOnLaunch,
+  resolveSaveBasePath,
+  subscribeLocalFolderSyncNotice,
+  syncAllMappedLocalFolderSaves,
+  truncateStemForSuffix,
+};

@@ -28,6 +28,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 - [Load a save from another emulator](#load-a-save-from-another-emulator)
 - [Export and restore a save](#export-and-restore-a-save)
 - [Keep tested ROMs across visits](#keep-tested-roms-across-visits)
+- [Play ROMs from a local folder](#play-roms-from-a-local-folder)
 - [Play ROMs from your own server](#play-roms-from-your-own-server)
   - [Search your server](#search-your-server)
   - [Choose what to do with a file](#choose-what-to-do-with-a-file)
@@ -337,6 +338,27 @@ Select **Delete** beside the ROM in the Emulator or in **Saves & storage**, then
 When storage fills, select **Open Saves & storage** in the job's error message. Delete unneeded kept ROMs, close **Saves & storage**, then select **Try again**. The app never evicts kept ROMs automatically. [Browser storage is full](browser-settings.md#browser-storage-is-full) lists other space you can free.
 
 Use **Protect saves and ROMs from automatic removal** in **Saves & storage** to request persistent storage separately. Browsers can decline. Back up saves before clearing site data; see [Privacy](../legal/privacy.md#what-your-browser-stores) for browser-removal limits.
+
+## Play ROMs from a local folder
+
+In Chromium-based browsers, the Emulator can play ROMs straight from a folder on your device without copying them into browser storage. Safari and Firefox do not support the folder picker this needs, so they show no **Local folder** section; use **Load a game** or [Keep tested ROMs across visits](#keep-tested-roms-across-visits) there instead.
+
+1. Open [ROM Emulator](https://rom-weaver.com/rom-emulator).
+2. Under **Load a game**, find **Local folder** and select **Choose ROMs folder**.
+3. Choose the folder that holds your games and allow read access. rom-weaver never asks for write access to your ROMs folder.
+4. Search or scroll the listed ROMs, then select **Play**. The game reads from the file in your folder; it is not copied into your browser's stored ROMs.
+5. On a later visit, select **Reconnect folder** if the page asks for access again.
+
+To play from a different folder, select **Change folder**. **Forget folder** removes rom-weaver's stored access to the folder and leaves the files in it untouched.
+
+To sync saves as well, select **Choose saves folder** and pick a subfolder or another folder on your device. Do not pick the ROMs folder itself or a folder above it. Then:
+
+- Keep **Sync saves with this folder** checked to write in-game saves and save-state slots 1–9 to that folder as `<game>.srm` and `<game>.slot<N>.state` files, in the same subfolders as the ROM. PlayStation 2 games share `ps2-memory-card.ps2` at the saves folder's root.
+- Select **Sync now** to reconcile the saves folder with browser saves after reconnecting or changing saves outside rom-weaver.
+- Select **Reconnect saves folder** if the browser asks for access again.
+- Changing or reconnecting the saves folder can be undone with **Disconnect saves folder**, which leaves the files on disk.
+
+When the same save changed both on disk and in the browser, rom-weaver keeps your browser save and writes the copy it cannot merge as a `.conflict-YYYYMMDD-HHmmss` file instead of overwriting the disk file. Deleting a game's save in **Saves & storage** leaves its disk files untouched; deleting a single save-state slot removes that slot's disk file only when it still matches the last synced copy.
 
 ## Play ROMs from your own server
 

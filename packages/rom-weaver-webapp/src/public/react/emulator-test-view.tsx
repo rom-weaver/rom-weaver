@@ -100,7 +100,10 @@ import { getErrorCode } from "../../presentation/errors.ts";
 import type { RemoteEntry } from "../../lib/remote/remote-directory.ts";
 import { rememberRemoteKept } from "../../lib/remote/remote-kept.ts";
 import { keepTestRom } from "../../storage/browser/kept-roms.ts";
+import type { LocalFolderRomEntry } from "../../storage/browser/local-folder-index.ts";
+import { reconcileLocalFolderSavesOnLaunch } from "../../storage/browser/local-folder-save-sync.ts";
 import { KeptRomsPanel } from "./kept-roms-panel.tsx";
+import { LocalFolderPanel, type LocalFolderPlaySource } from "./local-folder-panel.tsx";
 import type { RemotePlayed } from "./remote-download.tsx";
 import { RemoteLibraryPanel } from "./remote-library-panel.tsx";
 import { RemotePlayRequest } from "./remote-play-request-view.tsx";
@@ -154,6 +157,41 @@ const errorFields = (reason: unknown, fallback: string) => ({
   code: getErrorCode(reason),
   detail: reason instanceof Error && reason.message.trim() ? reason.message : fallback,
 });
+
+const localFolderLaunchError = (reason: unknown, localizer: ReturnType<typeof useUiLocalizer>): string => {
+  if (reason instanceof DOMException && reason.name === "NotFoundError") {
+    return localizer.message("ui.localFolder.missingFile");
+  }
+  if (reason instanceof DOMException && (reason.name === "NotAllowedError" || reason.name === "SecurityError")) {
+    return localizer.message("ui.localFolder.permissionExpired");
+  }
+  return errorFields(reason, "The ROM could not be prepared for the emulator.").detail;
+};
+
+const hasRetryTarget = (file: File | undefined, localEntry: LocalFolderRomEntry | undefined): boolean =>
+  Boolean(file || localEntry);
+
+const lastPickedFileForRetry = (
+  file: File,
+  localEntry: LocalFolderRomEntry | undefined,
+  disposers: Pick<WeakMap<File, unknown>, "has">,
+): File | undefined => (localEntry || disposers.has(file) ? undefined : file);
+
+const reconcileLocalFolderLaunch = async (
+  localEntry: LocalFolderRomEntry | undefined,
+  target: { core: string; fileName: string; saveId: string },
+  stopIfCancelled: () => void,
+): Promise<void> => {
+  if (!localEntry) return;
+  await reconcileLocalFolderSavesOnLaunch({
+    core: target.core,
+    fileName: target.fileName,
+    relativePath: localEntry.relativePath,
+    saveId: target.saveId,
+    stemCollision: localEntry.stemCollision,
+  });
+  stopIfCancelled();
+};
 
 const isCoarsePointer = () =>
   typeof window !== "undefined" &&
@@ -590,6 +628,8 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const loadAbortControllerRef = useRef<AbortController | null>(null);
   const lastPickedRomRef = useRef<File | undefined>(undefined);
+  const lastPickedLocalRef = useRef<LocalFolderRomEntry | undefined>(undefined);
+  const localFolderFilesRef = useRef(new WeakMap<File, LocalFolderRomEntry>());
   const sampleAbortControllerRef = useRef<AbortController | null>(null);
   const pendingReadRevisionRef = useRef(0);
   const [busy, setBusy] = useState(false);
@@ -888,7 +928,9 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
     ): Promise<boolean> => {
       const file = files[0];
       if (!file) return false;
-      lastPickedRomRef.current = playbackDisposersRef.current.has(file) ? undefined : file;
+      const localEntry = localFolderFilesRef.current.get(file);
+      lastPickedLocalRef.current = localEntry;
+      lastPickedRomRef.current = lastPickedFileForRetry(file, localEntry, playbackDisposersRef.current);
       if (!hasWebgl2()) {
         setError({
           blocksPlayer: true,
@@ -982,6 +1024,12 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
           originalFile: file,
           ...optionalEntryFields(loaded, { core, disposers: playbackDisposersRef.current, file, msu1Files }),
         };
+        const { gameName, saveId: loadedSaveId } = createEmulatorGameIdentity(entry);
+        await reconcileLocalFolderLaunch(
+          localEntry,
+          { core, fileName: loaded.fileName, saveId: loadedSaveId },
+          stopIfCancelled,
+        );
         const held = await readPendingTestSaves();
         stopIfCancelled();
         const saveCore = getSaveTargetCore(core, loaded.platform);
@@ -996,7 +1044,6 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
           saveIds,
         });
         stopIfCancelled();
-        const { gameName, saveId: loadedSaveId } = createEmulatorGameIdentity(entry);
         const { cardSave, outcome } = await storeChosenSave(
           chosen,
           { fileName: loaded.fileName, saveId: loadedSaveId },
@@ -1320,6 +1367,29 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
     });
   };
 
+  const playLocalFolderRom = ({ entry, file }: LocalFolderPlaySource) => {
+    // A local-folder ROM plays from disk and MUST NOT be copied into kept ROMs.
+    keptFilesRef.current.add(file);
+    localFolderFilesRef.current.set(file, entry);
+    if (!(onPlayWeave && mayHoldWeave(file))) return handleFiles([file]);
+    return holdsWeave([file]).then((weave) => {
+      if (!weave) return handleFiles([file]);
+      onPlayWeave([file]);
+      return true;
+    });
+  };
+
+  const retryLocalFolderEntry = (entry: LocalFolderRomEntry) => {
+    prepareEmulatorAudioContext();
+    void entry.handle
+      .getFile()
+      .then((file) => playLocalFolderRom({ entry, file }))
+      .catch((reason: unknown) => {
+        const detail = localFolderLaunchError(reason, localizer);
+        setError({ ...errorFields(reason, detail), detail, summary: `Could not load ${entry.name}.` });
+      });
+  };
+
   const getAgentStartButton = () => {
     const button = iframeRef.current?.contentDocument?.querySelector<HTMLElement>(".ejs_start_button");
     return button?.getClientRects().length ? button : null;
@@ -1405,12 +1475,17 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
               onDismissIgnoredSaves={() => setIgnoredSaves(undefined)}
               onDismissSaveNotice={() => setSaveNotice(undefined)}
               onRetry={() => {
+                const localEntry = lastPickedLocalRef.current;
+                if (localEntry) {
+                  retryLocalFolderEntry(localEntry);
+                  return;
+                }
                 const file = lastPickedRomRef.current;
                 if (!file) return;
                 prepareEmulatorAudioContext();
                 void handleFiles([file]);
               }}
-              retryFile={lastPickedRomRef.current}
+              canRetry={hasRetryTarget(lastPickedRomRef.current, lastPickedLocalRef.current)}
               saveNotice={shownSaveNotice}
             />
           ) : undefined
@@ -1457,6 +1532,12 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
           playbackDisposersRef.current.set(file, dispose);
           return handleFiles([file]);
         }}
+      />
+      <LocalFolderPanel
+        active={active}
+        disabled={loadingGame}
+        onPlay={playLocalFolderRom}
+        onPlayStart={beginLibraryPlayback}
       />
       <KeepNotice message={keepNotice} />
       {currentGame ? (

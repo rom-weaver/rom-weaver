@@ -2327,6 +2327,80 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.keptRoms.keepFailed",
     message: "The game started, but its ROM could not be kept. Free space in Saves & storage and try again.",
   }),
+  "ui.localFolder.title": msg({ id: "ui.localFolder.title", message: "Local folder" }),
+  "ui.localFolder.description": msg({
+    id: "ui.localFolder.description",
+    message: "Play ROMs from a folder on this device without copying them into browser storage.",
+  }),
+  "ui.localFolder.mount": msg({ id: "ui.localFolder.mount", message: "Choose ROMs folder" }),
+  "ui.localFolder.change": msg({ id: "ui.localFolder.change", message: "Change folder" }),
+  "ui.localFolder.forget": msg({ id: "ui.localFolder.forget", message: "Forget folder" }),
+  "ui.localFolder.reconnect": msg({ id: "ui.localFolder.reconnect", message: "Reconnect folder" }),
+  "ui.localFolder.refresh": msg({ id: "ui.localFolder.refresh", message: "Refresh folder" }),
+  "ui.localFolder.unreadable": msg({
+    id: "ui.localFolder.unreadable",
+    message: "This local folder record can't be read by this app version.",
+  }),
+  "ui.localFolder.romsFolder": msg({ id: "ui.localFolder.romsFolder", message: "ROMs folder: {name}" }),
+  "ui.localFolder.permissionNeeded": msg({
+    id: "ui.localFolder.permissionNeeded",
+    message: "Select Reconnect folder to allow access to this folder again.",
+  }),
+  "ui.localFolder.permissionDenied": msg({
+    id: "ui.localFolder.permissionDenied",
+    message: "Permission was not granted. Select Reconnect and try again.",
+  }),
+  "ui.localFolder.savesDescription": msg({
+    id: "ui.localFolder.savesDescription",
+    message: "Optionally sync in-game saves and save states with a saves subfolder on this device.",
+  }),
+  "ui.localFolder.savesFolder": msg({ id: "ui.localFolder.savesFolder", message: "Saves folder: {name}" }),
+  "ui.localFolder.savesChoose": msg({ id: "ui.localFolder.savesChoose", message: "Choose saves folder" }),
+  "ui.localFolder.savesChange": msg({ id: "ui.localFolder.savesChange", message: "Change saves folder" }),
+  "ui.localFolder.savesDisconnect": msg({
+    id: "ui.localFolder.savesDisconnect",
+    message: "Disconnect saves folder",
+  }),
+  "ui.localFolder.savesSync": msg({
+    id: "ui.localFolder.savesSync",
+    message: "Sync saves with this folder",
+  }),
+  "ui.localFolder.reconnectSaves": msg({
+    id: "ui.localFolder.reconnectSaves",
+    message: "Reconnect saves folder",
+  }),
+  "ui.localFolder.savesPermissionNeeded": msg({
+    id: "ui.localFolder.savesPermissionNeeded",
+    message: "Select Reconnect saves folder to resume syncing saves to disk.",
+  }),
+  "ui.localFolder.syncNow": msg({ id: "ui.localFolder.syncNow", message: "Sync now" }),
+  "ui.localFolder.syncStorageOff": msg({
+    id: "ui.localFolder.syncStorageOff",
+    message: "Turn on Store emulator saves on this device to sync saves.",
+  }),
+  "ui.localFolder.search": msg({ id: "ui.localFolder.search", message: "Search this folder" }),
+  "ui.localFolder.searchClear": msg({ id: "ui.localFolder.searchClear", message: "Clear search" }),
+  "ui.localFolder.indexing": msg({ id: "ui.localFolder.indexing", message: "Reading folder…" }),
+  "ui.localFolder.empty": msg({ id: "ui.localFolder.empty", message: "No playable ROMs found in this folder." }),
+  "ui.localFolder.searchEmpty": msg({ id: "ui.localFolder.searchEmpty", message: "No ROMs match your search." }),
+  "ui.localFolder.truncatedDepth": msg({
+    id: "ui.localFolder.truncatedDepth",
+    message: "Subfolders deeper than {depth} levels are not listed.",
+  }),
+  "ui.localFolder.truncatedFiles": msg({
+    id: "ui.localFolder.truncatedFiles",
+    message: "Only the first {count} playable files are listed.",
+  }),
+  "ui.localFolder.showMore": msg({ id: "ui.localFolder.showMore", message: "Show more" }),
+  "ui.localFolder.play": msg({ id: "ui.localFolder.play", message: "Play" }),
+  "ui.localFolder.missingFile": msg({
+    id: "ui.localFolder.missingFile",
+    message: "That file is no longer in the folder. Refresh the list and try again.",
+  }),
+  "ui.localFolder.permissionExpired": msg({
+    id: "ui.localFolder.permissionExpired",
+    message: "Access to the folder expired. Reconnect folder and try again.",
+  }),
   "ui.remoteSave.settingsNote": msg({
     id: "ui.remoteSave.settingsNote",
     message: "With WebDAV, exporting a save can write it there too.",

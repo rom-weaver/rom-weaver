@@ -44,19 +44,19 @@ const TestErrorNotice = ({
   error,
   onDismiss,
   onRetry,
-  retryFile,
+  canRetry,
 }: {
   error: EmulatorError;
   onDismiss: () => void;
   onRetry: () => void;
-  retryFile: File | undefined;
+  canRetry: boolean;
 }) => (
   <Notice id="emulator-test-error" level="error" onDismiss={error.blocksPlayer ? undefined : onDismiss}>
     <b>{error.summary}</b> {error.detail}
     <StorageFullRecovery
       code={error.code}
       message={error.detail}
-      onRetry={retryFile && !error.failedSave ? onRetry : undefined}
+      onRetry={canRetry && !error.failedSave ? onRetry : undefined}
     />
   </Notice>
 );
@@ -72,7 +72,7 @@ const TestNotices = ({
   onDismissIgnoredSaves,
   onDismissSaveNotice,
   onRetry,
-  retryFile,
+  canRetry,
   saveNotice,
 }: {
   closedGameName: string | null;
@@ -84,7 +84,7 @@ const TestNotices = ({
   onDismissIgnoredSaves: () => void;
   onDismissSaveNotice: () => void;
   onRetry: () => void;
-  retryFile: File | undefined;
+  canRetry: boolean;
   saveNotice: { detail: MessageId; summary: MessageId } | undefined;
 }) => {
   const localizer = useUiLocalizer();
@@ -113,7 +113,7 @@ const TestNotices = ({
         </Notice>
       ) : null}
       {error ? (
-        <TestErrorNotice error={error} onDismiss={onDismissError} onRetry={onRetry} retryFile={retryFile} />
+        <TestErrorNotice error={error} canRetry={canRetry} onDismiss={onDismissError} onRetry={onRetry} />
       ) : null}
     </>
   );
