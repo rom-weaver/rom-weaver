@@ -280,6 +280,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.support.coffeeShort"
+#~ msgstr "Ein Kaffee"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.support.starShort"
+#~ msgstr "Stern geben"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", eine Ausgabe-Endung. Die Formatauswahl fügt die Endung hinzu; entferne sie, um einen doppelten Namen zu vermeiden."
 
@@ -896,7 +906,7 @@ msgstr "Eine Einstellung hat einen Wert, den rom-weaver nicht verwenden kann. Pr
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.support.promptDetailShort"
-msgstr "Ein Trinkgeld oder Stern hält es kostenlos."
+msgstr "Mit einem Stern hilfst du anderen, rom-weaver zu finden. Mit einem Kaffee unterstützt du meine Arbeit."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2720,11 +2730,6 @@ msgstr "Codecs, Threads, Rohdateilisten"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.support.coffeeShort"
-msgstr "Ein Kaffee"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.description"
 msgstr "Fasse die aktivierten Patches und Cheats zu einem Patch für die Original-ROM zusammen."
 
@@ -3542,6 +3547,11 @@ msgstr "DexDrive-Speicherkarte (.gme)"
 #: src/presentation/localization/messages.ts
 msgid "ui.log.dialogLabel"
 msgstr "Diagnose"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.support.promptTitle"
+msgstr "Hat dir rom-weaver Zeit gespart?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4785,11 +4795,6 @@ msgstr "Gib jedem Patch einen Namen, eine Beschreibung, eine Version und einen A
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.support.promptTitle"
-msgstr "Hat geklappt."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.goBack"
 msgstr "Zurück"
 
@@ -4887,6 +4892,11 @@ msgstr "So werden Dateien geöffnet"
 #: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.help"
 msgstr "So findest du die richtige ROM (öffnet in einem neuen Tab)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.support.promptDetail"
+msgstr "Ich entwickle es in meiner Freizeit."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8240,11 +8250,6 @@ msgstr "rom-weaver ist in diesem Browser für die Offline-Nutzung zwischengespei
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.support.promptDetail"
-msgstr "rom-weaver ist kostenlos - ein Trinkgeld oder Stern hilft."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.support.dialogSubtitle"
 msgstr "rom-weaver ist kostenlos und wird von einer Person gepflegt. Jede Option öffnet sich in einem neuen Tab."
 
@@ -9047,11 +9052,6 @@ msgstr "Standard"
 #: src/presentation/localization/messages.ts
 msgid "ui.output.standard"
 msgstr "Standard"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.support.starShort"
-msgstr "Stern geben"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

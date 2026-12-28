@@ -32,6 +32,8 @@ Files stay on your device. No uploads, accounts, or telemetry. Works offline onc
   <a href="LICENSE"><img alt="AGPL-3.0-or-later license" src="https://img.shields.io/badge/license-AGPL--3.0--or--later-365d82"></a>
 </p>
 
+**[Try the two-patch demo in your browser](https://rom-weaver.com/apply-rom-patches?guide=apply-sample)**. The demo loads a homebrew ROM and both patches for you. Choose **Apply & download** to get the patched ROM.
+
 <!-- apply-video:start -->
 Apply two sample patches, test the result in the browser, and download it as 7z.
 
@@ -250,7 +252,11 @@ Start with the browser-first [documentation home](https://rom-weaver.com/docs) o
 
 ## Contributing and support
 
-Bug reports and contributions are welcome. Read the [contribution guide](CONTRIBUTING.md) and [code of conduct](https://github.com/rom-weaver/rom-weaver?tab=coc-ov-file#readme) before submitting a change. Because rom-weaver is dual-licensed, code and documentation changes need a one-time signature on the [Contributor License Agreement](CLA.md). The `CLA Signed` check asks for it on your first pull request. One signature covers every repository in the [`rom-weaver` organization](https://github.com/rom-weaver) whose contribution process references the agreement. You keep the copyright in your work. Report suspected vulnerabilities through GitHub's private reporting form in the [security policy](.github/SECURITY.md). If rom-weaver has been useful to you, you can support continued development through [GitHub Sponsors](https://github.com/sponsors/brandonocasey) or [Ko-fi](https://ko-fi.com/brandonocasey).
+If rom-weaver saved you time, a GitHub star helps others find it. [Buy me a coffee](https://ko-fi.com/brandonocasey) or [sponsor my work](https://github.com/sponsors/brandonocasey) to help me test patches and maintain format support.
+
+Publish patches? [Add an Apply button to your release](https://rom-weaver.com/docs/webapp-integration#add-an-apply-button) so players can load your patches in order. They supply their own ROM.
+
+Bug reports and contributions are welcome. Read the [contribution guide](CONTRIBUTING.md) and [code of conduct](https://github.com/rom-weaver/rom-weaver?tab=coc-ov-file#readme) before submitting a change. Because rom-weaver is dual-licensed, code and documentation changes need a one-time signature on the [Contributor License Agreement](CLA.md). The `CLA Signed` check asks for it on your first pull request. One signature covers every repository in the [`rom-weaver` organization](https://github.com/rom-weaver) whose contribution process references the agreement. You keep the copyright in your work. Report suspected vulnerabilities through GitHub's private reporting form in the [security policy](.github/SECURITY.md).
 
 ## License
 

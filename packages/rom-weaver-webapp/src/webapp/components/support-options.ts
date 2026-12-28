@@ -6,9 +6,24 @@ type SupportOptionId = "kofi" | "sponsors" | "star";
 
 type SupportOption = { href: string; icon: LucideIcon; id: SupportOptionId; label: MessageId; note: MessageId };
 
-/** Ways to support the project, in display order; the first is the highlighted one. */
+const star: SupportOption = {
+  href: GITHUB_URL,
+  icon: Star,
+  id: "star",
+  label: "ui.support.star",
+  note: "ui.support.starNote",
+};
+const coffee: SupportOption = {
+  href: KOFI_URL,
+  icon: Coffee,
+  id: "kofi",
+  label: "ui.support.coffee",
+  note: "ui.support.kofiNote",
+};
+
+const PROMPT_OPTIONS = [star, coffee];
 const SUPPORT_OPTIONS: readonly SupportOption[] = [
-  { href: KOFI_URL, icon: Coffee, id: "kofi", label: "ui.support.coffee", note: "ui.support.kofiNote" },
+  coffee,
   {
     href: SPONSORS_URL,
     icon: HeartHandshake,
@@ -16,8 +31,8 @@ const SUPPORT_OPTIONS: readonly SupportOption[] = [
     label: "ui.support.sponsor",
     note: "ui.support.sponsorNote",
   },
-  { href: GITHUB_URL, icon: Star, id: "star", label: "ui.support.star", note: "ui.support.starNote" },
+  star,
 ];
 
 export type { SupportOptionId };
-export { SUPPORT_OPTIONS };
+export { PROMPT_OPTIONS, SUPPORT_OPTIONS };
