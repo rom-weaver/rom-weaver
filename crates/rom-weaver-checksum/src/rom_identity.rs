@@ -589,9 +589,8 @@ mod tests {
         assert_eq!(identity.disc_format, Some(DiscFormat::Dvd));
     }
 
-    /// Minimal ISO 9660 logical image with a SYSTEM.CNF naming BOOT2 - detected as PS2, whose
-    /// optical medium then depends on the total length (CD below the DVD threshold, DVD above).
-    fn ps2_iso_image() -> Vec<u8> {
+    /// Minimal ISO 9660 logical image with a SYSTEM.CNF holding `config` at LBA 20.
+    fn iso_with_system_cnf(config: &[u8]) -> Vec<u8> {
         let mut image = logical_image(32);
         write(&mut image, PVD_LBA * USER_SECTOR_BYTES, &[1]);
         write(&mut image, PVD_LBA * USER_SECTOR_BYTES + 1, b"CD001");
@@ -608,16 +607,28 @@ mod tests {
         let mut entry = vec![0u8; 33 + name.len()];
         entry[0] = entry.len() as u8;
         entry[2..6].copy_from_slice(&20u32.to_le_bytes());
-        entry[10..14].copy_from_slice(&40u32.to_le_bytes());
+        entry[10..14].copy_from_slice(&(config.len() as u32).to_le_bytes());
         entry[32] = name.len() as u8;
         entry[33..].copy_from_slice(name);
         write(&mut image, root_lba as usize * USER_SECTOR_BYTES, &entry);
-        write(
-            &mut image,
-            20 * USER_SECTOR_BYTES,
-            b"BOOT2 = cdrom0:\\SLUS_200.01;1\r\n",
-        );
+        write(&mut image, 20 * USER_SECTOR_BYTES, config);
         image
+    }
+
+    /// Minimal ISO 9660 logical image with a SYSTEM.CNF naming BOOT2 - detected as PS2, whose
+    /// optical medium then depends on the total length (CD below the DVD threshold, DVD above).
+    fn ps2_iso_image() -> Vec<u8> {
+        iso_with_system_cnf(b"BOOT2 = cdrom0:\\SLUS_200.01;1\r\n")
+    }
+
+    #[test]
+    fn disc_game_code_is_read_through_prefix_framing() {
+        let prefix = iso_with_system_cnf(b"BOOT = cdrom:\\SLUS_005.94;1\r\n");
+        assert_eq!(
+            detect_disc_game_code(&prefix),
+            Some("SLUS-00594".to_string())
+        );
+        assert_eq!(detect_disc_game_code(&prefix[..16]), None);
     }
 
     #[test]
