@@ -38,7 +38,7 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
     description:
       "Extract files from ZIP, 7z, and RAR archives, CHD and RVZ disc images, and Z3DS or ZCCI 3DS ROMs locally in your browser. No uploads.",
     slug: "extract-files",
-    title: `Extract files online: ZIP, 7z, RAR, CHD & RVZ | ${SITE_NAME}`,
+    title: `RVZ to ISO & CHD to ISO converter online | ${SITE_NAME}`,
   }),
   // The apex. An empty slug is deliberate: the canonical URL is the bare origin.
   home: Object.freeze({
@@ -55,7 +55,7 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
   }),
   patcher: Object.freeze({
     description:
-      "Apply BPS, IPS, UPS, xdelta, and PPF ROM patches online from ZIP, 7z, or RAR archives. Add supported cheat codes locally. Try sample files. No uploads.",
+      "Drop a ROM and IPS patch together in your browser without uploads. Try sample files. Add supported cheat codes, or apply BPS, UPS, xdelta, and PPF.",
     slug: "apply-rom-patches",
     title: `ROM Patcher Online: BPS, IPS, UPS, xdelta & PPF | ${SITE_NAME}`,
   }),

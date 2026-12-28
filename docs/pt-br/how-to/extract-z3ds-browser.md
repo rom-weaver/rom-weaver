@@ -1,6 +1,6 @@
 # Converter Z3DS ou ZCCI em CCI online
 
-Descompacte ROMs de Nintendo 3DS em formato `.z3ds` ou `.zcci` no navegador, sem enviar arquivos. Um dump de cartucho `.3ds` já é um `.cci`: basta trocar a extensão.
+Para cartuchos, troque `.3ds` por `.cci` ou vice-versa. [Converta um `.cia` descriptografado em `.cci`](../../how-to/convert-cia-to-cci-browser.md) (em inglês). Descompacte `.z3ds` ou `.zcci` aqui sem enviar arquivos.
 
 <!-- START doctoc -->
 ## Table of contents

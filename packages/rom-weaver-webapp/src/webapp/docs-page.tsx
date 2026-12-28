@@ -1,6 +1,6 @@
 import "./design-system/docs-route.css";
 import { ArrowUpToLine, ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { DOC_PAGE_LOADERS, DOC_ROUTES } from "virtual:rom-weaver-docs";
 import { copyToClipboard } from "../lib/clipboard.ts";
 import { createLogger } from "../lib/logging.ts";
@@ -105,10 +105,11 @@ const adoptPrerenderedDocsHtml = () => {
 
 adoptPrerenderedDocsHtml();
 
-const DocsMarkdown = ({ html, id }: { html: string; id?: string }) => (
+const DocsMarkdown = ({ html, id, standfirst }: { html: string; id?: string; standfirst?: boolean }) => (
   <div
     className="docs-markdown"
     data-docs-markdown=""
+    data-docs-standfirst={standfirst ? "" : undefined}
     id={id}
     // Committed repository Markdown, rendered to HTML at build time by
     // the same parser that feeds the prerendered page.
@@ -116,6 +117,24 @@ const DocsMarkdown = ({ html, id }: { html: string; id?: string }) => (
     dangerouslySetInnerHTML={{ __html: html }}
   />
 );
+
+const DocsArticleContent = ({ html, onFiles, slug }: ComponentProps<typeof DocsConvertPicker> & { html: string }) => {
+  const heading = html.indexOf("</h1>");
+  if (heading === -1) return <DocsMarkdown html={html} />;
+  const titleEnd = heading + "</h1>".length;
+  // The 3DS guide explains which files need decompression before offering the picker.
+  const intro = slug === "docs/extract-z3ds" ? /^\s*<p\b[^>]*>[\s\S]*?<\/p>/.exec(html.slice(titleEnd)) : null;
+  const toolsStart = intro ? titleEnd + intro[0].length : titleEnd;
+  return (
+    <>
+      <DocsMarkdown html={html.slice(0, titleEnd)} id={DOCS_PAGE_TITLE_ID} />
+      {intro ? <DocsMarkdown html={intro[0]} standfirst /> : null}
+      <DocsConvertPicker onFiles={onFiles} slug={slug} />
+      <DocsToolLinks slug={slug} />
+      <DocsMarkdown html={html.slice(toolsStart)} standfirst={!intro} />
+    </>
+  );
+};
 
 const preloadDocsHtml = (slug?: string): Promise<void> => {
   const resolved = resolveDocsSlug(slug);
@@ -733,18 +752,7 @@ const DocsPage = ({
               data-markdown-source={route.source}
               data-page-turn={pageTurned ? "true" : undefined}
             >
-              {/* The compiled Markdown renderer emits one h1. Keep its inline
-                markup while placing crawlable tool links directly below it. */}
-              {html.includes("</h1>") ? (
-                <>
-                  <DocsMarkdown html={html.slice(0, html.indexOf("</h1>") + 5)} id={DOCS_PAGE_TITLE_ID} />
-                  <DocsConvertPicker onFiles={onConvertFiles} slug={route.slug} />
-                  <DocsToolLinks slug={route.englishSlug ?? route.slug} />
-                  <DocsMarkdown html={html.slice(html.indexOf("</h1>") + 5)} />
-                </>
-              ) : (
-                <DocsMarkdown html={html} />
-              )}
+              <DocsArticleContent html={html} onFiles={onConvertFiles} slug={route.englishSlug ?? route.slug} />
             </article>
           )}
           {hub ? <DocsFaqPreview /> : null}
@@ -756,4 +764,4 @@ const DocsPage = ({
   );
 };
 
-export { DocsPage, preloadDocsHtml };
+export { DocsArticleContent, DocsPage, preloadDocsHtml };
