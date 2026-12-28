@@ -29,12 +29,13 @@ const logger = createLogger("changelog-panel");
 type FetchState =
   | { status: "loading" }
   | { status: "error" }
-  | { status: "loaded"; entries: ChangelogEntry[]; fetched: boolean; release?: ReleaseChangelog };
+  // `incoming` is true when the data was requested while an update was waiting, so it describes that update.
+  | { status: "loaded"; entries: ChangelogEntry[]; incoming: boolean; release?: ReleaseChangelog };
 
 const parseEmbeddedChangelog = (raw: unknown): FetchState => {
   try {
     const data = typeof raw === "string" ? JSON.parse(raw) : raw;
-    return { ...parseChangelogData(data), fetched: false, status: "loaded" };
+    return { ...parseChangelogData(data), incoming: false, status: "loaded" };
   } catch (error) {
     logger.warn("Embedded changelog data is unreadable", { message: String(error) });
     return { status: "loading" };
@@ -137,14 +138,14 @@ const ChangelogPanel = ({
       .then(({ entries, release }) => {
         if (request !== requestRef.current) return;
         logger.trace("changelog tab loaded", { entries: entries.length, releases: release?.notes.length ?? 0 });
-        setState({ entries, fetched: true, release, status: "loaded" });
+        setState({ entries, incoming: updateReady, release, status: "loaded" });
       })
       .catch((error) => {
         if (request !== requestRef.current) return;
         logger.warn("Changelog tab load failed", { message: String(error) });
         setState((current) => (current.status === "loaded" ? current : { status: "error" }));
       });
-  }, []);
+  }, [updateReady]);
 
   useEffect(() => {
     if (active) load();
@@ -173,7 +174,7 @@ const ChangelogPanel = ({
 
   return (
     <div className="changelog-list">
-      {updateReady && state.fetched ? (
+      {updateReady && state.incoming ? (
         <ChangelogUpdate entries={state.entries} localizer={localizer} onReload={onReload} release={state.release} />
       ) : null}
       {unreleased.length ? (
