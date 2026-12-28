@@ -9770,6 +9770,16 @@ msgstr "Diese Auswahl wird nicht gespeichert. Ändere deine Vorgaben in Einstell
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.betaNotice.summary"
+msgstr "Die Unterstützung für {system} ist in der Beta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.betaNotice.detail"
+msgstr "Manche Spiele laufen möglicherweise langsam oder gar nicht."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.coreIntro"
 msgstr "Diese Einstellungen stammen vom Core, der das Spiel ausführt, in seinen eigenen Worten. Ein anderes System zeigt eine andere Liste."
 
@@ -11027,13 +11037,3 @@ msgstr "Das Spiel startet, sobald das Weave angewendet wurde."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.notePlayWeave"
 msgstr "Anwenden und das Ergebnis spielen."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.betaNotice.summary"
-msgstr "Die Unterstützung für {system} ist in der Beta"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.betaNotice.detail"
-msgstr "Manche Spiele laufen möglicherweise langsam oder gar nicht."

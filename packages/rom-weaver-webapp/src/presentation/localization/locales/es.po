@@ -9770,6 +9770,16 @@ msgstr "Estas opciones no se guardan. Cambia los valores predeterminados en Ajus
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.betaNotice.summary"
+msgstr "La compatibilidad con {system} está en beta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.betaNotice.detail"
+msgstr "Puede que algunos juegos vayan lentos o no funcionen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.coreIntro"
 msgstr "Estos ajustes vienen del núcleo que ejecuta el juego, con sus propias palabras. Otro sistema muestra otra lista."
 
@@ -11027,13 +11037,3 @@ msgstr "El juego empieza cuando se haya aplicado el weave."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.notePlayWeave"
 msgstr "Aplicarlo y jugar el resultado."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.betaNotice.summary"
-msgstr "La compatibilidad con {system} está en beta"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.betaNotice.detail"
-msgstr "Puede que algunos juegos vayan lentos o no funcionen."
