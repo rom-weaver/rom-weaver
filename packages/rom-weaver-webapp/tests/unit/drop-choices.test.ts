@@ -16,8 +16,10 @@ describe("planRomChoices", () => {
     ["moon.rvz", ["convert", "patcher", "test", "identify"]],
     ["moon.wbfs", ["convert", "patcher", "identify"]],
     ["moon.zip", ["patcher", "test", "extract", "identify"]],
+    ["moon.rar", ["patcher", "extract", "identify"]],
     ["moon.tar.gz", ["patcher", "test", "extract", "identify"]],
     ["moon.pce", ["patcher", "identify"]],
+    ["notes.txt", ["patcher", "identify"]],
   ])("offers the jobs that work for %s, likeliest first", (name, expected) => {
     expect(views([name])).toEqual(expected);
   });

@@ -9,6 +9,8 @@ import { MenuSaves } from "./emulator-menu-saves.tsx";
 import { MenuStates, type StopPlace } from "./emulator-menu-states.tsx";
 import type { PlayerStateActions } from "./emulator-player-actions.ts";
 import { EmulatorPlayerMenu } from "./emulator-player-menu.tsx";
+import { padSystem } from "./emulator-pad-layouts.ts";
+import { changePadPreferences, usePadPreferences } from "./emulator-pad-preferences.ts";
 import { usePlayerPreferences } from "./emulator-player-preferences.ts";
 import { usePlayerSaves } from "./emulator-player-saves.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
@@ -18,6 +20,8 @@ type MenuGame = {
   saveId: string;
   fileName: string;
   core: string;
+  /** A Wii disc, which plays on the same core as a GameCube disc. */
+  wii?: boolean;
   /** Where this game's stop state is stored. */
   stopKey: string | undefined;
   heldPlace: StopPlace | undefined;
@@ -101,6 +105,7 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
   const { isRunning } = props;
   const localizer = useUiLocalizer();
   const { preferences, change } = usePlayerPreferences();
+  const padPreferences = usePadPreferences();
   const saves = usePlayerSaves({ ...game, onFailed: props.onFailed });
   const hasList = coreKeepsSaveList(game.core);
   const { sram } = saves;
@@ -144,6 +149,12 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
       // A stopped game asks first. Its menu stays, so the focus can return to the row.
       if (!stopped) onClose();
       props.onStop();
+    },
+    pad: {
+      analog: player?.analogPad === true || game.core !== "psx",
+      change: changePadPreferences,
+      preferences: padPreferences,
+      system: padSystem(game.core, game.wii),
     },
     stopped,
     toggleFullscreen: () => {

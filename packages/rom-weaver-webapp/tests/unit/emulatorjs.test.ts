@@ -8,6 +8,7 @@ import {
   createEmulatorGameIdentity,
   SHIPPED_CORES,
 } from "../../src/public/react/components/emulator-document.ts";
+import { padSpec, padSystem } from "../../src/public/react/emulator-pad-layouts.ts";
 import { createEmulatorGameUrl, revokeEmulatorGameUrl } from "../../src/public/react/emulator-game-urls.ts";
 import {
   coreReadsChd,
@@ -314,13 +315,20 @@ describe("dolphin support", () => {
   });
 
   it("gives a Wii disc Wii Remote controls and no GameCube card", () => {
+    // The labels of everything on a disc's pad.
+    const padLabels = (wii: boolean) => {
+      const { left, right, shoulders, middle } = padSpec(padSystem("dolphin", wii));
+      return [...shoulders.left, ...shoulders.right, ...middle, ...left.controls, ...right.controls].flatMap((item) =>
+        "text" in item ? [item.text] : [],
+      );
+    };
     const gameCube = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", "dolphin");
-    expect(gameCube).toContain('id: "cstick"');
+    expect(padLabels(false)).toEqual(expect.arrayContaining(["A", "B", "X", "Y", "L", "R", "Z", "C", "Stick"]));
     expect(gameCube).toContain("Could not put the save on the GameCube card");
     const wii = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", "dolphin", { wii: true });
-    expect(wii).toContain('text: "Shake"');
+    expect(padLabels(true)).toEqual(expect.arrayContaining(["A", "B", "1", "2", "Home", "Shake", "Tilt"]));
     expect(wii).toContain('13: "SHAKE", 15: "HOME"');
-    expect(wii).not.toContain('id: "cstick"');
+    expect(padLabels(true)).not.toContain("C");
     expect(wii).not.toContain("Could not put the save on the GameCube card");
   });
 

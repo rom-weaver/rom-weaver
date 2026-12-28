@@ -1,20 +1,23 @@
 import { Search } from "lucide-react";
 import type { KeyboardEvent, RefObject } from "react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { scanRemoteIndex } from "../../lib/remote/remote-index.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import { RomSearchResultSummary } from "../../public/react/components/ds/rom-search-result-summary.tsx";
 import type { FindAction, FindEntry, FindIndex, FindKind, FindResult, FindSources } from "../find-index.ts";
 import { createFindIndex, loadGuideRoutes, loadIdentifyFindEntries, searchFind } from "../find-index.ts";
 import { appPathHref } from "../app-routes.ts";
 import { findSearchToken } from "../docs-search.mjs";
+import { useServerFindEntries } from "../find-server.ts";
 import { focusMainLanding } from "../focus-main.ts";
 
 const KIND_MESSAGE: Record<
   FindKind,
-  "ui.find.kindApp" | "ui.find.kindGuide" | "ui.find.kindSetting" | "ui.find.kindTool"
+  "ui.find.kindApp" | "ui.find.kindGuide" | "ui.find.kindServer" | "ui.find.kindSetting" | "ui.find.kindTool"
 > = {
   app: "ui.find.kindApp",
   guide: "ui.find.kindGuide",
+  server: "ui.find.kindServer",
   setting: "ui.find.kindSetting",
   tool: "ui.find.kindTool",
 };
@@ -176,12 +179,16 @@ const FindPalette = ({
   // An empty embedded box lists nothing: the sheet's own nav stands in, so the
   // combobox MUST NOT announce or point at options that are not on screen.
   const showResults = hasQuery || !embedded;
+  const serverEntries = useServerFindEntries(open, identifyEntries, localizer, query);
   const results: FindResult[] = useMemo(
     () =>
       showResults
-        ? [...searchFind(index, query), ...identifyEntries.map((entry) => ({ entry, score: Number.MAX_SAFE_INTEGER }))]
+        ? [
+            ...searchFind(index, query),
+            ...[...serverEntries, ...identifyEntries].map((entry) => ({ entry, score: Number.MAX_SAFE_INTEGER })),
+          ]
         : [],
-    [identifyEntries, index, query, showResults],
+    [identifyEntries, index, query, serverEntries, showResults],
   );
   const selectedResultIndex = activeEntryId ? results.findIndex((result) => result.entry.id === activeEntryId) : -1;
   const activeIndex = Math.max(0, selectedResultIndex);
@@ -251,6 +258,12 @@ const FindPalette = ({
     triggerRef.current?.focus();
   };
   const activate = (result: FindResult) => {
+    // The server's matches show here, so Find stays open while the folders are read.
+    if (result.entry.action.type === "server-search") {
+      void scanRemoteIndex();
+      inputRef.current?.focus();
+      return;
+    }
     onClose();
     // A guide row is a real link and the document's soft navigation opens it;
     // dispatching a view switch as well would double-route (and on the 404
@@ -259,7 +272,10 @@ const FindPalette = ({
     // The activated row is gone, so focus would fall to BODY. Dialog openers
     // restore focus themselves and external links leave the page.
     const { type } = result.entry.action;
-    if (type === "view" || type === "identify" || type === "changelog" || followsLink(result.entry)) focusMainLanding();
+    const changesPage = type === "view" || type === "identify" || type === "changelog";
+    if (changesPage || followsLink(result.entry)) focusMainLanding();
+    // The dialog about the file hands focus back where it found it.
+    else if (type === "server-file") triggerRef.current?.focus();
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") {

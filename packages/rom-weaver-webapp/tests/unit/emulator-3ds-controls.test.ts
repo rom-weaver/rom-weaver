@@ -1,13 +1,9 @@
 import { runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
-import {
-  N3DS_GAMEPAD,
-  N3DS_INPUT,
-  N3DS_PICTURE_STYLE,
-} from "../../src/public/react/components/emulator-3ds-controls.ts";
+import { N3DS_INPUT, N3DS_PICTURE_STYLE } from "../../src/public/react/components/emulator-3ds-controls.ts";
 import { createEmulatorDocument } from "../../src/public/react/components/emulator-document.ts";
+import { DPAD_INPUTS, padSpec } from "../../src/public/react/emulator-pad-layouts.ts";
 
-type Row = { id: string; input_value?: number; inputValues?: number[] };
 type Listener = (event: Record<string, unknown>) => void;
 
 /** Runs the 3DS input script against a fake frame window. */
@@ -33,22 +29,29 @@ const startInput = () => {
 
 describe("3DS touch controls", () => {
   it("sends each labelled control to the input the Azahar core reads it from", () => {
-    const rows: Row[] = runInNewContext(`[${N3DS_GAMEPAD}]`);
-    const inputs = Object.fromEntries(rows.map((row) => [row.id, row.input_value ?? row.inputValues]));
+    const { left, right, shoulders, middle } = padSpec("3ds");
+    const inputs = Object.fromEntries(
+      [...shoulders.left, ...shoulders.right, ...middle].map((key) => [key.text, key.input]),
+    );
+    for (const control of [...left.controls, ...right.controls]) {
+      if (control.kind === "button") inputs[control.text] = control.input;
+      else if (control.kind === "stick") inputs[control.text] = control.inputs;
+      else inputs.dpad = DPAD_INPUTS;
+    }
     expect(inputs).toEqual({
-      a: 8,
-      b: 0,
-      c_stick: [20, 21, 22, 23],
-      circle_pad: [16, 17, 18, 19],
+      A: 8,
+      B: 0,
+      C: [20, 21, 22, 23],
+      "Circle Pad": [16, 17, 18, 19],
       dpad: [4, 5, 6, 7],
-      l: 10,
-      r: 11,
-      select: 2,
-      start: 3,
-      x: 9,
-      y: 1,
-      zl: 12,
-      zr: 13,
+      L: 10,
+      R: 11,
+      Select: 2,
+      Start: 3,
+      X: 9,
+      Y: 1,
+      ZL: 12,
+      ZR: 13,
     });
   });
 

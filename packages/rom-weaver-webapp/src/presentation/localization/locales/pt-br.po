@@ -494,6 +494,11 @@ msgstr "{fileName}, {date}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.readingCount"
+msgstr "{folders} pastas, {files} arquivos até agora"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.disc.flow"
 msgstr "Entra {input}, sai {output}."
 
@@ -1089,6 +1094,11 @@ msgstr "Adicione a ROM dele e continue daqui."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.notePatchApply"
+msgstr "Adicione a ROM e aplique o patch."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.addFiles.title"
 msgstr "Adicione mais arquivos quando quiser"
 
@@ -1146,6 +1156,11 @@ msgstr "Adicione a ROM modificada e o patch PPF3 exato que a alterou. O patch pr
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.add.romOrPatches"
 msgstr "Adicione a ROM ou os patches"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.weavePlay.rom"
+msgstr "Adicione a ROM para a qual este weave foi feito para jogar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1329,6 +1344,11 @@ msgstr "Aplicar um patch UPS"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.weavePlay.bench"
+msgstr "O Apply já tinha patches, então o weave foi adicionado a eles. Recomece e abra-o novamente para jogar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.applyIpsGuide"
 msgstr "Aplicar um patch IPS"
 
@@ -1389,8 +1409,8 @@ msgstr "A aplicação está bloqueada pelo patch DCP de Dreamcast. Siga a mensag
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.routeWeaveBody"
-msgstr "Jogue, aplique os patches ou edite a receita."
+msgid "ui.drop.notePlayWeave"
+msgstr "Aplicar e jogar o resultado."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1555,6 +1575,11 @@ msgstr "Disparo automático"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.headerAuto"
+msgstr "Automático"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.pad.auto"
 msgstr "Automático"
 
 #. js-lingui-explicit-id
@@ -1761,6 +1786,11 @@ msgstr "Monte weaves de patches e, se quiser, aplique-os."
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkEdit"
 msgstr "Editar em massa"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.padSize"
+msgstr "Tamanho dos botões"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2524,6 +2554,11 @@ msgstr "Limpar tudo?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.searchClear"
+msgstr "Limpar pesquisa"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.clearExpectedRom"
 msgstr "Limpar a ROM esperada"
 
@@ -3224,6 +3259,11 @@ msgstr "Cortar os dados que não couberem"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.pad.dpad"
+msgstr "Direcional"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.theme.dark"
 msgstr "Escuro"
 
@@ -3429,6 +3469,11 @@ msgstr "Diferente do {check} embutido no patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.setting.padDirection"
+msgstr "Controle de direção"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.runtime.headerDisabled"
 msgstr "Desativado"
 
@@ -3450,6 +3495,11 @@ msgstr "Disco"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.bar.disc"
+msgstr "Disco {disc}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.disc"
 msgstr "Disco {disc}"
 
 #. js-lingui-explicit-id
@@ -3561,6 +3611,11 @@ msgstr "Pronto. {fileName} está nos seus downloads."
 #: src/presentation/localization/messages.ts
 msgid "ui.finished.ready"
 msgstr "Pronto. {fileName} já pode ser baixado."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.padDoubleTap"
+msgstr "Toque duas vezes no analógico para pressioná-lo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4349,6 +4404,11 @@ msgstr "Os arquivos são lidos e salvos no seu dispositivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.searched"
+msgstr "Arquivos pesquisados em todas as pastas: {count}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.log.filter"
 msgstr "Filtrar"
 
@@ -4419,6 +4479,11 @@ msgstr "Sem pastas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.columnFolder"
+msgstr "Pasta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.address"
 msgstr "Endereço da pasta (https://…)"
 
@@ -4431,6 +4496,11 @@ msgstr "Pasta no dispositivo"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.layoutDiscFolders"
 msgstr "Uma pasta por disco"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.skipped"
+msgstr "Pastas que não puderam ser lidas: {count}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5564,6 +5634,11 @@ msgstr "Correspondência por"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.serverNote"
+msgstr "Correspondência pelo nome do arquivo. Adicione a ROM para verificar se é exatamente este dump."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.discMatched"
 msgstr "Corresponde à sua busca"
 
@@ -5571,6 +5646,16 @@ msgstr "Corresponde à sua busca"
 #: src/presentation/localization/messages.ts
 msgid "ui.checks.matches"
 msgstr "corresponde"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.matchCount"
+msgstr "Resultados em todas as pastas: {count}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.matchesShown"
+msgstr "Resultados exibidos: {shown} de {count}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5939,6 +6024,16 @@ msgstr "Ainda não há saves do emulador. Salve um jogo no Emulador para abrir a
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.serverNone"
+msgstr "Nenhum arquivo no seu servidor tem o nome deste jogo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.noMatches"
+msgstr "Nenhum arquivo corresponde a \"{query}\""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.practicePrompt"
 msgstr "Ainda não tem arquivos?"
 
@@ -6006,6 +6101,11 @@ msgstr "Nenhuma ROM está carregada no Emulador. Em seguida, você escolhe uma."
 #: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.empty"
 msgstr "Nenhuma ROM está guardada neste dispositivo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.emptyPlayTitle"
+msgstr "Não há ROMs nem patches aqui"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6104,6 +6204,11 @@ msgstr "Nada corresponde a \"{query}\". Tente uma palavra mais curta."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.serverNone"
+msgstr "Nada no seu servidor corresponde a \"{query}\""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.addFiles.tryIt"
 msgstr "Não há nada a adicionar nesta prática. Continue."
 
@@ -6114,13 +6219,13 @@ msgstr "Nada para adicionar aqui"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.emptyPlayTitle"
-msgstr "Nada para jogar aqui"
+msgid "ui.tutorial.view.current"
+msgstr "Atual"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.tutorial.view.current"
-msgstr "Atual"
+msgid "ui.player.pad.off"
+msgstr "Desligado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6169,6 +6274,11 @@ msgstr "Uso offline desativado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.pad.on"
+msgstr "Ligado"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.on"
 msgstr "Ativado"
 
@@ -6189,8 +6299,23 @@ msgstr "Neste cartão"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.onDevice"
+msgstr "Neste dispositivo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.onThisPage"
 msgstr "Nesta página"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.serverTitle"
+msgstr "No seu servidor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.serverHint"
+msgstr "No seu servidor · {details}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6199,7 +6324,7 @@ msgstr "No seu dispositivo. Funciona offline. Sem telemetria."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.setting.touchPad"
+msgid "ui.player.pad"
 msgstr "Controle na tela"
 
 #. js-lingui-explicit-id
@@ -6249,6 +6374,11 @@ msgstr "Só esta página guarda sua posição. Fechar o jogo a perde."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.setting.padOpacity"
+msgstr "Opacidade"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.open"
 msgstr "Abrir"
 
@@ -6260,6 +6390,11 @@ msgstr "Abrir"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.open"
+msgstr "Abrir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.open"
 msgstr "Abrir"
 
 #. js-lingui-explicit-id
@@ -6574,6 +6709,11 @@ msgstr "Quer empacotar arquivos em ZIP ou 7z? Abra"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.bar.pad"
+msgstr "Controle"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.log.viewLabel"
 msgstr "Logs da página"
 
@@ -6714,6 +6854,11 @@ msgstr "Aplicar patches em ROMs de Nintendo 3DS"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.serverPatchHint"
+msgstr "Patch no seu servidor · {details}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.position"
 msgstr "Posição do patch"
 
@@ -6755,6 +6900,11 @@ msgstr "Patches"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.patches"
+msgstr "Patches"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.serverPatches"
 msgstr "Patches"
 
 #. js-lingui-explicit-id
@@ -6914,11 +7064,6 @@ msgstr "Jogar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.playNamed"
-msgstr "Jogar {fileName}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.docs.shelf.play"
 msgstr "Jogar e testar"
 
@@ -6951,6 +7096,11 @@ msgstr "Jogar"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteTestRom"
 msgstr "Jogue-a como está."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.routeWeaveBody"
+msgstr "Jogue, aplique os patches ou edite a receita."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7309,6 +7459,11 @@ msgstr "Leia o guia do Extrair"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.readAgain"
+msgstr "Ler as pastas novamente"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.faqMore"
 msgstr "Leia todas as perguntas frequentes"
 
@@ -7409,6 +7564,11 @@ msgstr "Lendo o weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.reading"
+msgstr "Lendo suas pastas"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.reads"
 msgstr "lê"
 
@@ -7416,6 +7576,11 @@ msgstr "lê"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.readsAndWrites"
 msgstr "lê e grava"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.serverSearchHint"
+msgstr "Lê suas pastas uma vez e mostra os resultados aqui"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8399,6 +8564,11 @@ msgstr "Pesquisar de novo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.search"
+msgstr "Pesquisar em todas as pastas"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.guideSearchChecksum"
 msgstr "Pesquisar por checksum"
 
@@ -8436,6 +8606,21 @@ msgstr "Buscar ROM hacks"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.search"
 msgstr "Pesquisar jogos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.searchRead"
+msgstr "Pesquisar no seu servidor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.serverSearch"
+msgstr "Pesquisar no seu servidor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.serverSearch"
+msgstr "Pesquisar \"{query}\" no seu servidor"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8519,6 +8704,11 @@ msgstr "Selecione a ROM que será usada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.serverNoneHint"
+msgstr "Selecione para ler suas pastas novamente"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.selectTrack"
 msgstr "Selecionar trilha"
 
@@ -8546,6 +8736,11 @@ msgstr "Enviar o teclado direto para o jogo"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.n64Files"
 msgstr "Arquivos separados de Nintendo 64"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.kindServer"
+msgstr "Servidor"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8659,8 +8854,18 @@ msgstr "Mostrar taxa de quadros"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.setting.padKeys"
+msgstr "Mostrar teclas no controle"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.onboardingEnabled"
 msgstr "Mostrar links de prática"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.padMode"
+msgstr "Mostrar o controle"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8824,6 +9029,11 @@ msgstr "Iniciar um weave de prática"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.notePatchWeave"
+msgstr "Comece um weave para compartilhar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.startOver"
 msgstr "Começar do início"
 
@@ -8891,6 +9101,11 @@ msgstr "Etapa {step} de {total}"
 #: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.fixGuide"
 msgstr "Passos para corrigir isso (abre em uma nova aba)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.pad.stick"
+msgstr "Analógico"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9289,6 +9504,11 @@ msgstr "O save editado não está mais disponível."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.weavePlay.unsupported"
+msgstr "O Emulador não roda este sistema. Aplique o weave e baixe o resultado."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.playerFailed.summary"
 msgstr "Não foi possível carregar o emulador."
 
@@ -9361,6 +9581,11 @@ msgstr "O jogo roda no seu navegador. O menu do player tem controles, save state
 #: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.keepFailed"
 msgstr "O jogo iniciou, mas não foi possível guardar a ROM. Libere espaço em Saves e armazenamento e tente de novo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.weavePlay.waiting"
+msgstr "O jogo começa assim que o weave for aplicado."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9765,7 +9990,7 @@ msgstr "Esta pasta não tem arquivos que esta página possa usar."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.empty"
-msgstr "Esta pasta não tem ROMs que você possa jogar."
+msgstr "Esta pasta não tem ROMs nem patches."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9854,6 +10079,11 @@ msgstr "O nome ou os checksums desta ROM não correspondem à ROM esperada. Veja
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.remoteLibrary.truncated"
+msgstr "Este servidor tem mais do que uma pesquisa lê, então faltam alguns arquivos."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.restartNeeded"
 msgstr "Esta configuração vale depois de reiniciar o jogo. O progresso não salvo é perdido."
 
@@ -9876,6 +10106,16 @@ msgstr "Este valor é longo demais."
 #: src/presentation/localization/messages.ts
 msgid "ui.log.viewCurrent"
 msgstr "Esta visita"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.weavePlay.choose"
+msgstr "Este weave tem patches opcionais. Escolha-os e aplique-o para jogar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.weavePlay.cheats"
+msgstr "Este weave registra cheats. Escolha os que quiser e aplique-o para jogar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10494,6 +10734,11 @@ msgstr "O que você quer fazer com este disco?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.routePatchTitle"
+msgstr "O que você quer fazer com este patch?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.routeRomTitle"
 msgstr "O que você quer fazer com esta ROM?"
 
@@ -10859,6 +11104,11 @@ msgstr "Seu servidor"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.serverFailed"
+msgstr "Não foi possível ler seu servidor. Selecione para tentar novamente."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteSave.error.blocked"
 msgstr "Seu servidor não permitiu salvar. Ele precisa permitir solicitações PUT deste site com CORS."
 
@@ -10906,38 +11156,3 @@ msgstr "O download de ZIP não está disponível neste navegador."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z e weaves"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.weavePlay.bench"
-msgstr "O Apply já tinha patches, então o weave foi adicionado a eles. Recomece e abra-o novamente para jogar."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.weavePlay.cheats"
-msgstr "Este weave registra cheats. Escolha os que quiser e aplique-o para jogar."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.weavePlay.choose"
-msgstr "Este weave tem patches opcionais. Escolha-os e aplique-o para jogar."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.weavePlay.rom"
-msgstr "Adicione a ROM para a qual este weave foi feito para jogar."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.weavePlay.unsupported"
-msgstr "O Emulador não roda este sistema. Aplique o weave e baixe o resultado."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.weavePlay.waiting"
-msgstr "O jogo começa assim que o weave for aplicado."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.notePlayWeave"
-msgstr "Aplicar e jogar o resultado."

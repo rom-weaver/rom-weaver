@@ -98,4 +98,6 @@ const getFileInputAcceptAttributes = (environment = getNavigatorAcceptEnvironmen
   };
 };
 
-export { getFileInputAcceptAttributes };
+const isFileOnlyAccept = (accept: string | undefined) => accept === FILE_ONLY_ACCEPT;
+
+export { getFileInputAcceptAttributes, isFileOnlyAccept };

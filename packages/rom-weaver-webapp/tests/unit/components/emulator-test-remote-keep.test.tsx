@@ -10,8 +10,8 @@ const keepTestRom = vi.hoisted(() => vi.fn(async () => undefined));
 const remote = vi.hoisted(() => ({
   play: undefined as undefined | ((source: { file: File; dispose: () => Promise<void> }) => Promise<unknown>),
 }));
-vi.mock("../../../src/public/react/remote-library-panel.tsx", () => ({
-  RemoteLibraryPanel: ({ onPlay }: { onPlay: NonNullable<typeof remote.play> }) => {
+vi.mock("../../../src/public/react/remote-play-request-view.tsx", () => ({
+  RemotePlayRequest: ({ onPlay }: { onPlay: NonNullable<typeof remote.play> }) => {
     remote.play = onPlay;
     return null;
   },

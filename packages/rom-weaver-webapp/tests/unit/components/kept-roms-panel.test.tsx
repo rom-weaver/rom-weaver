@@ -81,6 +81,14 @@ it("releases playback scratch when starting the player is rejected", async () =>
   await waitFor(() => expect(dispose).toHaveBeenCalledOnce());
 });
 
+it("hides Play for kept files that no emulator core can play", async () => {
+  storage.listKeptRoms.mockResolvedValue([{ gameId, fileName: "game.cia", size: 1000, status: "ready" }]);
+  render(<KeptRomsPanel onPlay={vi.fn()} />);
+  await screen.findByText("game.cia");
+  expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Delete" })).toBeTruthy();
+});
+
 it("shows cleanup guidance for the worker's actual replay quota error", async () => {
   storage.readKeptRom.mockRejectedValueOnce(await createKeptRomQuotaError());
   render(<KeptRomsPanel onPlay={vi.fn()} />);

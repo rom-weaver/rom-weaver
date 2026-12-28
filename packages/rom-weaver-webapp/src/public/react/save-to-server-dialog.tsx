@@ -7,6 +7,7 @@ import {
   writeRemoteFile,
 } from "../../lib/remote/remote-directory.ts";
 import { RemoteFetchError } from "../../lib/remote/remote-file-fetch.ts";
+import { resetRemoteIndex } from "../../lib/remote/remote-index.ts";
 import {
   OPEN_SETTINGS_EVENT,
   REMOTE_SERVER_FIELD_ID,
@@ -156,6 +157,8 @@ const useSaveFolder = (server: RemoteServer | null, name: string, data: Blob) =>
       setListing(fresh);
       if (!holds(listing, name) && holds(fresh, name)) return;
       await writeRemoteFile(sourceOf(target), fresh.path, name, data, signal);
+      // A file list read for search before this write does not hold the new file.
+      resetRemoteIndex();
       rememberRemoteSaveFolder(target, fresh.path);
       if (!signal.aborted) setSavedTo(fresh.path);
     });

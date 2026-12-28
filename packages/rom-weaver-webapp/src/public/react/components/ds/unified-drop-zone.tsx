@@ -4,6 +4,7 @@ import { createLogger } from "../../../../lib/logging.ts";
 import { markDropReceived } from "../../../../lib/perf/op-perf-marks.ts";
 import type { MessageId } from "../../../../presentation/localization/catalog.ts";
 import { resolveAssetUrl } from "../../asset-url.ts";
+import { isFileOnlyAccept } from "../../file-input-accept.ts";
 import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "../../settings-context.tsx";
 import { useServerAddFiles } from "../../use-server-add-files.tsx";
 import { guideLink } from "../../workflow-guides.ts";
@@ -172,10 +173,18 @@ const UnifiedDropZone = ({
     }
     onFiles(files);
   };
+  const supportedAccept = supported?.length
+    ? supported
+        .flatMap((group) => group.extensions)
+        .map((extension) => (extension.startsWith(".") ? extension : `.${extension}`))
+        .join(",")
+    : undefined;
+  const serverAccept =
+    dropZoneProps.accept && !isFileOnlyAccept(dropZoneProps.accept) ? dropZoneProps.accept : supportedAccept;
   const server = useServerAddFiles(
     inputRef,
     {
-      accept: dropZoneProps.accept,
+      accept: serverAccept,
       multiple,
       onPick: (files) => {
         onDropStart?.();

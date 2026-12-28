@@ -25,6 +25,7 @@ import { Github } from "./shell-common.tsx";
 import type { NavEntry, NavGroup, NavSectionData, WorkflowEntryLink, WorkflowTab } from "./shell-nav.tsx";
 import { localizeNavLabels, MenuSheet, NAV_GROUP_TITLES, PhoneDock, SideNav, fullNameFor } from "./shell-nav.tsx";
 import { AccentTile, ProjectTiles, SettingsTile, ThemeTile } from "./menu-tools.tsx";
+import { requestRemoteChoice } from "../../lib/remote/remote-play-request.ts";
 import type { OfflineWarmupDisplayProgress, RuntimeState } from "./runtime-status.tsx";
 import {
   BuildTag,
@@ -293,6 +294,12 @@ const Masthead = ({
         break;
       case "identify":
         onIdentifyQuery?.(action.selection);
+        break;
+      case "server-file":
+        requestRemoteChoice(action.entry);
+        break;
+      case "server-search":
+        // Find runs this itself and stays open.
         break;
       case "settings":
         openSettingsAt(action.fieldId);

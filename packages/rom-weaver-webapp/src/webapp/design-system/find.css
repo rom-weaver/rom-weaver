@@ -106,7 +106,8 @@
   font-weight: 650;
   color: var(--ink-3);
 }
-.rw-app .find-kind.is-tool {
+.rw-app .find-kind.is-tool,
+.rw-app .find-kind.is-server {
   color: var(--thread-text);
 }
 .rw-app .find-label {
