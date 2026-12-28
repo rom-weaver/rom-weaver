@@ -46,13 +46,13 @@ test(
     // The core prints its speed line from a worker thread. The player repeats it on this page's
     // console, which the app log records.
     const perfLines = [];
-    const nativeInfo = console.info;
-    console.info = (...args) => {
+    const nativeDebug = console.debug;
+    console.debug = (...args) => {
       if (typeof args[0] === "string" && args[0].startsWith("[dolphin-perf]")) perfLines.push(args[0]);
-      nativeInfo.apply(console, args);
+      nativeDebug.apply(console, args);
     };
     onTestFinished(() => {
-      console.info = nativeInfo;
+      console.debug = nativeDebug;
     });
     // The pad shows by itself only on a touch screen.
     localStorage.setItem(PAD_PREFERENCES_KEY, JSON.stringify({ mode: "on" }));
