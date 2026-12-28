@@ -10,7 +10,7 @@ describe("emulator retention policy", () => {
 
   it("skips unsupported platforms and oversized outputs", () => {
     expect(shouldRetainEmulatorOutput({ fileName: "game.bin", platform: "Unknown platform", size: 1 })).toBe(false);
-    expect(shouldRetainEmulatorOutput({ fileName: "game.nes", platform: "Nintendo Wii", size: 1 })).toBe(false);
+    expect(shouldRetainEmulatorOutput({ fileName: "game.nes", platform: "Sega Dreamcast", size: 1 })).toBe(false);
     expect(shouldRetainEmulatorOutput({ fileName: "game.nes", size: MAX_BYTES + 1 })).toBe(false);
   });
 });

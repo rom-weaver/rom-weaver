@@ -57,8 +57,8 @@ describe("cores and the alpha tools setting", () => {
   });
 
   it.each([
-    [undefined, undefined],
-    ["false", undefined],
+    [undefined, "dolphin"],
+    ["false", "dolphin"],
     ["true", "dolphin"],
   ])("alpha tools %s: the core for a Wii disc is %s", (setting, core) => {
     stubAlphaTools(setting);
@@ -102,7 +102,7 @@ describe("getEmulatorJsCore", () => {
   });
 
   it("does not override a detected unsupported platform with the file extension", () => {
-    expect(getEmulatorJsCore("Nintendo Wii", "game.nes")).toBeUndefined();
+    expect(getEmulatorJsCore("Sega Dreamcast", "game.nes")).toBeUndefined();
   });
 
   it("routes a probed GameCube disc to the dolphin core, whatever its extension", () => {
@@ -110,8 +110,8 @@ describe("getEmulatorJsCore", () => {
     expect(getEmulatorJsCore("Nintendo GameCube", "game.rvz")).toBe("dolphin");
   });
 
-  it("refuses a Wii disc and never routes an unprobed .iso by extension", () => {
-    expect(getEmulatorJsCore("Nintendo Wii", "game.iso")).toBeUndefined();
+  it("plays a probed Wii disc and never routes an unprobed .iso by extension", () => {
+    expect(getEmulatorJsCore("Nintendo Wii", "game.iso")).toBe("dolphin");
     expect(isWiiPlatform("Nintendo Wii")).toBe(true);
     expect(isWiiPlatform("Nintendo GameCube")).toBe(false);
     expect(getEmulatorJsCore(undefined, "game.iso")).toBeUndefined();

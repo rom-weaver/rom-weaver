@@ -1838,7 +1838,7 @@ describe("apply workflow view - completed output actions", () => {
 
   it("names the unsupported platform on the disabled Test button", () => {
     const rom = romRow("game.nes");
-    rom.info.romType = { platform: "Nintendo Wii" };
+    rom.info.romType = { platform: "Sega Dreamcast" };
     const { container } = renderView({
       emulatorOutput: { fileName: "game.nes", getBlob: async () => new Blob(["rom"]), id: "output-1" },
       outputOverrides: { disabled: false, pendingDownloadFileName: "game.nes" },
@@ -1847,7 +1847,7 @@ describe("apply workflow view - completed output actions", () => {
     });
     const button = container.querySelector("#rom-weaver-button-test-emulator") as HTMLButtonElement;
     expect(button.disabled).toBe(true);
-    expect(button.textContent).toContain("Cannot test Nintendo Wii with EmulatorJS");
+    expect(button.textContent).toContain("Cannot test Sega Dreamcast with EmulatorJS");
     expect(button.querySelector(".play-core")).toBeNull();
   });
 

@@ -1132,27 +1132,6 @@ describe("EmulatorTestView", () => {
     expect(screen.queryByRole("heading", { name: "Play" })).toBeNull();
   });
 
-  it("tells the user a Wii disc is not supported instead of the generic no-core error", async () => {
-    stubObjectUrls();
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
-    loadRomMock.mockResolvedValue({
-      blob: new Blob(["disc"]),
-      checksum: "b".repeat(40),
-      fileName: "wii.rvz",
-      platform: "Nintendo Wii",
-    });
-
-    render(withSettings(<EmulatorTestView />));
-    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
-      target: { files: [new File(["disc"], "wii.rvz")] },
-    });
-
-    const alert = (await screen.findByRole("alert")).textContent;
-    expect(alert).toContain("Cannot play wii.rvz.");
-    expect(alert).toContain("Wii discs are not supported");
-    expect(getEmulatorSessionState().entries).toHaveLength(0);
-  });
-
   it("boots a GameCube disc with the system zip on a cross-origin isolated page", async () => {
     stubObjectUrls();
     vi.stubGlobal("crossOriginIsolated", true);
