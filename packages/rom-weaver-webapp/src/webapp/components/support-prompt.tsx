@@ -134,30 +134,28 @@ const SupportPrompt = () => {
       inert={!open}
       ref={ref}
     >
-      <div className="support-prompt-body">
-        <p className="support-prompt-text">
-          <span aria-hidden="true">🎉</span> <b>{localizer.message("ui.support.promptTitle")}</b>{" "}
-          <span className="support-prompt-detail-wide">{localizer.message("ui.support.promptDetail")} </span>
-          {localizer.message("ui.support.promptDetailShort")}
-        </p>
-        <div className="support-prompt-actions">
-          {PROMPT_OPTIONS.map((option, index) => (
-            <a
-              className={`btn slim support-prompt-${option.id}${index === 0 ? " primary" : ""}`}
-              href={option.href}
-              key={option.id}
-              onClick={() => finish(option.id)}
-              rel="noreferrer"
-              target="_blank"
-            >
-              <option.icon aria-hidden="true" />
-              {localizer.message(option.label)}
-            </a>
-          ))}
-          <button className="btn slim ghost support-prompt-never" onClick={() => finish("never")} type="button">
-            {localizer.message("ui.support.never")}
-          </button>
-        </div>
+      <p className="support-prompt-text">
+        <b>{localizer.message("ui.support.promptTitle")}</b>{" "}
+        <span className="support-prompt-detail-wide">{localizer.message("ui.support.promptDetail")} </span>
+        {localizer.message("ui.support.promptDetailShort")}
+      </p>
+      <div className="support-prompt-actions">
+        {PROMPT_OPTIONS.map((option, index) => (
+          <a
+            className={`btn slim support-prompt-${option.id}${index === 0 ? " primary" : ""}`}
+            href={option.href}
+            key={option.id}
+            onClick={() => finish(option.id)}
+            rel="noreferrer"
+            target="_blank"
+          >
+            <option.icon aria-hidden="true" />
+            {localizer.message(option.label)}
+          </a>
+        ))}
+        <button className="btn slim ghost support-prompt-never" onClick={() => finish("never")} type="button">
+          {localizer.message("ui.support.never")}
+        </button>
       </div>
       <BannerDismissButton label={localizer.message("ui.common.dismiss")} onDismiss={close} />
     </aside>
