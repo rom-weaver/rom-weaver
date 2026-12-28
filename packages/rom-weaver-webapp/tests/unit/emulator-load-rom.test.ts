@@ -895,10 +895,20 @@ describe("GameCube and Wii discs", () => {
     expect(workflowMocks.ingestRom).not.toHaveBeenCalled();
   });
 
-  it("hashes a PlayStation ISO as before", async () => {
-    workflowMocks.probeRom.mockResolvedValue({ entries: [], gameId: "SLUS00001", platform: "Sony PlayStation" });
-    await loadEmulatorRom(new Blob(["disc"]), "psx.iso");
-    expect(workflowMocks.ingestRom).toHaveBeenCalledOnce();
+  it("uses the unified direct-disc path for a PlayStation ISO without calling ingestRom", async () => {
+    workflowMocks.probeRom.mockResolvedValue({
+      discId: "8".repeat(40),
+      entries: [],
+      gameId: "SLUS00001",
+      platform: "Sony PlayStation",
+    });
+    await expect(loadEmulatorRom(new Blob(["disc"]), "psx.iso")).resolves.toMatchObject({
+      checksum: "8".repeat(40),
+      fileName: "psx.iso",
+      gameCode: "SLUS00001",
+      platform: "Sony PlayStation",
+    });
+    expect(workflowMocks.ingestRom).not.toHaveBeenCalled();
   });
 
   it("skips full-disc ingest for a PlayStation 2 ISO when alpha tools are on", async () => {
