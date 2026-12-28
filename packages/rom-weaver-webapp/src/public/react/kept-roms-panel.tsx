@@ -9,6 +9,7 @@ import {
 } from "../../storage/browser/kept-roms.ts";
 import { requestPersistentStorage } from "../../storage/browser/persistent-storage.ts";
 import { ConfirmDialog } from "./components/ds/modal.tsx";
+import { canPlay } from "./drop-choices.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 import { StorageFullRecovery } from "./storage-full-recovery.tsx";
 
@@ -149,7 +150,7 @@ const KeptRomsPanel = ({
                 </span>
               </div>
               <div className="emulator-save-actions">
-                {onPlay ? (
+                {onPlay && canPlay(rom.fileName) ? (
                   <button
                     className="btn slim ghost"
                     disabled={disabled || busy || rom.status !== "ready"}

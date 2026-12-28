@@ -1,6 +1,6 @@
 import type { MessageId } from "../../presentation/localization/catalog.ts";
 import { areAlphaToolsEnabled, getEmulatorJsCore } from "./components/emulatorjs.ts";
-import { isArchiveFileName } from "./file-classification.ts";
+import { isArchiveFileName, isRomFileName } from "./file-classification.ts";
 
 /**
  * What the drop chooser offers for one ROM, by name alone: every job that works for the file, the
@@ -28,9 +28,11 @@ const DISC_MARKER = /(?<![a-z0-9])dis[ck][ _-]*(\d+)/i;
 /** A `CD` marker. `CD32` and `CD 32X` name a platform, not a disc. */
 const CD_MARKER = /(?<![a-z0-9])cd[ _-]*(?!32(?!\d))(\d+)/i;
 
-/** Only a name that rules every core out hides the emulator; a disc or archive may still hold a game it plays. */
+/** Only a ROM or non-RAR archive that does not rule every core out can play in the emulator. */
 const canPlay = (name: string) =>
-  !!getEmulatorJsCore(undefined, name) || !(NO_CORE.test(name) || (NINTENDO_3DS.test(name) && !areAlphaToolsEnabled()));
+  !!getEmulatorJsCore(undefined, name) ||
+  ((isRomFileName(name) || (isArchiveFileName(name) && !/\.rar$/i.test(name))) &&
+    !(NO_CORE.test(name) || (NINTENDO_3DS.test(name) && !areAlphaToolsEnabled())));
 
 /** Whether the names are the numbered discs of one game: `Game (Disc 1).chd` and `Game (Disc 2).chd`. */
 const isDiscSet = (names: readonly string[]): boolean => {
