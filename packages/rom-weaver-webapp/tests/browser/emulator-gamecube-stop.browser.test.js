@@ -103,6 +103,24 @@ test("Stop on a GameCube game keeps its place, and Resume returns to it", async 
   // Stop again, then put a marked state where Stop stored its own, and come back to the game as after a reload.
   fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
   await expect.poll(stoppedView, { timeout: 60_000 }).not.toBeNull();
+  // Temporary: marks the eight longest zero runs, to say which a load brings back.
+  const runs = [];
+  for (let at = 0, start = 0; at < state.length - 8; at++) {
+    if (state[at] === 0) continue;
+    if (at - start > 4096) runs.push([start, at - start]);
+    start = at + 1;
+  }
+  runs.sort((a, b) => b[1] - a[1]);
+  const marks = runs.slice(0, 8).map(([at, length]) => at + Math.floor(length / 2));
+  const places = marks.map((at, index) => {
+    const own = new TextEncoder().encode(`mark-number-${index}!`);
+    state.set(own, at);
+    return own;
+  });
+  const kinds = [];
+  window.addEventListener("message", (event) => {
+    if (event.data?.source === "rom-weaver-emulator") kinds.push(event.data.kind);
+  });
   state.set(MARK, unusedMemory(state));
   unmount();
   await saveEmulatorStopState({
@@ -113,6 +131,12 @@ test("Stop on a GameCube game keeps its place, and Resume returns to it", async 
   });
   mountPlayer(rom);
   await resume();
+  await pause(20_000);
+  {
+    const after = await unpack(await currentPlayer().__romWeaverPackStopState().data);
+    const found = places.map((own, index) => `${runs[index][0]}+${runs[index][1]}:${indexOfBytes(after, own)}`);
+    console.log(`PROBE size=${state.length}/${after.length} up=${kinds.join(",")} found=${found.join(" ")}`);
+  }
   await expect
     .poll(
       async () => {
