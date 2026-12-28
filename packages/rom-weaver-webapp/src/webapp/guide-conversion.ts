@@ -36,10 +36,10 @@ const escapeExtension = (extension: string) => extension.replace(/[.*+?^${}()|[\
 /** A conversion guide: the picker and the drop take only the extensions its format converts. */
 const byExtension = (
   extensions: readonly string[],
-  guide: Pick<GuideConversion, "destination" | "labelId">,
+  guide: Pick<GuideConversion, "destination" | "labelId"> & { multiple?: boolean },
 ): GuideConversion => ({
   accept: extensions.map((extension) => `.${extension}`).join(","),
-  multiple: false,
+  multiple: guide.multiple ?? false,
   names: new RegExp(`\\.(?:${extensions.map(escapeExtension).join("|")})$`, "i"),
   destination: guide.destination,
   labelId: guide.labelId,
@@ -66,6 +66,14 @@ const GUIDE_CONVERSIONS: Record<string, GuideConversion> = {
     destination: "convert",
     labelId: "ui.docs.chooseCiaFile",
   }),
+  "docs/convert-cso-to-iso": byExtension(["cso", "ciso", "zso"], {
+    destination: "extract",
+    labelId: "ui.docs.chooseArchive",
+  }),
+  "docs/convert-ecm-to-bin": byExtension(["ecm"], {
+    destination: "extract",
+    labelId: "ui.docs.chooseArchive",
+  }),
   "docs/convert-rvz-to-iso": EXTRACT_DISC_GUIDE,
   "docs/convert-to-chd": {
     accept: ".iso,.cue,.bin",
@@ -82,11 +90,19 @@ const GUIDE_CONVERSIONS: Record<string, GuideConversion> = {
     destination: "compress",
     labelId: "ui.docs.chooseNintendo3dsFile",
   }),
+  "docs/convert-wbfs-to-iso": byExtension(["wbfs", "gcz", "wia", "ciso"], {
+    destination: "extract",
+    labelId: "ui.docs.chooseArchive",
+  }),
   "docs/extract-chd": EXTRACT_DISC_GUIDE,
   "docs/extract-files-browser": anyFile({
     destination: "extract",
     labelId: "ui.docs.chooseArchive",
     multiple: true,
+  }),
+  "docs/extract-pbp": byExtension(["pbp"], {
+    destination: "extract",
+    labelId: "ui.docs.chooseArchive",
   }),
   "docs/extract-z3ds": byExtension(Z3DS_DECOMPRESSION_INPUT_EXTENSIONS, {
     destination: "extract",
@@ -95,6 +111,16 @@ const GUIDE_CONVERSIONS: Record<string, GuideConversion> = {
   "docs/identify-roms-browser": anyFile({
     destination: "identify",
     labelId: "ui.docs.chooseRoms",
+    multiple: true,
+  }),
+  "docs/merge-bin-cue": byExtension(["cue", "bin"], {
+    destination: "convert",
+    labelId: "ui.docs.chooseDiscImage",
+    multiple: true,
+  }),
+  "docs/retroachievements-hash": anyFile({
+    destination: "checksum",
+    labelId: "ui.docs.chooseChecksumFiles",
     multiple: true,
   }),
   "docs/trim-roms-browser": anyFile({ destination: "trim", labelId: "ui.docs.chooseRomToTrim" }),

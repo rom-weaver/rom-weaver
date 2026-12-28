@@ -371,6 +371,12 @@ describe("planRoutedDrop", () => {
     expect((await planRoutedDrop([file("game.cci")], "convert", guideFilesFor(ciaGuide))).openView).not.toBe("convert");
   });
 
+  it("opens Extract for a PSP CSO named .ciso from the CSO guide", async () => {
+    const csoGuide = GUIDE_CONVERSIONS["docs/convert-cso-to-iso"];
+    expect(csoGuide?.destination).toBe("extract");
+    expect((await planRoutedDrop([file("game.ciso")], "extract", guideFilesFor(csoGuide))).openView).toBe("extract");
+  });
+
   it("keeps an ISO guide for Compress from taking a cue sheet", async () => {
     const rvz = guideFilesFor(GUIDE_CONVERSIONS["docs/convert-to-rvz"]);
     expect((await planRoutedDrop([file("game.iso")], "compress", rvz)).openView).toBe("compress");
