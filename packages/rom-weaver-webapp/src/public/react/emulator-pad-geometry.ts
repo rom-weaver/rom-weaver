@@ -104,7 +104,8 @@ const shoulderHeight = ({ shoulders }: PadSpec) => (shoulders.left.length || sho
 
 const placeBelow = (spec: PadSpec, { width, size = 1, leftHanded = false }: PadArea): PlacedPad => {
   const factor = Math.min(size, width / BELOW_MIN_WIDTH);
-  const span = width / factor;
+  // A hidden player has no width. The pad is placed again when it shows.
+  const span = width / (factor || 1);
   const top = shoulderHeight(spec);
   const [first, second] = clustersOf(spec, leftHanded);
   if (!(first && second)) return { band: 0, controls: [], gutter: 0 };
