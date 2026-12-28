@@ -848,6 +848,65 @@ describe("createEmulatorDocument", () => {
     expect(emulator.paused).toBe(false);
   });
 
+  it("stops the game's audio while it is hidden, and restarts it when it returns", async () => {
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.gba", "gba");
+    const source = document.indexOf('const source = "rom-weaver-emulator"');
+    const script = document.slice(document.lastIndexOf("(() => {", source), document.indexOf("})();", source) + 5);
+    let onMessage: ((event: { source: unknown; data: unknown }) => void) | undefined;
+    let onTap: (() => void) | undefined;
+    const parent = { postMessage: () => undefined };
+    const createAudio = () => {
+      const audio = {
+        resume: vi.fn(async () => undefined),
+        state: "running",
+        suspend: vi.fn(async () => {
+          audio.state = "suspended";
+        }),
+      };
+      return audio;
+    };
+    const audio = createAudio();
+    const interrupted = createAudio();
+    interrupted.state = "interrupted";
+    // A game the visitor paused makes no sound, but still holds the audio open.
+    const emulator = { pause: vi.fn(), paused: true, play: vi.fn() };
+    const window = {
+      __romWeaverAudioContexts: new Set([audio, interrupted]),
+      __romWeaverViewHidden: false,
+      EJS_emulator: undefined as typeof emulator | undefined,
+      addEventListener: (kind: string, listener: unknown) => {
+        if (kind === "message") onMessage = listener as typeof onMessage;
+        else onTap = listener as typeof onTap;
+      },
+      parent,
+    };
+    const visibility = (kind: string) =>
+      onMessage?.({ source: parent, data: { gameId: "game.gba", kind, source: "rom-weaver-emulator" } });
+
+    runInNewContext(script, { console, window });
+    // The game is still loading, so there is no emulator yet.
+    visibility("visibility-pause");
+    expect([audio.state, interrupted.state]).toEqual(["suspended", "suspended"]);
+
+    window.EJS_emulator = emulator;
+    visibility("visibility-resume");
+    expect(audio.resume).toHaveBeenCalledOnce();
+    expect(interrupted.resume).toHaveBeenCalledOnce();
+    expect(emulator.play).not.toHaveBeenCalled();
+
+    // Neither context reports running, so a tap asks again.
+    onTap?.();
+    expect(audio.resume).toHaveBeenCalledTimes(2);
+    visibility("visibility-pause");
+    onTap?.();
+    expect(audio.resume).toHaveBeenCalledTimes(2);
+
+    interrupted.state = "interrupted";
+    visibility("visibility-resume");
+    await vi.waitFor(() => expect(interrupted.resume).toHaveBeenCalledTimes(3));
+    expect(interrupted.suspend).toHaveBeenCalledTimes(2);
+  });
+
   /** The first script to hook `window.EJS_emulator`, which fixes EmulatorJS behaviors for every core. */
   const readPrepareScript = (gameName: string, core: string) => {
     const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", gameName, core);
