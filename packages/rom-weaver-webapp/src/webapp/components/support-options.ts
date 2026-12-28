@@ -21,7 +21,9 @@ const coffee: SupportOption = {
   note: "ui.support.kofiNote",
 };
 
+/** Options for the success prompt, in display order. The first option is primary. */
 const PROMPT_OPTIONS = [star, coffee];
+/** Options for the Support dialog, in display order. The first option is featured. */
 const SUPPORT_OPTIONS: readonly SupportOption[] = [
   coffee,
   {

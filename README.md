@@ -252,7 +252,7 @@ Start with the browser-first [documentation home](https://rom-weaver.com/docs) o
 
 ## Contributing and support
 
-If rom-weaver saved you time, a GitHub star helps others find it. [Buy me a coffee](https://ko-fi.com/brandonocasey) or [sponsor my work](https://github.com/sponsors/brandonocasey) to help me test patches and maintain format support.
+If rom-weaver saved you time, a GitHub star helps others find it. [Buy me a coffee](https://ko-fi.com/brandonocasey) or [sponsor my work](https://github.com/sponsors/brandonocasey). Both help me test patches and maintain format support.
 
 Publish patches? [Add an Apply button to your release](https://rom-weaver.com/docs/webapp-integration#add-an-apply-button) so players can load your patches in order. They supply their own ROM.
 
