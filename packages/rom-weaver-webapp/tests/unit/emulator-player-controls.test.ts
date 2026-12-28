@@ -255,6 +255,35 @@ describe("player controls frame script", () => {
     expect(getState).not.toHaveBeenCalled();
   });
 
+  it("reads the state from the core's memory when the core cannot say where it is", () => {
+    const player = startControls();
+    const ascii = (text: string) => Array.from(new TextEncoder().encode(text));
+    // One four byte "MEM " block, padded to eight, then "END ".
+    const state = [...ascii("RASTATE"), 1, ...ascii("MEM "), 4, 0, 0, 0, 5, 6, 7, 8, 0, 0, 0, 0].concat(
+      ascii("END "),
+      [0, 0, 0, 0],
+    );
+    const heap = new Uint8Array(128);
+    const _free = vi.fn((address: number) => heap.fill(0, address, address + 8));
+    Object.assign(player.gameManager, {
+      getState: () => {
+        throw new Error("no state");
+      },
+      Module: {
+        HEAPU8: heap,
+        UTF8ToString: () => "",
+        _free,
+        _save_state_info: () => {
+          heap.set(state, 8);
+          return 0;
+        },
+      },
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (let take = 0; take < 2; take++) expect(Array.from(player.stopState()?.data ?? [])).toEqual(state);
+    expect(_free).toHaveBeenLastCalledWith(8);
+  });
+
   it("turns slow motion on and off, and reports it", async () => {
     const player = startControls();
     await player.command("slow-motion", true);
