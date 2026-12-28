@@ -474,6 +474,8 @@ const gameFileScript = (gameName: string, core: string) =>
  * sent to the page. The loader imports EmulatorJS as a module, so the player it
  * puts on `window.EJS_emulator` is the only hook. The script MUST run before
  * the game file script, which chains to this setter, and before `loader.js`.
+ *
+ * The core's "[azahar-perf]" speed lines are repeated on the parent page's console, which the app log records.
  */
 const createReportCoreErrors = (gameId: string) => `
       (() => {
@@ -483,6 +485,11 @@ const createReportCoreErrors = (gameId: string) => `
         console.log = function () {
           const line = Array.prototype.map.call(arguments, String).join(' ');
           if (noise.test(line)) return;
+          if (line.startsWith('[azahar-perf]')) {
+            try {
+              window.parent.console.info(line);
+            } catch {}
+          }
           const found = !window.__romWeaverCoreError && line.match(failure);
           if (found) {
             window.__romWeaverCoreError = found[1].trim();
