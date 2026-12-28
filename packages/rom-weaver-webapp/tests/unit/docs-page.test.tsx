@@ -1130,6 +1130,19 @@ Fixture description.
     }
   });
 
+  it.each(["docs/extract-z3ds", "docs/es/extract-z3ds", "docs/pt-br/extract-z3ds", "docs/id/extract-z3ds"])(
+    "explains which 3DS files need conversion before the picker on %s",
+    (slug) => {
+      render(<DocsPage active slug={slug} />);
+      const article = screen.getByRole("article");
+      const intro = article.querySelector("p");
+      if (!intro) throw new Error(`Missing introduction on ${slug}`);
+      const picker = within(article).getByLabelText("Choose a Z3DS file");
+      expect(intro.querySelector('a[href="/docs/convert-cia-to-cci"]')).toBeTruthy();
+      expect(intro.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    },
+  );
+
   it("offers the sample files link right after the Apply link on the patching guide only", () => {
     const { rerender } = render(<DocsPage active slug="docs/apply-rom-patches" />);
     const links = [...document.querySelectorAll(".docs-tools a")];

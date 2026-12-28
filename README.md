@@ -9,6 +9,8 @@
   </a>
 </p>
 
+[CHD to ISO](https://rom-weaver.com/docs/extract-chd) · [RVZ to ISO](https://rom-weaver.com/docs/convert-rvz-to-iso) · [ISO to CHD](https://rom-weaver.com/docs/convert-to-chd)
+
 Your ROM workflow. One toolkit.
 
 An open-source ROM, cheat, patch, and save toolkit for desktop browsers, supported mobile browsers, and CLI.

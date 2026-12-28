@@ -1,6 +1,6 @@
 import "./design-system/docs-route.css";
 import { ArrowUpToLine, ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { DOC_PAGE_LOADERS, DOC_ROUTES } from "virtual:rom-weaver-docs";
 import { copyToClipboard } from "../lib/clipboard.ts";
 import { createLogger } from "../lib/logging.ts";
@@ -116,6 +116,23 @@ const DocsMarkdown = ({ html, id }: { html: string; id?: string }) => (
     dangerouslySetInnerHTML={{ __html: html }}
   />
 );
+
+const DocsArticleContent = ({ html, onFiles, slug }: ComponentProps<typeof DocsConvertPicker> & { html: string }) => {
+  const heading = html.indexOf("</h1>");
+  if (heading === -1) return <DocsMarkdown html={html} />;
+  const titleEnd = heading + "</h1>".length;
+  // The 3DS guide explains which files need decompression before offering the picker.
+  const toolsStart = slug === "docs/extract-z3ds" ? html.indexOf("</p>", titleEnd) + "</p>".length : titleEnd;
+  return (
+    <>
+      <DocsMarkdown html={html.slice(0, titleEnd)} id={DOCS_PAGE_TITLE_ID} />
+      {toolsStart > titleEnd ? <DocsMarkdown html={html.slice(titleEnd, toolsStart)} /> : null}
+      <DocsConvertPicker onFiles={onFiles} slug={slug} />
+      <DocsToolLinks slug={slug} />
+      <DocsMarkdown html={html.slice(toolsStart)} />
+    </>
+  );
+};
 
 const preloadDocsHtml = (slug?: string): Promise<void> => {
   const resolved = resolveDocsSlug(slug);
@@ -733,18 +750,7 @@ const DocsPage = ({
               data-markdown-source={route.source}
               data-page-turn={pageTurned ? "true" : undefined}
             >
-              {/* The compiled Markdown renderer emits one h1. Keep its inline
-                markup while placing crawlable tool links directly below it. */}
-              {html.includes("</h1>") ? (
-                <>
-                  <DocsMarkdown html={html.slice(0, html.indexOf("</h1>") + 5)} id={DOCS_PAGE_TITLE_ID} />
-                  <DocsConvertPicker onFiles={onConvertFiles} slug={route.slug} />
-                  <DocsToolLinks slug={route.englishSlug ?? route.slug} />
-                  <DocsMarkdown html={html.slice(html.indexOf("</h1>") + 5)} />
-                </>
-              ) : (
-                <DocsMarkdown html={html} />
-              )}
+              <DocsArticleContent html={html} onFiles={onConvertFiles} slug={route.englishSlug ?? route.slug} />
             </article>
           )}
           {hub ? <DocsFaqPreview /> : null}
