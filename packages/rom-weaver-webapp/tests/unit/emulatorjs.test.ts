@@ -504,7 +504,7 @@ describe("createEmulatorDocument", () => {
     expect(document).toContain("EJS_cacheConfig = { enabled: false }");
     expect(document).toContain("EJS_onSaveState");
     expect(document).toContain("EJS_onSaveSave");
-    expect(document).toContain("navigator.audioSession.type = 'ambient'");
+    expect(document).toContain("navigator.audioSession.type = 'playback'");
     expect(document).toContain("bridge.takePrepared");
     expect(document).toContain("romWeaverHasPreparedAudio");
     expect(document).toContain("EJS_ready");
@@ -860,11 +860,12 @@ describe("createEmulatorDocument", () => {
     const audio = createAudio();
     const interrupted = createAudio();
     interrupted.state = "interrupted";
+    // A game the visitor paused makes no sound, but still holds the audio open.
+    const emulator = { pause: vi.fn(), paused: true, play: vi.fn() };
     const window = {
       __romWeaverAudioContexts: new Set([audio, interrupted]),
       __romWeaverViewHidden: false,
-      // A game the visitor paused makes no sound, but still holds the audio open.
-      EJS_emulator: { pause: vi.fn(), paused: true, play: vi.fn() },
+      EJS_emulator: undefined as typeof emulator | undefined,
       addEventListener: (kind: string, listener: unknown) => {
         if (kind === "message") onMessage = listener as typeof onMessage;
         else onTap = listener as typeof onTap;
@@ -875,13 +876,15 @@ describe("createEmulatorDocument", () => {
       onMessage?.({ source: parent, data: { gameId: "game.gba", kind, source: "rom-weaver-emulator" } });
 
     runInNewContext(script, { console, window });
+    // The game is still loading, so there is no emulator yet.
     visibility("visibility-pause");
     expect([audio.state, interrupted.state]).toEqual(["suspended", "suspended"]);
 
+    window.EJS_emulator = emulator;
     visibility("visibility-resume");
     expect(audio.resume).toHaveBeenCalledOnce();
     expect(interrupted.resume).toHaveBeenCalledOnce();
-    expect(window.EJS_emulator.play).not.toHaveBeenCalled();
+    expect(emulator.play).not.toHaveBeenCalled();
 
     // Neither context reports running, so a tap asks again.
     onTap?.();

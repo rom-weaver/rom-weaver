@@ -65,13 +65,13 @@ describe("emulator audio context", () => {
     expect(bridge().hasPrepared("game-b")).toBe(false);
   });
 
-  it("uses the ambient audio session so iOS does not show the game as a media session", () => {
-    const audioSession = { type: "playback" };
+  it("uses the playback audio session so iOS silent mode does not mute the game", () => {
+    const audioSession = { type: "ambient" };
     Object.defineProperty(window.navigator, "audioSession", { configurable: true, value: audioSession });
 
     expect(prepareEmulatorAudioContext("game-a")).toBe(true);
 
-    expect(audioSession.type).toBe("ambient");
+    expect(audioSession.type).toBe("playback");
   });
 
   it("lends the prepared context to EmulatorJS and closes it with the game", () => {

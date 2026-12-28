@@ -870,7 +870,8 @@ ${SAVE_CHECK_SCRIPT}
         window.__romWeaverHiddenSaveWritten = false;
         window.__romWeaverViewHidden = false;
         const warnAudio = (error) => console.warn("Could not change the emulator audio", error);
-        // Pausing stops only the core's main loop. Its audio MUST stop too, or the phone keeps it open.
+        // Pausing stops only the core's main loop. Its audio MUST stop too: the "playback" session that keeps sound on
+        // in silent mode also makes running audio a media session, which WebKit drops once a script suspends it.
         const suspendAudio = () => {
           for (const context of window.__romWeaverAudioContexts || []) {
             if (context.state !== "closed" && context.state !== "suspended") context.suspend().catch(warnAudio);
@@ -897,8 +898,15 @@ ${SAVE_CHECK_SCRIPT}
         };
         window.addEventListener("message", (event) => {
           if (event.source !== window.parent || !event.data || event.data.source !== source || event.data.gameId !== gameId) return;
-          if (event.data.kind === "visibility-pause") window.__romWeaverViewHidden = true;
-          if (event.data.kind === "visibility-resume") window.__romWeaverViewHidden = false;
+          if (event.data.kind === "visibility-pause") {
+            window.__romWeaverViewHidden = true;
+            // Before the emulator exists too, because a game can be hidden while it loads.
+            suspendAudio();
+          }
+          if (event.data.kind === "visibility-resume") {
+            window.__romWeaverViewHidden = false;
+            resumeAudio();
+          }
           const emulator = window.EJS_emulator;
           if (!emulator) return;
           if (event.data.kind === "visibility-pause") {
@@ -920,7 +928,6 @@ ${SAVE_CHECK_SCRIPT}
           }
           if (event.data.kind === "visibility-resume") {
             window.__romWeaverHiddenSaveWritten = false;
-            resumeAudio();
             if (window.__romWeaverVisibilityPaused && typeof emulator.play === "function") emulator.play();
             window.__romWeaverVisibilityPaused = false;
             return;
@@ -1403,8 +1410,7 @@ const createEmulatorDocument = (
     <div id="game"></div>
     <script>
       try {
-        // "playback" would make the game a media session on the lock screen. See configureAmbientAudioSession.
-        if (navigator.audioSession) navigator.audioSession.type = 'ambient';
+        if (navigator.audioSession) navigator.audioSession.type = 'playback';
       } catch (error) {
         console.warn('Could not configure the EmulatorJS audio session', error);
       }

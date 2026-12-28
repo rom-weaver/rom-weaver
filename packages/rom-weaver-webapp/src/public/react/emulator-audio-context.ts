@@ -64,14 +64,13 @@ const getAudioContextConstructor = (windowObject: Window): AudioContextConstruct
   return audioWindow.AudioContext || audioWindow.webkitAudioContext || null;
 };
 
-const configureAmbientAudioSession = (navigatorObject: Navigator) => {
+const configurePlaybackAudioSession = (navigatorObject: Navigator) => {
   try {
     const audioSession = (navigatorObject as NavigatorWithAudioSession).audioSession;
-    if (!audioSession || audioSession.type === "ambient") return;
-    // WebKit shows a "playback" session with Web Audio as Now Playing on the lock screen and in Control Center,
-    // and keeps it running in the background. A game MUST NOT do that, so silent mode mutes it.
-    // https://bugs.webkit.org/show_bug.cgi?id=261554
-    audioSession.type = "ambient";
+    if (!audioSession || audioSession.type === "playback") return;
+    // WebKit defaults Web Audio to ambient, which silent mode mutes. Emulator audio MUST use playback.
+    // https://bugs.webkit.org/show_bug.cgi?id=237322
+    audioSession.type = "playback";
     logger.trace("Configured the iOS audio session for EmulatorJS playback");
   } catch (error) {
     logger.warn("Emulator audio session configuration failed", {
@@ -135,7 +134,7 @@ const reusePendingContext = (gameName: string | undefined): boolean => {
 
 const prepareEmulatorAudioContext = (gameName?: string): boolean => {
   if (typeof window === "undefined" || !isAppleMobileRuntime(window)) return false;
-  configureAmbientAudioSession(window.navigator);
+  configurePlaybackAudioSession(window.navigator);
 
   if ((gameName && resumeActiveContext(gameName)) || reusePendingContext(gameName)) return true;
 
