@@ -72,7 +72,7 @@ On a touch screen, a Nintendo 3DS game has a circle pad above the D-pad, a C-sti
 | Circle pad | T, F, G, H |
 | C-stick | I, J, K, L |
 
-PlayStation 2 games run on the bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) BIOS and share one memory card, as on the console. The card is kept with your other emulator saves. Save states are not available for PlayStation 2.
+PlayStation 2 games run on the bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) BIOS and share one memory card, as on the console. The card is kept with your other emulator saves. Save states, fast forward, slow motion, and rewind are not available for PlayStation 2.
 
 Saturn games run on the bundled [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios) BIOS. Earlier versions of rom-weaver used the emulator's built-in BIOS emulation instead, so a save state made with one of them may not resume correctly.
 

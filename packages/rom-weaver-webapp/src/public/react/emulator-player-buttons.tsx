@@ -111,25 +111,29 @@ const playButtons = (state: BarState, actions: BarActions, localizer: Localizer)
       priority: 10,
     },
     mainButton(state, actions, localizer),
-    {
-      caption: slow ? speedCaption(player.slowMotionRatio, localizer) : localizer.message("ui.player.bar.slow"),
-      icon: StepForward,
-      id: "slow",
-      label: localizer.message("ui.player.slowMotion"),
-      onClick: actions.slowMotion,
-      pressed: slow,
-      priority: 11,
-    },
-    {
-      caption: fast ? speedCaption(player.fastForwardRatio, localizer) : localizer.message("ui.player.bar.fast"),
-      icon: FastForward,
-      id: "fast",
-      label: localizer.message("ui.player.fastForward"),
-      onClick: actions.fastForward,
-      pressed: fast,
-      priority: 6,
-    },
   ];
+  if (player?.canChangeSpeed !== false) {
+    buttons.push(
+      {
+        caption: slow ? speedCaption(player.slowMotionRatio, localizer) : localizer.message("ui.player.bar.slow"),
+        icon: StepForward,
+        id: "slow",
+        label: localizer.message("ui.player.slowMotion"),
+        onClick: actions.slowMotion,
+        pressed: slow,
+        priority: 11,
+      },
+      {
+        caption: fast ? speedCaption(player.fastForwardRatio, localizer) : localizer.message("ui.player.bar.fast"),
+        icon: FastForward,
+        id: "fast",
+        label: localizer.message("ui.player.fastForward"),
+        onClick: actions.fastForward,
+        pressed: fast,
+        priority: 6,
+      },
+    );
+  }
   if (player?.rewind) {
     buttons.push({
       caption: localizer.message("ui.player.bar.rewind"),

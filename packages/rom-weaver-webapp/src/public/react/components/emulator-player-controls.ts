@@ -15,6 +15,8 @@ type EmulatorPlayerState = {
   slowMotion: boolean;
   slowMotionRatio: string;
   canSaveState: boolean;
+  /** The core has fast forward, slow motion and rewind. */
+  canChangeSpeed: boolean;
   disc: number;
   discCount: number;
   rewind: boolean;
@@ -155,6 +157,11 @@ ${PLAYER_MENU_SCRIPT}
             slowMotion: !!emulator.isSlowMotion,
             slowMotionRatio: String(emulator.getSettingValue("sm-ratio") || "3.0"),
             canSaveState: manager.supportsStates(),
+            // A core without these features hides EmulatorJS's settings for them. Not `.includes`, which names rows.
+            canChangeSpeed: !Array.prototype.includes.call(
+              (emulator.config && emulator.config.hideSettings) || [],
+              "fastForward",
+            ),
             disc: discCount > 1 ? manager.getCurrentDisk() : 0,
             discCount: discCount > 1 ? discCount : 1,
             rewind: !!emulator.rewindEnabled,

@@ -119,6 +119,14 @@ describe("player controls frame script", () => {
     expect(player.posted.at(-1)).toMatchObject({ state: { disc: 1 } });
   });
 
+  it("says that a core has no speed controls when it hides the fast forward setting", async () => {
+    const player = startControls();
+    expect(player.posted[0]).toMatchObject({ state: { canChangeSpeed: true } });
+    Object.assign(player.emulator, { config: { hideSettings: ["fastForward"] } });
+    await player.command("menu-data");
+    expect(player.posted.at(-1)).toMatchObject({ state: { canChangeSpeed: false } });
+  });
+
   it("ignores commands that do not come from the app page", async () => {
     const player = startControls();
     await player.send({ command: "pause", kind: "player-command" }, {});

@@ -94,6 +94,21 @@ describe("player menu frame script", () => {
     expect(player.createElement("div").dataset.ejsSetting).toBeUndefined();
   });
 
+  it("keeps naming rows after a core replaces the list of hidden settings", () => {
+    const player = {
+      config: { hideSettings: ["webgl2Enabled"] },
+      createElement: (type: string) => document.createElement(type),
+    };
+    const frame: { EJS_emulator?: typeof player } = {};
+    runInNewContext(TAG_PLAYER_SETTINGS, { window: frame });
+    frame.EJS_emulator = player;
+    // The PS2 core does this as it starts.
+    player.config.hideSettings = [...player.config.hideSettings, "vsync"];
+    const build = (name: string) => (player.config.hideSettings.includes(name) ? null : player.createElement("div"));
+    expect(build("fps")?.dataset.ejsSetting).toBe("fps");
+    expect(build("vsync")).toBeNull();
+  });
+
   it("reads a setting whose category has the same name, and picks an option by pressing it", () => {
     const { menu, settingsMenu } = startMenu();
     expect(menu.read().sections).toEqual([
