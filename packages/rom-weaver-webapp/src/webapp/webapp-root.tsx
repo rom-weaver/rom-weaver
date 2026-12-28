@@ -1,4 +1,5 @@
 import { setTestOriginalHandler } from "../public/react/test-original.ts";
+import { isLocalFolderSupported } from "../storage/browser/local-folder-support.ts";
 import { getSoftNavigationUrl } from "./soft-navigation.ts";
 import { discardShellSelections } from "./shell-click-replay.ts";
 import { trackSelectionDelivery } from "../lib/input/selection-delivery.ts";
@@ -1255,6 +1256,22 @@ function WebappRoot({
   }, [state.currentView]);
   useEffect(() => releaseLargeEntriesOnRunStart(), []);
   useEffect(() => releaseLargeEntriesOnLargeInput(() => currentViewRef.current === "test"), []);
+  useEffect(() => {
+    if (!isLocalFolderSupported()) return undefined;
+    let cancelled = false;
+    let stop: (() => void) | undefined;
+    void import("../storage/browser/local-folder-save-sync.ts")
+      .then(({ ensureLocalFolderSaveSyncStarted }) => {
+        if (!cancelled) stop = ensureLocalFolderSaveSyncStarted();
+      })
+      .catch((error: unknown) => {
+        logger.warn("could not start local folder save sync", { error: String(error) });
+      });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, []);
   const isViewMounted = (view: WebappView) => state.currentView === view || visitedViews.includes(view);
   const openIdentifyLookup = useCallback(
     (selection: RomLookupSelection) => {

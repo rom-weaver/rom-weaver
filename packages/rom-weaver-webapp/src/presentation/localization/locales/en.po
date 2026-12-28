@@ -725,6 +725,11 @@ msgstr "{stored}, should be {expected}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.betaNotice.summary"
+msgstr "{system} support is in beta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.identified"
 msgstr "{title}: {platform}"
 
@@ -1055,6 +1060,11 @@ msgstr "Accent"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.permissionExpired"
+msgstr "Access to the folder expired. Reconnect folder and try again."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.addCheckLabel"
 msgstr "Add"
 
@@ -1300,6 +1310,11 @@ msgstr "Adds a link such as “Patch a practice ROM” below empty drop zones. I
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.alphaToolsHelp"
+msgstr "Adds an unfinished feature: saving to a WebDAV server. It may not work."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.detailedSummary"
 msgstr "Adds Files, Identify and disc-sheet drawers, plus timings."
 
@@ -1307,11 +1322,6 @@ msgstr "Adds Files, Identify and disc-sheet drawers, plus timings."
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.suggestion.detailedView"
 msgstr "Adds Files, Identify, and disc-sheet drawers to every file card, plus timings. Same as the Simple/Detailed switch."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "settings.alphaToolsHelp"
-msgstr "Adds an unfinished feature: saving to a WebDAV server. It may not work."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2085,6 +2095,11 @@ msgstr "Change a save's file format or size, and join or split Nintendo 64 saves
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.change"
+msgstr "Change folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.changeGameConfirm"
 msgstr "Change game"
 
@@ -2092,6 +2107,11 @@ msgstr "Change game"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteEditSave"
 msgstr "Change names, money, items, and more."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.savesChange"
+msgstr "Change saves folder"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2555,8 +2575,18 @@ msgstr "Choose ROM and test"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.mount"
+msgstr "Choose ROMs folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.chooseRoms"
 msgstr "Choose ROMs or archives"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.savesChoose"
+msgstr "Choose saves folder"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2657,6 +2687,11 @@ msgstr "Clear and start over"
 #: src/presentation/localization/messages.ts
 msgid "ui.confirm.resetTitle"
 msgstr "Clear everything?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.searchClear"
+msgstr "Clear search"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3655,6 +3690,11 @@ msgstr "Discard your edits?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.savesDisconnect"
+msgstr "Disconnect saves folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.discs"
 msgstr "Discs"
 
@@ -4612,6 +4652,11 @@ msgstr "Folders that could not be read: {count}"
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.local"
 msgstr "For NFS, select the hif_*.nfs parts and htk.bin together. For a split WBFS, select the .wbfs and every .wbf1, .wbf2, ... part together."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.forget"
+msgstr "Forget folder"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5590,6 +5635,11 @@ msgstr "Loading…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.title"
+msgstr "Local folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.setting.lockMouse"
 msgstr "Lock the mouse to the game"
 
@@ -6190,6 +6240,11 @@ msgstr "No offline files are cached."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.empty"
+msgstr "No playable ROMs found in this folder."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.noMatch"
 msgstr "No properties match this search."
 
@@ -6207,6 +6262,11 @@ msgstr "No ROM is loaded in the Emulator. You choose one next."
 #: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.empty"
 msgstr "No ROMs are kept on this device."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.searchEmpty"
+msgstr "No ROMs match your search."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6475,6 +6535,11 @@ msgstr "Only patch ROMs whose checksum matches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.truncatedFiles"
+msgstr "Only the first {count} playable files are listed."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.close.held"
 msgstr "Only this page holds your place. Closing the game loses it."
 
@@ -6642,6 +6707,11 @@ msgstr "Optional ROM databases"
 #: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.cheats.title"
 msgstr "Optional: build from patches & cheats"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.savesDescription"
+msgstr "Optionally sync in-game saves and save states with a saves subfolder on this device."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7090,6 +7160,11 @@ msgstr "PDS patches and HDIFF19 directory patches are not supported."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.permissionDenied"
+msgstr "Permission was not granted. Select Reconnect and try again."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.persistence.granted"
 msgstr "Persistent storage granted. Export saves for a separate backup."
 
@@ -7155,6 +7230,11 @@ msgstr "Platform candidates"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.play"
+msgstr "Play"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.play"
 msgstr "Play"
 
@@ -7217,6 +7297,11 @@ msgstr "Play or pause"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.toolTest"
 msgstr "Play ROMs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.description"
+msgstr "Play ROMs from a folder on this device without copying them into browser storage."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7635,6 +7720,11 @@ msgstr "Reading files…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.indexing"
+msgstr "Reading folder…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.readingFolder"
 msgstr "Reading folder…"
 
@@ -7710,6 +7800,16 @@ msgstr "Ready, not checked"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.reconnect"
+msgstr "Reconnect folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.reconnectSaves"
+msgstr "Reconnect saves folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.bar.record"
 msgstr "Record"
 
@@ -7737,6 +7837,11 @@ msgstr "Refresh"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.refresh"
 msgstr "Refresh emulator saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.refresh"
+msgstr "Refresh folder"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8320,6 +8425,11 @@ msgstr "ROMs and files"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.romsFolder"
+msgstr "ROMs folder: {name}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.description"
 msgstr "ROMs you play are kept only while “Keep tested ROMs on this device” is on, except ones from your server, which are always kept. Turning it off keeps existing files."
 
@@ -8585,6 +8695,11 @@ msgstr "Saves a state by itself"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.savesFolder"
+msgstr "Saves folder: {name}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.setting.savesKept"
 msgstr "Saves to keep"
 
@@ -8710,6 +8825,11 @@ msgstr "Search games"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.search"
+msgstr "Search this folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.searchRead"
 msgstr "Search your server"
 
@@ -8782,6 +8902,16 @@ msgstr "Select all"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.needRom"
 msgstr "Select an original ROM whose system supports cheat codes."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.permissionNeeded"
+msgstr "Select Reconnect folder to allow access to this folder again."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.savesPermissionNeeded"
+msgstr "Select Reconnect saves folder to resume syncing saves to disk."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8960,6 +9090,11 @@ msgstr "Show keys on the pad"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.showMore"
+msgstr "Show more"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.onboardingEnabled"
 msgstr "Show practice-run links"
 
@@ -9047,6 +9182,11 @@ msgstr "Small"
 #: src/presentation/localization/messages.ts
 msgid "ui.disc.dreamcastWarning"
 msgstr "Some Dreamcast emulators may only load a GDI with one file per track. Turn Split on for that."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.betaNotice.detail"
+msgstr "Some games may run slowly or not work."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9275,6 +9415,11 @@ msgstr "Strip patches the headerless bytes when the patch was made for a ROM wit
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.truncatedDepth"
+msgstr "Subfolders deeper than {depth} levels are not listed."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.suggestChanges"
 msgstr "Suggest changes on GitHub"
 
@@ -9367,6 +9512,16 @@ msgstr "Switch to Simple to go back to one drawer per file. Your choice is saved
 #: src/presentation/localization/messages.ts
 msgid "ui.related.hintTool"
 msgstr "Switches tab"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.syncNow"
+msgstr "Sync now"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.savesSync"
+msgstr "Sync saves with this folder"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9492,6 +9647,11 @@ msgstr "That file is no longer available. Add it again."
 #: src/presentation/localization/messages.ts
 msgid "error.SOURCE_NOT_FOUND"
 msgstr "That file is no longer available. Add it again."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.missingFile"
+msgstr "That file is no longer in the folder. Refresh the list and try again."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9995,16 +10155,6 @@ msgstr "These choices are not saved. Change your defaults in Settings."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.betaNotice.summary"
-msgstr "{system} support is in beta"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.betaNotice.detail"
-msgstr "Some games may run slowly or not work."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.player.coreIntro"
 msgstr "These come from the core that runs the game, in its own words. Another system shows a different list."
 
@@ -10112,6 +10262,11 @@ msgstr "This is the expected ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.original.body"
 msgstr "This is the unchanged game. The patch you make records every byte that differs from it."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.unreadable"
+msgstr "This local folder record can't be read by this app version."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10417,6 +10572,11 @@ msgstr "Turn all on"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.toggleCheat"
 msgstr "Turn cheats on and off"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.syncStorageOff"
+msgstr "Turn on Store emulator saves on this device to sync saves."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

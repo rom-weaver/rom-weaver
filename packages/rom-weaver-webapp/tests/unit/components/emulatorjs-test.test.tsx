@@ -84,6 +84,40 @@ const keptRomMocks = vi.hoisted(() => ({
 }));
 vi.mock("../../../src/storage/browser/kept-roms.ts", () => keptRomMocks);
 
+const localFolderSupportMock = vi.hoisted(() => ({ isLocalFolderSupported: vi.fn(() => false) }));
+vi.mock("../../../src/storage/browser/local-folder-support.ts", () => localFolderSupportMock);
+
+const localFolderStoreMock = vi.hoisted(() => ({
+  clearLocalFolderSavesHandle: vi.fn(),
+  forgetLocalFolderMount: vi.fn(),
+  isSameDirectoryHandle: vi.fn(),
+  LOCAL_FOLDER_CHANGED_EVENT: "rom-weaver-local-folder-changed",
+  pickLocalRomsDirectory: vi.fn(),
+  pickLocalSavesDirectory: vi.fn(),
+  readLocalFolderMountStatus: vi.fn(),
+  reconnectLocalFolder: vi.fn(),
+  reconnectLocalSavesFolder: vi.fn(),
+  setLocalFolderSavesSyncEnabled: vi.fn(),
+}));
+vi.mock("../../../src/storage/browser/local-folder-store.ts", () => localFolderStoreMock);
+
+const localFolderIndexMock = vi.hoisted(() => ({
+  indexLocalFolderRoms: vi.fn(),
+  MAX_LOCAL_FOLDER_DEPTH: 6,
+  MAX_LOCAL_FOLDER_FILES: 10_000,
+  searchLocalFolderEntries: vi.fn((entries: unknown[]) => [...entries]),
+}));
+vi.mock("../../../src/storage/browser/local-folder-index.ts", () => localFolderIndexMock);
+
+const localFolderSaveSyncMock = vi.hoisted(() => ({
+  clearLocalFolderSyncNotice: vi.fn(),
+  reconcileLocalFolderSavesOnLaunch: vi.fn(),
+  readLocalFolderSyncNotice: vi.fn(() => null),
+  subscribeLocalFolderSyncNotice: vi.fn(() => () => undefined),
+  syncAllMappedLocalFolderSaves: vi.fn(),
+}));
+vi.mock("../../../src/storage/browser/local-folder-save-sync.ts", () => localFolderSaveSyncMock);
+
 const NativeURL = URL;
 const fdsDisk = new Blob(["\x01*NINTENDO-HVC*"]);
 
@@ -123,6 +157,20 @@ beforeEach(() => {
   keptRomMocks.listKeptRoms.mockResolvedValue([]);
   keptRomMocks.keepTestRom.mockReset().mockResolvedValue(undefined);
   keptRomMocks.readKeptRom.mockReset();
+  localFolderSupportMock.isLocalFolderSupported.mockReturnValue(false);
+  localFolderStoreMock.readLocalFolderMountStatus.mockReset().mockResolvedValue({ kind: "none" });
+  localFolderIndexMock.indexLocalFolderRoms.mockReset().mockResolvedValue({
+    entries: [],
+    truncatedByDepth: false,
+    truncatedByFiles: false,
+  });
+  localFolderSaveSyncMock.reconcileLocalFolderSavesOnLaunch.mockReset().mockResolvedValue({ status: "synced" });
+  localFolderSaveSyncMock.syncAllMappedLocalFolderSaves
+    .mockReset()
+    .mockResolvedValue({ conflictFiles: [], status: "synced", syncedCount: 0 });
+  localFolderSaveSyncMock.clearLocalFolderSyncNotice.mockReset();
+  localFolderSaveSyncMock.readLocalFolderSyncNotice.mockReset().mockReturnValue(null);
+  localFolderSaveSyncMock.subscribeLocalFolderSyncNotice.mockReset().mockReturnValue(() => undefined);
   pendingSaveMocks.readPendingTestSave.mockResolvedValue(undefined);
   pendingSaveMocks.clearPendingTestSave.mockResolvedValue(undefined);
   pendingSaveMocks.loadDroppedSram.mockResolvedValue("stored");
@@ -1893,6 +1941,120 @@ describe("keeping tested ROMs", () => {
       ),
     );
     expect(keptRomMocks.keepTestRom).not.toHaveBeenCalled();
+  });
+});
+
+describe("local folder launches", () => {
+  const enableLocalFolder = async () => {
+    localFolderSupportMock.isLocalFolderSupported.mockReturnValue(true);
+    const file = new File(["ROM"], "game.nes");
+    const entry = {
+      folder: "",
+      handle: { getFile: vi.fn(async () => file) } as unknown as FileSystemFileHandle,
+      name: "game.nes",
+      relativePath: "game.nes",
+      stemCollision: false,
+    };
+    localFolderStoreMock.readLocalFolderMountStatus.mockResolvedValue({
+      kind: "mounted",
+      mount: {
+        version: 1,
+        romsHandle: { kind: "directory", name: "roms" } as unknown as FileSystemDirectoryHandle,
+        romsFolderName: "ROMs",
+        savesSyncEnabled: false,
+        updatedAt: 1,
+      },
+      romsPermission: "granted",
+      savesPermission: null,
+    });
+    localFolderIndexMock.indexLocalFolderRoms.mockResolvedValue({
+      entries: [entry],
+      truncatedByDepth: false,
+      truncatedByFiles: false,
+    });
+    return { entry, file };
+  };
+
+  const clickLocalFolderPlay = async () => {
+    const heading = await screen.findByRole("heading", { name: "Local folder" });
+    const panel = heading.closest("section") as HTMLElement;
+    fireEvent.click(await within(panel).findByRole("button", { name: "Play" }));
+  };
+
+  it("plays a local-folder ROM without keeping it even when kept ROMs are enabled", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    const { file } = await enableLocalFolder();
+    render(
+      <RomWeaverSettingsProvider settings={{ keepTestedRomsEnabled: true }}>
+        <EmulatorTestView />
+      </RomWeaverSettingsProvider>,
+    );
+
+    await clickLocalFolderPlay();
+    await waitFor(() => expect(document.querySelector("iframe")).toBeTruthy());
+    expect(loadRomMock).toHaveBeenCalledWith(file, "game.nes", expect.anything());
+    await act(() =>
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          source: document.querySelector("iframe")?.contentWindow,
+          data: { source: "rom-weaver-emulator", gameId: "b".repeat(40), kind: "game-started" },
+        }),
+      ),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(keptRomMocks.keepTestRom).not.toHaveBeenCalled();
+  });
+
+  it("reconciles local-folder saves before dropped-save handling and player mount", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    await enableLocalFolder();
+    const order: string[] = [];
+    loadRomMock.mockImplementationOnce(async (blob: Blob, fileName: string) => {
+      order.push("load");
+      return { blob, checksum: "b".repeat(40), fileName };
+    });
+    pendingSaveMocks.readPendingTestSave.mockResolvedValue({
+      bytes: new Uint8Array([9]),
+      fileName: "save.srm",
+      updatedAt: 1,
+    });
+    pendingSaveMocks.loadDroppedSram.mockImplementation(async () => {
+      order.push("dropped-save");
+      expect(document.querySelector("iframe")).toBeNull();
+      return "stored";
+    });
+    localFolderSaveSyncMock.reconcileLocalFolderSavesOnLaunch.mockImplementation(async (input: unknown) => {
+      order.push("reconcile");
+      expect(document.querySelector("iframe")).toBeNull();
+      expect(input).toEqual({
+        core: "nes",
+        fileName: "game.nes",
+        relativePath: "game.nes",
+        saveId: "b".repeat(40),
+        stemCollision: false,
+      });
+      return { status: "synced" };
+    });
+    render(withSettings(<EmulatorTestView />));
+
+    await clickLocalFolderPlay();
+    await waitFor(() => expect(document.querySelector("iframe")).toBeTruthy());
+    expect(order).toEqual(["load", "reconcile", "dropped-save"]);
+  });
+
+  it("renders no local-folder panel when directory picking is unsupported", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    render(withSettings(<EmulatorTestView />));
+
+    expect(screen.queryByRole("heading", { name: "Local folder" })).toBeNull();
+    expect(await screen.findByLabelText(/Drop or click to add a ROM or archive/)).toBeTruthy();
+    expect(localFolderStoreMock.readLocalFolderMountStatus).not.toHaveBeenCalled();
+    expect(localFolderIndexMock.indexLocalFolderRoms).not.toHaveBeenCalled();
   });
 });
 

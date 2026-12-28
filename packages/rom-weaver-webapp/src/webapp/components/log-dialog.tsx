@@ -57,6 +57,7 @@ import { setAdvancedSettings, useAdvancedSettings } from "../advanced-settings.t
 import { ADVANCED_SETTINGS_FIELDS, SETTINGS_FIELD_ID_TO_KEY } from "../settings/settings-state.ts";
 import { EmulatorSavesPanel, type EmulatorSaveImportRequest } from "./emulator-saves-panel.tsx";
 import { KeptRomsPanel } from "../../public/react/kept-roms-panel.tsx";
+import { LocalFolderPanel } from "../../public/react/local-folder-panel.tsx";
 import {
   describeWarmupUnit,
   installingRuntimeLabel,
@@ -1453,6 +1454,7 @@ const LogsStoragePanel = ({
       <div aria-labelledby="logtab-storage" className="dlg-body storage-body" id="logpanel-storage" role="tabpanel">
         <EmulatorSavesPanel active importRequest={emulatorSaveImport} onImportStarted={onEmulatorSaveImportStarted} />
         <KeptRomsPanel />
+        <LocalFolderPanel compact />
       </div>
     );
   }
@@ -1462,6 +1464,7 @@ const LogsStoragePanel = ({
         <div className="storage-saves">
           <EmulatorSavesPanel active importRequest={emulatorSaveImport} onImportStarted={onEmulatorSaveImportStarted} />
           <KeptRomsPanel />
+          <LocalFolderPanel compact />
         </div>
       ) : null}
       <div className="dlg-subhead">
