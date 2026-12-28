@@ -90,8 +90,24 @@ test("Stop on a GameCube game keeps its place, and Resume returns to it", async 
   expect(new TextDecoder().decode(state.subarray(0, 7))).toBe("RASTATE");
 
   fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
+  const kinds = [];
+  window.addEventListener("message", (event) => {
+    if (event.data?.source === "rom-weaver-emulator") kinds.push(`${event.data.kind}${event.data.resume ? "+r" : ""}`);
+  });
   await resume();
-  await expect.poll(() => currentPlayer()?.__romWeaverCanStop(), { timeout: 60_000 }).toBe(true);
+  const frame = currentPlayer();
+  const sent = [];
+  frame.addEventListener("message", (event) => {
+    sent.push(`${event.data?.kind}:${event.data?.resume ?? ""}:${event.data?.data?.byteLength ?? "-"}`);
+  });
+  for (let tick = 0; tick < 6; tick++) {
+    const manager = frame.EJS_emulator.gameManager;
+    console.log(
+      `PROBE t${tick} frame=${manager.getFrameNum()} canStop=${frame.__romWeaverCanStop()} file=${manager.FS.analyzePath("/game.state").exists} up=[${kinds.join(",")}] down=[${sent.join(",")}]`,
+    );
+    await pause(5000);
+  }
+  await expect.poll(() => currentPlayer()?.__romWeaverCanStop(), { timeout: 30_000 }).toBe(true);
 
   // Stop again, then put a marked state where Stop stored its own, and come back to the game as after a reload.
   fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
