@@ -546,6 +546,46 @@ describe("ChangelogPanel embedded data", () => {
     expect(container.querySelector(".changelog-note button")).toBeNull();
   });
 
+  it("adds the pending-update section only once the refresh has fetched the incoming changelog", async () => {
+    setEmbeddedChangelog(embedded);
+    let resolveFetch: (value: unknown) => void = () => undefined;
+    const fetchMock = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = render(withSettings(<UpdatingPanel />));
+
+    expect(within(container).getByText("Embedded change")).toBeTruthy();
+    expect(container.querySelector(".changelog-update")).toBeNull();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      resolveFetch({
+        json: () => Promise.resolve([{ date: "2026-07-29T00:00:00Z", hash: "fresh", subject: "Fresh change" }]),
+        ok: true,
+      });
+    });
+    await waitFor(() => expect(container.querySelector(".changelog-update")).toBeTruthy());
+  });
+
+  it("leaves the pending-update section out when the refresh fails", async () => {
+    setEmbeddedChangelog(embedded);
+    const fetchMock = vi.fn().mockRejectedValue(new Error("offline"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = render(withSettings(<UpdatingPanel />));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(within(container).getByText("Embedded change")).toBeTruthy();
+    expect(container.querySelector(".changelog-update")).toBeNull();
+  });
+
   it("prerenders release notes from build-time data and hydrates them in place", async () => {
     const data = [
       {
