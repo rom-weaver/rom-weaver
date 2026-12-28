@@ -2,6 +2,7 @@
  * Which section of the player menu holds what. EmulatorJS's settings are placed by their own names. One that is not
  * named here goes to Core options, so none can disappear.
  */
+import { padRows, type PadMenu } from "./emulator-pad-menu.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import { EMULATOR_RECENT_SAVE_COUNTS } from "../../storage/browser/emulator-state-slots.ts";
 import type { EmulatorPlayerCommand, EmulatorPlayerState } from "./components/emulator-player-controls.ts";
@@ -75,6 +76,8 @@ type MenuContext = {
   exportSave: (() => void) | undefined;
   importSave: (file: File) => void;
   loadStateFile: (file: File) => void;
+  /** The on-screen pad of the running game's system. */
+  pad?: PadMenu;
 };
 
 /** The values EmulatorJS and its cores give to on and to off. Their labels are translated, so those cannot tell. */
@@ -126,7 +129,13 @@ const settingRow = (context: MenuContext, setting: PlayerSetting, placement: Pla
 };
 
 /** Settings the app draws in another way. The slot tiles choose the slot. The Play section has its own switch. */
-const DRAWN_ELSEWHERE = new Set(["save-state-slot", "rewindEnabled"]);
+// The app's own pad replaces EmulatorJS's, so EmulatorJS's two settings for it do nothing.
+const DRAWN_ELSEWHERE = new Set([
+  "save-state-slot",
+  "rewindEnabled",
+  "virtual-gamepad",
+  "virtual-gamepad-left-handed-mode",
+]);
 
 /** Hands out EmulatorJS's settings by name; `rest` is what no section asked for. */
 const createSettingPicker = (context: MenuContext) => {
@@ -407,8 +416,7 @@ const controlRows = (context: MenuContext, settings: SettingPicker): MenuRow[] =
       "ui.player.setting.hotkeys",
       "Quick Save State, Quick Load State, Change State Slot, Fast Forward, Slow Motion, Rewind",
     ),
-    ...settings.pick("virtual-gamepad", at(touch, "ui.player.setting.touchPad")),
-    ...settings.pick("virtual-gamepad-left-handed-mode", at(touch, "ui.player.setting.leftHanded")),
+    ...(context.pad ? padRows(context.pad, context.localizer) : []),
     ...settings.pick("menu-bar-button", at(touch, "ui.player.setting.touchMenuButton")),
     ...settings.pick("menubarBehavior", at(keyboard, "ui.player.setting.barTrigger")),
     ...settings.pick("keyboardInput", at(keyboard, "ui.player.setting.directKeyboard")),

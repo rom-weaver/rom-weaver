@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { listEmulatorStateSlots, type EmulatorStateSlot } from "../../storage/browser/emulator-saves.ts";
 import { EMULATOR_STATES_CHANGED_EVENT } from "../../storage/browser/emulator-state-slots.ts";
@@ -8,6 +8,9 @@ import { useBarFit } from "./emulator-bar-fit.ts";
 import { useFullscreenIdle } from "./emulator-fullscreen-idle.ts";
 import { downloadBytes, getFileStem } from "./emulator-download.ts";
 import { nextStateSlot, usePlayerStateActions } from "./emulator-player-actions.ts";
+import { EmulatorPad } from "./emulator-pad.tsx";
+import { padSystem } from "./emulator-pad-layouts.ts";
+import { changePadPreferences, padShown, usePadPreferences } from "./emulator-pad-preferences.ts";
 import { BarButton, barButtons, type BarActions, type MenuOpener } from "./emulator-player-buttons.tsx";
 import { type MenuGame, PlayerMenuPanel, usePendingRestart } from "./emulator-player-menu-panel.tsx";
 import { useUiLocalizer } from "./settings-context.tsx";
@@ -22,7 +25,15 @@ type FrameMessage = {
   data?: Uint8Array;
   format?: string;
   menu?: PlayerMenuData;
+  /** Inputs that the keyboard or a gamepad holds. */
+  inputs?: number[];
 };
+
+const NO_INPUTS: ReadonlySet<number> = new Set();
+
+/** The keyboard key that player one has for each input. */
+const keyBindings = (data: PlayerMenuData | undefined) =>
+  new Map((data?.controls ?? []).flatMap(({ id, players }) => (players[0]?.key ? [[id, players[0].key]] : [])));
 
 const screenshotName = ({ format = "png" }: FrameMessage, fileName: string) => `${getFileStem(fileName)}.${format}`;
 
@@ -40,6 +51,8 @@ type EmulatorPlayerBarProps = {
   menuState: PlayerMenuState;
   /** Where the menu is drawn, beside the picture. Without one it is drawn here. */
   menuHost?: Element | null;
+  /** Where the on-screen pad is drawn, over the player. */
+  padHost?: HTMLElement | null;
   /** The element that goes fullscreen. */
   shellRef: RefObject<HTMLElement | null>;
   storageEnabled: boolean;
@@ -83,6 +96,7 @@ const EmulatorPlayerBar = ({
   game,
   menuState,
   menuHost,
+  padHost,
   storageEnabled,
   fullscreen,
   touch,
@@ -105,6 +119,8 @@ const EmulatorPlayerBar = ({
   const focusGameRef = useRef(false);
   const barRef = useRef<HTMLDivElement>(null);
   const thumbnails = useThumbnailUrls(slots);
+  const padPreferences = usePadPreferences();
+  const [lit, setLit] = useState<ReadonlySet<number>>(NO_INPUTS);
   const { menu, data: menuData, setData: setMenuData, open: showMenu, close: hideMenu } = menuState;
   const menuTab = menu?.tab;
   const menuOpen = menu !== undefined;
@@ -170,6 +186,7 @@ const EmulatorPlayerBar = ({
       ["menu-data", ({ menu: data }) => data && setMenuData(data)],
       // A right click on the game.
       ["menu-request", () => showMenu("menu")],
+      ["pad-lights", ({ inputs }) => setLit(new Set(inputs))],
       ["player-state", ({ state }) => state && setPlayer(state)],
       ["state-download", ({ data }) => data && downloadTaken(data)],
       [
@@ -235,6 +252,19 @@ const EmulatorPlayerBar = ({
     return () => send("menu-close", undefined, focusGameRef.current);
   }, [menuOpen, send]);
 
+  const padVisible = isRunning && padShown(padPreferences.mode, { gamepad: player?.gamepad === true, touch });
+  const sendPad = useCallback((input: number, value: number) => send("pad-input", [input, value]), [send]);
+  // The frame reports keys and gamepad presses only while the pad is up to show them.
+  useEffect(() => {
+    if (!padVisible) return undefined;
+    send("pad-watch", true);
+    return () => {
+      send("pad-watch", false);
+      setLit(NO_INPUTS);
+    };
+  }, [padVisible, send]);
+  const keys = useMemo(() => keyBindings(menuData), [menuData]);
+
   // A recording ends from the bar, the menu, or by itself.
   const recording = player?.recording === true;
   const wasRecordingRef = useRef(false);
@@ -266,6 +296,7 @@ const EmulatorPlayerBar = ({
     fullscreen: onToggleFullscreen,
     mute: (event) => press(event, "mute", !player?.muted),
     openMenu,
+    pad: () => changePadPreferences({ mode: padVisible ? "off" : "on" }),
     playPause: (event) => press(event, player?.paused ? "play" : "pause"),
     record: () => send("record", !recording),
     restart: actions.restart,
@@ -277,7 +308,7 @@ const EmulatorPlayerBar = ({
     stop: onStop,
   };
   const buttons = barButtons(
-    { canResume, fullscreen, nextSlot, opener: menu?.opener, player, stopped, touch },
+    { canResume, fullscreen, nextSlot, opener: menu?.opener, padVisible, player, stopped, touch },
     barActions,
     localizer,
   );
@@ -313,6 +344,22 @@ const EmulatorPlayerBar = ({
   return (
     <>
       {menuHost && panel ? createPortal(panel, menuHost) : panel}
+      {padHost
+        ? createPortal(
+            <EmulatorPad
+              analog={player?.analogPad === true || game.core !== "psx"}
+              host={padHost}
+              keys={keys}
+              lit={lit}
+              preferences={padPreferences}
+              send={sendPad}
+              shown={padVisible}
+              system={padSystem(game.core, game.wii)}
+              touch={touch}
+            />,
+            padHost,
+          )
+        : null}
       <div className="emulator-deck">
         <div aria-label={localizer.message("ui.player.toolbar")} className="emulator-bar" ref={barRef} role="toolbar">
           {buttons.map((spec) => (

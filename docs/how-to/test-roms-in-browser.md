@@ -18,6 +18,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 - [Check platform support](#check-platform-support)
 - [Load a ROM](#load-a-rom)
 - [Play a weave](#play-a-weave)
+- [Use the on-screen pad](#use-the-on-screen-pad)
 - [Test an Apply result](#test-an-apply-result)
 - [Check that an Apply result boots](#check-that-an-apply-result-boots)
 - [Play with an MSU-1 audio pack](#play-with-an-msu-1-audio-pack)
@@ -109,6 +110,18 @@ If a game misbehaves with the cartridge, select **Menu**, then open **Core optio
 A weave with optional patches or recorded cheats stops on Apply first. Make your choices, then apply it to play. That run follows your download setting. A weave without its ROM waits there until you add it.
 
 To link straight to a game, open a hosted weave on the Emulator page: `https://rom-weaver.com/rom-emulator?weave=<weave URL>`.
+
+## Use the on-screen pad
+
+The pad has each system's own buttons. It appears by itself on a touch screen. It hides while a gamepad is connected. With a mouse, select **Pad** on the control bar, or set **Show the pad** to **On** in **Menu**, under **Controls**. There, each button shows the keyboard key bound to it.
+
+The same section of the menu has these choices:
+
+- **Direction control:** D-pad or stick, remembered for each system. A system without a stick of its own gets a stick that presses the D-pad. A system with both swaps their places.
+- **Double-tap a stick to press it in:** for PlayStation and PlayStation 2. Tap a stick twice and hold to press L3 or R3 while you steer. The **L3** and **R3** buttons do the same.
+- **Button size**, **Opacity**, **Show keys on the pad**, and **Left-handed layout**.
+
+A PlayStation game starts with a digital pad, so the pad has no sticks. To get them, choose an analog controller for port 1 under **Controller Port Devices** in the same section.
 
 ## Test an Apply result
 

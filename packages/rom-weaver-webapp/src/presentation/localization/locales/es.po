@@ -1675,6 +1675,11 @@ msgstr "Automática"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.pad.auto"
+msgstr "Automático"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patchInputs.auto"
 msgstr "Automático"
 
@@ -1877,6 +1882,11 @@ msgstr "Crea weaves de parches y aplícalos de forma opcional."
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.bulkEdit"
 msgstr "Edición en bloque"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.padSize"
+msgstr "Tamaño de los botones"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3345,6 +3355,11 @@ msgstr "Cortar los datos que no quepan"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.pad.dpad"
+msgstr "Cruceta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.theme.dark"
 msgstr "Oscuro"
 
@@ -3550,6 +3565,11 @@ msgstr "Difiere de la comprobación {check} incluida en el parche"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.setting.padDirection"
+msgstr "Control de dirección"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.runtime.headerDisabled"
 msgstr "Desactivada"
 
@@ -3687,6 +3707,11 @@ msgstr "Listo. {fileName} está en tus descargas."
 #: src/presentation/localization/messages.ts
 msgid "ui.finished.ready"
 msgstr "Listo. Ya puedes descargar {fileName}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.padDoubleTap"
+msgstr "Toca dos veces un joystick para pulsarlo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6295,6 +6320,11 @@ msgstr "Actual"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.pad.off"
+msgstr "Desactivado"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.off"
 msgstr "Desactivado"
 
@@ -6337,6 +6367,11 @@ msgstr "Lista sin conexión"
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.disabled"
 msgstr "Soporte sin conexión desactivado"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.pad.on"
+msgstr "Activado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6385,7 +6420,7 @@ msgstr "En tu dispositivo. Funciona sin conexión. Sin telemetría."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.setting.touchPad"
+msgid "ui.player.pad"
 msgstr "Mando en pantalla"
 
 #. js-lingui-explicit-id
@@ -6435,8 +6470,8 @@ msgstr "Solo esta página conserva tu posición. Si cierras el juego, se pierde.
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identify.open"
-msgstr "Abrir"
+msgid "ui.player.setting.padOpacity"
+msgstr "Opacidad"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6451,6 +6486,11 @@ msgstr "Abrir"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.open"
+msgstr "Abrir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.open"
 msgstr "Abrir"
 
 #. js-lingui-explicit-id
@@ -6765,6 +6805,11 @@ msgstr "¿Vas a empaquetar archivos en un ZIP o 7z? Abre"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.bar.pad"
+msgstr "Mando"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.log.viewLabel"
 msgstr "Registro mostrado"
 
@@ -6945,17 +6990,17 @@ msgstr "Salida de la ROM: contiene parches y {count, plural, one {# truco de ROM
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identify.serverPatches"
-msgstr "Parches"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.fileTypes.patches"
 msgstr "Parches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.patches"
+msgstr "Parches"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.serverPatches"
 msgstr "Parches"
 
 #. js-lingui-explicit-id
@@ -8905,8 +8950,18 @@ msgstr "Mostrar fotogramas por segundo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.setting.padKeys"
+msgstr "Mostrar teclas en el mando"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.onboardingEnabled"
 msgstr "Mostrar los enlaces de práctica guiada"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.padMode"
+msgstr "Mostrar el mando"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9142,6 +9197,11 @@ msgstr "Paso {step} de {total}"
 #: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.fixGuide"
 msgstr "Pasos para solucionarlo (se abre en una pestaña nueva)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.pad.stick"
+msgstr "Joystick"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
