@@ -724,14 +724,6 @@ it("leaves archive ROM selection interactive and uses the first returned ROM", a
 });
 
 describe("Z3DS 3DS files", () => {
-  // 3DS games play only while alpha tools are on.
-  beforeEach(() => {
-    vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: "true" } } });
-    return () => {
-      vi.unstubAllGlobals();
-    };
-  });
-
   const ingestPayload = (fileName: string) =>
     workflowMocks.ingestRom.mockResolvedValueOnce({
       outputs: [
@@ -783,14 +775,6 @@ describe("Z3DS 3DS files", () => {
 });
 
 describe("encrypted 3DS games", () => {
-  // 3DS games play only while alpha tools are on.
-  beforeEach(() => {
-    vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: "true" } } });
-    return () => {
-      vi.unstubAllGlobals();
-    };
-  });
-
   /** A cartridge image whose one partition's NCCH header carries the no-crypto flag only when decrypted. */
   const cartridge = (encrypted: boolean) => {
     const bytes = new Uint8Array(0x4200);
@@ -905,7 +889,7 @@ describe("GameCube and Wii discs", () => {
     });
   });
 
-  it("does not extract a Wii RVZ either, so Test can refuse it by platform", async () => {
+  it("does not extract a Wii RVZ either, so Test picks its core by platform", async () => {
     workflowMocks.probeRom.mockResolvedValue(discProbe("Nintendo Wii"));
     await expect(loadEmulatorRom(new Blob(["disc"]), "wii.rvz")).resolves.toMatchObject({ platform: "Nintendo Wii" });
     expect(workflowMocks.ingestRom).not.toHaveBeenCalled();

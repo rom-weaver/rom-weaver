@@ -198,7 +198,7 @@ describe("EmulatorTestView", () => {
     expect(getEmulatorSessionState().entries).toEqual([]);
   });
 
-  it("does not play a PS2 disc while alpha tools are off", async () => {
+  it("plays a PS2 disc while alpha tools are off", async () => {
     stubObjectUrls();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
     loadRomMock.mockImplementation(async (blob: Blob, fileName: string) => ({
@@ -208,10 +208,12 @@ describe("EmulatorTestView", () => {
       platform: "Sony PlayStation 2",
     }));
 
+    Reflect.get(window, "happyDOM").settings.disableIframePageLoading = true;
+
     render(withSettings(<EmulatorTestView pageDrop={{ files: [new File(["disc"], "game.iso")], id: 1 }} />));
 
-    expect(await screen.findByText(/Cannot play game\.iso/)).toBeTruthy();
-    expect(getEmulatorSessionState().entries).toEqual([]);
+    expect(await screen.findByTitle("EmulatorJS test for game.iso")).toBeTruthy();
+    expect(await screen.findByText("PlayStation 2 support is in beta")).toBeTruthy();
   });
 
   it("boots a PS2 disc with a .ps2 card dropped with it or onto it, instead of holding the card for a later ROM", async () => {
@@ -1128,27 +1130,6 @@ describe("EmulatorTestView", () => {
       screen.getByRole("heading", { level: 1, name: "ROM emulator online: play and test your ROM." }),
     ).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Play" })).toBeNull();
-  });
-
-  it("tells the user a Wii disc is not supported instead of the generic no-core error", async () => {
-    stubObjectUrls();
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
-    loadRomMock.mockResolvedValue({
-      blob: new Blob(["disc"]),
-      checksum: "b".repeat(40),
-      fileName: "wii.rvz",
-      platform: "Nintendo Wii",
-    });
-
-    render(withSettings(<EmulatorTestView />));
-    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
-      target: { files: [new File(["disc"], "wii.rvz")] },
-    });
-
-    const alert = (await screen.findByRole("alert")).textContent;
-    expect(alert).toContain("Cannot play wii.rvz.");
-    expect(alert).toContain("Wii discs are not supported");
-    expect(getEmulatorSessionState().entries).toHaveLength(0);
   });
 
   it("boots a GameCube disc with the system zip on a cross-origin isolated page", async () => {

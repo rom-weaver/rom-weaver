@@ -710,7 +710,7 @@ msgstr "O nome de um jogo não pode terminar com ponto."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.testBody3"
-msgstr "Um jogo que inicia não prova que ele é a ROM exata de que um patch precisa; para isso, use o Checksum ou o Identificar. Jogos de Wii, Nintendo 3DS, Dreamcast e PlayStation 2 precisam de um emulador da plataforma."
+msgstr "Um jogo que inicia não prova que ele é a ROM exata de que um patch precisa; para isso, use o Checksum ou o Identificar. Jogos de Dreamcast precisam de um emulador da plataforma."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1215,7 +1215,7 @@ msgstr "Adiciona a cada cartão de arquivo os painéis Arquivos, Identificar e f
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsHelp"
-msgstr "Adiciona recursos inacabados: Wii, PlayStation 2 e Nintendo 3DS no Emulador, e salvar em um servidor WebDAV. Alguns podem não funcionar."
+msgstr "Adiciona um recurso inacabado: salvar em um servidor WebDAV. Ele pode não funcionar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9896,6 +9896,16 @@ msgstr "Estas verificações são para"
 #: src/presentation/localization/messages.ts
 msgid "ui.output.notSaved"
 msgstr "Estas escolhas não são salvas. Altere seus padrões em Configurações."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.betaNotice.summary"
+msgstr "O suporte a {system} está em beta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.betaNotice.detail"
+msgstr "Alguns jogos podem ficar lentos ou não funcionar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

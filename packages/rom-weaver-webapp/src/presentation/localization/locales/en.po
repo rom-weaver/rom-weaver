@@ -806,7 +806,7 @@ msgstr "A game name cannot end with a dot."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.testBody3"
-msgstr "A game that starts is not proof that it is the exact ROM a patch needs; use Checksum or Identify for that. Wii, Nintendo 3DS, Dreamcast, and PlayStation 2 games need an emulator for that platform."
+msgstr "A game that starts is not proof that it is the exact ROM a patch needs; use Checksum or Identify for that. Dreamcast games need an emulator for that platform."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1311,7 +1311,7 @@ msgstr "Adds Files, Identify, and disc-sheet drawers to every file card, plus ti
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsHelp"
-msgstr "Adds unfinished features: Wii, PlayStation 2, and Nintendo 3DS in the Emulator, and saving to a WebDAV server. Some may not work."
+msgstr "Adds an unfinished feature: saving to a WebDAV server. It may not work."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9992,6 +9992,16 @@ msgstr "These checks are for"
 #: src/presentation/localization/messages.ts
 msgid "ui.output.notSaved"
 msgstr "These choices are not saved. Change your defaults in Settings."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.betaNotice.summary"
+msgstr "{system} support is in beta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.betaNotice.detail"
+msgstr "Some games may run slowly or not work."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

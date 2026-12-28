@@ -1,5 +1,5 @@
 import type { MessageId } from "../../presentation/localization/catalog.ts";
-import { areAlphaToolsEnabled, getEmulatorJsCore } from "./components/emulatorjs.ts";
+import { getEmulatorJsCore } from "./components/emulatorjs.ts";
 import { isArchiveFileName, isRomFileName } from "./file-classification.ts";
 
 /**
@@ -22,7 +22,6 @@ const TRIMMABLE = /\.(?:nds|dsi|srl|gba|3ds|cci|cxi|zcci|zcxi|xiso)$/i;
 const NO_CORE = /\.(?:cia|zcia|wbfs|nfs|pce|tg16|msx|mx1|mx2|vb|vboy|ngp|ngc|j64|jag|col|cv|sv|int)$/i;
 /** Cartridge dumps, whose cheat codes Apply can write into the ROM. */
 const TAKES_CHEATS = /\.(?:gba?|gbc|nes|sfc|smc|gen|md|gg|sms)$/i;
-const NINTENDO_3DS = /\.(?:3ds|3dsx|cci|cxi|z3ds|zcci|zcxi|z3dsx)$/i;
 
 const DISC_MARKER = /(?<![a-z0-9])dis[ck][ _-]*(\d+)/i;
 /** A `CD` marker. `CD32` and `CD 32X` name a platform, not a disc. */
@@ -31,8 +30,7 @@ const CD_MARKER = /(?<![a-z0-9])cd[ _-]*(?!32(?!\d))(\d+)/i;
 /** Only a ROM or non-RAR archive that does not rule every core out can play in the emulator. */
 const canPlay = (name: string) =>
   !!getEmulatorJsCore(undefined, name) ||
-  ((isRomFileName(name) || (isArchiveFileName(name) && !/\.rar$/i.test(name))) &&
-    !(NO_CORE.test(name) || (NINTENDO_3DS.test(name) && !areAlphaToolsEnabled())));
+  ((isRomFileName(name) || (isArchiveFileName(name) && !/\.rar$/i.test(name))) && !NO_CORE.test(name));
 
 /** Whether the names are the numbered discs of one game: `Game (Disc 1).chd` and `Game (Disc 2).chd`. */
 const isDiscSet = (names: readonly string[]): boolean => {
