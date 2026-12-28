@@ -399,7 +399,7 @@ const pickLocalRomsDirectory = async (): Promise<LocalFolderMountRecord | null> 
   return handle ? saveRomsDirectoryHandle(handle) : null;
 };
 
-/** Opens the Chromium directory picker (readwrite) starting inside the ROMs folder and persists the saves handle. */
+/** Opens the Chromium directory picker (readwrite) starting inside the ROMs folder. It persists the saves handle. */
 const pickLocalSavesDirectory = async (
   romsHandle: FileSystemDirectoryHandle,
 ): Promise<LocalFolderMountRecord | null> => {
@@ -407,7 +407,7 @@ const pickLocalSavesDirectory = async (
   return handle ? saveSavesDirectoryHandle(handle) : null;
 };
 
-/** Re-verifies ROMs folder permission on click, and optionally saves permission while activation remains active. */
+/** Requests ROMs folder read permission. It may also request saves readwrite permission while user activation is active. */
 const reconnectLocalFolder = async (
   options: { includeSaves?: boolean } = {},
 ): Promise<{ romsPermission: LocalFolderPermissionState; savesPermission: LocalFolderPermissionState | null }> => {
@@ -434,7 +434,7 @@ const reconnectLocalFolder = async (
   return { romsPermission, savesPermission };
 };
 
-/** Re-verifies readwrite permission on the saves subfolder from a dedicated click handler. */
+/** Prompts for readwrite permission on the saves subfolder. Callers MUST invoke this from a user gesture. */
 const reconnectLocalSavesFolder = async (): Promise<LocalFolderPermissionState> => {
   const mount = await readLocalFolderMount();
   if (!mount?.savesHandle) throw new Error("No local saves subfolder is configured.");

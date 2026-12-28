@@ -341,24 +341,24 @@ Use **Protect saves and ROMs from automatic removal** in **Saves & storage** to 
 
 ## Play ROMs from a local folder
 
-In Chromium-based browsers, the Emulator can play ROMs straight from a folder on your device without copying them into browser storage. Safari and Firefox do not support the folder picker this needs, so they show no **Local folder** section; use **Load a game** or [Keep tested ROMs across visits](#keep-tested-roms-across-visits) there instead.
+In Chromium-based browsers, the Emulator can play ROMs straight from a folder on your device. It does not copy them into browser storage. Safari and Firefox do not support the folder picker this needs. They show no **Local folder** section. Use **Load a game** or [Keep tested ROMs across visits](#keep-tested-roms-across-visits) there instead.
 
 1. Open [ROM Emulator](https://rom-weaver.com/rom-emulator).
 2. Under **Load a game**, find **Local folder** and select **Choose ROMs folder**.
 3. Choose the folder that holds your games and allow read access. rom-weaver never asks for write access to your ROMs folder.
-4. Search or scroll the listed ROMs, then select **Play**. The game reads from the file in your folder; it is not copied into your browser's stored ROMs.
+4. Search or scroll the listed ROMs, then select **Play**. The game reads from the file in your folder. It does not copy the ROM into browser storage.
 5. On a later visit, select **Reconnect folder** if the page asks for access again.
 
-To play from a different folder, select **Change folder**. **Forget folder** removes rom-weaver's stored access to the folder and leaves the files in it untouched.
+To play from a different folder, select **Change folder**. **Forget folder** removes rom-weaver's stored access to the folder. It leaves the files in it untouched.
 
-To sync saves as well, select **Choose saves folder** and pick a subfolder or another folder on your device. Do not pick the ROMs folder itself or a folder above it. Then:
+To also sync saves, select **Choose saves folder** and pick a subfolder or another folder. Do not pick the ROMs folder itself or a folder above it. Then:
 
-- Keep **Sync saves with this folder** checked to write in-game saves and save-state slots 1–9 to that folder as `<game>.srm` and `<game>.slot<N>.state` files, in the same subfolders as the ROM. PlayStation 2 games share `ps2-memory-card.ps2` at the saves folder's root.
-- Select **Sync now** to reconcile the saves folder with browser saves after reconnecting or changing saves outside rom-weaver.
+- Keep **Sync saves with this folder** checked to sync saves to that folder. For most games, it writes in-game saves as `<game>.srm` and save-state slots 1–9 as `<game>.slot<N>.state`. They go in the same subfolders as the ROM. PlayStation 2 games sync only their shared `ps2-memory-card.ps2` at the saves folder's root.
+- Select **Sync now** to reconcile the saves folder with browser saves. Use it after reconnecting or changing saves outside rom-weaver.
 - Select **Reconnect saves folder** if the browser asks for access again.
-- Changing or reconnecting the saves folder can be undone with **Disconnect saves folder**, which leaves the files on disk.
+- **Disconnect saves folder** stops syncing and removes stored access and sync metadata for that folder. It leaves the files on disk.
 
-When the same save changed both on disk and in the browser, rom-weaver keeps your browser save and writes the copy it cannot merge as a `.conflict-YYYYMMDD-HHmmss` file instead of overwriting the disk file. Deleting a game's save in **Saves & storage** leaves its disk files untouched; deleting a single save-state slot removes that slot's disk file only when it still matches the last synced copy.
+If a save changed on disk and in the browser, rom-weaver keeps your browser save. It leaves the disk file alone. A browser save then writes `<game>.conflict-YYYYMMDD-HHmmss.srm` instead of overwriting the disk file. For a save state, the file is `<game>.slot<N>.conflict-YYYYMMDD-HHmmss.state`. For PlayStation 2, it is `ps2-memory-card.conflict-YYYYMMDD-HHmmss.ps2`. Deleting a game's save in **Saves & storage** leaves its disk files untouched. Deleting a save-state slot deletes its disk file only when it matches the last sync.
 
 ## Play ROMs from your own server
 

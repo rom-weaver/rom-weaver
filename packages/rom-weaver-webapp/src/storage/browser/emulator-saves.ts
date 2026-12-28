@@ -2148,7 +2148,7 @@ type EmulatorSaveSyncEvent =
 
 const saveSyncObservers = new Set<(event: EmulatorSaveSyncEvent) => void>();
 
-/** Observes committed IDB save/state mutations so optional disk sync stays decoupled from IDB writes. */
+/** Observes committed IndexedDB save/state mutations so optional disk sync stays decoupled from IndexedDB writes. */
 const registerEmulatorSaveSyncObserver = (observer: (event: EmulatorSaveSyncEvent) => void): (() => void) => {
   saveSyncObservers.add(observer);
   return () => {
@@ -2443,7 +2443,7 @@ const configureEmulatorSaveStorage = (enabled: boolean) => {
 
 const isEmulatorSaveStorageEnabled = (): boolean => saveStorageEnabled;
 
-/** Waits for any in-flight player write or unmount final save to settle before reconciling against disk. */
+/** Waits for in-flight player writes and the unmount final save to settle. Then it reconciles against disk. */
 const waitForPendingEmulatorSave = async (): Promise<void> => {
   const pending: Promise<unknown>[] = [...players.values()].flatMap((session) =>
     session.write ? [session.write] : [],

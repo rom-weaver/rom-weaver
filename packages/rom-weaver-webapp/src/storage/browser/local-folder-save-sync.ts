@@ -775,7 +775,7 @@ const performDiskSlotDelete = async (saveId: string, slot: number): Promise<void
       const directory = await resolveSubdirectory(saves.handle, folders, false);
       if (directory) {
         const disk = await readDiskFile(directory, fileName);
-        // Remove the disk file only if its exact bytes match what rom-weaver last wrote.
+        // Remove the disk file only if its bytes match the last synced copy.
         if (disk.kind === "present" && disk.sha256 === cursor.sha256) {
           await directory.removeEntry(fileName).catch((error) => {
             if (!isNotFound(error)) throw error;
@@ -924,7 +924,7 @@ const reconcileMetaWithDisk = async (
   enqueueReturnForSaveId(initialMeta.saveId, () => runReconcileMetaWithDisk(initialMeta, savesHandle, label));
 
 /**
- * Reconciles browser IDB saves and disk saves before mounting the emulator iframe for a local-folder ROM.
+ * Reconciles IndexedDB and disk saves before mounting the emulator iframe for a local-folder ROM.
  * Never prompts for permission and never overwrites an untracked or diverged disk file.
  */
 const reconcileLocalFolderSavesOnLaunch = async (
@@ -996,7 +996,7 @@ const reconcileLocalFolderSavesOnLaunch = async (
   }
 };
 
-/** Reconciles every mapped game in `sync-meta` against the connected saves folder (e.g. after reconnect). */
+/** Reconciles every mapped game in `sync-meta` against the connected saves folder. */
 const syncAllMappedLocalFolderSaves = async (): Promise<{
   status: "conflict" | "error" | "permission-needed" | "skipped" | "synced";
   syncedCount: number;

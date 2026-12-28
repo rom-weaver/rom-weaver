@@ -104,8 +104,8 @@ const markStemCollisions = (sorted: readonly RawEntry[]): LocalFolderRomEntry[] 
 };
 
 /**
- * Lazily enumerates playable ROMs in `romsHandle` without calling `getFile()`,
- * skipping hidden dot entries and any configured saves directory.
+ * Lists playable ROMs in `romsHandle` without calling `getFile()`.
+ * It skips hidden dot entries and any configured saves directory.
  */
 const indexLocalFolderRoms = async (
   romsHandle: FileSystemDirectoryHandle,
