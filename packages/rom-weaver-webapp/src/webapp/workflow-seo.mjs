@@ -2,6 +2,17 @@ import { readExtensionlessRoutePath } from "./app-route-path.mjs";
 
 const SITE_NAME = "rom-weaver";
 const SITE_ALTERNATE_NAMES = Object.freeze(["RomWeaver", "Rom Weaver", "rom weaver"]);
+const ORGANIZATION_ID = "https://rom-weaver.com/#organization";
+const CHANGELOG_DATA_SCRIPT_ID = "rom-weaver-changelog-data";
+
+const createOrganizationNode = () => ({
+  "@type": "Organization",
+  "@id": ORGANIZATION_ID,
+  logo: "https://rom-weaver.com/icon-512.png",
+  name: SITE_NAME,
+  sameAs: ["https://github.com/rom-weaver/rom-weaver", "https://www.npmjs.com/package/rom-weaver"],
+  url: "https://rom-weaver.com/",
+});
 
 const WORKFLOW_SEO_ROUTES = Object.freeze({
   weave: Object.freeze({
@@ -127,6 +138,10 @@ const hasRouteSocialCard = (slug) => slug !== "" && slug !== "docs/notices";
 /** @param {string} slug */
 const routeSocialCardPath = (slug) => `social/${slug.replaceAll("/", "-")}.png`;
 
+/** @param {string} slug */
+const routeSocialImageUrl = (slug) =>
+  `https://rom-weaver.com/${hasRouteSocialCard(slug) ? routeSocialCardPath(slug) : "social-preview.png"}`;
+
 /** Describes `social-preview.png`; index.html carries the same text. */
 const SITE_SOCIAL_IMAGE_ALT =
   "rom-weaver: Your ROM workflow. One toolkit. Patch, Convert, Compress, Identify, Cheat, Edit saves, Play. rom-weaver.com.";
@@ -140,7 +155,7 @@ const SITE_SOCIAL_IMAGE_ALT =
  */
 const createSocialImageMetadata = (slug, title) => {
   const own = hasRouteSocialCard(slug);
-  const image = `https://rom-weaver.com/${own ? routeSocialCardPath(slug) : "social-preview.png"}`;
+  const image = routeSocialImageUrl(slug);
   const alt = own ? title : SITE_SOCIAL_IMAGE_ALT;
   const { height, width } = own ? ROUTE_SOCIAL_CARD_SIZE : { height: 1280, width: 2560 };
   return [
@@ -222,13 +237,18 @@ const LEGACY_WORKFLOW_ROUTES = {
   "play-rom": "rom-emulator",
   emulate: "rom-emulator",
   emulator: "rom-emulator",
+  tools: "ppf-undo",
 };
 
 export {
+  createOrganizationNode,
   createSocialImageMetadata,
+  CHANGELOG_DATA_SCRIPT_ID,
   hasRouteSocialCard,
+  ORGANIZATION_ID,
   ROUTE_SOCIAL_CARD_SIZE,
   routeSocialCardPath,
+  routeSocialImageUrl,
   LEGACY_WORKFLOW_ROUTES,
   activeWorkflowEntry,
   WORKFLOW_ENTRY_ROUTES,

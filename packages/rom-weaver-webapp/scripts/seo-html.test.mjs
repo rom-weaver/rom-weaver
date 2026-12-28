@@ -9,6 +9,9 @@ import { DOC_ROUTES } from "../src/webapp/docs-pages.mjs";
 import { DOC_SOURCES } from "../src/webapp/docs-routing.mjs";
 import {
   ALPHA_WORKFLOW_ROUTES,
+  CHANGELOG_DATA_SCRIPT_ID,
+  LEGACY_WORKFLOW_ROUTES,
+  ORGANIZATION_ID,
   WHATS_NEW_ROUTE,
   WORKFLOW_ENTRY_ROUTES,
   readWorkflowEntryFromPathname,
@@ -23,6 +26,7 @@ import {
   createPageRouteHtml,
   createRobotsSource,
   createSitemapSource,
+  createWhatsNewRouteHtml,
   createWorkflowRouteHtml,
   createWorkflowMarkdown,
   injectLdJson,
@@ -84,9 +88,121 @@ test("workflow descriptions propagate to metadata and structured data", () => {
 test("redirectSourcePaths includes trailing-slash canonical routes but not root", () => {
   const paths = new Set(redirectSourcePaths());
   assert.ok(!paths.has("/"));
-  for (const expected of ["/docs/", "/docs/create-bundles/", "/apply-rom-patches/", "/apply-cheats/"]) {
+  for (const expected of [
+    "/docs/",
+    "/docs/create-bundles/",
+    "/apply-rom-patches/",
+    "/apply-cheats/",
+    "/whats-new/",
+    "/tools",
+    "/tools.md",
+  ]) {
     assert.ok(paths.has(expected), expected);
   }
+});
+
+test("shared Organization node links site, app, and documentation structured data", () => {
+  const organization = {
+    "@id": ORGANIZATION_ID,
+    "@type": "Organization",
+    logo: "https://rom-weaver.com/icon-512.png",
+    name: "rom-weaver",
+    sameAs: ["https://github.com/rom-weaver/rom-weaver", "https://www.npmjs.com/package/rom-weaver"],
+    url: "https://rom-weaver.com/",
+  };
+  const graphOf = (html) =>
+    JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1])["@graph"];
+  const homeGraph = graphOf(
+    injectLdJson(
+      createWorkflowRouteHtml(routeShell, WORKFLOW_SEO_ROUTES.home, "prod", ""),
+      WORKFLOW_SEO_ROUTES.home,
+      true,
+    ),
+  );
+  assert.deepEqual(
+    homeGraph.find((entry) => entry["@type"] === "Organization"),
+    organization,
+  );
+  const website = homeGraph.find((entry) => entry["@type"] === "WebSite");
+  const application = homeGraph.find((entry) => entry["@type"] === "SoftwareApplication");
+  assert.deepEqual(website.publisher, { "@id": ORGANIZATION_ID });
+  assert.equal(application.author["@id"], ORGANIZATION_ID);
+  assert.equal(application.publisher["@id"], ORGANIZATION_ID);
+  assert.equal(application.isAccessibleForFree, true);
+  assert.equal(application.image, "https://rom-weaver.com/social-preview.png");
+  assert.equal(application.browserRequirements, "Requires JavaScript and WebAssembly.");
+  assert.equal(
+    homeGraph.some((entry) => entry["@type"] === "BreadcrumbList"),
+    false,
+  );
+
+  for (const route of [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)]) {
+    if (!route.slug) continue;
+    const graph = graphOf(injectLdJson(createWorkflowRouteHtml(routeShell, route, "prod", ""), route));
+    assert.ok(graph.some((entry) => entry["@type"] === "Organization" && entry["@id"] === ORGANIZATION_ID));
+    const app = graph.find((entry) => entry["@type"] === "SoftwareApplication");
+    assert.equal(app.image, `https://rom-weaver.com/social/${route.slug.replaceAll("/", "-")}.png`, route.slug);
+    const breadcrumb = graph.find((entry) => entry["@type"] === "BreadcrumbList");
+    assert.deepEqual(breadcrumb.itemListElement, [
+      { "@type": "ListItem", item: "https://rom-weaver.com/", name: "rom-weaver", position: 1 },
+      {
+        "@type": "ListItem",
+        item: `https://rom-weaver.com/${route.slug}`,
+        name: route.title.replace(" | rom-weaver", ""),
+        position: 2,
+      },
+    ]);
+  }
+});
+
+test("retired /tools links follow the legacy workflow alias handling", () => {
+  assert.equal(LEGACY_WORKFLOW_ROUTES.tools, "ppf-undo");
+});
+
+test("What's new embeds its data and structured data in the page", () => {
+  const changelog = [
+    {
+      date: "",
+      hash: "release",
+      release: {
+        changelogUrl: "https://github.com/rom-weaver/rom-weaver/blob/main/CHANGELOG.md",
+        notes: [
+          {
+            groups: [
+              {
+                entries: [{ summary: "A release note </script><script>alert(1)</script> $& $' $` $$" }],
+                title: "Fixes",
+              },
+            ],
+            version: "9.9.9",
+          },
+        ],
+        repositoryUrl: "https://github.com/rom-weaver/rom-weaver",
+        truncated: false,
+        version: "9.9.9",
+      },
+      subject: "release",
+    },
+  ];
+  const html = createWhatsNewRouteHtml({
+    channel: "prod",
+    channelLabel: "",
+    changelog,
+    html: routeShell,
+    route: WHATS_NEW_ROUTE,
+  });
+  assert.ok(!html.includes("<script>alert(1)</script>"));
+  const dataScript = new RegExp(
+    `<script id="${CHANGELOG_DATA_SCRIPT_ID}" type="application/json">([\\s\\S]*?)</script>`,
+  ).exec(html)?.[1];
+  assert.deepEqual(JSON.parse(dataScript), changelog);
+  const graph = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1])["@graph"];
+  assert.ok(graph.some((entry) => entry["@type"] === "Organization" && entry["@id"] === ORGANIZATION_ID));
+  assert.equal(graph.find((entry) => entry["@type"] === "CollectionPage").publisher["@id"], ORGANIZATION_ID);
+  assert.deepEqual(graph.find((entry) => entry["@type"] === "BreadcrumbList").itemListElement, [
+    { "@type": "ListItem", item: "https://rom-weaver.com/", name: "rom-weaver", position: 1 },
+    { "@type": "ListItem", item: "https://rom-weaver.com/whats-new", name: "What's new", position: 2 },
+  ]);
 });
 
 test("every indexed workflow meta description fits within 155 characters", () => {
@@ -224,6 +340,34 @@ test("the What's new entry takes the newest dated release, and none when no rele
     whatsNewWith("# Changelog\n\n## [3.0.0](https://example.com/3.0.0)\n\n* c\n"),
     "<url><loc>https://rom-weaver.com/whats-new</loc></url>",
   );
+});
+
+test("the sitemap declares xhtml and links every translation with x-default", () => {
+  const sitemap = createSitemapSource();
+  assert.ok(
+    sitemap.startsWith(
+      '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+    ),
+  );
+  const translatedEntry =
+    /<url><loc>https:\/\/rom-weaver\.com\/docs\/extract-chd<\/loc>[\s\S]*?<\/url>/.exec(sitemap)?.[0] ?? "";
+  for (const [hreflang, slug] of [
+    ["en", "docs/extract-chd"],
+    ["pt-BR", "docs/pt-br/extract-chd"],
+    ["es", "docs/es/extract-chd"],
+    ["id", "docs/id/extract-chd"],
+    ["x-default", "docs/extract-chd"],
+  ]) {
+    assert.ok(
+      translatedEntry.includes(
+        `<xhtml:link rel="alternate" hreflang="${hreflang}" href="https://rom-weaver.com/${slug}" />`,
+      ),
+      hreflang,
+    );
+  }
+  const untranslatedEntry =
+    /<url><loc>https:\/\/rom-weaver\.com\/docs\/faq<\/loc>[\s\S]*?<\/url>/.exec(sitemap)?.[0] ?? "";
+  assert.ok(!untranslatedEntry.includes("xhtml:link"));
 });
 
 test("the sitemap includes the public compression workflow", () => {

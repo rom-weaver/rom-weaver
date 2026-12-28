@@ -4,12 +4,15 @@ import { Lexer } from "marked";
 import { createDocsMarkdown, readFileLastmods } from "../docs-discovery.mjs";
 import { readNoticesLastmod } from "../notices-lastmod.mjs";
 import { readLatestReleaseDate } from "../version.mjs";
-import { docSourcePath } from "../../src/webapp/docs-pages.mjs";
+import { docSourcePath, injectChangelogData, serializeInlineJson } from "../../src/webapp/docs-pages.mjs";
 import { replaceBetween, replaceMetaContent } from "../../src/webapp/escape-html.mjs";
 import { ROOT_BASE_TAG } from "../../src/webapp/pwa/document-base.mjs";
-import { DOC_SOURCES } from "../../src/webapp/docs-routing.mjs";
+import { DOC_SOURCES, docLanguageAlternates } from "../../src/webapp/docs-routing.mjs";
 import {
+  createOrganizationNode,
   createSocialImageMetadata,
+  ORGANIZATION_ID,
+  routeSocialImageUrl,
   SITE_ALTERNATE_NAMES,
   SITE_NAME,
   WHATS_NEW_ROUTE,
@@ -55,26 +58,42 @@ export const createWorkflowRouteHtml = (html, route, channel, channelLabel) =>
 // Describe both the site name and free browser tool in one graph.
 // Only the home entities carry alternateName, which keeps legacy spellings discoverable.
 const createStructuredDataLdJson = (route, includeWebsite) => {
-  const graph = [];
+  const canonicalUrl = `https://rom-weaver.com/${route.slug}`;
+  const applicationName = route.slug ? route.title.replace(` | ${SITE_NAME}`, "") : SITE_NAME;
+  const graph = [createOrganizationNode()];
   if (includeWebsite) {
     graph.push({
       "@type": "WebSite",
       alternateName: SITE_ALTERNATE_NAMES,
       name: SITE_NAME,
+      publisher: { "@id": ORGANIZATION_ID },
       url: "https://rom-weaver.com/",
     });
   }
-  const applicationName = route.slug ? route.title.replace(` | ${SITE_NAME}`, "") : SITE_NAME;
   graph.push({
     "@type": "SoftwareApplication",
     ...(route.slug ? {} : { alternateName: SITE_ALTERNATE_NAMES }),
     applicationCategory: "UtilitiesApplication",
+    author: { "@id": ORGANIZATION_ID },
+    browserRequirements: "Requires JavaScript and WebAssembly.",
     description: route.description,
+    image: routeSocialImageUrl(route.slug),
+    isAccessibleForFree: true,
     name: applicationName,
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     operatingSystem: "Web browser",
-    url: `https://rom-weaver.com/${route.slug}`,
+    publisher: { "@id": ORGANIZATION_ID },
+    url: canonicalUrl,
   });
+  if (route.slug) {
+    graph.push({
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", item: "https://rom-weaver.com/", name: SITE_NAME, position: 1 },
+        { "@type": "ListItem", item: canonicalUrl, name: applicationName, position: 2 },
+      ],
+    });
+  }
   const data = {
     "@context": "https://schema.org",
     "@graph": graph,
@@ -84,6 +103,42 @@ const createStructuredDataLdJson = (route, includeWebsite) => {
 
 export const injectLdJson = (html, route, includeWebsite = false) =>
   html.replace("</head>", `  ${createStructuredDataLdJson(route, includeWebsite)}\n  </head>`);
+
+const createWhatsNewStructuredDataLdJson = (route) => {
+  const canonicalUrl = `https://rom-weaver.com/${route.slug}`;
+  const pageName = route.title.replace(` | ${SITE_NAME}`, "");
+  const data = {
+    "@context": "https://schema.org",
+    "@graph": [
+      createOrganizationNode(),
+      {
+        "@type": "CollectionPage",
+        description: route.description,
+        inLanguage: "en",
+        name: pageName,
+        publisher: { "@id": ORGANIZATION_ID },
+        url: canonicalUrl,
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", item: "https://rom-weaver.com/", name: SITE_NAME, position: 1 },
+          { "@type": "ListItem", item: canonicalUrl, name: pageName, position: 2 },
+        ],
+      },
+    ],
+  };
+  return `<script type="application/ld+json">${serializeInlineJson(data)}</script>`;
+};
+
+export const createWhatsNewRouteHtml = ({ html, route, channel, channelLabel, changelog }) =>
+  injectChangelogData(
+    createPageRouteHtml(html, route, channel, channelLabel).replace(
+      "</head>",
+      () => `  ${createWhatsNewStructuredDataLdJson(route)}\n  </head>`,
+    ),
+    changelog,
+  );
 
 // Alpha views and legacy aliases are prerendered but must not be indexed.
 // Swap the index directive for noindex and point the canonical at `route.slug`.
@@ -262,8 +317,20 @@ export const readDocLastmods = (repo = repoRoot, generatedLastmod = readNoticesL
   );
 };
 
-const sitemapEntry = (slug, lastmod) =>
-  `  <url><loc>https://rom-weaver.com/${slug}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}</url>`;
+const sitemapEntry = (slug, lastmod, alternates = []) =>
+  `  <url><loc>https://rom-weaver.com/${slug}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}${alternates
+    .map(
+      ({ hreflang, slug: alternateSlug }) =>
+        `<xhtml:link rel="alternate" hreflang="${hreflang}" href="https://rom-weaver.com/${alternateSlug}" />`,
+    )
+    .join("")}</url>`;
+
+const sitemapLanguageAlternates = (slug) => {
+  const alternates = docLanguageAlternates(slug);
+  if (!alternates.length) return [];
+  const defaultAlternate = alternates.find(({ hreflang }) => hreflang === "en") ?? alternates[0];
+  return [...alternates, { hreflang: "x-default", slug: defaultAlternate.slug }];
+};
 
 export const createSitemapSource = ({
   root = rootDir,
@@ -275,12 +342,14 @@ export const createSitemapSource = ({
 } = {}) => {
   const workflowSourceLastmods = readFileLastmods(ALL_WORKFLOW_LASTMOD_SOURCES, root);
   return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${[...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)]
   .map((route) => sitemapEntry(route.slug, readWorkflowLastmod(route, workflowSourceLastmods)))
   .join("\n")}
 ${sitemapEntry(WHATS_NEW_ROUTE.slug, releaseLastmod)}
-${DOC_SOURCES.map((source) => sitemapEntry(source.slug, docLastmods.get(source.slug))).join("\n")}
+${DOC_SOURCES.map((source) =>
+  sitemapEntry(source.slug, docLastmods.get(source.slug), sitemapLanguageAlternates(source.slug)),
+).join("\n")}
 </urlset>
 `;
 };

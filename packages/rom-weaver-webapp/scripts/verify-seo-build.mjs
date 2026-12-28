@@ -5,14 +5,14 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { MARKDOWN_ROUTES } from "../functions/markdown-routes.js";
-import { DOC_ROUTES } from "../src/webapp/docs-pages.mjs";
+import { DOC_ROUTES, docsBreadcrumbLabel, docsOgLocale, docsPageType } from "../src/webapp/docs-pages.mjs";
 import {
   API_CATALOG_CONTENT_TYPE,
   API_CATALOG_PATH,
   OPENAPI_PATH,
   WEBAPP_URL_SESSION_DOC_PATH,
 } from "../src/webapp/api-catalog.mjs";
-import { DOC_SOURCES, isLegalDocRoute, SITE_ORIGIN } from "../src/webapp/docs-routing.mjs";
+import { DOC_SOURCES, docLanguageAlternates, SITE_ORIGIN } from "../src/webapp/docs-routing.mjs";
 import { escapeHtml } from "../src/webapp/escape-html.mjs";
 import {
   BUILD_INFO_GLOBAL,
@@ -26,7 +26,9 @@ import { matchPagesHeaders, parsePagesHeaders } from "./pages-headers.mjs";
 import { isAppWasm } from "./vite-config/transfer-size.mjs";
 import {
   ALPHA_WORKFLOW_ROUTES,
+  CHANGELOG_DATA_SCRIPT_ID,
   LEGACY_WORKFLOW_ROUTES,
+  ORGANIZATION_ID,
   SITE_ALTERNATE_NAMES,
   SITE_NAME,
   WHATS_NEW_ROUTE,
@@ -334,6 +336,11 @@ for (const { path: routePath, markdownPath } of MARKDOWN_ROUTES) {
   if (routePath !== "/")
     assertIncludes(redirects, `\n${routePath}/ ${routePath} 301\n`, `${routePath}/ trailing-slash redirect`);
 }
+assertIncludes(
+  redirects,
+  `\n/${WHATS_NEW_ROUTE.slug}/ /${WHATS_NEW_ROUTE.slug} 301\n`,
+  "What's new trailing-slash redirect",
+);
 // Without a Function route these fall through to the static 404 page.
 for (const discoveryPath of [
   "/.well-known/ard.json",
@@ -417,6 +424,7 @@ for (const [legacy, canonical] of [
   ["play-rom", "rom-emulator"],
   ["emulate", "rom-emulator"],
   ["emulator", "rom-emulator"],
+  ["tools", "ppf-undo"],
 ]) {
   for (const suffix of ["", "/", ".html", "/index.html", ".md"]) {
     const destination = `/${canonical}${suffix === ".md" ? ".md" : ""}`;
@@ -469,6 +477,8 @@ assertIncludes(
 );
 assertIncludes(homeHtml, 'href="https://rom-weaver.com/"', "home canonical");
 assertIncludes(homeHtml, WORKFLOW_SEO_ROUTES.home.description, "home description");
+assertIncludes(homeHtml, 'property="og:locale" content="en_US"', "home og:locale");
+assertIncludes(applyHtml, 'property="og:locale" content="en_US"', "apply og:locale");
 assertIncludes(homeHtml, 'id="panel-home"', "home prerendered landing page");
 assertIncludes(homeHtml, "Online ROM patcher and toolkit.", "home headline");
 // The brand steps down to a span here so the landing headline is the
@@ -683,12 +693,31 @@ assertIncludes(homeHtml, '"@type":"SoftwareApplication"', "home SoftwareApplicat
 assertIncludes(homeHtml, '"@type":"WebSite"', "home WebSite JSON-LD");
 assertIncludes(homeHtml, `"name":"${SITE_NAME}"`, "canonical site name");
 assertIncludes(homeHtml, `"alternateName":${JSON.stringify(SITE_ALTERNATE_NAMES)}`, "site alternate names");
+assertIncludes(homeHtml, `"@id":${JSON.stringify(ORGANIZATION_ID)}`, "shared Organization JSON-LD");
+assertIncludes(homeHtml, '"logo":"https://rom-weaver.com/icon-512.png"', "Organization logo");
+assertIncludes(
+  homeHtml,
+  `"sameAs":["https://github.com/rom-weaver/rom-weaver","https://www.npmjs.com/package/rom-weaver"]`,
+  "Organization sameAs",
+);
+assertIncludes(homeHtml, '"isAccessibleForFree":true', "home SoftwareApplication free access");
+assertIncludes(homeHtml, '"image":"https://rom-weaver.com/social-preview.png"', "home SoftwareApplication image");
+assertIncludes(homeHtml, '"browserRequirements":"Requires JavaScript and WebAssembly."', "browser requirements");
+assertIncludes(homeHtml, `"publisher":{"@id":${JSON.stringify(ORGANIZATION_ID)}}`, "WebSite publisher");
 assertIncludes(applyHtml, '"@type":"SoftwareApplication"', "apply SoftwareApplication JSON-LD");
 assertIncludes(
   applyHtml,
   `"name":${JSON.stringify(WORKFLOW_SEO_ROUTES.patcher.title.replace(` | ${SITE_NAME}`, ""))}`,
   "apply SoftwareApplication name",
 );
+assertIncludes(applyHtml, '"@type":"BreadcrumbList"', "apply BreadcrumbList JSON-LD");
+assertIncludes(applyHtml, `"author":{"@id":${JSON.stringify(ORGANIZATION_ID)}}`, "apply SoftwareApplication author");
+assertIncludes(
+  applyHtml,
+  `"publisher":{"@id":${JSON.stringify(ORGANIZATION_ID)}}`,
+  "apply SoftwareApplication publisher",
+);
+assertIncludes(applyHtml, '"image":"https://rom-weaver.com/social/apply-rom-patches.png"', "apply image");
 if (applyHtml.includes('"@type":"WebSite"')) throw new Error("WebSite JSON-LD belongs on the home route only");
 assertIncludes(createHtml, '"@type":"SoftwareApplication"', "create SoftwareApplication JSON-LD");
 assertIncludes(
@@ -698,6 +727,18 @@ assertIncludes(
 );
 assertIncludes(createHtml, '"url":"https://rom-weaver.com/create-rom-patch"', "create JSON-LD canonical url");
 if (createHtml.includes('"@type":"WebSite"')) throw new Error("WebSite JSON-LD belongs on the home route only");
+// A breadcrumb names the tool only on workflow and entry pages; the apex landing page has none.
+if (homeHtml.includes('"@type":"BreadcrumbList"')) throw new Error("Home must not carry a BreadcrumbList");
+for (const route of [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)]) {
+  if (!route.slug) continue;
+  const html = read(`${route.slug}/index.html`);
+  assertIncludes(html, '"@type":"BreadcrumbList"', `${route.slug} BreadcrumbList JSON-LD`);
+  assertIncludes(
+    html,
+    `"item":"https://rom-weaver.com/${route.slug}","name":${JSON.stringify(route.title.replace(` | ${SITE_NAME}`, ""))}`,
+    `${route.slug} breadcrumb item`,
+  );
+}
 
 const sitemapSource = production ? read("sitemap.xml") : "";
 for (const route of DOC_ROUTES) {
@@ -762,9 +803,44 @@ for (const route of DOC_ROUTES) {
   assertIncludes(docsHtml, `<base href="${extensionlessBase}" />`, `${route.slug} asset base`);
   assertIncludes(directoryHtml, `<base href="${"../".repeat(slugDepth)}" />`, `${route.slug} directory asset base`);
   assertIncludes(docsHtml, 'rel="stylesheet" crossorigin href="./assets/', `${route.slug} app stylesheet`);
-  const legalPage = isLegalDocRoute(route.slug);
-  assertIncludes(docsHtml, `"@type":"${legalPage ? "WebPage" : "TechArticle"}"`, `${route.slug} structured data`);
+  assertIncludes(docsHtml, '<article class="docs-article"', `${route.slug} translated article`);
+  assertIncludes(docsHtml, 'translate="yes"', `${route.slug} browser translation`);
+  assertIncludes(docsHtml, "<html ", `${route.slug} html`);
+  assertIncludes(docsHtml, 'translate="no"', `${route.slug} shell translation guard`);
+  const pageType = docsPageType(route.slug);
+  assertIncludes(docsHtml, `"@type":"${pageType}"`, `${route.slug} structured data`);
+  assertIncludes(docsHtml, `"@id":${JSON.stringify(ORGANIZATION_ID)}`, `${route.slug} Organization reference`);
+  assertIncludes(
+    docsHtml,
+    `"image":${JSON.stringify(
+      route.slug === "docs/notices"
+        ? "https://rom-weaver.com/social-preview.png"
+        : `https://rom-weaver.com/social/${route.slug.replaceAll("/", "-")}.png`,
+    )}`,
+    `${route.slug} structured data image`,
+  );
+  assertIncludes(
+    docsHtml,
+    `"mainEntityOfPage":{"@type":"WebPage","@id":"https://rom-weaver.com/${route.slug}"}`,
+    `${route.slug} mainEntityOfPage`,
+  );
+  assertIncludes(docsHtml, `property="og:locale" content="${docsOgLocale(route.locale)}"`, `${route.slug} og:locale`);
+  const dateModified = docsHtml.match(/"dateModified":"([^"]+)"/)?.[1];
+  if (dateModified) {
+    assertIncludes(
+      docsHtml,
+      `property="article:modified_time" content="${dateModified}"`,
+      `${route.slug} article:modified_time`,
+    );
+  }
   assertIncludes(docsHtml, '"@type":"BreadcrumbList"', `${route.slug} breadcrumb structured data`);
+  if (route.locale) {
+    assertIncludes(
+      docsHtml,
+      `"item":"https://rom-weaver.com/docs","name":"${docsBreadcrumbLabel(route.locale)}"`,
+      `${route.slug} localized breadcrumb`,
+    );
+  }
   assertContainerHasNoHeadings(docsHtml, "side-nav", route.slug);
   assertContainerHasNoHeadings(docsHtml, "guide-nav", route.slug);
   assertContainerHasNoHeadings(docsHtml, "docs-rail-head", route.slug);
@@ -773,7 +849,6 @@ for (const route of DOC_ROUTES) {
     const lastmod = sitemapSource.match(
       new RegExp(`<loc>https://rom-weaver.com/${route.slug}</loc>(?:<lastmod>([^<]+)</lastmod>)?`),
     )?.[1];
-    const dateModified = docsHtml.match(/"dateModified":"([^"]+)"/)?.[1];
     if (dateModified !== lastmod)
       throw new Error(`${route.slug} dateModified ${dateModified} must equal its sitemap lastmod ${lastmod}`);
   }
@@ -860,8 +935,30 @@ for (const [slug, title] of [["whats-new", "What's new | rom-weaver"]]) {
   assertIncludes(html, `property="og:title" content="${title}`, `${slug} og:title`);
   assertIncludes(html, `name="twitter:title" content="${title}`, `${slug} twitter:title`);
 }
+const whatsNewHtml = read("whats-new.html");
+const whatsNewDirectoryHtml = read("whats-new/index.html");
+const embeddedChangelogPattern = new RegExp(
+  `<script id="${CHANGELOG_DATA_SCRIPT_ID}" type="application/json">([\\s\\S]*?)</script>`,
+);
+const builtChangelog = JSON.parse(read("changelog.json"));
+for (const [file, html] of [
+  ["whats-new.html", whatsNewHtml],
+  ["whats-new/index.html", whatsNewDirectoryHtml],
+]) {
+  const embedded = embeddedChangelogPattern.exec(html)?.[1];
+  if (!embedded) throw new Error(`${file} is missing the embedded changelog data`);
+  if (JSON.stringify(JSON.parse(embedded)) !== JSON.stringify(builtChangelog)) {
+    throw new Error(`${file} embedded changelog data does not match changelog.json`);
+  }
+  assertIncludes(html, 'class="changelog-list"', `${file} prerendered release notes`);
+  assertIncludes(html, 'property="og:locale" content="en_US"', `${file} og:locale`);
+  assertIncludes(html, '"@type":"CollectionPage"', `${file} CollectionPage JSON-LD`);
+  assertIncludes(html, '"@type":"BreadcrumbList"', `${file} BreadcrumbList JSON-LD`);
+  assertIncludes(html, `"@id":${JSON.stringify(ORGANIZATION_ID)}`, `${file} Organization reference`);
+  assertIncludes(html, '"item":"https://rom-weaver.com/whats-new","name":"What\'s new"', `${file} breadcrumb item`);
+}
 assertIncludes(
-  read("whats-new/index.html"),
+  whatsNewDirectoryHtml,
   `name="robots" content="${production ? "index, follow" : "noindex, nofollow"}"`,
   "whats-new robots",
 );
@@ -915,6 +1012,7 @@ for (const [legacy, canonical] of Object.entries({
   identify: "identify-rom",
   test: "rom-emulator",
   trim: "trim-rom",
+  tools: "ppf-undo",
   weave: "weave-rom-patches",
 })) {
   for (const file of [`${legacy}.html`, `${legacy}/index.html`]) {
@@ -973,8 +1071,8 @@ for (const weave of ["weave/index.html", "weave.html"]) {
     "save editor robots directive",
   );
 }
-// The retired /tools/ slug serves the PPF undo page and canonicalizes to it.
-assertIncludes(read("tools/index.html"), 'name="robots" content="noindex, nofollow"', "tools alias noindex");
+// The retired /tools/ slug follows the legacy-alias fallback when the host did not redirect it.
+assertIncludes(read("tools/index.html"), 'name="robots" content="noindex,follow"', "tools alias noindex");
 assertIncludes(
   read("tools/index.html"),
   'rel="canonical" href="https://rom-weaver.com/ppf-undo"',
@@ -1016,8 +1114,28 @@ if (production) {
   assertIncludes(read("sitemap.xml"), "https://rom-weaver.com/extract-files", "extract sitemap entry");
   assertIncludes(read("sitemap.xml"), "<loc>https://rom-weaver.com/trim-rom</loc>", "trim sitemap entry");
   assertIncludes(read("sitemap.xml"), "https://rom-weaver.com/identify-rom", "sitemap");
+  assertIncludes(
+    read("sitemap.xml"),
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+    "sitemap xhtml namespace",
+  );
   for (const route of DOC_ROUTES) {
     assertIncludes(read("sitemap.xml"), `https://rom-weaver.com/${route.slug}`, `${route.slug} sitemap entry`);
+    const entry = new RegExp(
+      `<url><loc>https://rom-weaver\\.com/${route.slug}</loc>(?:<lastmod>[^<]+</lastmod>)?([\\s\\S]*?)</url>`,
+    ).exec(read("sitemap.xml"))?.[1];
+    const alternates = docLanguageAlternates(route.slug);
+    if (alternates.length > 0) {
+      for (const alternate of [...alternates, { hreflang: "x-default", slug: alternates[0].slug }]) {
+        assertIncludes(
+          entry ?? "",
+          `<xhtml:link rel="alternate" hreflang="${alternate.hreflang}" href="https://rom-weaver.com/${alternate.slug}" />`,
+          `${route.slug} sitemap ${alternate.hreflang} alternate`,
+        );
+      }
+    } else if (entry?.includes("xhtml:link")) {
+      throw new Error(`${route.slug} must not carry hreflang alternates`);
+    }
   }
   // Only the Markdown and schema rules carry noindex; the `/*` block that covers pages must not.
   if (headers.split("\n\n")[0].includes("X-Robots-Tag")) throw new Error("production headers must not block indexing");

@@ -3,6 +3,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   createSocialImageMetadata,
+  LEGACY_WORKFLOW_ROUTES,
+  routeSocialImageUrl,
   SITE_NAME,
   WORKFLOW_SEO_ROUTES,
   withChannelBadge,
@@ -44,5 +46,21 @@ describe("createSocialImageMetadata", () => {
     const indexHtml = fs.readFileSync(path.resolve(import.meta.dirname, "../../index.html"), "utf8");
     expect(indexHtml).toContain(`content="${readAlt("")}"`);
     expect(readAlt("apply-rom-patches")).toBe("Page title");
+  });
+
+  it("returns each page's own card URL and the shared card for home", () => {
+    expect(routeSocialImageUrl("")).toBe("https://rom-weaver.com/social-preview.png");
+    expect(routeSocialImageUrl("apply-rom-patches")).toBe("https://rom-weaver.com/social/apply-rom-patches.png");
+  });
+
+  it("emits the default Open Graph locale in index.html", () => {
+    const indexHtml = fs.readFileSync(path.resolve(import.meta.dirname, "../../index.html"), "utf8");
+    expect(indexHtml).toContain('<meta property="og:locale" content="en_US" />');
+  });
+});
+
+describe("legacy workflow aliases", () => {
+  it("redirects the retired /tools route to PPF undo", () => {
+    expect(LEGACY_WORKFLOW_ROUTES.tools).toBe("ppf-undo");
   });
 });

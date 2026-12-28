@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { test } from "node:test";
 import { countVisibleWords, hasDescriptiveHeading } from "./html-document.mjs";
 import { minifyInlineScripts } from "./minify-inline-scripts.mjs";
-import { minifyDocumentHead } from "./vite-config/minify-document-inline-scripts.mjs";
+import { minifyDocumentHead, minifyDocumentInlineScripts } from "./vite-config/minify-document-inline-scripts.mjs";
 
 test("word counts exclude script and style bodies with browser-valid end tags", () => {
   assert.equal(
@@ -50,4 +53,21 @@ test("inline minification uses parsed attributes and preserves source tags", () 
   }
   const fake = "<!-- <script>const = ;</script> --><textarea><script>const = ;</script></textarea>";
   assert.equal(minifyInlineScripts(fake), fake);
+});
+
+test("document inline minification leaves JSON data scripts untouched", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "minify-json-"));
+  try {
+    const json = `{\n  "hash": "abc",\n  "subject": "A release note"\n}`;
+    fs.writeFileSync(
+      path.join(dir, "whats-new.html"),
+      `<html><head> \n <script id="rom-weaver-changelog-data" type="application/json">${json}</script> \n <script>window.a = 1; // note\n</script> \n </head></html>`,
+    );
+    minifyDocumentInlineScripts(dir);
+    const output = fs.readFileSync(path.join(dir, "whats-new.html"), "utf8");
+    assert.ok(output.includes(`<script id="rom-weaver-changelog-data" type="application/json">${json}</script>`));
+    assert.ok(output.includes("<script>window.a=1;</script>"));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

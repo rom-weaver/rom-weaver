@@ -24,6 +24,10 @@ declare module "virtual:rom-weaver-docs" {
     locale?: string;
     /** Search-result title, where it differs from the page heading. */
     metaTitle?: string;
+    /** Open Graph locale of the guide's language. */
+    ogLocale: string;
+    /** Open Graph locales of the guide's other language versions. */
+    ogLocaleAlternates: readonly string[];
     sections: readonly DocSection[];
     slug: string;
     source: string;

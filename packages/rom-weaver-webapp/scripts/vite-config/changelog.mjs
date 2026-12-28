@@ -31,6 +31,6 @@ export const serveChangelogAsset = (releaseVersion) => {
   };
 };
 
-export const writeChangelog = (distDir, releaseVersion) => {
-  fs.writeFileSync(path.join(distDir, "changelog.json"), JSON.stringify(getChangelog(50, releaseVersion)));
+export const writeChangelog = (distDir, releaseVersion, changelog = getChangelog(50, releaseVersion)) => {
+  fs.writeFileSync(path.join(distDir, "changelog.json"), JSON.stringify(changelog));
 };

@@ -51,14 +51,37 @@ const DOC_SHELVES = groupDocRoutes(ENGLISH_DOC_ROUTES);
 const HUB_SLUG = "docs";
 const GITHUB_BASE_URL = GITHUB_URL.replace(/\/$/, "");
 
+const setDocumentMeta = (attribute: string, name: string, content: string) => {
+  let element = document.querySelector<HTMLMetaElement>(`meta[${attribute}="${name}"]`);
+  if (!element) {
+    element = document.createElement("meta");
+    element.setAttribute(attribute, name);
+    document.head.append(element);
+  }
+  element.setAttribute("content", content);
+};
+
 const syncDocsSeoMetadata = (route: DocRoute) => {
   const { canonicalUrl, metadata, title } = createDocsSeoMetadata(route, CHANNEL_BADGE);
+  const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  const samePage = canonical?.getAttribute("href") === canonicalUrl;
   document.title = title;
   for (const [attribute, name, content] of metadata) {
     document.querySelector<HTMLMetaElement>(`meta[${attribute}="${name}"]`)?.setAttribute("content", content);
   }
   document.querySelector<HTMLMetaElement>('meta[property="og:type"]')?.setAttribute("content", "article");
-  document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute("href", canonicalUrl);
+  canonical?.setAttribute("href", canonicalUrl);
+  setDocumentMeta("property", "og:locale", route.ogLocale);
+  for (const element of document.querySelectorAll('meta[property="og:locale:alternate"]')) element.remove();
+  for (const locale of route.ogLocaleAlternates) {
+    const element = document.createElement("meta");
+    element.setAttribute("property", "og:locale:alternate");
+    element.setAttribute("content", locale);
+    document.head.append(element);
+  }
+  if (!samePage) {
+    for (const element of document.querySelectorAll('meta[property="article:modified_time"]')) element.remove();
+  }
 };
 
 const findDocsRoute = (slug: string) => {
@@ -749,6 +772,7 @@ const DocsPage = ({
               className="docs-article"
               key={route.slug}
               lang={route.locale}
+              translate="yes"
               data-markdown-source={route.source}
               data-page-turn={pageTurned ? "true" : undefined}
             >

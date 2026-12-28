@@ -1,6 +1,8 @@
-import { DOC_ROUTES } from "../../src/webapp/docs-pages.mjs";
+import { getChangelog } from "../version.mjs";
+import { DOC_ROUTES, injectChangelogData } from "../../src/webapp/docs-pages.mjs";
 import { readDocsSlugFromPathname } from "../../src/webapp/docs-routing.mjs";
 import { LEGACY_WORKFLOW_ROUTES, WORKFLOW_ENTRY_ROUTES, WORKFLOW_SEO_ROUTES } from "../../src/webapp/workflow-seo.mjs";
+import { releaseVersionForChannel } from "./channel.mjs";
 
 const PRERENDER_RUNTIME_SLOT = '<span class="shell-identity" hidden=""></span>';
 const PRERENDER_THREADS_SLOT = '<span class="shell-threads-identity" hidden=""></span>';
@@ -67,14 +69,18 @@ const devPrerenderRoute = (url) => {
   return { docsSlug: "docs", view };
 };
 
+const prerenderChangelog = (channel, buildInfo, changelog) =>
+  changelog ?? getChangelog(50, releaseVersionForChannel(channel, buildInfo.version));
+
 /** Renders each page shell with `channel` in its masthead and `buildInfo` as its build. */
-export const renderPrerenderedShells = async ({ buildInfo, channel, channelLabel }) => {
+export const renderPrerenderedShells = async ({ buildInfo, channel, channelLabel, changelog }) => {
   const prerender = await import("../prerender.mjs");
   const shells = new Map();
   // The prerender server reads these while it loads build-channel.ts and
   // build-version.ts. A browser reads <html data-channel> and build-info.js.
   globalThis.ROM_WEAVER_PRERENDER_CHANNEL = { channel, label: channelLabel };
   globalThis.__ROM_WEAVER_BUILD_INFO__ = buildInfo;
+  globalThis.__ROM_WEAVER_CHANGELOG__ = prerenderChangelog(channel, buildInfo, changelog);
   try {
     await prerender.withPrerenderServer(async (server) => {
       const render = (view, notFound, docsSlug, workflowEntry) =>
@@ -109,6 +115,7 @@ export const renderPrerenderedShells = async ({ buildInfo, channel, channelLabel
   } finally {
     delete globalThis.ROM_WEAVER_PRERENDER_CHANNEL;
     delete globalThis.__ROM_WEAVER_BUILD_INFO__;
+    delete globalThis.__ROM_WEAVER_CHANGELOG__;
   }
   return shells;
 };
@@ -131,8 +138,10 @@ export const prerenderWebappShell = ({ buildInfo, channel, channelLabel }) => ({
       // production locally.
       if (ctx.server) {
         const prerender = await import("../prerender.mjs");
+        const changelog = prerenderChangelog(channel, buildInfo);
         globalThis.ROM_WEAVER_PRERENDER_CHANNEL = { channel, label: channelLabel };
         globalThis.__ROM_WEAVER_BUILD_INFO__ = buildInfo;
+        globalThis.__ROM_WEAVER_CHANGELOG__ = changelog;
         const route = devPrerenderRoute(ctx.originalUrl ?? ctx.path);
         const shell = await prerender.renderLandingShellWithServer(
           ctx.server,
@@ -141,7 +150,9 @@ export const prerenderWebappShell = ({ buildInfo, channel, channelLabel }) => ({
           route.docsSlug,
           route.workflowEntry,
         );
-        const routeHtml = route.view === "docs" ? html.replace("<head>", '<head>\n    <base href="/" />') : html;
+        let routeHtml = html;
+        if (route.view === "docs") routeHtml = html.replace("<head>", '<head>\n    <base href="/" />');
+        else if (route.view === "whats-new") routeHtml = injectChangelogData(html, changelog);
         // Production ships the bundled CSS as a render-blocking <link>, so its
         // prerendered shell paints styled. Dev serves CSS as HMR'd JS modules
         // that only apply after the bundle runs, which would flash the shell
