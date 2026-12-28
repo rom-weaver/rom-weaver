@@ -108,10 +108,10 @@ export const testCoreControls = (cases, bootTimeoutMs) =>
 
       fireEvent.click(button("Stop"));
       await expect.poll(() => document.querySelector(".emulator-stopped"), { timeout: 30_000 }).not.toBeNull();
-      // The bar has a Resume button of its own, so look in the stopped view. A GameCube place is too large to keep.
+      // The bar has a Resume button of its own, so look in the stopped view.
       const view = document.querySelector(".emulator-stopped");
       const offersResume = within(view).queryByRole("button", { hidden: true, name: "Resume" }) !== null;
-      if (checksSavedPlace) expect(offersResume, view.textContent).toBe(hasStates && core !== "dolphin");
+      if (checksSavedPlace) expect(offersResume, view.textContent).toBe(hasStates);
       expect(currentPlayer()).toBeFalsy();
     },
     bootTimeoutMs + 45_000,

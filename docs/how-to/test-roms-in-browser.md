@@ -187,7 +187,7 @@ Select **Stop** in the player bar to stop the game. rom-weaver stores your place
 - Select **Resume** to return to the same place.
 - Select **Start from the beginning** to start the game again.
 
-After you reload or close the page, add the same ROM to get **Resume** back. The next **Stop** replaces the stored place. A system without save states offers only **Start from the beginning**. So does a GameCube or Wii game, whose save state is too large for **Stop** to keep: save in the game first. Select **Stop** again on a stopped game, and confirm, to close it.
+After you reload or close the page, add the same ROM to get **Resume** back. The next **Stop** replaces the stored place. A system without save states offers only **Start from the beginning**. Select **Stop** again on a stopped game, and confirm, to close it.
 
 The game pauses when you leave the Emulator page or hide the browser tab. It resumes when you return.
 
