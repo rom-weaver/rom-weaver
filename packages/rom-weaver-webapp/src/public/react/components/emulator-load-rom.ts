@@ -12,7 +12,6 @@ import {
   coreSharesDiscSaves,
   getEmulatorJsCore,
   isDolphinDirectDiscName,
-  isWiiPlatform,
   PS2_CORE,
 } from "./emulatorjs.ts";
 
@@ -359,7 +358,7 @@ const loadEmulatorDirectDisc = async (
     return undefined;
   }
   if (!(probe?.platform && probe.gameId)) return undefined;
-  const isDisc = getEmulatorJsCore(probe.platform) === "dolphin" || isWiiPlatform(probe.platform);
+  const isDisc = getEmulatorJsCore(probe.platform) === "dolphin";
   if (!isDisc) return undefined;
   const { gameId, platform } = probe;
   const discId = normalizedSha1(probe.discId);

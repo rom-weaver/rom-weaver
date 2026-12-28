@@ -890,7 +890,7 @@ describe("GameCube and Wii discs", () => {
     });
   });
 
-  it("does not extract a Wii RVZ either, so Test can refuse it by platform", async () => {
+  it("does not extract a Wii RVZ either, so Test picks its core by platform", async () => {
     workflowMocks.probeRom.mockResolvedValue(discProbe("Nintendo Wii"));
     await expect(loadEmulatorRom(new Blob(["disc"]), "wii.rvz")).resolves.toMatchObject({ platform: "Nintendo Wii" });
     expect(workflowMocks.ingestRom).not.toHaveBeenCalled();
