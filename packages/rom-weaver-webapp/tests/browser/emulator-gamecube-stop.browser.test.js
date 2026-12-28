@@ -39,12 +39,16 @@ const indexOfBytes = (bytes, part) => {
 
 const MARK = new TextEncoder().encode("rom-weaver-mark!");
 
-/** The middle of the longest run of zeros in a state: console memory that the test program leaves alone. */
+/**
+ * The middle of the longest run of zeros inside a state: console memory that the test program leaves alone. The run at
+ * the end is room the core asked for and did not fill, which no load reads.
+ */
 const unusedMemory = (state) => {
   let longest = { at: 0, length: 0 };
   let start = 0;
-  for (let at = 0; at <= state.length; at++) {
-    if (at < state.length && state[at] === 0) continue;
+  // The last eight bytes are the "END " block, so the unfilled room ends just before them.
+  for (let at = 0; at < state.length - 8; at++) {
+    if (state[at] === 0) continue;
     if (at - start > longest.length) longest = { at: start, length: at - start };
     start = at + 1;
   }
