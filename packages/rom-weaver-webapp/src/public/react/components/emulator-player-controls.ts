@@ -157,7 +157,7 @@ ${PLAYER_MENU_SCRIPT}
             slowMotion: !!emulator.isSlowMotion,
             slowMotionRatio: String(emulator.getSettingValue("sm-ratio") || "3.0"),
             canSaveState: manager.supportsStates(),
-            // A core without these features hides EmulatorJS's settings for them. Not `.includes`, which names rows.
+            // A core without these features hides EmulatorJS's settings for them. The list's own includes() names rows.
             canChangeSpeed: !Array.prototype.includes.call(
               (emulator.config && emulator.config.hideSettings) || [],
               "fastForward",

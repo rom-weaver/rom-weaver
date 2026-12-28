@@ -14,7 +14,7 @@ import { buildMsu1TestRom } from "./emulator-msu1-fixture.js";
 
 // Every bundled core runs a made-up program, then takes the app's frame rate switch and its Stop button.
 
-const BOOT_TIMEOUT_MS = 150_000;
+const BOOT_TIMEOUT_MS = 75_000;
 
 const fetched = async (url) => (await fetch(url)).blob();
 const gameCubeDol = async () => {
