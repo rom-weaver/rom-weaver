@@ -31,6 +31,7 @@ import {
   WorkflowRomInputStep,
   type WorkflowRomInputStepItem,
 } from "../../public/react/components/ds/workflow-rom-input-step.tsx";
+import { isUsableDropFile } from "../../public/react/drop-destination.ts";
 import { ARCHIVE_FILE_EXTENSIONS, ROM_FILE_EXTENSIONS } from "../../public/react/file-classification.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import { resolveAssetUrl } from "../../public/react/asset-url.ts";
@@ -771,12 +772,17 @@ const IdentifyForm = ({
         <GhostSteps steps={[{ num: "2", title: localizer.message("ui.step.rom") }]} />
       )}
       <StartOverButton disabled={busy} show={canStartOverIdentify(busy, expectation, entries)} />
-      {!busy && isIdentifyAnswered(expectation, result, unavailable) && onSelectTab ? (
+      {!busy &&
+      isIdentifyAnswered(expectation, result, unavailable) &&
+      (!hasFiles || entries.some((entry) => isUsableDropFile("patcher", entry.file.name))) &&
+      onSelectTab ? (
         <RelatedStrip
           entryKey="identify"
           onSelectTab={(view) => {
             if (view === "patcher" && hasFiles && onUseFilesInApply) {
-              onUseFilesInApply(entries.map((entry) => entry.file));
+              onUseFilesInApply(
+                entries.filter((entry) => isUsableDropFile("patcher", entry.file.name)).map((entry) => entry.file),
+              );
               return;
             }
             onSelectTab(view);

@@ -4,6 +4,7 @@ import { discParts } from "../../lib/identify/disc-set.ts";
 import { baseTitle, normalizeTitle } from "../../lib/identify/title-index.mjs";
 import type { RemoteEntry } from "../../lib/remote/remote-directory.ts";
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
+import { canPlay } from "./drop-choices.ts";
 import { classifyDropEntry } from "./drop-destination.ts";
 import { isArchiveFileName, isRomFileName } from "./file-classification.ts";
 
@@ -11,7 +12,9 @@ import { isArchiveFileName, isRomFileName } from "./file-classification.ts";
 const NEEDS_COMPANION_FILES = /\.(cue|gdi|m3u)$/i;
 
 const isPlayableFileName = (name: string) =>
-  !NEEDS_COMPANION_FILES.test(name) && (isRomFileName(name) || (isArchiveFileName(name) && !/\.rar$/i.test(name)));
+  !NEEDS_COMPANION_FILES.test(name) &&
+  canPlay(name) &&
+  (isRomFileName(name) || (isArchiveFileName(name) && !/\.rar$/i.test(name)));
 
 /** A patch or a weave by name, or an archive named after one. */
 const isPatchName = (name: string) => classifyDropEntry({ name }) === "patch";
