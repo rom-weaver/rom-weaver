@@ -73,6 +73,7 @@ const PLATFORM_CORES: Readonly<Record<string, string>> = {
   "SNK - Neo Geo Pocket Color": "ngp",
   "Sega - 32X": "sega32x",
   "Sega 32X": "sega32x",
+  "Sega Game Gear": "segaGG",
   "Sega Master System": "segaMS",
   "Sega Mega Drive _ Genesis": "segaMD",
   "Sega Saturn": "segaSaturn",
@@ -443,6 +444,25 @@ const CORE_PREFETCH_PATHS: Readonly<Record<string, readonly string[]>> = {
 
 const prefetchedEmulatorAssets = new Set<string>();
 
+/**
+ * EmulatorJS asks for a core with the build time from its report in the query. The HTTP cache keeps each query apart,
+ * so the prefetch MUST ask for the same URL.
+ */
+const coreRequestUrl = async (url: string): Promise<string> => {
+  const match = url.match(/^(.*\/cores\/)([^/]+?)(?:-thread)?-wasm\.data$/);
+  if (!match) return url;
+  try {
+    const response = await fetch(`${match[1]}reports/${match[2]}.json`, { credentials: "same-origin" });
+    const { buildStart } = (await response.json()) as { buildStart?: string };
+    return buildStart ? `${url}?v=${encodeURIComponent(buildStart)}` : url;
+  } catch {
+    // Without the report the plain URL still fills the offline copy, which ignores the query.
+    return url;
+  }
+};
+
+const prefetchAsset = async (url: string) => fetch(await coreRequestUrl(url), { credentials: "same-origin" });
+
 /** Warm the browser cache for EmulatorJS scripts and core assets while the ROM is prepared. */
 const prefetchEmulatorAssets = (core?: string, options?: { fdsBios?: boolean }): void => {
   if (typeof fetch !== "function" || typeof document === "undefined") return;
@@ -457,7 +477,7 @@ const prefetchEmulatorAssets = (core?: string, options?: { fdsBios?: boolean }):
   for (const url of urls) {
     if (prefetchedEmulatorAssets.has(url)) continue;
     prefetchedEmulatorAssets.add(url);
-    void fetch(url, { credentials: "same-origin" }).catch(() => {
+    void prefetchAsset(url).catch(() => {
       prefetchedEmulatorAssets.delete(url);
     });
   }

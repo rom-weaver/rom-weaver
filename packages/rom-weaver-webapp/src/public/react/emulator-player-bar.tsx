@@ -37,7 +37,7 @@ import { downloadBytes, getFileStem } from "./emulator-download.ts";
 import type { MenuScope } from "./emulator-menu-features.ts";
 import { nextStateSlot, usePlayerStateActions } from "./emulator-player-actions.ts";
 import { EmulatorPad } from "./emulator-pad.tsx";
-import { INPUT_REMAPS, padSystem, type PadSystem } from "./emulator-pad-layouts.ts";
+import { hasAnalogPad, INPUT_REMAPS, padSystem, type PadSystem } from "./emulator-pad-layouts.ts";
 import { changePadPreferences, padShown, usePadPreferences } from "./emulator-pad-preferences.ts";
 import { BarButton, barButtons, type BarActions, type MenuOpener } from "./emulator-player-buttons.tsx";
 import { type MenuGame, PlayerMenuPanel, usePendingRestart } from "./emulator-player-menu-panel.tsx";
@@ -514,7 +514,11 @@ const EmulatorPlayerBar = ({
     fullscreen: onToggleFullscreen,
     mute: (event) => press(event, "mute", !player?.muted),
     openMenu,
-    pad: () => changePadPreferences({ mode: padVisible ? "off" : "on" }),
+    pad: (event) => {
+      changePadPreferences({ mode: padVisible ? "off" : "on" });
+      // A pointer press hands the keyboard back to the game.
+      send("pad-watch", !padVisible, event.detail > 0);
+    },
     playPause: (event) => press(event, player?.paused ? "play" : "pause"),
     record: () => send("record", !recording),
     restart: actions.restart,
@@ -568,10 +572,11 @@ const EmulatorPlayerBar = ({
       {padHost
         ? createPortal(
             <EmulatorPad
-              analog={player?.analogPad === true || game.core !== "psx"}
+              analog={hasAnalogPad(player, game.core)}
               host={padHost}
               keys={keys}
               lit={lit}
+              pending={!player && padShown(padPreferences.mode, { gamepad: false, touch })}
               preferences={padPreferences}
               send={sendPad}
               shown={padVisible}

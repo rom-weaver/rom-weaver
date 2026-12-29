@@ -16,7 +16,7 @@ import { MenuSaves } from "./emulator-menu-saves.tsx";
 import { MenuStates, type StopPlace } from "./emulator-menu-states.tsx";
 import type { PlayerStateActions } from "./emulator-player-actions.ts";
 import { EmulatorPlayerMenu } from "./emulator-player-menu.tsx";
-import { padSystem } from "./emulator-pad-layouts.ts";
+import { hasAnalogPad, padSystem } from "./emulator-pad-layouts.ts";
 import { changePadPreferences, usePadPreferences } from "./emulator-pad-preferences.ts";
 import { usePlayerPreferences } from "./emulator-player-preferences.ts";
 import { usePlayerSaves } from "./emulator-player-saves.ts";
@@ -179,7 +179,7 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
       props.onStop();
     },
     pad: {
-      analog: player?.analogPad === true || game.core !== "psx",
+      analog: hasAnalogPad(player, game.core),
       change: changePadPreferences,
       preferences: padPreferences,
       system: padSystem(game.core, game.wii),

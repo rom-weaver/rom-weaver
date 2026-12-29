@@ -108,12 +108,12 @@ const key = (input: number, text: string, name = text, width?: number): PadKey =
   ...(width === undefined ? {} : { width }),
 });
 
+type ButtonOptions = Pick<PadButton, "x" | "y"> & Partial<PadButton> & { size?: number };
+
 const button = (
   input: number,
   text: string,
-  x: number,
-  y: number,
-  { name = text, size = 56, width = size, height = size, shape, analog }: Partial<PadButton> & { size?: number } = {},
+  { x, y, name = text, size = 56, width = size, height = size, shape, analog }: ButtonOptions,
 ): PadButton => ({
   height,
   input,
@@ -137,20 +137,24 @@ const diamond = (buttons: readonly [number, string, PadShape?][]): PadButton[] =
   ] as const;
   return buttons.map(([input, text, shape], index) => {
     const [x, y] = places[index] ?? places[0];
-    return button(input, text, x, y, shape ? { shape } : {});
+    return button(input, text, { x, y, ...(shape ? { shape } : {}) });
   });
 };
 
 /** A over and right of B, as a thumb sweeps. */
 const pair = (first: [number, string], second: [number, string]): PadButton[] => [
-  button(first[0], first[1], 54, 108, { size: 64 }),
-  button(second[0], second[1], 136, 64, { size: 64 }),
+  button(first[0], first[1], { x: 54, y: 108, size: 64 }),
+  button(second[0], second[1], { x: 136, y: 64, size: 64 }),
 ];
 
 /** Two slanted rows of three. */
 const six = (inputs: readonly number[]): PadButton[] =>
   ["X", "Y", "Z", "A", "B", "C"].map((text, index) =>
-    button(inputs[index] ?? 0, text, 34 + (index % 3) * 58, (index < 3 ? 58 : 118) - (index % 3) * 12, { size: 52 }),
+    button(inputs[index] ?? 0, text, {
+      size: 52,
+      x: 34 + (index % 3) * 58,
+      y: (index < 3 ? 58 : 118) - (index % 3) * 12,
+    }),
   );
 
 const PLAYSTATION_FACE = () =>
@@ -228,7 +232,7 @@ const twoButtonsAndDpad = (
   inputs: readonly [number, number, number, number],
   shoulders: PadSpec["shoulders"] = NO_SHOULDERS(),
 ): SystemPad => ({
-  face: [button(0, "B", 54, 78, { size: 58 }), button(8, "A", 136, 42, { size: 58 })],
+  face: [button(0, "B", { x: 54, y: 78, size: 58 }), button(8, "A", { x: 136, y: 42, size: 58 })],
   faceDpad: { inputs, kind: "dpad", size: 104, x: 90, y: 192 },
   middle,
   shoulders,
@@ -244,7 +248,7 @@ const PADS: Record<PadSystem, (analog: boolean) => SystemPad> = {
     stickFirst: true,
   }),
   atari2600: () => ({
-    face: [button(0, "Fire", 90, 80, { size: 76 })],
+    face: [button(0, "Fire", { x: 90, y: 80, size: 76 })],
     middle: [key(2, "Select"), key(3, "Reset")],
     shoulders: NO_SHOULDERS(),
   }),
@@ -253,10 +257,10 @@ const PADS: Record<PadSystem, (analog: boolean) => SystemPad> = {
   gba: () => ({ ...twoButtons(SELECT_START(), [0, "B"], [8, "A"]), shoulders: L_R() }),
   gc: () => ({
     face: [
-      button(8, "A", 100, 88, { size: 68 }),
-      button(0, "B", 44, 118, { size: 48 }),
-      button(9, "X", 156, 72, { height: 60, width: 40 }),
-      button(1, "Y", 88, 26, { height: 38, width: 60 }),
+      button(8, "A", { x: 100, y: 88, size: 68 }),
+      button(0, "B", { x: 44, y: 118, size: 48 }),
+      button(9, "X", { x: 156, y: 72, height: 60, width: 40 }),
+      button(1, "Y", { x: 88, y: 26, height: 38, width: 60 }),
     ],
     faceStick: rightStick("C", 38),
     middle: [key(3, "Start")],
@@ -269,12 +273,12 @@ const PADS: Record<PadSystem, (analog: boolean) => SystemPad> = {
     twoButtons([key(10, "Opt 1", "Option 1"), key(11, "Opt 2", "Option 2"), key(3, "Start")], [0, "B"], [8, "A"]),
   n64: () => ({
     face: [
-      button(23, "C▲", 118, 20, { analog: true, name: "C up", size: 36 }),
-      button(21, "C◀", 88, 50, { analog: true, name: "C left", size: 36 }),
-      button(20, "C▶", 148, 50, { analog: true, name: "C right", size: 36 }),
-      button(22, "C▼", 118, 80, { analog: true, name: "C down", size: 36 }),
-      button(0, "A", 120, 134, { size: 60 }),
-      button(1, "B", 56, 108, { size: 54 }),
+      button(23, "C▲", { x: 118, y: 20, analog: true, name: "C up", size: 36 }),
+      button(21, "C◀", { x: 88, y: 50, analog: true, name: "C left", size: 36 }),
+      button(20, "C▶", { x: 148, y: 50, analog: true, name: "C right", size: 36 }),
+      button(22, "C▼", { x: 118, y: 80, analog: true, name: "C down", size: 36 }),
+      button(0, "A", { x: 120, y: 134, size: 60 }),
+      button(1, "B", { x: 56, y: 108, size: 54 }),
     ],
     middle: [key(3, "Start")],
     shoulders: { left: [key(12, "Z"), key(10, "L")], right: [key(11, "R")] },
@@ -307,10 +311,10 @@ const PADS: Record<PadSystem, (analog: boolean) => SystemPad> = {
   vb: () => twoButtonsAndDpad(SELECT_START(), [12, 14, 13, 15], L_R()),
   wii: () => ({
     face: [
-      button(8, "A", 112, 48, { size: 64 }),
-      button(0, "B", 52, 84, { size: 56 }),
-      button(9, "1", 96, 134, { size: 48 }),
-      button(1, "2", 152, 110, { size: 48 }),
+      button(8, "A", { x: 112, y: 48, size: 64 }),
+      button(0, "B", { x: 52, y: 84, size: 56 }),
+      button(9, "1", { x: 96, y: 134, size: 48 }),
+      button(1, "2", { x: 152, y: 110, size: 48 }),
     ],
     middle: [key(2, "−", "Minus"), key(15, "Home"), key(3, "+", "Plus")],
     shoulders: { left: [], right: [key(13, "Shake")] },
@@ -351,6 +355,10 @@ const padSystem = (core: string, wii = false): PadSystem => {
   return CORE_SYSTEMS[core] ?? "generic";
 };
 
+/** Whether port 1 holds sticks. Only a PlayStation game can start on a digital pad. */
+const hasAnalogPad = (player: { analogPad: boolean } | undefined, core: string) =>
+  player?.analogPad === true || core !== "psx";
+
 /** The direction control that a system's own controller puts under the thumb. */
 const defaultDirection = (system: PadSystem): PadDirection => (PADS[system](true).stickFirst ? "stick" : "dpad");
 
@@ -382,7 +390,7 @@ const leftCluster = ({ stick }: SystemPad, direction: PadDirection) => {
       : [{ kind: "dpad", size: 140, x: 80, y: 80 }, stickAt(104, 206, 42)];
   // The stick-click button sits in the outer corner beside its stick.
   if (stick.click !== undefined) {
-    controls.push(button(stick.click, "L3", 22, direction === "stick" ? 158 : 230, { size: 40 }));
+    controls.push(button(stick.click, "L3", { x: 22, y: direction === "stick" ? 158 : 230, size: 40 }));
   }
   return { controls, height: TWO_ROW_HEIGHT };
 };
@@ -391,7 +399,7 @@ const rightCluster = ({ face, faceDpad, faceStick }: SystemPad) => {
   if (faceDpad) return { controls: [...face, faceDpad], height: TWO_ROW_HEIGHT };
   if (!faceStick) return { controls: face, height: ONE_ROW_HEIGHT };
   const controls: PadControl[] = [...face, faceStick];
-  if (faceStick.click !== undefined) controls.push(button(faceStick.click, "R3", 156, 230, { size: 40 }));
+  if (faceStick.click !== undefined) controls.push(button(faceStick.click, "R3", { x: 156, y: 230, size: 40 }));
   return { controls, height: TWO_ROW_HEIGHT };
 };
 
@@ -423,6 +431,7 @@ export {
   CLUSTER_WIDTH,
   defaultDirection,
   DPAD_INPUTS,
+  hasAnalogPad,
   hasStickClicks,
   INPUT_REMAPS,
   L3,

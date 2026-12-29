@@ -130,6 +130,16 @@ const HeroHelp = ({
   );
 };
 
+/** The server picker's filter: the zone's own `accept`, else one from the formats it lists. */
+const serverAcceptOf = (accept: string | undefined, supported: readonly SupportedFileGroup[] | undefined) => {
+  if (accept && !isFileOnlyAccept(accept)) return accept;
+  if (!supported?.length) return undefined;
+  return supported
+    .flatMap((group) => group.extensions)
+    .map((extension) => (extension.startsWith(".") ? extension : `.${extension}`))
+    .join(",");
+};
+
 const UnifiedDropZone = ({
   addLabel,
   afterDropZone,
@@ -173,18 +183,10 @@ const UnifiedDropZone = ({
     }
     onFiles(files);
   };
-  const supportedAccept = supported?.length
-    ? supported
-        .flatMap((group) => group.extensions)
-        .map((extension) => (extension.startsWith(".") ? extension : `.${extension}`))
-        .join(",")
-    : undefined;
-  const serverAccept =
-    dropZoneProps.accept && !isFileOnlyAccept(dropZoneProps.accept) ? dropZoneProps.accept : supportedAccept;
   const server = useServerAddFiles(
     inputRef,
     {
-      accept: serverAccept,
+      accept: serverAcceptOf(dropZoneProps.accept, supported),
       multiple,
       onPick: (files) => {
         onDropStart?.();

@@ -24,6 +24,8 @@ describe("planRomChoices", () => {
     ["moon.ngp", ["patcher", "test", "identify"]],
     ["moon.wsc", ["patcher", "test", "identify"]],
     ["moon.32x", ["patcher", "test", "identify"]],
+    ["moon.mdf", ["patcher", "test", "identify"]],
+    ["moon.sgb", ["patcher", "test", "identify"]],
     ["notes.txt", ["patcher", "identify"]],
   ])("offers the jobs that work for %s, likeliest first", (name, expected) => {
     expect(views([name])).toEqual(expected);
