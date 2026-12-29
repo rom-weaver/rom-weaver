@@ -82,7 +82,13 @@ let storageListenerAttached = false;
 let memoryFallback: { storage: EmulatorSettingsStorage | undefined; store: EmulatorSettingsStore } | undefined;
 let catalogMemory: { storage: EmulatorSettingsStorage | undefined; catalog: EmulatorCoreOptionsCatalog } | undefined;
 let settingsCache:
-  | { storage: EmulatorSettingsStorage | undefined; raw: string | null; store: EmulatorSettingsStore }
+  | {
+      storage: EmulatorSettingsStorage | undefined;
+      raw: string | null;
+      store: EmulatorSettingsStore;
+      legacyScanned: boolean;
+      storageLength: number;
+    }
   | undefined;
 let catalogCache:
   | { storage: EmulatorSettingsStorage | undefined; raw: string | null; catalog: EmulatorCoreOptionsCatalog }
@@ -379,6 +385,20 @@ const parseStoredSettings = (raw: string | null): EmulatorSettingsStore => {
   return normalizeEmulatorSettingsStore(parseJson(raw, "stored emulator settings"));
 };
 
+const cacheSettings = (
+  storage: EmulatorSettingsStorage | undefined,
+  raw: string | null,
+  store: EmulatorSettingsStore,
+): void => {
+  settingsCache = {
+    legacyScanned: true,
+    raw,
+    storage,
+    storageLength: storageLength(storage),
+    store,
+  };
+};
+
 const readEmulatorSettings = (storage?: EmulatorSettingsStorage): EmulatorSettingsStore => {
   const target = resolveStorage(storage);
   const fallback = getMemory(target);
@@ -390,25 +410,33 @@ const readEmulatorSettings = (storage?: EmulatorSettingsStorage): EmulatorSettin
     return store;
   }
   const cached = settingsCache;
-  const base =
-    cached && cached.storage === target && cached.raw === result.value
-      ? cached.store
-      : parseStoredSettings(result.value);
-  if (!cached || cached.storage !== target || cached.raw !== result.value) {
-    settingsCache = { raw: result.value, storage: target, store: base };
-  }
+  const matches = cached && cached.storage === target && cached.raw === result.value ? cached : undefined;
+  if (matches?.legacyScanned && matches.storageLength === storageLength(target)) return matches.store;
+  const base = matches ? matches.store : parseStoredSettings(result.value);
   const migrated = migrateStoreWithLegacy(base, target);
-  if (migrated === base) return base;
+  if (migrated === base) {
+    cacheSettings(target, result.value, base);
+    return base;
+  }
   const serialized = JSON.stringify(migrated);
   const writeResult = writeText(target, EMULATOR_SETTINGS_STORAGE_KEY, serialized);
-  settingsCache = { raw: serialized, storage: target, store: migrated };
+  cacheSettings(target, serialized, migrated);
   if (writeResult.ok) clearMemory(target);
   else setMemory(target, migrated);
   return migrated;
 };
 
-const migrateLegacyEmulatorStorage = (storage?: EmulatorSettingsStorage): EmulatorSettingsStore =>
-  readEmulatorSettings(storage);
+const migrateLegacyEmulatorStorage = (storage?: EmulatorSettingsStorage): EmulatorSettingsStore => {
+  settingsCache = undefined;
+  return readEmulatorSettings(storage);
+};
+
+const resetEmulatorSettingsCacheForTests = (): void => {
+  settingsCache = undefined;
+  catalogCache = undefined;
+  memoryFallback = undefined;
+  catalogMemory = undefined;
+};
 
 type MutationOptions = { throwOnStorageError?: boolean };
 
@@ -422,7 +450,7 @@ const updateSettings = (
   if (mutate(next) === false) return current;
   const serialized = JSON.stringify(next);
   const writeResult = writeText(storage, EMULATOR_SETTINGS_STORAGE_KEY, serialized);
-  settingsCache = { raw: serialized, storage, store: next };
+  cacheSettings(storage, serialized, next);
   if (writeResult.ok) clearMemory(storage);
   else {
     setMemory(storage, next);
@@ -514,13 +542,14 @@ const clearOptionInScope = (store: EmulatorSettingsStore, scope: EmulatorSetting
   return true;
 };
 
+type OptionEntry = { name: string; value: string | undefined };
+
 const setOptionInScope = (
   store: EmulatorSettingsStore,
   scope: EmulatorSettingsScope,
-  name: string,
-  value: string | undefined,
-  meta?: EmulatorGameMeta,
-) => {
+  edit: OptionEntry & { meta?: EmulatorGameMeta },
+): boolean => {
+  const { meta, name, value } = edit;
   if (value === undefined) return clearOptionInScope(store, scope, name);
   if (!isAllowedEmulatorOption(name, value, scopeSystem(store, scope, meta))) return false;
   if (scope.kind === "global") {
@@ -540,10 +569,10 @@ const setOptionInScope = (
 
 const setEmulatorOption = (
   scope: EmulatorSettingsScope,
-  name: string,
-  value: string | undefined,
+  entry: OptionEntry,
   meta?: EmulatorGameMeta,
-): EmulatorSettingsStore => updateSettings((store) => setOptionInScope(store, scope, name, value, meta));
+): EmulatorSettingsStore =>
+  updateSettings((store) => setOptionInScope(store, scope, { meta, name: entry.name, value: entry.value }));
 
 const clearAspectRatioInScope = (store: EmulatorSettingsStore, scope: EmulatorSettingsScope): boolean => {
   if (scope.kind === "global") {
@@ -570,9 +599,9 @@ const clearAspectRatioInScope = (store: EmulatorSettingsStore, scope: EmulatorSe
 const setAspectRatioInScope = (
   store: EmulatorSettingsStore,
   scope: EmulatorSettingsScope,
-  value: EmulatorAspectRatio | undefined,
-  meta?: EmulatorGameMeta,
+  edit: { meta?: EmulatorGameMeta; value: EmulatorAspectRatio | undefined },
 ): boolean => {
+  const { meta, value } = edit;
   if (value === undefined) return clearAspectRatioInScope(store, scope);
   if (!normalizeEmulatorAspectRatio(value)) return false;
   if (scope.kind === "global") {
@@ -593,7 +622,7 @@ const setEmulatorAspectRatio = (
   scope: EmulatorSettingsScope,
   value: EmulatorAspectRatio | undefined,
   meta?: EmulatorGameMeta,
-): EmulatorSettingsStore => updateSettings((store) => setAspectRatioInScope(store, scope, value, meta));
+): EmulatorSettingsStore => updateSettings((store) => setAspectRatioInScope(store, scope, { meta, value }));
 
 const clampVolume = (value: number): number => Math.min(1, Math.max(0, value));
 
@@ -622,16 +651,19 @@ const applyAudioPatch = (store: EmulatorSettingsStore, patch: { volume?: number;
 const setEmulatorAudio = (patch: { volume?: number; muted?: boolean }): EmulatorSettingsStore =>
   updateSettings((store) => applyAudioPatch(store, patch));
 
-const applyBinding = (
-  controls: EmulatorControlsMap,
-  player: number,
-  buttonId: number,
-  binding: EmulatorControlBinding,
-): EmulatorControlsMap => {
+type BindingTarget = {
+  binding: EmulatorControlBinding | undefined;
+  buttonId: number;
+  meta?: EmulatorGameMeta;
+  player: number;
+};
+
+const applyBinding = (controls: EmulatorControlsMap, target: BindingTarget): EmulatorControlsMap => {
+  if (!target.binding) return controls;
   const next: EmulatorControlsMap = { ...controls };
-  const playerControls: Partial<Record<number, EmulatorControlBinding>> = { ...controls[player] };
-  playerControls[buttonId] = { ...binding };
-  next[player] = playerControls;
+  const playerControls: Partial<Record<number, EmulatorControlBinding>> = { ...controls[target.player] };
+  playerControls[target.buttonId] = { ...target.binding };
+  next[target.player] = playerControls;
   return next;
 };
 
@@ -646,13 +678,6 @@ const removeBinding = (controls: EmulatorControlsMap, player: number, buttonId: 
   return next;
 };
 
-type BindingTarget = {
-  binding: EmulatorControlBinding | undefined;
-  buttonId: number;
-  meta?: EmulatorGameMeta;
-  player: number;
-};
-
 const removeControlsBinding = (holder: { controls?: EmulatorControlsMap }, target: BindingTarget): boolean => {
   const controls = holder.controls;
   if (!controls) return false;
@@ -664,7 +689,7 @@ const removeControlsBinding = (holder: { controls?: EmulatorControlsMap }, targe
 
 const applyGlobalBinding = (store: EmulatorSettingsStore, target: BindingTarget): boolean => {
   store.global.controls = target.binding
-    ? applyBinding(store.global.controls, target.player, target.buttonId, target.binding)
+    ? applyBinding(store.global.controls, target)
     : removeBinding(store.global.controls, target.player, target.buttonId);
   return true;
 };
@@ -673,7 +698,7 @@ const applySystemBinding = (store: EmulatorSettingsStore, system: PadSystem, tar
   if (target.binding) {
     const override = ensureSystemOverride(store, system);
     if (!override) return false;
-    override.controls = applyBinding(override.controls ?? {}, target.player, target.buttonId, target.binding);
+    override.controls = applyBinding(override.controls ?? {}, target);
     return true;
   }
   const override = store.systems[system];
@@ -687,7 +712,7 @@ const applyGameBinding = (store: EmulatorSettingsStore, sha1: string, target: Bi
   const normalizedSha = normalizeSha1(sha1);
   if (target.binding) {
     const game = ensureGame(store, normalizedSha, target.meta);
-    game.controls = applyBinding(game.controls ?? {}, target.player, target.buttonId, target.binding);
+    game.controls = applyBinding(game.controls ?? {}, target);
     return true;
   }
   const game = store.games[normalizedSha];
@@ -708,13 +733,8 @@ const applyBindingInScope = (
   return applyGameBinding(store, scope.sha1, target);
 };
 
-const setEmulatorControlBinding = (
-  scope: EmulatorSettingsScope,
-  player: number,
-  buttonId: number,
-  binding: EmulatorControlBinding | undefined,
-  meta?: EmulatorGameMeta,
-): EmulatorSettingsStore => {
+const setEmulatorControlBinding = (scope: EmulatorSettingsScope, target: BindingTarget): EmulatorSettingsStore => {
+  const { binding, buttonId, meta, player } = target;
   const hasValidTarget = Number.isInteger(player) && player >= 0 && Number.isInteger(buttonId) && buttonId >= 0;
   if (!hasValidTarget) {
     return readEmulatorSettings();
@@ -742,9 +762,9 @@ const inheritedBaseControls = (
 const replaceControlsInScope = (
   store: EmulatorSettingsStore,
   scope: EmulatorSettingsScope,
-  controls: EmulatorControlsMap | undefined,
-  meta?: EmulatorGameMeta,
+  edit: { controls: EmulatorControlsMap | undefined; meta?: EmulatorGameMeta },
 ): boolean => {
+  const { controls, meta } = edit;
   const differences =
     controls === undefined
       ? {}
@@ -776,7 +796,7 @@ const replaceEmulatorControls = (
   scope: EmulatorSettingsScope,
   controls: EmulatorControlsMap | undefined,
   meta?: EmulatorGameMeta,
-): EmulatorSettingsStore => updateSettings((store) => replaceControlsInScope(store, scope, controls, meta));
+): EmulatorSettingsStore => updateSettings((store) => replaceControlsInScope(store, scope, { controls, meta }));
 
 const setEmulatorGameCheats = (
   sha1: string,
@@ -955,16 +975,14 @@ const readCoreOptionsCatalog = (storage?: EmulatorSettingsStorage): EmulatorCore
 
 const saveCoreOptionsCatalog = (
   core: string,
-  locale: string,
-  options: readonly CachedCoreOption[],
-  storage?: EmulatorSettingsStorage,
+  entry: { locale: string; options: readonly CachedCoreOption[]; storage?: EmulatorSettingsStorage },
 ): void => {
   if (!core.trim()) return;
-  const target = resolveStorage(storage);
+  const target = resolveStorage(entry.storage);
   const current = readCoreOptionsCatalog(target);
   const next: EmulatorCoreOptionsCatalog = {
     ...current,
-    [core]: { locale, options: normalizeCachedCoreOptions(options) },
+    [core]: { locale: entry.locale, options: normalizeCachedCoreOptions(entry.options) },
   };
   const serialized = JSON.stringify(next);
   const writeResult = writeText(target, EMULATOR_CORE_OPTIONS_CACHE_KEY, serialized);
@@ -990,7 +1008,10 @@ const notifyCatalogListeners = () => {
 
 const handleStorageEvent = (event: Event) => {
   const key = (event as StorageEvent).key;
-  if (key === null || key === EMULATOR_SETTINGS_STORAGE_KEY || isLegacyStorageKey(key)) notifySettingsListeners();
+  if (key === null || key === EMULATOR_SETTINGS_STORAGE_KEY || isLegacyStorageKey(key)) {
+    settingsCache = undefined;
+    notifySettingsListeners();
+  }
   if (key === null || key === EMULATOR_CORE_OPTIONS_CACHE_KEY) notifyCatalogListeners();
 };
 
@@ -1042,6 +1063,7 @@ export {
   readEmulatorSettings,
   replaceEmulatorControls,
   resetEmulatorScope,
+  resetEmulatorSettingsCacheForTests,
   saveCoreOptionsCatalog,
   setEmulatorAspectRatio,
   setEmulatorAudio,

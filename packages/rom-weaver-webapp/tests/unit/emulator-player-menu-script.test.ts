@@ -46,6 +46,12 @@ const startMenu = ({
     cheatChanged: vi.fn(),
     cheats: [{ checked: false, code: "AAAA", desc: "Built in", is_permanent: true }] as Record<string, unknown>[],
     controls: { 0: {} } as Record<number, Record<number, Record<string, unknown>>>,
+    defaultControllers: {
+      0: {
+        8: { value: 90, value2: "BUTTON_1" },
+        9: { value: 67, value2: "BUTTON_3" },
+      },
+    } as Record<number, Record<number, Record<string, unknown>>>,
     frontend: {
       checkGamepadInputs: vi.fn(),
       clearRemapTarget: () => {
@@ -60,7 +66,14 @@ const startMenu = ({
     },
     keyMap: { 65: "a" },
     saveSettings: vi.fn(),
+    setupKeys: vi.fn(),
   };
+  emulator.setupKeys.mockImplementation(() => {
+    for (const player of [0, 1, 2, 3]) {
+      expect(emulator.controls[player]).toBeTypeOf("object");
+      expect(emulator.controls[player]).not.toBeNull();
+    }
+  });
   const menu = runInNewContext(
     `${PLAYER_MENU_SCRIPT}; createPlayerMenu(() => emulator, {
       showSaveInterval: ${showSaveInterval},
@@ -216,5 +229,42 @@ describe("player menu frame script", () => {
     delete window.__romWeaverInheritedControls;
     menu.commands["bind-reset"]?.();
     expect(emulator.controls).toMatchObject({ 0: { 8: { value: 90, value2: "BUTTON_1" } } });
+  });
+
+  it("resets sparse inherited controls onto four-player built-in defaults", () => {
+    const onControlsChanged = vi.fn();
+    const window = {
+      __romWeaverBuiltinControls: {
+        0: {
+          8: { value: 90, value2: "BUTTON_1" },
+          9: { value: 67, value2: "BUTTON_3" },
+        },
+      },
+      __romWeaverInheritedControls: { 0: { 8: { value: 90, value2: "BUTTON_1" } } },
+    };
+    const { emulator, menu } = startMenu({ onControlsChanged, window });
+    expect(() => menu.commands["bind-reset"]?.()).not.toThrow();
+    expect(emulator.setupKeys).toHaveBeenCalled();
+    expect(emulator.controls[0]?.[8]).toEqual({ value: 90, value2: "BUTTON_1" });
+    expect(emulator.controls[0]?.[9]).toEqual({ value: 67, value2: "BUTTON_3" });
+    expect(emulator.controls[1]).toEqual({});
+    expect(emulator.controls[2]).toEqual({});
+    expect(emulator.controls[3]).toEqual({});
+    expect(onControlsChanged).toHaveBeenLastCalledWith(true);
+  });
+
+  it("merges sparse reset-to and clear-all maps into four players", () => {
+    const onControlsChanged = vi.fn();
+    const { emulator, menu } = startMenu({ onControlsChanged });
+    expect(() => menu.commands["bind-reset-to"]?.({ 0: { 8: { keyCode: 81 } } })).not.toThrow();
+    expect(emulator.controls[0]?.[8]).toEqual({ value: 81, value2: "" });
+    expect(emulator.controls[0]?.[9]).toEqual({ value: 67, value2: "BUTTON_3" });
+    expect(emulator.controls[1]).toEqual({});
+    expect(emulator.controls[2]).toEqual({});
+    expect(emulator.controls[3]).toEqual({});
+    expect(onControlsChanged).not.toHaveBeenCalled();
+    expect(() => menu.commands["bind-clear-all"]?.()).not.toThrow();
+    expect(emulator.controls[0]?.[8]).toEqual({ value: 0, value2: "" });
+    for (const player of [0, 1, 2, 3]) expect(emulator.controls[player]).toBeTypeOf("object");
   });
 });

@@ -314,6 +314,18 @@ const EMULATOR_DEFAULT_CONTROLS: EmulatorControlsMap = {
   },
 };
 
+const EMULATOR_EXCLUDED_OPTION_KEYS: ReadonlySet<string> = new Set([
+  "ejs_threads",
+  "webgl2Enabled",
+  "disk",
+  "virtual-gamepad",
+  "virtual-gamepad-left-handed-mode",
+  "menu-bar-button",
+  "save-state-slot",
+  "fastForward",
+  "slowMotion",
+]);
+
 const EMULATOR_UI_OPTION_KEYS: ReadonlySet<string> = new Set([
   "shader",
   "ff-ratio",
@@ -338,28 +350,8 @@ const EMULATOR_UI_OPTION_KEYS: ReadonlySet<string> = new Set([
   "save-save-interval",
   "rewindEnabled",
   "rewind-granularity",
-  "ejs_threads",
-  "webgl2Enabled",
   "retroarch_core",
-  "disk",
-  "virtual-gamepad",
-  "virtual-gamepad-left-handed-mode",
-  "menu-bar-button",
-  "save-state-slot",
-  "fastForward",
-  "slowMotion",
-]);
-
-const EMULATOR_EXCLUDED_OPTION_KEYS: ReadonlySet<string> = new Set([
-  "ejs_threads",
-  "webgl2Enabled",
-  "disk",
-  "virtual-gamepad",
-  "virtual-gamepad-left-handed-mode",
-  "menu-bar-button",
-  "save-state-slot",
-  "fastForward",
-  "slowMotion",
+  ...EMULATOR_EXCLUDED_OPTION_KEYS,
 ]);
 
 const isEmulatorUiOptionKey = (name: string): boolean =>
@@ -376,6 +368,16 @@ type EmulatorSettingsScope =
   | { kind: "global" }
   | { kind: "system"; system: PadSystem }
   | { kind: "game"; sha1: string };
+
+const emulatorSettingsScopeFor = (
+  kind: "global" | "system" | "game",
+  system: PadSystem,
+  sha1: string,
+): EmulatorSettingsScope => {
+  if (kind === "global") return { kind: "global" };
+  if (kind === "system") return { kind: "system", system };
+  return { kind: "game", sha1 };
+};
 
 type EmulatorOptionMap = Record<string, string>;
 type EmulatorCheatEntry = { desc: string; code: string; checked: boolean };
@@ -627,6 +629,12 @@ const systemForCore = (core: string | undefined): Exclude<PadSystem, "generic"> 
   return EMULATOR_SYSTEMS.find((entry) => entry.core === core)?.system;
 };
 
+const gameHasStoredFields = (game: EmulatorGameOverride): boolean =>
+  game.options !== undefined ||
+  game.aspectRatio !== undefined ||
+  game.controls !== undefined ||
+  game.cheats !== undefined;
+
 const normalizeGameMeta = (raw: Record<string, unknown>): Pick<EmulatorGameOverride, "label" | "system" | "core"> => {
   const meta: Pick<EmulatorGameOverride, "label" | "system" | "core"> = {};
   if (typeof raw.label === "string" && raw.label.trim()) meta.label = raw.label;
@@ -648,13 +656,7 @@ const normalizeGameOverride = (raw: unknown): EmulatorGameOverride | undefined =
   const cheats = normalizeCheats(raw.cheats);
   if (cheats.length) game.cheats = cheats;
   game.updatedAt = typeof raw.updatedAt === "number" && Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0;
-  const hasData =
-    Object.keys(meta).length > 0 ||
-    game.options !== undefined ||
-    game.aspectRatio !== undefined ||
-    game.controls !== undefined ||
-    game.cheats !== undefined;
-  return hasData ? game : undefined;
+  return Object.keys(meta).length > 0 || gameHasStoredFields(game) ? game : undefined;
 };
 
 const normalizeMigratedKeys = (raw: unknown): Record<string, string> => {
@@ -796,13 +798,14 @@ const resolveEmulatorSettings = (
   };
 };
 
+const padHasDefaultChoices = (pad: EmulatorPadGlobalPreferences): boolean =>
+  pad.mode === "auto" && pad.size === "medium" && pad.opacity === "100";
+
+const padHasDefaultToggles = (pad: EmulatorPadGlobalPreferences): boolean =>
+  pad.keyLabels && !pad.leftHanded && pad.doubleTapClick;
+
 const padMatchesDefault = (pad: EmulatorPadGlobalPreferences): boolean =>
-  pad.mode === "auto" &&
-  pad.size === "medium" &&
-  pad.opacity === "100" &&
-  pad.keyLabels &&
-  !pad.leftHanded &&
-  pad.doubleTapClick;
+  padHasDefaultChoices(pad) && padHasDefaultToggles(pad);
 
 const playerMatchesDefault = (player: EmulatorPlayerPreferences): boolean =>
   player.savesKept === EMULATOR_RECENT_SAVE_DEFAULT && player.slotSize === "small";
@@ -813,12 +816,15 @@ const hasSystemOverride = (override: EmulatorSystemOverride): boolean =>
   Object.keys(override.controls ?? {}).length > 0 ||
   override.padDirection !== undefined;
 
+const hasGlobalVideoOverride = (global: EmulatorGlobalSettings): boolean =>
+  Object.keys(global.options).length > 0 || global.aspectRatio !== "auto";
+
+const hasGlobalAudioOverride = (global: EmulatorGlobalSettings): boolean =>
+  global.volume !== EMULATOR_DEFAULT_VOLUME || global.muted || Object.keys(global.controls).length > 0;
+
 const hasGlobalCustomSettings = (global: EmulatorGlobalSettings): boolean =>
-  Object.keys(global.options).length > 0 ||
-  global.aspectRatio !== "auto" ||
-  global.volume !== EMULATOR_DEFAULT_VOLUME ||
-  global.muted ||
-  Object.keys(global.controls).length > 0 ||
+  hasGlobalVideoOverride(global) ||
+  hasGlobalAudioOverride(global) ||
   !padMatchesDefault(global.pad) ||
   !playerMatchesDefault(global.player);
 
@@ -1139,6 +1145,7 @@ export {
   EMULATOR_SYSTEMS,
   EMULATOR_UI_OPTION_KEYS,
   EMULATOR_VIDEO_ROTATIONS,
+  emulatorSettingsScopeFor,
   hasCustomEmulatorSettings,
   isAllowedEmulatorOption,
   isEmulatorUiOptionKey,

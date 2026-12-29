@@ -266,6 +266,27 @@ const PLAYER_MENU_SCRIPT = `
             }
             return controls;
           };
+          const builtinControls = () => {
+            const emulator = getEmulator();
+            const host = typeof window === "undefined" ? {} : window;
+            const source = host.__romWeaverBuiltinControls || emulator.defaultControllers || {};
+            const controls = JSON.parse(JSON.stringify(source));
+            for (let player = 0; player < PLAYERS; player += 1) {
+              if (!controls[player] || typeof controls[player] !== "object" || Array.isArray(controls[player])) {
+                controls[player] = {};
+              }
+            }
+            return controls;
+          };
+          const mergeRuntimeControls = (overrides) => {
+            const controls = builtinControls();
+            const overlay = runtimeControls(overrides);
+            for (const player of Object.keys(overlay)) {
+              if (!controls[player] || typeof controls[player] !== "object") controls[player] = {};
+              for (const id of Object.keys(overlay[player])) controls[player][id] = overlay[player][id];
+            }
+            return controls;
+          };
           const cheatsChanged = () => {
             getEmulator().frontend.updateCheatUI();
             getEmulator().saveSettings();
@@ -306,19 +327,20 @@ const PLAYER_MENU_SCRIPT = `
               controlsChanged();
             },
             "bind-reset": () => {
-              const emulator = getEmulator();
               const host = typeof window === "undefined" ? {} : window;
-              const base = host.__romWeaverInheritedControls || host.__romWeaverBuiltinControls || emulator.defaultControllers || {};
-              replaceControls(JSON.parse(JSON.stringify(base)), true);
+              replaceControls(mergeRuntimeControls(host.__romWeaverInheritedControls || {}), true);
             },
-            "bind-reset-to": (controls) => replaceControls(runtimeControls(controls), false, false),
+            "bind-reset-to": (controls) => replaceControls(mergeRuntimeControls(controls), false, false),
             "bind-clear-all": () => {
               const emulator = getEmulator();
-              const source = emulator.defaultControllers || { 0: {}, 1: {}, 2: {}, 3: {} };
+              const source = emulator.defaultControllers || {};
               const cleared = {};
               for (const player of Object.keys(source)) {
                 cleared[player] = {};
                 for (const id of Object.keys(source[player] || {})) cleared[player][id] = { value: 0, value2: "" };
+              }
+              for (let player = 0; player < PLAYERS; player += 1) {
+                if (!cleared[player] || typeof cleared[player] !== "object") cleared[player] = {};
               }
               replaceControls(cleared);
             },

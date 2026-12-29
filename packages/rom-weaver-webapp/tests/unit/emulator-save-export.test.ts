@@ -180,7 +180,7 @@ it("backs up a conflicting copy under its own ID, so restoring the backup never 
 
 describe("emulator settings export", () => {
   it("creates a standalone settings file with the JSON format and standalone name", async () => {
-    setEmulatorOption({ kind: "global" }, "shader", "sabr");
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "sabr" });
 
     const exported = exportEmulatorSettingsFile();
 
@@ -194,7 +194,7 @@ describe("emulator settings export", () => {
   });
 
   it("adds emulator settings to Export all saves when custom settings exist", async () => {
-    setEmulatorOption({ kind: "global" }, "shader", "sabr");
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "sabr" });
     const gameId = "a".repeat(40);
     saveMocks.listEmulatorSaves.mockResolvedValue([
       { gameId, gameName: gameId, label: "a.nes", sram: new Uint8Array([1, 2]), updatedAt: 1 },
@@ -218,7 +218,7 @@ describe("emulator settings export", () => {
   });
 
   it("exports custom emulator settings even when there are no saves", async () => {
-    setEmulatorOption({ kind: "global" }, "shader", "sabr");
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "sabr" });
     saveMocks.listEmulatorSaves.mockResolvedValue([]);
 
     await exportAllEmulatorSaves();
@@ -235,7 +235,7 @@ describe("emulator settings export", () => {
   });
 
   it("keeps a single-game export save-only even with custom emulator settings", async () => {
-    setEmulatorOption({ kind: "global" }, "shader", "sabr");
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "sabr" });
 
     await compressEmulatorSaveExport({ blob: new Blob(["save"]), fileName: "game.rw-emulator-save.json" });
 
@@ -285,7 +285,7 @@ describe("restoring the saves of a backup", () => {
     incoming.systems = { nes: { options: { shader: "crt-beam" } } };
     incoming.games["b".repeat(40)] = { options: { yabause_addon_cartridge: "4M_ram" }, updatedAt: 1 };
     const localSha = "c".repeat(40);
-    setEmulatorOption({ kind: "game", sha1: localSha }, "shader", "crt-geom");
+    setEmulatorOption({ kind: "game", sha1: localSha }, { name: "shader", value: "crt-geom" });
     saveMocks.importEmulatorSave.mockResolvedValue({});
 
     const result = await importEmulatorSaveBackups([

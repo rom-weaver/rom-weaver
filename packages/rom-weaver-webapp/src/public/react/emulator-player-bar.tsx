@@ -3,12 +3,11 @@ import { createPortal } from "react-dom";
 import { listEmulatorStateSlots, type EmulatorStateSlot } from "../../storage/browser/emulator-saves.ts";
 import { EMULATOR_STATES_CHANGED_EVENT } from "../../storage/browser/emulator-state-slots.ts";
 import {
+  emulatorSettingsScopeFor,
   isEmulatorUiOptionKey,
   resolveEmulatorSettings,
-  resolveInheritedControls,
   type CachedCoreOption,
   type EmulatorSettingsScope,
-  type EmulatorSettingsStore,
   type ResolvedEmulatorSettings,
 } from "../../storage/browser/emulator-settings-schema.ts";
 import {
@@ -66,22 +65,21 @@ const LIVE_OPTION_DEFAULTS: Readonly<Record<string, string>> = {
 };
 const LIVE_OPTION_NAMES = Object.keys(LIVE_OPTION_DEFAULTS);
 
-const settingsScopeFor = (scope: MenuScope, system: PadSystem, checksum: string): EmulatorSettingsScope => {
-  if (scope === "global") return { kind: "global" };
-  if (scope === "system") return { kind: "system", system };
-  return { kind: "game", sha1: checksum };
-};
-
 const resolveScope = (preference: ScopePreference, fallback: MenuScope): MenuScope =>
   preference.explicit ? preference.value : fallback;
 
-const inheritedControlsFor = (store: EmulatorSettingsStore, scope: EmulatorSettingsScope, system: PadSystem) => {
-  if (scope.kind !== "game") return resolveInheritedControls(store, scope);
-  const sha1 = scope.sha1.toLowerCase();
-  const game = store.games[sha1];
-  if (game?.system) return resolveInheritedControls(store, scope);
-  const withSystem = { ...store, games: { ...store.games, [sha1]: { ...(game ?? { updatedAt: 0 }), system } } };
-  return resolveInheritedControls(withSystem, scope);
+const optionFallbackScope = (name: string): MenuScope => {
+  if (name === "save-save-interval") return "system";
+  return isEmulatorUiOptionKey(name) ? "global" : "game";
+};
+
+const optionScopeFor = (
+  name: string,
+  { checksum, preference, system }: { checksum: string; preference: ScopePreference; system: PadSystem },
+): EmulatorSettingsScope => {
+  const selected = resolveScope(preference, optionFallbackScope(name));
+  const routed = name === "save-save-interval" && selected === "global" && system === "ps2" ? "system" : selected;
+  return emulatorSettingsScopeFor(routed, system, checksum);
 };
 
 const buildSyncPatch = (
@@ -253,23 +251,21 @@ const EmulatorPlayerBar = ({
         return;
       }
       if (change.kind === "option") {
-        const fallback = isEmulatorUiOptionKey(change.name) ? "global" : "game";
-        const scope = settingsScopeFor(resolveScope(scopeRef.current, fallback), system, checksum);
-        setEmulatorOption(scope, change.name, change.value, meta);
+        const scope = optionScopeFor(change.name, { checksum, preference: scopeRef.current, system });
+        setEmulatorOption(scope, { name: change.name, value: change.value }, meta);
         rememberResolved();
         return;
       }
-      const scope = settingsScopeFor(resolveScope(scopeRef.current, "global"), system, checksum);
+      const scope = emulatorSettingsScopeFor(resolveScope(scopeRef.current, "global"), system, checksum);
       if (change.reset) {
-        const inherited = inheritedControlsFor(readEmulatorSettings(), scope, system);
-        replaceEmulatorControls(scope, undefined, meta);
-        send("bind-reset-to", inherited);
+        const nextStore = replaceEmulatorControls(scope, undefined, meta);
+        send("bind-reset-to", resolveEmulatorSettings(nextStore, target).controls);
       } else {
         replaceEmulatorControls(scope, change.controls, meta);
       }
       rememberResolved();
     },
-    [checksum, meta, rememberResolved, send, system],
+    [checksum, meta, rememberResolved, send, system, target],
   );
   const cacheCoreOptions = useCallback(
     (data: PlayerMenuData) => {
@@ -286,7 +282,7 @@ const EmulatorPlayerBar = ({
           });
         }
       }
-      if (options.length) saveCoreOptionsCatalog(core, localizer.locale, options);
+      if (options.length) saveCoreOptionsCatalog(core, { locale: localizer.locale, options });
     },
     [core, localizer.locale],
   );

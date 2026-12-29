@@ -209,7 +209,7 @@ describe("EmulatorSavesPanel export", () => {
 
   it("enables Export all saves with no saves when custom emulator settings exist", async () => {
     mocks.listEmulatorSaves.mockResolvedValue([]);
-    setEmulatorOption({ kind: "global" }, "shader", "sabr");
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "sabr" });
     render(<EmulatorSavesPanel />);
 
     const button = (await screen.findByRole("button", {
@@ -226,7 +226,7 @@ describe("EmulatorSavesPanel export", () => {
   });
 
   it("exports emulator settings on their own", async () => {
-    setEmulatorOption({ kind: "global" }, "shader", "sabr");
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "sabr" });
     render(<EmulatorSavesPanel />);
     await screen.findByText("Sample Game");
 
@@ -776,7 +776,7 @@ it("rebuilds the prepared Export all saves backup after emulator settings change
   expect(mocks.exportAllEmulatorSaves).toHaveBeenCalledOnce();
 
   await act(async () => {
-    setEmulatorOption({ kind: "global" }, "shader", "sabr");
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "sabr" });
   });
   fireEvent.click(await screen.findByRole("button", { name: "Export saves & settings" }));
 

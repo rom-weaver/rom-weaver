@@ -11,7 +11,11 @@ import {
 import { useEmulatorSettings } from "../../storage/browser/emulator-settings.ts";
 import { ACCENTS, DEFAULT_ACCENT } from "../../webapp/accent-palette.mjs";
 import { join } from "./components/ds/cx.ts";
-import { createEmulatorDocument, type createEmulatorGameIdentity } from "./components/emulator-document.ts";
+import {
+  createEmulatorDocument,
+  type createEmulatorGameIdentity,
+  type EmulatorDocumentOptions,
+} from "./components/emulator-document.ts";
 import {
   emulatorAssetUrl,
   emulatorBiosUrl,
@@ -96,39 +100,46 @@ type LaunchInput = {
   resolved: ResolvedEmulatorSettings;
 };
 
-const createLaunchSnapshot = (input: LaunchInput): LaunchSnapshot => {
-  const { core, gameName, resolved, settingsStore, wii } = input;
-  const system = padSystem(core, wii);
+const documentOptionsFor = (input: LaunchInput, system: PadSystem): EmulatorDocumentOptions => {
+  const { core, language, resolved, settingsStore, wii } = input;
   const theme = readThemeColors();
   const accent = readAccentColors();
+  return {
+    aspectRatio: resolved.aspectRatio,
+    backgroundColor: theme.backgroundColor,
+    backgroundInk: theme.backgroundInk,
+    biosUrl: emulatorBiosUrl(core, input.fdsBios),
+    cheats: resolved.cheats,
+    color: accent.swatch,
+    colorInk: accent.threadInk,
+    controlScheme: controlSchemeFor(core, wii),
+    defaultControls: resolved.controls,
+    defaultOptions: resolved.options,
+    gameId: input.gameId,
+    gameLabel: input.fileName,
+    inheritedControls: inheritedControlsFor(settingsStore, input.checksum, system),
+    language,
+    msu1Files: input.msu1Files,
+    muted: resolved.muted,
+    saveId: input.saveId,
+    systemZipUrl: emulatorSystemZipUrl(core),
+    volume: resolved.volume,
+    wii,
+  };
+};
+
+const createLaunchSnapshot = (input: LaunchInput): LaunchSnapshot => {
+  const { core, gameName, resolved, wii } = input;
+  const system = padSystem(core, wii);
+  const options = documentOptionsFor(input, system);
+  const srcDoc = input.gameUrl
+    ? createEmulatorDocument(emulatorAssetUrl("emulatorjs/data/"), input.gameUrl, gameName, core, options)
+    : undefined;
   return {
     aspect: resolveEmulatorAspectCss(core, resolved.aspectRatio),
     aspectRatio: resolved.aspectRatio,
     playerKey: input.playerKey,
-    srcDoc: input.gameUrl
-      ? createEmulatorDocument(emulatorAssetUrl("emulatorjs/data/"), input.gameUrl, gameName, core, {
-          aspectRatio: resolved.aspectRatio,
-          backgroundColor: theme.backgroundColor,
-          backgroundInk: theme.backgroundInk,
-          biosUrl: emulatorBiosUrl(core, input.fdsBios),
-          cheats: resolved.cheats,
-          color: accent.swatch,
-          colorInk: accent.threadInk,
-          controlScheme: controlSchemeFor(core, wii),
-          defaultControls: resolved.controls,
-          defaultOptions: resolved.options,
-          gameId: input.gameId,
-          gameLabel: input.fileName,
-          inheritedControls: inheritedControlsFor(settingsStore, input.checksum, system),
-          language: input.language,
-          msu1Files: input.msu1Files,
-          muted: resolved.muted,
-          saveId: input.saveId,
-          systemZipUrl: emulatorSystemZipUrl(core),
-          volume: resolved.volume,
-          wii,
-        })
-      : undefined,
+    srcDoc,
   };
 };
 
@@ -136,6 +147,16 @@ const useLaunchSnapshot = (input: LaunchInput) => {
   const ref = useRef<LaunchSnapshot | null>(null);
   if (ref.current?.playerKey !== input.playerKey) ref.current = createLaunchSnapshot(input);
   return ref.current;
+};
+
+const emulatorLanguage = (settings: unknown): string => {
+  const language = (settings as { language?: unknown }).language;
+  return mapLocaleToEmulatorJsLanguage(typeof language === "string" ? language : "en");
+};
+
+const stoppedPlace = (stopped: ReturnType<typeof useStoppedGame>["stopped"]) => {
+  if (!(stopped?.resume && stopped.kind !== "saved")) return undefined;
+  return { data: stopped.resume, thumbnail: stopped.thumbnail };
 };
 
 const PlayerHeaderButtons = ({
@@ -234,8 +255,7 @@ const EmulatorPlayer = ({
     sha1: checksum,
     system: padSystem(core, wii),
   });
-  const languageSetting = (uiSettings as { language?: unknown }).language;
-  const language = mapLocaleToEmulatorJsLanguage(typeof languageSetting === "string" ? languageSetting : "en");
+  const language = emulatorLanguage(uiSettings);
   const launch = useLaunchSnapshot({
     checksum,
     core,
@@ -272,8 +292,7 @@ const EmulatorPlayer = ({
     fileName: game.fileName,
     frameRef: iframeRef,
     // With storage off or full, only the stopped view holds the place.
-    heldPlace:
-      stopped?.resume && stopped.kind !== "saved" ? { data: stopped.resume, thumbnail: stopped.thumbnail } : undefined,
+    heldPlace: stoppedPlace(stopped),
     launchedAspectRatio: launch.aspectRatio,
     onCopySlot,
     onImportSave,

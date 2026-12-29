@@ -60,7 +60,12 @@ const startControls = ({
       number,
       Record<number, { autofire?: boolean; value?: number | string; value2?: string }>
     >,
-    defaultControllers: { 0: { 8: { value: "z", value2: "BUTTON_1" } } },
+    defaultControllers: {
+      0: {
+        8: { value: 90, value2: "BUTTON_1" },
+        9: { value: 67, value2: "BUTTON_3" },
+      },
+    },
     frontend: {
       canvas,
       changeSettingOption,
@@ -91,6 +96,12 @@ const startControls = ({
     takeScreenshot: () => Promise.resolve({ format: "png", screenshot: new Uint8Array([9]) }),
     volume: 0.5,
   };
+  emulator.setupKeys.mockImplementation(() => {
+    for (const player of [0, 1, 2, 3]) {
+      expect(emulator.controls[player]).toBeTypeOf("object");
+      expect(emulator.controls[player]).not.toBeNull();
+    }
+  });
   const parent = { postMessage: (message: Message) => posted.push(message) };
   const window: Record<string, unknown> = {
     addEventListener: (kind: string, listener: typeof receive) => {
@@ -450,6 +461,61 @@ describe("player controls frame script", () => {
     expect(player.emulator.muted).toBe(false);
     expect(player.emulator.controls[0]?.[8]).toEqual({ value: 66, value2: "BUTTON_1" });
     expect(player.settingsChanges()).toHaveLength(before);
+  });
+
+  it("merges sparse controls onto four-player defaults for reset, reset-to and sync", async () => {
+    const player = startControls();
+    (player.window as Record<string, unknown>).__romWeaverInheritedControls = {
+      0: { 8: { value: 90, value2: "BUTTON_1" } },
+    };
+    await player.command("bind-reset");
+    expect(player.emulator.setupKeys).toHaveBeenCalled();
+    expect(player.emulator.controls[0]?.[8]).toEqual({ value: 90, value2: "BUTTON_1" });
+    expect(player.emulator.controls[0]?.[9]).toEqual({ value: 67, value2: "BUTTON_3" });
+    expect(player.emulator.controls[1]).toEqual({});
+    expect(player.emulator.controls[2]).toEqual({});
+    expect(player.emulator.controls[3]).toEqual({});
+    expect(player.settingsChanges().at(-1)).toMatchObject({ kind: "controls", reset: true });
+
+    await player.command("bind-reset-to", { 0: { 8: { keyCode: 81 } } });
+    expect(player.emulator.controls[0]?.[8]).toEqual({ value: 81, value2: "" });
+    expect(player.emulator.controls[0]?.[9]).toEqual({ value: 67, value2: "BUTTON_3" });
+    expect(player.emulator.controls[1]).toEqual({});
+    expect(player.emulator.controls[2]).toEqual({});
+    expect(player.emulator.controls[3]).toEqual({});
+
+    await player.command("sync-settings", { controls: { 0: { 8: { keyCode: 82 } } } });
+    expect(player.emulator.controls[0]?.[8]).toEqual({ value: 82, value2: "" });
+    expect(player.emulator.controls[0]?.[9]).toEqual({ value: 67, value2: "BUTTON_3" });
+    expect(player.emulator.controls[1]).toEqual({});
+    expect(player.emulator.controls[2]).toEqual({});
+    expect(player.emulator.controls[3]).toEqual({});
+
+    await player.command("bind-clear-all");
+    expect(player.emulator.controls[0]?.[8]).toEqual({ value: 0, value2: "" });
+    for (const index of [0, 1, 2, 3]) expect(player.emulator.controls[index]).toBeTypeOf("object");
+  });
+
+  it("re-posts options changed back after they were synced", async () => {
+    const player = startControls();
+    player.emulator.frontend.changeSettingOption("shader", "crt-beam");
+    await player.command("sync-settings", { options: { shader: "sabr" } });
+    player.emulator.frontend.changeSettingOption("shader", "crt-beam");
+    expect(player.settingsChanges()).toEqual([
+      { kind: "option", name: "shader", value: "crt-beam" },
+      { kind: "option", name: "shader", value: "crt-beam" },
+    ]);
+  });
+
+  it("re-posts audio changed back after it was synced", async () => {
+    const player = startControls();
+    await player.command("volume", 0.4);
+    await player.command("sync-settings", { muted: false, volume: 0.8 });
+    await player.command("volume", 0.4);
+    expect(player.settingsChanges()).toEqual([
+      { kind: "audio", muted: false, volume: 0.4 },
+      { kind: "audio", muted: false, volume: 0.4 },
+    ]);
   });
 
   it("posts user cheats after add, toggle and remove, excluding permanent cheats", async () => {

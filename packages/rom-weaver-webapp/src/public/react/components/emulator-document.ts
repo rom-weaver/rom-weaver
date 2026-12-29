@@ -1699,4 +1699,5 @@ ${settingsGlobals}${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(opti
 </html>`;
 };
 
+export type { EmulatorDocumentOptions };
 export { createEmulatorDocument, createEmulatorGameIdentity, hashString, SHIPPED_CORES };

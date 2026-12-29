@@ -12,6 +12,7 @@ import {
   type EmulatorControlBindingView,
   type EmulatorControlRow,
 } from "../../public/react/emulator-controls-binding-list.tsx";
+import { EMULATOR_ASPECT_RATIO_MESSAGES } from "../../public/react/emulator-menu-features.ts";
 import { defaultDirection, type PadSystem } from "../../public/react/emulator-pad-layouts.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import {
@@ -28,6 +29,7 @@ import {
   EMULATOR_SM_RATIOS,
   EMULATOR_SYSTEMS,
   EMULATOR_VIDEO_ROTATIONS,
+  emulatorSettingsScopeFor,
   isEmulatorUiOptionKey,
   mergeControlsMaps,
   normalizeEmulatorAspectRatio,
@@ -88,29 +90,28 @@ const SCOPE_OPTIONS: readonly { kind: ScopeKind; messageId: MessageId }[] = [
   { kind: "game", messageId: "ui.settings.emulator.scopeGame" },
 ];
 
-const ASPECT_MESSAGE_IDS: Record<EmulatorAspectRatio, MessageId> = {
-  "1:1": "ui.player.aspect.1x1",
-  "16:9": "ui.player.aspect.16x9",
-  "4:3": "ui.player.aspect.4x3",
-  auto: "ui.player.aspect.auto",
-  stretch: "ui.player.aspect.stretch",
-};
-
 const findSystemInfo = (system?: PadSystem) => EMULATOR_SYSTEMS.find((entry) => entry.system === system);
 
-const aspectLabel = (localizer: Localizer, ratio: EmulatorAspectRatio) => localizer.message(ASPECT_MESSAGE_IDS[ratio]);
+const aspectLabel = (localizer: Localizer, ratio: EmulatorAspectRatio) =>
+  localizer.message(EMULATOR_ASPECT_RATIO_MESSAGES[ratio]);
 
 const buildVideoDescriptors = (localizer: Localizer): OptionDescriptor[] => {
   const on = localizer.message("ui.player.pad.on");
   const off = localizer.message("ui.player.pad.off");
-  const toggle = (name: string, label: MessageId, onValue: string, offValue: string, defaultValue: string) => ({
+  const toggle = (descriptor: {
+    defaultValue: string;
+    label: MessageId;
+    name: string;
+    offValue: string;
+    onValue: string;
+  }) => ({
     choices: [
-      { label: on, value: onValue },
-      { label: off, value: offValue },
+      { label: on, value: descriptor.onValue },
+      { label: off, value: descriptor.offValue },
     ],
-    defaultValue,
-    label: localizer.message(label),
-    name,
+    defaultValue: descriptor.defaultValue,
+    label: localizer.message(descriptor.label),
+    name: descriptor.name,
   });
   const values = (list: readonly string[]) => list.map((value) => ({ label: value, value }));
   return [
@@ -120,7 +121,13 @@ const buildVideoDescriptors = (localizer: Localizer): OptionDescriptor[] => {
       label: localizer.message("ui.player.setting.shader"),
       name: "shader",
     },
-    toggle("rewindEnabled", "ui.player.bar.rewind", "enabled", "disabled", "disabled"),
+    toggle({
+      defaultValue: "disabled",
+      label: "ui.player.bar.rewind",
+      name: "rewindEnabled",
+      offValue: "disabled",
+      onValue: "enabled",
+    }),
     {
       choices: values(EMULATOR_REWIND_GRANULARITIES),
       defaultValue: "6",
@@ -139,8 +146,20 @@ const buildVideoDescriptors = (localizer: Localizer): OptionDescriptor[] => {
       label: localizer.message("ui.player.setting.slowRatio"),
       name: "sm-ratio",
     },
-    toggle("fps", "ui.player.setting.fps", "show", "hide", "hide"),
-    toggle("vsync", "ui.player.setting.vsync", "enabled", "disabled", "enabled"),
+    toggle({
+      defaultValue: "hide",
+      label: "ui.player.setting.fps",
+      name: "fps",
+      offValue: "hide",
+      onValue: "show",
+    }),
+    toggle({
+      defaultValue: "enabled",
+      label: "ui.player.setting.vsync",
+      name: "vsync",
+      offValue: "disabled",
+      onValue: "enabled",
+    }),
     {
       choices: EMULATOR_VIDEO_ROTATIONS.map((value) => ({ label: `${Number(value) * 90}°`, value })),
       defaultValue: "0",
@@ -286,8 +305,7 @@ const VideoOptionRow = ({
       })
     : undefined;
   const onChange = (next: string) => {
-    if (next === "") setEmulatorOption(context.scope, descriptor.name, undefined, context.meta);
-    else setEmulatorOption(context.scope, descriptor.name, next, context.meta);
+    setEmulatorOption(context.scope, { name: descriptor.name, value: next === "" ? undefined : next }, context.meta);
   };
   return (
     <OptionSelectRow
@@ -584,7 +602,12 @@ const ControlsSection = ({
     players: [0, 1, 2, 3].map((player) => bindingView(effective[player]?.[control.id])),
   }));
   const writeBinding = (target: EmulatorBindingTarget, next: EmulatorControlBinding | undefined) =>
-    setEmulatorControlBinding(context.scope, target.player, target.id, next, context.meta);
+    setEmulatorControlBinding(context.scope, {
+      binding: next,
+      buttonId: target.id,
+      meta: context.meta,
+      player: target.player,
+    });
   const onKey = (target: EmulatorBindingTarget, keyCode: number) => {
     const existing = effective[target.player]?.[target.id];
     writeBinding(target, {
@@ -692,7 +715,9 @@ const CoreOptionRow = ({
       id={`settings-emulator-core-${option.key}`}
       inheritedLabel={localizer.message("ui.settings.emulator.inherit", { value: inheritedLabel })}
       label={option.label || option.key}
-      onChange={(next) => setEmulatorOption(context.scope, option.key, next === "" ? undefined : next, context.meta)}
+      onChange={(next) =>
+        setEmulatorOption(context.scope, { name: option.key, value: next === "" ? undefined : next }, context.meta)
+      }
       value={value}
     />
   );
@@ -714,7 +739,7 @@ const GlobalCoreOptions = ({ context, localizer }: { context: ScopeContext; loca
           key={name}
           localizer={localizer}
           name={name}
-          onClear={() => setEmulatorOption(context.scope, name, undefined)}
+          onClear={() => setEmulatorOption(context.scope, { name, value: undefined })}
           value={value}
         />
       ))}
@@ -758,7 +783,7 @@ const ScopedCoreOptions = ({
               key={name}
               localizer={localizer}
               name={name}
-              onClear={() => setEmulatorOption(context.scope, name, undefined, context.meta)}
+              onClear={() => setEmulatorOption(context.scope, { name, value: undefined }, context.meta)}
               value={value}
             />
           ))}
@@ -905,12 +930,7 @@ const EmulatorSettingsSection = () => {
   const [confirmingReset, setConfirmingReset] = useState(false);
   const games = Object.entries(store.games);
   const gameSha1 = selectedGameSha1 && store.games[selectedGameSha1] ? selectedGameSha1 : (games[0]?.[0] ?? "");
-  const scope: EmulatorSettingsScope =
-    scopeKind === "global"
-      ? { kind: "global" }
-      : scopeKind === "system"
-        ? { kind: "system", system }
-        : { kind: "game", sha1: gameSha1 };
+  const scope = emulatorSettingsScopeFor(scopeKind, system, gameSha1);
   const context = scopeKind === "game" && !gameSha1 ? undefined : buildScopeContext(store, scope);
   const scopeLabel = context
     ? scopeDisplayLabel(context, localizer)

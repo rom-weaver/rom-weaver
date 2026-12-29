@@ -83,7 +83,7 @@ afterEach(() => {
 
 describe("EmulatorSettingsSection", () => {
   it("persists system overrides immediately and clears them back to inherited", () => {
-    setEmulatorOption({ kind: "global" }, "shader", "crt-beam");
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-beam" });
     renderSection();
 
     const shader = screen.getByLabelText("Screen filter") as HTMLSelectElement;
@@ -223,19 +223,22 @@ describe("EmulatorSettingsSection", () => {
 
   it("renders discovered core options and lets migrated options be cleared", () => {
     const core = EMULATOR_SYSTEMS.find((entry) => entry.system === "segaSaturn")?.core ?? "";
-    saveCoreOptionsCatalog(core, "en", [
-      {
-        choices: [
-          { label: "Auto", value: "auto" },
-          { label: "NTSC", value: "ntsc" },
-        ],
-        defaultValue: "auto",
-        key: "yabause_region",
-        label: "Region",
-        restart: false,
-      },
-    ]);
-    setEmulatorOption({ kind: "system", system: "segaSaturn" }, "yabause_addon_cartridge", "4M_ram");
+    saveCoreOptionsCatalog(core, {
+      locale: "en",
+      options: [
+        {
+          choices: [
+            { label: "Auto", value: "auto" },
+            { label: "NTSC", value: "ntsc" },
+          ],
+          defaultValue: "auto",
+          key: "yabause_region",
+          label: "Region",
+          restart: false,
+        },
+      ],
+    });
+    setEmulatorOption({ kind: "system", system: "segaSaturn" }, { name: "yabause_addon_cartridge", value: "4M_ram" });
     renderSection();
 
     chooseScope("System");
@@ -254,7 +257,7 @@ describe("EmulatorSettingsSection", () => {
   });
 
   it("shows saved global core options in global scope", () => {
-    setEmulatorOption({ kind: "global" }, "yabause_addon_cartridge", "4M_ram");
+    setEmulatorOption({ kind: "global" }, { name: "yabause_addon_cartridge", value: "4M_ram" });
     renderSection();
     expect(screen.getByText("Saved core options")).toBeTruthy();
     expect(screen.getByText("yabause_addon_cartridge")).toBeTruthy();
@@ -266,7 +269,7 @@ describe("EmulatorSettingsSection", () => {
   it("asks for confirmation before resetting a scope", () => {
     const sha1 = "b".repeat(40);
     const meta = { core: "nes", label: "Zelda", system: "nes" as const };
-    setEmulatorOption({ kind: "global" }, "shader", "crt-beam");
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-beam" });
     setEmulatorGameCheats(sha1, [{ checked: true, code: "AAAA", desc: "Cheat" }], meta);
     setEmulatorAspectRatio({ kind: "game", sha1 }, "16:9", meta);
     renderSection();

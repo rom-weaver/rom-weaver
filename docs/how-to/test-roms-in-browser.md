@@ -137,7 +137,7 @@ A PlayStation game starts with a digital pad, so the pad has no sticks. To get t
 
 ## Change emulator settings
 
-The player uses your rom-weaver **Theme**, **Accent**, **Language**, and **Emulator** settings automatically. To edit every scope without starting a game, open **Settings**, then **Emulator**, as described in [Change preferences](browser-settings.md#change-preferences).
+The player uses your rom-weaver **Theme**, **Accent**, **Language**, and **Emulator** settings automatically. To edit settings without starting a game, open **Settings**, then **Emulator**, as described in [Change preferences](browser-settings.md#change-preferences). **All games** and **System** settings are available there; **Game** overrides appear after you save a per-game setting in a game.
 
 In a game, open **Menu** to change settings. **Save changes for** chooses the scope: **All games**, the current system, or **This game**. General settings, such as **Screen filter**, **Aspect ratio**, **Rewind**, fast-forward, and controls, default to **All games**. **Core options** and **Cheats** default to **This game**, keyed by the ROM's SHA-1; **Volume** and **Mute** apply to all games.
 

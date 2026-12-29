@@ -9,6 +9,7 @@ import {
   readEmulatorSettings,
   replaceEmulatorControls,
   resetEmulatorScope,
+  resetEmulatorSettingsCacheForTests,
   saveCoreOptionsCatalog,
   setEmulatorAspectRatio,
   setEmulatorAudio,
@@ -55,6 +56,7 @@ const SHA_B = "b".repeat(40);
 const SHA_C = "c".repeat(40);
 
 beforeEach(() => {
+  resetEmulatorSettingsCacheForTests();
   localStorage.clear();
 });
 
@@ -380,7 +382,7 @@ describe("emulator settings storage", () => {
     expect(localStorage.getItem(bareKey)).not.toBeNull();
 
     const legacyBare = localStorage.getItem(bareKey) ?? "";
-    setEmulatorOption({ kind: "game", sha1: SHA_A }, "fps", "hide");
+    setEmulatorOption({ kind: "game", sha1: SHA_A }, { name: "fps", value: "hide" });
     expect(readEmulatorSettings().games[SHA_A]?.options?.fps).toBe("hide");
     expect(readEmulatorSettings().games[SHA_A]?.options?.fps).toBe("hide");
     localStorage.setItem(
@@ -391,20 +393,56 @@ describe("emulator settings storage", () => {
         settings: { fps: "hide", shader: "mix-frames" },
       }),
     );
-    const changed = readEmulatorSettings();
+    const changed = migrateLegacyEmulatorStorage();
     expect(changed.games[SHA_A]?.options?.shader).toBe("mix-frames");
     expect(changed.games[SHA_A]?.options?.fps).toBe("hide");
     localStorage.setItem(bareKey, legacyBare);
   });
 
+  it("migrates legacy storage once and skips legacy keys on matching cache reads", () => {
+    const data = new Map<string, string>([
+      ["ejs-settings", JSON.stringify({ muted: true, volume: 0.25 })],
+      ["rom-weaver-emulator-player", JSON.stringify({ savesKept: 20, slotSize: "large" })],
+    ]);
+    const storage = {
+      getItem: vi.fn((key: string) => data.get(key) ?? null),
+      key: vi.fn((index: number) => [...data.keys()][index] ?? null),
+      get length() {
+        return data.size;
+      },
+      setItem: vi.fn((key: string, value: string) => {
+        data.set(key, value);
+      }),
+    };
+    const first = readEmulatorSettings(storage);
+    expect(first.global).toMatchObject({ muted: true, volume: 0.25 });
+    expect(first.global.player).toEqual({ savesKept: 20, slotSize: "large" });
+    storage.getItem.mockClear();
+    const second = readEmulatorSettings(storage);
+    expect(second.global).toMatchObject({ muted: true, volume: 0.25 });
+    expect(storage.getItem.mock.calls.map(([key]) => key)).toEqual([EMULATOR_SETTINGS_STORAGE_KEY]);
+  });
+
+  it("re-reads in-place legacy changes after a storage event clears the cache", () => {
+    localStorage.setItem("ejs-settings", JSON.stringify({ volume: 0.25 }));
+    expect(readEmulatorSettings().global.volume).toBe(0.25);
+    const listener = vi.fn();
+    const unsubscribe = subscribeEmulatorSettings(listener);
+    localStorage.setItem("ejs-settings", JSON.stringify({ volume: 0.6 }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "ejs-settings" }));
+    expect(readEmulatorSettings().global.volume).toBe(0.6);
+    expect(listener).toHaveBeenCalled();
+    unsubscribe();
+  });
+
   it("writes options, aspect ratio, controls, cheats, pad and player deltas per scope", () => {
     const notifications = vi.fn();
     const unsubscribe = subscribeEmulatorSettings(notifications);
-    setEmulatorOption({ kind: "global" }, "shader", "crt-beam");
-    setEmulatorOption({ kind: "global" }, "ejs_threads", "enabled");
-    setEmulatorOption({ kind: "system", system: "nes" }, "fps", "show");
-    setEmulatorOption({ kind: "system", system: "nes" }, "save-save-interval", "300");
-    setEmulatorOption({ kind: "game", sha1: SHA_A }, "shader", "bicubic");
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-beam" });
+    setEmulatorOption({ kind: "global" }, { name: "ejs_threads", value: "enabled" });
+    setEmulatorOption({ kind: "system", system: "nes" }, { name: "fps", value: "show" });
+    setEmulatorOption({ kind: "system", system: "nes" }, { name: "save-save-interval", value: "300" });
+    setEmulatorOption({ kind: "game", sha1: SHA_A }, { name: "shader", value: "bicubic" });
     expect(notifications).toHaveBeenCalledTimes(3);
     expect(readEmulatorSettings().global.options).toEqual({ shader: "crt-beam" });
     expect(readEmulatorSettings().systems.nes?.options).toEqual({ fps: "show" });
@@ -413,9 +451,12 @@ describe("emulator settings storage", () => {
     setEmulatorAspectRatio({ kind: "system", system: "nes" }, "16:9");
     expect(resolveEmulatorSettings(readEmulatorSettings(), { system: "nes" }).aspectRatio).toBe("16:9");
 
-    setEmulatorControlBinding({ kind: "global" }, 0, 0, { keyCode: 65 });
-    setEmulatorControlBinding({ kind: "system", system: "nes" }, 0, 1, { gamepad: "BUTTON_1", keyCode: 66 });
-    setEmulatorControlBinding({ kind: "game", sha1: SHA_A }, 0, 8, { keyCode: 67 });
+    setEmulatorControlBinding({ kind: "global" }, { binding: { keyCode: 65 }, buttonId: 0, player: 0 });
+    setEmulatorControlBinding(
+      { kind: "system", system: "nes" },
+      { binding: { gamepad: "BUTTON_1", keyCode: 66 }, buttonId: 1, player: 0 },
+    );
+    setEmulatorControlBinding({ kind: "game", sha1: SHA_A }, { binding: { keyCode: 67 }, buttonId: 8, player: 0 });
     setEmulatorGameCheats(SHA_A, [], { core: "nes", label: "Game", system: "nes" });
     const resolved = resolveEmulatorSettings(readEmulatorSettings(), { sha1: SHA_A, system: "nes" });
     expect(resolved.controls[0]?.[0]?.keyCode).toBe(65);
@@ -479,7 +520,7 @@ describe("emulator settings storage", () => {
   it("notifies subscribers for local mutations and cross-tab storage events", () => {
     const listener = vi.fn();
     const unsubscribe = subscribeEmulatorSettings(listener);
-    setEmulatorOption({ kind: "global" }, "fps", "show");
+    setEmulatorOption({ kind: "global" }, { name: "fps", value: "show" });
     expect(listener).toHaveBeenCalledTimes(1);
     window.dispatchEvent(new StorageEvent("storage", { key: EMULATOR_SETTINGS_STORAGE_KEY }));
     expect(listener).toHaveBeenCalledTimes(2);
@@ -496,7 +537,7 @@ describe("emulator settings storage", () => {
       },
     };
     vi.stubGlobal("localStorage", failing);
-    expect(() => setEmulatorOption({ kind: "global" }, "shader", "crt-beam")).not.toThrow();
+    expect(() => setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-beam" })).not.toThrow();
     expect(readEmulatorSettings().global.options.shader).toBe("crt-beam");
     expect(() => setEmulatorAudio({ volume: 0.2 })).not.toThrow();
     expect(readEmulatorSettings().global.volume).toBe(0.2);
@@ -504,7 +545,7 @@ describe("emulator settings storage", () => {
   });
 
   it("exports, parses and imports settings blobs with a 1 MiB size cap", async () => {
-    setEmulatorOption({ kind: "global" }, "shader", "crt-beam");
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-beam" });
     setEmulatorGameCheats(SHA_A, [{ checked: true, code: "C", desc: "D" }], { label: "Game", system: "nes" });
     const serialized = createEmulatorSettingsExport();
     const parsed = await parseEmulatorSettingsBlob(new Blob([serialized], { type: "application/json" }));
@@ -519,18 +560,21 @@ describe("emulator settings storage", () => {
   });
 
   it("caches discovered core options per core and locale without touching settings", () => {
-    saveCoreOptionsCatalog("nes", "en", [
-      {
-        choices: [
-          { label: "Enabled", value: "enabled" },
-          { label: "Disabled", value: "disabled" },
-        ],
-        defaultValue: "enabled",
-        key: "nestopia_ram_power_state",
-        label: "RAM power state",
-        restart: true,
-      },
-    ]);
+    saveCoreOptionsCatalog("nes", {
+      locale: "en",
+      options: [
+        {
+          choices: [
+            { label: "Enabled", value: "enabled" },
+            { label: "Disabled", value: "disabled" },
+          ],
+          defaultValue: "enabled",
+          key: "nestopia_ram_power_state",
+          label: "RAM power state",
+          restart: true,
+        },
+      ],
+    });
     expect(readCoreOptionsCatalog().nes).toEqual({
       locale: "en",
       options: [
@@ -546,7 +590,7 @@ describe("emulator settings storage", () => {
         },
       ],
     });
-    saveCoreOptionsCatalog("snes", "de", []);
+    saveCoreOptionsCatalog("snes", { locale: "de", options: [] });
     expect(Object.keys(readCoreOptionsCatalog())).toEqual(["nes", "snes"]);
     expect(readCoreOptionsCatalog().nes?.locale).toBe("en");
   });

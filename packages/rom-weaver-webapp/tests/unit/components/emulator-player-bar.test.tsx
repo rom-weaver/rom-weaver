@@ -15,6 +15,7 @@ import {
 import {
   readCoreOptionsCatalog,
   readEmulatorSettings,
+  replaceEmulatorControls,
   setEmulatorAspectRatio,
   setEmulatorOption,
 } from "../../../src/storage/browser/emulator-settings.ts";
@@ -878,6 +879,17 @@ describe("player settings bridge", () => {
     expect(scope().getByRole("button", { name: "This game" }).getAttribute("aria-pressed")).toBe("true");
   });
 
+  it("saves the PS2 save interval to the ps2 system from the default global scope", () => {
+    const bar = startBar({}, {}, { core: "tabstationtoo" });
+    press("button", "Menu");
+    bar.receive({
+      change: { kind: "option", name: "save-save-interval", value: "30" },
+      kind: "settings-changed",
+    });
+    expect(readEmulatorSettings().systems.ps2?.options?.["save-save-interval"]).toBe("30");
+    expect(readEmulatorSettings().global.options).not.toHaveProperty("save-save-interval");
+  });
+
   it("uses the scope picker for system and game overrides", () => {
     const bar = startBar();
     press("button", "Menu");
@@ -945,6 +957,23 @@ describe("player settings bridge", () => {
     expect(last?.value).toEqual(EMULATOR_DEFAULT_CONTROLS);
   });
 
+  it("keeps a system controls override when resetting the global controls of the running game", () => {
+    replaceEmulatorControls({ kind: "global" }, { 0: { 8: { keyCode: 75 } } });
+    replaceEmulatorControls({ kind: "system", system: "nes" }, { 0: { 8: { keyCode: 81 } } });
+    const bar = startBar();
+    bar.receive({
+      change: { controls: {}, kind: "controls", reset: true },
+      kind: "settings-changed",
+    });
+    const store = readEmulatorSettings();
+    expect(store.global.controls).toEqual({});
+    expect(store.systems.nes?.controls?.[0]?.[8]?.keyCode).toBe(81);
+    expect(bar.sent.at(-1)).toMatchObject({
+      command: "bind-reset-to",
+      value: { 0: { 8: { keyCode: 81 } } },
+    });
+  });
+
   it("caches discovered core options from menu data", () => {
     const bar = startBar();
     bar.receive({
@@ -983,18 +1012,18 @@ describe("player settings bridge", () => {
   it("pushes live setting deltas from external changes and marks aspect or rewind restarts", () => {
     const bar = startBar();
     act(() => {
-      setEmulatorOption({ kind: "global" }, "shader", "crt-beam");
+      setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-beam" });
     });
     expect(bar.sent.some((message) => message.command === "sync-settings")).toBe(true);
     const sync = bar.sent.filter((message) => message.command === "sync-settings").at(-1);
     expect(sync?.value).toEqual({ options: { shader: "crt-beam" } });
     press("button", "Menu");
     act(() => {
-      setEmulatorOption({ kind: "global" }, "rewindEnabled", "enabled");
+      setEmulatorOption({ kind: "global" }, { name: "rewindEnabled", value: "enabled" });
     });
     expect(screen.getByRole("button", { name: "Restart to apply" })).toBeTruthy();
     act(() => {
-      setEmulatorOption({ kind: "global" }, "rewindEnabled", "disabled");
+      setEmulatorOption({ kind: "global" }, { name: "rewindEnabled", value: "disabled" });
       setEmulatorAspectRatio({ kind: "global" }, "4:3");
     });
     expect(screen.getByRole("button", { name: "Restart to apply" })).toBeTruthy();

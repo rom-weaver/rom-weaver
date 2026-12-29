@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { EmulatorStateSlot } from "../../storage/browser/emulator-saves.ts";
 import {
   EMULATOR_SYSTEMS,
+  emulatorSettingsScopeFor,
   type EmulatorAspectRatio,
-  type EmulatorSettingsScope,
   type ResolvedEmulatorSettings,
 } from "../../storage/browser/emulator-settings-schema.ts";
 import { setEmulatorAspectRatio } from "../../storage/browser/emulator-settings.ts";
@@ -16,7 +16,7 @@ import { MenuSaves } from "./emulator-menu-saves.tsx";
 import { MenuStates, type StopPlace } from "./emulator-menu-states.tsx";
 import type { PlayerStateActions } from "./emulator-player-actions.ts";
 import { EmulatorPlayerMenu } from "./emulator-player-menu.tsx";
-import { padSystem, type PadSystem } from "./emulator-pad-layouts.ts";
+import { padSystem } from "./emulator-pad-layouts.ts";
 import { changePadPreferences, usePadPreferences } from "./emulator-pad-preferences.ts";
 import { usePlayerPreferences } from "./emulator-player-preferences.ts";
 import { usePlayerSaves } from "./emulator-player-saves.ts";
@@ -72,12 +72,6 @@ type PlayerMenuPanelProps = {
   emulatorSettings: ResolvedEmulatorSettings;
   menuScope: MenuScope;
   onMenuScopeChange: (scope: MenuScope, explicit?: boolean) => void;
-};
-
-const scopeToSettingsScope = (scope: MenuScope, system: PadSystem, checksum: string): EmulatorSettingsScope => {
-  if (scope === "global") return { kind: "global" };
-  if (scope === "system") return { kind: "system", system };
-  return { kind: "game", sha1: checksum };
 };
 
 /**
@@ -170,7 +164,7 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
     savesKept: storageEnabled ? preferences.savesKept : undefined,
     send,
     setAspectRatio: (aspectRatio) => {
-      setEmulatorAspectRatio(scopeToSettingsScope(menuScope, system, game.checksum), aspectRatio, meta);
+      setEmulatorAspectRatio(emulatorSettingsScopeFor(menuScope, system, game.checksum), aspectRatio, meta);
     },
     setRewind: pending.setRewind,
     setSavesKept: (savesKept) => {

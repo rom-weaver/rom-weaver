@@ -209,13 +209,14 @@ const createPlayerControlsScript = ({
           lastOptions[name] = value;
           postSettings({ kind: "option", name, value });
         };
+        const audioChange = () => ({
+          kind: "audio",
+          muted: !!emulator.muted,
+          volume: typeof emulator.volume === "number" ? emulator.volume : 0,
+        });
         const postAudio = () => {
           if (!emulator || emulator.started !== true) return;
-          const change = {
-            kind: "audio",
-            muted: !!emulator.muted,
-            volume: typeof emulator.volume === "number" ? emulator.volume : 0,
-          };
+          const change = audioChange();
           const serialized = JSON.stringify(change);
           if (serialized === lastAudio) return;
           lastAudio = serialized;
@@ -514,6 +515,7 @@ ${PLAYER_MENU_SCRIPT}
                 if (typeof value === "string" && emulator.frontend &&
                     typeof emulator.frontend.changeSettingOption === "function") {
                   emulator.frontend.changeSettingOption(name, value, true);
+                  lastOptions[name] = value;
                 }
               }
             }
@@ -523,6 +525,7 @@ ${PLAYER_MENU_SCRIPT}
               emulator.muted = muted;
               if (typeof emulator.setVolume === "function") emulator.setVolume(muted ? 0 : emulator.volume);
               window.__romWeaverMuted = !!emulator.muted;
+              lastAudio = JSON.stringify(audioChange());
             }
             if (patch.controls && menu.commands["bind-reset-to"]) {
               menu.commands["bind-reset-to"](patch.controls);

@@ -16,7 +16,7 @@ type MenuTab = (typeof MENU_TABS)[number];
 type MenuScope = "global" | "system" | "game";
 type MessageId = Parameters<Localizer["message"]>[0];
 
-const ASPECT_MESSAGES: Readonly<Record<EmulatorAspectRatio, MessageId>> = {
+const EMULATOR_ASPECT_RATIO_MESSAGES: Readonly<Record<EmulatorAspectRatio, MessageId>> = {
   "1:1": "ui.player.aspect.1x1",
   "16:9": "ui.player.aspect.16x9",
   "4:3": "ui.player.aspect.4x3",
@@ -376,7 +376,10 @@ const pictureRows = (context: MenuContext, settings: SettingPicker): MenuRow[] =
       control: {
         kind: "select",
         onChange: (value) => context.setAspectRatio(value as EmulatorAspectRatio),
-        options: EMULATOR_ASPECT_RATIOS.map((ratio) => ({ label: text(ASPECT_MESSAGES[ratio]), value: ratio })),
+        options: EMULATOR_ASPECT_RATIOS.map((ratio) => ({
+          label: text(EMULATOR_ASPECT_RATIO_MESSAGES[ratio]),
+          value: ratio,
+        })),
         value: context.aspectRatio,
       },
       ejsName: "Aspect ratio",
@@ -483,4 +486,4 @@ const searchMenuRows = (rows: readonly MenuRow[], query: string) => {
 };
 
 export type { MenuContext, MenuRow, MenuScope, MenuTab };
-export { MENU_TABS, menuRows, searchMenuRows, TAB_MESSAGES };
+export { EMULATOR_ASPECT_RATIO_MESSAGES, MENU_TABS, menuRows, searchMenuRows, TAB_MESSAGES };

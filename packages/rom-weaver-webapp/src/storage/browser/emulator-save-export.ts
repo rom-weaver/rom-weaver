@@ -137,7 +137,7 @@ const isEmulatorSettingsBackup = async ({ blob, name }: EmulatorSaveBackup): Pro
 /** A ZIP made on macOS holds a `._` twin of each file, which is not a backup. */
 const isBackupJsonName = (name: string) => /\.json$/i.test(name) && !/(^|\/)\._[^/]*$/.test(name);
 
-/** Every save or settings export in a ZIP: one for a single save, or one per game for Export all saves. */
+/** Every save or settings export in a ZIP: one for a single save, or one per game plus one settings export for Export all saves. */
 const extractEmulatorSaveExports = async (source: Blob): Promise<EmulatorSaveBackup[]> => {
   const { browserRuntime } = await import("../../platform/browser/workflow-runtime.ts");
   const probe = browserRuntime.compression.probe;

@@ -60,40 +60,46 @@ const ANALOG_STICK_BUTTONS: readonly ButtonSeed[] = [
   [20, "R STICK RIGHT"],
 ];
 
-const FACE_SHOULDER_BUTTONS: readonly ButtonSeed[] = [
-  [8, "A"],
-  [0, "B"],
-  [9, "X"],
-  [1, "Y"],
+const DPAD_SELECT_START: readonly ButtonSeed[] = [
   [2, "SELECT"],
   [3, "START"],
   [4, "UP"],
   [5, "DOWN"],
   [6, "LEFT"],
   [7, "RIGHT"],
+];
+
+const TOP_SHOULDER_BUTTONS: readonly ButtonSeed[] = [
   [10, "L"],
   [11, "R"],
+];
+
+const TRIGGER_STICK_BUTTONS: readonly ButtonSeed[] = [
+  [12, "L2"],
+  [13, "R2"],
+  [14, "L3"],
+  [15, "R3"],
+  ...ANALOG_STICK_BUTTONS,
+];
+
+const FACE_SHOULDER_BUTTONS: readonly ButtonSeed[] = [
+  [8, "A"],
+  [0, "B"],
+  [9, "X"],
+  [1, "Y"],
+  ...DPAD_SELECT_START,
+  ...TOP_SHOULDER_BUTTONS,
 ];
 
 /** EmulatorJS's fallback control list for systems without their own scheme. */
 const FALLBACK_BUTTONS: readonly ButtonSeed[] = [
   [0, "B"],
   [1, "Y"],
-  [2, "SELECT"],
-  [3, "START"],
-  [4, "UP"],
-  [5, "DOWN"],
-  [6, "LEFT"],
-  [7, "RIGHT"],
+  ...DPAD_SELECT_START,
   [8, "A"],
   [9, "X"],
-  [10, "L"],
-  [11, "R"],
-  [12, "L2"],
-  [13, "R2"],
-  [14, "L3"],
-  [15, "R3"],
-  ...ANALOG_STICK_BUTTONS,
+  ...TOP_SHOULDER_BUTTONS,
+  ...TRIGGER_STICK_BUTTONS,
 ];
 
 const buttonsWithOverrides = (overrides: Readonly<Record<number, string>>): readonly ButtonSeed[] =>
@@ -161,19 +167,10 @@ const SYSTEM_BUTTONS: Partial<Record<PadSystem, readonly ButtonSeed[]>> = {
     [1, "□"],
     [0, "ｘ"],
     [8, "○"],
-    [2, "SELECT"],
-    [3, "START"],
-    [4, "UP"],
-    [5, "DOWN"],
-    [6, "LEFT"],
-    [7, "RIGHT"],
+    ...DPAD_SELECT_START,
     [10, "L1"],
     [11, "R1"],
-    [12, "L2"],
-    [13, "R2"],
-    [14, "L3"],
-    [15, "R3"],
-    ...ANALOG_STICK_BUTTONS,
+    ...TRIGGER_STICK_BUTTONS,
   ],
   psp: [
     [9, "△"],
