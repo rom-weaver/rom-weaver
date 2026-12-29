@@ -1097,61 +1097,22 @@ jobs:
           emulatorjs-cache: ${{ github.ref_type != 'tag' && needs.changes.outputs.webapp == 'true' }}
           cache-restore: ${{ env.RELEASE_PR_WASM != 'true' }}
 
-      - name: Set up WASM build environment
-        if: steps.wasm-cache.outputs.cache-hit != 'true' && steps.tag-wasm.outputs.verified != 'true' && steps.main-wasm.outputs.verified != 'true'
-        uses: ./.github/actions/setup-build-env
-        with:
-          tools: node rust binaryen
-          cargo-cache-targets: "false"
-          apt-packages: cmake ninja-build pkg-config clang libclang-dev
-          rust-targets: wasm32-wasip1-threads
-          wasi-sdk: "true"
-          ccache: "true"
-          ccache-maxsize: 1G
-          sccache: "true"
-          webapp-deps: "true"
-          emulatorjs-cache: ${{ github.ref_type != 'tag' && needs.changes.outputs.webapp == 'true' }}
-          cache-restore: ${{ env.RELEASE_PR_WASM != 'true' }}
-
-      # Cargo MUST validate restored fingerprints; this cache contains build state,
-      # not a finished module. The SHA suffix allows successful main builds to save
-      # new generations without losing restores from compatible older commits. The
-      # restore prefix stops at the Rust version and the compiler wrapper hash, so a change
-      # to the other inputs restores the previous generation instead of starting from empty.
-      # Cargo does not track the wrapper scripts, so changing one must start from empty.
-      - name: Resolve the Rust version
-        id: rustc
-        if: steps.wasm-cache.outputs.cache-hit != 'true' && steps.tag-wasm.outputs.verified != 'true' && env.RELEASE_PR_WASM != 'true'
-        run: echo "version=$(mise exec -- rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
-
-      - name: Restore WASM target artifacts
-        id: wasm-target-cache
-        if: steps.wasm-cache.outputs.cache-hit != 'true' && steps.tag-wasm.outputs.verified != 'true' && env.RELEASE_PR_WASM != 'true'
-        uses: actions/cache/restore@v6
-        with:
-          path: target
-          key: wasm-target-v1-${{ runner.os }}-${{ runner.arch }}-rustc-${{ steps.rustc.outputs.version }}-${{ hashFiles('scripts/wasm/wasi-liblzma-threading.h', 'scripts/wasm/wasm32-wasip1-threads-*.sh') }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/**/Cargo.toml', '.cargo/config.toml', 'rust-toolchain*', '.config/mise.toml', 'scripts/wasm/**', '.github/actions/setup-build-env/action.yml') }}-${{ github.sha }}
-          restore-keys: |
-            wasm-target-v1-${{ runner.os }}-${{ runner.arch }}-rustc-${{ steps.rustc.outputs.version }}-${{ hashFiles('scripts/wasm/wasi-liblzma-threading.h', 'scripts/wasm/wasm32-wasip1-threads-*.sh') }}-
-
       - uses: ./.github/actions/download-identify-data
 
-      # Never set RUSTFLAGS here: Cargo replaces configured target flags instead
-      # of extending them, silently dropping shared-memory, LTO, and exports.
-      # The separate non-linking Rust check denies warnings.
       - name: Build production WASM
         id: wasm-build
         if: steps.wasm-cache.outputs.cache-hit != 'true' && steps.tag-wasm.outputs.verified != 'true' && steps.main-wasm.outputs.verified != 'true'
-        env:
-          CARGO_LOG: cargo::core::compiler::fingerprint=info
-        run: /usr/bin/time -v mise run build-wasm-prod
+        uses: ./.github/actions/wasm-build
+        with:
+          emulatorjs-cache: ${{ github.ref_type != 'tag' && needs.changes.outputs.webapp == 'true' }}
+          cache-restore: ${{ env.RELEASE_PR_WASM != 'true' }}
 
       - name: Save WASM target artifacts
-        if: steps.wasm-build.outcome == 'success' && github.ref == 'refs/heads/main' && steps.wasm-target-cache.outputs.cache-hit != 'true'
+        if: steps.wasm-build.outcome == 'success' && github.ref == 'refs/heads/main' && steps.wasm-build.outputs.target-cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: target
-          key: ${{ steps.wasm-target-cache.outputs.cache-primary-key }}
+          key: ${{ steps.wasm-build.outputs.target-cache-key }}
 
       - name: Compiler cache statistics
         if: always() && (steps.wasm-build.outcome == 'success' || steps.wasm-build.outcome == 'failure')
@@ -1421,9 +1382,8 @@ jobs:
       - name: Rust tests
         run: mise run test-rust
 
-      # Both checks run here because the profile and features match the nextest
-      # command in .config/mise.toml (`test-rust`), so cargo reuses its workspace
-      # build. In rust-lint they rebuilt the workspace, about 80 seconds.
+      # Both checks run here so cargo reuses the workspace build. Their profile and
+      # features match the nextest command in .config/mise.toml (`test-rust`).
       - name: Build the generated-file checks
         id: generated-checks
         if: ${{ !cancelled() }}
@@ -1670,7 +1630,7 @@ jobs:
   # The release fan-out builds the CLI for macOS, but until here nothing ever
   # *tested* on it - a platform-specific regression surfaced at publish time or
   # from a user report. fmt, clippy, typegen, and the policy checks are
-  # platform-independent and already gate in `rust-lint`.
+  # platform-independent and already gate in `rust-lint` and `rust-host`.
   #
   # Uses the same mise/setup-build-env path as the Linux jobs: mise is the
   # toolchain manager the repo's macOS development already runs on. This leg

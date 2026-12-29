@@ -389,8 +389,8 @@ test("didSharedProcessPass: needs a clean exit and every file in the summary", (
   assert.equal(didSharedProcessPass(3, { code: 0, output: "" }), false);
 });
 
-// A file in the shared process must not reach storage or workers through any
-// relative import, or its state could change the result of the next file.
+// A file in the shared process MUST NOT reach storage or workers through any
+// relative import. Otherwise its state could change the next file's result.
 const STATEFUL_API =
   /getDirectory\(|navigator\.(?:storage|locks|serviceWorker)|localStorage|sessionStorage|indexedDB|document\.cookie|new (?:Shared)?Worker\(|BroadcastChannel|\bcaches\./;
 const RELATIVE_SPECIFIER = /(?:from\s*|import\s*\(\s*|import\s+|new URL\(\s*)["'](\.[^"'?]+)/g;

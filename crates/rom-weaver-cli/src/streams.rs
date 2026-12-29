@@ -398,7 +398,7 @@ fn run_staged(
         return Ok(ExitCode::from(outcome.exit_code));
     }
     let terminal = terminal.lock().unwrap_or_else(|error| error.into_inner());
-    // The success report is withheld to keep stdout for the output, so its warnings go to stderr.
+    // The success report is withheld to keep stdout for the output. Its warnings go to stderr.
     if let Some(event) = terminal.as_ref() {
         crate::render::write_report_warnings(event, |warning| match &staged_input {
             Some(staged) => warning.replace(staged, "stdin"),

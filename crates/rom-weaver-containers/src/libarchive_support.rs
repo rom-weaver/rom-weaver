@@ -1603,8 +1603,8 @@ fn extract_libarchive_tasks_serial(
     )
 }
 
-/// Creates a staged directory. A forced second Ctrl-C removes the staging directory and then
-/// ends the process, so nothing may be created in it after that.
+/// Creates a staged directory. A forced second Ctrl-C removes the staging directory, then ends
+/// the process. Code MUST NOT create anything in it after that removal.
 fn create_staged_directory(context: &OperationContext, path: &Path) -> Result<()> {
     with_output_creation(context.cancel(), || Ok(fs::create_dir_all(path)?))
 }

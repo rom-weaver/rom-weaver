@@ -699,7 +699,7 @@ describe("emulator saves", () => {
         },
       };
       vi.stubGlobal("indexedDB", factory);
-      // An old record can carry any name, which other games' files MUST NOT be matched by.
+      // An old record can carry any name. Other games' files MUST NOT match it.
       for (const gameId of [sha1, `${otherSha1}-conflict`])
         await writeEmulatorSave({ ...record, gameId, gameName: "s" });
 

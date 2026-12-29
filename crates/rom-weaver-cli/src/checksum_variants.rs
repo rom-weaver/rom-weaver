@@ -98,7 +98,7 @@ impl CliApp {
                 on_progress,
             );
         }
-        // The file was cut short after its length was read, so this is no hash of the ROM.
+        // The file was cut short after its length was read. This is no hash of the ROM.
         if processed < file_len {
             debug!(processed, file_len, "checksum source ended early");
             return Err(RomWeaverError::Io(io::Error::new(

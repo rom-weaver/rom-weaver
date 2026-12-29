@@ -57,7 +57,7 @@ rom-weaver playlist \
 
 This writes the playlist and copies the discs and their track files into `roms/psx/Game/`; add `--mode move` to move them instead. It also makes any missing folder. Use `folder` for MinUI and muOS, `m3u-folder` for ES-DE and RetroDECK, and the default `flat` for RetroArch and Batocera. The [CLI reference](../reference/cli.md#playlist) shows where each layout puts the files.
 
-`--mode hardlink` gives each file a second name without copying its data. `--mode` needs a folder output or `--rename`. The command stops before changing anything when a file it would write already exists.
+`--mode hardlink` gives each file a second name without copying its data. `--mode` needs a folder output, a ZIP output (which only copies), or `--rename`. The command stops before changing anything when a file it would write already exists.
 
 ## Bundle the discs in a ZIP
 

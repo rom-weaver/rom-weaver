@@ -959,8 +959,8 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     [weaveChainStatus, weaveOutputChecksum, chainPlans, enabledPatchCount, localizer],
   );
 
-  // Set while the form is unmounted. Work queued before that, or after it by a promise that was still
-  // pending, would build a new workflow that nothing disposes.
+  // Set while the form is unmounted. Work queued before that, or after it by a still-pending promise,
+  // would build a new workflow that nothing disposes.
   const closedRef = useRef(false);
   const queueMutation = useCallback(<TValue,>(callback: () => Promise<TValue>) => {
     const run = mutationQueueRef.current

@@ -891,7 +891,7 @@ const applyPreparedPatches = async ({
   rootMember?: string;
   bareFileChecksums?: Record<string, string>;
   runtime: WorkflowRuntime;
-  /** Filled as each output lands, so the caller can release them when a later step fails. */
+  /** Filled as each output lands. The caller can release them when a later step fails. */
   workerOutputsById: Map<string, AppliedWorkerOutput>;
 }) => {
   const targets: InputAsset[] = [];
@@ -1179,7 +1179,7 @@ const runApplyWorkflow = async (input: PatchInput, runtime: WorkflowRuntime): Pr
     return await runApplyWorkflowSteps(input, runtime, workerOutputsById);
   } catch (error) {
     // Compression releases the uncompressed patched ROM once it has finished. When it fails or is cancelled,
-    // nothing else holds that ROM, which is as large as the game.
+    // nothing else holds that ROM. It is as large as the game.
     await releaseWorkerOutputs(workerOutputsById.values());
     throw error;
   }

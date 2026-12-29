@@ -132,9 +132,9 @@ const sweepStaleLibarchiveTemps = async (): Promise<void> => {
 };
 
 /**
- * Another tab holds the exclusive boot lock. The browser can suspend that tab in the middle of its sweep, which it
- * finishes once it wakes, so this page MUST NOT write scratch before then. It can only tell the visitor what it
- * waits for. The time is counted in short waits, so a device that slept does not use it up.
+ * Another tab holds the exclusive boot lock. The browser can suspend that tab mid-sweep, and it finishes once it
+ * wakes. This page MUST NOT write scratch before then. It can only tell the visitor what it waits for. The time is
+ * counted in short waits, so a device that slept does not use it up.
  */
 const watchOtherTabSweep = async (): Promise<void> => {
   for (let waitedMs = 0; waitedMs < OTHER_TAB_SWEEP_LIMIT_MS; waitedMs += OTHER_TAB_SWEEP_CHECK_MS) {
@@ -200,9 +200,9 @@ const startBrowserOpfsBootCleanup = (): Promise<void> => {
 };
 
 // Starts the boot sweep when no caller has yet, then waits for it and any in-flight reset sweep. A failed sweep
-// only leaves stale scratch behind, so it is logged and work proceeds; a reset sweep's own failure is reported
+// only leaves stale scratch behind, so it is logged and work proceeds. A reset sweep's own failure is reported
 // to whoever started it. The boot caller of `startBrowserOpfsBootCleanup` still sees the rejection. While another
-// tab holds up the boot for too long this rejects too, and a later call works once that tab is out of the way.
+// tab holds up the boot for too long, this rejects too. A later call works once that tab is out of the way.
 const waitForBrowserOpfsBootCleanup = async (): Promise<void> => {
   const resets = [...pendingResetSweeps].map((sweep) => sweep.catch(() => undefined));
   await Promise.all(resets);

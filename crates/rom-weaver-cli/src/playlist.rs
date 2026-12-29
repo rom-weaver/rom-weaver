@@ -34,8 +34,8 @@ fn stem_of(file_name: &str) -> &str {
 /// Recognizes `Disc 1`, `(Disc 2)`, `[Disk 3]`, `CD1`, `Disc_4`, and the
 /// `.disc02` suffix rom-weaver writes when it extracts a multi-disc PBP. The
 /// keyword must start a word, so `Abcd1` is not a disc. A `Disc` or `Disk`
-/// marker wins over a `CD` one, and a `CD` followed by 32, as in the
-/// platform tags `CD32`, `CD-32`, and `CD 32X`, is not a marker.
+/// marker wins over a `CD` one. A `CD` followed by 32 is not a marker,
+/// as in the platform tags `CD32`, `CD-32`, and `CD 32X`.
 fn disc_marker(stem: &str) -> Option<(Range<usize>, u32)> {
     let lowered = stem.to_ascii_lowercase();
     let bytes = lowered.as_bytes();
@@ -733,8 +733,8 @@ fn compressed_disc_source(disc: &PlannedDisc, format: DiscFormat) -> Result<Bund
     }))
 }
 
-/// The number each disc takes under `--rename`: the one in its name, else the lowest number no
-/// disc's name holds, in playlist order.
+/// Under `--rename`, each disc takes the number in its name. Otherwise it takes the lowest number
+/// no disc's name holds, in playlist order.
 fn disc_numbers(discs: &[PlannedDisc]) -> Result<Vec<u32>> {
     let named: Vec<Option<u32>> = discs
         .iter()
@@ -1572,8 +1572,8 @@ fn track_set_name(path: &Path) -> String {
     numbered.map_or(stem, |(name, _)| name).to_string()
 }
 
-/// Refuse to replace a file in a disc's folder that is named like the disc or its tracks, but that
-/// the sheet does not list: it may be a track the sheet lost. `--force` does not lift this.
+/// Refuse to replace an unlisted file in a disc's folder that is named like the disc or its tracks.
+/// It may be a track the sheet lost. `--force` does not lift this.
 fn check_no_unlisted_track_is_replaced(discs: &[PlannedDisc], ops: &[FileOp]) -> Result<()> {
     for disc in discs {
         let tracks: Vec<&Path> = disc

@@ -1026,8 +1026,8 @@ fn cues(dir: &Path) -> Vec<String> {
         .collect()
 }
 
-/// Run `args` as a dry run and for real; both fail naming every `expected` text, and no file
-/// under `dir` changes.
+/// Run `args` as a dry run and for real. Both fail naming every `expected` text. No file under
+/// `dir` changes.
 fn assert_refused(code: i32, dir: &Path, args: &[&str], expected: &[&str]) {
     let before = tree(dir);
     for dry_run in [&["--dry-run"][..], &[]] {

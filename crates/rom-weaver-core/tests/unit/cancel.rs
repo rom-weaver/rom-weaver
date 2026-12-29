@@ -179,11 +179,35 @@ mod live_temp_lifecycle {
         ));
     }
 
+    #[test]
+    fn remove_waits_past_its_limit_while_a_creator_reports_progress() {
+        let registry = Arc::new(LiveTempDirs::default());
+        let (started_tx, started_rx) = mpsc::channel();
+        let creator = thread::spawn({
+            let registry = Arc::clone(&registry);
+            move || {
+                let held = registry.creation.read().expect("hold creation gate");
+                started_tx.send(()).expect("announce");
+                let working = Instant::now();
+                while working.elapsed() < FORCED_CLEANUP_LOCK_WAIT * 2 {
+                    registry.progress.fetch_add(1, Ordering::SeqCst);
+                    thread::sleep(Duration::from_millis(50));
+                }
+                drop(held);
+            }
+        });
+        started_rx.recv_timeout(DEADLINE).expect("creator starts");
+        let started = Instant::now();
+        registry.remove();
+        assert!(started.elapsed() >= FORCED_CLEANUP_LOCK_WAIT * 3 / 2);
+        creator.join().expect("creator");
+    }
+
     use std::{
         process::{Command, Stdio},
         sync::{Arc, mpsc},
         thread,
-        time::Duration,
+        time::{Duration, Instant},
     };
 
     use super::*;

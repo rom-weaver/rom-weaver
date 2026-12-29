@@ -329,8 +329,7 @@ impl PatchHandler for DpsPatchHandler {
         let records = create_dps_records(
             &request.original,
             &request.modified,
-            &pool,
-            execution.used_parallelism,
+            execution.used_parallelism.then_some(&pool),
             context.cancel(),
         )?;
         let patch_name = final_path
@@ -934,11 +933,10 @@ fn create_dps_records_streaming(
 fn create_dps_records(
     source_path: &Path,
     target_path: &Path,
-    pool: &SharedThreadPool,
-    use_parallel_scan: bool,
+    parallel_pool: Option<&SharedThreadPool>,
     cancel: &CancellationToken,
 ) -> Result<Vec<DpsRecord>> {
-    if use_parallel_scan {
+    if let Some(pool) = parallel_pool {
         create_dps_records_parallel(source_path, target_path, pool, cancel)
     } else {
         create_dps_records_streaming(source_path, target_path, cancel)
@@ -957,23 +955,38 @@ fn create_dps_records_parallel(
     ensure_dps_target_len_supported(target_len, u32::MAX)?;
 
     collect_dps_records_parallel(
-        source_path,
-        source_len,
-        target_path,
-        target_len,
+        DpsScanFile {
+            path: source_path,
+            len: source_len,
+        },
+        DpsScanFile {
+            path: target_path,
+            len: target_len,
+        },
         pool,
         cancel,
     )
 }
 
+struct DpsScanFile<'a> {
+    path: &'a Path,
+    len: u64,
+}
+
 fn collect_dps_records_parallel(
-    source_path: &Path,
-    source_len: u64,
-    target_path: &Path,
-    target_len: u64,
+    source: DpsScanFile<'_>,
+    target: DpsScanFile<'_>,
     pool: &SharedThreadPool,
     cancel: &CancellationToken,
 ) -> Result<Vec<DpsRecord>> {
+    let DpsScanFile {
+        path: source_path,
+        len: source_len,
+    } = source;
+    let DpsScanFile {
+        path: target_path,
+        len: target_len,
+    } = target;
     if target_len == 0 {
         return Ok(Vec::new());
     }

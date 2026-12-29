@@ -6,8 +6,18 @@ import { pathToFileURL } from "node:url";
 
 import { pinTreeEntries } from "./wasm-version-pin.mjs";
 
-const STANDALONE_RUST_TARGET =
-  /(?:^|\/)(?:tests?|examples|benches)\/|\/src\/(?:.*\/)?test[^/]*\.rs$/u;
+// Test, example and bench sources. The path filter of wasm-main-cache.yml MUST exclude the same ones.
+export const STANDALONE_RUST_GLOBS = [
+  "crates/**/test/**",
+  "crates/**/tests/**",
+  "crates/**/examples/**",
+  "crates/**/benches/**",
+  "crates/**/src/**/test*.rs",
+];
+
+const GLOB_TOKENS = { "**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", ".": "\\." };
+const globSource = (glob) => glob.replace(/\*\*\/|\*\*|\*|\./gu, (token) => GLOB_TOKENS[token]);
+const STANDALONE_RUST_TARGET = new RegExp(`^(?:${STANDALONE_RUST_GLOBS.map(globSource).join("|")})$`, "u");
 
 // No crate embeds its Markdown (no `include_str!` of a `.md` file). LICENSE
 // files stay inputs: gen-third-party-licenses.mjs copies them into the

@@ -139,6 +139,7 @@ updates:
       - /.github/actions/read-rust-pin
       - /.github/actions/reuse-ci-binary
       - /.github/actions/setup-build-env
+      - /.github/actions/wasm-build
       - /.github/actions/wasm-cache
       - /.github/actions/webapp-build-cache
     commit-message:
