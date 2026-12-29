@@ -148,7 +148,7 @@ export const injectPrecacheManifest = async ({ distDir, swDest, swSrc }) => {
       writePrecacheSizes(distDir),
     ],
     // Large WASM entries MUST remain in the deferred manifest for the offline installer.
-    maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
+    maximumFileSizeToCacheInBytes: 17 * 1024 * 1024,
     swDest,
     swSrc,
   });
