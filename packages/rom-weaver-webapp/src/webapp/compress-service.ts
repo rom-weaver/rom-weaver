@@ -83,7 +83,7 @@ type ContentOnlyContainer = keyof typeof CONTENT_ONLY_CONTAINERS;
 const isContentOnlyContainer = (format: string): format is ContentOnlyContainer =>
   Object.hasOwn(CONTENT_ONLY_CONTAINERS, format);
 
-/** A content-only container was requested for a file the engine does not recognise as the content it holds. */
+/** A content-only container was requested for unrecognised content. */
 class ContainerInputRejectedError extends Error {
   readonly fileName: string;
   readonly format: ContentOnlyContainer;

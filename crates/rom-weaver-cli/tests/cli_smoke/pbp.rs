@@ -837,7 +837,7 @@ fn pbp_compress_probe_and_extract_round_trip() {
         d1_data
     );
 
-    // Multi-disc with audio tracks (split BIN with INDEX 00/01 on disc 2) + --level min stored check
+    // Multi-disc test: split BIN with INDEX 00/01 on disc 2, plus --level min.
     let d2_t1 = build_ps1_mode2_track(40, Some("SLUS_012.35"), 0x22);
     let d2_t2 = build_audio_sectors(160, 0x77);
     fs::write(temp.child("d2_t1.bin").path(), &d2_t1).expect("d2 t1");

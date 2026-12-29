@@ -55,9 +55,8 @@ const useConvertDisc = ({ extract, extractedDiscs, files, validated }: ConvertDi
 };
 
 /**
- * The files a compression of a disc reads. ZIP and 7z hold the chosen BIN layout; CHD and PBP have no BIN files,
- * so they read the disc as it is: a container's `source` files, before any layout rewrite. Callers MUST
- * `dispose` once the run ends.
+ * Returns the disc compression files. CHD and PBP use pre-layout `source` files.
+ * ZIP and 7z use the selected BIN layout. Callers MUST `dispose` when done.
  */
 const readDiscRunFiles = async (request: {
   extracted: { outputs: PublicOutput[]; source: PublicOutput[] };
@@ -68,7 +67,7 @@ const readDiscRunFiles = async (request: {
   split: boolean;
 }): ReturnType<typeof layOutDiscFiles> => {
   const { extracted, files, format, isContainer, signal, split } = request;
-  // A CHD holds one disc with no folders; PBP keeps folder names so same-named tracks can share a container.
+  // CHD has no folders; PBP keeps folder names so same-named tracks fit.
   const unpacked =
     format === "chd"
       ? extracted.source.map((output) => ({ ...output, relativePath: undefined }))

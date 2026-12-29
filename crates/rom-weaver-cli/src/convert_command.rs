@@ -617,7 +617,7 @@ impl CliApp {
         iso_track(input)
     }
 
-    /// CHD, PBP, RVZ, Z3DS, CSO, and ZSO each hold one disc or ROM.
+    /// CHD, RVZ, Z3DS, CSO, and ZSO hold one disc or ROM. PBP holds one to five discs.
     fn convert_to_rom_container(&self, run: &ConvertRun<'_>) -> Result<OperationReport> {
         let plan = self.plan_convert_container(run)?;
         let source = &run.args.input;

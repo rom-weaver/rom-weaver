@@ -13,7 +13,7 @@ const isPbpTrackSequence = (tracks: readonly PbpTrackLike[]): boolean => {
   return tracks.slice(1).every((track) => track.mode === "AUDIO");
 };
 
-/** Whether a CUE describes a PlayStation 1 disc PBP can hold. */
+/** Whether a CUE matches PBP's track layout: MODE2/2352 first, then AUDIO, without high-density markers. */
 const isPbpCueText = (cueText: string): boolean => {
   if (CUE_HIGH_DENSITY_PATTERN.test(cueText)) return false;
   return isPbpTrackSequence(parseCueFile(cueText).tracks);

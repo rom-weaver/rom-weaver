@@ -22,8 +22,7 @@ pub(crate) const CHD_CREATE_CODECS: &[&str] = &[
     "store", "zstd", "lzma", "zlib", "huff", "flac", "cdzs", "cdlz", "cdzl", "cdfl", "avhuff",
 ];
 
-/// The one codec of a fixed-codec disc container (`cso`, `zso`, `pbp`), which the user does not
-/// have to name.
+/// The fixed codec of a disc container (`cso`, `zso`, `pbp`). Users need not name it.
 pub(crate) fn fixed_block_codec(format_name: &str) -> Option<&'static str> {
     match format_name.trim().to_ascii_lowercase().as_str() {
         "cso" | "ciso" | "pbp" => Some("deflate"),

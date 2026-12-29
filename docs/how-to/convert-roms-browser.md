@@ -23,7 +23,7 @@ To decompress images, use [CHD to ISO, BIN/CUE, or GDI](extract-chd-browser.md),
 
 1. Open [Compress](https://rom-weaver.com/compress-files).
 2. Add the files that you want to package or compress.
-3. For a CUE disc, add the CUE file and every referenced track file. For a multi-disc PlayStation 1 game, add the CUE files and track files for all one to five discs.
+3. For a CUE disc, add the CUE file and every referenced track file. For a multi-disc PlayStation 1 game, add up to five CUE files. Add every track file they name.
 4. When you add an archive or a compressed disc image, Compress lists the files inside it. Select the files to add, then select **Add N files**. Compress extracts only the selected files.
 5. To add the archive itself without extracting it, turn on **Keep packed**, then select **Add archive**.
 
@@ -35,7 +35,7 @@ To decompress images, use [CHD to ISO, BIN/CUE, or GDI](extract-chd-browser.md),
   <figcaption>Select the files inside an archive that you want to compress.</figcaption>
 </figure>
 
-ZIP and 7z accept arbitrary file sets. CHD accepts CD, GD-ROM, and DVD disc images. For a hard-disk or raw image, see the [CHD guide](convert-to-chd-browser.md#add-the-disc). PBP accepts one to five complete raw MODE2/2352 PlayStation 1 CUE/BIN disc sets with audio-only later tracks (not MODE1/2352, GDI, or Dreamcast high-density discs). RVZ accepts GameCube and Wii ISO images. Z3DS accepts Nintendo 3DS images.
+ZIP and 7z accept arbitrary file sets. CHD accepts CD, GD-ROM, and DVD disc images. For a hard-disk or raw image, see the [CHD guide](convert-to-chd-browser.md#add-the-disc). PBP accepts one to five MODE2/2352 PlayStation 1 CUE/BIN sets or one bare PS1 `.bin`. Later tracks must be AUDIO. It rejects MODE1/2352, GDI, and Dreamcast high-density discs. RVZ accepts GameCube and Wii ISO images. Z3DS accepts Nintendo 3DS images.
 
 ## Choose an output
 
@@ -44,7 +44,7 @@ ZIP and 7z accept arbitrary file sets. CHD accepts CD, GD-ROM, and DVD disc imag
 3. Open **Options** to change the codec or compression level.
 4. Select **Compress**. The output downloads when it is ready. For another copy, select **Download again**.
 
-ZIP and 7z output rewrite a multi-track CUE or GDI disc to one BIN and a CUE. To get one BIN per track, turn on **Split BIN by track** in **Options**; a GDI then stays a GDI. CHD and PBP output read the disc as it is, so they have no split switch. A PBP keeps the added disc order for multi-disc games.
+ZIP and 7z output rewrite a multi-track CUE or GDI disc to one BIN and a CUE. To get one BIN per track, turn on **Split BIN by track** in **Options**; a GDI then stays a GDI. CHD and PBP read the disc as it is and have no split switch. A PBP keeps the added disc order for multi-disc games.
 
 <figure class="docs-screenshot">
   <picture>

@@ -39,7 +39,7 @@ The formats differ in what they accept:
 | Format | Intended input | Playback and extraction |
 | --- | --- | --- |
 | [CHD](../how-to/convert-to-chd-browser.md) | Supported CD/DVD disc images (`.cue`/`.gdi`/`.iso`/`.bin`) | Compatible emulators read CHD directly; others need an extracted image. |
-| [PBP](../how-to/work-with-archives.md#create-a-playstation-pbp) | One to five raw MODE2/2352 PlayStation 1 discs (`.cue`/`.bin`) | PlayStation 1 emulators and PSP EBOOT readers that accept PBP read it directly; other tools need an extracted CUE/BIN set. |
+| [PBP](../how-to/work-with-archives.md#create-a-playstation-pbp) | One to five raw MODE2/2352 PlayStation 1 discs (`.cue`/`.bin`) | PlayStation 1 emulators and PSP EBOOT readers that accept PBP read it directly. Other tools need an extracted CUE/BIN set. |
 | [RVZ](../how-to/convert-to-rvz-browser.md) | GameCube and Wii disc images | Dolphin reads RVZ directly; tools requiring ISO need extraction. |
 | [Z3DS](../how-to/convert-to-z3ds-browser.md) | Supported Nintendo 3DS payloads | Azahar 2123 and later support Z3DS; other tools may require the extracted payload. |
 | [CSO and ZSO](../reference/formats.md#cso-and-zso-output) | One disc image with 2048-byte sectors, such as a PSP or PlayStation 2 `.iso` | PSP and PlayStation 2 players read them directly; neither holds audio tracks. |
@@ -68,7 +68,7 @@ A compressed disc image such as CHD or RVZ is a purpose-built container for one 
 
 Browser extraction: [Decompress CHD to ISO, BIN/CUE, or GDI](../how-to/extract-chd-browser.md).
 
-**PBP** holds a PlayStation 1 EBOOT disc image. It stores one to five raw MODE2/2352 PlayStation 1 discs, including audio tracks, in one file. PlayStation 1 emulators that support PBP and PSP/POPS tools can read it directly; other tools need the CUE/BIN files extracted first. The CLI and browser can create PBP from PS1 `.cue`/`.bin` sets; non-PS1 discs are rejected. [Create a PlayStation PBP](../how-to/work-with-archives.md#create-a-playstation-pbp) has the CLI recipe.
+**PBP** holds a PlayStation 1 EBOOT disc image. It stores one to five raw MODE2/2352 PlayStation 1 discs with audio in one file. PlayStation 1 emulators and PSP/POPS tools that support PBP can read it directly. Other tools must extract the CUE/BIN files first. The CLI and browser create PBP from PS1 `.cue`/`.bin` sets and reject non-PS1 discs. [Create a PlayStation PBP](../how-to/work-with-archives.md#create-a-playstation-pbp) has the CLI recipe.
 
 **RVZ** is Dolphin's format for GameCube and Wii discs. It understands disc padding, and [Dolphin](https://dolphin-emu.org/docs/faq/) plays it directly.
 

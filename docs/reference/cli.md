@@ -117,7 +117,7 @@ Native `extract`, `compress`, and `convert` also accept input `-`. Their [binary
 
 `compress --rvz-block-size BYTES` sets the RVZ block size. Values must be powers of two, from 32768 to 1073741824 bytes. The default is 131072 bytes. Other output formats reject this option.
 
-`compress --format pbp` writes a PlayStation 1 PBP from one to five complete MODE2/2352 PlayStation 1 `.cue`/`.bin` disc sets, or one raw MODE2/2352 `.bin` identified as PlayStation 1. Each CUE must have a MODE2/2352 track 1 followed only by AUDIO tracks. Pass each disc with its own `--input`, in disc order. Missing track files, redundant track inputs, and more than five discs fail validation; other disc formats, including MODE1/2352 CUEs, `.gdi` sets, and Dreamcast high-density CUE sheets, fail with `disc.not_ps1`. `--level min` (level 0) stores every block without deflate.
+`compress --format pbp` writes one PBP from one to five MODE2/2352 PlayStation 1 discs. Each disc is a `.cue` CUE/BIN set or one raw MODE2/2352 `.bin` identified as PlayStation 1. A `.cue` needs a MODE2/2352 track 1 followed only by AUDIO tracks. Pass each disc with its own `--input`, in disc order. Missing track files, redundant track inputs, and more than five discs fail validation. Other disc formats fail with `disc.not_ps1`. Examples include MODE1/2352 CUEs, `.gdi`, and Dreamcast high-density CUEs. `--level min` (level 0) stores every block without deflate.
 
 `patch apply` and `patch validate` reject a pipe or other non-regular file as `--input` because patches seek within the ROM.
 

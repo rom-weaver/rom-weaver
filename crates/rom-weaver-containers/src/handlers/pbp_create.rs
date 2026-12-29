@@ -1,8 +1,8 @@
 //! Writes single-disc and multi-disc PlayStation 1 PBP (EBOOT) images.
 //!
-//! The container layout matches Popstation / PSXPackager and satisfies `pbp.rs`,
-//! PCSX-ReARMed, and DuckStation (valid `PARAM.SFO`, `PSISOIMG + 0xBFC` ISO
-//! offset, PSXPackager-style TOC, and trailing block-index end offset).
+//! The layout matches Popstation, PSXPackager, `pbp.rs`, PCSX-ReARMed, and DuckStation.
+//! It includes `PARAM.SFO`, the `0xBFC` ISO offset, the PSXPackager TOC, and a trailing
+//! block-index end offset.
 
 use super::pbp::PbpContainerHandler;
 use super::*;
@@ -759,8 +759,8 @@ fn plan_cue_track(
             frames: track.frames,
             pregap_zero_frames,
             postgap_zero_frames: track.postgap_frames,
-            // CHD swaps little-endian BINARY/WAVE to big-endian; PBP keeps little-endian, so only
-            // big-endian MOTOROLA (`swap_audio_on_read == false`) needs byte swapping.
+            // CHD swaps BINARY/WAVE audio to big-endian; PBP keeps it little-endian.
+            // Only big-endian MOTOROLA (`swap_audio_on_read == false`) needs swapping.
             swap_audio_for_pbp: track.mode == DiscTrackMode::Audio && !track.swap_audio_on_read,
         },
         toc: PbpTocEntry {
@@ -960,9 +960,8 @@ fn derive_pbp_title(output: &Path, first_disc: &Path) -> String {
         .unwrap_or_else(|| "PlayStation".to_string())
 }
 
-/// Heap a threaded create allocates while its workers run, so it MUST be reserved on the
-/// coordinating thread first: a buffer per task in flight, raw or compressed, plus the one each
-/// worker is filling, and each worker's stack and deflate state.
+/// A threaded create MUST reserve its heap on the coordinating thread before spawning workers.
+/// The heap holds task buffers, fill buffers, worker stacks, and deflate state.
 fn create_heap_reserve(workers: usize) -> usize {
     bounded_items_for_threads(workers)
         .saturating_add(workers)

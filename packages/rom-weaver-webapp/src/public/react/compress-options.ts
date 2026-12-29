@@ -404,7 +404,7 @@ const buildCompressPanel = (format: string, settings: SettingsLike, source?: unk
     };
   }
   if (normalized === "pbp") {
-    // PBP has fixed deflate 0..=9 and no editable codec field, so the resolved codec is a note.
+    // PBP uses fixed deflate 0..=9 and shows the codec as a note.
     return {
       fields: [levelField(settings)],
       note: `deflate:${getProfileLevelForCodec(settings, 0, 9)}`,

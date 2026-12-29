@@ -79,7 +79,7 @@ const singleOutputName = (typedName: string, outputFileName: string): string => 
   return extension ? `${typedName}.${extension}` : typedName;
 };
 
-/** Whether a disc is a complete MODE2/2352 PlayStation 1 CUE image PBP can hold. */
+/** Whether a disc has the complete MODE2/2352 CUE layout PBP accepts. */
 const isPbpDisc = (disc: Disc<File>): boolean =>
   disc.sheetKind === "cue" && !disc.dreamcast && disc.missing.length === 0 && isPbpTrackSequence(disc.tracks);
 

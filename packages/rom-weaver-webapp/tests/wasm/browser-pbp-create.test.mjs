@@ -7,9 +7,9 @@ import {
   writeGuestFile,
 } from "./test-helpers.mjs";
 
-// Creating PS1 PBP files (single-disc and multi-disc with audio) through the real wasm app, then
-// extracting them back byte for byte. The disc data is synthetic: a raw MODE2/2352 track with an
-// ISO 9660 primary volume descriptor and a deterministic body, plus deterministic CD-DA audio.
+// Creates single-disc and multi-disc PS1 PBP files with audio through the real wasm app.
+// Extracts them byte for byte. The synthetic disc has MODE2/2352 data and a deterministic body.
+// It also has an ISO 9660 descriptor and deterministic CD-DA audio.
 const SECTOR_BYTES = 2352;
 const RAW_SECTOR_SYNC = [0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0];
 

@@ -157,9 +157,8 @@ const OutputCompressionManager = (() => {
     const size = typeof source.size === "number" && Number.isFinite(source.size) ? source.size : 0;
     return platform === "Sony PlayStation" && size > 0 && size % 2352 === 0;
   };
-  // PBP holds raw Mode 2/2352 PlayStation 1 CD images only: a bare `.bin` needs a PS1 platform
-  // verdict from the probe and a probe-confirmed Mode 2 first sector, and a `.cue` disc must not
-  // be identified as another console or GD-ROM.
+  // PBP holds raw Mode 2/2352 PlayStation 1 CD images only. A bare `.bin` needs a PlayStation 1
+  // verdict and a confirmed Mode 2 first sector. A `.cue` must not name another console or GD-ROM.
   const _isPs1PbpSource = (
     source: CompressionSource | null | undefined,
     options?: { pbpBinEligible?: boolean },
