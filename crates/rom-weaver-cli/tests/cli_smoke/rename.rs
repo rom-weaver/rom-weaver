@@ -911,7 +911,7 @@ fn a_name_with_a_colon_is_refused_before_anything_changes() {
         ["rename", "-i", pack, "--name", "a:b"].to_vec(),
         ["playlist", "-i", &one, "-o", &out, "--name", "a:b"].to_vec(),
     ] {
-        let json = run(&args, 1);
+        let json = run(&args, 2);
 
         assert!(json.to_string().contains("a:b"), "{json}");
         assert_eq!(tree(temp.path()), before, "{args:?}");

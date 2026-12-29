@@ -2073,10 +2073,9 @@ fn root_help_groups_commands_in_order() {
         );
         assert!(!help.contains("\n  tools "), "{flag}: {help}");
         assert!(!help.contains("Commands:"), "{flag}: {help}");
-        let usage = format!(
-            "Usage: rom-weaver{} [OPTIONS] <COMMAND>",
-            std::env::consts::EXE_SUFFIX
+        assert!(
+            help.contains("Usage: rom-weaver [OPTIONS] <COMMAND>"),
+            "{help}"
         );
-        assert!(help.contains(&usage), "{help}");
     }
 }

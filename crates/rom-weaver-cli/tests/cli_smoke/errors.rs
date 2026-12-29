@@ -419,7 +419,10 @@ fn json_argument_errors_name_the_command_the_argument_and_the_choices() {
     // Clap names the command as the executable is named, so Windows adds `.exe`.
     let command = format!("rom-weaver{} patch apply", std::env::consts::EXE_SUFFIX);
     assert!(
-        error["usage"].as_str().expect("usage").starts_with(&command),
+        error["usage"]
+            .as_str()
+            .expect("usage")
+            .starts_with(&command),
         "{json}"
     );
 
