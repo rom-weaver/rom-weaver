@@ -27,6 +27,9 @@ import {
   listEmulatorSaves,
   loadEmulatorSaveSlots,
 } from "./emulator-saves.ts";
+import { createLogger } from "../../lib/logging.ts";
+
+const logger = createLogger("emulator-save-export");
 
 type EmulatorSaveExport = {
   blob: Blob;
@@ -186,6 +189,7 @@ const importEmulatorSaveBackups = async (backups: readonly EmulatorSaveBackup[])
       }
     } catch (error) {
       firstError ??= error;
+      logger.warn("could not import an emulator save backup", { error: String(error), name: backup.name });
       failed.push(backup.name);
     }
   }

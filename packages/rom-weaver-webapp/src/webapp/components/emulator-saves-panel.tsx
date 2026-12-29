@@ -1,6 +1,6 @@
 import { isStandaloneEmulatorSettingsFileName } from "../../storage/shared/emulator-backup-file-name.ts";
 import { Download, RefreshCw, Trash2, Upload } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
@@ -23,6 +23,7 @@ import {
   loadEmulatorSaveSlots,
   PS2_MEMORY_CARD_ID,
   readEmulatorSave,
+  registerEmulatorSaveSyncObserver,
   readStoredPs2MemoryCard,
   type EmulatorSaveRecord,
 } from "../../storage/browser/emulator-saves.ts";
@@ -224,6 +225,26 @@ const findReplacedSaves = async (pending: PendingImport, sha1: string, slot: num
   return { includesSettings: false, replacedSaves: replaced ? [replaced] : [] };
 };
 
+/** What importing the file now picked would replace. Undefined until the stored saves have been looked up. */
+const useImportPreview = (pending: PendingImport | undefined, sha1: string, slot: number) => {
+  const target = useMemo(() => (pending ? { pending, sha1, slot } : null), [pending, sha1, slot]);
+  const [checked, setChecked] = useState<{ target: typeof target; preview: SaveImportPreview } | null>(null);
+  useEffect(() => {
+    if (!target) return;
+    let current = true;
+    void findReplacedSaves(target.pending, target.sha1, target.slot)
+      // A file that cannot be read shows its error on Import, so a failed lookup only unblocks it.
+      .catch((): SaveImportPreview => ({ includesSettings: false, replacedSaves: [] }))
+      .then((preview) => {
+        if (current) setChecked({ preview, target });
+      });
+    return () => {
+      current = false;
+    };
+  }, [target]);
+  return checked?.target === target ? checked?.preview : undefined;
+};
+
 /** Which slot an imported state goes into. Other kinds have none. */
 const ImportSlotField = ({
   kind,
@@ -278,6 +299,29 @@ const ExtraSlotList = ({ save, onDelete }: { save: EmulatorSaveRecord; onDelete:
       </button>
     </span>
   ));
+};
+
+const ExportSaveButton = ({
+  className,
+  busy,
+  disabled,
+  ready,
+  onClick,
+}: {
+  className: string;
+  busy: boolean;
+  disabled: boolean;
+  /** The export is built and waits for one more tap to download. */
+  ready: boolean;
+  onClick: () => void;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <button aria-busy={busy} className={className} disabled={disabled} onClick={onClick} type="button">
+      <Download aria-hidden="true" />{" "}
+      {ready ? localizer.message("ui.common.download") : localizer.message("ui.saves.emulator.export")}
+    </button>
+  );
 };
 
 /** What a delete waits to be confirmed for: one slot, or without one the game's whole save. */
@@ -336,18 +380,13 @@ const DeleteSaveDialog = ({
       danger
       extraAction={
         hasExportableSave(save) ? (
-          <button
-            aria-busy={exporting}
+          <ExportSaveButton
+            busy={exporting}
             className="btn ghost"
             disabled={exporting}
             onClick={() => onExport(save)}
-            type="button"
-          >
-            <Download aria-hidden="true" />
-            {readyId === save.gameId
-              ? localizer.message("ui.common.download")
-              : localizer.message("ui.saves.emulator.export")}
-          </button>
+            ready={readyId === save.gameId}
+          />
         ) : null
       }
       onCancel={onCancel}
@@ -469,16 +508,25 @@ const EmulatorSavesPanel = ({
   const pendingImport = pendingImports[0];
   const [importSha1, setImportSha1] = useState("");
   const [importSlot, setImportSlot] = useState(1);
-  const [replacedSaves, setReplacedSaves] = useState<EmulatorSaveRecord[]>([]);
-  const [includesSettings, setIncludesSettings] = useState(false);
+  const importPreview = useImportPreview(pendingImport, importSha1, importSlot);
+  const replacedSaves = importPreview?.replacedSaves ?? [];
+  const includesSettings = pendingImport?.kind === "settings" || importPreview?.includesSettings;
+  // A prepared export is stale once any save changes, including one built while the change happened.
+  const savesRevisionRef = useRef(0);
+  const discardPreparedExports = useCallback(() => {
+    savesRevisionRef.current += 1;
+    setReadyExport(null);
+    setAllExport(null);
+  }, []);
+  useEffect(() => registerEmulatorSaveSyncObserver(discardPreparedExports), [discardPreparedExports]);
   const previousSettingsRef = useRef(emulatorSettings);
   useEffect(() => {
     if (previousSettingsRef.current === emulatorSettings) return;
     previousSettingsRef.current = emulatorSettings;
-    setAllExport(null);
-  }, [emulatorSettings]);
+    discardPreparedExports();
+  }, [emulatorSettings, discardPreparedExports]);
   const refresh = useCallback(async () => {
-    setAllExport(null);
+    discardPreparedExports();
     setLoading(true);
     setError("");
     try {
@@ -488,7 +536,7 @@ const EmulatorSavesPanel = ({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [discardPreparedExports]);
   useEffect(() => {
     if (active) void refresh();
   }, [active, refresh]);
@@ -502,24 +550,6 @@ const EmulatorSavesPanel = ({
     }));
     setPendingImports((current) => [...current, ...dropped]);
   }, [importRequest, onImportStarted]);
-  useEffect(() => {
-    setReplacedSaves([]);
-    setIncludesSettings(pendingImport?.kind === "settings");
-    if (!pendingImport) return;
-    let current = true;
-    // A file that cannot be read shows its error on Import, so the lookup stays quiet here.
-    void findReplacedSaves(pendingImport, importSha1, importSlot)
-      .then((preview) => {
-        if (!current) return;
-        setReplacedSaves(preview.replacedSaves);
-        setIncludesSettings(preview.includesSettings);
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [pendingImport, importSha1, importSlot]);
-
   const reportActionError = (reason: unknown) => {
     setError(reason instanceof Error ? reason.message : String(reason));
   };
@@ -539,6 +569,7 @@ const EmulatorSavesPanel = ({
     setExportingId(save.gameId);
     setError("");
     const cached = readyExport?.gameId === save.gameId ? readyExport : undefined;
+    const revision = savesRevisionRef.current;
     try {
       const exported =
         cached || (await compressEmulatorSaveExport(createEmulatorSaveExport(await readForExport(save))));
@@ -546,7 +577,7 @@ const EmulatorSavesPanel = ({
         await saveExportedFile(exported.blob, exported.fileName);
         setReadyExport(null);
       } catch (reason) {
-        setReadyExport({ ...exported, gameId: save.gameId });
+        if (revision === savesRevisionRef.current) setReadyExport({ ...exported, gameId: save.gameId });
         throw reason;
       }
     } catch (reason) {
@@ -559,9 +590,10 @@ const EmulatorSavesPanel = ({
   const exportAll = async () => {
     setExportingId("all");
     setError("");
+    const revision = savesRevisionRef.current;
     try {
       const exported = allExport || (await exportAllEmulatorSaves());
-      setAllExport(exported);
+      if (revision === savesRevisionRef.current) setAllExport(exported);
       await saveExportedFile(exported.blob, exported.fileName);
       setAllExport(null);
     } catch (reason) {
@@ -696,7 +728,7 @@ const EmulatorSavesPanel = ({
           <div className="emulator-save-import-actions">
             <button
               className="btn slim primary"
-              disabled={importing || (needsRomSha1(pendingImport.kind) && !importSha1.trim())}
+              disabled={importing || !importPreview || (needsRomSha1(pendingImport.kind) && !importSha1.trim())}
               type="submit"
             >
               {localizer.message("ui.saves.emulator.import")}
@@ -743,18 +775,13 @@ const EmulatorSavesPanel = ({
               </div>
               <div className="emulator-save-actions">
                 {hasExportableSave(save) ? (
-                  <button
-                    aria-busy={exportingId === save.gameId}
+                  <ExportSaveButton
+                    busy={exportingId === save.gameId}
                     className="btn slim ghost"
                     disabled={exportingId !== null}
                     onClick={() => void exportSave(save)}
-                    type="button"
-                  >
-                    <Download aria-hidden="true" />{" "}
-                    {readyExport?.gameId === save.gameId
-                      ? localizer.message("ui.common.download")
-                      : localizer.message("ui.saves.emulator.export")}
-                  </button>
+                    ready={readyExport?.gameId === save.gameId}
+                  />
                 ) : null}
                 <button className="btn slim ghost" onClick={() => askDelete({ save })} type="button">
                   <Trash2 aria-hidden="true" /> {localizer.message("ui.saves.emulator.delete")}
