@@ -1,4 +1,4 @@
-import { getFileNameExtension } from "../lib/path-utils.ts";
+import { getLocalFileExtension } from "../lib/path-utils.ts";
 import { classifyFileName } from "../public/react/file-classification.ts";
 import { ROM_WEAVER_SAVE_FILE_EXTENSIONS } from "../wasm/generated/rom-weaver-format-metadata.ts";
 
@@ -13,7 +13,7 @@ const SAVE_EXTENSIONS: ReadonlySet<string> = new Set([
 const readFileMode = (file: File): ConvertMode | null => {
   const kind = classifyFileName(file.name);
   if (kind !== "unknown") return "files";
-  return SAVE_EXTENSIONS.has(getFileNameExtension(file.name)) ? "saves" : null;
+  return SAVE_EXTENSIONS.has(getLocalFileExtension(file.name)) ? "saves" : null;
 };
 
 /** The converter every file in the set belongs to, or `null` when their names don't agree on one. */

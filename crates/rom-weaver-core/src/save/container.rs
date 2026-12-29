@@ -359,11 +359,14 @@ impl SaveContainer {
         save
     }
 
-    /// A `.gsv` stores each EEPROM block in the opposite byte order to a raw save. EEPROM is the only
-    /// save type that small.
+    /// A `.sps` and a `.gsv` store each EEPROM block in the opposite byte order to a raw save, as
+    /// <https://github.com/mgba-emu/mgba/blob/0.10.5/src/gba/sharkport.c> reads and writes them.
+    /// EEPROM is the only save type that small.
     fn has_reversed_eeprom(&self) -> bool {
-        self.kind == SaveContainerKind::GameSharkSpSnapshot
-            && self.inner.len() <= GBA_EEPROM_MAX_SIZE
+        matches!(
+            self.kind,
+            SaveContainerKind::SharkPortSave | SaveContainerKind::GameSharkSpSnapshot
+        ) && self.inner.len() <= GBA_EEPROM_MAX_SIZE
     }
 
     /// Whether [`Self::inner_bytes`] is everything the file saves, not one game's file of a card.

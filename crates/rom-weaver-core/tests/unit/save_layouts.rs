@@ -413,6 +413,66 @@ fn an_eeprom_snapshot_converts_to_the_games_byte_order_and_back() {
     assert_eq!(back.outputs[0].bytes, gsv);
 }
 
+/// A `.sps` with empty title, date, and notes strings, checksummed as mGBA's `sharkport.c` does.
+fn shark_port(data: &[u8]) -> Vec<u8> {
+    let payload = [&[0u8; 0x1c][..], data].concat();
+    let checksum = payload.iter().fold(0u32, |sum, byte| {
+        sum.wrapping_add((i32::from(*byte as i8) << (sum % 24)) as u32)
+    });
+    let mut file = 13u32.to_le_bytes().to_vec();
+    file.extend_from_slice(b"SharkPortSave");
+    file.extend_from_slice(&0x000f_0000u32.to_le_bytes());
+    file.extend_from_slice(&[0; 12]);
+    file.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+    file.extend_from_slice(&payload);
+    file.extend_from_slice(&checksum.to_le_bytes());
+    file
+}
+
+#[test]
+fn an_eeprom_shark_port_save_converts_to_the_games_byte_order_and_back() {
+    for size in [512, 8 * KIB] {
+        let save = pattern(size, 7);
+        let stored: Vec<u8> = save
+            .chunks_exact(8)
+            .flat_map(|block| block.iter().rev().copied())
+            .collect();
+        let sps = shark_port(&stored);
+
+        let out = convert("a.sps", &sps, &to(SaveLayout::Raw)).unwrap();
+        assert_eq!(out.outputs[0].bytes, save);
+        let options = SaveConvertOptions {
+            template: Some(&sps),
+            ..to(SaveLayout::Sps)
+        };
+        let back = convert("a.sav", &save, &options).unwrap();
+        assert_eq!(back.outputs[0].bytes, sps);
+
+        // An edit changes its own byte and the checksum, nothing else.
+        let (container, mut inner) = unwrap_save_container(&sps).unwrap();
+        inner[8] ^= 0xff;
+        let mut edited = stored;
+        edited[15] ^= 0xff;
+        assert_eq!(container.wrap(&inner).unwrap(), shark_port(&edited));
+    }
+}
+
+#[test]
+fn a_shark_port_template_sets_the_size_of_the_save_it_takes() {
+    let save = pattern(32 * KIB, 8);
+    let same = shark_port(&save);
+    let padded = shark_port(&[&save[..], &[0xff; 32 * KIB]].concat());
+    for (template, warnings) in [(same, 0), (padded, 1)] {
+        let options = SaveConvertOptions {
+            template: Some(&template),
+            ..to(SaveLayout::Sps)
+        };
+        let out = convert("a.sav", &save, &options).unwrap();
+        assert_eq!(out.outputs[0].bytes, template);
+        assert_eq!(out.warnings.len(), warnings);
+    }
+}
+
 #[test]
 fn a_clock_record_is_kept_by_an_edit_and_dropped_by_a_wrapper() {
     // Ten 32-bit registers and a timestamp, or mGBA's seven clock digits, control, and timestamp.

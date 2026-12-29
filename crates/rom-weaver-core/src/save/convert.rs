@@ -594,11 +594,12 @@ fn wrap(
     };
     match target {
         SaveLayout::Gme | SaveLayout::Vgs | SaveLayout::Vmp => check_ps1_card(&raw)?,
-        SaveLayout::Sps => fit_gba_flash(&mut raw, warnings)?,
+        // A template sets the size its `.sps` takes.
+        SaveLayout::Sps if options.template.is_none() => fit_gba_flash(&mut raw, warnings)?,
         _ => {}
     }
     if let Some(template) = options.template {
-        return wrap_in_template(&raw, kind, template);
+        return wrap_in_template(raw, kind, template, warnings);
     }
     match target {
         SaveLayout::Dsv => build_desmume_dsv(&raw),
@@ -620,7 +621,12 @@ fn wrap(
     }
 }
 
-fn wrap_in_template(raw: &[u8], kind: SaveContainerKind, template: &[u8]) -> Result<Vec<u8>> {
+fn wrap_in_template(
+    mut raw: Vec<u8>,
+    kind: SaveContainerKind,
+    template: &[u8],
+    warnings: &mut Vec<String>,
+) -> Result<Vec<u8>> {
     let container: Option<SaveContainer> = unwrap_save_container(template)
         .map(|(container, _)| container)
         .filter(|container| container.kind() == kind);
@@ -632,6 +638,13 @@ fn wrap_in_template(raw: &[u8], kind: SaveContainerKind, template: &[u8]) -> Res
         ));
     };
     let expected = container.inner_len();
+    // Most `.sps` files hold 32 KiB SRAM in 64 KiB.
+    if kind == SaveContainerKind::SharkPortSave
+        && raw.len() == GBA_SRAM_32K
+        && expected == GBA_FLASH_64K
+    {
+        fit_gba_flash(&mut raw, warnings)?;
+    }
     if raw.len() != expected {
         return Err(RomWeaverError::ValidationCode(
             ValidationCodeError::new("save_convert_size_mismatch")
@@ -640,7 +653,7 @@ fn wrap_in_template(raw: &[u8], kind: SaveContainerKind, template: &[u8]) -> Res
                 .with_field("expected_size", expected),
         ));
     }
-    container.wrap(raw)
+    container.wrap(&raw)
 }
 
 pub(super) fn check_ps1_card(raw: &[u8]) -> Result<()> {

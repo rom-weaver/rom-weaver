@@ -907,24 +907,28 @@ fn resolve_save_output(
         .filter(|value| !value.is_empty())
         .unwrap_or("save");
     let extension = extension.or_else(|| input.extension().and_then(|value| value.to_str()));
-    for suffix in 0u32..=u32::MAX {
-        let middle = if suffix == 0 {
-            "-edited".to_string()
-        } else {
-            format!("-edited-{suffix}")
-        };
-        let name = match extension {
-            Some(extension) if !extension.is_empty() => format!("{stem}{middle}.{extension}"),
-            _ => format!("{stem}{middle}"),
-        };
-        let candidate = parent.join(name);
-        if !candidate.exists() {
-            return Ok(candidate);
-        }
-    }
-    Err(RomWeaverError::Validation(
-        "could not find an unused edited save output path".to_string(),
-    ))
+    let suffix = match extension {
+        Some(extension) if !extension.is_empty() => format!(".{extension}"),
+        _ => String::new(),
+    };
+    free_marked_path(parent, stem, "edited", &suffix).ok_or_else(|| {
+        RomWeaverError::Validation("could not find an unused edited save output path".to_string())
+    })
+}
+
+/// `{stem}-{marker}{suffix}`, numbered when that name is taken. `None` when every number is.
+pub(super) fn free_marked_path(
+    parent: &Path,
+    stem: &str,
+    marker: &str,
+    suffix: &str,
+) -> Option<PathBuf> {
+    (0u32..=u32::MAX)
+        .map(|attempt| match attempt {
+            0 => parent.join(format!("{stem}-{marker}{suffix}")),
+            _ => parent.join(format!("{stem}-{marker}-{attempt}{suffix}")),
+        })
+        .find(|candidate| !candidate.exists())
 }
 
 #[cfg(target_arch = "wasm32")]

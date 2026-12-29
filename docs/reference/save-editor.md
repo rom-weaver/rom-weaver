@@ -712,7 +712,7 @@ The editor removes these wrappers before recognition and puts them back on outpu
 
 | Container                         | Extensions     | Layout                                                      | Checksum             |
 | --------------------------------- | -------------- | ----------------------------------------------------------- | -------------------- |
-| GameShark SP save (SharkPortSave) | `.sps`, `.xps` | Length-prefixed strings, a 28-byte game block, the raw save | Recomputed on output |
+| GameShark SP save (SharkPortSave) | `.sps`, `.xps` | Length-prefixed strings, a 28-byte game block, the raw save. EEPROM saves have each 8 bytes reversed | Recomputed on output |
 | GameShark SP snapshot             | `.gsv`         | 1072-byte header, then the raw save: 128 KiB, or the size its save type gives in a shorter file. EEPROM saves have each 8 bytes reversed | None                 |
 | DeSmuME save                      | `.dsv`         | Raw save, then a 122-byte footer                            | None                 |
 | DexDrive memory card              | `.gme`         | 3904-byte header, 128 KiB raw card                          | None                 |
@@ -758,7 +758,7 @@ A game edits its own file on a GameCube memory card. Every other save on the car
 | --- | --- | --- | --- | --- |
 | Raw save | `raw` | Raw save | A raw save, or any [container](#save-containers) that holds one, except PS2 and Dreamcast files | The save chip's bytes |
 | DeSmuME save | `dsv` | DeSmuME (.dsv) | As for raw, at 512 bytes, 8 KiB, 32 KiB, 64 KiB, or a power of two from 256 KiB to 64 MiB | Raw save and a 122-byte footer |
-| GameShark SP save | `sps` | GameShark SP save (.sps) | As for raw, at 32, 64, or 128 KiB, and the game's ROM | SharkPortSave with a new checksum |
+| GameShark SP save | `sps` | GameShark SP save (.sps) | As for raw, at 32, 64, or 128 KiB and the game's ROM, or at the size an existing `.sps` holds | SharkPortSave with a new checksum |
 | GameShark SP snapshot | `gsv` | GameShark SP snapshot (.gsv) | As for raw, and an existing `.gsv` | The existing file's header and the new save |
 | DexDrive memory card | `gme` | DexDrive memory card (.gme) | A 128 KiB PlayStation card, raw or wrapped | Card with a DexDrive header |
 | Virtual Game Station memory card | `vgs` | Virtual Game Station card (.mem) | A 128 KiB PlayStation card, raw or wrapped | Card with a 64-byte header |
@@ -793,14 +793,14 @@ The options change the result. The browser has no fill byte option.
 - An `.sps` holds at least 64 KiB, so a 32 KiB save is padded and reported with a warning.
 - A `.psv`, `.mcs`, or `.psx` source becomes a card that holds only that save.
 - A target that writes one file for each save writes a single file when the source holds one save. Otherwise the CLI writes them into a folder, and the browser packs them into a ZIP.
-- `-1.mpk` to `-4.mpk` at the end of a 32 KiB pak file's name put it in that slot. Paks without a number fill the free slots in order.
+- `-1.mpk` to `-4.mpk` at the end of a 32 KiB pak file's name put it in that slot. Paks without a number fill the free slots in order. Two files with the same number are refused.
 - A save added to a PS2 card replaces the one with the same directory name.
 - A save with a damaged block chain is left out of a split PlayStation or GameCube card, with a warning.
 - A raw save keeps its clock record. Any other single-file target drops it with a warning.
 - `.eep`, `.sra`, `.fla`, and `.mpk` name their Nintendo 64 device. For any other extension, the size and the Controller Pak checksum decide.
 - A combined save marks each device it lacks as blank: `ff` bytes for EEPROM, SRAM, and FlashRAM, and a formatted Controller Pak. Splitting writes no file for a blank device. RetroArch gives each pak a random serial number, so its own `.srm` files always give an `.mpk`.
 - A 512-byte `.eep` is padded to the 2 KiB that Mupen64Plus uses, and splitting returns 2 KiB.
-- Dreamcast VMU files, Saturn cartridge RAM, and emulator save states have no conversion. Neither have PSP, Nintendo 3DS, and Wii saves, which are folders of several files.
+- Dreamcast VMU files and Saturn cartridge RAM have no conversion. Neither do emulator save states, which the CLI does not detect and so treats as raw saves. Neither have PSP, Nintendo 3DS, and Wii saves, which are folders of several files.
 
 ### RetroArch saves
 
