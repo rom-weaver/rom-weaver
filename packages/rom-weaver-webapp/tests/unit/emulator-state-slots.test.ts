@@ -15,6 +15,7 @@ import { EMULATOR_STATES_CHANGED_EVENT } from "../../src/storage/browser/emulato
 
 const gameId = "a".repeat(40);
 const stores = new Map<string, Map<string, unknown>>();
+const reads: string[] = [];
 
 /** IndexedDB with several stores per transaction, which settles each request in a later task. */
 const createDatabase = () => {
@@ -33,7 +34,11 @@ const createDatabase = () => {
         if (!values) throw new Error(`Missing store ${name}`);
         return {
           delete: (key: string) => request(() => values.delete(key)),
-          get: (key: string) => request(() => structuredClone(values.get(key))),
+          get: (key: string) =>
+            request(() => {
+              reads.push(key);
+              return structuredClone(values.get(key));
+            }),
           getAll: () => request(() => structuredClone([...values.values()])),
           getAllKeys: () => request(() => [...values.keys()]),
           put: (value: unknown, key: string) => request(() => values.set(key, structuredClone(value))),
@@ -120,6 +125,7 @@ const createPlayer = () => {
 const record = async () => (await listEmulatorSaves()).find((save) => save.gameId === gameId);
 
 beforeEach(() => {
+  reads.length = 0;
   stores.clear();
   // A database from before state slots: the upgrade adds the new store and keeps this record.
   stores.set(
@@ -158,7 +164,8 @@ describe("emulator state slots", () => {
     const player = createPlayer();
     await player.save([2], { slot: 3 });
     await player.save([3], { slot: 3 });
-    expect(blobCount()).toBe(1);
+    // The new state and its thumbnail copy.
+    expect(blobCount()).toBe(2);
     await deleteEmulatorStateSlot(gameId, 3);
     expect(blobCount()).toBe(0);
     await player.save([5], { slot: 4 });
@@ -181,6 +188,38 @@ describe("emulator state slots", () => {
     expect(await player.load(2)).toEqual(new Uint8Array([7, 7]));
     expect(await player.load(1)).toEqual(new Uint8Array([1]));
     expect((await listEmulatorStateSlots(gameId))[1]?.thumbnail).toEqual(new Uint8Array([8]));
+    player.dispose();
+  });
+
+  it("lists thumbnails without reading the state bytes", async () => {
+    const player = createPlayer();
+    await player.save([7, 7], { slot: 2, thumbnail: new Uint8Array([8]) });
+    await player.save([6], { slot: 3 });
+    const stateKeys = () =>
+      [...(stores.get("state-slots") ?? [])].flatMap(([key, value]) =>
+        (value as { data?: unknown }).data ? [key] : [],
+      );
+
+    reads.length = 0;
+    expect((await listEmulatorStateSlots(gameId)).map((slot) => slot.thumbnail)).toEqual([
+      undefined,
+      new Uint8Array([8]),
+      undefined,
+    ]);
+    expect(reads.filter((key) => stateKeys().includes(key))).toEqual([]);
+
+    // A state stored before thumbnails had their own entry is read once to make one.
+    for (const key of stores.get("state-slots")?.keys() ?? []) {
+      if (key.endsWith("#thumbnail")) stores.get("state-slots")?.delete(key);
+    }
+    expect((await listEmulatorStateSlots(gameId))[1]?.thumbnail).toEqual(new Uint8Array([8]));
+    reads.length = 0;
+    expect((await listEmulatorStateSlots(gameId))[1]?.thumbnail).toEqual(new Uint8Array([8]));
+    expect(reads.filter((key) => stateKeys().includes(key))).toEqual([]);
+    expect(await player.load(2)).toEqual(new Uint8Array([7, 7]));
+
+    await deleteEmulatorSave(gameId);
+    expect([...(stores.get("state-slots")?.keys() ?? [])]).toEqual([]);
     player.dispose();
   });
 

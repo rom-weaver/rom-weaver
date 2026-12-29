@@ -32,6 +32,7 @@ import { createLogger } from "../../lib/logging.ts";
 import { triggerBrowserDownload } from "../../platform/browser/browser-download.ts";
 import { DropdownSelect } from "../../public/react/components/ds/dropdown-select.tsx";
 import { Drawer, DrawerReadout } from "../../public/react/components/ds/drawer.tsx";
+import { nextTab } from "../../public/react/components/ds/next-tab.ts";
 import { PHONE_QUERY, useSwipeToClose } from "../../public/react/components/ds/use-swipe-to-close.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { listBrowserOpfs } from "../../storage/browser/browser-opfs-cleanup.ts";
@@ -796,15 +797,6 @@ const useSettingsFieldFocus = (active: boolean, focusHint: SettingsFocusHint | n
   }, [active, focusHint]);
 };
 
-/** Roving-tabindex movement across the rail; -1 means the key moves nothing. */
-const nextTabIndex = (key: string, index: number): number => {
-  if (key === "ArrowRight" || key === "ArrowDown") return (index + 1) % DIALOG_TABS.length;
-  if (key === "ArrowLeft" || key === "ArrowUp") return (index + DIALOG_TABS.length - 1) % DIALOG_TABS.length;
-  if (key === "Home") return 0;
-  if (key === "End") return DIALOG_TABS.length - 1;
-  return -1;
-};
-
 const AdvancedSwitch = ({ advanced, id, localizer }: { advanced: boolean; id: string; localizer: Localizer }) => (
   <button
     aria-checked={advanced}
@@ -850,12 +842,11 @@ const ConsoleNav = ({
         aria-orientation="vertical"
         className="console-tabs"
         onKeyDown={(event) => {
-          const next = nextTabIndex(event.key, DIALOG_TABS.indexOf(tab));
-          if (next < 0) return;
+          const next = nextTab(event.key, DIALOG_TABS, tab);
+          if (!next) return;
           event.preventDefault();
-          const nextTab = DIALOG_TABS[next] as LogDialogTab;
-          onSelect(nextTab);
-          tabsRef.current?.querySelector<HTMLButtonElement>(`[data-logtab="${nextTab}"]`)?.focus();
+          onSelect(next);
+          tabsRef.current?.querySelector<HTMLButtonElement>(`[data-logtab="${next}"]`)?.focus();
         }}
         ref={tabsRef}
         role="tablist"

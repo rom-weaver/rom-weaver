@@ -465,3 +465,26 @@ describe("restoring the saves of a backup", () => {
     expect(create).not.toHaveBeenCalled();
   });
 });
+
+it("leaves a game whose states cannot be read out of the backup, and names it", async () => {
+  const save = (letter: string, label: string) => ({
+    gameId: letter.repeat(40),
+    gameName: letter.repeat(40),
+    label,
+    sram: new Uint8Array([1]),
+    updatedAt: 1,
+  });
+  const broken = { ...save("a", "Broken Game"), slots: [{ key: "missing", savedAt: 1, size: 1, slot: 2 }] };
+  saveMocks.listEmulatorSaves.mockResolvedValue([broken, save("b", "Good Game")]);
+
+  const result = await exportAllEmulatorSaves();
+
+  expect(result.skippedGames).toEqual(["Broken Game"]);
+  const request = create.mock.calls[0]?.[0];
+  expect(request.entries.map((entry: { fileName: string }) => entry.fileName)).toEqual([
+    `${"b".repeat(40)}.rw-emulator-save.json`,
+  ]);
+
+  saveMocks.listEmulatorSaves.mockResolvedValue([broken]);
+  await expect(exportAllEmulatorSaves()).rejects.toThrow("Could not export Broken Game");
+});

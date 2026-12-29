@@ -105,6 +105,14 @@ const PLAYER_MENU_SCRIPT = `
           const all = (root, selector) => (root ? [...root.querySelectorAll(selector)] : []);
           const text = (node) => (node && node.textContent ? node.textContent.trim() : "");
 
+          // EmulatorJS translates its own "Requires restart" suffix, so its rows are known by name. The label check
+          // is for core options, whose English labels say it themselves.
+          const RESTART_SETTINGS = ["rewindEnabled", "webgl2Enabled", "retroarch_core"];
+          const needsRestart = (name, label) =>
+            RESTART_SETTINGS.includes(name) ||
+            (getEmulator().retroarchOpts || []).some((option) => option.name === name) ||
+            /restart/i.test(label);
+
           // The settings menu is pages of rows. A page is found by its title and by what its rows are.
           const readPages = () => {
             const emulator = getEmulator();
@@ -150,7 +158,7 @@ const PLAYER_MENU_SCRIPT = `
                 label,
                 info: row.title || "",
                 value: selected ? selected.getAttribute("ejs_value") : "",
-                restart: /restart/i.test(sectionTitle + " " + label),
+                restart: needsRestart(name, sectionTitle + " " + label),
                 choices: buttons.map((button) => ({ value: button.getAttribute("ejs_value"), label: text(button) })),
                 buttons,
               };

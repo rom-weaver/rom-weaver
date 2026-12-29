@@ -196,6 +196,19 @@ describe("player menu frame script", () => {
     expect(callbacks.menu.read().sections[0]?.settings[0]?.defaultValue).toBe("hide");
   });
 
+  it("marks EmulatorJS's own restart settings by name, in any language", () => {
+    const restarts = (settingName: string, retroarchOpts?: { name: string }[]) => {
+      const { emulator, menu } = startMenu({ settingName });
+      Object.assign(emulator, { retroarchOpts });
+      return menu.read().sections[0]?.settings[0]?.restart;
+    };
+    expect(restarts("rewindEnabled")).toBe(true);
+    expect(restarts("webgl2Enabled")).toBe(true);
+    expect(restarts("retroarch_core")).toBe(true);
+    expect(restarts("video_driver", [{ name: "video_driver" }])).toBe(true);
+    expect(restarts("shader")).toBe(false);
+  });
+
   it("reports control and cheat edits, and applies explicit reset targets silently", () => {
     const onControlsChanged = vi.fn();
     const onCheatsChanged = vi.fn();

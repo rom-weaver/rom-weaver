@@ -500,7 +500,7 @@ const EmulatorPlayerBar = ({
     [hideMenu],
   );
   const discCount = player?.discCount ?? 1;
-  const nextDisc = () => send("disc", ((player?.disc ?? 0) + 1) % discCount);
+  const nextDisc = (event: MouseEvent) => press(event, "disc", ((player?.disc ?? 0) + 1) % discCount);
   const pending = usePendingRestart({
     onBeforeRestartPlayer,
     onRestartPlayer,

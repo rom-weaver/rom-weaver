@@ -2603,6 +2603,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.remoteLibrary.error.denied",
     message: "The server refused the request. Check the user name and password.",
   }),
+  "ui.saves.emulator.exportSkipped": msg({
+    id: "ui.saves.emulator.exportSkipped",
+    message: "These games are not in the backup: {games}. Export one of them on its own to see why.",
+  }),
   "ui.saves.emulator.exportAll": msg({ id: "ui.saves.emulator.exportAll", message: "Export all saves" }),
   "ui.storageFull.keptUsage": msg({
     id: "ui.storageFull.keptUsage",

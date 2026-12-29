@@ -8,6 +8,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { DropdownSelect } from "./components/ds/dropdown-select.tsx";
+import { nextTab } from "./components/ds/next-tab.ts";
 import {
   MENU_TABS,
   type MenuRow,
@@ -39,14 +40,6 @@ type EmulatorPlayerMenuProps = {
     value: MenuScope;
     onChange: (value: MenuScope) => void;
   };
-};
-
-/** Moves the selection the way the settings console's tabs do; undefined for a key that moves nothing. */
-const nextTab = (key: string, tabs: readonly MenuTab[], tab: MenuTab) => {
-  const step = { ArrowDown: 1, ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1 }[key];
-  if (step) return tabs.at((tabs.indexOf(tab) + step) % tabs.length);
-  if (key === "Home") return tabs[0];
-  return key === "End" ? tabs.at(-1) : undefined;
 };
 
 /**

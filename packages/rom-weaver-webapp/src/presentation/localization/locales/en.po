@@ -10750,6 +10750,11 @@ msgstr "These come from the core that runs the game, in its own words. Another s
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.exportSkipped"
+msgstr "These games are not in the backup: {games}. Export one of them on its own to see why."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.rom.baseConflict"
 msgstr "These patches expect different ROMs - each patch card shows the one it needs."
 

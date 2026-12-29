@@ -59,13 +59,10 @@ type EmulatorPlayerCommand =
   | "volume"
   | "mute"
   | "fast-forward"
-  | "fast-forward-ratio"
   | "slow-motion"
-  | "slow-motion-ratio"
   | "rewind"
   | "rewind-setting"
   | "disc"
-  | "shader"
   | "save-state"
   | "download-state"
   | "load-state"
@@ -455,12 +452,10 @@ ${TAKE_CORE_STATE_SCRIPT}
             emulator.isFastForward = !!value;
             emulator.gameManager.toggleFastForward(value ? 1 : 0);
           },
-          "fast-forward-ratio": (value) => emulator.frontend.changeSettingOption("ff-ratio", value),
           "slow-motion": (value) => {
             emulator.isSlowMotion = !!value;
             emulator.gameManager.toggleSlowMotion(value ? 1 : 0);
           },
-          "slow-motion-ratio": (value) => emulator.frontend.changeSettingOption("sm-ratio", value),
           // Button 28 is EmulatorJS's rewind input, which runs only while held.
           rewind: (value) => emulator.gameManager.simulateInput(0, 28, value ? 1 : 0),
           "rewind-setting": (value) => {
@@ -470,7 +465,6 @@ ${TAKE_CORE_STATE_SCRIPT}
           disc: (value) => {
             if (value !== emulator.gameManager.getCurrentDisk()) emulator.gameManager.setCurrentDisk(value);
           },
-          shader: (value) => emulator.frontend.changeSettingOption("shader", value),
           "save-state": (slot) => saveState(slot),
           // A copy, because the message outlives the core's memory.
           "download-state": () => post("state-download", { data: new Uint8Array(emulator.gameManager.getState()) }),
