@@ -364,6 +364,19 @@ fn a_weave_given_as_the_input_is_read_before_judging_its_flags() {
     ];
     files.run(&apply, 0);
 
+    // Without extraction no archive opens, so both runs refuse the pick.
+    files.write("plain.sfc", b"rom");
+    files.write("change.ips", b"PATCH\x00\x00\x00\x00\x01\xaaEOF");
+    files.write(
+        "plain.json",
+        br#"{"version":1,"rom":{"path":"plain.sfc"},"patches":[{"path":"change.ips"}]}"#,
+    );
+    let select = ["patch", "apply", "--weave", "plain.json", "plain.sfc"];
+    let flags = ["--no-extract", "--select", "*.sfc", "-o", "out.sfc"];
+    for extra in [&[][..], &["--dry-run"]] {
+        files.fails(&[&select[..], &flags, extra].concat(), 2, "--select");
+    }
+
     // With no weave to read, both runs still refuse the flag.
     let plain = ["patch", "apply", "game.bin", "--cheat-system", "nes"];
     for extra in [&[][..], &["--dry-run"]] {

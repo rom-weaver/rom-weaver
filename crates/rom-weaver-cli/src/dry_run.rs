@@ -183,6 +183,13 @@ impl CliApp {
     fn plan_weave_dependent_flags(&self, args: &PatchApplyCommand) -> Option<AppRunOutcome> {
         match self.detect_weave_apply_source(args) {
             Ok(Some(_)) => super::weave_apply::ensure_weave_patches_not_replaced(args)
+                .and_then(|()| {
+                    // Without extraction no archive opens, so nothing in the weave can use it.
+                    if args.no_extract {
+                        self.plan_patch_apply_select(args)?;
+                    }
+                    Ok(())
+                })
                 .err()
                 .map(|error| self.plan_patch_apply_error(error)),
             Ok(None) => self.refuse_unwoven_apply_flags(args),
@@ -250,14 +257,7 @@ impl CliApp {
         let msu1_pack = match Self::read_apply_msu1_pack(&args.msu1) {
             Ok(pack) => pack,
             Err(error) => {
-                let report = OperationReport::failed_with_error(
-                    OperationFamily::Patch,
-                    None,
-                    "validate",
-                    error,
-                    None,
-                );
-                return self.finish(command, report);
+                return self.plan_patch_apply_error(error);
             }
         };
         let msu1_sources = Self::msu1_source_paths(&args.msu1, msu1_pack.as_ref());
@@ -270,14 +270,7 @@ impl CliApp {
         if let Err(error) = output_check
             .and_then(|()| Self::ensure_emit_weave_destination(args, sources, &msu1_sources))
         {
-            let report = OperationReport::failed_with_error(
-                OperationFamily::Patch,
-                None,
-                "validate",
-                error,
-                None,
-            );
-            return self.finish(command, report);
+            return self.plan_patch_apply_error(error);
         }
         let mut writes = args
             .output

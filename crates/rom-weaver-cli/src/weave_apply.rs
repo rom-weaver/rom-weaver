@@ -1144,7 +1144,7 @@ fn weave_entry_prompt_label(entry: &WeavePatchEntry) -> String {
     label
 }
 
-/// Refuse a weave-only flag on a command that is not driven by a weave.
+/// Refuse a flag that picks from the weave's patches when explicit patches replace them.
 pub(super) fn ensure_weave_patches_not_replaced(args: &PatchApplyCommand) -> Result<()> {
     if args.patches.is_empty() || (args.with_patches.is_empty() && args.without_patches.is_empty())
     {
@@ -1160,6 +1160,7 @@ pub(super) fn ensure_weave_patches_not_replaced(args: &PatchApplyCommand) -> Res
     )))
 }
 
+/// Refuse a weave-only flag on a command that is not driven by a weave.
 pub(super) fn ensure_no_weave_only_flag(args: &PatchApplyCommand) -> Result<()> {
     let flag = if !args.with_patches.is_empty() {
         "--with"
