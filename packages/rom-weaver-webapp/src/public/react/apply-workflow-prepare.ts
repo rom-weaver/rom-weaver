@@ -267,7 +267,7 @@ const startInputStaging = ({
         code: getErrorCode(error),
         message: error instanceof Error ? error.message : String(error),
       });
-      // The same ROM can be queued again before this cancel arrives, so comparing the ROMs is not enough.
+      // The same ROM can be queued again before this cancel arrives. Comparing the ROMs is not enough.
       if (getErrorCode(error) === "CANCELLED" && queuedInputsChangeRef.current !== queuedInputsChange) {
         staging.inputs = [];
         return;

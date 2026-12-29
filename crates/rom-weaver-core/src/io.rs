@@ -188,11 +188,11 @@ pub fn overwrite_refusal(output_path: &Path) -> RomWeaverError {
 /// is written in place. Replacing a writable regular file goes through a new hidden
 /// sibling that [`StagedOutput::commit`] renames over it, so a run that fails or is
 /// cancelled leaves the original as it was. Dropping an uncommitted output removes the
-/// sibling. The output is written in place when a rename could fail or lose something.
-/// That covers other hard links, and an owner, group, extended attribute, ACL, or macOS
-/// file flag that a new file would not get. It also covers a volume without room for both
-/// copies, and a directory where no sibling can be made or removed. Native only: the
-/// browser never replaces an existing output.
+/// sibling. The output is written in place, without that protection, when a rename could
+/// lose something: other hard links, or metadata a new file would not get. Metadata here
+/// means owner, group, extended attributes, ACLs, and macOS file flags. The same applies
+/// without room for both copies. It also applies where no sibling can be made or removed.
+/// Native only: the browser never replaces an existing output.
 #[derive(Debug)]
 pub struct StagedOutput {
     target: PathBuf,

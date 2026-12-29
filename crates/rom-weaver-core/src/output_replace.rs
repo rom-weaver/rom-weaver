@@ -82,9 +82,9 @@ mod platform {
         )
     }
 
-    /// The extended attribute names and values on `path`. POSIX ACLs on Linux are among
-    /// them; macOS leaves its ACLs out. The result is `None` when they
-    /// cannot be read. A filesystem without extended attributes has none.
+    /// Lists the extended attribute names and values on `path`; `None` if they cannot be read.
+    /// A filesystem without them gives an empty list. POSIX ACLs on Linux are among them;
+    /// macOS leaves its ACLs out.
     #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
     fn extended_attributes(path: &Path) -> Option<Vec<(Vec<u8>, Vec<u8>)>> {
         let path = c_path(path)?;

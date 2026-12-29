@@ -1096,9 +1096,9 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
     [applyOutputOverrides],
   );
 
-  // A pass that changes the ROM waits behind queued passes, and the pass running now can be staging
-  // the old ROM, or hashing it for the weave's checks. Cancel both when the queued inputs change, so
-  // the new ROM does not wait for the old one; passes still queued for the old ROM skip that work too
+  // A pass that changes the ROM waits behind queued passes. The running pass may be staging the old ROM,
+  // or hashing it for the weave's checks. Cancel both when the queued inputs change, so the new ROM
+  // need not wait for the old one. Queued passes for the old ROM skip that work too
   // (see isInputSuperseded).
   const noteQueuedInputs = useCallback(
     (snapshot: ApplyWorkflowSessionInput) => {
@@ -1371,7 +1371,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
       run: (workflow: ApplyWorkflow) => Promise<TResult>,
       onProgress?: (event: WorkflowProgress) => void,
     ) => {
-      // A run cancelled before it got here MUST NOT queue its old ROM over the one that replaced it.
+      // A run already cancelled MUST NOT queue its old ROM over the replacement.
       throwIfAborted(rawInput.options.signal);
       // Disabled patches never reach the workflow; the bench keeps their cards.
       // Their index-aligned run options travel with the kept patches so the

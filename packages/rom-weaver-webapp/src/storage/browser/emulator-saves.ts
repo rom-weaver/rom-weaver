@@ -2409,8 +2409,8 @@ const reportWrite = async (session: EmulatorSaveSession, kind: PlayerSaveKind, w
 };
 
 /**
- * Takes the save from a player whose frame is about to be removed, because the player writes it only every five
- * minutes. This is a direct call: the frame is gone before the reply to a posted message could arrive.
+ * Takes a closing player's save, which the player itself writes only every five minutes.
+ * A direct call: the frame is gone before a posted reply could arrive.
  */
 const takeFinalSave = (session: EmulatorSaveSession) => {
   if (!(saveStorageEnabled && isCurrentSession(session))) return;

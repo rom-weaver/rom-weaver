@@ -1,6 +1,6 @@
 //! The installed identify database: the per-user pack directory, its platform
 //! catalog, and lazy pack loading. It also covers the `database` subcommands
-//! (list/status/path/remove/import-redump/install/update).
+//! (list, status, path, remove, import-redump, install-all, install-group, install, update).
 
 use std::cell::RefCell;
 use std::collections::HashMap;
