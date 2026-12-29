@@ -245,7 +245,8 @@ const useStoppedGame = ({
     };
   }, [entryId, needsCheck, revision, saveId, stopKey]);
 
-  const stoppingRef = useRef(false);
+  // The player whose Stop is under way. Another game can replace it, and that one can be stopped at once.
+  const stoppingRef = useRef<HTMLIFrameElement>(undefined);
   // The game whose last Stop could not store its in-game save. Its next Stop goes through.
   const unstoredRef = useRef<string>(undefined);
   // The stopped view that was left last. Its game can be stopped again before it is back at its place.
@@ -303,12 +304,12 @@ const useStoppedGame = ({
     const game = entryId && saveId && stopKey ? { entryId, saveId, stopKey } : undefined;
     const isRunning = !(busy || shown) && hasStartedGame(frame);
     if (!(isRunning && frame && game)) return stopIdle();
-    if (stoppingRef.current) return undefined;
-    stoppingRef.current = true;
+    if (stoppingRef.current === frame) return undefined;
+    stoppingRef.current = frame;
     try {
       await storeAndShow(frame, game);
     } finally {
-      stoppingRef.current = false;
+      if (stoppingRef.current === frame) stoppingRef.current = undefined;
     }
     return undefined;
   };

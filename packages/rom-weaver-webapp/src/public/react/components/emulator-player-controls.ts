@@ -3,6 +3,7 @@
  * `player-state`, so EmulatorJS's own hotkeys, gamepads and menus keep the app's bar correct.
  */
 
+import { TAKE_CORE_STATE_SCRIPT } from "./emulator-core-state.ts";
 import { PLAYER_MENU_SCRIPT } from "./emulator-player-menu-script.ts";
 
 /** What the frame reports about its running game. */
@@ -291,12 +292,14 @@ ${PLAYER_MENU_SCRIPT}
           if (${packsStopState} || !hasStopState()) return null;
           return stopPlace(new Uint8Array(emulator.gameManager.getState()));
         };
+${TAKE_CORE_STATE_SCRIPT}
         // A GameCube or Wii state is about 150 MB. Chromium refuses to store a value over 127 MB, and the copies made
         // on the way can crash a phone's tab. This compresses it a part at a time, straight out of the core's memory.
         const packState = async () => {
           const core = emulator.gameManager.Module;
-          const [size, address, made] = core.UTF8ToString(core._save_state_info()).split("|").map(Number);
-          if (made !== 1) throw new Error("The core gave no state");
+          const state = takeCoreState(core);
+          if (!state) throw new Error("The core gave no state");
+          const { address, size } = state;
           try {
             const gzip = new CompressionStream("gzip");
             const packed = new Response(gzip.readable).arrayBuffer();

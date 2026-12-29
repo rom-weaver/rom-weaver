@@ -213,6 +213,27 @@ describe("Stop", () => {
     await waitFor(() => expect(frame.isConnected).toBe(false));
   });
 
+  it("stops the next game while the one it replaced still compresses its place", async () => {
+    openView();
+    const { frame } = await play(() => null);
+    Object.assign(frame.contentWindow as Window, {
+      // The frame goes away before it answers.
+      __romWeaverPackStopState: () => ({
+        data: new Promise(() => undefined),
+        gameLabel: "game.sfc",
+        gameName: SHA1,
+        thumbnail: Promise.resolve(undefined),
+      }),
+    });
+    pressStop();
+    await settle();
+    act(() => addEntry(entry({ checksum: "b".repeat(40), fileName: "next.sfc", id: "next" })));
+    const next = await play(undefined, "next.sfc");
+    pressStop();
+    expect(await findResume()).toBeTruthy();
+    expect(next.frame.isConnected).toBe(false);
+  });
+
   it("offers Resume when the same ROM is added again, before the game starts", async () => {
     await saveEmulatorStopState({ data: new Uint8Array([5]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
     openView();
