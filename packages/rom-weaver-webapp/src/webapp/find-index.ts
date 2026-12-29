@@ -101,7 +101,7 @@ const loadIdentifyFindEntries = async (
 ): Promise<FindEntry[]> => {
   const normalized = query.trim();
   if (normalized.length < MIN_IDENTIFY_QUERY_LENGTH) return [];
-  // Find is part of the app shell, so the ROM name index MUST stay out of its static imports.
+  // The app shell includes Find, so this file MUST NOT statically import the ROM name index.
   const { lookupExpectedRom, searchExpectedRomTitles } = await import("../lib/apply/expected-rom-lookup.ts");
   const hex = normalized.toLowerCase();
   const algorithm = identifyHashAlgorithm(hex);

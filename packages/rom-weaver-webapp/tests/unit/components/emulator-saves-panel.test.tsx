@@ -9,6 +9,7 @@ vi.mock("../../../src/storage/browser/emulator-saves.ts", () => ({
   hasExportableSave: () => true,
   importEmulatorSavePart: vi.fn(),
   listEmulatorSaves: vi.fn(async () => []),
+  registerEmulatorSaveSyncObserver: vi.fn(),
 }));
 vi.mock("../../../src/storage/browser/emulator-save-export.ts", () => ({
   compressEmulatorSaveExport: vi.fn(),

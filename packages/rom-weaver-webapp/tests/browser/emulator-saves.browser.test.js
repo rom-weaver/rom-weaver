@@ -1,4 +1,10 @@
+import { createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { page } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
+import { triggerBrowserDownload } from "../../src/platform/browser/browser-download.ts";
+import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
+import { extractEmulatorSaveExports } from "../../src/storage/browser/emulator-save-export.ts";
 import {
   deleteEmulatorSave,
   clearEmulatorSavePreview,
@@ -6,8 +12,12 @@ import {
   registerEmulatorSaveBridge,
   importEmulatorSavePart,
   listEmulatorSaves,
+  saveEmulatorSram,
   writeEmulatorSave,
 } from "../../src/storage/browser/emulator-saves.ts";
+import { EmulatorSavesPanel } from "../../src/webapp/components/emulator-saves-panel.tsx";
+
+vi.mock("../../src/platform/browser/browser-download.ts", () => ({ triggerBrowserDownload: vi.fn() }));
 
 const sha1 = "0123456789abcdef0123456789abcdef01234567";
 const original = {
@@ -202,4 +212,28 @@ it("loads and saves through a registered opaque sandbox without trusting another
   await expect.poll(() => player.replies.length).toBe(1);
   expect(player.replies[0].data).toEqual(new Uint8Array([4, 5]));
   expect(foreign.replies).toEqual([]);
+});
+
+it.each(["row", "delete question"])("exports the newest stored save from the %s of an open panel", async (from) => {
+  await writeEmulatorSave({ ...original, updatedAt: 1 });
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  try {
+    root.render(createElement(RomWeaverSettingsProvider, null, createElement(EmulatorSavesPanel)));
+    await expect.element(page.getByText(original.label)).toBeVisible();
+    await saveEmulatorSram({ data: new Uint8Array([7, 8]), gameId: sha1, gameName: sha1, label: original.label });
+    vi.mocked(triggerBrowserDownload).mockClear();
+
+    if (from === "delete question") await page.getByRole("button", { name: "Delete" }).click();
+    const scope = from === "row" ? page : page.getByRole("dialog");
+    await scope.getByRole("button", { exact: true, name: "Export" }).click();
+
+    await expect.poll(() => vi.mocked(triggerBrowserDownload).mock.calls.length).toBe(1);
+    const [blob, name] = vi.mocked(triggerBrowserDownload).mock.calls[0];
+    const [backup] = await extractEmulatorSaveExports(new File([blob], name));
+    expect(JSON.parse(await backup.blob.text()).sram).toBe(btoa("\u0007\u0008"));
+  } finally {
+    root.unmount();
+    container.remove();
+  }
 });

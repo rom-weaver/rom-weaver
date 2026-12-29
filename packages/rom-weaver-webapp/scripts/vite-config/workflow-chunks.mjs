@@ -1,17 +1,8 @@
 import { isWorkerEntryFile } from "./worker-chunks.mjs";
 
-// Each tier of the app gets its own shared chunk, so a page does not fetch and
-// compile what only a later tier imports. Left in the catch-all `shared` chunk,
-// code two or more route chunks reach is modulepreloaded on every route; one
-// chunk per tier still keeps the compression context of a single chunk (see the
-// comment above `codeSplitting`).
-//
-// The first load is the entry and the home page. The docs page and the log and
-// settings dialogs load later: on their own route, or idle-preloaded after boot.
-// The rest are tool pages, listed from the most widely needed code to the least:
-// a module belongs to the first tier that reaches it. A module's static imports
-// are reached by every tier that reaches the module, so a chunk only imports
-// chunks of earlier tiers and the chunks cannot form a cycle.
+// Each tier gets its own shared chunk (see the comment above `codeSplitting`).
+// A module belongs to the first tier that reaches it, so list the most widely needed first.
+// That rule means chunks import only earlier tiers, so they cannot form a cycle.
 const FIRST_LOAD_ROOT_FILES = ["src/webapp/components/home-page.tsx"];
 const SHARED_TIERS = [
   {
@@ -57,9 +48,8 @@ export const resetWorkflowChunks = () => ({
   buildStart() {
     reachability.clear();
   },
-  // A renamed root would silently fall out of its tier and drag its
-  // dependencies into another chunk, so fail the build instead. A failed
-  // build keeps its own error.
+  // A renamed root would silently drag its dependencies into another chunk.
+  // Fail the build instead. A failed build keeps its own error.
   buildEnd(error) {
     if (error) return;
     const ids = [...this.getModuleIds()];

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   compressEmulatorSaveExport,
   exportAllEmulatorSaves,
@@ -258,13 +258,21 @@ describe("restoring the saves of a backup", () => {
     expect(saveMocks.storeImportedEmulatorSave.mock.calls.map(([save]) => save.gameId)).toEqual(["a", "b", "c"]);
   });
 
-  it("goes on past a save it cannot store, and names it", async () => {
+  it("goes on past a save it cannot store, names it, and logs why", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    onTestFinished(() => warn.mockRestore());
     saveMocks.storeImportedEmulatorSave.mockResolvedValue({}).mockRejectedValueOnce(new Error("not a save"));
     expect(await importEmulatorSaveBackups(backups)).toEqual({
       failed: ["a.json"],
       imported: 2,
       importedSettings: false,
     });
+    expect(
+      warn.mock.calls
+        .flat()
+        .map((part) => JSON.stringify(part))
+        .join(" "),
+    ).toContain("not a save");
   });
 
   it("reports the first reason when it can store none", async () => {

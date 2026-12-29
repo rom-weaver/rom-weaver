@@ -27,6 +27,9 @@ import {
   listEmulatorSaves,
   loadEmulatorSaveSlots,
 } from "./emulator-saves.ts";
+import { createLogger } from "../../lib/logging.ts";
+
+const logger = createLogger("emulator-save-export");
 
 type EmulatorSaveExport = {
   blob: Blob;
@@ -59,11 +62,13 @@ const compressEmulatorSaveExport = async (source: EmulatorSaveExport): Promise<E
   return compressSaveExports([source], getCompressedFileName(source.fileName));
 };
 
+const NO_EXPORTABLE_SAVES_ERROR = "There are no emulator saves or settings to export.";
+
 const exportAllEmulatorSaves = async (): Promise<EmulatorSaveExport> => {
   const saves = (await listEmulatorSaves()).filter(hasExportableSave);
   const settingsStore = readEmulatorSettings();
   const includeSettings = hasCustomEmulatorSettings(settingsStore);
-  if (!(saves.length || includeSettings)) throw new Error("There are no emulator saves or settings to export.");
+  if (!(saves.length || includeSettings)) throw new Error(NO_EXPORTABLE_SAVES_ERROR);
   const settings = includeSettings
     ? createSettingsBackup(settingsStore, EMULATOR_SETTINGS_EXPORT_FILE_NAME)
     : undefined;
@@ -168,7 +173,7 @@ const extractEmulatorSaveExports = async (source: Blob): Promise<EmulatorSaveBac
 
 type EmulatorSaveImportResult = { failed: string[]; imported: number; importedSettings: boolean };
 
-/** Stores each backup. One that cannot be stored does not stop the rest, but it is an error when none can. */
+/** Stores each backup. A failed one does not stop the rest. It is an error only when none is stored. */
 const importEmulatorSaveBackups = async (backups: readonly EmulatorSaveBackup[]): Promise<EmulatorSaveImportResult> => {
   const failed: string[] = [];
   let imported = 0;
@@ -186,6 +191,7 @@ const importEmulatorSaveBackups = async (backups: readonly EmulatorSaveBackup[])
       }
     } catch (error) {
       firstError ??= error;
+      logger.warn("could not import an emulator save backup", { error: String(error), name: backup.name });
       failed.push(backup.name);
     }
   }
@@ -200,6 +206,7 @@ export {
   extractEmulatorSaveExports,
   getCompressedFileName,
   importEmulatorSaveBackups,
+  NO_EXPORTABLE_SAVES_ERROR,
   parseEmulatorSaveBackup,
   type EmulatorSaveBackup,
 };

@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   readStoredPs2MemoryCard: vi.fn(),
   listEmulatorSaves: vi.fn(),
   readEmulatorSave: vi.fn(),
+  registerEmulatorSaveSyncObserver: vi.fn(),
   triggerBrowserDownload: vi.fn(),
 }));
 
@@ -41,6 +42,7 @@ vi.mock("../../src/storage/browser/emulator-saves.ts", async (importOriginal) =>
   listEmulatorSaves: mocks.listEmulatorSaves,
   PS2_MEMORY_CARD_ID: "ps2-memory-card",
   readEmulatorSave: mocks.readEmulatorSave,
+  registerEmulatorSaveSyncObserver: mocks.registerEmulatorSaveSyncObserver,
 }));
 
 vi.mock("../../src/storage/browser/emulator-save-export.ts", async (importOriginal) => ({
@@ -107,7 +109,8 @@ beforeEach(() => {
     importedSettings: false,
   }));
   mocks.importEmulatorSavePart.mockResolvedValue(SAVE);
-  mocks.readEmulatorSave.mockResolvedValue(undefined);
+  mocks.readEmulatorSave.mockImplementation(async (gameId) => (gameId === SAVE.gameId ? SAVE : undefined));
+  mocks.registerEmulatorSaveSyncObserver.mockReturnValue(() => undefined);
 });
 
 const backupOf = (file: File) => [{ blob: file, name: file.name }];
@@ -188,6 +191,17 @@ describe("EmulatorSavesPanel export", () => {
     expect(mocks.triggerBrowserDownload).toHaveBeenCalledWith(EXPORT_BLOB.blob, EXPORT_BLOB.fileName, {
       interactive: true,
     });
+  });
+
+  it("reports a listed save that is no longer stored instead of exporting it", async () => {
+    mocks.readEmulatorSave.mockResolvedValue(undefined);
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+
+    fireEvent.click(screen.getByRole("button", { name: /^Export$/ }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe("There are no emulator saves or settings to export.");
+    expect(mocks.triggerBrowserDownload).not.toHaveBeenCalled();
   });
 
   it("keeps the compressed export for a retry when the download is refused", async () => {
@@ -522,7 +536,7 @@ describe("EmulatorSavesPanel import", () => {
     expect((screen.getByLabelText("File type") as HTMLSelectElement).value).toBe("state");
 
     fireEvent.change(screen.getByLabelText("ROM SHA-1"), { target: { value: "abc123" } });
-    expect((screen.getByRole("button", { name: "Import" }) as HTMLButtonElement).disabled).toBe(false);
+    await waitFor(() => expect((submit as HTMLButtonElement).disabled).toBe(false));
     fireEvent.submit(submit.closest("form") as HTMLFormElement);
 
     await waitFor(() =>
@@ -803,4 +817,148 @@ it("rebuilds the prepared Export all saves backup after emulator settings change
   fireEvent.click(await screen.findByRole("button", { name: "Export saves & settings" }));
 
   await waitFor(() => expect(mocks.exportAllEmulatorSaves).toHaveBeenCalledTimes(2));
+});
+
+describe("EmulatorSavesPanel stale results", () => {
+  const importButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Import" });
+
+  it("keeps Import unavailable until the replaced saves are known for the file now picked", async () => {
+    const lookups: ((backups: never[]) => void)[] = [];
+    mocks.extractEmulatorSaveExports.mockImplementation(() => new Promise<never[]>((resolve) => lookups.push(resolve)));
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+
+    selectFile(new File(["zip"], "first.zip"));
+    selectFile(new File(["zip"], "second.zip"));
+    await act(async () => lookups[0]?.([]));
+    expect(importButton().disabled).toBe(true);
+
+    await act(async () => lookups[1]?.([]));
+    expect(importButton().disabled).toBe(false);
+  });
+
+  it.each(["file", "SHA-1", "slot"])("turns Import off again for another %s until it is looked up", async (change) => {
+    let finish: () => void = () => undefined;
+    const lookUp = () => new Promise<never>((resolve) => (finish = () => resolve([] as never)));
+    mocks.readEmulatorSave.mockImplementation(lookUp);
+    mocks.extractEmulatorSaveExports.mockImplementation(lookUp);
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+    selectFile(new File(["save"], change === "file" ? "first.zip" : "game.state"));
+    const typeSha1 = (value: string) => fireEvent.change(screen.getByLabelText("ROM SHA-1"), { target: { value } });
+    if (change !== "file") typeSha1(SAVE.gameId);
+    await act(async () => finish());
+    expect(importButton().disabled).toBe(false);
+
+    if (change === "file") selectFile(new File(["save"], "second.zip"));
+    else if (change === "SHA-1") typeSha1("f".repeat(40));
+    else fireEvent.change(screen.getByLabelText("Slot"), { target: { value: "2" } });
+    expect(importButton().disabled).toBe(true);
+
+    await act(async () => finish());
+    expect(importButton().disabled).toBe(false);
+  });
+
+  it("makes Import available when the replaced-save lookup fails", async () => {
+    mocks.extractEmulatorSaveExports.mockRejectedValue(new Error("damaged"));
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+
+    selectFile(new File(["zip"], "damaged.zip"));
+
+    await waitFor(() => expect(importButton().disabled).toBe(false));
+  });
+
+  const refuseExport = async () => {
+    mocks.triggerBrowserDownload.mockRejectedValueOnce(new Error("Share refused"));
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    await screen.findByRole("alert");
+  };
+
+  it.each(["import", "delete"])("drops a prepared export after an %s", async (change) => {
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+    await refuseExport();
+    expect(screen.getByRole("button", { name: "Download" })).toBeTruthy();
+
+    if (change === "import") {
+      selectFile(new File(["{}"], "backup.json"));
+      await waitFor(() => expect(importButton().disabled).toBe(false));
+      fireEvent.click(importButton());
+    } else {
+      fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+    }
+
+    expect(await screen.findByRole("button", { name: "Export" })).toBeTruthy();
+  });
+
+  const storeNewerSave = () => {
+    for (const [observer] of mocks.registerEmulatorSaveSyncObserver.mock.calls) {
+      observer({ gameId: SAVE.gameId, kind: "sram", data: new Uint8Array([2]) });
+    }
+  };
+
+  it("does not keep an export that a newer save overtook while it was built", async () => {
+    let refuse: (reason: Error) => void = () => undefined;
+    mocks.triggerBrowserDownload.mockImplementationOnce(() => new Promise((_, reject) => (refuse = reject)));
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    await waitFor(() => expect(mocks.triggerBrowserDownload).toHaveBeenCalled());
+
+    act(storeNewerSave);
+    await act(async () => refuse(new Error("Share refused")));
+
+    expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
+  });
+
+  it("drops a prepared export when the player stores a newer save", async () => {
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+    await refuseExport();
+
+    act(storeNewerSave);
+
+    expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
+  });
+
+  it("does not keep an all-saves ZIP that a newer save overtook while it was built", async () => {
+    let finish: () => void = () => undefined;
+    mocks.exportAllEmulatorSaves.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = () => resolve(EXPORT_BLOB))),
+    );
+    mocks.triggerBrowserDownload.mockRejectedValueOnce(new Error("Share refused"));
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+    const exportAll = screen.getByRole("button", { name: "Export all saves" });
+    fireEvent.click(exportAll);
+
+    act(storeNewerSave);
+    await act(async () => finish());
+    await screen.findByText("Share refused");
+    fireEvent.click(exportAll);
+
+    await waitFor(() => expect(mocks.triggerBrowserDownload).toHaveBeenCalledTimes(2));
+    expect(mocks.exportAllEmulatorSaves).toHaveBeenCalledTimes(2);
+  });
+
+  it("disables the delete confirmation while the save is being exported", async () => {
+    let finish: (value: typeof EXPORT_BLOB) => void = () => undefined;
+    mocks.compressEmulatorSaveExport.mockImplementation(
+      () => new Promise((resolve) => (finish = resolve as typeof finish)),
+    );
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+    fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
+    const dialog = within(screen.getByRole("dialog"));
+    const confirm = dialog.getByRole<HTMLButtonElement>("button", { name: "Delete" });
+
+    fireEvent.click(dialog.getByRole("button", { name: "Export" }));
+    expect(confirm.disabled).toBe(true);
+    await waitFor(() => expect(mocks.compressEmulatorSaveExport).toHaveBeenCalled());
+
+    await act(async () => finish(EXPORT_BLOB));
+    expect(confirm.disabled).toBe(false);
+  });
 });

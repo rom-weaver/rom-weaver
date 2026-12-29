@@ -206,7 +206,7 @@ const ConfirmDialog = ({
   cancelLabel?: string;
   danger?: boolean;
   leaving?: boolean;
-  /** A third button between Cancel and confirm that leaves the dialog open, such as Export before a delete. */
+  /** A third button between Cancel and confirm. It leaves the dialog open. */
   extraAction?: ReactNode;
   confirmDisabled?: boolean;
   onConfirm: () => void;
