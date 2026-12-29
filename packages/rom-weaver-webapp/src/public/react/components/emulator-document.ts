@@ -1093,8 +1093,9 @@ ${SAVE_CHECK_SCRIPT}
         window.__romWeaverHiddenSaveWritten = false;
         window.__romWeaverViewHidden = false;
         const warnAudio = (error) => console.warn("Could not change the emulator audio", error);
-        // Pausing stops only the core's main loop. Its audio MUST stop too: the "playback" session that keeps sound on
-        // in silent mode also makes running audio a media session, which WebKit drops once a script suspends it.
+        // Pausing stops only the core's main loop, so its audio MUST stop too.
+        // The "playback" session keeps sound on in silent mode.
+        // It makes running audio a media session, which WebKit drops once a script suspends it.
         const suspendAudio = () => {
           for (const context of window.__romWeaverAudioContexts || []) {
             if (context.state !== "closed" && context.state !== "suspended") context.suspend().catch(warnAudio);
@@ -1107,7 +1108,7 @@ ${SAVE_CHECK_SCRIPT}
           for (const context of window.__romWeaverAudioContexts || []) {
             if (context.state === "closed" || context.state === "running") continue;
             bridge.resume(context);
-            // WebKit can refuse a resume that no tap asked for, so the next tap asks again.
+            // WebKit can refuse a resume no tap asked for, so the next tap asks again.
             window.addEventListener("pointerup", resumeAudio, { capture: true, once: true });
           }
         };
