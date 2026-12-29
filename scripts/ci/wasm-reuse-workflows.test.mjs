@@ -114,6 +114,8 @@ test("the early module build runs only for main pushes that change a module inpu
   const [, listed] = basis.match(/git ls-tree -r "\$commit" -- \\\n([\s\S]*?) \|\n/u);
   const inputs = [...listed.split(/[\s\\]+/u).filter(Boolean), ".config/mise.toml"];
   assert.ok(inputs.includes("crates"), "the basis paths were read");
+  // So MUST the local actions the build runs.
+  inputs.push(".github/actions/wasm-build", ".github/actions/wasm-cache");
   for (const input of inputs)
     assert.ok(mainCache.on.push.paths.some((path) => path === input || path === `${input}/**`), `${input} starts the build`);
 });
@@ -123,14 +125,14 @@ test("the early module build matches ci.yml's, so both write the same caches", (
   assert.deepEqual(Object.keys(mainCache.jobs), ["wasm"]);
   const early = mainCache.jobs.wasm;
   assert.equal(early["runs-on"], ci.jobs.wasm["runs-on"]);
-  for (const name of ["Resolve the Rust version", "Restore WASM target artifacts", "Save verified WASM module", "Save WASM target artifacts"]) {
-    const { if: _early, ...copy } = step(early, name);
-    const { if: _ci, ...original } = step(ci.jobs.wasm, name);
+  for (const name of ["Build production WASM", "Save verified WASM module", "Save WASM target artifacts"]) {
+    const { if: _early, with: earlyInputs, ...copy } = step(early, name);
+    const { if: _ci, with: ciInputs, ...original } = step(ci.jobs.wasm, name);
     assert.deepEqual(copy, original, name);
+    if (name !== "Build production WASM") assert.deepEqual(earlyInputs, ciInputs, name);
   }
-  const { "identify-data-cache": _packs, ...copySetup } = step(early, "Set up WASM build environment").with;
-  const { "emulatorjs-cache": _cores, "cache-restore": _restore, ...originalSetup } = step(ci.jobs.wasm, "Set up WASM build environment").with;
-  assert.deepEqual(copySetup, originalSetup);
+  assert.equal(step(early, "Build production WASM").uses, "./.github/actions/wasm-build");
+  assert.deepEqual(step(early, "Build production WASM").with, { "identify-data-cache": "true" });
   const names = early.steps.map(({ name }) => name);
   assert.ok(names.indexOf("Verify wasm artifact") < names.indexOf("Save verified WASM module"), "only a verified module is saved");
 });
@@ -304,7 +306,12 @@ test("the release pull request's WASM build, which is signed, restores and saves
 
   const off = "${{ env.RELEASE_PR_WASM != 'true' }}";
   assert.equal(step(job, "Restore built wasm module").with.restore, off);
-  for (const name of ["Set up cached WASM environment", "Set up WASM build environment"]) assert.equal(step(job, name).with["cache-restore"], off, name);
+  for (const name of ["Set up cached WASM environment", "Build production WASM"]) assert.equal(step(job, name).with["cache-restore"], off, name);
+  const build = action("wasm-build");
+  assert.equal(build.inputs["cache-restore"].default, "true");
+  assert.equal(step(build.runs, "Set up WASM build environment").with["cache-restore"], "${{ inputs.cache-restore }}");
+  for (const entry of build.runs.steps.filter((candidate) => CACHE_ACTION.test(candidate.uses ?? "")))
+    assert.equal(entry.if, "inputs.cache-restore == 'true'", entry.name);
   for (const candidate of job.steps.filter((entry) => usesCache(entry, off)))
     assert.match(String(candidate.if), /^[^|]*(^|&& )(env\.RELEASE_PR_WASM != 'true'|github\.ref == 'refs\/heads\/main')( &&[^|]*|)$/u, candidate.name);
 
@@ -345,8 +352,7 @@ test("a release tag installs the module only through the verifier, against the t
   // A failed lookup or verification costs a source build, never the tag's deploys.
   for (const entry of [lookup, resolve, fetch]) assert.equal(entry["continue-on-error"], true, entry.name);
   assert.equal(step(job, "Set up cached WASM environment").if, "steps.wasm-cache.outputs.cache-hit == 'true' || steps.tag-wasm.outputs.verified == 'true' || steps.main-wasm.outputs.verified == 'true'");
-  for (const name of ["Set up WASM build environment", "Restore WASM target artifacts", "Build production WASM"])
-    assert.ok(String(step(job, name).if).includes("steps.tag-wasm.outputs.verified != 'true'"), name);
+  assert.ok(String(step(job, "Build production WASM").if).includes("steps.tag-wasm.outputs.verified != 'true'"));
   assert.equal(step(job, "Save verified WASM module").if.startsWith("steps.wasm-build.outcome == 'success'"), true, "a downloaded module is not cached");
   assert.equal(job.permissions.actions, "read");
   assert.equal(job.permissions.attestations, "read");
@@ -361,8 +367,7 @@ test("the release pull request compiles the module only when main's signed one d
   assert.equal(reuse.if, "env.RELEASE_PR_WASM == 'true'", "every other run may restore the cache instead");
   assert.equal(reuse.run, "node scripts/ci/reuse-main-wasm.mjs");
   assert.equal(reuse["continue-on-error"], true, "a failed reuse costs a compile, never the run");
-  for (const name of ["Set up WASM build environment", "Build production WASM"])
-    assert.ok(String(step(job, name).if).split(" && ").includes("steps.main-wasm.outputs.verified != 'true'"), name);
+  assert.ok(String(step(job, "Build production WASM").if).split(" && ").includes("steps.main-wasm.outputs.verified != 'true'"));
   const names = job.steps.map((entry) => entry.name);
   assert.ok(names.indexOf(reuse.name) < names.indexOf("Set up cached WASM environment"));
   // The attribution files come from this checkout, not from main's artifact.
@@ -370,7 +375,8 @@ test("the release pull request compiles the module only when main's signed one d
 });
 
 test("the WASM target cache restores an older generation of the same Rust version", () => {
-  const { with: cache } = step(ci.jobs.wasm, "Restore WASM target artifacts");
+  const { runs } = action("wasm-build");
+  const { with: cache } = step(runs, "Restore WASM target artifacts");
   const prefix = cache["restore-keys"].trim();
   assert.match(prefix, /-rustc-\$\{\{ steps\.rustc\.outputs\.version \}\}-\$\{\{ hashFiles\([^)]*\) \}\}-$/u, "the prefix names the Rust version and one hash");
   const pinned = prefix.match(/hashFiles\(([^)]*)\)/gu);
@@ -378,7 +384,7 @@ test("the WASM target cache restores an older generation of the same Rust versio
   assert.match(pinned[0], /wasm32-wasip1-threads-\*\.sh/u, "the one hash covers the compiler wrapper scripts Cargo does not track");
   assert.match(pinned[0], /wasi-liblzma-threading\.h/u, "the one hash covers the wrapper's header");
   assert.ok(cache.key.startsWith(prefix), "the key extends the restore prefix");
-  assert.match(step(ci.jobs.wasm, "Resolve the Rust version").run, /rustc --version/u);
+  assert.match(step(runs, "Resolve the Rust version").run, /rustc --version/u);
 });
 
 test("jobs that read the release pull request flag get it from the classifier", () => {

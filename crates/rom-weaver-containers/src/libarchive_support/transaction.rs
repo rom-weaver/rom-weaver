@@ -16,8 +16,8 @@ use std::time::SystemTime;
 use rom_weaver_core::{
     CancellationToken, Result, RomWeaverError, complete_in_progress_output,
     process_cancellation_token, register_in_progress_output, register_live_temp_dir,
-    register_originals_dir, unregister_live_temp_dir, unregister_originals_dir,
-    with_output_creation,
+    register_originals_dir, report_output_creation_progress, unregister_live_temp_dir,
+    unregister_originals_dir, with_output_creation,
 };
 use tracing::trace;
 
@@ -604,6 +604,7 @@ impl<'a> LibarchiveExtractTransaction<'a> {
                     backup_path.display()
                 ));
             }
+            report_output_creation_progress();
         }
         for path in self.created_destination_dirs.drain(..).rev() {
             if let Err(error) = fs::remove_dir(&path)
@@ -622,7 +623,8 @@ impl<'a> LibarchiveExtractTransaction<'a> {
     }
 
     /// Installs every decoded file, or puts back what was there. A forced second Ctrl-C waits for
-    /// this, up to a limit, so it does not end the process with some originals moved away.
+    /// this while it keeps reporting progress, so it does not end the process with some originals
+    /// moved away.
     pub(super) fn commit(&mut self, tasks: &[LibarchiveExtractTask]) -> Result<()> {
         let cancel = process_cancellation_token();
         with_output_creation(&cancel, || {
@@ -677,6 +679,10 @@ impl<'a> LibarchiveExtractTransaction<'a> {
             return;
         }
         self.staging_removed = true;
+        if !self.preserve_staging {
+            remove_files_reporting_progress(&self.staged_outputs_dir);
+            remove_files_reporting_progress(&self.backup_dir);
+        }
         if !self.preserve_staging
             && let Err(error) = fs::remove_dir_all(&self.staging_dir)
         {
@@ -693,6 +699,22 @@ impl<'a> LibarchiveExtractTransaction<'a> {
         unregister_live_temp_dir(&self.staged_outputs_dir);
         complete_in_progress_output(&self.backup_dir);
         complete_in_progress_output(&self.staging_dir);
+    }
+}
+
+/// Removes the files of a flat staging directory one at a time, so a forced exit can see that the
+/// removal of a large one is still going. What fails here, `remove_dir_all` retries and reports.
+/// The browser has no forced exit.
+fn remove_files_reporting_progress(dir: &Path) {
+    if cfg!(target_family = "wasm") {
+        return;
+    }
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let _ = fs::remove_file(entry.path());
+        report_output_creation_progress();
     }
 }
 

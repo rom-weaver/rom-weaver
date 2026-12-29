@@ -19,6 +19,7 @@ import { getCompressionIntermediateFileName } from "../output/output-files.ts";
 import { requireOutputName } from "../output/output-name-validation.ts";
 import { sanitizeTypedOutputName } from "../path-utils.ts";
 import { reportProgress } from "../progress/progress-reporting.ts";
+import { disposeOutputOnFailure } from "../runtime/dispose-output-on-failure.ts";
 import { createPatchFileFromPublicOutput } from "../runtime/public-output-bin-file.ts";
 import {
   getWorkflowSourceFileName,
@@ -237,14 +238,9 @@ const runTrimWorkflow = async (input: TrimInput, runtime: WorkflowRuntime): Prom
   const reportedChdMode = result.output.romType?.chdCreateMode;
   const trimChdMode = reportedChdMode === "cd" || reportedChdMode === "dvd" ? reportedChdMode : undefined;
   if (trimChdMode) trimmedFile.metadata = { ...trimmedFile.metadata, mode: trimChdMode };
-  let output: Awaited<ReturnType<typeof createCompressedTrimOutput>>;
-  try {
-    output = await createCompressedTrimOutput(trimmedFile, compression, trimChdMode);
-  } catch (error) {
-    // Compression deletes the trimmed ROM only once it has finished, and nothing else holds that file.
-    await Promise.resolve(result.output.dispose?.()).catch(() => undefined);
-    throw error;
-  }
+  const output = await disposeOutputOnFailure(result.output, () =>
+    createCompressedTrimOutput(trimmedFile, compression, trimChdMode),
+  );
   const compressionTimeMs = roundElapsedMs(output?.timing);
   return {
     output,

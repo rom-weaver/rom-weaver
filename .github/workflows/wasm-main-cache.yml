@@ -15,8 +15,11 @@ on:
       - .cargo/**
       - .config/mise.toml
       - crates/**
+      # The basis leaves test folders out, so a push of only those MUST NOT restart a running build.
+      - "!crates/*/tests/**"
       - scripts/wasm/**
       - .github/actions/setup-build-env/**
+      - .github/actions/wasm-build/**
       - .github/actions/wasm-cache/**
       - .github/workflows/wasm-main-cache.yml
 
@@ -48,42 +51,12 @@ jobs:
           variant: prod
           save: "false"
 
-      - name: Set up WASM build environment
-        if: steps.wasm-cache.outputs.cache-hit != 'true'
-        uses: ./.github/actions/setup-build-env
-        with:
-          tools: node rust binaryen
-          cargo-cache-targets: "false"
-          apt-packages: cmake ninja-build pkg-config clang libclang-dev
-          rust-targets: wasm32-wasip1-threads
-          wasi-sdk: "true"
-          ccache: "true"
-          ccache-maxsize: 1G
-          sccache: "true"
-          webapp-deps: "true"
-          identify-data-cache: "true"
-
-      - name: Resolve the Rust version
-        id: rustc
-        if: steps.wasm-cache.outputs.cache-hit != 'true'
-        run: echo "version=$(mise exec -- rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
-
-      # Same key as ci.yml: this build replaces the one that saved main's target cache.
-      - name: Restore WASM target artifacts
-        id: wasm-target-cache
-        if: steps.wasm-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@v6
-        with:
-          path: target
-          key: wasm-target-v1-${{ runner.os }}-${{ runner.arch }}-rustc-${{ steps.rustc.outputs.version }}-${{ hashFiles('scripts/wasm/wasi-liblzma-threading.h', 'scripts/wasm/wasm32-wasip1-threads-*.sh') }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/**/Cargo.toml', '.cargo/config.toml', 'rust-toolchain*', '.config/mise.toml', 'scripts/wasm/**', '.github/actions/setup-build-env/action.yml') }}-${{ github.sha }}
-          restore-keys: |
-            wasm-target-v1-${{ runner.os }}-${{ runner.arch }}-rustc-${{ steps.rustc.outputs.version }}-${{ hashFiles('scripts/wasm/wasi-liblzma-threading.h', 'scripts/wasm/wasm32-wasip1-threads-*.sh') }}-
-
-      # Never set RUSTFLAGS here; see the same step in ci.yml.
       - name: Build production WASM
         id: wasm-build
         if: steps.wasm-cache.outputs.cache-hit != 'true'
-        run: mise run build-wasm-prod
+        uses: ./.github/actions/wasm-build
+        with:
+          identify-data-cache: "true"
 
       - name: Generate webapp attribution
         if: steps.wasm-build.outcome == 'success'
@@ -102,8 +75,8 @@ jobs:
           path: ${{ steps.wasm-cache.outputs.cache-path }}
 
       - name: Save WASM target artifacts
-        if: steps.wasm-build.outcome == 'success' && steps.wasm-target-cache.outputs.cache-hit != 'true'
+        if: steps.wasm-build.outcome == 'success' && steps.wasm-build.outputs.target-cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: target
-          key: ${{ steps.wasm-target-cache.outputs.cache-primary-key }}
+          key: ${{ steps.wasm-build.outputs.target-cache-key }}
