@@ -590,7 +590,7 @@ const canReuseWorkerOutputPath = (output: PublicOutputWithApplySummary) =>
     output.vfs
   );
 
-/** What the progress label says is applied: the one patch's name, the patch count, or the cheat count. */
+/** The progress label shows the one patch's name, the patch count, or the cheat count. */
 const describeAppliedChanges = (
   selectedPatches: ReturnType<typeof getSelectedPatchInputs>,
   cheatRecords: PatchInput["cheatRecords"],
@@ -840,7 +840,7 @@ const resolveRunPatchTargets = ({
     }),
   );
 
-/** The assets that a patch or a ROM cheat changes, each with its own patches and cheats. */
+/** Assets that a patch or ROM cheat changes, each with its own patches and cheats. */
 const selectChangedAssets = ({
   assets,
   cheatRecords,

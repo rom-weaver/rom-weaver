@@ -763,7 +763,7 @@ const isApplyRunActive = ({ activeAbortControllerRef }: ApplyRunRefs): boolean =
   return true;
 };
 
-/** Locks the session for a new run, clears what the last one left, and picks the run's validation settings. */
+/** Locks the session for a new run and clears what the last one left. Picks the run's validation settings. */
 const beginApplyRun = ({ lifecycle, refs, request, session }: ApplyDownloadOrchestrationContext) => {
   const { activeSettings, checksumOverrideChecked, hasStrictInputChecksumMismatch } = request;
   const useChecksumOverride = hasStrictInputChecksumMismatch && checksumOverrideChecked;

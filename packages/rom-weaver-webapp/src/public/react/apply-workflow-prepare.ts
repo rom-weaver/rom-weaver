@@ -20,6 +20,17 @@ import { createWorkflowFormError } from "./workflow-adapters.ts";
 
 type BaseSettings = ReturnType<typeof createBaseApplyWorkflowSettings>;
 
+/** A change that rules out keeping any patch that the workflow already staged. */
+const invalidatesStagedPatches = ({
+  forcePatchWorkflowRefresh,
+  inputsChanged,
+  preparationSettingsChanged,
+}: {
+  forcePatchWorkflowRefresh: boolean;
+  inputsChanged: boolean;
+  preparationSettingsChanged: boolean;
+}) => forcePatchWorkflowRefresh || preparationSettingsChanged || inputsChanged;
+
 const getSinglePatchReplaceIndex = ({
   forcePatchWorkflowRefresh,
   inputsChanged,
@@ -37,16 +48,9 @@ const getSinglePatchReplaceIndex = ({
   previousPatches: BinarySource[];
   snapshotPatches: BinarySource[];
 }) => {
-  if (
-    !patchesChanged ||
-    patchesAppended ||
-    forcePatchWorkflowRefresh ||
-    preparationSettingsChanged ||
-    inputsChanged ||
-    !snapshotPatches.length ||
-    snapshotPatches.length !== previousPatches.length
-  )
-    return -1;
+  if (!patchesChanged || patchesAppended) return -1;
+  if (invalidatesStagedPatches({ forcePatchWorkflowRefresh, inputsChanged, preparationSettingsChanged })) return -1;
+  if (!snapshotPatches.length || snapshotPatches.length !== previousPatches.length) return -1;
   const previousIds = getBinarySourceListStableIds(previousPatches);
   const nextIds = getBinarySourceListStableIds(snapshotPatches);
   let replaceIndex = -1;
@@ -74,9 +78,7 @@ const arePatchesAppended = ({
   snapshotPatches: BinarySource[];
 }) =>
   patchesChanged &&
-  !forcePatchWorkflowRefresh &&
-  !preparationSettingsChanged &&
-  !inputsChanged &&
+  !invalidatesStagedPatches({ forcePatchWorkflowRefresh, inputsChanged, preparationSettingsChanged }) &&
   snapshotPatches.length > previousPatches.length &&
   sameBinarySourceLists(previousPatches, snapshotPatches.slice(0, previousPatches.length));
 
@@ -184,7 +186,7 @@ type WorkflowSyncDiff = ReturnType<typeof diffWorkflowSync>;
 type InputStaging = {
   /**
    * The ROMs the workflow holds after this pass. A replaced ROM is not staged, or its staging is
-   * cancelled; its patches still are, because an unchanged patch is not staged again.
+   * cancelled. Its patches are still staged, because an unchanged patch is not staged again.
    */
   inputs: BinarySource[];
   /** Null when this pass leaves the workflow's ROMs alone. */
@@ -192,11 +194,10 @@ type InputStaging = {
 };
 
 /**
- * Start the input operation but DON'T await it yet. addPatch fires its archive extraction
- * eagerly (outside the controller's mutation queue), so leaving setInput un-awaited lets the
- * ROM-archive extraction and the patch-archive extraction run at the same time instead of one
- * after the other. setInput MUST still be *called* before the patches, so its mutation body is
- * enqueued first and every patch's readiness still evaluates against a fully staged input.
+ * Start the input operation but do NOT await it yet. addPatch starts its archive extraction eagerly,
+ * outside the controller's mutation queue, so the ROM and patch extractions can overlap.
+ * setInput MUST still be *called* before the patches. Its mutation is then queued first, and every
+ * patch's readiness evaluates against a fully staged input.
  */
 const startInputStaging = ({
   appendSidecarPatches,
@@ -277,12 +278,11 @@ const startInputStaging = ({
 };
 
 /**
- * Fire every addPatch synchronously (no await between iterations) so each source's staging - the
- * archive extraction inside stageSource - starts at once, overlapping the input extraction
- * and any sibling patch. The controller still applies each patch's readiness through its
- * serialized mutation queue in call order (after setInput's), so order/state is preserved; only
- * the heavy extraction now runs concurrently. A single in-place replace swaps just its one slot
- * (replacePatchAt) so the untouched patches keep their staged state + cached verdicts.
+ * Fire every addPatch synchronously, with no await between iterations. Each source's extraction
+ * (inside stageSource) then overlaps the input's and any sibling's. The controller still applies
+ * readiness through its serialized mutation queue, in call order after setInput's, which preserves
+ * order and state. A single in-place replace swaps only its slot (replacePatchAt), so untouched
+ * patches keep their staged state and cached verdicts.
  */
 const startPatchStaging = (
   workflow: ApplyWorkflow,
@@ -309,8 +309,8 @@ const startPatchStaging = (
 };
 
 /**
- * Await the input first so its state is emitted before the patches', matching the previous order
- * of UI updates; the heavy extraction already overlapped. On input failure, drain the
+ * Await the input first, so its state is emitted before the patches' and UI updates stay in order.
+ * The heavy extraction already overlaps. On input failure, drain the
  * concurrently-fired patch promises before surfacing the error so none leak as unhandled.
  */
 const awaitInputStaging = async (inputPromise: Promise<void>, patchAdditions: Promise<void>[]): Promise<void> => {
