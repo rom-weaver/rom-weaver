@@ -595,9 +595,15 @@ impl CliApp {
         )
     }
 
-    /// The refusals that apply only to a run that writes a patch, not to `--plan`.
-    fn plan_patch_create_write_refusal(&self, args: &PatchCreateCommand) -> Option<AppRunOutcome> {
+    /// Refuses sources that exclude each other.
+    fn plan_patch_create_source_conflict(
+        &self,
+        args: &PatchCreateCommand,
+    ) -> Option<AppRunOutcome> {
         let command = "patch-create";
+        if let Some(message) = patch_create::patch_source_conflict(args) {
+            return Some(self.plan_usage_failed(command, OperationFamily::Patch, message));
+        }
         if let Err(error) = patch_create::refuse_cheat_with_other_source(args) {
             return Some(self.finish(
                 command,
@@ -617,6 +623,12 @@ impl CliApp {
                 "--modified cannot be combined with --code",
             ));
         }
+        None
+    }
+
+    /// The refusals that apply only to a run that writes a patch, not to `--plan`.
+    fn plan_patch_create_write_refusal(&self, args: &PatchCreateCommand) -> Option<AppRunOutcome> {
+        let command = "patch-create";
         if args.output.is_none() {
             return Some(self.plan_usage_failed(
                 command,
@@ -671,9 +683,9 @@ impl CliApp {
         }
         // Ahead of the other inputs, as the real run refuses this before reading them.
         if !args.plan
-            && let Some(message) = patch_create::patch_source_conflict(args)
+            && let Some(outcome) = self.plan_patch_create_source_conflict(args)
         {
-            return self.plan_usage_failed(command, OperationFamily::Patch, message);
+            return outcome;
         }
         if let Some(modified) = &args.modified
             && let Some(outcome) =

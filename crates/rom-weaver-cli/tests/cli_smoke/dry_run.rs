@@ -554,6 +554,23 @@ fn patch_create_dry_run_exits_and_refuses_like_the_real_run() {
             cheat_conflict,
         ),
         (
+            &["--modified", "missing.bin", "--cheat", "X", "-o", output],
+            2,
+            cheat_conflict,
+        ),
+        (
+            &[
+                "--modified",
+                "missing.bin",
+                "--code",
+                "7E0000:01",
+                "-o",
+                output,
+            ],
+            2,
+            Some("--modified cannot be combined with --code"),
+        ),
+        (
             &["--plan", "--modified", modified, "--code", "7E0000:01"],
             0,
             None,
