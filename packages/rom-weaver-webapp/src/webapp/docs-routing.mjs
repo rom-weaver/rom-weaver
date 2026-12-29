@@ -948,6 +948,10 @@ const groupDocNavigationRoutes = (routes) => {
   );
 };
 
+/** @param {boolean} noindex @param {string} channel */
+const docsRobotsContent = (noindex, channel) =>
+  channel === "prod" ? (noindex ? "noindex, follow" : "index, follow") : "noindex, nofollow";
+
 /**
  * @param {{ description: string, metaTitle?: string, slug: string, title: string }} route
  * @param {string} [channelLabel]
@@ -1025,6 +1029,7 @@ export {
   docLanguageAlternates,
   docLocale,
   DOC_LANGUAGE_NAMES,
+  docsRobotsContent,
   ENGLISH_DOC_SOURCES,
   groupDocNavigationRoutes,
   groupDocRoutes,

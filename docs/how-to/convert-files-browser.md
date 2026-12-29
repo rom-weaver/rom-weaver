@@ -1,6 +1,6 @@
 # Convert ROMs and disc images in the browser
 
-Convert ISO, BIN/CUE, CHD, RVZ, Z3DS, and WBFS files, turn CIA into CCI, and convert game saves locally in your browser without uploads.
+Convert ISO, BIN/CUE, CHD, RVZ, Z3DS, and WBFS files. Turn CIA into CCI, or convert game saves. Everything runs locally in your browser without uploads.
 
 It also extracts those formats and archives into raw files.
 

@@ -1,6 +1,8 @@
 # Create patches from the CLI
 
-Build a patch from an original and a modified ROM, or convert a patch format, and test it before publishing. New to the CLI? Start with [your first apply](../tutorials/cli-first-weave.md).
+Build a patch from an original and a modified ROM. Convert a patch to another format, and test the result before publishing.
+
+New to the CLI? Start with [your first apply](../tutorials/cli-first-weave.md).
 
 <!-- START doctoc -->
 ## Table of contents

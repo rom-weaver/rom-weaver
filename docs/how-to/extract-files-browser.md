@@ -1,6 +1,6 @@
 # Extract CHD, RVZ, Z3DS, and ROM archives online
 
-Unzip or unpack ROM archives such as ZIP, 7z, and RAR, CHD and RVZ discs, or Z3DS, ZCCI, ZCXI, ZCIA, and Z3DSX files in your browser without uploads.
+Unzip ZIP, 7z, and RAR archives. Extract CHD and RVZ discs, or Z3DS, ZCCI, ZCXI, ZCIA, and Z3DSX files. Everything runs in your browser without uploads.
 
 To change the container instead, follow [How to compress ROMs to CHD, RVZ or Z3DS](convert-roms-browser.md). For terminal procedures, see the [CLI archive guide](work-with-archives.md).
 

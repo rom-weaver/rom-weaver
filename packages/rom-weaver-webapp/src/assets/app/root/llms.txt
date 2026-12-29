@@ -76,7 +76,7 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Play and test ROMs guide](https://rom-weaver.com/docs/play-roms): Play a local ROM or test an Apply result in the browser, check platform support, and manage local saves.
 - [Fix a source ROM checksum mismatch](https://rom-weaver.com/docs/fix-checksum-errors): What a checksum mismatch means, and what to check when Apply or another patcher reports that a file is not the expected ROM.
 - [How to use the online game save editor](https://rom-weaver.com/docs/edit-game-saves): Inspect a supported game save, preview changes, download a copy, and test it with a matching ROM.
-- [Edit Pokémon saves](https://rom-weaver.com/docs/pokemon-save-editor): Browser steps to edit a Generation I to VI Pokémon save. Generations I to V edit trainer details, money, and badges; Generation VI edits money, Battle Points, and Poké Miles.
+- [Edit Pokémon saves](https://rom-weaver.com/docs/pokemon-save-editor): Browser steps to edit a Generation I to VI Pokémon save. Generations I to V edit trainer details, money, and badges. Generation VI edits money, Battle Points, and Poké Miles.
 - [Edit Zelda saves](https://rom-weaver.com/docs/zelda-save-editor): Browser steps for A Link to the Past, Link's Awakening, Oracle of Ages and Seasons, Minish Cap, Ocarina of Time, and Majora's Mask saves.
 - [Edit GBA saves](https://rom-weaver.com/docs/gba-save-editor): Browser steps to edit a supported Game Boy Advance save, and what an unsupported result means.
 - [Edit Mario saves](https://rom-weaver.com/docs/mario-save-editor): Browser steps for Super Mario World, Super Mario 64, Mario Kart, Paper Mario, Mario Party, and Super Mario RPG saves.

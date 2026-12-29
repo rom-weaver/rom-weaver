@@ -44,7 +44,7 @@ const CONVERT_FORMAT_GUIDES = [
   { path: "docs/convert-cia-to-cci", label: "ui.hero.convertCiaGuide" },
 ] as const satisfies readonly WorkflowGuide[];
 
-/** The full Convert About list: every format and save conversion its page covers. */
+/** Convert's About guides for format and save conversions. */
 const CONVERT_ABOUT_GUIDES = [
   { path: "docs/convert-to-chd", label: "ui.hero.compressChdGuide" },
   { path: "docs/convert-to-rvz", label: "ui.hero.compressRvzGuide" },

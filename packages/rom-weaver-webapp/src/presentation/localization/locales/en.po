@@ -796,7 +796,7 @@ msgstr "A database name is a file name: leave out / and \\."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.extractDiscAnswer"
-msgstr "A DVD CHD extracts to ISO, a CD CHD to BIN/CUE, and a Dreamcast GD-ROM CHD to GDI with its tracks."
+msgstr "A DVD CHD extracts to ISO, and a CD or GD-ROM CHD to BIN/CUE. Turn on Split BIN by track to get GDI track files for a GD-ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1901,7 +1901,7 @@ msgstr "Browser tab"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.trimRestoreAnswer"
-msgstr "Browser Trim writes a revert marker for NDS, GBA, and 3DS ROMs, so Restore padding rebuilds them exactly. An Xbox XISO cannot be restored."
+msgstr "Browser Trim writes a revert marker for NDS, GBA, and 3DS ROMs. Restore padding rebuilds them exactly. An Xbox XISO cannot be restored."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3346,7 +3346,7 @@ msgstr "Couldn't save the result. Free up storage, or choose a folder the browse
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.checksumAlgorithmsAnswer"
-msgstr "CRC32, MD5, SHA-1, SHA-256, and other algorithms are available, including the RetroAchievements (RA) hash for supported consoles."
+msgstr "CRC32, MD5, SHA-1, SHA-256, and other algorithms are available. The RetroAchievements (RA) hash works on supported consoles."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4211,7 +4211,7 @@ msgstr "Each gap stays at the end of the track before it, so the split BINs may 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.weaveChecksAnswer"
-msgstr "Each patch can carry a name, description, version, author, and input or output checks with known CRC32, MD5, SHA-1, or size values."
+msgstr "Each patch can carry a name, description, version, and author. It can also carry checks with known CRC32, MD5, SHA-1, or size values."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4646,7 +4646,7 @@ msgstr "Extract opens one archive per run: only {used} was used; {skipped} {coun
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.extractArchivesAnswer"
-msgstr "Extract opens ZIP, 7z, RAR, and other supported archives, CHD and RVZ disc images, and Z3DS, ZCCI, ZCXI, ZCIA, and Z3DSX files."
+msgstr "Extract opens ZIP, 7z, RAR, and other supported archives. It also opens CHD and RVZ discs and Z3DS, ZCCI, ZCXI, ZCIA, and Z3DSX files."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5501,7 +5501,7 @@ msgstr "It needs"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.ppfUndoDataAnswer"
-msgstr "It needs the patched ROM and the exact PPF3 patch that changed it, and that patch must contain undo data."
+msgstr "It needs the patched ROM and the exact PPF3 patch that changed it. That patch must contain undo data."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6531,7 +6531,7 @@ msgstr "No supported profiles match this save size."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.testChecksumAnswer"
-msgstr "No. A game that starts is not proof that it is the exact ROM a patch needs; use Checksum or Identify for that."
+msgstr "No. A game that starts is not proof of the exact ROM. Use Checksum or Identify to check that."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6546,7 +6546,7 @@ msgstr "No. Bring your own files. Practice runs use a tiny homebrew NES ROM made
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.convertChainAnswer"
-msgstr "No. Convert does not chain steps: extract the CHD to ISO first, then convert the ISO to RVZ."
+msgstr "No. Convert does not chain steps. Extract the CHD to ISO first, then convert the ISO to RVZ."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6561,17 +6561,17 @@ msgstr "No. Files are read and written on your device. There is no server that r
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.identifyEditAnswer"
-msgstr "No. Identify reads the file and shows matches, known cheats, and ROM header controls; it does not change your file."
+msgstr "No. Identify reads the file and shows matches, known cheats, and header controls. It does not change your file."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyCheatsEngineAnswer"
-msgstr "No. The output ROM contains the changes, so it works in an emulator without a cheat engine."
+msgstr "No. The output ROM contains the changes. It works in an emulator without a cheat engine."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.compressUnpackAnswer"
-msgstr "No. Use Extract or Convert to unpack a CHD, RVZ, or Z3DS file back to raw files."
+msgstr "No. Use Extract or Convert to unpack CHD, RVZ, or Z3DS files back to raw files."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6806,7 +6806,7 @@ msgstr "Online ROM patcher."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.weaveRomAnswer"
-msgstr "Only if you include it. Leave the ROM out for a patch-only release, or include it when you may redistribute it, such as your own homebrew."
+msgstr "Only if you include it. Leave the ROM out for a patch-only release. Include it when you may redistribute it, such as your own homebrew."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10116,7 +10116,7 @@ msgstr "The Emulator plays a ROM as it is. Apply the patches first, then play th
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.testSystemsAnswer"
-msgstr "The Emulator supports NES, SNES, Game Boy, GBA, N64, DS, 3DS, GameCube, Wii, PlayStation, PlayStation 2, PSP, Saturn, and several retro systems."
+msgstr "The Emulator supports NES, SNES, Game Boy, GBA, and N64. It also supports DS, 3DS, GameCube, and Wii. PlayStation, PlayStation 2, PSP, and Saturn work too, along with several retro systems."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10841,7 +10841,7 @@ msgstr "Trim it"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.trimSystemsAnswer"
-msgstr "Trim removes unused padding from Nintendo DS, Game Boy Advance, Nintendo 3DS, and Xbox XISO images, and can pad a trimmed ROM back to full size."
+msgstr "Trim removes unused padding from Nintendo DS, Game Boy Advance, and Nintendo 3DS ROMs. It also trims Xbox XISO images and pads trimmed ROMs back to full size."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11596,7 +11596,7 @@ msgstr "xdelta guide"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.identifyLookupAnswer"
-msgstr "Yes. Add a ROM or archive to match it against the local ROM database, or paste a checksum to search by hash."
+msgstr "Yes. Add a ROM or archive to match against the local ROM database. Or paste a checksum to search by hash."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11616,7 +11616,7 @@ msgstr "Yes. Add the original ROM, choose cheat codes, and add other patches to 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.createCheatsAnswer"
-msgstr "Yes. Choose Patches & cheats to combine supported cheat codes and other patches into one patch for the original ROM."
+msgstr "Yes. Choose Patches & cheats to combine supported cheats and patches. The result is one patch for the original ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11626,7 +11626,7 @@ msgstr "Yes. It is free and open source under AGPL-3.0, and it needs no account.
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.checksumArchiveAnswer"
-msgstr "Yes. Keep Auto extract checked to hash the files inside a ZIP, 7z, CHD, RVZ, or other supported container."
+msgstr "Yes. Keep Auto extract checked to hash files inside a ZIP, 7z, or CHD. It also hashes RVZ and other supported containers."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11666,7 +11666,7 @@ msgstr "You can also drop it on this page. Your file stays on your device."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.convertSaveFormatsAnswer"
-msgstr "You can change a save's format or size for any supported game, including DeSmuME DSV, GameShark SP, PlayStation memory cards, and Nintendo 64 saves."
+msgstr "You can change a save's format or size for any supported game. Formats include DeSmuME DSV, GameShark SP, PlayStation memory cards, and Nintendo 64 saves."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -4700,7 +4700,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.about.convertChainAnswer": msg({
     id: "ui.about.convertChainAnswer",
-    message: "No. Convert does not chain steps: extract the CHD to ISO first, then convert the ISO to RVZ.",
+    message: "No. Convert does not chain steps. Extract the CHD to ISO first, then convert the ISO to RVZ.",
   }),
   "ui.about.convertSavesQuestion": msg({
     id: "ui.about.convertSavesQuestion",
@@ -4725,7 +4725,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.about.compressUnpackAnswer": msg({
     id: "ui.about.compressUnpackAnswer",
-    message: "No. Use Extract or Convert to unpack a CHD, RVZ, or Z3DS file back to raw files.",
+    message: "No. Use Extract or Convert to unpack CHD, RVZ, or Z3DS files back to raw files.",
   }),
   "ui.about.extractArchivesQuestion": msg({
     id: "ui.about.extractArchivesQuestion",
@@ -4734,12 +4734,13 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.extractArchivesAnswer": msg({
     id: "ui.about.extractArchivesAnswer",
     message:
-      "Extract opens ZIP, 7z, RAR, and other supported archives, CHD and RVZ disc images, and Z3DS, ZCCI, ZCXI, ZCIA, and Z3DSX files.",
+      "Extract opens ZIP, 7z, RAR, and other supported archives. It also opens CHD and RVZ discs and Z3DS, ZCCI, ZCXI, ZCIA, and Z3DSX files.",
   }),
   "ui.about.extractDiscQuestion": msg({ id: "ui.about.extractDiscQuestion", message: "What does a CHD extract to?" }),
   "ui.about.extractDiscAnswer": msg({
     id: "ui.about.extractDiscAnswer",
-    message: "A DVD CHD extracts to ISO, a CD CHD to BIN/CUE, and a Dreamcast GD-ROM CHD to GDI with its tracks.",
+    message:
+      "A DVD CHD extracts to ISO, and a CD or GD-ROM CHD to BIN/CUE. Turn on Split BIN by track to get GDI track files for a GD-ROM.",
   }),
   "ui.about.saveEditorGamesQuestion": msg({
     id: "ui.about.saveEditorGamesQuestion",
@@ -4765,7 +4766,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.testSystemsAnswer": msg({
     id: "ui.about.testSystemsAnswer",
     message:
-      "The Emulator supports NES, SNES, Game Boy, GBA, N64, DS, 3DS, GameCube, Wii, PlayStation, PlayStation 2, PSP, Saturn, and several retro systems.",
+      "The Emulator supports NES, SNES, Game Boy, GBA, and N64. It also supports DS, 3DS, GameCube, and Wii. PlayStation, PlayStation 2, PSP, and Saturn work too, along with several retro systems.",
   }),
   "ui.about.testChecksumQuestion": msg({
     id: "ui.about.testChecksumQuestion",
@@ -4773,8 +4774,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.about.testChecksumAnswer": msg({
     id: "ui.about.testChecksumAnswer",
-    message:
-      "No. A game that starts is not proof that it is the exact ROM a patch needs; use Checksum or Identify for that.",
+    message: "No. A game that starts is not proof of the exact ROM. Use Checksum or Identify to check that.",
   }),
   "ui.about.identifyLookupQuestion": msg({
     id: "ui.about.identifyLookupQuestion",
@@ -4783,7 +4783,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.identifyLookupAnswer": msg({
     id: "ui.about.identifyLookupAnswer",
     message:
-      "Yes. Add a ROM or archive to match it against the local ROM database, or paste a checksum to search by hash.",
+      "Yes. Add a ROM or archive to match against the local ROM database. Or paste a checksum to search by hash.",
   }),
   "ui.about.identifyEditQuestion": msg({
     id: "ui.about.identifyEditQuestion",
@@ -4792,7 +4792,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.identifyEditAnswer": msg({
     id: "ui.about.identifyEditAnswer",
     message:
-      "No. Identify reads the file and shows matches, known cheats, and ROM header controls; it does not change your file.",
+      "No. Identify reads the file and shows matches, known cheats, and header controls. It does not change your file.",
   }),
   "ui.about.checksumAlgorithmsQuestion": msg({
     id: "ui.about.checksumAlgorithmsQuestion",
@@ -4801,7 +4801,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.checksumAlgorithmsAnswer": msg({
     id: "ui.about.checksumAlgorithmsAnswer",
     message:
-      "CRC32, MD5, SHA-1, SHA-256, and other algorithms are available, including the RetroAchievements (RA) hash for supported consoles.",
+      "CRC32, MD5, SHA-1, SHA-256, and other algorithms are available. The RetroAchievements (RA) hash works on supported consoles.",
   }),
   "ui.about.checksumArchiveQuestion": msg({
     id: "ui.about.checksumArchiveQuestion",
@@ -4810,7 +4810,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.checksumArchiveAnswer": msg({
     id: "ui.about.checksumArchiveAnswer",
     message:
-      "Yes. Keep Auto extract checked to hash the files inside a ZIP, 7z, CHD, RVZ, or other supported container.",
+      "Yes. Keep Auto extract checked to hash files inside a ZIP, 7z, or CHD. It also hashes RVZ and other supported containers.",
   }),
   "ui.about.createCheatsQuestion": msg({
     id: "ui.about.createCheatsQuestion",
@@ -4819,7 +4819,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.createCheatsAnswer": msg({
     id: "ui.about.createCheatsAnswer",
     message:
-      "Yes. Choose Patches & cheats to combine supported cheat codes and other patches into one patch for the original ROM.",
+      "Yes. Choose Patches & cheats to combine supported cheats and patches. The result is one patch for the original ROM.",
   }),
   "ui.about.trimSystemsQuestion": msg({
     id: "ui.about.trimSystemsQuestion",
@@ -4828,7 +4828,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.trimSystemsAnswer": msg({
     id: "ui.about.trimSystemsAnswer",
     message:
-      "Trim removes unused padding from Nintendo DS, Game Boy Advance, Nintendo 3DS, and Xbox XISO images, and can pad a trimmed ROM back to full size.",
+      "Trim removes unused padding from Nintendo DS, Game Boy Advance, and Nintendo 3DS ROMs. It also trims Xbox XISO images and pads trimmed ROMs back to full size.",
   }),
   "ui.about.trimRestoreQuestion": msg({
     id: "ui.about.trimRestoreQuestion",
@@ -4837,7 +4837,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.trimRestoreAnswer": msg({
     id: "ui.about.trimRestoreAnswer",
     message:
-      "Browser Trim writes a revert marker for NDS, GBA, and 3DS ROMs, so Restore padding rebuilds them exactly. An Xbox XISO cannot be restored.",
+      "Browser Trim writes a revert marker for NDS, GBA, and 3DS ROMs. Restore padding rebuilds them exactly. An Xbox XISO cannot be restored.",
   }),
   "ui.about.convertSaveFormatsQuestion": msg({
     id: "ui.about.convertSaveFormatsQuestion",
@@ -4846,7 +4846,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.convertSaveFormatsAnswer": msg({
     id: "ui.about.convertSaveFormatsAnswer",
     message:
-      "You can change a save's format or size for any supported game, including DeSmuME DSV, GameShark SP, PlayStation memory cards, and Nintendo 64 saves.",
+      "You can change a save's format or size for any supported game. Formats include DeSmuME DSV, GameShark SP, PlayStation memory cards, and Nintendo 64 saves.",
   }),
   "ui.about.convertSaveEditQuestion": msg({
     id: "ui.about.convertSaveEditQuestion",
@@ -4862,7 +4862,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.about.applyCheatsEngineAnswer": msg({
     id: "ui.about.applyCheatsEngineAnswer",
-    message: "No. The output ROM contains the changes, so it works in an emulator without a cheat engine.",
+    message: "No. The output ROM contains the changes. It works in an emulator without a cheat engine.",
   }),
   "ui.about.applyCheatsManualQuestion": msg({
     id: "ui.about.applyCheatsManualQuestion",
@@ -4895,13 +4895,13 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.weaveRomAnswer": msg({
     id: "ui.about.weaveRomAnswer",
     message:
-      "Only if you include it. Leave the ROM out for a patch-only release, or include it when you may redistribute it, such as your own homebrew.",
+      "Only if you include it. Leave the ROM out for a patch-only release. Include it when you may redistribute it, such as your own homebrew.",
   }),
   "ui.about.weaveChecksQuestion": msg({ id: "ui.about.weaveChecksQuestion", message: "What can a weave verify?" }),
   "ui.about.weaveChecksAnswer": msg({
     id: "ui.about.weaveChecksAnswer",
     message:
-      "Each patch can carry a name, description, version, author, and input or output checks with known CRC32, MD5, SHA-1, or size values.",
+      "Each patch can carry a name, description, version, and author. It can also carry checks with known CRC32, MD5, SHA-1, or size values.",
   }),
   "ui.about.ppfUndoDataQuestion": msg({
     id: "ui.about.ppfUndoDataQuestion",
@@ -4909,8 +4909,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.about.ppfUndoDataAnswer": msg({
     id: "ui.about.ppfUndoDataAnswer",
-    message:
-      "It needs the patched ROM and the exact PPF3 patch that changed it, and that patch must contain undo data.",
+    message: "It needs the patched ROM and the exact PPF3 patch that changed it. That patch must contain undo data.",
   }),
   "ui.about.ppfUndoVerifyQuestion": msg({
     id: "ui.about.ppfUndoVerifyQuestion",
