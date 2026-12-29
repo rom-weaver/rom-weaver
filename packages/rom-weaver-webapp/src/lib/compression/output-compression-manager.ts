@@ -158,14 +158,18 @@ const OutputCompressionManager = (() => {
     return platform === "Sony PlayStation" && size > 0 && size % 2352 === 0;
   };
   // PBP holds raw Mode 2/2352 PlayStation 1 CD images only: a bare `.bin` needs a PS1 platform
-  // verdict from the probe, and a `.cue` disc must not be identified as another console or GD-ROM.
-  const _isPs1PbpSource = (source: CompressionSource | null | undefined): boolean => {
+  // verdict from the probe and a probe-confirmed Mode 2 first sector, and a `.cue` disc must not
+  // be identified as another console or GD-ROM.
+  const _isPs1PbpSource = (
+    source: CompressionSource | null | undefined,
+    options?: { pbpBinEligible?: boolean },
+  ): boolean => {
     if (!source) return false;
     const platform = getPbpPlatform(source);
     if (!isPbpPlatformAllowed(platform)) return false;
     if (source.metadata?.format?.toUpperCase() === "GD-ROM") return false;
     const extension = _getExtension(source);
-    if (extension === "bin") return isPlayStationPbpBin(source, platform);
+    if (extension === "bin") return options?.pbpBinEligible === true && isPlayStationPbpBin(source, platform);
     return extension === "cue" && isPbpCueText(String(source.metadata?.cueText || ""));
   };
   // Engine-recommended rom-specific container (chd/rvz/z3ds) from the ingest identity pass.
@@ -212,7 +216,11 @@ const OutputCompressionManager = (() => {
     // trip the CHD disc-metadata heuristic below), but Rust ingest correctly recommends rvz for it.
     return _resolveAutomaticOutputCompression(source);
   };
-  const _supportsOutputCompression = (source: CompressionSourceInput, compression: CompressionChoiceInput) => {
+  const _supportsOutputCompression = (
+    source: CompressionSourceInput,
+    compression: CompressionChoiceInput,
+    options?: { pbpBinEligible?: boolean },
+  ) => {
     const selected = _normalizeOutputCompression(compression);
     if (
       selected === OUTPUT_COMPRESSION.AUTO ||
@@ -232,7 +240,8 @@ const OutputCompressionManager = (() => {
           _isChdCompressionInput(source as CompressionSource | null | undefined) ||
           _isChdSource(source as CompressionSource | null | undefined))
       );
-    if (selected === OUTPUT_COMPRESSION.PBP) return _isPs1PbpSource(source as CompressionSource | null | undefined);
+    if (selected === OUTPUT_COMPRESSION.PBP)
+      return _isPs1PbpSource(source as CompressionSource | null | undefined, options);
     // RVZ only holds GameCube and Wii discs. A shared extension such as `.iso` also names DVDs and CDs, so
     // it counts only with the engine's verdict above; `.gcm`/`.wbfs` and already-RVZ-family sources are
     // GameCube/Wii by extension alone.

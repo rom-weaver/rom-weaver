@@ -77,3 +77,25 @@ describe("raw CHD codec defaults", () => {
     expect(OutputCompressionManager.getChdCodecsForMode("dvd", settings)).toBe("zstd:7");
   });
 });
+
+describe("PBP output eligibility", () => {
+  it("allows a bare .bin only when Compress confirmed its Mode 2 first sector", () => {
+    const bin = {
+      fileName: "game.bin",
+      size: 2352 * 4,
+      metadata: { format: "CD", platform: "Sony PlayStation" },
+    };
+    expect(OutputCompressionManager.supportsOutputCompression(bin, "pbp")).toBe(false);
+    expect(OutputCompressionManager.supportsOutputCompression(bin, "pbp", { pbpBinEligible: true })).toBe(true);
+    const cue = {
+      fileName: "game.cue",
+      size: 64,
+      metadata: {
+        format: "CD",
+        platform: "Sony PlayStation",
+        cueText: 'FILE "game.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n',
+      },
+    };
+    expect(OutputCompressionManager.supportsOutputCompression(cue, "pbp")).toBe(true);
+  });
+});

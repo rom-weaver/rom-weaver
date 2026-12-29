@@ -839,6 +839,11 @@ fn plan_cue_disc(input: &Path) -> Result<PbpDiscPlan> {
     })
 }
 
+/// Whether a CUE sheet resolves to a PlayStation 1 MODE2/2352 disc PBP creation accepts.
+pub fn cue_is_pbp_compatible(input: &Path) -> bool {
+    detect_disc_sheet(input) == Some(DiscSheetKind::Cue) && plan_cue_disc(input).is_ok()
+}
+
 fn plan_raw_bin_disc(input: &Path) -> Result<PbpDiscPlan> {
     let metadata = fs::metadata(input).io_op(IoOp::Inspect, input)?;
     if !metadata.is_file() {

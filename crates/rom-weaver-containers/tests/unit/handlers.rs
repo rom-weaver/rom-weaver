@@ -459,7 +459,13 @@ mod tests {
             )
             .expect_err("extract-only create should be rejected");
         assert!(
-            error.to_string().contains("extract-only"),
+            matches!(
+                &error,
+                RomWeaverError::Unsupported(rom_weaver_core::UnsupportedOp::ExtractOnlyCreate {
+                    format: actual,
+                    ..
+                }) if actual == format
+            ),
             "unexpected error for {format}: {error}"
         );
 
@@ -1995,7 +2001,6 @@ mod tests {
             ("bz2", "bz2"),
             ("xz", "xz"),
             ("zst", "zst"),
-            ("pbp", "pbp"),
             ("nfs", "nfs"),
             ("wia", "wia"),
             ("tgc", "tgc"),

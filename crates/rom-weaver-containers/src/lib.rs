@@ -234,6 +234,7 @@ pub(crate) use pbp::PbpContainerHandler;
 
 #[path = "handlers/pbp_create.rs"]
 mod pbp_create;
+pub use pbp_create::cue_is_pbp_compatible;
 
 #[path = "handlers/xiso.rs"]
 mod xiso;

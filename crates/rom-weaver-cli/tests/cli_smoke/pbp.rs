@@ -1044,6 +1044,34 @@ fn patch_apply_disc_to_pbp_writes_the_patched_track() {
 }
 
 #[test]
+fn convert_refusal_omits_pbp_for_a_mode1_cue() {
+    let temp = setup_temp_dir();
+    let data = build_ps1_mode2_track(32, Some("SLUS_012.34"), 0x11);
+    fs::write(temp.child("mode1.bin").path(), &data).expect("bin");
+    let cue = temp.child("mode1.cue").path().to_path_buf();
+    fs::write(
+        &cue,
+        "FILE \"mode1.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n",
+    )
+    .expect("cue");
+    let output = temp.child("out.gcm").path().to_path_buf();
+    let stdout = command_stdout(
+        &[
+            "convert",
+            "--input",
+            path_str(&cue),
+            "--output",
+            path_str(&output),
+            "--jsonl",
+        ],
+        1,
+    );
+    let text = String::from_utf8_lossy(&stdout);
+    assert!(text.contains(".chd"), "{text}");
+    assert!(!text.contains(".pbp"), "{text}");
+}
+
+#[test]
 fn compress_pbp_rejects_a_second_data_track() {
     let temp = setup_temp_dir();
     let data = build_ps1_mode2_track(32, Some("SLUS_012.34"), 0x11);

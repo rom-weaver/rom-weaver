@@ -406,7 +406,7 @@ const getCompressFormats = (input: ValidatedCompressInput): ConcreteCompressForm
     ...ARCHIVE_FORMATS,
     ...ROM_SPECIFIC_FORMATS.filter(
       (format) =>
-        OutputCompressionManager.supportsOutputCompression(source, format) &&
+        OutputCompressionManager.supportsOutputCompression(source, format, { pbpBinEligible: input.pbpBin === true }) &&
         (format !== "pbp" || input.pbpBin === true) &&
         (format !== "chd" || (source.size > 0 && isLikelyDiscImageSize(source.size) && discEvidence)),
     ),

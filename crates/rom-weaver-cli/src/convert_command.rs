@@ -7,8 +7,8 @@
 use rom_weaver_checksum::platform_detection::platform;
 use rom_weaver_containers::chd::ChdContainerHandler;
 use rom_weaver_containers::{
-    ensure_split_wbfs_inputs_complete, supported_create_formats_text, three_ds_image_extension,
-    z3ds_subtype_metadata,
+    cue_is_pbp_compatible, ensure_split_wbfs_inputs_complete, supported_create_formats_text,
+    three_ds_image_extension, z3ds_subtype_metadata,
 };
 use rom_weaver_core::{N64ByteOrder, copy_cancelable, paths_refer_to_same_file};
 
@@ -964,7 +964,7 @@ impl CliApp {
         if !gamecube_or_wii && (one_data_track || own == Some("iso")) {
             outputs.extend(["cso", "zso"].map(String::from));
         }
-        if !gamecube_or_wii && detect_disc_sheet(path) == Some(DiscSheetKind::Cue) {
+        if !gamecube_or_wii && cue_is_pbp_compatible(path) {
             outputs.push("pbp".to_string());
         }
         if own == Some("iso") && Self::is_cd_iso(path).unwrap_or(false) {
