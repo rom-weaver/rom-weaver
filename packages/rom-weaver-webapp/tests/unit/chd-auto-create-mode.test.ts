@@ -97,5 +97,11 @@ describe("PBP output eligibility", () => {
       },
     };
     expect(OutputCompressionManager.supportsOutputCompression(cue, "pbp")).toBe(true);
+    const applyDiscSource = {
+      ...bin,
+      fileName: "disc.bin",
+      metadata: { ...bin.metadata, cueText: cue.metadata.cueText },
+    };
+    expect(OutputCompressionManager.supportsOutputCompression(applyDiscSource, "pbp")).toBe(true);
   });
 });

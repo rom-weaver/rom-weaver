@@ -168,9 +168,11 @@ const OutputCompressionManager = (() => {
     const platform = getPbpPlatform(source);
     if (!isPbpPlatformAllowed(platform)) return false;
     if (source.metadata?.format?.toUpperCase() === "GD-ROM") return false;
+    const cueText = String(source.metadata?.cueText || "");
+    if (cueText) return isPbpCueText(cueText);
     const extension = _getExtension(source);
     if (extension === "bin") return options?.pbpBinEligible === true && isPlayStationPbpBin(source, platform);
-    return extension === "cue" && isPbpCueText(String(source.metadata?.cueText || ""));
+    return false;
   };
   // Engine-recommended rom-specific container (chd/rvz/z3ds) from the ingest identity pass.
   // Content-detected in Rust (works on a bare `.iso`), so it is authoritative and wins over the

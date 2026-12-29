@@ -77,6 +77,7 @@ const toRomInput = async (asset: IngestedAsset, ingested: Ingested, fallback: Fi
       ...(asset.platform ? { platform: asset.platform } : {}),
       format: asset.discFormat || sheet?.discFormat,
       cuePath: sheetOutput?.path,
+      ...(sheet?.cueText ? { cueText: sheet.cueText } : {}),
     },
     ...(target === undefined ? {} : { target }),
   };

@@ -232,13 +232,21 @@ const createRuntimeSourceFromPatchFile = (file: PatchFileInstance, fallbackFileN
   return new Blob([toBlobPart(bytes)], { type: "application/octet-stream" });
 };
 
-const createRuntimeRomSpecificOutputFiles = async (
-  compression: string,
-  patchedRom: PatchFileInstance,
-  outputPlan: PatchedOutputPlan,
-  options: OutputWorkflowOptions | undefined,
-  runtime?: WorkflowRuntime,
-): Promise<PatchFileInstance[] | null> => {
+const createRuntimeRomSpecificOutputFiles = async ({
+  compression,
+  patchedRom,
+  outputPlan,
+  options,
+  pbpImageFiles,
+  runtime,
+}: {
+  compression: string;
+  patchedRom: PatchFileInstance;
+  outputPlan: PatchedOutputPlan;
+  options: OutputWorkflowOptions | undefined;
+  pbpImageFiles?: Array<{ fileName: string; file: PatchFileInstance }>;
+  runtime?: WorkflowRuntime;
+}): Promise<PatchFileInstance[] | null> => {
   type RuntimeCompressionCreateRequest = Parameters<NonNullable<WorkflowRuntime["compression"]["create"]>>[0];
 
   if (!runtime?.compression.create) return null;
@@ -284,6 +292,18 @@ const createRuntimeRomSpecificOutputFiles = async (
       source,
     };
   } else if (compression === "pbp") {
+    const discs = pbpImageFiles?.length
+      ? [
+          {
+            fileName: inputFileName,
+            imageFiles: pbpImageFiles.map((entry) => ({
+              fileName: entry.fileName,
+              source: createRuntimeSourceFromPatchFile(entry.file, entry.fileName),
+            })),
+            sheet: source,
+          },
+        ]
+      : undefined;
     request = {
       fileName: inputFileName,
       format: "pbp",
@@ -292,6 +312,7 @@ const createRuntimeRomSpecificOutputFiles = async (
       romSpecific: {
         pbp: {
           compressionProfile: getCompressionProfile(options),
+          ...(discs ? { discs } : {}),
           sourceFileName: outputPlan.pbpSourceFileName,
         },
       },
@@ -339,11 +360,13 @@ const createSingleFileRomSpecificOutput = async ({
   compression,
   outputFile,
   options,
+  pbpImageFiles,
   runtime,
 }: {
   compression: RomSpecificCompressionFormat;
   outputFile: PatchFileInstance;
   options: OutputWorkflowOptions | undefined;
+  pbpImageFiles?: Array<{ fileName: string; file: PatchFileInstance }>;
   runtime?: WorkflowRuntime;
 }): Promise<PatchFileInstance | null> => {
   const outputPlan = await createOutputPlan({
@@ -353,7 +376,14 @@ const createSingleFileRomSpecificOutput = async ({
     romFile: outputFile,
     runtime,
   });
-  const outputs = await createRuntimeRomSpecificOutputFiles(compression, outputFile, outputPlan, options, runtime);
+  const outputs = await createRuntimeRomSpecificOutputFiles({
+    compression,
+    patchedRom: outputFile,
+    outputPlan,
+    options,
+    pbpImageFiles,
+    runtime,
+  });
   if (!outputs?.[0]) return null;
   await Promise.resolve(getPatchFileCleanup(outputFile)?.()).catch(() => undefined);
   return outputs[0];
@@ -406,13 +436,13 @@ const buildOutputFiles = async (
     await Promise.resolve(patchedCleanup?.()).catch(() => undefined);
     return [compressed];
   }
-  const runtimeRomSpecificOutputs = await createRuntimeRomSpecificOutputFiles(
+  const runtimeRomSpecificOutputs = await createRuntimeRomSpecificOutputFiles({
     compression,
     patchedRom,
     outputPlan,
     options,
     runtime,
-  );
+  });
   if (runtimeRomSpecificOutputs) {
     await Promise.resolve(patchedCleanup?.()).catch(() => undefined);
     return runtimeRomSpecificOutputs;

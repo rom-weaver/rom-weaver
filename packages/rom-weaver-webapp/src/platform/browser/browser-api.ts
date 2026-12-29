@@ -45,7 +45,7 @@ import { stageHackLinks } from "./stage-hack-links.ts";
 import { prepareDiscEmulatorBundle } from "./emulator-disc-bundle.ts";
 import { preparePbpEmulatorBundle } from "./emulator-pbp-bundle.ts";
 import { scheduleBrowserRuntimeWarmupExtraction } from "./browser-runtime-warmup.ts";
-import { readRuntimeOutputRange } from "../../storage/vfs/runtime-output.ts";
+import { createRuntimeOutputFromVfs, readRuntimeOutputRange } from "../../storage/vfs/runtime-output.ts";
 // The public browser API is itself lazy-loaded by workflow routes. Keep the
 // heavy workflow runtime behind that boundary so importing the API types and
 // route shell does not make the runner part of the shared initial graph.
@@ -682,14 +682,24 @@ const createPpfUndoArchive = async ({
 };
 
 /** Compress the restored ROM into a ROM-specific container, then drop the uncompressed file. */
+const patchFileFromPpfUndoFile = async (file: PpfUndoResult["files"][number]) => {
+  const output = await createRuntimeOutputFromVfs(browserRuntime.vfs, file.path, file.fileName, {
+    checksums: file.checksums,
+    size: file.sizeBytes,
+  });
+  return createPatchFileFromRuntimeOutput(output, file.fileName);
+};
+
 const compressPpfUndoOutput = async ({
   compression,
+  files,
   metadata,
   options,
   raw,
   target,
 }: {
   compression: string;
+  files: PpfUndoResult["files"];
   metadata: SourceMetadata | undefined;
   options: PpfUndoOutputOptions;
   raw: PublicOutput;
@@ -698,10 +708,26 @@ const compressPpfUndoOutput = async ({
   try {
     const patchFile = await createPatchFileFromRuntimeOutput(raw, raw.fileName);
     patchFile.metadata = { ...patchFile.metadata, ...metadata, ...(target ? { cuePath: raw.path } : {}) };
+    const cueEntry = files.find((file) => /\.cue$/i.test(file.fileName));
+    const sheetFile = cueEntry?.path ?? raw.path;
+    const pbpImageFiles =
+      compression === "pbp"
+        ? await Promise.all(
+            files
+              .filter((file) => file.path !== sheetFile && /\.bin$/i.test(file.fileName))
+              .map(async (file) => ({ fileName: file.fileName, file: await patchFileFromPpfUndoFile(file) })),
+          )
+        : undefined;
+    const sheetPatchFile =
+      cueEntry && cueEntry.path !== raw.path ? await patchFileFromPpfUndoFile(cueEntry) : patchFile;
+    if (sheetPatchFile !== patchFile) {
+      sheetPatchFile.metadata = { ...sheetPatchFile.metadata, ...metadata, ...(target ? { cuePath: raw.path } : {}) };
+    }
     const compressed = await createSingleFileRomSpecificOutput({
       compression: compression as RomSpecificCompressionFormat,
-      outputFile: patchFile,
+      outputFile: sheetPatchFile,
       options,
+      pbpImageFiles,
       runtime: browserRuntime,
     });
     if (!compressed) throw new Error(`Compression format ${compression} is unavailable for this ROM`);
@@ -778,7 +804,7 @@ const undoPpf = async ({
       "PPF undo did not return a restored ROM",
     );
     if (compression === "none") return raw;
-    return await compressPpfUndoOutput({ compression, metadata, options, raw, target });
+    return await compressPpfUndoOutput({ compression, files: result.files, metadata, options, raw, target });
   } finally {
     await Promise.all(staged.map((source) => source.cleanup().catch(() => undefined)));
   }
